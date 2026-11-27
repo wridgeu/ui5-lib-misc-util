@@ -1,4 +1,6 @@
-const baseUrl = process.env.UI5_TEST_BASE_URL ?? "http://localhost:8080";
+import { CHROME_VERSION, filterQUnitTests } from "../../../scripts/wdio-qunit-shared.ts";
+
+const baseUrl = process.env.UI5_TEST_BASE_URL ?? "http://localhost:8083";
 
 const testSuite = "test-resources/ui5/misc/util/qunit/testsuite.qunit";
 const testStarter = "resources/sap/ui/test/starter/Test.qunit.html";
@@ -52,10 +54,7 @@ export const config: WebdriverIO.Config = {
 	capabilities: [
 		{
 			browserName: "chrome",
-			// Fixed version pin. The string `"stable"` is intentionally
-			// avoided so the test runner never floats onto a newer Chrome
-			// or chromedriver bundle without a deliberate bump here.
-			browserVersion: "147.0.7727.56",
+			browserVersion: CHROME_VERSION,
 			"goog:chromeOptions": {
 				args: ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
 			},
@@ -72,7 +71,9 @@ export const config: WebdriverIO.Config = {
 		[
 			"qunit",
 			{
-				paths: tests.map((name) => `${testStarter}?testsuite=${testSuite}&test=${name}`),
+				paths: filterQUnitTests(tests).map(
+					(name) => `${testStarter}?testsuite=${testSuite}&test=${name}`,
+				),
 			},
 		],
 	],

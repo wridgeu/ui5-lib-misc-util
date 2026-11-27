@@ -11,7 +11,7 @@
 				<Text text="{i18n>scanner.introNotDecoder}" />
 				<HBox wrap="Wrap" class="sapUiSmallMarginTop">
 					<Link text="{i18n>scanner.seeAlsoGs1}" press=".onOpenGs1" class="sapUiSmallMarginEnd" />
-					<Link text="{i18n>scanner.seeAlsoReadme}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/packages/lib/README.md#scanner" target="_blank" />
+					<Link text="{i18n>scanner.seeAlsoReadme}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/scanner.md" target="_blank" />
 				</HBox>
 			</VBox>
 			<FlexBox direction="Row" wrap="Wrap" alignItems="Start" class="sapUiSmallMargin">

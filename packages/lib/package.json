@@ -45,6 +45,7 @@
 		"build": "ui5 build --create-build-manifest",
 		"prepublishOnly": "npm run build",
 		"start": "ui5 serve",
+		"start:test": "ui5 serve --port 8083",
 		"typecheck": "tsc --noEmit",
 		"lint:ui5": "ui5lint",
 		"generate-interfaces": "npx @ui5/ts-interface-generator",

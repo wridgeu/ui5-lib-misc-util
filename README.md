@@ -129,7 +129,7 @@ ui5-lib-misc-util/
   packages/
     lib/            UI5 library (ui5.misc.util)
     demo-app/       Demo application consuming the library
-  scripts/          Link checker, format checker, interface verification, test server runner
+  scripts/          Link checker, interface verification, test server runner, shared WDIO config
 ```
 
 ### Prerequisites
@@ -151,7 +151,7 @@ npm run start:lib  # start library (QUnit test runner)
 npm test           # library and demo-app QUnit suites via WDIO
 ```
 
-The test runner pins a fixed Chrome-for-Testing version (`browserVersion` in `packages/lib/test/wdio-qunit.conf.ts`), so tests do not depend on the locally installed Chrome. On first run, WDIO downloads the matching browser + driver (~150 MB) into its cache; subsequent runs reuse it.
+The test runner pins a fixed Chrome-for-Testing version (`CHROME_VERSION` in `scripts/wdio-qunit-shared.ts`), so tests do not depend on the locally installed Chrome. On first run, WDIO downloads the matching browser + driver (~150 MB) into its cache; subsequent runs reuse it. Filter to specific test suites with `UI5_TEST_FILTER` (comma-separated substring match, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
 
 The `DynamicGrid` layout engine (`GridEngine.ts`) also runs under plain Node, without a browser, which makes it cheap to mutation-test:
 

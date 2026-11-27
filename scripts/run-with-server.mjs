@@ -25,8 +25,8 @@ function getArg(name) {
 	return idx !== -1 ? args[idx + 1] : undefined;
 }
 
-const readyUrl = getArg("--ready-url") || "http://localhost:8080";
-const serverScript = getArg("--server-script") || "start:lib";
+const readyUrl = getArg("--ready-url") || "http://localhost:8083";
+const serverScript = getArg("--server-script") || "start:lib-test";
 const testScript = getArg("--test-script") || "wdio:qunit";
 
 let serverExit;

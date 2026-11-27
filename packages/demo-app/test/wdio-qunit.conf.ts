@@ -1,10 +1,12 @@
+import { CHROME_VERSION, filterQUnitTests } from "../../../scripts/wdio-qunit-shared.ts";
+
 const baseUrl = process.env.DEMO_TEST_BASE_URL ?? "http://localhost:8082";
 
 const testSuite = "test-resources/demo/util/app/testsuite.qunit";
 const testStarter = "resources/sap/ui/test/starter/Test.qunit.html";
 
 // Mirror in webapp/test-resources/demo/util/app/testsuite.qunit.ts;
-// there is no CLI filter flag.
+// filter at runtime with UI5_TEST_FILTER (comma-separated substring match).
 const tests = [
 	"formatter",
 	"Component",
@@ -39,9 +41,7 @@ export const config: WebdriverIO.Config = {
 	capabilities: [
 		{
 			browserName: "chrome",
-			// Same fixed pin as the library suite: never float onto a newer
-			// Chrome or chromedriver bundle without a deliberate bump.
-			browserVersion: "147.0.7727.56",
+			browserVersion: CHROME_VERSION,
 			"goog:chromeOptions": {
 				args: ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
 			},
@@ -58,7 +58,9 @@ export const config: WebdriverIO.Config = {
 		[
 			"qunit",
 			{
-				paths: tests.map((name) => `${testStarter}?testsuite=${testSuite}&test=${name}`),
+				paths: filterQUnitTests(tests).map(
+					(name) => `${testStarter}?testsuite=${testSuite}&test=${name}`,
+				),
 			},
 		],
 	],

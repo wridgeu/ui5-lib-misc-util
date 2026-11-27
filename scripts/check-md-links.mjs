@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// Validate markdown links across the repo.
+// Validate markdown links and repo-internal GitHub URLs across the repo.
 // - Local file references: must exist on disk (relative to the .md file).
+// - Repo-internal GitHub URLs (blob/main/..., tree/main/...): mapped back to
+//   local repo paths and validated for existence and heading anchors (including
+//   in packages/demo-app/webapp XML views and i18n properties).
 // - Anchor references (#foo): must match a heading in the target file, using
-//   GitHub's slug rules (lowercase, spaces → hyphens, strip punctuation, drop
-//   characters like / and `.
-// - HTTP(S) URLs: not checked (too expensive, intentionally out of scope).
+//   GitHub's slug rules (lowercase, spaces -> hyphens, strip punctuation, drop
+//   characters like / and `).
+// - Other HTTP(S) URLs: not checked (too expensive, intentionally out of scope).
 //
 // Usage: node scripts/check-md-links.mjs [...md files]
 // Exits non-zero on any broken link.
@@ -16,20 +19,30 @@ import { execFileSync } from "node:child_process";
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
 
-function listMarkdownFiles() {
-	// Tracked + untracked, non-ignored markdown.
-	const out = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "*.md"], {
-		encoding: "utf8",
-	})
-		.split("\n")
-		.filter(Boolean);
-	return out.map((p) => resolve(ROOT, p));
-}
-
-const files = argv.length > 0 ? argv.map((p) => resolve(p)) : listMarkdownFiles();
+const REPO_URL_PREFIXES = [
+	"https://github.com/wridgeu/ui5-lib-misc-util/blob/main/",
+	"https://github.com/wridgeu/ui5-lib-misc-util/tree/main/",
+];
+const REPO_URL_RE =
+	/https:\/\/github\.com\/wridgeu\/ui5-lib-misc-util\/(?:blob|tree)\/main\/([^\s"'<>)]+)/g;
 
 // Published to npmjs.com, where relative repo links 404.
 const NPM_PUBLISHED_READMES = new Set([resolve(ROOT, "packages/lib/README.md")]);
+
+function gitLsFiles(patterns) {
+	return execFileSync("git", ["ls-files", "-co", "--exclude-standard", ...patterns], {
+		encoding: "utf8",
+	})
+		.split("\n")
+		.filter(Boolean)
+		.map((p) => resolve(ROOT, p));
+}
+
+function listDemoLinkFiles() {
+	return gitLsFiles(["packages/demo-app/webapp"]).filter(
+		(p) => p.endsWith(".xml") || p.endsWith(".properties"),
+	);
+}
 
 function slugify(heading) {
 	// GitHub's slug algorithm (as shipped by github-slugger):
@@ -85,10 +98,10 @@ function extractLinks(md) {
 	const stripped = stripCode(md);
 	const links = [];
 	for (const m of stripped.matchAll(LINK_RE)) {
-		links.push({ target: m[2] });
+		links.push(m[2]);
 	}
 	for (const m of stripped.matchAll(HTML_HREF_RE)) {
-		links.push({ target: m[1] });
+		links.push(m[1]);
 	}
 	return links;
 }
@@ -101,84 +114,97 @@ function headingsFor(absFile) {
 	return h;
 }
 
+function stripRepoUrlPrefix(target) {
+	for (const prefix of REPO_URL_PREFIXES) {
+		if (target.startsWith(prefix)) {
+			return target.slice(prefix.length);
+		}
+	}
+	return null;
+}
+
 let brokenCount = 0;
 let okCount = 0;
 let skippedExternal = 0;
 
+function reportBroken(file, target, reason) {
+	brokenCount += 1;
+	console.error(`BROKEN ${relative(ROOT, file)} -> ${target} (${reason})`);
+}
+
+function validateFileTarget(file, target, baseDir, relPart) {
+	const [rawPath, anchor] = relPart.split("#");
+	const cleanPath = rawPath.split("?")[0];
+	if (!cleanPath) {
+		reportBroken(file, target, "empty file portion");
+		return;
+	}
+	const abs = resolve(baseDir, cleanPath);
+	if (!existsSync(abs)) {
+		reportBroken(file, target, `missing: ${relative(ROOT, abs)}`);
+		return;
+	}
+	// GitHub treats a directory link as pointing at the README / index; do not flag.
+	if (!anchor || statSync(abs).isDirectory()) {
+		okCount += 1;
+		return;
+	}
+	// GitHub's `#L<n>` / `#L<n>-L<m>` syntax on non-markdown source files.
+	if (!cleanPath.endsWith(".md") && /^L\d+(-L\d+)?$/.test(anchor)) {
+		okCount += 1;
+		return;
+	}
+	const targetHeadings = headingsFor(abs);
+	if (targetHeadings.slugs.has(anchor) || targetHeadings.anchorIds.has(anchor)) {
+		okCount += 1;
+	} else {
+		reportBroken(file, target, `file OK but anchor #${anchor} not found`);
+	}
+}
+
+function checkMarkdownLink(file, target, selfHeadings) {
+	const repoRelPath = stripRepoUrlPrefix(target);
+	if (repoRelPath !== null) {
+		validateFileTarget(file, target, ROOT, repoRelPath);
+		return;
+	}
+	if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) || target.startsWith("mailto:")) {
+		skippedExternal += 1;
+		return;
+	}
+	if (target.startsWith("#")) {
+		const anchor = target.slice(1);
+		if (selfHeadings.slugs.has(anchor) || selfHeadings.anchorIds.has(anchor)) {
+			okCount += 1;
+		} else {
+			reportBroken(file, target, "no matching heading/anchor");
+		}
+		return;
+	}
+	if (NPM_PUBLISHED_READMES.has(file)) {
+		reportBroken(file, target, "relative link breaks on npmjs.com; use an absolute GitHub URL");
+		return;
+	}
+	validateFileTarget(file, target, dirname(file), target);
+}
+
+const files =
+	argv.length > 0 ? argv.map((p) => resolve(p)) : [...gitLsFiles(["*.md"]), ...listDemoLinkFiles()];
 for (const file of files) {
 	if (!existsSync(file)) {
 		console.error(`SKIP ${file}: does not exist`);
 		continue;
 	}
-	const md = readFileSync(file, "utf8");
-	const links = extractLinks(md);
-	const selfHeadings = collectHeadings(md);
-	for (const { target } of links) {
-		// External URLs
-		if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) || target.startsWith("mailto:")) {
-			skippedExternal += 1;
-			continue;
+	const text = readFileSync(file, "utf8");
+	if (file.endsWith(".md")) {
+		const selfHeadings = collectHeadings(text);
+		for (const target of extractLinks(text)) {
+			checkMarkdownLink(file, target, selfHeadings);
 		}
-		// Pure anchor
-		if (target.startsWith("#")) {
-			const anchor = target.slice(1);
-			if (selfHeadings.slugs.has(anchor) || selfHeadings.anchorIds.has(anchor)) {
-				okCount += 1;
-			} else {
-				brokenCount += 1;
-				console.error(`BROKEN ${relative(ROOT, file)} -> ${target} (no matching heading/anchor)`);
-			}
-			continue;
+	} else {
+		for (const m of text.matchAll(REPO_URL_RE)) {
+			validateFileTarget(file, m[0], ROOT, m[1]);
 		}
-		// File (+ optional anchor)
-		if (NPM_PUBLISHED_READMES.has(file)) {
-			brokenCount += 1;
-			console.error(
-				`BROKEN ${relative(ROOT, file)} -> ${target} (relative link breaks on npmjs.com; use an absolute GitHub URL)`,
-			);
-			continue;
-		}
-		const [relPath, anchor] = target.split("#");
-		const cleanPath = relPath.split("?")[0];
-		if (!cleanPath) {
-			// Empty path but had #; treat as malformed
-			brokenCount += 1;
-			console.error(`BROKEN ${relative(ROOT, file)} -> ${target} (empty file portion)`);
-			continue;
-		}
-		const abs = resolve(dirname(file), cleanPath);
-		const exists = existsSync(abs);
-		const isDir = exists && statSync(abs).isDirectory();
-		if (!exists) {
-			brokenCount += 1;
-			console.error(
-				`BROKEN ${relative(ROOT, file)} -> ${target} (missing: ${relative(ROOT, abs)})`,
-			);
-			continue;
-		}
-		// GitHub treats a directory link as pointing at the README / index; do not flag.
-		if (anchor && !isDir) {
-			// GitHub's `#L<n>` / `#L<n>-L<m>` syntax on non-markdown source
-			// files (.ts, .js, .xml, .css, etc.) is a line-number anchor that
-			// GitHub resolves to a highlighted range. Our anchor-collection
-			// logic only understands markdown headings and <a id="..."> tags,
-			// so accept the GitHub line-range form without opening the file.
-			if (!cleanPath.endsWith(".md") && /^L\d+(-L\d+)?$/.test(anchor)) {
-				okCount += 1;
-				continue;
-			}
-			const targetHeadings = headingsFor(abs);
-			if (targetHeadings.slugs.has(anchor) || targetHeadings.anchorIds.has(anchor)) {
-				okCount += 1;
-			} else {
-				brokenCount += 1;
-				console.error(
-					`BROKEN ${relative(ROOT, file)} -> ${target} (file OK but anchor #${anchor} not found)`,
-				);
-			}
-			continue;
-		}
-		okCount += 1;
 	}
 }
 

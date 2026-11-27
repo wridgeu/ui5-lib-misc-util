@@ -85,7 +85,7 @@
 				<Panel headerText="{i18n>odataPromisifier.notShownHeader}" expandable="true" expanded="false">
 					<VBox class="sapUiSmallMargin">
 						<Text text="{i18n>odataPromisifier.notShown}" wrapping="true" />
-						<Link text="{i18n>odataPromisifier.readmeLink}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/packages/lib/README.md#odata" target="_blank" class="sapUiSmallMarginTop" />
+						<Link text="{i18n>odataPromisifier.readmeLink}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/odata.md" target="_blank" class="sapUiSmallMarginTop" />
 					</VBox>
 				</Panel>
 			</VBox>
