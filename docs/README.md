@@ -1,6 +1,6 @@
 # Documentation
 
-Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), organized by reader task:
+Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), also published as an interactive UI5 SDK-style site at **[wridgeu.github.io/ui5-lib-misc-util](https://wridgeu.github.io/ui5-lib-misc-util/)**, organized by reader task:
 
 - **Evaluating or installing:** [Getting Started](#getting-started)
 - **Building a screen:** [Recipes & Patterns](#recipes--patterns)

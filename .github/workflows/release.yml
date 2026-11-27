@@ -9,6 +9,10 @@ on:
         description: "Force npm publish (bypass release_created check)"
         type: boolean
         default: false
+      rebuild-tag:
+        description: "Optional release tag (e.g. v0.1.0) to rebuild on GitHub Pages"
+        type: string
+        default: ""
 
 concurrency:
   group: release-${{ github.ref }}
@@ -31,6 +35,7 @@ jobs:
       pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs['packages/lib--release_created'] }}
+      tag_name: ${{ steps.release.outputs['packages/lib--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@16a9c90856f42705d54a6fda1823352bdc62cf38 # v4.4.0
         id: release
@@ -64,3 +69,75 @@ jobs:
       # `prebuild: rimraf dist .ui5`), so a separate build step here would
       # only be wiped and rebuilt. Empty token prevents a PAT override.
       - run: NODE_AUTH_TOKEN="" npm publish -w packages/lib --provenance --access public
+
+  deploy-docs:
+    needs: release-please
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Cache UI5 framework resources
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: ~/.ui5
+          key: ui5-${{ hashFiles('packages/*/ui5*.yaml') }}
+          restore-keys: ui5-
+
+      - run: npm ci
+
+      - name: Prepare gh-pages working tree
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages:gh-pages
+            git worktree add /tmp/gh-pages gh-pages
+          else
+            git worktree add --orphan -b gh-pages /tmp/gh-pages
+          fi
+
+      - name: Build and stage `next` docs
+        if: inputs.rebuild-tag == ''
+        env:
+          DOCS_BASE: /ui5-lib-misc-util/next/
+        run: |
+          npm run build:docs
+          node scripts/docs/publish-pages.mjs \
+            --pages-dir /tmp/gh-pages \
+            --dist-dir site/.vitepress/dist \
+            --version next
+
+      - name: Build and stage tagged release docs
+        if: needs.release-please.outputs.release_created == 'true' || inputs.rebuild-tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.rebuild-tag != '' && inputs.rebuild-tag || needs.release-please.outputs.tag_name }}
+        run: |
+          git fetch --tags origin
+          git checkout "refs/tags/${RELEASE_TAG}"
+          npm ci
+          DOCS_BASE="/ui5-lib-misc-util/${RELEASE_TAG}/" npm run build:docs
+          node scripts/docs/publish-pages.mjs \
+            --pages-dir /tmp/gh-pages \
+            --dist-dir site/.vitepress/dist \
+            --version "${RELEASE_TAG}"
+
+      - name: Commit and push gh-pages
+        run: |
+          cd /tmp/gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No gh-pages changes to publish."
+          else
+            git commit --no-verify -m "docs(pages): publish documentation snapshot"
+            git push origin gh-pages
+          fi

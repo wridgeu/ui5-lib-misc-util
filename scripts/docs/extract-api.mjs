@@ -1,0 +1,564 @@
+#!/usr/bin/env node
+// Deterministic TypeScript 6 TypeChecker API extractor for ui5-lib-misc-util.
+// Emits a normalized `api-model.json` IR consumed by the VitePress docs site
+// and CI validation gates.
+//
+// Usage:
+//   node scripts/docs/extract-api.mjs [--out <path>] [--check]
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
+import {
+	readControlMetadata,
+	readGeneratedInterfaceInfo,
+	readJSDocInfo,
+	readLibraryManifest,
+} from "./metadata-reader.mjs";
+
+const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
+
+// UI5 control/element lifecycle and browser-event delegate hooks omitted from
+// public consumer method tables (they are framework callbacks, not consumer API).
+const UI5_CONTROL_HOOKS = new Set([
+	"init",
+	"exit",
+	"onBeforeRendering",
+	"onAfterRendering",
+	"onfocusin",
+	"onkeydown",
+	"ontap",
+	"invalidate",
+	"getFocusDomRef",
+	"getFocusInfo",
+	"applyFocusInfo",
+]);
+
+/** @param {string} name */
+function isUi5ControlHook(name) {
+	return UI5_CONTROL_HOOKS.has(name) || name.startsWith("onsap") || /^update[A-Z]/.test(name);
+}
+
+/** @param {string} p */
+function toPosix(p) {
+	return p.replaceAll("\\", "/");
+}
+
+/** @param {ts.Node} node */
+function getVisibility(node) {
+	const mods = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
+	if (!mods) return "public";
+	if (mods.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword)) return "private";
+	if (mods.some((m) => m.kind === ts.SyntaxKind.ProtectedKeyword)) return "protected";
+	return "public";
+}
+
+/** @param {ts.Node} node */
+function isStaticMember(node) {
+	const mods = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
+	return Boolean(mods?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword));
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.Signature} sig */
+function formatSignature(checker, sig) {
+	const params = sig.parameters.map((p) => {
+		const decl = p.valueDeclaration;
+		const optional =
+			decl && ts.isParameter(decl) && Boolean(decl.questionToken || decl.initializer);
+		const rest = decl && ts.isParameter(decl) && Boolean(decl.dotDotDotToken);
+		const type = checker.typeToString(
+			checker.getTypeOfSymbolAtLocation(p, decl ?? sig.declaration),
+		);
+		return { name: p.name, type, optional, rest };
+	});
+	const returnType = checker.typeToString(sig.getReturnType());
+	const signature = checker.signatureToString(sig);
+	return { signature, params, returnType };
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.MethodDeclaration} member @param {string} visibility @param {ReturnType<typeof readJSDocInfo>} doc @param {Map<string, any>} seenMethods @param {any[]} methods */
+function recordClassMethod(checker, member, visibility, doc, seenMethods, methods) {
+	const name = member.name.getText();
+	const sig = checker.getSignatureFromDeclaration(member);
+	if (!sig) return;
+	const isStatic = isStaticMember(member);
+	const key = `${isStatic ? "static:" : ""}${name}`;
+	const formatted = formatSignature(checker, sig);
+	const existing = seenMethods.get(key);
+	if (existing) {
+		existing.overloads.push(formatted);
+		if (!existing.summary && doc.summary) {
+			existing.summary = doc.summary;
+			existing.description = doc.description;
+		}
+		if (!existing.since && doc.since) existing.since = doc.since;
+		return;
+	}
+	const entry = {
+		name,
+		static: isStatic,
+		visibility,
+		overloads: [formatted],
+		summary: doc.summary,
+		description: doc.description,
+		since: doc.since,
+		deprecated: doc.deprecated,
+		paramsDoc: doc.params,
+		returns: doc.returns,
+		throws: doc.throws,
+	};
+	seenMethods.set(key, entry);
+	methods.push(entry);
+}
+
+/** @param {string} name @param {Set<string>} generatedSet @param {boolean} isUi5Control */
+function shouldSkipMethod(name, generatedSet, isUi5Control) {
+	return name.startsWith("_") || generatedSet.has(name) || (isUi5Control && isUi5ControlHook(name));
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration} decl @param {Set<string>} generatedSet @param {boolean} isUi5Control */
+function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
+	const constructors = [];
+	const properties = [];
+	const methods = [];
+	const seenMethods = new Map();
+
+	for (const member of decl.members) {
+		const visibility = getVisibility(member);
+		if (visibility === "private") continue;
+		const doc = readJSDocInfo(member);
+		if (doc.internal) continue;
+
+		if (ts.isConstructorDeclaration(member)) {
+			const sig = checker.getSignatureFromDeclaration(member);
+			if (sig) {
+				constructors.push({
+					...formatSignature(checker, sig),
+					summary: doc.summary,
+					description: doc.description,
+					paramsDoc: doc.params,
+				});
+			}
+		} else if (ts.isPropertyDeclaration(member) && member.name) {
+			const name = member.name.getText();
+			if (name === "metadata" || name === "renderer" || name.startsWith("_")) continue;
+			properties.push({
+				name,
+				type: checker.typeToString(checker.getTypeAtLocation(member)),
+				static: isStaticMember(member),
+				visibility,
+				summary: doc.summary,
+				description: doc.description,
+				since: doc.since,
+				deprecated: doc.deprecated,
+			});
+		} else if (ts.isMethodDeclaration(member) && member.name) {
+			if (!shouldSkipMethod(member.name.getText(), generatedSet, isUi5Control)) {
+				recordClassMethod(checker, member, visibility, doc, seenMethods, methods);
+			}
+		}
+	}
+
+	return { constructors, properties, methods };
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.InterfaceDeclaration} decl */
+function extractInterfaceMembers(checker, decl) {
+	const properties = [];
+	const methods = [];
+
+	for (const member of decl.members) {
+		const doc = readJSDocInfo(member);
+		if (doc.internal) continue;
+		if (ts.isPropertySignature(member) && member.name) {
+			properties.push({
+				name: member.name.getText(),
+				type: checker.typeToString(checker.getTypeAtLocation(member)),
+				optional: Boolean(member.questionToken),
+				summary: doc.summary,
+				description: doc.description,
+				since: doc.since,
+				deprecated: doc.deprecated,
+			});
+		} else if (ts.isMethodSignature(member) && member.name) {
+			const sig = checker.getSignatureFromDeclaration(member);
+			if (!sig) continue;
+			methods.push({
+				name: member.name.getText(),
+				optional: Boolean(member.questionToken),
+				overloads: [formatSignature(checker, sig)],
+				summary: doc.summary,
+				description: doc.description,
+				since: doc.since,
+				deprecated: doc.deprecated,
+				paramsDoc: doc.params,
+				returns: doc.returns,
+				throws: doc.throws,
+			});
+		}
+	}
+
+	return { properties, methods };
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration | ts.InterfaceDeclaration} decl */
+function readHeritage(checker, decl) {
+	const extendsList = [];
+	const implementsList = [];
+	for (const clause of decl.heritageClauses ?? []) {
+		const target = clause.token === ts.SyntaxKind.ExtendsKeyword ? extendsList : implementsList;
+		for (const expr of clause.types) {
+			const type = checker.getTypeAtLocation(expr);
+			const sym = type.getSymbol();
+			target.push(sym ? sym.getName() : expr.expression.getText());
+		}
+	}
+	return { extends: extendsList, implements: implementsList };
+}
+
+/** @param {ts.TypeAliasDeclaration} decl */
+function readUnionValues(decl) {
+	if (!ts.isUnionTypeNode(decl.type)) return null;
+	const vals = [];
+	for (const t of decl.type.types) {
+		if (ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)) {
+			vals.push({ name: t.literal.text, value: t.literal.text });
+		} else {
+			return null;
+		}
+	}
+	return vals.length > 0 ? vals : null;
+}
+
+/** @param {ts.EnumDeclaration} decl */
+function readEnumValues(decl) {
+	return decl.members.map((m) => {
+		const doc = readJSDocInfo(m);
+		return {
+			name: m.name.getText(),
+			value: m.initializer ? m.initializer.getText() : undefined,
+			summary: doc.summary,
+			since: doc.since,
+			deprecated: doc.deprecated,
+		};
+	});
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.Program} program @param {ts.ClassDeclaration} primary @param {Record<string, unknown>} base @param {string} sourceFilePath @param {{ controls: Set<string>, elements: Set<string> }} manifestSets */
+function extractClassSymbol(checker, program, primary, base, sourceFilePath, manifestSets) {
+	const isControl = manifestSets.controls.has(/** @type {string} */ (base.fqn));
+	const isElement = manifestSets.elements.has(/** @type {string} */ (base.fqn));
+	const isUi5Control = isControl || isElement;
+	const kind = isControl ? "control" : isElement ? "element" : "class";
+	const ui5Meta = isUi5Control ? readControlMetadata(primary) : null;
+	const genSf = isUi5Control
+		? program.getSourceFile(sourceFilePath.replace(/\.ts$/, ".gen.d.ts"))
+		: undefined;
+	const genInfo = isUi5Control
+		? readGeneratedInterfaceInfo(genSf, /** @type {string} */ (base.name))
+		: null;
+	const generatedSet = new Set(genInfo?.generatedAccessors ?? []);
+	return {
+		...base,
+		kind,
+		...readHeritage(checker, primary),
+		typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
+		members: extractClassMembers(checker, primary, generatedSet, isUi5Control),
+		ui5Metadata: ui5Meta ? { ...ui5Meta, ...genInfo } : null,
+	};
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.VariableDeclaration} primary @param {Record<string, unknown>} base @param {ReturnType<typeof readJSDocInfo>} doc */
+function extractVariableSymbol(checker, primary, base, doc) {
+	const varStmt = primary.parent?.parent;
+	const varDoc = varStmt ? readJSDocInfo(varStmt) : doc;
+	if (varDoc.internal) return null;
+	return {
+		...base,
+		kind: "const",
+		since: doc.since ?? varDoc.since,
+		deprecated: doc.deprecated ?? varDoc.deprecated,
+		summary: doc.summary || varDoc.summary,
+		description: doc.description || varDoc.description,
+		typeText: checker.typeToString(checker.getTypeAtLocation(primary)),
+	};
+}
+
+/** @param {ts.Declaration} decl */
+function detectKind(decl) {
+	if (ts.isClassDeclaration(decl)) return "class";
+	if (ts.isInterfaceDeclaration(decl)) return "interface";
+	if (ts.isEnumDeclaration(decl)) return "enum";
+	if (ts.isTypeAliasDeclaration(decl)) return "type";
+	if (ts.isFunctionDeclaration(decl)) return "function";
+	return "const";
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.Program} program @param {ts.Declaration} primary @param {ts.Declaration[]} decls @param {Record<string, unknown>} base @param {ReturnType<typeof readJSDocInfo>} doc @param {string} sourceFilePath @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets */
+function extractDeclarationPayload(
+	checker,
+	program,
+	primary,
+	decls,
+	base,
+	doc,
+	sourceFilePath,
+	manifestSets,
+) {
+	const fqn = /** @type {string} */ (base.fqn);
+	if (ts.isClassDeclaration(primary)) {
+		return extractClassSymbol(checker, program, primary, base, sourceFilePath, manifestSets);
+	}
+	if (ts.isInterfaceDeclaration(primary)) {
+		return {
+			...base,
+			kind: "interface",
+			...readHeritage(checker, primary),
+			typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
+			members: extractInterfaceMembers(checker, primary),
+		};
+	}
+	if (ts.isEnumDeclaration(primary)) {
+		return {
+			...base,
+			kind: "enum",
+			isUi5Type: manifestSets.types.has(fqn),
+			values: readEnumValues(primary),
+		};
+	}
+	if (ts.isTypeAliasDeclaration(primary)) {
+		const unionValues = readUnionValues(primary);
+		return {
+			...base,
+			kind: manifestSets.types.has(fqn) && unionValues ? "enum" : "type",
+			isUi5Type: manifestSets.types.has(fqn),
+			typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
+			typeText: primary.type.getText(),
+			values: unionValues,
+		};
+	}
+	if (ts.isFunctionDeclaration(primary)) {
+		const overloads = decls
+			.filter(ts.isFunctionDeclaration)
+			.map((d) => checker.getSignatureFromDeclaration(d))
+			.filter(Boolean)
+			.map((sig) => formatSignature(checker, sig));
+		return {
+			...base,
+			kind: "function",
+			overloads,
+			paramsDoc: doc.params,
+			returns: doc.returns,
+			throws: doc.throws,
+		};
+	}
+	if (ts.isVariableDeclaration(primary)) {
+		return extractVariableSymbol(checker, primary, base, doc);
+	}
+	return base;
+}
+
+/** @param {string} primaryFile @param {string} sourceFilePath @param {string} srcDir @param {boolean} isExternal */
+function resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal) {
+	if (isExternal || primaryFile === toPosix(sourceFilePath)) return null;
+	return `ui5/misc/util/${toPosix(relative(srcDir, primaryFile)).replace(/\.ts$/, "")}`;
+}
+
+/**
+ * Extract a single exported symbol from a module.
+ *
+ * @param {ts.TypeChecker} checker
+ * @param {ts.Program} program
+ * @param {ts.Symbol} rawSym
+ * @param {string} moduleFqn
+ * @param {string} sourceFilePath
+ * @param {string} srcDir
+ * @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets
+ */
+function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcDir, manifestSets) {
+	const sym = rawSym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(rawSym) : rawSym;
+	const authoredDecls = (sym.declarations ?? []).filter(
+		(d) => !d.getSourceFile().fileName.endsWith(".gen.d.ts"),
+	);
+	// Skip `.gen.d.ts`-only symbols ($*Settings, *$*Event, *$*EventParameters):
+	// they are already surfaced through `ui5Metadata` on the control/element.
+	if (authoredDecls.length === 0) return null;
+	const primary = authoredDecls[0];
+
+	const doc = readJSDocInfo(primary);
+	if (doc.internal) return null;
+
+	const primaryFile = toPosix(primary.getSourceFile().fileName);
+	const isExternal = primaryFile.includes("/node_modules/");
+	const reExportedFrom = resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal);
+	const isDefault = rawSym.name === "default";
+	const fallbackName = moduleFqn.split(".").at(-1);
+	const name = isDefault ? (sym.name === "default" ? fallbackName : sym.name) : rawSym.name;
+	const fqn = isDefault ? moduleFqn : `${moduleFqn}.${name}`;
+
+	const base = {
+		name,
+		fqn,
+		isDefault,
+		kind: detectKind(primary),
+		since: isExternal ? null : doc.since,
+		deprecated: doc.deprecated,
+		summary: doc.summary,
+		description: doc.description,
+		see: doc.see,
+		examples: doc.examples,
+		...(reExportedFrom ? { reExportedFrom } : {}),
+		...(isExternal ? { external: true } : {}),
+	};
+
+	if (isExternal || reExportedFrom) return base;
+	return extractDeclarationPayload(
+		checker,
+		program,
+		primary,
+		authoredDecls,
+		base,
+		doc,
+		sourceFilePath,
+		manifestSets,
+	);
+}
+
+/** @param {string} modNoExt */
+function deriveModuleGroup(modNoExt) {
+	const parts = modNoExt.split("/");
+	if (parts.length <= 1) return "library";
+	return parts[0] === "gridvis" && parts.length > 2 ? `gridvis/${parts[1]}` : parts[0];
+}
+
+/**
+ * Extract one public module entry.
+ *
+ * @param {ts.TypeChecker} checker
+ * @param {ts.SourceFile} sf
+ * @param {string} rootDir
+ * @param {string} srcDir
+ * @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets
+ */
+function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
+	const modSym = checker.getSymbolAtLocation(sf);
+	if (!modSym) return null;
+
+	const relFromSrc = toPosix(relative(srcDir, sf.fileName));
+	const modNoExt = relFromSrc.replace(/\.ts$/, "");
+	const moduleFqn = `ui5.misc.util.${modNoExt.replaceAll("/", ".")}`;
+	const symbols = checker
+		.getExportsOfModule(modSym)
+		.map((exp) =>
+			extractSymbol(checker, program, exp, moduleFqn, sf.fileName, srcDir, manifestSets),
+		)
+		.filter(Boolean)
+		.toSorted((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
+
+	if (symbols.length === 0) return null;
+
+	const defaultSince = symbols.find((s) => s.isDefault)?.since ?? null;
+	if (defaultSince) {
+		for (const sym of symbols) {
+			if (!sym.since) sym.since = defaultSince;
+		}
+	}
+
+	return {
+		id: `ui5/misc/util/${modNoExt}`,
+		fqn: moduleFqn,
+		moduleGroup: deriveModuleGroup(modNoExt),
+		sourceFile: toPosix(relative(rootDir, sf.fileName)),
+		symbols,
+	};
+}
+
+/**
+ * Extract the full normalized API model for `packages/lib`.
+ *
+ * @param {{ rootDir?: string }} [options]
+ */
+export function extractApi(options = {}) {
+	const rootDir = resolve(options.rootDir ?? DEFAULT_ROOT);
+	const libDir = resolve(rootDir, "packages/lib");
+	const srcDir = resolve(libDir, "src");
+	const tsconfigPath = resolve(libDir, "tsconfig.json");
+	const libPkg = JSON.parse(readFileSync(resolve(libDir, "package.json"), "utf8"));
+
+	const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+	if (configFile.error) {
+		throw new Error(
+			ts.formatDiagnostic(configFile.error, {
+				getCanonicalFileName: (f) => f,
+				getCurrentDirectory: () => rootDir,
+				getNewLine: () => "\n",
+			}),
+		);
+	}
+	const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, libDir);
+	const program = ts.createProgram(parsed.fileNames, parsed.options);
+	const checker = program.getTypeChecker();
+
+	const librarySf = program.getSourceFile(resolve(srcDir, "library.ts"));
+	const manifest = librarySf
+		? readLibraryManifest(librarySf)
+		: { name: "ui5.misc.util", controls: [], elements: [], types: [] };
+	const manifestSets = {
+		controls: new Set(manifest.controls),
+		elements: new Set(manifest.elements),
+		types: new Set(manifest.types),
+	};
+
+	const publicFiles = parsed.fileNames
+		.filter((f) => {
+			const rel = toPosix(relative(srcDir, f));
+			return (
+				!rel.endsWith(".gen.d.ts") && !rel.endsWith("Renderer.ts") && !INTERNAL_SRC_PATHS.has(rel)
+			);
+		})
+		.toSorted((a, b) => toPosix(relative(srcDir, a)).localeCompare(toPosix(relative(srcDir, b))));
+
+	const modules = publicFiles
+		.map((filePath) => program.getSourceFile(filePath))
+		.filter(Boolean)
+		.map((sf) => extractModule(checker, program, sf, rootDir, srcDir, manifestSets))
+		.filter(Boolean);
+
+	return {
+		schemaVersion: 1,
+		library: manifest.name,
+		version: libPkg.version,
+		manifest,
+		modules,
+	};
+}
+
+function main() {
+	const args = process.argv.slice(2);
+	const checkOnly = args.includes("--check");
+	const outIdx = args.indexOf("--out");
+	const outPath =
+		outIdx !== -1 && args[outIdx + 1]
+			? resolve(DEFAULT_ROOT, args[outIdx + 1])
+			: resolve(DEFAULT_ROOT, "site/.generated/api-model.json");
+
+	const model = extractApi();
+	const symbolCount = model.modules.reduce((sum, m) => sum + m.symbols.length, 0);
+
+	if (checkOnly) {
+		console.log(`extract-api: OK (${model.modules.length} modules, ${symbolCount} symbols)`);
+		return;
+	}
+
+	mkdirSync(dirname(outPath), { recursive: true });
+	writeFileSync(outPath, `${JSON.stringify(model, null, 2)}\n`, "utf8");
+	console.log(
+		`extract-api: wrote ${toPosix(relative(DEFAULT_ROOT, outPath))} (${model.modules.length} modules, ${symbolCount} symbols)`,
+	);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	main();
+}

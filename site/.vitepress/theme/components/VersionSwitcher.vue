@@ -1,0 +1,61 @@
+<script setup lang="ts">
+import { useData } from "vitepress";
+import { onMounted, ref } from "vue";
+
+interface VersionEntry {
+	label: string;
+	path: string;
+	tag: string;
+	prerelease?: boolean;
+}
+
+interface VersionsManifest {
+	latest: string;
+	versions: VersionEntry[];
+}
+
+const { site } = useData();
+const versions = ref<VersionEntry[]>([]);
+const currentPath = ref(site.value.base);
+
+onMounted(async () => {
+	try {
+		const rootBase = site.value.base.replace(/(?:next|latest|v\d+\.\d+\.\d+[^/]*)\/$/, "");
+		const res = await fetch(`${rootBase}versions.json`);
+		if (!res.ok) return;
+		const manifest = (await res.json()) as VersionsManifest;
+		versions.value = manifest.versions ?? [];
+	} catch {
+		// Local dev or pre-deployment without versions.json: stay silent.
+	}
+});
+
+async function onVersionChange(event: Event) {
+	const targetBase = (event.target as HTMLSelectElement).value;
+	if (!targetBase || targetBase === site.value.base) return;
+	const relativeRoute = window.location.pathname.startsWith(site.value.base)
+		? window.location.pathname.slice(site.value.base.length)
+		: "";
+	const candidate = `${targetBase}${relativeRoute}`;
+	try {
+		const probe = await fetch(candidate, { method: "HEAD" });
+		window.location.href = probe.ok ? candidate : targetBase;
+	} catch {
+		window.location.href = targetBase;
+	}
+}
+</script>
+
+<template>
+	<select
+		v-if="versions.length > 0"
+		aria-label="Documentation version"
+		class="sdk-version-select"
+		:value="currentPath"
+		@change="onVersionChange"
+	>
+		<option v-for="v in versions" :key="v.path" :value="v.path">
+			{{ v.label }}
+		</option>
+	</select>
+</template>

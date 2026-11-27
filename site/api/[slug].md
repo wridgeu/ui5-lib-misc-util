@@ -1,0 +1,19 @@
+---
+aside: false
+---
+
+<script setup>
+import { useData } from "vitepress";
+const { params } = useData();
+</script>
+
+<ApiSymbolView
+	:title="params.title"
+	:module-id="params.moduleId"
+	:module-fqn="params.moduleFqn"
+	:source-file="params.sourceFile"
+	:symbols="params.symbols"
+	:demo-route="params.demoRoute"
+	:demo-requires-backend="params.demoRequiresBackend"
+	:recipe-link="params.recipeLink"
+/>

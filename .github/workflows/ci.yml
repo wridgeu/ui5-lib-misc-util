@@ -52,6 +52,8 @@ jobs:
           test -f packages/lib/dist/resources/ui5/misc/util/library.js
           test -f packages/lib/dist/index.d.ts
 
+      - run: npm run build:docs
+
       - run: npm test
 
       - name: Pack check (lib)

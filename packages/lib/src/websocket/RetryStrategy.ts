@@ -1,6 +1,11 @@
 import EventProvider from "sap/ui/base/EventProvider";
 
-/** Configuration for the exponential backoff retry strategy. */
+/**
+ * Configuration for the exponential backoff retry strategy.
+ *
+ * @namespace ui5.misc.util.websocket
+ * @since 0.1.0
+ */
 export interface RetryStrategyOptions {
 	/** Starting delay in ms before the first retry (default: 1000) */
 	initialDelay?: number;

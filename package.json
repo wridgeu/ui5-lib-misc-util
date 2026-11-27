@@ -7,7 +7,8 @@
 		"url": "https://github.com/wridgeu/ui5-lib-misc-util.git"
 	},
 	"workspaces": [
-		"packages/*"
+		"packages/*",
+		"site"
 	],
 	"scripts": {
 		"clean": "npm run clean --workspaces",
@@ -18,7 +19,14 @@
 		"lint:fix": "oxlint packages/ scripts/ --tsconfig tsconfig.base.json --fix",
 		"lint:ui5": "npm run lint:ui5 --workspaces --if-present",
 		"check:links": "node ./scripts/check-md-links.mjs",
-		"check": "npm run fmt:check && npm run lint && npm run lint:generics && npm run lint:ui5 && npm run typecheck && npm run verify:gen-interfaces --workspace=packages/lib && npm run check:links",
+		"check:since": "node ./scripts/docs/check-since.mjs",
+		"check:snippets": "node ./scripts/docs/check-snippets.mjs",
+		"docs:extract": "node ./scripts/docs/extract-api.mjs",
+		"build:demo-pages": "node ./scripts/docs/build-demo-pages.mjs",
+		"dev:docs": "npm run docs:extract && npm run dev --workspace=site",
+		"build:docs": "npm run docs:extract && npm run build:demo-pages && npm run build --workspace=site",
+		"test:docs-scripts": "node --test scripts/docs/*.test.mjs",
+		"check": "npm run fmt:check && npm run lint && npm run lint:generics && npm run lint:ui5 && npm run typecheck && npm run verify:gen-interfaces --workspace=packages/lib && npm run check:links && npm run check:since && npm run check:snippets && npm run test:docs-scripts",
 		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json",
 		"build": "npm run build --workspace=packages/lib",
 		"start": "npm start --workspace=packages/demo-app",

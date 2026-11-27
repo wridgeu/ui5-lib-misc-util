@@ -1,0 +1,305 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { checkSince } from "./check-since.mjs";
+import { checkSnippets, extractRegion } from "./check-snippets.mjs";
+import { extractApi } from "./extract-api.mjs";
+import { parseChangelogText } from "./parse-changelog.mjs";
+import { updatePagesTree } from "./publish-pages.mjs";
+
+describe("extractApi", () => {
+	const model = extractApi();
+
+	it("extracts library manifest with all 5 controls, 4 elements, and 9 registered types", () => {
+		assert.equal(model.schemaVersion, 1);
+		assert.equal(model.library, "ui5.misc.util");
+		assert.equal(model.manifest.controls.length, 5);
+		assert.equal(model.manifest.elements.length, 4);
+		assert.equal(model.manifest.types.length, 9);
+	});
+
+	it("excludes internal helper modules and renderer files", () => {
+		const files = model.modules.map((m) => m.sourceFile);
+		assert.ok(!files.some((f) => f.endsWith("Renderer.ts")), "Renderer files must be excluded");
+		assert.ok(
+			!files.some((f) => f.endsWith("BasicCellGridHelper.ts")),
+			"BasicCellGridHelper.ts must be excluded",
+		);
+		assert.ok(
+			!files.some((f) => f.endsWith("CellGridHelper.ts")),
+			"CellGridHelper.ts must be excluded",
+		);
+		assert.ok(
+			!files.some((f) => f.endsWith("CompartmentGridHelper.ts")),
+			"CompartmentGridHelper.ts must be excluded",
+		);
+		assert.ok(!files.some((f) => f.endsWith("StateText.ts")), "StateText.ts must be excluded");
+		assert.ok(!files.some((f) => f.endsWith("TextAlign.ts")), "TextAlign.ts must be excluded");
+		assert.ok(
+			files.some((f) => f.endsWith("ODataV4ModelHelper.ts")),
+			"Public ODataV4ModelHelper.ts must remain included",
+		);
+	});
+
+	it("extracts UI5 control metadata and separates generated accessors from custom methods", () => {
+		const mod = model.modules.find(
+			(m) => m.id === "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid",
+		);
+		assert.ok(mod, "BasicCellGrid module should be present");
+		const ctrl = mod.symbols.find((s) => s.isDefault);
+		assert.ok(ctrl, "BasicCellGrid default symbol should be present");
+		assert.equal(ctrl.kind, "control");
+		assert.equal(ctrl.since, "0.1.0");
+		assert.ok(ctrl.ui5Metadata, "Control should carry ui5Metadata");
+		assert.equal(ctrl.ui5Metadata.settingsType, "$BasicCellGridSettings");
+		assert.equal(ctrl.ui5Metadata.defaultAggregation, "items");
+		assert.ok(ctrl.ui5Metadata.properties.length >= 15);
+		assert.ok(
+			ctrl.ui5Metadata.events.some((e) => e.name === "dropRequested" && e.allowPreventDefault),
+		);
+		assert.ok(ctrl.ui5Metadata.generatedAccessors.includes("getColumns"));
+		assert.ok(
+			!ctrl.members.methods.some((m) => m.name === "getColumns"),
+			"Generated accessors must not pollute custom methods",
+		);
+		assert.ok(
+			!ctrl.members.methods.some((m) => m.name === "getDropAreaRect"),
+			"`@internal` methods must be excluded",
+		);
+
+		const cgMod = model.modules.find((m) => m.id === "ui5/misc/util/gridvis/cellgrid/CellGrid");
+		const cg = cgMod?.symbols.find((s) => s.isDefault);
+		assert.ok(
+			cg?.members.methods.some((m) => m.name === "checkPlacement"),
+			"Public custom methods on controls must be preserved",
+		);
+		assert.ok(
+			!cg?.members.methods.some((m) => m.name === "ontap" || m.name === "onBeforeRendering"),
+			"UI5 lifecycle/delegate hooks must be omitted from control methods",
+		);
+		assert.ok(
+			!cgMod?.symbols.some((s) => s.name.startsWith("$") || s.name.includes("$")),
+			"`.gen.d.ts`-only generated types must not pollute module symbols",
+		);
+	});
+
+	it("marks internal and external re-exports cleanly", () => {
+		const dm = model.modules.find((m) => m.id === "ui5/misc/util/dialog/DialogManager");
+		const reExport = dm?.symbols.find((s) => s.name === "IDialogProvider");
+		assert.equal(reExport?.reExportedFrom, "ui5/misc/util/dialog/DialogProvider");
+
+		const mh = model.modules.find((m) => m.id === "ui5/misc/util/messaging/MessageHandler");
+		const msgType = mh?.symbols.find((s) => s.name === "MessageType");
+		assert.equal(msgType?.external, true);
+		assert.equal(msgType?.kind, "enum");
+	});
+
+	it("extracts string-literal UI5 enums and numeric Rotation enum", () => {
+		const accentMod = model.modules.find((m) => m.id === "ui5/misc/util/gridvis/Accent");
+		assert.ok(accentMod);
+		const accent = accentMod.symbols.find((s) => s.isDefault);
+		assert.equal(accent?.kind, "enum");
+		assert.equal(accent?.isUi5Type, true);
+		assert.deepEqual(
+			accent?.values?.map((v) => v.name),
+			["Grey", "Blue", "Red", "White", "None"],
+		);
+
+		const rotMod = model.modules.find((m) => m.id === "ui5/misc/util/gridvis/cellgrid/Rotation");
+		assert.ok(rotMod);
+		const rot = rotMod.symbols.find((s) => s.isDefault);
+		assert.equal(rot?.kind, "enum");
+		assert.equal(rot?.isUi5Type, true);
+		assert.equal(rot?.values?.length, 4);
+	});
+
+	it("is deterministic across repeated runs", () => {
+		const second = extractApi();
+		assert.equal(JSON.stringify(model), JSON.stringify(second));
+	});
+});
+
+describe("checkSince", () => {
+	it("passes on the real library API model", () => {
+		const res = checkSince(extractApi());
+		assert.equal(res.ok, true, res.errors.join("\n"));
+		assert.ok(res.checkedCount > 30);
+	});
+
+	it("flags missing and invalid semver `@since` tags", () => {
+		const fake = {
+			modules: [
+				{
+					sourceFile: "packages/lib/src/example/Foo.ts",
+					symbols: [
+						{ fqn: "ui5.misc.util.example.Foo", since: null },
+						{ fqn: "ui5.misc.util.example.Bar", since: "v1.0" },
+					],
+				},
+			],
+		};
+		const res = checkSince(fake);
+		assert.equal(res.ok, false);
+		assert.equal(res.errors.length, 2);
+		assert.ok(res.errors[0].includes("`@since`"));
+	});
+});
+
+describe("checkSnippets & extractRegion", () => {
+	it("extracts TS and XML regions accurately", () => {
+		const tsSrc = [
+			"const a = 1;",
+			"// #region doc:demo",
+			"const b = 2;",
+			"// #endregion doc:demo",
+		].join("\n");
+		assert.deepEqual(extractRegion(tsSrc, "doc:demo"), {
+			found: true,
+			closed: true,
+			content: "const b = 2;",
+		});
+
+		const xmlSrc = [
+			"<View>",
+			"  <!-- #region doc:xml -->",
+			"  <Text />",
+			"  <!-- #endregion doc:xml -->",
+			"</View>",
+		].join("\n");
+		assert.deepEqual(extractRegion(xmlSrc, "doc:xml"), {
+			found: true,
+			closed: true,
+			content: "  <Text />",
+		});
+	});
+
+	it("validates valid includes and reports missing files, regions, unclosed, and empty regions", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "snippets-test-"));
+		try {
+			mkdirSync(join(tmp, "docs/recipes"), { recursive: true });
+			mkdirSync(join(tmp, "src"), { recursive: true });
+			writeFileSync(
+				join(tmp, "src/sample.ts"),
+				[
+					"// #region doc:ok",
+					"export const x = 1;",
+					"// #endregion doc:ok",
+					"// #region doc:empty",
+					"// #endregion doc:empty",
+					"// #region doc:unclosed",
+					"export const y = 2;",
+				].join("\n"),
+			);
+			writeFileSync(join(tmp, "docs/recipes/good.md"), "<<< ../../src/sample.ts#doc:ok\n");
+			const okRes = checkSnippets({ rootDir: tmp, docsDir: join(tmp, "docs") });
+			assert.equal(okRes.ok, true);
+			assert.equal(okRes.checkedCount, 1);
+
+			writeFileSync(
+				join(tmp, "docs/recipes/bad.md"),
+				[
+					"<<< ../../src/missing.ts#doc:x",
+					"<<< ../../src/sample.ts#doc:nope",
+					"<<< ../../src/sample.ts#doc:empty",
+					"<<< ../../src/sample.ts#doc:unclosed",
+				].join("\n"),
+			);
+			const badRes = checkSnippets({ rootDir: tmp, docsDir: join(tmp, "docs") });
+			assert.equal(badRes.ok, false);
+			assert.equal(badRes.errors.length, 4);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("parseChangelogText", () => {
+	it("extracts versions and breaking-change blocks cleanly", () => {
+		const sample = [
+			"# Changelog",
+			"",
+			"## [0.2.0](https://example.com) (2026-12-01)",
+			"",
+			"### ⚠ BREAKING CHANGES",
+			"",
+			"* Renamed `DialogOptions` to `DialogManagerOptions`.",
+			"",
+			"### Features",
+			"",
+			"* Added something.",
+			"",
+			"## [0.1.0](https://example.com) (2026-11-27)",
+			"",
+			"### Features",
+			"",
+			"* Initial release.",
+		].join("\n");
+
+		const releases = parseChangelogText(sample);
+		assert.equal(releases.length, 2);
+		assert.equal(releases[0].version, "0.2.0");
+		assert.equal(releases[0].date, "2026-12-01");
+		assert.equal(releases[0].hasBreakingChanges, true);
+		assert.ok(releases[0].breakingChanges.includes("DialogManagerOptions"));
+		assert.equal(releases[1].version, "0.1.0");
+		assert.equal(releases[1].hasBreakingChanges, false);
+	});
+});
+
+describe("updatePagesTree", () => {
+	it("manages multi-version snapshots, versions.json, and latest redirects cleanly", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "pages-test-"));
+		try {
+			const pagesDir = join(tmp, "gh-pages");
+			const distDir = join(tmp, "dist");
+			mkdirSync(distDir, { recursive: true });
+			writeFileSync(join(distDir, "index.html"), "<h1>docs</h1>");
+
+			// 1. Pre-release `next` build
+			const m1 = updatePagesTree({ pagesDir, distDir, version: "next" });
+			assert.equal(m1.latest, null);
+			assert.equal(m1.versions.length, 1);
+			assert.ok(
+				readFileSync(join(pagesDir, "index.html"), "utf8").includes("/ui5-lib-misc-util/next/"),
+			);
+
+			// 2. First stable release v0.1.0
+			const m2 = updatePagesTree({ pagesDir, distDir, version: "v0.1.0" });
+			assert.equal(m2.latest, "v0.1.0");
+			assert.deepEqual(
+				m2.versions.map((v) => v.tag),
+				["v0.1.0", "main"],
+			);
+			assert.ok(
+				readFileSync(join(pagesDir, "latest/index.html"), "utf8").includes(
+					"/ui5-lib-misc-util/v0.1.0/",
+				),
+			);
+
+			// 3. Subsequent `next` push preserves v0.1.0 as latest
+			const m3 = updatePagesTree({ pagesDir, distDir, version: "next" });
+			assert.equal(m3.latest, "v0.1.0");
+
+			// 4. Second release v0.2.0 becomes latest while keeping v0.1.0
+			const m4 = updatePagesTree({ pagesDir, distDir, version: "v0.2.0" });
+			assert.equal(m4.latest, "v0.2.0");
+			assert.deepEqual(
+				m4.versions.map((v) => v.tag),
+				["v0.2.0", "v0.1.0", "main"],
+			);
+			assert.equal(m4.versions[0].label, "v0.2.0 (latest)");
+			assert.equal(m4.versions[1].label, "v0.1.0");
+
+			// 5. Rejects malformed / path-traversal version names
+			assert.throws(
+				() => updatePagesTree({ pagesDir, distDir, version: "../escape" }),
+				/Invalid version/,
+			);
+			assert.throws(() => updatePagesTree({ pagesDir, distDir, version: "." }), /Invalid version/);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+});

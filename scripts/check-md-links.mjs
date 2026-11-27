@@ -188,8 +188,18 @@ function checkMarkdownLink(file, target, selfHeadings) {
 	validateFileTarget(file, target, dirname(file), target);
 }
 
+const SITE_DIR = `${resolve(ROOT, "site")}`;
+
 const files =
-	argv.length > 0 ? argv.map((p) => resolve(p)) : [...gitLsFiles(["*.md"]), ...listDemoLinkFiles()];
+	argv.length > 0
+		? argv.map((p) => resolve(p))
+		: [
+				// VitePress validates its own route links under `site/` during `npm run build:docs`.
+				...gitLsFiles(["*.md"]).filter(
+					(p) => !p.startsWith(`${SITE_DIR}/`) && !p.startsWith(`${SITE_DIR}\\`),
+				),
+				...listDemoLinkFiles(),
+			];
 for (const file of files) {
 	if (!existsSync(file)) {
 		console.error(`SKIP ${file}: does not exist`);

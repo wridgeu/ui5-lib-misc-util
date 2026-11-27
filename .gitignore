@@ -16,3 +16,9 @@ docs/superpowers/
 # Stryker mutation testing (packages/lib: npm run test:mutation)
 .stryker-tmp/
 packages/lib/reports/
+
+# VitePress documentation site generated/build output
+site/.generated/
+site/.vitepress/cache/
+site/.vitepress/dist/
+site/public/demo/

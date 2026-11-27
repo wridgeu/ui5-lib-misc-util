@@ -110,6 +110,12 @@ export interface LibraryNamespace {
 	DropAction: typeof DropAction;
 }
 
+/**
+ * Initialized `ui5.misc.util` library namespace returned by `Lib.init`.
+ *
+ * @namespace ui5.misc.util
+ * @since 0.1.0
+ */
 const thisLib = Lib.init({
 	apiVersion: 2,
 	name: "ui5.misc.util",

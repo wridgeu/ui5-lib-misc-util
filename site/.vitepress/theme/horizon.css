@@ -1,0 +1,194 @@
+/* SAP Horizon (sap_horizon / sap_horizon_dark) visual tokens for VitePress */
+:root {
+	--vp-c-brand-1: #0070f2;
+	--vp-c-brand-2: #0064d9;
+	--vp-c-brand-3: #0057d2;
+	--vp-c-brand-soft: rgba(0, 112, 242, 0.12);
+	--vp-c-bg: #ffffff;
+	--vp-c-bg-soft: #f5f6f7;
+	--vp-c-bg-mute: #eaecee;
+	--vp-c-border: #d9e0e6;
+	--vp-c-text-1: #1d2d3e;
+	--vp-c-text-2: #556b82;
+	--ui5-badge-control: #0070f2;
+	--ui5-badge-element: #0a6ed1;
+	--ui5-badge-enum: #7858ff;
+	--ui5-badge-since: #256f3a;
+	--ui5-badge-deprecated: #aa0808;
+}
+
+.dark {
+	--vp-c-brand-1: #4db1ff;
+	--vp-c-brand-2: #72c2ff;
+	--vp-c-brand-3: #1b90ff;
+	--vp-c-brand-soft: rgba(77, 177, 255, 0.16);
+	--vp-c-bg: #12171c;
+	--vp-c-bg-soft: #1d232a;
+	--vp-c-bg-mute: #242c35;
+	--vp-c-border: #35414d;
+	--vp-c-text-1: #eaecee;
+	--vp-c-text-2: #a9b4be;
+	--ui5-badge-control: #4db1ff;
+	--ui5-badge-element: #72c2ff;
+	--ui5-badge-enum: #b89cff;
+	--ui5-badge-since: #5dc122;
+	--ui5-badge-deprecated: #ff8cb2;
+}
+
+.sdk-header {
+	margin-bottom: 1.5rem;
+	padding-bottom: 1rem;
+	border-bottom: 1px solid var(--vp-c-border);
+}
+
+.sdk-fqn {
+	font-family: var(--vp-font-family-mono);
+	font-size: 0.85rem;
+	color: var(--vp-c-text-2);
+	margin-bottom: 0.25rem;
+}
+
+.sdk-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+
+.sdk-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.15rem 0.55rem;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	border: 1px solid var(--vp-c-border);
+	background: var(--vp-c-bg-soft);
+}
+
+.sdk-badge--kind {
+	color: var(--ui5-badge-control);
+	border-color: var(--ui5-badge-control);
+}
+
+.sdk-badge--since {
+	color: var(--ui5-badge-since);
+	border-color: var(--ui5-badge-since);
+}
+
+.sdk-badge--deprecated {
+	color: var(--ui5-badge-deprecated);
+	border-color: var(--ui5-badge-deprecated);
+}
+
+.sdk-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	border-bottom: 2px solid var(--vp-c-border);
+	margin-bottom: 1.25rem;
+}
+
+.sdk-tab {
+	padding: 0.55rem 0.9rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--vp-c-text-2);
+	background: transparent;
+	border: none;
+	border-bottom: 2px solid transparent;
+	margin-bottom: -2px;
+	cursor: pointer;
+}
+
+.sdk-tab:hover {
+	color: var(--vp-c-text-1);
+}
+
+.sdk-tab--active {
+	color: var(--vp-c-brand-1);
+	border-bottom-color: var(--vp-c-brand-1);
+}
+
+.sdk-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.875rem;
+	margin: 0.75rem 0 1.25rem;
+}
+
+.sdk-table th,
+.sdk-table td {
+	padding: 0.6rem 0.75rem;
+	border-bottom: 1px solid var(--vp-c-border);
+	text-align: left;
+	vertical-align: top;
+}
+
+.sdk-table th {
+	background: var(--vp-c-bg-soft);
+	font-weight: 600;
+}
+
+.sdk-code {
+	font-family: var(--vp-font-family-mono);
+	font-size: 0.82rem;
+	background: var(--vp-c-bg-soft);
+	padding: 0.1rem 0.35rem;
+	border-radius: 4px;
+}
+
+.sdk-member-card {
+	border: 1px solid var(--vp-c-border);
+	border-radius: 8px;
+	padding: 0.85rem 1rem;
+	margin-bottom: 0.85rem;
+	background: var(--vp-c-bg-soft);
+}
+
+.sdk-sample-frame {
+	width: 100%;
+	height: 540px;
+	border: 1px solid var(--vp-c-border);
+	border-radius: 8px;
+	background: var(--vp-c-bg);
+}
+
+.sdk-version-select {
+	margin-left: 0.75rem;
+	padding: 0.25rem 0.5rem;
+	border-radius: 6px;
+	border: 1px solid var(--vp-c-border);
+	background: var(--vp-c-bg-soft);
+	color: var(--vp-c-text-1);
+	font-size: 0.8rem;
+}
+
+.sdk-prose {
+	white-space: pre-line;
+}
+
+.sdk-clickable {
+	cursor: pointer;
+}
+
+.sdk-ml-sm {
+	margin-left: 0.5rem;
+}
+
+.sdk-mr-xs {
+	margin-right: 0.35rem;
+}
+
+.sdk-mt-sm {
+	margin-top: 0.4rem;
+}
+
+.sdk-mt-md {
+	margin-top: 1rem;
+}
+
+.sdk-accessor-list {
+	margin-top: 0.75rem;
+	line-height: 1.8;
+}
