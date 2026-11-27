@@ -1,52 +1,161 @@
 import { enableZoom, type Zoom } from "pele/core";
-import { inBrowser, type Theme } from "vitepress";
+import { inBrowser, useRoute, type Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";
-import { h, nextTick } from "vue";
+import { defineComponent, h, nextTick, onMounted, onUnmounted, ref, Teleport, watch } from "vue";
 import ApiSymbolView from "./components/ApiSymbolView.vue";
 import MigrationView from "./components/MigrationView.vue";
 import SampleEmbed from "./components/SampleEmbed.vue";
 import VersionSwitcher from "./components/VersionSwitcher.vue";
 import "./horizon.css";
 
-let activeZooms: Zoom[] = [];
+const EXPAND_ICON =
+	'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
 
-function attachMermaidZoom(): void {
-	for (const zoom of activeZooms) {
-		zoom.destroy();
-	}
-	activeZooms = [];
-	for (const el of document.querySelectorAll<HTMLElement>(".sdk-mermaid.pele")) {
-		activeZooms.push(enableZoom(el, { always: true, maxScale: 4 }));
-	}
-}
+const SdkLayout = defineComponent({
+	name: "SdkLayout",
+	setup() {
+		const route = useRoute();
+		const fullscreenSvg = ref<string | null>(null);
+		const modalCanvasRef = ref<HTMLElement | null>(null);
+		let activeZooms: Zoom[] = [];
+		let modalZoom: Zoom | null = null;
+
+		const destroyModalZoom = (): void => {
+			modalZoom?.destroy();
+			modalZoom = null;
+		};
+
+		const closeFullscreen = (): void => {
+			destroyModalZoom();
+			fullscreenSvg.value = null;
+		};
+
+		const openFullscreen = (svgEl: SVGSVGElement): void => {
+			const clone = svgEl.cloneNode(true) as SVGSVGElement;
+			const w = clone.getAttribute("width");
+			const hAttr = clone.getAttribute("height");
+			if (w && hAttr) {
+				clone.setAttribute("viewBox", `0 0 ${w} ${hAttr}`);
+			}
+			clone.removeAttribute("style");
+			fullscreenSvg.value = clone.outerHTML;
+		};
+
+		const onKeyDown = (e: KeyboardEvent): void => {
+			if (e.key === "Escape" && fullscreenSvg.value) {
+				closeFullscreen();
+			}
+		};
+
+		const destroyZooms = (): void => {
+			for (const zoom of activeZooms) {
+				zoom.destroy();
+			}
+			activeZooms = [];
+		};
+
+		const attachMermaidZoom = (): void => {
+			if (!inBrowser) return;
+			destroyZooms();
+			for (const el of document.querySelectorAll<HTMLElement>(".sdk-mermaid.pele")) {
+				activeZooms.push(enableZoom(el, { always: true, maxScale: 4 }));
+				const toolbar = el.querySelector<HTMLElement>(".pele-zoom");
+				const svgEl = el.querySelector<SVGSVGElement>("svg");
+				if (toolbar && svgEl && !toolbar.querySelector(".pele-zoom-fullscreen")) {
+					const btn = document.createElement("button");
+					btn.type = "button";
+					btn.className = "pele-zoom-fullscreen";
+					btn.setAttribute("aria-label", "Open fullscreen");
+					btn.title = "Open fullscreen";
+					btn.innerHTML = EXPAND_ICON;
+					btn.addEventListener("click", () => openFullscreen(svgEl));
+					toolbar.append(btn);
+				}
+			}
+		};
+
+		watch(fullscreenSvg, (val) => {
+			destroyModalZoom();
+			if (!val) return;
+			void nextTick(() => {
+				if (modalCanvasRef.value) {
+					modalZoom = enableZoom(modalCanvasRef.value, { always: true, maxScale: 6 });
+				}
+			});
+		});
+
+		onMounted(() => {
+			window.addEventListener("keydown", onKeyDown);
+			void nextTick(attachMermaidZoom);
+		});
+
+		watch(
+			() => route.path,
+			() => {
+				closeFullscreen();
+				void nextTick(attachMermaidZoom);
+			},
+		);
+
+		onUnmounted(() => {
+			window.removeEventListener("keydown", onKeyDown);
+			destroyModalZoom();
+			destroyZooms();
+		});
+
+		return () => [
+			h(DefaultTheme.Layout, null, {
+				"nav-bar-content-after": () => h(VersionSwitcher),
+			}),
+			inBrowser && fullscreenSvg.value
+				? h(
+						Teleport,
+						{ to: "body" },
+						h(
+							"div",
+							{
+								class: "sdk-mermaid-modal",
+								role: "dialog",
+								"aria-modal": "true",
+								"aria-label": "Diagram fullscreen viewer",
+								onClick: (e: MouseEvent) => {
+									if (e.target === e.currentTarget) closeFullscreen();
+								},
+							},
+							[
+								h("div", { class: "sdk-mermaid-modal-card" }, [
+									h(
+										"button",
+										{
+											type: "button",
+											class: "sdk-mermaid-modal-close",
+											"aria-label": "Close fullscreen",
+											title: "Close (Esc)",
+											onClick: closeFullscreen,
+										},
+										"✕",
+									),
+									h("div", {
+										ref: modalCanvasRef,
+										class: "sdk-mermaid-modal-canvas pele",
+										innerHTML: fullscreenSvg.value,
+									}),
+								]),
+							],
+						),
+					)
+				: null,
+		];
+	},
+});
 
 const theme: Theme = {
 	extends: DefaultTheme,
-	Layout() {
-		return h(DefaultTheme.Layout, null, {
-			"nav-bar-content-after": () => h(VersionSwitcher),
-		});
-	},
-	enhanceApp({ app, router }) {
+	Layout: SdkLayout,
+	enhanceApp({ app }) {
 		app.component("ApiSymbolView", ApiSymbolView);
 		app.component("SampleEmbed", SampleEmbed);
 		app.component("MigrationView", MigrationView);
-
-		if (inBrowser) {
-			const scheduleAttach = () => {
-				void nextTick(() => attachMermaidZoom());
-			};
-			const prev = router.onAfterRouteChange;
-			router.onAfterRouteChange = (to: string) => {
-				prev?.(to);
-				scheduleAttach();
-			};
-			if (document.readyState === "loading") {
-				document.addEventListener("DOMContentLoaded", scheduleAttach, { once: true });
-			} else {
-				scheduleAttach();
-			}
-		}
 	},
 };
 
