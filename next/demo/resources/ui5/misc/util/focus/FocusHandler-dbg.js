@@ -39,13 +39,14 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
    * (either a `sap/ui/core/Element` instance or an ID resolvable via
    * `view.byId` or `Element.getElementById`). Raw `HTMLElement`s are not
    * supported; if you need to focus a plain DOM node, call
-   * `domNode.focus()` directly. `clear()` is deliberately broader: it
-   * blurs whatever currently holds focus (UI5 control, raw input, iframe,
-   * etc.) via the DOM API, since the consumer does not own or know the
-   * currently-focused element at call time. In a Fiori launchpad, prefer
-   * view-local IDs or `Element` references: the string-id fallback uses the
-   * page-global `Element.getElementById` registry, and a raw ID not
-   * component-prefixed can resolve to a sibling app's control.
+   * `domNode.focus()` directly. `clear()` blurs the currently focused DOM
+   * element only when it lives inside this handler's view
+   * (`view.getDomRef()?.contains(activeElement)`), so calling `clear()` on
+   * navigation away cannot steal focus from the FLP shell bar or a newly
+   * navigated target view. In a Fiori launchpad, prefer view-local IDs or
+   * `Element` references: the string-id fallback uses the page-global
+   * `Element.getElementById` registry, and a raw ID not component-prefixed
+   * can resolve to a sibling app's control.
    *
    * @namespace ui5.misc.util.focus
    * @since 0.1.0
@@ -159,9 +160,11 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
       this._applyFocus(control);
     },
     /**
-     * Blurs the currently focused element AND cancels any pending `set()`
-     * flush or render-deferred focus. Use this to dismiss in-flight focus
-     * intent (e.g. on navigation away from the view).
+     * Blurs the currently focused element if it is contained within this
+     * handler's view (`view.getDomRef()?.contains(activeElement)`) AND cancels
+     * any pending `set()` flush or render-deferred focus. Focus held outside
+     * the view (e.g. the FLP shell bar or a newly navigated target view) is
+     * left untouched.
      */
     clear: function _clear() {
       if (this._destroyed) return;
@@ -172,7 +175,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
       this._cancelPendingRender();
       this._stack = [];
       const activeElement = document.activeElement;
-      if (activeElement) {
+      const viewDom = this._view.getDomRef?.();
+      if (activeElement && viewDom?.contains(activeElement)) {
         activeElement.blur();
       }
     },

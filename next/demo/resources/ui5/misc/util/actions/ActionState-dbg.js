@@ -111,6 +111,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
       /** The message is a disabled reason from `execute`, which goes stale once the state moves. */
       this._messageIsReason = false;
       this._queue = Promise.resolve();
+      this._pendingCount = 0;
+      this._errorEpoch = 0;
+      this._bundle = null;
       this._destroyed = false;
       for (const reserved of ["busy", "running", "message", "messageType"]) {
         if (reserved in settings.rules) throw new Error(`ActionState: "${reserved}" is reserved, rename the action`);
@@ -124,6 +127,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
         ...settings.state
       };
       this._model.setDefaultBindingMode(BindingMode.OneWay);
+      this._initI18n(settings.i18n);
       this._update();
     },
     /** The read-only view model (OneWay by default); set it on the view as the `actions` model. */getModel: function _getModel() {
@@ -163,9 +167,16 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
     execute: function _execute(id, arg) {
       // Not behind the queue: a handler that never settled must not hang calls after destroy.
       if (this._destroyed) return Promise.resolve("blocked");
-      const result = this._queue.then(() => this._run(id, arg)).catch(error => {
+      if (this._settings.dropWhileBusy && this._pendingCount > 0) {
+        return Promise.resolve("blocked");
+      }
+      this._pendingCount += 1;
+      const queuedEpoch = this._errorEpoch;
+      const result = this._queue.then(() => this._run(id, arg, queuedEpoch)).catch(error => {
         this._fail(error);
         return "failed";
+      }).finally(() => {
+        this._pendingCount -= 1;
       });
       this._queue = result;
       return result;
@@ -191,11 +202,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
     },
     destroy: function _destroy() {
       this._destroyed = true;
+      this._bundle = null;
       this._model.destroy();
       BaseObject.prototype.destroy.call(this);
     },
-    _run: async function _run(id, arg) {
+    _run: async function _run(id, arg, queuedEpoch) {
       if (this._destroyed) return "blocked";
+      if (this._settings.clearQueueOnError && queuedEpoch !== this._errorEpoch) {
+        return "blocked";
+      }
       const availability = this.getAvailability(id);
       if (availability !== "enabled") {
         this._setMessage(this._blockedText(availability), "Warning", true);
@@ -209,6 +224,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
         await this._settings.handlers[id](arg);
         return "executed";
       } catch (error) {
+        if (this._settings.clearQueueOnError) {
+          this._errorEpoch += 1;
+        }
         logger.warning(`Action "${id}" failed`, error instanceof Error ? error : messageOf(error));
         this._setMessage(this._mappedErrorText(error, id) ?? errorText(error), "Error");
         return "failed";
@@ -218,6 +236,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
       }
     },
     /** Last line of defense for errors outside the handler, so one bad call cannot stop the queue. */_fail: function _fail(error) {
+      if (this._settings.clearQueueOnError) {
+        this._errorEpoch += 1;
+      }
       logError("Action failed outside its handler", error);
       if (this._destroyed) return;
       this._setMessage(errorText(error), "Error");
@@ -243,14 +264,39 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
       this._messageType = text ? type : "Information";
       this._messageIsReason = isReason;
     },
-    /** Falls back to the key when the lookup throws, so i18n cannot change what `execute` reports. */_text: function _text(key) {
-      if (!this._settings.getText) return key;
-      try {
-        return this._settings.getText(key);
-      } catch (error) {
-        logError(`getText("${key}") failed`, error);
-        return key;
+    _initI18n: function _initI18n(source) {
+      if (!source || this._settings.getText) return;
+      const candidate = typeof source.getResourceBundle === "function" ? source.getResourceBundle() : source;
+      if (typeof candidate?.then === "function") {
+        void candidate.then(bundle => {
+          if (this._destroyed) return;
+          this._bundle = bundle;
+          this._update();
+        }, error => {
+          logError("Loading i18n resource bundle failed", error);
+        });
+        return;
       }
+      this._bundle = candidate;
+    },
+    /** Falls back to the key when the lookup throws, so i18n cannot change what `execute` reports. */_text: function _text(key) {
+      if (this._settings.getText) {
+        try {
+          return this._settings.getText(key);
+        } catch (error) {
+          logError(`getText("${key}") failed`, error);
+          return key;
+        }
+      }
+      if (this._bundle) {
+        try {
+          return this._bundle.getText(key) ?? key;
+        } catch (error) {
+          logError(`i18n.getText("${key}") failed`, error);
+          return key;
+        }
+      }
+      return key;
     },
     _update: function _update() {
       if (this._destroyed) return;

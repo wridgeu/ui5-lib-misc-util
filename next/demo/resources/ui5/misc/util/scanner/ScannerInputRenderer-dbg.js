@@ -26,6 +26,11 @@ sap.ui.define(["sap/m/InputBaseRenderer", "sap/m/library", "sap/ui/core/Renderer
       if (!control.getEnableBrowserAutoComplete()) {
         rm.attr("autocomplete", "off");
       }
+      rm.attr("spellcheck", "false");
+      const inputMode = control.getInputMode();
+      if (inputMode) {
+        rm.attr("inputmode", inputMode);
+      }
     }
   });
   return ScannerInputRenderer;

@@ -34,6 +34,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
     MessageDisplayMode["TOAST"] = "TOAST";
     return MessageDisplayMode;
   }(MessageDisplayMode || {});
+  /** Close callback for {@link ShowOptions.onClose}. */
   /** Options for the unified MessageHandler.show() method. */
   /** Options for the convenience show* methods (showError, showWarning, etc.). */
   /** Options for `showError`, adding an optional error object for logging. */
@@ -147,6 +148,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       this._openConfirms = new Set();
       // Ids of the MessageBoxes on screen, so destroy() can close them (MessageBox accepts a caller-chosen id).
       this._openBoxIds = new Set();
+      // Optional onClose callbacks for open BOX-mode show() dialogs, settled with `null` on destroy().
+      this._openBoxOnClose = new Map();
       Messaging.registerMessageProcessor(this);
       this._categorize = options?.categorize ?? defaultCategorize;
     },
@@ -213,6 +216,11 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
         resolve(index);
       }
       this._openConfirms.clear();
+      const openBoxOnClose = [...this._openBoxOnClose.values()];
+      this._openBoxOnClose.clear();
+      for (const onClose of openBoxOnClose) {
+        this._settle("Show onClose", () => onClose(null));
+      }
       for (const id of this._openBoxIds) {
         Element.getElementById(id)?.close();
       }
@@ -279,6 +287,9 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       switch (displayMode) {
         case MessageDisplayMode.TOAST:
           MessageToast.show(options.text);
+          if (options.onClose) {
+            this._settle("Show onClose", () => options.onClose?.(null));
+          }
           break;
         case MessageDisplayMode.POPOVER:
           if (!options.persist) {
@@ -288,19 +299,32 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
               description: options.description
             });
           }
+          if (options.onClose) {
+            this._settle("Show onClose", () => options.onClose?.(null));
+          }
           break;
         case MessageDisplayMode.BOX:
         default:
-          this._showMessageBox(options.type, options.text, options.title);
+          this._showMessageBox(options.type, options.text, options.title, options.onClose);
           break;
       }
     },
-    _showMessageBox: function _showMessageBox(type, message, title) {
+    _showMessageBox: function _showMessageBox(type, message, title, onClose) {
       const id = this._trackBox();
+      if (onClose) {
+        this._openBoxOnClose.set(id, onClose);
+      }
       const options = {
         id,
         title,
-        onClose: () => this._openBoxIds.delete(id)
+        onClose: action => {
+          this._openBoxIds.delete(id);
+          const pendingOnClose = this._openBoxOnClose.get(id);
+          this._openBoxOnClose.delete(id);
+          if (!this._destroyed && pendingOnClose) {
+            this._settle("Show onClose", () => pendingOnClose(action));
+          }
+        }
       };
       switch (type) {
         case MessageType.Error:
@@ -487,6 +511,35 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       }
     },
     /**
+     * Removes messages owned by the given `MessageProcessor` (typically an OData
+     * V2/V4 model) from the global UI5 `MessageModel` and resets dedupe tracking
+     * for that processor so an identical follow-up message displays again
+     * immediately (e.g. rescanning the same blocked HU in an EWM scan loop).
+     *
+     * When `model` is omitted, clears messages and dedupe state for every
+     * processor currently attached via {@link attachToModel}.
+     *
+     * Messages owned by this `MessageHandler` itself or by other processors are
+     * left untouched.
+     *
+     * @param model - Optional specific `MessageProcessor` to clear; defaults to all attached models
+     */
+    clearModelMessages: function _clearModelMessages(model) {
+      const targets = model ? [model] : [...this._modelSubscriptions.keys()];
+      if (targets.length === 0) return;
+      const targetSet = new Set(targets);
+      const toRemove = this._liveMessages().filter(m => targetSet.has(m.getMessageProcessor()));
+      for (const target of targets) {
+        this._modelSubscriptions.get(target)?.keyByOriginal.clear();
+      }
+      for (const msg of toRemove) {
+        this._recentlyLive.delete(msg);
+      }
+      if (toRemove.length > 0) {
+        Messaging.removeMessages(toRemove);
+      }
+    },
+    /**
      * Returns the global MessageModel from the Messaging service.
      *
      * @returns The global message model
@@ -548,7 +601,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
         displayMode: options?.displayMode ?? result.displayMode ?? MessageDisplayMode.BOX,
         title: options?.title ?? result.displayTitle,
         persist: options?.persist,
-        description: options?.description
+        description: options?.description,
+        onClose: options?.onClose
       };
     },
     /**

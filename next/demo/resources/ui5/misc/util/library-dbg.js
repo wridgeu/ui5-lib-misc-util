@@ -93,6 +93,17 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
   };
 
   /**
+   * Runtime enum values for `ui5.misc.util.scanner.DebounceMode`.
+   *
+   * @since 0.1.0
+   */
+  const DebounceMode = {
+    Trailing: "Trailing",
+    Leading: "Leading",
+    Dedupe: "Dedupe"
+  };
+
+  /**
    * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
    *
    * @namespace ui5.misc.util
@@ -110,7 +121,7 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
     name: "ui5.misc.util",
     version: "0.1.0",
     dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
-    types: ["ui5.misc.util.gridvis.cellgrid.Rotation", "ui5.misc.util.gridvis.cellgrid.PlacementMode", "ui5.misc.util.gridvis.cellgrid.SwapMode", "ui5.misc.util.gridvis.dynamicgrid.FillDirection", "ui5.misc.util.gridvis.dynamicgrid.FillScope", "ui5.misc.util.gridvis.compartmentgrid.StartCorner", "ui5.misc.util.gridvis.Accent", "ui5.misc.util.gridvis.CornerShape", "ui5.misc.util.gridvis.DropAction"],
+    types: ["ui5.misc.util.gridvis.cellgrid.Rotation", "ui5.misc.util.gridvis.cellgrid.PlacementMode", "ui5.misc.util.gridvis.cellgrid.SwapMode", "ui5.misc.util.gridvis.dynamicgrid.FillDirection", "ui5.misc.util.gridvis.dynamicgrid.FillScope", "ui5.misc.util.gridvis.compartmentgrid.StartCorner", "ui5.misc.util.gridvis.Accent", "ui5.misc.util.gridvis.CornerShape", "ui5.misc.util.gridvis.DropAction", "ui5.misc.util.scanner.DebounceMode"],
     interfaces: [],
     controls: ["ui5.misc.util.gridvis.cellgrid.CellGrid", "ui5.misc.util.gridvis.dynamicgrid.DynamicGrid", "ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid", "ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid", "ui5.misc.util.scanner.ScannerInput"],
     elements: ["ui5.misc.util.gridvis.cellgrid.CellGridItem", "ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem", "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem", "ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem"],
@@ -137,6 +148,8 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
   DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
   thisLib.DropAction = DropAction;
   DataType.registerEnum("ui5.misc.util.gridvis.DropAction", DropAction);
+  thisLib.DebounceMode = DebounceMode;
+  DataType.registerEnum("ui5.misc.util.scanner.DebounceMode", DebounceMode);
   return thisLib;
 });
 //# sourceMappingURL=library-dbg.js.map
