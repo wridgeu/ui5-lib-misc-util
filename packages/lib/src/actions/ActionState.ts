@@ -1,8 +1,10 @@
 import Log from "sap/base/Log";
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import BaseObject from "sap/ui/base/Object";
 import Lib from "sap/ui/core/Lib";
 import BindingMode from "sap/ui/model/BindingMode";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 
 const logger = Log.getLogger("ui5.misc.util.actions.ActionState");
 
@@ -125,9 +127,32 @@ export type ActionStateOptions<S extends object, A extends string> = {
 	hiddenReason?: string;
 	/**
 	 * Synchronous i18n lookup for reason keys, typically `(key) => bundle.getText(key)`.
-	 * Without it the key itself is shown; if it throws, the key is shown and the error logged.
+	 * Without it (and without `i18n`) the key itself is shown; if it throws, the key is
+	 * shown and the error logged. Takes precedence over `i18n` when both are provided.
 	 */
 	getText?: (key: string) => string;
+	/**
+	 * Optional UI5 `ResourceModel`, `ResourceBundle`, or `Promise<ResourceBundle>` used
+	 * to translate reason keys without manual async bundle caching and `refresh()`
+	 * boilerplate. When a `ResourceModel` or `Promise<ResourceBundle>` resolves
+	 * asynchronously, the view model is automatically refreshed once loaded (unless
+	 * already destroyed). Ignored if `getText` is also provided.
+	 */
+	i18n?: ResourceModel | ResourceBundle | Promise<ResourceBundle>;
+	/**
+	 * When `true`, any action calls already queued behind a failing action are dropped
+	 * (resolving `"blocked"` without running their handlers or overwriting the error
+	 * `/message`). Subsequent calls made after the failure run normally. Defaults to
+	 * `false`.
+	 */
+	clearQueueOnError?: boolean;
+	/**
+	 * When `true`, calling `execute()` while another action is already running or queued
+	 * immediately resolves `"blocked"` without queueing the call or overwriting
+	 * `/message`. Useful on packstations where rapid scans should not queue behind an
+	 * in-flight OData request. Defaults to `false`.
+	 */
+	dropWhileBusy?: boolean;
 	/**
 	 * The `/message` text for a failed handler. Default: the error's `message`, or the
 	 * library's "The action failed." when it has none (`reject()` without a reason). The V2
@@ -166,6 +191,9 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	/** The message is a disabled reason from `execute`, which goes stale once the state moves. */
 	private _messageIsReason = false;
 	private _queue: Promise<unknown> = Promise.resolve();
+	private _pendingCount = 0;
+	private _errorEpoch = 0;
+	private _bundle: ResourceBundle | null = null;
 	private _destroyed = false;
 
 	constructor(settings: ActionStateOptions<S, A>) {
@@ -182,6 +210,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		this._settings = settings;
 		this._state = { ...settings.state };
 		this._model.setDefaultBindingMode(BindingMode.OneWay);
+		this._initI18n(settings.i18n);
 		this._update();
 	}
 
@@ -228,11 +257,19 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	public execute(id: A, arg?: unknown): Promise<ExecuteResult> {
 		// Not behind the queue: a handler that never settled must not hang calls after destroy.
 		if (this._destroyed) return Promise.resolve("blocked");
+		if (this._settings.dropWhileBusy && this._pendingCount > 0) {
+			return Promise.resolve("blocked");
+		}
+		this._pendingCount += 1;
+		const queuedEpoch = this._errorEpoch;
 		const result = this._queue
-			.then(() => this._run(id, arg))
+			.then(() => this._run(id, arg, queuedEpoch))
 			.catch((error: unknown): ExecuteResult => {
 				this._fail(error);
 				return "failed";
+			})
+			.finally(() => {
+				this._pendingCount -= 1;
 			});
 		this._queue = result;
 		return result;
@@ -261,12 +298,16 @@ export default class ActionState<S extends object, A extends string> extends Bas
 
 	public override destroy(): void {
 		this._destroyed = true;
+		this._bundle = null;
 		this._model.destroy();
 		super.destroy();
 	}
 
-	private async _run(id: A, arg: unknown): Promise<ExecuteResult> {
+	private async _run(id: A, arg: unknown, queuedEpoch: number): Promise<ExecuteResult> {
 		if (this._destroyed) return "blocked";
+		if (this._settings.clearQueueOnError && queuedEpoch !== this._errorEpoch) {
+			return "blocked";
+		}
 		const availability = this.getAvailability(id);
 		if (availability !== "enabled") {
 			this._setMessage(this._blockedText(availability), "Warning", true);
@@ -280,6 +321,9 @@ export default class ActionState<S extends object, A extends string> extends Bas
 			await this._settings.handlers[id](arg);
 			return "executed";
 		} catch (error) {
+			if (this._settings.clearQueueOnError) {
+				this._errorEpoch += 1;
+			}
 			logger.warning(`Action "${id}" failed`, error instanceof Error ? error : messageOf(error));
 			this._setMessage(this._mappedErrorText(error, id) ?? errorText(error), "Error");
 			return "failed";
@@ -291,6 +335,9 @@ export default class ActionState<S extends object, A extends string> extends Bas
 
 	/** Last line of defense for errors outside the handler, so one bad call cannot stop the queue. */
 	private _fail(error: unknown): void {
+		if (this._settings.clearQueueOnError) {
+			this._errorEpoch += 1;
+		}
 		logError("Action failed outside its handler", error);
 		if (this._destroyed) return;
 		this._setMessage(errorText(error), "Error");
@@ -319,15 +366,47 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		this._messageIsReason = isReason;
 	}
 
+	private _initI18n(source: ActionStateOptions<S, A>["i18n"]): void {
+		if (!source || this._settings.getText) return;
+		const candidate =
+			typeof (source as Partial<ResourceModel>).getResourceBundle === "function"
+				? (source as ResourceModel).getResourceBundle()
+				: source;
+		if (typeof (candidate as PromiseLike<ResourceBundle>)?.then === "function") {
+			void (candidate as PromiseLike<ResourceBundle>).then(
+				(bundle) => {
+					if (this._destroyed) return;
+					this._bundle = bundle;
+					this._update();
+				},
+				(error: unknown) => {
+					logError("Loading i18n resource bundle failed", error);
+				},
+			);
+			return;
+		}
+		this._bundle = candidate as ResourceBundle;
+	}
+
 	/** Falls back to the key when the lookup throws, so i18n cannot change what `execute` reports. */
 	private _text(key: string): string {
-		if (!this._settings.getText) return key;
-		try {
-			return this._settings.getText(key);
-		} catch (error) {
-			logError(`getText("${key}") failed`, error);
-			return key;
+		if (this._settings.getText) {
+			try {
+				return this._settings.getText(key);
+			} catch (error) {
+				logError(`getText("${key}") failed`, error);
+				return key;
+			}
 		}
+		if (this._bundle) {
+			try {
+				return this._bundle.getText(key) ?? key;
+			} catch (error) {
+				logError(`i18n.getText("${key}") failed`, error);
+				return key;
+			}
+		}
+		return key;
 	}
 
 	private _update(): void {

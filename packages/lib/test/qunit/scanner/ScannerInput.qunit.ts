@@ -1,6 +1,7 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import { InputType } from "sap/m/library";
 import Log from "sap/base/Log";
+import { DebounceMode } from "ui5/misc/util/library";
 import ScannerInput, { type $ScannerInputSettings } from "ui5/misc/util/scanner/ScannerInput";
 import ScannerInputRenderer from "ui5/misc/util/scanner/ScannerInputRenderer";
 
@@ -628,3 +629,275 @@ QUnit.test("submit after setValue: rawValue includes FNC1 (0x1D)", async (assert
 	ctrl.destroy();
 	host.remove();
 });
+
+QUnit.module("ScannerInput - shopfloor HID attributes");
+
+QUnit.test("renders spellcheck='false' and omits inputmode by default", async (assert: Assert) => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	const ctrl = createScannerInput({ value: "HU-1" });
+	const input = await placeInto(ctrl, host);
+	assert.strictEqual(input.getAttribute("spellcheck"), "false", "spellcheck disabled");
+	assert.notOk(input.hasAttribute("inputmode"), "inputmode omitted by default");
+	ctrl.destroy();
+	host.remove();
+});
+
+QUnit.test("renders inputmode attribute when inputMode is set", async (assert: Assert) => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	const ctrl = createScannerInput({ value: "HU-1", inputMode: "none" });
+	const input = await placeInto(ctrl, host);
+	assert.strictEqual(input.getAttribute("inputmode"), "none", "inputmode='none' written");
+	ctrl.setInputMode("numeric");
+	await nextUIUpdate();
+	const updated = ctrl.getDomRef()?.querySelector("input");
+	assert.strictEqual(updated?.getAttribute("inputmode"), "numeric", "updated inputmode rendered");
+	ctrl.destroy();
+	host.remove();
+});
+
+QUnit.module("ScannerInput - parserError & cancelOnParseError");
+
+QUnit.test(
+	"cancelOnParseError=true suppresses submit and clearOnSubmit when parser throws",
+	async (assert: Assert) => {
+		const errSpy = sinon.spy(Log, "error");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const boom = new Error("bad check digit");
+		const ctrl = createScannerInput({
+			value: "BAD-SCAN",
+			clearOnSubmit: true,
+			cancelOnParseError: true,
+			parser: () => {
+				throw boom;
+			},
+		});
+		await renderInto(ctrl, host);
+
+		let submitCount = 0;
+		let errorEvent: { rawValue?: string; error?: unknown } | null = null;
+		ctrl.attachSubmit(() => {
+			submitCount += 1;
+		});
+		ctrl.attachParserError((e) => {
+			errorEvent = { rawValue: e.getParameter("rawValue"), error: e.getParameter("error") };
+		});
+
+		fireEnter(ctrl);
+
+		assert.strictEqual(submitCount, 0, "submit suppressed when cancelOnParseError=true");
+		assert.strictEqual(ctrl.getValue(), "BAD-SCAN", "field value kept on cancelled parse error");
+		assert.deepEqual(
+			errorEvent,
+			{ rawValue: "BAD-SCAN", error: boom },
+			"parserError fired with rawValue and thrown error",
+		);
+		errSpy.restore();
+		ctrl.destroy();
+		host.remove();
+	},
+);
+
+QUnit.test(
+	"cancelOnParseError=true suppresses submit on non-string parser return",
+	async (assert: Assert) => {
+		const warnSpy = sinon.spy(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "RAW-1",
+			cancelOnParseError: true,
+			parser: () => 123 as unknown as string,
+		});
+		await renderInto(ctrl, host);
+
+		let submitCount = 0;
+		let capturedError: unknown;
+		ctrl.attachSubmit(() => {
+			submitCount += 1;
+		});
+		ctrl.attachParserError((e) => {
+			capturedError = e.getParameter("error");
+		});
+
+		fireEnter(ctrl);
+
+		assert.strictEqual(submitCount, 0, "submit suppressed on non-string return");
+		assert.ok(capturedError instanceof TypeError, "parserError receives a TypeError");
+		warnSpy.restore();
+		ctrl.destroy();
+		host.remove();
+	},
+);
+
+QUnit.test(
+	"cancelOnParseError=false fires parserError and still submits rawValue",
+	async (assert: Assert) => {
+		const errSpy = sinon.spy(Log, "error");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "RAW-2",
+			parser: () => {
+				throw new Error("invalid");
+			},
+		});
+		await renderInto(ctrl, host);
+
+		const order: string[] = [];
+		ctrl.attachParserError(() => order.push("parserError"));
+		ctrl.attachSubmit((e) => order.push(`submit:${e.getParameter("value")}`));
+
+		fireEnter(ctrl);
+
+		assert.deepEqual(
+			order,
+			["parserError", "submit:RAW-2"],
+			"parserError fires before fallback submit",
+		);
+		errSpy.restore();
+		ctrl.destroy();
+		host.remove();
+	},
+);
+
+QUnit.module("ScannerInput - debounceMode (Leading & Dedupe)");
+
+QUnit.test(
+	"debounceMode=Leading submits and clears immediately, ignoring Enters during cooldown",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "HU-01",
+			debounceMs: 100,
+			debounceMode: DebounceMode.Leading,
+			clearOnSubmit: true,
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-01"], "first scan commits immediately");
+			assert.strictEqual(ctrl.getValue(), "", "clearOnSubmit runs immediately");
+
+			// Duplicate / rapid Enter within cooldown is ignored and field is cleared so the next HID scan doesn't concatenate
+			clock.tick(40);
+			ctrl.setValue("HU-02");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-01"], "Enter inside cooldown is suppressed");
+			assert.strictEqual(
+				ctrl.getValue(),
+				"",
+				"clearOnSubmit clears the field on suppressed Leading scan to prevent HID concatenation",
+			);
+
+			// After cooldown expires, next Enter commits immediately
+			clock.tick(60);
+			ctrl.setValue("HU-02");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-01", "HU-02"], "Enter after cooldown commits immediately");
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"debounceMode=Leading does not start cooldown when parseError cancels submit",
+	async (assert: Assert) => {
+		const errSpy = sinon.spy(Log, "error");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "BAD",
+			debounceMs: 200,
+			debounceMode: DebounceMode.Leading,
+			cancelOnParseError: true,
+			parser: (raw: string) => {
+				if (raw === "BAD") throw new Error("bad");
+				return raw;
+			},
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, [], "invalid scan cancelled");
+
+			ctrl.setValue("GOOD");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["GOOD"], "immediate retry is not blocked by cancelled scan");
+		} finally {
+			errSpy.restore();
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"debounceMode=Dedupe suppresses identical rapid scans while allowing distinct scans immediately",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "HU-A",
+			debounceMs: 200,
+			debounceMode: DebounceMode.Dedupe,
+			clearOnSubmit: true,
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-A"], "first scan commits immediately");
+			assert.strictEqual(ctrl.getValue(), "", "cleared immediately");
+
+			// Same barcode scanned again inside window -> suppressed and cleared
+			clock.tick(50);
+			ctrl.setValue("HU-A");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-A"], "duplicate rawValue inside window is suppressed");
+			assert.strictEqual(
+				ctrl.getValue(),
+				"",
+				"clearOnSubmit clears the field on suppressed Dedupe scan so next HID scan starts clean",
+			);
+
+			// Distinct barcode inside window -> commits immediately
+			clock.tick(10);
+			ctrl.setValue("HU-B");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-A", "HU-B"], "distinct rapid scan commits immediately");
+
+			// Same barcode ("HU-B") after window expires -> commits again
+			clock.tick(200);
+			ctrl.setValue("HU-B");
+			fireEnter(ctrl);
+			assert.deepEqual(
+				submitted,
+				["HU-A", "HU-B", "HU-B"],
+				"same barcode accepted once dedupe window expires",
+			);
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);

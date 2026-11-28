@@ -66,14 +66,19 @@ The library doesn't ship a built-in version because the resource bundle's access
 Display modes: `TOAST` (transient), `BOX` (modal), `POPOVER` (non-intrusive via MessageModel).
 
 ```typescript
-// Convenience methods with default display modes
-handler.showError("Loading failed", { error }); // default: BOX
+// Convenience methods with default display modes (all accept optional onClose)
+handler.showError("Loading failed", {
+	error,
+	onClose: () => this.focusHandler.set("scanInput"),
+}); // default: BOX
 handler.showSuccess("Saved"); // default: TOAST
 handler.showWarning("Unsaved changes"); // default: BOX
 handler.showInfo("Hint text"); // default: TOAST
 
 // HTTP error handling with auto-categorization
-handler.handleHttpError(error, "Request failed");
+handler.handleHttpError(error, "Request failed", {
+	onClose: () => this.focusHandler.set("scanInput"),
+});
 
 // Confirmation dialogs
 handler.confirm({
@@ -138,6 +143,8 @@ handler.showMessageView(someMessages, {
 `onClose(closedByUser, replaced)` runs once per dialog. A user dismissal reports `(true)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`.
 
 Calling `attachToModel` twice with the same processor replaces the prior subscription (detach + re-attach with the new options). Different processors keep independent subscriptions. `detachFromModel(processor)` removes one subscription (no-op when not attached); all subscriptions are detached in `destroy()`.
+
+In scan loops with `dedupe: true`, call `handler.clearModelMessages(model)` (or `handler.clearModelMessages()` for all attached models) at the start of each scan to drop prior OData model messages and reset dedupe tracking so rescanning the same blocked HU surfaces the error again.
 
 ## V2 vs V4 message pipelines
 

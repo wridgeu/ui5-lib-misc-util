@@ -2616,3 +2616,154 @@ QUnit.test(
 		assert.strictEqual(await p3, -1, "confirm() after destroy() resolves immediately with -1");
 	},
 );
+
+// ============================================================
+// Module: MessageHandler - clearModelMessages & show* onClose
+// ============================================================
+QUnit.module("MessageHandler - clearModelMessages & show* onClose");
+
+QUnit.test(
+	"clearModelMessages(model) removes only that model's messages and resets dedupe",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const scope = stubMessagingScope(this);
+		const handler = new MessageHandler();
+		const modelA = new JSONModel();
+		const modelB = new JSONModel();
+
+		handler.attachToModel(modelA, { dedupe: true, displayMode: MessageDisplayMode.BOX });
+		handler.attachToModel(modelB, { dedupe: true, displayMode: MessageDisplayMode.BOX });
+
+		const ownMsg = handler.addMessage({ type: MessageType.Error, text: "Own message" });
+		const msgA1 = new Message({
+			message: "HU 4711 is blocked",
+			type: MessageType.Error,
+			processor: modelA,
+		});
+		const msgB1 = new Message({
+			message: "Model B warning",
+			type: MessageType.Warning,
+			processor: modelB,
+		});
+		scope.messages.push(msgA1, msgB1);
+
+		fireMessageChange(modelA, [msgA1], []);
+		assert.strictEqual(boxStub.callCount, 1, "first blocked HU error displayed");
+
+		// Duplicate while msgA1 is still in MessageModel -> suppressed
+		const msgA2 = new Message({
+			message: "HU 4711 is blocked",
+			type: MessageType.Error,
+			processor: modelA,
+		});
+		scope.messages.push(msgA2);
+		fireMessageChange(modelA, [msgA2], [msgA1]);
+		assert.strictEqual(boxStub.callCount, 1, "duplicate suppressed while message lives in model");
+
+		// Clear modelA's messages: removes msgA1/msgA2, keeps ownMsg & msgB1, resets dedupe
+		handler.clearModelMessages(modelA);
+		assert.deepEqual(
+			scope.messages,
+			[ownMsg, msgB1],
+			"only modelA messages removed; handler's own and modelB messages preserved",
+		);
+
+		// Rescanning the same blocked HU immediately (same tick) displays again!
+		const msgA3 = new Message({
+			message: "HU 4711 is blocked",
+			type: MessageType.Error,
+			processor: modelA,
+		});
+		scope.messages.push(msgA3);
+		fireMessageChange(modelA, [msgA3], [msgA2]);
+		assert.strictEqual(
+			boxStub.callCount,
+			2,
+			"rescanning the same blocked HU after clearModelMessages displays again immediately",
+		);
+
+		// Omitting model clears all attached models
+		handler.clearModelMessages();
+		assert.deepEqual(
+			scope.messages,
+			[ownMsg],
+			"clearModelMessages() with no arg clears all attached models, leaving handler's own messages",
+		);
+
+		handler.destroy();
+		modelA.destroy();
+		modelB.destroy();
+	},
+);
+
+QUnit.test(
+	"show*, handleHttpError forward onClose in BOX mode and settle with null on destroy",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const errBoxStub = this.stub(MessageBox, "error");
+		const warnBoxStub = this.stub(MessageBox, "warning");
+		const handler = new MessageHandler();
+
+		const onErrorClose = this.spy();
+		handler.showError("Scan failed", { onClose: onErrorClose });
+		const errOpts = errBoxStub.firstCall.args[1] as { onClose: (a: string | null) => void };
+		errOpts.onClose("CLOSE");
+		assert.deepEqual(onErrorClose.args, [["CLOSE"]], "showError onClose invoked with action");
+
+		const onHttpClose = this.spy();
+		handler.handleHttpError({ status: 400, message: "Bad request" } as HttpError, "Invalid HU", {
+			logToConsole: false,
+			onClose: onHttpClose,
+		});
+		const httpOpts = errBoxStub.secondCall.args[1] as { onClose: (a: string | null) => void };
+		httpOpts.onClose("OK");
+		assert.deepEqual(onHttpClose.args, [["OK"]], "handleHttpError onClose invoked with action");
+
+		const onWarnClose = this.spy();
+		handler.showWarning("Still open when destroyed", { onClose: onWarnClose });
+		const warnOpts = warnBoxStub.firstCall.args[1] as { onClose: (a: string | null) => void };
+		handler.destroy();
+		assert.deepEqual(onWarnClose.args, [[null]], "destroy() settles open show* onClose with null");
+
+		warnOpts.onClose("OK");
+		assert.strictEqual(onWarnClose.callCount, 1, "late box close after destroy() is suppressed");
+	},
+);
+
+QUnit.test(
+	"show* onClose is invoked immediately with null in TOAST and POPOVER modes",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageToast, "show");
+		stubMessagingScope(this);
+		const handler = new MessageHandler();
+
+		const toastClose = this.spy();
+		handler.showSuccess("Packed", { onClose: toastClose });
+		assert.deepEqual(toastClose.args, [[null]], "TOAST invokes onClose(null) immediately");
+
+		const popoverClose = this.spy();
+		handler.showInfo("Logged", {
+			displayMode: MessageDisplayMode.POPOVER,
+			onClose: popoverClose,
+		});
+		assert.deepEqual(popoverClose.args, [[null]], "POPOVER invokes onClose(null) immediately");
+
+		// Custom categorizer routing handleHttpError to TOAST still invokes onClose(null)
+		handler.setCategorize(() => ({
+			category: ErrorCategory.VALIDATION,
+			type: MessageType.Warning,
+			displayMode: MessageDisplayMode.TOAST,
+		}));
+		const httpToastClose = this.spy();
+		handler.handleHttpError({ status: 422, message: "bad" } as HttpError, "Invalid", {
+			logToConsole: false,
+			onClose: httpToastClose,
+		});
+		assert.deepEqual(
+			httpToastClose.args,
+			[[null]],
+			"handleHttpError invokes onClose(null) when categorizer routes to TOAST",
+		);
+
+		handler.destroy();
+	},
+);

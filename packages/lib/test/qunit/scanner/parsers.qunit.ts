@@ -1,4 +1,9 @@
-import { compose, padLeadingZeros, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
+import {
+	alphaInput,
+	compose,
+	padLeadingZeros,
+	stripLeadingZeros,
+} from "ui5/misc/util/scanner/parsers";
 
 QUnit.module("scanner/parsers - stripLeadingZeros");
 
@@ -88,4 +93,32 @@ QUnit.test("multiple parsers apply left-to-right", (assert: Assert) => {
 QUnit.test("round-trip strip then pad", (assert: Assert) => {
 	const composed = compose(stripLeadingZeros, (v) => padLeadingZeros(v, 10));
 	assert.strictEqual(composed("000000042"), "0000000042");
+});
+
+QUnit.module("scanner/parsers - alphaInput");
+
+QUnit.test("purely numeric input is zero-padded to width", (assert: Assert) => {
+	assert.strictEqual(alphaInput("123", 18), "000000000000000123");
+	assert.strictEqual(alphaInput("0", 5), "00000");
+});
+
+QUnit.test("alphanumeric input is returned unchanged", (assert: Assert) => {
+	assert.strictEqual(alphaInput("MAT-01", 18), "MAT-01");
+	assert.strictEqual(alphaInput("abc", 5), "abc");
+	assert.strictEqual(alphaInput(" 123", 5), " 123");
+});
+
+QUnit.test("empty input is returned unchanged", (assert: Assert) => {
+	assert.strictEqual(alphaInput("", 5), "");
+});
+
+QUnit.test("input at or above width is returned unchanged (no truncation)", (assert: Assert) => {
+	assert.strictEqual(alphaInput("12345", 5), "12345");
+	assert.strictEqual(alphaInput("123456", 4), "123456");
+});
+
+QUnit.test("invalid width returns raw unchanged", (assert: Assert) => {
+	assert.strictEqual(alphaInput("123", 0), "123");
+	assert.strictEqual(alphaInput("123", -5), "123");
+	assert.strictEqual(alphaInput("123", 5.5), "123");
 });

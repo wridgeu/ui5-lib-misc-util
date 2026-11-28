@@ -753,3 +753,195 @@ QUnit.test("setState, setMessage, and refresh are no-ops after destroy", (assert
 	assert.strictEqual(read(actions, "/busy"), undefined, "destroyed model stays empty");
 	assert.strictEqual(read(actions, "/message"), undefined, "late setMessage does not refill model");
 });
+
+QUnit.module("actions/ActionState: packstation ergonomics");
+
+QUnit.test(
+	"dropWhileBusy drops concurrent calls (including same-tick calls) without queueing",
+	async (assert) => {
+		const pending = deferred();
+		const seen: unknown[] = [];
+		const actions = new ActionState<State, Id>({
+			state: { ready: true, count: 0, station: true },
+			rules,
+			handlers: {
+				start: async (hu?: unknown) => {
+					seen.push(hu);
+					await pending.promise;
+				},
+				add: () => undefined,
+				print: () => undefined,
+			},
+			dropWhileBusy: true,
+		});
+
+		const first = actions.execute("start", "HU-1");
+		const second = actions.execute("start", "HU-2"); // same tick, while first is pending
+		assert.strictEqual(await second, "blocked", "concurrent call resolves blocked immediately");
+		assert.strictEqual(read(actions, "/message"), "", "dropped call does not overwrite /message");
+
+		pending.resolve();
+		assert.strictEqual(await first, "executed", "first call finishes");
+		assert.deepEqual(seen, ["HU-1"], "only the first call ran");
+
+		assert.strictEqual(
+			await actions.execute("start", "HU-3"),
+			"executed",
+			"next call after idle runs normally",
+		);
+		assert.deepEqual(seen, ["HU-1", "HU-3"]);
+		actions.destroy();
+	},
+);
+
+QUnit.test(
+	"clearQueueOnError drops queued actions behind a failing handler without clearing the error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Log, "warning");
+		const pending = deferred();
+		const addSpy = sinon.spy();
+		const printSpy = sinon.spy();
+		const actions = new ActionState<State, Id>({
+			state: { ready: true, count: 0, station: true },
+			rules,
+			handlers: {
+				start: async () => {
+					await pending.promise;
+					throw new Error("HU blocked");
+				},
+				add: addSpy,
+				print: printSpy,
+			},
+			clearQueueOnError: true,
+		});
+
+		const first = actions.execute("start");
+		const second = actions.execute("add");
+		const third = actions.execute("print");
+		pending.resolve();
+
+		const [r1, r2, r3] = await Promise.all([first, second, third]);
+		assert.strictEqual(r1, "failed", "first call failed");
+		assert.strictEqual(r2, "blocked", "second queued call dropped");
+		assert.strictEqual(r3, "blocked", "third queued call dropped");
+		assert.strictEqual(addSpy.callCount, 0, "queued add handler did not run");
+		assert.strictEqual(printSpy.callCount, 0, "queued print handler did not run");
+		assert.strictEqual(read(actions, "/message"), "HU blocked", "error message preserved");
+
+		// A fresh call after the failure runs normally
+		assert.strictEqual(await actions.execute("add"), "executed", "new call after failure executes");
+		assert.strictEqual(addSpy.callCount, 1);
+		actions.destroy();
+	},
+);
+
+QUnit.test("i18n accepts a synchronous ResourceBundle", (assert) => {
+	const bundle = { getText: (key: string) => `SYNC:${key}` };
+	const actions = new ActionState<State, Id>({
+		state: { ready: false, count: 0, station: true },
+		rules,
+		handlers: { start: () => undefined, add: () => undefined, print: () => undefined },
+		i18n: bundle as never,
+	});
+	assert.strictEqual(read(actions, "/start/reason"), "SYNC:needReady", "translated synchronously");
+	actions.destroy();
+
+	// Explicit getText wins over i18n and skips reading i18n
+	const getResourceBundle = sinon.spy();
+	const actionsWithGetText = new ActionState<State, Id>({
+		state: { ready: false, count: 0, station: true },
+		rules,
+		handlers: { start: () => undefined, add: () => undefined, print: () => undefined },
+		getText: (key) => `CUSTOM:${key}`,
+		i18n: { getResourceBundle } as never,
+	});
+	assert.strictEqual(
+		read(actionsWithGetText, "/start/reason"),
+		"CUSTOM:needReady",
+		"getText takes precedence over i18n",
+	);
+	assert.strictEqual(getResourceBundle.callCount, 0, "i18n is not queried when getText is set");
+	actionsWithGetText.destroy();
+});
+
+QUnit.test("i18n accepts a Promise<ResourceBundle> and refreshes when resolved", async (assert) => {
+	let resolveBundle!: (b: { getText(k: string): string }) => void;
+	const bundlePromise = new Promise<{ getText(k: string): string }>((r) => {
+		resolveBundle = r;
+	});
+	const actions = new ActionState<State, Id>({
+		state: { ready: false, count: 0, station: true },
+		rules,
+		handlers: { start: () => undefined, add: () => undefined, print: () => undefined },
+		i18n: bundlePromise as never,
+	});
+
+	assert.strictEqual(
+		read(actions, "/start/reason"),
+		"needReady",
+		"falls back to key while loading",
+	);
+	resolveBundle({ getText: (key) => `ASYNC:${key}` });
+	await bundlePromise;
+	await Promise.resolve();
+	assert.strictEqual(
+		read(actions, "/start/reason"),
+		"ASYNC:needReady",
+		"automatically refreshed once bundle resolved",
+	);
+	actions.destroy();
+});
+
+QUnit.test("i18n accepts a ResourceModel (async getResourceBundle)", async (assert) => {
+	const bundle = { getText: (key: string) => `MODEL:${key}` };
+	const resourceModel = { getResourceBundle: () => Promise.resolve(bundle) };
+	const actions = new ActionState<State, Id>({
+		state: { ready: false, count: 0, station: true },
+		rules,
+		handlers: { start: () => undefined, add: () => undefined, print: () => undefined },
+		i18n: resourceModel as never,
+	});
+	await Promise.resolve();
+	await Promise.resolve();
+	assert.strictEqual(
+		read(actions, "/start/reason"),
+		"MODEL:needReady",
+		"resolved via ResourceModel.getResourceBundle()",
+	);
+	actions.destroy();
+});
+
+QUnit.test(
+	"i18n rejection logs error and falls back to keys; destroy before resolve is a no-op",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const errStub = this.stub(Log, "error");
+		const actions = new ActionState<State, Id>({
+			state: { ready: false, count: 0, station: true },
+			rules,
+			handlers: { start: () => undefined, add: () => undefined, print: () => undefined },
+			i18n: Promise.reject(new Error("network")) as never,
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		assert.strictEqual(read(actions, "/start/reason"), "needReady", "falls back to key");
+		assert.ok(errStub.calledOnce, "bundle load failure logged");
+		actions.destroy();
+
+		// Destroy before resolve
+		let resolveLate!: (b: { getText(k: string): string }) => void;
+		const latePromise = new Promise<{ getText(k: string): string }>((r) => {
+			resolveLate = r;
+		});
+		const actions2 = new ActionState<State, Id>({
+			state: { ready: false, count: 0, station: true },
+			rules,
+			handlers: { start: () => undefined, add: () => undefined, print: () => undefined },
+			i18n: latePromise as never,
+		});
+		actions2.destroy();
+		resolveLate({ getText: (k) => `LATE:${k}` });
+		await latePromise;
+		await Promise.resolve();
+		assert.strictEqual(read(actions2, "/start/reason"), undefined, "destroyed model stays empty");
+	},
+);

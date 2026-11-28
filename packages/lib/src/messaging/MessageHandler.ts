@@ -50,6 +50,9 @@ export enum MessageDisplayMode {
 	TOAST = "TOAST",
 }
 
+/** Close callback for {@link ShowOptions.onClose}. */
+type ShowOnClose = (action?: string | null) => void | Promise<void>;
+
 /** Options for the unified MessageHandler.show() method. */
 export interface ShowOptions {
 	/** The message severity */
@@ -64,6 +67,20 @@ export interface ShowOptions {
 	persist?: boolean;
 	/** Detailed description (plain text, already translated by the caller) */
 	description?: string;
+	/**
+	 * Optional callback invoked when the displayed message closes.
+	 *
+	 * - In `BOX` mode, invoked with the `MessageBox` action string when the user
+	 *   dismisses the box, or `null` if {@link MessageHandler.destroy} closes it.
+	 * - In `TOAST` and `POPOVER` modes (which have no modal close lifecycle),
+	 *   invoked immediately with `null` after displaying so callers (such as
+	 *   packstation controllers restoring focus to a `ScannerInput`) work
+	 *   uniformly regardless of display mode.
+	 *
+	 * May return a Promise; rejections are logged via `Log.error` and otherwise
+	 * ignored.
+	 */
+	onClose?: ShowOnClose;
 }
 
 /** Options for the convenience show* methods (showError, showWarning, etc.). */
@@ -424,6 +441,8 @@ export default class MessageHandler extends MessageProcessor {
 	private _openConfirms = new Set<ConfirmEntry>();
 	// Ids of the MessageBoxes on screen, so destroy() can close them (MessageBox accepts a caller-chosen id).
 	private _openBoxIds = new Set<string>();
+	// Optional onClose callbacks for open BOX-mode show() dialogs, settled with `null` on destroy().
+	private _openBoxOnClose = new Map<string, ShowOnClose>();
 	private _categorize: HttpErrorCategorizer;
 
 	/**
@@ -501,6 +520,12 @@ export default class MessageHandler extends MessageProcessor {
 		}
 		this._openConfirms.clear();
 
+		const openBoxOnClose = [...this._openBoxOnClose.values()];
+		this._openBoxOnClose.clear();
+		for (const onClose of openBoxOnClose) {
+			this._settle("Show onClose", () => onClose(null));
+		}
+
 		for (const id of this._openBoxIds) {
 			(Element.getElementById(id) as Dialog | undefined)?.close();
 		}
@@ -576,6 +601,9 @@ export default class MessageHandler extends MessageProcessor {
 		switch (displayMode) {
 			case MessageDisplayMode.TOAST:
 				MessageToast.show(options.text);
+				if (options.onClose) {
+					this._settle("Show onClose", () => options.onClose?.(null));
+				}
 				break;
 
 			case MessageDisplayMode.POPOVER:
@@ -586,18 +614,40 @@ export default class MessageHandler extends MessageProcessor {
 						description: options.description,
 					});
 				}
+				if (options.onClose) {
+					this._settle("Show onClose", () => options.onClose?.(null));
+				}
 				break;
 
 			case MessageDisplayMode.BOX:
 			default:
-				this._showMessageBox(options.type, options.text, options.title);
+				this._showMessageBox(options.type, options.text, options.title, options.onClose);
 				break;
 		}
 	}
 
-	private _showMessageBox(type: MessageType, message: string, title?: string): void {
+	private _showMessageBox(
+		type: MessageType,
+		message: string,
+		title?: string,
+		onClose?: ShowOnClose,
+	): void {
 		const id = this._trackBox();
-		const options = { id, title, onClose: () => this._openBoxIds.delete(id) };
+		if (onClose) {
+			this._openBoxOnClose.set(id, onClose);
+		}
+		const options = {
+			id,
+			title,
+			onClose: (action: string | null) => {
+				this._openBoxIds.delete(id);
+				const pendingOnClose = this._openBoxOnClose.get(id);
+				this._openBoxOnClose.delete(id);
+				if (!this._destroyed && pendingOnClose) {
+					this._settle("Show onClose", () => pendingOnClose(action));
+				}
+			},
+		};
 		switch (type) {
 			case MessageType.Error:
 				MessageBox.error(message, options);
@@ -793,6 +843,38 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
+	 * Removes messages owned by the given `MessageProcessor` (typically an OData
+	 * V2/V4 model) from the global UI5 `MessageModel` and resets dedupe tracking
+	 * for that processor so an identical follow-up message displays again
+	 * immediately (e.g. rescanning the same blocked HU in an EWM scan loop).
+	 *
+	 * When `model` is omitted, clears messages and dedupe state for every
+	 * processor currently attached via {@link attachToModel}.
+	 *
+	 * Messages owned by this `MessageHandler` itself or by other processors are
+	 * left untouched.
+	 *
+	 * @param model - Optional specific `MessageProcessor` to clear; defaults to all attached models
+	 */
+	public clearModelMessages(model?: MessageProcessor): void {
+		const targets = model ? [model] : [...this._modelSubscriptions.keys()];
+		if (targets.length === 0) return;
+
+		const targetSet = new Set<MessageProcessor>(targets);
+		const toRemove = this._liveMessages().filter((m) => targetSet.has(m.getMessageProcessor()));
+
+		for (const target of targets) {
+			this._modelSubscriptions.get(target)?.keyByOriginal.clear();
+		}
+		for (const msg of toRemove) {
+			this._recentlyLive.delete(msg);
+		}
+		if (toRemove.length > 0) {
+			Messaging.removeMessages(toRemove);
+		}
+	}
+
+	/**
 	 * Returns the global MessageModel from the Messaging service.
 	 *
 	 * @returns The global message model
@@ -863,6 +945,7 @@ export default class MessageHandler extends MessageProcessor {
 			title: options?.title ?? result.displayTitle,
 			persist: options?.persist,
 			description: options?.description,
+			onClose: options?.onClose,
 		};
 	}
 

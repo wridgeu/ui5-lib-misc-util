@@ -12,12 +12,12 @@ import { updatePagesTree } from "./publish-pages.mjs";
 describe("extractApi", () => {
 	const model = extractApi();
 
-	it("extracts library manifest with all 5 controls, 4 elements, and 9 registered types", () => {
+	it("extracts library manifest with all 5 controls, 4 elements, and 10 registered types", () => {
 		assert.equal(model.schemaVersion, 1);
 		assert.equal(model.library, "ui5.misc.util");
 		assert.equal(model.manifest.controls.length, 5);
 		assert.equal(model.manifest.elements.length, 4);
-		assert.equal(model.manifest.types.length, 9);
+		assert.equal(model.manifest.types.length, 10);
 	});
 
 	it("excludes internal helper modules and renderer files", () => {

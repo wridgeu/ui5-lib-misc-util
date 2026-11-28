@@ -94,6 +94,17 @@ export const DropAction = {
 } as const;
 
 /**
+ * Runtime enum values for `ui5.misc.util.scanner.DebounceMode`.
+ *
+ * @since 0.1.0
+ */
+export const DebounceMode = {
+	Trailing: "Trailing",
+	Leading: "Leading",
+	Dedupe: "Dedupe",
+} as const;
+
+/**
  * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
  *
  * @namespace ui5.misc.util
@@ -108,6 +119,7 @@ export interface LibraryNamespace {
 	Accent: typeof Accent;
 	CornerShape: typeof CornerShape;
 	DropAction: typeof DropAction;
+	DebounceMode: typeof DebounceMode;
 }
 
 /**
@@ -131,6 +143,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.Accent",
 		"ui5.misc.util.gridvis.CornerShape",
 		"ui5.misc.util.gridvis.DropAction",
+		"ui5.misc.util.scanner.DebounceMode",
 	],
 	interfaces: [],
 	controls: [
@@ -182,5 +195,8 @@ DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
 
 thisLib.DropAction = DropAction;
 DataType.registerEnum("ui5.misc.util.gridvis.DropAction", DropAction);
+
+thisLib.DebounceMode = DebounceMode;
+DataType.registerEnum("ui5.misc.util.scanner.DebounceMode", DebounceMode);
 
 export default thisLib;

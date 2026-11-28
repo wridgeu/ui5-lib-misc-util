@@ -34,6 +34,29 @@ export function padLeadingZeros(raw: string, width: number): string {
 }
 
 /**
+ * SAP ALPHA input conversion (`CONVERSION_EXIT_ALPHA_INPUT`): left-pads `raw`
+ * with `0` characters to `width` **only** when `raw` consists exclusively of
+ * ASCII digits (`/^\d+$/`). Alphanumeric values (such as `"MAT-01"` or
+ * `"abc"`), empty strings, values already at or above `width`, and invalid
+ * widths (non-integer or `<= 0`) are returned unchanged.
+ *
+ * @example
+ *   alphaInput("123", 18)     // "000000000000000123"
+ *   alphaInput("MAT-01", 18)  // "MAT-01"
+ *   alphaInput("abc", 5)      // "abc"
+ *   alphaInput("", 5)         // ""
+ *   alphaInput("123456", 4)   // "123456"
+ *
+ * @since 0.1.0
+ */
+export function alphaInput(raw: string, width: number): string {
+	if (!Number.isInteger(width) || width <= 0 || !/^\d+$/.test(raw)) {
+		return raw;
+	}
+	return raw.padStart(width, "0");
+}
+
+/**
  * Strips every leading `0` character from `raw`. An all-zero input collapses
  * to a single `"0"` rather than the empty string so numeric roundtrips stay
  * well-defined. An empty input stays empty.

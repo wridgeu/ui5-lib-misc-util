@@ -1,6 +1,7 @@
 import InputBase from "sap/m/InputBase";
 import Log from "sap/base/Log";
 import type { MetadataOptions } from "sap/ui/core/Element";
+import { DebounceMode } from "../library";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
@@ -104,17 +105,50 @@ export default class ScannerInput extends InputBase {
 			parser: { type: "function", group: "Behavior", defaultValue: null },
 
 			/**
-			 * Debounce window in milliseconds. When `> 0`, consecutive Enter
-			 * gestures inside the window collapse into a single trailing
-			 * `submit` (the last value wins). `0` (default) disables
-			 * debouncing: every Enter fires immediately. With `debounceMs > 0`,
-			 * the `parser` runs once, on the last Enter's value, together
-			 * with the trailing `submit`, so the field keeps the unparsed
-			 * value inside the window. Useful when a scanner profile injects
-			 * redundant Enter suffixes or a user holds the trigger and the
-			 * consumer does not want to implement its own idempotency.
+			 * HTML `inputmode` attribute written onto the inner `<input>` element.
+			 * Defaults to `""` (attribute omitted). Set to `"none"` on Zebra /
+			 * Honeywell handhelds and rugged tablets using HID or DataWedge
+			 * keystroke output so focusing the scanner field does not pop up the
+			 * virtual keyboard on every scan. Other standard values (`"numeric"`,
+			 * `"decimal"`, `"text"`, etc.) are forwarded as-is while keeping
+			 * `type="Text"`.
+			 */
+			inputMode: { type: "string", group: "Behavior", defaultValue: "" },
+
+			/**
+			 * When `true`, a parser failure (thrown error or non-string return)
+			 * fires `parserError` and suppresses `submit` (as well as
+			 * `clearOnSubmit`) instead of falling back to `rawValue`. Defaults
+			 * to `false` so existing consumers keep pass-through fallback
+			 * behavior.
+			 */
+			cancelOnParseError: { type: "boolean", group: "Behavior", defaultValue: false },
+
+			/**
+			 * Debounce window in milliseconds. `0` (default) disables debouncing:
+			 * every Enter fires immediately. When `> 0`, behavior is governed by
+			 * `debounceMode`:
+			 *
+			 * - `Trailing` (default): consecutive Enter gestures inside the
+			 *   window collapse into a single trailing `submit` (last value wins)
+			 *   and `clearOnSubmit` runs with the trailing submit.
+			 * - `Leading`: the first Enter submits (and clears) immediately, then
+			 *   all subsequent Enters are ignored for `debounceMs`.
+			 * - `Dedupe`: every Enter submits (and clears) immediately unless the
+			 *   same `rawValue` was already submitted within `debounceMs`.
 			 */
 			debounceMs: { type: "int", group: "Behavior", defaultValue: 0 },
+
+			/**
+			 * Controls how `debounceMs > 0` suppresses rapid Enter gestures:
+			 * `Trailing` (default), `Leading`, or `Dedupe`. Ignored when
+			 * `debounceMs <= 0`.
+			 */
+			debounceMode: {
+				type: "ui5.misc.util.scanner.DebounceMode",
+				group: "Behavior",
+				defaultValue: DebounceMode.Trailing,
+			},
 		},
 		events: {
 			/**
@@ -132,12 +166,30 @@ export default class ScannerInput extends InputBase {
 					rawValue: { type: "string" },
 				},
 			},
+
+			/**
+			 * Fired when the configured `parser` (or overridden `parse()`)
+			 * throws an error or returns a non-string value. When
+			 * `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
+			 * `submit` still fires with `rawValue` afterwards.
+			 */
+			parserError: {
+				parameters: {
+					/** Pre-parse raw input value that failed to parse. */
+					rawValue: { type: "string" },
+					/** Error thrown by the parser, or a TypeError for non-string returns. */
+					error: { type: "any" },
+				},
+			},
 		},
 	};
 
 	static readonly renderer = ScannerInputRenderer;
 
 	private _debounceTimer?: ReturnType<typeof setTimeout>;
+	private _leadingBlockedUntil = 0;
+	private _dedupeUntil = 0;
+	private _lastSubmittedValue: string | undefined;
 
 	/**
 	 * Subclass hook. Default pass-through. Override in a subclass to
@@ -160,8 +212,36 @@ export default class ScannerInput extends InputBase {
 		const rawValue = this.getValue();
 		const debounceMs = this.getDebounceMs();
 		if (debounceMs > 0) {
+			const mode = this.getDebounceMode();
+			if (mode === DebounceMode.Leading) {
+				clearTimeout(this._debounceTimer);
+				const now = Date.now();
+				if (now < this._leadingBlockedUntil) {
+					if (this.getClearOnSubmit()) this.setValue("");
+					return;
+				}
+				if (this._commit(rawValue) && !this.isDestroyed()) {
+					this._leadingBlockedUntil = now + debounceMs;
+				}
+				return;
+			}
+			if (mode === DebounceMode.Dedupe) {
+				clearTimeout(this._debounceTimer);
+				const now = Date.now();
+				if (this._lastSubmittedValue === rawValue && now < this._dedupeUntil) {
+					if (this.getClearOnSubmit()) this.setValue("");
+					return;
+				}
+				if (this._commit(rawValue) && !this.isDestroyed()) {
+					this._lastSubmittedValue = rawValue;
+					this._dedupeUntil = now + debounceMs;
+				}
+				return;
+			}
 			clearTimeout(this._debounceTimer);
-			this._debounceTimer = setTimeout(() => this._commit(rawValue), debounceMs);
+			this._debounceTimer = setTimeout(() => {
+				this._commit(rawValue);
+			}, debounceMs);
 			return;
 		}
 		this._commit(rawValue);
@@ -169,13 +249,23 @@ export default class ScannerInput extends InputBase {
 
 	exit(): void {
 		clearTimeout(this._debounceTimer);
+		this._leadingBlockedUntil = 0;
+		this._dedupeUntil = 0;
+		this._lastSubmittedValue = undefined;
 		// InputBase.exit destroys _oValueStateMessage and _oInvisibleMessage.
 		super.exit();
 	}
 
-	private _commit(rawValue: string): void {
-		if (this.isDestroyed() || !this.getEnabled() || !this.getEditable()) return;
-		const parsedValue = this._resolveParsed(rawValue);
+	private _commit(rawValue: string): boolean {
+		if (this.isDestroyed() || !this.getEnabled() || !this.getEditable()) return false;
+		const resolved = this._resolveParsed(rawValue);
+		if (!resolved.ok) {
+			this.fireParserError({ rawValue, error: resolved.error });
+			if (this.isDestroyed() || this.getCancelOnParseError()) {
+				return false;
+			}
+		}
+		const parsedValue = resolved.value;
 		if (parsedValue !== rawValue) {
 			this.setValue(parsedValue);
 		}
@@ -183,28 +273,35 @@ export default class ScannerInput extends InputBase {
 		if (!this.isDestroyed() && this.getClearOnSubmit()) {
 			this.setValue("");
 		}
+		return true;
 	}
 
-	private _resolveParsed(rawValue: string): string {
+	private _resolveParsed(
+		rawValue: string,
+	): { ok: true; value: string } | { ok: false; value: string; error: unknown } {
 		const parser = this.getParser();
+		const fallbackAction = this.getCancelOnParseError()
+			? "cancelling submit."
+			: "using raw value instead.";
 		try {
 			const result = typeof parser === "function" ? parser(rawValue) : this.parse(rawValue);
 			if (typeof result !== "string") {
+				const err = new TypeError("ScannerInput: parser returned a non-string value.");
 				Log.warning(
-					"ScannerInput: parser returned a non-string value; using raw value instead.",
+					`ScannerInput: parser returned a non-string value; ${fallbackAction}`,
 					undefined,
 					LOG_COMPONENT,
 				);
-				return rawValue;
+				return { ok: false, value: rawValue, error: err };
 			}
-			return result;
+			return { ok: true, value: result };
 		} catch (error) {
 			Log.error(
-				"ScannerInput: parser invocation threw; using raw value instead.",
+				`ScannerInput: parser invocation threw; ${fallbackAction}`,
 				error instanceof Error ? (error.stack ?? error.message) : String(error),
 				LOG_COMPONENT,
 			);
-			return rawValue;
+			return { ok: false, value: rawValue, error };
 		}
 	}
 }

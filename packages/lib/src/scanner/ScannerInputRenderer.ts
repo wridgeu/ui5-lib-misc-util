@@ -31,6 +31,11 @@ const ScannerInputRenderer = Renderer.extend.call(
 			if (!control.getEnableBrowserAutoComplete()) {
 				rm.attr("autocomplete", "off");
 			}
+			rm.attr("spellcheck", "false");
+			const inputMode = control.getInputMode();
+			if (inputMode) {
+				rm.attr("inputmode", inputMode);
+			}
 		},
 	},
 );

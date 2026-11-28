@@ -18,6 +18,7 @@ interface MockElement {
 
 interface MockView {
 	byId(id: string): MockElement | undefined;
+	getDomRef?(): HTMLElement | null;
 }
 
 const asView = (v: MockView) => v as unknown as View;
@@ -106,20 +107,96 @@ QUnit.test("trace returns queued element IDs", (assert: Assert) => {
 	handler.destroy();
 });
 
-QUnit.test("clear blurs active element", (assert: Assert) => {
+QUnit.test("clear blurs active element inside the view", (assert: Assert) => {
+	const viewRoot = document.createElement("div");
 	const input = document.createElement("input");
-	document.body.appendChild(input);
-	input.focus();
-	assert.strictEqual(document.activeElement, input, "Precondition: input is focused");
-	const mockView: MockView = { byId: () => undefined };
-	const handler = new FocusHandler(asView(mockView));
+	viewRoot.appendChild(input);
+	document.body.appendChild(viewRoot);
+	try {
+		input.focus();
+		assert.strictEqual(document.activeElement, input, "Precondition: input is focused");
+		const mockView: MockView = {
+			byId: () => undefined,
+			getDomRef: () => viewRoot,
+		};
+		const handler = new FocusHandler(asView(mockView));
 
-	handler.clear();
-	assert.notStrictEqual(document.activeElement, input, "clear() blurred the focused input");
+		handler.clear();
+		assert.notStrictEqual(
+			document.activeElement,
+			input,
+			"clear() blurred the focused input inside the view",
+		);
 
-	handler.destroy();
-	input.remove();
+		handler.destroy();
+	} finally {
+		viewRoot.remove();
+	}
 });
+
+QUnit.test("clear does not blur an active element outside the view", (assert: Assert) => {
+	const viewRoot = document.createElement("div");
+	const outsideInput = document.createElement("input");
+	document.body.appendChild(viewRoot);
+	document.body.appendChild(outsideInput);
+	try {
+		outsideInput.focus();
+		assert.strictEqual(
+			document.activeElement,
+			outsideInput,
+			"Precondition: external input (e.g. FLP shell bar) is focused",
+		);
+		const mockView: MockView = {
+			byId: () => undefined,
+			getDomRef: () => viewRoot,
+		};
+		const handler = new FocusHandler(asView(mockView));
+
+		handler.clear();
+		assert.strictEqual(
+			document.activeElement,
+			outsideInput,
+			"clear() left focus outside the view untouched",
+		);
+
+		handler.destroy();
+	} finally {
+		viewRoot.remove();
+		outsideInput.remove();
+	}
+});
+
+QUnit.test(
+	"clear does not blur when view has no DOM ref, but still cancels pending set()",
+	(assert: Assert) => {
+		const clock = sinon.useFakeTimers();
+		const outsideInput = document.createElement("input");
+		document.body.appendChild(outsideInput);
+		try {
+			outsideInput.focus();
+			const el = makeMockElement("pending");
+			const mockView: MockView = {
+				byId: () => el,
+				getDomRef: () => null,
+			};
+			const handler = new FocusHandler(asView(mockView));
+			handler.set("pending");
+			handler.clear();
+			clock.tick(10);
+
+			assertNotFocused(assert, el, "pending set() was cancelled");
+			assert.strictEqual(
+				document.activeElement,
+				outsideInput,
+				"active element untouched when view has no DOM ref",
+			);
+			handler.destroy();
+		} finally {
+			clock.restore();
+			outsideInput.remove();
+		}
+	},
+);
 
 QUnit.test(
 	"force() on an unknown id is a no-op and logs a warning",
