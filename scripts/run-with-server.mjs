@@ -9,10 +9,11 @@
  *
  * @see {@link ../packages/lib/test/wdio-qunit.conf.ts} QUnit config
  */
-import { spawn, execSync } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { constants, platform } from "node:os";
 
 const args = process.argv.slice(2);
+const SAFE_SCRIPT_NAME_RE = /^[A-Za-z0-9:_-]+$/;
 
 /**
  * Extract a named CLI argument value from process.argv.
@@ -25,9 +26,21 @@ function getArg(name) {
 	return idx !== -1 ? args[idx + 1] : undefined;
 }
 
+/** @param {string} flag @param {string} value */
+function assertSafeScriptName(flag, value) {
+	if (!SAFE_SCRIPT_NAME_RE.test(value)) {
+		console.error(`run-with-server: invalid ${flag} "${value}" (expected [A-Za-z0-9:_-]+)`);
+		process.exit(1);
+	}
+	return value;
+}
+
 const readyUrl = getArg("--ready-url") || "http://localhost:8083";
-const serverScript = getArg("--server-script") || "start:lib-test";
-const testScript = getArg("--test-script") || "wdio:qunit";
+const serverScript = assertSafeScriptName(
+	"--server-script",
+	getArg("--server-script") || "start:lib-test",
+);
+const testScript = assertSafeScriptName("--test-script", getArg("--test-script") || "wdio:qunit");
 
 let serverExit;
 
@@ -62,9 +75,10 @@ async function waitForServer(url, maxAttempts = 60) {
  * @param {NodeJS.Signals} [signal="SIGTERM"] Signal sent to the Unix process group
  */
 function killProcessTree(proc, signal = "SIGTERM") {
+	if (!proc?.pid) return;
 	if (platform() === "win32") {
 		try {
-			execSync(`taskkill /pid ${proc.pid} /T /F`, { stdio: "ignore" });
+			execFileSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore" });
 		} catch {
 			// Process may have already exited
 		}
@@ -92,14 +106,23 @@ try {
 } catch {}
 
 const isWin = platform() === "win32";
-const server = spawn(`npm run ${serverScript}`, {
-	stdio: "pipe",
-	shell: true,
-	// On Unix/macOS, create a process group so killProcessTree can send
-	// SIGTERM to the entire tree. Not needed on Windows where taskkill /T
-	// handles tree killing without process groups.
-	detached: !isWin,
-});
+
+/** @param {string} script @param {"pipe" | "inherit"} stdio */
+function spawnNpmRun(script, stdio) {
+	const npmExecPath = process.env.npm_execpath;
+	// On Unix/macOS, create a process group so killProcessTree can send signals
+	// to the entire tree. Not needed on Windows where taskkill /T handles it.
+	const opts = { stdio, detached: !isWin };
+	if (npmExecPath) {
+		return spawn(process.execPath, [npmExecPath, "run", script], opts);
+	}
+	if (isWin) {
+		return spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", "npm", "run", script], opts);
+	}
+	return spawn("npm", ["run", script], opts);
+}
+
+const server = spawnNpmRun(serverScript, "pipe");
 
 server.once("exit", (c) => {
 	serverExit = c ?? 1;
@@ -129,15 +152,7 @@ if (!isWin) server.unref();
 try {
 	await waitForServer(readyUrl);
 
-	test = spawn(`npm run ${testScript}`, {
-		stdio: "inherit",
-		shell: true,
-		// On Unix, create a process group so the signal handler can kill the
-		// whole test tree, not just the shell wrapper. The group lives in a new
-		// session without a controlling terminal, so terminal signals (Ctrl+C,
-		// Ctrl+\, hangup) reach the test only through that handler.
-		detached: !isWin,
-	});
+	test = spawnNpmRun(testScript, "inherit");
 
 	const code = await new Promise((resolve) => test.on("close", resolve));
 	process.exitCode = code ?? 1;

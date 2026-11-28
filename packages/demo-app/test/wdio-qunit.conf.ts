@@ -1,35 +1,12 @@
 import { CHROME_VERSION, filterQUnitTests } from "../../../scripts/wdio-qunit-shared.ts";
+import testsuite from "../webapp/test-resources/demo/util/app/testsuite.qunit.ts";
 
 const baseUrl = process.env.DEMO_TEST_BASE_URL ?? "http://localhost:8082";
 
 const testSuite = "test-resources/demo/util/app/testsuite.qunit";
 const testStarter = "resources/sap/ui/test/starter/Test.qunit.html";
 
-// Mirror in webapp/test-resources/demo/util/app/testsuite.qunit.ts;
-// filter at runtime with UI5_TEST_FILTER (comma-separated substring match).
-const tests = [
-	"formatter",
-	"Component",
-	"App",
-	"Dialog",
-	"DialogProgrammatic",
-	"Messaging",
-	"Actions",
-	"packingActions",
-	"Focus",
-	"Scanner",
-	"GridvisCompartmentGrid",
-	"GridvisBasicCellGrid",
-	"GridvisCellGrid",
-	"GridvisCellGridNesting",
-	"GridvisCellGridV4",
-	"GridvisDynamicGrid",
-	"MessageBoxSequencer",
-	"MessagingOData",
-	"ODataPromisifier",
-	"ScannerGs1",
-	"WebSocketDemo",
-];
+const tests = Object.keys(testsuite.tests);
 
 export const config: WebdriverIO.Config = {
 	runner: "local",

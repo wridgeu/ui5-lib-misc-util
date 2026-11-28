@@ -1,7 +1,17 @@
 import { enableZoom, type Zoom } from "pele/core";
 import { inBrowser, useRoute, type Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";
-import { defineComponent, h, nextTick, onMounted, onUnmounted, ref, Teleport, watch } from "vue";
+import {
+	defineComponent,
+	h,
+	nextTick,
+	onMounted,
+	onUnmounted,
+	ref,
+	shallowRef,
+	Teleport,
+	watch,
+} from "vue";
 import ApiSymbolView from "./components/ApiSymbolView.vue";
 import MigrationView from "./components/MigrationView.vue";
 import SampleEmbed from "./components/SampleEmbed.vue";
@@ -15,7 +25,7 @@ const SdkLayout = defineComponent({
 	name: "SdkLayout",
 	setup() {
 		const route = useRoute();
-		const fullscreenSvg = ref<string | null>(null);
+		const fullscreenSvg = shallowRef<SVGSVGElement | null>(null);
 		const modalCanvasRef = ref<HTMLElement | null>(null);
 		let activeZooms: Zoom[] = [];
 		let modalZoom: Zoom | null = null;
@@ -46,7 +56,7 @@ const SdkLayout = defineComponent({
 			clone.style.cursor = "";
 			clone.style.userSelect = "";
 			clone.style.touchAction = "";
-			fullscreenSvg.value = clone.outerHTML;
+			fullscreenSvg.value = clone;
 		};
 
 		const onKeyDown = (e: KeyboardEvent): void => {
@@ -82,11 +92,12 @@ const SdkLayout = defineComponent({
 			}
 		};
 
-		watch(fullscreenSvg, (val) => {
+		watch(fullscreenSvg, (svgClone) => {
 			destroyModalZoom();
-			if (!val) return;
+			if (!svgClone) return;
 			void nextTick(() => {
 				if (modalCanvasRef.value) {
+					modalCanvasRef.value.replaceChildren(svgClone);
 					modalZoom = enableZoom(modalCanvasRef.value, { always: true, maxScale: 6 });
 				}
 			});
@@ -146,7 +157,6 @@ const SdkLayout = defineComponent({
 									h("div", {
 										ref: modalCanvasRef,
 										class: "sdk-mermaid-modal-canvas pele",
-										innerHTML: fullscreenSvg.value,
 									}),
 								]),
 							],

@@ -7,7 +7,7 @@ import { checkSince } from "./check-since.mjs";
 import { checkSnippets, extractRegion } from "./check-snippets.mjs";
 import { extractApi } from "./extract-api.mjs";
 import { parseChangelogText } from "./parse-changelog.mjs";
-import { updatePagesTree } from "./publish-pages.mjs";
+import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
 
 describe("extractApi", () => {
 	const model = extractApi();
@@ -220,6 +220,11 @@ describe("checkSnippets & extractRegion", () => {
 			const badRes = checkSnippets({ rootDir: tmp, docsDir: join(tmp, "docs") });
 			assert.equal(badRes.ok, false);
 			assert.equal(badRes.errors.length, 4);
+
+			writeFileSync(join(tmp, "docs/recipes/escape.md"), "<<< ../../../outside.ts#doc:x\n");
+			const escapeRes = checkSnippets({ rootDir: tmp, docsDir: join(tmp, "docs") });
+			assert.equal(escapeRes.ok, false);
+			assert.ok(escapeRes.errors.some((e) => e.includes("escapes repository root")));
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
@@ -312,5 +317,12 @@ describe("updatePagesTree", () => {
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
+	});
+
+	it("escapes HTML attributes and </script> sequences in buildRedirectHtml", () => {
+		const html = buildRedirectHtml('/base/"</script><script>alert(1)</script>');
+		assert.ok(!html.includes('"</script>'), "raw </script> must not appear in redirect HTML");
+		assert.ok(html.includes("&quot;&lt;/script&gt;"));
+		assert.ok(html.includes("\\u003c/script>"));
 	});
 });

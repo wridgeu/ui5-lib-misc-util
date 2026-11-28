@@ -133,34 +133,58 @@ const methodCount = computed(
 	() => (defaultSymbol.value?.members?.methods?.length ?? 0) + exportedFunctions.value.length,
 );
 
+function buildMetadataTabs(
+	ui5Meta: ApiSymbol["ui5Metadata"] | null,
+): Array<{ id: string; label: string }> {
+	if (!ui5Meta) return [];
+	const entries: Array<[string, string, number]> = [
+		["properties", "Properties", ui5Meta.properties.length],
+		["aggregations", "Aggregations", ui5Meta.aggregations.length],
+		["associations", "Associations", ui5Meta.associations.length],
+		["events", "Events", ui5Meta.events.length],
+	];
+	return entries
+		.filter(([, , count]) => count > 0)
+		.map(([id, title, count]) => ({ id, label: `${title} (${count})` }));
+}
+
+function buildMethodsTab(
+	totalMethods: number,
+	functionCount: number,
+	hasDefaultSymbol: boolean,
+	hasGeneratedAccessors: boolean,
+): { id: string; label: string } | null {
+	if (totalMethods <= 0 && !hasGeneratedAccessors) return null;
+	const isFunctionOnly = functionCount > 0 && !hasDefaultSymbol;
+	return {
+		id: "methods",
+		label: isFunctionOnly ? `Functions (${functionCount})` : `Methods (${totalMethods})`,
+	};
+}
+
+const hasConstructorTab = computed(() =>
+	Boolean(defaultSymbol.value?.members?.constructors?.length || meta.value?.settingsType),
+);
+const hasTypesTab = computed(() =>
+	Boolean(secondarySymbols.value.length || defaultSymbol.value?.values?.length),
+);
+const hasSamplesTab = computed(() => Boolean(props.demoRoute || props.recipeLink));
+
 const tabs = computed(() => {
 	const list: Array<{ id: string; label: string }> = [{ id: "overview", label: "Overview" }];
-	if (defaultSymbol.value?.members?.constructors?.length || meta.value?.settingsType) {
+	if (hasConstructorTab.value) {
 		list.push({ id: "constructor", label: "Constructor / Settings" });
 	}
-	if (meta.value?.properties.length)
-		list.push({ id: "properties", label: `Properties (${meta.value.properties.length})` });
-	if (meta.value?.aggregations.length)
-		list.push({ id: "aggregations", label: `Aggregations (${meta.value.aggregations.length})` });
-	if (meta.value?.associations.length)
-		list.push({ id: "associations", label: `Associations (${meta.value.associations.length})` });
-	if (meta.value?.events.length)
-		list.push({ id: "events", label: `Events (${meta.value.events.length})` });
-	if (methodCount.value > 0 || meta.value?.generatedAccessors?.length) {
-		list.push({
-			id: "methods",
-			label:
-				exportedFunctions.value.length && !defaultSymbol.value
-					? `Functions (${exportedFunctions.value.length})`
-					: `Methods (${methodCount.value})`,
-		});
-	}
-	if (secondarySymbols.value.length || defaultSymbol.value?.values?.length) {
-		list.push({ id: "types", label: "Types & Enums" });
-	}
-	if (props.demoRoute || props.recipeLink) {
-		list.push({ id: "samples", label: "Samples" });
-	}
+	list.push(...buildMetadataTabs(meta.value));
+	const methodsTab = buildMethodsTab(
+		methodCount.value,
+		exportedFunctions.value.length,
+		Boolean(defaultSymbol.value),
+		Boolean(meta.value?.generatedAccessors?.length),
+	);
+	if (methodsTab) list.push(methodsTab);
+	if (hasTypesTab.value) list.push({ id: "types", label: "Types & Enums" });
+	if (hasSamplesTab.value) list.push({ id: "samples", label: "Samples" });
 	return list;
 });
 

@@ -7,12 +7,14 @@
 		"clean": "rimraf .generated .vitepress/cache .vitepress/dist public/demo",
 		"dev": "vitepress dev .",
 		"build": "vitepress build .",
-		"preview": "vitepress preview ."
+		"preview": "vitepress preview .",
+		"typecheck": "vue-tsc --noEmit -p tsconfig.json"
 	},
 	"devDependencies": {
 		"pele": "^1.13.0",
 		"vitepress": "^1.6.3",
-		"vue": "^3.5.13"
+		"vue": "^3.5.13",
+		"vue-tsc": "^3.3.14"
 	},
 	"engines": {
 		"node": ">=22.18"

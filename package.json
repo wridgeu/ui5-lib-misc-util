@@ -14,9 +14,9 @@
 		"clean": "npm run clean --workspaces",
 		"fmt": "oxfmt --ignore-path=.oxfmtignore .",
 		"fmt:check": "oxfmt --ignore-path=.oxfmtignore --check .",
-		"lint": "oxlint packages/ scripts/ --tsconfig tsconfig.base.json --deny-warnings",
-		"lint:generics": "oxlint packages/ scripts/ --type-aware --tsconfig tsconfig.base.json -A all -D typescript/no-unnecessary-type-parameters",
-		"lint:fix": "oxlint packages/ scripts/ --tsconfig tsconfig.base.json --fix",
+		"lint": "oxlint packages/ scripts/ site/ --tsconfig tsconfig.base.json --deny-warnings",
+		"lint:generics": "oxlint packages/ scripts/ site/ --type-aware --tsconfig tsconfig.base.json -A all -D typescript/no-unnecessary-type-parameters",
+		"lint:fix": "oxlint packages/ scripts/ site/ --tsconfig tsconfig.base.json --fix",
 		"lint:ui5": "npm run lint:ui5 --workspaces --if-present",
 		"check:links": "node ./scripts/check-md-links.mjs",
 		"check:since": "node ./scripts/docs/check-since.mjs",
@@ -25,9 +25,9 @@
 		"build:demo-pages": "node ./scripts/docs/build-demo-pages.mjs",
 		"dev:docs": "npm run docs:extract && npm run dev --workspace=site",
 		"build:docs": "npm run docs:extract && npm run build:demo-pages && npm run build --workspace=site",
-		"test:docs-scripts": "node --test scripts/docs/*.test.mjs",
+		"test:docs-scripts": "node --test scripts/*.test.mjs scripts/docs/*.test.mjs",
 		"check": "npm run fmt:check && npm run lint && npm run lint:generics && npm run lint:ui5 && npm run typecheck && npm run verify:gen-interfaces --workspace=packages/lib && npm run check:links && npm run check:since && npm run check:snippets && npm run test:docs-scripts",
-		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json",
+		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json && npm run typecheck --workspace=site",
 		"build": "npm run build --workspace=packages/lib",
 		"start": "npm start --workspace=packages/demo-app",
 		"start:flp": "npm run start:flp --workspace=packages/demo-app",
@@ -67,7 +67,7 @@
 		}
 	},
 	"lint-staged": {
-		"{packages,scripts}/**/!(*.gen.d).{ts,js,mjs}": [
+		"{packages,scripts,site}/**/!(*.gen.d).{ts,mts,js,mjs,vue}": [
 			"oxlint --fix --tsconfig tsconfig.base.json --deny-warnings",
 			"oxfmt --ignore-path=.oxfmtignore"
 		],

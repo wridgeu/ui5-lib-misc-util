@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Guard: *.gen.d.ts files are generator output and must not be hand-edited.
+// Guard: *.gen.d.ts files are generator output and must not be hand-edited or
+// left out of sync with their TypeScript control sources.
 //
-// Pre-check: any working-tree drift on tracked *.gen.d.ts is rejected first
-// so the generator cannot silently overwrite a hand-edit. Then snapshots the
-// tracked *.gen.d.ts bytes, runs generate-interfaces in packages/lib, checks
-// for drift, and restores any mutated/created *.gen.d.ts files in `finally`
-// so `npm run check` never leaves the working tree dirty.
+// Snapshots the current *.gen.d.ts bytes on disk, runs generate-interfaces in
+// packages/lib, verifies the post-generation files are byte-identical to the
+// snapshot (and no files were added or removed), and restores the snapshot in
+// `finally` so `npm run check` never mutates the working tree.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -23,24 +23,15 @@ function listGenFiles() {
 		process.stderr.write(`verify-gen-interfaces: git ls-files failed\n${ls.stderr ?? ""}`);
 		process.exit(1);
 	}
-	return ls.stdout.split("\n").filter((f) => f.endsWith(".gen.d.ts"));
+	return ls.stdout
+		.split(/\r?\n/)
+		.filter((f) => f.endsWith(".gen.d.ts") && existsSync(resolve(root, f)))
+		.toSorted();
 }
 
-function isDirty(files) {
-	const result = spawnSync("git", ["diff", "--exit-code", "--", ...files], {
-		cwd: root,
-		stdio: "inherit",
-	});
-	// git diff ignores untracked files, so a new control's unstaged output needs its own check.
-	const status = spawnSync("git", ["status", "--porcelain", "--", ...files], {
-		cwd: root,
-		encoding: "utf8",
-	});
-	const untracked = status.stdout.split("\n").some((l) => l.startsWith("??"));
-	return result.status !== 0 || untracked;
-}
-
+/** @param {string[]} files */
 function snapshotFiles(files) {
+	/** @type {Map<string, Buffer>} */
 	const snapshot = new Map();
 	for (const rel of files) {
 		snapshot.set(rel, readFileSync(resolve(root, rel)));
@@ -48,6 +39,26 @@ function snapshotFiles(files) {
 	return snapshot;
 }
 
+/** @param {Map<string, Buffer>} before @param {string[]} afterFiles */
+function findDrift(before, afterFiles) {
+	const afterSet = new Set(afterFiles);
+	/** @type {string[]} */
+	const drifted = [];
+	for (const [rel, original] of before) {
+		const abs = resolve(root, rel);
+		if (!afterSet.has(rel) || !existsSync(abs) || !readFileSync(abs).equals(original)) {
+			drifted.push(rel);
+		}
+	}
+	for (const rel of afterFiles) {
+		if (!before.has(rel)) {
+			drifted.push(rel);
+		}
+	}
+	return drifted;
+}
+
+/** @param {Map<string, Buffer>} snapshot @param {string[]} postGenFiles */
 function restoreSnapshot(snapshot, postGenFiles) {
 	for (const [rel, original] of snapshot) {
 		const abs = resolve(root, rel);
@@ -62,22 +73,7 @@ function restoreSnapshot(snapshot, postGenFiles) {
 	}
 }
 
-const genFiles = listGenFiles();
-if (genFiles.length === 0) {
-	process.stderr.write(
-		"verify-gen-interfaces: no *.gen.d.ts files tracked under packages/lib/src/\n",
-	);
-	process.exit(0);
-}
-
-if (isDirty(genFiles)) {
-	process.stderr.write(
-		"\n*.gen.d.ts files have local modifications. Do not hand-edit generator output; edit packages/lib/src/**/*.ts (excluding *.gen.d.ts) and run `npm run generate-interfaces` in packages/lib to regenerate.\n",
-	);
-	process.exit(1);
-}
-
-const snapshot = snapshotFiles(genFiles);
+const snapshot = snapshotFiles(listGenFiles());
 let exitCode = 0;
 try {
 	const gen = spawnSync("npm run generate-interfaces", {
@@ -89,9 +85,10 @@ try {
 		exitCode = gen.status ?? 1;
 	} else {
 		const postGenFiles = listGenFiles();
-		if (isDirty(postGenFiles)) {
+		const drifted = findDrift(snapshot, postGenFiles);
+		if (drifted.length > 0) {
 			process.stderr.write(
-				"\n*.gen.d.ts files are out of sync with their sources. Run `npm run generate-interfaces` in packages/lib and stage the output alongside the source change.\n",
+				`\n*.gen.d.ts files differ from generator output:\n${drifted.map((f) => `  - ${f}`).join("\n")}\nDo not hand-edit *.gen.d.ts; run \`npm run generate-interfaces\` in packages/lib and stage the output alongside the source change.\n`,
 			);
 			exitCode = 1;
 		}

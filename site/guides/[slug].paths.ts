@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, posix, relative, resolve } from "node:path";
+import { dirname, extname, isAbsolute, posix, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(process.cwd(), "..");
 const DOCS_DIR = resolve(ROOT, "docs");
@@ -129,6 +129,10 @@ function expandSnippetInclude(line: string, fileDir: string): string | null {
 	if (!match) return null;
 	const [, relTarget, regionId] = match;
 	const absTarget = resolve(fileDir, relTarget);
+	const relFromRoot = relative(ROOT, absTarget);
+	if (relFromRoot === ".." || relFromRoot.startsWith(`..${sep}`) || isAbsolute(relFromRoot)) {
+		throw new Error(`Snippet target escapes repository root: ${relTarget} (from ${fileDir})`);
+	}
 	if (!existsSync(absTarget)) {
 		throw new Error(`Snippet target not found: ${relTarget} (from ${fileDir})`);
 	}

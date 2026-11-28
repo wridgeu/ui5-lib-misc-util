@@ -29,19 +29,36 @@ export function compareSemverDesc(a, b) {
 	return 0;
 }
 
+/** @param {string} value */
+function escapeHtml(value) {
+	return value
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
+/** @param {string} value */
+function escapeInlineScriptJson(value) {
+	return JSON.stringify(value).replaceAll("<", "\\u003c");
+}
+
 /** @param {string} targetUrl */
-function buildRedirectHtml(targetUrl) {
+export function buildRedirectHtml(targetUrl) {
+	const escapedUrl = escapeHtml(targetUrl);
+	const scriptUrl = escapeInlineScriptJson(targetUrl);
 	return `<!doctype html>
 <html lang="en">
 <head>
 	<meta charset="utf-8" />
-	<meta http-equiv="refresh" content="0; url=${targetUrl}" />
-	<link rel="canonical" href="${targetUrl}" />
-	<title>Redirecting to ${targetUrl}</title>
-	<script>window.location.replace(${JSON.stringify(targetUrl)});</script>
+	<meta http-equiv="refresh" content="0; url=${escapedUrl}" />
+	<link rel="canonical" href="${escapedUrl}" />
+	<title>Redirecting to ${escapedUrl}</title>
+	<script>window.location.replace(${scriptUrl});</script>
 </head>
 <body>
-	<p>Redirecting to <a href="${targetUrl}">${targetUrl}</a>…</p>
+	<p>Redirecting to <a href="${escapedUrl}">${escapedUrl}</a>…</p>
 </body>
 </html>
 `;

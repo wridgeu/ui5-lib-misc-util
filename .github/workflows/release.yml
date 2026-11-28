@@ -45,7 +45,7 @@ jobs:
 
   publish:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true' || inputs.force-publish
+    if: github.ref == 'refs/heads/main' && (needs.release-please.outputs.release_created == 'true' || inputs.force-publish)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -72,6 +72,7 @@ jobs:
 
   deploy-docs:
     needs: release-please
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -80,6 +81,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -96,9 +98,13 @@ jobs:
       - run: npm ci
 
       - name: Prepare gh-pages working tree
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
-            git fetch origin gh-pages:gh-pages
+          AUTH_HEADER=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH_HEADER}"
+          if git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" fetch origin gh-pages:gh-pages
             git worktree add /tmp/gh-pages gh-pages
           else
             git worktree add --orphan -b gh-pages /tmp/gh-pages
@@ -115,13 +121,22 @@ jobs:
             --dist-dir site/.vitepress/dist \
             --version next
 
+      - name: Fetch and checkout tagged release
+        if: needs.release-please.outputs.release_created == 'true' || inputs.rebuild-tag != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.rebuild-tag != '' && inputs.rebuild-tag || needs.release-please.outputs.tag_name }}
+        run: |
+          AUTH_HEADER=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH_HEADER}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" fetch --tags origin
+          git checkout "refs/tags/${RELEASE_TAG}"
+
       - name: Build and stage tagged release docs
         if: needs.release-please.outputs.release_created == 'true' || inputs.rebuild-tag != ''
         env:
           RELEASE_TAG: ${{ inputs.rebuild-tag != '' && inputs.rebuild-tag || needs.release-please.outputs.tag_name }}
         run: |
-          git fetch --tags origin
-          git checkout "refs/tags/${RELEASE_TAG}"
           npm ci
           DOCS_BASE="/ui5-lib-misc-util/${RELEASE_TAG}/" npm run build:docs
           node scripts/docs/publish-pages.mjs \
@@ -130,6 +145,8 @@ jobs:
             --version "${RELEASE_TAG}"
 
       - name: Commit and push gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd /tmp/gh-pages
           git config user.name "github-actions[bot]"
@@ -139,5 +156,7 @@ jobs:
             echo "No gh-pages changes to publish."
           else
             git commit --no-verify -m "docs(pages): publish documentation snapshot"
-            git push origin gh-pages
+            AUTH_HEADER=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+            echo "::add-mask::${AUTH_HEADER}"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" push origin gh-pages
           fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Build `packages/demo-app` as a self-contained static bundle for GitHub Pages
-// embedding under `site/.vitepress/public/demo/`, bootstrapping OpenUI5 1.140.0
+// embedding under `site/public/demo/`, bootstrapping OpenUI5 1.140.0
 // from the public OpenUI5 CDN and bundling `ui5.misc.util` directly.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,7 +11,15 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const DEMO_DIR = resolve(ROOT, "packages/demo-app");
 const DEMO_DIST = resolve(DEMO_DIR, "dist");
 const TARGET_DIR = resolve(ROOT, "site/public/demo");
-const OPENUI5_CDN = "https://sdk.openui5.org/resources/sap-ui-core.js";
+const OPENUI5_CDN = "https://sdk.openui5.org/1.140.0/resources/sap-ui-core.js";
+
+/** @param {string} content @param {string} search @param {string} replacement @param {string} label */
+function replaceRequired(content, search, replacement, label) {
+	if (!content.includes(search)) {
+		throw new Error(`build-demo-pages: expected ${label} (${search}) in demo index.html`);
+	}
+	return content.replace(search, replacement);
+}
 
 // Ensure the library is built first so ui5 build can bundle ui5.misc.util
 if (!existsSync(resolve(ROOT, "packages/lib/dist/resources/ui5/misc/util/library.js"))) {
@@ -29,10 +37,17 @@ cpSync(DEMO_DIST, TARGET_DIR, { recursive: true });
 
 const indexHtmlPath = resolve(TARGET_DIR, "index.html");
 let html = readFileSync(indexHtmlPath, "utf8");
-html = html.replace('src="resources/sap-ui-core.js"', `src="${OPENUI5_CDN}"`);
-html = html.replace(
+html = replaceRequired(
+	html,
+	'src="resources/sap-ui-core.js"',
+	`src="${OPENUI5_CDN}"`,
+	"OpenUI5 bootstrap script src",
+);
+html = replaceRequired(
+	html,
 	'data-sap-ui-resource-roots=\'{ "demo.util.app": "./" }\'',
 	'data-sap-ui-resource-roots=\'{ "demo.util.app": "./", "ui5.misc.util": "./resources/ui5/misc/util/" }\'',
+	"data-sap-ui-resource-roots attribute",
 );
 writeFileSync(indexHtmlPath, html, "utf8");
 

@@ -6,7 +6,7 @@
 // Usage: node scripts/docs/check-snippets.mjs
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
@@ -56,6 +56,12 @@ export function extractRegion(text, regionId) {
 	return { found: false, closed: false, content: "" };
 }
 
+/** @param {string} rootDir @param {string} absTarget */
+function isOutsideRoot(rootDir, absTarget) {
+	const relFromRoot = relative(rootDir, absTarget);
+	return relFromRoot === ".." || relFromRoot.startsWith(`..${sep}`) || isAbsolute(relFromRoot);
+}
+
 /**
  * Validate all `<<< path#region` directives under `docs/` (excluding `docs/archive/`).
  *
@@ -87,6 +93,10 @@ export function checkSnippets(options = {}) {
 			const [, relTarget, regionId] = match;
 			const absTarget = resolve(dirname(mdFile), relTarget);
 			const loc = `${relative(rootDir, mdFile)}:${i + 1}`;
+			if (isOutsideRoot(rootDir, absTarget)) {
+				errors.push(`${loc}: target escapes repository root: ${relTarget}`);
+				continue;
+			}
 
 			if (!existsSync(absTarget)) {
 				errors.push(`${loc}: target file not found: ${relTarget}`);

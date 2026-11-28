@@ -1,0 +1,23 @@
+{
+	"extends": "../tsconfig.base.json",
+	"compilerOptions": {
+		"target": "ES2022",
+		"noEmit": true,
+		"declaration": false,
+		"declarationMap": false,
+		"sourceMap": false,
+		"rootDir": "..",
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
+		"types": ["node"]
+	},
+	"include": [
+		"env.d.ts",
+		".vitepress/**/*.ts",
+		".vitepress/**/*.mts",
+		".vitepress/**/*.vue",
+		"api/**/*.ts",
+		"guides/**/*.ts",
+		"migration/**/*.ts"
+	],
+	"exclude": [".vitepress/cache", ".vitepress/dist", "public", ".generated"]
+}

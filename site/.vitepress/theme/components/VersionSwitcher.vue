@@ -18,13 +18,22 @@ const { site } = useData();
 const versions = ref<VersionEntry[]>([]);
 const currentPath = ref(site.value.base);
 
+function isSafeRootRelativePath(path: unknown): path is string {
+	return (
+		typeof path === "string" &&
+		path.startsWith("/") &&
+		!path.startsWith("//") &&
+		!path.includes("\\")
+	);
+}
+
 onMounted(async () => {
 	try {
 		const rootBase = site.value.base.replace(/(?:next|latest|v\d+\.\d+\.\d+[^/]*)\/$/, "");
 		const res = await fetch(`${rootBase}versions.json`);
 		if (!res.ok) return;
 		const manifest = (await res.json()) as VersionsManifest;
-		versions.value = manifest.versions ?? [];
+		versions.value = (manifest.versions ?? []).filter((v) => isSafeRootRelativePath(v?.path));
 	} catch {
 		// Local dev or pre-deployment without versions.json: stay silent.
 	}
@@ -32,7 +41,7 @@ onMounted(async () => {
 
 async function onVersionChange(event: Event) {
 	const targetBase = (event.target as HTMLSelectElement).value;
-	if (!targetBase || targetBase === site.value.base) return;
+	if (!isSafeRootRelativePath(targetBase) || targetBase === site.value.base) return;
 	const relativeRoute = window.location.pathname.startsWith(site.value.base)
 		? window.location.pathname.slice(site.value.base.length)
 		: "";
