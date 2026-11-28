@@ -337,9 +337,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
             },
             /**
              * The native event that originated this action. `DragEvent` for
-             * mouse drag-start, `KeyboardEvent` for keyboard pickup (Space),
-             * `undefined` for implicit-cancel paths (focusout, dimension
-             * setters). Consumers narrowing on type should use `instanceof`.
+             * mouse drag-start, `KeyboardEvent` for keyboard pickup (Space).
+             * Consumers narrowing on type should use `instanceof`.
              */
             browserEvent: {
               type: "object"

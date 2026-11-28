@@ -27,9 +27,9 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
    * scanner profiles default to Tab; verify the suffix before deployment.
    *
    * Duplicate scans: two consecutive Enter presses fire two `submit` events
-   * by default. Set `debounceMs` to collapse rapid repeats into a single
-   * trailing `submit` when the scanner profile or trigger style produces
-   * unintended doubles. For business-level idempotency (request-in-flight
+   * by default. Set `debounceMs` together with `debounceMode` (`Trailing`,
+   * `Leading`, or `Dedupe`) when the scanner profile or trigger style produces
+   * unintended repeats. For business-level idempotency (request-in-flight
    * guard, server-side idempotency key) keep the responsibility on the
    * consumer; debounce only protects against transport-level repeats.
    *
@@ -72,9 +72,12 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
          * `submit` event fires so the next scan starts from an empty
          * state. Defaults to `false` to preserve caller-visible state.
          * Cleared via `setValue("")`, so two-way bindings are notified.
-         * With `debounceMs > 0`, the clear runs together with the
-         * trailing submit, not before it, so the field stays populated
-         * across coalesced rapid repeats.
+         *
+         * With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
+         * runs together with the trailing submit so the field stays
+         * populated across coalesced repeats. Under `Leading` and
+         * `Dedupe`, the clear runs immediately on commit and also clears
+         * suppressed repeats so subsequent HID scans never concatenate.
          */
         clearOnSubmit: {
           type: "boolean",
@@ -88,9 +91,11 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
          * remap scanner output without subclassing.
          *
          * `null` (default) is pass-through: the raw value flows into
-         * the submit event unchanged. A non-string return value is
-         * treated as a misuse: a warning is logged and the raw value
-         * is used. A thrown error is logged and the raw value is used.
+         * the submit event unchanged. A non-string return value logs a
+         * warning and fires `parserError`; a thrown error logs an error
+         * and fires `parserError`. By default (`cancelOnParseError: false`)
+         * `submit` still fires with `rawValue`; set `cancelOnParseError: true`
+         * to suppress `submit` and `clearOnSubmit` on failure.
          *
          * Consumers who prefer subclassing can override the protected
          * `parse` method instead. The property takes precedence over
@@ -133,17 +138,9 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
           defaultValue: false
         },
         /**
-         * Debounce window in milliseconds. `0` (default) disables debouncing:
-         * every Enter fires immediately. When `> 0`, behavior is governed by
-         * `debounceMode`:
-         *
-         * - `Trailing` (default): consecutive Enter gestures inside the
-         *   window collapse into a single trailing `submit` (last value wins)
-         *   and `clearOnSubmit` runs with the trailing submit.
-         * - `Leading`: the first Enter submits (and clears) immediately, then
-         *   all subsequent Enters are ignored for `debounceMs`.
-         * - `Dedupe`: every Enter submits (and clears) immediately unless the
-         *   same `rawValue` was already submitted within `debounceMs`.
+         * Debounce window in milliseconds. `0` (default) disables debouncing
+         * so every Enter fires immediately. When `> 0`, the suppression
+         * strategy is controlled by `debounceMode`.
          */
         debounceMs: {
           type: "int",
@@ -151,9 +148,18 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
           defaultValue: 0
         },
         /**
-         * Controls how `debounceMs > 0` suppresses rapid Enter gestures:
-         * `Trailing` (default), `Leading`, or `Dedupe`. Ignored when
-         * `debounceMs <= 0`.
+         * Controls how `debounceMs > 0` suppresses rapid Enter gestures
+         * (ignored when `debounceMs <= 0`):
+         *
+         * - `Trailing` (default): consecutive Enter gestures inside the
+         *   window collapse into a single trailing `submit` (last value wins)
+         *   and `clearOnSubmit` runs with the trailing submit.
+         * - `Leading`: the first Enter submits (and clears) immediately, then
+         *   all subsequent Enters are ignored for `debounceMs` (use for
+         *   hardware double-Enter `\r\r` suppression).
+         * - `Dedupe`: every Enter submits (and clears) immediately unless the
+         *   same `rawValue` was already submitted within `debounceMs` (use
+         *   for accidental double-scans of the same barcode).
          */
         debounceMode: {
           type: "ui5.misc.util.scanner.DebounceMode",
