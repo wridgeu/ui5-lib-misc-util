@@ -36,9 +36,12 @@ declare module "./ScannerInput" {
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
         Cleared via `setValue("")`, so two-way bindings are notified.
-        With `debounceMs > 0`, the clear runs together with the
-        trailing submit, not before it, so the field stays populated
-        across coalesced rapid repeats.
+        
+        With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
+        runs together with the trailing submit so the field stays
+        populated across coalesced repeats. Under `Leading` and
+        `Dedupe`, the clear runs immediately on commit and also clears
+        suppressed repeats so subsequent HID scans never concatenate.
          */
         clearOnSubmit?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -49,9 +52,11 @@ declare module "./ScannerInput" {
         remap scanner output without subclassing.
         
         `null` (default) is pass-through: the raw value flows into
-        the submit event unchanged. A non-string return value is
-        treated as a misuse: a warning is logged and the raw value
-        is used. A thrown error is logged and the raw value is used.
+        the submit event unchanged. A non-string return value logs a
+        warning and fires `parserError`; a thrown error logs an error
+        and fires `parserError`. By default (`cancelOnParseError: false`)
+        `submit` still fires with `rawValue`; set `cancelOnParseError: true`
+        to suppress `submit` and `clearOnSubmit` on failure.
         
         Consumers who prefer subclassing can override the protected
         `parse` method instead. The property takes precedence over
@@ -85,24 +90,25 @@ declare module "./ScannerInput" {
         cancelOnParseError?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Debounce window in milliseconds. `0` (default) disables debouncing:
-        every Enter fires immediately. When `> 0`, behavior is governed by
-        `debounceMode`:
+         * Debounce window in milliseconds. `0` (default) disables debouncing
+        so every Enter fires immediately. When `> 0`, the suppression
+        strategy is controlled by `debounceMode`.
+         */
+        debounceMs?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Controls how `debounceMs > 0` suppresses rapid Enter gestures
+        (ignored when `debounceMs <= 0`):
         
         - `Trailing` (default): consecutive Enter gestures inside the
           window collapse into a single trailing `submit` (last value wins)
           and `clearOnSubmit` runs with the trailing submit.
         - `Leading`: the first Enter submits (and clears) immediately, then
-          all subsequent Enters are ignored for `debounceMs`.
+          all subsequent Enters are ignored for `debounceMs` (use for
+          hardware double-Enter `\r\r` suppression).
         - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs`.
-         */
-        debounceMs?: number | PropertyBindingInfo | `{${string}}`;
-
-        /**
-         * Controls how `debounceMs > 0` suppresses rapid Enter gestures:
-        `Trailing` (default), `Leading`, or `Dedupe`. Ignored when
-        `debounceMs <= 0`.
+          same `rawValue` was already submitted within `debounceMs` (use
+          for accidental double-scans of the same barcode).
          */
         debounceMode?: DebounceMode | PropertyBindingInfo | `{${string}}`;
 
@@ -205,9 +211,12 @@ declare module "./ScannerInput" {
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
         Cleared via `setValue("")`, so two-way bindings are notified.
-        With `debounceMs > 0`, the clear runs together with the
-        trailing submit, not before it, so the field stays populated
-        across coalesced rapid repeats.
+        
+        With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
+        runs together with the trailing submit so the field stays
+        populated across coalesced repeats. Under `Leading` and
+        `Dedupe`, the clear runs immediately on commit and also clears
+        suppressed repeats so subsequent HID scans never concatenate.
          *
          * Default value is: false
          * @returns Value of property "clearOnSubmit"
@@ -221,9 +230,12 @@ declare module "./ScannerInput" {
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
         Cleared via `setValue("")`, so two-way bindings are notified.
-        With `debounceMs > 0`, the clear runs together with the
-        trailing submit, not before it, so the field stays populated
-        across coalesced rapid repeats.
+        
+        With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
+        runs together with the trailing submit so the field stays
+        populated across coalesced repeats. Under `Leading` and
+        `Dedupe`, the clear runs immediately on commit and also clears
+        suppressed repeats so subsequent HID scans never concatenate.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -244,9 +256,11 @@ declare module "./ScannerInput" {
         remap scanner output without subclassing.
         
         `null` (default) is pass-through: the raw value flows into
-        the submit event unchanged. A non-string return value is
-        treated as a misuse: a warning is logged and the raw value
-        is used. A thrown error is logged and the raw value is used.
+        the submit event unchanged. A non-string return value logs a
+        warning and fires `parserError`; a thrown error logs an error
+        and fires `parserError`. By default (`cancelOnParseError: false`)
+        `submit` still fires with `rawValue`; set `cancelOnParseError: true`
+        to suppress `submit` and `clearOnSubmit` on failure.
         
         Consumers who prefer subclassing can override the protected
         `parse` method instead. The property takes precedence over
@@ -270,9 +284,11 @@ declare module "./ScannerInput" {
         remap scanner output without subclassing.
         
         `null` (default) is pass-through: the raw value flows into
-        the submit event unchanged. A non-string return value is
-        treated as a misuse: a warning is logged and the raw value
-        is used. A thrown error is logged and the raw value is used.
+        the submit event unchanged. A non-string return value logs a
+        warning and fires `parserError`; a thrown error logs an error
+        and fires `parserError`. By default (`cancelOnParseError: false`)
+        `submit` still fires with `rawValue`; set `cancelOnParseError: true`
+        to suppress `submit` and `clearOnSubmit` on failure.
         
         Consumers who prefer subclassing can override the protected
         `parse` method instead. The property takes precedence over
@@ -365,17 +381,9 @@ declare module "./ScannerInput" {
         /**
          * Gets current value of property "debounceMs".
          *
-         * Debounce window in milliseconds. `0` (default) disables debouncing:
-        every Enter fires immediately. When `> 0`, behavior is governed by
-        `debounceMode`:
-        
-        - `Trailing` (default): consecutive Enter gestures inside the
-          window collapse into a single trailing `submit` (last value wins)
-          and `clearOnSubmit` runs with the trailing submit.
-        - `Leading`: the first Enter submits (and clears) immediately, then
-          all subsequent Enters are ignored for `debounceMs`.
-        - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs`.
+         * Debounce window in milliseconds. `0` (default) disables debouncing
+        so every Enter fires immediately. When `> 0`, the suppression
+        strategy is controlled by `debounceMode`.
          *
          * Default value is: 0
          * @returns Value of property "debounceMs"
@@ -385,17 +393,9 @@ declare module "./ScannerInput" {
         /**
          * Sets a new value for property "debounceMs".
          *
-         * Debounce window in milliseconds. `0` (default) disables debouncing:
-        every Enter fires immediately. When `> 0`, behavior is governed by
-        `debounceMode`:
-        
-        - `Trailing` (default): consecutive Enter gestures inside the
-          window collapse into a single trailing `submit` (last value wins)
-          and `clearOnSubmit` runs with the trailing submit.
-        - `Leading`: the first Enter submits (and clears) immediately, then
-          all subsequent Enters are ignored for `debounceMs`.
-        - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs`.
+         * Debounce window in milliseconds. `0` (default) disables debouncing
+        so every Enter fires immediately. When `> 0`, the suppression
+        strategy is controlled by `debounceMode`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -410,9 +410,18 @@ declare module "./ScannerInput" {
         /**
          * Gets current value of property "debounceMode".
          *
-         * Controls how `debounceMs > 0` suppresses rapid Enter gestures:
-        `Trailing` (default), `Leading`, or `Dedupe`. Ignored when
-        `debounceMs <= 0`.
+         * Controls how `debounceMs > 0` suppresses rapid Enter gestures
+        (ignored when `debounceMs <= 0`):
+        
+        - `Trailing` (default): consecutive Enter gestures inside the
+          window collapse into a single trailing `submit` (last value wins)
+          and `clearOnSubmit` runs with the trailing submit.
+        - `Leading`: the first Enter submits (and clears) immediately, then
+          all subsequent Enters are ignored for `debounceMs` (use for
+          hardware double-Enter `\r\r` suppression).
+        - `Dedupe`: every Enter submits (and clears) immediately unless the
+          same `rawValue` was already submitted within `debounceMs` (use
+          for accidental double-scans of the same barcode).
          *
          * Default value is: "DebounceMode.Trailing,"
          * @returns Value of property "debounceMode"
@@ -422,9 +431,18 @@ declare module "./ScannerInput" {
         /**
          * Sets a new value for property "debounceMode".
          *
-         * Controls how `debounceMs > 0` suppresses rapid Enter gestures:
-        `Trailing` (default), `Leading`, or `Dedupe`. Ignored when
-        `debounceMs <= 0`.
+         * Controls how `debounceMs > 0` suppresses rapid Enter gestures
+        (ignored when `debounceMs <= 0`):
+        
+        - `Trailing` (default): consecutive Enter gestures inside the
+          window collapse into a single trailing `submit` (last value wins)
+          and `clearOnSubmit` runs with the trailing submit.
+        - `Leading`: the first Enter submits (and clears) immediately, then
+          all subsequent Enters are ignored for `debounceMs` (use for
+          hardware double-Enter `\r\r` suppression).
+        - `Dedupe`: every Enter submits (and clears) immediately unless the
+          same `rawValue` was already submitted within `debounceMs` (use
+          for accidental double-scans of the same barcode).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

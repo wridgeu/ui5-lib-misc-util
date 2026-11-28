@@ -334,7 +334,7 @@ export default class CellGrid extends Control {
 			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether dropping on occupied cells triggers a position swap */
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
-			/** How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics. */
+			/** How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit` semantics. */
 			swapMode: {
 				type: "ui5.misc.util.gridvis.cellgrid.SwapMode",
 				group: "Behavior",
@@ -379,7 +379,7 @@ export default class CellGrid extends Control {
 			 * Two-way bindings receive the position write synchronously on drop.
 			 * Server-confirmed flows should set this to `false` and commit from the
 			 * `drop` event (or use `dropRequested.preventDefault()` to veto). See
-			 * the demo-app README's data-binding hazards section.
+			 * [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards).
 			 */
 			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
@@ -509,8 +509,7 @@ export default class CellGrid extends Control {
 					/**
 					 * The native event that originated this action. `DragEvent`
 					 * for mouse drag-start, `KeyboardEvent` for keyboard pickup
-					 * (Space), `undefined` for implicit-cancel paths (focusout,
-					 * dimension setters). Consumers narrowing on type should use
+					 * (Space). Consumers narrowing on type should use
 					 * `instanceof`.
 					 */
 					browserEvent: { type: "object" },

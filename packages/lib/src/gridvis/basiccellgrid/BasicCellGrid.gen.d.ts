@@ -1232,9 +1232,8 @@ declare module "./BasicCellGrid" {
          * @param [mParameters.sourceColumn] Source 1-based column at the start of the drag.
          * @param [mParameters.sourceRow] Source 1-based row at the start of the drag.
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent` for
-        mouse drag-start, `KeyboardEvent` for keyboard pickup (Space),
-        `undefined` for implicit-cancel paths (focusout, dimension
-        setters). Consumers narrowing on type should use `instanceof`.
+        mouse drag-start, `KeyboardEvent` for keyboard pickup (Space).
+        Consumers narrowing on type should use `instanceof`.
          *
          * @returns Whether or not to prevent the default action
          */
@@ -1535,9 +1534,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * The native event that originated this action. `DragEvent` for
-        mouse drag-start, `KeyboardEvent` for keyboard pickup (Space),
-        `undefined` for implicit-cancel paths (focusout, dimension
-        setters). Consumers narrowing on type should use `instanceof`.
+        mouse drag-start, `KeyboardEvent` for keyboard pickup (Space).
+        Consumers narrowing on type should use `instanceof`.
          */
         browserEvent?: object | null;
     }

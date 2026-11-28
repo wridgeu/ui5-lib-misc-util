@@ -140,7 +140,7 @@ declare module "./CellGrid" {
         dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics.
+         * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit` semantics.
          */
         swapMode?: SwapMode | PropertyBindingInfo | `{${string}}`;
 
@@ -189,7 +189,7 @@ declare module "./CellGrid" {
         Two-way bindings receive the position write synchronously on drop.
         Server-confirmed flows should set this to `false` and commit from the
         `drop` event (or use `dropRequested.preventDefault()` to veto). See
-        the demo-app README's data-binding hazards section.
+        [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards).
          */
         dragDropAutoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -834,7 +834,7 @@ declare module "./CellGrid" {
         /**
          * Gets current value of property "swapMode".
          *
-         * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics.
+         * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit` semantics.
          *
          * Default value is: "Single"
          * @returns Value of property "swapMode"
@@ -844,7 +844,7 @@ declare module "./CellGrid" {
         /**
          * Sets a new value for property "swapMode".
          *
-         * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics.
+         * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit` semantics.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -983,7 +983,7 @@ declare module "./CellGrid" {
         Two-way bindings receive the position write synchronously on drop.
         Server-confirmed flows should set this to `false` and commit from the
         `drop` event (or use `dropRequested.preventDefault()` to veto). See
-        the demo-app README's data-binding hazards section.
+        [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards).
          *
          * Default value is: true
          * @returns Value of property "dragDropAutoUpdate"
@@ -1002,7 +1002,7 @@ declare module "./CellGrid" {
         Two-way bindings receive the position write synchronously on drop.
         Server-confirmed flows should set this to `false` and commit from the
         `drop` event (or use `dropRequested.preventDefault()` to veto). See
-        the demo-app README's data-binding hazards section.
+        [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -1606,8 +1606,7 @@ declare module "./CellGrid" {
          * @param [mParameters.sourceRow] Source 1-based row at the start of the drag
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
         for mouse drag-start, `KeyboardEvent` for keyboard pickup
-        (Space), `undefined` for implicit-cancel paths (focusout,
-        dimension setters). Consumers narrowing on type should use
+        (Space). Consumers narrowing on type should use
         `instanceof`.
          *
          * @returns Whether or not to prevent the default action
@@ -2253,8 +2252,7 @@ declare module "./CellGrid" {
         /**
          * The native event that originated this action. `DragEvent`
         for mouse drag-start, `KeyboardEvent` for keyboard pickup
-        (Space), `undefined` for implicit-cancel paths (focusout,
-        dimension setters). Consumers narrowing on type should use
+        (Space). Consumers narrowing on type should use
         `instanceof`.
          */
         browserEvent?: object | null;

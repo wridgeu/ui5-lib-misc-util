@@ -306,9 +306,8 @@ export default class BasicCellGrid extends Control {
 					sourceRow: { type: "int" },
 					/**
 					 * The native event that originated this action. `DragEvent` for
-					 * mouse drag-start, `KeyboardEvent` for keyboard pickup (Space),
-					 * `undefined` for implicit-cancel paths (focusout, dimension
-					 * setters). Consumers narrowing on type should use `instanceof`.
+					 * mouse drag-start, `KeyboardEvent` for keyboard pickup (Space).
+					 * Consumers narrowing on type should use `instanceof`.
 					 */
 					browserEvent: { type: "object" },
 				},
