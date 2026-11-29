@@ -10,7 +10,7 @@
 
 ## Recipe: standard bound `CellGrid`
 
-Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these. The snippet leaves out `visible`, `ariaLabelledBy`, `headerTextAlign`, `showDebugGrid`, `resizeEnabled` and the drag and resize event hookups (see [Resize](#resize)), and the per-item `resizable`, `rotation` and `visible` bindings.
+Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD/resize toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
 
 <<< ../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#doc:cellgrid-bound
 
@@ -427,8 +427,8 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 	columns="{v2hu>SizeX}"
 	rows="{v2hu>SizeY}"
 	rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: '.formatter.trayRotation' }"
-	cellWidth="6rem"
-	cellHeight="5rem"
+	cellWidth="11.5rem"
+	cellHeight="7.5rem"
 	gap="0.25rem"
 	dragDropEnabled="true"
 	dropSwapEnabled="true"

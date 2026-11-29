@@ -1,5 +1,4 @@
 import type { PcpFrame, WebSocketContext, WebSocketHandler } from "ui5-middleware-ws-mock";
-import { encode } from "ui5-middleware-ws-mock";
 
 /**
  * Demo WebSocket handler wired at `/ws/notifications`.
@@ -105,7 +104,7 @@ function decodeAction(message: string | PcpFrame): { action: string; data: unkno
 function sendAction(ctx: WebSocketContext, action: string, data: unknown): void {
 	if (ctx.mode === "pcp") {
 		const body = data === undefined ? "" : JSON.stringify(data);
-		ctx.ws.send(encode({ fields: { [ACTION_HEADER]: action }, body }));
+		ctx.send({ fields: { [ACTION_HEADER]: action }, body });
 		return;
 	}
 	ctx.send(JSON.stringify({ action, data }));

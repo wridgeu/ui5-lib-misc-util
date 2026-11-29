@@ -10,7 +10,7 @@
 
 ## Recipe: minimal grid bound to a JSONModel
 
-Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and `present`. Placeholders appear for uncovered positions when `showPlaceholders="true"`; turn them off for display-only grids. An `InvisibleText` referenced through `ariaLabelledBy` gives the grid an accessible name, and `customClass` binds the playground's selection highlight. The demo also binds `gap`, `placeholderClass` and `tooltip` on the grid; they are left out below.
+Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and `present`. Placeholders appear for uncovered positions when `showPlaceholders="true"`; turn them off for display-only grids. An `InvisibleText` referenced through `ariaLabelledBy` gives the grid an accessible name, and `customClass` binds the playground's selection highlight.
 
 <<< ../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml#doc:dynamicgrid-bound
 

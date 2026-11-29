@@ -63,27 +63,28 @@ npm workspaces monorepo:
 
 - `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). Modules under `packages/lib/src/<module>/` (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`, `gridvis/cellgrid`, `gridvis/basiccellgrid`, `gridvis/dynamicgrid`, `gridvis/compartmentgrid`) are independent and individually extractable.
 - `packages/demo-app`: UI5 app consuming the built library; manual harness for every module.
+- `site`: VitePress documentation site (`npm run dev:docs` / `npm run build:docs`, typechecked via `vue-tsc`).
 
 Ships as a single `library-preload` bundle by design (see root README).
 
 ## Common commands
 
 ```bash
-npm install                # both workspaces; runs patch-package + git core.hooksPath (.githooks)
+npm install                # all workspaces; runs patch-package + git core.hooksPath (.githooks)
 npm start                  # demo app dev server
 npm run start:lib          # library dev server (also QUnit test runner)
 npm run build              # @ui5/cli build of packages/lib
 npm test                   # both suites: test:qunit then test:demo
 npm run test:qunit         # spins up start:lib-test, waits on :8083, runs WDIO/QUnit for the library
 npm run test:demo          # spins up the demo app on :8082, runs its controller/formatter QUnit
-npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test
+npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, plus vue-tsc for site
 npm run lint               # oxlint
 npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only
 npm run lint:ui5           # ui5lint per-workspace
 npm run fmt / fmt:check    # oxfmt
 npm run test:engine -w packages/lib    # GridEngine QUnit under Node (no browser)
 npm run test:mutation -w packages/lib  # Stryker on GridEngine.ts; manual, outside npm test / check
-npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links (run before claiming done)
+npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:since + check:snippets + test:docs-scripts (run before claiming done)
 ```
 
 **Single QUnit test:** set `UI5_TEST_FILTER` (comma-separated, case-insensitive substring match against test names, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit` or `UI5_TEST_FILTER=formatter npm run test:demo`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. The `npm test` server lifecycle is managed by `scripts/run-with-server.mjs`; don't start it separately.
@@ -128,7 +129,7 @@ Docs are organized by audience under `docs/` (entry hub: `docs/README.md`), with
 
 Sync rules:
 
-- **New library module/control.** Add `docs/modules/<module>.md` (or `docs/controls/<control>.md`), add `docs/recipes/<module>.md` (or stub it if no demo view ships yet), and register it in `docs/README.md`, `docs/recipes/README.md`, `README.md`, `packages/lib/README.md`, and `packages/demo-app/README.md`.
+- **New library module/control.** Add `docs/modules/<module>.md` (or `docs/controls/<control>.md`), add `docs/recipes/<module>.md` (or stub it if no demo view ships yet), and register it in `docs/README.md`, `docs/recipes/README.md`, `README.md`, `packages/lib/README.md`, `packages/demo-app/README.md`, `site/.vitepress/config.mts`, and `site/api/[slug].paths.ts`.
 - **Public API change referenced by a recipe snippet.** Update the snippet in `docs/recipes/`. Drift is a review blocker.
 - **New demo view/fragment.** Add a recipe to the matching `docs/recipes/` file; update the "Demo view:" link if filename changed.
 - **Consumer-tips prose** (wrapping, sizing, responsive, styling-contract gotchas) goes in `docs/recipes/` only.

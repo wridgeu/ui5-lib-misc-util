@@ -22,7 +22,7 @@
 			"title": "Messaging",
 			"description": "Trigger messages and switch between the ways they are shown.",
 			"target": "messaging",
-			"technical": "MessageHandler with i18n and display modes",
+			"technical": "MessageHandler display modes, deduplication and confirmations",
 			"group": "dialogs",
 			"needsMock": false,
 			"startHere": true

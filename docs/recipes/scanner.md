@@ -100,7 +100,7 @@ The demo uses [`gs1-barcode-parser-mod2`](https://www.npmjs.com/package/gs1-barc
 
 See: [`ScannerGs1.controller.ts`](../../packages/demo-app/webapp/controller/ScannerGs1.controller.ts).
 
-End users see only the structured fields rendered from `parsedCodeItems`. The raw FNC1 bytes are shown separately in a collapsible "Technical view" panel (expanded in the demo for inspection).
+End users see only the structured fields rendered from `parsedCodeItems`. The raw FNC1 bytes are shown separately in a collapsible "Technical view" panel (collapsed by default in the demo).
 
 ### Why not the official GS1 Barcode Syntax Engine?
 

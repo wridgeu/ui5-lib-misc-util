@@ -30,7 +30,7 @@ npm run test:demo  # from repo root; serves on :8082 and runs the QUnit suite vi
 The suite lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter. Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running.
 
 - **Scope:** controller and formatter unit logic only (no OPA5, no component launch). Tests requiring rendered `gridvis` controls belong in `packages/lib`.
-- **Adding a test:** create `<name>.qunit.ts` in `unit/`, register it in `testsuite.qunit.ts`, and mirror the name in `tests` inside [`test/wdio-qunit.conf.ts`](test/wdio-qunit.conf.ts).
+- **Adding a test:** create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`test/wdio-qunit.conf.ts`](test/wdio-qunit.conf.ts) derives its test list from `testsuite.qunit.ts` automatically).
 
 ## Recipes by Module
 
