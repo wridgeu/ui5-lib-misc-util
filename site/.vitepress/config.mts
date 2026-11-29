@@ -3,7 +3,16 @@ import { resolve } from "node:path";
 import { render as renderMermaid } from "pele";
 import { defineConfig, type DefaultTheme } from "vitepress";
 
-const API_MODEL_PATH = resolve(process.cwd(), ".generated/api-model.json");
+const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
+
+function githubSlugify(heading: string): string {
+	return heading
+		.toLowerCase()
+		.replace(/<[^>]*>/g, "")
+		.replace(/[^\w\s-]/g, "")
+		.trim()
+		.replace(/ /g, "-");
+}
 
 interface ApiSymbol {
 	name: string;
@@ -28,7 +37,9 @@ interface ApiModel {
 
 function loadApiModel(): ApiModel {
 	if (!existsSync(API_MODEL_PATH)) {
-		return { library: "ui5.misc.util", version: "0.1.0", modules: [] };
+		throw new Error(
+			`Missing ${API_MODEL_PATH}. Run "npm run docs:extract" before building or serving the docs site.`,
+		);
 	}
 	return JSON.parse(readFileSync(API_MODEL_PATH, "utf8")) as ApiModel;
 }
@@ -68,6 +79,9 @@ export default defineConfig({
 	cleanUrls: true,
 	ignoreDeadLinks: [/^http:\/\/localhost/],
 	markdown: {
+		anchor: {
+			slugify: githubSlugify,
+		},
 		config(md) {
 			const defaultFence = md.renderer.rules.fence;
 			md.renderer.rules.fence = (tokens, idx, options, env, self) => {
@@ -114,10 +128,27 @@ export default defineConfig({
 					],
 				},
 				{
+					text: "Modules",
+					items: [
+						{ text: "actions", link: "/guides/modules/actions" },
+						{ text: "dialog", link: "/guides/modules/dialog" },
+						{ text: "focus", link: "/guides/modules/focus" },
+						{ text: "messageBoxSequencer", link: "/guides/modules/message-box-sequencer" },
+						{ text: "messaging", link: "/guides/modules/messaging" },
+						{ text: "odata", link: "/guides/modules/odata" },
+						{ text: "scanner", link: "/guides/modules/scanner" },
+						{ text: "websocket", link: "/guides/modules/websocket" },
+					],
+				},
+				{
 					text: "gridvis Controls",
 					items: [
 						{ text: "Choosing a Control", link: "/guides/controls/" },
 						{ text: "Shared Contracts", link: "/guides/controls/contracts" },
+						{ text: "CellGrid", link: "/guides/controls/cellgrid" },
+						{ text: "BasicCellGrid", link: "/guides/controls/basiccellgrid" },
+						{ text: "CompartmentGrid", link: "/guides/controls/compartmentgrid" },
+						{ text: "DynamicGrid", link: "/guides/controls/dynamicgrid" },
 					],
 				},
 				{

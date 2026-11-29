@@ -218,7 +218,7 @@ Implementation note: `CompartmentGrid` owns its roving tabindex, as every gridvi
 
 ## State styling
 
-`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the compartment cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](./contracts.md#state-styling-contract) for the full contract, override recipe, and the pre-1.127 fallback options.
+`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the compartment cell. Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other string is consumer-defined and emitted verbatim for consumer CSS. See the [State styling contract](./contracts.md#state-styling-contract) for the full contract, override recipe, and the pre-1.127 fallback options.
 
 ## Theming overrides
 

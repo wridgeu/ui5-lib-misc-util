@@ -16,4 +16,5 @@ const { params } = useData();
 	:demo-route="params.demoRoute"
 	:demo-requires-backend="params.demoRequiresBackend"
 	:recipe-link="params.recipeLink"
+	:guide-link="params.guideLink"
 />

@@ -44,7 +44,7 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](../
 
 ## Content mode
 
-When a fragment file plus an `AbstractDialogController` is overkill, pass `content` to `DialogManager.open()` instead of `fragmentName`: a string or a factory returning the controls, which the library wraps in a `sap.m.Dialog` shell (`sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`). API reference: [`packages/lib/README.md` § Content mode](../modules/dialog.md#content-mode).
+When a fragment file plus an `AbstractDialogController` is overkill, pass `content` to `DialogManager.open()` instead of `fragmentName`: a string or a factory returning the controls, which the library wraps in a `sap.m.Dialog` shell (`sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`). API reference: [dialog § Content mode](../modules/dialog.md#content-mode).
 
 **Demo view:** [`view/DialogProgrammatic.view.xml`](../../packages/demo-app/webapp/view/DialogProgrammatic.view.xml) · [`controller/DialogProgrammatic.controller.ts`](../../packages/demo-app/webapp/controller/DialogProgrammatic.controller.ts)
 

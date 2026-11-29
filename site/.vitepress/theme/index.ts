@@ -20,6 +20,24 @@ import "./horizon.css";
 
 const EXPAND_ICON =
 	'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+const FOCUSABLE_SELECTOR =
+	'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function trapModalTab(e: KeyboardEvent, container: HTMLElement | null): void {
+	if (!container) return;
+	const focusables = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+	if (focusables.length === 0) return;
+	const first = focusables[0];
+	const last = focusables[focusables.length - 1];
+	const active = document.activeElement;
+	if (e.shiftKey && (active === first || !container.contains(active))) {
+		e.preventDefault();
+		last.focus();
+	} else if (!e.shiftKey && (active === last || !container.contains(active))) {
+		e.preventDefault();
+		first.focus();
+	}
+}
 
 const SdkLayout = defineComponent({
 	name: "SdkLayout",
@@ -27,8 +45,19 @@ const SdkLayout = defineComponent({
 		const route = useRoute();
 		const fullscreenSvg = shallowRef<SVGSVGElement | null>(null);
 		const modalCanvasRef = ref<HTMLElement | null>(null);
+		const modalCardRef = ref<HTMLElement | null>(null);
+		const modalCloseRef = ref<HTMLButtonElement | null>(null);
 		let activeZooms: Zoom[] = [];
 		let modalZoom: Zoom | null = null;
+		let previouslyFocused: HTMLElement | null = null;
+		let previousBodyOverflow = "";
+		let scrollLocked = false;
+
+		const unlockScroll = (): void => {
+			if (!inBrowser || !scrollLocked) return;
+			document.body.style.overflow = previousBodyOverflow;
+			scrollLocked = false;
+		};
 
 		const destroyModalZoom = (): void => {
 			modalZoom?.destroy();
@@ -36,11 +65,25 @@ const SdkLayout = defineComponent({
 		};
 
 		const closeFullscreen = (): void => {
+			if (!fullscreenSvg.value) return;
 			destroyModalZoom();
 			fullscreenSvg.value = null;
+			unlockScroll();
+			const target = previouslyFocused;
+			previouslyFocused = null;
+			if (target?.isConnected) target.focus();
 		};
 
 		const openFullscreen = (svgEl: SVGSVGElement): void => {
+			if (inBrowser) {
+				previouslyFocused =
+					document.activeElement instanceof HTMLElement ? document.activeElement : null;
+				if (!scrollLocked) {
+					previousBodyOverflow = document.body.style.overflow;
+					document.body.style.overflow = "hidden";
+					scrollLocked = true;
+				}
+			}
 			const clone = svgEl.cloneNode(true) as SVGSVGElement;
 			const w = clone.getAttribute("width");
 			const hAttr = clone.getAttribute("height");
@@ -60,8 +103,11 @@ const SdkLayout = defineComponent({
 		};
 
 		const onKeyDown = (e: KeyboardEvent): void => {
-			if (e.key === "Escape" && fullscreenSvg.value) {
+			if (!fullscreenSvg.value) return;
+			if (e.key === "Escape") {
 				closeFullscreen();
+			} else if (e.key === "Tab") {
+				trapModalTab(e, modalCardRef.value);
 			}
 		};
 
@@ -100,6 +146,7 @@ const SdkLayout = defineComponent({
 					modalCanvasRef.value.replaceChildren(svgClone);
 					modalZoom = enableZoom(modalCanvasRef.value, { always: true, maxScale: 6 });
 				}
+				modalCloseRef.value?.focus();
 			});
 		});
 
@@ -120,6 +167,7 @@ const SdkLayout = defineComponent({
 			window.removeEventListener("keydown", onKeyDown);
 			destroyModalZoom();
 			destroyZooms();
+			unlockScroll();
 		});
 
 		return () => [
@@ -142,10 +190,11 @@ const SdkLayout = defineComponent({
 								},
 							},
 							[
-								h("div", { class: "sdk-mermaid-modal-card" }, [
+								h("div", { ref: modalCardRef, class: "sdk-mermaid-modal-card" }, [
 									h(
 										"button",
 										{
+											ref: modalCloseRef,
 											type: "button",
 											class: "sdk-mermaid-modal-close",
 											"aria-label": "Close fullscreen",

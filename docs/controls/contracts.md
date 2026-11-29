@@ -237,7 +237,7 @@ dragging, or where to), keep the item displaceable and veto in
 
 ## State styling contract
 
-Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
+Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix. Built-in defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively and normalized to lowercase (so both lowercase literals and PascalCase `sap.ui.core.ValueState` bindings hit them). Any other string is a consumer-defined state with no library CSS; the control emits the class verbatim on the cell, and consumer CSS provides the rule.
 
 Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `container`, `immovable`, `nonDisplaceable`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `immovable`, `nonDisplaceable`, `keyboardDragging`.
 

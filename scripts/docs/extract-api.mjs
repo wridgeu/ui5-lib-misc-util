@@ -78,13 +78,14 @@ function formatSignature(checker, sig) {
 	return { signature, params, returnType };
 }
 
-/** @param {ts.TypeChecker} checker @param {ts.MethodDeclaration} member @param {string} visibility @param {ReturnType<typeof readJSDocInfo>} doc @param {Map<string, any>} seenMethods @param {any[]} methods */
-function recordClassMethod(checker, member, visibility, doc, seenMethods, methods) {
+/** @param {ts.TypeChecker} checker @param {ts.MethodDeclaration} member @param {string} visibility @param {ReturnType<typeof readJSDocInfo>} doc @param {Map<string, any>} seenMethods @param {any[]} methods @param {Set<string>} overloadedKeys */
+function recordClassMethod(checker, member, visibility, doc, seenMethods, methods, overloadedKeys) {
 	const name = member.name.getText();
-	const sig = checker.getSignatureFromDeclaration(member);
-	if (!sig) return;
 	const isStatic = isStaticMember(member);
 	const key = `${isStatic ? "static:" : ""}${name}`;
+	if (member.body && overloadedKeys.has(key)) return;
+	const sig = checker.getSignatureFromDeclaration(member);
+	if (!sig) return;
 	const formatted = formatSignature(checker, sig);
 	const existing = seenMethods.get(key);
 	if (existing) {
@@ -113,9 +114,49 @@ function recordClassMethod(checker, member, visibility, doc, seenMethods, method
 	methods.push(entry);
 }
 
+/** @param {ts.ClassDeclaration} decl */
+function collectOverloadedMethodKeys(decl) {
+	const keys = new Set();
+	for (const member of decl.members) {
+		if (ts.isMethodDeclaration(member) && member.name && !member.body) {
+			keys.add(`${isStaticMember(member) ? "static:" : ""}${member.name.getText()}`);
+		}
+	}
+	return keys;
+}
+
 /** @param {string} name @param {Set<string>} generatedSet @param {boolean} isUi5Control */
 function shouldSkipMethod(name, generatedSet, isUi5Control) {
 	return name.startsWith("_") || generatedSet.has(name) || (isUi5Control && isUi5ControlHook(name));
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.ConstructorDeclaration} member @param {ReturnType<typeof readJSDocInfo>} doc @param {boolean} hasOverloadedCtor */
+function extractClassConstructor(checker, member, doc, hasOverloadedCtor) {
+	if (hasOverloadedCtor && member.body) return null;
+	const sig = checker.getSignatureFromDeclaration(member);
+	if (!sig) return null;
+	return {
+		...formatSignature(checker, sig),
+		summary: doc.summary,
+		description: doc.description,
+		paramsDoc: doc.params,
+	};
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.PropertyDeclaration} member @param {string} visibility @param {ReturnType<typeof readJSDocInfo>} doc */
+function extractClassProperty(checker, member, visibility, doc) {
+	const name = member.name.getText();
+	if (name === "metadata" || name === "renderer" || name.startsWith("_")) return null;
+	return {
+		name,
+		type: checker.typeToString(checker.getTypeAtLocation(member)),
+		static: isStaticMember(member),
+		visibility,
+		summary: doc.summary,
+		description: doc.description,
+		since: doc.since,
+		deprecated: doc.deprecated,
+	};
 }
 
 /** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration} decl @param {Set<string>} generatedSet @param {boolean} isUi5Control */
@@ -124,6 +165,8 @@ function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
 	const properties = [];
 	const methods = [];
 	const seenMethods = new Map();
+	const overloadedKeys = collectOverloadedMethodKeys(decl);
+	const hasOverloadedCtor = decl.members.some((m) => ts.isConstructorDeclaration(m) && !m.body);
 
 	for (const member of decl.members) {
 		const visibility = getVisibility(member);
@@ -132,31 +175,14 @@ function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
 		if (doc.internal) continue;
 
 		if (ts.isConstructorDeclaration(member)) {
-			const sig = checker.getSignatureFromDeclaration(member);
-			if (sig) {
-				constructors.push({
-					...formatSignature(checker, sig),
-					summary: doc.summary,
-					description: doc.description,
-					paramsDoc: doc.params,
-				});
-			}
+			const ctor = extractClassConstructor(checker, member, doc, hasOverloadedCtor);
+			if (ctor) constructors.push(ctor);
 		} else if (ts.isPropertyDeclaration(member) && member.name) {
-			const name = member.name.getText();
-			if (name === "metadata" || name === "renderer" || name.startsWith("_")) continue;
-			properties.push({
-				name,
-				type: checker.typeToString(checker.getTypeAtLocation(member)),
-				static: isStaticMember(member),
-				visibility,
-				summary: doc.summary,
-				description: doc.description,
-				since: doc.since,
-				deprecated: doc.deprecated,
-			});
+			const prop = extractClassProperty(checker, member, visibility, doc);
+			if (prop) properties.push(prop);
 		} else if (ts.isMethodDeclaration(member) && member.name) {
 			if (!shouldSkipMethod(member.name.getText(), generatedSet, isUi5Control)) {
-				recordClassMethod(checker, member, visibility, doc, seenMethods, methods);
+				recordClassMethod(checker, member, visibility, doc, seenMethods, methods, overloadedKeys);
 			}
 		}
 	}
@@ -341,8 +367,9 @@ function extractDeclarationPayload(
 		};
 	}
 	if (ts.isFunctionDeclaration(primary)) {
-		const overloads = decls
-			.filter(ts.isFunctionDeclaration)
+		const fnDecls = decls.filter(ts.isFunctionDeclaration);
+		const publicDecls = fnDecls.some((d) => !d.body) ? fnDecls.filter((d) => !d.body) : fnDecls;
+		const overloads = publicDecls
 			.map((d) => checker.getSignatureFromDeclaration(d))
 			.filter(Boolean)
 			.map((sig) => formatSignature(checker, sig));

@@ -377,7 +377,7 @@ For a runnable demo with a multi-level HU tree (pallet, carton, tote) bound to a
 
 ## State styling
 
-`CellGridItem.state` writes `ui5MiscUtilCellGridCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](./contracts.md#state-styling-contract) for the full table, override recipe, and the pre-1.127 fallback options.
+`CellGridItem.state` writes `ui5MiscUtilCellGridCell--{state}` on the cell. Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other string is consumer-defined and emitted verbatim for consumer CSS. See the [State styling contract](./contracts.md#state-styling-contract) for the full table, override recipe, and the pre-1.127 fallback options.
 
 Custom cell content via aggregation:
 

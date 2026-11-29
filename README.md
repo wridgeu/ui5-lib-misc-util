@@ -130,7 +130,8 @@ ui5-lib-misc-util/
   packages/
     lib/            UI5 library (ui5.misc.util)
     demo-app/       Demo application consuming the library
-  scripts/          Link checker, interface verification, test server runner, shared WDIO config
+  scripts/          Link checker, docs extraction/validation, interface verification, test server runner, shared WDIO config
+  site/             VitePress documentation site (API reference, guides, live samples, migration)
 ```
 
 ### Prerequisites
@@ -144,6 +145,7 @@ ui5-lib-misc-util/
 npm install
 npm start          # start demo app
 npm run start:lib  # start library (QUnit test runner)
+npm run dev:docs   # extract API model and start VitePress docs site
 ```
 
 ### Tests
@@ -167,16 +169,17 @@ npm run test:mutation  # Stryker on GridEngine.ts; report in reports/mutation/mu
 ### Quality checks
 
 ```bash
-npm run typecheck   # TypeScript type checking
+npm run typecheck   # TypeScript type checking (including site/ via vue-tsc)
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
-npm run check       # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links
+npm run check       # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:since + check:snippets + test:docs-scripts
 ```
 
 ### Build
 
 ```bash
 npm run build       # build the library
+npm run build:docs  # extract API model, build static demo bundle, and build VitePress docs site
 ```
 
 ### Dependency audit

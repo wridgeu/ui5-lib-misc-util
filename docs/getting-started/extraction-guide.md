@@ -122,7 +122,7 @@ What to copy:
 - **For `actions`**, `ActionState` reads two default texts (`ACTIONS_NOT_AVAILABLE`, `ACTIONS_FAILED`) through `Lib.getResourceBundleFor("ui5.misc.util")`, which a non-library copy does not have. Point `libText` in `ActionState.ts` at your app's bundle and add the keys there; otherwise users see the key. See [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library).
 - Skip `library-preload.js`, `library.js`, `manifest.json`, and `.library`. These are library-scoped and will clash with the consuming app. Load the individual module files directly, or build a fresh preload if the request count matters.
 
-For `gridvis/*` controls the app bootstrap (or a `Component.init`) must additionally call `DataType.registerEnum(...)` for each string enum the copied control uses and, for `cellgrid`, the `DataType.createType("ui5.misc.util.gridvis.cellgrid.Rotation", ..., DataType.getType("int"))` block from `library.ts`; in a manual-integration flow there is no library entry point to do it automatically. (`scanner/ScannerInput` ships no enums of its own and so needs no `registerEnum` call.) At that point, path 3 is usually less work.
+For `gridvis/*` and `scanner` controls the app bootstrap (or a `Component.init`) must additionally call `DataType.registerEnum(...)` for each string enum the copied control uses (including `ui5.misc.util.scanner.DebounceMode` for `ScannerInput`) and, for `cellgrid`, the `DataType.createType("ui5.misc.util.gridvis.cellgrid.Rotation", ..., DataType.getType("int"))` block from `library.ts`; in a manual-integration flow there is no library entry point to do it automatically. At that point, path 3 is usually less work.
 
 ## API Compatibility Reference
 

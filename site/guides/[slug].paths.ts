@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, isAbsolute, posix, relative, resolve, sep } from "node:path";
 
-const ROOT = resolve(process.cwd(), "..");
+const ROOT = resolve(import.meta.dirname, "../..");
 const DOCS_DIR = resolve(ROOT, "docs");
 const GITHUB_BLOB = "https://github.com/wridgeu/ui5-lib-misc-util/blob/main/";
 const SITE_API_PREFIX = "https://wridgeu.github.io/ui5-lib-misc-util/next/api/";

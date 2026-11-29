@@ -2,7 +2,7 @@
 
 # messaging
 
-`MessageHandler` is a component-scoped facade over UI5's `MessageBox`, `MessageToast`, global `MessageModel`, and `MessageView`. It takes plain strings throughout: consumers resolve i18n themselves (see the `BaseController.showI18n` wrapper recipe in [`packages/lib/README.md` § messaging](../modules/messaging.md)). The sync-API demo focuses on the three display modes, the four convenience methods, and the `confirm()` flow.
+`MessageHandler` is a component-scoped facade over UI5's `MessageBox`, `MessageToast`, global `MessageModel`, and `MessageView`. It takes plain strings throughout: consumers resolve i18n themselves (see the `BaseController.showI18n` wrapper recipe in [messaging](../modules/messaging.md)). The sync-API demo focuses on the three display modes, the four convenience methods, and the `confirm()` flow.
 
 **Demo view:** [`view/Messaging.view.xml`](../../packages/demo-app/webapp/view/Messaging.view.xml) · [`controller/Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messaging.controller.ts)
 

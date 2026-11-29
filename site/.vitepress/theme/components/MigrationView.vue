@@ -6,7 +6,9 @@ interface ReleaseEntry {
 	date: string | null;
 	hasBreakingChanges: boolean;
 	breakingChanges: string;
+	breakingChangesHtml?: string;
 	body: string;
+	bodyHtml?: string;
 }
 
 const props = defineProps<{
@@ -16,14 +18,23 @@ const props = defineProps<{
 const fromVersion = ref("");
 const toVersion = ref("");
 
-const filteredReleases = computed(() => {
-	if (!fromVersion.value && !toVersion.value) return props.releases;
+const rangeBounds = computed(() => {
 	const versions = props.releases.map((r) => r.version);
 	const toIdx = toVersion.value ? versions.indexOf(toVersion.value) : 0;
 	const fromIdx = fromVersion.value ? versions.indexOf(fromVersion.value) : versions.length;
-	const start = Math.max(0, Math.min(toIdx, fromIdx));
-	const end = Math.max(toIdx, fromIdx);
-	return props.releases.slice(start, end);
+	return { toIdx, fromIdx };
+});
+
+const isInvertedRange = computed(() => {
+	const { toIdx, fromIdx } = rangeBounds.value;
+	return toIdx !== -1 && fromIdx !== -1 && fromIdx < toIdx;
+});
+
+const filteredReleases = computed(() => {
+	if (!fromVersion.value && !toVersion.value) return props.releases;
+	const { toIdx, fromIdx } = rangeBounds.value;
+	if (toIdx === -1 || fromIdx === -1 || fromIdx <= toIdx) return [];
+	return props.releases.slice(toIdx, fromIdx);
 });
 </script>
 
@@ -67,6 +78,24 @@ const filteredReleases = computed(() => {
 				</label>
 			</div>
 
+			<div v-if="isInvertedRange" class="custom-block warning">
+				<p class="custom-block-title">Inverted version range</p>
+				<p>
+					The selected <strong>From</strong> version (<code>v{{ fromVersion }}</code
+					>) is newer than the <strong>To</strong> version (<code>v{{ toVersion }}</code
+					>). Choose an older <strong>From</strong> version or a newer <strong>To</strong> version
+					to inspect upgrade notes.
+				</p>
+			</div>
+
+			<div v-else-if="filteredReleases.length === 0" class="custom-block info">
+				<p class="custom-block-title">No releases in range</p>
+				<p>
+					The selected <strong>From</strong> and <strong>To</strong> versions resolve to the same
+					release, so there are no intervening changes to display.
+				</p>
+			</div>
+
 			<div v-for="rel in filteredReleases" :key="rel.version" class="sdk-member-card">
 				<h2 style="margin-top: 0">
 					v{{ rel.version }}
@@ -76,11 +105,17 @@ const filteredReleases = computed(() => {
 				</h2>
 				<div v-if="rel.hasBreakingChanges" class="custom-block warning">
 					<p class="custom-block-title">Breaking Changes</p>
-					<pre style="white-space: pre-wrap">{{ rel.breakingChanges }}</pre>
+					<div
+						v-if="rel.breakingChangesHtml"
+						class="sdk-release-markdown"
+						v-html="rel.breakingChangesHtml"
+					/>
+					<pre v-else style="white-space: pre-wrap">{{ rel.breakingChanges }}</pre>
 				</div>
 				<details>
 					<summary style="cursor: pointer">Full release notes</summary>
-					<pre style="white-space: pre-wrap; margin-top: 0.5rem">{{ rel.body }}</pre>
+					<div v-if="rel.bodyHtml" class="sdk-release-markdown sdk-mt-sm" v-html="rel.bodyHtml" />
+					<pre v-else style="white-space: pre-wrap; margin-top: 0.5rem">{{ rel.body }}</pre>
 				</details>
 			</div>
 		</template>

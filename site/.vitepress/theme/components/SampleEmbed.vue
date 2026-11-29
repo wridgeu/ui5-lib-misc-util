@@ -11,16 +11,29 @@ const { isDark } = useData();
 const iframeRef = ref<HTMLIFrameElement | null>(null);
 
 const ui5Theme = computed(() => (isDark.value ? "sap_horizon_dark" : "sap_horizon"));
-const iframeSrc = computed(() =>
-	withBase(`/demo/index.html?embed=true&sap-ui-theme=${ui5Theme.value}#/${props.route}`),
-);
+const iframeSrc = ref("");
 const fullDemoHref = computed(() => withBase(`/demo/index.html#/${props.route}`));
+const iframeTitle = computed(() => `Interactive UI5 demo sample: ${props.route}`);
 
-watch(ui5Theme, (theme) => {
+watch(
+	() => props.route,
+	(route) => {
+		iframeSrc.value = withBase(
+			`/demo/index.html?embed=true&sap-ui-theme=${ui5Theme.value}#/${route}`,
+		);
+	},
+	{ immediate: true },
+);
+
+function syncTheme(): void {
 	iframeRef.value?.contentWindow?.postMessage(
-		{ type: "ui5-docs-theme", theme },
+		{ type: "ui5-docs-theme", theme: ui5Theme.value },
 		window.location.origin,
 	);
+}
+
+watch(ui5Theme, () => {
+	syncTheme();
 });
 </script>
 
@@ -49,9 +62,10 @@ watch(ui5Theme, (theme) => {
 			<iframe
 				ref="iframeRef"
 				:src="iframeSrc"
-				title="Interactive UI5 demo sample"
+				:title="iframeTitle"
 				class="sdk-sample-frame"
 				loading="lazy"
+				@load="syncTheme"
 			/>
 		</template>
 	</div>

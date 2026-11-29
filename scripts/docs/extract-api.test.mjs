@@ -130,6 +130,34 @@ describe("extractApi", () => {
 			}
 		}
 	});
+
+	it("omits implementation signatures on overloaded methods", () => {
+		const findMethod = (modId, methodName) => {
+			const mod = model.modules.find((m) => m.id === modId);
+			const sym = mod?.symbols.find((s) => s.isDefault);
+			return sym?.members?.methods?.find((m) => m.name === methodName);
+		};
+
+		const v2Read = findMethod("ui5/misc/util/odata/ODataV2ModelPromisifier", "read");
+		assert.equal(v2Read?.overloads.length, 4);
+		assert.ok(!v2Read?.overloads.some((o) => o.signature.includes("parse?: Parser")));
+
+		const v2Remove = findMethod("ui5/misc/util/odata/ODataV2ModelPromisifier", "remove");
+		assert.equal(v2Remove?.overloads.length, 2);
+		assert.ok(!v2Remove?.overloads.some((o) => o.returnType.includes("void | V2ResponseResult")));
+
+		const v4List = findMethod("ui5/misc/util/odata/ODataV4ModelHelper", "requestList");
+		assert.equal(v4List?.overloads.length, 2);
+		assert.ok(!v4List?.overloads.some((o) => o.returnType === "Promise<unknown>"));
+
+		const getRoot = findMethod("ui5/misc/util/dialog/AbstractDialogController", "getRootControl");
+		assert.equal(getRoot?.overloads.length, 2);
+		assert.ok(!getRoot?.overloads.some((o) => o.signature.includes("type?: UI5Class<Control>")));
+
+		const regAction = findMethod("ui5/misc/util/websocket/WebSocketActionRouter", "registerAction");
+		assert.equal(regAction?.overloads.length, 2);
+		assert.ok(!regAction?.overloads.some((o) => o.signature.includes("parseOrHandler")));
+	});
 });
 
 describe("checkSince", () => {
