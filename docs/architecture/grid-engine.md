@@ -42,15 +42,16 @@ Only `gridX` and `gridY` (1-based) are required. Phase 0 applies defaults for om
 
 ### Per-Cell Bitmask (`ctx.flags`)
 
-| Bit | Constant              | Meaning                                                             |
-| :-- | :-------------------- | :------------------------------------------------------------------ |
-| `0` | `FLAG_OCCUPIED`       | Present cell footprint or `"None"` placeholder                      |
-| `1` | `FLAG_COL_FILL`       | Explicit absent cell with `fillDirection: "Column"`                 |
-| `2` | `FLAG_NONE_FILL`      | Explicit absent cell with `fillDirection: "None"`                   |
-| `3` | `FLAG_ABSENT_CLAIMED` | Any accepted absent cell (prevents overlapping absent declarations) |
-| `4` | `FLAG_COL_COVERED`    | Row track covered by a Phase 1 vertically repositioned cell         |
-| `5` | `FLAG_UNABSORBED_COL` | Column-fill gap no cell grew into (blocked by barriers)             |
-| `6` | `FLAG_UNABSORBED_ROW` | Row-fill gap no positioned cell overlapped                          |
+| Bit | Constant               | Meaning                                                             |
+| :-- | :--------------------- | :------------------------------------------------------------------ |
+| `0` | `FLAG_OCCUPIED`        | Present cell footprint or `"None"` placeholder                      |
+| `1` | `FLAG_COL_FILL`        | Explicit absent cell with `fillDirection: "Column"`                 |
+| `2` | `FLAG_NONE_FILL`       | Explicit absent cell with `fillDirection: "None"`                   |
+| `3` | `FLAG_ABSENT_CLAIMED`  | Any accepted absent cell (prevents overlapping absent declarations) |
+| `4` | `FLAG_COL_COVERED`     | Row track covered by a Phase 1 vertically repositioned cell         |
+| `5` | `FLAG_UNABSORBED_COL`  | Column-fill gap no cell grew into (blocked by barriers)             |
+| `6` | `FLAG_UNABSORBED_ROW`  | Row-fill gap no positioned cell overlapped                          |
+| `7` | `FLAG_NEIGHBORS_SCOPE` | Explicit unoccupied `"Row"` gap with `fillScope: "Neighbors"`       |
 
 Floating-point boundary comparisons snap near-integer track edges using `TRACK_SNAP_EPSILON = 1e-9` before `floor`/`ceil` so chained float divisions never drift onto an adjacent track.
 
@@ -76,15 +77,16 @@ EngineItem[]
 │  - For columns with `"Column"` gaps:                       │
 │    split runs around spacers & rigid `spanX > 1` anchors,  │
 │    distribute height proportionally to `spanY`             │
-│  - Write moved cells to `customY`                          │
+│  - Write moved cells directly into `positions`             │
 └────────────────────────────┬───────────────────────────────┘
                              │
                              ▼
 ┌────────────────────────────────────────────────────────────┐
 │ Coverage Bridge (_buildColumnCoverage)                     │
-│  - Mark `FLAG_COL_COVERED` for tracks covered by `customY` │
+│  - Mark `FLAG_COL_COVERED` for tracks covered by moved     │
+│    Phase 1 cells                                           │
 │  - Mark blocked column gaps `FLAG_UNABSORBED_COL`          │
-│  - Commit `customY` into `positions`; collect `spanY > 1`  │
+│  - Bucket unmoved `spanY > 1` items into `spanAboveByRow`  │
 └────────────────────────────┬───────────────────────────────┘
                              │
                              ▼
