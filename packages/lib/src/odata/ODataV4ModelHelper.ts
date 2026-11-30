@@ -108,6 +108,10 @@ export interface InvokeOptions {
 	 * `true` to repeat the action without strict handling, or `false` to reject
 	 * with a canceled error (`err.canceled === true`).
 	 *
+	 * On an application group, UI5 re-queues a confirmed retry onto the same
+	 * group; when submitted via {@link ODataV4ModelHelper#submitBatch}, the
+	 * helper submits that follow-up batch automatically.
+	 *
 	 * @since 0.1.0
 	 */
 	onStrictHandlingFailed?: (messages: Message[]) => Promise<boolean>;
@@ -127,7 +131,7 @@ type Pending = {
 /** One overload of an action or function in the $metadata JSON (`ODataMetaModel#requestData`). */
 type Overload = {
 	$IsBound?: boolean;
-	$Parameter?: Array<{ $Type: string }>;
+	$Parameter?: Array<{ $Type: string; $isCollection?: boolean }>;
 	$ReturnType?: { $Type: string; $isCollection?: boolean };
 };
 
@@ -177,7 +181,9 @@ const isEntityTarget = (entity: EntityTarget | Context): entity is EntityTarget 
 	"entitySet" in entity;
 
 const isBoundTo = (overload: Overload, type: string): boolean =>
-	overload.$IsBound === true && overload.$Parameter?.[0]?.$Type === type;
+	overload.$IsBound === true &&
+	overload.$Parameter?.[0]?.$Type === type &&
+	overload.$Parameter[0].$isCollection !== true;
 
 /**
  * Unwraps primitive, enum, and collection results from `{ value }`; everything else passes through
@@ -255,6 +261,11 @@ class ODataV4ModelHelper extends BaseObject {
 	private _pending = new Set<Pending>();
 
 	private _batchRejectors = new Set<() => void>();
+
+	/** Active `submitBatch(groupId)` waiters, used to re-submit strict-handling confirmations on API groups. */
+	private readonly _activeSubmits = new Map<string, Set<(reason: unknown) => void>>();
+
+	private readonly _resubmitTimers = new Set<ReturnType<typeof setTimeout>>();
 
 	private _destroyed = false;
 
@@ -415,6 +426,7 @@ class ODataV4ModelHelper extends BaseObject {
 			if (length !== undefined && !(length > 0)) {
 				throw fail("requestList", `length must be > 0, got ${length}`);
 			}
+			const effectiveLength = length ?? Infinity;
 			const binding = this._model.bindList(
 				path,
 				undefined,
@@ -423,8 +435,8 @@ class ODataV4ModelHelper extends BaseObject {
 				options?.parameters,
 			);
 			try {
-				const contexts = await binding.requestContexts(options?.start ?? 0, length ?? Infinity);
-				if (length === undefined && !binding.isLengthFinal()) {
+				const contexts = await binding.requestContexts(options?.start ?? 0, effectiveLength);
+				if (effectiveLength === Infinity && !binding.isLengthFinal()) {
 					throw fail(
 						"requestList",
 						`server-driven paging truncated the result of ${path} at ${contexts.length} rows; pass start/length to page`,
@@ -504,10 +516,20 @@ class ODataV4ModelHelper extends BaseObject {
 				for (const [key, value] of Object.entries(options?.parameters ?? {})) {
 					if (value !== undefined) binding.setParameter(key, value);
 				}
+				const userStrictHandler = options?.onStrictHandlingFailed;
+				const onStrictHandlingFailed = userStrictHandler
+					? async (messages: Message[]): Promise<boolean> => {
+							const confirmed = await userStrictHandler(messages);
+							if (confirmed && !this._destroyed) {
+								this._resubmitIfWaiting(groupId);
+							}
+							return confirmed;
+						}
+					: undefined;
 				const invoked = binding.invoke(
 					options?.groupId,
 					options?.ignoreETag,
-					options?.onStrictHandlingFailed,
+					onStrictHandlingFailed,
 				);
 				markQueued();
 				const rvc = await invoked;
@@ -592,22 +614,27 @@ class ODataV4ModelHelper extends BaseObject {
 		await Promise.all(calls.map((e) => e.queued));
 		if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
 
-		let rejectOnDestroy: (() => void) | undefined;
-		const destroyRace = new Promise<never>((_resolve, reject) => {
-			rejectOnDestroy = () => reject(destroyedError(`submitBatch ${groupId}`));
-			this._batchRejectors.add(rejectOnDestroy);
-		});
-		destroyRace.catch(() => {});
+		const { promise: abortRace, reject: abortBatch } = Promise.withResolvers<never>();
+		abortRace.catch(() => {});
+		const rejectOnDestroy = (): void => abortBatch(destroyedError(`submitBatch ${groupId}`));
+		this._batchRejectors.add(rejectOnDestroy);
+
+		let groupWaiters = this._activeSubmits.get(groupId);
+		if (!groupWaiters) {
+			groupWaiters = new Set();
+			this._activeSubmits.set(groupId, groupWaiters);
+		}
+		groupWaiters.add(abortBatch);
 
 		try {
 			// The async wrapper turns a sync throw ($direct, invalid id) into a rejection.
 			// Await the batch first (raced against destroy) so a model.submitBatch failure
 			// rejects immediately even if UI5 never settled the parked calls.
-			await Promise.race([(async () => this._model.submitBatch(groupId))(), destroyRace]);
+			await Promise.race([(async () => this._model.submitBatch(groupId))(), abortRace]);
 			if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
 			const results = await Promise.race([
 				Promise.allSettled(calls.map((e) => e.promise)),
-				destroyRace,
+				abortRace,
 			]);
 			if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
 			const errors = results.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
@@ -618,8 +645,30 @@ class ODataV4ModelHelper extends BaseObject {
 				);
 			}
 		} finally {
-			if (rejectOnDestroy) this._batchRejectors.delete(rejectOnDestroy);
+			this._batchRejectors.delete(rejectOnDestroy);
+			groupWaiters.delete(abortBatch);
+			if (groupWaiters.size === 0) this._activeSubmits.delete(groupId);
 		}
+	}
+
+	/**
+	 * When `onStrictHandlingFailed` resolves `true` on an API group, UI5's
+	 * `_SingleCache#post` re-queues the confirmed action on the same group after
+	 * the first `$batch` has already finished. If `submitBatch(groupId)` is
+	 * currently waiting on calls in that group, submit the follow-up batch on
+	 * the next macrotask once UI5's microtask continuation has enqueued the retry.
+	 */
+	private _resubmitIfWaiting(groupId: string): void {
+		const timer = setTimeout(() => {
+			this._resubmitTimers.delete(timer);
+			if (this._destroyed) return;
+			const waiters = this._activeSubmits.get(groupId);
+			if (!waiters || waiters.size === 0) return;
+			void (async () => this._model.submitBatch(groupId))().catch((error: unknown) => {
+				for (const rejectWaiter of waiters) rejectWaiter(error);
+			});
+		}, 0);
+		this._resubmitTimers.add(timer);
 	}
 
 	/**
@@ -630,6 +679,8 @@ class ODataV4ModelHelper extends BaseObject {
 	public override destroy(): void {
 		if (this._destroyed) return;
 		this._destroyed = true;
+		for (const timer of this._resubmitTimers) clearTimeout(timer);
+		this._resubmitTimers.clear();
 		const inFlight = [...this._pending];
 		this._pending.clear();
 		for (const entry of inFlight) {

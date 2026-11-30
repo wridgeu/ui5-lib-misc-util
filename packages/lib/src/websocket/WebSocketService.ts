@@ -11,6 +11,14 @@ import RetryStrategy, { type RetryStrategyOptions } from "./RetryStrategy";
 
 const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
 
+function positiveFiniteOr(value: number | undefined, fallback: number): number {
+	return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function nonNegativeFiniteOr(value: number | undefined, fallback: number): number {
+	return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
 /**
  * Configuration for {@link WebSocketService}. Extends {@link RetryStrategyOptions}
  * with WebSocket-service-specific orchestration knobs; retry-algorithm fields
@@ -44,6 +52,37 @@ export interface WebSocketServiceOptions extends RetryStrategyOptions {
 	 * `heartbeatInterval` is 0.
 	 */
 	heartbeatTimeout?: number;
+	/**
+	 * When `true`, listens to `window` `"online"` events and immediately resets
+	 * retry backoff (including exhausted state) and reconnects if the socket is
+	 * currently disconnected and was not manually closed via {@link WebSocketService.close}.
+	 * Default: `false`.
+	 *
+	 * @since 0.1.0
+	 */
+	reconnectOnOnline?: boolean;
+	/**
+	 * When `true`, listens to `document` `"visibilitychange"` events and
+	 * immediately resets retry backoff and reconnects when the page becomes
+	 * visible again while disconnected (and not manually closed). Useful for
+	 * rugged warehouse tablets / handheld scanners waking from sleep.
+	 * Default: `false`.
+	 *
+	 * @since 0.1.0
+	 */
+	reconnectOnVisible?: boolean;
+	/**
+	 * Optional hook invoked before each automatic reconnect attempt (scheduled
+	 * retry or network/visibility resume). Use this to refresh an expired SAP
+	 * ICM/SSO session or CSRF token before reconnecting to `/sap/bc/apc/sap/...`.
+	 *
+	 * Resolve `false` or throw/reject to abort this attempt and schedule the
+	 * next retry. Resolve `true` or `undefined` to proceed with opening the
+	 * socket.
+	 *
+	 * @since 0.1.0
+	 */
+	beforeReconnect?: () => Promise<boolean | void> | boolean | void;
 }
 
 /** Parameters of the `close` event fired by WebSocketService. */
@@ -164,8 +203,12 @@ export default class WebSocketService extends EventProvider {
 	private readonly _heartbeatTimeout: number;
 	private _heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 	private _watchdogTimer: ReturnType<typeof setTimeout> | null = null;
-	private _watchdogExpired = false;
 	private _retrying = false;
+	private _reconnecting = false;
+	private _reconnectEpoch = 0;
+	private readonly _beforeReconnect?: () => Promise<boolean | void> | boolean | void;
+	private readonly _onOnlineBound: (() => void) | null = null;
+	private readonly _onVisibilityChangeBound: (() => void) | null = null;
 
 	/**
 	 * @param settings - Optional overrides for the WebSocket service and its
@@ -178,19 +221,17 @@ export default class WebSocketService extends EventProvider {
 	constructor(settings?: WebSocketServiceOptions) {
 		super();
 		this._retryStrategy = new RetryStrategy(settings);
-		this._stabilityThreshold = settings?.stabilityThreshold ?? 1000;
-		this._heartbeatInterval =
-			settings?.heartbeatInterval &&
-			Number.isFinite(settings.heartbeatInterval) &&
-			settings.heartbeatInterval > 0
-				? settings.heartbeatInterval
-				: 0;
+		this._stabilityThreshold = nonNegativeFiniteOr(settings?.stabilityThreshold, 1000);
+		this._heartbeatInterval = positiveFiniteOr(settings?.heartbeatInterval, 0);
 		// On an idle channel the last frame is the reply to the probe at +N, so
 		// the deadline needs one probe interval plus one reply window.
-		this._heartbeatTimeout =
-			settings?.heartbeatTimeout && settings.heartbeatTimeout > 0
-				? settings.heartbeatTimeout
-				: this._heartbeatInterval * 2;
+		this._heartbeatTimeout = positiveFiniteOr(
+			settings?.heartbeatTimeout,
+			this._heartbeatInterval * 2,
+		);
+		this._beforeReconnect = settings?.beforeReconnect;
+		this._onOnlineBound = this._attachOnlineListener(settings?.reconnectOnOnline);
+		this._onVisibilityChangeBound = this._attachVisibilityListener(settings?.reconnectOnVisible);
 
 		// RetryStrategy's events are untyped; cast to the typed shapes at this boundary.
 		this._retryStrategy.attachEvent("scheduled", (event: Event) => {
@@ -209,6 +250,24 @@ export default class WebSocketService extends EventProvider {
 		this._retryStrategy.attachEvent("reset", () => {
 			this.fireRetryReset({});
 		});
+	}
+
+	private _attachOnlineListener(enabled: boolean | undefined): (() => void) | null {
+		if (!enabled || typeof window === "undefined") return null;
+		const listener = (): void => this._resumeFromNetworkEvent();
+		window.addEventListener("online", listener);
+		return listener;
+	}
+
+	private _attachVisibilityListener(enabled: boolean | undefined): (() => void) | null {
+		if (!enabled || typeof document === "undefined") return null;
+		const listener = (): void => {
+			if (document.visibilityState === "visible") {
+				this._resumeFromNetworkEvent();
+			}
+		};
+		document.addEventListener("visibilitychange", listener);
+		return listener;
 	}
 
 	/**
@@ -243,9 +302,15 @@ export default class WebSocketService extends EventProvider {
 		}
 
 		// An external setupConnection() call starts a fresh connection lifecycle:
-		// cancel any pending retry timer and clear sticky exhaustion / backoff.
+		// invalidate any in-flight beforeReconnect hook, cancel pending timers,
+		// and clear sticky exhaustion / backoff.
 		if (!this._retrying) {
+			this._reconnectEpoch++;
+			this._reconnecting = false;
 			this._retryStrategy.reset();
+			// A synchronous retryReset listener may have destroyed the service or
+			// bound a socket; re-check before opening a new one.
+			if (this._destroyed || this._socket !== null) return;
 		}
 
 		this._closed = false;
@@ -266,22 +331,11 @@ export default class WebSocketService extends EventProvider {
 			this.fireError({});
 			// An error listener may have called close() or bound a replacement
 			// socket; either way there is nothing left to retry.
-			if (this._closed || this._socket !== null) return;
+			if (this._closed || this._destroyed || this._socket !== null) return;
 			// Construction failed (malformed URL, security error, etc). Drive the
 			// retry path so consumers see the failure progress toward
 			// retryMaxAttemptsReached instead of a silent dead chain.
-			this._retryStrategy.schedule(() => {
-				if (this._closed) return;
-				// Consumer may have opened a fresh socket during the retry
-				// window; do not replace it.
-				if (this._socket !== null) return;
-				this._retrying = true;
-				try {
-					this.setupConnection(this._connectionUrl, this._usePCP);
-				} finally {
-					this._retrying = false;
-				}
-			});
+			this._scheduleReconnect();
 			return;
 		}
 
@@ -328,27 +382,30 @@ export default class WebSocketService extends EventProvider {
 	 * passing `pcpFields` on a plain socket logs a warning and drops them
 	 * (the payload is still sent).
 	 *
-	 * No-ops with a warning when no socket is bound or the connection is not
-	 * in the `OPEN` ready state.
+	 * No-ops with a warning and returns `false` when no socket is bound or the
+	 * connection is not in the `OPEN` ready state.
 	 *
 	 * For action-routed sends, prefer {@link WebSocketActionRouter.sendAction}.
+	 *
+	 * @returns `true` if the frame was handed to the open socket, `false` if dropped
 	 */
-	public send(payload: string, pcpFields?: Record<string, string>): void {
+	public send(payload: string, pcpFields?: Record<string, string>): boolean {
 		const socket = this._socket;
 		if (socket === null || socket.getReadyState() !== ReadyState.OPEN) {
 			logger.warning("WebSocketService.send: no open connection");
-			return;
+			return false;
 		}
 		if (pcpFields !== undefined) {
 			if (socket instanceof SapPcpWebSocket) {
 				socket.send(payload, pcpFields);
-				return;
+				return true;
 			}
 			logger.warning(
 				"WebSocketService.send: pcpFields ignored on a plain WebSocket (no header channel)",
 			);
 		}
 		socket.send(payload);
+		return true;
 	}
 
 	/**
@@ -371,28 +428,33 @@ export default class WebSocketService extends EventProvider {
 			this._stableTimer = null;
 		}
 		this._disarmHeartbeat();
-		this._watchdogExpired = false;
+		this._reconnectEpoch++;
+		this._reconnecting = false;
 		this._closed = true;
 		this._retryStrategy.reset();
 		const socket = this._socket;
 		this._socket = null;
 		if (socket !== null) {
-			socket.detachOpen(this._onOpen, this);
-			socket.detachError(this._onError, this);
-			socket.detachClose(this._onClose, this);
-			socket.detachMessage(this._onMessage, this);
+			this._detachSocket(socket);
 			socket.close();
 		}
 		this.fireClose({ code: undefined });
 	}
 
 	/**
-	 * Closes the connection, destroys the internal retry strategy, marks the
-	 * service as destroyed so later `setupConnection()` calls short-circuit,
-	 * and tears down the EventProvider.
+	 * Closes the connection, removes global network/visibility listeners,
+	 * destroys the internal retry strategy, marks the service as destroyed so
+	 * later `setupConnection()` calls short-circuit, and tears down the
+	 * EventProvider.
 	 */
 	override destroy(): void {
 		this._destroyed = true;
+		if (this._onOnlineBound !== null && typeof window !== "undefined") {
+			window.removeEventListener("online", this._onOnlineBound);
+		}
+		if (this._onVisibilityChangeBound !== null && typeof document !== "undefined") {
+			document.removeEventListener("visibilitychange", this._onVisibilityChangeBound);
+		}
 		this.close();
 		this._retryStrategy.destroy();
 		super.destroy();
@@ -612,17 +674,97 @@ export default class WebSocketService extends EventProvider {
 		this.fireError({});
 	}
 
+	private _detachSocket(socket: UI5WebSocket): void {
+		socket.detachOpen(this._onOpen, this);
+		socket.detachError(this._onError, this);
+		socket.detachClose(this._onClose, this);
+		socket.detachMessage(this._onMessage, this);
+	}
+
+	private _scheduleReconnect(): void {
+		this._retryStrategy.schedule(() => {
+			this._attemptReconnect();
+		});
+	}
+
+	private _attemptReconnect(): void {
+		if (this._closed || this._destroyed || this._socket !== null || this._reconnecting) return;
+		if (!this._beforeReconnect) {
+			logger.info("WebSocketService: reconnect attempt");
+			this._openForRetry();
+			return;
+		}
+		this._reconnecting = true;
+		void this._runBeforeReconnect(this._reconnectEpoch);
+	}
+
+	private async _runBeforeReconnect(epoch: number): Promise<void> {
+		let proceed = true;
+		try {
+			const result = await this._beforeReconnect?.();
+			proceed = result !== false;
+		} catch (error) {
+			logger.warning(
+				"WebSocketService: beforeReconnect hook failed; deferring reconnect",
+				error instanceof Error ? error.message : String(error),
+			);
+			proceed = false;
+		} finally {
+			if (epoch === this._reconnectEpoch) {
+				this._reconnecting = false;
+			}
+		}
+		if (
+			epoch !== this._reconnectEpoch ||
+			this._closed ||
+			this._destroyed ||
+			this._socket !== null
+		) {
+			return;
+		}
+		if (!proceed) {
+			this._scheduleReconnect();
+			return;
+		}
+		logger.info("WebSocketService: reconnect attempt");
+		this._openForRetry();
+	}
+
+	private _openForRetry(): void {
+		this._retrying = true;
+		try {
+			this.setupConnection(this._connectionUrl, this._usePCP);
+		} finally {
+			this._retrying = false;
+		}
+	}
+
+	private _resumeFromNetworkEvent(): void {
+		if (
+			this._destroyed ||
+			this._closed ||
+			this._socket !== null ||
+			this._connectionUrl === "" ||
+			this._reconnecting
+		) {
+			return;
+		}
+		this._retryStrategy.reset();
+		if (this._destroyed || this._closed || this._socket !== null) return;
+		this._attemptReconnect();
+	}
+
 	private _onClose(event: WebSocket$CloseEvent): void {
 		if (this._stableTimer !== null) {
 			clearTimeout(this._stableTimer);
 			this._stableTimer = null;
 		}
 		this._disarmHeartbeat();
+		const socket = this._socket;
 		this._socket = null;
-		// UI5's close() sends code 1000 and a live peer echoes it, so a
-		// watchdog-driven close must retry regardless of the reported code.
-		const stalled = this._watchdogExpired;
-		this._watchdogExpired = false;
+		if (socket !== null) {
+			this._detachSocket(socket);
+		}
 		// @openui5/types declares `WebSocket$CloseEventParameters.code` as
 		// `string` while the runtime CloseEvent.code is a numeric uint16;
 		// verified still divergent at @openui5/types 1.140. Coerce here so
@@ -632,21 +774,10 @@ export default class WebSocketService extends EventProvider {
 		this.fireClose({ code });
 
 		// A close listener that called close() or opened a new socket has opted out of the retry.
-		if (this._closed || this._socket !== null) return;
+		if (this._closed || this._destroyed || this._socket !== null) return;
 
-		if (code !== 1000 || stalled) {
-			this._retryStrategy.schedule(() => {
-				if (this._closed) return;
-				// Same guard as the catch-path retry.
-				if (this._socket !== null) return;
-				logger.info("WebSocketService: reconnect attempt");
-				this._retrying = true;
-				try {
-					this.setupConnection(this._connectionUrl, this._usePCP);
-				} finally {
-					this._retrying = false;
-				}
-			});
+		if (code !== 1000) {
+			this._scheduleReconnect();
 		}
 	}
 
@@ -701,7 +832,7 @@ export default class WebSocketService extends EventProvider {
 	 * the timer never appears.
 	 */
 	private _resetWatchdog(): void {
-		if (this._heartbeatInterval === 0 || this._watchdogExpired) return;
+		if (this._heartbeatInterval === 0 || this._socket === null) return;
 		if (this._watchdogTimer !== null) {
 			clearTimeout(this._watchdogTimer);
 		}
@@ -711,18 +842,27 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	/**
-	 * Watchdog expiry path. Closes the underlying socket so its native
-	 * close event runs `_onClose` as a peer-initiated close would. Flags the
-	 * close as stalled so `_onClose` trips the retry strategy even when the
-	 * peer echoes the normal-closure code 1000.
+	 * Watchdog expiry path. Detaches from the stalled socket immediately so a
+	 * blackholed TCP / Wi-Fi dead-zone cannot stall in `CLOSING` for 30-120+ s
+	 * waiting for a native `close` event, requests `socket.close()` best-effort,
+	 * fires `close({ code: undefined })`, and schedules a reconnect right away.
 	 */
 	private _onWatchdogExpire(): void {
 		const socket = this._socket;
 		if (socket === null) return;
-		logger.info("WebSocketService: heartbeat watchdog expired; closing socket to trigger retry");
+		logger.info("WebSocketService: heartbeat watchdog expired; detaching socket to trigger retry");
+		if (this._stableTimer !== null) {
+			clearTimeout(this._stableTimer);
+			this._stableTimer = null;
+		}
 		this._disarmHeartbeat();
-		this._watchdogExpired = true;
+		this._socket = null;
+		this._detachSocket(socket);
 		socket.close();
+		this.fireClose({ code: undefined });
+
+		if (this._closed || this._destroyed || this._socket !== null) return;
+		this._scheduleReconnect();
 	}
 
 	/** Attaches a handler to the `heartbeatProbe` event. */

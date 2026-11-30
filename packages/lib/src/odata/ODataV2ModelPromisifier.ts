@@ -336,7 +336,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 		super();
 		this._model = model;
 
-		outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
 		const deferredGroups = this._model.getDeferredGroups();
 		if (!deferredGroups.includes(ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING)) {
 			this._model.setDeferredGroups([
@@ -344,6 +343,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 				ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 			]);
 		}
+		outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
 	}
 
 	/**
@@ -823,14 +823,25 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * and/or `includeResponse`. Omit arguments to submit all pending deferred
 	 * groups.
 	 *
+	 * **V2 `$batch` partial failures:** OData V2 returns HTTP `202 Accepted` for
+	 * the batch envelope even when individual sub-requests or changesets fail.
+	 * Consequently `submitChanges()` resolves with `{ __batchResponses: [...] }`
+	 * while each failed operation's own promise rejects. Always collect and
+	 * settle the queued promises alongside `submitChanges()` instead of
+	 * discarding them with `void`, or a sub-request failure will surface as an
+	 * unhandled promise rejection.
+	 *
 	 * @param options - Options including `groupId`, `parse`, and `includeResponse`
 	 * @returns A promise resolving with the parsed batch response (and optional HTTP metadata)
 	 * @since 0.1.0
 	 *
 	 * @example
-	 * void promisifier.update("/Items('1')", { Qty: 2 }, { groupId: "repack", changeSetId: "cs1" });
-	 * void promisifier.update("/Items('2')", { Qty: 3 }, { groupId: "repack", changeSetId: "cs1" });
+	 * const ops = [
+	 *   promisifier.update("/Items('1')", { Qty: 2 }, { groupId: "repack", changeSetId: "cs1" }),
+	 *   promisifier.update("/Items('2')", { Qty: 3 }, { groupId: "repack", changeSetId: "cs1" }),
+	 * ];
 	 * await promisifier.submitChanges("repack");
+	 * const results = await Promise.allSettled(ops);
 	 */
 	public submitChanges<P extends Parser>(
 		options: SubmitChangesOptions & { parse: P; includeResponse: true },

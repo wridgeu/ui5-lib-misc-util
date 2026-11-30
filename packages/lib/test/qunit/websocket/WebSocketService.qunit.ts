@@ -20,7 +20,23 @@ interface MockSocket {
 	send: sinon.SinonSpy;
 	close: sinon.SinonSpy;
 	getReadyState?: () => ReadyState;
+	detachOpen?: sinon.SinonSpy;
+	detachError?: sinon.SinonSpy;
+	detachClose?: sinon.SinonSpy;
+	detachMessage?: sinon.SinonSpy;
 }
+
+const makeMockSocket = (
+	readyState?: () => ReadyState,
+): Required<Omit<MockSocket, "getReadyState">> & Pick<MockSocket, "getReadyState"> => ({
+	send: sinon.spy(),
+	close: sinon.spy(),
+	detachOpen: sinon.spy(),
+	detachError: sinon.spy(),
+	detachClose: sinon.spy(),
+	detachMessage: sinon.spy(),
+	...(readyState ? { getReadyState: readyState } : {}),
+});
 
 interface WebSocketServiceInternals {
 	_retryStrategy: RetryStrategy;
@@ -973,10 +989,7 @@ QUnit.test(
 				// timer is cancelled before reset fires; the counter
 				// accumulates toward maxAttempts.
 				for (let i = 0; i < 3; i++) {
-					internals(service)._socket = {
-						send: sinon.spy(),
-						close: sinon.spy(),
-					};
+					internals(service)._socket = makeMockSocket();
 					internals(service)._onOpen();
 					internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
 					clock.tick(20); // let scheduled retry's setTimeout fire
@@ -1154,32 +1167,8 @@ QUnit.test("inbound message resets the watchdog", (assert: Assert) => {
 	}
 });
 
-QUnit.test("watchdog expiry closes the underlying socket", (assert: Assert) => {
-	const clock = sinon.useFakeTimers();
-	try {
-		const service = new WebSocketService({
-			stabilityThreshold: 0,
-			heartbeatInterval: 1000,
-		});
-		try {
-			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
-			internals(service)._socket = mockSocket;
-			internals(service)._onOpen();
-
-			clock.tick(2001);
-
-			assert.ok(mockSocket.close.calledOnce, "underlying socket closed on watchdog expiry");
-		} finally {
-			internals(service)._socket = null;
-			service.destroy();
-		}
-	} finally {
-		clock.restore();
-	}
-});
-
 QUnit.test(
-	"watchdog expiry retries even when the peer echoes close code 1000",
+	"watchdog expiry detaches, closes, fires close, and schedules retry immediately",
 	(assert: Assert) => {
 		const clock = sinon.useFakeTimers();
 		try {
@@ -1188,17 +1177,38 @@ QUnit.test(
 				heartbeatInterval: 1000,
 			});
 			try {
-				internals(service)._socket = { send: sinon.spy(), close: sinon.spy() };
+				const mockSocket = makeMockSocket();
+				internals(service)._socket = mockSocket;
+				const closeSpy = sinon.spy();
+				service.attachClose(closeSpy);
 				const scheduleSpy = sinon.stub(internals(service)._retryStrategy, "schedule").returns(true);
-
 				internals(service)._onOpen();
-				clock.tick(2001); // watchdog expires, socket.close() sends 1000
-				internals(service)._onClose(makeCloseEvent(service, { code: "1000" }));
-				assert.ok(scheduleSpy.calledOnce, "retry scheduled after stall-driven 1000 close");
 
-				internals(service)._socket = { send: sinon.spy(), close: sinon.spy() };
-				internals(service)._onClose(makeCloseEvent(service, { code: "1000" }));
-				assert.ok(scheduleSpy.calledOnce, "a later plain 1000 close does not retry");
+				clock.tick(2001);
+
+				assert.ok(mockSocket.detachOpen.calledOnce, "detached open listener");
+				assert.ok(mockSocket.detachError.calledOnce, "detached error listener");
+				assert.ok(mockSocket.detachClose.calledOnce, "detached close listener");
+				assert.ok(mockSocket.detachMessage.calledOnce, "detached message listener");
+				assert.ok(
+					mockSocket.close.calledOnce,
+					"underlying socket closed best-effort on watchdog expiry",
+				);
+				assert.strictEqual(
+					internals(service)._socket,
+					null,
+					"socket reference cleared immediately",
+				);
+				assert.ok(closeSpy.calledOnce, "synthetic close event fired immediately");
+				assert.strictEqual(
+					closeSpy.firstCall.args[0].getParameter("code"),
+					undefined,
+					"synthetic close event carries code: undefined",
+				);
+				assert.ok(
+					scheduleSpy.calledOnce,
+					"retry scheduled immediately without waiting for native close",
+				);
 			} finally {
 				internals(service)._socket = null;
 				service.destroy();
@@ -1208,6 +1218,34 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("a later plain 1000 close after watchdog recovery does not retry", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+		});
+		try {
+			internals(service)._socket = makeMockSocket();
+			const scheduleSpy = sinon.stub(internals(service)._retryStrategy, "schedule").returns(true);
+
+			internals(service)._onOpen();
+			clock.tick(2001); // watchdog expires and immediately schedules retry
+			assert.ok(scheduleSpy.calledOnce, "retry scheduled on watchdog expiry");
+
+			// Consumer reconnects; the new socket closes normally with 1000.
+			internals(service)._socket = makeMockSocket();
+			internals(service)._onClose(makeCloseEvent(service, { code: "1000" }));
+			assert.ok(scheduleSpy.calledOnce, "a later plain 1000 close does not retry");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
 
 QUnit.test(
 	"close() after a watchdog expiry does not force a retry on the next 1000 close",
@@ -1219,21 +1257,14 @@ QUnit.test(
 				heartbeatInterval: 1000,
 			});
 			try {
-				const stalledSocket = {
-					send: sinon.spy(),
-					close: sinon.spy(),
-					detachOpen: sinon.spy(),
-					detachError: sinon.spy(),
-					detachClose: sinon.spy(),
-					detachMessage: sinon.spy(),
-				};
+				const stalledSocket = makeMockSocket();
 				internals(service)._socket = stalledSocket;
 				internals(service)._onOpen();
-				clock.tick(2001); // watchdog expires
-				service.close(); // detaches, so the stalled socket's close never reaches _onClose
+				clock.tick(2001); // watchdog expires and detaches stalledSocket
+				service.close(); // cancels any scheduled retry
 
 				// Consumer reconnects; the new socket closes normally.
-				internals(service)._socket = { send: sinon.spy(), close: sinon.spy() };
+				internals(service)._socket = makeMockSocket();
 				internals(service)._closed = false;
 				const scheduleSpy = sinon.stub(internals(service)._retryStrategy, "schedule").returns(true);
 				internals(service)._onClose(makeCloseEvent(service, { code: "1000" }));
@@ -1364,17 +1395,15 @@ QUnit.test("re-arm on reconnection: watchdog runs against the new socket", (asse
 			sinon.stub(service, "setupConnection");
 
 			// First socket stalls.
-			const firstSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			const firstSocket = makeMockSocket();
 			internals(service)._socket = firstSocket;
 			internals(service)._onOpen();
 			clock.tick(2001);
 			assert.ok(firstSocket.close.calledOnce, "first socket closed by watchdog");
-
-			// Drive _onClose so the timers are disarmed and _socket is nulled.
-			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+			assert.strictEqual(internals(service)._socket, null, "stalled socket detached and nulled");
 
 			// Simulate retry binding a new socket and that socket opening.
-			const secondSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			const secondSocket = makeMockSocket();
 			internals(service)._socket = secondSocket;
 			internals(service)._onOpen();
 
@@ -1407,7 +1436,7 @@ QUnit.test(
 				heartbeatTimeout: 3000,
 			});
 			try {
-				const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+				const mockSocket = makeMockSocket();
 				internals(service)._socket = mockSocket;
 				const probeSpy = sinon.spy();
 				service.attachHeartbeatProbe(probeSpy);
@@ -1444,3 +1473,291 @@ QUnit.test("heartbeatTimeout defaults to twice heartbeatInterval when unset", (a
 		service.destroy();
 	}
 });
+
+// ============================================================
+// Module: WebSocketService - hardening, resilience & send()
+// ============================================================
+QUnit.module("WebSocketService - resilience & hardening");
+
+QUnit.test("non-finite heartbeatTimeout falls back to 2 * heartbeatInterval", (assert: Assert) => {
+	const service = new WebSocketService({
+		heartbeatInterval: 1000,
+		heartbeatTimeout: Number.POSITIVE_INFINITY,
+	});
+	try {
+		assert.strictEqual(
+			internals(service)._heartbeatTimeout,
+			2000,
+			"Infinity clamped to default 2x",
+		);
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test(
+	"_onClose detaches all 4 socket listeners symmetrically with close()",
+	(assert: Assert) => {
+		const service = new WebSocketService();
+		try {
+			const mockSocket = makeMockSocket();
+			internals(service)._socket = mockSocket;
+			internals(service)._onClose(makeCloseEvent(service, { code: "1000" }));
+			assert.ok(mockSocket.detachOpen.calledOnce, "detachOpen");
+			assert.ok(mockSocket.detachError.calledOnce, "detachError");
+			assert.ok(mockSocket.detachClose.calledOnce, "detachClose");
+			assert.ok(mockSocket.detachMessage.calledOnce, "detachMessage");
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"setupConnection aborts if a synchronous retryReset listener destroys the service",
+	(assert: Assert) => {
+		const service = new WebSocketService({ maxAttempts: 3, initialDelay: 10, maxJitter: 0 });
+		internals(service)._retryStrategy.schedule(() => {});
+		service.attachRetryReset(() => {
+			service.destroy();
+		});
+		service.setupConnection("ws://localhost:1/never-opened");
+		assert.strictEqual(
+			internals(service)._socket,
+			null,
+			"no socket opened after re-entrant destroy",
+		);
+	},
+);
+
+QUnit.test("send() returns boolean delivery feedback", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		assert.strictEqual(service.send("hello"), false, "returns false when no socket is bound");
+
+		const closedSock = makeMockSocket(() => ReadyState.CLOSED);
+		internals(service)._socket = closedSock;
+		assert.strictEqual(service.send("hello"), false, "returns false when socket is not OPEN");
+
+		const openSock = makeMockSocket(() => ReadyState.OPEN);
+		internals(service)._socket = openSock;
+		assert.strictEqual(service.send("hello"), true, "returns true when sent on OPEN socket");
+	} finally {
+		internals(service)._socket = null;
+		service.destroy();
+	}
+});
+
+QUnit.test(
+	"beforeReconnect runs before automatic reconnect and reschedules when returning false or throwing",
+	async (assert: Assert) => {
+		const clock = sinon.useFakeTimers();
+		try {
+			let attempt = 0;
+			const beforeReconnect = sinon.spy(async () => {
+				attempt++;
+				if (attempt === 1) return false;
+				if (attempt === 2) throw new Error("session refresh failed");
+				return true;
+			});
+			const service = new WebSocketService({
+				initialDelay: 10,
+				maxDelay: 10,
+				maxJitter: 0,
+				maxAttempts: 5,
+				beforeReconnect,
+			});
+			const setupStub = sinon.stub(service, "setupConnection");
+			try {
+				internals(service)._connectionUrl = "ws://test/apc";
+				internals(service)._usePCP = true;
+				internals(service)._socket = makeMockSocket();
+				internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+
+				// Attempt 1: beforeReconnect returns false -> does not open, schedules attempt 2
+				clock.tick(10);
+				await Promise.resolve();
+				await Promise.resolve();
+				assert.strictEqual(beforeReconnect.callCount, 1);
+				assert.ok(setupStub.notCalled, "attempt 1 aborted by beforeReconnect => false");
+
+				// Attempt 2: beforeReconnect throws -> does not open, schedules attempt 3
+				clock.tick(10);
+				await Promise.resolve();
+				await Promise.resolve();
+				assert.strictEqual(beforeReconnect.callCount, 2);
+				assert.ok(setupStub.notCalled, "attempt 2 aborted by beforeReconnect throw");
+
+				// Attempt 3: beforeReconnect resolves true -> opens socket
+				clock.tick(10);
+				await Promise.resolve();
+				await Promise.resolve();
+				assert.strictEqual(beforeReconnect.callCount, 3);
+				assert.ok(setupStub.calledOnceWithExactly("ws://test/apc", true), "attempt 3 proceeds");
+			} finally {
+				setupStub.restore();
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);
+
+QUnit.test(
+	"reconnectOnOnline resumes even after retry exhaustion and cleans up listener on destroy",
+	(assert: Assert) => {
+		const service = new WebSocketService({
+			initialDelay: 10,
+			maxDelay: 10,
+			maxJitter: 0,
+			maxAttempts: 1,
+			reconnectOnOnline: true,
+		});
+		const setupStub = sinon.stub(service, "setupConnection");
+		try {
+			internals(service)._connectionUrl = "ws://test/ewm";
+			// Exhaust retry strategy
+			internals(service)._retryStrategy.schedule(() => {});
+			internals(service)._retryStrategy.schedule(() => {});
+			assert.strictEqual(internals(service)._retryStrategy.getAttempts(), 2, "exhausted");
+
+			window.dispatchEvent(new window.Event("online"));
+			assert.ok(setupStub.calledOnceWithExactly("ws://test/ewm", false), "resumed on online");
+			assert.strictEqual(internals(service)._retryStrategy.getAttempts(), 0, "backoff reset");
+
+			// Manual close opts out of online resume
+			service.close();
+			window.dispatchEvent(new window.Event("online"));
+			assert.ok(setupStub.calledOnce, "manual close prevents online auto-resume");
+
+			// Destroy removes global listener
+			service.destroy();
+			internals(service)._closed = false;
+			window.dispatchEvent(new window.Event("online"));
+			assert.ok(setupStub.calledOnce, "destroyed service ignores online events");
+		} finally {
+			setupStub.restore();
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"stale beforeReconnect hook is invalidated by external setupConnection() and by close()",
+	async (assert: Assert) => {
+		const clock = sinon.useFakeTimers();
+		try {
+			const pendingHooks: Array<(value: boolean) => void> = [];
+			const beforeReconnect = sinon.spy(
+				() => new Promise<boolean>((resolve) => pendingHooks.push(resolve)),
+			);
+			const service = new WebSocketService({
+				initialDelay: 10,
+				maxDelay: 10,
+				maxJitter: 0,
+				maxAttempts: 3,
+				beforeReconnect,
+			});
+			let setupStub: sinon.SinonStub | undefined;
+			try {
+				// 1) Invalidation via external setupConnection() (no close() in between).
+				internals(service)._connectionUrl = "ws://test/first";
+				internals(service)._socket = makeMockSocket();
+				internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+				clock.tick(10); // starts stale beforeReconnect #1
+				assert.strictEqual(beforeReconnect.callCount, 1, "hook #1 in flight");
+
+				// External setupConnection() runs for real: bumps _reconnectEpoch, clears
+				// _reconnecting, and throws on invalid URL fragment -> schedules retry #2.
+				service.setupConnection("ws://localhost/#fragment");
+				clock.tick(10);
+				assert.strictEqual(
+					beforeReconnect.callCount,
+					2,
+					"external setupConnection() cleared _reconnecting so hook #2 started",
+				);
+
+				setupStub = sinon.stub(service, "setupConnection");
+				pendingHooks[0]?.(true); // stale hook #1 resolves -> must be ignored
+				await Promise.resolve();
+				await Promise.resolve();
+				assert.ok(
+					setupStub.notCalled,
+					"stale hook #1 outcome ignored after external setupConnection()",
+				);
+
+				pendingHooks[1]?.(true); // active hook #2 resolves -> opens new session
+				await Promise.resolve();
+				await Promise.resolve();
+				assert.ok(
+					setupStub.calledOnceWithExactly("ws://localhost/#fragment", false),
+					"active hook #2 opens",
+				);
+
+				// 2) Invalidation via close() while a hook is in flight.
+				internals(service)._socket = makeMockSocket();
+				internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+				clock.tick(10); // starts hook #3
+				assert.strictEqual(beforeReconnect.callCount, 3, "hook #3 in flight");
+
+				service.close();
+				pendingHooks[2]?.(true);
+				await Promise.resolve();
+				await Promise.resolve();
+				assert.strictEqual(setupStub.callCount, 1, "stale hook #3 ignored after close()");
+			} finally {
+				setupStub?.restore();
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);
+
+QUnit.test(
+	"reconnectOnVisible resumes only when visible, respects manual close, and cleans up on destroy",
+	(assert: Assert) => {
+		let visState: DocumentVisibilityState = "hidden";
+		const visDescriptor = Object.getOwnPropertyDescriptor(document, "visibilityState");
+		Object.defineProperty(document, "visibilityState", {
+			configurable: true,
+			get: () => visState,
+		});
+		const service = new WebSocketService({
+			initialDelay: 10,
+			maxDelay: 10,
+			maxJitter: 0,
+			maxAttempts: 1,
+			reconnectOnVisible: true,
+		});
+		const setupStub = sinon.stub(service, "setupConnection");
+		try {
+			internals(service)._connectionUrl = "ws://test/ewm";
+			document.dispatchEvent(new window.Event("visibilitychange"));
+			assert.ok(setupStub.notCalled, "ignores visibilitychange while hidden");
+
+			visState = "visible";
+			document.dispatchEvent(new window.Event("visibilitychange"));
+			assert.ok(setupStub.calledOnceWithExactly("ws://test/ewm", false), "resumes when visible");
+
+			service.close();
+			document.dispatchEvent(new window.Event("visibilitychange"));
+			assert.ok(setupStub.calledOnce, "manual close opts out of visibility resume");
+
+			service.destroy();
+			internals(service)._closed = false;
+			document.dispatchEvent(new window.Event("visibilitychange"));
+			assert.ok(setupStub.calledOnce, "destroyed service ignores visibilitychange");
+		} finally {
+			setupStub.restore();
+			service.destroy();
+			if (visDescriptor) {
+				Object.defineProperty(document, "visibilityState", visDescriptor);
+			} else {
+				delete (document as unknown as { visibilityState?: unknown }).visibilityState;
+			}
+		}
+	},
+);

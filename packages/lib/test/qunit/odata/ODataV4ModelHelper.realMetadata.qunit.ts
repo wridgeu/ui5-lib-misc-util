@@ -295,3 +295,117 @@ QUnit.test("an unknown entity set or import rejects before any request", async (
 		teardown(s);
 	}
 });
+
+QUnit.module("ODataV4ModelHelper - real $batch strict handling");
+
+QUnit.test(
+	"onStrictHandlingFailed confirmation on an API group auto-submits the follow-up $batch without stalling",
+	async (assert) => {
+		const metadata = await (
+			await fetch(sap.ui.require.toUrl(FIXTURES + "trippin.metadata.xml"))
+		).text();
+		const server = fakeServer.create();
+		server.respondImmediately = true;
+		let batchCount = 0;
+		const seenStrictHeaders: boolean[] = [];
+
+		server.respondWith((request) => {
+			const url = request.url.replace(/^\/svc-batch\//, "");
+			if (request.method === "HEAD") {
+				request.respond(200, { "X-CSRF-Token": "test-token", "OData-Version": "4.0" }, "");
+				return;
+			}
+			if (url.startsWith("$metadata")) {
+				request.respond(
+					200,
+					{ "Content-Type": "application/xml", "OData-Version": "4.0" },
+					metadata,
+				);
+				return;
+			}
+			if (url.startsWith("$batch")) {
+				batchCount++;
+				const body = request.requestBody ?? "";
+				seenStrictHeaders.push(/Prefer:\s*handling=strict/i.test(body));
+				const boundary = "batch_resp";
+				if (batchCount === 1) {
+					const payload = JSON.stringify({
+						error: {
+							code: "STRICT_WARN",
+							message: "Confirm warning",
+							details: [{ code: "W01", message: "Quantity exceeds threshold" }],
+						},
+					});
+					const resp =
+						`--${boundary}\r\n` +
+						"Content-Type: application/http\r\n" +
+						"Content-Transfer-Encoding: binary\r\n\r\n" +
+						"HTTP/1.1 412 Precondition Failed\r\n" +
+						"Content-Type: application/json\r\n" +
+						"Preference-Applied: handling=strict\r\n" +
+						"OData-Version: 4.0\r\n\r\n" +
+						`${payload}\r\n` +
+						`--${boundary}--\r\n`;
+					request.respond(
+						200,
+						{
+							"Content-Type": `multipart/mixed; boundary=${boundary}`,
+							"OData-Version": "4.0",
+						},
+						resp,
+					);
+					return;
+				}
+				const resp =
+					`--${boundary}\r\n` +
+					"Content-Type: application/http\r\n" +
+					"Content-Transfer-Encoding: binary\r\n\r\n" +
+					"HTTP/1.1 200 OK\r\n" +
+					"Content-Type: application/json\r\n" +
+					"OData-Version: 4.0\r\n\r\n" +
+					'{"value":true}\r\n' +
+					`--${boundary}--\r\n`;
+				request.respond(
+					200,
+					{
+						"Content-Type": `multipart/mixed; boundary=${boundary}`,
+						"OData-Version": "4.0",
+					},
+					resp,
+				);
+			}
+		});
+
+		const model = new ODataModel({ serviceUrl: "/svc-batch/" });
+		const helper = new ODataV4ModelHelper(model);
+		try {
+			const confirmedMessages: string[] = [];
+			const call = helper.invoke("UpdateLastName", {
+				entity: RUSSELL,
+				parameters: { lastName: "White" },
+				groupId: "save",
+				onStrictHandlingFailed: async (messages) => {
+					confirmedMessages.push(...messages.map((m) => m.getMessage()));
+					await new Promise((resolve) => setTimeout(resolve, 10));
+					return true;
+				},
+			});
+
+			await helper.submitBatch("save");
+			const result = await call;
+
+			assert.strictEqual(result, true, "confirmed retry resolved with unwrapped boolean");
+			assert.strictEqual(batchCount, 2, "initial strict $batch plus confirmed retry $batch");
+			assert.deepEqual(
+				seenStrictHeaders,
+				[true, false],
+				"first batch sent Prefer: handling=strict, retry omitted it",
+			);
+			assert.ok(confirmedMessages.length > 0, "strict-handling messages passed to callback");
+		} finally {
+			helper.destroy();
+			model.destroy();
+			server.restore();
+		}
+	},
+);

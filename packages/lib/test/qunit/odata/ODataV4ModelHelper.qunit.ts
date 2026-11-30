@@ -507,16 +507,28 @@ QUnit.test("a relative path and $$groupId reject before binding", async (assert)
 	assert.strictEqual(h.listBindings.length, 0, "no binding created");
 });
 
-QUnit.test("a default-length read that is not length-final rejects", async (assert) => {
-	const h = makeMockModel({ isLengthFinal: false });
-	const helper = new ODataV4ModelHelper(h.model);
+QUnit.test(
+	"a default-length or explicit-Infinity read that is not length-final rejects",
+	async (assert) => {
+		const h = makeMockModel({ isLengthFinal: false });
+		const helper = new ODataV4ModelHelper(h.model);
 
-	const error = await rejectionOf(assert, helper.requestList("/WarehouseTask"));
-	assert.ok(messageOf(error).includes("truncated"), `rejects (got: ${messageOf(error)})`);
+		const error = await rejectionOf(assert, helper.requestList("/WarehouseTask"));
+		assert.ok(messageOf(error).includes("truncated"), `default rejects (got: ${messageOf(error)})`);
 
-	const rows = await helper.requestList("/WarehouseTask", { length: 10 });
-	assert.strictEqual(rows.length, 1, "an explicit length resolves");
-});
+		const infError = await rejectionOf(
+			assert,
+			helper.requestList("/WarehouseTask", { length: Infinity }),
+		);
+		assert.ok(
+			messageOf(infError).includes("truncated"),
+			`explicit Infinity rejects (got: ${messageOf(infError)})`,
+		);
+
+		const rows = await helper.requestList("/WarehouseTask", { length: 10 });
+		assert.strictEqual(rows.length, 1, "an explicit finite length resolves");
+	},
+);
 
 QUnit.test("the binding is destroyed when the read fails", async (assert) => {
 	const truncated = makeMockModel({ isLengthFinal: false });
@@ -856,20 +868,53 @@ QUnit.test(
 	},
 );
 
-QUnit.test("an overload bound to Collection(T) matches T, as UI5 resolves it", async (assert) => {
-	// ODataMetaModel's isRightOverload compares only $IsBound and $Parameter[0].$Type.
-	const collectionParameter = { $Type: "ns.WarehouseOrder", $isCollection: true };
-	const toCollection: OperationOverload = {
-		$kind: "Action",
-		$IsBound: true,
-		$Parameter: [collectionParameter],
-	};
-	const h = makeMockModel({ operations: { "a.Release": [toCollection] } });
+QUnit.test(
+	"a collection-bound overload does not match a single entity and is skipped in favor of the entity-bound overload",
+	async (assert) => {
+		const collectionParameter = { $Type: "ns.WarehouseOrder", $isCollection: true };
+		const toCollection: OperationOverload = {
+			$kind: "Action",
+			$IsBound: true,
+			$Parameter: [collectionParameter],
+			$ReturnType: { $Type: "Edm.Int32" },
+		};
+		const toEntity: OperationOverload = {
+			$kind: "Action",
+			$IsBound: true,
+			$Parameter: [{ $Type: "ns.WarehouseOrder" }],
+			$ReturnType: { $Type: "ns.WarehouseOrder" },
+		};
 
-	await new ODataV4ModelHelper(h.model).invoke("Release", { entity: ORDER });
+		// Collection-bound-only operation must reject for a single entity.
+		const onlyCollection = makeMockModel({ operations: { "a.ReleaseAll": [toCollection] } });
+		const helper1 = new ODataV4ModelHelper(onlyCollection.model);
+		const plainErr = messageOf(
+			await rejectionOf(assert, helper1.invoke("ReleaseAll", { entity: ORDER })),
+		);
+		assert.ok(plainErr.includes("no operation 'ReleaseAll'"), `plain rejects (got: ${plainErr})`);
+		const qualErr = messageOf(
+			await rejectionOf(assert, helper1.invoke("a.ReleaseAll", { entity: ORDER })),
+		);
+		assert.ok(
+			qualErr.includes("no overload bound to ns.WarehouseOrder"),
+			`qualified rejects (got: ${qualErr})`,
+		);
+		assert.strictEqual(onlyCollection.contextBindings.length, 0, "no binding created");
 
-	assert.strictEqual(h.contextBindings.length, 1, "the collection-bound overload is invoked");
-});
+		// When both overloads exist (collection listed first), pick the entity-bound overload.
+		const both = makeMockModel({
+			operations: { "a.Release": [toCollection, toEntity] },
+			read: async () => ({ WarehouseOrder: "9001" }),
+		});
+		const helper2 = new ODataV4ModelHelper(both.model);
+		const result = await helper2.invoke("a.Release", { entity: ORDER });
+		assert.deepEqual(
+			result,
+			{ WarehouseOrder: "9001" },
+			"uses entity-bound return type (not unwrapped as Edm.Int32)",
+		);
+	},
+);
 
 QUnit.test("a destroyed Context entity rejects instead of throwing", async (assert) => {
 	const ctx = makeParentContext("$auto");
@@ -1493,10 +1538,12 @@ QUnit.test(
 		assert.strictEqual(captured?.groupId, "strictGroup", "groupId forwarded");
 		assert.strictEqual(captured?.ignoreETag, true, "ignoreETag forwarded");
 		assert.strictEqual(
-			captured?.onStrictHandlingFailed,
-			strictHandler,
+			typeof captured?.onStrictHandlingFailed,
+			"function",
 			"onStrictHandlingFailed forwarded",
 		);
+		const strictResult = await captured?.onStrictHandlingFailed?.([]);
+		assert.strictEqual(strictResult, true, "forwarded wrapper delegates to strictHandler");
 	},
 );
 
@@ -1538,5 +1585,43 @@ QUnit.test(
 			true,
 			"rejects with canceled error when callback declines",
 		);
+	},
+);
+
+QUnit.test(
+	"submitBatch rejects with the follow-up batch error if strict-handling re-submission fails",
+	async (assert) => {
+		const followUpErr = new Error("follow-up $batch 500");
+		let submitCount = 0;
+		let triggerStrictConfirm: (() => Promise<boolean>) | undefined;
+		const h = makeMockModel({
+			invoke: (_groupId, _path, _ignoreETag, onStrictHandlingFailed) => {
+				triggerStrictConfirm = () => onStrictHandlingFailed!([]);
+				// Never settles on its own if follow-up $batch fails as a whole.
+				return new Promise(() => {});
+			},
+			submitBatch: async () => {
+				submitCount++;
+				if (submitCount === 1) {
+					void triggerStrictConfirm?.();
+					return;
+				}
+				throw followUpErr;
+			},
+		});
+		const helper = new ODataV4ModelHelper(h.model);
+		try {
+			void helper.invoke(NS_OP, {
+				entity: ORDER,
+				groupId: "save",
+				onStrictHandlingFailed: () => Promise.resolve(true),
+			});
+
+			const err = await rejectionOf(assert, helper.submitBatch("save"));
+			assert.strictEqual(err, followUpErr, "submitBatch rejects with follow-up batch error");
+			assert.strictEqual(submitCount, 2, "initial and follow-up submitBatch both ran");
+		} finally {
+			helper.destroy();
+		}
 	},
 );

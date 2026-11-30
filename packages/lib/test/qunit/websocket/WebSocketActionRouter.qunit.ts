@@ -76,24 +76,47 @@ QUnit.test("unregisterAction removes the handler", (assert: Assert) => {
 	}
 });
 
-QUnit.test("re-registering the same action silently replaces", (assert: Assert) => {
-	const svc = new WebSocketService();
-	const router = new WebSocketActionRouter(svc);
-	try {
-		const first = sinon.spy();
-		const second = sinon.spy();
-		router.registerAction("X", first);
-		router.registerAction("X", second);
-		svcInternals(svc)._onMessage(
-			makeMessageEvent(svc, { data: JSON.stringify({ action: "X", data: 1 }) }),
-		);
-		assert.ok(first.notCalled, "first handler is replaced");
-		assert.ok(second.calledOnce, "second handler dispatches");
-	} finally {
-		router.destroy();
-		svc.destroy();
-	}
-});
+QUnit.test(
+	"multiple handlers can subscribe to the same action and unsubscribe independently",
+	(assert: Assert) => {
+		const svc = new WebSocketService();
+		const router = new WebSocketActionRouter(svc);
+		try {
+			const first = sinon.spy();
+			const second = sinon.spy();
+			const unsubFirst = router.registerAction("X", first);
+			router.registerAction("X", second);
+
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "X", data: 1 }) }),
+			);
+			assert.ok(first.calledOnce, "first handler runs");
+			assert.ok(second.calledOnce, "second handler runs");
+
+			// Unsubscribe only first via returned handle.
+			unsubFirst();
+			unsubFirst(); // idempotent
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "X", data: 2 }) }),
+			);
+			assert.ok(first.calledOnce, "first handler no longer runs after unsubscribe");
+			assert.strictEqual(second.callCount, 2, "second handler still runs");
+
+			// Selective unregisterAction(name, handler) removes only the targeted handler.
+			const third = sinon.spy();
+			router.registerAction("X", third);
+			router.unregisterAction("X", second);
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "X", data: 3 }) }),
+			);
+			assert.strictEqual(second.callCount, 2, "second handler removed selectively");
+			assert.ok(third.calledOnce, "third handler unaffected");
+		} finally {
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
 
 QUnit.test("registerAction accepts an empty action name", (assert: Assert) => {
 	const svc = new WebSocketService();
@@ -813,3 +836,266 @@ QUnit.test("destroy() is safe when WebSocketService was destroyed first", (asser
 
 	assert.ok(detachSpy.notCalled, "router skips detachMessage when service is already destroyed");
 });
+
+// ============================================================
+// Module: WebSocketActionRouter - PCP headers, decoding & hooks
+// ============================================================
+QUnit.module("WebSocketActionRouter - PCP headers, decoding & hooks");
+
+QUnit.test("forwards pcpFields to both unparsed and parsed handlers", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	try {
+		const rawHandler = sinon.spy();
+		const parsedHandler = sinon.spy();
+		router.registerAction("HU_SCAN", rawHandler);
+		router.registerAction("ORDER_UPDATE", orderSchema(), parsedHandler);
+
+		const headers = { action: "HU_SCAN", HU: "1800000123", BIN: "A-01-02" };
+		svcInternals(svc)._onMessage(makeMessageEvent(svc, { data: "", pcpFields: headers }));
+		assert.strictEqual(rawHandler.firstCall.args[0], undefined, "empty body is undefined");
+		assert.deepEqual(rawHandler.firstCall.args[1], headers, "pcpFields passed as 2nd arg");
+
+		const orderHeaders = { action: "ORDER_UPDATE", WAREHOUSE: "1710" };
+		svcInternals(svc)._onMessage(
+			makeMessageEvent(svc, {
+				data: JSON.stringify({ orderId: "O1", qty: 5 }),
+				pcpFields: orderHeaders,
+			}),
+		);
+		assert.deepEqual(
+			parsedHandler.firstCall.args[0],
+			{ orderId: "O1", qty: 5, checked: true },
+			"validated payload",
+		);
+		assert.deepEqual(
+			parsedHandler.firstCall.args[1],
+			orderHeaders,
+			"pcpFields passed to parsed handler",
+		);
+	} finally {
+		router.destroy();
+		svc.destroy();
+	}
+});
+
+QUnit.test("sendAction forwards extra pcpFields and preserves actionHeader", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	try {
+		const mockSocket = installFakePcpSocket(svc);
+		const sent = router.sendAction("PACK", undefined, {
+			HU: "1800000123",
+			action: "SPOOF",
+		});
+		assert.strictEqual(sent, true, "returns true when sent");
+		assert.strictEqual(mockSocket.send.firstCall.args[0], "");
+		assert.deepEqual(
+			mockSocket.send.firstCall.args[1],
+			{ HU: "1800000123", action: "PACK" },
+			"extra pcpFields forwarded while actionHeader wins",
+		);
+	} finally {
+		svcInternals(svc)._socket = null;
+		router.destroy();
+		svc.destroy();
+	}
+});
+
+QUnit.test(
+	"sendAction in PCP mode coalesces non-JSON-serializable values to empty string",
+	(assert: Assert) => {
+		const svc = new WebSocketService();
+		const router = new WebSocketActionRouter(svc);
+		try {
+			const mockSocket = installFakePcpSocket(svc);
+			router.sendAction("FN", () => {});
+			router.sendAction("TOJSON", { toJSON: () => undefined });
+			assert.strictEqual(mockSocket.send.firstCall.args[0], "", "function becomes empty string");
+			assert.strictEqual(
+				mockSocket.send.secondCall.args[0],
+				"",
+				"toJSON => undefined becomes empty string",
+			);
+		} finally {
+			svcInternals(svc)._socket = null;
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"pcpBodyDecoding 'structured' and 'raw' preserve 18-digit SSCCs as strings",
+	(assert: Assert) => {
+		const sscc = "340123450000000017";
+		const svc = new WebSocketService();
+		const structured = new WebSocketActionRouter(svc, { pcpBodyDecoding: "structured" });
+		const raw = new WebSocketActionRouter(svc, { pcpBodyDecoding: "raw" });
+		try {
+			const structuredSpy = sinon.spy();
+			const rawSpy = sinon.spy();
+			structured.registerAction("SSCC", structuredSpy);
+			raw.registerAction("SSCC", rawSpy);
+
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: sscc, pcpFields: { action: "SSCC" } }),
+			);
+			assert.strictEqual(structuredSpy.firstCall.args[0], sscc, "structured keeps SSCC string");
+			assert.strictEqual(rawSpy.firstCall.args[0], sscc, "raw keeps SSCC string");
+
+			// JSON objects still decode in 'structured', stay raw in 'raw'.
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: '{"hu":"1"}', pcpFields: { action: "SSCC" } }),
+			);
+			assert.deepEqual(
+				structuredSpy.secondCall.args[0],
+				{ hu: "1" },
+				"structured parses JSON object",
+			);
+			assert.strictEqual(rawSpy.secondCall.args[0], '{"hu":"1"}', "raw keeps JSON object raw");
+		} finally {
+			structured.destroy();
+			raw.destroy();
+			svc.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"runParser rejects non-native thenables and suppresses rejected async Standard Schemas",
+	async (assert: Assert) => {
+		const svc = new WebSocketService();
+		const errors: unknown[] = [];
+		const router = new WebSocketActionRouter(svc, {
+			onError: (err) => errors.push(err),
+		});
+		const logError = sinon.stub(Log, "error");
+		try {
+			const thenableSchema: StandardSchemaV1<string> = {
+				"~standard": {
+					version: 1,
+					vendor: "test",
+					validate: () =>
+						({
+							// oxlint-disable-next-line unicorn/no-thenable -- intentionally testing non-native PromiseLike rejection handling
+							then: (_resolve: unknown, reject?: (e: unknown) => void) => {
+								reject?.(new Error("async boom"));
+							},
+						}) as unknown as Promise<StandardSchemaV1.Result<string>>,
+				},
+			};
+			const rejectedPromiseSchema: StandardSchemaV1<string> = {
+				"~standard": {
+					version: 1,
+					vendor: "test",
+					validate: () => Promise.reject(new Error("rejected async schema")),
+				},
+			};
+
+			const h1 = sinon.spy();
+			const h2 = sinon.spy();
+			router.registerAction("A", thenableSchema, h1);
+			router.registerAction("B", rejectedPromiseSchema, h2);
+
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "A", data: "x" }) }),
+			);
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "B", data: "x" }) }),
+			);
+
+			// Allow microtask queue to flush to ensure no unhandled rejection occurs.
+			await new Promise((resolve) => setTimeout(resolve, 0));
+
+			assert.ok(h1.notCalled && h2.notCalled, "neither handler ran");
+			assert.strictEqual(errors.length, 2, "both async schemas reported to onError");
+			assert.ok(errors[0] instanceof TypeError && errors[1] instanceof TypeError, "both TypeError");
+		} finally {
+			logError.restore();
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"onUnhandledAction and onError hooks receive diagnostics and stay isolated",
+	(assert: Assert) => {
+		const svc = new WebSocketService();
+		const unhandled = sinon.spy();
+		const onError = sinon.spy();
+		const router = new WebSocketActionRouter(svc, {
+			onUnhandledAction: unhandled,
+			onError,
+		});
+		const logError = sinon.stub(Log, "error");
+		try {
+			// Unregistered action -> onUnhandledAction
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: '{"k":1}', pcpFields: { action: "UNKNOWN", HU: "H1" } }),
+			);
+			assert.ok(unhandled.calledOnce, "onUnhandledAction called");
+			assert.strictEqual(unhandled.firstCall.args[0], "UNKNOWN");
+			assert.deepEqual(unhandled.firstCall.args[1], { k: 1 });
+			assert.deepEqual(unhandled.firstCall.args[2], { action: "UNKNOWN", HU: "H1" });
+
+			// Malformed / unroutable frame -> onError
+			svcInternals(svc)._onMessage(makeMessageEvent(svc, { data: "not-json" }));
+			assert.strictEqual(onError.callCount, 1, "onError called for unroutable frame");
+			assert.strictEqual(onError.firstCall.args[1].action, undefined);
+
+			// Throwing handler -> onError AND sibling handler still runs
+			const sibling = sinon.spy();
+			router.registerAction("MIXED", () => {
+				throw new Error("boom");
+			});
+			router.registerAction("MIXED", sibling);
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "MIXED", data: 7 }) }),
+			);
+			assert.strictEqual(onError.callCount, 2, "onError called for throwing handler");
+			assert.strictEqual(onError.secondCall.args[1].action, "MIXED");
+			assert.ok(sibling.calledOnce, "sibling handler still ran after first handler threw");
+		} finally {
+			logError.restore();
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"re-entrant unsubscribe during dispatch skips removed sibling handlers",
+	(assert: Assert) => {
+		const svc = new WebSocketService();
+		const router = new WebSocketActionRouter(svc);
+		try {
+			const second = sinon.spy();
+			let removeSecond: (() => void) | undefined;
+			router.registerAction("EVICT", () => {
+				removeSecond?.();
+			});
+			removeSecond = router.registerAction("EVICT", second);
+
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "EVICT", data: 1 }) }),
+			);
+			assert.ok(second.notCalled, "unsubscribed sibling skipped during dispatch");
+
+			const clearedSibling = sinon.spy();
+			router.registerAction("CLEAR_ALL", () => {
+				router.unregisterAction("CLEAR_ALL");
+			});
+			router.registerAction("CLEAR_ALL", clearedSibling);
+
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "CLEAR_ALL", data: 1 }) }),
+			);
+			assert.ok(clearedSibling.notCalled, "sibling skipped after unregisterAction(action)");
+		} finally {
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);

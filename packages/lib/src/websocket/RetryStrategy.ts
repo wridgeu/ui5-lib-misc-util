@@ -17,6 +17,10 @@ export interface RetryStrategyOptions {
 	maxJitter?: number;
 }
 
+function nonNegativeFinite(value: number | undefined, fallback: number): number {
+	return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
 /**
  * Exponential backoff with jitter for WebSocket reconnection.
  *
@@ -42,11 +46,11 @@ export default class RetryStrategy extends EventProvider {
 	 */
 	constructor(settings?: RetryStrategyOptions) {
 		super();
-		this._initialDelay = settings?.initialDelay ?? 1000;
-		this._maxDelay = settings?.maxDelay ?? 16000;
-		this._maxAttempts = settings?.maxAttempts ?? 10;
-		this._maxJitter = settings?.maxJitter ?? 3000;
-		this._currentDelay = this._initialDelay;
+		this._initialDelay = nonNegativeFinite(settings?.initialDelay, 1000);
+		this._maxDelay = nonNegativeFinite(settings?.maxDelay, 16000);
+		this._maxAttempts = nonNegativeFinite(settings?.maxAttempts, 10);
+		this._maxJitter = nonNegativeFinite(settings?.maxJitter, 3000);
+		this._currentDelay = Math.min(this._initialDelay, this._maxDelay);
 	}
 
 	/**
@@ -104,7 +108,7 @@ export default class RetryStrategy extends EventProvider {
 		const hadState = this._attempts > 0;
 		this.cancel();
 		this._attempts = 0;
-		this._currentDelay = this._initialDelay;
+		this._currentDelay = Math.min(this._initialDelay, this._maxDelay);
 		if (hadState) {
 			this.fireEvent("reset");
 		}

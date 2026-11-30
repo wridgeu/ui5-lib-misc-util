@@ -428,3 +428,56 @@ QUnit.test("reset() after destroy is a no-op", (assert: Assert) => {
 
 	assert.strictEqual(strategy.getAttempts(), 1, "reset() after destroy leaves counters untouched");
 });
+
+// ============================================================
+// Module: RetryStrategy - input validation & initialDelay clamping
+// ============================================================
+QUnit.module("RetryStrategy - input validation & clamping");
+
+QUnit.test("initialDelay > maxDelay is clamped on attempt 1 and after reset", (assert: Assert) => {
+	const strategy = new RetryStrategy({
+		initialDelay: 5000,
+		maxDelay: 1000,
+		maxJitter: 0,
+		maxAttempts: 3,
+	});
+	try {
+		const delays: number[] = [];
+		strategy.attachEvent("scheduled", (event: Event) => {
+			delays.push((event.getParameters() as { delay: number }).delay);
+		});
+		strategy.schedule(() => {});
+		strategy.reset();
+		strategy.schedule(() => {});
+		assert.deepEqual(
+			delays,
+			[1000, 1000],
+			"attempt 1 and post-reset attempt 1 both clamp to maxDelay",
+		);
+	} finally {
+		strategy.destroy();
+	}
+});
+
+QUnit.test("non-finite or negative constructor options fall back to defaults", (assert: Assert) => {
+	const strategy = new RetryStrategy({
+		initialDelay: -100,
+		maxDelay: Number.NaN,
+		maxAttempts: Number.POSITIVE_INFINITY,
+		maxJitter: -50,
+	});
+	try {
+		const delays: number[] = [];
+		strategy.attachEvent("scheduled", (event: Event) => {
+			delays.push((event.getParameters() as { delay: number }).delay);
+		});
+		const scheduled = strategy.schedule(() => {});
+		assert.strictEqual(scheduled, true, "falls back to default maxAttempts (10)");
+		assert.ok(
+			Number.isFinite(delays[0]) && delays[0] >= 1000 && delays[0] < 4000,
+			`delay uses finite defaults [1000, 4000), got ${delays[0]}`,
+		);
+	} finally {
+		strategy.destroy();
+	}
+});

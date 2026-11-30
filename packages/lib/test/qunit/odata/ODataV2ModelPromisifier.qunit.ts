@@ -1557,6 +1557,44 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"constructor throw during setDeferredGroups does not leak the model ref-count",
+	(assert: Assert) => {
+		let groups = ["existingGroup"];
+		let shouldThrow = true;
+		const mockModel = makeMockModel({
+			getDeferredGroups: () => groups,
+			setDeferredGroups: (next: string[]) => {
+				if (shouldThrow) {
+					throw new Error("setDeferredGroups failed");
+				}
+				groups = next;
+			},
+		});
+
+		assert.throws(
+			() => new ODataV2ModelPromisifier(mockModel),
+			/setDeferredGroups failed/,
+			"constructor propagates setDeferredGroups error",
+		);
+
+		shouldThrow = false;
+		const valid = new ODataV2ModelPromisifier(mockModel);
+		assert.deepEqual(
+			groups,
+			["existingGroup", ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
+			"valid instance registers the group",
+		);
+
+		valid.destroy();
+		assert.deepEqual(
+			groups,
+			["existingGroup"],
+			"destroying the only valid instance removes the group (no leaked +1 ref-count)",
+		);
+	},
+);
+
 // ============================================================
 // submitChanges
 // ============================================================
