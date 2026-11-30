@@ -12,6 +12,7 @@ const { params } = useData();
 	:module-id="params.moduleId"
 	:module-fqn="params.moduleFqn"
 	:source-file="params.sourceFile"
+	:import-snippet-html="params.importSnippetHtml"
 	:symbols="params.symbols"
 	:demo-route="params.demoRoute"
 	:demo-requires-backend="params.demoRequiresBackend"

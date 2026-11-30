@@ -51,13 +51,15 @@ watch(ui5Theme, () => {
 			<div
 				style="
 					display: flex;
+					flex-wrap: wrap;
+					gap: 0.5rem;
 					justify-content: space-between;
 					align-items: center;
 					margin-bottom: 0.5rem;
 				"
 			>
 				<strong>Interactive Live Sample</strong>
-				<a :href="fullDemoHref" target="_blank" rel="noreferrer">Open in new tab ↗</a>
+				<a :href="fullDemoHref" target="_blank" rel="noreferrer">Open in new tab</a>
 			</div>
 			<iframe
 				ref="iframeRef"

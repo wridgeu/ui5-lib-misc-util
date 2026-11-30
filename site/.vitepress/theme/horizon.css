@@ -35,6 +35,11 @@
 	--ui5-badge-deprecated: #ff8cb2;
 }
 
+.sdk-api-page {
+	min-width: 0;
+	max-width: 100%;
+}
+
 .sdk-header {
 	margin-bottom: 1.5rem;
 	padding-bottom: 1rem;
@@ -135,20 +140,48 @@
 	font-weight: 600;
 }
 
+.sdk-table td p {
+	line-height: 1.5;
+	margin: 0.4rem 0;
+}
+
 .sdk-code {
-	font-family: var(--vp-font-family-mono);
-	font-size: 0.82rem;
-	background: var(--vp-c-bg-soft);
-	padding: 0.1rem 0.35rem;
-	border-radius: 4px;
+	overflow-wrap: anywhere;
+}
+
+.sdk-table .sdk-code {
+	overflow-wrap: normal;
+}
+
+.sdk-code-block {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.sdk-code-block div[class*="language-"] {
+	margin: 0.75rem 0;
+	border-radius: 8px;
 }
 
 .sdk-member-card {
+	min-width: 0;
+	max-width: 100%;
 	border: 1px solid var(--vp-c-border);
 	border-radius: 8px;
 	padding: 0.85rem 1rem;
 	margin-bottom: 0.85rem;
 	background: var(--vp-c-bg-soft);
+	--vp-code-bg: var(--vp-c-bg);
+	--vp-code-block-bg: var(--vp-c-bg);
+}
+
+.sdk-member-card .sdk-table th {
+	background: var(--vp-c-bg-mute);
+}
+
+.sdk-member-card .sdk-code-block div[class*="language-"] {
+	margin: 0.5rem 0 0;
+	border: 1px solid var(--vp-c-border);
 }
 
 .sdk-sample-frame {
@@ -169,10 +202,6 @@
 	font-size: 0.8rem;
 }
 
-.sdk-prose {
-	white-space: pre-line;
-}
-
 .sdk-deprecated-note {
 	margin-top: 0.4rem;
 	padding: 0.4rem 0.65rem;
@@ -191,10 +220,12 @@
 	padding-left: 1.25rem;
 }
 
+.sdk-md > :first-child,
 .sdk-release-markdown :first-child {
 	margin-top: 0;
 }
 
+.sdk-md > :last-child,
 .sdk-release-markdown :last-child {
 	margin-bottom: 0;
 }
