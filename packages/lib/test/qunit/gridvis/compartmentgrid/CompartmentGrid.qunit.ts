@@ -1471,3 +1471,79 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.test(
+	"setSelectedKey updates all placed duplicate-key items and skips unplaced earlier duplicates",
+	async (assert: Assert) => {
+		// Unplaced earlier duplicate (invalid logPos=0) + two placed duplicates.
+		const unplaced = new CompartmentGridItem({ key: "DUP", logPos: 0 });
+		const firstPlaced = new CompartmentGridItem({ key: "DUP", logPos: 11 });
+		const secondPlaced = new CompartmentGridItem({ key: "DUP", logPos: 12 });
+		const other = new CompartmentGridItem({ key: "OTHER", logPos: 21 });
+		const t = new CompartmentGrid({
+			columns: 2,
+			rows: 2,
+			items: [unplaced, firstPlaced, secondPlaced, other],
+		});
+		await placeAndRender(t);
+
+		const el1 = firstPlaced.getDomRef() as HTMLElement;
+		const el2 = secondPlaced.getDomRef() as HTMLElement;
+		const elOther = other.getDomRef() as HTMLElement;
+
+		t.setSelectedKey("DUP");
+		assert.ok(
+			el1.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
+			"first placed duplicate gets --selected",
+		);
+		assert.strictEqual(el1.getAttribute("aria-current"), "true", "first placed gets aria-current");
+		assert.ok(
+			el2.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
+			"second placed duplicate gets --selected",
+		);
+		assert.strictEqual(el2.getAttribute("aria-current"), "true", "second placed gets aria-current");
+
+		t.setSelectedKey("OTHER");
+		assert.notOk(
+			el1.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
+			"first duplicate deselected",
+		);
+		assert.strictEqual(
+			el1.getAttribute("aria-current"),
+			null,
+			"first duplicate aria-current removed",
+		);
+		assert.notOk(
+			el2.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
+			"second duplicate deselected",
+		);
+		assert.strictEqual(
+			el2.getAttribute("aria-current"),
+			null,
+			"second duplicate aria-current removed",
+		);
+		assert.ok(
+			elOther.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
+			"new selection applied",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test("tooltip renders as title attribute on root and item cells", async (assert: Assert) => {
+	const item = new CompartmentGridItem({ key: "A", logPos: 11, tooltip: "Slot A tip" });
+	const t = new CompartmentGrid({
+		columns: 1,
+		rows: 1,
+		tooltip: "Grid tip",
+		items: [item],
+	});
+	const dom = await placeAndRender(t);
+	assert.strictEqual(dom.getAttribute("title"), "Grid tip", "root emits title from tooltip");
+	assert.strictEqual(
+		item.getDomRef()?.getAttribute("title"),
+		"Slot A tip",
+		"item emits title from tooltip",
+	);
+	t.destroy();
+});

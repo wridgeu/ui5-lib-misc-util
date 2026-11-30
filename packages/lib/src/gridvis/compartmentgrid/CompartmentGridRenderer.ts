@@ -80,6 +80,8 @@ const CompartmentGridRenderer = {
 	renderOuter(rm: RenderManager, control: CompartmentGrid): void {
 		// Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
 		rm.openStart("div", control).class("ui5MiscUtilCompartmentGrid").attr("tabindex", "-1");
+		const tooltip = control.getTooltip_AsString();
+		if (tooltip) rm.attr("title", tooltip);
 		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilCompartmentGrid--sharp");
 		const width = control.getWidth();
 		if (width) rm.style("width", width);
@@ -297,6 +299,8 @@ const CompartmentGridRenderer = {
 			.attr("tabindex", "-1")
 			.accessibilityState(item, accState)
 			.class("ui5MiscUtilCompartmentGridItem");
+		const tooltip = item.getTooltip_AsString();
+		if (tooltip) rm.attr("title", tooltip);
 		const stateSuffix = state ? normalizeBuiltInState(state) : "";
 		if (stateSuffix) rm.class(`ui5MiscUtilCompartmentGridItem--${stateSuffix}`);
 		if (isSelected) rm.class("ui5MiscUtilCompartmentGridItem--selected");

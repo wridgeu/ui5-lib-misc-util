@@ -52,6 +52,30 @@ export function calculatePosition(
 	return { column, row };
 }
 
+function isValidPlacementRect(
+	col: number,
+	row: number,
+	colSpan: number,
+	rowSpan: number,
+	maxCol: number,
+	maxRow: number,
+): boolean {
+	return (
+		Number.isFinite(col) &&
+		Number.isFinite(row) &&
+		Number.isFinite(colSpan) &&
+		Number.isFinite(rowSpan) &&
+		Number.isFinite(maxCol) &&
+		Number.isFinite(maxRow) &&
+		colSpan >= 1 &&
+		rowSpan >= 1 &&
+		col >= 1 &&
+		row >= 1 &&
+		col + colSpan - 1 <= maxCol &&
+		row + rowSpan - 1 <= maxRow
+	);
+}
+
 /**
  * Check whether an item of given dimensions fits at a position without
  * overlapping existing items or exceeding grid bounds.
@@ -76,15 +100,8 @@ export function checkCollision(
 	items: BasicCellGridItem[],
 	excludeId?: string,
 ): { fits: boolean; occupyingItems: BasicCellGridItem[] } {
-	// A zero or negative span is an empty rectangle that would fit anywhere.
-	if (
-		colSpan < 1 ||
-		rowSpan < 1 ||
-		col < 1 ||
-		row < 1 ||
-		col + colSpan - 1 > maxCol ||
-		row + rowSpan - 1 > maxRow
-	) {
+	// A zero, negative, or non-finite span/coord is invalid and must never report fits: true.
+	if (!isValidPlacementRect(col, row, colSpan, rowSpan, maxCol, maxRow)) {
 		return { fits: false, occupyingItems: [] };
 	}
 

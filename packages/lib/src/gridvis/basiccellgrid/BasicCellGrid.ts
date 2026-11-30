@@ -1,4 +1,5 @@
 import Localization from "sap/base/i18n/Localization";
+import Log from "sap/base/Log";
 import Control from "sap/ui/core/Control";
 import { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
@@ -10,6 +11,7 @@ import DragInfo, {
 import DropInfo, {
 	type DropInfo$DragOverEvent,
 	type DropInfo$DropEvent,
+	type DropInfo$DropEventParameters,
 } from "sap/ui/core/dnd/DropInfo";
 import Lib from "sap/ui/core/Lib";
 import type DropAction from "../DropAction";
@@ -377,6 +379,8 @@ export default class BasicCellGrid extends Control {
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem[]",
 					},
+					/** Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`). */
+					action: { type: "ui5.misc.util.gridvis.DropAction" },
 					/** Outcome of the drop (`{ success, reason }`). */
 					result: { type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridDragResult" },
 					/**
@@ -444,10 +448,11 @@ export default class BasicCellGrid extends Control {
 	 * @returns Reference to `this` for method chaining
 	 */
 	setColumns(value: number): this {
-		if (value !== this.getColumns() && this._keyboardDragState) {
+		const clamped = this._clampDimension("columns", value);
+		if (clamped !== this.getColumns() && this._keyboardDragState) {
 			this._cancelKeyboardDrag();
 		}
-		this.setProperty("columns", value);
+		this.setProperty("columns", clamped);
 		return this;
 	}
 
@@ -461,11 +466,25 @@ export default class BasicCellGrid extends Control {
 	 * @returns Reference to `this` for method chaining
 	 */
 	setRows(value: number): this {
-		if (value !== this.getRows() && this._keyboardDragState) {
+		const clamped = this._clampDimension("rows", value);
+		if (clamped !== this.getRows() && this._keyboardDragState) {
 			this._cancelKeyboardDrag();
 		}
-		this.setProperty("rows", value);
+		this.setProperty("rows", clamped);
 		return this;
+	}
+
+	private _clampDimension(name: "columns" | "rows", value: number): number {
+		if (value == null) return value;
+		if (value < 1) {
+			Log.warning(
+				`BasicCellGrid: '${name}' value ${value} is below 1. Clamping to 1.`,
+				undefined,
+				"ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid",
+			);
+			return 1;
+		}
+		return value;
 	}
 
 	/**
@@ -778,22 +797,21 @@ export default class BasicCellGrid extends Control {
 		}
 	}
 
-	private _onDragOver(event: DropInfo$DragOverEvent): void {
-		const dragSession = event.getParameter("dragSession");
-		const browserEvent = event.getParameter("browserEvent");
-		if (!dragSession || !browserEvent) return;
-
-		const draggedItem = dragSession.getComplexData("basicCellGridDragged") as
-			| BasicCellGridItem
-			| undefined;
-		if (!draggedItem) return;
-
+	private _resolveDropTarget(
+		dragSession: NonNullable<DropInfo$DropEventParameters["dragSession"]>,
+		browserEvent: DragEvent | MouseEvent | { clientX?: number; clientY?: number },
+		draggedItem: BasicCellGridItem,
+		freshGeometry = false,
+	): { targetCol: number; targetRow: number } | null {
+		if (browserEvent.clientX == null || browserEvent.clientY == null) return null;
 		const gridDom = this._getGridDomRef();
-		if (!gridDom) return;
+		if (!gridDom) return null;
 
-		const cachedGeom = dragSession.getComplexData("basicCellGridGeometry") as
-			| ReturnType<BasicCellGrid["_readGridGeometry"]>
-			| undefined;
+		const cachedGeom = freshGeometry
+			? undefined
+			: (dragSession.getComplexData("basicCellGridGeometry") as
+					| ReturnType<BasicCellGrid["_readGridGeometry"]>
+					| undefined);
 
 		// Reuse a single getBoundingClientRect read for both the
 		// out-of-grid check and the pixel-to-cell math, so the hot path has
@@ -804,16 +822,9 @@ export default class BasicCellGrid extends Control {
 		const x = this._toGridX(browserEvent.clientX, rect, geom);
 		const y = browserEvent.clientY - rect.top - geom.padTop;
 
-		const startPos = dragSession.getComplexData("basicCellGridStartPos") as
-			| { column: number; row: number }
-			| undefined;
-
 		// If the cursor is outside the pixel extent of the explicit grid
 		// tracks (e.g. over the container's decorative padding/background),
-		// clear the indicator and bail out. Without this, findTrackIndex
-		// clamps out-of-range positions to the first/last track, pinning
-		// the indicator at an edge regardless of cursor position, which
-		// feels like the drag is "stuck".
+		// bail out so findTrackIndex does not clamp to an edge.
 		const colCount = geom.colTracks.length;
 		const rowCount = geom.rowTracks.length;
 		let totalColsPx = geom.colGap * Math.max(0, colCount - 1);
@@ -821,8 +832,7 @@ export default class BasicCellGrid extends Control {
 		let totalRowsPx = geom.rowGap * Math.max(0, rowCount - 1);
 		for (let i = 0; i < rowCount; i++) totalRowsPx += geom.rowTracks[i];
 		if (x < 0 || y < 0 || x > totalColsPx || y > totalRowsPx) {
-			this._clearDropIndicator();
-			return;
+			return null;
 		}
 
 		const dropPos = calculatePosition(
@@ -834,6 +844,10 @@ export default class BasicCellGrid extends Control {
 			y,
 		);
 
+		const startPos = dragSession.getComplexData("basicCellGridStartPos") as
+			| { column: number; row: number }
+			| undefined;
+
 		const offset =
 			startPos != null
 				? calculateDragOffset(
@@ -844,16 +858,42 @@ export default class BasicCellGrid extends Control {
 					)
 				: { offsetColumn: 0, offsetRow: 0 };
 
-		const targetCol = dropPos.column + offset.offsetColumn;
-		const targetRow = dropPos.row + offset.offsetRow;
+		return {
+			targetCol: dropPos.column + offset.offsetColumn,
+			targetRow: dropPos.row + offset.offsetRow,
+		};
+	}
+
+	private _onDragOver(event: DropInfo$DragOverEvent): void {
+		const dragSession = event.getParameter("dragSession");
+		const browserEvent = event.getParameter("browserEvent");
+		if (!dragSession || !browserEvent) return;
+
+		const draggedItem = dragSession.getComplexData("basicCellGridDragged") as
+			| BasicCellGridItem
+			| undefined;
+		if (!draggedItem) return;
+
+		const target = this._resolveDropTarget(dragSession, browserEvent, draggedItem);
+		if (!target) {
+			this._clearDropIndicator();
+			return;
+		}
 
 		const { action, occupyingItems, swapPos } = this._resolveFilteredDropAction(
 			draggedItem,
-			targetCol,
-			targetRow,
+			target.targetCol,
+			target.targetRow,
 		);
 
-		this._updateDropIndicator(action, targetCol, targetRow, occupyingItems, draggedItem, swapPos);
+		this._updateDropIndicator(
+			action,
+			target.targetCol,
+			target.targetRow,
+			occupyingItems,
+			draggedItem,
+			swapPos,
+		);
 	}
 
 	/**
@@ -982,55 +1022,80 @@ export default class BasicCellGrid extends Control {
 	}
 
 	private _onDrop(event: DropInfo$DropEvent): void {
-		const state = this._dropIndicatorState;
-
+		const cachedState = this._dropIndicatorState;
 		const dragSession = event.getParameter("dragSession");
+		const browserEvent = event.getParameter("browserEvent");
 		const draggedItem = dragSession?.getComplexData("basicCellGridDragged") as
 			| BasicCellGridItem
 			| undefined;
 
-		if (!draggedItem || !state) {
+		if (!draggedItem || !dragSession) {
 			this._clearDropIndicator();
 			return;
 		}
 
+		// Re-resolve drop coordinates from the drop event so an intervening
+		// re-render (which clears _dropIndicatorState) does not swallow the
+		// drop. Fall back to cached indicator coordinates only when a synthetic
+		// drop event carries no pointer coordinates.
+		const hasPointerCoords =
+			browserEvent != null && browserEvent.clientX != null && browserEvent.clientY != null;
+		const target = hasPointerCoords
+			? this._resolveDropTarget(dragSession, browserEvent, draggedItem, true)
+			: cachedState
+				? { targetCol: cachedState.targetColumn, targetRow: cachedState.targetRow }
+				: null;
+
+		if (!target) {
+			this._clearDropIndicator();
+			return;
+		}
+
+		// Always re-evaluate action, occupying items, and dropFilter at drop
+		// time so state changes after the last dragover are never missed.
+		const { action, occupyingItems, swapPos } = this._resolveFilteredDropAction(
+			draggedItem,
+			target.targetCol,
+			target.targetRow,
+		);
+
 		const sourceColumn = draggedItem.getColumn();
 		const sourceRow = draggedItem.getRow();
-		const browserEvent = event.getParameter("browserEvent");
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
-			targetColumn: state.targetColumn,
-			targetRow: state.targetRow,
-			occupyingItems: state.occupyingItems,
-			action: state.action,
+			targetColumn: target.targetCol,
+			targetRow: target.targetRow,
+			occupyingItems,
+			action,
 			browserEvent,
 		});
 
 		let result: BasicCellGridDragResult;
 		if (!allowed) {
 			result = { success: false, reason: "Denied by consumer" };
-		} else if (state.action === "Blocked") {
+		} else if (action === "Blocked") {
 			result = { success: false, reason: "Blocked" };
 		} else {
 			this._applyMoveOrSwap(
 				draggedItem,
-				state.targetColumn,
-				state.targetRow,
-				state.occupyingItems,
-				state.action,
-				state.swapPos,
+				target.targetCol,
+				target.targetRow,
+				occupyingItems,
+				action,
+				swapPos,
 			);
-			result = { success: true, reason: state.action === "Move" ? "Moved" : "Swapped" };
+			result = { success: true, reason: action === "Move" ? "Moved" : "Swapped" };
 		}
 
 		this.fireDrop({
 			draggedItem,
 			sourceColumn,
 			sourceRow,
-			targetColumn: state.targetColumn,
-			targetRow: state.targetRow,
-			occupyingItems: state.occupyingItems,
+			targetColumn: target.targetCol,
+			targetRow: target.targetRow,
+			occupyingItems,
+			action,
 			result,
 			browserEvent,
 		});
@@ -1039,8 +1104,8 @@ export default class BasicCellGrid extends Control {
 			this._announce(
 				"BASICCELLGRID_A11Y_DROPPED",
 				draggedItem.getKey(),
-				state.targetColumn,
-				state.targetRow,
+				target.targetCol,
+				target.targetRow,
 			);
 		}
 
@@ -1621,6 +1686,7 @@ export default class BasicCellGrid extends Control {
 			targetColumn: indicatorColumn,
 			targetRow: indicatorRow,
 			occupyingItems,
+			action,
 			result,
 			browserEvent: keyboardEvent,
 		});

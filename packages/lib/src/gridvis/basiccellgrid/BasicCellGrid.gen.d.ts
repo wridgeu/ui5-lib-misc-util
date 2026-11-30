@@ -1462,6 +1462,7 @@ declare module "./BasicCellGrid" {
          * @param [mParameters.targetColumn] Target 1-based column.
          * @param [mParameters.targetRow] Target 1-based row.
          * @param [mParameters.occupyingItems] Items that occupied the target footprint.
+         * @param [mParameters.action] Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`).
          * @param [mParameters.result] Outcome of the drop (`{ success, reason }`).
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent` for
         mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -1642,6 +1643,11 @@ declare module "./BasicCellGrid" {
          * Items that occupied the target footprint.
          */
         occupyingItems?: BasicCellGridItem[];
+
+        /**
+         * Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`).
+         */
+        action?: DropAction;
 
         /**
          * Outcome of the drop (`{ success, reason }`).

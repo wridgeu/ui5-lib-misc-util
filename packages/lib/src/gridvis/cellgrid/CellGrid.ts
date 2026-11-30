@@ -1206,10 +1206,11 @@ export default class CellGrid extends Control {
 	 * @returns Reference to `this` for method chaining
 	 */
 	setColumns(value: number): this {
-		if (value !== this.getColumns()) {
+		const clamped = this._clampDimension("columns", value);
+		if (clamped !== this.getColumns()) {
 			this._cancelDragSession();
 		}
-		this.setProperty("columns", value);
+		this.setProperty("columns", clamped);
 		return this;
 	}
 
@@ -1225,11 +1226,25 @@ export default class CellGrid extends Control {
 	 * @returns Reference to `this` for method chaining
 	 */
 	setRows(value: number): this {
-		if (value !== this.getRows()) {
+		const clamped = this._clampDimension("rows", value);
+		if (clamped !== this.getRows()) {
 			this._cancelDragSession();
 		}
-		this.setProperty("rows", value);
+		this.setProperty("rows", clamped);
 		return this;
+	}
+
+	private _clampDimension(name: "columns" | "rows", value: number): number {
+		if (value == null) return value;
+		if (value < 1) {
+			Log.warning(
+				`CellGrid: '${name}' value ${value} is below 1. Clamping to 1.`,
+				undefined,
+				"ui5.misc.util.gridvis.cellgrid.CellGrid",
+			);
+			return 1;
+		}
+		return value;
 	}
 
 	/**
@@ -1480,6 +1495,33 @@ export default class CellGrid extends Control {
 		);
 	}
 
+	private static _axisPitch(sizePx: number, span: number, gapPx: number): number | null {
+		if (!Number.isFinite(span) || span < 1 || !Number.isFinite(sizePx) || sizePx <= 0) {
+			return null;
+		}
+		const track = (sizePx - (span - 1) * gapPx) / span;
+		return track > 0 ? track + gapPx : sizePx / span;
+	}
+
+	/**
+	 * Computes the per-column / per-row pixel pitch (track size + inter-track
+	 * gap) for a pointer resize drag. Returns `null` when the cell rect or
+	 * visual spans are non-positive or non-finite so the drag never divides by
+	 * zero or produces `NaN` spans.
+	 */
+	private _computeResizeCellPitch(
+		item: CellGridItem,
+		cellRect: DOMRect,
+		visualColSpan: number,
+		visualRowSpan: number,
+	): { width: number; height: number } | null {
+		const frameGridEl = this._getNestParentItem(item)?.getDomRef("inner") ?? this._getGridDomRef();
+		const tracks = frameGridEl ? this._readGridTracks(frameGridEl) : null;
+		const width = CellGrid._axisPitch(cellRect.width, visualColSpan, tracks?.columnGap ?? 0);
+		const height = CellGrid._axisPitch(cellRect.height, visualRowSpan, tracks?.rowGap ?? 0);
+		return width !== null && height !== null ? { width, height } : null;
+	}
+
 	/**
 	 * Pointer-down on a resize grip. Captures drag state and registers
 	 * per-drag pointermove / pointerup / pointercancel listeners. Stops the
@@ -1503,10 +1545,13 @@ export default class CellGrid extends Control {
 		if (this._pointerResizeState) this._cancelPointerResize();
 
 		const cellRect = cell.getBoundingClientRect();
-		// Visual spans, so `cellSize` is the per-cell size the user sees under any rotation.
+		// Visual spans, so `cellSize` is the per-cell pitch (track + gap) the user sees under any rotation.
 		const axesSwapped = this._axesSwapped(item);
 		const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
 		const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
+		const cellSize = this._computeResizeCellPitch(item, cellRect, visualColSpan, visualRowSpan);
+		if (!cellSize) return;
+
 		const abort = new AbortController();
 		const signal = AbortSignal.any([abort.signal, this._domListenerController!.signal]);
 		const move = (e: PointerEvent): void => this._onResizePointerMove(e, item);
@@ -1525,10 +1570,7 @@ export default class CellGrid extends Control {
 			startColSpan: item.getColumnSpan(),
 			startRowSpan: item.getRowSpan(),
 			anchorRect: cellRect,
-			cellSize: {
-				width: cellRect.width / visualColSpan,
-				height: cellRect.height / visualRowSpan,
-			},
+			cellSize,
 			axesSwapped,
 			proposal: undefined,
 			grip,
@@ -1695,8 +1737,7 @@ export default class CellGrid extends Control {
 	}
 
 	private _clearPointerResizeIndicator(item: CellGridItem): void {
-		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
-		indicator?.classList.add("ui5MiscUtilCellGridDropIndicator--hidden");
+		this._removeDropIndicator();
 		const cellNode = item.getDomRef() as HTMLElement | null;
 		cellNode?.classList.remove(
 			"ui5MiscUtilCellGridCell--resizeAxisX",
@@ -1857,7 +1898,6 @@ export default class CellGrid extends Control {
 			this._focusedItem = null;
 		}
 
-		const domRef = this.getDomRef() as HTMLElement | null;
 		this._applyTabStop();
 
 		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
@@ -1867,36 +1907,6 @@ export default class CellGrid extends Control {
 		this._domListenerController?.abort();
 		this._domListenerController = new AbortController();
 		const { signal } = this._domListenerController;
-
-		if (domRef) {
-			domRef.addEventListener(
-				"focusin",
-				(e: FocusEvent) => {
-					const target = e.target as HTMLElement;
-					const focusedItem = this._itemFromEventTarget(target);
-					if (!focusedItem) return;
-					this._focusedItem = focusedItem;
-					this._applyTabStop();
-				},
-				{ signal },
-			);
-
-			domRef.addEventListener(
-				"focusout",
-				(e: FocusEvent) => {
-					const related = e.relatedTarget as HTMLElement | null;
-					const focusLeftControl = !related || !domRef.contains(related);
-					if (!focusLeftControl) return;
-					if (this._keyboardDragState) {
-						this._cancelKeyboardDrag();
-					}
-					if (this._keyboardResizeState) {
-						this._cancelKeyboardResize();
-					}
-				},
-				{ signal },
-			);
-		}
 
 		// Resize grips: each rendered grip span is the pointer-down target.
 		// Per-drag pointermove / pointerup / pointercancel listeners are
@@ -1913,6 +1923,28 @@ export default class CellGrid extends Control {
 		}
 
 		this._repaintKeyboardGesture();
+	}
+
+	onfocusin(event: jQuery.Event): void {
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		const focusedItem = this._itemFromEventTarget(target);
+		if (!focusedItem) return;
+		this._focusedItem = focusedItem;
+		this._applyTabStop();
+	}
+
+	onfocusout(event: jQuery.Event): void {
+		const domRef = this.getDomRef() as HTMLElement | null;
+		const related = event.relatedTarget as HTMLElement | null;
+		const focusLeftControl = !domRef || !related || !domRef.contains(related);
+		if (!focusLeftControl) return;
+		if (this._keyboardDragState) {
+			this._cancelKeyboardDrag();
+		}
+		if (this._keyboardResizeState) {
+			this._cancelKeyboardResize();
+		}
 	}
 
 	/**
@@ -2572,6 +2604,11 @@ export default class CellGrid extends Control {
 			);
 			indicator.style.gridColumn = "";
 			indicator.style.gridRow = "";
+			indicator.style.position = "";
+			indicator.style.left = "";
+			indicator.style.top = "";
+			indicator.style.width = "";
+			indicator.style.height = "";
 			indicator.textContent = "";
 		}
 	}
@@ -4079,8 +4116,7 @@ export default class CellGrid extends Control {
 	private _cancelKeyboardResize(): void {
 		if (!this._keyboardResizeState) return;
 		this._keyboardResizeState = undefined;
-		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
-		indicator?.classList.add("ui5MiscUtilCellGridDropIndicator--hidden");
+		this._removeDropIndicator();
 	}
 
 	private _executeKeyboardResizeCommit(keyboardEvent: KeyboardEvent | undefined): void {
@@ -4088,8 +4124,7 @@ export default class CellGrid extends Control {
 		if (!state) return;
 		const { item, proposedColSpan, proposedRowSpan } = state;
 		this._keyboardResizeState = undefined;
-		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
-		indicator?.classList.add("ui5MiscUtilCellGridDropIndicator--hidden");
+		this._removeDropIndicator();
 		this._commitResize(item, proposedColSpan, proposedRowSpan, keyboardEvent);
 	}
 
@@ -4357,9 +4392,11 @@ export default class CellGrid extends Control {
 
 		if (!allowed) return;
 
-		item.setProperty("rotation", newRotation);
-		if (newCol !== currentCol) item.setProperty("column", newCol);
-		if (newRow !== currentRow) item.setProperty("row", newRow);
+		if (this.getDragDropAutoUpdate()) {
+			item.setProperty("rotation", newRotation);
+			if (newCol !== currentCol) item.setProperty("column", newCol);
+			if (newRow !== currentRow) item.setProperty("row", newRow);
+		}
 
 		this._announce("CELLGRID_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
 	}

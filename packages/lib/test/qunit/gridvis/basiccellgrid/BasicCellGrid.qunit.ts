@@ -1201,11 +1201,13 @@ QUnit.test(
 	"drop event fires with result.success=false when action='Blocked'",
 	async (assert: Assert) => {
 		const item = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const blocker = new BasicCellGridItem({ key: "B", column: 2, row: 2 });
 		const t = new BasicCellGrid({
 			columns: 3,
 			rows: 3,
 			dragDropEnabled: true,
-			items: [item],
+			dropSwapEnabled: false,
+			items: [item, blocker],
 		});
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
@@ -1215,9 +1217,10 @@ QUnit.test(
 			dropPayload = e.getParameters();
 		});
 
-		simulateDrop(t, item, 2, 2, [], "Blocked");
+		simulateDrop(t, item, 2, 2, [blocker], "Blocked");
 
 		assert.ok(dropPayload, "drop fired");
+		assert.strictEqual(dropPayload?.action, "Blocked", "drop event carries action='Blocked'");
 		assert.strictEqual(dropPayload?.result?.success, false, "result.success is false");
 		assert.strictEqual(dropPayload?.result?.reason, "Blocked", "result.reason is Blocked");
 
@@ -3246,3 +3249,159 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.module("BasicCellGrid - drop, clamping & tooltip regressions");
+
+QUnit.test(
+	"drop event includes action parameter for Move, Swap, and keyboard drop",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const b = new BasicCellGridItem({ key: "B", column: 2, row: 1 });
+		const t = new BasicCellGrid({
+			columns: 3,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [a, b],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const actions: Array<DropAction | undefined> = [];
+		t.attachDrop((e) => actions.push(e.getParameter("action")));
+
+		simulateDrop(t, a, 3, 1, [], "Move");
+		simulateDrop(t, a, 2, 1, [b], "Swap");
+
+		const aDom = a.getDomRef() as HTMLElement;
+		aDom.focus();
+		t.onsapspace({ target: aDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapdown({ target: aDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapspace({ target: aDom, preventDefault: () => {} } as unknown as jQuery.Event);
+
+		assert.deepEqual(actions, ["Move", "Swap", "Move"], "drop event exposes action on all paths");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"_onDrop re-resolves target after intervening re-render and honors updated dropFilter",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			cellWidth: "100px",
+			cellHeight: "100px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [a],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const payloads: BasicCellGrid$DropEventParameters[] = [];
+		t.attachDrop((e) => payloads.push(e.getParameters()));
+
+		const internals = t as unknown as {
+			_readGridGeometry(): unknown;
+			_onDrop(e: unknown): void;
+			_dropIndicatorState: unknown;
+		};
+		const geom = internals._readGridGeometry();
+		const session = {
+			getComplexData(key: string) {
+				if (key === "basicCellGridDragged") return a;
+				if (key === "basicCellGridGeometry") return geom;
+				if (key === "basicCellGridStartPos") return { column: 1, row: 1 };
+				return undefined;
+			},
+		};
+
+		// Trigger a real intervening re-render that changes track geometry (100px -> 120px)
+		// and clears _dropIndicatorState via onAfterRendering before the drop arrives.
+		t.setCellWidth("120px");
+		await nextUIUpdate();
+		const updatedRect = (t.getDomRef("grid") as HTMLElement).getBoundingClientRect();
+		internals._onDrop({
+			getParameter(name: string) {
+				if (name === "dragSession") return session;
+				if (name === "browserEvent") {
+					// 230px falls in column 3 under the stale 100px geometry, but column 2 under the live 120px geometry.
+					return { clientX: updatedRect.left + 230, clientY: updatedRect.top + 50 };
+				}
+				return undefined;
+			},
+		});
+
+		assert.strictEqual(payloads.length, 1, "drop still fires after intervening re-render");
+		assert.strictEqual(
+			payloads[0].targetColumn,
+			2,
+			"resolved column 2 using fresh post-rerender geometry (not stale 100px tracks)",
+		);
+		assert.strictEqual(payloads[0].action, "Move", "resolved Move");
+		assert.strictEqual(a.getColumn(), 2, "item moved to column 2");
+
+		// Now mutate dropFilter without re-rendering and drop onto column 3 with stale cached state.
+		t.setDropFilter((_item: BasicCellGridItem, col: number) => col !== 3);
+		internals._dropIndicatorState = {
+			action: "Move",
+			targetColumn: 3,
+			targetRow: 1,
+			occupyingItems: [],
+		};
+		internals._onDrop({
+			getParameter(name: string) {
+				if (name === "dragSession") return session;
+				if (name === "browserEvent") return undefined;
+				return undefined;
+			},
+		});
+
+		assert.strictEqual(payloads.length, 2, "second drop fired");
+		assert.strictEqual(payloads[1].action, "Blocked", "re-evaluated dropFilter blocks stale Move");
+		assert.strictEqual(payloads[1].result?.success, false, "drop rejected");
+		assert.strictEqual(a.getColumn(), 2, "item did not move into vetoed cell");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"columns and rows clamp non-positive values to 1 and never emit repeat(0, ...)",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warnStub = this.stub(Log, "warning");
+		const t = new BasicCellGrid({ columns: 0, rows: -2 });
+		assert.strictEqual(t.getColumns(), 1, "columns clamped to 1");
+		assert.strictEqual(t.getRows(), 1, "rows clamped to 1");
+		assert.ok(warnStub.callCount >= 2, "Log.warning emitted for non-positive dimensions");
+
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const gridDom = t.getDomRef("grid") as HTMLElement;
+		assert.notOk(
+			gridDom.style.gridTemplateColumns.includes("repeat(0"),
+			"grid-template-columns never emits repeat(0, ...)",
+		);
+		assert.notOk(
+			gridDom.style.gridTemplateRows.includes("repeat(0"),
+			"grid-template-rows never emits repeat(0, ...)",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test("tooltip renders as title attribute on root and item cells", async (assert: Assert) => {
+	const item = new BasicCellGridItem({ key: "A", column: 1, row: 1, tooltip: "Item tip" });
+	const t = new BasicCellGrid({
+		columns: 1,
+		rows: 1,
+		tooltip: "Basic grid tip",
+		items: [item],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	assert.strictEqual(t.getDomRef()?.getAttribute("title"), "Basic grid tip", "root emits title");
+	assert.strictEqual(item.getDomRef()?.getAttribute("title"), "Item tip", "item emits title");
+	t.destroy();
+});

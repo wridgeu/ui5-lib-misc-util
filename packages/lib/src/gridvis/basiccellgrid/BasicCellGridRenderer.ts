@@ -158,6 +158,8 @@ const BasicCellGridRenderer = {
 		// always win over these defaults.
 		// Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
 		rm.openStart("div", control).class("ui5MiscUtilBasicCellGrid").attr("tabindex", "-1");
+		const tooltip = control.getTooltip_AsString();
+		if (tooltip) rm.attr("title", tooltip);
 		if (isSharp) rm.class("ui5MiscUtilBasicCellGrid--sharp");
 		if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilBasicCellGrid--fitWidth");
 		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilBasicCellGrid--fitHeight");
@@ -234,8 +236,8 @@ const BasicCellGridRenderer = {
 	 */
 	renderGrid(rm: RenderManager, control: BasicCellGrid): void {
 		const items = control._getRendererApi()._getVisibleItems();
-		const columns = control.getColumns();
-		const rows = control.getRows();
+		const columns = Math.max(1, control.getColumns());
+		const rows = Math.max(1, control.getRows());
 		const cellWidth = control.getCellWidth();
 		const cellHeight = control.getCellHeight();
 		const gap = control.getGap();
@@ -271,8 +273,8 @@ const BasicCellGridRenderer = {
 	 * wrap as the main grid so the overlay mirrors the real track layout.
 	 */
 	renderDebugGrid(rm: RenderManager, control: BasicCellGrid): void {
-		const columns = control.getColumns();
-		const rows = control.getRows();
+		const columns = Math.max(1, control.getColumns());
+		const rows = Math.max(1, control.getRows());
 		const cellWidth = control.getCellWidth();
 		const cellHeight = control.getCellHeight();
 		const gap = control.getGap();
@@ -310,8 +312,8 @@ const BasicCellGridRenderer = {
 		focusedIdx: number,
 		isSharp: boolean,
 	): void {
-		const columns = control.getColumns();
-		const rows = control.getRows();
+		const columns = Math.max(1, control.getColumns());
+		const rows = Math.max(1, control.getRows());
 		warnOnOutOfRangePosition(item);
 		const { renderColumn, renderRow, clampedColumnSpan, clampedRowSpan } = clampItemRect(
 			item,
@@ -336,6 +338,8 @@ const BasicCellGridRenderer = {
 				}),
 			})
 			.class("ui5MiscUtilBasicCellGridCell");
+		const tooltip = item.getTooltip_AsString();
+		if (tooltip) rm.attr("title", tooltip);
 		const state = item.getState();
 		const stateSuffix = state ? normalizeBuiltInState(state) : "";
 		if (stateSuffix) {
@@ -420,8 +424,8 @@ const BasicCellGridRenderer = {
 	 * @param control - the `BasicCellGrid` instance being rendered
 	 */
 	renderIndicatorOverlay(rm: RenderManager, control: BasicCellGrid): void {
-		const columns = control.getColumns();
-		const rows = control.getRows();
+		const columns = Math.max(1, control.getColumns());
+		const rows = Math.max(1, control.getRows());
 		const cellWidth = control.getCellWidth();
 		const cellHeight = control.getCellHeight();
 		const gap = control.getGap();

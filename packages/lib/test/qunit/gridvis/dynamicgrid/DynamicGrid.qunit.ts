@@ -1,3 +1,4 @@
+import Localization from "sap/base/i18n/Localization";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import Lib from "sap/ui/core/Lib";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
@@ -138,17 +139,32 @@ QUnit.test("no aria-colspan / aria-rowspan when span > 1", async (assert: Assert
 	grid.destroy();
 });
 
-QUnit.test("status is announced on the label path via aria-label", async (assert: Assert) => {
-	const grid = new DynamicGrid({
-		maxCols: 2,
-		maxRows: 2,
-		items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", subtitle: "a", state: "error" })],
-	});
-	const root = await placeInDom(grid);
-	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
-	assert.strictEqual(cell?.getAttribute("aria-label"), "A, a, Error", "status appended");
-	grid.destroy();
-});
+QUnit.test(
+	"status is announced on the label path via hidden a11yState span without aria-label",
+	async (assert: Assert) => {
+		const item = new DynamicGridItem({
+			gridX: 1,
+			gridY: 1,
+			title: "A",
+			subtitle: "a",
+			state: "error",
+		});
+		const grid = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 2,
+			items: [item],
+		});
+		const root = await placeInDom(grid);
+		const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+		assert.strictEqual(cell?.getAttribute("aria-label"), null, "no aria-label on role=listitem");
+		assert.strictEqual(
+			document.getElementById(`${item.getId()}-a11yState`)?.textContent,
+			"Error",
+			"hidden a11yState span carries localized state text",
+		);
+		grid.destroy();
+	},
+);
 
 QUnit.test("state is announced on the content path via hidden text", async (assert: Assert) => {
 	const withState = new DynamicGridItem({ gridX: 1, gridY: 1, state: "error" });
@@ -1153,27 +1169,37 @@ QUnit.test("regression: renderPlaceholders respects MAX_GRID_CELLS cap", async (
 });
 
 QUnit.test(
-	"regression: label-path items do not duplicate state in hidden a11yState span",
+	"regression: label-path items emit hidden a11yState span and omit aria-label (NVDA #10324)",
 	async (assert: Assert) => {
 		const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", state: "error" });
 		const grid = new DynamicGrid({ maxCols: 1, maxRows: 1, items: [item] });
 		await placeInDom(grid);
 		assert.strictEqual(
-			document.getElementById(`${item.getId()}-a11yState`),
+			item.getDomRef()?.getAttribute("aria-label"),
 			null,
-			"aria-label already carries state on label path",
+			"no aria-label on default listitem",
+		);
+		assert.strictEqual(
+			document.getElementById(`${item.getId()}-a11yState`)?.textContent,
+			"Error",
+			"state is exposed via visually-hidden span",
 		);
 		grid.destroy();
 	},
 );
 
 QUnit.test(
-	"regression: placeholders emit sr-only text span and logical inset-inline-start",
+	"regression: placeholders emit sr-only text span without duplicate aria-label and logical inset-inline-start",
 	async (assert: Assert) => {
 		const grid = new DynamicGrid({ maxCols: 2, maxRows: 1, showPlaceholders: true });
 		const root = await placeInDom(grid);
 		const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='2-1']");
 		assert.ok(ph?.style.insetInlineStart, "uses logical inset-inline-start for RTL support");
+		assert.strictEqual(
+			ph?.getAttribute("aria-label"),
+			null,
+			"placeholder omits aria-label to avoid double-announcement",
+		);
 		assert.ok(
 			ph?.querySelector(".ui5MiscUtilDynamicGridCell__a11yText")?.textContent,
 			"placeholder includes visually-hidden text span",
@@ -1190,7 +1216,162 @@ QUnit.test(
 		const root = await placeInDom(grid);
 		const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='1-1']");
 		assert.ok(ph, "placeholder still renders when bundle is unavailable");
-		assert.strictEqual(ph?.getAttribute("aria-label"), "", "falls back to empty aria-label");
+		assert.strictEqual(
+			ph?.querySelector(".ui5MiscUtilDynamicGridCell__a11yText")?.textContent,
+			"",
+			"hidden text span falls back to empty string",
+		);
+		grid.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: aria-posinset and aria-setsize are emitted on placeholders and items",
+	async (assert: Assert) => {
+		const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" });
+		const empty = new DynamicGridItem({
+			gridX: 2,
+			gridY: 1,
+			present: false,
+			fillDirection: "None",
+		});
+		const grid = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 1,
+			showPlaceholders: true,
+			items: [item, empty],
+		});
+		const root = await placeInDom(grid);
+		const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='2-1']");
+		const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+		assert.strictEqual(ph?.getAttribute("role"), "listitem", "placeholder has role=listitem");
+		assert.strictEqual(ph?.getAttribute("aria-posinset"), "1", "placeholder posinset=1");
+		assert.strictEqual(ph?.getAttribute("aria-setsize"), "2", "placeholder setsize=2");
+		assert.strictEqual(cell?.getAttribute("role"), "listitem", "item has role=listitem");
+		assert.strictEqual(cell?.getAttribute("aria-posinset"), "2", "item posinset=2");
+		assert.strictEqual(cell?.getAttribute("aria-setsize"), "2", "item setsize=2");
+		grid.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: spatial keyboard navigation reaches ATR-expanded cells (rightward and leftward)",
+	async (assert: Assert) => {
+		// Row 1: item A at (1,1) expands right across absent (2,1).
+		// Row 2: items B (1,2) and C (2,2). ArrowUp from C must reach A.
+		const gridRight = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 2,
+			items: [
+				new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" }),
+				new DynamicGridItem({ gridX: 2, gridY: 1, present: false, fillDirection: "Row" }),
+				new DynamicGridItem({ gridX: 1, gridY: 2, title: "B" }),
+				new DynamicGridItem({ gridX: 2, gridY: 2, title: "C" }),
+			],
+		});
+		const rootRight = await placeInDom(gridRight);
+		const cellA = rootRight.querySelector<HTMLElement>("[data-grid-key='1-1']")!;
+		const cellC = rootRight.querySelector<HTMLElement>("[data-grid-key='2-2']")!;
+		cellC.focus();
+		gridRight.onsapup({ target: cellC, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.strictEqual(
+			document.activeElement,
+			cellA,
+			"ArrowUp from (2,2) reaches ATR-expanded item at (1,1)",
+		);
+		gridRight.destroy();
+
+		// Row 1: absent (1,1) absorbed leftward by item D at (2,1).
+		// Row 2: items E (1,2) and F (2,2). ArrowUp from E must reach D.
+		const gridLeft = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 2,
+			items: [
+				new DynamicGridItem({ gridX: 1, gridY: 1, present: false, fillDirection: "Row" }),
+				new DynamicGridItem({ gridX: 2, gridY: 1, title: "D" }),
+				new DynamicGridItem({ gridX: 1, gridY: 2, title: "E" }),
+				new DynamicGridItem({ gridX: 2, gridY: 2, title: "F" }),
+			],
+		});
+		const rootLeft = await placeInDom(gridLeft);
+		const cellD = rootLeft.querySelector<HTMLElement>("[data-grid-key='2-1']")!;
+		const cellE = rootLeft.querySelector<HTMLElement>("[data-grid-key='1-2']")!;
+		cellE.focus();
+		gridLeft.onsapup({ target: cellE, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.strictEqual(
+			document.activeElement,
+			cellD,
+			"ArrowUp from (1,2) reaches leftward ATR-expanded item at (2,1)",
+		);
+		gridLeft.destroy();
+
+		// Fractional ATR rounding (3 equal items across 5 columns: 1.6667 each).
+		const gridFrac = new DynamicGrid({
+			maxCols: 5,
+			maxRows: 1,
+			items: [
+				new DynamicGridItem({ gridX: 1, gridY: 1, title: "F1" }),
+				new DynamicGridItem({ gridX: 2, gridY: 1, present: false, fillDirection: "Row" }),
+				new DynamicGridItem({ gridX: 3, gridY: 1, title: "F2" }),
+				new DynamicGridItem({ gridX: 4, gridY: 1, present: false, fillDirection: "Row" }),
+				new DynamicGridItem({ gridX: 5, gridY: 1, title: "F3" }),
+			],
+		});
+		const rootFrac = await placeInDom(gridFrac);
+		const f1 = rootFrac.querySelector<HTMLElement>("[data-grid-key='1-1']")!;
+		const f2 = rootFrac.querySelector<HTMLElement>("[data-grid-key='3-1']")!;
+		const f3 = rootFrac.querySelector<HTMLElement>("[data-grid-key='5-1']")!;
+		f1.focus();
+		gridFrac.onsapright({ target: f1, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.strictEqual(
+			document.activeElement,
+			f2,
+			"ArrowRight crosses fractional 1.6667 boundary F1 -> F2",
+		);
+		gridFrac.onsapright({ target: f2, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.strictEqual(
+			document.activeElement,
+			f3,
+			"ArrowRight crosses fractional 1.6667 boundary F2 -> F3",
+		);
+		gridFrac.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: RTL horizontal keyboard navigation follows visual direction",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Localization, "getRTL").returns(true);
+		const grid = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 1,
+			items: [
+				new DynamicGridItem({ gridX: 1, gridY: 1, title: "Col1" }),
+				new DynamicGridItem({ gridX: 2, gridY: 1, title: "Col2" }),
+			],
+		});
+		const root = await placeInDom(grid);
+		const col1 = root.querySelector<HTMLElement>("[data-grid-key='1-1']")!;
+		const col2 = root.querySelector<HTMLElement>("[data-grid-key='2-1']")!;
+
+		// Under RTL, col1 is visually on the right and col2 is visually on the left.
+		col1.focus();
+		grid.onsapleft({ target: col1, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.strictEqual(document.activeElement, col2, "ArrowLeft in RTL moves from col 1 to col 2");
+
+		grid.onsapright({ target: col2, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.strictEqual(document.activeElement, col1, "ArrowRight in RTL moves from col 2 to col 1");
+		grid.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: DynamicGridItem tooltip renders as title attribute",
+	async (assert: Assert) => {
+		const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", tooltip: "Cell A tip" });
+		const grid = new DynamicGrid({ maxCols: 1, maxRows: 1, items: [item] });
+		await placeInDom(grid);
+		assert.strictEqual(item.getDomRef()?.getAttribute("title"), "Cell A tip", "item emits title");
 		grid.destroy();
 	},
 );

@@ -335,3 +335,15 @@ QUnit.test("an invisible item takes no part in nesting relations", (assert: Asse
 	);
 	cellGrid.destroy();
 });
+
+QUnit.test(
+	"innerColumns and innerRows clamp non-positive values to 1 with a warning",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const warnStub = this.stub(Log, "warning");
+		const item = createItem({ key: "c", innerColumns: 0, innerRows: -3 });
+		assert.strictEqual(item.getInnerColumns(), 1, "innerColumns <= 0 clamped to 1");
+		assert.strictEqual(item.getInnerRows(), 1, "innerRows <= 0 clamped to 1");
+		assert.strictEqual(warnStub.callCount, 2, "Log.warning emitted for each clamped dimension");
+		item.destroy();
+	},
+);

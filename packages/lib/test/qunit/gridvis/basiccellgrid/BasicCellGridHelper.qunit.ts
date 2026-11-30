@@ -157,6 +157,33 @@ QUnit.test("adjacent item does not collide", (assert: Assert) => {
 	items.forEach((i) => i.destroy());
 });
 
+QUnit.test("NaN, Infinity, and non-positive coordinates/spans are rejected", (assert: Assert) => {
+	assert.notOk(
+		BasicCellGridHelper.checkCollision(1, 1, Number.NaN, 1, 4, 3, []).fits,
+		"NaN colSpan",
+	);
+	assert.notOk(
+		BasicCellGridHelper.checkCollision(1, 1, 1, Number.NaN, 4, 3, []).fits,
+		"NaN rowSpan",
+	);
+	assert.notOk(BasicCellGridHelper.checkCollision(Number.NaN, 1, 1, 1, 4, 3, []).fits, "NaN col");
+	assert.notOk(BasicCellGridHelper.checkCollision(1, Number.NaN, 1, 1, 4, 3, []).fits, "NaN row");
+	assert.notOk(
+		BasicCellGridHelper.checkCollision(
+			1,
+			1,
+			Number.POSITIVE_INFINITY,
+			1,
+			Number.POSITIVE_INFINITY,
+			3,
+			[],
+		).fits,
+		"Infinity colSpan/maxCol",
+	);
+	assert.notOk(BasicCellGridHelper.checkCollision(1, 1, 0, 1, 4, 3, []).fits, "zero colSpan");
+	assert.notOk(BasicCellGridHelper.checkCollision(1, 1, 1, -2, 4, 3, []).fits, "negative rowSpan");
+});
+
 // ============================================================
 // Module: BasicCellGridHelper - calculateDragOffset
 // ============================================================

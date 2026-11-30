@@ -8723,3 +8723,299 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.module("CellGrid - resize, clamping, rotation & focus regressions");
+
+QUnit.test(
+	"columns and rows clamp non-positive values to 1 and never emit repeat(0, ...)",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warnStub = this.stub(Log, "warning");
+		const t = new CellGrid({ columns: 0, rows: -3 });
+		assert.strictEqual(t.getColumns(), 1, "columns clamped to 1");
+		assert.strictEqual(t.getRows(), 1, "rows clamped to 1");
+		assert.ok(warnStub.callCount >= 2, "Log.warning emitted for non-positive dimensions");
+
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const gridDom = t.getDomRef("grid") as HTMLElement;
+		assert.notOk(
+			gridDom.style.gridTemplateColumns.includes("repeat(0"),
+			"grid-template-columns never emits repeat(0, ...)",
+		);
+		assert.notOk(
+			gridDom.style.gridTemplateRows.includes("repeat(0"),
+			"grid-template-rows never emits repeat(0, ...)",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"pointer resize accounts for gap without drift and guards zero-sized rects",
+	async (assert: Assert) => {
+		const item = createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+		const t = new CellGrid({
+			columns: 6,
+			rows: 2,
+			cellWidth: "80px",
+			cellHeight: "80px",
+			gap: "20px",
+			resizeEnabled: true,
+			items: [item],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const cell = item.getDomRef() as HTMLElement;
+		const grip = cell.querySelector("[data-cellgrid-resize-grip]") as HTMLElement;
+		const internals = t as unknown as {
+			_onResizePointerDown(e: PointerEvent, g: HTMLElement): void;
+			_onResizePointerMove(e: PointerEvent, it: CellGridItem): void;
+			_onResizePointerUp(e: PointerEvent, it: CellGridItem): void;
+			_pointerResizeState?: { cellSize: { width: number; height: number } };
+		};
+
+		// Zero-sized rect must abort safely without entering NaN resize state.
+		const origRect = cell.getBoundingClientRect.bind(cell);
+		cell.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+		internals._onResizePointerDown(
+			new PointerEvent("pointerdown", { button: 0, pointerId: 1 }),
+			grip,
+		);
+		assert.strictEqual(
+			internals._pointerResizeState,
+			undefined,
+			"zero-width rect does not start resize",
+		);
+
+		// Restore real rect: track=80px, gap=20px => pitch=100px per column.
+		// Dragging +400px (4 pitches) must grow span from 1 to 5 (not 6 as gap-ignoring 400/80=5 would).
+		cell.getBoundingClientRect = origRect;
+		const realRect = origRect();
+		internals._onResizePointerDown(
+			new PointerEvent("pointerdown", { button: 0, pointerId: 2 }),
+			grip,
+		);
+		assert.ok(internals._pointerResizeState, "resize started");
+		assert.ok(
+			Math.abs(internals._pointerResizeState!.cellSize.width - 100) < 2,
+			`pitch includes gap (~100px, got ${internals._pointerResizeState!.cellSize.width})`,
+		);
+		internals._onResizePointerMove(
+			new PointerEvent("pointermove", {
+				pointerId: 2,
+				clientX: realRect.right + 400,
+				clientY: realRect.bottom,
+			}),
+			item,
+		);
+		internals._onResizePointerUp(
+			new PointerEvent("pointerup", {
+				pointerId: 2,
+				clientX: realRect.right + 400,
+				clientY: realRect.bottom,
+			}),
+			item,
+		);
+		assert.strictEqual(
+			item.getColumnSpan(),
+			5,
+			"4 pitches of 100px grows span 1 -> 5 without drift",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"resize indicator teardown clears classes, text, grid placement, and absolute styles",
+	async (assert: Assert) => {
+		const container = createItem({
+			key: "box",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		const nested = createItem({ key: "child", parentKey: "box", column: 1, row: 1 });
+		const t = new CellGrid({
+			columns: 3,
+			rows: 2,
+			cellWidth: "100px",
+			cellHeight: "100px",
+			gap: "0px",
+			resizeEnabled: true,
+			items: [container, nested],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const indicator = t.getDomRef("dropIndicator") as HTMLElement;
+		const assertClean = (label: string): void => {
+			assert.ok(
+				indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--hidden"),
+				`${label}: --hidden added`,
+			);
+			assert.notOk(
+				indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--valid"),
+				`${label}: --valid cleared`,
+			);
+			assert.notOk(
+				indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--blocked"),
+				`${label}: --blocked cleared`,
+			);
+			assert.strictEqual(indicator.textContent, "", `${label}: textContent cleared`);
+			assert.strictEqual(indicator.style.gridColumn, "", `${label}: gridColumn cleared`);
+			assert.strictEqual(indicator.style.gridRow, "", `${label}: gridRow cleared`);
+			assert.strictEqual(indicator.style.position, "", `${label}: position cleared`);
+			assert.strictEqual(indicator.style.left, "", `${label}: left cleared`);
+			assert.strictEqual(indicator.style.top, "", `${label}: top cleared`);
+			assert.strictEqual(indicator.style.width, "", `${label}: width cleared`);
+			assert.strictEqual(indicator.style.height, "", `${label}: height cleared`);
+		};
+
+		// 1. Real pointer resize on a nested item (exercises _updateDropIndicatorAtRect -> position/left/top/width/height)
+		const nestedDom = nested.getDomRef() as HTMLElement;
+		const nestedGrip = nestedDom.querySelector("[data-cellgrid-resize-grip]") as HTMLElement;
+		const nestedRect = nestedDom.getBoundingClientRect();
+		const internals = t as unknown as {
+			_onResizePointerDown(e: PointerEvent, g: HTMLElement): void;
+			_onResizePointerMove(e: PointerEvent, it: CellGridItem): void;
+			_onResizePointerUp(e: PointerEvent, it: CellGridItem): void;
+		};
+		internals._onResizePointerDown(
+			new PointerEvent("pointerdown", { button: 0, pointerId: 10 }),
+			nestedGrip,
+		);
+		internals._onResizePointerMove(
+			new PointerEvent("pointermove", {
+				pointerId: 10,
+				clientX: nestedRect.right + nestedRect.width,
+				clientY: nestedRect.bottom,
+			}),
+			nested,
+		);
+		assert.strictEqual(
+			indicator.style.position,
+			"absolute",
+			"nested resize preview sets absolute position on indicator",
+		);
+		internals._onResizePointerUp(
+			new PointerEvent("pointerup", {
+				pointerId: 10,
+				clientX: nestedRect.right + nestedRect.width,
+				clientY: nestedRect.bottom,
+			}),
+			nested,
+		);
+		assertClean("pointer resize commit");
+
+		// 2. Real keyboard resize start (Shift+Space) -> grow -> Escape cancel
+		const containerDom = container.getDomRef() as HTMLElement;
+		const shiftSpaceEvent = {
+			target: containerDom,
+			originalEvent: { shiftKey: true, ctrlKey: false, altKey: false, metaKey: false },
+			preventDefault: () => {},
+			stopPropagation: () => {},
+		} as unknown as jQuery.Event;
+		containerDom.focus();
+		t.onsapspacemodifiers(shiftSpaceEvent);
+		t.onsapright({ target: containerDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.notStrictEqual(indicator.style.gridColumn, "", "keyboard resize paints gridColumn");
+		t.onsapescape({
+			target: containerDom,
+			preventDefault: () => {},
+			stopPropagation: () => {},
+		} as unknown as jQuery.Event);
+		assertClean("keyboard resize cancel");
+
+		// 3. Real keyboard resize start (Shift+Space) -> grow -> Space commit
+		t.onsapspacemodifiers(shiftSpaceEvent);
+		t.onsapright({ target: containerDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapspace({
+			target: containerDom,
+			preventDefault: () => {},
+			stopPropagation: () => {},
+		} as unknown as jQuery.Event);
+		assertClean("keyboard resize commit");
+
+		t.destroy();
+	},
+);
+
+QUnit.test("_rotateItemInPlace respects dragDropAutoUpdate='false'", async (assert: Assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
+	const t = new CellGrid({
+		columns: 3,
+		rows: 3,
+		dragDropAutoUpdate: false,
+		items: [item],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	let requestedNewRotation: number | undefined;
+	t.attachRotateRequested((e) => {
+		requestedNewRotation = e.getParameter("newRotation");
+	});
+
+	const cell = item.getDomRef() as HTMLElement;
+	cell.focus();
+	t.onkeydown({
+		key: "r",
+		target: cell,
+		ctrlKey: false,
+		metaKey: false,
+		altKey: false,
+		preventDefault: () => {},
+		stopPropagation: () => {},
+	} as unknown as jQuery.Event);
+
+	assert.strictEqual(requestedNewRotation, 90, "rotateRequested fired with newRotation=90");
+	assert.strictEqual(
+		item.getRotation(),
+		0,
+		"item rotation not mutated when dragDropAutoUpdate=false",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"CellGrid root renders tooltip and uses UI5 onfocusin/onfocusout hooks",
+	async (assert: Assert) => {
+		const a = createItem({ key: "a", column: 1, row: 1 });
+		const b = createItem({ key: "b", column: 2, row: 1 });
+		const t = new CellGrid({
+			columns: 2,
+			rows: 1,
+			tooltip: "CellGrid root tip",
+			items: [a, b],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			t.getDomRef()?.getAttribute("title"),
+			"CellGrid root tip",
+			"root emits title",
+		);
+
+		const bDom = b.getDomRef() as HTMLElement;
+		t.onfocusin({ target: bDom } as unknown as jQuery.Event);
+		assert.strictEqual(bDom.getAttribute("tabindex"), "0", "onfocusin moves roving tab stop to b");
+		assert.strictEqual(a.getDomRef()?.getAttribute("tabindex"), "-1", "a loses roving tab stop");
+
+		// Start keyboard drag and fire onfocusout to an external element -> drag cancels and fires dragEnd.
+		let dragEnded = false;
+		t.setDragDropEnabled(true);
+		t.attachDragEnd(() => {
+			dragEnded = true;
+		});
+		bDom.focus();
+		t.onsapspace({ target: bDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onfocusout({ relatedTarget: document.body } as unknown as jQuery.Event);
+		assert.ok(dragEnded, "onfocusout leaving control cancels active keyboard drag");
+		t.destroy();
+	},
+);

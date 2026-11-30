@@ -99,10 +99,10 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 
 ## Accessibility
 
-- The root element carries `role="list"`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute.
-- Item cells and placeholders are `role="listitem"` with no positional ARIA attributes (`aria-colindex` etc.). Keyboard navigation reads positions from `data-grid-key` / `data-grid-placeholder-key` and `data-grid-span-x` / `data-grid-span-y`. Placeholders are labelled "Empty position, column {x}, row {y}".
-- Placeholders are keyboard-reachable: the control's own arrow-key handlers traverse cells **and** placeholders spatially, and the control owns the roving tabindex (one `tabindex="0"` cell that follows focus).
-- When `content` is empty, a cell's `aria-label` is composed from `title` + `subtitle` + `state`; consumers supplying custom content own its labelling. A non-empty `state` also renders as visually hidden text (`<itemId>-a11yState`), so custom-content cells still announce it.
+- The root element carries `role="list"`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute on both the root and item cells.
+- Item cells and placeholders are `role="listitem"` with `aria-posinset` / `aria-setsize` across the list (no grid positional attributes such as `aria-colindex`). Keyboard navigation reads positions from `data-grid-layout-x` / `data-grid-layout-y` (when ATR shifts the cell origin), `data-grid-key` / `data-grid-placeholder-key`, and `data-grid-span-x` / `data-grid-span-y` (reflecting ATR-redistributed spans). Placeholders expose "Empty position, column {x}, row {y}" via a visually-hidden span (without a duplicate `aria-label`).
+- Placeholders are keyboard-reachable: the control's own arrow-key handlers traverse cells **and** placeholders spatially (mirroring horizontal arrows under RTL to match visual layout), and the control owns the roving tabindex (one `tabindex="0"` cell that follows focus).
+- Item cells omit `aria-label` on `role="listitem"` for screen-reader compatibility (NVDA #10324): `title`, `subtitle`, or custom `content` are read as listitem content, and a non-empty `state` always renders as visually-hidden text (`<itemId>-a11yState`) appended last so AT reads `"<content>, state"`.
 - The focused cell's key is recorded on `focusin` (click, Tab, `focus()` or arrow keys), and `onAfterRendering` keeps that cell as the only `tabindex="0"` stop; the grid root is `tabindex="-1"` whenever cells exist. Focus itself is restored across re-rendering by UI5's `getFocusInfo` / `applyFocusInfo` hooks (placeholders via their `data-grid-placeholder-key`).
 
 ## Future improvements

@@ -189,6 +189,30 @@ export function resizeGrowthSigns(rotation: Rotation, rtl: boolean): { x: number
  * @param excludeId - Optional id to exclude from collision checks (the item being moved)
  * @returns Whether it fits, and which existing items occupy the target area
  */
+function isValidPlacementRect(
+	column: number,
+	row: number,
+	columnSpan: number,
+	rowSpan: number,
+	maxColumns: number,
+	maxRows: number,
+): boolean {
+	return (
+		Number.isFinite(column) &&
+		Number.isFinite(row) &&
+		Number.isFinite(columnSpan) &&
+		Number.isFinite(rowSpan) &&
+		Number.isFinite(maxColumns) &&
+		Number.isFinite(maxRows) &&
+		columnSpan >= 1 &&
+		rowSpan >= 1 &&
+		column >= 1 &&
+		row >= 1 &&
+		column + columnSpan - 1 <= maxColumns &&
+		row + rowSpan - 1 <= maxRows
+	);
+}
+
 export function checkCollision(
 	column: number,
 	row: number,
@@ -199,18 +223,10 @@ export function checkCollision(
 	existingItems: CellGridItem[],
 	excludeId?: string,
 ): { fits: boolean; occupyingItems: CellGridItem[] } {
-	// Boundary check. Spans must be at least 1 -- a zero or negative span
-	// would let the boundary arithmetic underflow (`column + 0 - 1 < column`)
-	// and the empty rectangle would always report `fits: true`. Guard up
-	// front so the rest of the function never has to reason about that.
-	if (
-		columnSpan < 1 ||
-		rowSpan < 1 ||
-		column < 1 ||
-		row < 1 ||
-		column + columnSpan - 1 > maxColumns ||
-		row + rowSpan - 1 > maxRows
-	) {
+	// Boundary check. Spans and coordinates must be finite and at least 1 --
+	// NaN bypasses `<` / `>` comparisons and a zero or negative span lets
+	// boundary arithmetic underflow, reporting `fits: true` for invalid rects.
+	if (!isValidPlacementRect(column, row, columnSpan, rowSpan, maxColumns, maxRows)) {
 		return { fits: false, occupyingItems: [] };
 	}
 

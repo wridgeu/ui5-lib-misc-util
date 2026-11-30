@@ -15,6 +15,49 @@ function addClasses(rm: RenderManager, classes: string): void {
 	for (const c of classes.split(/\s+/)) if (c) rm.class(c);
 }
 
+const COORD_EPS = 1e-4;
+
+function collectPlaceholderCoords(control: DynamicGrid): Array<{ x: number; y: number }> {
+	if (!control.getShowPlaceholders()) return [];
+	const maxCols = control.getMaxCols();
+	const maxRows = control.getMaxRows();
+	if (maxCols <= 0 || maxRows <= 0 || maxCols * maxRows > MAX_GRID_CELLS) return [];
+	const covered = control.getOccupiedMap();
+	const coords: Array<{ x: number; y: number }> = [];
+	for (let y = 1; y <= maxRows; y++) {
+		for (let x = 1; x <= maxCols; x++) {
+			if (!covered.has(`${x}-${y}`)) coords.push({ x, y });
+		}
+	}
+	return coords;
+}
+
+function writeLayoutCoordAttrs(
+	rm: RenderManager,
+	control: DynamicGrid,
+	layout: NonNullable<EngineRect["layout"]>,
+	item: DynamicGridItem,
+): void {
+	const maxCols = control.getMaxCols();
+	const maxRows = control.getMaxRows();
+	const layoutX = Number(((layout.left / 100) * maxCols + 1).toFixed(4));
+	const layoutY = Number(((layout.top / 100) * maxRows + 1).toFixed(4));
+	const layoutSpanX = Number(((layout.width / 100) * maxCols).toFixed(4));
+	const layoutSpanY = Number(((layout.height / 100) * maxRows).toFixed(4));
+	if (Math.abs(layoutX - item.getGridX()) > COORD_EPS) {
+		rm.attr("data-grid-layout-x", String(layoutX));
+	}
+	if (Math.abs(layoutY - item.getGridY()) > COORD_EPS) {
+		rm.attr("data-grid-layout-y", String(layoutY));
+	}
+	if (layoutSpanX > 1 + COORD_EPS || item.getSpanX() > 1) {
+		rm.attr("data-grid-span-x", String(layoutSpanX));
+	}
+	if (layoutSpanY > 1 + COORD_EPS || item.getSpanY() > 1) {
+		rm.attr("data-grid-span-y", String(layoutSpanY));
+	}
+}
+
 /**
  * Renderer for the {@link ui5.misc.util.gridvis.dynamicgrid.DynamicGrid DynamicGrid} control.
  *
@@ -31,8 +74,11 @@ const DynamicGridRenderer = {
 	render(rm: RenderManager, control: DynamicGrid): void {
 		this.renderGridOpen(rm, control);
 		const rects = control.getCalculatedLayout();
-		this.renderPlaceholders(rm, control, rects);
-		this.renderItems(rm, control, rects);
+		const placeholderCount = collectPlaceholderCoords(control).length;
+		const itemCount = rects.filter((r) => r.layout && r.item.ref).length;
+		const setsize = placeholderCount + itemCount;
+		this.renderPlaceholders(rm, control, rects, setsize);
+		this.renderItems(rm, control, rects, placeholderCount + 1, setsize);
 		rm.close("div");
 	},
 
@@ -55,17 +101,16 @@ const DynamicGridRenderer = {
 		rm.style("width", control.getWidth()).style("height", control.getHeight()).openEnd();
 	},
 
-	renderPlaceholders(rm: RenderManager, control: DynamicGrid, _rects: readonly EngineRect[]): void {
-		if (!control.getShowPlaceholders()) return;
-		const maxCols = control.getMaxCols();
-		const maxRows = control.getMaxRows();
-		if (maxCols <= 0 || maxRows <= 0 || maxCols * maxRows > MAX_GRID_CELLS) return;
-		const covered = control.getOccupiedMap();
-		for (let y = 1; y <= maxRows; y++) {
-			for (let x = 1; x <= maxCols; x++) {
-				if (covered.has(`${x}-${y}`)) continue;
-				this.renderPlaceholder(rm, control, x, y);
-			}
+	renderPlaceholders(
+		rm: RenderManager,
+		control: DynamicGrid,
+		_rects: readonly EngineRect[],
+		setsize?: number,
+	): void {
+		const coords = collectPlaceholderCoords(control);
+		for (let i = 0; i < coords.length; i++) {
+			const { x, y } = coords[i];
+			this.renderPlaceholder(rm, control, x, y, i + 1, setsize ?? coords.length);
 		}
 	},
 
@@ -76,8 +121,17 @@ const DynamicGridRenderer = {
 	 * @param control - `DynamicGrid` instance
 	 * @param gridX - 1-based column coordinate
 	 * @param gridY - 1-based row coordinate
+	 * @param posinset - optional 1-based ARIA list position
+	 * @param setsize - optional total ARIA list item count
 	 */
-	renderPlaceholder(rm: RenderManager, control: DynamicGrid, gridX: number, gridY: number): void {
+	renderPlaceholder(
+		rm: RenderManager,
+		control: DynamicGrid,
+		gridX: number,
+		gridY: number,
+		posinset?: number,
+		setsize?: number,
+	): void {
 		const maxCols = control.getMaxCols();
 		const maxRows = control.getMaxRows();
 		const gap = control.getGap();
@@ -88,13 +142,17 @@ const DynamicGridRenderer = {
 		const bundle = Lib.getResourceBundleFor("ui5.misc.util");
 		const emptyLabel =
 			bundle?.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]) ?? "";
+		const a11yState: Record<string, unknown> = { role: "listitem" };
+		if (posinset != null && setsize != null) {
+			a11yState.posinset = posinset;
+			a11yState.setsize = setsize;
+		}
 
 		rm.openStart("div", `${control.getId()}--ph-${gridX}-${gridY}`).class(PLACEHOLDER_CLASS);
 		addClasses(rm, control.getPlaceholderClass());
-		rm.attr("role", "listitem")
+		rm.accessibilityState(a11yState)
 			.attr("data-grid-placeholder-key", `${gridX}-${gridY}`)
 			.attr("tabindex", "-1")
-			.attr("aria-label", emptyLabel)
 			// Apply gap as a pixel inset on each side so adjacent cells don't
 			// visually butt up against each other. Logical inset-inline-start
 			// mirrors columns automatically under RTL.
@@ -112,12 +170,23 @@ const DynamicGridRenderer = {
 		rm.close("div");
 	},
 
-	renderItems(rm: RenderManager, control: DynamicGrid, rects: readonly EngineRect[]): void {
+	renderItems(
+		rm: RenderManager,
+		control: DynamicGrid,
+		rects: readonly EngineRect[],
+		startPos = 1,
+		setsize?: number,
+	): void {
+		const placed: Array<{ rect: EngineRect; item: DynamicGridItem }> = [];
 		for (const r of rects) {
 			if (!r.layout) continue;
 			const item = r.item.ref as DynamicGridItem | undefined;
 			if (!item) continue;
-			this.renderItem(rm, control, r, item);
+			placed.push({ rect: r, item });
+		}
+		const total = setsize ?? placed.length;
+		for (let i = 0; i < placed.length; i++) {
+			this.renderItem(rm, control, placed[i].rect, placed[i].item, startPos + i, total);
 		}
 	},
 
@@ -126,31 +195,33 @@ const DynamicGridRenderer = {
 		control: DynamicGrid,
 		rect: EngineRect,
 		item: DynamicGridItem,
+		posinset?: number,
+		setsize?: number,
 	): void {
 		const layout = rect.layout;
 		if (!layout) return;
 		const { left, top, width, height } = layout;
 		const gap = control.getGap();
+		const a11yState: Record<string, unknown> = { role: "listitem" };
+		if (posinset != null && setsize != null) {
+			a11yState.posinset = posinset;
+			a11yState.setsize = setsize;
+		}
 		rm.openStart("div", item);
 		rm.class(CELL_CLASS);
 		const state = item.getState();
 		const stateSuffix = state ? normalizeBuiltInState(state) : "";
 		if (stateSuffix) rm.class(`${CELL_CLASS}--${stateSuffix}`);
 		addClasses(rm, item.getCustomClass());
-		rm.attr("role", "listitem");
+		// `aria-label` is not reliably read on `role=listitem` across AT (NVDA #10324),
+		// so title, subtitle and visually-hidden state text are read as content.
+		rm.accessibilityState(item, a11yState);
+		const tooltip = item.getTooltip_AsString();
+		if (tooltip) rm.attr("title", tooltip);
 		rm.attr("data-grid-key", `${item.getGridX()}-${item.getGridY()}`);
-		// Span attrs are read by the control's coord-driven keyboard
-		// navigation to compute spatial neighbors of `spanX>1`/`spanY>1`
-		// items.
-		if (item.getSpanX() > 1) rm.attr("data-grid-span-x", String(item.getSpanX()));
-		if (item.getSpanY() > 1) rm.attr("data-grid-span-y", String(item.getSpanY()));
+		// Layout attrs reflect ATR-redistributed bounds for spatial keyboard navigation.
+		writeLayoutCoordAttrs(rm, control, layout, item);
 		rm.attr("tabindex", "-1");
-		if (item.getContent().length === 0) {
-			const title = item.getTitle();
-			const subtitle = item.getSubtitle();
-			const parts = [title, subtitle, state && getStateText(state)].filter(Boolean);
-			if (parts.length) rm.attr("aria-label", parts.join(", "));
-		}
 		rm.style("position", "absolute");
 		// Apply gap as pixel inset on each side so adjacent cells don't
 		// visually butt up against each other. Logical inset-inline-start
@@ -161,9 +232,8 @@ const DynamicGridRenderer = {
 		rm.style("height", `calc(${height}% - ${gap * 2}px)`);
 		rm.openEnd();
 		this.renderItemContent(rm, item);
-		// Visually-hidden state text for custom content (which has no
-		// `aria-label` above); appended last so AT reads "<content>, state".
-		if (state && item.getContent().length > 0) {
+		// Visually-hidden state text appended last so AT reads "<content>, state".
+		if (state) {
 			rm.openStart("span", `${item.getId()}-a11yState`).class(`${CELL_CLASS}__a11yText`).openEnd();
 			rm.text(getStateText(state));
 			rm.close("span");

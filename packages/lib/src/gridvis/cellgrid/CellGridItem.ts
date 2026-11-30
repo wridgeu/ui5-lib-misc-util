@@ -1,3 +1,4 @@
+import Log from "sap/base/Log";
 import Element, { type MetadataOptions } from "sap/ui/core/Element";
 
 /**
@@ -235,6 +236,27 @@ export default class CellGridItem extends Element {
 			return { columnSpan: this.getRowSpan(), rowSpan: this.getColumnSpan() };
 		}
 		return { columnSpan: this.getColumnSpan(), rowSpan: this.getRowSpan() };
+	}
+
+	setInnerColumns(value: number): this {
+		return this.setProperty("innerColumns", this._clampInnerDimension("innerColumns", value));
+	}
+
+	setInnerRows(value: number): this {
+		return this.setProperty("innerRows", this._clampInnerDimension("innerRows", value));
+	}
+
+	private _clampInnerDimension(name: "innerColumns" | "innerRows", value: number): number {
+		if (value == null) return value;
+		if (value < 1) {
+			Log.warning(
+				`CellGridItem: '${name}' value ${value} is below 1. Clamping to 1.`,
+				undefined,
+				"ui5.misc.util.gridvis.cellgrid.CellGridItem",
+			);
+			return 1;
+		}
+		return value;
 	}
 
 	/**

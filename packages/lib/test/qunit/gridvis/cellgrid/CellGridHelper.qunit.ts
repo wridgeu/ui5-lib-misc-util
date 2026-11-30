@@ -192,6 +192,25 @@ QUnit.test("negative spans are rejected", (assert: Assert) => {
 	assert.notOk(result.fits, "Negative columnSpan returns fits: false");
 });
 
+QUnit.test("NaN and Infinity coordinates/spans are rejected", (assert: Assert) => {
+	assert.notOk(CellGridHelper.checkCollision(1, 1, Number.NaN, 1, 4, 3, []).fits, "NaN columnSpan");
+	assert.notOk(CellGridHelper.checkCollision(1, 1, 1, Number.NaN, 4, 3, []).fits, "NaN rowSpan");
+	assert.notOk(CellGridHelper.checkCollision(Number.NaN, 1, 1, 1, 4, 3, []).fits, "NaN column");
+	assert.notOk(CellGridHelper.checkCollision(1, Number.NaN, 1, 1, 4, 3, []).fits, "NaN row");
+	assert.notOk(
+		CellGridHelper.checkCollision(
+			1,
+			1,
+			Number.POSITIVE_INFINITY,
+			1,
+			Number.POSITIVE_INFINITY,
+			3,
+			[],
+		).fits,
+		"Infinity columnSpan/maxColumns",
+	);
+});
+
 // ============================================================
 // Module: CellGridHelper - rotateCoordinates
 // ============================================================
