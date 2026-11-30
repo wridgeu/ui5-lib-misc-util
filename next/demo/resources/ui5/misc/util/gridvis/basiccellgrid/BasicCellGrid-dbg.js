@@ -1,21 +1,17 @@
-sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Control", "sap/ui/core/InvisibleMessage", "sap/ui/core/library", "sap/ui/core/dnd/DragInfo", "sap/ui/core/dnd/DropInfo", "sap/ui/core/Lib", "./BasicCellGridHelper", "./BasicCellGridRenderer"], function (Localization, Log, Control, InvisibleMessage, sap_ui_core_library, DragInfo, DropInfo, Lib, ___BasicCellGridHelper, __BasicCellGridRenderer) {
+sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Control", "sap/ui/core/InvisibleMessage", "sap/ui/core/library", "sap/ui/core/dnd/DragInfo", "sap/ui/core/dnd/DropInfo", "sap/ui/core/Lib", "../GridDomUtils", "./BasicCellGridHelper", "./BasicCellGridRenderer"], function (Localization, Log, Control, InvisibleMessage, sap_ui_core_library, DragInfo, DropInfo, Lib, ___GridDomUtils, ___BasicCellGridHelper, __BasicCellGridRenderer) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
   const InvisibleMessageMode = sap_ui_core_library["InvisibleMessageMode"];
+  const readGridGeometry = ___GridDomUtils["readGridGeometry"];
+  const toGridX = ___GridDomUtils["toGridX"];
   const calculateDragOffset = ___BasicCellGridHelper["calculateDragOffset"];
   const calculatePosition = ___BasicCellGridHelper["calculatePosition"];
   const checkCollision = ___BasicCellGridHelper["checkCollision"];
   const findItemAtPhysicalCell = ___BasicCellGridHelper["findItemAtPhysicalCell"];
   const BasicCellGridRenderer = _interopRequireDefault(__BasicCellGridRenderer);
-  /**
-   * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
-   * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
-   * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
-   * so the grid reads and sets the same mark to interoperate with them.
-   */
   /**
    * Canonical signature for the `dropFilter` property. The
    * `@ui5/ts-interface-generator` emits `Function | null` from the
@@ -149,7 +145,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
          * so tracks shrink proportionally instead of overflowing a narrow container.
          */
         cellWidth: {
-          type: "sap.ui.layout.cssgrid.CSSGridTrack",
+          type: "ui5.misc.util.gridvis.CSSGridTrack",
           group: "Dimension",
           defaultValue: "1fr"
         },
@@ -158,7 +154,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
          * Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
          */
         cellHeight: {
-          type: "sap.ui.layout.cssgrid.CSSGridTrack",
+          type: "ui5.misc.util.gridvis.CSSGridTrack",
           group: "Dimension",
           defaultValue: "5rem"
         },
@@ -724,10 +720,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       } = event;
       if (clientX === undefined || clientY === undefined) return;
       const rect = gridDom.getBoundingClientRect();
-      const geom = this._readGridGeometry();
-      const x = this._toGridX(clientX, rect, geom);
-      const y = clientY - rect.top - geom.padTop;
-      const pos = calculatePosition(geom.colTracks, geom.rowTracks, geom.colGap, geom.rowGap, x, y);
+      const geom = readGridGeometry(gridDom);
+      const x = toGridX(clientX, rect, geom);
+      const y = clientY - rect.top - geom.insetTop;
+      const pos = calculatePosition(geom.columnTracks, geom.rowTracks, geom.columnGap, geom.rowGap, x, y);
       event.setMarked?.();
       this.firePress({
         column: pos.column,
@@ -758,7 +754,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         // Cache the parsed geometry so _onDragOver skips the forced-sync-layout
         // of getComputedStyle on every mouse event. The cache lives for the
         // drag session and is not refreshed if properties change mid-drag.
-        const geom = this._readGridGeometry();
+        const geom = readGridGeometry(this._getGridDomRef());
         dragSession.setComplexData("basicCellGridGeometry", geom);
         dragSession.setComplexData("basicCellGridDragged", draggedItem);
 
@@ -766,7 +762,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         const gridDom = this._getGridDomRef();
         if (gridDom && browserEvent?.clientX != null && browserEvent.clientY != null) {
           const rect = gridDom.getBoundingClientRect();
-          const grabPos = calculatePosition(geom.colTracks, geom.rowTracks, geom.colGap, geom.rowGap, this._toGridX(browserEvent.clientX, rect, geom), browserEvent.clientY - rect.top - geom.padTop);
+          const grabPos = calculatePosition(geom.columnTracks, geom.rowTracks, geom.columnGap, geom.rowGap, toGridX(browserEvent.clientX, rect, geom), browserEvent.clientY - rect.top - geom.insetTop);
           dragSession.setComplexData("basicCellGridStartPos", grabPos);
         }
       }
@@ -794,23 +790,23 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       // exactly one forced-sync-layout boundary per dragover and zero
       // computed-style reads (geometry was cached at dragstart).
       const rect = gridDom.getBoundingClientRect();
-      const geom = cachedGeom ?? this._readGridGeometry();
-      const x = this._toGridX(browserEvent.clientX, rect, geom);
-      const y = browserEvent.clientY - rect.top - geom.padTop;
+      const geom = cachedGeom ?? readGridGeometry(gridDom);
+      const x = toGridX(browserEvent.clientX, rect, geom);
+      const y = browserEvent.clientY - rect.top - geom.insetTop;
 
       // If the cursor is outside the pixel extent of the explicit grid
       // tracks (e.g. over the container's decorative padding/background),
       // bail out so findTrackIndex does not clamp to an edge.
-      const colCount = geom.colTracks.length;
+      const colCount = geom.columnTracks.length;
       const rowCount = geom.rowTracks.length;
-      let totalColsPx = geom.colGap * Math.max(0, colCount - 1);
-      for (let i = 0; i < colCount; i++) totalColsPx += geom.colTracks[i];
+      let totalColsPx = geom.columnGap * Math.max(0, colCount - 1);
+      for (let i = 0; i < colCount; i++) totalColsPx += geom.columnTracks[i];
       let totalRowsPx = geom.rowGap * Math.max(0, rowCount - 1);
       for (let i = 0; i < rowCount; i++) totalRowsPx += geom.rowTracks[i];
       if (x < 0 || y < 0 || x > totalColsPx || y > totalRowsPx) {
         return null;
       }
-      const dropPos = calculatePosition(geom.colTracks, geom.rowTracks, geom.colGap, geom.rowGap, x, y);
+      const dropPos = calculatePosition(geom.columnTracks, geom.rowTracks, geom.columnGap, geom.rowGap, x, y);
       const startPos = dragSession.getComplexData("basicCellGridStartPos");
       const offset = startPos != null ? calculateDragOffset(draggedItem.getColumn(), draggedItem.getRow(), startPos.column, startPos.row) : {
         offsetColumn: 0,
@@ -1144,53 +1140,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       this._dropIndicatorState = undefined;
       this._lastAnnouncedIndicator = undefined;
     },
-    /**
-     * Reads the grid's geometry (track pixel sizes, gaps, padding, and
-     * direction) in a single `getComputedStyle` pass. Tracks are parsed to
-     * `number[]` here so the drag hot path (`_onDragOver`) can skip per-frame
-     * regex parsing.
-     *
-     * Callers on the mouse-drag hot path cache the result in the dragSession
-     * and reuse it across every dragover frame.
-     */
-    _readGridGeometry: function _readGridGeometry() {
-      const gridDom = this._getGridDomRef();
-      if (!gridDom) {
-        return {
-          colTracks: [],
-          rowTracks: [],
-          colGap: 0,
-          rowGap: 0,
-          padLeft: 0,
-          padRight: 0,
-          padTop: 0,
-          rtl: false
-        };
-      }
-      const style = window.getComputedStyle(gridDom);
-      const parseTracks = s => s.split(/\s+/).filter(Boolean).map(t => Number.parseFloat(t)).filter(n => Number.isFinite(n));
-      const parsePx = s => {
-        const n = Number.parseFloat(s);
-        return Number.isFinite(n) ? n : 0;
-      };
-      return {
-        colTracks: parseTracks(style.gridTemplateColumns),
-        rowTracks: parseTracks(style.gridTemplateRows),
-        colGap: parsePx(style.columnGap),
-        rowGap: parsePx(style.rowGap),
-        padLeft: parsePx(style.paddingLeft),
-        padRight: parsePx(style.paddingRight),
-        padTop: parsePx(style.paddingTop),
-        rtl: style.direction === "rtl"
-      };
-    },
-    /**
-     * Converts a viewport x coordinate to the offset along the column tracks.
-     * CSS Grid lays column 1 out at the right edge in RTL, so the offset is
-     * measured from the right content edge there.
-     */
-    _toGridX: function _toGridX(clientX, rect, geom) {
-      return geom.rtl ? rect.right - geom.padRight - clientX : clientX - rect.left - geom.padLeft;
+    /** @internal Exposed for unit tests. */_readGridGeometry: function _readGridGeometry() {
+      return readGridGeometry(this._getGridDomRef());
     },
     /** Moves focus to the item at `index`; onfocusin moves the tab stop. */_focusItem: function _focusItem(index) {
       const items = this._getVisibleItems();

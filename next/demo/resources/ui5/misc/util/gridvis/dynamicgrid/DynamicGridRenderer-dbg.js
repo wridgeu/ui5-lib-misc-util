@@ -172,8 +172,14 @@ sap.ui.define(["sap/ui/core/Lib", "./GridEngine", "../StateText"], function (Lib
         a11yState.posinset = posinset;
         a11yState.setsize = setsize;
       }
+      const selectedKey = control.getSelectedKey();
+      const isSelected = selectedKey !== "" && item.getKey() === selectedKey;
       rm.openStart("div", item);
       rm.class(CELL_CLASS);
+      if (isSelected) {
+        rm.class(`${CELL_CLASS}--selected`);
+        rm.attr("aria-current", "true");
+      }
       const state = item.getState();
       const stateSuffix = state ? normalizeBuiltInState(state) : "";
       if (stateSuffix) rm.class(`${CELL_CLASS}--${stateSuffix}`);

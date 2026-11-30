@@ -1,4 +1,4 @@
-sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/core/Element", "sap/ui/core/InvisibleMessage", "sap/ui/core/Lib", "sap/ui/core/library", "sap/ui/core/dnd/DragInfo", "sap/ui/core/dnd/DropInfo", "./CellGridRenderer", "./CellGridItem", "./CellGridHelper"], function (Localization, Log, Control, ControlBehavior, UI5Element, InvisibleMessage, Lib, sap_ui_core_library, DragInfo, DropInfo, __CellGridRenderer, __CellGridItem, ___CellGridHelper) {
+sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Control", "sap/ui/core/Element", "sap/ui/core/InvisibleMessage", "sap/ui/core/Lib", "sap/ui/core/library", "sap/ui/core/dnd/DragInfo", "sap/ui/core/dnd/DropInfo", "./CellGridRenderer", "./CellGridItem", "./CellGridHelper", "../GridDomUtils", "./NestIndex", "./FlipAnimator", "./CellGridDropIndicator", "./CellGridResizeController"], function (Localization, Log, Control, UI5Element, InvisibleMessage, Lib, sap_ui_core_library, DragInfo, DropInfo, __CellGridRenderer, __CellGridItem, ___CellGridHelper, ___GridDomUtils, ___NestIndex, ___FlipAnimator, ___CellGridDropIndicator, ___CellGridResizeController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -15,13 +15,15 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
   const rotateCoordinates = ___CellGridHelper["rotateCoordinates"];
   const findItemAtPhysicalCell = ___CellGridHelper["findItemAtPhysicalCell"];
   const mapPhysicalToLogical = ___CellGridHelper["mapPhysicalToLogical"];
-  const resizeGrowthSigns = ___CellGridHelper["resizeGrowthSigns"];
-  /**
-   * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
-   * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
-   * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
-   * so the grid reads and sets the same mark to interoperate with them.
-   */
+  const readGridGeometry = ___GridDomUtils["readGridGeometry"];
+  const syncSelectedKeyDom = ___GridDomUtils["syncSelectedKeyDom"];
+  const toGridX = ___GridDomUtils["toGridX"];
+  const buildNestIndex = ___NestIndex["buildNestIndex"];
+  const rejectsNest = ___NestIndex["rejectsNest"];
+  const FlipAnimator = ___FlipAnimator["FlipAnimator"];
+  const SWAP_ANIMATION_ID = ___FlipAnimator["SWAP_ANIMATION_ID"];
+  const CellGridDropIndicator = ___CellGridDropIndicator["CellGridDropIndicator"];
+  const CellGridResizeController = ___CellGridResizeController["CellGridResizeController"];
   /**
    * Canonical signature for the `dropFilter` property. The
    * `@ui5/ts-interface-generator` emits `Function | null` from the
@@ -35,41 +37,6 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
    *
    * @internal
    */
-  /**
-   * Identifier used to tag the swap-displacement animation so back-to-back
-   * swaps can find and cancel the prior in-flight animation on a given item
-   * via `dom.getAnimations()`. Exported for tests; not part of the public API.
-   *
-   * @internal
-   */
-  const SWAP_ANIMATION_ID = "ui5-misc-util-cellgrid-swap";
-
-  /** Duration of the displaced-item swap animation in milliseconds. */
-  const SWAP_ANIMATION_DURATION_MS = 200;
-
-  /** CSS easing for the displaced-item swap animation. */
-  const SWAP_ANIMATION_EASING = "ease-out";
-
-  /**
-   * Whether the runtime supports the Web Animations API used by the swap
-   * displacement animation. The binding constraint is `getAnimations` (shipped
-   * slightly later than `animate` in some engines, e.g. Safari 14). Evergreen
-   * browsers (Chrome 79+, Firefox 75+, Safari 14+) satisfy this, well below
-   * the OpenUI5 1.127 baseline. On older runtimes the FLIP is silently skipped
-   * and items snap to their new positions, matching `animationMode === "none"`.
-   */
-  const HAS_WEB_ANIMATIONS_API = typeof Element !== "undefined" && "animate" in Element.prototype && "getAnimations" in Element.prototype;
-
-  /**
-   * Cached MediaQueryList for the `prefers-reduced-motion` OS-level preference.
-   * `MediaQueryList.matches` auto-updates on preference change, so one allocation
-   * per load suffices; re-creating per swap is wasteful.
-   */
-  const REDUCED_MOTION_MEDIA = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-
-  /** Log component for this control's diagnostics. */
-  const LOG_COMPONENT = "ui5.misc.util.gridvis.cellgrid.CellGrid";
-
   /**
    * Max Manhattan distance a rotation operation may shift the rotating item
    * under `placementMode = "NearestFit"`. Rotation changes orientation and
@@ -98,7 +65,9 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
   /**
    * A CSS Grid-based control for visualizing items positioned on a grid.
    * Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270),
-   * drag-and-drop with position swapping, and click-to-cell mapping.
+   * drag-and-drop and two-tap touch move (`tapMoveEnabled`) with position
+   * swapping, recursive nesting (pointer and keyboard), pointer/keyboard resize,
+   * in-place `selectedKey` highlighting, and click-to-cell mapping.
    *
    * Prominently used in EWM scenarios for visualizing handling units on storage
    * trays and shelves.
@@ -245,7 +214,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
          * wrap when `minmax` or `fit-content` is already present.
          */
         cellWidth: {
-          type: "sap.ui.layout.cssgrid.CSSGridTrack",
+          type: "ui5.misc.util.gridvis.CSSGridTrack",
           group: "Dimension",
           defaultValue: "1fr"
         },
@@ -255,7 +224,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
          * `cellWidth`.
          */
         cellHeight: {
-          type: "sap.ui.layout.cssgrid.CSSGridTrack",
+          type: "ui5.misc.util.gridvis.CSSGridTrack",
           group: "Dimension",
           defaultValue: "5rem"
         },
@@ -326,6 +295,28 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
          * @see ui5.misc.util.gridvis.cellgrid.CellGridItem#getIndicatorLabel
          */
         showSwapDestination: {
+          type: "boolean",
+          group: "Behavior",
+          defaultValue: false
+        },
+        /**
+         * Key of the currently highlighted/selected item (matches
+         * `CellGridItem.key`). Updates the DOM in place without
+         * re-rendering the grid.
+         */
+        selectedKey: {
+          type: "string",
+          group: "Data",
+          defaultValue: ""
+        },
+        /**
+         * Enables touch-friendly two-tap move mode when `dragDropEnabled` is
+         * also `true`. First tap on a movable item picks it up (fires
+         * `dragStart`); second tap on a destination cell places/swaps/nests
+         * it (fires `dropRequested`, `drop`, `dragEnd`); tapping the picked
+         * item again or pressing Escape cancels.
+         */
+        tapMoveEnabled: {
           type: "boolean",
           group: "Behavior",
           defaultValue: false
@@ -478,11 +469,12 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
           }
         },
         /**
-         * Fired when a drag operation begins (mouse drag-start or keyboard
-         * pickup via Space). Call `preventDefault()` to block the drag from
-         * starting at all. Useful for per-item or per-condition gating
-         * (e.g. read-only items, locked model state) where letting the user
-         * begin a drag and then rejecting at drop time would feel late.
+         * Fired when a drag operation begins (mouse drag-start, keyboard
+         * pickup via Space, or tap-move first tap when `tapMoveEnabled` is
+         * `true`). Call `preventDefault()` to block the drag from starting at
+         * all. Useful for per-item or per-condition gating (e.g. read-only
+         * items, locked model state) where letting the user begin a drag and
+         * then rejecting at drop time would feel late.
          *
          * Not fired for items whose `movable` property is `false`. Prefer that
          * bindable property for per-item gating over filtering in this handler;
@@ -507,8 +499,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
             /**
              * The native event that originated this action. `DragEvent`
              * for mouse drag-start, `KeyboardEvent` for keyboard pickup
-             * (Space). Consumers narrowing on type should use
-             * `instanceof`.
+             * (Space), or `MouseEvent`/`TouchEvent` for tap-move pickup.
+             * Consumers narrowing on type should use `instanceof`.
              */
             browserEvent: {
               type: "object"
@@ -528,9 +520,9 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
               type: "ui5.misc.util.gridvis.cellgrid.CellGridItem"
             },
             /**
-             * The native event that ended the drag. `DragEvent` for mouse,
-             * `KeyboardEvent` for keyboard drop (Space) or cancel (Escape),
-             * `undefined` for implicit-cancel paths.
+             * The native event that ended the drag (same event types as
+             * {@link #event:dragStart dragStart}, or `undefined` on
+             * implicit-cancel paths).
              */
             browserEvent: {
               type: "object"
@@ -611,8 +603,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
               type: "ui5.misc.util.gridvis.cellgrid.DisplacementPlacement[]"
             },
             /**
-             * The native event that originated this action. `DragEvent`
-             * for mouse drop, `KeyboardEvent` for keyboard drop (Space).
+             * The native event that originated this action (same event
+             * types as {@link #event:dragStart dragStart}).
              */
             browserEvent: {
               type: "object"
@@ -707,8 +699,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
               type: "ui5.misc.util.gridvis.cellgrid.CellGridDragResult"
             },
             /**
-             * The native event that originated this action. `DragEvent`
-             * for mouse drop, `KeyboardEvent` for keyboard drop (Space).
+             * The native event that originated this action (same event
+             * types as {@link #event:dragStart dragStart}).
              */
             browserEvent: {
               type: "object"
@@ -853,14 +845,61 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
     },
     init: function _init() {
       Control.prototype.init.call(this);
-      this._swapDestinationIndicators = undefined;
       this._dndConfigured = false;
       this._focusedItem = null;
       this._domListenerController = undefined;
       this._keyboardDragState = undefined;
       this._keyboardResizeState = undefined;
       this._pointerResizeState = undefined;
-      this._pendingFlip = undefined;
+      this._tapMoveItem = undefined;
+      this._renderEpoch = 0;
+      this._flipAnimator = new FlipAnimator(() => this.getItems());
+      this._dropIndicator = new CellGridDropIndicator({
+        getGridDomRef: () => this._getGridDomRef(),
+        getOverlayDomRef: () => this.getDomRef("indicatorOverlay"),
+        getIndicatorDomRef: () => this.getDomRef("dropIndicator"),
+        getColumns: () => this.getColumns(),
+        getRows: () => this.getRows(),
+        getRotation: () => this.getRotation(),
+        getShowSwapDestination: () => this.getShowSwapDestination(),
+        getFrame: parent => this._getFrame(parent),
+        getResourceBundle: () => this._getResourceBundle()
+      });
+      this._resizeController = new CellGridResizeController({
+        getPointerState: () => this._pointerResizeState,
+        setPointerState: state => {
+          this._pointerResizeState = state;
+        },
+        getKeyboardState: () => this._keyboardResizeState,
+        setKeyboardState: state => {
+          this._keyboardResizeState = state;
+        },
+        isGestureItemAlive: item => CellGrid._isGestureItemAlive(item),
+        getResizeEnabled: () => this.getResizeEnabled(),
+        getDragDropAutoUpdate: () => this.getDragDropAutoUpdate(),
+        getGridDomRef: () => this._getGridDomRef(),
+        getDomListenerSignal: () => this._domListenerController?.signal,
+        getItemById: id => this._getItemById(id),
+        getNestParentItem: item => this._getNestParentItem(item),
+        getFrameOf: item => this._getFrameOf(item),
+        readGridTracks: domRef => this._readGridTracks(domRef),
+        axesSwapped: item => this._axesSwapped(item),
+        visualSpansFor: (item, colSpan, rowSpan) => this._visualSpansFor(item, colSpan, rowSpan),
+        showDropIndicatorIn: (p, c, r, cs, rs, a, d, lk) => this._showDropIndicatorIn(p, c, r, cs, rs, a, d, lk),
+        removeDropIndicator: () => this._removeDropIndicator(),
+        fireResizeRequested: params => this.fireResizeRequested(params),
+        fireResize: params => {
+          this.fireResize(params);
+        },
+        announce: (key, ...args) => this._announce(key, ...args),
+        cancelKeyboardDrag: () => this._cancelKeyboardDrag(),
+        cancelTapMove: () => this._cancelTapMove()
+      });
+      // Register UI5 event delegates so the framework dispatches
+      // onBeforeRendering / onAfterRendering to each collaborator automatically.
+      this.addEventDelegate(this._dropIndicator, this._dropIndicator);
+      this.addEventDelegate(this._flipAnimator, this._flipAnimator);
+      this.addEventDelegate(this._resizeController, this._resizeController);
     },
     /** The roving tab-stop cell, so `focus()` lands where Tab would. */getFocusDomRef: function _getFocusDomRef() {
       return this._getTabStopItem()?.getDomRef() ?? Control.prototype.getFocusDomRef.call(this);
@@ -1012,95 +1051,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * is a map lookup at every call site instead of a scan.
      */
     _buildNestIndex: function _buildNestIndex() {
-      const items = this.getItems();
-      const byKey = this._indexItemsByKey(items);
-      const parentOf = new Map();
-      for (const item of items) parentOf.set(item, this._resolveNestParent(item, byKey));
-      const childrenOf = new Map();
-      const roots = [];
-      for (const item of items) {
-        if (!item.getVisible()) continue;
-        const parent = parentOf.get(item) ?? null;
-        if (!parent) {
-          roots.push(item);
-          continue;
-        }
-        const siblings = childrenOf.get(parent);
-        if (siblings) siblings.push(item);else childrenOf.set(parent, [item]);
-      }
-      return {
-        parentOf,
-        childrenOf,
-        roots
-      };
-    },
-    /**
-     * Maps `key` to item for the items that declare one. A duplicate key
-     * makes a data bug look like a layout bug, so it is logged and the
-     * first item wins.
-     */
-    _indexItemsByKey: function _indexItemsByKey(items) {
-      const byKey = new Map();
-      for (const item of items) {
-        const key = item.getKey();
-        if (!key) continue;
-        if (byKey.has(key)) {
-          Log.warning(`CellGrid: duplicate item key '${key}'. The first item declaring it wins for parentKey resolution; the later one cannot be named as a parent.`, undefined, LOG_COMPONENT);
-          continue;
-        }
-        byKey.set(key, item);
-      }
-      return byKey;
-    },
-    /**
-     * The container an item resolves to, or `null` for the root frame.
-     *
-     * Empty, this grid's own key, and a key naming no sibling all mean
-     * root. The last is the common case against a real service, where a
-     * root-level row still carries its frame's id, so it is not a warning.
-     * A key resolving to the item itself or below it is, because it is
-     * always a data error, and it is logged rather than thrown: a bound
-     * property receives values in whatever order the model applies them,
-     * so a cycle that exists only between two binding updates must not
-     * tear down the view.
-     */
-    _resolveNestParent: function _resolveNestParent(item, byKey) {
-      const parentKey = item.getParentKey();
-      if (!parentKey || parentKey === this.getKey()) return null;
-      const parent = byKey.get(parentKey) ?? null;
-      if (!parent) return null;
-      if (parent === item) {
-        Log.warning(`CellGrid: item '${item.getKey()}' names itself as parentKey. Placed in the root frame.`, undefined, LOG_COMPONENT);
-        return null;
-      }
-      if (this._isNestDescendant(parent, item, byKey)) {
-        Log.warning(`CellGrid: parentKey cycle between '${item.getKey()}' and '${parent.getKey()}'. '${item.getKey()}' is placed in the root frame.`, undefined, LOG_COMPONENT);
-        return null;
-      }
-      if (!parent.isContainer()) {
-        // An atomic item draws no inner grid, so adopting the child here
-        // would drop it out of the root slice and render it nowhere.
-        Log.warning(`CellGrid: item '${item.getKey()}' names atomic item '${parent.getKey()}' as parentKey. Placed in the root frame.`, undefined, LOG_COMPONENT);
-        return null;
-      }
-      return parent;
-    },
-    /**
-     * Whether `candidate` already sits below `item`, which would make
-     * `item` its own ancestor. Walks the raw keys rather than the resolved
-     * index, because the index is what this call decides. `seen` stops a
-     * cycle further up the chain, whose own members are broken when they
-     * are resolved in turn.
-     */
-    _isNestDescendant: function _isNestDescendant(candidate, item, byKey) {
-      const seen = new Set();
-      let current = candidate;
-      while (current && !seen.has(current)) {
-        if (current === item) return true;
-        seen.add(current);
-        current = byKey.get(current.getParentKey()) ?? null;
-      }
-      return false;
+      return buildNestIndex(this.getItems(), this.getKey());
     },
     /**
      * Item of this grid with the given UI5 id, or `null`. Resolves through
@@ -1264,6 +1215,32 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       return this;
     },
     /**
+     * Updates `selectedKey` in place without invalidating the control.
+     * Toggles `.ui5MiscUtilCellGridCell--selected` and `aria-current="true"`
+     * on matching item cells directly so scan / pick-by-light highlights
+     * avoid a full grid re-render.
+     */
+    setSelectedKey: function _setSelectedKey(selectedKey) {
+      const nextValue = selectedKey ?? "";
+      const previousValue = this.getSelectedKey();
+      if (previousValue === nextValue) return this;
+      this.setProperty("selectedKey", nextValue, true);
+      if (!this.getDomRef()) return this;
+      syncSelectedKeyDom(this.getItems(), previousValue, nextValue, "ui5MiscUtilCellGridCell--selected");
+      return this;
+    },
+    /**
+     * Enables or disables two-tap move mode. Disabling cancels any in-flight
+     * tap-move pickup.
+     */
+    setTapMoveEnabled: function _setTapMoveEnabled(value) {
+      if (!value && this._tapMoveItem) {
+        this._cancelTapMove();
+      }
+      this.setProperty("tapMoveEnabled", value, true);
+      return this;
+    },
+    /**
      * Check whether a rectangle of the given span fits at the given position on
      * this grid, and if not, which existing items would collide.
      *
@@ -1350,242 +1327,21 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      *
      * @internal
      */
+    /** @internal Exposed for unit tests. */
     _validateResize: function _validateResize(item, newColSpan, newRowSpan) {
-      if (newColSpan < 1 || newRowSpan < 1) {
-        return {
-          fits: false,
-          collidingItems: []
-        };
-      }
-      const visual = this._visualSpansFor(item, newColSpan, newRowSpan);
-      // Scoped to the item's own frame, not the root grid: a nested cell
-      // grows into its container's inner tracks and stops there.
-      const frame = this._getFrameOf(item);
-      const {
-        fits,
-        occupyingItems
-      } = checkCollision(item.getColumn(), item.getRow(), visual.columnSpan, visual.rowSpan, frame.columns, frame.rows, frame.items, item.getId());
-      return {
-        fits,
-        collidingItems: occupyingItems
-      };
+      return this._resizeController.validateResize(item, newColSpan, newRowSpan);
     },
-    /**
-     * Fires `resizeRequested`. If allowed, optionally writes the new spans
-     * (gated on {@link #getDragDropAutoUpdate}), fires `resize`, and
-     * announces the commit.
-     *
-     * Caller is responsible for validating the proposed spans against the
-     * grid; this method assumes the footprint already fits.
-     *
-     * @internal
-     */
-    _commitResize: function _commitResize(item, newColSpan, newRowSpan, browserEvent) {
-      const oldColumnSpan = item.getColumnSpan();
-      const oldRowSpan = item.getRowSpan();
-      if (oldColumnSpan === newColSpan && oldRowSpan === newRowSpan) {
-        return;
-      }
-      const allowed = this.fireResizeRequested({
-        item,
-        oldColumnSpan,
-        oldRowSpan,
-        newColumnSpan: newColSpan,
-        newRowSpan: newRowSpan,
-        browserEvent
-      });
-      if (!allowed) return;
-      if (this.getDragDropAutoUpdate()) {
-        item.setColumnSpan(newColSpan);
-        item.setRowSpan(newRowSpan);
-      }
-      this.fireResize({
-        item,
-        oldColumnSpan,
-        oldRowSpan,
-        newColumnSpan: newColSpan,
-        newRowSpan: newRowSpan,
-        browserEvent
-      });
-      this._announce("CELLGRID_A11Y_RESIZE_COMMITTED", item.getTitle() || item.getKey(), newColSpan, newRowSpan);
+    /** @internal Exposed for unit tests. */_onResizePointerDown: function _onResizePointerDown(event, grip) {
+      this._resizeController.onPointerDown(event, grip);
     },
-    /**
-     * Computes the per-column / per-row pixel pitch (track size + inter-track
-     * gap) for a pointer resize drag. Returns `null` when the cell rect or
-     * visual spans are non-positive or non-finite so the drag never divides by
-     * zero or produces `NaN` spans.
-     */
-    _computeResizeCellPitch: function _computeResizeCellPitch(item, cellRect, visualColSpan, visualRowSpan) {
-      const frameGridEl = this._getNestParentItem(item)?.getDomRef("inner") ?? this._getGridDomRef();
-      const tracks = frameGridEl ? this._readGridTracks(frameGridEl) : null;
-      const width = CellGrid._axisPitch(cellRect.width, visualColSpan, tracks?.columnGap ?? 0);
-      const height = CellGrid._axisPitch(cellRect.height, visualRowSpan, tracks?.rowGap ?? 0);
-      return width !== null && height !== null ? {
-        width,
-        height
-      } : null;
+    /** @internal Exposed for unit tests. */_onResizePointerMove: function _onResizePointerMove(event, item) {
+      this._resizeController.onPointerMove(event, item);
     },
-    /**
-     * Pointer-down on a resize grip. Captures drag state and registers
-     * per-drag pointermove / pointerup / pointercancel listeners. Stops the
-     * cell-press path via `preventDefault` + `stopPropagation` so the grip
-     * doesn't double as a tap target.
-     */
-    _onResizePointerDown: function _onResizePointerDown(event, grip) {
-      // Only the primary button starts a gesture; right-click and middle-
-      // click would otherwise capture an unwanted resize and steal the
-      // browser's context menu / autoscroll.
-      if (event.button !== 0) return;
-      if (!this.getResizeEnabled()) return;
-      const cell = grip.closest(".ui5MiscUtilCellGridCell");
-      if (!cell) return;
-      const item = this._getItemById(cell.id);
-      if (!item || !item.getResizable()) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (this._pointerResizeState) this._cancelPointerResize();
-      const cellRect = cell.getBoundingClientRect();
-      // Visual spans, so `cellSize` is the per-cell pitch (track + gap) the user sees under any rotation.
-      const axesSwapped = this._axesSwapped(item);
-      const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
-      const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
-      const cellSize = this._computeResizeCellPitch(item, cellRect, visualColSpan, visualRowSpan);
-      if (!cellSize) return;
-      const abort = new AbortController();
-      const signal = AbortSignal.any([abort.signal, this._domListenerController.signal]);
-      const move = e => this._onResizePointerMove(e, item);
-      const up = e => this._onResizePointerUp(e, item);
-      const cancel = e => {
-        if (this._pointerResizeState?.pointerId === e.pointerId) this._cancelPointerResize();
-      };
-      grip.addEventListener("pointermove", move, {
-        signal
-      });
-      grip.addEventListener("pointerup", up, {
-        signal
-      });
-      grip.addEventListener("pointercancel", cancel, {
-        signal
-      });
-      this._pointerResizeState = {
-        item,
-        startCol: item.getColumn(),
-        startRow: item.getRow(),
-        startColSpan: item.getColumnSpan(),
-        startRowSpan: item.getRowSpan(),
-        anchorRect: cellRect,
-        cellSize,
-        axesSwapped,
-        proposal: undefined,
-        grip,
-        pointerId: event.pointerId,
-        abort
-      };
-      try {
-        grip.setPointerCapture(event.pointerId);
-      } catch {
-        // Synthetic or detached pointer events may not be capturable.
-      }
+    /** @internal Exposed for unit tests. */_onResizePointerUp: function _onResizePointerUp(event, item) {
+      this._resizeController.onPointerUp(event, item);
     },
-    /**
-     * Pointer-move during a resize drag. Translates pointer delta into span
-     * deltas, applies the optional Shift axis-lock, validates against the
-     * grid, and previews the proposed footprint via the drop indicator.
-     */
-    _onResizePointerMove: function _onResizePointerMove(event, item) {
-      const state = this._pointerResizeState;
-      if (!state || state.item !== item || state.pointerId !== event.pointerId) return;
-      const {
-        axesSwapped
-      } = state;
-      // Measure from the edges that actually travel. Control rotation moves
-      // the fixed corner off the top-left and RTL mirrors the horizontal
-      // axis; `resizeGrowthSigns` composes both, and the grip is rendered on
-      // the corner it names, so the pointer delta reads positive exactly
-      // when the user drags the way the cell grows.
-      const growth = resizeGrowthSigns(this._getFrameOf(item).rotation, Localization.getRTL());
-      const dx = growth.x > 0 ? event.clientX - state.anchorRect.right : state.anchorRect.left - event.clientX;
-      const dy = growth.y > 0 ? event.clientY - state.anchorRect.bottom : state.anchorRect.top - event.clientY;
-      const visualColDelta = Math.round(dx / state.cellSize.width);
-      const visualRowDelta = Math.round(dy / state.cellSize.height);
-
-      // Translate visual deltas (what the user dragged) into logical span
-      // deltas via the cached `axesSwapped` (item-rotation XOR
-      // control-rotation, set at pointer-down).
-      const colDelta = axesSwapped ? visualRowDelta : visualColDelta;
-      const rowDelta = axesSwapped ? visualColDelta : visualRowDelta;
-      let newColSpan = Math.max(1, state.startColSpan + colDelta);
-      let newRowSpan = Math.max(1, state.startRowSpan + rowDelta);
-      if (event.shiftKey) {
-        const locked = CellGrid._lockResizeAxis({
-          colSpan: newColSpan,
-          rowSpan: newRowSpan
-        }, {
-          colSpan: state.startColSpan,
-          rowSpan: state.startRowSpan
-        }, axesSwapped, visualColDelta, visualRowDelta);
-        newColSpan = locked.colSpan;
-        newRowSpan = locked.rowSpan;
-      }
-      const result = this._validateResize(item, newColSpan, newRowSpan);
-      // `_updateDropIndicator` expects post-item-rotation spans (it
-      // applies control rotation itself). Route the preview through
-      // `_visualSpansFor` so the indicator footprint matches what the
-      // renderer paints after commit, regardless of either rotation.
-      const previewLogicalCol = result.fits ? newColSpan : state.startColSpan;
-      const previewLogicalRow = result.fits ? newRowSpan : state.startRowSpan;
-      const previewVisual = this._visualSpansFor(item, previewLogicalCol, previewLogicalRow);
-      this._showDropIndicatorIn(this._getNestParentItem(item), state.startCol, state.startRow, previewVisual.columnSpan, previewVisual.rowSpan, result.fits ? "Move" : "Blocked", [], "CELLGRID_DROP_RESIZE");
-      CellGrid._updateResizeAxisClasses(item.getDomRef(), event.shiftKey, axesSwapped, newColSpan === state.startColSpan, newRowSpan === state.startRowSpan);
-      state.proposal = result.fits ? {
-        columnSpan: newColSpan,
-        rowSpan: newRowSpan
-      } : undefined;
-    },
-    /**
-     * Pointer-up ends a resize drag. Clears state before
-     * any commit logic runs (so a thrown error in the commit path still
-     * leaves the control in a clean state), hides the drop indicator,
-     * removes axis-lock classes, and routes the proposed footprint through
-     * `_commitResize` when one was captured and differs from the start spans.
-     */
-    _onResizePointerUp: function _onResizePointerUp(event, item) {
-      const state = this._pointerResizeState;
-      if (!state || state.item !== item || state.pointerId !== event.pointerId) return;
-      const proposal = state.proposal;
-      state.abort.abort();
-      this._clearPointerResizeIndicator(item);
-      this._pointerResizeState = undefined;
-      if (!proposal) return;
-      if (proposal.columnSpan === state.startColSpan && proposal.rowSpan === state.startRowSpan) {
-        return;
-      }
-      this._commitResize(item, proposal.columnSpan, proposal.rowSpan, event);
-    },
-    /**
-     * Cancels a pointer resize drag mid-flight. Clears the indicator and
-     * the axis-lock classes, releases pointer capture (so subsequent
-     * pointer events route normally to the document instead of staying on
-     * the captured grip until the user releases the physical button), and
-     * drops the captured state. No commit, no announcement (the user
-     * already saw the indicator disappear). Used by `onsapescape` so ESC
-     * during a mouse drag aborts the gesture, matching the keyboard mode
-     * contract.
-     */
     _cancelPointerResize: function _cancelPointerResize() {
-      const state = this._pointerResizeState;
-      if (!state) return;
-      state.abort.abort();
-      this._clearPointerResizeIndicator(state.item);
-      if (state.grip.hasPointerCapture(state.pointerId)) {
-        state.grip.releasePointerCapture(state.pointerId);
-      }
-      this._pointerResizeState = undefined;
-    },
-    _clearPointerResizeIndicator: function _clearPointerResizeIndicator(item) {
-      this._removeDropIndicator();
-      const cellNode = item.getDomRef();
-      cellNode?.classList.remove("ui5MiscUtilCellGridCell--resizeAxisX", "ui5MiscUtilCellGridCell--resizeAxisY");
+      this._resizeController.cancelPointerResize();
     },
     /**
      * Suggest the nearest grid cell where a rectangle of the given span would
@@ -1641,20 +1397,19 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         excludeIds: excludeId !== undefined ? [excludeId] : []
       });
     },
-    onBeforeRendering: function _onBeforeRendering() {
-      // A keyboard gesture whose enabling flags were switched off mid-gesture
-      // cannot commit any more; end it instead of leaving it to a later Space.
+    _pruneStaleGesturesBeforeRender: function _pruneStaleGesturesBeforeRender() {
       const dragState = this._keyboardDragState;
-      if (dragState && (!CellGrid._isGestureItemAlive(dragState.draggedItem) || !dragState.draggedItem.getMovable() || !this.getDragDropEnabled())) {
+      if (dragState && (!CellGrid._isGestureItemAlive(dragState.draggedItem) || !dragState.draggedItem.getMovable() || !this.getDragDropEnabled() || dragState.targetParent != null && (!CellGrid._isGestureItemAlive(dragState.targetParent) || !dragState.targetParent.isContainer()))) {
         this._cancelKeyboardDrag();
       }
-      const resizeState = this._keyboardResizeState;
-      if (resizeState && (!CellGrid._isGestureItemAlive(resizeState.item) || !resizeState.item.getResizable() || !this.getResizeEnabled())) {
-        this._cancelKeyboardResize();
+      if (this._tapMoveItem && (!CellGrid._isGestureItemAlive(this._tapMoveItem) || !this._tapMoveItem.getMovable() || !this.getDragDropEnabled() || !this.getTapMoveEnabled())) {
+        this._cancelTapMove();
       }
-      if (this._pointerResizeState) {
-        this._cancelPointerResize();
-      }
+    },
+    onBeforeRendering: function _onBeforeRendering() {
+      // A keyboard/tap gesture whose enabling flags were switched off mid-gesture
+      // cannot commit any more; end it instead of leaving it to a later Space/tap.
+      this._pruneStaleGesturesBeforeRender();
 
       // Only recreate DnD config when the enabled state changes.
       // `destroyDragDropConfig` wipes the DragInfo's EventProvider registry,
@@ -1687,57 +1442,21 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       }
     },
     onAfterRendering: function _onAfterRendering() {
-      // Run any pending FLIP animation first so the displaced item starts
-      // transitioning before we touch indicator-side state.
-      this._runPendingFlip();
-
-      // Overlay and primary drop-indicator are renderer-owned and resolved by
-      // id via `getDomRef`, so no stale-ref cleanup is needed. Any dynamic
-      // swap-destination overlays we appended during the previous drag are
-      // ours to manage; the renderer's stream omits them, so apiVersion 4
-      // already removes them from the DOM, but stale Map entries would
-      // still keep references alive. Clear the Map so the next drag rebuilds
-      // against the freshly rendered grid. Keyboard drag cancellation itself
-      // is handled explicitly by every grid-geometry setter via
-      // `_cancelDragSession()`.
-      this._swapDestinationIndicators?.clear();
-
+      this._renderEpoch++;
       // Drop the focus reference when its item is not in the rendered DOM:
       // destroyed, removed from the aggregation, no longer visible, or a
-      // still-visible nested child whose container stopped rendering. A
-      // reference to an unrendered item would leave the grid with no tab
-      // stop at all, because the renderer hands the tabindex to this item
-      // and falls back to the first root item only when the reference is
-      // null. The DOM is already patched here, so its own verdict is the
-      // one that matters.
+      // still-visible nested child whose container stopped rendering.
       if (this._focusedItem && !this._focusedItem.getDomRef()) {
         this._focusedItem = null;
       }
       this._applyTabStop();
 
-      // apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
-      // The abort also drops an in-flight pointer resize's listeners, so end
-      // that gesture with them rather than leave its state behind.
-      this._cancelPointerResize();
+      // apiVersion 4 patches DOM in place; abort prior listeners to avoid
+      // accumulation. The resize delegate's own `onAfterRendering` runs
+      // immediately after this hook and attaches its delegated `pointerdown`
+      // listener against the fresh AbortSignal.
       this._domListenerController?.abort();
       this._domListenerController = new AbortController();
-      const {
-        signal
-      } = this._domListenerController;
-
-      // Resize grips: each rendered grip span is the pointer-down target.
-      // Per-drag pointermove / pointerup / pointercancel listeners are
-      // registered on the grip itself in `_onResizePointerDown`, all sharing
-      // the same `_domListenerController` signal so the next render's
-      // `controller.abort()` cleans up any in-flight drag listeners.
-      const gridRef = this._getGridDomRef();
-      if (gridRef) {
-        gridRef.querySelectorAll("[data-cellgrid-resize-grip]").forEach(grip => {
-          grip.addEventListener("pointerdown", event => this._onResizePointerDown(event, grip), {
-            signal
-          });
-        });
-      }
       this._repaintKeyboardGesture();
     },
     onfocusin: function _onfocusin(event) {
@@ -1790,15 +1509,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       if (dragState) {
         dragState.draggedItem.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--keyboardDragging");
         const spans = this._getSpansForRotation(dragState.draggedItem, dragState.tentativeRotation);
-        const dragFrameParent = this._getNestParentItem(dragState.draggedItem);
+        const dragFrameParent = dragState.targetParent ?? null;
         const resolved = this._resolveDropAction(dragState.draggedItem, dragState.indicatorCol, dragState.indicatorRow, spans, dragFrameParent);
         dragState.indicatorAction = resolved.action;
         this._showDropIndicatorIn(dragFrameParent, dragState.indicatorCol, dragState.indicatorRow, spans.columnSpan, spans.rowSpan, dragState.indicatorAction, resolved.displacedPlacements);
       }
-      const resizeState = this._keyboardResizeState;
-      if (resizeState) {
-        const visual = this._visualSpansFor(resizeState.item, resizeState.proposedColSpan, resizeState.proposedRowSpan);
-        this._showDropIndicatorIn(this._getNestParentItem(resizeState.item), resizeState.item.getColumn(), resizeState.item.getRow(), visual.columnSpan, visual.rowSpan, "Move", [], "CELLGRID_DROP_RESIZE");
+      if (this._tapMoveItem) {
+        this._tapMoveItem.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--tapPicked");
       }
     },
     /**
@@ -1830,16 +1547,33 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      *   `sap.m/ListItemBase.js:961-976` (`detectTextSelection`) and
      *   `sap.ui.table/extensions/Pointer.js:631`.
      */
-    ontap: function _ontap(event) {
-      if (event.isMarked?.()) return;
+    _getValidTapTarget: function _getValidTapTarget(event) {
+      if (event.isMarked?.()) return null;
       const gridRef = this._getGridDomRef();
-      if (!gridRef) return;
       const target = event.target ?? null;
-      if (!target || !gridRef.contains(target)) return;
-      if (target.closest("[data-cellgrid-resize-grip]")) return;
-      if ((window.getSelection()?.toString().length ?? 0) > 0) return;
+      if (!gridRef || !target || !gridRef.contains(target)) return null;
+      if (target.closest("[data-cellgrid-resize-grip]")) return null;
+      if ((window.getSelection()?.toString().length ?? 0) > 0) return null;
+      return {
+        gridRef,
+        target
+      };
+    },
+    ontap: function _ontap(event) {
+      const valid = this._getValidTapTarget(event);
+      if (!valid) return;
+      const {
+        gridRef,
+        target
+      } = valid;
       const nativeEvent = event.originalEvent ?? event;
       const hitItem = this._itemFromEventTarget(target);
+
+      // Two-tap touch move mode: first tap picks up a movable item; second tap
+      // places/swaps/nests at the tapped cell (or cancels if tapping the same item).
+      if (this._handleTapMove(gridRef, hitItem, event, nativeEvent)) {
+        return;
+      }
 
       // Item hit: report the item's logical anchor. No pixel math needed.
       if (hitItem) {
@@ -1870,6 +1604,149 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       });
     },
     /**
+     * Handles a tap when `tapMoveEnabled` and `dragDropEnabled` are active.
+     * Returns `true` when the tap was consumed by pickup, placement, or cancel.
+     */
+    _handleTapMove: function _handleTapMove(gridRef, hitItem, event, nativeEvent) {
+      if (!this.getTapMoveEnabled() || !this.getDragDropEnabled()) return false;
+      const picked = this._tapMoveItem;
+      if (!picked) {
+        if (!hitItem || !hitItem.getMovable()) return false;
+        return this._beginTapMove(hitItem, event, nativeEvent);
+      }
+      event.setMarked?.();
+      if (hitItem === picked) {
+        this._cancelTapMove(nativeEvent);
+        this._announce("CELLGRID_A11Y_DROP_CANCELLED");
+        return true;
+      }
+      const target = this._resolveTapMoveTarget(gridRef, picked, hitItem, event);
+      if (!target) {
+        this._cancelTapMove(nativeEvent);
+        return true;
+      }
+      this._commitTapMove(picked, target.parent, target.column, target.row, nativeEvent);
+      return true;
+    },
+    _beginTapMove: function _beginTapMove(item, event, nativeEvent) {
+      const allowed = this.fireDragStart({
+        draggedItem: item,
+        sourceColumn: item.getColumn(),
+        sourceRow: item.getRow(),
+        browserEvent: nativeEvent
+      });
+      if (!allowed) return false;
+      event.setMarked?.();
+      this._tapMoveItem = item;
+      item.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--tapPicked");
+      this._announce("CELLGRID_A11Y_PICKED_UP", item.getTitle() || item.getKey(), item.getColumn(), item.getRow());
+      return true;
+    },
+    _resolveTapMoveTarget: function _resolveTapMoveTarget(gridRef, picked, hitItem, event) {
+      if (hitItem) {
+        // Tapping a container cell nests into its inner frame (1,1) unless
+        // nesting into it is rejected (cycle / keyless).
+        if (hitItem.isContainer() && !CellGrid._rejectsNest(picked, hitItem)) {
+          return {
+            parent: hitItem,
+            column: 1,
+            row: 1
+          };
+        }
+        return {
+          parent: this._getNestParentItem(hitItem),
+          column: hitItem.getColumn(),
+          row: hitItem.getRow()
+        };
+      }
+      const {
+        clientX,
+        clientY
+      } = event;
+      if (clientX === undefined || clientY === undefined) return null;
+      const frameCell = this._pointToFrameCell(clientX, clientY, undefined, picked);
+      if (frameCell?.inTracks) {
+        return {
+          parent: frameCell.parent,
+          column: frameCell.column,
+          row: frameCell.row
+        };
+      }
+      const pos = this._pixelToLogical(gridRef, clientX, clientY);
+      return pos.inTracks ? {
+        parent: null,
+        column: pos.column,
+        row: pos.row
+      } : null;
+    },
+    _commitTapMove: function _commitTapMove(draggedItem, targetParent, targetCol, targetRow, browserEvent) {
+      const sourceParent = this._getNestParentItem(draggedItem);
+      const sourceCol = draggedItem.getColumn();
+      const sourceRow = draggedItem.getRow();
+      const draggedSpans = draggedItem.getEffectiveSpans();
+      const resolved = this._resolveDropAction(draggedItem, targetCol, targetRow, draggedSpans, targetParent);
+      const allowed = this.fireDropRequested({
+        draggedItem,
+        targetParent: targetParent ?? undefined,
+        targetParentKey: this._frameKey(targetParent),
+        targetColumn: targetCol,
+        targetRow: targetRow,
+        occupyingItems: resolved.occupyingItems,
+        action: resolved.action,
+        displacedPlacements: resolved.displacedPlacements,
+        browserEvent
+      });
+      this._clearTapMoveState(draggedItem);
+      const {
+        result,
+        committedPlacements
+      } = !allowed ? {
+        result: {
+          success: false,
+          reason: "Denied by consumer"
+        },
+        committedPlacements: []
+      } : this._commitDrop(draggedItem, resolved, targetCol, targetRow);
+      this.fireDrop({
+        draggedItem,
+        sourceParent: sourceParent ?? undefined,
+        sourceParentKey: this._frameKey(sourceParent),
+        sourceColumn: sourceCol,
+        sourceRow: sourceRow,
+        targetParent: targetParent ?? undefined,
+        targetParentKey: this._frameKey(targetParent),
+        targetColumn: targetCol,
+        targetRow: targetRow,
+        occupyingItems: resolved.occupyingItems,
+        displacedPlacements: committedPlacements,
+        action: resolved.action,
+        result,
+        browserEvent
+      });
+      this.fireDragEnd({
+        draggedItem,
+        browserEvent
+      });
+      if (result.success) {
+        this._announce("CELLGRID_A11Y_DROPPED", draggedItem.getTitle() || draggedItem.getKey(), targetCol, targetRow);
+      } else {
+        this._announce("CELLGRID_A11Y_INDICATOR_BLOCKED", targetCol, targetRow);
+      }
+    },
+    _clearTapMoveState: function _clearTapMoveState(item) {
+      item.getDomRef()?.classList.remove("ui5MiscUtilCellGridCell--tapPicked");
+      this._tapMoveItem = undefined;
+    },
+    _cancelTapMove: function _cancelTapMove(browserEvent) {
+      const item = this._tapMoveItem;
+      if (!item) return;
+      this._clearTapMoveState(item);
+      this.fireDragEnd({
+        draggedItem: item,
+        browserEvent
+      });
+    },
+    /**
      * Read the parsed grid track sizes and gaps from the rendered CellGrid DOM.
      * Used by mouse-drag handlers so pixel→cell mapping reflects how the
      * browser actually laid out the grid (rather than naively dividing the
@@ -1881,24 +1758,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * mid-drag because dimension setters cancel the drag first.
      */
     _readGridTracks: function _readGridTracks(domRef) {
-      const cs = getComputedStyle(domRef);
-      const parseTracks = s => s.split(/\s+/).filter(Boolean).map(t => Number.parseFloat(t)).filter(n => Number.isFinite(n));
-      const parseGap = s => {
-        const n = Number.parseFloat(s);
-        return Number.isFinite(n) ? n : 0;
-      };
-      return {
-        columnTracks: parseTracks(cs.gridTemplateColumns),
-        rowTracks: parseTracks(cs.gridTemplateRows),
-        columnGap: parseGap(cs.columnGap),
-        rowGap: parseGap(cs.rowGap),
-        // `getBoundingClientRect` is the border box; `gridTemplate*` sizes
-        // are content box. Inner frames carry padding, so without this the
-        // whole mapping shifts and the far edge falls outside the tracks.
-        insetLeft: parseGap(cs.borderLeftWidth) + parseGap(cs.paddingLeft),
-        insetRight: parseGap(cs.borderRightWidth) + parseGap(cs.paddingRight),
-        insetTop: parseGap(cs.borderTopWidth) + parseGap(cs.paddingTop)
-      };
+      return readGridGeometry(domRef);
     },
     /**
      * Map a pointer's client-space coordinates to a 1-based logical grid cell.
@@ -1927,8 +1787,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       const rotation = frame ? 0 : this.getRotation();
       const rect = domRef.getBoundingClientRect();
       const t = tracks ?? this._readGridTracks(domRef);
-      const rtl = Localization.getRTL();
-      const x = (rtl ? rect.right - clientX : clientX - rect.left) - (rtl ? t.insetRight : t.insetLeft);
+      const x = toGridX(clientX, rect, t);
       const y = clientY - rect.top - t.insetTop;
       const colCount = t.columnTracks.length;
       const rowCount = t.rowTracks.length;
@@ -1958,6 +1817,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         event.preventDefault();
         return;
       }
+      this._cancelTapMove(browserEvent);
       const allowed = this.fireDragStart({
         draggedItem: draggedControl,
         sourceColumn: draggedControl.getColumn(),
@@ -1986,6 +1846,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       // Track sizes are stable for the lifetime of the drag (property setters
       // that would change them cancel the drag first).
       dragSession.setComplexData("cellGridGridTracks", tracks);
+      dragSession.setComplexData("cellGridTracksEpoch", this._renderEpoch);
     },
     _onDragEnd: function _onDragEnd(event) {
       this._removeDropIndicator();
@@ -2013,6 +1874,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       // making the drag feel stuck.
       const cell = this._resolveDropCell(dragSession, browserEvent, draggedControl);
       if (!cell) {
+        dragSession.setComplexData?.("cellGridLastHover", undefined);
         this._removeDropIndicator();
         return;
       }
@@ -2021,6 +1883,22 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         targetCol,
         targetRow
       } = cell;
+
+      // Short-circuit repeated dragover ticks over the same (frame, col, row)
+      // within the same render epoch so 1px pointer jitter does not re-run
+      // collision/backtracking, consumer dropFilter, and indicator DOM writes
+      // on every frame. If a mid-drag re-render occurred (e.g. WebSocket or
+      // OData push), `_renderEpoch` advances and forces a fresh repaint.
+      const lastHover = dragSession.getComplexData("cellGridLastHover");
+      if (lastHover && lastHover.renderEpoch === this._renderEpoch && lastHover.targetParent === targetParent && lastHover.targetCol === targetCol && lastHover.targetRow === targetRow) {
+        return;
+      }
+      dragSession.setComplexData?.("cellGridLastHover", {
+        targetParent,
+        targetCol,
+        targetRow,
+        renderEpoch: this._renderEpoch
+      });
       const draggedSpans = draggedControl.getEffectiveSpans();
       const resolved = this._resolveDropAction(draggedControl, targetCol, targetRow, draggedSpans, targetParent);
       this._showDropIndicatorIn(targetParent, targetCol, targetRow, draggedSpans.columnSpan, draggedSpans.rowSpan, resolved.action, resolved.displacedPlacements);
@@ -2042,203 +1920,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      *     aimed at; the commit still writes the specific inner column/row.
      */
     _showDropIndicatorIn: function _showDropIndicatorIn(frameParent, column, row, columnSpan, rowSpan, action, displacedPlacements, labelKey) {
-      if (frameParent) {
-        this._updateDropIndicatorAtRect(frameParent, action, displacedPlacements, labelKey);
-        return;
-      }
-      this._updateDropIndicator(column, row, columnSpan, rowSpan, action, displacedPlacements, labelKey);
-    },
-    /**
-     * Updates the visual drop indicator overlay during drag.
-     *
-     * Paints one class per action: `"Move"` green through `--valid`, `"Swap"`
-     * orange, `"Nest"` / `"Unnest"` for cross-frame drops, `"Blocked"` red.
-     */
-    _updateDropIndicator: function _updateDropIndicator(column, row, columnSpan, rowSpan, action, displacedPlacements, labelKey) {
-      const indicator = this._resolveDropIndicatorEl();
-      if (!indicator) return;
-
-      // The primary indicator always represents the dragged item at its drop
-      // target; consistent across valid / swap / blocked. The displaced
-      // item's new home is communicated separately by `showSwapDestination`.
-      const rotated = rotateCoordinates(column, row, columnSpan, rowSpan, this.getColumns(), this.getRows(), this.getRotation());
-
-      // Placement is left raw: the indicator follows the cursor even when
-      // the target position would overflow the grid (a "Blocked" state).
-      // Implicit-track ballooning (where CSS Grid would auto-create a
-      // track absorbing the container's remaining horizontal space when
-      // the child is placed outside the explicit tracks) is prevented
-      // at the CSS level via `grid-auto-columns: 0` / `grid-auto-rows: 0`
-      // on `.ui5MiscUtilCellGridIndicatorGrid`. That keeps out-of-bounds
-      // indicators visible on the part of the span that fits and
-      // invisible on the overflow, without freezing the indicator at
-      // the last valid placement (which felt like the drag was stuck).
-      indicator.classList.remove("ui5MiscUtilCellGridDropIndicator--hidden");
-      // Reset any rect-positioning fields from a prior cross-frame
-      // hover so the grid placement below takes effect cleanly.
-      indicator.style.position = "";
-      indicator.style.left = "";
-      indicator.style.top = "";
-      indicator.style.width = "";
-      indicator.style.height = "";
-      const startCol = Math.max(1, rotated.column);
-      const startRow = Math.max(1, rotated.row);
-      const spanCol = Math.max(1, rotated.column < 1 ? rotated.columnSpan + rotated.column - 1 : rotated.columnSpan);
-      const spanRow = Math.max(1, rotated.row < 1 ? rotated.rowSpan + rotated.row - 1 : rotated.rowSpan);
-      indicator.style.gridColumn = `${startCol} / span ${spanCol}`;
-      indicator.style.gridRow = `${startRow} / span ${spanRow}`;
-      this._paintDropIndicator(indicator, action, displacedPlacements, null, labelKey);
-    },
-    /**
-     * Paints an indicator's action: one class per action (`"Move"` through
-     * `--valid`), the localized label, and the swap-destination overlays.
-     * Shared by the grid-placement and rect-placement variants, which
-     * differ only in how they position the element, not in how it reads.
-     *
-     * `frameParent` is the frame the placements are expressed in: `null`
-     * for the root grid, the container item for an inner one.
-     */
-    _paintDropIndicator: function _paintDropIndicator(indicator, action, displacedPlacements, frameParent, labelKey) {
-      indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--valid", action === "Move");
-      indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--swap", action === "Swap");
-      indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--nest", action === "Nest");
-      indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--unnest", action === "Unnest");
-      indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--blocked", action === "Blocked");
-      const rb = this._getResourceBundle();
-      const textKeys = {
-        Move: "CELLGRID_DROP_MOVE",
-        Swap: "CELLGRID_DROP_SWAP",
-        Nest: "CELLGRID_DROP_NEST",
-        Unnest: "CELLGRID_DROP_UNNEST",
-        Blocked: "CELLGRID_DROP_BLOCKED"
-      };
-      // Only a valid preview takes the override; "Blocked" keeps its own label.
-      const key = action === "Move" && labelKey ? labelKey : textKeys[action];
-      indicator.textContent = rb?.getText(key) ?? action;
-      this._syncSwapDestinationOverlays(action, displacedPlacements, frameParent);
-    },
-    /**
-     * Variant of `_updateDropIndicator` for a hover that resolved into a
-     * container's inner frame: positions the indicator over
-     * `targetParent`'s actual DOM rect instead of using the root grid's
-     * track placement. Works at any nesting depth because the rect comes
-     * from the live layout, not from logical coords interpreted in the
-     * wrong frame.
-     */
-    _updateDropIndicatorAtRect: function _updateDropIndicatorAtRect(targetParent, action, displacedPlacements, labelKey) {
-      const targetEl = targetParent.getDomRef();
-      if (!targetEl) return;
-      const overlay = this.getDomRef("indicatorOverlay");
-      const indicator = this.getDomRef("dropIndicator");
-      if (!overlay || !indicator) return;
-      const overlayRect = overlay.getBoundingClientRect();
-      const targetRect = targetEl.getBoundingClientRect();
-      indicator.classList.remove("ui5MiscUtilCellGridDropIndicator--hidden");
-      // Clear any prior grid placement so the absolute positioning
-      // below is the only thing the browser has to honour.
-      indicator.style.gridColumn = "";
-      indicator.style.gridRow = "";
-      indicator.style.position = "absolute";
-      indicator.style.left = `${targetRect.left - overlayRect.left}px`;
-      indicator.style.top = `${targetRect.top - overlayRect.top}px`;
-      indicator.style.width = `${targetRect.width}px`;
-      indicator.style.height = `${targetRect.height}px`;
-      this._paintDropIndicator(indicator, action, displacedPlacements, targetParent, labelKey);
-    },
-    /**
-     * Reconcile the set of swap-destination overlay nodes with the currently
-     * displaced placements. Overlays for items already present are repositioned
-     * and re-labeled; new ones are created; stale ones are removed. No-op when
-     * the indicator is not in the swap state or `showSwapDestination` is off.
-     *
-     * A placement is expressed in its own frame, so the badge is hosted by
-     * the grid that frame belongs to: the root-mirroring indicator overlay,
-     * or the container's own inner grid. Hosting every badge on the root
-     * grid would paint an inner-frame destination on whichever unrelated
-     * root track carries the same coordinates.
-     */
-    _syncSwapDestinationOverlays: function _syncSwapDestinationOverlays(action, displacedPlacements, frameParent) {
-      const host = frameParent?.getDomRef("inner") ?? this.getDomRef("indicatorOverlay");
-      if (!host) return;
-      this._swapDestinationIndicators ??= new Map();
-      const overlays = this._swapDestinationIndicators;
-      const showDestinations = action === "Swap" && this.getShowSwapDestination();
-      const wanted = showDestinations ? displacedPlacements : [];
-      const wantedIds = new Set(wanted.map(p => p.item.getId()));
-      for (const [id, node] of overlays) {
-        if (!wantedIds.has(id)) {
-          node.remove();
-          overlays.delete(id);
-        }
-      }
-      const frame = this._getFrame(frameParent);
-      for (const p of wanted) {
-        const id = p.item.getId();
-        let node = overlays.get(id);
-        if (!node) {
-          node = document.createElement("div");
-          node.classList.add("ui5MiscUtilCellGridSwapDestination");
-          node.setAttribute("aria-hidden", "true");
-          overlays.set(id, node);
-        }
-        // Also re-homes a node kept from a hover over a different frame.
-        if (node.parentElement !== host) host.appendChild(node);
-        const destSpans = p.item.getEffectiveSpans();
-        const destRotated = rotateCoordinates(p.column, p.row, destSpans.columnSpan, destSpans.rowSpan, frame.columns, frame.rows, frame.rotation);
-        node.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;
-        node.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;
-        node.style.display = "flex";
-        node.textContent = p.item.getIndicatorLabel() || p.item.getKey() || p.item.getTitle();
-      }
-    },
-    /**
-     * Resolves the renderer-owned drop-indicator element via its
-     * `<controlId>-dropIndicator` id and syncs the overlay's grid template +
-     * padding to the grid's resolved computed values. The overlay
-     * (`position: absolute; inset: 0`) covers the grid's full box including
-     * padding, and its flex tracks would otherwise resolve to different pixel
-     * widths than the grid's tracks, causing horizontal drift across columns.
-     *
-     * No caching: with stable ids the lookup is a single
-     * `document.getElementById` per call. The sync runs every call so
-     * drag-scoped CSS classes that change scrollbar width or overflow take
-     * effect on the next dragover frame.
-     */
-    _resolveDropIndicatorEl: function _resolveDropIndicatorEl() {
-      const gridRef = this._getGridDomRef();
-      const overlay = this.getDomRef("indicatorOverlay");
-      const indicator = this.getDomRef("dropIndicator");
-      if (!gridRef || !overlay || !indicator) return null;
-      const computed = getComputedStyle(gridRef);
-      overlay.style.gridTemplateColumns = computed.gridTemplateColumns;
-      overlay.style.gridTemplateRows = computed.gridTemplateRows;
-      overlay.style.gap = computed.gap || `${computed.rowGap} ${computed.columnGap}`;
-      overlay.style.padding = `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`;
-      return indicator;
+      this._dropIndicator.showIn(frameParent, column, row, columnSpan, rowSpan, action, displacedPlacements, labelKey);
     },
     _removeDropIndicator: function _removeDropIndicator() {
-      // Swap-destination overlays are dynamically created (one per displaced
-      // placement) so they are still imperatively removed.
-      if (this._swapDestinationIndicators) {
-        for (const node of this._swapDestinationIndicators.values()) node.remove();
-        this._swapDestinationIndicators.clear();
-      }
-      // The primary indicator is renderer-owned and resolved by id: hide it
-      // and reset its per-drag inline styles/state classes instead of
-      // removing it from the DOM.
-      const indicator = this.getDomRef("dropIndicator");
-      if (indicator) {
-        indicator.classList.add("ui5MiscUtilCellGridDropIndicator--hidden");
-        indicator.classList.remove("ui5MiscUtilCellGridDropIndicator--valid", "ui5MiscUtilCellGridDropIndicator--swap", "ui5MiscUtilCellGridDropIndicator--nest", "ui5MiscUtilCellGridDropIndicator--unnest", "ui5MiscUtilCellGridDropIndicator--blocked");
-        indicator.style.gridColumn = "";
-        indicator.style.gridRow = "";
-        indicator.style.position = "";
-        indicator.style.left = "";
-        indicator.style.top = "";
-        indicator.style.width = "";
-        indicator.style.height = "";
-        indicator.textContent = "";
-      }
+      this._dropIndicator.remove();
     },
     _onDrop: function _onDrop(event) {
       this._removeDropIndicator();
@@ -2323,9 +2008,9 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * against the root grid would make the drag offset a subtraction across
      * two different spaces.
      */
-    _pointToFrameCell: function _pointToFrameCell(clientX, clientY, cachedTracks, draggedItem) {
+    _pointToFrameCell: function _pointToFrameCell(clientX, clientY, cachedTracks, draggedItem, innerTracksCache) {
       const hit = this._findFrameAt(clientX, clientY, draggedItem);
-      return this._pointInFrame(hit?.parent ?? null, clientX, clientY, cachedTracks, hit?.gridEl ?? null);
+      return this._pointInFrame(hit?.parent ?? null, clientX, clientY, cachedTracks, hit?.gridEl ?? null, innerTracksCache);
     },
     /** The element a frame renders into: the root grid, or a container's inner grid. */_frameGridEl: function _frameGridEl(parent) {
       if (!parent) return this._getGridDomRef();
@@ -2336,15 +2021,21 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * the root grid when the frame has no element. `gridEl` short-circuits
      * the lookup for a caller that already resolved it.
      */
-    _pointInFrame: function _pointInFrame(parent, clientX, clientY, cachedTracks, gridEl) {
+    _pointInFrame: function _pointInFrame(parent, clientX, clientY, cachedTracks, gridEl, innerTracksCache) {
       const el = gridEl ?? this._frameGridEl(parent) ?? this._getGridDomRef();
       if (!el) return null;
-      // The cached tracks describe the root grid only; an inner frame
-      // relayouts as its children resize, so re-read it on the spot.
-      const pos = parent ? this._pixelToLogical(el, clientX, clientY, undefined, {
+      let frameTracks = cachedTracks;
+      if (parent) {
+        frameTracks = innerTracksCache?.get(parent);
+        if (!frameTracks) {
+          frameTracks = this._readGridTracks(el);
+          innerTracksCache?.set(parent, frameTracks);
+        }
+      }
+      const pos = parent ? this._pixelToLogical(el, clientX, clientY, frameTracks, {
         columns: parent.getInnerColumns(),
         rows: parent.getInnerRows()
-      }) : this._pixelToLogical(el, clientX, clientY, cachedTracks);
+      }) : this._pixelToLogical(el, clientX, clientY, frameTracks);
       return {
         parent,
         column: pos.column,
@@ -2366,7 +2057,24 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
     _resolveDropCell: function _resolveDropCell(dragSession, browserEvent, draggedControl) {
       const startPos = dragSession.getComplexData("cellGridStartPos");
       if (!startPos) return null;
-      const dropPos = this._pointToFrameCell(browserEvent.clientX, browserEvent.clientY, dragSession.getComplexData("cellGridGridTracks"), draggedControl);
+      const tracksEpoch = dragSession.getComplexData("cellGridTracksEpoch");
+      const tracksStale = tracksEpoch !== undefined && tracksEpoch !== this._renderEpoch;
+      let cachedTracks = tracksStale ? undefined : dragSession.getComplexData("cellGridGridTracks");
+      if (tracksStale) {
+        const gridRef = this._getGridDomRef();
+        if (gridRef) {
+          cachedTracks = this._readGridTracks(gridRef);
+          dragSession.setComplexData?.("cellGridGridTracks", cachedTracks);
+          dragSession.setComplexData?.("cellGridTracksEpoch", this._renderEpoch);
+        }
+        dragSession.setComplexData?.("cellGridInnerTracks", undefined);
+      }
+      let innerTracksCache = dragSession.getComplexData("cellGridInnerTracks");
+      if (!innerTracksCache) {
+        innerTracksCache = new Map();
+        dragSession.setComplexData?.("cellGridInnerTracks", innerTracksCache);
+      }
+      const dropPos = this._pointToFrameCell(browserEvent.clientX, browserEvent.clientY, cachedTracks, draggedControl, innerTracksCache);
       if (!dropPos?.inTracks) return null;
       const targetParent = dropPos.parent;
       const isCrossFrame = this._getNestParentItem(draggedControl) !== targetParent;
@@ -2466,67 +2174,11 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       draggedItem.setProperty("column", targetCol);
       draggedItem.setProperty("row", targetRow);
     },
-    /**
-     * Returns false when animation should be suppressed. Checks, in order:
-     * the Web Animations API is available; UI5's animation mode is not `none`
-     * or `minimal`; and the user has not set `prefers-reduced-motion: reduce`.
-     */
     _shouldAnimateSwap: function _shouldAnimateSwap() {
-      if (!HAS_WEB_ANIMATIONS_API) return false;
-      const mode = ControlBehavior.getAnimationMode();
-      if (mode === "none" || mode === "minimal") return false;
-      if (REDUCED_MOTION_MEDIA?.matches) return false;
-      return true;
+      return this._flipAnimator.shouldAnimate();
     },
-    /**
-     * Stash the current bounding rect of each item so the next render can
-     * compute a FLIP delta. No-op for items that have no DOM yet (e.g.
-     * never rendered).
-     */
     _captureFlipPositions: function _captureFlipPositions(items) {
-      const map = new Map();
-      for (const item of items) {
-        const dom = item.getDomRef();
-        if (dom) map.set(item, dom.getBoundingClientRect());
-      }
-      if (map.size > 0) this._pendingFlip = map;
-    },
-    /**
-     * For each captured displaced item, animate from its previous visual
-     * position to its current resting position. Uses the Web Animations API
-     * which handles cancellation, mid-animation re-capture, lifecycle, and
-     * cleanup natively: no class state, no inline-style juggling, no
-     * transitionend listener bookkeeping.
-     */
-    _runPendingFlip: function _runPendingFlip() {
-      const pending = this._pendingFlip;
-      if (!pending) return;
-      this._pendingFlip = undefined;
-      for (const [item, fromRect] of pending) {
-        const dom = item.getDomRef();
-        if (!dom) continue;
-
-        // Cancel any in-flight swap animation on this element so a new
-        // FLIP starts cleanly. cancel() reverts the underlying styles
-        // immediately, so getBoundingClientRect() below returns the
-        // resting (post-render) rect rather than an interpolated value.
-        for (const anim of dom.getAnimations()) {
-          if (anim.id === SWAP_ANIMATION_ID) anim.cancel();
-        }
-        const toRect = dom.getBoundingClientRect();
-        const dx = fromRect.left - toRect.left;
-        const dy = fromRect.top - toRect.top;
-        if (dx === 0 && dy === 0) continue;
-        dom.animate([{
-          transform: `translate(${dx}px, ${dy}px)`
-        }, {
-          transform: "translate(0, 0)"
-        }], {
-          duration: SWAP_ANIMATION_DURATION_MS,
-          easing: SWAP_ANIMATION_EASING,
-          id: SWAP_ANIMATION_ID
-        });
-      }
+      this._flipAnimator.capture(items);
     },
     /**
      * Navigate to the next item in a physical direction.
@@ -2690,6 +2342,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * No-op when the consumer vetoes `dragStart`.
      */
     _beginKeyboardDrag: function _beginKeyboardDrag(item, keyboardEvent) {
+      this._cancelTapMove(keyboardEvent);
       const allowed = this.fireDragStart({
         draggedItem: item,
         sourceColumn: item.getColumn(),
@@ -2697,15 +2350,17 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         browserEvent: keyboardEvent
       });
       if (!allowed) return;
+      const targetParent = this._getNestParentItem(item);
       this._keyboardDragState = {
         draggedItem: item,
+        targetParent,
         indicatorCol: item.getColumn(),
         indicatorRow: item.getRow(),
         indicatorAction: "Move",
         tentativeRotation: item.getRotation()
       };
       const spans = item.getEffectiveSpans();
-      this._showDropIndicatorIn(this._getNestParentItem(item), item.getColumn(), item.getRow(), spans.columnSpan, spans.rowSpan, "Move", []);
+      this._showDropIndicatorIn(targetParent, item.getColumn(), item.getRow(), spans.columnSpan, spans.rowSpan, "Move", []);
       item.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--keyboardDragging");
       this._announce("CELLGRID_A11Y_PICKED_UP", item.getTitle() || item.getKey(), item.getColumn(), item.getRow());
     },
@@ -2733,25 +2388,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       this._enterKeyboardResize(item);
     },
     /** Opens keyboard resize mode on the focused item and announces it. */_enterKeyboardResize: function _enterKeyboardResize(item) {
-      // Mutual exclusion with any other in-flight gesture. Keyboard events
-      // are not subject to pointer capture, so a user holding a pointer
-      // drag and pressing Shift+Space could otherwise stack a keyboard
-      // resize on top of the pointer one (sharing the renderer-owned
-      // indicator and leaving the pointer state zombified until pointerup).
-      if (this._pointerResizeState) {
-        this._cancelPointerResize();
-      }
-      if (this._keyboardDragState) {
-        this._cancelKeyboardDrag();
-      }
-      this._keyboardResizeState = {
-        item,
-        proposedColSpan: item.getColumnSpan(),
-        proposedRowSpan: item.getRowSpan()
-      };
-      const visual = this._visualSpansFor(item, item.getColumnSpan(), item.getRowSpan());
-      this._showDropIndicatorIn(this._getNestParentItem(item), item.getColumn(), item.getRow(), visual.columnSpan, visual.rowSpan, "Move", [], "CELLGRID_DROP_RESIZE");
-      this._announce("CELLGRID_A11Y_RESIZE_ENTERED", item.getTitle() || item.getKey(), item.getColumnSpan(), item.getRowSpan());
+      this._resizeController.enterKeyboardResize(item);
     },
     onsapright: function _onsapright(event) {
       if (!this._isCellEvent(event)) return;
@@ -3145,10 +2782,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       const state = this._keyboardDragState;
       if (!state) return;
       const draggedItem = state.draggedItem;
-      // The walk stays inside the frame the item was picked up in, so a
-      // nested drag is bounded by its container's inner grid instead of
-      // the root one. Crossing frames is the pointer path's job.
-      const frame = this._getFrameOf(draggedItem);
+      const frame = this._getFrame(state.targetParent);
       const draggedSpans = this._getSpansForRotation(draggedItem, state.tentativeRotation);
       const currentPhys = rotateCoordinates(state.indicatorCol, state.indicatorRow, draggedSpans.columnSpan, draggedSpans.rowSpan, frame.columns, frame.rows, frame.rotation);
       const newPhysCol = currentPhys.column + physDeltaCol;
@@ -3157,18 +2791,66 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       if (newPhysCol < 1 || newPhysCol + currentPhys.columnSpan - 1 > dims.cols) return;
       if (newPhysRow < 1 || newPhysRow + currentPhys.rowSpan - 1 > dims.rows) return;
       const logical = mapPhysicalToLogical(newPhysCol, newPhysRow, frame.columns, frame.rows, frame.rotation, draggedSpans.columnSpan, draggedSpans.rowSpan);
-      state.indicatorCol = logical.column;
-      state.indicatorRow = logical.row;
-      const resolved = this._resolveDropAction(draggedItem, logical.column, logical.row, draggedSpans, frame.parent);
+      this._updateKeyboardDragTarget(state, state.targetParent, logical.column, logical.row);
+    },
+    /**
+     * Steps the active keyboard drag into a container occupying the indicator's
+     * current footprint (WCAG 2.1.1 keyboard-accessible nesting).
+     */
+    _enterKeyboardNestTarget: function _enterKeyboardNestTarget() {
+      const state = this._keyboardDragState;
+      if (!state) return false;
+      const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+      const frame = this._getFrame(state.targetParent);
+      const {
+        occupyingItems
+      } = checkCollision(state.indicatorCol, state.indicatorRow, draggedSpans.columnSpan, draggedSpans.rowSpan, frame.columns, frame.rows, frame.items, state.draggedItem.getId());
+      const container = occupyingItems.find(item => item.isContainer() && !CellGrid._rejectsNest(state.draggedItem, item));
+      if (!container) return false;
+      this._updateKeyboardDragTarget(state, container, 1, 1);
+      return true;
+    },
+    /**
+     * Steps the active keyboard drag out of its current nested container frame
+     * into the enclosing parent frame (WCAG 2.1.1 keyboard-accessible unnesting).
+     */
+    _exitKeyboardNestFrame: function _exitKeyboardNestFrame() {
+      const state = this._keyboardDragState;
+      if (!state || !state.targetParent) return false;
+      const leavingContainer = state.targetParent;
+      const outerParent = this._getNestParentItem(leavingContainer);
+      const outerFrame = this._getFrame(outerParent);
+      const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+      const col = Math.max(1, Math.min(leavingContainer.getColumn(), outerFrame.columns - draggedSpans.columnSpan + 1));
+      const row = Math.max(1, Math.min(leavingContainer.getRow(), outerFrame.rows - draggedSpans.rowSpan + 1));
+      this._updateKeyboardDragTarget(state, outerParent, col, row);
+      return true;
+    },
+    _updateKeyboardDragTarget: function _updateKeyboardDragTarget(state, targetParent, col, row) {
+      state.targetParent = targetParent;
+      state.indicatorCol = col;
+      state.indicatorRow = row;
+      const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+      const resolved = this._resolveDropAction(state.draggedItem, col, row, draggedSpans, targetParent);
       state.indicatorAction = resolved.action;
-      this._showDropIndicatorIn(frame.parent, logical.column, logical.row, draggedSpans.columnSpan, draggedSpans.rowSpan, state.indicatorAction, resolved.displacedPlacements);
-      if (state.indicatorAction === "Swap") {
-        const swapItem = resolved.occupyingItems[0];
-        this._announce("CELLGRID_A11Y_INDICATOR_SWAP", logical.column, logical.row, swapItem.getTitle() || swapItem.getKey());
-      } else {
-        const announceKey = state.indicatorAction === "Move" ? "CELLGRID_A11Y_INDICATOR_MOVE" : "CELLGRID_A11Y_INDICATOR_BLOCKED";
-        this._announce(announceKey, logical.column, logical.row);
+      this._showDropIndicatorIn(targetParent, col, row, draggedSpans.columnSpan, draggedSpans.rowSpan, state.indicatorAction, resolved.displacedPlacements);
+      this._announceKeyboardIndicator(state.indicatorAction, targetParent, col, row, resolved.occupyingItems);
+    },
+    _announceKeyboardIndicator: function _announceKeyboardIndicator(action, targetParent, col, row, occupyingItems) {
+      if (action === "Swap" && occupyingItems[0]) {
+        this._announce("CELLGRID_A11Y_INDICATOR_SWAP", col, row, occupyingItems[0].getTitle() || occupyingItems[0].getKey());
+        return;
       }
+      if (action === "Nest" && targetParent) {
+        this._announce("CELLGRID_A11Y_INDICATOR_NEST", targetParent.getTitle() || targetParent.getKey(), col, row);
+        return;
+      }
+      if (action === "Unnest") {
+        this._announce("CELLGRID_A11Y_INDICATOR_UNNEST", col, row);
+        return;
+      }
+      const announceKey = action === "Move" ? "CELLGRID_A11Y_INDICATOR_MOVE" : "CELLGRID_A11Y_INDICATOR_BLOCKED";
+      this._announce(announceKey, col, row);
     },
     /**
      * Home / End operate on the root frame regardless of which frame the
@@ -3193,7 +2875,14 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
     onsapenter: function _onsapenter(event) {
       if (event.isMarked?.()) return;
       if (!this._isCellEvent(event)) return;
-      if (this._keyboardDragState || this._keyboardResizeState) return;
+      if (this._keyboardResizeState) return;
+      if (this._keyboardDragState) {
+        if (this._enterKeyboardNestTarget()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
       const item = this._itemFromEventTarget(event.target);
       if (!item) return;
       event.setMarked?.();
@@ -3218,21 +2907,21 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       const sourceRow = draggedItem.getRow();
       const tentativeRotation = state.tentativeRotation;
       const draggedSpans = this._getSpansForRotation(draggedItem, tentativeRotation);
-      // Source and destination are the same frame: a keyboard drag walks
-      // inside the frame it was picked up in.
-      const frameParent = this._getNestParentItem(draggedItem);
-      const frameKey = this._frameKey(frameParent);
-      const resolved = this._resolveDropAction(draggedItem, targetCol, targetRow, draggedSpans, frameParent);
+      const sourceParent = this._getNestParentItem(draggedItem);
+      const targetParent = state.targetParent;
+      const sourceParentKey = this._frameKey(sourceParent);
+      const targetParentKey = this._frameKey(targetParent);
+      const resolved = this._resolveDropAction(draggedItem, targetCol, targetRow, draggedSpans, targetParent);
       if (resolved.action === "Blocked") {
         this._cancelKeyboardDrag(keyboardEvent);
         this.fireDrop({
           draggedItem,
-          sourceParent: frameParent ?? undefined,
-          sourceParentKey: frameKey,
+          sourceParent: sourceParent ?? undefined,
+          sourceParentKey,
           sourceColumn: sourceCol,
           sourceRow: sourceRow,
-          targetParent: frameParent ?? undefined,
-          targetParentKey: frameKey,
+          targetParent: targetParent ?? undefined,
+          targetParentKey,
           targetColumn: targetCol,
           targetRow: targetRow,
           occupyingItems: resolved.occupyingItems,
@@ -3248,8 +2937,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       }
       const allowed = this.fireDropRequested({
         draggedItem,
-        targetParent: frameParent ?? undefined,
-        targetParentKey: frameKey,
+        targetParent: targetParent ?? undefined,
+        targetParentKey,
         targetColumn: targetCol,
         targetRow: targetRow,
         occupyingItems: resolved.occupyingItems,
@@ -3265,36 +2954,24 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
           success: false,
           reason: "Denied by consumer"
         };
-      } else if (resolved.action === "Move") {
+      } else {
         if (this.getDragDropAutoUpdate()) {
           // Not invalidate-suppressed: a rotation dropped at its own anchor
           // changes no column/row, so this write is the only invalidation.
           draggedItem.setProperty("rotation", tentativeRotation);
-          this._updateItemPositions(draggedItem, targetCol, targetRow, []);
         }
-        result = {
-          success: true,
-          reason: "Moved to target position"
-        };
-      } else {
-        committedPlacements = resolved.displacedPlacements;
-        if (this.getDragDropAutoUpdate()) {
-          draggedItem.setProperty("rotation", tentativeRotation);
-          this._updateItemPositions(draggedItem, targetCol, targetRow, resolved.displacedPlacements);
-        }
-        result = {
-          success: true,
-          reason: "Swapped with existing items"
-        };
+        const committed = this._commitDrop(draggedItem, resolved, targetCol, targetRow);
+        result = committed.result;
+        committedPlacements = committed.committedPlacements;
       }
       this.fireDrop({
         draggedItem,
-        sourceParent: frameParent ?? undefined,
-        sourceParentKey: frameKey,
+        sourceParent: sourceParent ?? undefined,
+        sourceParentKey,
         sourceColumn: sourceCol,
         sourceRow: sourceRow,
-        targetParent: frameParent ?? undefined,
-        targetParentKey: frameKey,
+        targetParent: targetParent ?? undefined,
+        targetParentKey,
         targetColumn: targetCol,
         targetRow: targetRow,
         occupyingItems: resolved.occupyingItems,
@@ -3320,7 +2997,9 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       this._cancelKeyboardDrag();
       this._cancelKeyboardResize();
       this._cancelPointerResize();
-      this._pendingFlip = undefined;
+      this._cancelTapMove();
+      this._flipAnimator.clear();
+      this._dropIndicator.invalidateOverlayTracks();
     },
     _cancelKeyboardDrag: function _cancelKeyboardDrag(keyboardEvent) {
       if (!this._keyboardDragState) return;
@@ -3347,60 +3026,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * {@link _cancelKeyboardDrag}.
      */
     _cancelKeyboardResize: function _cancelKeyboardResize() {
-      if (!this._keyboardResizeState) return;
-      this._keyboardResizeState = undefined;
-      this._removeDropIndicator();
+      this._resizeController.cancelKeyboardResize();
     },
     _executeKeyboardResizeCommit: function _executeKeyboardResizeCommit(keyboardEvent) {
-      const state = this._keyboardResizeState;
-      if (!state) return;
-      const {
-        item,
-        proposedColSpan,
-        proposedRowSpan
-      } = state;
-      this._keyboardResizeState = undefined;
-      this._removeDropIndicator();
-      this._commitResize(item, proposedColSpan, proposedRowSpan, keyboardEvent);
+      this._resizeController.commitKeyboardResize(keyboardEvent);
     },
-    /**
-     * Arrow-key step during a keyboard resize. The deltas arrive in screen
-     * space, unfolded: `(1, 0)` is ArrowRight on any page in any rotation.
-     * Spans are logical, so two translations happen here, the same pair the
-     * pointer path applies. `resizeGrowthSigns` says which way the moving
-     * edge travels on screen, so the arrow the user pressed grows or shrinks
-     * accordingly; `_axesSwapped` says which logical span that screen axis
-     * drives. Without the first a rotated grid grows away from the arrow;
-     * without the second it grows the axis the arrow does not name.
-     */
     _adjustKeyboardResize: function _adjustKeyboardResize(screenDeltaCol, screenDeltaRow) {
-      const state = this._keyboardResizeState;
-      if (!state) return;
-      const growth = resizeGrowthSigns(this._getFrameOf(state.item).rotation, Localization.getRTL());
-      const growDeltaX = screenDeltaCol * growth.x;
-      const growDeltaY = screenDeltaRow * growth.y;
-      const axesSwapped = this._axesSwapped(state.item);
-      const dCol = axesSwapped ? growDeltaY : growDeltaX;
-      const dRow = axesSwapped ? growDeltaX : growDeltaY;
-      const newCol = Math.max(1, state.proposedColSpan + dCol);
-      const newRow = Math.max(1, state.proposedRowSpan + dRow);
-      const result = this._validateResize(state.item, newCol, newRow);
-      if (!result.fits) {
-        // Mirror pointer-drag behaviour: paint the indicator in "Blocked"
-        // state at the current valid footprint so keyboard users get the
-        // same visual feedback the mouse path provides while the cursor
-        // sits on a blocked target. State is not advanced; Space commits
-        // the last valid proposed spans, Escape cancels.
-        const blockedVisual = this._visualSpansFor(state.item, state.proposedColSpan, state.proposedRowSpan);
-        this._showDropIndicatorIn(this._getNestParentItem(state.item), state.item.getColumn(), state.item.getRow(), blockedVisual.columnSpan, blockedVisual.rowSpan, "Blocked", []);
-        this._announce("CELLGRID_A11Y_RESIZE_BLOCKED");
-        return;
-      }
-      state.proposedColSpan = newCol;
-      state.proposedRowSpan = newRow;
-      const visual = this._visualSpansFor(state.item, newCol, newRow);
-      this._showDropIndicatorIn(this._getNestParentItem(state.item), state.item.getColumn(), state.item.getRow(), visual.columnSpan, visual.rowSpan, "Move", [], "CELLGRID_DROP_RESIZE");
-      this._announce("CELLGRID_A11Y_RESIZE_CHANGED", newCol, newRow);
+      this._resizeController.adjustKeyboardResize(screenDeltaCol, screenDeltaRow);
     },
     /**
      * Rotate the dragged item during keyboard DnD.
@@ -3411,7 +3043,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       if (!state) return;
       const newRotation = (state.tentativeRotation + 90) % 360;
       const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
-      const frame = this._getFrameOf(state.draggedItem);
+      const frame = this._getFrame(state.targetParent);
 
       // OOB check on the rotated logical footprint. Refuses rotation
       // entirely (no tentativeRotation advance, no indicator update) so the
@@ -3475,6 +3107,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         this._announce("CELLGRID_A11Y_RESIZE_CANCELLED");
         return;
       }
+      if (this._tapMoveItem) {
+        event.preventDefault();
+        event.stopPropagation();
+        this._cancelTapMove(event.originalEvent);
+        this._announce("CELLGRID_A11Y_DROP_CANCELLED");
+        return;
+      }
       if (!this._keyboardDragState) return;
       event.preventDefault();
       event.stopPropagation();
@@ -3484,9 +3123,21 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       this._announce("CELLGRID_A11Y_DROP_CANCELLED");
     },
     onkeydown: function _onkeydown(event) {
-      // Ctrl/Cmd/Alt+R are browser shortcuts (reload), and keys typed into a
+      // Ctrl/Cmd/Alt shortcuts belong to the browser, and keys typed into a
       // nested control belong to that control.
       if (event.ctrlKey || event.metaKey || event.altKey || !this._isCellEvent(event)) return;
+      if (this._keyboardDragState) {
+        if (event.key === "PageDown" && this._enterKeyboardNestTarget()) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if ((event.key === "Backspace" || event.key === "PageUp") && this._exitKeyboardNestFrame()) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+      }
       if (event.key !== "r" && event.key !== "R") return;
       event.preventDefault();
       // Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
@@ -3554,62 +3205,18 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
     exit: function _exit() {
       this._domListenerController?.abort();
       this._domListenerController = undefined;
-      this._pendingFlip = undefined;
-      // Cancel any in-flight swap animations on items so they don't fire
-      // on detached DOM during teardown.
-      if (HAS_WEB_ANIMATIONS_API) {
-        for (const item of this.getItems()) {
-          const dom = item.getDomRef();
-          if (!dom) continue;
-          for (const anim of dom.getAnimations()) {
-            if (anim.id === SWAP_ANIMATION_ID) anim.cancel();
-          }
-        }
-      }
       this._cancelKeyboardDrag();
-      this._cancelKeyboardResize();
-      this._cancelPointerResize();
-      this._removeDropIndicator();
+      this._cancelTapMove();
+      this.removeEventDelegate(this._resizeController);
+      this._resizeController.destroy();
+      this.removeEventDelegate(this._flipAnimator);
+      this._flipAnimator.destroy();
+      this.removeEventDelegate(this._dropIndicator);
+      this._dropIndicator.destroy();
+      this._nestIndex = null;
       Control.prototype.exit.call(this);
     }
   });
-  CellGrid._axisPitch = function _axisPitch(sizePx, span, gapPx) {
-    if (!Number.isFinite(span) || span < 1 || !Number.isFinite(sizePx) || sizePx <= 0) {
-      return null;
-    }
-    const track = (sizePx - (span - 1) * gapPx) / span;
-    return track > 0 ? track + gapPx : sizePx / span;
-  };
-  /**
-   * Axis-lock follows the user's visual movement. The dominant visual axis
-   * grows; the other span stays. With axes swapped the visually-locked
-   * dimension maps to the opposite logical span.
-   */
-  CellGrid._lockResizeAxis = function _lockResizeAxis(spans, start, axesSwapped, visualColDelta, visualRowDelta) {
-    if (Math.abs(visualColDelta) >= Math.abs(visualRowDelta)) {
-      return axesSwapped ? {
-        colSpan: start.colSpan,
-        rowSpan: spans.rowSpan
-      } : {
-        colSpan: spans.colSpan,
-        rowSpan: start.rowSpan
-      };
-    }
-    return axesSwapped ? {
-      colSpan: spans.colSpan,
-      rowSpan: start.rowSpan
-    } : {
-      colSpan: start.colSpan,
-      rowSpan: spans.rowSpan
-    };
-  };
-  CellGrid._updateResizeAxisClasses = function _updateResizeAxisClasses(cellNode, shiftKey, axesSwapped, colUnchanged, rowUnchanged) {
-    if (!cellNode) return;
-    const visualXLocked = axesSwapped ? colUnchanged : rowUnchanged;
-    const visualYLocked = axesSwapped ? rowUnchanged : colUnchanged;
-    cellNode.classList.toggle("ui5MiscUtilCellGridCell--resizeAxisX", shiftKey && visualXLocked);
-    cellNode.classList.toggle("ui5MiscUtilCellGridCell--resizeAxisY", shiftKey && visualYLocked);
-  };
   CellGrid._isGestureItemAlive = function _isGestureItemAlive(item) {
     return !item.isDestroyed() && item.getVisible() && item.getParent() !== null && item.getAncestorItems().every(a => a.getVisible());
   };
@@ -3659,12 +3266,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
    * drop and a bound value cannot disagree about what a cycle is.
    */
   CellGrid._rejectsNest = function _rejectsNest(draggedItem, targetParent) {
-    if (targetParent === null) return false;
-    if (!targetParent.isContainer()) return true;
-    // The commit writes the container's key; an empty one resolves back to
-    // the root frame, so the drop would report `Nest` and not nest.
-    if (!targetParent.getKey()) return true;
-    return targetParent === draggedItem || targetParent.getAncestorItems().includes(draggedItem);
+    return rejectsNest(draggedItem, targetParent);
   };
   CellGrid.SWAP_ANIMATION_ID = SWAP_ANIMATION_ID;
   return CellGrid;

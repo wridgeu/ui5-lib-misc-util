@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library", "sap/m/library", "sap/ui/layout/library"], function (Lib, DataType, sap_ui_core_library, sap_m_library, sap_ui_layout_library) {
+sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library", "sap/m/library"], function (Lib, DataType, sap_ui_core_library, sap_m_library) {
   "use strict";
 
   // library dependency
@@ -120,13 +120,39 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
     apiVersion: 2,
     name: "ui5.misc.util",
     version: "0.1.0",
-    dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
-    types: ["ui5.misc.util.gridvis.cellgrid.Rotation", "ui5.misc.util.gridvis.cellgrid.PlacementMode", "ui5.misc.util.gridvis.cellgrid.SwapMode", "ui5.misc.util.gridvis.dynamicgrid.FillDirection", "ui5.misc.util.gridvis.dynamicgrid.FillScope", "ui5.misc.util.gridvis.compartmentgrid.StartCorner", "ui5.misc.util.gridvis.Accent", "ui5.misc.util.gridvis.CornerShape", "ui5.misc.util.gridvis.DropAction", "ui5.misc.util.scanner.DebounceMode"],
+    dependencies: ["sap.ui.core", "sap.m"],
+    types: ["ui5.misc.util.gridvis.CSSGridTrack", "ui5.misc.util.gridvis.cellgrid.Rotation", "ui5.misc.util.gridvis.cellgrid.PlacementMode", "ui5.misc.util.gridvis.cellgrid.SwapMode", "ui5.misc.util.gridvis.dynamicgrid.FillDirection", "ui5.misc.util.gridvis.dynamicgrid.FillScope", "ui5.misc.util.gridvis.compartmentgrid.StartCorner", "ui5.misc.util.gridvis.Accent", "ui5.misc.util.gridvis.CornerShape", "ui5.misc.util.gridvis.DropAction", "ui5.misc.util.scanner.DebounceMode"],
     interfaces: [],
     controls: ["ui5.misc.util.gridvis.cellgrid.CellGrid", "ui5.misc.util.gridvis.dynamicgrid.DynamicGrid", "ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid", "ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid", "ui5.misc.util.scanner.ScannerInput"],
     elements: ["ui5.misc.util.gridvis.cellgrid.CellGridItem", "ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem", "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem", "ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem"],
     noLibraryCSS: false
   });
+  const CSS_SIZE_REGEX = /(auto|inherit|(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%))|calc\(\s*(\(\s*)*[-+]?(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%)?)(\s*(\)\s*)*(\s[-+]\s|[*/])\s*(\(\s*)*([-+]?(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%)?)))*\s*(\)\s*)*\))/g;
+  function hasBalancedParens(value) {
+    let depth = 0;
+    for (let i = 0; i < value.length; i++) {
+      if (value[i] === "(") depth++;else if (value[i] === ")") {
+        depth--;
+        if (depth < 0) return false;
+      }
+    }
+    return depth === 0;
+  }
+  DataType.createType("ui5.misc.util.gridvis.CSSGridTrack", {
+    isValid(v) {
+      if (typeof v !== "string") return false;
+      if (!hasBalancedParens(v)) return false;
+      let remaining = v.replace(/(minmax|repeat|fit-content|max-content|min-content|auto-fill|auto-fit|fr|min|max)/g, "");
+      remaining = remaining.replace(CSS_SIZE_REGEX, "");
+      remaining = remaining.replace(/\(|\)|\+|-|\*|\/|calc|%|,/g, "");
+      remaining = remaining.replace(/[0-9]/g, "");
+      remaining = remaining.replace(/\s/g, "");
+      return remaining.length === 0;
+    },
+    parseValue(v) {
+      return v.trim().split(/\s+/).join(" ");
+    }
+  }, DataType.getType("string"));
   thisLib.StartCorner = StartCorner;
   DataType.registerEnum("ui5.misc.util.gridvis.compartmentgrid.StartCorner", StartCorner);
   DataType.createType("ui5.misc.util.gridvis.cellgrid.Rotation", {

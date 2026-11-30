@@ -1,9 +1,9 @@
-sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "sap/ui/core/library", "sap/base/Log", "../StateText", "./CompartmentGridHelper"], function (Renderer, LabelEnablement, sap_ui_core_library, Log, ___StateText, ___CompartmentGridHelper) {
+sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", "../TextAlign", "./CompartmentGridHelper"], function (LabelEnablement, Log, ___StateText, ___TextAlign, ___CompartmentGridHelper) {
   "use strict";
 
-  const TextDirection = sap_ui_core_library["TextDirection"];
   const getStateText = ___StateText["getStateText"];
   const normalizeBuiltInState = ___StateText["normalizeBuiltInState"];
+  const toCssTextAlign = ___TextAlign["toCssTextAlign"];
   const applySpanAnchorShift = ___CompartmentGridHelper["applySpanAnchorShift"];
   const applyStartCorner = ___CompartmentGridHelper["applyStartCorner"];
   const checkCollision = ___CompartmentGridHelper["checkCollision"];
@@ -294,7 +294,7 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "sap/ui/co
      */
     _renderHeaderProperties(rm, control, title) {
       const headerId = `${control.getId()}-header`;
-      const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
+      const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
       rm.openStart("div", headerId).class("ui5MiscUtilCompartmentGrid__header").style("--ui5MiscUtilCompartmentGrid-headerAlign", cssAlign).openEnd();
       rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCompartmentGrid__title").openEnd();
       rm.text(title);

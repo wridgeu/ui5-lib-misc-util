@@ -125,13 +125,13 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       });
     },
     _attachOnlineListener: function _attachOnlineListener(enabled) {
-      if (!enabled || typeof window === "undefined") return null;
+      if (!enabled) return null;
       const listener = () => this._resumeFromNetworkEvent();
       window.addEventListener("online", listener);
       return listener;
     },
     _attachVisibilityListener: function _attachVisibilityListener(enabled) {
-      if (!enabled || typeof document === "undefined") return null;
+      if (!enabled) return null;
       const listener = () => {
         if (document.visibilityState === "visible") {
           this._resumeFromNetworkEvent();
@@ -303,10 +303,10 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      */
     destroy: function _destroy() {
       this._destroyed = true;
-      if (this._onOnlineBound !== null && typeof window !== "undefined") {
+      if (this._onOnlineBound !== null) {
         window.removeEventListener("online", this._onOnlineBound);
       }
-      if (this._onVisibilityChangeBound !== null && typeof document !== "undefined") {
+      if (this._onVisibilityChangeBound !== null) {
         document.removeEventListener("visibilitychange", this._onVisibilityChangeBound);
       }
       this.close();

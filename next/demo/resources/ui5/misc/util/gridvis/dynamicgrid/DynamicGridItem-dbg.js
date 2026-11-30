@@ -16,6 +16,16 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
     metadata: {
       library: "ui5.misc.util",
       properties: {
+        /**
+         * Optional domain key identifying this item for `DynamicGrid.selectedKey`
+         * highlighting. When omitted, `selectedKey` matches the coordinate key
+         * `"{gridX}-{gridY}"`.
+         */
+        key: {
+          type: "string",
+          group: "Data",
+          defaultValue: ""
+        },
         /** 1-based column position in the grid. */
         gridX: {
           type: "int",
@@ -100,8 +110,13 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
     constructor: function _constructor(id, settings) {
       Element.prototype.constructor.call(this, id, settings);
     },
-    /** Returns the `gridX-gridY` cell key. */getKey: function _getKey() {
-      return `${this.getGridX()}-${this.getGridY()}`;
+    /**
+     * Returns the item's explicit `key` property when set, falling back to the
+     * `gridX-gridY` coordinate key.
+     */
+    getKey: function _getKey() {
+      const explicit = this.getProperty("key");
+      return explicit || `${this.getGridX()}-${this.getGridY()}`;
     },
     /**
      * Snapshot of this element as a plain `EngineItem` suitable for GridEngine.

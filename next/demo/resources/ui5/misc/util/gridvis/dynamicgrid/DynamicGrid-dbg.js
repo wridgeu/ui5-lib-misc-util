@@ -1,21 +1,16 @@
-sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core/Element", "./DynamicGridItem", "./DynamicGridRenderer", "./GridEngine"], function (Localization, Control, UI5Element, __DynamicGridItem, __DynamicGridRenderer, ___GridEngine) {
+sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core/Element", "../GridDomUtils", "./DynamicGridItem", "./DynamicGridRenderer", "./GridEngine"], function (Localization, Control, UI5Element, ___GridDomUtils, __DynamicGridItem, __DynamicGridRenderer, ___GridEngine) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
+  const syncSelectedKeyDom = ___GridDomUtils["syncSelectedKeyDom"];
   const DynamicGridItem = _interopRequireDefault(__DynamicGridItem);
   const DynamicGridRenderer = _interopRequireDefault(__DynamicGridRenderer);
   const calculateLayout = ___GridEngine["calculateLayout"];
   // Slack above DynamicGridRenderer's .toFixed(4) quantization (1e-4) + IEEE-754 ULP.
   const COORD_EPS = 1e-3;
 
-  /**
-   * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
-   * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
-   * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
-   * so the grid reads and sets the same mark to interoperate with them.
-   */
   /**
    * DynamicGrid: adaptive-track-redistribution grid for non-uniform layouts.
    *
@@ -85,6 +80,16 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
           type: "string",
           group: "Appearance",
           defaultValue: ""
+        },
+        /**
+         * Key of the currently highlighted/selected item (matches
+         * `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
+         * Updates the DOM in place without re-rendering the grid.
+         */
+        selectedKey: {
+          type: "string",
+          group: "Data",
+          defaultValue: ""
         }
       },
       associations: {
@@ -148,12 +153,35 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
       this._lastLayoutCache = [];
       // Built lazily by `getOccupiedMap()`; reset in `onBeforeRendering`.
       this._occupiedCache = undefined;
+      this._lastCollectedRects = new Map();
+    },
+    /**
+     * Updates `selectedKey` in place without invalidating the control.
+     * Toggles `.ui5MiscUtilDynamicGridCell--selected` and `aria-current="true"`
+     * on matching item cells directly so pick-by-light or scan highlights avoid
+     * a full grid re-render.
+     */
+    setSelectedKey: function _setSelectedKey(selectedKey) {
+      const nextValue = selectedKey ?? "";
+      const previousValue = this.getSelectedKey();
+      if (previousValue === nextValue) return this;
+      this.setProperty("selectedKey", nextValue, true);
+      if (!this.getDomRef()) return this;
+      syncSelectedKeyDom(this.getItems(), previousValue, nextValue, "ui5MiscUtilDynamicGridCell--selected");
+      return this;
     },
     onBeforeRendering: function _onBeforeRendering() {
       const items = this.getItems();
       const engineItems = items.map(i => i.toEngineItem());
       this._lastLayoutCache = calculateLayout(engineItems, this.getMaxCols(), this.getMaxRows());
       this._occupiedCache = undefined;
+      this._lastCollectedRects.clear();
+    },
+    exit: function _exit() {
+      this._lastCollectedRects.clear();
+      this._occupiedCache = undefined;
+      this._lastLayoutCache = [];
+      Control.prototype.exit.call(this);
     },
     /**
      * The cached engine output for the current render, in input (aggregation)
@@ -397,34 +425,33 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
         spanY
       };
     },
-    /** Pairs each cell with its rect, dropping cells without one. */_withRects: function _withRects(cells) {
-      const out = [];
-      for (const el of cells) {
-        const rect = this._cellRect(el);
-        if (rect) out.push({
-          el,
-          rect
-        });
-      }
-      return out;
-    },
     _cellKey: function _cellKey(el) {
       return el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key") ?? "";
     },
     /**
      * Row-major reading order: top-to-bottom by `gridY`, then left-to-right
-     * by `gridX`. Used to enumerate cells once per render and to derive
-     * Home/End targets within the focused cell's row range.
+     * by `gridX`. Pre-parses each cell's rect once before sorting so the
+     * comparator never re-reads DOM attributes in `O(N log N)`, and caches
+     * the parsed rects in `_lastCollectedRects` for immediate reuse by
+     * `_navigateSpatial` / `_focusRowEdge`.
      */
     _collectFocusableCells: function _collectFocusableCells(root) {
-      const cells = Array.from(root.querySelectorAll("[data-grid-key], [data-grid-placeholder-key]")).filter(el => this._owns(el));
-      cells.sort((a, b) => {
-        const ra = this._cellRect(a);
-        const rb = this._cellRect(b);
-        if (!ra || !rb) return 0;
-        if (ra.y !== rb.y) return ra.y - rb.y;
-        return ra.x - rb.x;
+      const entries = Array.from(root.querySelectorAll("[data-grid-key], [data-grid-placeholder-key]")).filter(el => this._owns(el)).map(el => ({
+        el,
+        rect: this._cellRect(el)
+      }));
+      entries.sort((a, b) => {
+        if (!a.rect || !b.rect) return 0;
+        if (a.rect.y !== b.rect.y) return a.rect.y - b.rect.y;
+        return a.rect.x - b.rect.x;
       });
+      const rectMap = new Map();
+      const cells = [];
+      for (const entry of entries) {
+        cells.push(entry.el);
+        if (entry.rect) rectMap.set(entry.el, entry.rect);
+      }
+      this._lastCollectedRects = rectMap;
       return cells;
     },
     _findFocusedCell: function _findFocusedCell() {
@@ -454,7 +481,16 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
       const currentRect = this._cellRect(current);
       if (!currentRect) return;
       const cells = this._collectFocusableCells(root);
-      const candidates = this._withRects(cells.filter(el => el !== current));
+      const candidates = [];
+      for (const el of cells) {
+        const rect = this._lastCollectedRects.get(el);
+        if (el !== current && rect) {
+          candidates.push({
+            el,
+            rect
+          });
+        }
+      }
       const rowOverlap = (a, b) => a.y < b.y + b.spanY - COORD_EPS && b.y < a.y + a.spanY - COORD_EPS;
       const colOverlap = (a, b) => a.x < b.x + b.spanX - COORD_EPS && b.x < a.x + a.spanX - COORD_EPS;
       let filtered;
@@ -512,7 +548,16 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
       if (!currentRect) return;
       event.preventDefault();
       const cells = this._collectFocusableCells(root);
-      const rowMates = this._withRects(cells).filter(c => c.rect.y < currentRect.y + currentRect.spanY - COORD_EPS && currentRect.y < c.rect.y + c.rect.spanY - COORD_EPS);
+      const rowMates = [];
+      for (const el of cells) {
+        const rect = this._lastCollectedRects.get(el);
+        if (rect && rect.y < currentRect.y + currentRect.spanY - COORD_EPS && currentRect.y < rect.y + rect.spanY - COORD_EPS) {
+          rowMates.push({
+            el,
+            rect
+          });
+        }
+      }
       if (rowMates.length === 0) return;
       if (edge === "start") {
         rowMates.sort((a, b) => a.rect.x - b.rect.x);

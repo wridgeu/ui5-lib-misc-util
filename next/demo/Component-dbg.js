@@ -21,9 +21,6 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
     },
     init: function _init() {
       UIComponent.prototype.init.call(this);
-      // Popups render in the static area, outside the root control, so the density class goes on the body.
-      this.contentDensityClass = Device.support.touch ? "sapUiSizeCozy" : "sapUiSizeCompact";
-      document.body.classList.add(this.contentDensityClass);
       this.dialogManager = new DialogManager(this, {
         fragmentBasePath: "view/dialogs",
         controllerBasePath: "controller/dialogs"
@@ -50,6 +47,21 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
         this.messageHandler.attachToModel(this.getModel("v4"));
       }
       this.getRouter().initialize();
+    },
+    /**
+     * Returns the UI5 content density class to apply on the root view, or `""`
+     * when the host shell (e.g. Fiori Launchpad) already set a density class on
+     * `document.body`. Never mutates `document.body.classList`.
+     */
+    getContentDensityClass: function _getContentDensityClass() {
+      if (this.contentDensityClass === undefined) {
+        if (document.body.classList.contains("sapUiSizeCozy") || document.body.classList.contains("sapUiSizeCompact")) {
+          this.contentDensityClass = "";
+        } else {
+          this.contentDensityClass = Device.support.touch ? "sapUiSizeCozy" : "sapUiSizeCompact";
+        }
+      }
+      return this.contentDensityClass;
     },
     getDialogManager: function _getDialogManager() {
       return this.dialogManager;
@@ -80,7 +92,6 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
       return this.huTrayService;
     },
     exit: function _exit() {
-      document.body.classList.remove(this.contentDensityClass);
       this.dialogManager.destroy();
       this.messageHandler.destroy();
       this.messageBoxSequencer.destroy();

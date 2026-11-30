@@ -304,7 +304,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
         gap,
         isSharp: control.getCornerShape() === "Sharp",
         resizeEnabled: control.getResizeEnabled(),
-        tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null
+        tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null,
+        selectedKey: control.getSelectedKey()
       };
       const rootFrame = {
         frame: "root",
@@ -365,6 +366,11 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
       const tooltip = item.getTooltip_AsString();
       if (tooltip) rm.attr("title", tooltip);
       rm.class("ui5MiscUtilCellGridCell");
+      const isSelected = ctx.selectedKey !== "" && item.getKey() === ctx.selectedKey;
+      if (isSelected) {
+        rm.class("ui5MiscUtilCellGridCell--selected");
+        rm.attr("aria-current", "true");
+      }
       const state = item.getState();
       const stateSuffix = state ? normalizeBuiltInState(state) : "";
       if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);

@@ -1,20 +1,15 @@
-sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Localization", "sap/base/Log", "./CompartmentGridRenderer", "./CompartmentGridHelper"], function (Control, UI5Element, Localization, Log, __CompartmentGridRenderer, ___CompartmentGridHelper) {
+sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Localization", "sap/base/Log", "../GridDomUtils", "./CompartmentGridRenderer", "./CompartmentGridHelper"], function (Control, UI5Element, Localization, Log, ___GridDomUtils, __CompartmentGridRenderer, ___CompartmentGridHelper) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
+  const syncSelectedKeyDom = ___GridDomUtils["syncSelectedKeyDom"];
   const CompartmentGridRenderer = _interopRequireDefault(__CompartmentGridRenderer);
   const applySpanAnchorShift = ___CompartmentGridHelper["applySpanAnchorShift"];
   const applyStartCorner = ___CompartmentGridHelper["applyStartCorner"];
   const clampSpan = ___CompartmentGridHelper["clampSpan"];
   const parseLogPos = ___CompartmentGridHelper["parseLogPos"];
-  /**
-   * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
-   * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
-   * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
-   * so the grid reads and sets the same mark to interoperate with them.
-   */
   /**
    * A container control visualizing one top-level handling unit and its
    * sub-HU compartments. Each `CompartmentGridItem` declares its logical position
@@ -234,35 +229,12 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
      * from a full render as far as assistive technology is concerned.
      */
     setSelectedKey: function _setSelectedKey(selectedKey) {
+      const nextValue = selectedKey ?? "";
       const previousValue = this.getSelectedKey();
-      if (previousValue === selectedKey) {
-        return this;
-      }
-      this.setProperty("selectedKey", selectedKey, true);
-      const dom = this.getDomRef();
-      if (!dom) {
-        return this;
-      }
-      const SELECTED_CLASS = "ui5MiscUtilCompartmentGridItem--selected";
-      const items = this.getItems();
-      if (previousValue) {
-        for (const item of items) {
-          if (item.getKey() !== previousValue) continue;
-          const el = item.getDomRef();
-          if (!el) continue;
-          el.classList.remove(SELECTED_CLASS);
-          el.removeAttribute("aria-current");
-        }
-      }
-      if (selectedKey) {
-        for (const item of items) {
-          if (item.getKey() !== selectedKey) continue;
-          const el = item.getDomRef();
-          if (!el) continue;
-          el.classList.add(SELECTED_CLASS);
-          el.setAttribute("aria-current", "true");
-        }
-      }
+      if (previousValue === nextValue) return this;
+      this.setProperty("selectedKey", nextValue, true);
+      if (!this.getDomRef()) return this;
+      syncSelectedKeyDom(this.getItems(), previousValue, nextValue, "ui5MiscUtilCompartmentGridItem--selected");
       return this;
     },
     _clampDimension: function _clampDimension(name, value) {
