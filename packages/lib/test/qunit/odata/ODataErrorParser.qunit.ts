@@ -302,3 +302,37 @@ QUnit.test("preserves identical messages on distinct targets and reads response.
 		"parses error envelope from response.body when responseText is absent",
 	);
 });
+
+QUnit.test("ignores Object.prototype keys in severity strings", (assert) => {
+	const protoPayload = {
+		error: {
+			message: "Untrusted severity",
+			severity: "__proto__",
+			details: [
+				{ message: "Constructor key", severity: "constructor" },
+				{
+					message: "Proto with numeric fallback",
+					severity: "__proto__",
+					"@SAP__common.numericSeverity": 3,
+				},
+			],
+		},
+	};
+
+	const parsed = extractODataErrorMessages(protoPayload);
+	assert.strictEqual(
+		parsed[0]?.severity,
+		undefined,
+		"__proto__ does not resolve to Object.prototype",
+	);
+	assert.strictEqual(
+		parsed[1]?.severity,
+		undefined,
+		"constructor does not resolve to Object.prototype.constructor",
+	);
+	assert.strictEqual(
+		parsed[2]?.severity,
+		"warning",
+		"falls back to numericSeverity when string severity is not a known value",
+	);
+});

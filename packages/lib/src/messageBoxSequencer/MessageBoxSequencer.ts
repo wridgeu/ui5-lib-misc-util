@@ -1,6 +1,7 @@
 import BaseObject from "sap/ui/base/Object";
 import uid from "sap/base/util/uid";
 import Log from "sap/base/Log";
+import Element from "sap/ui/core/Element";
 import type Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import InstanceManager from "sap/m/InstanceManager";
@@ -34,6 +35,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	private _messageQueue: QueuedMessage[] = [];
 	private _currentDialog: Dialog | null = null;
 	private _currentEntry: Pick<QueuedMessage, "options" | "resolve"> | null = null;
+	private _draining = false;
 	private _destroyed = false;
 
 	constructor() {
@@ -57,7 +59,7 @@ export default class MessageBoxSequencer extends BaseObject {
 		if (this._destroyed) return Promise.resolve(null);
 		const { promise, resolve } = Promise.withResolvers<string | null>();
 		const entry: QueuedMessage = { message, options, resolve };
-		if (this._currentDialog) {
+		if (this._currentDialog || this._draining) {
 			this._messageQueue.push(entry);
 			return promise;
 		}
@@ -111,6 +113,22 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * The sync lookup is therefore safe.
 	 */
 	private _showAndAttach(entry: QueuedMessage): void {
+		this._draining = true;
+		try {
+			let current = entry;
+			for (;;) {
+				if (this._tryShow(current)) return;
+				if (this._destroyed || this._currentDialog) return;
+				const next = this._messageQueue.shift();
+				if (!next) return;
+				current = next;
+			}
+		} finally {
+			this._draining = false;
+		}
+	}
+
+	private _tryShow(entry: QueuedMessage): boolean {
 		const { message, options } = entry;
 		if (options?.id !== undefined && options.id !== this._dialogId) {
 			logger.warning(
@@ -118,20 +136,35 @@ export default class MessageBoxSequencer extends BaseObject {
 			);
 		}
 		this._currentEntry = entry;
-		MessageBox.show(message, {
-			...options,
-			id: this._dialogId,
-			// MessageBox runs onClose before destroying the dialog; a throw would skip afterClose and stall the queue.
-			onClose: (action: string | null) => {
-				if (this._destroyed || this._currentEntry !== entry) return;
+		try {
+			MessageBox.show(message, {
+				...options,
+				id: this._dialogId,
+				// MessageBox runs onClose before destroying the dialog; a throw would skip afterClose and stall the queue.
+				onClose: (action: string | null) => {
+					if (this._destroyed || this._currentEntry !== entry) return;
+					this._currentEntry = null;
+					this._settleEntry(entry, action);
+				},
+			});
+		} catch (error) {
+			logger.error("MessageBoxSequencer: MessageBox.show threw", String(error));
+			this._currentDialog = null;
+			// MessageBox.show registers the Dialog under `_dialogId` before calling
+			// `addDependent` / `open()`; destroy any leftover instance so subsequent
+			// calls do not fail with "adding element with duplicate id".
+			Element.getElementById(this._dialogId)?.destroy();
+			if (this._currentEntry === entry) {
 				this._currentEntry = null;
-				this._settleEntry(entry, action);
-			},
-		});
+				this._settleEntry(entry, null);
+			}
+			return false;
+		}
 		this._currentDialog = this._getDialogInstance() ?? null;
 		if (this._currentDialog) {
 			this._currentDialog.attachAfterClose(this._afterCloseHandler, this);
 		}
+		return true;
 	}
 
 	private _getDialogInstance(): Dialog | undefined {
@@ -167,9 +200,12 @@ export default class MessageBoxSequencer extends BaseObject {
 		this._messageQueue = [];
 
 		if (this._currentDialog) {
-			this._currentDialog.detachAfterClose(this._afterCloseHandler, this);
-			this._currentDialog.close();
+			const dialog = this._currentDialog;
 			this._currentDialog = null;
+			if (!dialog.isDestroyed()) {
+				dialog.detachAfterClose(this._afterCloseHandler, this);
+				dialog.close();
+			}
 		}
 		if (active) {
 			this._settleEntry(active, null);

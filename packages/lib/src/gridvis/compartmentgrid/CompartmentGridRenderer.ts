@@ -297,7 +297,8 @@ const CompartmentGridRenderer = {
 			.attr("tabindex", "-1")
 			.accessibilityState(item, accState)
 			.class("ui5MiscUtilCompartmentGridItem");
-		if (state) rm.class(`ui5MiscUtilCompartmentGridItem--${normalizeBuiltInState(state)}`);
+		const stateSuffix = state ? normalizeBuiltInState(state) : "";
+		if (stateSuffix) rm.class(`ui5MiscUtilCompartmentGridItem--${stateSuffix}`);
 		if (isSelected) rm.class("ui5MiscUtilCompartmentGridItem--selected");
 		if (isSharp) rm.class("ui5MiscUtilCompartmentGridItem--sharp");
 		rm.style("grid-column", `${p.visualCol} / span ${p.columnSpan}`)

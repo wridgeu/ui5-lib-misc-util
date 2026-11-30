@@ -124,10 +124,12 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	/**
 	 * Opens a dialog/popover from a fragment or inline content. If a provider is
 	 * already cached for the same ID, that provider is returned; when its
-	 * `cacheMode` is "reuse" it is first re-opened with updated data.
-	 * A call that hits a cached provider applies at most its `data`; every other
-	 * property (fragment, content factory, callbacks, buttons) comes from the
-	 * call that created the provider.
+	 * `cacheMode` is "reuse" it is first re-opened with updated data. In
+	 * `cacheMode: "destroy"`, if the cached provider is mid-close animation
+	 * (`isClosing()`), it is destroyed and replaced with a fresh provider built
+	 * from the new `props`. Otherwise, a call that hits a cached provider applies
+	 * at most its `data`; every other property (fragment, content factory,
+	 * callbacks, buttons) comes from the call that created the provider.
 	 *
 	 * Calling `open()` again with the same `id` while the first call is still
 	 * opening returns the in-flight provider rather than starting a second
@@ -179,10 +181,15 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 					cached.destroy();
 				});
 				this._trackOpen(dialogId);
+				return cached;
 			}
-			// Reuse: re-open with updated data. Destroy: return existing
-			// provider to prevent orphaned duplicate dialogs.
-			return cached;
+			// Destroy mode: if the existing overlay is mid-close animation, tear it
+			// down now and fall through to create a fresh provider with the new props.
+			if (cached.isClosing()) {
+				cached.destroy();
+			} else {
+				return cached;
+			}
 		}
 
 		const dialogProvider = new DialogProvider(
@@ -199,6 +206,14 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		);
 
 		this._dialogs.set(dialogId, dialogProvider);
+		this._trackOpen(dialogId);
+
+		if (dialogProvider.getCacheMode() === "reuse") {
+			dialogProvider.attachEvent("CLOSE", () => this._onDialogClose(dialogId, dialogProvider));
+		} else {
+			dialogProvider.attachEventOnce("CLOSE", () => this._onDialogClose(dialogId, dialogProvider));
+		}
+
 		dialogProvider.open().catch((error: unknown) => {
 			Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
 				`Failed to open dialog "${dialogId}"`,
@@ -209,13 +224,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			if (this._dialogs.get(dialogId) === dialogProvider) this._dialogs.delete(dialogId);
 			dialogProvider.destroy();
 		});
-		this._trackOpen(dialogId);
-
-		if (dialogProvider.getCacheMode() === "reuse") {
-			dialogProvider.attachEvent("CLOSE", () => this._onDialogClose(dialogId));
-		} else {
-			dialogProvider.attachEventOnce("CLOSE", () => this._onDialogClose(dialogId));
-		}
 
 		return dialogProvider;
 	}
@@ -225,17 +233,28 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * Returns `false` and is a no-op when nothing is open.
 	 */
 	public closeLatest(): boolean {
-		const topId = this._openOrder.at(-1);
-		if (topId === undefined) return false;
-		const provider = this._dialogs.get(topId);
-		if (!provider) {
-			// Stack desync: id was tracked but the provider is gone. Drop
-			// the orphan entry and tell the caller nothing was actually closed.
+		while (this._openOrder.length > 0) {
+			const topId = this._openOrder.at(-1)!;
+			const provider = this._dialogs.get(topId);
+			if (!provider || provider.isDestroyed()) {
+				// Orphaned or externally destroyed provider: clean up and keep walking the stack.
+				this._openOrder.pop();
+				if (provider?.isDestroyed()) {
+					this._dialogs.delete(topId);
+				}
+				continue;
+			}
+			if (provider.isClosing()) {
+				// Already mid-close animation: pop and continue to the next open dialog underneath.
+				this._openOrder.pop();
+				continue;
+			}
+			// Pop before closing so a rapid second closeLatest() targets the dialog underneath.
 			this._openOrder.pop();
-			return false;
+			provider.close();
+			return true;
 		}
-		provider.close();
-		return true;
+		return false;
 	}
 
 	/**
@@ -290,15 +309,17 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		}
 	}
 
-	private _onDialogClose(dialogId: string): void {
+	private _onDialogClose(dialogId: string, provider: DialogProvider): void {
+		const current = this._dialogs.get(dialogId);
+		// A replacement provider already owns the slot; leave its stack and cache entry alone.
+		if (current !== undefined && current !== provider) return;
 		const stackIdx = this._openOrder.indexOf(dialogId);
 		if (stackIdx !== -1) {
 			// splice-by-id, never pop: out-of-order closes (consumer dismissing
 			// a non-topmost dialog directly) must remove the right entry.
 			this._openOrder.splice(stackIdx, 1);
 		}
-		const provider = this._dialogs.get(dialogId);
-		if (provider && provider.getCacheMode() !== "reuse") {
+		if (current && current.getCacheMode() !== "reuse") {
 			this._dialogs.delete(dialogId);
 		}
 	}

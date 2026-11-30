@@ -636,9 +636,10 @@ export default class MessageHandler extends MessageProcessor {
 		if (onClose) {
 			this._openBoxOnClose.set(id, onClose);
 		}
+		const escapedTitle = title !== undefined ? ManagedObject.escapeSettingsValue(title) : undefined;
 		const options = {
 			id,
-			title,
+			title: escapedTitle,
 			onClose: (action: string | null) => {
 				this._openBoxIds.delete(id);
 				const pendingOnClose = this._openBoxOnClose.get(id);
@@ -648,20 +649,26 @@ export default class MessageHandler extends MessageProcessor {
 				}
 			},
 		};
-		switch (type) {
-			case MessageType.Error:
-				MessageBox.error(message, options);
-				break;
-			case MessageType.Warning:
-				MessageBox.warning(message, options);
-				break;
-			case MessageType.Success:
-				MessageBox.success(message, options);
-				break;
-			case MessageType.Information:
-			default:
-				MessageBox.information(message, options);
-				break;
+		try {
+			switch (type) {
+				case MessageType.Error:
+					MessageBox.error(message, options);
+					break;
+				case MessageType.Warning:
+					MessageBox.warning(message, options);
+					break;
+				case MessageType.Success:
+					MessageBox.success(message, options);
+					break;
+				case MessageType.Information:
+				default:
+					MessageBox.information(message, options);
+					break;
+			}
+		} catch (error) {
+			this._openBoxIds.delete(id);
+			this._openBoxOnClose.delete(id);
+			throw error;
 		}
 	}
 
@@ -971,10 +978,13 @@ export default class MessageHandler extends MessageProcessor {
 	 */
 	public confirm(options: ConfirmOptions): Promise<number> {
 		if (this._destroyed) return Promise.resolve(-1);
+		const escapedTitle =
+			options.title !== undefined ? ManagedObject.escapeSettingsValue(options.title) : undefined;
+		const escapedActions = options.actions.map((action) =>
+			ManagedObject.escapeSettingsValue(action),
+		);
 		const emphasizedAction =
-			options.emphasizedAction !== undefined
-				? options.actions[options.emphasizedAction]
-				: undefined;
+			options.emphasizedAction !== undefined ? escapedActions[options.emphasizedAction] : undefined;
 
 		const { promise, resolve } = Promise.withResolvers<number>();
 		// Keyed per call, not per callback: consumers often pass one shared onClose to every confirm().
@@ -982,22 +992,28 @@ export default class MessageHandler extends MessageProcessor {
 		this._openConfirms.add(entry);
 
 		const id = this._trackBox();
-		MessageBox.confirm(options.text, {
-			id,
-			title: options.title,
-			actions: options.actions,
-			emphasizedAction,
-			onClose: (selectedAction: string | null) => {
-				this._openBoxIds.delete(id);
-				// destroy() already settled this box with `-1`.
-				if (this._destroyed || !this._openConfirms.delete(entry)) return;
-				const index = selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
-				if (options.onClose) {
-					this._settle("Confirm onClose", () => options.onClose?.(index));
-				}
-				resolve(index);
-			},
-		});
+		try {
+			MessageBox.confirm(options.text, {
+				id,
+				title: escapedTitle,
+				actions: escapedActions,
+				emphasizedAction,
+				onClose: (selectedAction: string | null) => {
+					this._openBoxIds.delete(id);
+					// destroy() already settled this box with `-1`.
+					if (this._destroyed || !this._openConfirms.delete(entry)) return;
+					const index = selectedAction === null ? -1 : escapedActions.indexOf(selectedAction);
+					if (options.onClose) {
+						this._settle("Confirm onClose", () => options.onClose?.(index));
+					}
+					resolve(index);
+				},
+			});
+		} catch (error) {
+			this._openBoxIds.delete(id);
+			this._openConfirms.delete(entry);
+			throw error;
+		}
 		// MessageBox reports the answer only after its close animation, so note the press as it happens.
 		const buttons = (Element.getElementById(id) as Dialog | undefined)?.getButtons() ?? [];
 		buttons.forEach((button, buttonIndex) => {
@@ -1249,7 +1265,7 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	private _dedupeKey(message: Message, normalizePunctuation: boolean): string {
-		let text = message.getMessage();
+		let text = message.getMessage() ?? "";
 		if (normalizePunctuation) {
 			// Backward scan instead of `/[.!?;:,]+$/`: the anchored regex
 			// backtracks quadratically on a long punctuation run that is
@@ -1292,16 +1308,8 @@ export default class MessageHandler extends MessageProcessor {
 	public showMessageView(messages: Message[], options?: MessageViewOptions): void {
 		if (this._destroyed || messages.length === 0) return;
 
-		if (this._activeMessageViewDialog) {
-			const previousDialog = this._activeMessageViewDialog;
-			const previousOnClose = this._activeMessageViewOnClose;
-			this._activeMessageViewDialog = null;
-			this._activeMessageViewOnClose = null;
-			if (previousOnClose) {
-				this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
-			}
-			previousDialog.destroy();
-		}
+		this._replaceActiveMessageView();
+		if (this._destroyed) return;
 
 		const hardest = this._getHardestSeverity(messages);
 		const title = options?.title ?? this._severityLabel(hardest);
@@ -1378,6 +1386,18 @@ export default class MessageHandler extends MessageProcessor {
 		this._activeMessageViewDialog = dialog;
 		this._activeMessageViewOnClose = options?.onClose ?? null;
 		dialog.open();
+	}
+
+	private _replaceActiveMessageView(): void {
+		if (!this._activeMessageViewDialog) return;
+		const previousDialog = this._activeMessageViewDialog;
+		const previousOnClose = this._activeMessageViewOnClose;
+		this._activeMessageViewDialog = null;
+		this._activeMessageViewOnClose = null;
+		if (previousOnClose) {
+			this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
+		}
+		previousDialog.destroy();
 	}
 
 	private _getHardestSeverity(messages: Message[]): MessageType {

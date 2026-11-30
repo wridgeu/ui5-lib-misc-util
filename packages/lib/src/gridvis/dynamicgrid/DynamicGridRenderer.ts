@@ -134,7 +134,8 @@ const DynamicGridRenderer = {
 		rm.openStart("div", item);
 		rm.class(CELL_CLASS);
 		const state = item.getState();
-		if (state) rm.class(`${CELL_CLASS}--${normalizeBuiltInState(state)}`);
+		const stateSuffix = state ? normalizeBuiltInState(state) : "";
+		if (stateSuffix) rm.class(`${CELL_CLASS}--${stateSuffix}`);
 		addClasses(rm, item.getCustomClass());
 		rm.attr("role", "listitem");
 		rm.attr("data-grid-key", `${item.getGridX()}-${item.getGridY()}`);

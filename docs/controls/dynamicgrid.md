@@ -75,7 +75,7 @@ For the full technical specification (visual layout examples A–H, bitmask flag
 
 ## Styling contract
 
-`DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell. Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other string is consumer-defined and emitted verbatim for consumer CSS. See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.
+`DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.
 
 For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../../packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css).
 

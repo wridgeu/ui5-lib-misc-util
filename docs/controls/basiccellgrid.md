@@ -37,7 +37,7 @@ Keyboard drag: Space picks the focused item up, arrow keys move the indicator, S
 
 ## State styling
 
-`BasicCellGridItem.state` writes `ui5MiscUtilBasicCellGridCell--{state}` on the cell. Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other string is consumer-defined and emitted verbatim for consumer CSS. See the [State styling contract](./contracts.md#state-styling-contract) for the full contract.
+`BasicCellGridItem.state` writes `ui5MiscUtilBasicCellGridCell--{state}` on the cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract.
 
 CSS custom property namespaces: `--ui5MiscUtilBasicCellGrid-*` (container) and `--ui5MiscUtilBasicCellGridCell-*` (cells). These are separate from `CellGrid`'s `--ui5MiscUtilCellGrid-*` namespace.
 

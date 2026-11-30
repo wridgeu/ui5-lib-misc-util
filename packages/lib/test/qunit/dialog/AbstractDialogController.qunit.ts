@@ -2,6 +2,7 @@ import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogControl
 
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
+import type Event from "sap/ui/base/Event";
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import Fragment from "sap/ui/core/Fragment";
@@ -16,8 +17,14 @@ import Fragment from "sap/ui/core/Fragment";
 interface AbstractDialogControllerInternals {
 	fireDialogEvent(
 		control: Control,
-		options: { eventId: string; parameters?: Record<string, unknown> },
-	): void;
+		options: {
+			eventId: string;
+			parameters?: Record<string, unknown>;
+			allowPreventDefault?: boolean;
+			enableEventBubbling?: boolean;
+		},
+	): boolean;
+	getResourceBundle(): Promise<{ getText(key: string): string }>;
 }
 
 const internals = (c: InstanceType<typeof AbstractDialogController>) =>
@@ -56,14 +63,70 @@ QUnit.test("fireDialogEvent delegates to control.fireEvent", (assert: Assert) =>
 	};
 	const mockControl = asControl(mockControlShape);
 
-	internals(ctrl).fireDialogEvent(mockControl, {
+	const returned = internals(ctrl).fireDialogEvent(mockControl, {
 		eventId: "TEST",
 		parameters: { key: "val" },
 	});
 
 	assert.ok(mockControlShape.fireEvent.calledOnce, "fireEvent called");
 	assert.strictEqual(mockControlShape.fireEvent.firstCall.args[0], "TEST", "Correct event");
+	assert.strictEqual(returned, true, "returns true when not prevented");
 });
+
+QUnit.test(
+	"fireDialogEvent returns false when allowPreventDefault is true and a listener calls preventDefault",
+	(assert: Assert) => {
+		const ctrl = new ConcreteController();
+		const button = new Button();
+		try {
+			button.attachEvent("BEFORE_CLOSE", (e: Event) => e.preventDefault());
+			const prevented = internals(ctrl).fireDialogEvent(button, {
+				eventId: "BEFORE_CLOSE",
+				allowPreventDefault: true,
+			});
+			assert.strictEqual(prevented, false, "returns false when default was prevented");
+
+			const allowed = internals(ctrl).fireDialogEvent(button, {
+				eventId: "OTHER_EVENT",
+				allowPreventDefault: true,
+			});
+			assert.strictEqual(allowed, true, "returns true when default was not prevented");
+		} finally {
+			button.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"getResourceBundle resolves the owner component's i18n bundle and rejects when absent",
+	async (assert: Assert) => {
+		const ctrl = new ConcreteController();
+		const fakeBundle = { getText: (key: string) => `T:${key}` };
+		const mockComponentWithI18n = {
+			getModel: (name?: string) =>
+				name === "i18n" ? { getResourceBundle: () => Promise.resolve(fakeBundle) } : undefined,
+		} as unknown as Component;
+		ctrl.setOwnerComponent(mockComponentWithI18n);
+
+		const bundle = await internals(ctrl).getResourceBundle();
+		assert.strictEqual(bundle, fakeBundle, "resolves the ResourceModel bundle");
+
+		const mockComponentWithoutI18n = {
+			getModel: () => undefined,
+		} as unknown as Component;
+		ctrl.setOwnerComponent(mockComponentWithoutI18n);
+		let rejectedMessage = "";
+		try {
+			await internals(ctrl).getResourceBundle();
+		} catch (error) {
+			rejectedMessage = (error as Error).message;
+		}
+		assert.ok(
+			/No "i18n" model found/.test(rejectedMessage),
+			"rejects with descriptive error when i18n model is missing",
+		);
+	},
+);
 
 // ============================================================
 // Module: AbstractDialogController - typed lookups (#122)

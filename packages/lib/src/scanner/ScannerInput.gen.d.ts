@@ -423,7 +423,7 @@ declare module "./ScannerInput" {
           same `rawValue` was already submitted within `debounceMs` (use
           for accidental double-scans of the same barcode).
          *
-         * Default value is: "DebounceMode.Trailing,"
+         * Default value is: "Trailing"
          * @returns Value of property "debounceMode"
          */
         getDebounceMode(): DebounceMode;
@@ -446,8 +446,8 @@ declare module "./ScannerInput" {
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
-         * Default value is: "DebounceMode.Trailing,"
-         * @param [debounceMode="DebounceMode.Trailing,"] New value for property "debounceMode"
+         * Default value is: "Trailing"
+         * @param [debounceMode="Trailing"] New value for property "debounceMode"
          * @returns Reference to "this" in order to allow method chaining
          */
         setDebounceMode(debounceMode: DebounceMode): this;

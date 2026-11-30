@@ -2767,3 +2767,109 @@ QUnit.test(
 		handler.destroy();
 	},
 );
+
+QUnit.module("MessageHandler - escaping, rollback & lifecycle guards (#174)");
+
+QUnit.test(
+	"showError and confirm escape UI5 binding syntax in title and actions and preserve action indices",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const errorStub = this.stub(MessageBox, "error");
+		const confirmStub = this.stub(MessageBox, "confirm");
+		const handler = new MessageHandler();
+
+		handler.showError("Body", { title: "HU {00012345} locked" });
+		const errorOpts = errorStub.firstCall.args[1] as { title?: string };
+		assert.strictEqual(
+			errorOpts.title,
+			"HU \\{00012345\\} locked",
+			"show* escapes braces in MessageBox title",
+		);
+
+		const confirmPromise = handler.confirm({
+			text: "Proceed?",
+			title: "Order {4711}",
+			actions: ["Repack {HU}", "Cancel"],
+			emphasizedAction: 0,
+		});
+		const confirmOpts = confirmStub.firstCall.args[1] as {
+			title?: string;
+			actions?: string[];
+			emphasizedAction?: string;
+			onClose?: (action: string | null) => void;
+		};
+		assert.strictEqual(confirmOpts.title, "Order \\{4711\\}", "confirm escapes title");
+		assert.deepEqual(
+			confirmOpts.actions,
+			["Repack \\{HU\\}", "Cancel"],
+			"confirm escapes action labels",
+		);
+		assert.strictEqual(
+			confirmOpts.emphasizedAction,
+			"Repack \\{HU\\}",
+			"emphasizedAction matches escaped action",
+		);
+
+		confirmOpts.onClose?.("Repack \\{HU\\}");
+		assert.strictEqual(await confirmPromise, 0, "maps escaped selectedAction back to index 0");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"_dedupeKey handles undefined message text when normalizePunctuation is enabled",
+	(assert: Assert) => {
+		const handler = new MessageHandler();
+		const msg = new Message({ type: MessageType.Error });
+		const key = internals(handler)._dedupeKey(msg, true);
+		assert.strictEqual(typeof key, "string", "does not throw TypeError on undefined message text");
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"synchronous MessageBox throw rolls back tracking state in show* and confirm()",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error").throws(new Error("sync show boom"));
+		this.stub(MessageBox, "confirm").throws(new Error("sync confirm boom"));
+		const handler = new MessageHandler();
+		const showOnClose = this.spy();
+		const confirmOnClose = this.spy();
+
+		assert.throws(
+			() => handler.showError("fail", { onClose: showOnClose }),
+			/sync show boom/,
+			"rethrows synchronous MessageBox.error failure",
+		);
+		assert.throws(
+			() => handler.confirm({ text: "fail", actions: ["OK"], onClose: confirmOnClose }),
+			/sync confirm boom/,
+			"rethrows synchronous MessageBox.confirm failure",
+		);
+		assert.strictEqual(internals(handler)._openBoxIds.size, 0, "_openBoxIds rolled back");
+
+		// destroy() must not invoke callbacks for dialogs that never opened.
+		handler.destroy();
+		assert.ok(showOnClose.notCalled, "rolled-back show onClose not called on destroy");
+		assert.ok(confirmOnClose.notCalled, "rolled-back confirm onClose not called on destroy");
+	},
+);
+
+QUnit.test(
+	"showMessageView bails out if replacing previous dialog triggers handler.destroy()",
+	(assert: Assert) => {
+		const handler = new MessageHandler();
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "first" })], {
+			onClose: () => {
+				handler.destroy();
+			},
+		});
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "second" })]);
+		assert.strictEqual(
+			internals(handler)._activeMessageViewDialog,
+			null,
+			"no new MessageView dialog opened after previousOnClose destroyed the handler",
+		);
+	},
+);

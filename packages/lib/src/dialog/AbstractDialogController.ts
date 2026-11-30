@@ -208,6 +208,7 @@ export default abstract class AbstractDialogController extends Controller {
 	 *
 	 * @param control - The control to fire the event on
 	 * @param settings - Event ID, parameters, and optional flags
+	 * @returns `false` when `allowPreventDefault` is `true` and a listener called `preventDefault()`, otherwise `true`
 	 */
 	protected fireDialogEvent(
 		control: Control,
@@ -217,12 +218,14 @@ export default abstract class AbstractDialogController extends Controller {
 			allowPreventDefault?: boolean;
 			enableEventBubbling?: boolean;
 		},
-	): void {
-		control.fireEvent(
-			settings.eventId,
-			settings.parameters,
-			settings.allowPreventDefault,
-			settings.enableEventBubbling,
+	): boolean {
+		return (
+			control.fireEvent(
+				settings.eventId,
+				settings.parameters,
+				settings.allowPreventDefault,
+				settings.enableEventBubbling,
+			) !== false
 		);
 	}
 }

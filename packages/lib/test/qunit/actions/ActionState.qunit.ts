@@ -945,3 +945,48 @@ QUnit.test(
 		assert.strictEqual(read(actions2, "/start/reason"), undefined, "destroyed model stays empty");
 	},
 );
+
+QUnit.test(
+	"constructor rejects prototype-inherited handler keys when not own properties",
+	(assert: Assert) => {
+		assert.throws(
+			() =>
+				new ActionState<State, "toString">({
+					state: { ready: true, count: 0, station: true },
+					rules: { toString: () => "enabled" },
+					handlers: {} as unknown as Record<"toString", () => void>,
+				}),
+			/no handler for action "toString"/,
+			"inherited Object.prototype.toString is not accepted as a handler",
+		);
+	},
+);
+
+QUnit.test(
+	"getErrorText is not invoked when ActionState is destroyed while a failing handler is in flight",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Log, "warning");
+		let rejectHandler!: (err: Error) => void;
+		const getErrorText = sinon.spy(() => "mapped");
+		const actions = new ActionState<State, Id>({
+			state: { ready: true, count: 0, station: true },
+			rules,
+			handlers: {
+				start: () =>
+					new Promise<void>((_res, rej) => {
+						rejectHandler = rej;
+					}),
+				add: () => undefined,
+				print: () => undefined,
+			},
+			getErrorText,
+		});
+
+		const pending = actions.execute("start");
+		await Promise.resolve();
+		actions.destroy();
+		rejectHandler(new Error("late failure"));
+		assert.strictEqual(await pending, "failed", "still resolves as failed");
+		assert.ok(getErrorText.notCalled, "getErrorText skipped after destroy()");
+	},
+);

@@ -107,6 +107,7 @@ interface DialogProviderInternals {
 	_needsFocusRestore: boolean;
 	_openerElement: HTMLElement | null;
 	_dialog: unknown;
+	_deferredEventHandlers: unknown[];
 }
 
 const internals = (p: InstanceType<typeof DialogProvider>) =>
@@ -2635,5 +2636,158 @@ QUnit.test(
 
 		assert.ok(dialog.destroy.calledOnce, "overlay destroyed");
 		assert.ok(logError.calledOnce, "the throw is logged");
+	},
+);
+
+QUnit.module("DialogProvider - lifecycle & listener hygiene (#174)");
+
+QUnit.test(
+	"content-mode controls and footer buttons are destroyed if _buildOverlay throws before assignment",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const created = new Input({ id: "leakedContentInput" });
+		const buttonDestroySpy = this.spy(Button.prototype, "destroy");
+		const provider = new DialogProvider(asComponent(), {
+			id: "brokenOverlay",
+			owner: createMockView(),
+			overlayType: "Dialog",
+			state: "INVALID_STATE" as never,
+			beginButton: { text: "OK" },
+			endButton: { text: "Cancel" },
+			content: () => created,
+		});
+
+		let threw = false;
+		try {
+			await provider.open();
+		} catch {
+			threw = true;
+		}
+		assert.ok(threw, "open() rejects when _buildOverlay throws");
+		assert.ok(created.isDestroyed(), "content control is destroyed on _buildOverlay failure");
+		assert.strictEqual(
+			buttonDestroySpy.callCount,
+			2,
+			"beginButton and endButton are destroyed on _buildOverlay failure",
+		);
+		provider.destroy();
+
+		// Also verify beginButton is destroyed if constructing endButton throws.
+		buttonDestroySpy.resetHistory();
+		const created2 = new Input({ id: "leakedContentInput2" });
+		const provider2 = new DialogProvider(asComponent(), {
+			id: "brokenEndButton",
+			owner: createMockView(),
+			overlayType: "Dialog",
+			beginButton: { text: "OK" },
+			endButton: { text: "X", type: "Bogus" as never },
+			content: () => created2,
+		});
+		let threw2 = false;
+		try {
+			await provider2.open();
+		} catch {
+			threw2 = true;
+		}
+		assert.ok(threw2, "open() rejects when endButton construction throws");
+		assert.ok(created2.isDestroyed(), "content control is destroyed when endButton throws");
+		assert.strictEqual(
+			buttonDestroySpy.callCount,
+			1,
+			"beginButton is destroyed when endButton construction throws",
+		);
+		provider2.destroy();
+	},
+);
+
+QUnit.test("on() and onPersistent() are no-ops after destroy()", (assert: Assert) => {
+	const provider = new DialogProvider(asComponent(), {
+		id: "destroyedListeners",
+		owner: createMockView(),
+		fragmentName: "Destroyed",
+	});
+	provider.destroy();
+
+	assert.strictEqual(
+		provider.on("SAVE", () => {}),
+		provider,
+		"on() returns this",
+	);
+	assert.strictEqual(
+		provider.onPersistent("SAVE", () => {}),
+		provider,
+		"onPersistent() returns this",
+	);
+	assert.strictEqual(
+		internals(provider)._deferredEventHandlers.length,
+		0,
+		"no deferred handlers retained on a destroyed provider",
+	);
+});
+
+QUnit.test(
+	"once() detaches its CLOSE listener when the awaited event resolves",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		this.stub(Fragment, "load").resolves(asDialog(dialog));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "onceNoLeak",
+			owner: createMockView(),
+			fragmentName: "OnceNoLeak",
+			cacheMode: "reuse",
+		});
+		await provider.open();
+
+		const p1 = provider.once("SAVE");
+		dialog.dispatch("SAVE");
+		await p1;
+
+		assert.notOk(
+			provider.hasListeners("CLOSE"),
+			"CLOSE listener attached by once() is detached once SAVE resolves",
+		);
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"once() called on a closed reuse-mode provider rejects on destroy() without double-firing CLOSE",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		this.stub(Fragment, "load").resolves(asDialog(dialog));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "closedReuseOnce",
+			owner: createMockView(),
+			fragmentName: "ClosedReuseOnce",
+			cacheMode: "reuse",
+			closeEvents: ["afterClose"],
+		});
+
+		let closeCount = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+
+		await provider.open();
+		dialog.dispatch("afterClose");
+		assert.strictEqual(closeCount, 1, "initial close fires CLOSE once");
+
+		// Attach once() while the reuse-mode provider is closed (_closeFired === true).
+		const pending = provider.once("SAVE");
+		provider.destroy();
+
+		let errorMessage = "";
+		try {
+			await pending;
+		} catch (error) {
+			errorMessage = (error as Error).message;
+		}
+		assert.ok(
+			/closed before event was fired/.test(errorMessage),
+			"once() on closed reuse provider rejects on destroy() instead of hanging",
+		);
+		assert.strictEqual(closeCount, 1, "CLOSE is not double-fired on destroy()");
 	},
 );

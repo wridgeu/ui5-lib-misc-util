@@ -4,6 +4,7 @@ import Lib from "sap/ui/core/Lib";
 import library, {
 	Accent,
 	CornerShape,
+	DebounceMode,
 	DropAction,
 	FillDirection,
 	FillScope,
@@ -67,6 +68,11 @@ const stringEnums: StringEnumCase[] = [
 		values: ["Move", "Swap", "Nest", "Unnest", "Blocked"],
 		rejects: ["move", "Drop"],
 	},
+	{
+		name: "ui5.misc.util.scanner.DebounceMode",
+		values: ["Trailing", "Leading", "Dedupe"],
+		rejects: ["trailing", "Immediate", ""],
+	},
 ];
 
 for (const e of stringEnums) {
@@ -102,6 +108,7 @@ QUnit.test("library.ts exposes typed named and default enum exports", (assert: A
 	assert.strictEqual(library.Accent, Accent, "default.Accent matches named");
 	assert.strictEqual(library.CornerShape, CornerShape, "default.CornerShape matches named");
 	assert.strictEqual(library.DropAction, DropAction, "default.DropAction matches named");
+	assert.strictEqual(library.DebounceMode, DebounceMode, "default.DebounceMode matches named");
 	const topLeft: "TopLeft" = library.StartCorner.TopLeft;
 	assert.strictEqual(topLeft, "TopLeft", "enum members keep literal string types");
 });

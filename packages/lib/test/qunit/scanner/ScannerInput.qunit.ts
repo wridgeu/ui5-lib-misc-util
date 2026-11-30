@@ -901,3 +901,41 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"lowering debounceMs to 0 while a Trailing timer is armed cancels the stale timer",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "STALE",
+			debounceMs: 200,
+			debounceMode: "Trailing",
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, [], "trailing scan is pending");
+
+			ctrl.setDebounceMs(0);
+			ctrl.setValue("IMMEDIATE");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["IMMEDIATE"], "immediate scan commits right away");
+
+			clock.tick(250);
+			assert.deepEqual(
+				submitted,
+				["IMMEDIATE"],
+				"previously armed trailing timer does not fire after debounceMs is lowered to 0",
+			);
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);

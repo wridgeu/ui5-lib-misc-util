@@ -1,7 +1,6 @@
 import InputBase from "sap/m/InputBase";
 import Log from "sap/base/Log";
 import type { MetadataOptions } from "sap/ui/core/Element";
-import { DebounceMode } from "../library";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
@@ -153,7 +152,7 @@ export default class ScannerInput extends InputBase {
 			debounceMode: {
 				type: "ui5.misc.util.scanner.DebounceMode",
 				group: "Behavior",
-				defaultValue: DebounceMode.Trailing,
+				defaultValue: "Trailing",
 			},
 		},
 		events: {
@@ -217,10 +216,11 @@ export default class ScannerInput extends InputBase {
 
 		const rawValue = this.getValue();
 		const debounceMs = this.getDebounceMs();
+		clearTimeout(this._debounceTimer);
+		this._debounceTimer = undefined;
 		if (debounceMs > 0) {
 			const mode = this.getDebounceMode();
-			if (mode === DebounceMode.Leading) {
-				clearTimeout(this._debounceTimer);
+			if (mode === "Leading") {
 				const now = Date.now();
 				if (now < this._leadingBlockedUntil) {
 					if (this.getClearOnSubmit()) this.setValue("");
@@ -231,8 +231,7 @@ export default class ScannerInput extends InputBase {
 				}
 				return;
 			}
-			if (mode === DebounceMode.Dedupe) {
-				clearTimeout(this._debounceTimer);
+			if (mode === "Dedupe") {
 				const now = Date.now();
 				if (this._lastSubmittedValue === rawValue && now < this._dedupeUntil) {
 					if (this.getClearOnSubmit()) this.setValue("");
@@ -244,8 +243,8 @@ export default class ScannerInput extends InputBase {
 				}
 				return;
 			}
-			clearTimeout(this._debounceTimer);
 			this._debounceTimer = setTimeout(() => {
+				this._debounceTimer = undefined;
 				this._commit(rawValue);
 			}, debounceMs);
 			return;
@@ -255,6 +254,7 @@ export default class ScannerInput extends InputBase {
 
 	exit(): void {
 		clearTimeout(this._debounceTimer);
+		this._debounceTimer = undefined;
 		this._leadingBlockedUntil = 0;
 		this._dedupeUntil = 0;
 		this._lastSubmittedValue = undefined;

@@ -237,7 +237,7 @@ dragging, or where to), keep the item displaceable and veto in
 
 ## State styling contract
 
-Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix. Built-in defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively and normalized to lowercase (so both lowercase literals and PascalCase `sap.ui.core.ValueState` bindings hit them). Any other string is a consumer-defined state with no library CSS; the control emits the class verbatim on the cell, and consumer CSS provides the rule.
+Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix after trimming surrounding whitespace. Built-in defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively and normalized to lowercase (so both lowercase literals and PascalCase `sap.ui.core.ValueState` bindings hit them). Any other trimmed string matching `[A-Za-z0-9_-]+` is a consumer-defined state with no library CSS; the control emits the class verbatim on the cell, and consumer CSS provides the rule. Values containing whitespace or characters outside `[A-Za-z0-9_-]` log a warning and omit the modifier class (while still surfacing the raw text for screen readers).
 
 Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `container`, `immovable`, `nonDisplaceable`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `immovable`, `nonDisplaceable`, `keyboardDragging`.
 
@@ -260,7 +260,7 @@ The four ValueState defaults reference SAP theme CSS custom properties:
 
 **SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the SAP themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration. The library ships its theme CSS for the Horizon family only (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`); under Quartz (`sap_fiori_3*`) the `gridvis` controls render unstyled.
 
-**Consumer-defined states.** Any non-default string produces a class but no library rule. Provide CSS in `manifest.json > sap.ui5.resources.css`; UI5 injects manifest stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`:
+**Consumer-defined states.** Any non-default trimmed string matching `[A-Za-z0-9_-]+` produces a class but no library rule (invalid tokens log a warning and emit no modifier class). Provide CSS in `manifest.json > sap.ui5.resources.css`; UI5 injects manifest stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`:
 
 ```css
 /* webapp/css/app.css: custom domain states */

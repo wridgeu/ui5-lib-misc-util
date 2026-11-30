@@ -1,8 +1,9 @@
+import Log from "sap/base/Log";
+import Dialog from "sap/m/Dialog";
 import InstanceManager from "sap/m/InstanceManager";
 import MessageBox from "sap/m/MessageBox";
+import Element from "sap/ui/core/Element";
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
-
-import type Dialog from "sap/m/Dialog";
 
 // ---------------------------------------------------------------------
 // Test-internal typed mock shapes and accessors.
@@ -28,6 +29,7 @@ interface MockDialog {
 	attachAfterClose: sinon.SinonSpy | ((fn: () => void, listener: object) => void);
 	detachAfterClose: sinon.SinonSpy;
 	close?: sinon.SinonSpy;
+	isDestroyed: () => boolean;
 }
 
 const asDialog = (d: MockDialog) => d as unknown as Dialog;
@@ -106,6 +108,7 @@ QUnit.test(
 			attachAfterClose: this.spy(),
 			detachAfterClose: this.spy(),
 			close: this.spy(),
+			isDestroyed: () => false,
 		};
 		// _showAndAttach queries InstanceManager once after MessageBox.show
 		// to find the just-created dialog and cache it in _currentDialog.
@@ -178,6 +181,7 @@ QUnit.test(
 			},
 			detachAfterClose: this.spy(),
 			close: this.spy(),
+			isDestroyed: () => false,
 		};
 
 		const openDialogsStub = this.stub(InstanceManager, "getOpenDialogs");
@@ -228,6 +232,7 @@ QUnit.test(
 			},
 			detachAfterClose: this.spy(),
 			close: this.spy(),
+			isDestroyed: () => false,
 		};
 
 		const openDialogsStub = this.stub(InstanceManager, "getOpenDialogs");
@@ -321,6 +326,7 @@ QUnit.test(
 			attachAfterClose: this.spy(),
 			detachAfterClose: detachSpy,
 			close: closeSpy,
+			isDestroyed: () => false,
 		};
 		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
 		this.stub(MessageBox, "show");
@@ -385,6 +391,7 @@ QUnit.test(
 			attachAfterClose: this.spy(),
 			detachAfterClose: this.spy(),
 			close: this.spy(),
+			isDestroyed: () => false,
 		};
 		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
 		this.stub(MessageBox, "show");
@@ -416,6 +423,7 @@ QUnit.test(
 			attachAfterClose: this.spy(),
 			detachAfterClose: this.spy(),
 			close: closeSpy,
+			isDestroyed: () => false,
 		};
 		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
 		this.stub(MessageBox, "show");
@@ -567,6 +575,7 @@ QUnit.test(
 			attachAfterClose: this.spy(),
 			detachAfterClose: this.spy(),
 			close: this.spy(),
+			isDestroyed: () => false,
 		};
 		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
 		const showStub = this.stub(MessageBox, "show");
@@ -605,5 +614,144 @@ QUnit.test(
 		opts.onClose("OK");
 		assert.strictEqual(await pOk, "OK", "resolves with the selected MessageBox action");
 		seq2.destroy();
+	},
+);
+
+QUnit.test(
+	"synchronous MessageBox.show throw settles the failed entry with null and drains the queue",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Log, "error");
+		const seq = new MessageBoxSequencer();
+		const showStub = this.stub(MessageBox, "show");
+		let capturedSecondOnClose: ((a: string | null) => void) | undefined;
+		showStub.onFirstCall().throws(new Error("boom"));
+		showStub.onSecondCall().callsFake((_msg, opts) => {
+			capturedSecondOnClose = opts?.onClose as ((a: string | null) => void) | undefined;
+		});
+		this.stub(InstanceManager, "getOpenDialogs").returns([]);
+
+		const firstClose = this.spy();
+		const pFirst = seq.handleMessage("bad", { onClose: firstClose });
+		assert.strictEqual(await pFirst, null, "failed entry Promise settles with null");
+		assert.deepEqual(firstClose.args, [[null]], "failed entry onClose invoked with null");
+
+		// Queue is not stalled: next message displays normally.
+		const pSecond = seq.handleMessage("good");
+		assert.strictEqual(showStub.callCount, 2, "next message opens after sync throw");
+		capturedSecondOnClose?.("OK");
+		assert.strictEqual(await pSecond, "OK", "subsequent message resolves normally");
+		seq.destroy();
+	},
+);
+
+QUnit.test(
+	"destroy() skips detachAfterClose and close() when active dialog is already destroyed",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const seq = new MessageBoxSequencer();
+		const closeSpy = this.spy();
+		const detachSpy = this.spy();
+		const fakeDialog = {
+			getId: () => internals(seq)._dialogId,
+			attachAfterClose: this.spy(),
+			detachAfterClose: detachSpy,
+			close: closeSpy,
+			isDestroyed: () => true,
+		};
+		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
+		this.stub(MessageBox, "show");
+
+		seq.handleMessage("active");
+		seq.destroy();
+
+		assert.ok(detachSpy.notCalled, "detachAfterClose skipped on already-destroyed dialog");
+		assert.ok(closeSpy.notCalled, "close skipped on already-destroyed dialog");
+	},
+);
+
+QUnit.test(
+	"afterClose drain preserves FIFO order when a failing show's onClose queues a new message",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Log, "error");
+		const seq = new MessageBoxSequencer();
+		let afterCloseCb: (() => void) | undefined;
+		let afterCloseListener: object | undefined;
+		const makeDialog = () => ({
+			getId: () => internals(seq)._dialogId,
+			attachAfterClose: (fn: () => void, listener: object) => {
+				afterCloseCb = fn;
+				afterCloseListener = listener;
+			},
+			detachAfterClose: this.spy(),
+			close: this.spy(),
+			isDestroyed: () => false,
+		});
+		const openDialogsStub = this.stub(InstanceManager, "getOpenDialogs");
+		const showStub = this.stub(MessageBox, "show");
+
+		const shownOrder: string[] = [];
+		const onCloseByMsg = new Map<string, (action: string | null) => void>();
+		showStub.callsFake((msg, opts) => {
+			shownOrder.push(String(msg));
+			if (msg === "B") throw new Error("B failed to show");
+			const onClose = opts?.onClose as ((a: string | null) => void) | undefined;
+			if (onClose) onCloseByMsg.set(String(msg), onClose);
+		});
+
+		// A is active; B and C are queued behind A.
+		openDialogsStub.returns([asDialog(makeDialog())]);
+		const pA = seq.handleMessage("A");
+		let pD: Promise<string | null> | undefined;
+		const pB = seq.handleMessage("B", {
+			onClose: () => {
+				// Re-entrantly queue D when B fails and settles with null; must wait behind C (FIFO).
+				pD = seq.handleMessage("D");
+			},
+		});
+		const pC = seq.handleMessage("C");
+
+		// Close A -> afterClose dequeues B -> B throws -> B's onClose queues D -> C shows next!
+		onCloseByMsg.get("A")?.("OK");
+		afterCloseCb?.call(afterCloseListener);
+
+		assert.strictEqual(await pA, "OK", "A resolved");
+		assert.strictEqual(await pB, null, "failing B settled with null");
+		assert.deepEqual(shownOrder, ["A", "B", "C"], "C shows before re-entrant D (FIFO)");
+		assert.strictEqual(seq.getQueueDepth(), 1, "D remains queued behind C");
+
+		// Closing C drains D next.
+		onCloseByMsg.get("C")?.("NO");
+		afterCloseCb?.call(afterCloseListener);
+		assert.strictEqual(await pC, "NO", "C resolved before D");
+		assert.deepEqual(shownOrder, ["A", "B", "C", "D"], "D shows after C closes");
+
+		onCloseByMsg.get("D")?.("YES");
+		assert.strictEqual(await pD, "YES", "re-entrant D resolved");
+
+		seq.destroy();
+	},
+);
+
+QUnit.test(
+	"throw inside Dialog.prototype.open destroys leftover dialog so the next handleMessage succeeds",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Log, "error");
+		const seq = new MessageBoxSequencer();
+		const openStub = this.stub(Dialog.prototype, "open");
+		openStub.onFirstCall().throws(new Error("open failed"));
+		openStub.callThrough();
+
+		const pFirst = seq.handleMessage("first");
+		assert.strictEqual(await pFirst, null, "failing open settles with null");
+		assert.strictEqual(
+			Element.getElementById(internals(seq)._dialogId),
+			undefined,
+			"leftover dialog with scoped _dialogId was destroyed",
+		);
+
+		const pSecond = seq.handleMessage("second");
+		const reopened = Element.getElementById(internals(seq)._dialogId) as Dialog | undefined;
+		assert.ok(reopened, "second handleMessage creates and opens a dialog with the same scoped ID");
+		seq.destroy();
+		assert.strictEqual(await pSecond, null, "destroy settles the reopened message");
 	},
 );

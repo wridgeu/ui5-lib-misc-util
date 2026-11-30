@@ -1114,3 +1114,98 @@ QUnit.test("throws when manager has been destroyed", (assert: Assert) => {
 		"throws after manager.destroy()",
 	);
 });
+
+QUnit.module("DialogManager - close-animation, sync-close & closeLatest edge cases (#174)");
+
+QUnit.test(
+	"open() on a destroy-mode dialog during close animation replaces it with a fresh provider",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(DialogProvider.prototype, "open").resolves();
+		const manager = new DialogManager(makeMockComponent());
+		const owner = makeMockOwner();
+
+		const first = openDestroyDialog(manager, owner, "animDialog") as DialogProvider;
+		// Simulate close animation in progress (between beforeClose and afterClose).
+		this.stub(first, "isClosing").returns(true);
+
+		const second = openDestroyDialog(manager, owner, "animDialog") as DialogProvider;
+		assert.notStrictEqual(
+			second,
+			first,
+			"creates a fresh provider instead of returning the closing one",
+		);
+		assert.ok(first.isDestroyed(), "closing provider was destroyed");
+		assert.strictEqual(
+			internals(manager)._dialogs.get("viewId--animDialog"),
+			second,
+			"fresh provider owns the cache slot",
+		);
+		manager.destroy();
+	},
+);
+
+QUnit.test(
+	"open() cleans up _dialogs and _openOrder when provider fires CLOSE synchronously during open()",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(DialogProvider.prototype, "open").callsFake(function (this: DialogProvider) {
+			providerInternals(this).fireEvent("CLOSE");
+			return Promise.resolve();
+		});
+		const manager = new DialogManager(makeMockComponent());
+		const owner = makeMockOwner();
+
+		openDestroyDialog(manager, owner, "syncClose");
+
+		assert.strictEqual(
+			internals(manager)._dialogs.size,
+			0,
+			"_dialogs does not leak after synchronous close in open()",
+		);
+		assert.strictEqual(
+			internals(manager)._openOrder.length,
+			0,
+			"_openOrder does not leak after synchronous close in open()",
+		);
+		manager.destroy();
+	},
+);
+
+QUnit.test(
+	"closeLatest() skips orphaned, destroyed reuse, and already-closing entries to close the next live dialog",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(DialogProvider.prototype, "open").resolves();
+		// Deliberately do NOT fire CLOSE synchronously (simulates async close animation).
+		const closeStub = this.stub(DialogProvider.prototype, "close");
+		const manager = new DialogManager(makeMockComponent());
+		const owner = makeMockOwner();
+
+		const bottom = openDestroyDialog(manager, owner, "bottom") as DialogProvider;
+		const destroyedReuse = openReuseDialog(manager, owner, "deadReuse") as DialogProvider;
+		const closingTop = openDestroyDialog(manager, owner, "closingTop") as DialogProvider;
+		const liveTop = openDestroyDialog(manager, owner, "liveTop") as DialogProvider;
+
+		// Simulate: (1) orphan id on top, (2) destroyed reuse provider still on _openOrder,
+		// and (3) a topmost dialog whose close animation is already running (isClosing() === true).
+		destroyedReuse.destroy();
+		internals(manager)._openOrder.splice(1, 0, "viewId--deadReuse");
+		this.stub(closingTop, "isClosing").returns(true);
+		internals(manager)._openOrder.push("viewId--orphan");
+
+		// First closeLatest() skips orphan and closes `liveTop`.
+		assert.strictEqual(manager.closeLatest(), true, "first closeLatest closes liveTop");
+		assert.ok(closeStub.firstCall.calledOn(liveTop), "targeted liveTop dialog");
+
+		// Second closeLatest() skips already-closing `closingTop` and destroyed `deadReuse`, closing `bottom`.
+		assert.strictEqual(manager.closeLatest(), true, "second closeLatest closes bottom");
+		assert.ok(closeStub.secondCall.calledOn(bottom), "targeted bottom dialog underneath");
+		assert.notOk(closeStub.calledOn(closingTop), "did not call close() on already-closing dialog");
+		assert.notOk(
+			internals(manager)._dialogs.has("viewId--deadReuse"),
+			"evicted destroyed reuse provider from _dialogs",
+		);
+
+		// Third closeLatest() returns false.
+		assert.strictEqual(manager.closeLatest(), false, "returns false when no open dialogs remain");
+		manager.destroy();
+	},
+);

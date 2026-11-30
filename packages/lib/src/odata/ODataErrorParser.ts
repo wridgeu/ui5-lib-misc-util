@@ -38,20 +38,20 @@ export interface ExtractODataErrorTextOptions {
 	fallback?: string;
 }
 
-const NUMERIC_SEVERITY: Record<number, ODataErrorSeverity> = {
-	1: "success",
-	2: "info",
-	3: "warning",
-	4: "error",
-};
+const NUMERIC_SEVERITY = new Map<number, ODataErrorSeverity>([
+	[1, "success"],
+	[2, "info"],
+	[3, "warning"],
+	[4, "error"],
+]);
 
-const STRING_SEVERITY: Record<string, ODataErrorSeverity> = {
-	error: "error",
-	warning: "warning",
-	info: "info",
-	information: "info",
-	success: "success",
-};
+const STRING_SEVERITY = new Map<string, ODataErrorSeverity>([
+	["error", "error"],
+	["warning", "warning"],
+	["info", "info"],
+	["information", "info"],
+	["success", "success"],
+]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;
@@ -69,10 +69,10 @@ function readText(value: unknown): string | undefined {
 
 function normalizeSeverity(raw: unknown, numeric?: unknown): ODataErrorSeverity | undefined {
 	if (typeof raw === "string") {
-		const mapped = STRING_SEVERITY[raw.trim().toLowerCase()];
+		const mapped = STRING_SEVERITY.get(raw.trim().toLowerCase());
 		if (mapped !== undefined) return mapped;
 	}
-	return typeof numeric === "number" ? NUMERIC_SEVERITY[numeric] : undefined;
+	return typeof numeric === "number" ? NUMERIC_SEVERITY.get(numeric) : undefined;
 }
 
 function toEntry(item: Record<string, unknown>): ODataErrorMessage | undefined {
