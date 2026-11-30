@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/m/MessageBox", "sap/m/InstanceManager"], function (BaseObject, uid, Log, MessageBox, InstanceManager) {
+sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/ui/core/Element", "sap/m/MessageBox", "sap/m/InstanceManager"], function (BaseObject, uid, Log, Element, MessageBox, InstanceManager) {
   "use strict";
 
   const logger = Log.getLogger("ui5.misc.util.messageBoxSequencer.MessageBoxSequencer");
@@ -22,6 +22,7 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/m
       this._messageQueue = [];
       this._currentDialog = null;
       this._currentEntry = null;
+      this._draining = false;
       this._destroyed = false;
       this._dialogId = `__MessageBoxSequencer-${uid()}`;
     },
@@ -48,7 +49,7 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/m
         options,
         resolve
       };
-      if (this._currentDialog) {
+      if (this._currentDialog || this._draining) {
         this._messageQueue.push(entry);
         return promise;
       }
@@ -95,6 +96,21 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/m
      * The sync lookup is therefore safe.
      */
     _showAndAttach: function _showAndAttach(entry) {
+      this._draining = true;
+      try {
+        let current = entry;
+        for (;;) {
+          if (this._tryShow(current)) return;
+          if (this._destroyed || this._currentDialog) return;
+          const next = this._messageQueue.shift();
+          if (!next) return;
+          current = next;
+        }
+      } finally {
+        this._draining = false;
+      }
+    },
+    _tryShow: function _tryShow(entry) {
       const {
         message,
         options
@@ -103,20 +119,35 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/m
         logger.warning("MessageBoxSequencer.handleMessage: caller-provided 'id' was overridden by the sequencer's scoped id; pass options without 'id' to silence this warning.");
       }
       this._currentEntry = entry;
-      MessageBox.show(message, {
-        ...options,
-        id: this._dialogId,
-        // MessageBox runs onClose before destroying the dialog; a throw would skip afterClose and stall the queue.
-        onClose: action => {
-          if (this._destroyed || this._currentEntry !== entry) return;
+      try {
+        MessageBox.show(message, {
+          ...options,
+          id: this._dialogId,
+          // MessageBox runs onClose before destroying the dialog; a throw would skip afterClose and stall the queue.
+          onClose: action => {
+            if (this._destroyed || this._currentEntry !== entry) return;
+            this._currentEntry = null;
+            this._settleEntry(entry, action);
+          }
+        });
+      } catch (error) {
+        logger.error("MessageBoxSequencer: MessageBox.show threw", String(error));
+        this._currentDialog = null;
+        // MessageBox.show registers the Dialog under `_dialogId` before calling
+        // `addDependent` / `open()`; destroy any leftover instance so subsequent
+        // calls do not fail with "adding element with duplicate id".
+        Element.getElementById(this._dialogId)?.destroy();
+        if (this._currentEntry === entry) {
           this._currentEntry = null;
-          this._settleEntry(entry, action);
+          this._settleEntry(entry, null);
         }
-      });
+        return false;
+      }
       this._currentDialog = this._getDialogInstance() ?? null;
       if (this._currentDialog) {
         this._currentDialog.attachAfterClose(this._afterCloseHandler, this);
       }
+      return true;
     },
     _getDialogInstance: function _getDialogInstance() {
       return InstanceManager.getOpenDialogs().find(dialog => dialog.getId() === this._dialogId);
@@ -146,9 +177,12 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/m
       const queued = this._messageQueue;
       this._messageQueue = [];
       if (this._currentDialog) {
-        this._currentDialog.detachAfterClose(this._afterCloseHandler, this);
-        this._currentDialog.close();
+        const dialog = this._currentDialog;
         this._currentDialog = null;
+        if (!dialog.isDestroyed()) {
+          dialog.detachAfterClose(this._afterCloseHandler, this);
+          dialog.close();
+        }
       }
       if (active) {
         this._settleEntry(active, null);

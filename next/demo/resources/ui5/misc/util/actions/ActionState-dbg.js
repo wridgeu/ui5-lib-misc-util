@@ -120,7 +120,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
       }
       // TS checks this; JS apps would otherwise only find out on the first press.
       for (const id of Object.keys(settings.rules)) {
-        if (typeof settings.handlers[id] !== "function") throw new Error(`ActionState: no handler for action "${id}"`);
+        if (!Object.hasOwn(settings.handlers, id) || typeof settings.handlers[id] !== "function") throw new Error(`ActionState: no handler for action "${id}"`);
       }
       this._settings = settings;
       this._state = {
@@ -228,7 +228,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
           this._errorEpoch += 1;
         }
         logger.warning(`Action "${id}" failed`, error instanceof Error ? error : messageOf(error));
-        this._setMessage(this._mappedErrorText(error, id) ?? errorText(error), "Error");
+        if (!this._destroyed) {
+          this._setMessage(this._mappedErrorText(error, id) ?? errorText(error), "Error");
+        }
         return "failed";
       } finally {
         this._running = "";

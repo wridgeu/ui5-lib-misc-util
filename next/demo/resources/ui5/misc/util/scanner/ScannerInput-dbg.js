@@ -1,10 +1,9 @@
-sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputRenderer"], function (InputBase, Log, ___library, __ScannerInputRenderer) {
+sap.ui.define(["sap/m/InputBase", "sap/base/Log", "./ScannerInputRenderer"], function (InputBase, Log, __ScannerInputRenderer) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
-  const DebounceMode = ___library["DebounceMode"];
   const ScannerInputRenderer = _interopRequireDefault(__ScannerInputRenderer);
   const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
 
@@ -164,7 +163,7 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
         debounceMode: {
           type: "ui5.misc.util.scanner.DebounceMode",
           group: "Behavior",
-          defaultValue: DebounceMode.Trailing
+          defaultValue: "Trailing"
         }
       },
       events: {
@@ -230,10 +229,11 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
       if (!this.getEnabled() || !this.getEditable()) return;
       const rawValue = this.getValue();
       const debounceMs = this.getDebounceMs();
+      clearTimeout(this._debounceTimer);
+      this._debounceTimer = undefined;
       if (debounceMs > 0) {
         const mode = this.getDebounceMode();
-        if (mode === DebounceMode.Leading) {
-          clearTimeout(this._debounceTimer);
+        if (mode === "Leading") {
           const now = Date.now();
           if (now < this._leadingBlockedUntil) {
             if (this.getClearOnSubmit()) this.setValue("");
@@ -244,8 +244,7 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
           }
           return;
         }
-        if (mode === DebounceMode.Dedupe) {
-          clearTimeout(this._debounceTimer);
+        if (mode === "Dedupe") {
           const now = Date.now();
           if (this._lastSubmittedValue === rawValue && now < this._dedupeUntil) {
             if (this.getClearOnSubmit()) this.setValue("");
@@ -257,8 +256,8 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
           }
           return;
         }
-        clearTimeout(this._debounceTimer);
         this._debounceTimer = setTimeout(() => {
+          this._debounceTimer = undefined;
           this._commit(rawValue);
         }, debounceMs);
         return;
@@ -267,6 +266,7 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "../library", "./ScannerInputR
     },
     exit: function _exit() {
       clearTimeout(this._debounceTimer);
+      this._debounceTimer = undefined;
       this._leadingBlockedUntil = 0;
       this._dedupeUntil = 0;
       this._lastSubmittedValue = undefined;

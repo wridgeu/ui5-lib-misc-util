@@ -314,9 +314,10 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       if (onClose) {
         this._openBoxOnClose.set(id, onClose);
       }
+      const escapedTitle = title !== undefined ? ManagedObject.escapeSettingsValue(title) : undefined;
       const options = {
         id,
-        title,
+        title: escapedTitle,
         onClose: action => {
           this._openBoxIds.delete(id);
           const pendingOnClose = this._openBoxOnClose.get(id);
@@ -326,20 +327,26 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
           }
         }
       };
-      switch (type) {
-        case MessageType.Error:
-          MessageBox.error(message, options);
-          break;
-        case MessageType.Warning:
-          MessageBox.warning(message, options);
-          break;
-        case MessageType.Success:
-          MessageBox.success(message, options);
-          break;
-        case MessageType.Information:
-        default:
-          MessageBox.information(message, options);
-          break;
+      try {
+        switch (type) {
+          case MessageType.Error:
+            MessageBox.error(message, options);
+            break;
+          case MessageType.Warning:
+            MessageBox.warning(message, options);
+            break;
+          case MessageType.Success:
+            MessageBox.success(message, options);
+            break;
+          case MessageType.Information:
+          default:
+            MessageBox.information(message, options);
+            break;
+        }
+      } catch (error) {
+        this._openBoxIds.delete(id);
+        this._openBoxOnClose.delete(id);
+        throw error;
       }
     },
     /** Reserves the id a MessageBox is opened with and remembers it until the box closes. */_trackBox: function _trackBox() {
@@ -626,7 +633,9 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      */
     confirm: function _confirm(options) {
       if (this._destroyed) return Promise.resolve(-1);
-      const emphasizedAction = options.emphasizedAction !== undefined ? options.actions[options.emphasizedAction] : undefined;
+      const escapedTitle = options.title !== undefined ? ManagedObject.escapeSettingsValue(options.title) : undefined;
+      const escapedActions = options.actions.map(action => ManagedObject.escapeSettingsValue(action));
+      const emphasizedAction = options.emphasizedAction !== undefined ? escapedActions[options.emphasizedAction] : undefined;
       const {
         promise,
         resolve
@@ -638,22 +647,28 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       };
       this._openConfirms.add(entry);
       const id = this._trackBox();
-      MessageBox.confirm(options.text, {
-        id,
-        title: options.title,
-        actions: options.actions,
-        emphasizedAction,
-        onClose: selectedAction => {
-          this._openBoxIds.delete(id);
-          // destroy() already settled this box with `-1`.
-          if (this._destroyed || !this._openConfirms.delete(entry)) return;
-          const index = selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
-          if (options.onClose) {
-            this._settle("Confirm onClose", () => options.onClose?.(index));
+      try {
+        MessageBox.confirm(options.text, {
+          id,
+          title: escapedTitle,
+          actions: escapedActions,
+          emphasizedAction,
+          onClose: selectedAction => {
+            this._openBoxIds.delete(id);
+            // destroy() already settled this box with `-1`.
+            if (this._destroyed || !this._openConfirms.delete(entry)) return;
+            const index = selectedAction === null ? -1 : escapedActions.indexOf(selectedAction);
+            if (options.onClose) {
+              this._settle("Confirm onClose", () => options.onClose?.(index));
+            }
+            resolve(index);
           }
-          resolve(index);
-        }
-      });
+        });
+      } catch (error) {
+        this._openBoxIds.delete(id);
+        this._openConfirms.delete(entry);
+        throw error;
+      }
       // MessageBox reports the answer only after its close animation, so note the press as it happens.
       const buttons = Element.getElementById(id)?.getButtons() ?? [];
       buttons.forEach((button, buttonIndex) => {
@@ -859,7 +874,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       }
     },
     _dedupeKey: function _dedupeKey(message, normalizePunctuation) {
-      let text = message.getMessage();
+      let text = message.getMessage() ?? "";
       if (normalizePunctuation) {
         // Backward scan instead of `/[.!?;:,]+$/`: the anchored regex
         // backtracks quadratically on a long punctuation run that is
@@ -899,16 +914,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      */
     showMessageView: function _showMessageView(messages, options) {
       if (this._destroyed || messages.length === 0) return;
-      if (this._activeMessageViewDialog) {
-        const previousDialog = this._activeMessageViewDialog;
-        const previousOnClose = this._activeMessageViewOnClose;
-        this._activeMessageViewDialog = null;
-        this._activeMessageViewOnClose = null;
-        if (previousOnClose) {
-          this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
-        }
-        previousDialog.destroy();
-      }
+      this._replaceActiveMessageView();
+      if (this._destroyed) return;
       const hardest = this._getHardestSeverity(messages);
       const title = options?.title ?? this._severityLabel(hardest);
       const closeText = options?.closeLabel ?? Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ?? "Close";
@@ -977,6 +984,17 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       this._activeMessageViewDialog = dialog;
       this._activeMessageViewOnClose = options?.onClose ?? null;
       dialog.open();
+    },
+    _replaceActiveMessageView: function _replaceActiveMessageView() {
+      if (!this._activeMessageViewDialog) return;
+      const previousDialog = this._activeMessageViewDialog;
+      const previousOnClose = this._activeMessageViewOnClose;
+      this._activeMessageViewDialog = null;
+      this._activeMessageViewOnClose = null;
+      if (previousOnClose) {
+        this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
+      }
+      previousDialog.destroy();
     },
     _getHardestSeverity: function _getHardestSeverity(messages) {
       let hardest = MessageType.None;

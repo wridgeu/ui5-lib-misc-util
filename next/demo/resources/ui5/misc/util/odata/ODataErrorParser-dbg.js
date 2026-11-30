@@ -22,19 +22,8 @@ sap.ui.define(["sap/ui/util/XMLHelper"], function (XMLHelper) {
    * @since 0.1.0
    */
 
-  const NUMERIC_SEVERITY = {
-    1: "success",
-    2: "info",
-    3: "warning",
-    4: "error"
-  };
-  const STRING_SEVERITY = {
-    error: "error",
-    warning: "warning",
-    info: "info",
-    information: "info",
-    success: "success"
-  };
+  const NUMERIC_SEVERITY = new Map([[1, "success"], [2, "info"], [3, "warning"], [4, "error"]]);
+  const STRING_SEVERITY = new Map([["error", "error"], ["warning", "warning"], ["info", "info"], ["information", "info"], ["success", "success"]]);
   const isRecord = value => typeof value === "object" && value !== null;
   const nonEmpty = value => {
     if (typeof value !== "string") return undefined;
@@ -48,10 +37,10 @@ sap.ui.define(["sap/ui/util/XMLHelper"], function (XMLHelper) {
   }
   function normalizeSeverity(raw, numeric) {
     if (typeof raw === "string") {
-      const mapped = STRING_SEVERITY[raw.trim().toLowerCase()];
+      const mapped = STRING_SEVERITY.get(raw.trim().toLowerCase());
       if (mapped !== undefined) return mapped;
     }
-    return typeof numeric === "number" ? NUMERIC_SEVERITY[numeric] : undefined;
+    return typeof numeric === "number" ? NUMERIC_SEVERITY.get(numeric) : undefined;
   }
   function toEntry(item) {
     const message = readText(item.message);

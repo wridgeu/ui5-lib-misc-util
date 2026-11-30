@@ -87,6 +87,10 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
       this._destroyed = false;
       this._dialog = null;
       this._deferredEventHandlers = [];
+      // Pending `once()` rejecters tracked independently of `_closeFired` so
+      // `destroy()` settles them even on a closed reuse-mode provider without
+      // double-firing `CLOSE`.
+      this._pendingOnceRejecters = new Set();
       // Persistent handlers already attached to `_dialog`, re-attached when a
       // fresh cycle builds a new overlay (destroy-mode re-open).
       this._persistentHandlers = [];
@@ -309,7 +313,16 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
         }
         return false;
       }
-      const overlay = this._ownerComponent.runAsOwner(() => this._buildOverlay(props, this._normalizeContentValue(resolved)));
+      const normalized = this._ownerComponent.runAsOwner(() => this._normalizeContentValue(resolved));
+      let overlay;
+      try {
+        overlay = this._ownerComponent.runAsOwner(() => this._buildOverlay(props, normalized));
+      } catch (error) {
+        for (const control of normalized) {
+          if (!control.isDestroyed()) control.destroy();
+        }
+        throw error;
+      }
       // Fragment roots carry sapUiContentPadding in their markup; this shell doesn't.
       // configure() can swap it for sapUiResponsiveContentPadding or add sapUiNoContentPadding.
       overlay.addStyleClass("sapUiContentPadding");
@@ -497,20 +510,30 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
           placement: props.placement
         });
       }
-      if (props.overlayType === "ResponsivePopover") {
-        return new ResponsivePopover({
+      let beginButton;
+      let endButton;
+      try {
+        beginButton = props.beginButton ? this._buildButton(props.beginButton) : undefined;
+        endButton = props.endButton ? this._buildButton(props.endButton) : undefined;
+        if (props.overlayType === "ResponsivePopover") {
+          return new ResponsivePopover({
+            ...shell,
+            placement: props.placement,
+            beginButton,
+            endButton
+          });
+        }
+        return new Dialog({
           ...shell,
-          placement: props.placement,
-          beginButton: props.beginButton ? this._buildButton(props.beginButton) : undefined,
-          endButton: props.endButton ? this._buildButton(props.endButton) : undefined
+          state: props.state,
+          beginButton,
+          endButton
         });
+      } catch (error) {
+        if (beginButton && !beginButton.isDestroyed()) beginButton.destroy();
+        if (endButton && !endButton.isDestroyed()) endButton.destroy();
+        throw error;
       }
-      return new Dialog({
-        ...shell,
-        state: props.state,
-        beginButton: props.beginButton ? this._buildButton(props.beginButton) : undefined,
-        endButton: props.endButton ? this._buildButton(props.endButton) : undefined
-      });
     },
     _buildButton: function _buildButton(config) {
       const {
@@ -689,6 +712,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
      * @returns This instance for chaining
      */
     on: function _on(eventType, callback) {
+      if (this._destroyed) return this;
       if (this._isOpened && this._dialog) {
         // Registered so reuse-mode close cleanup can detach it; attachEventOnce would outlive the cycle.
         this._attachDeferredHandler({
@@ -714,6 +738,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
      * @returns This instance for chaining
      */
     onPersistent: function _onPersistent(eventType, callback) {
+      if (this._destroyed) return this;
       if (this._isOpened && this._dialog) {
         this._attachDeferredHandler({
           eventType,
@@ -785,18 +810,31 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
         resolve,
         reject
       } = Promise.withResolvers();
+      const rejectClosed = () => {
+        this._pendingOnceRejecters.delete(rejectClosed);
+        reject(new Error(`DialogProvider.once("${eventType}"): dialog closed before event was fired`));
+      };
+      const onClose = () => {
+        queueMicrotask(rejectClosed);
+      };
+      const onEvent = event => {
+        this.detachEvent("CLOSE", onClose);
+        this._pendingOnceRejecters.delete(rejectClosed);
+        resolve(event);
+      };
+      this._pendingOnceRejecters.add(rejectClosed);
       if (this._isOpened && this._dialog) {
         // Route through `_attachDeferredHandler` so the wrapper is tracked
         // in `_pendingOnceRegistrations` and detached on close. See `on()`
         // for the underlying reuse-mode leak this guards against.
         this._attachDeferredHandler({
           eventType,
-          callback: resolve
+          callback: onEvent
         });
       } else {
         this._deferredEventHandlers.push({
           eventType,
-          callback: resolve
+          callback: onEvent
         });
       }
 
@@ -805,11 +843,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
       // cleanup DialogManager runs on a failed open. Deferred one microtask
       // so an awaited event that is also a closeEvent, whose close listener
       // fires CLOSE before the once() handler runs, still resolves.
-      this.attachEventOnce("CLOSE", () => {
-        queueMicrotask(() => {
-          reject(new Error(`DialogProvider.once("${eventType}"): dialog closed before event was fired`));
-        });
-      });
+      this.attachEventOnce("CLOSE", onClose);
       return promise;
     },
     /**
@@ -838,6 +872,15 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
       return this._destroyed;
     },
     /**
+     * Returns whether the overlay is currently between `beforeClose` and
+     * cycle end (its close animation is in progress).
+     *
+     * @returns `true` while closing
+     */
+    isClosing: function _isClosing() {
+      return this._closing;
+    },
+    /**
      * Replaces the data that will be passed to `onData()` on the next open.
      *
      * @param data - New data payload
@@ -863,6 +906,12 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
         this._closeFired = true;
         this.fireEvent("CLOSE");
       }
+      // Settle any remaining once() promises (e.g. attached to a closed reuse-mode
+      // provider where _closeFired was already true so CLOSE was not re-fired).
+      for (const rejectClosed of this._pendingOnceRejecters) {
+        queueMicrotask(rejectClosed);
+      }
+      this._pendingOnceRejecters.clear();
       this._detachPendingOnceHandlers();
       // Same order as onClose(): onExit() runs while the fragment is alive.
       const controller = this._controller;

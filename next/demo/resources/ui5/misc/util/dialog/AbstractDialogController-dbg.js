@@ -119,9 +119,10 @@ sap.ui.define(["sap/ui/core/Fragment", "sap/ui/core/mvc/Controller"], function (
      *
      * @param control - The control to fire the event on
      * @param settings - Event ID, parameters, and optional flags
+     * @returns `false` when `allowPreventDefault` is `true` and a listener called `preventDefault()`, otherwise `true`
      */
     fireDialogEvent: function _fireDialogEvent(control, settings) {
-      control.fireEvent(settings.eventId, settings.parameters, settings.allowPreventDefault, settings.enableEventBubbling);
+      return control.fireEvent(settings.eventId, settings.parameters, settings.allowPreventDefault, settings.enableEventBubbling) !== false;
     }
   });
   return AbstractDialogController;

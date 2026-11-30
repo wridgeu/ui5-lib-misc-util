@@ -364,7 +364,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
       if (tooltip) rm.attr("title", tooltip);
       rm.class("ui5MiscUtilCellGridCell");
       const state = item.getState();
-      if (state) rm.class(`ui5MiscUtilCellGridCell--${normalizeBuiltInState(state)}`);
+      const stateSuffix = state ? normalizeBuiltInState(state) : "";
+      if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);
       if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
       if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
       if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");

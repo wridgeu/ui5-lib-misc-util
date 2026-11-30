@@ -276,8 +276,9 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
         })
       }).class("ui5MiscUtilBasicCellGridCell");
       const state = item.getState();
-      if (state) {
-        rm.class(`ui5MiscUtilBasicCellGridCell--${normalizeBuiltInState(state)}`);
+      const stateSuffix = state ? normalizeBuiltInState(state) : "";
+      if (stateSuffix) {
+        rm.class(`ui5MiscUtilBasicCellGridCell--${stateSuffix}`);
       }
       if (isSharp) rm.class("ui5MiscUtilBasicCellGridCell--sharp");
       if (!item.getMovable()) rm.class("ui5MiscUtilBasicCellGridCell--immovable");
