@@ -123,22 +123,22 @@ Two escape hatches for strict cell sizes:
 
 Grid configuration must be stable during an active drag. Changing `columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, or `rotation` between `dragStart` and `dragEnd` is undefined behavior: cached track sizes in the drag session do not match the changed layout, and the drop indicator visibly misaligns. This matches HTML5 native DnD, React DnD, and SortableJS conventions.
 
-All six setters (`columns`, `rows`, `rotation`, `cellWidth`, `cellHeight`, `gap`) cancel an active keyboard drag or keyboard resize and clear any pending FLIP capture before applying the change. An active mouse drag is not cancelled; release it before changing grid geometry.
+All six setters (`columns`, `rows`, `rotation`, `cellWidth`, `cellHeight`, `gap`) cancel an active keyboard drag, keyboard resize, or tap-move pickup and clear any pending FLIP capture before applying the change. An active mouse drag is not cancelled; release it before changing grid geometry.
 
-Some other mid-gesture changes end the gesture at the next render. Setting `dragDropEnabled` or the dragged item's `movable` to `false` cancels an active keyboard drag (`dragEnd` fires). Setting `resizeEnabled` or the item's `resizable` to `false` cancels an active keyboard resize without committing. Any re-render during a mouse grip resize ends that gesture without a commit. Any other re-render during a keyboard drag or resize leaves the gesture active and keeps its indicator and dragging feedback.
+Some other mid-gesture changes end the gesture at the next render. Setting `dragDropEnabled` or the dragged item's `movable` to `false` cancels an active keyboard drag or tap-move pickup (`dragEnd` fires). Setting `resizeEnabled` or the item's `resizable` to `false` cancels an active keyboard resize without committing. Any re-render during a mouse grip resize ends that gesture without a commit. Any other re-render during a keyboard drag, tap-move pickup, or keyboard resize leaves the gesture active and keeps its indicator and dragging feedback.
 
 ## Drag lifecycle events
 
 `CellGrid` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
 
-| Event       | Cancelable | Fires when                                                                                                  |
-| ----------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `dragStart` | yes        | A drag begins: mouse drag-start, or keyboard pickup via Space.                                              |
-| `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (Esc, drop denied by `dropRequested.preventDefault`). |
+| Event       | Cancelable | Fires when                                                                                                                         |
+| ----------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `dragStart` | yes        | A drag begins: mouse drag-start, keyboard pickup via Space, or tap-move first tap (`tapMoveEnabled="true"`).                       |
+| `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (Esc, re-tap in tap-move, or drop denied by `dropRequested.preventDefault`). |
 
-`dragStart` payload: `draggedItem`, `sourceColumn`, `sourceRow`, `browserEvent` (`DragEvent` for mouse drag-start, `KeyboardEvent` for keyboard pickup via Space; `undefined` only on implicit-cancel paths such as focusout or dimension setters). Calling `preventDefault()` blocks the drag from starting at all. Useful for per-item or per-condition gating where letting the user begin a drag and then rejecting at drop time would feel late.
+`dragStart` carries `draggedItem`, `sourceColumn`, `sourceRow`, and `browserEvent`; `dragEnd` carries `draggedItem` and `browserEvent`. `browserEvent` is the originating native event (`DragEvent` for mouse, `KeyboardEvent` for keyboard Space/Escape, `MouseEvent`/`TouchEvent` for tap-move, or `undefined` on implicit-cancel paths such as focusout or dimension setters).
 
-`dragEnd` payload: `draggedItem`, `browserEvent` (`DragEvent` for mouse, `KeyboardEvent` for keyboard drop or cancel; `undefined` only on implicit-cancel paths). Symmetric counterpart to `dragStart`. Useful for cleaning up visual state (highlights, dimmed zones) the consumer set up on `dragStart`.
+Calling `preventDefault()` on `dragStart` blocks the drag from starting at all — useful for per-item or per-condition gating where letting the user begin a drag and rejecting at drop time would feel late. `dragEnd` is the symmetric counterpart for cleaning up visual state (highlights, dimmed zones) set up on `dragStart`.
 
 ```ts
 onDragStart(event: CellGrid$DragStartEvent): void {
@@ -292,9 +292,7 @@ Prefer the keys over the control references for anything that outlives the handl
 | `"Unnest"`  | Cross-frame drop onto the root frame. The dragged item's `parentKey` becomes the grid's own `key`.           |
 | `"Blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, or `dropFilter` veto.       |
 
-**Keyboard gestures in a nested frame.** Space (drag), Shift+Space (resize) and `R` (rotate) act on the focused cell wherever it sits, and every one of them is bounded by that cell's own frame: a nested item walks, grows and turns inside its container's `innerColumns` x `innerRows` grid and stops at its edges. The resize grip renders on nested cells for the same reason. While the gesture runs, an inner frame highlights the whole container cell rather than the inner cell aimed at, the same way the pointer path indicates an inner-frame hover; the commit still writes the specific inner column and row.
-
-Moving an item _between_ frames is a pointer gesture. Arrow keys during a keyboard drag never leave the frame the item was picked up in, so `Nest` and `Unnest` are not reachable from the keyboard; use `dropRequested` / `drop` with your own controls if a keyboard path matters for your app.
+**Keyboard gestures in a nested frame.** Space (drag), Shift+Space (resize) and `R` (rotate) act on the focused cell wherever it sits, and start bounded by that cell's own frame. While a keyboard drag is active, pressing `Enter` or `PageDown` when the indicator sits over a container item steps into that container's inner frame (resolving as `"Nest"`), and pressing `Backspace` or `PageUp` steps back out to the enclosing parent frame (resolving as `"Unnest"` when returning to root). Space commits the cross-frame drop; Escape cancels. While the indicator targets an inner frame, it highlights the container cell just like the pointer path, while the commit writes the specific inner column and row.
 
 **Sealing a container.** `movable` and `displaceable` are positional: they govern whether the item itself can be picked up, chosen as a swap target, or displaced. They do not freeze membership. A container with both set to `false` still admits `"Nest"` drops and its children can still be dragged out.
 
@@ -374,6 +372,18 @@ The keys are read before the asynchronous call rather than inside the callback, 
 `dropRequested` is the synchronous veto channel: call `event.preventDefault()` to block the gesture before any backend call.
 
 For a runnable demo with a multi-level HU tree (pallet, carton, tote) bound to a read-only service, see [Recipes: cellgrid > nesting](../recipes/gridvis-cellgrid.md#cellgrid--nesting).
+
+## Selection highlight (`selectedKey`)
+
+`selectedKey` highlights the matching `CellGridItem` (by `key`) with `.ui5MiscUtilCellGridCell--selected` and `aria-current="true"`. Updating `selectedKey` toggles the DOM class and ARIA attribute in place (`suppressInvalidate: true`) without re-rendering the grid — suited for pick-by-light or barcode-scanned HU guidance. Passing `""` (or resetting via a binding) clears the highlight.
+
+## Two-tap touch move mode (`tapMoveEnabled`)
+
+HTML5 drag-and-drop does not operate on iOS/Android touchscreens. Set `tapMoveEnabled="true"` alongside `dragDropEnabled="true"` to enable a click/tap-to-pick → click/tap-to-place mode:
+
+1. **First tap** on a movable item picks it up (fires cancelable `dragStart`, applies `.ui5MiscUtilCellGridCell--tapPicked`).
+2. **Second tap** on an empty cell, another item, or a container resolves the move/swap/nest through the same `dropFilter`, `dropRequested`, `drop`, and `dragEnd` pipeline as pointer drag.
+3. **Cancel** by tapping the picked item again or pressing `Escape` (fires `dragEnd`). Starting another gesture (HTML5 drag, keyboard drag, or resize) also cancels any active tap-move pickup.
 
 ## State styling
 

@@ -15,6 +15,8 @@ Before extracting a helper, weigh the shared code against: a new file, a new imp
 
 Hoist when the shared code is non-trivial (several lines, not a regex/ternary), the duplicates risk diverging incorrectly (different test coverage or bug fixes), or a third call site appears. Otherwise duplicate. Never add "keep byte-identical" comments: if the duplication is small enough you considered hoisting and chose not to, no comment is needed.
 
+Avoid single-function or single-type internal micro-files (except UI5 enum/DataType modules, which require one file per FQN). Group small related `@internal` helpers into a cohesive module (e.g. `gridvis/GridDomUtils.ts`) and register unreferenced internal modules in `scripts/internal-modules.mjs` so `prune-index-dts.mjs` excludes them from `dist/index.d.ts`.
+
 ## 3. Bug fixes ship with regression tests
 
 Write the failing test first. If you can't reproduce the bug in a test, you don't understand it well enough to fix it.
@@ -112,6 +114,10 @@ npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typec
 - **Bind, don't manipulate.** Prefer property/expression bindings and formatters over `setVisible`/`setEnabled`/`setText`. With one-way bindings, imperative writes are reverted on the next refresh; with two-way, they silently propagate into the model. Hoist repeated compound expressions into a `viewState` JSON-model flag. Formatters run with undefined inputs (every parameter must tolerate `undefined`/`null`) and are one-way.
 - **Close dialogs via the dialog's close event.** `sap.m.Dialog` also closes via ESC and via the router (`closeOnNavigation`, since 1.72), not only buttons. Hang result propagation and cleanup off the close event.
 - **`sap.ui.define` exports; `sap.ui.require` does not.** Use `define` for any file another module imports; `require` for one-shot deferred imports inside event handlers.
+- **Prefer native UI5 `BaseObject` event delegates for control collaborators.** When decomposing a control's DOM/gesture logic (e.g. `FlipAnimator`, `CellGridDropIndicator`, `CellGridResizeController`), extend `sap/ui/base/Object` and attach via `this.addEventDelegate(delegate, delegate)` rather than manually forwarding `onBeforeRendering` / `onAfterRendering` calls from the control; detach and `destroy()` in `exit()`. Remember UI5's delegate order: `delegate.onBeforeRendering` runs _before_ `control.onBeforeRendering`, and `delegate.onAfterRendering` runs _after_ `control.onAfterRendering`.
+- **Never define ES `get`/`set` accessors on `Control` subclasses.** `babel-plugin-transform-modules-ui5` passes prototype accessors in `oClassInfo`, where `Control.extend` evaluates them at class-definition time (`this === oClassInfo`), causing runtime failures. Use plain fields or methods instead.
+- **Invalidate DOM and geometry caches on render, theme change, resize, and exit.** Matches OpenUI5's native control patterns (`sap.m.OverflowToolbar`, `sap.ui.core.delegate.ItemNavigation`): never retain `HTMLElement` refs across renders; clear DOM/geometry caches (rect maps, track/hover caches) in `onBeforeRendering()` and `exit()` (or gate with a monotonic `_renderEpoch` bumped per render) so mid-gesture OData/WebSocket re-renders never read stale state; also invalidate computed-style/metric caches in `onThemeChanged()` (theme switches change CSS variables/borders/padding without re-rendering). For persistent control-level resize listeners use `sap/ui/core/ResizeHandler` (`deregister` in `exit()`, note it polls via `IntervalTrigger` in 1.127); for short-lived gesture sessions (e.g. cached CSS Grid tracks during a drag) use native `ResizeObserver` for immediate zero-polling invalidation and `disconnect()` on gesture end / `destroy()`.
+- **Browser globals convention.** Match OpenUI5 1.127: qualify Window/CSSOM APIs on `window` (`window.getComputedStyle`, `window.matchMedia`, `window.getSelection`, `window.addEventListener`), DOM Document APIs on `document` (`document.activeElement`, `document.createElement`, `document.visibilityState`), and JS runtime globals on `globalThis`. Don't add SSR/jsdom `typeof window`/`typeof document`/`typeof ResizeObserver` guards in browser-only UI5 controls or services.
 
 ## Documentation layout
 
@@ -131,6 +137,7 @@ Sync rules:
 
 - **New library module/control.** Add `docs/modules/<module>.md` (or `docs/controls/<control>.md`), add `docs/recipes/<module>.md` (or stub it if no demo view ships yet), and register it in `docs/README.md`, `docs/recipes/README.md`, `README.md`, `packages/lib/README.md`, `packages/demo-app/README.md`, `site/.vitepress/config.mts`, and `site/api/[slug].paths.ts`.
 - **Public API change referenced by a recipe snippet.** Update the snippet in `docs/recipes/`. Drift is a review blocker.
+- **Behavior / event / gesture change (contradiction audit).** Before claiming done, run a dedicated pass over the `git diff`: for every new behavior, gesture path, or `fire*` caller, grep existing JSDoc (`metadata.properties`, `metadata.events`, setters) and `docs/` for the old behavior and fix contradictions. Prefer one canonical JSDoc/doc location referenced via `@see` over copy-pasting the same contract across multiple events or pages.
 - **New demo view/fragment.** Add a recipe to the matching `docs/recipes/` file; update the "Demo view:" link if filename changed.
 - **Consumer-tips prose** (wrapping, sizing, responsive, styling-contract gotchas) goes in `docs/recipes/` only.
 

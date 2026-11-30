@@ -7,7 +7,7 @@ import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import CornerShape from "ui5/misc/util/gridvis/CornerShape";
 import { TextAlign } from "sap/ui/core/library";
-import { cssgrid } from "sap/ui/layout/library";
+import CSSGridTrack from "ui5/misc/util/gridvis/CSSGridTrack";
 import Accent from "ui5/misc/util/gridvis/Accent";
 import SwapMode from "ui5/misc/util/gridvis/cellgrid/SwapMode";
 import PlacementMode from "ui5/misc/util/gridvis/cellgrid/PlacementMode";
@@ -103,14 +103,14 @@ declare module "./CellGrid" {
         pass an already-`minmax()`-wrapped value; the renderer skips its
         wrap when `minmax` or `fit-content` is already present.
          */
-        cellWidth?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
+        cellWidth?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
         `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
         `cellWidth`.
          */
-        cellHeight?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
+        cellHeight?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Gap between grid cells (CSS size)
@@ -173,6 +173,22 @@ declare module "./CellGrid" {
                      *
          */
         showSwapDestination?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Key of the currently highlighted/selected item (matches
+        `CellGridItem.key`). Updates the DOM in place without
+        re-rendering the grid.
+         */
+        selectedKey?: string | PropertyBindingInfo;
+
+        /**
+         * Enables touch-friendly two-tap move mode when `dragDropEnabled` is
+        also `true`. First tap on a movable item picks it up (fires
+        `dragStart`); second tap on a destination cell places/swaps/nests
+        it (fires `dropRequested`, `drop`, `dragEnd`); tapping the picked
+        item again or pressing Escape cancels.
+         */
+        tapMoveEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Whether to show a debug grid overlay visualizing all cell positions
@@ -278,11 +294,12 @@ declare module "./CellGrid" {
         press?: (event: CellGrid$PressEvent) => void;
 
         /**
-         * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+         * Fired when a drag operation begins (mouse drag-start, keyboard
+        pickup via Space, or tap-move first tap when `tapMoveEnabled` is
+        `true`). Call `preventDefault()` to block the drag from starting at
+        all. Useful for per-item or per-condition gating (e.g. read-only
+        items, locked model state) where letting the user begin a drag and
+        then rejecting at drop time would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -647,7 +664,7 @@ declare module "./CellGrid" {
          * Default value is: "1fr"
          * @returns Value of property "cellWidth"
          */
-        getCellWidth(): cssgrid.CSSGridTrack;
+        getCellWidth(): CSSGridTrack;
 
         /**
          * Sets a new value for property "cellWidth".
@@ -669,7 +686,7 @@ declare module "./CellGrid" {
          * @param [cellWidth="1fr"] New value for property "cellWidth"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setCellWidth(cellWidth: cssgrid.CSSGridTrack): this;
+        setCellWidth(cellWidth: CSSGridTrack): this;
 
         // property: cellHeight
 
@@ -683,7 +700,7 @@ declare module "./CellGrid" {
          * Default value is: "5rem"
          * @returns Value of property "cellHeight"
          */
-        getCellHeight(): cssgrid.CSSGridTrack;
+        getCellHeight(): CSSGridTrack;
 
         /**
          * Sets a new value for property "cellHeight".
@@ -698,7 +715,7 @@ declare module "./CellGrid" {
          * @param [cellHeight="5rem"] New value for property "cellHeight"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setCellHeight(cellHeight: cssgrid.CSSGridTrack): this;
+        setCellHeight(cellHeight: CSSGridTrack): this;
 
         // property: gap
 
@@ -943,6 +960,68 @@ declare module "./CellGrid" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setShowSwapDestination(showSwapDestination: boolean): this;
+
+        // property: selectedKey
+
+        /**
+         * Gets current value of property "selectedKey".
+         *
+         * Key of the currently highlighted/selected item (matches
+        `CellGridItem.key`). Updates the DOM in place without
+        re-rendering the grid.
+         *
+         * Default value is: ""
+         * @returns Value of property "selectedKey"
+         */
+        getSelectedKey(): string;
+
+        /**
+         * Sets a new value for property "selectedKey".
+         *
+         * Key of the currently highlighted/selected item (matches
+        `CellGridItem.key`). Updates the DOM in place without
+        re-rendering the grid.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [selectedKey=""] New value for property "selectedKey"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setSelectedKey(selectedKey: string): this;
+
+        // property: tapMoveEnabled
+
+        /**
+         * Gets current value of property "tapMoveEnabled".
+         *
+         * Enables touch-friendly two-tap move mode when `dragDropEnabled` is
+        also `true`. First tap on a movable item picks it up (fires
+        `dragStart`); second tap on a destination cell places/swaps/nests
+        it (fires `dropRequested`, `drop`, `dragEnd`); tapping the picked
+        item again or pressing Escape cancels.
+         *
+         * Default value is: false
+         * @returns Value of property "tapMoveEnabled"
+         */
+        getTapMoveEnabled(): boolean;
+
+        /**
+         * Sets a new value for property "tapMoveEnabled".
+         *
+         * Enables touch-friendly two-tap move mode when `dragDropEnabled` is
+        also `true`. First tap on a movable item picks it up (fires
+        `dragStart`); second tap on a destination cell places/swaps/nests
+        it (fires `dropRequested`, `drop`, `dragEnd`); tapping the picked
+        item again or pressing Escape cancels.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: false
+         * @param [tapMoveEnabled=false] New value for property "tapMoveEnabled"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setTapMoveEnabled(tapMoveEnabled: boolean): this;
 
         // property: showDebugGrid
 
@@ -1515,11 +1594,12 @@ declare module "./CellGrid" {
         /**
          * Attaches event handler "fn" to the "dragStart" event of this "CellGrid".
          *
-         * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+         * Fired when a drag operation begins (mouse drag-start, keyboard
+        pickup via Space, or tap-move first tap when `tapMoveEnabled` is
+        `true`). Call `preventDefault()` to block the drag from starting at
+        all. Useful for per-item or per-condition gating (e.g. read-only
+        items, locked model state) where letting the user begin a drag and
+        then rejecting at drop time would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1539,11 +1619,12 @@ declare module "./CellGrid" {
         /**
          * Attaches event handler "fn" to the "dragStart" event of this "CellGrid".
          *
-         * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+         * Fired when a drag operation begins (mouse drag-start, keyboard
+        pickup via Space, or tap-move first tap when `tapMoveEnabled` is
+        `true`). Call `preventDefault()` to block the drag from starting at
+        all. Useful for per-item or per-condition gating (e.g. read-only
+        items, locked model state) where letting the user begin a drag and
+        then rejecting at drop time would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1564,11 +1645,12 @@ declare module "./CellGrid" {
         /**
          * Detaches event handler "fn" from the "dragStart" event of this "CellGrid".
          *
-         * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+         * Fired when a drag operation begins (mouse drag-start, keyboard
+        pickup via Space, or tap-move first tap when `tapMoveEnabled` is
+        `true`). Call `preventDefault()` to block the drag from starting at
+        all. Useful for per-item or per-condition gating (e.g. read-only
+        items, locked model state) where letting the user begin a drag and
+        then rejecting at drop time would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1586,11 +1668,12 @@ declare module "./CellGrid" {
         /**
          * Fires event "dragStart" to attached listeners.
          *
-         * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+         * Fired when a drag operation begins (mouse drag-start, keyboard
+        pickup via Space, or tap-move first tap when `tapMoveEnabled` is
+        `true`). Call `preventDefault()` to block the drag from starting at
+        all. Useful for per-item or per-condition gating (e.g. read-only
+        items, locked model state) where letting the user begin a drag and
+        then rejecting at drop time would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1606,8 +1689,8 @@ declare module "./CellGrid" {
          * @param [mParameters.sourceRow] Source 1-based row at the start of the drag
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
         for mouse drag-start, `KeyboardEvent` for keyboard pickup
-        (Space). Consumers narrowing on type should use
-        `instanceof`.
+        (Space), or `MouseEvent`/`TouchEvent` for tap-move pickup.
+        Consumers narrowing on type should use `instanceof`.
          *
          * @returns Whether or not to prevent the default action
          */
@@ -1678,9 +1761,13 @@ declare module "./CellGrid" {
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.draggedItem] The item that was being dragged
-         * @param [mParameters.browserEvent] The native event that ended the drag. `DragEvent` for mouse,
-        `KeyboardEvent` for keyboard drop (Space) or cancel (Escape),
-        `undefined` for implicit-cancel paths.
+         * @param [mParameters.browserEvent] /**
+                             * The native event that ended the drag (same event types as
+                             *
+        {@link #event:dragStart dragStart}
+        , or `undefined` on
+                             * implicit-cancel paths).
+                             
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -1803,8 +1890,12 @@ declare module "./CellGrid" {
         is `"Swap"`, or a `"Nest"` / `"Unnest"` onto a taken cell
         that resolved as an exchange. Order matches
         `occupyingItems`. Empty otherwise.
-         * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
-        for mouse drop, `KeyboardEvent` for keyboard drop (Space).
+         * @param [mParameters.browserEvent] /**
+                             * The native event that originated this action (same event
+                             * types as
+        {@link #event:dragStart dragStart}
+        ).
+                             
          *
          * @returns Whether or not to prevent the default action
          */
@@ -1908,8 +1999,12 @@ declare module "./CellGrid" {
          * @param [mParameters.action] The outcome of the resolution. Mirrors the value passed
         in `dropRequested`.
          * @param [mParameters.result] The outcome of the drop
-         * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
-        for mouse drop, `KeyboardEvent` for keyboard drop (Space).
+         * @param [mParameters.browserEvent] /**
+                             * The native event that originated this action (same event
+                             * types as
+        {@link #event:dragStart dragStart}
+        ).
+                             
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -2221,11 +2316,12 @@ declare module "./CellGrid" {
 
     /**
      * Interface describing the parameters of CellGrid's 'dragStart' event.
-     * Fired when a drag operation begins (mouse drag-start or keyboard
-    pickup via Space). Call `preventDefault()` to block the drag from
-    starting at all. Useful for per-item or per-condition gating
-    (e.g. read-only items, locked model state) where letting the user
-    begin a drag and then rejecting at drop time would feel late.
+     * Fired when a drag operation begins (mouse drag-start, keyboard
+    pickup via Space, or tap-move first tap when `tapMoveEnabled` is
+    `true`). Call `preventDefault()` to block the drag from starting at
+    all. Useful for per-item or per-condition gating (e.g. read-only
+    items, locked model state) where letting the user begin a drag and
+    then rejecting at drop time would feel late.
     
     Not fired for items whose `movable` property is `false`. Prefer that
     bindable property for per-item gating over filtering in this handler;
@@ -2252,8 +2348,8 @@ declare module "./CellGrid" {
         /**
          * The native event that originated this action. `DragEvent`
         for mouse drag-start, `KeyboardEvent` for keyboard pickup
-        (Space). Consumers narrowing on type should use
-        `instanceof`.
+        (Space), or `MouseEvent`/`TouchEvent` for tap-move pickup.
+        Consumers narrowing on type should use `instanceof`.
          */
         browserEvent?: object | null;
     }
@@ -2273,9 +2369,12 @@ declare module "./CellGrid" {
         draggedItem?: CellGridItem;
 
         /**
-         * The native event that ended the drag. `DragEvent` for mouse,
-        `KeyboardEvent` for keyboard drop (Space) or cancel (Escape),
-        `undefined` for implicit-cancel paths.
+         * /**
+                             * The native event that ended the drag (same event types as
+                             *
+        {@link #event:dragStart dragStart}
+        , or `undefined` on
+                             * implicit-cancel paths).
          */
         browserEvent?: object | null;
     }
@@ -2354,8 +2453,11 @@ declare module "./CellGrid" {
         displacedPlacements?: DisplacementPlacement[];
 
         /**
-         * The native event that originated this action. `DragEvent`
-        for mouse drop, `KeyboardEvent` for keyboard drop (Space).
+         * /**
+                             * The native event that originated this action (same event
+                             * types as
+        {@link #event:dragStart dragStart}
+        ).
          */
         browserEvent?: object | null;
     }
@@ -2450,8 +2552,11 @@ declare module "./CellGrid" {
         result?: CellGridDragResult;
 
         /**
-         * The native event that originated this action. `DragEvent`
-        for mouse drop, `KeyboardEvent` for keyboard drop (Space).
+         * /**
+                             * The native event that originated this action (same event
+                             * types as
+        {@link #event:dragStart dragStart}
+        ).
          */
         browserEvent?: object | null;
     }
@@ -2608,11 +2713,12 @@ declare module "./CellGrid" {
 
     /**
      * Type describing the CellGrid's 'dragStart' event.
-     * Fired when a drag operation begins (mouse drag-start or keyboard
-    pickup via Space). Call `preventDefault()` to block the drag from
-    starting at all. Useful for per-item or per-condition gating
-    (e.g. read-only items, locked model state) where letting the user
-    begin a drag and then rejecting at drop time would feel late.
+     * Fired when a drag operation begins (mouse drag-start, keyboard
+    pickup via Space, or tap-move first tap when `tapMoveEnabled` is
+    `true`). Call `preventDefault()` to block the drag from starting at
+    all. Useful for per-item or per-condition gating (e.g. read-only
+    items, locked model state) where letting the user begin a drag and
+    then rejecting at drop time would feel late.
     
     Not fired for items whose `movable` property is `false`. Prefer that
     bindable property for per-item gating over filtering in this handler;

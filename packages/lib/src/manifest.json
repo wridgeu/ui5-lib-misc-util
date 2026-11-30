@@ -17,8 +17,7 @@
 			"minUI5Version": "1.127.0",
 			"libs": {
 				"sap.ui.core": {},
-				"sap.m": {},
-				"sap.ui.layout": {}
+				"sap.m": {}
 			}
 		},
 		"library": {

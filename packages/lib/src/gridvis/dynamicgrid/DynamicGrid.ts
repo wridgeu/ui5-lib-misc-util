@@ -2,6 +2,7 @@ import Localization from "sap/base/i18n/Localization";
 import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import type { FocusInfo } from "sap/ui/core/library";
+import { syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
 
 import DynamicGridItem from "./DynamicGridItem";
 import DynamicGridRenderer from "./DynamicGridRenderer";
@@ -11,17 +12,6 @@ type CellRect = { x: number; y: number; spanX: number; spanY: number };
 
 // Slack above DynamicGridRenderer's .toFixed(4) quantization (1e-4) + IEEE-754 ULP.
 const COORD_EPS = 1e-3;
-
-/**
- * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
- * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
- * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
- * so the grid reads and sets the same mark to interoperate with them.
- */
-type MarkedEvent = {
-	isMarked?(key?: string): boolean;
-	setMarked?(key?: string): void;
-};
 
 /**
  * DynamicGrid: adaptive-track-redistribution grid for non-uniform layouts.
@@ -74,6 +64,12 @@ export default class DynamicGrid extends Control {
 			showPlaceholders: { type: "boolean", group: "Appearance", defaultValue: true },
 			/** Additional CSS class appended to each placeholder element. */
 			placeholderClass: { type: "string", group: "Appearance", defaultValue: "" },
+			/**
+			 * Key of the currently highlighted/selected item (matches
+			 * `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
+			 * Updates the DOM in place without re-rendering the grid.
+			 */
+			selectedKey: { type: "string", group: "Data", defaultValue: "" },
 		},
 		associations: {
 			/**
@@ -127,12 +123,42 @@ export default class DynamicGrid extends Control {
 	private _lastLayoutCache: EngineRect[] = [];
 	// Built lazily by `getOccupiedMap()`; reset in `onBeforeRendering`.
 	private _occupiedCache: ReadonlySet<string> | undefined = undefined;
+	private _lastCollectedRects: Map<HTMLElement, CellRect> = new Map();
+
+	/**
+	 * Updates `selectedKey` in place without invalidating the control.
+	 * Toggles `.ui5MiscUtilDynamicGridCell--selected` and `aria-current="true"`
+	 * on matching item cells directly so pick-by-light or scan highlights avoid
+	 * a full grid re-render.
+	 */
+	public setSelectedKey(selectedKey: string): this {
+		const nextValue = selectedKey ?? "";
+		const previousValue = this.getSelectedKey();
+		if (previousValue === nextValue) return this;
+		this.setProperty("selectedKey", nextValue, true);
+		if (!this.getDomRef()) return this;
+		syncSelectedKeyDom(
+			this.getItems(),
+			previousValue,
+			nextValue,
+			"ui5MiscUtilDynamicGridCell--selected",
+		);
+		return this;
+	}
 
 	onBeforeRendering(): void {
 		const items = this.getItems();
 		const engineItems = items.map((i) => i.toEngineItem());
 		this._lastLayoutCache = calculateLayout(engineItems, this.getMaxCols(), this.getMaxRows());
 		this._occupiedCache = undefined;
+		this._lastCollectedRects.clear();
+	}
+
+	override exit(): void {
+		this._lastCollectedRects.clear();
+		this._occupiedCache = undefined;
+		this._lastLayoutCache = [];
+		super.exit();
 	}
 
 	/**
@@ -393,36 +419,35 @@ export default class DynamicGrid extends Control {
 		return { x, y, spanX, spanY };
 	}
 
-	/** Pairs each cell with its rect, dropping cells without one. */
-	private _withRects(cells: readonly HTMLElement[]): Array<{ el: HTMLElement; rect: CellRect }> {
-		const out: Array<{ el: HTMLElement; rect: CellRect }> = [];
-		for (const el of cells) {
-			const rect = this._cellRect(el);
-			if (rect) out.push({ el, rect });
-		}
-		return out;
-	}
-
 	private _cellKey(el: HTMLElement): string {
 		return el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key") ?? "";
 	}
 
 	/**
 	 * Row-major reading order: top-to-bottom by `gridY`, then left-to-right
-	 * by `gridX`. Used to enumerate cells once per render and to derive
-	 * Home/End targets within the focused cell's row range.
+	 * by `gridX`. Pre-parses each cell's rect once before sorting so the
+	 * comparator never re-reads DOM attributes in `O(N log N)`, and caches
+	 * the parsed rects in `_lastCollectedRects` for immediate reuse by
+	 * `_navigateSpatial` / `_focusRowEdge`.
 	 */
 	private _collectFocusableCells(root: HTMLElement): HTMLElement[] {
-		const cells = Array.from(
+		const entries = Array.from(
 			root.querySelectorAll<HTMLElement>("[data-grid-key], [data-grid-placeholder-key]"),
-		).filter((el) => this._owns(el));
-		cells.sort((a, b) => {
-			const ra = this._cellRect(a);
-			const rb = this._cellRect(b);
-			if (!ra || !rb) return 0;
-			if (ra.y !== rb.y) return ra.y - rb.y;
-			return ra.x - rb.x;
+		)
+			.filter((el) => this._owns(el))
+			.map((el) => ({ el, rect: this._cellRect(el) }));
+		entries.sort((a, b) => {
+			if (!a.rect || !b.rect) return 0;
+			if (a.rect.y !== b.rect.y) return a.rect.y - b.rect.y;
+			return a.rect.x - b.rect.x;
 		});
+		const rectMap = new Map<HTMLElement, CellRect>();
+		const cells: HTMLElement[] = [];
+		for (const entry of entries) {
+			cells.push(entry.el);
+			if (entry.rect) rectMap.set(entry.el, entry.rect);
+		}
+		this._lastCollectedRects = rectMap;
 		return cells;
 	}
 
@@ -461,7 +486,13 @@ export default class DynamicGrid extends Control {
 		if (!currentRect) return;
 
 		const cells = this._collectFocusableCells(root);
-		const candidates = this._withRects(cells.filter((el) => el !== current));
+		const candidates: Array<{ el: HTMLElement; rect: CellRect }> = [];
+		for (const el of cells) {
+			const rect = this._lastCollectedRects.get(el);
+			if (el !== current && rect) {
+				candidates.push({ el, rect });
+			}
+		}
 
 		const rowOverlap = (a: { y: number; spanY: number }, b: { y: number; spanY: number }) =>
 			a.y < b.y + b.spanY - COORD_EPS && b.y < a.y + a.spanY - COORD_EPS;
@@ -554,11 +585,17 @@ export default class DynamicGrid extends Control {
 		if (!currentRect) return;
 		event.preventDefault();
 		const cells = this._collectFocusableCells(root);
-		const rowMates = this._withRects(cells).filter(
-			(c) =>
-				c.rect.y < currentRect.y + currentRect.spanY - COORD_EPS &&
-				currentRect.y < c.rect.y + c.rect.spanY - COORD_EPS,
-		);
+		const rowMates: Array<{ el: HTMLElement; rect: CellRect }> = [];
+		for (const el of cells) {
+			const rect = this._lastCollectedRects.get(el);
+			if (
+				rect &&
+				rect.y < currentRect.y + currentRect.spanY - COORD_EPS &&
+				currentRect.y < rect.y + rect.spanY - COORD_EPS
+			) {
+				rowMates.push({ el, rect });
+			}
+		}
 		if (rowMates.length === 0) return;
 		if (edge === "start") {
 			rowMates.sort((a, b) => a.rect.x - b.rect.x);

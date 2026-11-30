@@ -16,6 +16,12 @@ import DropInfo, {
 import Lib from "sap/ui/core/Lib";
 import type DropAction from "../DropAction";
 import {
+	readGridGeometry,
+	toGridX,
+	type GridTrackGeometry,
+	type MarkedEvent,
+} from "../GridDomUtils";
+import {
 	calculateDragOffset,
 	calculatePosition,
 	checkCollision,
@@ -24,17 +30,6 @@ import {
 import type BasicCellGridDragResult from "./BasicCellGridDragResult";
 import BasicCellGridItem from "./BasicCellGridItem";
 import BasicCellGridRenderer from "./BasicCellGridRenderer";
-
-/**
- * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
- * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
- * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
- * so the grid reads and sets the same mark to interoperate with them.
- */
-type MarkedEvent = {
-	isMarked?(key?: string): boolean;
-	setMarked?(key?: string): void;
-};
 
 /**
  * Canonical signature for the `dropFilter` property. The
@@ -162,7 +157,7 @@ export default class BasicCellGrid extends Control {
 			 * so tracks shrink proportionally instead of overflowing a narrow container.
 			 */
 			cellWidth: {
-				type: "sap.ui.layout.cssgrid.CSSGridTrack",
+				type: "ui5.misc.util.gridvis.CSSGridTrack",
 				group: "Dimension",
 				defaultValue: "1fr",
 			},
@@ -171,7 +166,7 @@ export default class BasicCellGrid extends Control {
 			 * Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
 			 */
 			cellHeight: {
-				type: "sap.ui.layout.cssgrid.CSSGridTrack",
+				type: "ui5.misc.util.gridvis.CSSGridTrack",
 				group: "Dimension",
 				defaultValue: "5rem",
 			},
@@ -723,10 +718,17 @@ export default class BasicCellGrid extends Control {
 		if (clientX === undefined || clientY === undefined) return;
 
 		const rect = gridDom.getBoundingClientRect();
-		const geom = this._readGridGeometry();
-		const x = this._toGridX(clientX, rect, geom);
-		const y = clientY - rect.top - geom.padTop;
-		const pos = calculatePosition(geom.colTracks, geom.rowTracks, geom.colGap, geom.rowGap, x, y);
+		const geom = readGridGeometry(gridDom);
+		const x = toGridX(clientX, rect, geom);
+		const y = clientY - rect.top - geom.insetTop;
+		const pos = calculatePosition(
+			geom.columnTracks,
+			geom.rowTracks,
+			geom.columnGap,
+			geom.rowGap,
+			x,
+			y,
+		);
 
 		event.setMarked?.();
 		this.firePress({
@@ -764,7 +766,7 @@ export default class BasicCellGrid extends Control {
 			// Cache the parsed geometry so _onDragOver skips the forced-sync-layout
 			// of getComputedStyle on every mouse event. The cache lives for the
 			// drag session and is not refreshed if properties change mid-drag.
-			const geom = this._readGridGeometry();
+			const geom = readGridGeometry(this._getGridDomRef());
 			dragSession.setComplexData("basicCellGridGeometry", geom);
 			dragSession.setComplexData("basicCellGridDragged", draggedItem);
 
@@ -773,12 +775,12 @@ export default class BasicCellGrid extends Control {
 			if (gridDom && browserEvent?.clientX != null && browserEvent.clientY != null) {
 				const rect = gridDom.getBoundingClientRect();
 				const grabPos = calculatePosition(
-					geom.colTracks,
+					geom.columnTracks,
 					geom.rowTracks,
-					geom.colGap,
+					geom.columnGap,
 					geom.rowGap,
-					this._toGridX(browserEvent.clientX, rect, geom),
-					browserEvent.clientY - rect.top - geom.padTop,
+					toGridX(browserEvent.clientX, rect, geom),
+					browserEvent.clientY - rect.top - geom.insetTop,
 				);
 				dragSession.setComplexData("basicCellGridStartPos", grabPos);
 			}
@@ -809,26 +811,24 @@ export default class BasicCellGrid extends Control {
 
 		const cachedGeom = freshGeometry
 			? undefined
-			: (dragSession.getComplexData("basicCellGridGeometry") as
-					| ReturnType<BasicCellGrid["_readGridGeometry"]>
-					| undefined);
+			: (dragSession.getComplexData("basicCellGridGeometry") as GridTrackGeometry | undefined);
 
 		// Reuse a single getBoundingClientRect read for both the
 		// out-of-grid check and the pixel-to-cell math, so the hot path has
 		// exactly one forced-sync-layout boundary per dragover and zero
 		// computed-style reads (geometry was cached at dragstart).
 		const rect = gridDom.getBoundingClientRect();
-		const geom = cachedGeom ?? this._readGridGeometry();
-		const x = this._toGridX(browserEvent.clientX, rect, geom);
-		const y = browserEvent.clientY - rect.top - geom.padTop;
+		const geom = cachedGeom ?? readGridGeometry(gridDom);
+		const x = toGridX(browserEvent.clientX, rect, geom);
+		const y = browserEvent.clientY - rect.top - geom.insetTop;
 
 		// If the cursor is outside the pixel extent of the explicit grid
 		// tracks (e.g. over the container's decorative padding/background),
 		// bail out so findTrackIndex does not clamp to an edge.
-		const colCount = geom.colTracks.length;
+		const colCount = geom.columnTracks.length;
 		const rowCount = geom.rowTracks.length;
-		let totalColsPx = geom.colGap * Math.max(0, colCount - 1);
-		for (let i = 0; i < colCount; i++) totalColsPx += geom.colTracks[i];
+		let totalColsPx = geom.columnGap * Math.max(0, colCount - 1);
+		for (let i = 0; i < colCount; i++) totalColsPx += geom.columnTracks[i];
 		let totalRowsPx = geom.rowGap * Math.max(0, rowCount - 1);
 		for (let i = 0; i < rowCount; i++) totalRowsPx += geom.rowTracks[i];
 		if (x < 0 || y < 0 || x > totalColsPx || y > totalRowsPx) {
@@ -836,9 +836,9 @@ export default class BasicCellGrid extends Control {
 		}
 
 		const dropPos = calculatePosition(
-			geom.colTracks,
+			geom.columnTracks,
 			geom.rowTracks,
-			geom.colGap,
+			geom.columnGap,
 			geom.rowGap,
 			x,
 			y,
@@ -1278,72 +1278,9 @@ export default class BasicCellGrid extends Control {
 		this._lastAnnouncedIndicator = undefined;
 	}
 
-	/**
-	 * Reads the grid's geometry (track pixel sizes, gaps, padding, and
-	 * direction) in a single `getComputedStyle` pass. Tracks are parsed to
-	 * `number[]` here so the drag hot path (`_onDragOver`) can skip per-frame
-	 * regex parsing.
-	 *
-	 * Callers on the mouse-drag hot path cache the result in the dragSession
-	 * and reuse it across every dragover frame.
-	 */
-	private _readGridGeometry(): {
-		colTracks: number[];
-		rowTracks: number[];
-		colGap: number;
-		rowGap: number;
-		padLeft: number;
-		padRight: number;
-		padTop: number;
-		rtl: boolean;
-	} {
-		const gridDom = this._getGridDomRef();
-		if (!gridDom) {
-			return {
-				colTracks: [],
-				rowTracks: [],
-				colGap: 0,
-				rowGap: 0,
-				padLeft: 0,
-				padRight: 0,
-				padTop: 0,
-				rtl: false,
-			};
-		}
-		const style = window.getComputedStyle(gridDom);
-		const parseTracks = (s: string): number[] =>
-			s
-				.split(/\s+/)
-				.filter(Boolean)
-				.map((t) => Number.parseFloat(t))
-				.filter((n) => Number.isFinite(n));
-		const parsePx = (s: string): number => {
-			const n = Number.parseFloat(s);
-			return Number.isFinite(n) ? n : 0;
-		};
-		return {
-			colTracks: parseTracks(style.gridTemplateColumns),
-			rowTracks: parseTracks(style.gridTemplateRows),
-			colGap: parsePx(style.columnGap),
-			rowGap: parsePx(style.rowGap),
-			padLeft: parsePx(style.paddingLeft),
-			padRight: parsePx(style.paddingRight),
-			padTop: parsePx(style.paddingTop),
-			rtl: style.direction === "rtl",
-		};
-	}
-
-	/**
-	 * Converts a viewport x coordinate to the offset along the column tracks.
-	 * CSS Grid lays column 1 out at the right edge in RTL, so the offset is
-	 * measured from the right content edge there.
-	 */
-	private _toGridX(
-		clientX: number,
-		rect: DOMRect,
-		geom: ReturnType<BasicCellGrid["_readGridGeometry"]>,
-	): number {
-		return geom.rtl ? rect.right - geom.padRight - clientX : clientX - rect.left - geom.padLeft;
+	/** @internal Exposed for unit tests. */
+	_readGridGeometry(): GridTrackGeometry {
+		return readGridGeometry(this._getGridDomRef());
 	}
 
 	/** Moves focus to the item at `index`; onfocusin moves the tab stop. */

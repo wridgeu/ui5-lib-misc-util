@@ -2,7 +2,6 @@ import Lib from "sap/ui/core/Lib";
 import DataType from "sap/ui/base/DataType";
 import "sap/ui/core/library"; // library dependency
 import "sap/m/library"; // library dependency
-import "sap/ui/layout/library"; // library dependency
 
 /**
  * Runtime enum values for `ui5.misc.util.gridvis.compartmentgrid.StartCorner`.
@@ -132,8 +131,9 @@ const thisLib = Lib.init({
 	apiVersion: 2,
 	name: "ui5.misc.util",
 	version: "${version}",
-	dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
+	dependencies: ["sap.ui.core", "sap.m"],
 	types: [
+		"ui5.misc.util.gridvis.CSSGridTrack",
 		"ui5.misc.util.gridvis.cellgrid.Rotation",
 		"ui5.misc.util.gridvis.cellgrid.PlacementMode",
 		"ui5.misc.util.gridvis.cellgrid.SwapMode",
@@ -161,6 +161,44 @@ const thisLib = Lib.init({
 	],
 	noLibraryCSS: false,
 }) as LibraryNamespace;
+
+const CSS_SIZE_REGEX =
+	/(auto|inherit|(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%))|calc\(\s*(\(\s*)*[-+]?(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%)?)(\s*(\)\s*)*(\s[-+]\s|[*/])\s*(\(\s*)*([-+]?(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%)?)))*\s*(\)\s*)*\))/g;
+
+function hasBalancedParens(value: string): boolean {
+	let depth = 0;
+	for (let i = 0; i < value.length; i++) {
+		if (value[i] === "(") depth++;
+		else if (value[i] === ")") {
+			depth--;
+			if (depth < 0) return false;
+		}
+	}
+	return depth === 0;
+}
+
+DataType.createType(
+	"ui5.misc.util.gridvis.CSSGridTrack",
+	{
+		isValid(v: string): boolean {
+			if (typeof v !== "string") return false;
+			if (!hasBalancedParens(v)) return false;
+			let remaining = v.replace(
+				/(minmax|repeat|fit-content|max-content|min-content|auto-fill|auto-fit|fr|min|max)/g,
+				"",
+			);
+			remaining = remaining.replace(CSS_SIZE_REGEX, "");
+			remaining = remaining.replace(/\(|\)|\+|-|\*|\/|calc|%|,/g, "");
+			remaining = remaining.replace(/[0-9]/g, "");
+			remaining = remaining.replace(/\s/g, "");
+			return remaining.length === 0;
+		},
+		parseValue(v: string): string {
+			return v.trim().split(/\s+/).join(" ");
+		},
+	},
+	DataType.getType("string"),
+);
 
 thisLib.StartCorner = StartCorner;
 DataType.registerEnum("ui5.misc.util.gridvis.compartmentgrid.StartCorner", StartCorner);

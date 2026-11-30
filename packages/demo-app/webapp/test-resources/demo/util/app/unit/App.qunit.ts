@@ -164,3 +164,42 @@ QUnit.test(
 		});
 	},
 );
+
+QUnit.module("App - content density");
+
+QUnit.test(
+	"onInit applies owner component content density class to the root view when non-empty",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = setup(this);
+		const addStyleClass = this.spy();
+		this.stub(controller, "getOwnerComponent").returns({
+			getContentDensityClass: () => "sapUiSizeCompact",
+		} as never);
+		this.stub(controller, "getView").returns({ addStyleClass } as never);
+
+		controller.onInit();
+
+		assert.ok(
+			addStyleClass.calledOnceWithExactly("sapUiSizeCompact"),
+			"density class applied to root view instead of document.body",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"onInit skips addStyleClass when FLP already supplies density (empty string)",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = setup(this);
+		const addStyleClass = this.spy();
+		this.stub(controller, "getOwnerComponent").returns({
+			getContentDensityClass: () => "",
+		} as never);
+		this.stub(controller, "getView").returns({ addStyleClass } as never);
+
+		controller.onInit();
+
+		assert.ok(addStyleClass.notCalled, "no class added when FLP already sets density");
+		controller.destroy();
+	},
+);

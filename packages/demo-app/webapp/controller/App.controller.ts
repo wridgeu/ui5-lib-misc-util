@@ -42,6 +42,10 @@ export default class App extends BaseController {
 	private isEmbedded = false;
 
 	public onInit(): void {
+		const density = this.getOwnerComponent()?.getContentDensityClass?.();
+		if (density) {
+			this.getView()?.addStyleClass(density);
+		}
 		this.isEmbedded = new URLSearchParams(window.location.search).get("embed") === "true";
 		(this.byId("app") as AppControl).setBusyIndicatorDelay(200);
 		// Busy from the start: the first display of the initial route clears it.

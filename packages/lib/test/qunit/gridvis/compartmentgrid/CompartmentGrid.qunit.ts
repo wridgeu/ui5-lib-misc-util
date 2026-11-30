@@ -1128,20 +1128,14 @@ QUnit.test(
 QUnit.module("CompartmentGrid - headerTextAlign property");
 
 QUnit.test(
-	"headerTextAlign Begin sets --ui5MiscUtilCompartmentGrid-headerAlign to a physical alignment",
+	"headerTextAlign Begin sets --ui5MiscUtilCompartmentGrid-headerAlign to logical start",
 	async (assert: Assert) => {
 		const t = new CompartmentGrid({ title: "HU-001" });
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
 		assert.ok(header, "header rendered");
-		// Renderer.getTextAlign resolves Begin to physical "left" (LTR) or "right" (RTL)
-		// based on Localization.getRTL(); avoid pinning the test to either direction.
 		const value = header.style.getPropertyValue("--ui5MiscUtilCompartmentGrid-headerAlign").trim();
-		assert.strictEqual(
-			value,
-			Localization.getRTL() ? "right" : "left",
-			"Begin resolves to the start side",
-		);
+		assert.strictEqual(value, "start", "Begin resolves to logical start");
 		t.destroy();
 	},
 );
@@ -1163,7 +1157,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"headerTextAlign End sets --ui5MiscUtilCompartmentGrid-headerAlign to a physical alignment",
+	"headerTextAlign End sets --ui5MiscUtilCompartmentGrid-headerAlign to logical end",
 	async (assert: Assert) => {
 		const t = new CompartmentGrid({ title: "HU-001" });
 		t.setProperty("headerTextAlign", "End");
@@ -1171,11 +1165,7 @@ QUnit.test(
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
 		assert.ok(header, "header rendered");
 		const value = header.style.getPropertyValue("--ui5MiscUtilCompartmentGrid-headerAlign").trim();
-		assert.strictEqual(
-			value,
-			Localization.getRTL() ? "left" : "right",
-			"End resolves to the end side",
-		);
+		assert.strictEqual(value, "end", "End resolves to logical end");
 		t.destroy();
 	},
 );

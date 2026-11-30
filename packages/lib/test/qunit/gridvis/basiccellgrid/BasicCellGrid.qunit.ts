@@ -965,12 +965,12 @@ QUnit.test(
 		const fakeGeom = (
 			t as unknown as {
 				_readGridGeometry(): {
-					colTracks: number[];
+					columnTracks: number[];
 					rowTracks: number[];
-					colGap: number;
+					columnGap: number;
 					rowGap: number;
-					padLeft: number;
-					padTop: number;
+					insetLeft: number;
+					insetTop: number;
 				};
 			}
 		)._readGridGeometry();
@@ -989,8 +989,8 @@ QUnit.test(
 				if (name === "dragSession") return fakeSession;
 				if (name === "browserEvent")
 					return {
-						clientX: rect.left + fakeGeom.padLeft + 150,
-						clientY: rect.top + fakeGeom.padTop + 50,
+						clientX: rect.left + fakeGeom.insetLeft + 150,
+						clientY: rect.top + fakeGeom.insetTop + 50,
 					};
 				return undefined;
 			},
@@ -1032,12 +1032,12 @@ QUnit.test("dropFilter returning false forces action='Blocked'", async (assert: 
 	const fakeGeom = (
 		t as unknown as {
 			_readGridGeometry(): {
-				colTracks: number[];
+				columnTracks: number[];
 				rowTracks: number[];
-				colGap: number;
+				columnGap: number;
 				rowGap: number;
-				padLeft: number;
-				padTop: number;
+				insetLeft: number;
+				insetTop: number;
 			};
 		}
 	)._readGridGeometry();
@@ -1051,8 +1051,8 @@ QUnit.test("dropFilter returning false forces action='Blocked'", async (assert: 
 	const root = t.getDomRef() as HTMLElement;
 	const grid = root.querySelector(".ui5MiscUtilBasicCellGrid__grid") as HTMLElement;
 	const rect = grid.getBoundingClientRect();
-	const clientX = rect.left + fakeGeom.padLeft + 150; // center of col=2 (100 + 50)
-	const clientY = rect.top + fakeGeom.padTop + 50; // center of row=1
+	const clientX = rect.left + fakeGeom.insetLeft + 150; // center of col=2 (100 + 50)
+	const clientY = rect.top + fakeGeom.insetTop + 50; // center of row=1
 
 	const fakeEvent = {
 		getParameter(name: string) {

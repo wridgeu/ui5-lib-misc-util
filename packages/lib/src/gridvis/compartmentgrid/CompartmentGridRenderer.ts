@@ -1,10 +1,9 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
-import Renderer from "sap/ui/core/Renderer";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
-import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
 import { getStateText, normalizeBuiltInState } from "../StateText";
+import { toCssTextAlign } from "../TextAlign";
 import {
 	applySpanAnchorShift,
 	applyStartCorner,
@@ -392,7 +391,7 @@ const CompartmentGridRenderer = {
 	 */
 	_renderHeaderProperties(rm: RenderManager, control: CompartmentGrid, title: string): void {
 		const headerId = `${control.getId()}-header`;
-		const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
+		const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
 		rm.openStart("div", headerId)
 			.class("ui5MiscUtilCompartmentGrid__header")
 			.style("--ui5MiscUtilCompartmentGrid-headerAlign", cssAlign)

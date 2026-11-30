@@ -2,6 +2,7 @@ import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
+import { syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
 import CompartmentGridRenderer from "./CompartmentGridRenderer";
 import type CompartmentGridItem from "./CompartmentGridItem";
 import {
@@ -10,17 +11,6 @@ import {
 	clampSpan,
 	parseLogPos,
 } from "./CompartmentGridHelper";
-
-/**
- * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
- * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
- * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
- * so the grid reads and sets the same mark to interoperate with them.
- */
-type MarkedEvent = {
-	isMarked?(key?: string): boolean;
-	setMarked?(key?: string): void;
-};
 
 /**
  * A container control visualizing one top-level handling unit and its
@@ -221,35 +211,17 @@ export default class CompartmentGrid extends Control {
 	 * from a full render as far as assistive technology is concerned.
 	 */
 	setSelectedKey(selectedKey: string): this {
+		const nextValue = selectedKey ?? "";
 		const previousValue = this.getSelectedKey();
-		if (previousValue === selectedKey) {
-			return this;
-		}
-		this.setProperty("selectedKey", selectedKey, true);
-		const dom = this.getDomRef();
-		if (!dom) {
-			return this;
-		}
-		const SELECTED_CLASS = "ui5MiscUtilCompartmentGridItem--selected";
-		const items = this.getItems();
-		if (previousValue) {
-			for (const item of items) {
-				if (item.getKey() !== previousValue) continue;
-				const el = item.getDomRef();
-				if (!el) continue;
-				el.classList.remove(SELECTED_CLASS);
-				el.removeAttribute("aria-current");
-			}
-		}
-		if (selectedKey) {
-			for (const item of items) {
-				if (item.getKey() !== selectedKey) continue;
-				const el = item.getDomRef();
-				if (!el) continue;
-				el.classList.add(SELECTED_CLASS);
-				el.setAttribute("aria-current", "true");
-			}
-		}
+		if (previousValue === nextValue) return this;
+		this.setProperty("selectedKey", nextValue, true);
+		if (!this.getDomRef()) return this;
+		syncSelectedKeyDom(
+			this.getItems(),
+			previousValue,
+			nextValue,
+			"ui5MiscUtilCompartmentGridItem--selected",
+		);
 		return this;
 	}
 

@@ -258,7 +258,7 @@ The four ValueState defaults reference SAP theme CSS custom properties:
 | `"information"` | Blue border + `--sapInformationBackground` |
 | `""` (default)  | Base styling only; no modifier class.      |
 
-**SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the SAP themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration. The library ships its theme CSS for the Horizon family only (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`); under Quartz (`sap_fiori_3*`) the `gridvis` controls render unstyled.
+**SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the SAP themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration. The library ships theme CSS for both the Horizon family (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and the Quartz family (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`).
 
 **Consumer-defined states.** Any non-default trimmed string matching `[A-Za-z0-9_-]+` produces a class but no library rule (invalid tokens log a warning and emit no modifier class). Provide CSS in `manifest.json > sap.ui5.resources.css`; UI5 injects manifest stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`:
 
@@ -375,22 +375,22 @@ The family carries three position vocabularies. A consumer binding one service t
 | Item inner capacity           | `innerColumns` / `innerRows` | not supported            | not supported            | not supported         |
 | Item exists but is not placed | `visible`                    | `visible`                | n/a                      | `present`             |
 
-`DynamicGridItem` carries no identity property. Its slot is named by `gridX` / `gridY`, and the binding context is what ties a rendered item back to its model row.
+`DynamicGridItem` accepts an optional `key` property for `DynamicGrid.selectedKey` highlighting; when omitted, `getKey()` falls back to `"{gridX}-{gridY}"`, and the binding context ties a rendered item back to its model row.
 
 ### What `key` does
 
 Every gridvis item carries a `key`, and it does more than name the item. The jobs differ per control, which matters when a key is empty, duplicated or not human-readable:
 
-| Job                           | CellGridItem                                                           | BasicCellGridItem                      | CompartmentGridItem                                    |
-| ----------------------------- | ---------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
-| Identity the control resolves | Yes: `parentKey` names it; a container needs a unique, non-empty key   | No                                     | Yes: `selectedKey` matches it; press and focus find it |
-| Reported in events            | As `targetParentKey` / `sourceParentKey` for a container's inner frame | No                                     | `itemPress` `key` / `previousSelectedKey`              |
-| Screen-reader label           | Fallback: `title \|\| key`                                             | Always: pick-up and drop announcements | No                                                     |
-| Swap destination indicator    | Fallback: `indicatorLabel \|\| key \|\| title`                         | No indicator label                     | n/a                                                    |
-| DOM attribute                 | `data-cellgrid-key`                                                    | `data-basiccellgrid-key`               | `data-compartmentgrid-key`                             |
-| Duplicates                    | Logged; the first item wins as a parent                                | Harmless to the control                | Pressing any duplicate selects the first               |
+| Job                           | CellGridItem                                                                        | BasicCellGridItem                      | CompartmentGridItem                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
+| Identity the control resolves | Yes: `parentKey` and `selectedKey` match it; containers need a unique non-empty key | No                                     | Yes: `selectedKey` matches it; press and focus find it |
+| Reported in events            | As `targetParentKey` / `sourceParentKey` for a container's inner frame              | No                                     | `itemPress` `key` / `previousSelectedKey`              |
+| Screen-reader label           | Fallback: `title \|\| key`                                                          | Always: pick-up and drop announcements | No                                                     |
+| Swap destination indicator    | Fallback: `indicatorLabel \|\| key \|\| title`                                      | No indicator label                     | n/a                                                    |
+| DOM attribute                 | `data-cellgrid-key`                                                                 | `data-basiccellgrid-key`               | `data-compartmentgrid-key`                             |
+| Duplicates                    | Logged; the first item wins as a parent                                             | Harmless to the control                | Pressing any duplicate selects the first               |
 
-`CellGrid` and `BasicCellGrid` also carry a `key` of their own, the domain key of the grid. `CellGrid` reports it as the frame key of root-level drops; `BasicCellGrid` only holds it for the consumer. `DynamicGridItem` has no key; its slot is named by `gridX` / `gridY`.
+`CellGrid` and `BasicCellGrid` also carry a `key` of their own, the domain key of the grid. `CellGrid` reports it as the frame key of root-level drops; `BasicCellGrid` only holds it for the consumer. On `DynamicGridItem`, `key` is optional and defaults to `"{gridX}-{gridY}"` for `DynamicGrid.selectedKey` matching.
 
 A service identifier such as a UUID satisfies the identity jobs but reads badly aloud. Where it is the key, set `title` (and on `CellGridItem`, `indicatorLabel`) so the label jobs fall through to something readable.
 

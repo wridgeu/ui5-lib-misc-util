@@ -140,6 +140,8 @@ export interface CellRenderContext {
 	 * a freshly mounted grid stays reachable by Tab.
 	 */
 	tabStop: CellGridItem | null;
+	/** Currently selected item key (`CellGrid.selectedKey`), or `""` when none. */
+	selectedKey: string;
 }
 
 /**
@@ -372,6 +374,7 @@ const CellGridRenderer = {
 			isSharp: control.getCornerShape() === "Sharp",
 			resizeEnabled: control.getResizeEnabled(),
 			tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null,
+			selectedKey: control.getSelectedKey(),
 		};
 		const rootFrame: FrameRenderContext = {
 			frame: "root",
@@ -460,6 +463,11 @@ const CellGridRenderer = {
 		const tooltip = item.getTooltip_AsString();
 		if (tooltip) rm.attr("title", tooltip);
 		rm.class("ui5MiscUtilCellGridCell");
+		const isSelected = ctx.selectedKey !== "" && item.getKey() === ctx.selectedKey;
+		if (isSelected) {
+			rm.class("ui5MiscUtilCellGridCell--selected");
+			rm.attr("aria-current", "true");
+		}
 		const state = item.getState();
 		const stateSuffix = state ? normalizeBuiltInState(state) : "";
 		if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);

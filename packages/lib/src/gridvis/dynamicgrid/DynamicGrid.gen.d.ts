@@ -58,6 +58,13 @@ declare module "./DynamicGrid" {
         placeholderClass?: string | PropertyBindingInfo;
 
         /**
+         * Key of the currently highlighted/selected item (matches
+        `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
+        Updates the DOM in place without re-rendering the grid.
+         */
+        selectedKey?: string | PropertyBindingInfo;
+
+        /**
          * Items displayed in the grid (default aggregation).
          */
         items?: DynamicGridItem[] | DynamicGridItem | AggregationBindingInfo | `{${string}}`;
@@ -275,6 +282,35 @@ declare module "./DynamicGrid" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setPlaceholderClass(placeholderClass: string): this;
+
+        // property: selectedKey
+
+        /**
+         * Gets current value of property "selectedKey".
+         *
+         * Key of the currently highlighted/selected item (matches
+        `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
+        Updates the DOM in place without re-rendering the grid.
+         *
+         * Default value is: ""
+         * @returns Value of property "selectedKey"
+         */
+        getSelectedKey(): string;
+
+        /**
+         * Sets a new value for property "selectedKey".
+         *
+         * Key of the currently highlighted/selected item (matches
+        `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
+        Updates the DOM in place without re-rendering the grid.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [selectedKey=""] New value for property "selectedKey"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setSelectedKey(selectedKey: string): this;
 
         // aggregation: items
 

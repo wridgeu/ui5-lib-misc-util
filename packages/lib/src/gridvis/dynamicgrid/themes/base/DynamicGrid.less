@@ -41,6 +41,7 @@
 // so the box itself provides the visible slot without needing padding.
 .ui5MiscUtilDynamicGridCell {
 	box-sizing: border-box;
+	contain: layout style;
 	overflow: hidden;
 	text-align: center;
 	background: var(--ui5MiscUtilDynamicGridCell-background);
@@ -94,6 +95,13 @@
 	outline-offset: -2px;
 }
 
+.ui5MiscUtilDynamicGridCell--selected {
+	background: var(--sapList_SelectionBackgroundColor);
+	border-color: var(--sapSelectedColor);
+	outline: 2px solid var(--sapSelectedColor);
+	outline-offset: -2px;
+}
+
 .ui5MiscUtilDynamicGridCell--error {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
@@ -136,4 +144,12 @@
 	font-size: var(--sapFontSmallSize);
 	color: var(--sapContent_LabelColor);
 	margin-top: 2px;
+}
+
+@media (forced-colors: active) {
+	.ui5MiscUtilDynamicGridCell--selected {
+		border-color: Highlight;
+		border-style: double;
+		border-width: 3px;
+	}
 }

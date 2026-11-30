@@ -278,6 +278,7 @@
 
 .ui5MiscUtilCellGridCell {
 	position: relative;
+	contain: layout style;
 	background: var(--sapTile_Background);
 	border: 1px solid var(--ui5MiscUtilCellGridCell-borderColor, var(--sapTile_BorderColor));
 	border-radius: var(
@@ -407,6 +408,20 @@
 .ui5MiscUtilCellGridCell--information {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
+}
+
+.ui5MiscUtilCellGridCell--selected {
+	background: var(--sapList_SelectionBackgroundColor);
+	border-color: var(--sapSelectedColor);
+	outline: 2px solid var(--sapSelectedColor);
+	outline-offset: -2px;
+}
+
+.ui5MiscUtilCellGridCell--tapPicked {
+	border-color: var(--sapSelectedColor);
+	border-style: dashed;
+	outline: 2px solid var(--sapSelectedColor);
+	outline-offset: -2px;
 }
 
 .ui5MiscUtilCellGridCell--keyboardDragging {
@@ -717,6 +732,12 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--endTop {
 }
 
 @media (forced-colors: active) {
+	.ui5MiscUtilCellGridCell--selected {
+		border-color: Highlight;
+		border-style: double;
+		border-width: 3px;
+	}
+
 	.ui5MiscUtilCellGridCell--immovable {
 		opacity: 1;
 		border-style: dashed;

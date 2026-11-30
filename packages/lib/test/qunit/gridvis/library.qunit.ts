@@ -88,6 +88,39 @@ for (const e of stringEnums) {
 	});
 }
 
+QUnit.test(
+	"ui5.misc.util.gridvis.CSSGridTrack: registered track type rejects CSS injection",
+	(assert: Assert) => {
+		const t = DataType.getType("ui5.misc.util.gridvis.CSSGridTrack");
+		assert.ok(t, "CSSGridTrack resolves");
+		for (const v of [
+			"1fr",
+			"5rem",
+			"auto",
+			"minmax(4rem, 1fr)",
+			"fit-content(10rem)",
+			"calc(100% - 2rem)",
+			"repeat(3, 1fr)",
+			"50%",
+			"120px",
+			"8ch",
+		]) {
+			assert.ok(t!.isValid(v), `CSSGridTrack accepts ${JSON.stringify(v)}`);
+		}
+		for (const v of [
+			"1fr; background: red",
+			"1fr} body { color: red",
+			"url(javascript:alert(1))",
+			"expression(alert(1))",
+			'1fr" onclick="alert(1)',
+			"minmax(1fr",
+			"1fr)",
+		]) {
+			assert.notOk(t!.isValid(v), `CSSGridTrack rejects ${JSON.stringify(v)}`);
+		}
+	},
+);
+
 QUnit.test("ui5.misc.util.gridvis.cellgrid.Rotation: registered numeric type", (assert: Assert) => {
 	const t = DataType.getType("ui5.misc.util.gridvis.cellgrid.Rotation");
 	assert.ok(t, "Rotation resolves");
@@ -132,7 +165,16 @@ QUnit.test("Lib.init finds every dependency already initialized", (assert: Asser
 // theme folder leaves every gridvis control unstyled under that theme.
 QUnit.module("gridvis library: theme CSS");
 
-for (const theme of ["sap_horizon", "sap_horizon_dark", "sap_horizon_hcb", "sap_horizon_hcw"]) {
+for (const theme of [
+	"sap_horizon",
+	"sap_horizon_dark",
+	"sap_horizon_hcb",
+	"sap_horizon_hcw",
+	"sap_fiori_3",
+	"sap_fiori_3_dark",
+	"sap_fiori_3_hcb",
+	"sap_fiori_3_hcw",
+]) {
 	QUnit.test(`${theme}: library.css is served`, async (assert: Assert) => {
 		const url = sap.ui.require.toUrl(`ui5/misc/util/themes/${theme}/library.css`);
 		const response = await fetch(url);

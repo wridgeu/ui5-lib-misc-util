@@ -253,14 +253,14 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	private _attachOnlineListener(enabled: boolean | undefined): (() => void) | null {
-		if (!enabled || typeof window === "undefined") return null;
+		if (!enabled) return null;
 		const listener = (): void => this._resumeFromNetworkEvent();
 		window.addEventListener("online", listener);
 		return listener;
 	}
 
 	private _attachVisibilityListener(enabled: boolean | undefined): (() => void) | null {
-		if (!enabled || typeof document === "undefined") return null;
+		if (!enabled) return null;
 		const listener = (): void => {
 			if (document.visibilityState === "visible") {
 				this._resumeFromNetworkEvent();
@@ -449,10 +449,10 @@ export default class WebSocketService extends EventProvider {
 	 */
 	override destroy(): void {
 		this._destroyed = true;
-		if (this._onOnlineBound !== null && typeof window !== "undefined") {
+		if (this._onOnlineBound !== null) {
 			window.removeEventListener("online", this._onOnlineBound);
 		}
-		if (this._onVisibilityChangeBound !== null && typeof document !== "undefined") {
+		if (this._onVisibilityChangeBound !== null) {
 			document.removeEventListener("visibilitychange", this._onVisibilityChangeBound);
 		}
 		this.close();

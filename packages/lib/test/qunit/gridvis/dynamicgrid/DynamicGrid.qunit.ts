@@ -1375,3 +1375,55 @@ QUnit.test(
 		grid.destroy();
 	},
 );
+
+QUnit.module("DynamicGrid - selectedKey");
+
+QUnit.test(
+	"selectedKey highlights matching item in place without re-rendering (explicit key and coordinate fallback)",
+	async (assert: Assert) => {
+		const a = new DynamicGridItem({ key: "HU-1", gridX: 1, gridY: 1, title: "A" });
+		const b = new DynamicGridItem({ gridX: 2, gridY: 1, title: "B" });
+		const grid = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 1,
+			selectedKey: "HU-1",
+			items: [a, b],
+		});
+		await placeInDom(grid);
+
+		const aDom = a.getDomRef() as HTMLElement;
+		const bDom = b.getDomRef() as HTMLElement;
+		assert.ok(
+			aDom.classList.contains("ui5MiscUtilDynamicGridCell--selected"),
+			"initial selectedKey matches explicit item key",
+		);
+		assert.strictEqual(aDom.getAttribute("aria-current"), "true", "initial aria-current set");
+
+		let invalidated = false;
+		const origInvalidate = grid.invalidate.bind(grid);
+		grid.invalidate = () => {
+			invalidated = true;
+			origInvalidate();
+		};
+
+		grid.setSelectedKey("2-1");
+		assert.notOk(invalidated, "setSelectedKey suppresses invalidation");
+		assert.notOk(
+			aDom.classList.contains("ui5MiscUtilDynamicGridCell--selected"),
+			"previous item loses --selected class",
+		);
+		assert.strictEqual(aDom.getAttribute("aria-current"), null, "previous aria-current removed");
+		assert.ok(
+			bDom.classList.contains("ui5MiscUtilDynamicGridCell--selected"),
+			"fallback coordinate key 2-1 selects item B",
+		);
+		assert.strictEqual(bDom.getAttribute("aria-current"), "true", "new aria-current set");
+
+		grid.setSelectedKey("");
+		assert.notOk(
+			bDom.classList.contains("ui5MiscUtilDynamicGridCell--selected"),
+			"empty selectedKey clears selection",
+		);
+		grid.destroy();
+	},
+);

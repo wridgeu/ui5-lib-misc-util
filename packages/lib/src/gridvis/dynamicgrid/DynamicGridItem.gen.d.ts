@@ -13,6 +13,13 @@ declare module "./DynamicGridItem" {
     interface $DynamicGridItemSettings extends $ElementSettings {
 
         /**
+         * Optional domain key identifying this item for `DynamicGrid.selectedKey`
+        highlighting. When omitted, `selectedKey` matches the coordinate key
+        `"{gridX}-{gridY}"`.
+         */
+        key?: string | PropertyBindingInfo;
+
+        /**
          * 1-based column position in the grid.
          */
         gridX?: number | PropertyBindingInfo | `{${string}}`;
@@ -76,6 +83,35 @@ declare module "./DynamicGridItem" {
     }
 
     export default interface DynamicGridItem {
+
+        // property: key
+
+        /**
+         * Gets current value of property "key".
+         *
+         * Optional domain key identifying this item for `DynamicGrid.selectedKey`
+        highlighting. When omitted, `selectedKey` matches the coordinate key
+        `"{gridX}-{gridY}"`.
+         *
+         * Default value is: ""
+         * @returns Value of property "key"
+         */
+        getKey(): string;
+
+        /**
+         * Sets a new value for property "key".
+         *
+         * Optional domain key identifying this item for `DynamicGrid.selectedKey`
+        highlighting. When omitted, `selectedKey` matches the coordinate key
+        `"{gridX}-{gridY}"`.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [key=""] New value for property "key"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setKey(key: string): this;
 
         // property: gridX
 

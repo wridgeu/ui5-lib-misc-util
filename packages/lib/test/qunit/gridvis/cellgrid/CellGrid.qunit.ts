@@ -5078,12 +5078,16 @@ QUnit.test("Escape mid pointer drag detaches the gesture's listeners", async (as
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as {
-		_onResizePointerMove(event: PointerEvent, item: unknown): void;
-	};
-	const originalMove = internals._onResizePointerMove.bind(t);
+	const resizeCtrl = (
+		t as unknown as {
+			_resizeController: {
+				onPointerMove(event: PointerEvent, item: unknown): void;
+			};
+		}
+	)._resizeController;
+	const originalMove = resizeCtrl.onPointerMove.bind(resizeCtrl);
 	let moveCalls = 0;
-	internals._onResizePointerMove = (event, item): void => {
+	resizeCtrl.onPointerMove = (event, item): void => {
 		moveCalls++;
 		originalMove(event, item);
 	};
@@ -9016,6 +9020,299 @@ QUnit.test(
 		t.onsapspace({ target: bDom, preventDefault: () => {} } as unknown as jQuery.Event);
 		t.onfocusout({ relatedTarget: document.body } as unknown as jQuery.Event);
 		assert.ok(dragEnded, "onfocusout leaving control cancels active keyboard drag");
+		t.destroy();
+	},
+);
+
+QUnit.module("CellGrid - selectedKey, tapMoveEnabled, keyboard nesting & perf");
+
+QUnit.test(
+	"selectedKey highlights matching item in place without re-rendering",
+	async (assert: Assert) => {
+		const a = createItem({ key: "HU-A", column: 1, row: 1, title: "A" });
+		const b = createItem({ key: "HU-B", column: 2, row: 1, title: "B" });
+		const t = new CellGrid({
+			columns: 2,
+			rows: 1,
+			selectedKey: "HU-A",
+			items: [a, b],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const aDom = a.getDomRef() as HTMLElement;
+		const bDom = b.getDomRef() as HTMLElement;
+		assert.ok(
+			aDom.classList.contains("ui5MiscUtilCellGridCell--selected"),
+			"initial selectedKey applies --selected class",
+		);
+		assert.strictEqual(aDom.getAttribute("aria-current"), "true", "initial aria-current set");
+
+		let invalidated = false;
+		const origInvalidate = t.invalidate.bind(t);
+		t.invalidate = () => {
+			invalidated = true;
+			origInvalidate();
+		};
+
+		t.setSelectedKey("HU-B");
+		assert.notOk(invalidated, "setSelectedKey suppresses invalidation");
+		assert.notOk(
+			aDom.classList.contains("ui5MiscUtilCellGridCell--selected"),
+			"previous item loses --selected class",
+		);
+		assert.strictEqual(aDom.getAttribute("aria-current"), null, "previous aria-current removed");
+		assert.ok(
+			bDom.classList.contains("ui5MiscUtilCellGridCell--selected"),
+			"new item gains --selected class",
+		);
+		assert.strictEqual(bDom.getAttribute("aria-current"), "true", "new aria-current set");
+
+		t.setSelectedKey("");
+		assert.notOk(
+			bDom.classList.contains("ui5MiscUtilCellGridCell--selected"),
+			"empty selectedKey clears selection",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"tapMoveEnabled: two-tap picks up, places on another cell, and cancels on re-tap or Escape",
+	async (assert: Assert) => {
+		const a = createItem({ key: "A", column: 1, row: 1, title: "A" });
+		const b = createItem({ key: "B", column: 2, row: 1, title: "B" });
+		const t = new CellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			tapMoveEnabled: true,
+			dropSwapEnabled: true,
+			items: [a, b],
+		});
+		const events: string[] = [];
+		t.attachDragStart(() => events.push("dragStart"));
+		t.attachDropRequested(() => events.push("dropRequested"));
+		t.attachDrop((ev) => events.push(`drop:${ev.getParameter("action")}`));
+		t.attachDragEnd(() => events.push("dragEnd"));
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const aDom = a.getDomRef() as HTMLElement;
+		const bDom = b.getDomRef() as HTMLElement;
+
+		// Tap 1: pick up A
+		t.ontap({ target: aDom, setMarked: () => {} } as unknown as jQuery.Event);
+		assert.ok(
+			aDom.classList.contains("ui5MiscUtilCellGridCell--tapPicked"),
+			"first tap marks item as picked",
+		);
+		assert.deepEqual(events, ["dragStart"], "dragStart fired on pickup");
+
+		// Re-tap A: cancels
+		t.ontap({ target: aDom, setMarked: () => {} } as unknown as jQuery.Event);
+		assert.notOk(
+			aDom.classList.contains("ui5MiscUtilCellGridCell--tapPicked"),
+			"tapping picked item again cancels pickup",
+		);
+		assert.deepEqual(events, ["dragStart", "dragEnd"], "dragEnd fired on cancel");
+
+		// Pick up A again, then tap B -> swaps A and B
+		events.length = 0;
+		t.ontap({ target: aDom, setMarked: () => {} } as unknown as jQuery.Event);
+		t.ontap({ target: bDom, setMarked: () => {} } as unknown as jQuery.Event);
+		assert.deepEqual(
+			events,
+			["dragStart", "dropRequested", "drop:Swap", "dragEnd"],
+			"two-tap onto another item fires full swap lifecycle",
+		);
+		assert.strictEqual(a.getColumn(), 2, "A moved to B's column");
+		assert.strictEqual(b.getColumn(), 1, "B displaced to A's column");
+
+		// Pick up A, then Escape cancels
+		events.length = 0;
+		await nextUIUpdate();
+		const aDomAfter = a.getDomRef() as HTMLElement;
+		t.ontap({ target: aDomAfter, setMarked: () => {} } as unknown as jQuery.Event);
+		t.onsapescape({
+			preventDefault: () => {},
+			stopPropagation: () => {},
+		} as unknown as jQuery.Event);
+		assert.deepEqual(events, ["dragStart", "dragEnd"], "Escape cancels tap-move");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"keyboard drag supports nesting into a container (Enter) and unnesting out (Backspace)",
+	async (assert: Assert) => {
+		const container = createItem({
+			key: "BOX",
+			column: 2,
+			row: 1,
+			title: "Box",
+			innerColumns: 2,
+			innerRows: 1,
+		});
+		const item = createItem({ key: "ITEM", column: 1, row: 1, title: "Item" });
+		const t = new CellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			items: [item, container],
+		});
+		const actions: string[] = [];
+		t.attachDrop((ev) => actions.push(ev.getParameter("action") as string));
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const itemDom = item.getDomRef() as HTMLElement;
+		itemDom.focus();
+		// Pick up item at (1,1)
+		t.onsapspace({ target: itemDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		// Move right onto container at (2,1)
+		t.onsapright({ target: itemDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		// Press Enter to step into container's inner frame
+		t.onsapenter({
+			target: itemDom,
+			preventDefault: () => {},
+			stopPropagation: () => {},
+		} as unknown as jQuery.Event);
+		// Drop with Space -> nests inside BOX
+		t.onsapspace({ target: itemDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.deepEqual(actions, ["Nest"], "keyboard Enter + Space nests item into container");
+		assert.strictEqual(item.getParentKey(), "BOX", "item parentKey updated to container key");
+
+		await nextUIUpdate();
+		actions.length = 0;
+		const nestedDom = item.getDomRef() as HTMLElement;
+		nestedDom.focus();
+		// Pick up nested item inside BOX
+		t.onsapspace({ target: nestedDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		// Press Backspace to step out of BOX to root frame
+		t.onkeydown({
+			key: "Backspace",
+			target: nestedDom,
+			preventDefault: () => {},
+			stopPropagation: () => {},
+		} as unknown as jQuery.Event);
+		// Move right to empty root cell (3,1) and drop -> unnests
+		t.onsapright({ target: nestedDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapspace({ target: nestedDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		assert.deepEqual(actions, ["Unnest"], "keyboard Backspace + Arrow + Space unnests item");
+		assert.strictEqual(item.getParentKey(), "", "item parentKey cleared back to root");
+		assert.strictEqual(item.getColumn(), 3, "item placed at root column 3");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: mid-drag re-render invalidates dragover hover cache so indicator repaints on same cell",
+	async (assert: Assert) => {
+		const a = createItem({ key: "A", column: 1, row: 1, title: "A" });
+		const t = new CellGrid({
+			columns: 3,
+			rows: 1,
+			cellWidth: "100px",
+			cellHeight: "80px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [a],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const gridRef = t.getDomRef("grid") as HTMLElement;
+		const rect = gridRef.getBoundingClientRect();
+		const sessionData = new Map<string, unknown>();
+		const fakeSession = {
+			getComplexData: (k: string) => sessionData.get(k),
+			setComplexData: (k: string, v: unknown) => sessionData.set(k, v),
+		};
+		const dragOverEvent = {
+			getParameter: (name: string) => {
+				if (name === "dragSession") return fakeSession;
+				if (name === "browserEvent") return { clientX: rect.left + 150, clientY: rect.top + 40 };
+				return undefined;
+			},
+		};
+		const internals = t as unknown as {
+			_onDragOver(e: unknown): void;
+			_readGridTracks(el: Element): unknown;
+		};
+		fakeSession.setComplexData("cellGridDraggedControl", a);
+		fakeSession.setComplexData("cellGridStartPos", { column: 1, row: 1 });
+		fakeSession.setComplexData("cellGridGridTracks", internals._readGridTracks(gridRef));
+
+		// First dragover over col 2 paints the indicator.
+		internals._onDragOver(dragOverEvent);
+		const indicator = t.getDomRef("dropIndicator") as HTMLElement;
+		assert.notOk(
+			indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--hidden"),
+			"indicator visible on first dragover",
+		);
+
+		// Simulate a mid-drag re-render (e.g. WebSocket/OData update), which hides the renderer-owned indicator.
+		t.invalidate();
+		await nextUIUpdate();
+		assert.ok(
+			(t.getDomRef("dropIndicator") as HTMLElement).classList.contains(
+				"ui5MiscUtilCellGridDropIndicator--hidden",
+			),
+			"re-render resets indicator to hidden",
+		);
+
+		// Next dragover on the EXACT same cell must miss the stale hover cache and repaint.
+		internals._onDragOver(dragOverEvent);
+		assert.notOk(
+			(t.getDomRef("dropIndicator") as HTMLElement).classList.contains(
+				"ui5MiscUtilCellGridDropIndicator--hidden",
+			),
+			"indicator repaints on same cell after mid-drag re-render",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: keyboard drag nested in a container cancels cleanly if that container is hidden mid-drag",
+	async (assert: Assert) => {
+		const container = createItem({
+			key: "BOX",
+			column: 2,
+			row: 1,
+			title: "Box",
+			innerColumns: 2,
+			innerRows: 1,
+		});
+		const item = createItem({ key: "ITEM", column: 1, row: 1, title: "Item" });
+		const t = new CellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			items: [item, container],
+		});
+		let dragEnded = false;
+		t.attachDragEnd(() => {
+			dragEnded = true;
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const itemDom = item.getDomRef() as HTMLElement;
+		itemDom.focus();
+		t.onsapspace({ target: itemDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapright({ target: itemDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapenter({
+			target: itemDom,
+			preventDefault: () => {},
+			stopPropagation: () => {},
+		} as unknown as jQuery.Event);
+
+		// Hide the target container mid-drag -> re-render must cancel keyboard drag cleanly.
+		container.setVisible(false);
+		await nextUIUpdate();
+		assert.ok(dragEnded, "keyboard drag cancelled and fired dragEnd when target container hid");
 		t.destroy();
 	},
 );

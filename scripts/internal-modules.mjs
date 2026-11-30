@@ -7,7 +7,10 @@ export const INTERNAL_DTS_PATHS = new Set([
 	"./resources/ui5/misc/util/gridvis/StateText.d.ts",
 	"./resources/ui5/misc/util/gridvis/TextAlign.d.ts",
 	"./resources/ui5/misc/util/gridvis/basiccellgrid/BasicCellGridHelper.d.ts",
+	"./resources/ui5/misc/util/gridvis/cellgrid/CellGridDropIndicator.d.ts",
 	"./resources/ui5/misc/util/gridvis/cellgrid/CellGridHelper.d.ts",
+	"./resources/ui5/misc/util/gridvis/cellgrid/CellGridResizeController.d.ts",
+	"./resources/ui5/misc/util/gridvis/cellgrid/NestIndex.d.ts",
 	"./resources/ui5/misc/util/gridvis/compartmentgrid/CompartmentGridHelper.d.ts",
 ]);
 

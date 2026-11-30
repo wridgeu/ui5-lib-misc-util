@@ -5,7 +5,7 @@ import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import CornerShape from "ui5/misc/util/gridvis/CornerShape";
 import { TextAlign } from "sap/ui/core/library";
-import { cssgrid } from "sap/ui/layout/library";
+import CSSGridTrack from "ui5/misc/util/gridvis/CSSGridTrack";
 import Accent from "ui5/misc/util/gridvis/Accent";
 import Control from "sap/ui/core/Control";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
@@ -85,13 +85,13 @@ declare module "./BasicCellGrid" {
         Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
         so tracks shrink proportionally instead of overflowing a narrow container.
          */
-        cellWidth?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
+        cellWidth?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
         Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
          */
-        cellHeight?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
+        cellHeight?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Gap between grid cells (CSS length).
@@ -501,7 +501,7 @@ declare module "./BasicCellGrid" {
          * Default value is: "1fr"
          * @returns Value of property "cellWidth"
          */
-        getCellWidth(): cssgrid.CSSGridTrack;
+        getCellWidth(): CSSGridTrack;
 
         /**
          * Sets a new value for property "cellWidth".
@@ -516,7 +516,7 @@ declare module "./BasicCellGrid" {
          * @param [cellWidth="1fr"] New value for property "cellWidth"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setCellWidth(cellWidth: cssgrid.CSSGridTrack): this;
+        setCellWidth(cellWidth: CSSGridTrack): this;
 
         // property: cellHeight
 
@@ -529,7 +529,7 @@ declare module "./BasicCellGrid" {
          * Default value is: "5rem"
          * @returns Value of property "cellHeight"
          */
-        getCellHeight(): cssgrid.CSSGridTrack;
+        getCellHeight(): CSSGridTrack;
 
         /**
          * Sets a new value for property "cellHeight".
@@ -543,7 +543,7 @@ declare module "./BasicCellGrid" {
          * @param [cellHeight="5rem"] New value for property "cellHeight"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setCellHeight(cellHeight: cssgrid.CSSGridTrack): this;
+        setCellHeight(cellHeight: CSSGridTrack): this;
 
         // property: gap
 

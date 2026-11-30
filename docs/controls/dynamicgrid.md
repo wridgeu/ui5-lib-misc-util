@@ -73,6 +73,10 @@ EngineRect[]  (1:1 in input order; layout in [0, 100]% or null)
 
 For the full technical specification (visual layout examples A–H, bitmask flags, spanning rigidity, and fuzz/mutation testing), see [`GridEngine` Architecture](../architecture/grid-engine.md) and [`GridEngine.ts`](../../packages/lib/src/gridvis/dynamicgrid/GridEngine.ts). These suites pin the engine's behaviour: the snapshot fixture at [`test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts) records expected layouts for representative inputs, [`GridEngine.behavior.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.behavior.qunit.ts) covers individual rules, [`GridEngine.validation.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.validation.qunit.ts) covers input guards and bounds, and [`GridEngine.fuzz.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.fuzz.qunit.ts) checks layout invariants on random grids.
 
+## Selection highlight (`selectedKey`)
+
+`selectedKey` highlights the matching `DynamicGridItem` with `.ui5MiscUtilDynamicGridCell--selected` and `aria-current="true"` in place (`suppressInvalidate: true`, zero re-render). Each item matches its explicit `key` property when set, falling back to its coordinate key `"{gridX}-{gridY}"`.
+
 ## Styling contract
 
 `DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.

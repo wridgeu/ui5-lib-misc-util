@@ -26,6 +26,12 @@ export default class DynamicGridItem extends Element {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
+			/**
+			 * Optional domain key identifying this item for `DynamicGrid.selectedKey`
+			 * highlighting. When omitted, `selectedKey` matches the coordinate key
+			 * `"{gridX}-{gridY}"`.
+			 */
+			key: { type: "string", group: "Data", defaultValue: "" },
 			/** 1-based column position in the grid. */
 			gridX: { type: "int", group: "Data", defaultValue: 1 },
 			/** 1-based row position in the grid. */
@@ -68,9 +74,13 @@ export default class DynamicGridItem extends Element {
 		defaultAggregation: "content",
 	};
 
-	/** Returns the `gridX-gridY` cell key. */
+	/**
+	 * Returns the item's explicit `key` property when set, falling back to the
+	 * `gridX-gridY` coordinate key.
+	 */
 	getKey(): string {
-		return `${this.getGridX()}-${this.getGridY()}`;
+		const explicit = this.getProperty("key") as string;
+		return explicit || `${this.getGridX()}-${this.getGridY()}`;
 	}
 
 	/** Returns the `x-y` cell key for raw coordinates (when no item is in hand). */
