@@ -59,7 +59,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
     return name;
   }
   const isEntityTarget = entity => "entitySet" in entity;
-  const isBoundTo = (overload, type) => overload.$IsBound === true && overload.$Parameter?.[0]?.$Type === type;
+  const isBoundTo = (overload, type) => overload.$IsBound === true && overload.$Parameter?.[0]?.$Type === type && overload.$Parameter[0].$isCollection !== true;
 
   /**
    * Unwraps primitive, enum, and collection results from `{ value }`; everything else passes through
@@ -122,6 +122,9 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       BaseObject.prototype.constructor.call(this);
       this._pending = new Set();
       this._batchRejectors = new Set();
+      /** Active `submitBatch(groupId)` waiters, used to re-submit strict-handling confirmations on API groups. */
+      this._activeSubmits = new Map();
+      this._resubmitTimers = new Set();
       this._destroyed = false;
       /** Plain bound operation names resolved by `qualify`, keyed `<entity type>/<name>`; failed lookups are not stored. */
       this._qualified = new Map();
@@ -213,10 +216,11 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
         if (length !== undefined && !(length > 0)) {
           throw fail("requestList", `length must be > 0, got ${length}`);
         }
+        const effectiveLength = length ?? Infinity;
         const binding = this._model.bindList(path, undefined, options?.sorters, options?.filters, options?.parameters);
         try {
-          const contexts = await binding.requestContexts(options?.start ?? 0, length ?? Infinity);
-          if (length === undefined && !binding.isLengthFinal()) {
+          const contexts = await binding.requestContexts(options?.start ?? 0, effectiveLength);
+          if (effectiveLength === Infinity && !binding.isLengthFinal()) {
             throw fail("requestList", `server-driven paging truncated the result of ${path} at ${contexts.length} rows; pass start/length to page`);
           }
           // Unwrap before destroy: destroying the binding destroys its contexts.
@@ -251,7 +255,15 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
           for (const [key, value] of Object.entries(options?.parameters ?? {})) {
             if (value !== undefined) binding.setParameter(key, value);
           }
-          const invoked = binding.invoke(options?.groupId, options?.ignoreETag, options?.onStrictHandlingFailed);
+          const userStrictHandler = options?.onStrictHandlingFailed;
+          const onStrictHandlingFailed = userStrictHandler ? async messages => {
+            const confirmed = await userStrictHandler(messages);
+            if (confirmed && !this._destroyed) {
+              this._resubmitIfWaiting(groupId);
+            }
+            return confirmed;
+          } : undefined;
+          const invoked = binding.invoke(options?.groupId, options?.ignoreETag, onStrictHandlingFailed);
           markQueued();
           const rvc = await invoked;
           // Read before destroy: destroying the binding also destroys the RVC.
@@ -326,27 +338,55 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       for (const e of calls) e.promise.catch(() => {});
       await Promise.all(calls.map(e => e.queued));
       if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
-      let rejectOnDestroy;
-      const destroyRace = new Promise((_resolve, reject) => {
-        rejectOnDestroy = () => reject(destroyedError(`submitBatch ${groupId}`));
-        this._batchRejectors.add(rejectOnDestroy);
-      });
-      destroyRace.catch(() => {});
+      const {
+        promise: abortRace,
+        reject: abortBatch
+      } = Promise.withResolvers();
+      abortRace.catch(() => {});
+      const rejectOnDestroy = () => abortBatch(destroyedError(`submitBatch ${groupId}`));
+      this._batchRejectors.add(rejectOnDestroy);
+      let groupWaiters = this._activeSubmits.get(groupId);
+      if (!groupWaiters) {
+        groupWaiters = new Set();
+        this._activeSubmits.set(groupId, groupWaiters);
+      }
+      groupWaiters.add(abortBatch);
       try {
         // The async wrapper turns a sync throw ($direct, invalid id) into a rejection.
         // Await the batch first (raced against destroy) so a model.submitBatch failure
         // rejects immediately even if UI5 never settled the parked calls.
-        await Promise.race([(async () => this._model.submitBatch(groupId))(), destroyRace]);
+        await Promise.race([(async () => this._model.submitBatch(groupId))(), abortRace]);
         if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
-        const results = await Promise.race([Promise.allSettled(calls.map(e => e.promise)), destroyRace]);
+        const results = await Promise.race([Promise.allSettled(calls.map(e => e.promise)), abortRace]);
         if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
         const errors = results.flatMap(r => r.status === "rejected" ? [r.reason] : []);
         if (errors.length) {
           throw new AggregateError(errors, `ODataV4ModelHelper.submitBatch: ${errors.length} of ${calls.length} calls in group ${groupId} failed`);
         }
       } finally {
-        if (rejectOnDestroy) this._batchRejectors.delete(rejectOnDestroy);
+        this._batchRejectors.delete(rejectOnDestroy);
+        groupWaiters.delete(abortBatch);
+        if (groupWaiters.size === 0) this._activeSubmits.delete(groupId);
       }
+    },
+    /**
+     * When `onStrictHandlingFailed` resolves `true` on an API group, UI5's
+     * `_SingleCache#post` re-queues the confirmed action on the same group after
+     * the first `$batch` has already finished. If `submitBatch(groupId)` is
+     * currently waiting on calls in that group, submit the follow-up batch on
+     * the next macrotask once UI5's microtask continuation has enqueued the retry.
+     */
+    _resubmitIfWaiting: function _resubmitIfWaiting(groupId) {
+      const timer = setTimeout(() => {
+        this._resubmitTimers.delete(timer);
+        if (this._destroyed) return;
+        const waiters = this._activeSubmits.get(groupId);
+        if (!waiters || waiters.size === 0) return;
+        void (async () => this._model.submitBatch(groupId))().catch(error => {
+          for (const rejectWaiter of waiters) rejectWaiter(error);
+        });
+      }, 0);
+      this._resubmitTimers.add(timer);
     },
     /**
      * Idempotent. Rejects in-flight helper calls. Does not cancel queued or sent requests: an invoke parked on
@@ -356,6 +396,8 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
     destroy: function _destroy() {
       if (this._destroyed) return;
       this._destroyed = true;
+      for (const timer of this._resubmitTimers) clearTimeout(timer);
+      this._resubmitTimers.clear();
       const inFlight = [...this._pending];
       this._pending.clear();
       for (const entry of inFlight) {

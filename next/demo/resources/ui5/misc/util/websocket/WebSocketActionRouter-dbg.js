@@ -35,6 +35,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
       this.issues = issues;
     }
   }
+  function isPromiseLike(value) {
+    return value !== null && (typeof value === "object" || typeof value === "function") && "then" in value && typeof value.then === "function";
+  }
 
   /**
    * Applies a parser synchronously. Dispatch is synchronous and in frame order,
@@ -43,12 +46,38 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
   function runParser(parse, data, label) {
     if (!("~standard" in parse)) return parse(data);
     const result = parse["~standard"].validate(data);
-    if (result instanceof Promise) {
+    if (isPromiseLike(result)) {
+      // Suppress any unhandled rejection from the refused async validation.
+      void Promise.resolve(result).catch(() => {});
       throw new TypeError(`${label}: asynchronous schema validation is not supported`);
     }
     if (result.issues) throw new SchemaValidationError(label, result.issues);
     return result.value;
   }
+
+  /**
+   * Controls how inbound PCP message bodies are decoded before reaching action
+   * handlers or parsers.
+   *
+   * - `"auto"` (default): empty body yields `undefined`; any other body is
+   *   JSON-parsed when valid JSON (including JSON scalars) and otherwise passed
+   *   through as a raw string. **Caveat:** bare numeric text bodies such as
+   *   18-digit EWM SSCCs (`"340123450000000017"`) are parsed as JS `number`
+   *   (losing precision beyond `Number.MAX_SAFE_INTEGER` and failing `z.string()`
+   *   schemas). Use `"structured"` or `"raw"` for ABAP APC/PCP channels that
+   *   send bare numeric/text bodies.
+   * - `"structured"`: empty body yields `undefined`; only JSON objects (`{...}`)
+   *   and arrays (`[...]`) are JSON-parsed, leaving bare numbers, booleans, and
+   *   plain text untouched as strings.
+   * - `"raw"`: empty body yields `undefined`; non-empty bodies are never
+   *   JSON-parsed and always arrive as raw strings.
+   *
+   * @since 0.1.0
+   */
+
+  /** Context passed to {@link WebSocketActionRouterOptions.onError}. */
+
+  /** Action handler signature registered on {@link WebSocketActionRouter}. */
   /**
    * Opt-in action-routing facade composed on top of a {@link WebSocketService}.
    *
@@ -59,14 +88,16 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
    *
    * Wire format:
    * - PCP mode: routing key in the configured `actionHeader` PCP custom header
-   *   field (default `"action"`), payload in the body. Body is JSON-decoded
-   *   when valid JSON; otherwise passed through as a raw string.
+   *   field (default `"action"`), payload in the body decoded per
+   *   {@link PcpBodyDecoding}, and all PCP headers forwarded as the second
+   *   handler argument.
    * - Plain mode: `{ action, data }` JSON envelope in the body.
    *
    * Action names are matched verbatim. No case folding, no whitespace
    * normalization. The empty string is a legal action name (PCP v1.0 spec
-   * permits empty `field-value`). Re-registering the same name silently
-   * replaces the previous handler.
+   * permits empty `field-value`). Multiple handlers may subscribe to the same
+   * action name (e.g. sibling views in a FlexibleColumnLayout); each registration
+   * returns an unsubscribe function.
    *
    * @namespace ui5.misc.util.websocket
    * @since 0.1.0
@@ -77,9 +108,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
      * `message` listener immediately. Call {@link destroy} to detach it when done.
      *
      * @param service - the underlying transport.
-     * @param options - optional router configuration. `actionHeader`
-     *   overrides the PCP routing-key header field name (defaults to
-     *   `"action"`).
+     * @param options - optional router configuration.
      */
     constructor: function _constructor(service, options) {
       BaseObject.prototype.constructor.call(this);
@@ -87,25 +116,61 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
       this._destroyed = false;
       this._service = service;
       this._actionHeader = options?.actionHeader ?? DEFAULT_ACTION_HEADER;
+      this._pcpBodyDecoding = options?.pcpBodyDecoding ?? "auto";
+      this._onUnhandledAction = options?.onUnhandledAction;
+      this._onError = options?.onError;
       this._onMessageBound = this._onMessage.bind(this);
       this._service.attachMessage(this._onMessageBound);
     },
     registerAction: function _registerAction(actionName, parseOrHandler, handler) {
-      if (this._destroyed) return;
+      if (this._destroyed) return () => {};
+      let registration;
       if (handler === undefined) {
-        this._registry.set(actionName, parseOrHandler);
-        return;
+        const fn = parseOrHandler;
+        registration = {
+          handler: fn,
+          dispatch: fn
+        };
+      } else {
+        const parse = parseOrHandler;
+        const label = `WebSocketActionRouter: action "${actionName}"`;
+        registration = {
+          handler,
+          dispatch: (data, pcpFields) => handler(runParser(parse, data, label), pcpFields)
+        };
       }
-      const parse = parseOrHandler;
-      const label = `WebSocketActionRouter: action "${actionName}"`;
-      this._registry.set(actionName, data => handler(runParser(parse, data, label)));
+      let entries = this._registry.get(actionName);
+      if (!entries) {
+        entries = new Set();
+        this._registry.set(actionName, entries);
+      }
+      entries.add(registration);
+      return () => {
+        const current = this._registry.get(actionName);
+        if (!current) return;
+        current.delete(registration);
+        if (current.size === 0) this._registry.delete(actionName);
+      };
     },
     /**
-     * Removes a previously registered action handler. No-op if the name is
-     * not registered.
+     * Removes a previously registered action handler. When `handler` is
+     * omitted, removes all handlers registered for `actionName`. When `handler`
+     * is provided, removes only registrations using that handler function.
+     * No-op if not registered.
      */
-    unregisterAction: function _unregisterAction(actionName) {
-      this._registry.delete(actionName);
+    unregisterAction: function _unregisterAction(actionName, handler) {
+      if (handler === undefined) {
+        this._registry.delete(actionName);
+        return;
+      }
+      const entries = this._registry.get(actionName);
+      if (!entries) return;
+      for (const entry of entries) {
+        if (entry.handler === handler) {
+          entries.delete(entry);
+        }
+      }
+      if (entries.size === 0) this._registry.delete(actionName);
     },
     /**
      * Sends an action-routed frame. Picks the wire format based on the
@@ -113,7 +178,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
      *
      * - PCP mode: `data` is JSON-serialized into the body, `action` is emitted
      *   in the configured `actionHeader` PCP custom header field (default
-     *   `"action"`). `data === undefined` sends an empty body.
+     *   `"action"`), merged with any extra `pcpFields` (`actionHeader` always
+     *   takes precedence). `data === undefined` (or non-JSON-serializable
+     *   values whose `JSON.stringify` returns `undefined`) sends an empty body.
      * - Plain mode: emits the `{ action, data }` JSON envelope as the body.
      *
      * On a plain (non-PCP) socket, `data === undefined` results in
@@ -122,24 +189,27 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
      * null body cross-mode, pass `null` rather than `undefined`.
      *
      * `JSON.stringify` failures (e.g. circular payloads) are caught and
-     * logged. The frame is dropped rather than thrown at the caller.
+     * logged. The frame is dropped and `false` is returned rather than throwing.
+     *
+     * @returns `true` if the frame was sent on an open socket, `false` otherwise.
      */
-    sendAction: function _sendAction(action, data) {
-      if (this._destroyed) return;
+    sendAction: function _sendAction(action, data, pcpFields) {
+      if (this._destroyed) return false;
       try {
         if (this._service.isPCP()) {
-          const body = data === undefined ? "" : JSON.stringify(data);
-          this._service.send(body, {
+          const body = data === undefined ? "" : JSON.stringify(data) ?? "";
+          return this._service.send(body, {
+            ...pcpFields,
             [this._actionHeader]: action
           });
-          return;
         }
-        this._service.send(JSON.stringify({
+        return this._service.send(JSON.stringify({
           action,
           data
         }));
       } catch (error) {
         logger.error(`WebSocketActionRouter.sendAction: failed to encode frame for action "${action}"`, error instanceof Error ? error.message : String(error));
+        return false;
       }
     },
     /**
@@ -156,36 +226,75 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
       this._registry.clear();
       BaseObject.prototype.destroy.call(this);
     },
+    _notifyError: function _notifyError(error, context) {
+      if (!this._onError) return;
+      try {
+        this._onError(error, context);
+      } catch (hookError) {
+        logger.error("WebSocketActionRouter: onError hook threw", hookError instanceof Error ? hookError.message : String(hookError));
+      }
+    },
+    _notifyUnhandled: function _notifyUnhandled(action, payload, pcpFields) {
+      if (!this._onUnhandledAction) return;
+      try {
+        this._onUnhandledAction(action, payload, pcpFields);
+      } catch (hookError) {
+        logger.error("WebSocketActionRouter: onUnhandledAction hook threw", hookError instanceof Error ? hookError.message : String(hookError));
+      }
+    },
+    _decodeFrame: function _decodeFrame(data, pcpFields) {
+      if (pcpFields !== undefined) {
+        const headerAction = pcpFields[this._actionHeader];
+        if (typeof headerAction !== "string") return null;
+        return {
+          action: headerAction,
+          payload: decodePcpBody(data, this._pcpBodyDecoding)
+        };
+      }
+      const decoded = parseEnvelope(data);
+      return decoded === null ? null : {
+        action: decoded.action,
+        payload: decoded.data
+      };
+    },
     _onMessage: function _onMessage(event) {
       if (this._destroyed) return;
       const params = event.getParameters();
       const data = params.data;
       const pcpFields = params.pcpFields;
-      let action;
-      let payload;
-      if (pcpFields !== undefined) {
-        if (typeof pcpFields[this._actionHeader] === "string") {
-          action = pcpFields[this._actionHeader];
-          payload = tryParseJsonBody(data);
-        }
-      } else {
-        const decoded = parseEnvelope(data);
-        if (decoded !== null) {
-          action = decoded.action;
-          payload = decoded.data;
-        }
+      const decoded = this._decodeFrame(data, pcpFields);
+      if (decoded === null) {
+        this._notifyError(new Error("WebSocketActionRouter: frame could not be routed (missing or invalid action)"), {
+          rawData: data,
+          pcpFields
+        });
+        return;
       }
-      if (action === undefined) return;
-      const handler = this._registry.get(action);
-      if (handler === undefined) return;
+      const {
+        action,
+        payload
+      } = decoded;
+      const entries = this._registry.get(action);
+      if (!entries || entries.size === 0) {
+        this._notifyUnhandled(action, payload, pcpFields);
+        return;
+      }
 
-      // Isolate handler and parse failures: an uncaught throw would abort the
-      // service's fireEvent loop and skip the remaining "message" listeners
-      // for this frame.
-      try {
-        handler(payload);
-      } catch (error) {
-        logger.error(`WebSocketActionRouter: action "${action}" was not handled`, error instanceof Error ? error.message : String(error));
+      // Isolate handler and parse failures: an uncaught throw must not abort
+      // sibling handlers for this action or the service's fireEvent loop.
+      for (const entry of Array.from(entries)) {
+        if (this._destroyed) return;
+        if (this._registry.get(action)?.has(entry) !== true) continue;
+        try {
+          entry.dispatch(payload, pcpFields);
+        } catch (error) {
+          logger.error(`WebSocketActionRouter: action "${action}" was not handled`, error instanceof Error ? error.message : String(error));
+          this._notifyError(error, {
+            action,
+            rawData: data,
+            pcpFields
+          });
+        }
       }
     }
   });
@@ -210,14 +319,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
   }
 
   /**
-   * Best-effort JSON decode for a PCP body. The body is either JSON (when the
-   * sender used {@link WebSocketActionRouter.sendAction} with any `data`
-   * argument, including JSON scalars such as `null`, numbers, booleans, and
-   * strings) or an opaque text / base64 blob. Empty body yields `undefined`;
-   * everything else round-trips as JSON when parseable, raw string otherwise.
+   * Decodes a PCP frame body according to the configured {@link PcpBodyDecoding}
+   * strategy. Empty body always yields `undefined`.
    */
-  function tryParseJsonBody(rawData) {
+  function decodePcpBody(rawData, mode) {
     if (rawData.length === 0) return undefined;
+    if (mode === "raw") return rawData;
+    if (mode === "structured" && !/^[ \t\n\r]*[{[]/.test(rawData)) {
+      return rawData;
+    }
     try {
       return JSON.parse(rawData);
     } catch {

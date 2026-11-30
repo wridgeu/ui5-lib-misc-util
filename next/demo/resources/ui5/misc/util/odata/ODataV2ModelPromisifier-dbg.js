@@ -203,11 +203,11 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       this._pendingHandles = new Set();
       this._destroyed = false;
       this._model = model;
-      outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
       const deferredGroups = this._model.getDeferredGroups();
       if (!deferredGroups.includes(ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING)) {
         this._model.setDeferredGroups([...deferredGroups, ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING]);
       }
+      outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
     },
     /**
      * Returns the underlying OData V2 model.

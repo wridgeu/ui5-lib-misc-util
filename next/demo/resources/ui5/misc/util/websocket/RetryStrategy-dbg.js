@@ -7,6 +7,11 @@ sap.ui.define(["sap/ui/base/EventProvider"], function (EventProvider) {
    * @namespace ui5.misc.util.websocket
    * @since 0.1.0
    */
+
+  function nonNegativeFinite(value, fallback) {
+    return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+  }
+
   /**
    * Exponential backoff with jitter for WebSocket reconnection.
    *
@@ -25,11 +30,11 @@ sap.ui.define(["sap/ui/base/EventProvider"], function (EventProvider) {
       this._attempts = 0;
       this._timeoutHandle = null;
       this._destroyed = false;
-      this._initialDelay = settings?.initialDelay ?? 1000;
-      this._maxDelay = settings?.maxDelay ?? 16000;
-      this._maxAttempts = settings?.maxAttempts ?? 10;
-      this._maxJitter = settings?.maxJitter ?? 3000;
-      this._currentDelay = this._initialDelay;
+      this._initialDelay = nonNegativeFinite(settings?.initialDelay, 1000);
+      this._maxDelay = nonNegativeFinite(settings?.maxDelay, 16000);
+      this._maxAttempts = nonNegativeFinite(settings?.maxAttempts, 10);
+      this._maxJitter = nonNegativeFinite(settings?.maxJitter, 3000);
+      this._currentDelay = Math.min(this._initialDelay, this._maxDelay);
     },
     /**
      * Schedules a retry with exponential backoff and jitter. Returns false
@@ -85,7 +90,7 @@ sap.ui.define(["sap/ui/base/EventProvider"], function (EventProvider) {
       const hadState = this._attempts > 0;
       this.cancel();
       this._attempts = 0;
-      this._currentDelay = this._initialDelay;
+      this._currentDelay = Math.min(this._initialDelay, this._maxDelay);
       if (hadState) {
         this.fireEvent("reset");
       }

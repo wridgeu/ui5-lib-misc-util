@@ -6,6 +6,12 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
   }
   const RetryStrategy = _interopRequireDefault(__RetryStrategy);
   const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
+  function positiveFiniteOr(value, fallback) {
+    return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
+  }
+  function nonNegativeFiniteOr(value, fallback) {
+    return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+  }
 
   /**
    * Configuration for {@link WebSocketService}. Extends {@link RetryStrategyOptions}
@@ -90,14 +96,20 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       this._stableTimer = null;
       this._heartbeatTimer = null;
       this._watchdogTimer = null;
-      this._watchdogExpired = false;
       this._retrying = false;
+      this._reconnecting = false;
+      this._reconnectEpoch = 0;
+      this._onOnlineBound = null;
+      this._onVisibilityChangeBound = null;
       this._retryStrategy = new RetryStrategy(settings);
-      this._stabilityThreshold = settings?.stabilityThreshold ?? 1000;
-      this._heartbeatInterval = settings?.heartbeatInterval && Number.isFinite(settings.heartbeatInterval) && settings.heartbeatInterval > 0 ? settings.heartbeatInterval : 0;
+      this._stabilityThreshold = nonNegativeFiniteOr(settings?.stabilityThreshold, 1000);
+      this._heartbeatInterval = positiveFiniteOr(settings?.heartbeatInterval, 0);
       // On an idle channel the last frame is the reply to the probe at +N, so
       // the deadline needs one probe interval plus one reply window.
-      this._heartbeatTimeout = settings?.heartbeatTimeout && settings.heartbeatTimeout > 0 ? settings.heartbeatTimeout : this._heartbeatInterval * 2;
+      this._heartbeatTimeout = positiveFiniteOr(settings?.heartbeatTimeout, this._heartbeatInterval * 2);
+      this._beforeReconnect = settings?.beforeReconnect;
+      this._onOnlineBound = this._attachOnlineListener(settings?.reconnectOnOnline);
+      this._onVisibilityChangeBound = this._attachVisibilityListener(settings?.reconnectOnVisible);
 
       // RetryStrategy's events are untyped; cast to the typed shapes at this boundary.
       this._retryStrategy.attachEvent("scheduled", event => {
@@ -111,6 +123,22 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       this._retryStrategy.attachEvent("reset", () => {
         this.fireRetryReset({});
       });
+    },
+    _attachOnlineListener: function _attachOnlineListener(enabled) {
+      if (!enabled || typeof window === "undefined") return null;
+      const listener = () => this._resumeFromNetworkEvent();
+      window.addEventListener("online", listener);
+      return listener;
+    },
+    _attachVisibilityListener: function _attachVisibilityListener(enabled) {
+      if (!enabled || typeof document === "undefined") return null;
+      const listener = () => {
+        if (document.visibilityState === "visible") {
+          this._resumeFromNetworkEvent();
+        }
+      };
+      document.addEventListener("visibilitychange", listener);
+      return listener;
     },
     /**
      * Establishes a WebSocket connection to the given URL.
@@ -140,9 +168,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       }
 
       // An external setupConnection() call starts a fresh connection lifecycle:
-      // cancel any pending retry timer and clear sticky exhaustion / backoff.
+      // invalidate any in-flight beforeReconnect hook, cancel pending timers,
+      // and clear sticky exhaustion / backoff.
       if (!this._retrying) {
+        this._reconnectEpoch++;
+        this._reconnecting = false;
         this._retryStrategy.reset();
+        // A synchronous retryReset listener may have destroyed the service or
+        // bound a socket; re-check before opening a new one.
+        if (this._destroyed || this._socket !== null) return;
       }
       this._closed = false;
       this._connectionUrl = url;
@@ -158,22 +192,11 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
         this.fireError({});
         // An error listener may have called close() or bound a replacement
         // socket; either way there is nothing left to retry.
-        if (this._closed || this._socket !== null) return;
+        if (this._closed || this._destroyed || this._socket !== null) return;
         // Construction failed (malformed URL, security error, etc). Drive the
         // retry path so consumers see the failure progress toward
         // retryMaxAttemptsReached instead of a silent dead chain.
-        this._retryStrategy.schedule(() => {
-          if (this._closed) return;
-          // Consumer may have opened a fresh socket during the retry
-          // window; do not replace it.
-          if (this._socket !== null) return;
-          this._retrying = true;
-          try {
-            this.setupConnection(this._connectionUrl, this._usePCP);
-          } finally {
-            this._retrying = false;
-          }
-        });
+        this._scheduleReconnect();
         return;
       }
       this._socket.attachOpen(this._onOpen, this);
@@ -215,25 +238,28 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * passing `pcpFields` on a plain socket logs a warning and drops them
      * (the payload is still sent).
      *
-     * No-ops with a warning when no socket is bound or the connection is not
-     * in the `OPEN` ready state.
+     * No-ops with a warning and returns `false` when no socket is bound or the
+     * connection is not in the `OPEN` ready state.
      *
      * For action-routed sends, prefer {@link WebSocketActionRouter.sendAction}.
+     *
+     * @returns `true` if the frame was handed to the open socket, `false` if dropped
      */
     send: function _send(payload, pcpFields) {
       const socket = this._socket;
       if (socket === null || socket.getReadyState() !== ReadyState.OPEN) {
         logger.warning("WebSocketService.send: no open connection");
-        return;
+        return false;
       }
       if (pcpFields !== undefined) {
         if (socket instanceof SapPcpWebSocket) {
           socket.send(payload, pcpFields);
-          return;
+          return true;
         }
         logger.warning("WebSocketService.send: pcpFields ignored on a plain WebSocket (no header channel)");
       }
       socket.send(payload);
+      return true;
     },
     /**
      * Cancels any pending reconnect, closes the socket, and releases the
@@ -255,16 +281,14 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
         this._stableTimer = null;
       }
       this._disarmHeartbeat();
-      this._watchdogExpired = false;
+      this._reconnectEpoch++;
+      this._reconnecting = false;
       this._closed = true;
       this._retryStrategy.reset();
       const socket = this._socket;
       this._socket = null;
       if (socket !== null) {
-        socket.detachOpen(this._onOpen, this);
-        socket.detachError(this._onError, this);
-        socket.detachClose(this._onClose, this);
-        socket.detachMessage(this._onMessage, this);
+        this._detachSocket(socket);
         socket.close();
       }
       this.fireClose({
@@ -272,12 +296,19 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       });
     },
     /**
-     * Closes the connection, destroys the internal retry strategy, marks the
-     * service as destroyed so later `setupConnection()` calls short-circuit,
-     * and tears down the EventProvider.
+     * Closes the connection, removes global network/visibility listeners,
+     * destroys the internal retry strategy, marks the service as destroyed so
+     * later `setupConnection()` calls short-circuit, and tears down the
+     * EventProvider.
      */
     destroy: function _destroy() {
       this._destroyed = true;
+      if (this._onOnlineBound !== null && typeof window !== "undefined") {
+        window.removeEventListener("online", this._onOnlineBound);
+      }
+      if (this._onVisibilityChangeBound !== null && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", this._onVisibilityChangeBound);
+      }
       this.close();
       this._retryStrategy.destroy();
       EventProvider.prototype.destroy.call(this);
@@ -446,17 +477,77 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
     _onError: function _onError() {
       this.fireError({});
     },
+    _detachSocket: function _detachSocket(socket) {
+      socket.detachOpen(this._onOpen, this);
+      socket.detachError(this._onError, this);
+      socket.detachClose(this._onClose, this);
+      socket.detachMessage(this._onMessage, this);
+    },
+    _scheduleReconnect: function _scheduleReconnect() {
+      this._retryStrategy.schedule(() => {
+        this._attemptReconnect();
+      });
+    },
+    _attemptReconnect: function _attemptReconnect() {
+      if (this._closed || this._destroyed || this._socket !== null || this._reconnecting) return;
+      if (!this._beforeReconnect) {
+        logger.info("WebSocketService: reconnect attempt");
+        this._openForRetry();
+        return;
+      }
+      this._reconnecting = true;
+      void this._runBeforeReconnect(this._reconnectEpoch);
+    },
+    _runBeforeReconnect: async function _runBeforeReconnect(epoch) {
+      let proceed = true;
+      try {
+        const result = await this._beforeReconnect?.();
+        proceed = result !== false;
+      } catch (error) {
+        logger.warning("WebSocketService: beforeReconnect hook failed; deferring reconnect", error instanceof Error ? error.message : String(error));
+        proceed = false;
+      } finally {
+        if (epoch === this._reconnectEpoch) {
+          this._reconnecting = false;
+        }
+      }
+      if (epoch !== this._reconnectEpoch || this._closed || this._destroyed || this._socket !== null) {
+        return;
+      }
+      if (!proceed) {
+        this._scheduleReconnect();
+        return;
+      }
+      logger.info("WebSocketService: reconnect attempt");
+      this._openForRetry();
+    },
+    _openForRetry: function _openForRetry() {
+      this._retrying = true;
+      try {
+        this.setupConnection(this._connectionUrl, this._usePCP);
+      } finally {
+        this._retrying = false;
+      }
+    },
+    _resumeFromNetworkEvent: function _resumeFromNetworkEvent() {
+      if (this._destroyed || this._closed || this._socket !== null || this._connectionUrl === "" || this._reconnecting) {
+        return;
+      }
+      this._retryStrategy.reset();
+      if (this._destroyed || this._closed || this._socket !== null) return;
+      this._attemptReconnect();
+    },
     _onClose: function _onClose(event) {
       if (this._stableTimer !== null) {
         clearTimeout(this._stableTimer);
         this._stableTimer = null;
       }
       this._disarmHeartbeat();
+      const socket = this._socket;
       this._socket = null;
-      // UI5's close() sends code 1000 and a live peer echoes it, so a
-      // watchdog-driven close must retry regardless of the reported code.
-      const stalled = this._watchdogExpired;
-      this._watchdogExpired = false;
+      if (socket !== null) {
+        this._detachSocket(socket);
+      }
       // @openui5/types declares `WebSocket$CloseEventParameters.code` as
       // `string` while the runtime CloseEvent.code is a numeric uint16;
       // verified still divergent at @openui5/types 1.140. Coerce here so
@@ -468,20 +559,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       });
 
       // A close listener that called close() or opened a new socket has opted out of the retry.
-      if (this._closed || this._socket !== null) return;
-      if (code !== 1000 || stalled) {
-        this._retryStrategy.schedule(() => {
-          if (this._closed) return;
-          // Same guard as the catch-path retry.
-          if (this._socket !== null) return;
-          logger.info("WebSocketService: reconnect attempt");
-          this._retrying = true;
-          try {
-            this.setupConnection(this._connectionUrl, this._usePCP);
-          } finally {
-            this._retrying = false;
-          }
-        });
+      if (this._closed || this._destroyed || this._socket !== null) return;
+      if (code !== 1000) {
+        this._scheduleReconnect();
       }
     },
     _onMessage: function _onMessage(event) {
@@ -530,7 +610,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * the timer never appears.
      */
     _resetWatchdog: function _resetWatchdog() {
-      if (this._heartbeatInterval === 0 || this._watchdogExpired) return;
+      if (this._heartbeatInterval === 0 || this._socket === null) return;
       if (this._watchdogTimer !== null) {
         clearTimeout(this._watchdogTimer);
       }
@@ -539,18 +619,28 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       }, this._heartbeatTimeout);
     },
     /**
-     * Watchdog expiry path. Closes the underlying socket so its native
-     * close event runs `_onClose` as a peer-initiated close would. Flags the
-     * close as stalled so `_onClose` trips the retry strategy even when the
-     * peer echoes the normal-closure code 1000.
+     * Watchdog expiry path. Detaches from the stalled socket immediately so a
+     * blackholed TCP / Wi-Fi dead-zone cannot stall in `CLOSING` for 30-120+ s
+     * waiting for a native `close` event, requests `socket.close()` best-effort,
+     * fires `close({ code: undefined })`, and schedules a reconnect right away.
      */
     _onWatchdogExpire: function _onWatchdogExpire() {
       const socket = this._socket;
       if (socket === null) return;
-      logger.info("WebSocketService: heartbeat watchdog expired; closing socket to trigger retry");
+      logger.info("WebSocketService: heartbeat watchdog expired; detaching socket to trigger retry");
+      if (this._stableTimer !== null) {
+        clearTimeout(this._stableTimer);
+        this._stableTimer = null;
+      }
       this._disarmHeartbeat();
-      this._watchdogExpired = true;
+      this._socket = null;
+      this._detachSocket(socket);
       socket.close();
+      this.fireClose({
+        code: undefined
+      });
+      if (this._closed || this._destroyed || this._socket !== null) return;
+      this._scheduleReconnect();
     },
     /** Attaches a handler to the `heartbeatProbe` event. */attachHeartbeatProbe: function _attachHeartbeatProbe(handler, listener) {
       this.attachEvent("heartbeatProbe", handler, listener);
