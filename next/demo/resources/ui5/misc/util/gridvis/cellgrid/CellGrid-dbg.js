@@ -1160,10 +1160,11 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * @returns Reference to `this` for method chaining
      */
     setColumns: function _setColumns(value) {
-      if (value !== this.getColumns()) {
+      const clamped = this._clampDimension("columns", value);
+      if (clamped !== this.getColumns()) {
         this._cancelDragSession();
       }
-      this.setProperty("columns", value);
+      this.setProperty("columns", clamped);
       return this;
     },
     /**
@@ -1178,11 +1179,20 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * @returns Reference to `this` for method chaining
      */
     setRows: function _setRows(value) {
-      if (value !== this.getRows()) {
+      const clamped = this._clampDimension("rows", value);
+      if (clamped !== this.getRows()) {
         this._cancelDragSession();
       }
-      this.setProperty("rows", value);
+      this.setProperty("rows", clamped);
       return this;
+    },
+    _clampDimension: function _clampDimension(name, value) {
+      if (value == null) return value;
+      if (value < 1) {
+        Log.warning(`CellGrid: '${name}' value ${value} is below 1. Clamping to 1.`, undefined, "ui5.misc.util.gridvis.cellgrid.CellGrid");
+        return 1;
+      }
+      return value;
     },
     /**
      * Sets the grid rotation.
@@ -1400,6 +1410,22 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       this._announce("CELLGRID_A11Y_RESIZE_COMMITTED", item.getTitle() || item.getKey(), newColSpan, newRowSpan);
     },
     /**
+     * Computes the per-column / per-row pixel pitch (track size + inter-track
+     * gap) for a pointer resize drag. Returns `null` when the cell rect or
+     * visual spans are non-positive or non-finite so the drag never divides by
+     * zero or produces `NaN` spans.
+     */
+    _computeResizeCellPitch: function _computeResizeCellPitch(item, cellRect, visualColSpan, visualRowSpan) {
+      const frameGridEl = this._getNestParentItem(item)?.getDomRef("inner") ?? this._getGridDomRef();
+      const tracks = frameGridEl ? this._readGridTracks(frameGridEl) : null;
+      const width = CellGrid._axisPitch(cellRect.width, visualColSpan, tracks?.columnGap ?? 0);
+      const height = CellGrid._axisPitch(cellRect.height, visualRowSpan, tracks?.rowGap ?? 0);
+      return width !== null && height !== null ? {
+        width,
+        height
+      } : null;
+    },
+    /**
      * Pointer-down on a resize grip. Captures drag state and registers
      * per-drag pointermove / pointerup / pointercancel listeners. Stops the
      * cell-press path via `preventDefault` + `stopPropagation` so the grip
@@ -1419,10 +1445,12 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       event.stopPropagation();
       if (this._pointerResizeState) this._cancelPointerResize();
       const cellRect = cell.getBoundingClientRect();
-      // Visual spans, so `cellSize` is the per-cell size the user sees under any rotation.
+      // Visual spans, so `cellSize` is the per-cell pitch (track + gap) the user sees under any rotation.
       const axesSwapped = this._axesSwapped(item);
       const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
       const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
+      const cellSize = this._computeResizeCellPitch(item, cellRect, visualColSpan, visualRowSpan);
+      if (!cellSize) return;
       const abort = new AbortController();
       const signal = AbortSignal.any([abort.signal, this._domListenerController.signal]);
       const move = e => this._onResizePointerMove(e, item);
@@ -1446,10 +1474,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         startColSpan: item.getColumnSpan(),
         startRowSpan: item.getRowSpan(),
         anchorRect: cellRect,
-        cellSize: {
-          width: cellRect.width / visualColSpan,
-          height: cellRect.height / visualRowSpan
-        },
+        cellSize,
         axesSwapped,
         proposal: undefined,
         grip,
@@ -1558,8 +1583,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       this._pointerResizeState = undefined;
     },
     _clearPointerResizeIndicator: function _clearPointerResizeIndicator(item) {
-      const indicator = this.getDomRef("dropIndicator");
-      indicator?.classList.add("ui5MiscUtilCellGridDropIndicator--hidden");
+      this._removeDropIndicator();
       const cellNode = item.getDomRef();
       cellNode?.classList.remove("ui5MiscUtilCellGridCell--resizeAxisX", "ui5MiscUtilCellGridCell--resizeAxisY");
     },
@@ -1689,7 +1713,6 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       if (this._focusedItem && !this._focusedItem.getDomRef()) {
         this._focusedItem = null;
       }
-      const domRef = this.getDomRef();
       this._applyTabStop();
 
       // apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
@@ -1701,30 +1724,6 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       const {
         signal
       } = this._domListenerController;
-      if (domRef) {
-        domRef.addEventListener("focusin", e => {
-          const target = e.target;
-          const focusedItem = this._itemFromEventTarget(target);
-          if (!focusedItem) return;
-          this._focusedItem = focusedItem;
-          this._applyTabStop();
-        }, {
-          signal
-        });
-        domRef.addEventListener("focusout", e => {
-          const related = e.relatedTarget;
-          const focusLeftControl = !related || !domRef.contains(related);
-          if (!focusLeftControl) return;
-          if (this._keyboardDragState) {
-            this._cancelKeyboardDrag();
-          }
-          if (this._keyboardResizeState) {
-            this._cancelKeyboardResize();
-          }
-        }, {
-          signal
-        });
-      }
 
       // Resize grips: each rendered grip span is the pointer-down target.
       // Per-drag pointermove / pointerup / pointercancel listeners are
@@ -1740,6 +1739,26 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         });
       }
       this._repaintKeyboardGesture();
+    },
+    onfocusin: function _onfocusin(event) {
+      const target = event.target;
+      if (!target) return;
+      const focusedItem = this._itemFromEventTarget(target);
+      if (!focusedItem) return;
+      this._focusedItem = focusedItem;
+      this._applyTabStop();
+    },
+    onfocusout: function _onfocusout(event) {
+      const domRef = this.getDomRef();
+      const related = event.relatedTarget;
+      const focusLeftControl = !domRef || !related || !domRef.contains(related);
+      if (!focusLeftControl) return;
+      if (this._keyboardDragState) {
+        this._cancelKeyboardDrag();
+      }
+      if (this._keyboardResizeState) {
+        this._cancelKeyboardResize();
+      }
     },
     /**
      * The item owning the roving tab stop: the focused item, else the first
@@ -2213,6 +2232,11 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         indicator.classList.remove("ui5MiscUtilCellGridDropIndicator--valid", "ui5MiscUtilCellGridDropIndicator--swap", "ui5MiscUtilCellGridDropIndicator--nest", "ui5MiscUtilCellGridDropIndicator--unnest", "ui5MiscUtilCellGridDropIndicator--blocked");
         indicator.style.gridColumn = "";
         indicator.style.gridRow = "";
+        indicator.style.position = "";
+        indicator.style.left = "";
+        indicator.style.top = "";
+        indicator.style.width = "";
+        indicator.style.height = "";
         indicator.textContent = "";
       }
     },
@@ -3325,8 +3349,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
     _cancelKeyboardResize: function _cancelKeyboardResize() {
       if (!this._keyboardResizeState) return;
       this._keyboardResizeState = undefined;
-      const indicator = this.getDomRef("dropIndicator");
-      indicator?.classList.add("ui5MiscUtilCellGridDropIndicator--hidden");
+      this._removeDropIndicator();
     },
     _executeKeyboardResizeCommit: function _executeKeyboardResizeCommit(keyboardEvent) {
       const state = this._keyboardResizeState;
@@ -3337,8 +3360,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         proposedRowSpan
       } = state;
       this._keyboardResizeState = undefined;
-      const indicator = this.getDomRef("dropIndicator");
-      indicator?.classList.add("ui5MiscUtilCellGridDropIndicator--hidden");
+      this._removeDropIndicator();
       this._commitResize(item, proposedColSpan, proposedRowSpan, keyboardEvent);
     },
     /**
@@ -3522,9 +3544,11 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         browserEvent: event.originalEvent
       });
       if (!allowed) return;
-      item.setProperty("rotation", newRotation);
-      if (newCol !== currentCol) item.setProperty("column", newCol);
-      if (newRow !== currentRow) item.setProperty("row", newRow);
+      if (this.getDragDropAutoUpdate()) {
+        item.setProperty("rotation", newRotation);
+        if (newCol !== currentCol) item.setProperty("column", newCol);
+        if (newRow !== currentRow) item.setProperty("row", newRow);
+      }
       this._announce("CELLGRID_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
     },
     exit: function _exit() {
@@ -3549,6 +3573,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       Control.prototype.exit.call(this);
     }
   });
+  CellGrid._axisPitch = function _axisPitch(sizePx, span, gapPx) {
+    if (!Number.isFinite(span) || span < 1 || !Number.isFinite(sizePx) || sizePx <= 0) {
+      return null;
+    }
+    const track = (sizePx - (span - 1) * gapPx) / span;
+    return track > 0 ? track + gapPx : sizePx / span;
+  };
   /**
    * Axis-lock follows the user's visual movement. The dominant visual axis
    * grows; the other span stays. With axes swapped the visually-locked

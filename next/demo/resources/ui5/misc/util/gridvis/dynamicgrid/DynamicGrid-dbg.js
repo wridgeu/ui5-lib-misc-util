@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "./DynamicGridItem", "./DynamicGridRenderer", "./GridEngine"], function (Control, UI5Element, __DynamicGridItem, __DynamicGridRenderer, ___GridEngine) {
+sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core/Element", "./DynamicGridItem", "./DynamicGridRenderer", "./GridEngine"], function (Localization, Control, UI5Element, __DynamicGridItem, __DynamicGridRenderer, ___GridEngine) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -7,6 +7,9 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "./DynamicGridItem"
   const DynamicGridItem = _interopRequireDefault(__DynamicGridItem);
   const DynamicGridRenderer = _interopRequireDefault(__DynamicGridRenderer);
   const calculateLayout = ___GridEngine["calculateLayout"];
+  // Slack above DynamicGridRenderer's .toFixed(4) quantization (1e-4) + IEEE-754 ULP.
+  const COORD_EPS = 1e-3;
+
   /**
    * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
    * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
@@ -380,8 +383,10 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "./DynamicGridItem"
       const key = el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
       if (!key) return null;
       const [xStr, yStr] = key.split("-");
-      const x = Number(xStr);
-      const y = Number(yStr);
+      const layoutXAttr = el.getAttribute("data-grid-layout-x");
+      const layoutYAttr = el.getAttribute("data-grid-layout-y");
+      const x = Number(layoutXAttr ?? xStr);
+      const y = Number(layoutYAttr ?? yStr);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
       const spanX = Number(el.getAttribute("data-grid-span-x") ?? "1") || 1;
       const spanY = Number(el.getAttribute("data-grid-span-y") ?? "1") || 1;
@@ -450,33 +455,33 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "./DynamicGridItem"
       if (!currentRect) return;
       const cells = this._collectFocusableCells(root);
       const candidates = this._withRects(cells.filter(el => el !== current));
-      const rowOverlap = (a, b) => a.y < b.y + b.spanY && b.y < a.y + a.spanY;
-      const colOverlap = (a, b) => a.x < b.x + b.spanX && b.x < a.x + a.spanX;
+      const rowOverlap = (a, b) => a.y < b.y + b.spanY - COORD_EPS && b.y < a.y + a.spanY - COORD_EPS;
+      const colOverlap = (a, b) => a.x < b.x + b.spanX - COORD_EPS && b.x < a.x + a.spanX - COORD_EPS;
       let filtered;
       if (direction === "right") {
-        filtered = candidates.filter(c => c.rect.x >= currentRect.x + currentRect.spanX && rowOverlap(c.rect, currentRect));
+        filtered = candidates.filter(c => c.rect.x >= currentRect.x + currentRect.spanX - COORD_EPS && rowOverlap(c.rect, currentRect));
         filtered.sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
       } else if (direction === "left") {
-        filtered = candidates.filter(c => c.rect.x + c.rect.spanX <= currentRect.x && rowOverlap(c.rect, currentRect));
+        filtered = candidates.filter(c => c.rect.x + c.rect.spanX <= currentRect.x + COORD_EPS && rowOverlap(c.rect, currentRect));
         filtered.sort((a, b) => b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX) || a.rect.y - b.rect.y);
       } else if (direction === "down") {
-        filtered = candidates.filter(c => c.rect.y >= currentRect.y + currentRect.spanY && colOverlap(c.rect, currentRect));
+        filtered = candidates.filter(c => c.rect.y >= currentRect.y + currentRect.spanY - COORD_EPS && colOverlap(c.rect, currentRect));
         filtered.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
       } else {
-        filtered = candidates.filter(c => c.rect.y + c.rect.spanY <= currentRect.y && colOverlap(c.rect, currentRect));
+        filtered = candidates.filter(c => c.rect.y + c.rect.spanY <= currentRect.y + COORD_EPS && colOverlap(c.rect, currentRect));
         filtered.sort((a, b) => b.rect.y + b.rect.spanY - (a.rect.y + a.rect.spanY) || a.rect.x - b.rect.x);
       }
       const target = filtered[0];
       if (!target) return;
       this._focusCell(target.el, cells);
     },
-    // Literal-direction events, not `onsapnext`/`onsapprevious`: those flip
-    // under RTL, while spatial navigation works in visual coordinates.
+    // Literal-direction events flipped under RTL so ArrowRight/ArrowLeft match
+    // the visual column order mirrored by CSS `inset-inline-start`.
     onsapright: function _onsapright(event) {
-      this._handleDirectionalKey(event, "right");
+      this._handleDirectionalKey(event, Localization.getRTL() ? "left" : "right");
     },
     onsapleft: function _onsapleft(event) {
-      this._handleDirectionalKey(event, "left");
+      this._handleDirectionalKey(event, Localization.getRTL() ? "right" : "left");
     },
     onsapdown: function _onsapdown(event) {
       this._handleDirectionalKey(event, "down");
@@ -507,7 +512,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "./DynamicGridItem"
       if (!currentRect) return;
       event.preventDefault();
       const cells = this._collectFocusableCells(root);
-      const rowMates = this._withRects(cells).filter(c => c.rect.y < currentRect.y + currentRect.spanY && currentRect.y < c.rect.y + c.rect.spanY);
+      const rowMates = this._withRects(cells).filter(c => c.rect.y < currentRect.y + currentRect.spanY - COORD_EPS && currentRect.y < c.rect.y + c.rect.spanY - COORD_EPS);
       if (rowMates.length === 0) return;
       if (edge === "start") {
         rowMates.sort((a, b) => a.rect.x - b.rect.x);

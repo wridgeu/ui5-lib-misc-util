@@ -246,17 +246,21 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
       const SELECTED_CLASS = "ui5MiscUtilCompartmentGridItem--selected";
       const items = this.getItems();
       if (previousValue) {
-        const previousEl = items.find(it => it.getKey() === previousValue)?.getDomRef();
-        if (previousEl) {
-          previousEl.classList.remove(SELECTED_CLASS);
-          previousEl.removeAttribute("aria-current");
+        for (const item of items) {
+          if (item.getKey() !== previousValue) continue;
+          const el = item.getDomRef();
+          if (!el) continue;
+          el.classList.remove(SELECTED_CLASS);
+          el.removeAttribute("aria-current");
         }
       }
       if (selectedKey) {
-        const nextEl = items.find(it => it.getKey() === selectedKey)?.getDomRef();
-        if (nextEl) {
-          nextEl.classList.add(SELECTED_CLASS);
-          nextEl.setAttribute("aria-current", "true");
+        for (const item of items) {
+          if (item.getKey() !== selectedKey) continue;
+          const el = item.getDomRef();
+          if (!el) continue;
+          el.classList.add(SELECTED_CLASS);
+          el.setAttribute("aria-current", "true");
         }
       }
       return this;

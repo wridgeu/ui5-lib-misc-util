@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/core/Element"], function (Element) {
+sap.ui.define(["sap/base/Log", "sap/ui/core/Element"], function (Log, Element) {
   "use strict";
 
   /**
@@ -291,6 +291,20 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
         columnSpan: this.getColumnSpan(),
         rowSpan: this.getRowSpan()
       };
+    },
+    setInnerColumns: function _setInnerColumns(value) {
+      return this.setProperty("innerColumns", this._clampInnerDimension("innerColumns", value));
+    },
+    setInnerRows: function _setInnerRows(value) {
+      return this.setProperty("innerRows", this._clampInnerDimension("innerRows", value));
+    },
+    _clampInnerDimension: function _clampInnerDimension(name, value) {
+      if (value == null) return value;
+      if (value < 1) {
+        Log.warning(`CellGridItem: '${name}' value ${value} is below 1. Clamping to 1.`, undefined, "ui5.misc.util.gridvis.cellgrid.CellGridItem");
+        return 1;
+      }
+      return value;
     },
     /**
      * Whether this item is a container (has an inner grid that holds

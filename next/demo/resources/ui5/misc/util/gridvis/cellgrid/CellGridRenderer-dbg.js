@@ -204,6 +204,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
       // always win over these defaults.
       // Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
       rm.openStart("div", control).class("ui5MiscUtilCellGrid").attr("tabindex", "-1");
+      const tooltip = control.getTooltip_AsString();
+      if (tooltip) rm.attr("title", tooltip);
       if (isSharp) rm.class("ui5MiscUtilCellGrid--sharp");
       if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilCellGrid--fitWidth");
       if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilCellGrid--fitHeight");
@@ -273,8 +275,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      */
     renderGrid(rm, control) {
       const rootItems = control._getRendererApi()._getVisibleItems();
-      const columns = control.getColumns();
-      const rows = control.getRows();
+      const columns = Math.max(1, control.getColumns());
+      const rows = Math.max(1, control.getRows());
       const cellWidth = control.getCellWidth();
       const cellHeight = control.getCellHeight();
       const gap = control.getGap();
@@ -409,8 +411,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * the space the parent cell already occupies.
      */
     renderInnerFrame(rm, ctx, parent) {
-      const innerCols = parent.getInnerColumns();
-      const innerRows = parent.getInnerRows();
+      const innerCols = Math.max(1, parent.getInnerColumns());
+      const innerRows = Math.max(1, parent.getInnerRows());
       const children = parent.getChildItems();
       rm.openStart("div", `${parent.getId()}-inner`).class("ui5MiscUtilCellGridCell__inner").attr("data-cellgrid-grid", "inner").attr("data-cellgrid-parent-id", parent.getId()).accessibilityState({
         role: "list"

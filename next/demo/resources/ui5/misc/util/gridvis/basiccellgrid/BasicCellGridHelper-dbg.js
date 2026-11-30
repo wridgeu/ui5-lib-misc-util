@@ -49,6 +49,9 @@ sap.ui.define([], function () {
       row
     };
   }
+  function isValidPlacementRect(col, row, colSpan, rowSpan, maxCol, maxRow) {
+    return Number.isFinite(col) && Number.isFinite(row) && Number.isFinite(colSpan) && Number.isFinite(rowSpan) && Number.isFinite(maxCol) && Number.isFinite(maxRow) && colSpan >= 1 && rowSpan >= 1 && col >= 1 && row >= 1 && col + colSpan - 1 <= maxCol && row + rowSpan - 1 <= maxRow;
+  }
 
   /**
    * Check whether an item of given dimensions fits at a position without
@@ -65,8 +68,8 @@ sap.ui.define([], function () {
    * @returns Whether the item fits, and which existing items occupy the target area
    */
   function checkCollision(col, row, colSpan, rowSpan, maxCol, maxRow, items, excludeId) {
-    // A zero or negative span is an empty rectangle that would fit anywhere.
-    if (colSpan < 1 || rowSpan < 1 || col < 1 || row < 1 || col + colSpan - 1 > maxCol || row + rowSpan - 1 > maxRow) {
+    // A zero, negative, or non-finite span/coord is invalid and must never report fits: true.
+    if (!isValidPlacementRect(col, row, colSpan, rowSpan, maxCol, maxRow)) {
       return {
         fits: false,
         occupyingItems: []
