@@ -8,6 +8,26 @@ Unlike CSS Grid (which sizes row and column tracks globally across the entire gr
 
 ---
 
+## Why not native CSS?
+
+Fixed-track grids use CSS Grid directly ([`CellGrid`](../controls/cellgrid.md), [`BasicCellGrid`](../controls/basiccellgrid.md), [`CompartmentGrid`](../controls/compartmentgrid.md)). ATR requires per-track redistribution on both axes from a flat coordinate list, which native CSS layout modes do not support:
+
+| CSS feature                                 | Limitation                                                                                                                                                                                                                                                                                                                                                    |
+| :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **CSS Grid / Subgrid**                      | Tracks are global across the container. Mixing `4 × 25%` in Row 1 with `3 × 33.33%` in Row 2 requires subdividing to the LCM of all active row/column counts (still needs JS, and `lcm(1..12) = 27,720` exceeds browser track limits). Subgrid inherits the parent's global tracks.                                                                           |
+| **Nested Flexbox**                          | DOM nesting locks the layout to one primary axis (row-only or column-only). It cannot mix `fillDirection: "Row"` and `"Column"` in one grid, span across the perpendicular axis (`spanY > 1` in rows-first or `spanX > 1` in columns-first), isolate `"None"` barriers without splitting into separate flex containers, or group flat `(gridX, gridY)` items. |
+| **`flex-grow` + `:has()`**                  | Cannot compute `fillScope: "Neighbors"` splits: edge gap (100% to one neighbour) vs. interior gap (50/50), a cell flanked by two gaps, `spanX`-weighted neighbours, or the `spanY > 1` fallback to `"All"`.                                                                                                                                                   |
+| **CSS Grid Level 3 (Masonry / Grid Lanes)** | Waterfall-packs along one axis only; does not stretch remaining cells to fill a fixed `100% × 100%` box on both axes, and has no barriers or `Neighbors` scope (also behind flags / not cross-browser baseline).                                                                                                                                              |
+| **CSS Anchor Positioning**                  | Positions or stretches an item between named anchors; does not proportionally redistribute space across barrier-bounded segments or run a two-phase pass with rigid spans.                                                                                                                                                                                    |
+| **CSS Layout API (Houdini)**                | Still JS, and unimplemented in Gecko and WebKit.                                                                                                                                                                                                                                                                                                              |
+
+Pre-computing rects in JS also avoids DOM readbacks for two renderer/control needs:
+
+- **Placeholders:** `redistributed: false` tells [`DynamicGridRenderer`](../../packages/lib/src/gridvis/dynamicgrid/DynamicGridRenderer.ts) which absent cells were blocked by barriers or rigid spans when `showPlaceholders="true"`.
+- **Keyboard navigation:** `data-grid-layout-x/y` and `data-grid-span-x/y` expose post-ATR geometry for arrow-key movement without `getBoundingClientRect()`.
+
+---
+
 ## Design Guarantees
 
 - **Deterministic & DOM-free:** no DOM reads, no randomness, no wall-clock access, and explicit numeric sorting inside every phase. Runs identically in browsers and plain Node.js.
