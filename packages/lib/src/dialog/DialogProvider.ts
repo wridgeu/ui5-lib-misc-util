@@ -345,8 +345,10 @@ export interface IDialogProvider {
 
 	/**
 	 * Returns a Promise that resolves with the Event when the given event
-	 * is next fired on the overlay control. If the dialog is closed before
-	 * the event fires, the returned promise is rejected.
+	 * is next fired on the overlay control. If the dialog is closed or
+	 * destroyed before the event fires (including during component/view
+	 * teardown), the returned promise is rejected — guard `this.getView()`
+	 * inside rejection handlers when updating view state.
 	 *
 	 * Designed for async/await flows where a dialog has a single expected
 	 * outcome (confirmation dialogs, result-returning dialogs, etc.).

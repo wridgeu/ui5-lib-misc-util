@@ -154,7 +154,7 @@ The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it do
 
 - An **`EntityTarget`** binds absolutely. There is no extra GET, and no `If-Match` header is sent.
 - A **`Context`** binds relatively. UI5 sends its ETag as `If-Match`, and an action that returns the same entity may yield a return value context, which the helper reads the result from. Pass one when the backend requires ETags (for example a RAP service answering 428 Precondition Required). UI5 may patch that Context in place with the action result. The helper never destroys it.
-- On `invoke()`, pass `ignoreETag: true` to send `If-Match: *` for bound actions, and `onStrictHandlingFailed: (messages) => Promise<boolean>` for SAP RAP `Prefer: handling=strict` 412 warning-confirmation flows. Use `getModel()` to access the wrapped V4 `ODataModel` directly.
+- On `invoke()`, pass `ignoreETag: true` on a bound action targeting a `Context` with an `@odata.etag` to send `If-Match: *` instead of the entity's ETag, and `onStrictHandlingFailed: (messages) => Promise<boolean>` for SAP RAP `Prefer: handling=strict` 412 warning-confirmation flows. Use `getModel()` to access the wrapped V4 `ODataModel` directly.
 
 ### Result shapes
 

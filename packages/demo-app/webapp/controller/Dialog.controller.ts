@@ -139,8 +139,10 @@ export default class Dialog extends BaseController {
 	private async awaitSave(provider: IDialogProvider): Promise<void> {
 		try {
 			await provider.once("SAVE");
+			if (!this.getView()) return;
 			this.logEvent(this.t("dialog.log.onceResolved"));
 		} catch {
+			if (!this.getView()) return;
 			this.logEvent(this.t("dialog.log.onceRejected"));
 		}
 	}

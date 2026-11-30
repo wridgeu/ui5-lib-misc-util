@@ -427,3 +427,25 @@ QUnit.test(
 		controller.destroy();
 	},
 );
+
+QUnit.test(
+	"once() settling after view teardown does not throw or mutate the torn-down model",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		let rejectOnce!: (reason: Error) => void;
+		const deferred = new Promise<object>((_resolve, reject) => {
+			rejectOnce = reject;
+		});
+		const { provider, extras } = richProvider(this);
+		extras.once.returns(deferred);
+		const { controller, log } = setup(this, [provider]);
+
+		controller.onOpenAwaitSave();
+		// Simulate view teardown before DialogManager.destroy() rejects once().
+		(controller.getView as sinon.SinonStub).returns(undefined);
+		rejectOnce(new Error("dialog destroyed"));
+		await new Promise((resolve) => setTimeout(resolve));
+
+		assert.strictEqual(log(), "", "torn-down view model is not mutated after teardown");
+		controller.destroy();
+	},
+);

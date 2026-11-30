@@ -261,3 +261,26 @@ QUnit.test(
 		controller.destroy();
 	},
 );
+
+QUnit.test(
+	"once('CONFIRM') settling after view teardown does not throw",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		let rejectOnce!: (reason: Error) => void;
+		const deferred = new Promise<object>((_resolve, reject) => {
+			rejectOnce = reject;
+		});
+		const { controller, playground } = setup(this, { once: () => deferred });
+
+		controller.onAwaitConfirmOpen();
+		(controller.getView as sinon.SinonStub).returns(undefined);
+		rejectOnce(new Error("dialog destroyed"));
+		await settle();
+
+		assert.strictEqual(
+			playground.getProperty("/result"),
+			"",
+			"torn-down view model is not mutated after teardown",
+		);
+		controller.destroy();
+	},
+);

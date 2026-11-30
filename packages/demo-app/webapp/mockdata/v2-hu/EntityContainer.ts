@@ -77,6 +77,10 @@ export = {
 	},
 };
 
+function isEdmInt16(value: number): boolean {
+	return Number.isInteger(value) && value >= -32768 && value <= 32767;
+}
+
 /**
  * Moves one handling unit to a position on a destination frame.
  *
@@ -93,8 +97,20 @@ async function handlePackOnTray(
 ): Promise<Entry> {
 	const huUuid = readParam(odataRequest, "HandlingUnitUUID");
 	const trayUuid = readParam(odataRequest, "TrayUUID");
-	const startX = Number(readParam(odataRequest, "StartPositionX"));
-	const startY = Number(readParam(odataRequest, "StartPositionY"));
+	const rawStartX = readParam(odataRequest, "StartPositionX");
+	const rawStartY = readParam(odataRequest, "StartPositionY");
+	const startX =
+		rawStartX !== undefined && rawStartX.trim() !== "" ? Number(rawStartX) : Number.NaN;
+	const startY =
+		rawStartY !== undefined && rawStartY.trim() !== "" ? Number(rawStartY) : Number.NaN;
+	if (!isEdmInt16(startX) || !isEdmInt16(startY)) {
+		this.throwError(
+			`Invalid pack position (${rawStartX}, ${rawStartY})`,
+			400,
+			errorEnvelope("EWM/PACK/002", `Invalid pack position (${rawStartX}, ${rawStartY})`),
+			false,
+		);
+	}
 
 	const boxSet = await this.base.getEntityInterface("BoxSet");
 	const boxes = await boxSet.fetchEntries({}, odataRequest);

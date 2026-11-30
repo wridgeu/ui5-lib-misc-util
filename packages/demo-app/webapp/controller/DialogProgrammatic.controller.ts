@@ -458,7 +458,9 @@ export default class DialogProgrammatic extends BaseController {
 				() => "dismissed",
 			)
 			.then((result) => {
-				(this.getView()!.getModel("playground") as JSONModel).setProperty("/result", result);
+				const model = this.getView()?.getModel("playground") as JSONModel | undefined;
+				if (!model) return;
+				model.setProperty("/result", result);
 				this._log(`once("CONFIRM"): ${result}`);
 			});
 	}

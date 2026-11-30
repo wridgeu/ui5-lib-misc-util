@@ -77,7 +77,7 @@ npm run build              # @ui5/cli build of packages/lib
 npm test                   # both suites: test:qunit then test:demo
 npm run test:qunit         # spins up start:lib-test, waits on :8083, runs WDIO/QUnit for the library
 npm run test:demo          # spins up the demo app on :8082, runs its controller/formatter QUnit
-npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, plus vue-tsc for site
+npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, wdio configs, plus vue-tsc for site
 npm run lint               # oxlint
 npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only
 npm run lint:ui5           # ui5lint per-workspace

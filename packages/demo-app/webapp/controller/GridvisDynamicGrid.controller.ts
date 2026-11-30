@@ -487,6 +487,21 @@ export default class GridvisDynamicGrid extends BaseController {
 		panel?.toggleStyleClass("demoHighContrastFocus", event.getParameter("state") === true);
 	}
 
+	private static _intersectsRect(
+		it: PlaygroundItem,
+		minX: number,
+		minY: number,
+		maxX: number,
+		maxY: number,
+	): boolean {
+		return (
+			it.gridX <= maxX &&
+			it.gridX + it.spanX - 1 >= minX &&
+			it.gridY <= maxY &&
+			it.gridY + it.spanY - 1 >= minY
+		);
+	}
+
 	public onMerge(): void {
 		const model = this._model();
 		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
@@ -506,27 +521,31 @@ export default class GridvisDynamicGrid extends BaseController {
 			if (it.gridY + it.spanY - 1 > maxY) maxY = it.gridY + it.spanY - 1;
 		}
 
-		// Reject non-rectangular selections: every present cell inside the
+		// Reject non-rectangular selections: every present item overlapping the
 		// bounding rect must be in the selection, otherwise the merge would
-		// absorb unselected present items into the anchor's footprint.
+		// overlap or absorb unselected present items.
 		const selectedKeys = new Set(selected);
 		const offending = items.find(
 			(it) =>
 				it.present &&
 				!selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
-				it.gridX >= minX &&
-				it.gridX <= maxX &&
-				it.gridY >= minY &&
-				it.gridY <= maxY,
+				GridvisDynamicGrid._intersectsRect(it, minX, minY, maxX, maxY),
 		);
 		if (offending) {
 			model.setProperty("/mergeError", GridvisDynamicGrid._labelOf(offending));
 			return;
 		}
-		model.setProperty("/mergeError", "");
 
-		const anchor = items.find((it) => it.gridX === minX && it.gridY === minY);
-		if (!anchor) return;
+		const anchor = selectedItems.find((it) => it.present && it.gridX === minX && it.gridY === minY);
+		if (!anchor) {
+			const topLeft = items.find((it) => it.gridX === minX && it.gridY === minY);
+			model.setProperty(
+				"/mergeError",
+				topLeft ? GridvisDynamicGrid._labelOf(topLeft) : `(${minX}, ${minY})`,
+			);
+			return;
+		}
+		model.setProperty("/mergeError", "");
 		const anchorKey = GridvisDynamicGrid._keyOf(anchor);
 
 		const next = items.map((it): PlaygroundItem => {

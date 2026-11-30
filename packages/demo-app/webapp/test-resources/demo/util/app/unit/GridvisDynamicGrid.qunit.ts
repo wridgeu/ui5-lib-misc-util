@@ -504,3 +504,61 @@ QUnit.test(
 		controller.destroy();
 	},
 );
+
+QUnit.module("GridvisDynamicGrid - merge validation");
+
+QUnit.test(
+	"onMerge rejects an unselected multi-span item whose span overlaps the bounding rect",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const items = grid();
+		// (1,1) spans (1,1)-(2,1): origin is outside [2..3]x[1..2], but its tail overlaps (2,1).
+		items.find((it) => it.gridX === 1 && it.gridY === 1)!.spanX = 2;
+		items.find((it) => it.gridX === 2 && it.gridY === 1)!.present = false;
+		const { controller, model } = stubController(this, items);
+
+		model.setProperty("/selectedKeys", ["3-1", "2-2", "3-2"]);
+		controller.onMerge();
+
+		assert.strictEqual(
+			model.getProperty("/mergeError"),
+			"1-1 (1,1)",
+			"unselected multi-span item overlapping the bounding box is flagged",
+		);
+		assert.strictEqual(byKey(model, "1-1").spanX, 2, "unselected multi-span item untouched");
+		assert.strictEqual(byKey(model, "2-1").present, false, "absent slot was not resurrected");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"onMerge rejects and reports /mergeError when the top-left anchor is absent or missing",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const items = grid();
+		items.find((it) => it.gridX === 1 && it.gridY === 1)!.present = false;
+		const { controller, model } = stubController(this, items);
+
+		// Bounding box is [1..2]x[1..2], but (1,1) is absent and unselected.
+		model.setProperty("/selectedKeys", ["2-1", "1-2", "2-2"]);
+		controller.onMerge();
+
+		assert.strictEqual(
+			model.getProperty("/mergeError"),
+			"1-1 (1,1)",
+			"absent top-left anchor reports /mergeError",
+		);
+		assert.strictEqual(byKey(model, "1-1").present, false, "absent anchor is not resurrected");
+
+		// Also when no item exists at (minX, minY) at all.
+		const sparse = [item(2, 1), item(1, 2), item(2, 2)];
+		const second = stubController(this, sparse);
+		second.model.setProperty("/selectedKeys", ["2-1", "1-2", "2-2"]);
+		second.controller.onMerge();
+		assert.strictEqual(
+			second.model.getProperty("/mergeError"),
+			"(1, 1)",
+			"missing top-left anchor reports coordinate in /mergeError",
+		);
+		controller.destroy();
+		second.controller.destroy();
+	},
+);

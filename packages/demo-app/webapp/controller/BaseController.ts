@@ -53,7 +53,8 @@ export default abstract class BaseController extends Controller {
 	 * `playground` JSONModel. Pairs with the `EventLog` fragment.
 	 */
 	protected logEvent(entry: string): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.getView()?.getModel("playground") as JSONModel | undefined;
+		if (!model) return;
 		const current = (model.getProperty("/eventLog") as string) || "";
 		const timestamp = new Date().toLocaleTimeString();
 		model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);

@@ -10,13 +10,14 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const root = resolve(import.meta.dirname, "..");
 const libPkg = resolve(root, "packages/lib");
 
-function listGenFiles() {
+function listGenFiles(baseDir = root) {
 	const ls = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "packages/lib/src/"], {
-		cwd: root,
+		cwd: baseDir,
 		encoding: "utf8",
 	});
 	if (ls.status !== 0) {
@@ -25,27 +26,27 @@ function listGenFiles() {
 	}
 	return ls.stdout
 		.split(/\r?\n/)
-		.filter((f) => f.endsWith(".gen.d.ts") && existsSync(resolve(root, f)))
+		.filter((f) => f.endsWith(".gen.d.ts") && existsSync(resolve(baseDir, f)))
 		.toSorted();
 }
 
-/** @param {string[]} files */
-function snapshotFiles(files) {
+/** @param {string[]} files @param {string} [baseDir] */
+export function snapshotFiles(files, baseDir = root) {
 	/** @type {Map<string, Buffer>} */
 	const snapshot = new Map();
 	for (const rel of files) {
-		snapshot.set(rel, readFileSync(resolve(root, rel)));
+		snapshot.set(rel, readFileSync(resolve(baseDir, rel)));
 	}
 	return snapshot;
 }
 
-/** @param {Map<string, Buffer>} before @param {string[]} afterFiles */
-function findDrift(before, afterFiles) {
+/** @param {Map<string, Buffer>} before @param {string[]} afterFiles @param {string} [baseDir] */
+export function findDrift(before, afterFiles, baseDir = root) {
 	const afterSet = new Set(afterFiles);
 	/** @type {string[]} */
 	const drifted = [];
 	for (const [rel, original] of before) {
-		const abs = resolve(root, rel);
+		const abs = resolve(baseDir, rel);
 		if (!afterSet.has(rel) || !existsSync(abs) || !readFileSync(abs).equals(original)) {
 			drifted.push(rel);
 		}
@@ -58,42 +59,44 @@ function findDrift(before, afterFiles) {
 	return drifted;
 }
 
-/** @param {Map<string, Buffer>} snapshot @param {string[]} postGenFiles */
-function restoreSnapshot(snapshot, postGenFiles) {
+/** @param {Map<string, Buffer>} snapshot @param {string[]} postGenFiles @param {string} [baseDir] */
+export function restoreSnapshot(snapshot, postGenFiles, baseDir = root) {
 	for (const [rel, original] of snapshot) {
-		const abs = resolve(root, rel);
+		const abs = resolve(baseDir, rel);
 		if (!existsSync(abs) || !readFileSync(abs).equals(original)) {
 			writeFileSync(abs, original);
 		}
 	}
 	for (const rel of postGenFiles) {
 		if (!snapshot.has(rel)) {
-			unlinkSync(resolve(root, rel));
+			unlinkSync(resolve(baseDir, rel));
 		}
 	}
 }
 
-const snapshot = snapshotFiles(listGenFiles());
-let exitCode = 0;
-try {
-	const gen = spawnSync("npm run generate-interfaces", {
-		cwd: libPkg,
-		stdio: "inherit",
-		shell: true,
-	});
-	if (gen.status !== 0) {
-		exitCode = gen.status ?? 1;
-	} else {
-		const postGenFiles = listGenFiles();
-		const drifted = findDrift(snapshot, postGenFiles);
-		if (drifted.length > 0) {
-			process.stderr.write(
-				`\n*.gen.d.ts files differ from generator output:\n${drifted.map((f) => `  - ${f}`).join("\n")}\nDo not hand-edit *.gen.d.ts; run \`npm run generate-interfaces\` in packages/lib and stage the output alongside the source change.\n`,
-			);
-			exitCode = 1;
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	const snapshot = snapshotFiles(listGenFiles());
+	let exitCode = 0;
+	try {
+		const gen = spawnSync("npm run generate-interfaces", {
+			cwd: libPkg,
+			stdio: "inherit",
+			shell: true,
+		});
+		if (gen.status !== 0) {
+			exitCode = gen.status ?? 1;
+		} else {
+			const postGenFiles = listGenFiles();
+			const drifted = findDrift(snapshot, postGenFiles);
+			if (drifted.length > 0) {
+				process.stderr.write(
+					`\n*.gen.d.ts files differ from generator output:\n${drifted.map((f) => `  - ${f}`).join("\n")}\nDo not hand-edit *.gen.d.ts; run \`npm run generate-interfaces\` in packages/lib and stage the output alongside the source change.\n`,
+				);
+				exitCode = 1;
+			}
 		}
+	} finally {
+		restoreSnapshot(snapshot, listGenFiles());
 	}
-} finally {
-	restoreSnapshot(snapshot, listGenFiles());
+	process.exit(exitCode);
 }
-process.exit(exitCode);

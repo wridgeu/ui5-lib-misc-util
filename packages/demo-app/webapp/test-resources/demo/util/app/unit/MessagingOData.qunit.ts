@@ -82,11 +82,14 @@ for (const model of ["_v2Dispatch", "_v4Dispatch"] as const) {
 }
 
 QUnit.test(
-	"onExit detaches and destroys both dispatch models",
+	"onExit detaches and destroys both dispatch models and _dispatchedModel",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, handler, internals } = initController(this);
 		const subscriptions = (handler as unknown as { _modelSubscriptions: Map<unknown, unknown> })
 			._modelSubscriptions;
+		const dispatchedModel = (
+			controller as unknown as { _dispatchedModel: { bDestroyed?: boolean } }
+		)._dispatchedModel;
 
 		controller.onExit();
 
@@ -95,6 +98,7 @@ QUnit.test(
 			assert.strictEqual(processor.bDestroyed, true, `${model} is destroyed`);
 			assert.strictEqual(subscriptions.has(processor), false, `${model} is detached`);
 		}
+		assert.strictEqual(dispatchedModel.bDestroyed, true, "_dispatchedModel is destroyed");
 		handler.destroy();
 		controller.destroy();
 	},

@@ -80,6 +80,9 @@ export default {
 		ODataPromisifier: {
 			title: "QUnit Tests for demo.util.app.controller.ODataPromisifier",
 		},
+		Overview: {
+			title: "QUnit Tests for demo.util.app.controller.Overview",
+		},
 		ScannerGs1: {
 			title: "QUnit Tests for demo.util.app.controller.ScannerGs1",
 		},

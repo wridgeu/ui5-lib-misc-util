@@ -231,3 +231,113 @@ QUnit.test("create, update and remove send V2 requests", async (assert) => {
 		teardown(s);
 	}
 });
+
+QUnit.module("ODataV2ModelPromisifier - real $batch");
+
+QUnit.test(
+	"submitChanges resolves on HTTP 202 partial failure while the 412 sub-request rejects with If-Match forwarded",
+	async (assert) => {
+		const metadata = await (
+			await fetch(sap.ui.require.toUrl(FIXTURES + "odata.v2.metadata.xml"))
+		).text();
+		const serviceUrl = `/svc/${++serial}/`;
+		const server = fakeServer.create();
+		server.respondImmediately = true;
+		server.xhr.useFilters = true;
+		server.xhr.addFilter((_method, url) => !url.startsWith(serviceUrl));
+
+		let capturedBatchBody = "";
+		server.respondWith((request) => {
+			const url = decodeURIComponent(request.url.slice(serviceUrl.length));
+			if (url.startsWith("$metadata")) {
+				request.respond(
+					200,
+					{ "Content-Type": "application/xml", DataServiceVersion: "2.0" },
+					metadata,
+				);
+				return;
+			}
+			if (url.startsWith("$batch")) {
+				capturedBatchBody = request.requestBody ?? "";
+				const batchBoundary = "batch_resp";
+				const csBoundary = "changeset_ok";
+				const errBody = JSON.stringify({
+					error: {
+						code: "ETAG_MISMATCH",
+						message: { lang: "en", value: "Precondition failed" },
+					},
+				});
+				const resp =
+					`--${batchBoundary}\r\n` +
+					`Content-Type: multipart/mixed; boundary=${csBoundary}\r\n\r\n` +
+					`--${csBoundary}\r\n` +
+					"Content-Type: application/http\r\n" +
+					"Content-Transfer-Encoding: binary\r\n\r\n" +
+					"HTTP/1.1 204 No Content\r\n" +
+					"DataServiceVersion: 2.0\r\n\r\n" +
+					`\r\n--${csBoundary}--\r\n` +
+					`--${batchBoundary}\r\n` +
+					"Content-Type: application/http\r\n" +
+					"Content-Transfer-Encoding: binary\r\n\r\n" +
+					"HTTP/1.1 412 Precondition Failed\r\n" +
+					"Content-Type: application/json\r\n" +
+					"DataServiceVersion: 2.0\r\n\r\n" +
+					`${errBody}\r\n` +
+					`--${batchBoundary}--\r\n`;
+				request.respond(
+					202,
+					{
+						"Content-Type": `multipart/mixed; boundary=${batchBoundary}`,
+						DataServiceVersion: "2.0",
+					},
+					resp,
+				);
+			}
+		});
+
+		const model = new ODataModel(serviceUrl, { useBatch: true, tokenHandling: false });
+		model.setDeferredGroups(["save"]);
+		const promisifier = new ODataV2ModelPromisifier(model);
+		try {
+			const okOp = promisifier.update(
+				"/Categories(1)",
+				{ Name: "Fresh" },
+				{ groupId: "save", changeSetId: "cs1", eTag: 'W/"1"' },
+			);
+			const conflictOp = promisifier.update(
+				"/Categories(2)",
+				{ Name: "Stale" },
+				{ groupId: "save", changeSetId: "cs2", eTag: 'W/"stale"' },
+			);
+
+			const batchResult = (await promisifier.submitChanges("save")) as {
+				__batchResponses?: unknown[];
+			};
+			const [first, second] = await Promise.allSettled([okOp, conflictOp]);
+
+			assert.ok(
+				capturedBatchBody.includes('If-Match: W/"1"') &&
+					capturedBatchBody.includes('If-Match: W/"stale"'),
+				"both eTag values sent as If-Match headers inside $batch",
+			);
+			assert.strictEqual(
+				batchResult.__batchResponses?.length,
+				2,
+				"submitChanges resolves with both batch responses on HTTP 202",
+			);
+			assert.strictEqual(first.status, "fulfilled", "first changeset resolved");
+			assert.strictEqual(second.status, "rejected", "second changeset rejected on 412");
+			if (second.status === "rejected") {
+				const err = second.reason as Error & { statusCode?: number | string };
+				assert.ok(err instanceof Error, "rejection reason is an Error instance");
+				assert.strictEqual(Number(err.statusCode), 412, "412 status preserved from $batch");
+			}
+		} finally {
+			promisifier.destroy();
+			model.destroy();
+			server.restore();
+			server.xhr.useFilters = false;
+			server.xhr.filters = [];
+		}
+	},
+);

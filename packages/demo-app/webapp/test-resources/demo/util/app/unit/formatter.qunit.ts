@@ -1,4 +1,11 @@
-import { trayRotation } from "demo/util/app/model/formatter";
+import NumberFormat from "sap/ui/core/format/NumberFormat";
+import {
+	gs1FieldValue,
+	huItem,
+	huState,
+	quantityWithUnit,
+	trayRotation,
+} from "demo/util/app/model/formatter";
 
 QUnit.module("formatter - trayRotation");
 
@@ -26,4 +33,98 @@ QUnit.test("a prototype member name is not an orientation", (assert: Assert) => 
 	for (const name of ["toString", "constructor", "valueOf", "hasOwnProperty", "__proto__"]) {
 		assert.strictEqual(trayRotation(name), 0, `${name} reads as unrotated`);
 	}
+});
+
+QUnit.module("formatter - gs1FieldValue");
+
+QUnit.test(
+	"formats Date in local calendar time, passes primitives, blanks nullish",
+	(assert: Assert) => {
+		assert.strictEqual(gs1FieldValue(new Date(2026, 2, 5)), "2026-03-05", "local date preserved");
+		assert.strictEqual(gs1FieldValue("ABC-123"), "ABC-123", "string");
+		assert.strictEqual(gs1FieldValue(42), "42", "number");
+		assert.strictEqual(gs1FieldValue(null), "", "null");
+		assert.strictEqual(gs1FieldValue(undefined), "", "undefined");
+	},
+);
+
+QUnit.module("formatter - quantityWithUnit");
+
+QUnit.test("formats finite numbers with 3 decimals and optional trimmed unit", (assert: Assert) => {
+	const fmt = NumberFormat.getFloatInstance({ decimals: 3 });
+	assert.strictEqual(
+		quantityWithUnit(1234.5, " KG "),
+		`${fmt.format(1234.5)} KG`,
+		"numeric value with trimmed unit",
+	);
+	assert.strictEqual(
+		quantityWithUnit("12.5", "EA"),
+		`${fmt.format(12.5)} EA`,
+		"numeric string parsed",
+	);
+	assert.strictEqual(
+		quantityWithUnit(0, "   "),
+		fmt.format(0),
+		"zero formats without trailing space when unit is blank",
+	);
+	assert.strictEqual(quantityWithUnit(null, "KG"), "", "null returns empty");
+	assert.strictEqual(quantityWithUnit(undefined, "KG"), "", "undefined returns empty");
+	assert.strictEqual(quantityWithUnit("", "KG"), "", "empty string returns empty");
+	assert.strictEqual(quantityWithUnit("not-a-number", "KG"), "", "NaN returns empty");
+	assert.strictEqual(
+		quantityWithUnit(Number.POSITIVE_INFINITY, "KG"),
+		"",
+		"Infinity returns empty",
+	);
+});
+
+QUnit.module("formatter - huState");
+
+QUnit.test("maps material and lock flags in precedence order", (assert: Assert) => {
+	assert.strictEqual(
+		huState("1", true, true, true, true),
+		"Material",
+		"material short-circuits before lock flags",
+	);
+	assert.strictEqual(
+		huState("2", true, true, true, true),
+		"MovementBlocked",
+		"movementBlocked takes top lock precedence",
+	);
+	assert.strictEqual(
+		huState("2", false, true, true, true),
+		"ContentBlocked",
+		"contentBlocked beats closed and inStock",
+	);
+	assert.strictEqual(huState("2", false, false, true, true), "Closed", "closed beats inStock");
+	assert.strictEqual(huState("2", false, false, false, true), "InStock", "inStock fallback");
+	assert.strictEqual(huState(undefined, null, null, null, null), "", "all falsy returns empty");
+});
+
+QUnit.module("formatter - huItem");
+
+QUnit.test("title, subtitle and movable branch on HandlingUnitTypeOfContent", (assert: Assert) => {
+	const fmt = NumberFormat.getFloatInstance({ decimals: 3 });
+
+	assert.strictEqual(huItem.title("2", "HU-99", "MAT-1"), "HU-99", "nested HU title");
+	assert.strictEqual(huItem.title("1", "HU-99", "MAT-1"), "MAT-1", "material title");
+	assert.strictEqual(huItem.title("2", null, "MAT-1"), "", "missing nested HU title");
+	assert.strictEqual(huItem.title("9", "HU-99", "MAT-1"), "", "unknown content type title");
+
+	assert.strictEqual(
+		huItem.subtitle("2", 5, "KG", 10, "EA"),
+		`${fmt.format(5)} KG`,
+		"nested HU uses gross weight",
+	);
+	assert.strictEqual(
+		huItem.subtitle("1", 5, "KG", 10, "EA"),
+		`${fmt.format(10)} EA`,
+		"material uses quantity",
+	);
+	assert.strictEqual(huItem.subtitle(undefined, 5, "KG", 10, "EA"), "", "unknown type subtitle");
+
+	assert.strictEqual(huItem.movable("2", true), false, "movement-blocked nested HU is pinned");
+	assert.strictEqual(huItem.movable("2", false), true, "unblocked nested HU is movable");
+	assert.strictEqual(huItem.movable("1", true), true, "material items stay movable");
+	assert.strictEqual(huItem.movable(undefined, undefined), true, "undefined inputs stay movable");
 });

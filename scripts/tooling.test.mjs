@@ -1,9 +1,22 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import {
+	existsSync,
+	mkdtempSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
+import ts from "typescript";
 import { pruneIndexDts } from "./prune-index-dts.mjs";
+import { findDrift, restoreSnapshot, snapshotFiles } from "./verify-gen-interfaces.mjs";
+import { filterQUnitTests } from "./wdio-qunit-shared.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -144,5 +157,203 @@ describe("QUnit testsuite registration", () => {
 			.toSorted();
 
 		assert.deepEqual(registered, onDisk);
+	});
+});
+
+describe("verify-gen-interfaces snapshot/drift helpers", () => {
+	it("detects modified, added, and removed files and restores the original snapshot", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "verify-gen-"));
+		try {
+			writeFileSync(join(tmp, "A.gen.d.ts"), "original A\n");
+			writeFileSync(join(tmp, "B.gen.d.ts"), "original B\n");
+			const before = snapshotFiles(["A.gen.d.ts", "B.gen.d.ts"], tmp);
+
+			assert.deepEqual(
+				findDrift(before, ["A.gen.d.ts", "B.gen.d.ts"], tmp),
+				[],
+				"clean tree has no drift",
+			);
+
+			// Modify A, remove B from postGen list, add C.
+			writeFileSync(join(tmp, "A.gen.d.ts"), "mutated A\n");
+			writeFileSync(join(tmp, "C.gen.d.ts"), "unexpected C\n");
+			const drifted = findDrift(before, ["A.gen.d.ts", "C.gen.d.ts"], tmp);
+			assert.deepEqual(drifted.toSorted(), ["A.gen.d.ts", "B.gen.d.ts", "C.gen.d.ts"]);
+
+			restoreSnapshot(before, ["A.gen.d.ts", "C.gen.d.ts"], tmp);
+			assert.strictEqual(readFileSync(join(tmp, "A.gen.d.ts"), "utf8"), "original A\n");
+			assert.strictEqual(readFileSync(join(tmp, "B.gen.d.ts"), "utf8"), "original B\n");
+			assert.strictEqual(existsSync(join(tmp, "C.gen.d.ts")), false);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("check-md-links", () => {
+	it("passes on valid local links/anchors (ignoring code fences) and fails on broken links/anchors", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "md-links-"));
+		try {
+			writeFileSync(join(tmp, "target.md"), "# Target Heading\n\n## Sub Section\n");
+			const good = join(tmp, "good.md");
+			writeFileSync(
+				good,
+				[
+					"# Intro",
+					"[valid file](./target.md)",
+					"[valid anchor](./target.md#sub-section)",
+					"[self anchor](#intro)",
+					"```md",
+					"[broken inside fence](./does-not-exist.md)",
+					"```",
+				].join("\n"),
+			);
+			const okRes = spawnSync(
+				process.execPath,
+				[resolve(ROOT, "scripts/check-md-links.mjs"), good],
+				{
+					cwd: ROOT,
+					encoding: "utf8",
+				},
+			);
+			assert.strictEqual(okRes.status, 0, okRes.stderr);
+
+			const bad = join(tmp, "bad.md");
+			writeFileSync(
+				bad,
+				["[missing](./nope.md)", "[bad anchor](./target.md#missing-anchor)"].join("\n"),
+			);
+			const badRes = spawnSync(
+				process.execPath,
+				[resolve(ROOT, "scripts/check-md-links.mjs"), bad],
+				{
+					cwd: ROOT,
+					encoding: "utf8",
+				},
+			);
+			assert.strictEqual(badRes.status, 1);
+			assert.match(badRes.stderr, /missing:/);
+			assert.match(badRes.stderr, /anchor #missing-anchor not found/);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("run-with-server", () => {
+	it("rejects unsafe script names containing shell metacharacters", () => {
+		const res = spawnSync(
+			process.execPath,
+			[resolve(ROOT, "scripts/run-with-server.mjs"), "--server-script", "start;rm -rf /"],
+			{ cwd: ROOT, encoding: "utf8" },
+		);
+		assert.strictEqual(res.status, 1);
+		assert.match(res.stderr, /invalid --server-script/);
+	});
+
+	it("exits non-zero when --ready-url is already in use", async () => {
+		const server = createServer((_req, res) => {
+			res.writeHead(200, { Connection: "close" });
+			res.end("ok");
+		});
+		await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+		const addr = server.address();
+		const port = typeof addr === "object" && addr ? addr.port : 0;
+		try {
+			const child = spawn(
+				process.execPath,
+				[resolve(ROOT, "scripts/run-with-server.mjs"), "--ready-url", `http://127.0.0.1:${port}`],
+				{ cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
+			);
+			let stderr = "";
+			child.stderr.on("data", (chunk) => {
+				stderr += chunk.toString();
+			});
+			const code = await new Promise((resolveClose) => child.once("close", resolveClose));
+			assert.strictEqual(code, 1);
+			assert.match(stderr, /is already in use/);
+		} finally {
+			server.closeAllConnections();
+			await new Promise((resolveClose) => server.close(resolveClose));
+		}
+	});
+});
+
+describe("filterQUnitTests", () => {
+	it("filters case-insensitively by comma-separated tokens and throws on empty match", () => {
+		const all = ["odata/ODataErrorParser", "scanner/ScannerInput", "focus/FocusHandler"];
+		assert.deepEqual(filterQUnitTests(all, undefined), all);
+		assert.deepEqual(filterQUnitTests(all, "  "), all);
+		assert.deepEqual(filterQUnitTests(all, "SCANNER, focus"), [
+			"scanner/ScannerInput",
+			"focus/FocusHandler",
+		]);
+		assert.throws(() => filterQUnitTests(all, "does-not-exist"), /matched no QUnit tests/);
+	});
+});
+
+describe("v2-hu EntityContainer PackOnTray", () => {
+	function loadV2HuContainer() {
+		const src = readFileSync(
+			resolve(ROOT, "packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts"),
+			"utf8",
+		);
+		const { outputText } = ts.transpileModule(src, {
+			compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+		});
+		const mod = { exports: {} };
+		new Function("module", "exports", outputText)(mod, mod.exports);
+		return mod.exports;
+	}
+
+	it("rejects non-finite StartPositionX/Y with 400 without mutating BoxSet", async () => {
+		const container = loadV2HuContainer();
+		const box = {
+			HandlingUnitUUID: "hu-1",
+			EWMHghstLvlHandlingUnitUUID: "tray-0",
+			StartPositionX: 1,
+			StartPositionY: 2,
+		};
+		const ctx = {
+			base: {
+				getEntityInterface: async () => ({
+					fetchEntries: async () => [box],
+				}),
+			},
+			throwError(message, statusCode) {
+				const err = new Error(message);
+				err.statusCode = statusCode;
+				throw err;
+			},
+		};
+
+		for (const badQuery of [
+			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=abc&StartPositionY=1",
+			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=&StartPositionY=1",
+			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=1",
+			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=Infinity&StartPositionY=1",
+			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=1.5&StartPositionY=1",
+			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=40000&StartPositionY=1",
+		]) {
+			await assert.rejects(
+				() => container.executeAction.call(ctx, { name: "PackOnTray" }, {}, {}, { url: badQuery }),
+				(err) => err.statusCode === 400 && /Invalid pack position/.test(err.message),
+			);
+		}
+		assert.strictEqual(box.StartPositionX, 1, "BoxSet StartPositionX untouched on invalid inputs");
+		assert.strictEqual(box.StartPositionY, 2, "BoxSet StartPositionY untouched on invalid inputs");
+
+		const updated = await container.executeAction.call(
+			ctx,
+			{ name: "PackOnTray" },
+			{},
+			{},
+			{
+				url: "/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=3&StartPositionY=4",
+			},
+		);
+		assert.strictEqual(updated.StartPositionX, 3);
+		assert.strictEqual(updated.StartPositionY, 4);
+		assert.strictEqual(updated.EWMHghstLvlHandlingUnitUUID, "tray-1");
 	});
 });

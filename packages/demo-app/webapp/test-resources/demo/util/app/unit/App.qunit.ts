@@ -1,3 +1,4 @@
+import Theming from "sap/ui/core/Theming";
 import App from "demo/util/app/controller/App.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.App";
@@ -90,5 +91,76 @@ QUnit.test(
 			["beforeRouteMatched", "bypassed", "display"],
 			"each one detached with the same function and listener",
 		);
+	},
+);
+
+QUnit.module("App - embed mode");
+
+function withEmbedQuery<T>(fn: () => T): T {
+	const original = window.location.href;
+	const url = new URL(original);
+	url.searchParams.set("embed", "true");
+	window.history.replaceState(null, "", url.toString());
+	try {
+		return fn();
+	} finally {
+		window.history.replaceState(null, "", original);
+	}
+}
+
+QUnit.test(
+	"embed=true hides the displayed page nav button and syncs allowed same-origin themes until onExit",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		withEmbedQuery(() => {
+			const { controller, handlers } = setup(this);
+			const setTheme = this.stub(Theming, "setTheme");
+			controller.onInit();
+
+			const setShowNavButton = this.spy();
+			const displayEntry = handlers.get("display")!;
+			displayEntry.fn.call(displayEntry.listener, {
+				getParameter: (name: string) =>
+					name === "control" ? { getContent: () => [{ setShowNavButton }] } : undefined,
+			});
+			assert.ok(
+				setShowNavButton.calledOnceWithExactly(false),
+				"page back button hidden in embed mode",
+			);
+
+			// Allowed same-origin theme message applies theme.
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					origin: window.location.origin,
+					data: { type: "ui5-docs-theme", theme: "sap_horizon_dark" },
+				}),
+			);
+			assert.ok(setTheme.calledOnceWithExactly("sap_horizon_dark"), "allowed theme applied");
+
+			// Disallowed theme and cross-origin messages are ignored.
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					origin: window.location.origin,
+					data: { type: "ui5-docs-theme", theme: "sap_belize" },
+				}),
+			);
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					origin: "https://evil.example",
+					data: { type: "ui5-docs-theme", theme: "sap_horizon" },
+				}),
+			);
+			assert.strictEqual(setTheme.callCount, 1, "disallowed and cross-origin messages ignored");
+
+			// onExit removes the window message listener.
+			controller.onExit();
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					origin: window.location.origin,
+					data: { type: "ui5-docs-theme", theme: "sap_horizon" },
+				}),
+			);
+			assert.strictEqual(setTheme.callCount, 1, "listener detached on onExit");
+			controller.destroy();
+		});
 	},
 );

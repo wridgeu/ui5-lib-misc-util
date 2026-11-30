@@ -296,7 +296,7 @@ QUnit.test("an unknown entity set or import rejects before any request", async (
 	}
 });
 
-QUnit.module("ODataV4ModelHelper - real $batch strict handling");
+QUnit.module("ODataV4ModelHelper - real $batch");
 
 QUnit.test(
 	"onStrictHandlingFailed confirmation on an API group auto-submits the follow-up $batch without stalling",
@@ -403,6 +403,111 @@ QUnit.test(
 			);
 			assert.ok(confirmedMessages.length > 0, "strict-handling messages passed to callback");
 		} finally {
+			helper.destroy();
+			model.destroy();
+			server.restore();
+		}
+	},
+);
+
+QUnit.test(
+	"ignoreETag overrides the bound Context's @odata.etag with If-Match: * over $batch",
+	async (assert) => {
+		const metadata = await (
+			await fetch(sap.ui.require.toUrl(FIXTURES + "trippin.metadata.xml"))
+		).text();
+		const server = fakeServer.create();
+		server.respondImmediately = true;
+		const batchBodies: string[] = [];
+
+		server.respondWith((request) => {
+			const url = request.url.replace(/^\/svc-etag\//, "");
+			if (request.method === "HEAD") {
+				request.respond(200, { "X-CSRF-Token": "test-token", "OData-Version": "4.0" }, "");
+				return;
+			}
+			if (url.startsWith("$metadata")) {
+				request.respond(
+					200,
+					{ "Content-Type": "application/xml", "OData-Version": "4.0" },
+					metadata,
+				);
+				return;
+			}
+			if (url.startsWith("$batch")) {
+				const body = request.requestBody ?? "";
+				const boundary = "batch_etag";
+				if (body.includes("GET People('russellwhyte')")) {
+					const person = JSON.stringify({
+						"@odata.etag": 'W/"1"',
+						UserName: "russellwhyte",
+					});
+					const resp =
+						`--${boundary}\r\n` +
+						"Content-Type: application/http\r\n" +
+						"Content-Transfer-Encoding: binary\r\n\r\n" +
+						"HTTP/1.1 200 OK\r\n" +
+						"Content-Type: application/json\r\n" +
+						"OData-Version: 4.0\r\n\r\n" +
+						`${person}\r\n` +
+						`--${boundary}--\r\n`;
+					request.respond(
+						200,
+						{
+							"Content-Type": `multipart/mixed; boundary=${boundary}`,
+							"OData-Version": "4.0",
+						},
+						resp,
+					);
+					return;
+				}
+				batchBodies.push(body);
+				const resp =
+					`--${boundary}\r\n` +
+					"Content-Type: application/http\r\n" +
+					"Content-Transfer-Encoding: binary\r\n\r\n" +
+					"HTTP/1.1 204 No Content\r\n" +
+					"OData-Version: 4.0\r\n\r\n" +
+					`\r\n--${boundary}--\r\n`;
+				request.respond(
+					200,
+					{
+						"Content-Type": `multipart/mixed; boundary=${boundary}`,
+						"OData-Version": "4.0",
+					},
+					resp,
+				);
+			}
+		});
+
+		const model = new ODataModel({ serviceUrl: "/svc-etag/" });
+		const helper = new ODataV4ModelHelper(model);
+		const binding = model.bindContext("/People('russellwhyte')");
+		try {
+			const person = binding.getBoundContext()!;
+			await person.requestObject();
+
+			await helper.invoke("ShareTrip", {
+				entity: person,
+				parameters: { userName: "scottketchum", tripId: 0 },
+			});
+			const result = await helper.invoke("ShareTrip", {
+				entity: person,
+				parameters: { userName: "scottketchum", tripId: 0 },
+				ignoreETag: true,
+			});
+
+			assert.deepEqual(result, {}, "204 resolves to empty object");
+			assert.ok(
+				/If-Match:\s*W\/"1"/i.test(batchBodies[0] ?? ""),
+				"default invoke sends the entity's @odata.etag in If-Match",
+			);
+			assert.ok(
+				/If-Match:\s*\*/i.test(batchBodies[1] ?? ""),
+				"ignoreETag: true overrides If-Match to * inside the $batch request",
+			);
+		} finally {
+			binding.destroy();
 			helper.destroy();
 			model.destroy();
 			server.restore();

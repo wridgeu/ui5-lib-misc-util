@@ -142,6 +142,7 @@ export default class MessagingOData extends BaseController {
 		handler.detachFromModel(this._v2Dispatch);
 		this._v4Dispatch.destroy();
 		this._v2Dispatch.destroy();
+		this._dispatchedModel.destroy();
 	}
 	// #endregion doc:odata-detach-dispatcher
 
