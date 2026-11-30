@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:basiccellgrid="ui5.misc.util.gridvis.basiccellgrid">
-	<Page id="basicCellGridPage" title="{i18n>basicCellGrid.basicCellGridDemo}" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="basicCellGridPage" title="{i18n>basicCellGrid.basicCellGridDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<VBox binding="{intro>/}">
@@ -162,7 +162,7 @@
 				</Panel>
 
 				<Toolbar design="Info">
-					<Title text="{i18n>basicCellGrid.selected}" level="H6" class="sapUiTinyMarginEnd">
+					<Title text="{i18n>basicCellGrid.selected}" level="H2" titleStyle="H6" class="sapUiTinyMarginEnd">
 						<layoutData>
 							<ToolbarLayoutData shrinkable="false" />
 						</layoutData>

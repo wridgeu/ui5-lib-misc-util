@@ -334,18 +334,22 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
         if (it.gridY + it.spanY - 1 > maxY) maxY = it.gridY + it.spanY - 1;
       }
 
-      // Reject non-rectangular selections: every present cell inside the
+      // Reject non-rectangular selections: every present item overlapping the
       // bounding rect must be in the selection, otherwise the merge would
-      // absorb unselected present items into the anchor's footprint.
+      // overlap or absorb unselected present items.
       const selectedKeys = new Set(selected);
-      const offending = items.find(it => it.present && !selectedKeys.has(GridvisDynamicGrid._keyOf(it)) && it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY);
+      const offending = items.find(it => it.present && !selectedKeys.has(GridvisDynamicGrid._keyOf(it)) && GridvisDynamicGrid._intersectsRect(it, minX, minY, maxX, maxY));
       if (offending) {
         model.setProperty("/mergeError", GridvisDynamicGrid._labelOf(offending));
         return;
       }
+      const anchor = selectedItems.find(it => it.present && it.gridX === minX && it.gridY === minY);
+      if (!anchor) {
+        const topLeft = items.find(it => it.gridX === minX && it.gridY === minY);
+        model.setProperty("/mergeError", topLeft ? GridvisDynamicGrid._labelOf(topLeft) : `(${minX}, ${minY})`);
+        return;
+      }
       model.setProperty("/mergeError", "");
-      const anchor = items.find(it => it.gridX === minX && it.gridY === minY);
-      if (!anchor) return;
       const anchorKey = GridvisDynamicGrid._keyOf(anchor);
       const next = items.map(it => {
         const key = GridvisDynamicGrid._keyOf(it);
@@ -471,6 +475,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
   /** Shift, Ctrl and Cmd all toggle a cell in or out of the selection. */
   GridvisDynamicGrid._isMultiSelect = function _isMultiSelect(browserEvent) {
     return browserEvent?.shiftKey === true || browserEvent?.ctrlKey === true || browserEvent?.metaKey === true;
+  };
+  GridvisDynamicGrid._intersectsRect = function _intersectsRect(it, minX, minY, maxX, maxY) {
+    return it.gridX <= maxX && it.gridX + it.spanX - 1 >= minX && it.gridY <= maxY && it.gridY + it.spanY - 1 >= minY;
   };
   return GridvisDynamicGrid;
 });

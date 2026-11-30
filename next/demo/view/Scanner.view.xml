@@ -3,7 +3,7 @@
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
 	xmlns:app="demo.util.app.control">
-	<Page id="scannerPage" title="{i18n>scanner.scannerModuleDemo}" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="scannerPage" title="{i18n>scanner.scannerModuleDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<MessageStrip text="{i18n>scanner.introText}" showIcon="true" class="sapUiTinyMarginBottom" />
@@ -16,7 +16,7 @@
 			</VBox>
 			<FlexBox direction="Row" wrap="Wrap" alignItems="Start" class="sapUiSmallMargin">
 				<VBox class="demoColumnMin sapUiTinyMarginEnd">
-					<Title text="{i18n>scanner.title}" level="H3" class="sapUiSmallMarginBottom" />
+					<Title text="{i18n>scanner.title}" level="H2" titleStyle="H3" class="sapUiSmallMarginBottom" />
 
 					<Panel headerText="{i18n>scanner.p1Title}" class="sapUiSmallMarginBottom">
 						<VBox class="sapUiSmallMargin">
@@ -108,7 +108,7 @@
 						</VBox>
 					</Panel>
 
-					<Title text="{i18n>scanner.advanced}" level="H4" class="sapUiSmallMarginBottom" />
+					<Title text="{i18n>scanner.advanced}" level="H3" titleStyle="H4" class="sapUiSmallMarginBottom" />
 
 					<Panel headerText="{i18n>scanner.p7Title}" class="sapUiSmallMarginBottom">
 						<VBox class="sapUiSmallMargin">

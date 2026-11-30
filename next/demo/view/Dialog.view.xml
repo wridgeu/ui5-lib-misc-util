@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.Dialog"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
-	<Page id="dialogPage" title="{i18n>dialog.dialogModuleDemo}" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="dialogPage" title="{i18n>dialog.dialogModuleDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<VBox binding="{intro>/}">

@@ -126,8 +126,10 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
     awaitSave: async function _awaitSave(provider) {
       try {
         await provider.once("SAVE");
+        if (!this.getView()) return;
         this.logEvent(this.t("dialog.log.onceResolved"));
       } catch {
+        if (!this.getView()) return;
         this.logEvent(this.t("dialog.log.onceRejected"));
       }
     },

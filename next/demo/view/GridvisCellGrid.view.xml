@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">
-	<Page id="cellGridPage" title="{i18n>cellGrid.cellGridDemo}" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="cellGridPage" title="{i18n>cellGrid.cellGridDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<!-- Intro + quick tries sit above the grid; the grid comes before the Playground so it is the first tab stop on phones too. -->
@@ -18,14 +18,26 @@
 				</HBox>
 
 				<!-- Always rendered (enabled, not visible, follows the selection) so selecting a tile never shifts the grid. -->
-				<Toolbar design="Info">
-					<Title text="{i18n>basicCellGrid.selected}" level="H6" class="sapUiTinyMarginEnd" />
-					<Text text="{i18n>cellGrid.selectNone}" visible="{= !${playground>/selectedItemKey} }" />
+				<OverflowToolbar design="Info">
+					<Title text="{i18n>basicCellGrid.selected}" level="H3" titleStyle="H6" class="sapUiTinyMarginEnd">
+						<layoutData>
+							<OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="false" />
+						</layoutData>
+					</Title>
+					<Text text="{i18n>cellGrid.selectNone}" visible="{= !${playground>/selectedItemKey} }">
+						<layoutData>
+							<OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="false" />
+						</layoutData>
+					</Text>
 					<ObjectStatus
 						visible="{= !!${playground>/selectedItemKey} }"
 						text="{= ${playground>/selectedItemTitle} || ${playground>/selectedItemKey} }"
 						state="Information"
-						class="sapUiTinyMarginEnd" />
+						class="sapUiTinyMarginEnd">
+						<layoutData>
+							<OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="false" />
+						</layoutData>
+					</ObjectStatus>
 					<Text
 						visible="{= !!${playground>/selectedItemKey} }"
 						text="{= '(' + ${i18n>cellGrid.keyLabel} + ': ' + ${playground>/selectedItemKey} + ')' }"
@@ -39,7 +51,11 @@
 						icon="sap-icon://redo"
 						enabled="{= !!${playground>/selectedItemKey} }"
 						tooltip="{i18n>cellGrid.rotateTooltip}"
-						press=".onRotateSelected" />
+						press=".onRotateSelected">
+						<layoutData>
+							<OverflowToolbarLayoutData priority="Low" />
+						</layoutData>
+					</Button>
 					<Text
 						visible="{= !!${playground>/selectedItemKey} }"
 						text="{i18n>cellGrid.rotation}: {playground>/selectedItemRotation}°" />
@@ -50,8 +66,12 @@
 						tooltip="{i18n>basicCellGrid.deselect}"
 						enabled="{= !!${playground>/selectedItemKey} }"
 						press=".onDeselectItem"
-						class="sapUiTinyMarginBegin" />
-				</Toolbar>
+						class="sapUiTinyMarginBegin">
+						<layoutData>
+							<OverflowToolbarLayoutData priority="Low" />
+						</layoutData>
+					</Button>
+				</OverflowToolbar>
 
 				<HBox
 					wrap="Wrap"

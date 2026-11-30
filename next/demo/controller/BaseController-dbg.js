@@ -41,7 +41,8 @@ sap.ui.define(["sap/ui/core/InvisibleMessage", "sap/ui/core/UIComponent", "sap/u
      * `playground` JSONModel. Pairs with the `EventLog` fragment.
      */
     logEvent: function _logEvent(entry) {
-      const model = this.getView().getModel("playground");
+      const model = this.getView()?.getModel("playground");
+      if (!model) return;
       const current = model.getProperty("/eventLog") || "";
       const timestamp = new Date().toLocaleTimeString();
       model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);

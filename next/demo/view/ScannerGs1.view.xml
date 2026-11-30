@@ -6,7 +6,7 @@
 		<content>
 			<FlexBox direction="Row" wrap="Wrap" alignItems="Start" class="sapUiSmallMargin">
 				<VBox class="demoColumnMin sapUiTinyMarginEnd">
-					<Title text="{i18n>scannerGs1.title}" level="H3" class="sapUiTinyMarginBottom" />
+					<Title text="{i18n>scannerGs1.title}" level="H2" titleStyle="H3" class="sapUiTinyMarginBottom" />
 					<Text text="{i18n>scannerGs1.goal}" class="sapUiTinyMarginBottom" />
 					<Link text="{i18n>scannerGs1.scannerLink}" press=".onOpenScanner" class="sapUiSmallMarginBottom" />
 					<MessageStrip type="Information" showIcon="true" class="sapUiSmallMarginBottom" text="{i18n>scannerGs1.info}" />

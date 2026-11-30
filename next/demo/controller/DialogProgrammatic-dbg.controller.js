@@ -456,7 +456,9 @@ sap.ui.define(["sap/base/Log", "sap/m/Text", "sap/m/CheckBox", "sap/m/DatePicker
       });
       // once() rejects when the dialog closes without CONFIRM (Cancel, Escape).
       void provider.once("CONFIRM").then(() => "confirmed", () => "dismissed").then(result => {
-        this.getView().getModel("playground").setProperty("/result", result);
+        const model = this.getView()?.getModel("playground");
+        if (!model) return;
+        model.setProperty("/result", result);
         this._log(`once("CONFIRM"): ${result}`);
       });
     }
