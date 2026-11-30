@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { checkSince } from "./check-since.mjs";
+import { checkSiteBuild } from "./check-site-build.mjs";
 import { checkSnippets, extractRegion } from "./check-snippets.mjs";
 import { extractApi } from "./extract-api.mjs";
 import { parseChangelogText } from "./parse-changelog.mjs";
@@ -352,5 +353,68 @@ describe("updatePagesTree", () => {
 		assert.ok(!html.includes('"</script>'), "raw </script> must not appear in redirect HTML");
 		assert.ok(html.includes("&quot;&lt;/script&gt;"));
 		assert.ok(html.includes("\\u003c/script>"));
+	});
+});
+
+describe("checkSiteBuild", () => {
+	it("passes on valid built HTML and skips demo/ files", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "site-check-ok-"));
+		try {
+			mkdirSync(join(tmp, "api/odata"), { recursive: true });
+			mkdirSync(join(tmp, "guides"), { recursive: true });
+			mkdirSync(join(tmp, "demo"), { recursive: true });
+
+			writeFileSync(
+				join(tmp, "guides/diagram.html"),
+				'<div class="sdk-mermaid pele"><svg viewBox="0 0 10 10"></svg></div>',
+			);
+			writeFileSync(
+				join(tmp, "api/odata/Foo.html"),
+				'<div class="sdk-code-block"><button class="copy"></button></div>',
+			);
+			writeFileSync(join(tmp, "api/index.html"), "<h1>API</h1>");
+			// demo/ files are skipped even if they contain arbitrary markup
+			writeFileSync(join(tmp, "demo/index.html"), '<div class="language-mermaid"></div>');
+
+			const res = checkSiteBuild(tmp);
+			assert.equal(res.ok, true);
+			assert.deepEqual(res.errors, []);
+			assert.equal(res.htmlFilesChecked, 3);
+			assert.equal(res.mermaidRenderedCount, 1);
+			assert.equal(res.apiPagesChecked, 1);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("reports unrendered Mermaid, leaked Vue tags, and broken API pages", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "site-check-bad-"));
+		try {
+			mkdirSync(join(tmp, "api/odata"), { recursive: true });
+			mkdirSync(join(tmp, "guides"), { recursive: true });
+
+			writeFileSync(
+				join(tmp, "guides/broken.html"),
+				'<div class="language-mermaid vp-adaptive-theme"></div>',
+			);
+			writeFileSync(
+				join(tmp, "api/odata/Bad.html"),
+				"<p>&lt;script setup&gt;</p><p>&lt;ApiSymbolView /&gt;</p>",
+			);
+
+			const res = checkSiteBuild(tmp);
+			assert.equal(res.ok, false);
+			assert.ok(res.errors.some((e) => e.includes("language-mermaid")));
+			assert.ok(res.errors.some((e) => e.includes("&lt;ApiSymbolView")));
+			assert.ok(res.errors.some((e) => e.includes("&lt;script setup&gt;")));
+			assert.ok(res.errors.some((e) => e.includes("missing rendered VitePress code block")));
+			assert.ok(res.errors.some((e) => e.includes("Expected at least one rendered Mermaid SVG")));
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("throws when dist directory does not exist", () => {
+		assert.throws(() => checkSiteBuild(join(tmpdir(), "does-not-exist-site-dist-999")), /Missing/);
 	});
 });

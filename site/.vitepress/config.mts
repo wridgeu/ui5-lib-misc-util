@@ -1,18 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render as renderMermaid } from "pele";
 import { defineConfig, type DefaultTheme } from "vitepress";
+import { SITE_BASE, siteMarkdownOptions } from "./markdown";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
-
-function githubSlugify(heading: string): string {
-	return heading
-		.toLowerCase()
-		.replace(/<[^>]*>/g, "")
-		.replace(/[^\w\s-]/g, "")
-		.trim()
-		.replace(/ /g, "-");
-}
 
 interface ApiSymbol {
 	name: string;
@@ -70,32 +61,14 @@ function buildApiSidebar(model: ApiModel): DefaultTheme.SidebarItem[] {
 }
 
 const apiModel = loadApiModel();
-const base = process.env.DOCS_BASE ?? "/";
 
 export default defineConfig({
 	title: "ui5.misc.util",
 	description: "UI5 SDK-style API reference, guides, and live samples for ui5-lib-misc-util",
-	base,
+	base: SITE_BASE,
 	cleanUrls: true,
 	ignoreDeadLinks: [/^http:\/\/localhost/],
-	markdown: {
-		anchor: {
-			slugify: githubSlugify,
-		},
-		config(md) {
-			const defaultFence = md.renderer.rules.fence;
-			md.renderer.rules.fence = (tokens, idx, options, env, self) => {
-				const token = tokens[idx];
-				if (token.info.trim() === "mermaid") {
-					const { svg } = renderMermaid(token.content);
-					return `<div class="sdk-mermaid pele" v-pre>${svg}</div>\n`;
-				}
-				return defaultFence
-					? defaultFence(tokens, idx, options, env, self)
-					: self.renderToken(tokens, idx, options);
-			};
-		},
-	},
+	markdown: siteMarkdownOptions,
 	transformPageData(pageData) {
 		if (typeof pageData.params?.title === "string") {
 			pageData.title = pageData.params.title;

@@ -2,8 +2,6 @@
 
 A companion to [Derived Action State](derived-action-state.md). It compares `ActionState` with general-purpose state libraries (MobX, Redux Toolkit, Zustand, Jotai, Valtio, signals, XState, TanStack Query) and with what UI5 already ships (JSONModel, expression binding, the OData V2 and V4 models, `Messaging`, busy handling). It answers three questions: what each tool solves, when to reach for it in a UI5 app, and how it combines with `ActionState`.
 
-Versions, licenses and sizes were checked on 2026-10-31 against npm and the bundlephobia API. Sizes are the whole main entry, minified and gzipped, so treat them as approximate. UI5 claims were checked in the OpenUI5 1.127 sources.
-
 ## Contents
 
 - [The short answer](#the-short-answer)

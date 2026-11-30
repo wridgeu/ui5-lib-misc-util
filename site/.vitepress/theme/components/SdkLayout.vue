@@ -1,0 +1,384 @@
+<script setup lang="ts">
+import { enableZoom, type Zoom } from "pele/core";
+import { inBrowser, onContentUpdated, useRoute } from "vitepress";
+import DefaultTheme from "vitepress/theme";
+import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import VersionSwitcher from "./VersionSwitcher.vue";
+
+const EXPAND_ICON =
+	'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+const FOCUSABLE_SELECTOR =
+	'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function trapModalTab(e: KeyboardEvent, container: HTMLElement | null): void {
+	if (!container) return;
+	const focusables = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+	if (focusables.length === 0) return;
+	const first = focusables[0];
+	const last = focusables[focusables.length - 1];
+	const active = document.activeElement;
+	if (e.shiftKey && (active === first || !container.contains(active))) {
+		e.preventDefault();
+		last.focus();
+	} else if (!e.shiftKey && (active === last || !container.contains(active))) {
+		e.preventDefault();
+		first.focus();
+	}
+}
+
+function findTableTitle(anchor: Element): string {
+	let prev = anchor.previousElementSibling;
+	for (let steps = 0; prev && steps < 5; steps++) {
+		if (/^H[1-6]$/.test(prev.tagName)) {
+			const text = prev.textContent
+				?.replace(/\u200B/g, "")
+				.replace(/#\s*$/, "")
+				.trim();
+			if (text) return text;
+		}
+		prev = prev.previousElementSibling;
+	}
+	const cardTitle = anchor
+		.closest(".sdk-member-card")
+		?.querySelector<HTMLElement>(":scope > div:first-child strong")
+		?.textContent?.trim();
+	if (cardTitle) return cardTitle;
+	const tabId = anchor.closest('[role="tabpanel"]')?.getAttribute("aria-labelledby");
+	if (tabId) {
+		const tabLabel = document.getElementById(tabId)?.textContent?.trim();
+		if (tabLabel) return tabLabel;
+	}
+	return "Table";
+}
+
+function isTableOverflowing(table: HTMLTableElement): boolean {
+	const wrap = table.closest<HTMLElement>(".sdk-table-wrap");
+	return (
+		(wrap ? wrap.scrollWidth > wrap.clientWidth + 2 : false) ||
+		table.scrollWidth > table.clientWidth + 2
+	);
+}
+
+const route = useRoute();
+const fullscreenSvg = shallowRef<SVGSVGElement | null>(null);
+const fullscreenTable = shallowRef<{ table: HTMLTableElement; title: string } | null>(null);
+const modalCanvasRef = ref<HTMLElement | null>(null);
+const tableModalBodyRef = ref<HTMLElement | null>(null);
+const modalCardRef = ref<HTMLElement | null>(null);
+const modalCloseRef = ref<HTMLButtonElement | null>(null);
+
+let activeZooms: Zoom[] = [];
+let modalZoom: Zoom | null = null;
+let tableResizeObserver: ResizeObserver | null = null;
+let docMutationObserver: MutationObserver | null = null;
+let pendingTableSync = false;
+let injectedToolbars: HTMLElement[] = [];
+let previouslyFocused: HTMLElement | null = null;
+let previousBodyOverflow = "";
+let scrollLocked = false;
+
+function lockScroll(): void {
+	if (!inBrowser || scrollLocked) return;
+	previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	previousBodyOverflow = document.body.style.overflow;
+	document.body.style.overflow = "hidden";
+	scrollLocked = true;
+}
+
+function unlockScroll(): void {
+	if (!inBrowser || !scrollLocked) return;
+	document.body.style.overflow = previousBodyOverflow;
+	scrollLocked = false;
+}
+
+function destroyModalZoom(): void {
+	modalZoom?.destroy();
+	modalZoom = null;
+}
+
+function closeFullscreen(options?: { restoreFocus?: boolean }): void {
+	if (!fullscreenSvg.value && !fullscreenTable.value) return;
+	destroyModalZoom();
+	fullscreenSvg.value = null;
+	fullscreenTable.value = null;
+	unlockScroll();
+	const target = previouslyFocused;
+	previouslyFocused = null;
+	if (options?.restoreFocus !== false && target?.isConnected) {
+		target.focus();
+	}
+}
+
+function openFullscreen(svgEl: SVGSVGElement): void {
+	lockScroll();
+	fullscreenTable.value = null;
+	const clone = svgEl.cloneNode(true) as SVGSVGElement;
+	const w = clone.getAttribute("width");
+	const hAttr = clone.getAttribute("height");
+	if (w && hAttr) {
+		clone.setAttribute("viewBox", `0 0 ${w} ${hAttr}`);
+	}
+	// Reset only layout/interaction styles mutated by enableZoom; keep pele's `--_*` CSS variables intact.
+	clone.style.width = "";
+	clone.style.height = "auto";
+	clone.style.maxWidth = "100%";
+	clone.style.margin = "";
+	clone.style.display = "";
+	clone.style.cursor = "";
+	clone.style.userSelect = "";
+	clone.style.touchAction = "";
+	fullscreenSvg.value = clone;
+}
+
+function openTableFullscreen(tableEl: HTMLTableElement, title: string): void {
+	lockScroll();
+	destroyModalZoom();
+	fullscreenSvg.value = null;
+	const clone = tableEl.cloneNode(true) as HTMLTableElement;
+	clone.removeAttribute("id");
+	for (const withId of clone.querySelectorAll("[id]")) {
+		withId.removeAttribute("id");
+	}
+	fullscreenTable.value = { table: clone, title };
+}
+
+function onTableModalBodyClick(e: MouseEvent): void {
+	if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+	const target =
+		e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+	if (!target || target.target === "_blank" || target.hasAttribute("download")) return;
+	closeFullscreen({ restoreFocus: false });
+}
+
+function onHashChange(): void {
+	if (fullscreenTable.value || fullscreenSvg.value) {
+		closeFullscreen({ restoreFocus: false });
+	}
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+	if (!fullscreenSvg.value && !fullscreenTable.value) return;
+	if (e.key === "Escape") {
+		closeFullscreen();
+	} else if (e.key === "Tab") {
+		trapModalTab(e, modalCardRef.value);
+	}
+}
+
+function destroyZooms(): void {
+	for (const zoom of activeZooms) {
+		zoom.destroy();
+	}
+	activeZooms = [];
+}
+
+function cleanupExpandableTables(): void {
+	tableResizeObserver?.disconnect();
+	tableResizeObserver = null;
+	docMutationObserver?.disconnect();
+	docMutationObserver = null;
+	for (const bar of injectedToolbars) {
+		bar.remove();
+	}
+	injectedToolbars = [];
+}
+
+function isToolbarMutation(records: MutationRecord[]): boolean {
+	return records.every((record) => {
+		const nodes = [...record.addedNodes, ...record.removedNodes];
+		return (
+			nodes.length > 0 &&
+			nodes.every((n) => n instanceof HTMLElement && n.classList.contains("sdk-table-toolbar"))
+		);
+	});
+}
+
+function attachExpandableTables(): void {
+	if (!inBrowser) return;
+	cleanupExpandableTables();
+
+	const entries: Array<{ table: HTMLTableElement; toolbar: HTMLElement }> = [];
+	const syncVisibility = (): void => {
+		const states = entries.map(({ table }) => isTableOverflowing(table));
+		for (let i = 0; i < entries.length; i++) {
+			entries[i].toolbar.hidden = !states[i];
+		}
+	};
+
+	const observer =
+		typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncVisibility) : null;
+	tableResizeObserver = observer;
+
+	for (const table of document.querySelectorAll<HTMLTableElement>(".vp-doc table")) {
+		if (table.closest(".sdk-mermaid-modal")) continue;
+		const anchor = table.closest<HTMLElement>(".sdk-table-wrap") ?? table;
+		const parent = anchor.parentNode;
+		if (!parent) continue;
+
+		const toolbar = document.createElement("div");
+		toolbar.className = "sdk-table-toolbar";
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "sdk-table-expand";
+		btn.setAttribute("aria-label", "Expand table");
+		btn.title = "Expand table";
+		btn.innerHTML = `${EXPAND_ICON}<span>Expand table</span>`;
+		btn.addEventListener("click", () => openTableFullscreen(table, findTableTitle(anchor)));
+		toolbar.append(btn);
+		parent.insertBefore(toolbar, anchor);
+
+		injectedToolbars.push(toolbar);
+		entries.push({ table, toolbar });
+		observer?.observe(anchor);
+		if (anchor !== table) observer?.observe(table);
+	}
+	syncVisibility();
+
+	const docRoot = document.querySelector<HTMLElement>(".vp-doc");
+	if (docRoot && typeof MutationObserver !== "undefined") {
+		docMutationObserver = new MutationObserver((records) => {
+			if (isToolbarMutation(records) || pendingTableSync) return;
+			pendingTableSync = true;
+			void nextTick(() => {
+				pendingTableSync = false;
+				attachExpandableTables();
+			});
+		});
+		docMutationObserver.observe(docRoot, { childList: true, subtree: true });
+	}
+}
+
+function attachMermaidZoom(): void {
+	if (!inBrowser) return;
+	destroyZooms();
+	for (const el of document.querySelectorAll<HTMLElement>(".sdk-mermaid.pele")) {
+		activeZooms.push(enableZoom(el, { always: true, maxScale: 4 }));
+		const toolbar = el.querySelector<HTMLElement>(".pele-zoom");
+		const svgEl = el.querySelector<SVGSVGElement>("svg");
+		if (toolbar && svgEl && !toolbar.querySelector(".pele-zoom-fullscreen")) {
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = "pele-zoom-fullscreen";
+			btn.setAttribute("aria-label", "Open fullscreen");
+			btn.title = "Open fullscreen";
+			btn.innerHTML = EXPAND_ICON;
+			btn.addEventListener("click", () => openFullscreen(svgEl));
+			toolbar.append(btn);
+		}
+	}
+}
+
+function attachEnhancements(): void {
+	attachMermaidZoom();
+	attachExpandableTables();
+}
+
+watch(fullscreenSvg, (svgClone) => {
+	destroyModalZoom();
+	if (!svgClone) return;
+	void nextTick(() => {
+		if (modalCanvasRef.value) {
+			modalCanvasRef.value.replaceChildren(svgClone);
+			modalZoom = enableZoom(modalCanvasRef.value, { always: true, maxScale: 6 });
+		}
+		modalCloseRef.value?.focus();
+	});
+});
+
+watch(fullscreenTable, (entry) => {
+	if (!entry) return;
+	void nextTick(() => {
+		tableModalBodyRef.value?.replaceChildren(entry.table);
+		modalCloseRef.value?.focus();
+	});
+});
+
+watch(
+	() => route.path,
+	() => {
+		closeFullscreen({ restoreFocus: false });
+	},
+);
+
+onContentUpdated(() => {
+	attachEnhancements();
+});
+
+onMounted(() => {
+	window.addEventListener("keydown", onKeyDown);
+	window.addEventListener("hashchange", onHashChange);
+});
+
+onUnmounted(() => {
+	window.removeEventListener("keydown", onKeyDown);
+	window.removeEventListener("hashchange", onHashChange);
+	destroyModalZoom();
+	destroyZooms();
+	cleanupExpandableTables();
+	unlockScroll();
+});
+</script>
+
+<template>
+	<DefaultTheme.Layout>
+		<template #nav-bar-content-after>
+			<VersionSwitcher />
+		</template>
+	</DefaultTheme.Layout>
+
+	<Teleport v-if="inBrowser && fullscreenSvg" to="body">
+		<div
+			class="sdk-mermaid-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Diagram fullscreen viewer"
+			@click.self="closeFullscreen()"
+		>
+			<div ref="modalCardRef" class="sdk-mermaid-modal-card">
+				<button
+					ref="modalCloseRef"
+					type="button"
+					class="sdk-mermaid-modal-close"
+					aria-label="Close fullscreen"
+					title="Close (Esc)"
+					@click="closeFullscreen()"
+				>
+					✕
+				</button>
+				<div ref="modalCanvasRef" class="sdk-mermaid-modal-canvas pele" />
+			</div>
+		</div>
+	</Teleport>
+
+	<Teleport v-if="inBrowser && fullscreenTable" to="body">
+		<div
+			class="sdk-mermaid-modal"
+			role="dialog"
+			aria-modal="true"
+			:aria-label="fullscreenTable.title"
+			@click.self="closeFullscreen()"
+		>
+			<div ref="modalCardRef" class="sdk-table-modal-card">
+				<div class="sdk-table-modal-header">
+					<strong class="sdk-table-modal-title">{{ fullscreenTable.title }}</strong>
+					<button
+						ref="modalCloseRef"
+						type="button"
+						class="sdk-table-modal-close"
+						aria-label="Close expanded table"
+						title="Close (Esc)"
+						@click="closeFullscreen()"
+					>
+						✕
+					</button>
+				</div>
+				<div
+					ref="tableModalBodyRef"
+					class="sdk-table-modal-body vp-doc"
+					tabindex="0"
+					@click="onTableModalBodyClick"
+				/>
+			</div>
+		</div>
+	</Teleport>
+</template>

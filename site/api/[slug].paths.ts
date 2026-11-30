@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createMarkdownRenderer, type MarkdownRenderer } from "vitepress";
+import type { MarkdownRenderer } from "vitepress";
+import { getSiteMarkdownRenderer, withHtmlDisabled } from "../.vitepress/markdown";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
 
@@ -144,18 +145,6 @@ function preprocessJSDoc(text: string): string {
 			return cleanLabel ? cleanLabel : `\`${target}\``;
 		},
 	);
-}
-
-function withHtmlDisabled<T>(md: MarkdownRenderer, fn: () => T): T {
-	// Temporarily disable raw HTML parsing while rendering JSDoc markdown, then restore the
-	// shared VitePress renderer's original `html` setting so Vue components in `.md` pages work.
-	const prevHtml = md.options.html;
-	md.options.html = false;
-	try {
-		return fn();
-	} finally {
-		md.options.html = prevHtml;
-	}
 }
 
 function renderJSDocBlock(
@@ -397,10 +386,7 @@ export default {
 		const model = JSON.parse(readFileSync(API_MODEL_PATH, "utf8")) as {
 			modules: RawApiModule[];
 		};
-		// Keep default options (do not pass `{ html: false }`): VitePress shares renderer state during
-		// build, and disabling HTML here breaks Vue component parsing in `[slug].md`. Fenced code blocks
-		// are always HTML-escaped by markdown-it/Shiki regardless of the `html` option.
-		const md = await createMarkdownRenderer(resolve(import.meta.dirname, ".."));
+		const md = await getSiteMarkdownRenderer();
 
 		return model.modules.map((mod) => {
 			const slug = mod.id.replace(/^ui5\/misc\/util\//, "");
