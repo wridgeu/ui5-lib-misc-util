@@ -142,7 +142,7 @@ ui5-lib-misc-util/
 ### Install and run
 
 ```bash
-npm install
+npm install        # installs all workspaces and configures Git hooks (.githooks via core.hooksPath)
 npm start          # start demo app
 npm run start:lib  # start library (QUnit test runner)
 npm run dev:docs   # extract API model and start VitePress docs site
@@ -190,7 +190,7 @@ npm run build:docs  # extract API model, build static demo bundle, and build Vit
 
 Issues and pull requests are welcome. Anything goes: bug reports, feature ideas, questions about the design, notes from extracting a module into another project, or "is this the right way to use X" kinds of questions. If it's on your mind, open an issue. For larger changes, a quick issue first to sketch the approach avoids wasted work.
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (enforced via `commitlint`). Before submitting a PR, run `npm run check` to cover formatting, linting, type-checks, generated-interface drift, and links, and `npm test` for the QUnit suite.
+Git hooks live in `.githooks/` and are configured automatically via `core.hooksPath` during `npm install` (`pre-commit` runs `lint-staged` + `npm run typecheck`; `commit-msg` enforces [Conventional Commits](https://www.conventionalcommits.org/) via `commitlint`). Before submitting a PR, run `npm run check` to cover formatting, linting, type-checks, generated-interface drift, and links, and `npm test` for the QUnit suite.
 
 ## License
 
