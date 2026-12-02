@@ -58,27 +58,44 @@ The `__grid` inside the shell is a `role=list`; each item cell is a `role=listit
 
 The accent variants (`accent="Grey" | "Blue" | "Red" | "White" | "None"`) live on the shell: the class is `.ui5MiscUtilCellGrid__shell--accent-{variant}` with the variant lowercased (e.g. `--accent-grey`).
 
+## Keyboard shortcuts
+
+| Key                                                                                      | Context                                     | Action                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| <kbd>Tab</kbd>                                                                           | Grid                                        | Moves focus into the grid onto the active roving tab stop.                                                                                                                                             |
+| <kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd> / <kbd>ArrowLeft</kbd> / <kbd>ArrowRight</kbd> | Focused / dragging / resizing               | Moves focus between items (including entering or leaving nested frames), moves the drop indicator during keyboard drag, or moves the cell's free edges during keyboard resize.                         |
+| <kbd>Home</kbd> / <kbd>End</kbd>                                                         | Focused                                     | Moves focus to the first or last visible root-frame item (also jumps back to the root frame from a nested cell; ignored while dragging or resizing).                                                   |
+| <kbd>Enter</kbd>                                                                         | Focused                                     | Activates the focused item (fires `press`).                                                                                                                                                            |
+| <kbd>Space</kbd>                                                                         | Focused / dragging / resizing               | Picks up the focused movable item to start a keyboard drag (when `dragDropEnabled="true"`), activates the focused item (when `dragDropEnabled="false"`), or commits an active keyboard drag or resize. |
+| <kbd>R</kbd>                                                                             | Focused / dragging                          | Rotates the focused item 90 degrees clockwise, or previews a tentative rotation during an active keyboard drag.                                                                                        |
+| <kbd>Shift</kbd> + <kbd>Space</kbd>                                                      | Focused / resizing (`resizeEnabled="true"`) | Enters keyboard resize mode on the focused resizable cell, or commits when already resizing.                                                                                                           |
+| <kbd>Enter</kbd> / <kbd>PageDown</kbd>                                                   | Dragging over a container                   | Steps the drop indicator into the container's inner frame (`action: "Nest"`).                                                                                                                          |
+| <kbd>Backspace</kbd> / <kbd>PageUp</kbd>                                                 | Dragging in an inner frame                  | Steps the drop indicator back out to the enclosing parent frame (`action: "Unnest"` at root).                                                                                                          |
+| <kbd>Escape</kbd>                                                                        | Dragging / resizing / tap-move              | Cancels the active gesture and restores focus without closing an enclosing dialog.                                                                                                                     |
+
 ## Item rotation
 
 Each `CellGridItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
 
-Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Space), `R` rotates the item tentatively before dropping; the indicator updates to preview the new orientation and the rotation is committed at drop time as part of the drop action.
+Keyboard: press <kbd>R</kbd> on a focused item to rotate it 90 degrees clockwise. During keyboard drag-and-drop (<kbd>Space</kbd> → arrow keys → <kbd>Space</kbd>), <kbd>R</kbd> rotates the item tentatively before dropping; the indicator updates to preview the new orientation and the rotation is committed at drop time as part of the drop action.
 
 The drag-time rotation indicator goes through the same drop-resolution path as a non-rotating move, so it observes both `swapMode` and `placementMode`:
 
 - **Fits at the current position** → indicator is `valid`, drop commits as a move + rotation.
 - **Collides with occupants** → resolved via `swapMode` (see [Swap mode](#swap-mode-single-vs-multi-item)). Single allows a 1-occupant swap; Multi allows N-occupant displacement. Successful resolution → indicator is `Swap`, drop commits the rotation plus the displaced placements.
 - **Collides and no swap is possible** → with `placementMode="NearestFit"`, the indicator may shift the rotated item to a nearby empty cell (capped, see [Rotation repositioning cap](#placement-mode)). Strict mode skips this fallback.
-- **None of the above** → indicator is `Blocked`; Space does not commit.
+- **None of the above** → indicator is `Blocked`; <kbd>Space</kbd> does not commit.
 
 > [!NOTE]
-> Rotation during an active mouse drag does not trigger. Use keyboard DnD (Space → arrows → `R` → Space) for rotation while dragging.
+> Rotation during an active mouse drag does not trigger. Use keyboard DnD (<kbd>Space</kbd> → arrow keys → <kbd>R</kbd> → <kbd>Space</kbd>) for rotation while dragging.
 
-The `rotateRequested` event (cancelable) fires before a **standalone** rotation is applied: when the user presses `R` on a focused item without an active drag. Its payload includes `newColumn` and `newRow`. They equal the item's current position unless `placementMode="NearestFit"` shifted the item to make room for the rotated footprint. An item with `movable="false"` is never shifted: it rotates in place when the rotated footprint fits there, and the rotation is blocked otherwise.
+The `rotateRequested` event (cancelable) fires before a **standalone** rotation is applied: when the user presses <kbd>R</kbd> on a focused item without an active drag. Its payload includes `newColumn` and `newRow`. They equal the item's current position unless `placementMode="NearestFit"` shifted the item to make room for the rotated footprint. An item with `movable="false"` is never shifted: it rotates in place when the rotated footprint fits there, and the rotation is blocked otherwise.
 
-> **Drag-time rotation is vetoed via `dropRequested`, not `rotateRequested`.** Call `preventDefault()` on `dropRequested` to suppress both the move and the associated rotation.
+> [!IMPORTANT]
+> Drag-time rotation is vetoed via `dropRequested`, not `rotateRequested`. Call `preventDefault()` on `dropRequested` to suppress both the move and the associated rotation.
 
-> **Custom content note:** When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
+> [!NOTE]
+> When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
 
 ## Swap displacement animation
 
@@ -131,14 +148,14 @@ Some other mid-gesture changes end the gesture at the next render. Setting `drag
 
 `CellGrid` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
 
-| Event       | Cancelable | Fires when                                                                                                                         |
-| ----------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `dragStart` | yes        | A drag begins: mouse drag-start, keyboard pickup via Space, or tap-move first tap (`tapMoveEnabled="true"`).                       |
-| `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (Esc, re-tap in tap-move, or drop denied by `dropRequested.preventDefault`). |
+| Event       | Cancelable | Fires when                                                                                                                                       |
+| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dragStart` | yes        | A drag begins: mouse drag-start, keyboard pickup via <kbd>Space</kbd>, or tap-move first tap (`tapMoveEnabled="true"`).                          |
+| `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (<kbd>Escape</kbd>, re-tap in tap-move, or drop denied by `dropRequested.preventDefault`). |
 
-`dragStart` carries `draggedItem`, `sourceColumn`, `sourceRow`, and `browserEvent`; `dragEnd` carries `draggedItem` and `browserEvent`. `browserEvent` is the originating native event (`DragEvent` for mouse, `KeyboardEvent` for keyboard Space/Escape, `MouseEvent`/`TouchEvent` for tap-move, or `undefined` on implicit-cancel paths such as focusout or dimension setters).
+`dragStart` carries `draggedItem`, `sourceColumn`, `sourceRow`, and `browserEvent`; `dragEnd` carries `draggedItem` and `browserEvent`. `browserEvent` is the originating native event (`DragEvent` for mouse, `KeyboardEvent` for keyboard <kbd>Space</kbd> / <kbd>Escape</kbd>, `MouseEvent`/`TouchEvent` for tap-move, or `undefined` on implicit-cancel paths such as focusout or dimension setters).
 
-Calling `preventDefault()` on `dragStart` blocks the drag from starting at all — useful for per-item or per-condition gating where letting the user begin a drag and rejecting at drop time would feel late. `dragEnd` is the symmetric counterpart for cleaning up visual state (highlights, dimmed zones) set up on `dragStart`.
+Calling `preventDefault()` on `dragStart` blocks the drag from starting at all, which is useful for per-item or per-condition gating where letting the user begin a drag and rejecting at drop time would feel late. `dragEnd` is the symmetric counterpart for cleaning up visual state (highlights, dimmed zones) set up on `dragStart`.
 
 ```ts
 onDragStart(event: CellGrid$DragStartEvent): void {
@@ -159,7 +176,7 @@ Drags stay within one control: `DragInfo` and `DropInfo` use the control id as `
 
 ## Resize
 
-User-driven resize is gated by the `resizeEnabled` property on the control (default `false`). When on, every cell whose `resizable` property is `true` (the `CellGridItem` default) shows a corner grip on hover or focus-visible. On devices without hover (`@media (hover: none)`, typically touch) the grip is always shown and enlarged to a 24px target. Pointer drag from the grip grows or shrinks `columnSpan` and `rowSpan`; hold Shift to lock to the dominant axis. Keyboard users press Shift+Space on a focused cell to enter resize mode, then arrow keys move the cell's free edges (down to the 1x1 floor). Space commits, Escape cancels.
+User-driven resize is gated by the `resizeEnabled` property on the control (default `false`). When on, every cell whose `resizable` property is `true` (the `CellGridItem` default) shows a corner grip on hover or focus-visible. On devices without hover (`@media (hover: none)`, typically touch) the grip is always shown and enlarged to a 24px target. Pointer drag from the grip grows or shrinks `columnSpan` and `rowSpan`; hold <kbd>Shift</kbd> to lock to the dominant axis. Keyboard users press <kbd>Shift</kbd> + <kbd>Space</kbd> on a focused cell to enter resize mode, then arrow keys move the cell's free edges (down to the 1x1 floor). <kbd>Space</kbd> commits, <kbd>Escape</kbd> cancels.
 
 Both gestures are stated in what the user sees rather than in logical spans, and two independent transforms sit between the two. Item `rotation` 90 / 270 swaps which logical span renders horizontally, so on a rotated item the horizontal gesture drives `rowSpan`. Control-level `rotation` swaps the axes the same way and also moves the cell's fixed corner: at `rotation="90"` it is the top-right, at `180` the bottom-right, at `270` the bottom-left. The grip is rendered on the opposite corner, the one whose edges travel, and an arrow key moves those same edges. So at `rotation="90"` the grip sits bottom-left and Left grows the cell while Right shrinks it. Under RTL the grid mirrors horizontally and the grip and arrows mirror with it.
 
@@ -216,7 +233,7 @@ A grid-relative alternative (`max(2, ceil(min(columns, rows) / 3))`) would scale
 
 If no slot exists within the cap, the rotation is blocked. Swap has no cap because the drag target is user-chosen.
 
-**`rotateRequested` event payload.** Parameters: `item`, `oldRotation`, `newRotation`, `newColumn`, `newRow`, `browserEvent` (the `KeyboardEvent` of the `R` key). `newColumn` and `newRow` always carry the post-rotation target. `preventDefault()` blocks the rotation and any associated shift.
+**`rotateRequested` event payload.** Parameters: `item`, `oldRotation`, `newRotation`, `newColumn`, `newRow`, `browserEvent` (the `KeyboardEvent` of the <kbd>R</kbd> key). `newColumn` and `newRow` always carry the post-rotation target. `preventDefault()` blocks the rotation and any associated shift.
 
 ## Swap mode (single vs multi-item)
 
@@ -292,7 +309,7 @@ Prefer the keys over the control references for anything that outlives the handl
 | `"Unnest"`  | Cross-frame drop onto the root frame. The dragged item's `parentKey` becomes the grid's own `key`.           |
 | `"Blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, or `dropFilter` veto.       |
 
-**Keyboard gestures in a nested frame.** Space (drag), Shift+Space (resize) and `R` (rotate) act on the focused cell wherever it sits, and start bounded by that cell's own frame. While a keyboard drag is active, pressing `Enter` or `PageDown` when the indicator sits over a container item steps into that container's inner frame (resolving as `"Nest"`), and pressing `Backspace` or `PageUp` steps back out to the enclosing parent frame (resolving as `"Unnest"` when returning to root). Space commits the cross-frame drop; Escape cancels. While the indicator targets an inner frame, it highlights the container cell just like the pointer path, while the commit writes the specific inner column and row.
+**Keyboard gestures in a nested frame.** <kbd>Space</kbd> (drag), <kbd>Shift</kbd> + <kbd>Space</kbd> (resize) and <kbd>R</kbd> (rotate) act on the focused cell wherever it sits, and start bounded by that cell's own frame. While a keyboard drag is active, pressing <kbd>Enter</kbd> or <kbd>PageDown</kbd> when the indicator sits over a container item steps into that container's inner frame (resolving as `"Nest"`), and pressing <kbd>Backspace</kbd> or <kbd>PageUp</kbd> steps back out to the enclosing parent frame (resolving as `"Unnest"` when returning to root). <kbd>Space</kbd> commits the cross-frame drop; <kbd>Escape</kbd> cancels. While the indicator targets an inner frame, it highlights the container cell just like the pointer path, while the commit writes the specific inner column and row.
 
 **Sealing a container.** `movable` and `displaceable` are positional: they govern whether the item itself can be picked up, chosen as a swap target, or displaced. They do not freeze membership. A container with both set to `false` still admits `"Nest"` drops and its children can still be dragged out.
 
@@ -375,7 +392,7 @@ For a runnable demo with a multi-level HU tree (pallet, carton, tote) bound to a
 
 ## Selection highlight (`selectedKey`)
 
-`selectedKey` highlights the matching `CellGridItem` (by `key`) with `.ui5MiscUtilCellGridCell--selected` and `aria-current="true"`. Updating `selectedKey` toggles the DOM class and ARIA attribute in place (`suppressInvalidate: true`) without re-rendering the grid — suited for pick-by-light or barcode-scanned HU guidance. Passing `""` (or resetting via a binding) clears the highlight.
+`selectedKey` highlights the matching `CellGridItem` (by `key`) with `.ui5MiscUtilCellGridCell--selected` and `aria-current="true"`. Updating `selectedKey` toggles the DOM class and ARIA attribute in place (`suppressInvalidate: true`) without re-rendering the grid, suited for pick-by-light or barcode-scanned HU guidance. Passing `""` (or resetting via a binding) clears the highlight.
 
 ## Two-tap touch move mode (`tapMoveEnabled`)
 
@@ -383,7 +400,7 @@ HTML5 drag-and-drop does not operate on iOS/Android touchscreens. Set `tapMoveEn
 
 1. **First tap** on a movable item picks it up (fires cancelable `dragStart`, applies `.ui5MiscUtilCellGridCell--tapPicked`).
 2. **Second tap** on an empty cell, another item, or a container resolves the move/swap/nest through the same `dropFilter`, `dropRequested`, `drop`, and `dragEnd` pipeline as pointer drag.
-3. **Cancel** by tapping the picked item again or pressing `Escape` (fires `dragEnd`). Starting another gesture (HTML5 drag, keyboard drag, or resize) also cancels any active tap-move pickup.
+3. **Cancel** by tapping the picked item again or pressing <kbd>Escape</kbd> (fires `dragEnd`). Starting another gesture (HTML5 drag, keyboard drag, or resize) also cancels any active tap-move pickup.
 
 ## State styling
 

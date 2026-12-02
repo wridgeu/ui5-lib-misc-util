@@ -90,4 +90,4 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 - **Arrays through `setProperty`, not `setData` merge.** `setData(nextData, true)` merges index-by-index and cannot shrink an array. For topology changes (merge, unmerge, placeholder insertion, preset load) call `model.setProperty("/items", next)`.
 - Placeholder insertion uses the bound coordinates of the pressed placeholder (`event.getParameter("gridX" / "gridY")`) and creates a new item with default spans and `present: true`. Any existing (absent) item at the same `gridX`/`gridY` is removed first, so the cell never holds two items.
 - The selection highlight is bound declaratively through `DynamicGridItem.customClass` (see the minimal-grid snippet above), so it survives grid-only re-renders.
-- The Shift-based multi-select also works from the keyboard: Shift+Enter and Shift+Space fire `itemPress` with `browserEvent.shiftKey === true`.
+- The Shift-based multi-select also works from the keyboard: <kbd>Shift</kbd> + <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Space</kbd> fire `itemPress` with `browserEvent.shiftKey === true`.

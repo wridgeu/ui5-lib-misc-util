@@ -4,9 +4,10 @@
 
 > Narrative guide below. Full generated API reference (properties, events, methods, parser utilities): [`ScannerInput`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/ScannerInput) · [`parsers`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers). For consumer recipes (pass-through, parser callback, clear-on-submit, subclass override, composing the shipped parser utilities) see [Recipes: scanner](../recipes/scanner.md).
 
-> **Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first.** It is the SAP-standard go-to control for barcode scanning and is the right default for most apps. `ScannerInput` is _not_ a barcode detector: it does no camera, image, or hardware decoding work. It is a plain input field for HID-keyboard scanners (e.g. Zebra USB/Bluetooth devices) that emit the scanned value followed by Enter. Reach for it only when the standard control does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
+> [!TIP]
+> Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first. It is the SAP-standard go-to control for barcode scanning and is the right default for most apps. `ScannerInput` is _not_ a barcode detector: it does no camera, image, or hardware decoding work. It is a plain input field for HID-keyboard scanners (e.g. Zebra USB/Bluetooth devices) that emit the scanned value followed by <kbd>Enter</kbd>. Reach for it only when the standard control does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
 
-A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners typically emit the scanned content followed by an Enter keypress; `ScannerInput` converts that gesture into a `submit` event, exposes a pluggable parser for normalizing the scanned value, disables the browser's native autocomplete dropdown by default, and optionally clears the field after submit for rapid repeat scans.
+A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners typically emit the scanned content followed by an <kbd>Enter</kbd> keypress; `ScannerInput` converts that gesture into a `submit` event, exposes a pluggable parser for normalizing the scanned value, disables the browser's native autocomplete dropdown by default, and optionally clears the field after submit for rapid repeat scans.
 
 Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event, and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase) and behave unchanged.
 
@@ -23,9 +24,9 @@ Precedence: when `parser` is a function, it runs and the method is skipped. When
 
 - **Virtual keyboard suppression:** set `inputMode="none"` on Zebra/Honeywell handhelds and rugged tablets using HID or DataWedge keystroke output so focusing `ScannerInput` does not pop up the soft keyboard. `ScannerInputRenderer` also writes `spellcheck="false"` onto the inner `<input>`.
 - **Debounce modes (`debounceMs` + `debounceMode`):**
-  - `Trailing` (default): collapses Enters within `debounceMs` into one trailing `submit` and defers `clearOnSubmit`.
-  - `Leading`: submits (and clears) immediately on the first Enter, then ignores all Enters for `debounceMs` (still clearing on suppressed Enters when `clearOnSubmit="true"` so subsequent HID scans never concatenate). Use `Leading` when a scanner profile emits a hardware double-Enter (`\r\r`).
-  - `Dedupe`: submits (and clears) immediately on Enter, suppressing only repeat scans with the same `rawValue` within `debounceMs` (and clearing on suppressed repeats when `clearOnSubmit="true"`) while letting distinct rapid scans through immediately. Use `Dedupe` for accidental double-scans of the same barcode (a trailing empty `\r` after `clearOnSubmit` has a different `rawValue` and is not suppressed by `Dedupe`).
+  - `Trailing` (default): collapses <kbd>Enter</kbd> presses within `debounceMs` into one trailing `submit` and defers `clearOnSubmit`.
+  - `Leading`: submits (and clears) immediately on the first <kbd>Enter</kbd>, then ignores all <kbd>Enter</kbd> presses for `debounceMs` (still clearing on suppressed <kbd>Enter</kbd> presses when `clearOnSubmit="true"` so subsequent HID scans never concatenate). Use `Leading` when a scanner profile emits a hardware double-<kbd>Enter</kbd> (`\r\r`).
+  - `Dedupe`: submits (and clears) immediately on <kbd>Enter</kbd>, suppressing only repeat scans with the same `rawValue` within `debounceMs` (and clearing on suppressed repeats when `clearOnSubmit="true"`) while letting distinct rapid scans through immediately. Use `Dedupe` for accidental double-scans of the same barcode (a trailing empty `\r` after `clearOnSubmit` has a different `rawValue` and is not suppressed by `Dedupe`).
 
 ## Renderer
 

@@ -27,13 +27,25 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 
 `dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` and `drop` is a [`DropAction`](./contracts.md#dropaction). `result` on `drop` is a `{ success: boolean; reason: string }` object (`BasicCellGridDragResult`). `DragInfo` and `DropInfo` use the control id as `groupName`, so items cannot be dropped onto another `BasicCellGrid`; a consumer `DropInfo` without a `groupName` still accepts them.
 
-Keyboard drag: Space picks the focused item up, arrow keys move the indicator, Space drops, and Escape cancels and refocuses the item without closing an enclosing `sap.m.Dialog`. Moving focus out of the grid cancels the drag and leaves focus where it went. A blocked mouse drop fires `dropRequested` with `action: "Blocked"`; a blocked keyboard drop only announces the blocked target and keeps the drag active.
+Keyboard drag: <kbd>Space</kbd> picks the focused item up, arrow keys move the indicator, <kbd>Space</kbd> drops, and <kbd>Escape</kbd> cancels and refocuses the item without closing an enclosing `sap.m.Dialog`. Moving focus out of the grid cancels the drag and leaves focus where it went. A blocked mouse drop fires `dropRequested` with `action: "Blocked"`; a blocked keyboard drop only announces the blocked target and keeps the drag active.
+
+### Keyboard shortcuts
+
+| Key                                                                                      | Action                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd>                                                                           | Moves focus into the grid onto the active roving tab stop.                                                                                                                                                |
+| <kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd> / <kbd>ArrowLeft</kbd> / <kbd>ArrowRight</kbd> | Moves focus between items, or moves the drop indicator during an active keyboard drag.                                                                                                                    |
+| <kbd>Home</kbd> / <kbd>End</kbd>                                                         | Moves focus to the first or last visible item (ignored while dragging).                                                                                                                                   |
+| <kbd>Enter</kbd>                                                                         | Activates the focused item (fires `press`; ignored while dragging).                                                                                                                                       |
+| <kbd>Space</kbd>                                                                         | Picks up the focused movable item to start a keyboard drag (when `dragDropEnabled="true"`), commits the drop when dragging, or activates the focused item (fires `press`) when `dragDropEnabled="false"`. |
+| <kbd>Escape</kbd>                                                                        | Cancels an active keyboard drag and returns focus to the item without closing an enclosing dialog.                                                                                                        |
 
 **`press` payload contract.** When the click lands on an item, including on a control nested in its `content`, `column` and `row` report the item's logical anchor (`item.getColumn()` / `item.getRow()`) regardless of where inside a spanning footprint the click occurred. This matches `sap.m.List#itemPress` semantics: consumers think in terms of which item was activated, not which sub-cell of it was struck. For empty-cell hits, `item` is `undefined` and `column` / `row` are the pixel-mapped logical coordinates of the clicked cell. A tap that fires `press` is marked (`setMarked`), so an enclosing interactive container (e.g. a `ListItem` or an outer `BasicCellGrid`) does not fire its own press. `CellGrid` exposes the same contract.
 
 `BasicCellGridItem` exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template. `BasicCellGridItem` has no `rotation` property (use `CellGrid` / `CellGridItem` if rotation is required).
 
-> **Note:** `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
+> [!NOTE]
+> `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
 
 ## State styling
 

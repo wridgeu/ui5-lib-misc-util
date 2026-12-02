@@ -126,7 +126,7 @@ EngineRect[]  (1:1 in input order; `redistributed` checks
 
 ---
 
-## Visual Layout Guide (Examples A–H)
+## Visual Layout Guide (Examples A-H)
 
 ### A. Row fill: horizontal redistribution
 

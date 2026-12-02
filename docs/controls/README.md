@@ -16,7 +16,7 @@ Four controls for warehouse and spatial grid visualization: `CellGrid`, `BasicCe
 
 ## Choosing a gridvis control
 
-> [!NOTE]
+> [!TIP]
 > **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `gridvis` family is one freestyle option among many.
 
 The `gridvis` family ships four sibling controls that answer related-but-distinct questions. `CellGrid`, `BasicCellGrid` and `CompartmentGrid` share a CSS-Grid foundation; `DynamicGrid` positions cells absolutely from its engine layout. All four follow the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.

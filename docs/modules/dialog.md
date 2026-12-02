@@ -6,7 +6,8 @@
 
 Overlay lifecycle management for fragment-based and inline-content (content mode) overlays. Handles dynamic loading of fragments and controllers, deferred event attachment, overlay type detection (Dialog, Popover, ResponsivePopover), dependency ownership, and caching.
 
-> **Credit**: The `DialogManager` / `DialogProvider` / `AbstractDialogController` pattern is based on the dialog management approach presented by the UI5 Team at SAP during [UI5ers Live](https://youtu.be/bTzFt96yYzk?t=560). This implementation adapts and extends the original with promise-based lifecycle, explicit cache modes, dependency target selection, and a focus-restoration fix for popovers.
+> [!NOTE]
+> **Credit:** The `DialogManager` / `DialogProvider` / `AbstractDialogController` pattern is based on the dialog management approach presented by the UI5 Team at SAP during [UI5ers Live](https://youtu.be/bTzFt96yYzk?t=560). This implementation adapts and extends the original with promise-based lifecycle, explicit cache modes, dependency target selection, and a focus-restoration fix for popovers.
 
 `DialogManager` is component-scoped. Initialize it in your `Component.init()`:
 

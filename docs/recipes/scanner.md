@@ -6,11 +6,12 @@
 
 **Lib reference:** [scanner](../modules/scanner.md)
 
-> **Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first.** It is the SAP-standard go-to control for barcode scanning and is the right default for most apps. `ScannerInput` is _not_ a barcode detector: it does no camera, image, or hardware decoding. It is a plain input field for HID-keyboard scanners (e.g. Zebra USB/Bluetooth devices) that emit the scanned value followed by Enter. Reach for it only when the standard control does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
+> [!TIP]
+> Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first. It is the SAP-standard go-to control for barcode scanning and is the right default for most apps. `ScannerInput` is _not_ a barcode detector: it does no camera, image, or hardware decoding. It is a plain input field for HID-keyboard scanners (e.g. Zebra USB/Bluetooth devices) that emit the scanned value followed by <kbd>Enter</kbd>. Reach for it only when the standard control does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
 
 ## Recipe: minimal pass-through ScannerInput
 
-The simplest form. Any scanned or typed value followed by Enter fires a `submit` event with `{ value, rawValue }`:
+The simplest form. Any scanned or typed value followed by <kbd>Enter</kbd> fires a `submit` event with `{ value, rawValue }`:
 
 ```xml
 <scanner:ScannerInput id="passThroughInput" width="100%" placeholder="Scan or type, then Enter" submit=".onSubmit" />
@@ -74,7 +75,7 @@ Wire the handler from XML with `submit` on the `ScannerInput`, plus `clearOnSubm
 
 ### Pitfalls
 
-- **Duplicate scans firing twice.** `ScannerInput` does not de-duplicate Enter by default. If the device profile injects redundant Enter suffixes, set `debounceMs` on the control instead of guarding in the handler. See [API reference § scanner](../modules/scanner.md).
+- **Duplicate scans firing twice.** `ScannerInput` does not de-duplicate <kbd>Enter</kbd> by default. If the device profile injects redundant <kbd>Enter</kbd> suffixes, set `debounceMs` on the control instead of guarding in the handler. See [API reference § scanner](../modules/scanner.md).
 - **Refocus from inside a dialog button press.** `focusHandler.set()` queues to end-of-tick; calling it from a button handler that synchronously closes the dialog can race with UI5's own focus restoration on the dialog's `afterClose`. Hang the refocus off `afterClose`, not off the button press. See [API reference § focus](../modules/focus.md) and [API reference § Initial focus on open](../modules/dialog.md#initial-focus-on-open).
 - **`statusCode` is `number | string`.** V2 batched-response errors arrive with `statusCode` as a string parsed from the multipart boundary; non-batched and abort errors arrive as a number. Compare with `Number(err.statusCode) === 404` so both shapes match. `handleHttpError` itself already coerces internally; the gotcha is consumer-side comparisons.
 
@@ -82,7 +83,7 @@ Wire the handler from XML with `submit` on the `ScannerInput`, plus `clearOnSubm
 
 - **Non-`Text` `type` imposes DOM-level filtering.** Setting `type="Number"` strips non-digit input _before_ the parser callback sees it. For scanner input, stick with `Text` and normalize in the `parser`.
 - **The parser is synchronous.** Server-side validation belongs in the submit handler (issue the request, then update `valueState` or roll back the value as needed). Async parsing is out of scope for this control.
-- **Scanner device configuration matters.** Some devices inject the terminating key as Tab or Return depending on firmware. Configure the device to emit Enter; the control listens for `onsapenter`.
+- **Scanner device configuration matters.** Some devices default to <kbd>Tab</kbd> or another suffix depending on firmware. Configure the device to emit <kbd>Enter</kbd> (CR / `\r`); the control listens for `onsapenter`.
 
 ## Recipe: GS1 application-identifier parsing
 

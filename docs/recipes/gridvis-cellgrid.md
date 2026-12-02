@@ -116,7 +116,7 @@ The control-level toggle is a single boolean property, `resizeEnabled`. The per-
 </cellgrid:CellGrid>
 ```
 
-Plain TwoWay bindings map an undefined model value to the property defaults (`true` / `0`). Expression bindings are one-way, so toolbar or `R`-key writes would stick on reused item clones when the layout preset changes.
+Plain TwoWay bindings map an undefined model value to the property defaults (`true` / `0`). Expression bindings are one-way, so toolbar or <kbd>R</kbd>-key writes would stick on reused item clones when the layout preset changes.
 
 The selected-item controls below the toolbar include a `Resizable` checkbox so any item can be flipped between resizable and not-resizable at runtime to confirm the gating cascade. Movable=false + Resizable=true still produces a grip.
 
@@ -128,16 +128,16 @@ Control rotation additionally moves the corner a cell grows away from. The grip 
 
 Keyboard cheat sheet:
 
-| Key                  | Action                              |
-| -------------------- | ----------------------------------- |
-| `Shift+Space`        | Toggle resize mode on focused cell  |
-| Arrow toward grip    | Grow span (the grip's edges travel) |
-| Arrow away from grip | Shrink span (clamped to 1)          |
-| `Space`              | Commit and exit resize mode         |
-| `Escape`             | Cancel without committing           |
-| `R`                  | Ignored in resize mode              |
+| Key                                 | Action                                                            |
+| ----------------------------------- | ----------------------------------------------------------------- |
+| <kbd>Shift</kbd> + <kbd>Space</kbd> | Enter resize mode on focused cell (or commit if already resizing) |
+| Arrow toward grip                   | Grow span (the grip's edges travel)                               |
+| Arrow away from grip                | Shrink span (clamped to 1)                                        |
+| <kbd>Space</kbd>                    | Commit and exit resize mode                                       |
+| <kbd>Escape</kbd>                   | Cancel without committing                                         |
+| <kbd>R</kbd>                        | Ignored in resize mode                                            |
 
-Outside resize mode `R` rotates only without Ctrl/Cmd/Alt, so Ctrl/Cmd+R still reloads the page. Keys typed into controls placed in the `header` aggregation or in item `content` (Space, arrows, Home/End, `R`, Shift+Space) stay with those controls; the grid does not handle them.
+Outside resize mode <kbd>R</kbd> rotates only without <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> / <kbd>Alt</kbd>, so <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>R</kbd> still reloads the page. Keys typed into controls placed in the `header` aggregation or in item `content` (<kbd>Space</kbd>, arrow keys, <kbd>Home</kbd> / <kbd>End</kbd>, <kbd>R</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd>) stay with those controls; the grid does not handle them.
 
 ## Known gotchas
 
@@ -415,7 +415,7 @@ EWM-shaped pack and unpack with nested coordinate frames, bound against a read-o
 
 **Mock service:** [`mockdata/v2-hu/`](../../packages/demo-app/webapp/mockdata/v2-hu/) (`TraySet`, `BoxSet`, `PackOnTray`)
 
-Keyboard gestures work inside a container: Tab to the pallet, ArrowDown to enter its inner frame, then Space to pick a carton up and arrows to walk it around inside the pallet. Shift+Space resizes it there and `R` turns it, both bounded by the inner grid. The frame highlight covers the whole pallet cell while the gesture runs; the carton still lands on the inner cell you aimed at. Moving a carton out of its pallet is a pointer drag, since arrow keys stay in the frame the item was picked up in.
+Keyboard gestures work inside a container: press <kbd>Tab</kbd> to reach the pallet, <kbd>ArrowDown</kbd> to enter its inner frame, then <kbd>Space</kbd> to pick a carton up and arrow keys to walk it around inside the pallet. <kbd>Shift</kbd> + <kbd>Space</kbd> resizes it there and <kbd>R</kbd> turns it, both bounded by the inner grid. The frame highlight covers the whole pallet cell while the gesture runs; the carton still lands on the inner cell you aimed at. Moving a carton out of its pallet is a pointer drag (or <kbd>Backspace</kbd> / <kbd>PageUp</kbd> during keyboard drag), since arrow keys stay in the frame the item was picked up in.
 
 ## Recipe: nesting from a flat collection
 

@@ -36,6 +36,51 @@ function checkDemoBundle(distDir, errors) {
 	}
 }
 
+const RAW_GFM_ALERT_RE = /\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/;
+
+const LEAKED_VUE_TOKENS = [
+	"&lt;ApiSymbolView",
+	"&lt;MigrationView",
+	"&lt;SampleEmbed",
+	"&lt;script setup&gt;",
+];
+
+function checkHtmlFile(rel, html, errors) {
+	if (/class="[^"]*\blanguage-mermaid\b/.test(html)) {
+		errors.push(`${rel}: contains unrendered Mermaid code block (language-mermaid)`);
+	}
+
+	for (const leaked of LEAKED_VUE_TOKENS) {
+		if (html.includes(leaked)) {
+			errors.push(`${rel}: contains escaped Vue template syntax (${leaked})`);
+		}
+	}
+
+	const rawAlertMatch = RAW_GFM_ALERT_RE.exec(html);
+	if (rawAlertMatch) {
+		errors.push(
+			`${rel}: contains unrendered GFM alert token (${rawAlertMatch[0]}); check for duplicate or malformed "> [!..." lines`,
+		);
+	}
+
+	if (html.includes("&lt;kbd&gt;")) {
+		errors.push(
+			`${rel}: contains escaped &lt;kbd&gt; tag (keep <kbd> in docs/ Markdown guides, not TypeScript JSDoc where HTML is disabled)`,
+		);
+	}
+
+	const isApiPage = rel.startsWith("api/") && rel !== "api/index.html";
+	if (isApiPage && (!html.includes("sdk-code-block") || !html.includes('class="copy"'))) {
+		errors.push(`${rel}: API page missing rendered VitePress code block / copy button`);
+	}
+
+	const mermaidMatches = html.match(/<div class="sdk-mermaid pele"[^>]*><svg\b/g);
+	return {
+		mermaidCount: mermaidMatches ? mermaidMatches.length : 0,
+		isApiPage,
+	};
+}
+
 export function checkSiteBuild(distDir = SITE_DIST) {
 	if (!existsSync(distDir)) {
 		throw new Error(
@@ -54,34 +99,9 @@ export function checkSiteBuild(distDir = SITE_DIST) {
 		if (rel.startsWith("demo/")) continue;
 		htmlFilesChecked++;
 
-		const html = readFileSync(file, "utf8");
-
-		if (/class="[^"]*\blanguage-mermaid\b/.test(html)) {
-			errors.push(`${rel}: contains unrendered Mermaid code block (language-mermaid)`);
-		}
-
-		const mermaidMatches = html.match(/<div class="sdk-mermaid pele"[^>]*><svg\b/g);
-		if (mermaidMatches) {
-			mermaidRenderedCount += mermaidMatches.length;
-		}
-
-		for (const leaked of [
-			"&lt;ApiSymbolView",
-			"&lt;MigrationView",
-			"&lt;SampleEmbed",
-			"&lt;script setup&gt;",
-		]) {
-			if (html.includes(leaked)) {
-				errors.push(`${rel}: contains escaped Vue template syntax (${leaked})`);
-			}
-		}
-
-		if (rel.startsWith("api/") && rel !== "api/index.html") {
-			apiPagesChecked++;
-			if (!html.includes("sdk-code-block") || !html.includes('class="copy"')) {
-				errors.push(`${rel}: API page missing rendered VitePress code block / copy button`);
-			}
-		}
+		const { mermaidCount, isApiPage } = checkHtmlFile(rel, readFileSync(file, "utf8"), errors);
+		mermaidRenderedCount += mermaidCount;
+		if (isApiPage) apiPagesChecked++;
 	}
 
 	if (mermaidRenderedCount === 0) {

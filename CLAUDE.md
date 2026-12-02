@@ -140,6 +140,10 @@ Sync rules:
 - **Behavior / event / gesture change (contradiction audit).** Before claiming done, run a dedicated pass over the `git diff`: for every new behavior, gesture path, or `fire*` caller, grep existing JSDoc (`metadata.properties`, `metadata.events`, setters) and `docs/` for the old behavior and fix contradictions. Prefer one canonical JSDoc/doc location referenced via `@see` over copy-pasting the same contract across multiple events or pages.
 - **New demo view/fragment.** Add a recipe to the matching `docs/recipes/` file; update the "Demo view:" link if filename changed.
 - **Consumer-tips prose** (wrapping, sizing, responsive, styling-contract gotchas) goes in `docs/recipes/` only.
+- **Built-site integrity (`scripts/docs/check-site-build.mjs`).** Runs as part of `npm run build:docs` (`npm run check:site`) and checks every built HTML page outside `demo/` for:
+  - _Unrendered GFM alert tokens (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`)_: a finding means a blockquote alert was malformed or duplicated (for example, two stacked `> [!NOTE]` / `> [!TIP]` lines where the second leaked into paragraph text) and must be fixed in the source Markdown.
+  - _Escaped `&lt;kbd&gt;` tags_: a finding means `<kbd>` was written where raw HTML is disabled (typically TypeScript JSDoc, which `site/api/[slug].paths.ts` renders via `withHtmlDisabled` so generics like `<T>` stay safe). Keep native `<kbd>` elements in `docs/` Markdown guides and keep JSDoc plain and IDE-friendly.
+  - _Unrendered Mermaid blocks, leaked Vue tags, broken API pages, or missing static demo assets_: indicates a VitePress renderer/build regression.
 
 Snippets in `docs/recipes/` must trace to a real file in `packages/demo-app/webapp/`, trimmed only for focus (drop imports, class boilerplate, tangential `logEvent`/console; keep `try/catch` and any field that changes runtime behavior). Don't invent snippets.
 

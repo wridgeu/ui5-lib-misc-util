@@ -401,18 +401,20 @@ describe("checkSiteBuild", () => {
 
 			writeFileSync(
 				join(tmp, "guides/broken.html"),
-				'<div class="language-mermaid vp-adaptive-theme"></div>',
+				'<div class="language-mermaid vp-adaptive-theme"></div><p>[!TIP] leaked alert</p>',
 			);
 			writeFileSync(
 				join(tmp, "api/odata/Bad.html"),
-				"<p>&lt;script setup&gt;</p><p>&lt;ApiSymbolView /&gt;</p>",
+				"<p>&lt;script setup&gt;</p><p>&lt;ApiSymbolView /&gt;</p><p>Press &lt;kbd&gt;R&lt;/kbd&gt;</p>",
 			);
 
 			const res = checkSiteBuild(tmp);
 			assert.equal(res.ok, false);
 			assert.ok(res.errors.some((e) => e.includes("language-mermaid")));
+			assert.ok(res.errors.some((e) => e.includes("unrendered GFM alert token ([!TIP])")));
 			assert.ok(res.errors.some((e) => e.includes("&lt;ApiSymbolView")));
 			assert.ok(res.errors.some((e) => e.includes("&lt;script setup&gt;")));
+			assert.ok(res.errors.some((e) => e.includes("escaped &lt;kbd&gt; tag")));
 			assert.ok(res.errors.some((e) => e.includes("missing rendered VitePress code block")));
 			assert.ok(res.errors.some((e) => e.includes("Expected at least one rendered Mermaid SVG")));
 			assert.ok(res.errors.some((e) => e.includes("Missing static demo bundle entry")));

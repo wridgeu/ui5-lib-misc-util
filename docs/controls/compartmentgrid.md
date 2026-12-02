@@ -185,18 +185,18 @@ This three-layer pattern matches the precedent used by `CompartmentGridItem` (st
 
 Key behaviour:
 
-| Key           | Action                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| Tab           | Enters focus onto the first compartment in visual reading order.                                           |
-| ArrowRight    | Moves focus to the spatially adjacent compartment to the right.                                            |
-| ArrowLeft     | Moves focus to the spatially adjacent compartment to the left.                                             |
-| ArrowDown     | Moves focus to the spatially adjacent compartment below.                                                   |
-| ArrowUp       | Moves focus to the spatially adjacent compartment above.                                                   |
-| Home          | Moves focus to the first compartment in visual reading order.                                              |
-| End           | Moves focus to the last compartment in visual reading order.                                               |
-| Enter / Space | Activates the focused compartment: fires `itemPress` and, if not default-prevented, updates `selectedKey`. |
+| Key                                 | Action                                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd>                      | Moves focus into the grid onto the active roving tab stop (last focused compartment, or the first in visual reading order initially). |
+| <kbd>ArrowRight</kbd>               | Moves focus to the spatially adjacent compartment to the right.                                                                       |
+| <kbd>ArrowLeft</kbd>                | Moves focus to the spatially adjacent compartment to the left.                                                                        |
+| <kbd>ArrowDown</kbd>                | Moves focus to the spatially adjacent compartment below.                                                                              |
+| <kbd>ArrowUp</kbd>                  | Moves focus to the spatially adjacent compartment above.                                                                              |
+| <kbd>Home</kbd>                     | Moves focus to the first compartment in visual reading order.                                                                         |
+| <kbd>End</kbd>                      | Moves focus to the last compartment in visual reading order.                                                                          |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | Activates the focused compartment: fires `itemPress` and, if not default-prevented, updates `selectedKey`.                            |
 
-Arrow navigation is span-aware: from a spanning compartment, ArrowRight targets the compartment whose leftmost visual column exceeds the current compartment's rightmost visual column and whose row range overlaps. When no neighbour exists in a direction, focus does not move.
+Arrow navigation is span-aware: from a spanning compartment, <kbd>ArrowRight</kbd> targets the compartment whose leftmost visual column exceeds the current compartment's rightmost visual column and whose row range overlaps. When no neighbour exists in a direction, focus does not move.
 
 ARIA roles:
 
