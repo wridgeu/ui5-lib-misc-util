@@ -51,12 +51,8 @@ export default class Component extends UIComponent {
 		this.huTrayService = new ODataV2ModelPromisifier(this.getModel("v2hu") as V2ODataModel);
 		this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4") as V4ODataModel);
 		this.setModel(this.messageHandler.getMessageModel(), "message");
-		const params = new URLSearchParams(window.location.search);
-		const isStaticEmbed = params.get("embed") === "true" || params.get("static") === "true";
-		if (!isStaticEmbed) {
-			this.messageHandler.attachToModel(this.getModel("v2") as MessageProcessor);
-			this.messageHandler.attachToModel(this.getModel("v4") as MessageProcessor);
-		}
+		this.messageHandler.attachToModel(this.getModel("v2") as MessageProcessor);
+		this.messageHandler.attachToModel(this.getModel("v4") as MessageProcessor);
 		this.getRouter().initialize();
 	}
 

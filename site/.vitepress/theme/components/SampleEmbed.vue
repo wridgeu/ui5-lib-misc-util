@@ -3,6 +3,20 @@ import { inBrowser, useData, withBase } from "vitepress";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
 
+interface Ui5IframeWindow extends Window {
+	sap?: {
+		ui?: {
+			require?: (deps: string[], cb: (Theming: { setTheme: (t: string) => void }) => void) => void;
+		};
+	};
+}
+
+const EMBED_CHROME_CSS = [
+	'.sapMPageHeader .sapMBarLeft [id$="-navButton"] { display: none !important; }',
+	".sapMPageHeader:not(:has(.sapMBarRight > *)) { display: none !important; }",
+	".sapMPageHeader:not(:has(.sapMBarRight > *)) ~ section { top: 0 !important; }",
+].join("\n");
+
 const props = defineProps<{
 	samples?: DemoSample[];
 	route?: string;
@@ -41,7 +55,7 @@ watch(
 	(route) => {
 		bundleMissing.value = false;
 		iframeSrc.value = route
-			? withBase(`/demo/index.html?embed=true&sap-ui-theme=${ui5Theme.value}#/${route}`)
+			? withBase(`/demo/index.html?sap-ui-theme=${ui5Theme.value}#/${route}`)
 			: "";
 	},
 	{ immediate: true },
@@ -52,15 +66,29 @@ const activeLabel = computed(
 		normalizedSamples.value.find((s) => s.route === activeRoute.value)?.label ?? "Live Playground",
 );
 const fullDemoHref = computed(() =>
-	activeRoute.value ? withBase(`/demo/index.html#/${activeRoute.value}`) : "",
+	activeRoute.value
+		? withBase(`/demo/index.html?sap-ui-theme=${ui5Theme.value}#/${activeRoute.value}`)
+		: "",
 );
 const iframeTitle = computed(() => `Interactive UI5 demo sample: ${activeLabel.value}`);
 
+function injectEmbedChromeStyle(doc: Document): void {
+	if (doc.getElementById("sdk-embed-chrome")) return;
+	const style = doc.createElement("style");
+	style.id = "sdk-embed-chrome";
+	style.textContent = EMBED_CHROME_CSS;
+	doc.head?.appendChild(style);
+}
+
 function syncTheme(): void {
-	iframeRef.value?.contentWindow?.postMessage(
-		{ type: "ui5-docs-theme", theme: ui5Theme.value },
-		window.location.origin,
-	);
+	try {
+		const win = iframeRef.value?.contentWindow as Ui5IframeWindow | null;
+		win?.sap?.ui?.require?.(["sap/ui/core/Theming"], (Theming) => {
+			Theming.setTheme(ui5Theme.value);
+		});
+	} catch {
+		// Ignore cross-origin access errors if ever hosted separately.
+	}
 }
 
 function onIframeLoad(): void {
@@ -69,6 +97,9 @@ function onIframeLoad(): void {
 		if (doc && !doc.getElementById("sap-ui-bootstrap")) {
 			bundleMissing.value = true;
 			return;
+		}
+		if (doc) {
+			injectEmbedChromeStyle(doc);
 		}
 	} catch {
 		// Ignore cross-origin access errors if ever hosted separately.
@@ -172,6 +203,7 @@ onUnmounted(() => {
 				</div>
 			</div>
 			<iframe
+				:key="activeRoute"
 				ref="iframeRef"
 				:src="iframeSrc"
 				:title="iframeTitle"
