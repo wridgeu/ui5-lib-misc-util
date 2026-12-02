@@ -26,9 +26,12 @@ sap.ui.define(["sap/ui/core/Theming", "./BaseController"], function (Theming, __
       this.onTargetDisplayed = event => {
         this.setBusy(false);
         if (this.isEmbedded) {
-          const control = event.getParameter("control");
-          const first = control?.getContent?.()[0];
+          const view = event.getParameter("view");
+          const first = view?.getContent?.()[0];
           first?.setShowNavButton?.(false);
+          if (!first?.getHeaderContent?.().length) {
+            first?.setShowHeader?.(false);
+          }
         }
       };
       this.onThemeMessage = event => {
