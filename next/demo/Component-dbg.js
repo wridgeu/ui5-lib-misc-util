@@ -40,12 +40,8 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
       this.huTrayService = new ODataV2ModelPromisifier(this.getModel("v2hu"));
       this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4"));
       this.setModel(this.messageHandler.getMessageModel(), "message");
-      const params = new URLSearchParams(window.location.search);
-      const isStaticEmbed = params.get("embed") === "true" || params.get("static") === "true";
-      if (!isStaticEmbed) {
-        this.messageHandler.attachToModel(this.getModel("v2"));
-        this.messageHandler.attachToModel(this.getModel("v4"));
-      }
+      this.messageHandler.attachToModel(this.getModel("v2"));
+      this.messageHandler.attachToModel(this.getModel("v4"));
       this.getRouter().initialize();
     },
     /**
