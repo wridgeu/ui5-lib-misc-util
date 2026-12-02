@@ -329,7 +329,7 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					class="sdk-badge sdk-badge--action sdk-clickable"
 					@click="openSamplesTab"
 				>
-					Live Playground →
+					Live Playground
 				</button>
 			</div>
 			<p v-if="defaultSymbol?.deprecatedHtml" class="sdk-deprecated-note">
@@ -386,10 +386,10 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				</ul>
 			</div>
 			<p v-if="resolvedGuideHref">
-				Module &amp; API guide: <a :href="resolvedGuideHref">Open Guide →</a>
+				Module &amp; API guide: <a :href="resolvedGuideHref">Open Guide</a>
 			</p>
 			<p v-if="resolvedRecipeHref">
-				Consumer recipes and gotchas: <a :href="resolvedRecipeHref">Open Recipes Guide →</a>
+				Consumer recipes and gotchas: <a :href="resolvedRecipeHref">Open Recipes Guide</a>
 			</p>
 		</section>
 
@@ -838,7 +838,7 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				:requires-backend="demoRequiresBackend"
 			/>
 			<p v-if="resolvedRecipeHref" class="sdk-mt-md">
-				Full recipes &amp; code walkthroughs: <a :href="resolvedRecipeHref">Open Recipes Guide →</a>
+				Full recipes &amp; code walkthroughs: <a :href="resolvedRecipeHref">Open Recipes Guide</a>
 			</p>
 		</section>
 	</div>

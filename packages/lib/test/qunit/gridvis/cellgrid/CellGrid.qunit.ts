@@ -2375,6 +2375,23 @@ QUnit.test(
 		drag(aDom, "dragstart", aRect.left + 5, aRect.top + 5);
 		drag(sourceGrid, "dragenter", sourceRect.left + 150, sourceRect.top + 5);
 		drag(sourceGrid, "dragover", sourceRect.left + 150, sourceRect.top + 5);
+		const dndIndicator = document.querySelector<HTMLElement>(".sapUiDnDIndicator");
+		const dndRect = dndIndicator?.getBoundingClientRect();
+		assert.ok(
+			!dndRect || dndRect.width === 0 || dndRect.height === 0,
+			"framework .sapUiDnDIndicator overlay is suppressed so it never occludes cells",
+		);
+		// Drag out to the other grid and re-enter the source within the same drag session.
+		drag(targetGrid, "dragenter", targetRect.left + 150, targetRect.top + 5);
+		drag(sourceGrid, "dragenter", sourceRect.left + 150, sourceRect.top + 5);
+		drag(sourceGrid, "dragover", sourceRect.left + 150, sourceRect.top + 5);
+		const reentryRect = document
+			.querySelector<HTMLElement>(".sapUiDnDIndicator")
+			?.getBoundingClientRect();
+		assert.ok(
+			!reentryRect || reentryRect.width === 0 || reentryRect.height === 0,
+			"framework .sapUiDnDIndicator stays suppressed after drag-out and re-enter",
+		);
 		drag(sourceGrid, "drop", sourceRect.left + 150, sourceRect.top + 5);
 		drag(aDom, "dragend", sourceRect.left + 150, sourceRect.top + 5);
 		await nextUIUpdate();

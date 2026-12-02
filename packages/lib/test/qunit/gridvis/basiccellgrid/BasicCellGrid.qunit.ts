@@ -773,6 +773,12 @@ QUnit.test(
 			(basicCellGridA as unknown as Internals)._dropIndicatorState,
 			"the source BasicCellGrid accepts its own item",
 		);
+		const dndIndicator = document.querySelector<HTMLElement>(".sapUiDnDIndicator");
+		const dndRect = dndIndicator?.getBoundingClientRect();
+		assert.ok(
+			!dndRect || dndRect.width === 0 || dndRect.height === 0,
+			"framework .sapUiDnDIndicator overlay is suppressed so it never occludes cells",
+		);
 
 		drag("dragenter", gridB, 2);
 		drag("dragover", gridB, 2);
@@ -780,6 +786,17 @@ QUnit.test(
 			(basicCellGridB as unknown as Internals)._dropIndicatorState,
 			undefined,
 			"the other BasicCellGrid does not handle the drag",
+		);
+
+		// Re-entering the source grid within the same drag session still suppresses .sapUiDnDIndicator.
+		drag("dragenter", gridA, 2);
+		drag("dragover", gridA, 2);
+		const reentryRect = document
+			.querySelector<HTMLElement>(".sapUiDnDIndicator")
+			?.getBoundingClientRect();
+		assert.ok(
+			!reentryRect || reentryRect.width === 0 || reentryRect.height === 0,
+			"framework .sapUiDnDIndicator stays suppressed after drag-out and re-enter",
 		);
 
 		drag("dragend", itemA.getDomRef() as HTMLElement, 1);

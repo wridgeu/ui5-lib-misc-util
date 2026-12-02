@@ -9,6 +9,7 @@ import DragInfo, {
 	type DragInfo$DragStartEvent,
 } from "sap/ui/core/dnd/DragInfo";
 import DropInfo, {
+	type DropInfo$DragEnterEvent,
 	type DropInfo$DragOverEvent,
 	type DropInfo$DropEvent,
 	type DropInfo$DropEventParameters,
@@ -526,13 +527,13 @@ export default class BasicCellGrid extends Control {
 	}
 
 	/**
-	 * Constrains the framework `On`-position drop-zone indicator
-	 * (`.sapUiDnDIndicator`, painted by `sap.ui.core.dnd.DragAndDrop`) to the
-	 * bordered shell rather than the full root DOM ref. Without this hook the
-	 * indicator falls back to `getBoundingClientRect()` on the outer wrapper,
-	 * which also covers the title/subtitle band on top of the shell. The shell
-	 * is the actual drop surface; aligning the framework indicator with it
-	 * removes the visual artifact during drag.
+	 * Reports the bordered shell's bounding rect as the drop area for
+	 * `sap.ui.core.dnd.DragAndDrop` rather than the outer wrapper (which
+	 * includes the title/subtitle header band). The framework's full-box
+	 * `.sapUiDnDIndicator` overlay is suppressed via
+	 * `dragSession.setIndicatorConfig({ display: "none" })` in favor of
+	 * `BasicCellGrid`'s own cell-level drop indicator; this hook keeps the
+	 * framework's drop-zone geometry aligned with the shell.
 	 *
 	 * Returns the root rect if the shell node cannot be resolved. Only called
 	 * by DragAndDrop on a rendered control.
@@ -602,6 +603,13 @@ export default class BasicCellGrid extends Control {
 			drag.attachDragStart(this._onDragStart, this);
 			drag.attachDragEnd(this._onDragEnd, this);
 			const drop = new DropInfo({ groupName: this.getId() });
+			// Suppress the framework's full-box `.sapUiDnDIndicator` overlay:
+			// BasicCellGrid renders its own cell-level drop indicator, and
+			// OpenUI5's `On` indicator uses an opaque background in HCB and
+			// Horizon Dark (1.154+) that otherwise occludes all cells.
+			drop.attachDragEnter((event: DropInfo$DragEnterEvent) => {
+				event.getParameter("dragSession")?.setIndicatorConfig?.({ display: "none" });
+			});
 			drop.attachDragOver(this._onDragOver, this);
 			drop.attachDrop(this._onDrop, this);
 			this.addDragDropConfig(drag);

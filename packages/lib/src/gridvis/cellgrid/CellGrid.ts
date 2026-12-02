@@ -14,6 +14,7 @@ import DragInfo, {
 	type DragInfo$DragStartEvent,
 } from "sap/ui/core/dnd/DragInfo";
 import DropInfo, {
+	type DropInfo$DragEnterEvent,
 	type DropInfo$DragOverEvent,
 	type DropInfo$DropEvent,
 } from "sap/ui/core/dnd/DropInfo";
@@ -891,13 +892,13 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Constrains the framework `On`-position drop-zone indicator
-	 * (`.sapUiDnDIndicator`, painted by `sap.ui.core.dnd.DragAndDrop`) to the
-	 * bordered shell rather than the full root DOM ref. Without this hook the
-	 * indicator falls back to `getBoundingClientRect()` on the outer wrapper,
-	 * which includes the title/subtitle header band and would paint the
-	 * indicator over it. The shell is the actual drop surface; aligning the
-	 * framework indicator with it removes the visual artifact during drag.
+	 * Reports the bordered shell's bounding rect as the drop area for
+	 * `sap.ui.core.dnd.DragAndDrop` rather than the outer wrapper (which
+	 * includes the title/subtitle header band). The framework's full-box
+	 * `.sapUiDnDIndicator` overlay is suppressed via
+	 * `dragSession.setIndicatorConfig({ display: "none" })` in favor of
+	 * `CellGrid`'s own cell-level footprint and swap indicators; this hook
+	 * keeps the framework's drop-zone geometry aligned with the shell.
 	 *
 	 * Falls back to the root rect if the shell node cannot be resolved. Only
 	 * called by `sap.ui.core.dnd.DragAndDrop` during a drag, when the DOM is
@@ -1473,6 +1474,13 @@ export default class CellGrid extends Control {
 				this.addDragDropConfig(dragInfo);
 
 				const dropInfo = new DropInfo({ groupName: this.getId() });
+				// Suppress the framework's full-box `.sapUiDnDIndicator` overlay:
+				// CellGrid renders its own cell-level footprint & swap indicators,
+				// and OpenUI5's `On` indicator uses an opaque background in HCB
+				// and Horizon Dark (1.154+) that otherwise occludes all cells.
+				dropInfo.attachDragEnter((event: DropInfo$DragEnterEvent) => {
+					event.getParameter("dragSession")?.setIndicatorConfig?.({ display: "none" });
+				});
 				dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
 				dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
 				this.addDragDropConfig(dropInfo);
