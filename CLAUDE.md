@@ -135,7 +135,7 @@ Docs are organized by audience under `docs/` (entry hub: `docs/README.md`), with
 
 Sync rules:
 
-- **New library module/control.** Add `docs/modules/<module>.md` (or `docs/controls/<control>.md`), add `docs/recipes/<module>.md` (or stub it if no demo view ships yet), and register it in `docs/README.md`, `docs/recipes/README.md`, `README.md`, `packages/lib/README.md`, `packages/demo-app/README.md`, `site/.vitepress/config.mts`, and `site/api/[slug].paths.ts`.
+- **New library module/control.** Add `docs/modules/<module>.md` (or `docs/controls/<control>.md`), add `docs/recipes/<module>.md` (or stub it if no demo view ships yet), and register it in `docs/README.md`, `docs/recipes/README.md`, `README.md`, `packages/lib/README.md`, `packages/demo-app/README.md`, `site/.vitepress/config.mts`, and `site/.vitepress/demoRoutes.ts` (enforced by `test:docs-scripts`).
 - **Public API change referenced by a recipe snippet.** Update the snippet in `docs/recipes/`. Drift is a review blocker.
 - **Behavior / event / gesture change (contradiction audit).** Before claiming done, run a dedicated pass over the `git diff`: for every new behavior, gesture path, or `fire*` caller, grep existing JSDoc (`metadata.properties`, `metadata.events`, setters) and `docs/` for the old behavior and fix contradictions. Prefer one canonical JSDoc/doc location referenced via `@see` over copy-pasting the same contract across multiple events or pages.
 - **New demo view/fragment.** Add a recipe to the matching `docs/recipes/` file; update the "Demo view:" link if filename changed.

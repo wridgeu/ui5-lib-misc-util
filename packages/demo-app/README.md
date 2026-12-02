@@ -21,6 +21,17 @@ Demo view and controller texts live in [`webapp/i18n/i18n.properties`](webapp/i1
 
 Pages show the native busy indicator after a 200 ms delay during route transitions ([`App.controller.ts`](webapp/controller/App.controller.ts)), and asynchronous status updates outside user focus are announced to screen readers via `InvisibleMessage` (`BaseController.announce`).
 
+## Embedded Docs Playgrounds
+
+The VitePress documentation site embeds this demo app directly instead of maintaining a second sample harness:
+
+1. **Static bundle (`npm run build:demo-pages`):** [`scripts/docs/build-demo-pages.mjs`](../../scripts/docs/build-demo-pages.mjs) runs `ui5 build --include-dependency ui5.misc.util`, copies the build into `site/public/demo/`, and rewrites `index.html` to bootstrap OpenUI5 from the evergreen CDN (`https://sdk.openui5.org/resources/sap-ui-core.js`). `npm run dev:docs` runs this with `--if-missing` so fresh checkouts work automatically.
+2. **Embed mode (`?embed=true`):**
+   - [`App.controller.ts`](webapp/controller/App.controller.ts) hides the displayed `<Page>` back button—and hides the page header bar unless `<headerContent>` carries action buttons (e.g. `Messaging.view.xml`'s `MessagePopover` button)—and listens for same-origin `ui5-docs-theme` `postMessage` updates to stay in sync with the docs light/dark toggle.
+   - [`Component.ts`](webapp/Component.ts) skips attaching `MessageHandler` to OData models so static GitHub Pages never show error popups for unavailable dev-server mock endpoints.
+3. **Single route registry ([`site/.vitepress/demoRoutes.ts`](../../site/.vitepress/demoRoutes.ts)):** maps each `moduleGroup` to its demo route(s), guide page, and recipe page. One entry automatically mounts [`SampleEmbed.vue`](../../site/.vitepress/theme/components/SampleEmbed.vue) on the control/module guide, recipe page, and API `Live Playground` tab.
+4. **Adding a new control/module playground:** add the view/controller + route in [`webapp/manifest.json`](webapp/manifest.json), then register one entry in [`site/.vitepress/demoRoutes.ts`](../../site/.vitepress/demoRoutes.ts). `npm run check` (`test:docs-scripts`) verifies that every route exists in `manifest.json`, every guide/recipe path exists in `docs/`, and every public module group is registered.
+
 ## Tests
 
 ```bash

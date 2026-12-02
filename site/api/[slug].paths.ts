@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { MarkdownRenderer } from "vitepress";
+import { getApiDemoConfig } from "../.vitepress/demoRoutes";
 import { getSiteMarkdownRenderer, withHtmlDisabled } from "../.vitepress/markdown";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
@@ -316,66 +317,6 @@ function enrichSymbol(md: MarkdownRenderer, sym: RawApiSymbol) {
 	};
 }
 
-const DEMO_ROUTES: Record<
-	string,
-	{ route: string; requiresBackend?: boolean; recipe: string; guide: string }
-> = {
-	actions: {
-		route: "actions",
-		recipe: "/guides/recipes/actions",
-		guide: "/guides/modules/actions",
-	},
-	dialog: { route: "dialog", recipe: "/guides/recipes/dialog", guide: "/guides/modules/dialog" },
-	focus: { route: "focus", recipe: "/guides/recipes/focus", guide: "/guides/modules/focus" },
-	messageBoxSequencer: {
-		route: "message-box-sequencer",
-		recipe: "/guides/recipes/message-box-sequencer",
-		guide: "/guides/modules/message-box-sequencer",
-	},
-	messaging: {
-		route: "messaging",
-		recipe: "/guides/recipes/messaging",
-		guide: "/guides/modules/messaging",
-	},
-	odata: {
-		route: "odata-promisifier",
-		requiresBackend: true,
-		recipe: "/guides/recipes/odata",
-		guide: "/guides/modules/odata",
-	},
-	scanner: {
-		route: "scanner",
-		recipe: "/guides/recipes/scanner",
-		guide: "/guides/modules/scanner",
-	},
-	websocket: {
-		route: "websocket",
-		requiresBackend: true,
-		recipe: "/guides/recipes/websocket",
-		guide: "/guides/modules/websocket",
-	},
-	"gridvis/cellgrid": {
-		route: "gridvis-cellgrid",
-		recipe: "/guides/recipes/gridvis-cellgrid",
-		guide: "/guides/controls/cellgrid",
-	},
-	"gridvis/basiccellgrid": {
-		route: "gridvis-basiccellgrid",
-		recipe: "/guides/recipes/gridvis-basiccellgrid",
-		guide: "/guides/controls/basiccellgrid",
-	},
-	"gridvis/compartmentgrid": {
-		route: "gridvis-compartmentgrid",
-		recipe: "/guides/recipes/gridvis-compartmentgrid",
-		guide: "/guides/controls/compartmentgrid",
-	},
-	"gridvis/dynamicgrid": {
-		route: "gridvis-dynamicgrid",
-		recipe: "/guides/recipes/gridvis-dynamicgrid",
-		guide: "/guides/controls/dynamicgrid",
-	},
-};
-
 export default {
 	async paths() {
 		if (!existsSync(API_MODEL_PATH)) {
@@ -393,7 +334,7 @@ export default {
 			const defaultSym = mod.symbols.find((s) => s.isDefault);
 			const moduleName =
 				slug === "library" ? "ui5.misc.util" : (defaultSym?.name ?? slug.split("/").at(-1) ?? slug);
-			const sample = DEMO_ROUTES[mod.moduleGroup];
+			const sample = getApiDemoConfig(mod.moduleGroup, slug);
 			const importSnippetHtml = renderCodeBlock(md, formatImportSnippet(mod), "ts");
 			const symbols = mod.symbols.map((sym) => enrichSymbol(md, sym));
 
@@ -406,7 +347,7 @@ export default {
 					sourceFile: mod.sourceFile,
 					importSnippetHtml,
 					symbols,
-					demoRoute: sample?.route ?? null,
+					demoSamples: sample?.samples ?? [],
 					demoRequiresBackend: Boolean(sample?.requiresBackend),
 					recipeLink: sample?.recipe ?? null,
 					guideLink: sample?.guide ?? null,

@@ -117,14 +117,43 @@ QUnit.test(
 			controller.onInit();
 
 			const setShowNavButton = this.spy();
+			const setShowHeader = this.spy();
 			const displayEntry = handlers.get("display")!;
 			displayEntry.fn.call(displayEntry.listener, {
 				getParameter: (name: string) =>
-					name === "control" ? { getContent: () => [{ setShowNavButton }] } : undefined,
+					name === "view"
+						? {
+								getContent: () => [{ setShowNavButton, setShowHeader, getHeaderContent: () => [] }],
+							}
+						: undefined,
 			});
 			assert.ok(
 				setShowNavButton.calledOnceWithExactly(false),
 				"page back button hidden in embed mode",
+			);
+			assert.ok(
+				setShowHeader.calledOnceWithExactly(false),
+				"page header hidden in embed mode when page has no headerContent",
+			);
+
+			const setShowHeaderWithActions = this.spy();
+			displayEntry.fn.call(displayEntry.listener, {
+				getParameter: (name: string) =>
+					name === "view"
+						? {
+								getContent: () => [
+									{
+										setShowNavButton: this.spy(),
+										setShowHeader: setShowHeaderWithActions,
+										getHeaderContent: () => [{}],
+									},
+								],
+							}
+						: undefined,
+			});
+			assert.ok(
+				setShowHeaderWithActions.notCalled,
+				"page header preserved when headerContent carries actions",
 			);
 
 			// Allowed same-origin theme message applies theme.

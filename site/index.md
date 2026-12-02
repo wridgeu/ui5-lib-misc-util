@@ -20,7 +20,7 @@ features:
     link: /api/
   - title: Live Interactive Controls
     details: Explore CellGrid, BasicCellGrid, CompartmentGrid, DynamicGrid, ScannerInput, DialogManager, and ActionState right in the browser.
-    link: /api/gridvis/cellgrid/CellGrid
+    link: /api/gridvis/cellgrid/CellGrid?tab=samples
   - title: Zero-Coupling Modules
     details: Every utility module has zero cross-module imports and can be consumed via npm or extracted standalone.
     link: /guides/getting-started/extraction-guide

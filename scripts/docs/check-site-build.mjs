@@ -17,6 +17,25 @@ function walkHtml(dir) {
 	return results;
 }
 
+function checkDemoBundle(distDir, errors) {
+	const demoIndex = join(distDir, "demo/index.html");
+	const demoLib = join(distDir, "demo/resources/ui5/misc/util/library.js");
+	if (!existsSync(demoIndex)) {
+		errors.push("Missing static demo bundle entry: demo/index.html");
+	} else {
+		const demoHtml = readFileSync(demoIndex, "utf8");
+		if (
+			!demoHtml.includes('id="sap-ui-bootstrap"') ||
+			!demoHtml.includes("https://sdk.openui5.org/resources/sap-ui-core.js")
+		) {
+			errors.push("demo/index.html is missing the evergreen OpenUI5 CDN bootstrap script");
+		}
+	}
+	if (!existsSync(demoLib)) {
+		errors.push("Missing bundled library in static demo: demo/resources/ui5/misc/util/library.js");
+	}
+}
+
 export function checkSiteBuild(distDir = SITE_DIST) {
 	if (!existsSync(distDir)) {
 		throw new Error(
@@ -73,6 +92,8 @@ export function checkSiteBuild(distDir = SITE_DIST) {
 	if (apiPagesChecked === 0) {
 		errors.push("Expected built API reference pages under api/, found 0");
 	}
+
+	checkDemoBundle(distDir, errors);
 
 	return {
 		ok: errors.length === 0,

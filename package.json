@@ -24,7 +24,7 @@
 		"check:site": "node ./scripts/docs/check-site-build.mjs",
 		"docs:extract": "node ./scripts/docs/extract-api.mjs",
 		"build:demo-pages": "node ./scripts/docs/build-demo-pages.mjs",
-		"dev:docs": "npm run docs:extract && npm run dev --workspace=site",
+		"dev:docs": "npm run docs:extract && node ./scripts/docs/build-demo-pages.mjs --if-missing && npm run dev --workspace=site",
 		"build:docs": "npm run docs:extract && npm run build:demo-pages && npm run build --workspace=site && npm run check:site",
 		"test:docs-scripts": "node --test scripts/*.test.mjs scripts/docs/*.test.mjs",
 		"check": "npm run fmt:check && npm run lint && npm run lint:generics && npm run lint:ui5 && npm run typecheck && npm run verify:gen-interfaces --workspace=packages/lib && npm run check:links && npm run check:since && npm run check:snippets && npm run test:docs-scripts",

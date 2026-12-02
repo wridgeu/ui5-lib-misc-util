@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { withBase } from "vitepress";
-import { computed, ref, watch } from "vue";
+import { inBrowser, withBase } from "vitepress";
+import { computed, onMounted, ref, watch } from "vue";
+import type { DemoSample } from "../../demoRoutes";
 import SampleEmbed from "./SampleEmbed.vue";
 
 interface ParamInfo {
@@ -136,7 +137,7 @@ const props = defineProps<{
 	sourceFile: string;
 	importSnippetHtml: string;
 	symbols: ApiSymbol[];
-	demoRoute?: string | null;
+	demoSamples?: DemoSample[];
 	demoRequiresBackend?: boolean;
 	recipeLink?: string | null;
 	guideLink?: string | null;
@@ -200,7 +201,10 @@ const hasConstructorTab = computed(() =>
 const hasTypesTab = computed(() =>
 	Boolean(secondarySymbols.value.length || defaultSymbol.value?.values?.length),
 );
-const hasSamplesTab = computed(() => Boolean(props.demoRoute || props.recipeLink));
+const hasLiveSample = computed(() =>
+	Boolean(props.demoSamples?.length && !props.demoRequiresBackend),
+);
+const hasSamplesTab = computed(() => Boolean(props.demoSamples?.length || props.recipeLink));
 
 const tabs = computed(() => {
 	const list: Array<{ id: string; label: string }> = [{ id: "overview", label: "Overview" }];
@@ -216,7 +220,9 @@ const tabs = computed(() => {
 	);
 	if (methodsTab) list.push(methodsTab);
 	if (hasTypesTab.value) list.push({ id: "types", label: "Types & Enums" });
-	if (hasSamplesTab.value) list.push({ id: "samples", label: "Samples" });
+	if (hasSamplesTab.value) {
+		list.push({ id: "samples", label: hasLiveSample.value ? "Live Playground" : "Samples" });
+	}
 	return list;
 });
 
@@ -224,10 +230,42 @@ const activeTab = ref("overview");
 const showGenerated = ref(false);
 const tablistRef = ref<HTMLElement | null>(null);
 
+function resolveUrlTab(): string {
+	if (!inBrowser) return "overview";
+	const url = new URL(window.location.href);
+	const requested =
+		url.searchParams.get("tab") ?? (url.hash === "#samples" ? "samples" : undefined);
+	if (requested && tabs.value.some((t) => t.id === requested)) {
+		return requested;
+	}
+	return "overview";
+}
+
+function setActiveTab(tabId: string): void {
+	activeTab.value = tabId;
+	if (!inBrowser) return;
+	const url = new URL(window.location.href);
+	if (tabId === "overview") {
+		url.searchParams.delete("tab");
+	} else {
+		url.searchParams.set("tab", tabId);
+	}
+	window.history.replaceState(window.history.state, "", url.toString());
+}
+
+function openSamplesTab(): void {
+	setActiveTab("samples");
+	tablistRef.value?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+onMounted(() => {
+	activeTab.value = resolveUrlTab();
+});
+
 watch(
 	() => props.moduleId,
 	() => {
-		activeTab.value = "overview";
+		activeTab.value = resolveUrlTab();
 		showGenerated.value = false;
 	},
 );
@@ -237,7 +275,7 @@ function selectTabAt(index: number): void {
 	if (list.length === 0) return;
 	const normalized = ((index % list.length) + list.length) % list.length;
 	const nextId = list[normalized].id;
-	activeTab.value = nextId;
+	setActiveTab(nextId);
 	tablistRef.value?.querySelector<HTMLButtonElement>(`#sdk-tab-${nextId}`)?.focus();
 }
 
@@ -285,6 +323,14 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					extends {{ defaultSymbol.extends.join(", ") }}
 				</span>
 				<a :href="sourceUrl" target="_blank" rel="noreferrer" class="sdk-badge">View source</a>
+				<button
+					v-if="hasLiveSample && activeTab !== 'samples'"
+					type="button"
+					class="sdk-badge sdk-badge--action sdk-clickable"
+					@click="openSamplesTab"
+				>
+					Live Playground →
+				</button>
 			</div>
 			<p v-if="defaultSymbol?.deprecatedHtml" class="sdk-deprecated-note">
 				<strong>Deprecated:</strong> <span v-html="defaultSymbol.deprecatedHtml" />
@@ -303,7 +349,7 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				:tabindex="activeTab === tab.id ? 0 : -1"
 				class="sdk-tab"
 				:class="{ 'sdk-tab--active': activeTab === tab.id }"
-				@click="activeTab = tab.id"
+				@click="setActiveTab(tab.id)"
 				@keydown="onTabKeydown($event, idx)"
 			>
 				{{ tab.label }}
@@ -786,7 +832,11 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 			aria-labelledby="sdk-tab-samples"
 			tabindex="0"
 		>
-			<SampleEmbed v-if="demoRoute" :route="demoRoute" :requires-backend="demoRequiresBackend" />
+			<SampleEmbed
+				v-if="demoSamples?.length"
+				:samples="demoSamples"
+				:requires-backend="demoRequiresBackend"
+			/>
 			<p v-if="resolvedRecipeHref" class="sdk-mt-md">
 				Full recipes &amp; code walkthroughs: <a :href="resolvedRecipeHref">Open Recipes Guide →</a>
 			</p>

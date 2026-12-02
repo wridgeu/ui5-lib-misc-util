@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Build `packages/demo-app` as a self-contained static bundle for GitHub Pages
-// embedding under `site/public/demo/`, bootstrapping OpenUI5 1.140.0
-// from the public OpenUI5 CDN and bundling `ui5.misc.util` directly.
+// embedding under `site/public/demo/`, bootstrapping OpenUI5 from the evergreen
+// public OpenUI5 CDN and bundling `ui5.misc.util` directly.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -11,7 +11,19 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const DEMO_DIR = resolve(ROOT, "packages/demo-app");
 const DEMO_DIST = resolve(DEMO_DIR, "dist");
 const TARGET_DIR = resolve(ROOT, "site/public/demo");
-const OPENUI5_CDN = "https://sdk.openui5.org/1.140.0/resources/sap-ui-core.js";
+// Evergreen OpenUI5 CDN: version-pinned non-LTS URLs (e.g. /1.140.0/) are retired
+// from sdk.openui5.org over time and return 404.
+const OPENUI5_CDN = "https://sdk.openui5.org/resources/sap-ui-core.js";
+const IF_MISSING = process.argv.includes("--if-missing");
+
+if (
+	IF_MISSING &&
+	existsSync(resolve(TARGET_DIR, "index.html")) &&
+	existsSync(resolve(TARGET_DIR, "resources/ui5/misc/util/library.js"))
+) {
+	console.log("build-demo-pages: existing static demo bundle found, skipping rebuild.");
+	process.exit(0);
+}
 
 /** @param {string} content @param {string} search @param {string} replacement @param {string} label */
 function replaceRequired(content, search, replacement, label) {

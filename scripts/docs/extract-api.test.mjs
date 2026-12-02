@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
+import { API_SLUG_DEFAULT_ROUTE, DEMO_GROUPS } from "../../site/.vitepress/demoRoutes.ts";
 import { checkSince } from "./check-since.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { checkSnippets, extractRegion } from "./check-snippets.mjs";
@@ -362,7 +363,7 @@ describe("checkSiteBuild", () => {
 		try {
 			mkdirSync(join(tmp, "api/odata"), { recursive: true });
 			mkdirSync(join(tmp, "guides"), { recursive: true });
-			mkdirSync(join(tmp, "demo"), { recursive: true });
+			mkdirSync(join(tmp, "demo/resources/ui5/misc/util"), { recursive: true });
 
 			writeFileSync(
 				join(tmp, "guides/diagram.html"),
@@ -373,8 +374,13 @@ describe("checkSiteBuild", () => {
 				'<div class="sdk-code-block"><button class="copy"></button></div>',
 			);
 			writeFileSync(join(tmp, "api/index.html"), "<h1>API</h1>");
-			// demo/ files are skipped even if they contain arbitrary markup
-			writeFileSync(join(tmp, "demo/index.html"), '<div class="language-mermaid"></div>');
+			// demo/ files are skipped for Mermaid/Vue checks even if they contain arbitrary markup,
+			// while still verifying the CDN bootstrap and bundled library exist.
+			writeFileSync(
+				join(tmp, "demo/index.html"),
+				'<script id="sap-ui-bootstrap" src="https://sdk.openui5.org/resources/sap-ui-core.js"></script><div class="language-mermaid"></div>',
+			);
+			writeFileSync(join(tmp, "demo/resources/ui5/misc/util/library.js"), "// stub");
 
 			const res = checkSiteBuild(tmp);
 			assert.equal(res.ok, true);
@@ -409,6 +415,8 @@ describe("checkSiteBuild", () => {
 			assert.ok(res.errors.some((e) => e.includes("&lt;script setup&gt;")));
 			assert.ok(res.errors.some((e) => e.includes("missing rendered VitePress code block")));
 			assert.ok(res.errors.some((e) => e.includes("Expected at least one rendered Mermaid SVG")));
+			assert.ok(res.errors.some((e) => e.includes("Missing static demo bundle entry")));
+			assert.ok(res.errors.some((e) => e.includes("Missing bundled library in static demo")));
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
@@ -416,5 +424,62 @@ describe("checkSiteBuild", () => {
 
 	it("throws when dist directory does not exist", () => {
 		assert.throws(() => checkSiteBuild(join(tmpdir(), "does-not-exist-site-dist-999")), /Missing/);
+	});
+});
+
+describe("demoRoutes registry drift check", () => {
+	const rootDir = resolve(import.meta.dirname, "../..");
+	const manifest = JSON.parse(
+		readFileSync(resolve(rootDir, "packages/demo-app/webapp/manifest.json"), "utf8"),
+	);
+	const manifestPatterns = new Set(
+		manifest["sap.ui5"].routing.routes.map((r) => r.pattern).filter(Boolean),
+	);
+
+	it("maps every sample route to a real route pattern in demo-app manifest.json", () => {
+		for (const [group, config] of Object.entries(DEMO_GROUPS)) {
+			assert.ok(config.samples.length > 0, `${group} must declare at least one sample`);
+			for (const sample of config.samples) {
+				assert.ok(
+					manifestPatterns.has(sample.route),
+					`demoRoutes.ts (${group}): route "${sample.route}" not found in packages/demo-app/webapp/manifest.json`,
+				);
+			}
+		}
+		for (const [slug, route] of Object.entries(API_SLUG_DEFAULT_ROUTE)) {
+			assert.ok(
+				manifestPatterns.has(route),
+				`API_SLUG_DEFAULT_ROUTE (${slug}): route "${route}" not found in manifest.json`,
+			);
+		}
+	});
+
+	it("maps every guide and recipe link to an existing docs/ markdown file", () => {
+		for (const [group, config] of Object.entries(DEMO_GROUPS)) {
+			for (const [field, routePath] of [
+				["guide", config.guide],
+				["recipe", config.recipe],
+			]) {
+				const relDoc = `${routePath.replace(/^\/guides\//, "")}.md`;
+				const absDoc = resolve(rootDir, "docs", relDoc);
+				assert.ok(
+					existsSync(absDoc),
+					`demoRoutes.ts (${group}.${field}): ${routePath} -> missing docs/${relDoc}`,
+				);
+			}
+		}
+	});
+
+	it("covers every public moduleGroup extracted from packages/lib", () => {
+		const NON_DEMO_GROUPS = new Set(["library", "gridvis"]);
+		const model = extractApi();
+		const groups = new Set(model.modules.map((m) => m.moduleGroup));
+		for (const group of groups) {
+			if (NON_DEMO_GROUPS.has(group)) continue;
+			assert.ok(
+				Object.hasOwn(DEMO_GROUPS, group),
+				`Public moduleGroup "${group}" is missing from site/.vitepress/demoRoutes.ts`,
+			);
+		}
 	});
 });

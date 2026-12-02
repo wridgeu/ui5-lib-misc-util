@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, isAbsolute, posix, relative, resolve, sep } from "node:path";
+import { getGuideDemoConfig } from "../.vitepress/demoRoutes";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const DOCS_DIR = resolve(ROOT, "docs");
@@ -162,6 +163,28 @@ function rewriteMarkdownLinks(md: string, absFile: string): string {
 		.join("\n");
 }
 
+const PLAYGROUND_SECTION = [
+	"## Live Playground",
+	"",
+	'<SampleEmbed :samples="params.demoSamples" :requires-backend="params.demoRequiresBackend" />',
+	"",
+].join("\n");
+
+function injectLivePlayground(md: string): string {
+	const lines = md.split(/\r?\n/);
+	let inFence = false;
+	for (let i = 0; i < lines.length; i += 1) {
+		if (lines[i].trimStart().startsWith("```")) {
+			inFence = !inFence;
+			continue;
+		}
+		if (!inFence && lines[i].startsWith("## ")) {
+			return [...lines.slice(0, i), PLAYGROUND_SECTION, ...lines.slice(i)].join("\n");
+		}
+	}
+	return `${md.trimEnd()}\n\n${PLAYGROUND_SECTION}`;
+}
+
 export default {
 	paths() {
 		const files: string[] = [];
@@ -177,9 +200,15 @@ export default {
 			const raw = readFileSync(absFile, "utf8");
 			// Drop leading GitHub breadcrumb blockquote line (`> [Docs](...) › ...`) since VitePress provides sidebar nav.
 			const cleaned = raw.replace(/^>\s+\[Docs\]\([^\n]+\n+/, "");
+			const demo = getGuideDemoConfig(slug);
+			const rewritten = rewriteMarkdownLinks(cleaned, absFile);
+			const content = demo ? injectLivePlayground(rewritten) : rewritten;
 			return {
-				params: { slug },
-				content: rewriteMarkdownLinks(cleaned, absFile),
+				params: {
+					slug,
+					...(demo ? { demoSamples: demo.samples, demoRequiresBackend: demo.requiresBackend } : {}),
+				},
+				content,
 			};
 		});
 	},

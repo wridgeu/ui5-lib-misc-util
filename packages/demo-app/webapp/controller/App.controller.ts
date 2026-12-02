@@ -23,9 +23,12 @@ export default class App extends BaseController {
 	private readonly onTargetDisplayed = (event: Targets$DisplayEvent): void => {
 		this.setBusy(false);
 		if (this.isEmbedded) {
-			const control = event.getParameter("control") as { getContent?: () => unknown[] } | undefined;
-			const first = control?.getContent?.()[0] as Page | undefined;
+			const view = event.getParameter("view") as { getContent?: () => unknown[] } | undefined;
+			const first = view?.getContent?.()[0] as Page | undefined;
 			first?.setShowNavButton?.(false);
+			if (!first?.getHeaderContent?.().length) {
+				first?.setShowHeader?.(false);
+			}
 		}
 	};
 	private readonly onThemeMessage = (event: MessageEvent): void => {
