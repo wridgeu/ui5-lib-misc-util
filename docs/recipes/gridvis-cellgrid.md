@@ -253,7 +253,7 @@ The `drop` event only means the PATCH is queued. The back end's answer arrives a
 
 The `result.success` guard in the `drop` handler is the complement: when a `dropRequested` handler calls `event.preventDefault()`, the control records the veto, fires `drop` with `result.success = false`, and skips the setter calls. The handler logs a `REJECTED` row (unless its own `dropRequested` veto already logged one) instead of a misleading success entry. `announce` is the demo `BaseController`'s wrapper around `InvisibleMessage`.
 
-```typescript
+```ts
 /** What users read in messages: the tile's title, the consumer key only as fallback. */
 function name(item: Pick<CellGridItem, "getTitle" | "getKey">): string {
     return item.getTitle() || item.getKey();
@@ -359,7 +359,7 @@ Lifted from [`webapp/css/gridvis-ewm-status.css`](../../packages/demo-app/webapp
 
 `HandlingUnitTypeOfContent` distinguishes nested-HU lines (`"2"`) from material lines (`"1"`). Branching inside each formatter keeps the binding fully declarative without two `CellGridItem` templates or an `items` factory function.
 
-```typescript
+```ts
 export function huState(
 	typeOfContent: string | null | undefined,
 	movementBlocked: boolean | null | undefined,
@@ -475,7 +475,7 @@ Every entity set on this service is `sap:updatable="false"`, so the documented `
 
 With `dragDropAutoUpdate="false"` the control writes nothing. The handler reads the destination as a domain key, calls the function import, and refreshes the binding:
 
-```typescript
+```ts
 public onDrop(event: CellGrid$DropEvent): void {
 	const result = event.getParameter("result");
 	const draggedItem = event.getParameter("draggedItem");
@@ -546,7 +546,7 @@ Because nothing is written client-side, the grid between the drop and the refres
 
 `dropRequested` is the synchronous channel: `preventDefault()` blocks the gesture before any resolution is reported. The demo refuses the sealed unit as both an occupant and a destination:
 
-```typescript
+```ts
 public onDropRequested(event: CellGrid$DropRequestedEvent): void {
 	const occupyingItems = event.getParameter("occupyingItems") ?? [];
 	const targetParent = event.getParameter("targetParent");
@@ -581,7 +581,7 @@ Two values are assumptions pending confirmation against live data:
 - **Coordinate origin.** `StartPositionX` / `StartPositionY` carry no `sap:label` and no annotation saying whether they are 0-based or 1-based. The mock is built 1-based, consistent with the domain's own `LogPos`, and the view binds with no offset. A 0-based service would bind `column="{= ${StartPositionX} + 1 }"` instead.
 - **Orientation domain.** `HandlingUnitOrientation` is `Edm.String(40)` whose `sap:label` and `sap:quickinfo` both describe an HU identifier rather than an orientation, so the field looks overloaded and its values are unknown. The mock uses an explicit set (`ROT000` / `ROT090` / `ROT180` / `ROT270`) and the formatter is a single lookup table, so pointing it at the real domain is a one-line change:
 
-```typescript
+```ts
 const TRAY_ORIENTATIONS: Record<string, number> = {
 	ROT000: 0,
 	ROT090: 90,

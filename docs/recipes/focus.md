@@ -12,7 +12,7 @@
 
 Instantiate in `onInit`, destroy in `onExit`. This module does not live on the Component because focus state belongs to the owning view's lifecycle, not the app's.
 
-```typescript
+```ts
 public onInit(): void {
 	this.focusHandler = new FocusHandler(this.getView() as View);
 	// ...

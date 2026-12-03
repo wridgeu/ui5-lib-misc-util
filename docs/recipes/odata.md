@@ -71,7 +71,7 @@ See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/
 
 `ODataV2ModelPromisifier` wraps the callback-based V2 model into Promise-returning methods. The component owns the service; the controller caches a reference at `onInit` and runs each operation through a shared `_run(label, invoke)` helper that times and logs the result.
 
-```typescript
+```ts
 private _odata!: ODataV2ModelPromisifier;
 
 public onInit(): void {

@@ -102,7 +102,7 @@ Each library becomes one more source for `setState`. The rules and `execute()` s
 
 **XState as the source of the step.** Put the snapshot into the state and ask it in the rules:
 
-```typescript
+```ts
 const rules = {
 	closeHu: (s: State) =>
 		s.snapshot.can({ type: "closeHu" }) ? enabled() : disabled("actions.reason.openHuFirst"),
@@ -117,7 +117,7 @@ actor.subscribe((snapshot) => this.actions.setState({ snapshot }));
 
 **MobX as the calculation model.** A reaction passes plain values, not observables, into the state:
 
-```typescript
+```ts
 const dispose = reaction(
 	() => ({ weight: store.totalWeight, overweight: store.isOverweight }),
 	(values) => this.actions.setState(values),
@@ -130,7 +130,7 @@ const dispose = reaction(
 
 Do not combine the server flag with `actions>` in an XML expression such as `enabled="{= ${actions>/post/enabled} && !!%{#ns.Post} }"`: it is the cross-model expression the [anti-patterns](derived-action-state.md#anti-patterns) warn about, it has no reason, and it disables an action listed in `explainWhenDisabled`, so the press never reaches `execute()`. Instead, read the flag after the data arrives and pass it into the state. The rule returns `disabled("actions.reason.serverDenied")` when the flag is missing:
 
-```typescript
+```ts
 // In the binding's change and dataReceived handlers, and after awaiting requestSideEffects.
 // After your own invoke, read the flag from its result instead.
 const data = await context.requestObject();
@@ -141,7 +141,7 @@ The element binding's `$select` must include the qualified action name (for exam
 
 **TanStack Query for REST.** A `QueryObserver` from `@tanstack/query-core` passes the load state into the state:
 
-```typescript
+```ts
 const observer = new QueryObserver(queryClient, { queryKey: ["hu", huId], queryFn: fetchHu });
 // subscribe() reports changes only; a cached result that is still fresh never reaches the listener, so seed it here.
 const seed = observer.getCurrentResult();

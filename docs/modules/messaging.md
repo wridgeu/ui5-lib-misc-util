@@ -6,7 +6,7 @@
 
 Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`. `MessageHandler` is itself a `sap.ui.core.message.MessageProcessor`: it registers with `sap/ui/core/Messaging` on construction and tags every message it produces with `processor: this`, the same pattern UI5's own producers (`ControlMessageProcessor`, V2 / V4 `ODataModel`) follow. Destroying the handler unregisters that scope automatically and drops every message scoped to it.
 
-```typescript
+```ts
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 
 export default class Component extends UIComponent {
@@ -29,14 +29,14 @@ export default class Component extends UIComponent {
 
 `MessageHandler` takes plain strings: every `text`, `title`, `description`, `closeLabel`, and `actions` entry is a verbatim string passed to the underlying UI5 surface (`MessageToast.show`, `MessageBox.*`, `new Message({ message })`). The handler never resolves i18n keys on behalf of the caller. When translation is needed, resolve it explicitly against your own `ResourceBundle`:
 
-```typescript
+```ts
 const bundle = await this.getOwnerComponent().getModel("i18n").getResourceBundle();
 handler.showSuccess(bundle.getText("success.saved") ?? "");
 ```
 
 For frequent parameterized lookups, a `BaseController` helper keeps call sites short:
 
-```typescript
+```ts
 // BaseController.ts
 public async showI18n(
 	type: "success" | "error" | "warning" | "info",
@@ -65,7 +65,7 @@ The library doesn't ship a built-in version because the resource bundle's access
 
 Display modes: `TOAST` (transient), `BOX` (modal), `POPOVER` (non-intrusive via MessageModel).
 
-```typescript
+```ts
 // Convenience methods with default display modes (all accept optional onClose)
 handler.showError("Loading failed", {
 	error,
@@ -107,7 +107,7 @@ The handler supports two independent ways to surface messages. Pick one per appl
 
 `attachToModel(processor, options?)` subscribes to a `MessageProcessor`'s `messageChange` event and routes incoming messages through the handler's display pipeline. Every UI5 model extends `sap.ui.model.Model`, which extends `sap.ui.core.message.MessageProcessor`, and both V2 and V4 `ODataModel` write through `sap/ui/core/Messaging`, which fires `messageChange` on every affected processor. A single listener therefore works uniformly across V2 and V4.
 
-```typescript
+```ts
 handler.attachToModel(this.getModel() as ODataModel, {
 	// Suppress display of specific messages without removing them
 	// from the global MessageModel (a MessagePopover sees them).
@@ -130,7 +130,7 @@ handler.attachToModel(this.getModel() as ODataModel, {
 
 Batches of 2+ surviving messages dispatch through `showMessageView`, which opens a single `sap.m.Dialog` containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
 
-```typescript
+```ts
 handler.showMessageView(someMessages, {
 	title: "Errors",
 	groupName: "Batch", // groups the items under this header; omit for an ungrouped list
@@ -162,7 +162,7 @@ The status is normalised to a number before reaching the categorizer: V2 ODataMo
 
 The default routes every category as `MessageType.Error` + `MessageDisplayMode.BOX`. To change that app-wide, pass a `categorize` callback to the constructor. The callback receives the error and the extracted status, and returns the routing decision:
 
-```typescript
+```ts
 import MessageType from "sap/ui/core/message/MessageType";
 import MessageHandler, {
 	ErrorCategory,
@@ -196,7 +196,7 @@ Use `messageHandler.setCategorize(fn)` to swap the callback at runtime. Per-call
 
 Backend-parsed messages have the `ODataModel` as their processor. Attach to the model and everything returned by the service (validation errors in the payload, `sap-message` headers, `__metadata.messages`) flows through the pipeline:
 
-```typescript
+```ts
 handler.attachToModel(this.getModel() as ODataModel);
 ```
 
@@ -204,7 +204,7 @@ handler.attachToModel(this.getModel() as ODataModel);
 
 UI5 registers control validation failures on a separate processor: the `sap.ui.core.message.ControlMessageProcessor` singleton. When a `sap.m.Input` fails its attached `sap.ui.model.type.*` validation, UI5 emits a `Message` with that singleton as the processor, _not_ the model the input is bound to. To route client-side validation errors through the same pipeline, attach the singleton:
 
-```typescript
+```ts
 import ControlMessageProcessor from "sap/ui/core/message/ControlMessageProcessor";
 
 // ControlMessageProcessor's constructor is a singleton, so `new` always
@@ -218,7 +218,7 @@ handler.attachToModel(new ControlMessageProcessor(), {
 
 Backend messages and validation messages have different ergonomics (backend errors often deserve a modal; validation errors are usually inline-plus-toast). Two attachments with different options keep the flows independent:
 
-```typescript
+```ts
 handler.attachToModel(odataModel, { displayMode: MessageDisplayMode.BOX });
 handler.attachToModel(new ControlMessageProcessor(), { displayMode: MessageDisplayMode.TOAST });
 ```
@@ -227,7 +227,7 @@ handler.attachToModel(new ControlMessageProcessor(), { displayMode: MessageDispl
 
 Set `dispatcher` on the options to take full control of rendering. When a dispatcher is provided, the default single-message `_showMessageBox` / `MessageToast` path _and_ the batch `showMessageView` path are bypassed. The dispatcher is called with one or more messages that passed `filter` / `transform` / `dedupe`:
 
-```typescript
+```ts
 handler.attachToModel(odataModel, {
 	dispatcher: (messages) => {
 		// Route through whatever display mechanism fits your app. Common
@@ -268,7 +268,7 @@ Fiori Elements apps get much of the above automatically (MessagePopover in edit 
 
 **Layer C: runtime message synthesis.** When the transport itself hides the error from UI5 (e.g. HTTP 200 with an embedded error envelope such as `{status: "ERROR", errorMessage: "..."}`, a non-standard response header, or a non-OData response shape the parser cannot read), the parser does not report it. Detect the condition in a per-request success callback or a thin service wrapper, then synthesize a `Message` manually and push it into `Messaging`. The critical field is `processor`: set it to the attached model so `Messaging.updateMessages` has a processor to fire `messageChange` on.
 
-```typescript
+```ts
 import Message from "sap/ui/core/message/Message";
 import Messaging from "sap/ui/core/Messaging";
 import MessageType from "sap/ui/core/message/MessageType";

@@ -11,7 +11,7 @@ Overlay lifecycle management for fragment-based and inline-content (content mode
 
 `DialogManager` is component-scoped. Initialize it in your `Component.init()`:
 
-```typescript
+```ts
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
 
 export default class Component extends UIComponent {
@@ -36,7 +36,7 @@ export default class Component extends UIComponent {
 
 Define your dialog configurations as plain typed objects:
 
-```typescript
+```ts
 const MY_DIALOGS = {
 	CREATE_ITEM: {
 		fragmentName: "CreateItem",
@@ -54,7 +54,7 @@ const MY_DIALOGS = {
 
 Open a dialog from any controller:
 
-```typescript
+```ts
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
@@ -78,7 +78,7 @@ Three handler-registration methods cover three different consumer needs:
 - **`.on(eventType, callback)`**: single-fire callback, detached on close. Returns `this` (chainable). Use for fire-and-forget handlers.
 - **`.once(eventType): Promise<Event>`**: single-fire promise. Resolves with the event when it fires, or rejects when the dialog closes via any route (`afterClose`, custom `closeEvents`, `close()`, `destroy()`) without firing it. On a provider that is already destroyed it rejects immediately. Returns a promise (terminates chaining). Use with `await` when "fired or aborted" are two distinct outcomes:
 
-```typescript
+```ts
 const provider = this.getOwnerComponent().getDialogManager().open({ ... });
 try {
 	const event = await provider.once("CONFIRM");
@@ -90,7 +90,7 @@ try {
 
 `.once()` does not impose a timeout. If neither the awaited event nor any close path fires, the promise stays pending. The library has no basis for picking a default (a confirm dialog wants seconds, a worklist could need minutes); consumers that need a deadline wrap the call in `Promise.race`:
 
-```typescript
+```ts
 const event = await Promise.race([
 	provider.once("CONFIRM"),
 	new Promise<never>((_, reject) => setTimeout(() => reject(new Error("dialog timeout")), 30_000)),
@@ -105,7 +105,7 @@ These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CO
 
 Fragments that ship their own dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides fragment-scoped control lookup plus a `fireDialogEvent` helper for firing custom dialog events:
 
-```typescript
+```ts
 import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
 import Dialog from "sap/m/Dialog";
 
@@ -141,7 +141,7 @@ UI5 names button-press handlers with the same `on…` prefix as the lifecycle ho
 
 Fragments that do not declare a `controllerName` run against the owner view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId("<id>--<dialogLocalId>")` (fragment controls are prefixed with the fragment id).
 
-```typescript
+```ts
 // In the owner view's controller (e.g. Main.controller.ts):
 public openSimpleConfirmDialog(): void {
 	this.getOwnerComponent()

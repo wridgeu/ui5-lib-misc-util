@@ -364,7 +364,7 @@ Both renderers also clamp an item whose `column` or `row` is below 1 to the firs
 
 **Backend-gated commits.** With `dragDropAutoUpdate="false"`, the library fires `dropRequested` and `drop` but does not write `parentKey`, `column`, or `row`. The consumer reads `action`, `targetParentKey`, `targetColumn`, `targetRow`, and `displacedPlacements` from the event, performs the backend call, and on success either writes the new placement or refreshes the binding:
 
-```typescript
+```ts
 cellgrid.attachDrop((event) => {
 	// A vetoed drop still fires `drop` carrying the *resolved* action, so
 	// `result.success` is the commit gate - `action` alone is not.

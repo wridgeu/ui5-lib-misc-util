@@ -54,7 +54,7 @@ The demo binds its strings as `{i18n>dlgprog.*}` keys; the snippets below show t
 
 `beginButton` and `endButton` accept a shorthand object; the press handler receives the press event and a `close` helper that calls `provider.close()`, so the caller never needs to capture the provider reference.
 
-```typescript
+```ts
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
@@ -77,7 +77,7 @@ See: [`DialogProgrammatic.controller.ts` `onConfirm`](../../packages/demo-app/we
 
 The factory binds the `Input` to a JSON model held on the controller, so `onData`, which runs on every open, can reset it.
 
-```typescript
+```ts
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
@@ -108,7 +108,7 @@ See: [`DialogProgrammatic.controller.ts` `onReuseOpen`](../../packages/demo-app/
 
 `overlayType: "Popover"` swaps the shell to `sap.m.Popover` and requires `dockingControl`, typically the trigger button. Give it a `title`: the popover's `role="dialog"` takes its accessible name from the header title, and without one screen readers announce an unnamed dialog above an empty header bar.
 
-```typescript
+```ts
 public onPopoverOpen(event: Button$PressEvent): void {
 	this.getOwnerComponent()
 		.getDialogManager()
@@ -132,7 +132,7 @@ See: [`DialogProgrammatic.controller.ts` `onPopoverOpen`](../../packages/demo-ap
 
 A rejection shows no dialog at all: `open()` rejects, `DialogManager` logs it and destroys the provider. Catch inside the factory to render a fallback instead.
 
-```typescript
+```ts
 const button = event.getSource();
 button.setBusy(true);
 const provider = this.getOwnerComponent()
@@ -167,7 +167,7 @@ See: [`DialogProgrammatic.controller.ts` `onPromiseOpen`](../../packages/demo-ap
 
 `configure(overlay)` reaches shell properties the option set does not expose, here `draggable` and `resizable`. `onDestroy` runs after every close because this dialog uses the default destroy mode.
 
-```typescript
+```ts
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
@@ -195,7 +195,7 @@ See: [`DialogProgrammatic.controller.ts` `onConfigureOpen`](../../packages/demo-
 
 `state` colors the dialog header by severity. It is Dialog-only: the type rejects it on `Popover` and `ResponsivePopover`.
 
-```typescript
+```ts
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
@@ -214,7 +214,7 @@ See: [`DialogProgrammatic.controller.ts` `onStateOpen`](../../packages/demo-app/
 
 The factory builds the `SimpleForm` on the first open and reuse mode keeps it; `onData` resets the values and `valueState` on every open; Submit calls `close()` only when both required fields are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`.
 
-```typescript
+```ts
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
@@ -284,7 +284,7 @@ See: [`DialogProgrammatic.controller.ts` `onComplexFormOpen`](../../packages/dem
 
 `configure(overlay)` runs after the overlay is added as a dependent but before it opens, so a model set there propagates to content controls whose bindings are still pending. The content factory itself does not need a `setModel` call.
 
-```typescript
+```ts
 const model = new JSONModel({ label: "Widget A", stock: 42 });
 this.getOwnerComponent()
 	.getDialogManager()
@@ -309,7 +309,7 @@ See: [`DialogProgrammatic.controller.ts` `onInheritedModelOpen`](../../packages/
 
 The content factory receives a `scope`. `scope.createId` scopes the fragment's control IDs to the owner view, and `scope.controller` wires the fragment's XML handler expressions (`liveChange=".onXmlContentLiveChange"`) back to the view's controller without a closure. `Fragment.load` returns a Promise, which the provider awaits before building the shell, exactly like a top-level fragment load.
 
-```typescript
+```ts
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
@@ -356,7 +356,7 @@ See: [`DialogProgrammatic.controller.ts` `onXmlFragmentOpen`](../../packages/dem
 
 `openPopover(dockingControl, content, options?)` is shorthand for `open({ overlayType: "Popover", dockingControl, ... })`. It walks the docking control's parent chain for the owner view and derives the id from the control's local id (`localId--popover`), so neither has to be passed.
 
-```typescript
+```ts
 this.getOwnerComponent()
 	.getDialogManager()
 	.openPopover(event.getSource(), "Stock is replenished every Monday.", {

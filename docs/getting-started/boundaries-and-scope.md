@@ -26,7 +26,7 @@ Other Standard Schema-conformant validators exist (the spec's repository keeps a
 
 A schema is defined once; payloads coming through the boundary are parsed against it, returning a typed value or throwing a structured error. A representative call site against `WebSocketService` using Zod:
 
-```typescript
+```ts
 import { z } from "zod";
 
 const OrderUpdate = z.object({
@@ -44,7 +44,7 @@ webSocketService.attachMessage((event) => {
 
 The same pattern with Valibot:
 
-```typescript
+```ts
 import * as v from "valibot";
 
 const OrderUpdate = v.object({
@@ -66,7 +66,7 @@ Boundaries inside this library where the pattern fits naturally (each is a place
 
 `z.ZodError` (Zod) and `v.ValiError` (Valibot) carry a structured `issues` array. Forwarding them into the library's [`messaging`](../modules/messaging.md) module is a short consumer-side helper, not library code:
 
-```typescript
+```ts
 import { z } from "zod";
 import MessageType from "sap/ui/core/message/MessageType";
 import type MessageHandler from "ui5/misc/util/messaging/MessageHandler";
@@ -108,7 +108,7 @@ The demo-app ships a worked example wiring [`gs1-barcode-parser-mod2`](https://w
 
 V2 `ODataModel` surfaces the HTTP status through `ODataV2ModelPromisifier`'s rejection envelope (`V2ODataError.statusCode`) and writes the canonical error message to UI5's `Messaging` stream. The wrapper does not synthesize a domain-specific lock-conflict event: 409 is just one status among many. Consumers branch on the status code and subscribe to the message model where they need the parsed details:
 
-```typescript
+```ts
 try {
 	await odataService.update(path, payload);
 } catch (err) {

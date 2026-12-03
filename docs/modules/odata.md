@@ -6,7 +6,7 @@
 
 `ODataV2ModelPromisifier` is a Promise-based wrapper for the OData V2 model's callback-based API. For OData V4 models, use [`ODataV4ModelHelper`](#odatav4modelhelper) from the same module. To refresh bindings from WebSocket push events, see [websocket § Bridging push events to OData bindings](websocket.md#bridging-push-events-to-odata-bindings).
 
-```typescript
+```ts
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import { z } from "zod";
 
@@ -77,7 +77,7 @@ Promise-first helper around a `sap.ui.model.odata.v4.ODataModel` for freestyle c
 
 The helper wraps the model by composition and never destroys it. It is component-scoped, like `ODataV2ModelPromisifier`:
 
-```typescript
+```ts
 import ODataV4ModelHelper from "ui5/misc/util/odata/ODataV4ModelHelper";
 import type V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 
@@ -118,7 +118,7 @@ Worked example, from the demo's mock service ([`mockdata/v4/metadata.xml`](../..
 
 The action is bound to `WarehouseTask` (`_it`), so the call is (`"ConfirmWarehouseTaskProduct"` alone works too):
 
-```typescript
+```ts
 const NS = "com.sap.gateway.srvd_a2x.api_warehouseorder.v0001";
 
 const task = await helper.invoke(NS + ".ConfirmWarehouseTaskProduct", {
@@ -177,7 +177,7 @@ The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it do
 
 Only `invoke` takes a `groupId`. To send several operations in one `$batch`, start the calls on an application group, then submit that group through the helper:
 
-```typescript
+```ts
 const calls = [
 	helper.invoke(NS + ".ConfirmWarehouseTaskProduct", {
 		entity: taskA,
@@ -252,7 +252,7 @@ With [`MessageHandler.attachToModel`](messaging.md#attaching-to-a-messageprocess
 
 Stateless helper module (`ui5/misc/util/odata/ODataErrorParser`) that parses SAP Gateway V2 (`error.innererror.errordetails` JSON/XML) and V4 (`error.details`, `@SAP__common.numericSeverity`) error envelopes, `AggregateError` rejections from `ODataV4ModelHelper#submitBatch`, and plain `Error` objects into structured `ODataErrorMessage[]` entries or joined text:
 
-```typescript
+```ts
 import {
 	extractODataErrorMessages,
 	extractODataErrorText,

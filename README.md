@@ -84,7 +84,7 @@ Add to your app `manifest.json`:
 
 Use in your component:
 
-```typescript
+```ts
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
 
 export default class Component extends UIComponent {

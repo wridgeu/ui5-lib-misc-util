@@ -96,7 +96,7 @@ item does not appear to collide with itself.
 Example: a resize handle that asks "can I grow this item by one column?"
 before committing:
 
-```typescript
+```ts
 const item = /* ... */;
 const wanted = item.getColumnSpan() + 1;
 const { fits, collidingItems } = cellgrid.checkPlacement(
@@ -133,7 +133,7 @@ setter-driven position changes: `setColumn` / `setRow` always store their
 argument verbatim. Consumers that want "place-at-X-or-nearby" semantics
 call this helper, inspect the result, and commit it themselves.
 
-```typescript
+```ts
 const spot = cellgrid.findNearestFreePosition(
 	5,
 	4,
@@ -312,7 +312,7 @@ The recommended pattern for server-confirmed flows on `CellGrid`:
 2. In the `drop` handler, gate on `result.success` and call the OData mutator. Use `ODataV2ModelPromisifier` for V2; for V4, await the model's group-submit Promise.
 3. On success, write the new position back to the model. On failure, log/show the error and leave the model unchanged so the next render restores the original position.
 
-```typescript
+```ts
 import type CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import type CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
 import type { CellGrid$DropEvent } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
@@ -342,7 +342,7 @@ public async onCellDrop(event: CellGrid$DropEvent): Promise<void> {
 
 With `dragDropAutoUpdate` at its default `true`, a successful `dropRequested` writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To hold the model until the server confirms, either set `dragDropAutoUpdate="false"`, or call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and commit from your own code on success:
 
-```typescript
+```ts
 public onBasicCellGridDropRequested(event: BasicCellGrid$DropRequestedEvent): void {
     event.preventDefault(); // suppress the imperative write
     const item = event.getParameter("draggedItem") as BasicCellGridItem;

@@ -51,7 +51,7 @@ When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on sup
 
 Small helpers for composing common scanner parsers (`stripLeadingZeros`, `padLeadingZeros`, `alphaInput`, `compose`). Import from `ui5/misc/util/scanner/parsers`; see the generated [`parsers` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers) for full signatures.
 
-```typescript
+```ts
 import ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import {
 	alphaInput,

@@ -20,7 +20,7 @@ See: [`Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messa
 
 Each severity has a one-liner with a sensible default display mode (`showSuccess`/`showInfo` default to `TOAST`; `showError`/`showWarning` default to `BOX`). Attach the original error to `showError` to get the stack traced to `Log.error` before display.
 
-```typescript
+```ts
 this.getOwnerComponent().getMessageHandler().showSuccess(text);
 this.getOwnerComponent()
 	.getMessageHandler()
@@ -35,7 +35,7 @@ See: [`Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messa
 
 `addMessage` pushes a `Message` into the global `MessageModel` and tags it with this handler as its `MessageProcessor`. `clearMessages` removes only messages whose processor is this handler; messages produced by other processors (direct `Messaging.addMessages` calls without a processor, OData V2/V4 parsers writing Layer C messages with the model as their processor, other `MessageHandler` instances on sibling components) stay in the model. For surgical removal call `Messaging.removeMessages(specific)`, or `Messaging.removeAllMessages()` for the blunt clear-everything path. Destroying the handler also drops every message scoped to it via UI5's processor-destroy hook. Wire a `MessagePopover` to `getMessageModel()` to surface them; the Fiori footer-indicator pattern is the canonical consumption.
 
-```typescript
+```ts
 this.getOwnerComponent().getMessageHandler().addMessage({
 	type: MessageType.Warning,
 	text,

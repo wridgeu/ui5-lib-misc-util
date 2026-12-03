@@ -8,7 +8,7 @@ Computes button availability from the app's state instead of storing it. Each ac
 
 New to the terms (state, rule, availability, step)? See the [Glossary](../patterns/derived-action-state.md#glossary).
 
-```typescript
+```ts
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import Controller from "sap/ui/core/mvc/Controller";

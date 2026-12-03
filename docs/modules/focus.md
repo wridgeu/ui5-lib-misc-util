@@ -24,7 +24,7 @@ Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet 
 
 ## Usage
 
-```typescript
+```ts
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 
 // Controller-scoped (not component-scoped)

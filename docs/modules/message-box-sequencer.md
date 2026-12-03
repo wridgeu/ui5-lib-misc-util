@@ -6,7 +6,7 @@
 
 Ensures `MessageBox` dialogs are shown one at a time in FIFO order. While a MessageBox opened through this sequencer is still open, subsequent `handleMessage` calls are queued and shown one by one as each box closes. MessageBoxes opened elsewhere (`MessageBox.*` directly, `MessageHandler`) are not tracked.
 
-```typescript
+```ts
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
 
 // In Component.init()
