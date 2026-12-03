@@ -1,4 +1,4 @@
-sap.ui.define(["sap/m/InputBase", "sap/base/Log", "./ScannerInputRenderer"], function (InputBase, Log, __ScannerInputRenderer) {
+sap.ui.define(["sap/m/InputBase", "sap/base/Log", "sap/ui/core/Element", "./ScannerInputRenderer"], function (InputBase, Log, UI5Element, __ScannerInputRenderer) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -6,6 +6,99 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "./ScannerInputRenderer"], fun
   }
   const ScannerInputRenderer = _interopRequireDefault(__ScannerInputRenderer);
   const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
+  function composedContains(ancestor, node) {
+    let current = node;
+    while (current) {
+      if (ancestor.contains(current)) return true;
+      const root = current.getRootNode();
+      current = root instanceof ShadowRoot ? root.host : null;
+    }
+    return false;
+  }
+
+  /** Flat-tree parent (slot, light DOM, shadow host): the order `Element.isFocusable` walks. */
+  function flatParent(node) {
+    if (node.assignedSlot) return node.assignedSlot;
+    if (node.parentElement) return node.parentElement;
+    const root = node.getRootNode();
+    return root instanceof ShadowRoot ? root.host : null;
+  }
+
+  /** `inert` propagates through the flat tree, so a slotted node inside an inert shadow wrapper is inert too. */
+  function isInert(node) {
+    for (let current = node; current; current = flatParent(current)) {
+      if (current.hasAttribute("inert")) return true;
+    }
+    return false;
+  }
+
+  // `_sBusySection` / `_sBlockSection` are the sections `Control.setBusy` / `setBlocked` cover
+  // (`sap.m.Page` contentOnlyBusy: "cont"; `sap.m.ListBase` while loading: "listUl"). UI5 has no public getter.
+
+  /** Mirrors `Control.js`: the block layer covers `getDomRef(section) || getDomRef()`. */
+  function blocksNode(control, node) {
+    const sections = [];
+    if (control.getBusy?.()) sections.push(control._sBusySection);
+    if (control.getBlocked?.()) sections.push(control._sBlockSection);
+    return sections.some(section => {
+      const blockedDom = section && control.getDomRef(section) || control.getDomRef();
+      return Boolean(blockedDom && composedContains(blockedDom, node));
+    });
+  }
+
+  /**
+   * Walks the rendered DOM rather than `getParent()`: a dependent Dialog/Popover in
+   * #sap-ui-static is not covered by its busy owner, while a busy `ComponentContainer`
+   * (not reachable from its component's controls via `getParent()`) is.
+   */
+  function hasBusyOrBlockedDomAncestor(domRef) {
+    for (let node = domRef; node; node = flatParent(node)) {
+      const id = node.getAttribute("data-sap-ui") || node.id;
+      if (!id) continue;
+      const control = UI5Element.getElementById(id);
+      if (control && blocksNode(control, domRef)) return true;
+    }
+    return false;
+  }
+  function toLightDomElement(node) {
+    let current = node;
+    let root = current.getRootNode();
+    while (root instanceof ShadowRoot) {
+      current = root.host;
+      root = current.getRootNode();
+    }
+    return current;
+  }
+  function hitAtVisibleCenter(node) {
+    const rect = node.getBoundingClientRect();
+    const left = Math.max(rect.left, 0);
+    const right = Math.min(rect.right, window.innerWidth);
+    const top = Math.max(rect.top, 0);
+    const bottom = Math.min(rect.bottom, window.innerHeight);
+    if (right <= left || bottom <= top) return [];
+    return document.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
+  }
+
+  /**
+   * True when a modal block layer (`.sapUiBLy`: open modal popup or global `BusyIndicator`)
+   * is stacked above the input, or above its nearest hit ancestor when the input is
+   * off-viewport or clipped (as `Element.isFocusable` walks up).
+   */
+  function isCoveredByModalLayer(domRef) {
+    if (typeof document.elementsFromPoint !== "function") return false;
+    const lightTarget = toLightDomElement(domRef);
+    for (let node = domRef; node; node = flatParent(node)) {
+      const probe = toLightDomElement(node);
+      const hit = hitAtVisibleCenter(probe);
+      // Probe only where the node itself is painted: ancestors (body) are hit even where it is clipped.
+      if (!hit.some(el => probe.contains(el))) continue;
+      // As `Element.isFocusable`: the topmost hit element on the target's ancestor chain.
+      const targetIdx = hit.findIndex(el => el.contains(lightTarget));
+      const blockerIdx = hit.findIndex(el => el.classList.contains("sapUiBLy"));
+      return blockerIdx !== -1 && blockerIdx <= targetIdx;
+    }
+    return false;
+  }
 
   /**
    * Canonical signature for the `parser` property. The
@@ -169,10 +262,13 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "./ScannerInputRenderer"], fun
       events: {
         /**
          * Fired on Enter (keyboard or scanner-injected) when the
-         * control is enabled and editable. `value` is the post-parse
-         * string that was set on the control; `rawValue` is the
-         * pre-parse input content, useful for audit logging and
-         * diagnosing parser output.
+         * control is enabled, editable, and not blocked: no control
+         * wrapping it in the DOM is `busy`/`blocked` over its section,
+         * it is not `inert`, and no modal block layer covers it (see the
+         * module docs' "Busy guard"). `value` is the post-parse string that was
+         * set on the control; `rawValue` is the pre-parse input
+         * content, useful for audit logging and diagnosing parser
+         * output.
          */
         submit: {
           parameters: {
@@ -223,14 +319,25 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "./ScannerInputRenderer"], fun
     parse: function _parse(rawValue) {
       return rawValue;
     },
+    setDebounceMs: function _setDebounceMs(debounceMs) {
+      if (!(debounceMs > 0)) {
+        clearTimeout(this._debounceTimer);
+        this._debounceTimer = undefined;
+        this._leadingBlockedUntil = 0;
+        this._dedupeUntil = 0;
+      }
+      return this.setProperty("debounceMs", debounceMs, true);
+    },
     onsapenter: function _onsapenter(event) {
-      // @ts-expect-error: UI5 keyboard delegate methods are not declared on the InputBase TS type.
-      InputBase.prototype.onsapenter.call(this, event);
-      if (!this.getEnabled() || !this.getEditable()) return;
-      const rawValue = this.getValue();
-      const debounceMs = this.getDebounceMs();
+      // A newer Enter supersedes an armed Trailing commit even when the guard suppresses it.
       clearTimeout(this._debounceTimer);
       this._debounceTimer = undefined;
+      if (!this._canSubmit()) return;
+      // @ts-expect-error: UI5 keyboard delegate methods are not declared on the InputBase TS type.
+      InputBase.prototype.onsapenter.call(this, event);
+      if (!this._canSubmit()) return;
+      const rawValue = this.getValue();
+      const debounceMs = this.getDebounceMs();
       if (debounceMs > 0) {
         const mode = this.getDebounceMode();
         if (mode === "Leading") {
@@ -273,21 +380,47 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "./ScannerInputRenderer"], fun
       // InputBase.exit destroys _oValueStateMessage and _oInvisibleMessage.
       InputBase.prototype.exit.call(this);
     },
+    /**
+     * Returns true when the control is interactive: no UI5 control whose rendered
+     * DOM wraps the input is `busy`/`blocked` over the input's section, the input
+     * is not `inert`, and no modal block layer covers it. Guards Enter handling
+     * during UI5's `busyIndicatorDelay` window before the DOM block layer mounts,
+     * while allowing scans inside a dependent Dialog/Popover rendered outside a
+     * busy owning View/Panel, or in a toolbar outside a busy list's item area.
+     */
+    _canSubmit: function _canSubmit() {
+      const self = this;
+      if (this.isDestroyed() || !this.getEnabled() || !this.getEditable() || this.getBusy() || self.getBlocked?.()) {
+        return false;
+      }
+      const domRef = this.getFocusDomRef() ?? this.getDomRef();
+      if (!domRef?.isConnected) return !this._hasBusyOrBlockedParent();
+      return !hasBusyOrBlockedDomAncestor(domRef) && !isInert(domRef) && !isCoveredByModalLayer(domRef);
+    },
+    /** Not rendered: no DOM to compare against, so any busy/blocked ancestor blocks. */_hasBusyOrBlockedParent: function _hasBusyOrBlockedParent() {
+      for (let current = this.getParent(); current; current = current.getParent()) {
+        const candidate = current;
+        if (candidate.getBusy?.() || candidate.getBlocked?.()) return true;
+      }
+      return false;
+    },
     _commit: function _commit(rawValue) {
-      if (this.isDestroyed() || !this.getEnabled() || !this.getEditable()) return false;
+      if (!this._canSubmit()) return false;
       const resolved = this._resolveParsed(rawValue);
       if (!resolved.ok) {
         this.fireParserError({
           rawValue,
           error: resolved.error
         });
-        if (this.isDestroyed() || this.getCancelOnParseError()) {
+        if (this.getCancelOnParseError()) {
           return false;
         }
       }
+      if (!this._canSubmit()) return false;
       const parsedValue = resolved.value;
       if (parsedValue !== rawValue) {
         this.setValue(parsedValue);
+        if (!this._canSubmit()) return false;
       }
       this.fireSubmit({
         value: parsedValue,

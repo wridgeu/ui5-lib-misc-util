@@ -316,6 +316,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
       const panel = this.byId("gridPanel");
       panel?.toggleStyleClass("demoHighContrastFocus", event.getParameter("state") === true);
     },
+    // #region doc:dynamicgrid-merge
     onMerge: function _onMerge() {
       const model = this._model();
       const selected = model.getProperty("/selectedKeys") ?? [];
@@ -384,6 +385,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
         }
       }, true);
     },
+    // #endregion doc:dynamicgrid-merge
     onUnmerge: function _onUnmerge() {
       const model = this._model();
       model.setProperty("/mergeError", "");

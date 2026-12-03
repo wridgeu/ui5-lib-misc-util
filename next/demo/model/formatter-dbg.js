@@ -9,6 +9,11 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "sap/ui/core/format/NumberFormat
     UTC: false
   });
 
+  /** Strips non-digit characters from scanned order/identifier inputs. */
+  function digitsOnly(raw) {
+    return raw.replace(/\D/g, "");
+  }
+
   /**
    * View formatter for the GS1 parser's `parsedCodeItems[i].data` field.
    * The parser yields `string | number | Date` on a single binding path,
@@ -136,6 +141,7 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "sap/ui/core/format/NumberFormat
   var __exports = {
     __esModule: true
   };
+  __exports.digitsOnly = digitsOnly;
   __exports.gs1FieldValue = gs1FieldValue;
   __exports.quantityWithUnit = quantityWithUnit;
   __exports.huState = huState;

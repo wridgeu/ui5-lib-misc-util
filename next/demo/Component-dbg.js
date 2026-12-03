@@ -37,6 +37,9 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
       });
       this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
       this.odataService = new ODataV2ModelPromisifier(this.getModel("v2"));
+      // Separate manifest model not attached to MessageHandler, so the scan-to-confirm
+      // flow shows its own scanner-oriented handleHttpError texts without duplicate boxes.
+      this.packstationService = new ODataV2ModelPromisifier(this.getModel("v2Packstation"));
       this.huTrayService = new ODataV2ModelPromisifier(this.getModel("v2hu"));
       this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4"));
       this.setModel(this.messageHandler.getMessageModel(), "message");
@@ -77,6 +80,13 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
     getODataService: function _getODataService() {
       return this.odataService;
     },
+    /**
+     * Promisifier over the dedicated `v2Packstation` manifest model (unattached to
+     * `MessageHandler` so scanner workflows can handle HTTP errors explicitly).
+     */
+    getPackstationService: function _getPackstationService() {
+      return this.packstationService;
+    },
     getODataV4Helper: function _getODataV4Helper() {
       return this.odataV4Helper;
     },
@@ -92,6 +102,7 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
       this.messageHandler.destroy();
       this.messageBoxSequencer.destroy();
       this.odataService.destroy();
+      this.packstationService.destroy();
       this.huTrayService.destroy();
       this.odataV4Helper.destroy();
       // The router detaches from the service, so it goes first.

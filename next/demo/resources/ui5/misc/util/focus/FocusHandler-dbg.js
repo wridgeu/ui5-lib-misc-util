@@ -21,6 +21,154 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
     const value = candidate.getValue();
     return typeof value === "string" ? value : undefined;
   }
+  function toLightDomElement(node) {
+    let current = node;
+    let root = current.getRootNode();
+    while (root instanceof ShadowRoot) {
+      current = root.host;
+      root = current.getRootNode();
+    }
+    return current;
+  }
+  function composedContains(ancestor, node) {
+    let current = node;
+    while (current) {
+      if (ancestor.contains(current)) return true;
+      const root = current.getRootNode();
+      current = root instanceof ShadowRoot ? root.host : null;
+    }
+    return false;
+  }
+
+  /** Flat-tree parent (slot, light DOM, shadow host): the order `Element.isFocusable` walks. */
+  function flatParent(node) {
+    if (node.assignedSlot) return node.assignedSlot;
+    if (node.parentElement) return node.parentElement;
+    const root = node.getRootNode();
+    return root instanceof ShadowRoot ? root.host : null;
+  }
+
+  /** `inert` propagates through the flat tree, so a slotted node inside an inert shadow wrapper is inert too. */
+  function isInert(node) {
+    for (let current = node; current; current = flatParent(current)) {
+      if (current.hasAttribute("inert")) return true;
+    }
+    return false;
+  }
+
+  // `_sBusySection` / `_sBlockSection` are the sections `Control.setBusy` / `setBlocked` cover
+  // (`sap.m.Page` contentOnlyBusy: "cont"; `sap.m.ListBase` while loading: "listUl"). UI5 has no public getter.
+
+  /** Mirrors `Control.js`: the block layer covers `getDomRef(section) || getDomRef()`. */
+  function blocksNode(control, node) {
+    const sections = [];
+    if (control.getBusy?.()) sections.push(control._sBusySection);
+    if (control.getBlocked?.()) sections.push(control._sBlockSection);
+    return sections.some(section => {
+      const blockedDom = section && control.getDomRef(section) || control.getDomRef();
+      return Boolean(blockedDom && composedContains(blockedDom, node));
+    });
+  }
+
+  /**
+   * Walks the rendered DOM rather than `getParent()`: a dependent Dialog/Popover in
+   * #sap-ui-static is not covered by its busy owner, while a busy `ComponentContainer`
+   * (not reachable from its component's controls via `getParent()`) is.
+   */
+  function hasBusyOrBlockedAncestor(domRef) {
+    for (let node = domRef; node; node = flatParent(node)) {
+      const id = node.getAttribute("data-sap-ui") || node.id;
+      if (!id) continue;
+      const control = Element.getElementById(id);
+      if (control && blocksNode(control, domRef)) return true;
+    }
+    return false;
+  }
+  function isBlocker(el, domRef) {
+    return el.classList.contains("sapUiBLy") || el.classList.contains("sapUiBlockLayer") && Boolean(el.parentElement && composedContains(el.parentElement, domRef));
+  }
+
+  /** Elements stacked at the center of the node's box clipped to the viewport ([] when off-viewport). */
+  function hitAtVisibleCenter(node) {
+    const rect = node.getBoundingClientRect();
+    const left = Math.max(rect.left, 0);
+    const right = Math.min(rect.right, window.innerWidth);
+    const top = Math.max(rect.top, 0);
+    const bottom = Math.min(rect.bottom, window.innerHeight);
+    if (right <= left || bottom <= top) return [];
+    return document.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
+  }
+
+  /**
+   * Hit-tests the target, or, when it is off-viewport or clipped by a scroll container,
+   * its nearest ancestor that is actually hit (as `Element.isFocusable` walks up).
+   * "covered": a block layer is stacked above it; "clipped": an unblocked ancestor stands in;
+   * "visible": the target itself is hit with no block layer above it.
+   */
+  function probeExposure(domRef) {
+    if (typeof document.elementsFromPoint !== "function") return "visible";
+    const lightTarget = toLightDomElement(domRef);
+    for (let node = domRef; node; node = flatParent(node)) {
+      const probe = toLightDomElement(node);
+      const hit = hitAtVisibleCenter(probe);
+      // Probe only where the node itself is painted: ancestors (body) are hit even where it is clipped.
+      if (!hit.some(el => probe.contains(el))) continue;
+      // As `Element.isFocusable`: the topmost hit element on the target's ancestor chain.
+      const targetIdx = hit.findIndex(el => el.contains(lightTarget));
+      const blockerIdx = hit.findIndex(el => isBlocker(el, domRef));
+      if (blockerIdx !== -1 && blockerIdx <= targetIdx) return "covered";
+      return node === domRef ? "visible" : "clipped";
+    }
+    return "visible";
+  }
+
+  /**
+   * Classifies a rendered target. "blocked": the target or a DOM ancestor UI5 control is
+   * `busy`/`blocked` over the target's section, it sits in an `inert` subtree (OpenUI5
+   * 1.154+ busy/block layer), or a block layer (`.sapUiBLy` / `.sapUiBlockLayer`) covers it;
+   * none of these re-render the target when cleared. "clipped": unblocked but scrolled out
+   * of view. "clear": anything else, including a target that is not rendered yet.
+   */
+  function getBlockState(element) {
+    const domRef = element.getFocusDomRef?.() ?? element.getDomRef?.();
+    if (!domRef?.isConnected) return "clear";
+    if (blocksNode(element, domRef) || hasBusyOrBlockedAncestor(domRef) || isInert(domRef)) {
+      return "blocked";
+    }
+    const exposure = probeExposure(domRef);
+    if (exposure === "covered") return "blocked";
+    return exposure === "clipped" ? "clipped" : "clear";
+  }
+  function captureScrollPositions(node) {
+    const positions = [];
+    for (let current = node; current; current = flatParent(current)) {
+      positions.push([current, current.scrollTop, current.scrollLeft]);
+    }
+    return positions;
+  }
+
+  /**
+   * `Element.isFocusable` hit-tests at the target's own center, so it reports a field scrolled
+   * out of an unblocked scroll container as unfocusable; scroll it in first, as `focus()` would,
+   * and restore scroll positions if the target is still not focusable (e.g. disabled).
+   */
+  function isFocusableNow(element, state) {
+    if (element.isFocusable()) return true;
+    if (state !== "clipped") return false;
+    const domRef = element.getFocusDomRef?.() ?? element.getDomRef?.();
+    if (!domRef) return false;
+    const saved = captureScrollPositions(domRef);
+    domRef.scrollIntoView({
+      block: "nearest",
+      inline: "nearest"
+    });
+    if (element.isFocusable()) return true;
+    for (const [el, top, left] of saved) {
+      el.scrollTop = top;
+      el.scrollLeft = left;
+    }
+    return false;
+  }
 
   /** Options for {@link FocusHandler.set}. */
   /**
@@ -32,8 +180,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
    * tick; the last call in a tick wins. Targets whose DOM is not rendered
    * yet are automatically deferred to the next `onAfterRendering` via a
    * one-shot delegate, mirroring the upstream `sap/ui/core/FocusHandler`
-   * patching pattern. Busy, blocked or modal-covered targets are not
-   * re-rendered when the blocker goes away; see `set()`.
+   * patching pattern. Rendered targets blocked by a busy, blocked, `inert`,
+   * or modal layer are skipped instead of deferred (clearing those blockers
+   * does not re-render the target); see `set()`.
    *
    * **Target contract.** `set()` and `force()` accept UI5 elements only
    * (either a `sap/ui/core/Element` instance or an ID resolvable via
@@ -75,12 +224,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
      * 1. **Render deferral** (automatic). If the resolved target is not yet
      *    focusable at flush time (`Element.isFocusable()` returns false),
      *    focus is deferred to the target's next `onAfterRendering` via a
-     *    one-shot delegate. Handles "control exists but DOM not ready yet".
-     *    It does not handle busy, blocked or modal-covered targets: removing
-     *    the blocker (e.g. `setBusy(false)`, closing the popup) does not
-     *    re-render the target, so the delegate would move focus on a later,
-     *    unrelated render. Call `set()` after removing the blocker (e.g. in
-     *    the popup's `afterClose`), or `clear()` to drop the delegate.
+     *    one-shot delegate. Handles "control exists but DOM not ready yet"
+     *    and invalidating states like `enabled="false"`. If the target is
+     *    already rendered but blocked by a non-invalidating layer (the
+     *    target or a UI5 control wrapping it in the DOM is `busy`/`blocked`, sits inside an `inert`
+     *    subtree, or is covered by a block layer `.sapUiBLy` / `.sapUiBlockLayer`),
+     *    `set()` logs a warning and skips focus instead of parking a
+     *    dormant render delegate that could hijack focus on a later
+     *    unrelated render. Call `set()` after removing the blocker (e.g.
+     *    in the popup's `afterClose`, or in the same tick as `setBusy(false)`).
      *
      * 2. **Explicit delay** (opt-in via `options.delay`). Shifts the flush
      *    itself by N milliseconds. Required for scenarios where the DOM is
@@ -129,11 +281,12 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
       this._timeoutId = setTimeout(() => this._flush(), delay);
     },
     /**
-     * Immediate focus, bypasses queue. No-ops if the target is not
-     * focusable per `Element.isFocusable()`. On a non-focusable target,
-     * `force()` logs a warning and drops the queued stack and pending
-     * render delegate before no-opping; if a fallback is wanted, call
-     * `set(fallback)` after a defensive `force(primary)`.
+     * Immediate focus, bypasses queue. No-ops if the target is blocked in the
+     * DOM (the target or a UI5 control wrapping it is `busy`/`blocked`, `inert` subtree, or
+     * modal block layer) or not focusable per `Element.isFocusable()`. On a
+     * blocked or non-focusable target, `force()` logs a warning and drops the
+     * queued stack and pending render delegate before no-opping; if a fallback
+     * is wanted, call `set(fallback)` after a defensive `force(primary)`.
      *
      * @param element - A UI5 Element or its ID
      *
@@ -153,7 +306,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
       }
       this._cancelPendingRender();
       this._stack = [];
-      if (!control.isFocusable()) {
+      const state = getBlockState(control);
+      if (state === "blocked" || !isFocusableNow(control, state)) {
         logger.warning(`FocusHandler.force: element "${control.getId()}" is not focusable (no DOM ref, blocked, or off-screen)`);
         return;
       }
@@ -174,10 +328,13 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
       }
       this._cancelPendingRender();
       this._stack = [];
-      const activeElement = document.activeElement;
+      let activeElement = document.activeElement;
       const viewDom = this._view.getDomRef?.();
-      if (activeElement && viewDom?.contains(activeElement)) {
-        activeElement.blur();
+      if (activeElement && viewDom && composedContains(viewDom, activeElement)) {
+        while (activeElement.shadowRoot?.activeElement) {
+          activeElement = activeElement.shadowRoot.activeElement;
+        }
+        activeElement.blur?.();
       }
     },
     /**
@@ -205,16 +362,22 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
       }
     },
     /**
-     * Apply focus now if the element is focusable, otherwise attach a
-     * one-shot `onAfterRendering` delegate and retry on the next render.
+     * Skip with a warning if the element is rendered but blocked by a
+     * non-invalidating layer; otherwise apply focus now if focusable, or
+     * attach a one-shot `onAfterRendering` delegate and retry on the next render.
      */
     _applyFocusDeferred: function _applyFocusDeferred(element) {
       if (this._destroyed || element.isDestroyed?.()) return;
-      if (element.isFocusable()) {
-        this._applyFocus(element);
-      } else {
-        this._attachRenderDelegate(element);
+      const state = getBlockState(element);
+      if (state === "blocked") {
+        logger.warning(`FocusHandler.set: element "${element.getId()}" is blocked by a busy, inert, or modal layer; skipping focus`);
+        return;
       }
+      if (isFocusableNow(element, state)) {
+        this._applyFocus(element);
+        return;
+      }
+      this._attachRenderDelegate(element);
     },
     _applyFocus: function _applyFocus(element) {
       // applyFocusInfo keeps control-specific focus logic (InputBase selects the range).
@@ -229,6 +392,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
       this._cancelPendingRender();
       const delegate = {
         onAfterRendering: () => {
+          // OpenUI5 snapshots aDelegates before invoking; guard against same-cycle cancellation.
+          if (this._pendingRenderDelegate?.delegate !== delegate) return;
           this._cancelPendingRender();
           // Re-enter the deferred path: if the element is now focusable
           // we focus; if still not (unlikely, but possible if the render
@@ -236,11 +401,11 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
           this._applyFocusDeferred(element);
         }
       };
-      element.addEventDelegate(delegate);
       this._pendingRenderDelegate = {
         element,
         delegate
       };
+      element.addEventDelegate(delegate);
     },
     _cancelPendingRender: function _cancelPendingRender() {
       const pending = this._pendingRenderDelegate;
