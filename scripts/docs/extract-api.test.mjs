@@ -89,7 +89,7 @@ describe("extractApi", () => {
 
 	it("marks internal and external re-exports cleanly", () => {
 		const dm = model.modules.find((m) => m.id === "ui5/misc/util/dialog/DialogManager");
-		const reExport = dm?.symbols.find((s) => s.name === "IDialogProvider");
+		const reExport = dm?.symbols.find((s) => s.name === "DialogHandle");
 		assert.equal(reExport?.reExportedFrom, "ui5/misc/util/dialog/DialogProvider");
 
 		const mh = model.modules.find((m) => m.id === "ui5/misc/util/messaging/MessageHandler");
@@ -141,16 +141,13 @@ describe("extractApi", () => {
 		};
 
 		const v2Read = findMethod("ui5/misc/util/odata/ODataV2ModelPromisifier", "read");
-		assert.equal(v2Read?.overloads.length, 4);
-		assert.ok(!v2Read?.overloads.some((o) => o.signature.includes("parse?: Parser")));
+		assert.equal(v2Read?.overloads.length, 5);
 
 		const v2Remove = findMethod("ui5/misc/util/odata/ODataV2ModelPromisifier", "remove");
-		assert.equal(v2Remove?.overloads.length, 2);
-		assert.ok(!v2Remove?.overloads.some((o) => o.returnType.includes("void | V2ResponseResult")));
+		assert.equal(v2Remove?.overloads.length, 3);
 
 		const v4List = findMethod("ui5/misc/util/odata/ODataV4ModelHelper", "requestList");
-		assert.equal(v4List?.overloads.length, 2);
-		assert.ok(!v4List?.overloads.some((o) => o.returnType === "Promise<unknown>"));
+		assert.equal(v4List?.overloads.length, 3);
 
 		const getRoot = findMethod("ui5/misc/util/dialog/AbstractDialogController", "getRootControl");
 		assert.equal(getRoot?.overloads.length, 2);

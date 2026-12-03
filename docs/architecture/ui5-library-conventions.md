@@ -32,7 +32,9 @@ UI5 control metadata references enums by fully qualified dotted string (e.g. `"u
   - [`library.ts`](../../packages/lib/src/library.ts) defines the runtime plain object, attaches it to `thisLib.<Enum>` (so XML `core:require` resolves it via the library namespace), calls `DataType.registerEnum("...", obj)`, and lists the FQN in `Lib.init({ types: [...] })`.
   - Never `import` a string-enum file at runtime: UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).
 - **Numeric enum (`Rotation`)**:
-  - Registered via `DataType.createType("ui5.misc.util.gridvis.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`, with a TS `enum` imported type-only.
+  - Registered via `DataType.createType("ui5.misc.util.gridvis.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`, with a TS `enum` imported type-only and `thisLib.Rotation = Rotation` attached to the library namespace.
+- **String subtype (`CSSGridTrack`)**:
+  - Registered via `DataType.createType("ui5.misc.util.gridvis.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`), replacing `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
 
 ---
 
@@ -42,7 +44,7 @@ All five UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicG
 
 - Regenerate with `npm run generate-interfaces -w packages/lib`.
 - Drift is checked in CI via `npm run verify:gen-interfaces -w packages/lib` (part of `npm run check`).
-- Two upstream generator bugs (nested namespace types such as `sap.ui.layout.cssgrid.CSSGridTrack` and event parameter JSDoc propagation) are patched via `patch-package`; see [`patches/README.md`](../../patches/README.md).
+- Three upstream tooling patches are applied via `patch-package` (nested namespace type resolution and event parameter JSDoc propagation in `@ui5/ts-interface-generator`, plus `compilerOptions.stripInternal` forwarding in `ui5-tooling-transpile+3.13.1`; note that `ui5.misc.util.gridvis.CSSGridTrack` has since replaced `sap.ui.layout.cssgrid.CSSGridTrack` in our controls); see [`patches/README.md`](../../patches/README.md).
 
 ---
 

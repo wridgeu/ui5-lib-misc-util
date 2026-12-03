@@ -3,7 +3,9 @@ import Dialog from "sap/m/Dialog";
 import InstanceManager from "sap/m/InstanceManager";
 import MessageBox from "sap/m/MessageBox";
 import Element from "sap/ui/core/Element";
-import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
+import MessageBoxSequencer, {
+	type MessageBoxSequencerOptions,
+} from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
 
 // ---------------------------------------------------------------------
 // Test-internal typed mock shapes and accessors.
@@ -960,5 +962,52 @@ QUnit.test(
 
 		seq.destroy();
 		assert.strictEqual(await p3, null, "msg 3 settled on destroy");
+	},
+);
+
+QUnit.module("MessageBoxSequencer - isOpen / isDestroyed");
+
+QUnit.test(
+	"isOpen reflects live dialog state and isDestroyed reflects teardown",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const seq = new MessageBoxSequencer();
+		let destroyed = false;
+		let afterCloseCb: (() => void) | undefined;
+		let afterCloseListener: object | undefined;
+		const fakeDialog = {
+			getId: () => internals(seq)._dialogId,
+			attachAfterClose: (fn: () => void, listener: object) => {
+				afterCloseCb = fn;
+				afterCloseListener = listener;
+			},
+			detachAfterClose: this.spy(),
+			close: this.spy(),
+			isDestroyed: () => destroyed,
+		};
+		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
+		this.stub(MessageBox, "show").callsFake(() => {
+			destroyed = false;
+		});
+
+		assert.strictEqual(seq.isOpen(), false, "isOpen is false before any message is shown");
+		assert.strictEqual(seq.isDestroyed(), false, "isDestroyed is false before destroy()");
+
+		const opts: MessageBoxSequencerOptions = { title: "Info" };
+		seq.handleMessage("hello", opts);
+		assert.strictEqual(seq.isOpen(), true, "isOpen is true while dialog is live");
+
+		// External destruction of dialog makes isOpen() false immediately.
+		destroyed = true;
+		assert.strictEqual(seq.isOpen(), false, "isOpen is false when dialog is externally destroyed");
+
+		// Re-open with a fresh live dialog, then close normally via afterClose.
+		seq.handleMessage("again");
+		assert.strictEqual(seq.isOpen(), true, "isOpen is true after re-opening");
+		afterCloseCb?.call(afterCloseListener);
+		assert.strictEqual(seq.isOpen(), false, "isOpen is false after afterClose with empty queue");
+
+		seq.destroy();
+		assert.strictEqual(seq.isOpen(), false, "isOpen is false after destroy()");
+		assert.strictEqual(seq.isDestroyed(), true, "isDestroyed is true after destroy()");
 	},
 );

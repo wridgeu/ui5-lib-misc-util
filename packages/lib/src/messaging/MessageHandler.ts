@@ -20,59 +20,87 @@ import type PropertyBinding from "sap/ui/model/PropertyBinding";
 import type MessageModel from "sap/ui/model/message/MessageModel";
 const LOG_COMPONENT = "ui5.misc.util.messaging.MessageHandler";
 
-/** HTTP error categories derived from status codes. */
-export enum ErrorCategory {
+/**
+ * HTTP error categories derived from status codes.
+ *
+ * @since 0.1.0
+ */
+export const ErrorCategory = {
 	/** Network-level failure (status 0 or undefined) */
-	NETWORK = "NETWORK",
+	Network: "Network",
 	/** Validation error (HTTP 422) */
-	VALIDATION = "VALIDATION",
+	Validation: "Validation",
 	/** Authentication required (HTTP 401) */
-	AUTHENTICATION = "AUTHENTICATION",
+	Authentication: "Authentication",
 	/** Insufficient permissions (HTTP 403) */
-	AUTHORIZATION = "AUTHORIZATION",
+	Authorization: "Authorization",
 	/** Resource not found (HTTP 404) */
-	NOT_FOUND = "NOT_FOUND",
+	NotFound: "NotFound",
 	/** Client error in the 4xx range (excluding specific codes above) */
-	BUSINESS_LOGIC = "BUSINESS_LOGIC",
+	BusinessLogic: "BusinessLogic",
 	/** Server error in the 5xx range */
-	TECHNICAL = "TECHNICAL",
+	Technical: "Technical",
 	/** Unrecognized status code */
-	UNKNOWN = "UNKNOWN",
-}
+	Unknown: "Unknown",
+} as const;
+export type ErrorCategory = (typeof ErrorCategory)[keyof typeof ErrorCategory];
 
-/** Controls how a message is displayed to the user. */
-export enum MessageDisplayMode {
+/**
+ * Controls how a message is displayed to the user.
+ *
+ * @since 0.1.0
+ */
+export const MessageDisplayMode = {
 	/** Display in a MessagePopover (adds to MessageModel) */
-	POPOVER = "POPOVER",
+	Popover: "Popover",
 	/** Display as a MessageBox dialog */
-	BOX = "BOX",
+	Box: "Box",
 	/** Display as a transient MessageToast */
-	TOAST = "TOAST",
-}
+	Toast: "Toast",
+} as const;
+export type MessageDisplayMode = (typeof MessageDisplayMode)[keyof typeof MessageDisplayMode];
 
-/** Close callback for {@link ShowOptions.onClose}. */
-type ShowOnClose = (action?: string | null) => void | Promise<void>;
+/**
+ * Close callback for {@link ShowOptions.onClose}.
+ *
+ * @since 0.1.0
+ */
+export type ShowOnClose = (action?: string | null) => void | Promise<void>;
 
 /** Options for the unified MessageHandler.show() method. */
 export interface ShowOptions {
-	/** The message severity */
+	/**
+	 * The message severity. In `Box` mode, `MessageType.None` falls back to
+	 * `MessageBox.information` (info icon).
+	 */
 	type: MessageType;
 	/** Plain message text (already translated by the caller if needed) */
 	text: string;
-	/** Dialog title (plain text, already translated by the caller) */
+	/**
+	 * Dialog title (plain text, already translated by the caller). Used in
+	 * `Box` mode only; ignored in `Toast` and `Popover` modes.
+	 */
 	title?: string;
-	/** How to display the message (default: BOX) */
+	/** How to display the message (default: Box) */
 	displayMode?: MessageDisplayMode;
-	/** Whether to persist the message in the MessageModel */
+	/**
+	 * Whether to persist the message in the MessageModel (`persistent: true`).
+	 * Combined with `displayMode: Popover`, writes a single persistent
+	 * `Message` to the MessageModel instead of adding a duplicate.
+	 */
 	persist?: boolean;
-	/** Detailed description (plain text, already translated by the caller) */
+	/**
+	 * Detailed description (plain text, already translated by the caller).
+	 * Stored on the `Message` in `Popover` mode or when `persist: true`;
+	 * ignored for `Box` and `Toast` display surfaces.
+	 */
 	description?: string;
 	/**
 	 * Optional callback invoked when the displayed message closes.
 	 *
-	 * - In `BOX` mode, invoked with the `MessageBox` action string when the user
+	 * - In `Box` mode, invoked with the `MessageBox` action string when the user
 	 *   dismisses the box, or `null` if {@link MessageHandler.destroy} closes it.
-	 * - In `TOAST` and `POPOVER` modes (which have no modal close lifecycle),
+	 * - In `Toast` and `Popover` modes (which have no modal close lifecycle),
 	 *   invoked immediately with `null` after displaying so callers (such as
 	 *   packstation controllers restoring focus to a `ScannerInput`) work
 	 *   uniformly regardless of display mode.
@@ -123,8 +151,6 @@ export interface HttpError extends Error {
 
 /** Options for handleHttpError, extending show method options with logging control. */
 export interface HttpErrorOptions extends ShowMethodOptions {
-	/** Optional error object to log before displaying */
-	error?: unknown;
 	/** Whether to log the error to the console (default: true) */
 	logToConsole?: boolean;
 	/**
@@ -145,9 +171,9 @@ export interface HttpErrorCategory {
 	category: ErrorCategory;
 	/** Severity used to pick the MessageBox / Toast variant. */
 	type: MessageType;
-	/** Display surface (defaults to `BOX` when omitted). */
+	/** Display surface (defaults to `Box` when omitted). */
 	displayMode?: MessageDisplayMode;
-	/** Optional title for `BOX` / `POPOVER` display. */
+	/** Optional title for `Box` display (ignored in `Toast` and `Popover` modes). */
 	displayTitle?: string;
 }
 
@@ -187,9 +213,9 @@ export interface AttachOptions {
 	 * after `filter`. Use cases: reclassify severity, rewrite text for the
 	 * end user, strip target information, merge related messages.
 	 *
-	 * With `displayMode: POPOVER`, a single transformed message is not
+	 * With `displayMode: Popover`, a single transformed message is not
 	 * written back to the MessageModel; the popover keeps showing the
-	 * original. Use BOX/TOAST or a `dispatcher` when the rewrite must be
+	 * original. Use Box/Toast or a `dispatcher` when the rewrite must be
 	 * visible.
 	 *
 	 * Default: pass-through.
@@ -199,33 +225,36 @@ export interface AttachOptions {
 	/**
 	 * How to display a single surviving message. Batches (2 or more
 	 * messages from one `messageChange` event) use `showMessageView`
-	 * unless `displayMode` is `MessageDisplayMode.POPOVER` (in which case
+	 * unless `displayMode` is `MessageDisplayMode.Popover` (in which case
 	 * messages stay in the global MessageModel for a bound popover without
 	 * opening a modal dialog).
 	 *
-	 * Default: `MessageDisplayMode.BOX`.
+	 * Default: `MessageDisplayMode.Box`.
 	 */
 	displayMode?: MessageDisplayMode;
 
 	/**
-	 * Skip messages whose `{type, text, target}` tuple has already been
-	 * displayed through this attachment while an identical message is still
-	 * in the global MessageModel. Prevents re-showing the same validation
-	 * error when a backend replays it on the next request. Once every copy
-	 * has left the model (including via `Messaging.removeMessages` /
-	 * `removeAllMessages`), the next identical message displays again. Such a
-	 * removal is picked up in a microtask; until then, an event that still
-	 * lists the removed message in `oldMessages` (as V2 does) stays suppressed.
+	 * Skip display/dispatch of messages whose `{type, text, target}` tuple has
+	 * already been displayed through this attachment while an identical message
+	 * is still in the global MessageModel. Duplicate `Message` instances remain
+	 * in the global MessageModel (dedupe only suppresses display/dispatch).
+	 * Prevents re-showing the same validation error when a backend replays it
+	 * on the next request. Once every copy has left the model (including via
+	 * `Messaging.removeMessages` / `removeAllMessages`), the next identical
+	 * message displays again. Such a removal is picked up in a microtask; until
+	 * then, an event that still lists the removed message in `oldMessages` (as
+	 * V2 does) stays suppressed.
 	 *
 	 * Default: `true`.
 	 */
 	dedupe?: boolean;
 
 	/**
-	 * Sub-flag for `dedupe`. When `true`, normalizes trailing punctuation
-	 * so `"Field required"` and `"Field required."` compare equal. Works
-	 * around the SAP Gateway V2 quirk that sometimes returns the same
-	 * validation text with and without a trailing period.
+	 * Sub-flag for `dedupe`. When `true`, strips trailing `.!?;:,` punctuation
+	 * before comparing so `"Field required"` and `"Field required."` compare
+	 * equal. Works around the SAP Gateway V2 quirk that sometimes returns the
+	 * same validation text with and without a trailing period. No-op when
+	 * `dedupe: false`.
 	 *
 	 * Default: `false`. Enable only when the backend is known to exhibit
 	 * this behavior.
@@ -288,7 +317,10 @@ export interface MessageViewOptions {
 	 * `showMessageView` call replaced this dialog (see the
 	 * replace-the-latest semantics on {@link MessageHandler.showMessageView}),
 	 * or {@link MessageHandler.destroy} was called while the dialog was
-	 * still on screen. In both cases `closedByUser` is `false`.
+	 * still on screen. In both cases `closedByUser` is `false` — unless the
+	 * user already pressed Close (`closedByUser === true`) before
+	 * {@link MessageHandler.destroy} lands during the close animation, in
+	 * which case `destroy()` invokes `onClose(true)`.
 	 * `replaced` is `undefined` on the normal user-dismissal path.
 	 *
 	 * May return a Promise; rejections are logged via `Log.error` and
@@ -306,7 +338,18 @@ export interface ConfirmOptions {
 	 * to the localized `sap.m` confirmation title (`MSGBOX_TITLE_CONFIRM`).
 	 */
 	title?: string;
-	/** Action button labels (plain text, already translated by the caller) */
+	/**
+	 * Action button labels (plain text, already translated by the caller).
+	 *
+	 * Edge cases:
+	 * - Passing an empty array (`[]`) causes `sap.m.MessageBox.confirm` to
+	 *   fall back to its default buttons, and the returned index resolves to
+	 *   `-1` because no entry in `actions` matches.
+	 * - Duplicate labels in `actions` resolve to the first matching index
+	 *   (`indexOf`).
+	 * - Strings matching `MessageBox.Action` enum keys (e.g. `"OK"`, `"CANCEL"`,
+	 *   `"YES"`, `"NO"`) are auto-localized by `sap.m.MessageBox` for display.
+	 */
 	actions: string[];
 	/** Index of the emphasized action button */
 	emphasizedAction?: number;
@@ -315,9 +358,12 @@ export interface ConfirmOptions {
 	 * when the dialog is dismissed without a deliberate action: user
 	 * pressed Esc / clicked the X / clicked outside, OR
 	 * {@link MessageHandler.destroy} was called while the confirm was
-	 * still on screen (destroy also closes the box; a click that lands
-	 * before it is gone is suppressed, so the consumer callback never runs
-	 * against a torn-down owner component).
+	 * still on screen — if the user already pressed an action button and
+	 * `destroy()` runs during the close animation, the pressed index is
+	 * preserved (`pressed ?? -1`). `destroy()` also closes the box; any later
+	 * click that lands before it is gone is suppressed, so the consumer
+	 * callback never runs against a torn-down owner component. Calls made
+	 * after `destroy()` resolve immediately to `-1` without invoking `onClose`.
 	 *
 	 * May return a Promise; rejections are logged via `Log.error` and
 	 * otherwise ignored. The library does not await.
@@ -327,19 +373,19 @@ export interface ConfirmOptions {
 
 function defaultCategorize(_error: HttpError, status: number | undefined): HttpErrorCategory {
 	let category: ErrorCategory;
-	if (status === undefined || status === 0) category = ErrorCategory.NETWORK;
-	else if (status === 401) category = ErrorCategory.AUTHENTICATION;
-	else if (status === 403) category = ErrorCategory.AUTHORIZATION;
-	else if (status === 404) category = ErrorCategory.NOT_FOUND;
-	else if (status === 422) category = ErrorCategory.VALIDATION;
-	else if (status >= 400 && status < 500) category = ErrorCategory.BUSINESS_LOGIC;
-	else if (status >= 500 && status < 600) category = ErrorCategory.TECHNICAL;
-	else category = ErrorCategory.UNKNOWN;
+	if (status === undefined || status === 0) category = ErrorCategory.Network;
+	else if (status === 401) category = ErrorCategory.Authentication;
+	else if (status === 403) category = ErrorCategory.Authorization;
+	else if (status === 404) category = ErrorCategory.NotFound;
+	else if (status === 422) category = ErrorCategory.Validation;
+	else if (status >= 400 && status < 500) category = ErrorCategory.BusinessLogic;
+	else if (status >= 500 && status < 600) category = ErrorCategory.Technical;
+	else category = ErrorCategory.Unknown;
 
 	return {
 		category,
 		type: MessageType.Error,
-		displayMode: MessageDisplayMode.BOX,
+		displayMode: MessageDisplayMode.Box,
 	};
 }
 
@@ -367,7 +413,7 @@ const SEVERITY_ORDER: MessageType[] = [
 	MessageType.Error,
 ];
 
-interface IModelSubscription {
+interface ModelSubscription {
 	handler: (event: MessageProcessor$MessageChangeEvent) => void;
 	options: AttachOptions;
 	/**
@@ -389,7 +435,7 @@ export interface MessageHandlerOptions {
 	 * `handleHttpError` and returns the category, severity, and display
 	 * routing. The default mapping covers HTTP 4xx / 5xx with sensible
 	 * defaults; override to remap codes (for example 401 to
-	 * `Warning` + `POPOVER`).
+	 * `Warning` + `Popover`).
 	 */
 	categorize?: HttpErrorCategorizer;
 }
@@ -425,7 +471,7 @@ export interface MessageHandlerOptions {
  */
 export default class MessageHandler extends MessageProcessor {
 	private _destroyed = false;
-	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
+	private _modelSubscriptions: Map<MessageProcessor, ModelSubscription> = new Map();
 	/** Change binding on the global MessageModel, shared by every dedupe subscription. */
 	private _liveBinding: PropertyBinding | null = null;
 	/**
@@ -447,7 +493,7 @@ export default class MessageHandler extends MessageProcessor {
 	private _openConfirms = new Set<ConfirmEntry>();
 	// Ids of the MessageBoxes on screen, so destroy() can close them (MessageBox accepts a caller-chosen id).
 	private _openBoxIds = new Set<string>();
-	// Optional onClose callbacks for open BOX-mode show() dialogs, settled with `null` on destroy().
+	// Optional onClose callbacks for open `Box`-mode show() dialogs, settled with `null` on destroy().
 	private _openBoxOnClose = new Map<string, ShowOnClose>();
 	private _categorize: HttpErrorCategorizer;
 
@@ -481,23 +527,28 @@ export default class MessageHandler extends MessageProcessor {
 
 	/**
 	 * Detaches every model subscription, settles any still-on-screen
-	 * showMessageView / confirm with the documented library-driven sentinel
-	 * (`replaced=true` for showMessageView, `-1` for confirm) so awaited
-	 * Promises resolve instead of hanging, destroys the backing dialogs, and
-	 * tears down the MessageProcessor base. UI5's `MessageProcessor` destroy
-	 * hook calls `Messaging.unregisterMessageProcessor(this)`, which
-	 * auto-removes every message scoped to this processor from the global
-	 * `MessageModel`. No explicit `clearMessages()` call needed.
+	 * showMessageView / confirm / `Box` `onClose` callbacks so awaited Promises
+	 * resolve instead of hanging (`replaced=true` for showMessageView, unless
+	 * the user already pressed Close (`closedByUser === true`) before
+	 * `destroy()` lands during the close animation, in which case `destroy()`
+	 * invokes `onClose(true)`; for confirm, the already-pressed button index
+	 * if the user clicked while closing, otherwise `-1`; `null` for `Box`
+	 * `ShowOptions.onClose`), destroys the backing dialogs, and tears down the
+	 * MessageProcessor base. UI5's `MessageProcessor` destroy hook calls
+	 * `Messaging.unregisterMessageProcessor(this)`, which auto-removes every
+	 * message scoped to this processor from the global `MessageModel`. No
+	 * explicit `clearMessages()` call needed.
 	 *
 	 * The settling is needed because UI5 `Dialog.destroy()` does not fire
 	 * `afterClose`.
 	 *
-	 * Message boxes (`confirm` and the BOX display mode) are opened with an id
+	 * Message boxes (`confirm` and the `Box` display mode) are opened with an id
 	 * this handler chose, because `MessageBox` returns no handle. destroy()
 	 * closes the ones still on screen by that id, so none stays visible over
 	 * whatever renders next in a launchpad. `close()` rather than `destroy()`
 	 * lets MessageBox run its own close handling; the consumer callback is
-	 * suppressed, having already been settled with `-1`.
+	 * suppressed, having already been settled (with the pressed index if
+	 * closing, else `-1` for `confirm`, or `null` for `show`).
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
@@ -549,8 +600,19 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
+	 * Returns whether {@link destroy} has been called on this handler.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
 	 * Routes a fire-and-forget consumer callback rejection (`dispatcher`,
-	 * `showMessageView`'s `onClose`, `confirm`'s `onClose`) to the UI5 logger
+	 * `ShowOptions.onClose`, `showMessageView`'s `onClose`, `confirm`'s
+	 * `onClose`) to the UI5 logger
 	 * so it does not escape as `unhandledrejection`. Short-circuits when the
 	 * handler is destroyed, mirroring the `oDialog.isDestroyed()` guard
 	 * pattern used by `sap.m.MessageBox`'s async `details` loader. That covers
@@ -566,8 +628,8 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
-	 * Settles a consumer callback during `destroy()`. A synchronous throw is logged
-	 * instead of propagating, so the teardown still reaches `super.destroy()`.
+	 * Invokes a consumer callback, logging any synchronous throw or returned
+	 * Promise rejection instead of letting it propagate.
 	 */
 	private _settle(callbackName: string, call: () => void | Promise<void>): void {
 		try {
@@ -592,12 +654,14 @@ export default class MessageHandler extends MessageProcessor {
 	/**
 	 * Unified message display. Routes to Toast, MessageBox, or MessageModel based on
 	 * the displayMode option. Persists to the MessageModel when persist=true.
+	 * In `Box` mode, `MessageType.None` renders with the info icon
+	 * (`MessageBox.information`). No-op after {@link destroy}.
 	 *
 	 * @param options - Display options including type, message text, and display mode
 	 */
 	public show(options: ShowOptions): void {
 		if (this._destroyed) return;
-		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
+		const displayMode = options.displayMode ?? MessageDisplayMode.Box;
 
 		if (options.persist) {
 			this.addMessage({
@@ -609,14 +673,14 @@ export default class MessageHandler extends MessageProcessor {
 		}
 
 		switch (displayMode) {
-			case MessageDisplayMode.TOAST:
+			case MessageDisplayMode.Toast:
 				MessageToast.show(options.text);
 				if (options.onClose) {
 					this._settle("Show onClose", () => options.onClose?.(null));
 				}
 				break;
 
-			case MessageDisplayMode.POPOVER:
+			case MessageDisplayMode.Popover:
 				if (!options.persist) {
 					this.addMessage({
 						type: options.type,
@@ -629,7 +693,7 @@ export default class MessageHandler extends MessageProcessor {
 				}
 				break;
 
-			case MessageDisplayMode.BOX:
+			case MessageDisplayMode.Box:
 			default:
 				this._showMessageBox(options.type, options.text, options.title, options.onClose);
 				break;
@@ -689,13 +753,25 @@ export default class MessageHandler extends MessageProcessor {
 		return id;
 	}
 
+	private _formatErrorDetails(error: unknown): string | Error {
+		if (error instanceof Error || typeof error === "string") {
+			return error;
+		}
+		try {
+			return JSON.stringify(error);
+		} catch {
+			return String(error);
+		}
+	}
+
 	/**
-	 * Shows an error message. Defaults to BOX display mode.
+	 * Shows an error message. Defaults to Box display mode.
 	 * When `options.error` is provided, logs it via `Log.error` before
 	 * displaying. `Error` instances are forwarded to `Log.error` directly so
 	 * the browser console renders the stack trace; strings pass through as-is;
 	 * any other payload is JSON-serialized (with a `String(err)` fallback if
-	 * serialization throws, e.g. on circular references).
+	 * serialization throws, e.g. on circular references). No-op after
+	 * {@link destroy}.
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, persistence, and error object
@@ -708,21 +784,10 @@ export default class MessageHandler extends MessageProcessor {
 	 *
 	 * @example
 	 * this.messageHandler.showError("Validation failed", {
-	 *   displayMode: MessageDisplayMode.POPOVER,
+	 *   displayMode: MessageDisplayMode.Popover,
 	 *   persist: true,
 	 * });
 	 */
-	private _formatErrorDetails(error: unknown): string | Error {
-		if (error instanceof Error || typeof error === "string") {
-			return error;
-		}
-		try {
-			return JSON.stringify(error);
-		} catch {
-			return String(error);
-		}
-	}
-
 	public showError(text: string, options?: ShowErrorOptions): void {
 		if (this._destroyed) return;
 		if (options?.error !== undefined) {
@@ -736,12 +801,13 @@ export default class MessageHandler extends MessageProcessor {
 			...options,
 			type: MessageType.Error,
 			text,
-			displayMode: options?.displayMode ?? MessageDisplayMode.BOX,
+			displayMode: options?.displayMode ?? MessageDisplayMode.Box,
 		});
 	}
 
 	/**
-	 * Shows a warning message. Defaults to BOX display mode.
+	 * Shows a warning message. Defaults to Box display mode. No-op after
+	 * {@link destroy}.
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
@@ -754,12 +820,13 @@ export default class MessageHandler extends MessageProcessor {
 			...options,
 			type: MessageType.Warning,
 			text,
-			displayMode: options?.displayMode ?? MessageDisplayMode.BOX,
+			displayMode: options?.displayMode ?? MessageDisplayMode.Box,
 		});
 	}
 
 	/**
-	 * Shows a success message. Defaults to TOAST display mode.
+	 * Shows a success message. Defaults to Toast display mode. No-op after
+	 * {@link destroy}.
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
@@ -772,19 +839,20 @@ export default class MessageHandler extends MessageProcessor {
 			...options,
 			type: MessageType.Success,
 			text,
-			displayMode: options?.displayMode ?? MessageDisplayMode.TOAST,
+			displayMode: options?.displayMode ?? MessageDisplayMode.Toast,
 		});
 	}
 
 	/**
-	 * Shows an informational message. Defaults to TOAST display mode.
+	 * Shows an informational message. Defaults to Toast display mode. No-op
+	 * after {@link destroy}.
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
 	 *
 	 * @example
 	 * this.messageHandler.showInfo("Hint text", {
-	 *   displayMode: MessageDisplayMode.BOX,
+	 *   displayMode: MessageDisplayMode.Box,
 	 * });
 	 */
 	public showInfo(text: string, options?: ShowMethodOptions): void {
@@ -792,7 +860,7 @@ export default class MessageHandler extends MessageProcessor {
 			...options,
 			type: MessageType.Information,
 			text,
-			displayMode: options?.displayMode ?? MessageDisplayMode.TOAST,
+			displayMode: options?.displayMode ?? MessageDisplayMode.Toast,
 		});
 	}
 
@@ -803,6 +871,9 @@ export default class MessageHandler extends MessageProcessor {
 	 * by {@link clearMessages} or automatically when the handler is
 	 * destroyed. For surgical removal of a specific `Message` instance,
 	 * call `Messaging.removeMessages(...)` directly.
+	 *
+	 * After {@link destroy}, still constructs and returns the `Message`
+	 * instance without adding it to `Messaging`.
 	 *
 	 * @param options - Message type, text, optional description, target, and
 	 *                  `persistent` flag. The flag is forwarded onto the
@@ -845,7 +916,7 @@ export default class MessageHandler extends MessageProcessor {
 	 *
 	 * - direct `Messaging.addMessages(...)` calls without a processor
 	 * - other `MessageHandler` instances on different components
-	 * - the OData V2/V4 message parsers (Layer C) that push backend
+	 * - the OData V2/V4 message parsers (Layer A) that push backend
 	 *   messages with the model as their processor
 	 * - any UI5-internal `MessageProcessor` (e.g. `ControlMessageProcessor`
 	 *   for validation messages, a model-level processor on a `Binding`)
@@ -913,20 +984,21 @@ export default class MessageHandler extends MessageProcessor {
 	 *
 	 * | Status         | Category         |
 	 * | -------------- | ---------------- |
-	 * | 0 / undefined  | `NETWORK`        |
-	 * | 401            | `AUTHENTICATION` |
-	 * | 403            | `AUTHORIZATION`  |
-	 * | 404            | `NOT_FOUND`      |
-	 * | 422            | `VALIDATION`     |
-	 * | other 4xx      | `BUSINESS_LOGIC` |
-	 * | 5xx            | `TECHNICAL`      |
-	 * | anything else  | `UNKNOWN`        |
+	 * | 0 / undefined  | `Network`        |
+	 * | 401            | `Authentication` |
+	 * | 403            | `Authorization`  |
+	 * | 404            | `NotFound`       |
+	 * | 422            | `Validation`     |
+	 * | other 4xx      | `BusinessLogic`  |
+	 * | 5xx            | `Technical`      |
+	 * | anything else  | `Unknown`        |
 	 *
 	 * Every default category routes as `MessageType.Error` +
-	 * `MessageDisplayMode.BOX`. Override the full mapping by passing a
+	 * `MessageDisplayMode.Box`. Override the full mapping by passing a
 	 * `categorize` callback to the constructor, or replace it at runtime
 	 * via `setCategorize`. Per-call options on `HttpErrorOptions`
 	 * (`type`, `displayMode`, `title`) win over the categorizer result.
+	 * No-op after {@link destroy}.
 	 *
 	 * @param error - The HTTP error. Cast internally; safe to pass an unknown.
 	 * @param text - The plain user-facing message text (already translated if needed).
@@ -939,7 +1011,7 @@ export default class MessageHandler extends MessageProcessor {
 		// V2 batched-response errors deliver statusCode as a string; coerce so
 		// the categorizer's === / >= checks behave uniformly. Empty/whitespace
 		// strings and malformed inputs become NaN, which fails every comparison
-		// and lands in UNKNOWN.
+		// and lands in Unknown.
 		const status =
 			typeof rawStatus === "string"
 				? rawStatus.trim() === ""
@@ -962,7 +1034,7 @@ export default class MessageHandler extends MessageProcessor {
 	/**
 	 * Folds the categorizer's result together with the per-call overrides:
 	 * `HttpErrorOptions` wins over the category, which wins over the
-	 * `MessageDisplayMode.BOX` fallback.
+	 * `MessageDisplayMode.Box` fallback.
 	 */
 	private _resolveHttpDisplay(
 		result: HttpErrorCategory,
@@ -970,7 +1042,7 @@ export default class MessageHandler extends MessageProcessor {
 	): Omit<ShowOptions, "text"> {
 		return {
 			type: options?.type ?? result.type,
-			displayMode: options?.displayMode ?? result.displayMode ?? MessageDisplayMode.BOX,
+			displayMode: options?.displayMode ?? result.displayMode ?? MessageDisplayMode.Box,
 			title: options?.title ?? result.displayTitle,
 			persist: options?.persist,
 			description: options?.description,
@@ -990,10 +1062,24 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
+	 * Returns the currently active HTTP error categorizer (either the custom
+	 * callback set via the constructor / {@link setCategorize}, or the
+	 * built-in default).
+	 *
+	 * @returns The active HTTP error categorizer
+	 * @since 0.1.0
+	 */
+	public getCategorize(): HttpErrorCategorizer {
+		return this._categorize;
+	}
+
+	/**
 	 * Shows a confirmation dialog and resolves with the selected action index
 	 * (or `-1` when dismissed without selecting an action, destroyed while open,
 	 * or called after `destroy()`). An optional `options.onClose` callback is
-	 * also invoked with the same index.
+	 * also invoked with the same index — except for calls made after
+	 * {@link destroy}, which resolve to `-1` immediately **without** invoking
+	 * `options.onClose`.
 	 *
 	 * @param options - Confirmation options including message, title, actions, and optional callback
 	 * @returns Promise resolving to the selected action index, or `-1` on dismiss/destroy
@@ -1022,7 +1108,7 @@ export default class MessageHandler extends MessageProcessor {
 				emphasizedAction,
 				onClose: (selectedAction: string | null) => {
 					this._openBoxIds.delete(id);
-					// destroy() already settled this box with `-1`.
+					// destroy() already settled this box.
 					if (this._destroyed || !this._openConfirms.delete(entry)) return;
 					const index = selectedAction === null ? -1 : escapedActions.indexOf(selectedAction);
 					if (options.onClose) {
@@ -1068,7 +1154,8 @@ export default class MessageHandler extends MessageProcessor {
 	 * the prior subscription (detach + re-attach with the new options). This
 	 * mirrors the singleton-configured ergonomics of other UI5 "set" APIs.
 	 *
-	 * All subscriptions are detached automatically in `destroy()`.
+	 * All subscriptions are detached automatically in `destroy()`. No-op after
+	 * {@link destroy}.
 	 *
 	 * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
 	 * @param options - Filter, transform, dedupe, and display-mode options
@@ -1086,7 +1173,7 @@ export default class MessageHandler extends MessageProcessor {
 			this.detachFromModel(model);
 		}
 		const resolvedOptions = options ?? {};
-		const subscription: IModelSubscription = {
+		const subscription: ModelSubscription = {
 			handler: (event: MessageProcessor$MessageChangeEvent) =>
 				this._onMessageChange(event, resolvedOptions, subscription),
 			options: resolvedOptions,
@@ -1146,7 +1233,7 @@ export default class MessageHandler extends MessageProcessor {
 	private _onMessageChange(
 		event: MessageProcessor$MessageChangeEvent,
 		options: AttachOptions,
-		subscription: IModelSubscription,
+		subscription: ModelSubscription,
 	): void {
 		// Typed as a single Message, but Messaging.updateMessages always fires arrays on both slots.
 		const newMessages = event.getParameter("newMessages") as Message[] | undefined;
@@ -1191,7 +1278,7 @@ export default class MessageHandler extends MessageProcessor {
 	 */
 	private _collectHeldKeys(
 		oldMessages: Message[] | undefined,
-		subscription: IModelSubscription,
+		subscription: ModelSubscription,
 	): Set<string> {
 		const heldKeys = new Set<string>();
 		const live = new Set(this._liveMessages());
@@ -1214,7 +1301,7 @@ export default class MessageHandler extends MessageProcessor {
 	private _partitionMessages(
 		newMessages: Message[],
 		options: AttachOptions,
-		subscription: IModelSubscription,
+		subscription: ModelSubscription,
 		heldKeys: Set<string>,
 	): { displayable: Message[]; dropped: Message[] } {
 		const dedupeEnabled = options.dedupe !== false;
@@ -1260,8 +1347,8 @@ export default class MessageHandler extends MessageProcessor {
 			this._settle("Dispatcher", () => options.dispatcher?.(displayable));
 			return;
 		}
-		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
-		if (displayMode === MessageDisplayMode.POPOVER) {
+		const displayMode = options.displayMode ?? MessageDisplayMode.Box;
+		if (displayMode === MessageDisplayMode.Popover) {
 			return;
 		}
 		if (displayable.length === 1) {
@@ -1277,14 +1364,10 @@ export default class MessageHandler extends MessageProcessor {
 		// string values are identical so a direct cast is runtime-safe.
 		const type = message.getType() as MessageType;
 		switch (displayMode) {
-			case MessageDisplayMode.TOAST:
+			case MessageDisplayMode.Toast:
 				MessageToast.show(text);
 				break;
-			case MessageDisplayMode.POPOVER:
-				// The original message lives in the MessageModel; a transform
-				// result is not written back, so bindings surface the original.
-				break;
-			case MessageDisplayMode.BOX:
+			case MessageDisplayMode.Box:
 			default:
 				this._showMessageBox(type, text);
 				break;
@@ -1327,7 +1410,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * does not fire `afterClose`, so the destroy path on its own would
 	 * swallow the signal.
 	 *
-	 * Safe to call with an empty array (no-op).
+	 * Safe to call with an empty array (no-op). No-op after {@link destroy}.
 	 *
 	 * @param messages - The messages to display
 	 * @param options - Optional title / close-label / group-name / onClose overrides

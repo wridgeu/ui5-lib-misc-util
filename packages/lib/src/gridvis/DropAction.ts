@@ -2,8 +2,10 @@
  * The outcome a drag gesture resolves to on CellGrid/BasicCellGrid, surfaced
  * as the `action` parameter of `dropRequested` and `drop`.
  *
- * `"Swap"` is only reachable with `dropSwapEnabled` set; `"Blocked"` covers an
- * occupied target, a non-displaceable occupant and a `dropFilter` veto alike.
+ * `"Swap"` is only reachable with `swapMode` set to `"Single"` or `"Multi"`
+ * on `CellGrid` (or `dropSwapEnabled` set on `BasicCellGrid`); `"Blocked"`
+ * covers an occupied target, a non-displaceable occupant and a `dropFilter`
+ * veto alike.
  * The drop indicator paints `"Move"` through its `--valid` class, so the CSS
  * suffix and the value deliberately differ.
  *

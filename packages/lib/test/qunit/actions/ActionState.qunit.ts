@@ -452,7 +452,7 @@ QUnit.test("destroy while a handler runs ends the queue quietly", async (assert)
 		"destroy empties the model, and the handler settling later does not refill it",
 	);
 	assert.strictEqual(add.callCount, 0, "the queued action does not run after destroy");
-	assert.strictEqual(secondResult, "blocked", "a call queued before destroy resolves blocked");
+	assert.strictEqual(secondResult, "dropped", "a call queued before destroy resolves dropped");
 });
 
 QUnit.test(
@@ -469,7 +469,7 @@ QUnit.test(
 			actions.execute("start"),
 			new Promise((resolve) => setTimeout(() => resolve("hung"), 50)),
 		]);
-		assert.strictEqual(outcome, "blocked", "does not queue behind the stuck handler");
+		assert.strictEqual(outcome, "dropped", "does not queue behind the stuck handler");
 	},
 );
 
@@ -783,7 +783,7 @@ QUnit.test(
 
 		const first = actions.execute("start", "HU-1");
 		const second = actions.execute("start", "HU-2"); // same tick, while first is pending
-		assert.strictEqual(await second, "blocked", "concurrent call resolves blocked immediately");
+		assert.strictEqual(await second, "dropped", "concurrent call resolves dropped immediately");
 		assert.strictEqual(read(actions, "/message"), "", "dropped call does not overwrite /message");
 
 		pending.resolve();
@@ -828,8 +828,8 @@ QUnit.test(
 
 		const [r1, r2, r3] = await Promise.all([first, second, third]);
 		assert.strictEqual(r1, "failed", "first call failed");
-		assert.strictEqual(r2, "blocked", "second queued call dropped");
-		assert.strictEqual(r3, "blocked", "third queued call dropped");
+		assert.strictEqual(r2, "dropped", "second queued call dropped");
+		assert.strictEqual(r3, "dropped", "third queued call dropped");
 		assert.strictEqual(addSpy.callCount, 0, "queued add handler did not run");
 		assert.strictEqual(printSpy.callCount, 0, "queued print handler did not run");
 		assert.strictEqual(read(actions, "/message"), "HU blocked", "error message preserved");
@@ -1138,3 +1138,10 @@ QUnit.test(
 		actions.destroy();
 	},
 );
+
+QUnit.test("isDestroyed reflects instance lifecycle", (assert: Assert) => {
+	const actions = create({});
+	assert.strictEqual(actions.isDestroyed(), false, "false before destroy()");
+	actions.destroy();
+	assert.strictEqual(actions.isDestroyed(), true, "true after destroy()");
+});

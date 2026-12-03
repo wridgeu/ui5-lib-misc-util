@@ -12,24 +12,35 @@ const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketActionRouter");
  * Default PCP custom header field that carries the routing key in PCP mode.
  * Override per-router via {@link WebSocketActionRouterOptions.actionHeader}
  * when the peer pins a different field name (e.g. `"X-Action"`,
- * `"messageType"`). The body shape contract is unchanged: JSON or empty.
- * If the peer also carries a different body shape, drop the router and
- * subscribe to the service's `message` event directly via
- * {@link WebSocketService.attachMessage} (or `attachEvent("message", ...)`).
+ * `"messageType"`). Inbound body decoding is controlled separately by
+ * {@link WebSocketActionRouterOptions.pcpBodyDecoding} (see
+ * {@link PcpBodyDecoding}). If the peer also carries a different envelope or
+ * header contract, drop the router and subscribe to the service's `message`
+ * event directly via {@link WebSocketService.attachMessage} (or
+ * `attachEvent("message", ...)`).
  */
 const DEFAULT_ACTION_HEADER = "action";
 
 /**
  * Turns an untyped payload into a typed value. Either a synchronous Standard
- * Schema, or a function that returns the value or throws. A function can also
- * be an explicit unchecked cast, `(data) => data as Order`, which keeps the
- * assertion visible at the call site.
+ * Schema, or a synchronous function that returns the value or throws. Both
+ * must run synchronously (asynchronous schemas or functions returning a
+ * thenable are refused with a `TypeError`, logged, reported to `onError`, and
+ * skipped). A function can also be an explicit unchecked cast,
+ * `(data) => data as Order`, which keeps the assertion visible at the call
+ * site.
+ *
+ * @namespace ui5.misc.util.websocket
+ * @since 0.1.0
  */
 export type Parser = StandardSchemaV1 | ((data: unknown) => unknown);
 
 /**
  * The type a {@link Parser} produces. The Standard Schema branch is checked
  * first because some schemas (ArkType) are also callable.
+ *
+ * @namespace ui5.misc.util.websocket
+ * @since 0.1.0
  */
 export type ParserOutput<P> =
 	P extends StandardSchemaV1<unknown, infer O>
@@ -38,7 +49,15 @@ export type ParserOutput<P> =
 			? O
 			: never;
 
-/** Thrown, and logged by the router, when a Standard Schema reports issues. */
+/**
+ * Thrown, and logged by the router, when a Standard Schema reports issues.
+ *
+ * Defined per-module (separate from `odata`'s `SchemaValidationError`) so each
+ * module remains independently extractable with no cross-module imports.
+ *
+ * @namespace ui5.misc.util.websocket
+ * @since 0.1.0
+ */
 export class SchemaValidationError extends Error {
 	public readonly issues: ReadonlyArray<StandardSchemaV1.Issue>;
 
@@ -99,11 +118,20 @@ function runParser(parse: Parser, data: unknown, label: string): unknown {
  * - `"raw"`: empty body yields `undefined`; non-empty bodies are never
  *   JSON-parsed and always arrive as raw strings.
  *
+ * Inbound-only: outbound {@link WebSocketActionRouter.sendAction} in PCP mode
+ * always `JSON.stringify`-encodes non-`undefined` payloads.
+ *
+ * @namespace ui5.misc.util.websocket
  * @since 0.1.0
  */
 export type PcpBodyDecoding = "auto" | "structured" | "raw";
 
-/** Context passed to {@link WebSocketActionRouterOptions.onError}. */
+/**
+ * Context passed to {@link WebSocketActionRouterOptions.onError}.
+ *
+ * @namespace ui5.misc.util.websocket
+ * @since 0.1.0
+ */
 export interface WebSocketActionRouterErrorContext {
 	/** Resolved action name, or `undefined` when the frame could not be routed. */
 	action?: string;
@@ -113,7 +141,12 @@ export interface WebSocketActionRouterErrorContext {
 	pcpFields?: Record<string, string>;
 }
 
-/** Action handler signature registered on {@link WebSocketActionRouter}. */
+/**
+ * Action handler signature registered on {@link WebSocketActionRouter}.
+ *
+ * @namespace ui5.misc.util.websocket
+ * @since 0.1.0
+ */
 export type ActionHandler<T = unknown> = (data: T, pcpFields?: Record<string, string>) => void;
 
 interface ActionRegistration {
@@ -121,6 +154,12 @@ interface ActionRegistration {
 	dispatch: ActionHandler;
 }
 
+/**
+ * Configuration options for {@link WebSocketActionRouter}.
+ *
+ * @namespace ui5.misc.util.websocket
+ * @since 0.1.0
+ */
 export interface WebSocketActionRouterOptions {
 	/**
 	 * PCP custom header field that carries the routing key in PCP mode.
@@ -219,11 +258,15 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * passed as the second argument. When `parse` rejects a payload (a Standard
 	 * Schema reports issues, or the function throws) the frame is logged as
 	 * an error (and reported to `onError` if configured) and the handler is
-	 * skipped. Standard Schemas must validate synchronously; an asynchronous
-	 * one is logged and skipped the same way.
+	 * skipped. Both Standard Schemas and parser functions must run
+	 * synchronously; an asynchronous schema or function returning a thenable is
+	 * refused with a `TypeError`, logged, reported to `onError`, and skipped
+	 * the same way.
 	 *
 	 * Multiple handlers can be registered for the same action name; they run in
-	 * registration order and are isolated from each other's errors.
+	 * registration order and are isolated from each other's errors. Registering
+	 * the same handler function twice creates two distinct registrations (both
+	 * invoked per frame); the returned unsubscribe removes only its own entry.
 	 *
 	 * Async handlers must catch their own rejections. The router invokes the
 	 * handler synchronously and does not await its return value; a handler
@@ -287,16 +330,18 @@ export default class WebSocketActionRouter extends BaseObject {
 	}
 
 	/**
-	 * Removes a previously registered action handler. When `handler` is
-	 * omitted, removes all handlers registered for `actionName`. When `handler`
-	 * is provided, removes only registrations using that handler function.
+	 * Removes all registrations matching `handler` for `actionName`.
 	 * No-op if not registered.
+	 *
+	 * `handler` is required to prevent a view's `onExit` from accidentally
+	 * wiping sibling views' subscriptions on a shared component-scoped router.
+	 * For explicit bulk removal, use {@link unregisterAllActions}.
+	 *
+	 * `handler` is typed `ActionHandler<never>` so typed handlers registered via
+	 * `registerAction(name, parse, handler)` can be passed without a cast
+	 * (function parameters are contravariant).
 	 */
-	public unregisterAction(actionName: string, handler?: ActionHandler<never>): void {
-		if (handler === undefined) {
-			this._registry.delete(actionName);
-			return;
-		}
+	public unregisterAction(actionName: string, handler: ActionHandler<never>): void {
 		const entries = this._registry.get(actionName);
 		if (!entries) return;
 		for (const entry of entries) {
@@ -305,6 +350,21 @@ export default class WebSocketActionRouter extends BaseObject {
 			}
 		}
 		if (entries.size === 0) this._registry.delete(actionName);
+	}
+
+	/**
+	 * Removes all handlers registered for `actionName`, or clears the entire
+	 * action registry when `actionName` is omitted. No-op if nothing matches.
+	 *
+	 * @param actionName - Optional action name to clear; omit to clear all actions
+	 * @since 0.1.0
+	 */
+	public unregisterAllActions(actionName?: string): void {
+		if (actionName === undefined) {
+			this._registry.clear();
+			return;
+		}
+		this._registry.delete(actionName);
 	}
 
 	/**

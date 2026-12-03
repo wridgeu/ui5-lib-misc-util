@@ -57,9 +57,9 @@ Use it in XML views through a custom namespace pointing at your control folder, 
 
 See: [`TrimmedInput.ts`](../../packages/demo-app/webapp/control/TrimmedInput.ts). Usage in the view: [`Scanner.view.xml`](../../packages/demo-app/webapp/view/Scanner.view.xml) (TrimmedInput panel).
 
-## Recipe: compose library helpers
+## Recipe: pipe library helpers
 
-The library ships `stripLeadingZeros`, `alphaInput`, and `compose` for common scanner pre-processing (for unconditional leading-zero padding on arbitrary strings, use built-in `(raw) => raw.padStart(width, "0")`). Combine them with inline consumer functions; composition is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
+The library ships `stripLeadingZeros`, `alphaInput`, and `pipe` for common scanner pre-processing (for unconditional leading-zero padding on arbitrary strings, use built-in `(raw) => raw.padStart(width, "0")`). Combine them with inline consumer functions; execution is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
 
 <<< ../../packages/demo-app/webapp/controller/Scanner.controller.ts#doc:scanner-compose
 
@@ -187,5 +187,11 @@ The wiring contract stays the same regardless of parser choice; swap the import 
 ## Known gotchas
 
 - **Non-`Text` `type` imposes DOM-level filtering.** Setting `type="Number"` strips non-digit input _before_ the parser callback sees it. For scanner input, stick with `Text` and normalize in the `parser`.
+- **XML `parser=".onParse"` has unbound `this`.** UI5 passes `.onParse` as a plain function property value rather than a bound event handler, so `this` is `undefined` when it runs. Keep parsers pure (no `this` access) or define them as arrow-function class properties (`public onParse = (raw: string): string => ...`) when controller state is required.
+- **Subclassing `parse()` requires `static readonly renderer = ScannerInputRenderer;`.** ES/TS subclasses do not inherit the static renderer lookup automatically; without that line UI5 tries to load `<SubclassName>Renderer` and fails to render.
+- **Import `DebounceMode` from `ui5/misc/util/library` at runtime.** `ui5/misc/util/scanner/DebounceMode` is a type-only UI5 string-enum module; importing it as a value at runtime resolves to `undefined`. Use `import { DebounceMode } from "ui5/misc/util/library"` (or string literals `"Trailing"` / `"Leading"` / `"Dedupe"`).
+- **Inherited `change` event is un-debounced and carries `rawValue`.** `InputBase.onsapenter` fires `change` before parsing and debouncing, so `change` still fires with `rawValue` even when `cancelOnParseError="true"` suppresses `submit`.
+- **`clearOnSubmit="true"` overwrites `setValue(...)` inside a `submit` listener.** `setValue("")` runs immediately after `fireSubmit()`; if a listener needs to leave a normalized or fallback value in the field, leave `clearOnSubmit="false"` and clear manually.
+- **Empty input, `required="true"`, and `valueState="Error"` do not block `submit`.** Validate in `parser` (with `cancelOnParseError="true"` or by calling `event.preventDefault()` on `parserError`) or inside your `submit` handler. Under `Leading` / `Dedupe`, a parse cancelled by `cancelOnParseError="true"` or `event.preventDefault()` on `parserError` does not start the debounce suppression window.
 - **The parser is synchronous.** Server-side validation belongs in the submit handler (issue the request, then update `valueState` or roll back the value as needed). Async parsing is out of scope for this control.
 - **Scanner device configuration matters.** Some devices default to <kbd>Tab</kbd> or another suffix depending on firmware. Configure the device to emit <kbd>Enter</kbd> (CR / `\r`); the control listens for `onsapenter`.

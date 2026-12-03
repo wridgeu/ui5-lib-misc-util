@@ -24,7 +24,10 @@ declare module "./DynamicGrid" {
         maxRows?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Gap between grid cells in pixels. Applied by the renderer as a calc() inset on each cell's position.
+         * Per-cell inset in pixels (clamped to `>= 0` with a console warning).
+        Applied by the renderer as a `calc()` inset on all four sides of each
+        cell, producing `2 * gap` pixels of visual spacing between adjacent
+        cells and `gap` pixels along the outer grid edges.
          */
         gap?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -34,12 +37,20 @@ declare module "./DynamicGrid" {
         width?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Overall control height (CSS size).
+         * Overall control height (CSS size). Because cells are
+        absolutely positioned inside the grid box, the default `"100%"`
+        collapses to `0px` inside an auto-height container unless an
+        ancestor establishes an explicit height or `height` is set to a
+        fixed CSS length (e.g. `"20rem"`).
          */
         height?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Whether to render interactive placeholders for uncovered grid positions.
+        Note that omitted cells in a populated row are implicitly absorbed
+        by row-fill redistribution (producing no placeholder unless an
+        explicit `present="false"` item with `fillDirection="None"` holds
+        the hole open).
         
         Performance note. Each placeholder is an absolute-positioned
         `<div>` with role/aria attributes. Total DOM nodes equal
@@ -54,13 +65,18 @@ declare module "./DynamicGrid" {
 
         /**
          * Additional CSS class appended to each placeholder element.
+        Only effective when `showPlaceholders` is `true`.
          */
         placeholderClass?: string | PropertyBindingInfo;
 
         /**
          * Key of the currently highlighted/selected item (matches
         `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
-        Updates the DOM in place without re-rendering the grid.
+        Controlled-only: `itemPress` does not update `selectedKey`
+        automatically. Updates the DOM in place without re-rendering the
+        grid. Avoid setting `DynamicGridItem.state="selected"`, which
+        collides with the `ui5MiscUtilDynamicGridCell--selected` class
+        managed by this property.
          */
         selectedKey?: string | PropertyBindingInfo;
 
@@ -84,6 +100,7 @@ declare module "./DynamicGrid" {
 
         /**
          * Fired when a placeholder cell is activated via click or keyboard.
+        Only fires when `showPlaceholders` is `true`.
          */
         placeholderPress?: (event: DynamicGrid$PlaceholderPressEvent) => void;
     }
@@ -145,7 +162,10 @@ declare module "./DynamicGrid" {
         /**
          * Gets current value of property "gap".
          *
-         * Gap between grid cells in pixels. Applied by the renderer as a calc() inset on each cell's position.
+         * Per-cell inset in pixels (clamped to `>= 0` with a console warning).
+        Applied by the renderer as a `calc()` inset on all four sides of each
+        cell, producing `2 * gap` pixels of visual spacing between adjacent
+        cells and `gap` pixels along the outer grid edges.
          *
          * Default value is: 3
          * @returns Value of property "gap"
@@ -155,7 +175,10 @@ declare module "./DynamicGrid" {
         /**
          * Sets a new value for property "gap".
          *
-         * Gap between grid cells in pixels. Applied by the renderer as a calc() inset on each cell's position.
+         * Per-cell inset in pixels (clamped to `>= 0` with a console warning).
+        Applied by the renderer as a `calc()` inset on all four sides of each
+        cell, producing `2 * gap` pixels of visual spacing between adjacent
+        cells and `gap` pixels along the outer grid edges.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -195,7 +218,11 @@ declare module "./DynamicGrid" {
         /**
          * Gets current value of property "height".
          *
-         * Overall control height (CSS size).
+         * Overall control height (CSS size). Because cells are
+        absolutely positioned inside the grid box, the default `"100%"`
+        collapses to `0px` inside an auto-height container unless an
+        ancestor establishes an explicit height or `height` is set to a
+        fixed CSS length (e.g. `"20rem"`).
          *
          * Default value is: "100%"
          * @returns Value of property "height"
@@ -205,7 +232,11 @@ declare module "./DynamicGrid" {
         /**
          * Sets a new value for property "height".
          *
-         * Overall control height (CSS size).
+         * Overall control height (CSS size). Because cells are
+        absolutely positioned inside the grid box, the default `"100%"`
+        collapses to `0px` inside an auto-height container unless an
+        ancestor establishes an explicit height or `height` is set to a
+        fixed CSS length (e.g. `"20rem"`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -221,6 +252,10 @@ declare module "./DynamicGrid" {
          * Gets current value of property "showPlaceholders".
          *
          * Whether to render interactive placeholders for uncovered grid positions.
+        Note that omitted cells in a populated row are implicitly absorbed
+        by row-fill redistribution (producing no placeholder unless an
+        explicit `present="false"` item with `fillDirection="None"` holds
+        the hole open).
         
         Performance note. Each placeholder is an absolute-positioned
         `<div>` with role/aria attributes. Total DOM nodes equal
@@ -240,6 +275,10 @@ declare module "./DynamicGrid" {
          * Sets a new value for property "showPlaceholders".
          *
          * Whether to render interactive placeholders for uncovered grid positions.
+        Note that omitted cells in a populated row are implicitly absorbed
+        by row-fill redistribution (producing no placeholder unless an
+        explicit `present="false"` item with `fillDirection="None"` holds
+        the hole open).
         
         Performance note. Each placeholder is an absolute-positioned
         `<div>` with role/aria attributes. Total DOM nodes equal
@@ -264,6 +303,7 @@ declare module "./DynamicGrid" {
          * Gets current value of property "placeholderClass".
          *
          * Additional CSS class appended to each placeholder element.
+        Only effective when `showPlaceholders` is `true`.
          *
          * Default value is: ""
          * @returns Value of property "placeholderClass"
@@ -274,6 +314,7 @@ declare module "./DynamicGrid" {
          * Sets a new value for property "placeholderClass".
          *
          * Additional CSS class appended to each placeholder element.
+        Only effective when `showPlaceholders` is `true`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -290,7 +331,11 @@ declare module "./DynamicGrid" {
          *
          * Key of the currently highlighted/selected item (matches
         `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
-        Updates the DOM in place without re-rendering the grid.
+        Controlled-only: `itemPress` does not update `selectedKey`
+        automatically. Updates the DOM in place without re-rendering the
+        grid. Avoid setting `DynamicGridItem.state="selected"`, which
+        collides with the `ui5MiscUtilDynamicGridCell--selected` class
+        managed by this property.
          *
          * Default value is: ""
          * @returns Value of property "selectedKey"
@@ -302,7 +347,11 @@ declare module "./DynamicGrid" {
          *
          * Key of the currently highlighted/selected item (matches
         `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
-        Updates the DOM in place without re-rendering the grid.
+        Controlled-only: `itemPress` does not update `selectedKey`
+        automatically. Updates the DOM in place without re-rendering the
+        grid. Avoid setting `DynamicGridItem.state="selected"`, which
+        collides with the `ui5MiscUtilDynamicGridCell--selected` class
+        managed by this property.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -488,7 +537,7 @@ declare module "./DynamicGrid" {
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.item] The activated grid item.
-         * @param [mParameters.browserEvent] The native browser event (`MouseEvent` or `KeyboardEvent`).
+         * @param [mParameters.browserEvent] The UI5 `jQuery.Event` that triggered the activation (access `.originalEvent` for the native event).
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -500,6 +549,7 @@ declare module "./DynamicGrid" {
          * Attaches event handler "fn" to the "placeholderPress" event of this "DynamicGrid".
          *
          * Fired when a placeholder cell is activated via click or keyboard.
+        Only fires when `showPlaceholders` is `true`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "DynamicGrid" itself.
@@ -515,6 +565,7 @@ declare module "./DynamicGrid" {
          * Attaches event handler "fn" to the "placeholderPress" event of this "DynamicGrid".
          *
          * Fired when a placeholder cell is activated via click or keyboard.
+        Only fires when `showPlaceholders` is `true`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "DynamicGrid" itself.
@@ -531,6 +582,7 @@ declare module "./DynamicGrid" {
          * Detaches event handler "fn" from the "placeholderPress" event of this "DynamicGrid".
          *
          * Fired when a placeholder cell is activated via click or keyboard.
+        Only fires when `showPlaceholders` is `true`.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -544,11 +596,12 @@ declare module "./DynamicGrid" {
          * Fires event "placeholderPress" to attached listeners.
          *
          * Fired when a placeholder cell is activated via click or keyboard.
+        Only fires when `showPlaceholders` is `true`.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.gridX] 1-based column of the activated placeholder cell.
          * @param [mParameters.gridY] 1-based row of the activated placeholder cell.
-         * @param [mParameters.browserEvent] The native browser event (`MouseEvent` or `KeyboardEvent`).
+         * @param [mParameters.browserEvent] The UI5 `jQuery.Event` that triggered the activation (access `.originalEvent` for the native event).
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -567,7 +620,7 @@ declare module "./DynamicGrid" {
         item?: DynamicGridItem;
 
         /**
-         * The native browser event (`MouseEvent` or `KeyboardEvent`).
+         * The UI5 `jQuery.Event` that triggered the activation (access `.originalEvent` for the native event).
          */
         browserEvent?: object | null;
     }
@@ -575,6 +628,7 @@ declare module "./DynamicGrid" {
     /**
      * Interface describing the parameters of DynamicGrid's 'placeholderPress' event.
      * Fired when a placeholder cell is activated via click or keyboard.
+    Only fires when `showPlaceholders` is `true`.
      */
     export interface DynamicGrid$PlaceholderPressEventParameters {
 
@@ -589,7 +643,7 @@ declare module "./DynamicGrid" {
         gridY?: number;
 
         /**
-         * The native browser event (`MouseEvent` or `KeyboardEvent`).
+         * The UI5 `jQuery.Event` that triggered the activation (access `.originalEvent` for the native event).
          */
         browserEvent?: object | null;
     }
@@ -603,6 +657,7 @@ declare module "./DynamicGrid" {
     /**
      * Type describing the DynamicGrid's 'placeholderPress' event.
      * Fired when a placeholder cell is activated via click or keyboard.
+    Only fires when `showPlaceholders` is `true`.
      */
     export type DynamicGrid$PlaceholderPressEvent = Event<DynamicGrid$PlaceholderPressEventParameters>;
 }

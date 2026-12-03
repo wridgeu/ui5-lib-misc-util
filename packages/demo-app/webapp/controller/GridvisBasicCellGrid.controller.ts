@@ -52,7 +52,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 		gap: "0.25rem",
 		dragDropEnabled: true,
 		dropSwapEnabled: true,
-		dragDropAutoUpdate: true,
+		autoUpdate: true,
 		vetoDrops: false,
 		themed: false,
 		showDebugGrid: false,
@@ -382,7 +382,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 		}
 	}
 
-	/** Shows what the two-way binding wrote back; with dragDropAutoUpdate off the row stays put. */
+	/** Shows what the two-way binding wrote back; with autoUpdate off the row stays put. */
 	private logModelRow(key: string): void {
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
 		const rows = basicCellGridModel.getProperty("/items") as BasicCellGridItemSpec[] | undefined;

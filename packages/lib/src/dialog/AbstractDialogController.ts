@@ -42,6 +42,11 @@ function checkType<E extends Element>(
  * Fragments that are opened against the root view's controller (no dedicated
  * `controllerName`) do not use this class.
  *
+ * Because dialog fragments are loaded without a backing `View`, the inherited
+ * `Controller` methods `this.getView()` and `this.byId()` always return
+ * `undefined`. Use {@link fragmentById} for fragment-scoped control lookups
+ * and {@link getRootControl} for the fragment's root control.
+ *
  * @namespace ui5.misc.util.dialog
  * @since 0.1.0
  */
@@ -51,19 +56,21 @@ export default abstract class AbstractDialogController extends Controller {
 	private _rootControl: Control | undefined;
 
 	/**
-	 * Invoked once by `DialogProvider.open()` after the controller is instantiated.
+	 * Invoked once by `DialogProvider.open()` after the controller is instantiated
+	 * and the fragment has loaded.
 	 */
-	public onInit(): void {}
+	public override onInit(): void {}
 	/**
-	 * Invoked once by `DialogProvider.open()` after the fragment loads, before
+	 * Invoked once by `DialogProvider.open()` after `onData()` resolves, before
 	 * the overlay is opened.
 	 */
-	public onBeforeRendering(): void {}
+	public override onBeforeRendering(): void {}
 	/**
-	 * Invoked by `DialogProvider.open()` synchronously after `dialog.open()`
-	 * is called, before the open animation completes and before UI5's own
-	 * `_setInitialFocus()` runs. Suitable for post-render setup that does
-	 * not interact with focus or animation timing.
+	 * Invoked **once** on first open by `DialogProvider.open()`, synchronously
+	 * after `dialog.open()` is called, before the open animation completes and
+	 * before UI5's own `_setInitialFocus()` runs. Not invoked again on
+	 * subsequent reopens in `cacheMode: "reuse"`. Suitable for post-render
+	 * setup that does not interact with focus or animation timing.
 	 *
 	 * Do not use this hook to focus a control: UI5's open-completion logic
 	 * runs afterwards and will overwrite any focus set here. Prefer the
@@ -71,13 +78,15 @@ export default abstract class AbstractDialogController extends Controller {
 	 * `<Popover>` / `<ResponsivePopover>`) in the XML fragment; for a
 	 * dynamic focus target, wire `provider.on("afterOpen", ...)` instead.
 	 */
-	public onAfterRendering(): void {}
+	public override onAfterRendering(): void {}
 	/**
-	 * Invoked by `DialogProvider` on every close path. In reuse mode the
-	 * controller survives across cycles; in destroy mode it is torn down after
-	 * this returns.
+	 * Invoked by `DialogProvider` on every close path and during teardown
+	 * (including when `onInit()`, `onData()`, or `onBeforeRendering()` throws
+	 * and `DialogManager` destroys the half-built provider). In reuse mode the
+	 * controller survives across close cycles; in destroy mode it is torn down
+	 * after this returns.
 	 */
-	public onExit(): void {}
+	public override onExit(): void {}
 
 	/**
 	 * Called by the DialogProvider after initialization and on each reopen.
@@ -112,7 +121,7 @@ export default abstract class AbstractDialogController extends Controller {
 	 *
 	 * @returns The owning UI5 component
 	 */
-	public getOwnerComponent(): Component {
+	public override getOwnerComponent(): Component {
 		return this.ownerComponent;
 	}
 
@@ -129,7 +138,7 @@ export default abstract class AbstractDialogController extends Controller {
 	/**
 	 * Stores the root control of the loaded fragment.
 	 *
-	 * Called by {@link DialogProvider} after `Fragment.load()` resolves. Not
+	 * Called by `DialogProvider` after `Fragment.load()` resolves. Not
 	 * intended for direct use by subclasses.
 	 *
 	 * @param control - The fragment's root control, or `undefined` to clear
@@ -142,9 +151,10 @@ export default abstract class AbstractDialogController extends Controller {
 	/**
 	 * Returns the root control of the loaded fragment, checked against
 	 * `type` (e.g. `Dialog`, `Popover`); the return type is inferred from
-	 * it. Returns `undefined` before the fragment has been loaded (i.e.
-	 * before `DialogProvider.open()` completes) and after the provider has
-	 * been destroyed.
+	 * it. Set by `DialogProvider` as soon as `Fragment.load()` resolves —
+	 * before `onInit()`, `onData()`, and `onBeforeRendering()` run. Returns
+	 * `undefined` before the fragment has been loaded and after the provider
+	 * has been destroyed.
 	 *
 	 * @param type - The class the root control is expected to be
 	 * @returns The root control or `undefined`
@@ -157,7 +167,8 @@ export default abstract class AbstractDialogController extends Controller {
 	/**
 	 * Returns the root control of the loaded fragment as a `Control`, or
 	 * `undefined` before the fragment has been loaded and after the provider
-	 * has been destroyed.
+	 * has been destroyed. Set before `onInit()`, `onData()`, and
+	 * `onBeforeRendering()` run.
 	 *
 	 * @returns The root control or `undefined`
 	 */

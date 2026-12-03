@@ -390,3 +390,27 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test(
+	"extractODataErrorText overloads narrow return type when fallback is provided",
+	(assert) => {
+		const withFallback: string = extractODataErrorText({}, { fallback: "Fallback text" });
+		assert.strictEqual(
+			withFallback,
+			"Fallback text",
+			"returns guaranteed string when fallback is set",
+		);
+
+		const withMessageAndFallback: string = extractODataErrorText(new Error("Boom"), {
+			fallback: "Fallback text",
+		});
+		assert.strictEqual(
+			withMessageAndFallback,
+			"Boom",
+			"returns extracted message when present even with fallback",
+		);
+
+		const withoutFallback: string | undefined = extractODataErrorText({});
+		assert.strictEqual(withoutFallback, undefined, "returns undefined when fallback is omitted");
+	},
+);

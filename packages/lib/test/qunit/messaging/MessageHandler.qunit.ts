@@ -16,7 +16,9 @@ import MessageHandler, {
 	MessageType as MessageTypeExport,
 	type AttachOptions,
 	type HttpError,
+	type HttpErrorCategorizer,
 	type HttpErrorCategory,
+	type ShowOnClose,
 } from "ui5/misc/util/messaging/MessageHandler";
 
 // ---------------------------------------------------------------------------
@@ -105,17 +107,17 @@ function categorize(status: number | undefined) {
 
 QUnit.test("maps HTTP status codes to ErrorCategory buckets", (assert: Assert) => {
 	const cases: [number | undefined, string, string][] = [
-		[0, ErrorCategory.NETWORK, "status 0 -> NETWORK"],
-		[undefined, ErrorCategory.NETWORK, "undefined status -> NETWORK"],
-		[401, ErrorCategory.AUTHENTICATION, "401 -> AUTHENTICATION"],
-		[403, ErrorCategory.AUTHORIZATION, "403 -> AUTHORIZATION"],
-		[404, ErrorCategory.NOT_FOUND, "404 -> NOT_FOUND"],
-		[422, ErrorCategory.VALIDATION, "422 -> VALIDATION"],
-		[400, ErrorCategory.BUSINESS_LOGIC, "400 -> BUSINESS_LOGIC"],
-		[409, ErrorCategory.BUSINESS_LOGIC, "409 -> BUSINESS_LOGIC"],
-		[500, ErrorCategory.TECHNICAL, "500 -> TECHNICAL"],
-		[503, ErrorCategory.TECHNICAL, "503 -> TECHNICAL"],
-		[600, ErrorCategory.UNKNOWN, "600 -> UNKNOWN"],
+		[0, ErrorCategory.Network, "status 0 -> NETWORK"],
+		[undefined, ErrorCategory.Network, "undefined status -> NETWORK"],
+		[401, ErrorCategory.Authentication, "401 -> AUTHENTICATION"],
+		[403, ErrorCategory.Authorization, "403 -> AUTHORIZATION"],
+		[404, ErrorCategory.NotFound, "404 -> NOT_FOUND"],
+		[422, ErrorCategory.Validation, "422 -> VALIDATION"],
+		[400, ErrorCategory.BusinessLogic, "400 -> BUSINESS_LOGIC"],
+		[409, ErrorCategory.BusinessLogic, "409 -> BUSINESS_LOGIC"],
+		[500, ErrorCategory.Technical, "500 -> TECHNICAL"],
+		[503, ErrorCategory.Technical, "503 -> TECHNICAL"],
+		[600, ErrorCategory.Unknown, "600 -> UNKNOWN"],
 	];
 	for (const [status, expected, msg] of cases) {
 		assert.strictEqual(categorize(status), expected, msg);
@@ -133,9 +135,9 @@ QUnit.test(
 		const warnStub = this.stub(MessageBox, "warning");
 		const categorizer = this.spy(
 			(_error: HttpError, _status: number | undefined): HttpErrorCategory => ({
-				category: ErrorCategory.VALIDATION,
+				category: ErrorCategory.Validation,
 				type: MessageType.Warning,
-				displayMode: MessageDisplayMode.BOX,
+				displayMode: MessageDisplayMode.Box,
 				displayTitle: "Custom Title",
 			}),
 		);
@@ -175,9 +177,9 @@ QUnit.test(
 
 		// Swap in a categorizer that forces Information + BOX for any status.
 		handler.setCategorize(() => ({
-			category: ErrorCategory.TECHNICAL,
+			category: ErrorCategory.Technical,
 			type: MessageType.Information,
-			displayMode: MessageDisplayMode.BOX,
+			displayMode: MessageDisplayMode.Box,
 		}));
 		handler.handleHttpError({ status: 500, message: "boom" } as HttpError, "Server down", {
 			logToConsole: false,
@@ -207,14 +209,14 @@ QUnit.test(
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler({
 			categorize: () => ({
-				category: ErrorCategory.TECHNICAL,
+				category: ErrorCategory.Technical,
 				type: MessageType.Error,
-				displayMode: MessageDisplayMode.BOX,
+				displayMode: MessageDisplayMode.Box,
 			}),
 		});
 
 		handler.handleHttpError({ status: 500, message: "boom" } as HttpError, "Server down", {
-			displayMode: MessageDisplayMode.TOAST,
+			displayMode: MessageDisplayMode.Toast,
 			logToConsole: false,
 		});
 
@@ -232,9 +234,9 @@ QUnit.test(
 		this.stub(MessageBox, "error");
 		const categorizer = this.spy(
 			(_error: HttpError, _status: number | undefined): HttpErrorCategory => ({
-				category: ErrorCategory.NOT_FOUND,
+				category: ErrorCategory.NotFound,
 				type: MessageType.Error,
-				displayMode: MessageDisplayMode.BOX,
+				displayMode: MessageDisplayMode.Box,
 			}),
 		);
 		const handler = new MessageHandler({ categorize: categorizer });
@@ -268,12 +270,12 @@ QUnit.test(
 		handler.handleHttpError({ status: "401" } as HttpError, "Auth");
 		handler.handleHttpError({ status: "500" } as HttpError, "Server");
 
-		assert.ok(String(logSpy.getCall(0).args[0]).includes("[NOT_FOUND]"), "'404' -> NOT_FOUND");
+		assert.ok(String(logSpy.getCall(0).args[0]).includes("[NotFound]"), "'404' -> NOT_FOUND");
 		assert.ok(
-			String(logSpy.getCall(1).args[0]).includes("[AUTHENTICATION]"),
+			String(logSpy.getCall(1).args[0]).includes("[Authentication]"),
 			"'401' -> AUTHENTICATION",
 		);
-		assert.ok(String(logSpy.getCall(2).args[0]).includes("[TECHNICAL]"), "'500' -> TECHNICAL");
+		assert.ok(String(logSpy.getCall(2).args[0]).includes("[Technical]"), "'500' -> TECHNICAL");
 
 		handler.destroy();
 	},
@@ -289,7 +291,7 @@ QUnit.test(
 		handler.handleHttpError({ status: "abc" } as HttpError, "Garbage");
 
 		const logArg = String(logSpy.firstCall.args[0]);
-		assert.ok(logArg.includes("[UNKNOWN]"), `expected UNKNOWN; got: ${logArg}`);
+		assert.ok(logArg.includes("[Unknown]"), `expected UNKNOWN; got: ${logArg}`);
 		assert.ok(logArg.includes("status: abc"), `raw status preserved; got: ${logArg}`);
 
 		handler.destroy();
@@ -325,7 +327,7 @@ QUnit.test(
 		handler.show({
 			type: MessageType.Information,
 			text: "Hello world",
-			displayMode: MessageDisplayMode.TOAST,
+			displayMode: MessageDisplayMode.Toast,
 		});
 
 		assert.ok(toastStub.calledOnce, "MessageToast.show called once");
@@ -348,7 +350,7 @@ QUnit.test(
 		handler.show({
 			type: MessageType.Error,
 			text: "Boom",
-			displayMode: MessageDisplayMode.BOX,
+			displayMode: MessageDisplayMode.Box,
 		});
 
 		assert.ok(errorStub.calledOnce, "MessageBox.error called once");
@@ -367,7 +369,7 @@ QUnit.test(
 		handler.show({
 			type: MessageType.Information,
 			text: "Just so you know",
-			displayMode: MessageDisplayMode.BOX,
+			displayMode: MessageDisplayMode.Box,
 		});
 
 		assert.ok(infoStub.calledOnce, "MessageBox.information called once");
@@ -385,7 +387,7 @@ QUnit.test(
 		handler.show({
 			type: MessageType.Warning,
 			text: "Careful",
-			displayMode: MessageDisplayMode.BOX,
+			displayMode: MessageDisplayMode.Box,
 		});
 
 		assert.ok(warnStub.calledOnce, "MessageBox.warning called once");
@@ -404,7 +406,7 @@ QUnit.test(
 		handler.show({
 			type: MessageType.Success,
 			text: "Saved",
-			displayMode: MessageDisplayMode.BOX,
+			displayMode: MessageDisplayMode.Box,
 		});
 
 		assert.ok(successStub.calledOnce, "MessageBox.success called once");
@@ -422,7 +424,7 @@ QUnit.test(
 		handler.show({
 			type: MessageType.Error,
 			text: "Popover text",
-			displayMode: MessageDisplayMode.POPOVER,
+			displayMode: MessageDisplayMode.Popover,
 		});
 
 		assert.ok(addStub.calledOnce, "Messaging.addMessages called once");
@@ -444,7 +446,7 @@ QUnit.test(
 		handler.show({
 			type: MessageType.Error,
 			text: "Persistent",
-			displayMode: MessageDisplayMode.BOX,
+			displayMode: MessageDisplayMode.Box,
 			persist: true,
 		});
 
@@ -473,7 +475,7 @@ QUnit.test(
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Error, "type is Error");
 		assert.strictEqual(opts.text, "Save failed", "text forwarded verbatim");
-		assert.strictEqual(opts.displayMode, MessageDisplayMode.BOX, "default displayMode is BOX");
+		assert.strictEqual(opts.displayMode, MessageDisplayMode.Box, "default displayMode is BOX");
 
 		handler.destroy();
 	},
@@ -573,7 +575,7 @@ QUnit.test(
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Warning, "type is Warning");
-		assert.strictEqual(opts.displayMode, MessageDisplayMode.BOX, "default displayMode is BOX");
+		assert.strictEqual(opts.displayMode, MessageDisplayMode.Box, "default displayMode is BOX");
 
 		handler.destroy();
 	},
@@ -590,7 +592,7 @@ QUnit.test(
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Success, "type is Success");
-		assert.strictEqual(opts.displayMode, MessageDisplayMode.TOAST, "default displayMode is TOAST");
+		assert.strictEqual(opts.displayMode, MessageDisplayMode.Toast, "default displayMode is TOAST");
 
 		handler.destroy();
 	},
@@ -607,7 +609,7 @@ QUnit.test(
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Information, "type is Information");
-		assert.strictEqual(opts.displayMode, MessageDisplayMode.TOAST, "default displayMode is TOAST");
+		assert.strictEqual(opts.displayMode, MessageDisplayMode.Toast, "default displayMode is TOAST");
 
 		handler.destroy();
 	},
@@ -623,14 +625,14 @@ QUnit.test(
 			title: "Warning",
 			persist: true,
 			description: "More detail",
-			displayMode: MessageDisplayMode.POPOVER,
+			displayMode: MessageDisplayMode.Popover,
 		});
 
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.title, "Warning");
 		assert.strictEqual(opts.persist, true);
 		assert.strictEqual(opts.description, "More detail");
-		assert.strictEqual(opts.displayMode, MessageDisplayMode.POPOVER);
+		assert.strictEqual(opts.displayMode, MessageDisplayMode.Popover);
 
 		handler.destroy();
 	},
@@ -1348,7 +1350,7 @@ QUnit.test(
 		const handler = new MessageHandler();
 		const model = makeProcessor();
 
-		handler.attachToModel(model, { displayMode: MessageDisplayMode.TOAST });
+		handler.attachToModel(model, { displayMode: MessageDisplayMode.Toast });
 		fireMessageChange(model, [makeMessage({ type: MessageType.Success, text: "yay" })]);
 
 		assert.ok(toastStub.calledOnce, "MessageToast.show called");
@@ -1366,7 +1368,7 @@ QUnit.test(
 		const handler = new MessageHandler();
 		const model = makeProcessor();
 
-		handler.attachToModel(model, { displayMode: MessageDisplayMode.POPOVER });
+		handler.attachToModel(model, { displayMode: MessageDisplayMode.Popover });
 		fireMessageChange(model, [makeMessage({ type: MessageType.Error, text: "quiet" })]);
 
 		assert.ok(boxStub.notCalled, "No MessageBox for POPOVER mode");
@@ -2631,8 +2633,8 @@ QUnit.test(
 		const modelA = new JSONModel();
 		const modelB = new JSONModel();
 
-		handler.attachToModel(modelA, { dedupe: true, displayMode: MessageDisplayMode.BOX });
-		handler.attachToModel(modelB, { dedupe: true, displayMode: MessageDisplayMode.BOX });
+		handler.attachToModel(modelA, { dedupe: true, displayMode: MessageDisplayMode.Box });
+		handler.attachToModel(modelB, { dedupe: true, displayMode: MessageDisplayMode.Box });
 
 		const ownMsg = handler.addMessage({ type: MessageType.Error, text: "Own message" });
 		const msgA1 = new Message({
@@ -2742,16 +2744,16 @@ QUnit.test(
 
 		const popoverClose = this.spy();
 		handler.showInfo("Logged", {
-			displayMode: MessageDisplayMode.POPOVER,
+			displayMode: MessageDisplayMode.Popover,
 			onClose: popoverClose,
 		});
 		assert.deepEqual(popoverClose.args, [[null]], "POPOVER invokes onClose(null) immediately");
 
 		// Custom categorizer routing handleHttpError to TOAST still invokes onClose(null)
 		handler.setCategorize(() => ({
-			category: ErrorCategory.VALIDATION,
+			category: ErrorCategory.Validation,
 			type: MessageType.Warning,
-			displayMode: MessageDisplayMode.TOAST,
+			displayMode: MessageDisplayMode.Toast,
 		}));
 		const httpToastClose = this.spy();
 		handler.handleHttpError({ status: 422, message: "bad" } as HttpError, "Invalid", {
@@ -2892,11 +2894,11 @@ QUnit.test(
 		handler.handleHttpError({ statusCode: "   " } as HttpError, "Whitespace status");
 
 		assert.ok(
-			String(logSpy.getCall(0).args[0]).includes("[UNKNOWN]"),
+			String(logSpy.getCall(0).args[0]).includes("[Unknown]"),
 			'empty status "" maps to UNKNOWN',
 		);
 		assert.ok(
-			String(logSpy.getCall(1).args[0]).includes("[UNKNOWN]"),
+			String(logSpy.getCall(1).args[0]).includes("[Unknown]"),
 			'whitespace status "   " maps to UNKNOWN',
 		);
 		handler.destroy();
@@ -2911,7 +2913,7 @@ QUnit.test(
 		const boxStub = this.stub(MessageBox, "error");
 		const model = makeProcessor();
 
-		handler.attachToModel(model, { displayMode: MessageDisplayMode.POPOVER });
+		handler.attachToModel(model, { displayMode: MessageDisplayMode.Popover });
 		fireMessageChange(model, [
 			makeMessage({ type: MessageType.Error, text: "first" }),
 			makeMessage({ type: MessageType.Warning, text: "second" }),
@@ -2930,9 +2932,9 @@ QUnit.test(
 		const logErrorStub = this.stub(Log, "error");
 		const boxStub = this.stub(MessageBox, "error");
 		const categorizer = this.spy((): HttpErrorCategory => ({
-			category: ErrorCategory.TECHNICAL,
+			category: ErrorCategory.Technical,
 			type: MessageType.Error,
-			displayMode: MessageDisplayMode.BOX,
+			displayMode: MessageDisplayMode.Box,
 		}));
 		const handler = new MessageHandler({ categorize: categorizer });
 		handler.destroy();
@@ -3068,5 +3070,57 @@ QUnit.test(
 		);
 
 		handler.destroy();
+	},
+);
+
+QUnit.module("MessageHandler - isDestroyed / getCategorize");
+
+QUnit.test("isDestroyed reflects teardown state", (assert: Assert) => {
+	const handler = new MessageHandler();
+	assert.strictEqual(handler.isDestroyed(), false, "isDestroyed is false on a live handler");
+	handler.destroy();
+	assert.strictEqual(handler.isDestroyed(), true, "isDestroyed is true after destroy()");
+});
+
+QUnit.test(
+	"getCategorize returns the active categorizer and reflects setCategorize",
+	(assert: Assert) => {
+		const handler = new MessageHandler();
+		const defaultFn = handler.getCategorize();
+		assert.strictEqual(
+			typeof defaultFn,
+			"function",
+			"getCategorize returns the built-in default categorizer",
+		);
+		assert.strictEqual(
+			defaultFn({ status: 404, message: "not found" } as HttpError, 404).category,
+			ErrorCategory.NotFound,
+			"returned default categorizer maps 404 to NOT_FOUND",
+		);
+
+		const custom: HttpErrorCategorizer = () => ({
+			category: ErrorCategory.Validation,
+			type: MessageType.Warning,
+			displayMode: MessageDisplayMode.Box,
+		});
+		handler.setCategorize(custom);
+		assert.strictEqual(
+			handler.getCategorize(),
+			custom,
+			"getCategorize returns the custom callback",
+		);
+
+		handler.setCategorize(undefined);
+		assert.strictEqual(
+			handler.getCategorize(),
+			defaultFn,
+			"getCategorize returns the default categorizer after reset",
+		);
+
+		// Verify exported ShowOnClose type compiles cleanly with show().
+		const onClose: ShowOnClose = () => {};
+		handler.destroy();
+		handler.show({ type: MessageType.Information, text: "post-destroy", onClose });
+		assert.strictEqual(handler.isDestroyed(), true, "handler remains destroyed");
 	},
 );

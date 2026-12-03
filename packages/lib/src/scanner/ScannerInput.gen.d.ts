@@ -29,13 +29,15 @@ declare module "./ScannerInput" {
         Flip to `true` only when manual typing with history
         suggestions is the primary interaction.
          */
-        enableBrowserAutoComplete?: boolean | PropertyBindingInfo | `{${string}}`;
+        autocomplete?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * When `true`, the control's value is cleared after the
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified.
+        Cleared via `setValue("")`, so two-way bindings are notified;
+        this also unconditionally overwrites any `setValue(...)` call
+        made inside a `submit` listener.
         
         With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
         runs together with the trailing submit so the field stays
@@ -55,17 +57,27 @@ declare module "./ScannerInput" {
         the submit event unchanged. A non-string return value logs a
         warning and fires `parserError`; a thrown error logs an error
         and fires `parserError`. By default (`cancelOnParseError: false`)
-        `submit` still fires with `rawValue`; set `cancelOnParseError: true`
-        to suppress `submit` and `clearOnSubmit` on failure.
+        `submit` still fires with `rawValue` unless a `parserError`
+        listener calls `event.preventDefault()`; set
+        `cancelOnParseError: true` to suppress `submit` and
+        `clearOnSubmit` unconditionally on failure.
+        
+        XML view binding caveat: when wired in XML via `parser=".onParse"`,
+        UI5 resolves the controller method as a plain function value rather
+        than a bound event handler, so `this` is `undefined` when invoked.
+        Use a pure function (no `this` access) or an arrow-function class
+        property (`public onParse = (raw: string): string => ...`) when
+        controller state is needed.
         
         Consumers who prefer subclassing can override the protected
-        `parse` method instead. The property takes precedence over
-        the method when both are set.
+        `parse` method instead (remember to re-declare
+        `static readonly renderer = ScannerInputRenderer;` on the subclass).
+        The property takes precedence over the method when both are set.
         
         The generated setter is typed `Function | null` because
         `@ui5/ts-interface-generator` cannot refine `type: "function"`.
-        Cast assignments to `ScannerInputParser` for the canonical
-        `(rawValue: string) => string` signature.
+        Type-check assignments with `satisfies ScannerInputParser` for
+        the canonical `(rawValue: string) => string` signature.
          */
         parser?: (Function | null) | PropertyBindingInfo | `{${string}}`;
 
@@ -83,7 +95,12 @@ declare module "./ScannerInput" {
         /**
          * When `true`, a parser failure (thrown error or non-string return)
         fires `parserError` and suppresses `submit` (as well as
-        `clearOnSubmit`) instead of falling back to `rawValue`. Defaults
+        `clearOnSubmit`) instead of falling back to `rawValue`. Individual
+        `parserError` listeners can also suppress a single failed scan via
+        `event.preventDefault()` while keeping this property `false`. Under
+        `Leading` and `Dedupe` debounce modes, a cancelled parse does not
+        start the suppression window so an immediate retry is not blocked.
+        The inherited `change` event still fires with `rawValue`. Defaults
         to `false` so existing consumers keep pass-through fallback
         behavior.
          */
@@ -100,15 +117,16 @@ declare module "./ScannerInput" {
          * Controls how `debounceMs > 0` suppresses rapid Enter gestures
         (ignored when `debounceMs <= 0`):
         
-        - `Trailing` (default): consecutive Enter gestures inside the
-          window collapse into a single trailing `submit` (last value wins)
-          and `clearOnSubmit` runs with the trailing submit.
-        - `Leading`: the first Enter submits (and clears) immediately, then
-          all subsequent Enters are ignored for `debounceMs` (use for
-          hardware double-Enter `\r\r` suppression).
+        - `Leading` (default): the first Enter submits (and clears)
+          immediately, then all subsequent Enters are ignored for
+          `debounceMs` (use for hardware double-Enter `\r\r` suppression).
+        - `Trailing`: consecutive Enter gestures inside the window collapse
+          into a single trailing `submit` (last value wins) and
+          `clearOnSubmit` runs with the trailing submit.
         - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs` (use
-          for accidental double-scans of the same barcode).
+          incoming `rawValue` matches either the previous `rawValue` or the
+          previous committed parsed value within `debounceMs` (use for
+          accidental double-scans of the same barcode).
          */
         debounceMode?: DebounceMode | PropertyBindingInfo | `{${string}}`;
 
@@ -126,9 +144,14 @@ declare module "./ScannerInput" {
 
         /**
          * Fired when the configured `parser` (or overridden `parse()`)
-        throws an error or returns a non-string value. When
-        `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
-        `submit` still fires with `rawValue` afterwards.
+        throws an error or returns a non-string value. Named `parserError`
+        rather than `parseError` to avoid colliding with `ManagedObject`'s
+        built-in binding `parseError` event. Calling
+        `event.preventDefault()` suppresses `submit` and `clearOnSubmit`
+        for this scan (and avoids starting `Leading` / `Dedupe`
+        cooldowns). When `cancelOnParseError` is `true`, `submit` is
+        suppressed regardless; otherwise `submit` still fires with
+        `rawValue` afterwards.
          */
         parserError?: (event: ScannerInput$ParserErrorEvent) => void;
     }
@@ -170,10 +193,10 @@ declare module "./ScannerInput" {
          */
         setType(type: InputType): this;
 
-        // property: enableBrowserAutoComplete
+        // property: autocomplete
 
         /**
-         * Gets current value of property "enableBrowserAutoComplete".
+         * Gets current value of property "autocomplete".
          *
          * When `true`, the browser's native autocomplete / history
         dropdown is allowed on the underlying input. Defaults to
@@ -183,12 +206,12 @@ declare module "./ScannerInput" {
         suggestions is the primary interaction.
          *
          * Default value is: false
-         * @returns Value of property "enableBrowserAutoComplete"
+         * @returns Value of property "autocomplete"
          */
-        getEnableBrowserAutoComplete(): boolean;
+        getAutocomplete(): boolean;
 
         /**
-         * Sets a new value for property "enableBrowserAutoComplete".
+         * Sets a new value for property "autocomplete".
          *
          * When `true`, the browser's native autocomplete / history
         dropdown is allowed on the underlying input. Defaults to
@@ -200,10 +223,10 @@ declare module "./ScannerInput" {
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: false
-         * @param [enableBrowserAutoComplete=false] New value for property "enableBrowserAutoComplete"
+         * @param [autocomplete=false] New value for property "autocomplete"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setEnableBrowserAutoComplete(enableBrowserAutoComplete: boolean): this;
+        setAutocomplete(autocomplete: boolean): this;
 
         // property: clearOnSubmit
 
@@ -213,7 +236,9 @@ declare module "./ScannerInput" {
          * When `true`, the control's value is cleared after the
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified.
+        Cleared via `setValue("")`, so two-way bindings are notified;
+        this also unconditionally overwrites any `setValue(...)` call
+        made inside a `submit` listener.
         
         With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
         runs together with the trailing submit so the field stays
@@ -232,7 +257,9 @@ declare module "./ScannerInput" {
          * When `true`, the control's value is cleared after the
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified.
+        Cleared via `setValue("")`, so two-way bindings are notified;
+        this also unconditionally overwrites any `setValue(...)` call
+        made inside a `submit` listener.
         
         With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
         runs together with the trailing submit so the field stays
@@ -262,17 +289,27 @@ declare module "./ScannerInput" {
         the submit event unchanged. A non-string return value logs a
         warning and fires `parserError`; a thrown error logs an error
         and fires `parserError`. By default (`cancelOnParseError: false`)
-        `submit` still fires with `rawValue`; set `cancelOnParseError: true`
-        to suppress `submit` and `clearOnSubmit` on failure.
+        `submit` still fires with `rawValue` unless a `parserError`
+        listener calls `event.preventDefault()`; set
+        `cancelOnParseError: true` to suppress `submit` and
+        `clearOnSubmit` unconditionally on failure.
+        
+        XML view binding caveat: when wired in XML via `parser=".onParse"`,
+        UI5 resolves the controller method as a plain function value rather
+        than a bound event handler, so `this` is `undefined` when invoked.
+        Use a pure function (no `this` access) or an arrow-function class
+        property (`public onParse = (raw: string): string => ...`) when
+        controller state is needed.
         
         Consumers who prefer subclassing can override the protected
-        `parse` method instead. The property takes precedence over
-        the method when both are set.
+        `parse` method instead (remember to re-declare
+        `static readonly renderer = ScannerInputRenderer;` on the subclass).
+        The property takes precedence over the method when both are set.
         
         The generated setter is typed `Function | null` because
         `@ui5/ts-interface-generator` cannot refine `type: "function"`.
-        Cast assignments to `ScannerInputParser` for the canonical
-        `(rawValue: string) => string` signature.
+        Type-check assignments with `satisfies ScannerInputParser` for
+        the canonical `(rawValue: string) => string` signature.
          *
          * @returns Value of property "parser"
          */
@@ -290,17 +327,27 @@ declare module "./ScannerInput" {
         the submit event unchanged. A non-string return value logs a
         warning and fires `parserError`; a thrown error logs an error
         and fires `parserError`. By default (`cancelOnParseError: false`)
-        `submit` still fires with `rawValue`; set `cancelOnParseError: true`
-        to suppress `submit` and `clearOnSubmit` on failure.
+        `submit` still fires with `rawValue` unless a `parserError`
+        listener calls `event.preventDefault()`; set
+        `cancelOnParseError: true` to suppress `submit` and
+        `clearOnSubmit` unconditionally on failure.
+        
+        XML view binding caveat: when wired in XML via `parser=".onParse"`,
+        UI5 resolves the controller method as a plain function value rather
+        than a bound event handler, so `this` is `undefined` when invoked.
+        Use a pure function (no `this` access) or an arrow-function class
+        property (`public onParse = (raw: string): string => ...`) when
+        controller state is needed.
         
         Consumers who prefer subclassing can override the protected
-        `parse` method instead. The property takes precedence over
-        the method when both are set.
+        `parse` method instead (remember to re-declare
+        `static readonly renderer = ScannerInputRenderer;` on the subclass).
+        The property takes precedence over the method when both are set.
         
         The generated setter is typed `Function | null` because
         `@ui5/ts-interface-generator` cannot refine `type: "function"`.
-        Cast assignments to `ScannerInputParser` for the canonical
-        `(rawValue: string) => string` signature.
+        Type-check assignments with `satisfies ScannerInputParser` for
+        the canonical `(rawValue: string) => string` signature.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -353,7 +400,12 @@ declare module "./ScannerInput" {
          *
          * When `true`, a parser failure (thrown error or non-string return)
         fires `parserError` and suppresses `submit` (as well as
-        `clearOnSubmit`) instead of falling back to `rawValue`. Defaults
+        `clearOnSubmit`) instead of falling back to `rawValue`. Individual
+        `parserError` listeners can also suppress a single failed scan via
+        `event.preventDefault()` while keeping this property `false`. Under
+        `Leading` and `Dedupe` debounce modes, a cancelled parse does not
+        start the suppression window so an immediate retry is not blocked.
+        The inherited `change` event still fires with `rawValue`. Defaults
         to `false` so existing consumers keep pass-through fallback
         behavior.
          *
@@ -367,7 +419,12 @@ declare module "./ScannerInput" {
          *
          * When `true`, a parser failure (thrown error or non-string return)
         fires `parserError` and suppresses `submit` (as well as
-        `clearOnSubmit`) instead of falling back to `rawValue`. Defaults
+        `clearOnSubmit`) instead of falling back to `rawValue`. Individual
+        `parserError` listeners can also suppress a single failed scan via
+        `event.preventDefault()` while keeping this property `false`. Under
+        `Leading` and `Dedupe` debounce modes, a cancelled parse does not
+        start the suppression window so an immediate retry is not blocked.
+        The inherited `change` event still fires with `rawValue`. Defaults
         to `false` so existing consumers keep pass-through fallback
         behavior.
          *
@@ -416,17 +473,18 @@ declare module "./ScannerInput" {
          * Controls how `debounceMs > 0` suppresses rapid Enter gestures
         (ignored when `debounceMs <= 0`):
         
-        - `Trailing` (default): consecutive Enter gestures inside the
-          window collapse into a single trailing `submit` (last value wins)
-          and `clearOnSubmit` runs with the trailing submit.
-        - `Leading`: the first Enter submits (and clears) immediately, then
-          all subsequent Enters are ignored for `debounceMs` (use for
-          hardware double-Enter `\r\r` suppression).
+        - `Leading` (default): the first Enter submits (and clears)
+          immediately, then all subsequent Enters are ignored for
+          `debounceMs` (use for hardware double-Enter `\r\r` suppression).
+        - `Trailing`: consecutive Enter gestures inside the window collapse
+          into a single trailing `submit` (last value wins) and
+          `clearOnSubmit` runs with the trailing submit.
         - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs` (use
-          for accidental double-scans of the same barcode).
+          incoming `rawValue` matches either the previous `rawValue` or the
+          previous committed parsed value within `debounceMs` (use for
+          accidental double-scans of the same barcode).
          *
-         * Default value is: "Trailing"
+         * Default value is: "Leading"
          * @returns Value of property "debounceMode"
          */
         getDebounceMode(): DebounceMode;
@@ -437,20 +495,21 @@ declare module "./ScannerInput" {
          * Controls how `debounceMs > 0` suppresses rapid Enter gestures
         (ignored when `debounceMs <= 0`):
         
-        - `Trailing` (default): consecutive Enter gestures inside the
-          window collapse into a single trailing `submit` (last value wins)
-          and `clearOnSubmit` runs with the trailing submit.
-        - `Leading`: the first Enter submits (and clears) immediately, then
-          all subsequent Enters are ignored for `debounceMs` (use for
-          hardware double-Enter `\r\r` suppression).
+        - `Leading` (default): the first Enter submits (and clears)
+          immediately, then all subsequent Enters are ignored for
+          `debounceMs` (use for hardware double-Enter `\r\r` suppression).
+        - `Trailing`: consecutive Enter gestures inside the window collapse
+          into a single trailing `submit` (last value wins) and
+          `clearOnSubmit` runs with the trailing submit.
         - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs` (use
-          for accidental double-scans of the same barcode).
+          incoming `rawValue` matches either the previous `rawValue` or the
+          previous committed parsed value within `debounceMs` (use for
+          accidental double-scans of the same barcode).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
-         * Default value is: "Trailing"
-         * @param [debounceMode="Trailing"] New value for property "debounceMode"
+         * Default value is: "Leading"
+         * @param [debounceMode="Leading"] New value for property "debounceMode"
          * @returns Reference to "this" in order to allow method chaining
          */
         setDebounceMode(debounceMode: DebounceMode): this;
@@ -548,9 +607,14 @@ declare module "./ScannerInput" {
          * Attaches event handler "fn" to the "parserError" event of this "ScannerInput".
          *
          * Fired when the configured `parser` (or overridden `parse()`)
-        throws an error or returns a non-string value. When
-        `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
-        `submit` still fires with `rawValue` afterwards.
+        throws an error or returns a non-string value. Named `parserError`
+        rather than `parseError` to avoid colliding with `ManagedObject`'s
+        built-in binding `parseError` event. Calling
+        `event.preventDefault()` suppresses `submit` and `clearOnSubmit`
+        for this scan (and avoids starting `Leading` / `Dedupe`
+        cooldowns). When `cancelOnParseError` is `true`, `submit` is
+        suppressed regardless; otherwise `submit` still fires with
+        `rawValue` afterwards.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ScannerInput" itself.
@@ -566,9 +630,14 @@ declare module "./ScannerInput" {
          * Attaches event handler "fn" to the "parserError" event of this "ScannerInput".
          *
          * Fired when the configured `parser` (or overridden `parse()`)
-        throws an error or returns a non-string value. When
-        `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
-        `submit` still fires with `rawValue` afterwards.
+        throws an error or returns a non-string value. Named `parserError`
+        rather than `parseError` to avoid colliding with `ManagedObject`'s
+        built-in binding `parseError` event. Calling
+        `event.preventDefault()` suppresses `submit` and `clearOnSubmit`
+        for this scan (and avoids starting `Leading` / `Dedupe`
+        cooldowns). When `cancelOnParseError` is `true`, `submit` is
+        suppressed regardless; otherwise `submit` still fires with
+        `rawValue` afterwards.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ScannerInput" itself.
@@ -585,9 +654,14 @@ declare module "./ScannerInput" {
          * Detaches event handler "fn" from the "parserError" event of this "ScannerInput".
          *
          * Fired when the configured `parser` (or overridden `parse()`)
-        throws an error or returns a non-string value. When
-        `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
-        `submit` still fires with `rawValue` afterwards.
+        throws an error or returns a non-string value. Named `parserError`
+        rather than `parseError` to avoid colliding with `ManagedObject`'s
+        built-in binding `parseError` event. Calling
+        `event.preventDefault()` suppresses `submit` and `clearOnSubmit`
+        for this scan (and avoids starting `Leading` / `Dedupe`
+        cooldowns). When `cancelOnParseError` is `true`, `submit` is
+        suppressed regardless; otherwise `submit` still fires with
+        `rawValue` afterwards.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -601,17 +675,25 @@ declare module "./ScannerInput" {
          * Fires event "parserError" to attached listeners.
          *
          * Fired when the configured `parser` (or overridden `parse()`)
-        throws an error or returns a non-string value. When
-        `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
-        `submit` still fires with `rawValue` afterwards.
+        throws an error or returns a non-string value. Named `parserError`
+        rather than `parseError` to avoid colliding with `ManagedObject`'s
+        built-in binding `parseError` event. Calling
+        `event.preventDefault()` suppresses `submit` and `clearOnSubmit`
+        for this scan (and avoids starting `Leading` / `Dedupe`
+        cooldowns). When `cancelOnParseError` is `true`, `submit` is
+        suppressed regardless; otherwise `submit` still fires with
+        `rawValue` afterwards.
+         *
+         * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
+         * The return value of this method indicates whether the default action should be executed.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.rawValue] Pre-parse raw input value that failed to parse.
          * @param [mParameters.error] Error thrown by the parser, or a TypeError for non-string returns.
          *
-         * @returns Reference to "this" in order to allow method chaining
+         * @returns Whether or not to prevent the default action
          */
-        fireParserError(parameters?: ScannerInput$ParserErrorEventParameters): this;
+        fireParserError(parameters?: ScannerInput$ParserErrorEventParameters): boolean;
     }
 
     /**
@@ -641,9 +723,14 @@ declare module "./ScannerInput" {
     /**
      * Interface describing the parameters of ScannerInput's 'parserError' event.
      * Fired when the configured `parser` (or overridden `parse()`)
-    throws an error or returns a non-string value. When
-    `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
-    `submit` still fires with `rawValue` afterwards.
+    throws an error or returns a non-string value. Named `parserError`
+    rather than `parseError` to avoid colliding with `ManagedObject`'s
+    built-in binding `parseError` event. Calling
+    `event.preventDefault()` suppresses `submit` and `clearOnSubmit`
+    for this scan (and avoids starting `Leading` / `Dedupe`
+    cooldowns). When `cancelOnParseError` is `true`, `submit` is
+    suppressed regardless; otherwise `submit` still fires with
+    `rawValue` afterwards.
      */
     export interface ScannerInput$ParserErrorEventParameters {
 
@@ -674,9 +761,14 @@ declare module "./ScannerInput" {
     /**
      * Type describing the ScannerInput's 'parserError' event.
      * Fired when the configured `parser` (or overridden `parse()`)
-    throws an error or returns a non-string value. When
-    `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
-    `submit` still fires with `rawValue` afterwards.
+    throws an error or returns a non-string value. Named `parserError`
+    rather than `parseError` to avoid colliding with `ManagedObject`'s
+    built-in binding `parseError` event. Calling
+    `event.preventDefault()` suppresses `submit` and `clearOnSubmit`
+    for this scan (and avoids starting `Leading` / `Dedupe`
+    cooldowns). When `cancelOnParseError` is `true`, `submit` is
+    suppressed regardless; otherwise `submit` still fires with
+    `rawValue` afterwards.
      */
     export type ScannerInput$ParserErrorEvent = Event<ScannerInput$ParserErrorEventParameters>;
 }

@@ -1278,7 +1278,7 @@ QUnit.test(
 	},
 );
 
-QUnit.module("BasicCellGrid - dragDropAutoUpdate");
+QUnit.module("BasicCellGrid - autoUpdate");
 
 // The reason the toggle exists: against a service whose entity sets are
 // read-only, positions move through a function import, so the control must
@@ -1289,7 +1289,7 @@ QUnit.test("false leaves a move uncommitted", async (assert: Assert) => {
 		columns: 3,
 		rows: 3,
 		dragDropEnabled: true,
-		dragDropAutoUpdate: false,
+		autoUpdate: false,
 		items: [item],
 	});
 	t.placeAt("qunit-fixture");
@@ -1316,7 +1316,7 @@ QUnit.test("false leaves a swap uncommitted on both items", async (assert: Asser
 		rows: 3,
 		dragDropEnabled: true,
 		dropSwapEnabled: true,
-		dragDropAutoUpdate: false,
+		autoUpdate: false,
 		items: [a, b],
 	});
 	t.placeAt("qunit-fixture");
@@ -3441,7 +3441,7 @@ QUnit.test(
 			rows: 3,
 			dragDropEnabled: true,
 			dropSwapEnabled: true,
-			dragDropAutoUpdate: false,
+			autoUpdate: false,
 			items: [small, tall],
 		});
 		const events: string[] = [];

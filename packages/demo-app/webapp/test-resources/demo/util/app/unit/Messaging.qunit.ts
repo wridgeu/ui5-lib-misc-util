@@ -39,10 +39,10 @@ QUnit.test("handleHttpError hands the built status to the categorizer", (assert)
 QUnit.test("customCategorize differs from the default mapping", (assert) => {
 	const error = Messaging.buildHttpError(404);
 	const notFound = Messaging.customCategorize(error, 404);
-	assert.strictEqual(notFound.category, ErrorCategory.BUSINESS_LOGIC, "default would be NOT_FOUND");
+	assert.strictEqual(notFound.category, ErrorCategory.BusinessLogic, "default would be NotFound");
 	assert.strictEqual(notFound.type, MessageType.Warning);
-	assert.strictEqual(notFound.displayMode, MessageDisplayMode.TOAST);
-	assert.strictEqual(Messaging.customCategorize(error, 500).category, ErrorCategory.TECHNICAL);
+	assert.strictEqual(notFound.displayMode, MessageDisplayMode.Toast);
+	assert.strictEqual(Messaging.customCategorize(error, 500).category, ErrorCategory.Technical);
 });
 
 QUnit.test(
@@ -211,7 +211,7 @@ QUnit.test(
 		assert.deepEqual(handler.show.firstCall.args[0], {
 			type: MessageType.Success,
 			text: "Hello from playground",
-			displayMode: MessageDisplayMode.TOAST,
+			displayMode: MessageDisplayMode.Toast,
 		});
 		controller.destroy();
 	},

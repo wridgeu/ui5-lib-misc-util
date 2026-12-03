@@ -161,7 +161,7 @@ interface Frame {
  *
  * ## Drag-drop binding hazards
  *
- * `dragDropAutoUpdate` defaults to `true`: a successful drop calls
+ * `autoUpdate` defaults to `true`: a successful drop calls
  * `setColumn` / `setRow` (and the span counterparts on resize) imperatively.
  * With a TwoWay OData binding that triggers a PATCH before any server
  * confirmation. See
@@ -234,7 +234,7 @@ export default class CellGrid extends Control {
 			},
 			/**
 			 * Alignment of the header text when the property-based header path is active
-			 * (i.e. when `title` is set and the `header` aggregation is empty).
+			 * (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
 			 * Maps to the `text-align` value applied inline on the header element via
 			 * the `--ui5MiscUtilCellGrid-headerAlign` CSS custom property.
 			 * Has no effect when the `header` aggregation is filled; consumer controls
@@ -247,9 +247,16 @@ export default class CellGrid extends Control {
 			},
 			/** Number of rows in the grid */
 			rows: { type: "int", group: "Dimension", defaultValue: 1 },
-			/** Optional secondary label rendered below the title. */
+			/**
+			 * Optional secondary label rendered below the title. Ignored when
+			 * the `header` aggregation is non-empty.
+			 */
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
-			/** Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. */
+			/**
+			 * Primary label rendered in the header above the shell. Typically
+			 * the handling-unit identifier in EWM scenarios. Ignored when the
+			 * `header` aggregation is non-empty.
+			 */
 			title: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`,
@@ -258,8 +265,8 @@ export default class CellGrid extends Control {
 			 * intrinsic grid size, tracks shrink proportionally instead of
 			 * overflowing. This keeps the visual inside the CellGrid's own bounds.
 			 * If you need strict fixed widths that overflow a narrow container,
-			 * override the grid-template on the CellGrid root with higher-specificity
-			 * CSS (`.myClass.ui5MiscUtilCellGrid { grid-template-columns: ... }`) or
+			 * override the grid-template on the grid element with higher-specificity
+			 * CSS (`.myClass .ui5MiscUtilCellGrid__grid { grid-template-columns: ... }`) or
 			 * pass an already-`minmax()`-wrapped value; the renderer skips its
 			 * wrap when `minmax` or `fit-content` is already present.
 			 */
@@ -298,13 +305,23 @@ export default class CellGrid extends Control {
 			 * keyboard drags are cancelled and do fire it.
 			 */
 			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
-			/** Whether dropping on occupied cells triggers a position swap */
-			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
-			/** How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit` semantics. */
+			/**
+			 * How many items may be displaced by a single swap-drop.
+			 * - `None` (default): swapping is disabled; drops onto occupied cells
+			 *   are blocked.
+			 * - `Single`: allows swap only when exactly one item is hit.
+			 * - `Multi`: permits any collision count.
+			 *
+			 * Only effective when `dragDropEnabled` is `true`. Cross-frame
+			 * exchanges (`"Nest"` / `"Unnest"`) always allow at most 1 occupant
+			 * regardless of `swapMode` (when `swapMode !== "None"`). See
+			 * `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit`
+			 * semantics.
+			 */
 			swapMode: {
 				type: "ui5.misc.util.gridvis.cellgrid.SwapMode",
 				group: "Behavior",
-				defaultValue: "Single",
+				defaultValue: "None",
 			},
 			/**
 			 * How the grid resolves spatial conflicts during swap and rotation:
@@ -314,6 +331,10 @@ export default class CellGrid extends Control {
 			 *   rotation repositions the rotating item itself (other items stay put),
 			 *   capped to a small radius to prevent surprising jumps. An item with
 			 *   `movable=false` is never repositioned; its rotation is blocked instead.
+			 *
+			 * When `swapMode` is `"None"`, `placementMode` applies only to
+			 * rotation. Cross-frame exchanges (`"Nest"` / `"Unnest"`) always use
+			 * exact fit and do not fall back to nearest-fit search.
 			 */
 			placementMode: {
 				type: "ui5.misc.util.gridvis.cellgrid.PlacementMode",
@@ -323,10 +344,9 @@ export default class CellGrid extends Control {
 			/**
 			 * Whether to show a preview indicator at the position where the
 			 * displaced item will land during a swap. Only effective when
-			 * {@link #getDropSwapEnabled dropSwapEnabled} is also `true`.
+			 * `swapMode` is not `"None"`.
 			 *
-			 * The indicator text is resolved from the displaced
-			 * {@link ui5.misc.util.gridvis.cellgrid.CellGridItem CellGridItem}'s
+			 * The indicator text is resolved from the displaced `CellGridItem`'s
 			 * properties using the fallback chain:
 			 * `indicatorLabel` > `key` > `title` > empty string.
 			 *
@@ -335,36 +355,51 @@ export default class CellGrid extends Control {
 			showSwapDestination: { type: "boolean", group: "Behavior", defaultValue: false },
 			/**
 			 * Key of the currently highlighted/selected item (matches
-			 * `CellGridItem.key`). Updates the DOM in place without
-			 * re-rendering the grid.
+			 * `CellGridItem.key`). Controlled-only: clicking or pressing a cell
+			 * fires `press` and does not update `selectedKey` automatically.
+			 * Updates the DOM in place without re-rendering the grid.
 			 */
 			selectedKey: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * Enables touch-friendly two-tap move mode when `dragDropEnabled` is
 			 * also `true`. First tap on a movable item picks it up (fires
-			 * `dragStart`); second tap on a destination cell places/swaps/nests
-			 * it (fires `dropRequested`, `drop`, `dragEnd`); tapping the picked
-			 * item again or pressing Escape cancels.
+			 * `dragStart` and suppresses `press` on that movable item); second
+			 * tap on a destination cell places/swaps/nests it (fires
+			 * `dropRequested`, `drop`, `dragEnd`); tapping the picked item again
+			 * or pressing Escape cancels. Tapping a container cell as the
+			 * destination targets `(1, 1)` inside that container's inner grid.
 			 */
 			tapMoveEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
-			/** Whether to show a debug grid overlay visualizing all cell positions */
+			/**
+			 * Whether to show a debug grid overlay visualizing all cell positions.
+			 * Applies to the root frame only (nested container inner grids do not
+			 * render a debug overlay).
+			 */
 			showDebugGrid: { type: "boolean", group: "Behavior", defaultValue: false },
 			/**
 			 * Whether the control writes item state automatically after a successful
 			 * gesture commit. When `true` (default), drop commits update `column` /
-			 * `row` and resize commits update `columnSpan` / `rowSpan` on the item.
-			 * When `false`, the control fires `drop` / `resize` and leaves the
-			 * write to the consumer (e.g. for server-confirmed flows).
+			 * `row` (and `parentKey` / `rotation` when changed), keyboard rotation
+			 * commits update `rotation` (and `column` / `row` when `NearestFit`
+			 * shifts the item), and resize commits update `columnSpan` / `rowSpan`
+			 * on the item. When `false`, the control fires `drop` / `rotate`
+			 * / `resize` and leaves the write to the consumer (e.g. for
+			 * server-confirmed flows).
 			 *
 			 * Two-way bindings receive the position write synchronously on drop.
 			 * Server-confirmed flows should set this to `false` and commit from the
-			 * `drop` event (or use `dropRequested.preventDefault()` to veto). See
+			 * `drop` / `rotate` / `resize` event (or use
+			 * `dropRequested.preventDefault()` to veto). See
 			 * [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards).
 			 */
-			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
+			autoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
 			 * Predicate that restricts which grid positions accept a drop.
 			 * Called during drag indicator movement and before drop execution.
+			 * Effective during drag-and-drop (`dragDropEnabled="true"`) and
+			 * during `NearestFit` keyboard rotation shifts
+			 * (`rotateEnabled="true"`); does not apply to resize gestures. Can
+			 * be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
 			 *
 			 * Signature (`CellGridDropFilter`):
 			 * `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -374,10 +409,11 @@ export default class CellGrid extends Control {
 			 * drop only announces and keeps the drag active.
 			 *
 			 * `occupyingItems` lists the items already inside the drop
-			 * footprint; empty for a plain move, populated when a swap is on
-			 * the table. `displacedPlacements` mirrors the `dropRequested`
-			 * event payload: planned destinations for each displaced item
-			 * when the resolved action is a swap, empty otherwise.
+			 * footprint; empty for a plain move, populated when a swap or
+			 * cross-frame exchange is on the table. `displacedPlacements` mirrors
+			 * the `dropRequested` event payload: planned destinations for each
+			 * displaced item when the resolved action is a `"Swap"` or a
+			 * cross-frame `"Nest"` / `"Unnest"` exchange, empty otherwise.
 			 *
 			 * `column` and `row` are relative to the *destination frame*,
 			 * which with nesting enabled is not always the root grid: a
@@ -390,12 +426,23 @@ export default class CellGrid extends Control {
 			/**
 			 * Master switch for user-driven resize. When `false`, the corner grip is
 			 * not rendered, the keyboard resize mode (Shift+Space) cannot be entered,
-			 * and the per-item {@link ui5.misc.util.gridvis.cellgrid.CellGridItem#getResizable resizable}
-			 * flag has no effect. Symmetric with {@link #getDragDropEnabled dragDropEnabled}.
+			 * and the per-item `resizable` flag has no effect. Symmetric with
+			 * `dragDropEnabled`. Resize never swaps or displaces neighboring items;
+			 * colliding footprints are blocked.
 			 *
 			 * Effective resize requires this flag and the per-item `resizable` flag.
 			 */
 			resizeEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/**
+			 * Master switch for user-driven keyboard rotation (`R` key on a focused
+			 * cell or during a keyboard drag). When `false` (default), pressing `R`
+			 * does nothing, `aria-keyshortcuts="r"` is omitted, and per-item
+			 * `rotatable` has no effect. Symmetric with `dragDropEnabled` and
+			 * `resizeEnabled`.
+			 *
+			 * Effective rotation requires this flag and the per-item `rotatable` flag.
+			 */
+			rotateEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
 		dnd: { draggable: false, droppable: true },
 		associations: {
@@ -443,13 +490,14 @@ export default class CellGrid extends Control {
 		defaultAggregation: "items",
 		events: {
 			/**
-			 * Fired when a grid cell is clicked or tapped. When the click lands
-			 * on an item (including spanning or rotated items), `column` and
-			 * `row` report the item's logical anchor (`item.getColumn()` /
-			 * `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-			 * empty-cell hits, `item` is omitted (the parameter is `undefined`)
-			 * and `column` / `row` are the pixel-mapped logical coordinates of
-			 * the clicked cell.
+			 * Fired when a grid cell is clicked, tapped, or activated from the
+			 * keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+			 * When the click lands on an item (including spanning or rotated
+			 * items), `column` and `row` report the item's logical anchor
+			 * (`item.getColumn()` / `item.getRow()`), matching
+			 * `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+			 * omitted (the parameter is `undefined`) and `column` / `row` are
+			 * the pixel-mapped logical coordinates of the clicked cell.
 			 */
 			press: {
 				parameters: {
@@ -510,8 +558,7 @@ export default class CellGrid extends Control {
 					},
 					/**
 					 * The native event that ended the drag (same event types as
-					 * {@link #event:dragStart dragStart}, or `undefined` on
-					 * implicit-cancel paths).
+					 * `dragStart`, or `undefined` on implicit-cancel paths).
 					 */
 					browserEvent: { type: "object" },
 				},
@@ -535,6 +582,20 @@ export default class CellGrid extends Control {
 					draggedItem: {
 						type: "ui5.misc.util.gridvis.cellgrid.CellGridItem",
 					},
+					/**
+					 * The frame the dragged item came from, or `undefined` if
+					 * it was at root level before the drop. UI5 metadata cannot
+					 * express the absent case, so it is reported as `undefined`
+					 * rather than `null`.
+					 */
+					sourceParent: {
+						type: "ui5.misc.util.gridvis.cellgrid.CellGridItem",
+					},
+					/**
+					 * Domain key of the frame the item came from, under the
+					 * same contract as `targetParentKey`.
+					 */
+					sourceParentKey: { type: "string" },
 					/**
 					 * The destination frame's container item, or `undefined`
 					 * for the root grid's frame. UI5 metadata cannot express
@@ -587,7 +648,7 @@ export default class CellGrid extends Control {
 					displacedPlacements: { type: "ui5.misc.util.gridvis.cellgrid.DisplacementPlacement[]" },
 					/**
 					 * The native event that originated this action (same event
-					 * types as {@link #event:dragStart dragStart}).
+					 * types as `dragStart`).
 					 */
 					browserEvent: { type: "object" },
 				},
@@ -669,13 +730,23 @@ export default class CellGrid extends Control {
 					result: { type: "ui5.misc.util.gridvis.cellgrid.CellGridDragResult" },
 					/**
 					 * The native event that originated this action (same event
-					 * types as {@link #event:dragStart dragStart}).
+					 * types as `dragStart`).
 					 */
 					browserEvent: { type: "object" },
 				},
 			},
 			/**
-			 * Fired when an item rotation is requested. Call preventDefault() to deny.
+			 * Fired when a keyboard item rotation is requested (pressing `R` on a
+			 * focused item when `rotateEnabled` is `true` and `item.getRotatable()`
+			 * is `true`; rotation is keyboard-only and not available during an
+			 * HTML5 mouse drag). Call `preventDefault()` synchronously inside the
+			 * handler to deny the rotation.
+			 *
+			 * When not prevented and `autoUpdate` is `true`, the control
+			 * applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
+			 * shifted the item) directly, then fires `rotate`. When `autoUpdate`
+			 * is `false`, the consumer applies the update from `rotate` (or from
+			 * this handler).
 			 */
 			rotateRequested: {
 				allowPreventDefault: true,
@@ -686,17 +757,50 @@ export default class CellGrid extends Control {
 					oldRotation: { type: "ui5.misc.util.gridvis.cellgrid.Rotation" },
 					/** Requested new rotation */
 					newRotation: { type: "ui5.misc.util.gridvis.cellgrid.Rotation" },
+					/** 1-based column before rotation */
+					oldColumn: { type: "int" },
+					/** 1-based row before rotation */
+					oldRow: { type: "int" },
 					/**
-					 * Target 1-based column after rotation. Equals the item's current
-					 * column unless `placementMode` is `NearestFit` and the rotated
+					 * Target 1-based column after rotation. Equals `oldColumn`
+					 * unless `placementMode` is `NearestFit` and the rotated
 					 * footprint required a repositioning.
 					 */
 					newColumn: { type: "int" },
 					/**
-					 * Target 1-based row after rotation. Equals the item's current
-					 * row unless `placementMode` is `NearestFit` and the rotated
+					 * Target 1-based row after rotation. Equals `oldRow`
+					 * unless `placementMode` is `NearestFit` and the rotated
 					 * footprint required a repositioning.
 					 */
+					newRow: { type: "int" },
+					/**
+					 * The native event that originated this rotation: the `KeyboardEvent`
+					 * of the R key.
+					 */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired after a keyboard item rotation has been processed (either
+			 * auto-applied by the control when `autoUpdate` is `true`, or left
+			 * to the consumer when `autoUpdate` is `false`). Does not fire when
+			 * `rotateRequested` was prevented or the rotation was blocked.
+			 */
+			rotate: {
+				parameters: {
+					/** The rotated item */
+					item: { type: "ui5.misc.util.gridvis.cellgrid.CellGridItem" },
+					/** Rotation before the change */
+					oldRotation: { type: "ui5.misc.util.gridvis.cellgrid.Rotation" },
+					/** New rotation (already applied on the item when `autoUpdate` is `true`) */
+					newRotation: { type: "ui5.misc.util.gridvis.cellgrid.Rotation" },
+					/** 1-based column before rotation */
+					oldColumn: { type: "int" },
+					/** 1-based row before rotation */
+					oldRow: { type: "int" },
+					/** New 1-based column (already applied on the item when `autoUpdate` is `true`) */
+					newColumn: { type: "int" },
+					/** New 1-based row (already applied on the item when `autoUpdate` is `true`) */
 					newRow: { type: "int" },
 					/**
 					 * The native event that originated this rotation: the `KeyboardEvent`
@@ -740,9 +844,9 @@ export default class CellGrid extends Control {
 			},
 			/**
 			 * Fired after a resize has been processed (either auto-applied by the
-			 * control, or left to the consumer when {@link #getDragDropAutoUpdate}
-			 * is `false`). Does not fire when `resizeRequested` was prevented or
-			 * the gesture was blocked.
+			 * control, or left to the consumer when `autoUpdate` is
+			 * `false`). Does not fire when `resizeRequested` was prevented or the
+			 * gesture was blocked.
 			 */
 			resize: {
 				parameters: {
@@ -752,9 +856,9 @@ export default class CellGrid extends Control {
 					oldColumnSpan: { type: "int" },
 					/** Row span before the resize */
 					oldRowSpan: { type: "int" },
-					/** New column span (already applied on the item when {@link #getDragDropAutoUpdate} is `true`) */
+					/** New column span (already applied on the item when `autoUpdate` is `true`) */
 					newColumnSpan: { type: "int" },
-					/** New row span (already applied on the item when {@link #getDragDropAutoUpdate} is `true`) */
+					/** New row span (already applied on the item when `autoUpdate` is `true`) */
 					newRowSpan: { type: "int" },
 					/**
 					 * The native event that originated this commit. Pointer event
@@ -838,7 +942,7 @@ export default class CellGrid extends Control {
 			},
 			isGestureItemAlive: (item) => CellGrid._isGestureItemAlive(item),
 			getResizeEnabled: () => this.getResizeEnabled(),
-			getDragDropAutoUpdate: () => this.getDragDropAutoUpdate(),
+			getAutoUpdate: () => this.getAutoUpdate(),
 			getGridDomRef: () => this._getGridDomRef(),
 			getDomListenerSignal: () => this._domListenerController?.signal,
 			getItemById: (id) => this._getItemById(id),
@@ -1253,12 +1357,17 @@ export default class CellGrid extends Control {
 	 *
 	 * Typical use is consumer-driven validation before committing a position or
 	 * span change (e.g. a resize toolbar that asks "would this grow fit?" before
-	 * calling `setColumnSpan`).
+	 * calling `setColumnSpan`). Operates on the root frame only (not nested
+	 * container inner grids).
 	 *
 	 * @param column - 1-based target column
 	 * @param row - 1-based target row
-	 * @param columnSpan - Number of columns the rectangle spans
-	 * @param rowSpan - Number of rows the rectangle spans
+	 * @param columnSpan - Number of columns the rectangle spans. For an item
+	 *                     with per-item rotation (`90` / `270`), pass
+	 *                     `item.getEffectiveSpans().columnSpan` so the check
+	 *                     matches the item's rendered footprint.
+	 * @param rowSpan - Number of rows the rectangle spans. Same rotation caveat
+	 *                  as `columnSpan`.
 	 * @param excludeId - Optional id of an item to ignore during the scan (pass
 	 *                    the id of the item being moved or resized so it does
 	 *                    not collide with itself)
@@ -1308,9 +1417,10 @@ export default class CellGrid extends Control {
 	 * {@link CellGridItem#getEffectiveSpans} to spans the item does
 	 * not yet hold (e.g. a proposed resize before commit).
 	 *
-	 * `_updateDropIndicator` and `checkPlacement` both expect post-item-
-	 * rotation spans; both pointer and keyboard resize paths route through
-	 * this helper so the rotation translation lives in one place.
+	 * `CellGridDropIndicator` / `_showDropIndicatorIn` and `checkPlacement`
+	 * both expect post-item-rotation spans; both pointer and keyboard resize
+	 * paths route through this helper so the rotation translation lives in one
+	 * place.
 	 *
 	 * @internal
 	 */
@@ -1327,17 +1437,17 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Validates a proposed resize for `item`. Uses {@link checkPlacement}
-	 * with the item itself excluded from the scan. Rejects spans below the
-	 * 1x1 floor; otherwise delegates entirely to the existing engine.
+	 * Validates a proposed resize for `item`. Delegates to
+	 * `CellGridResizeController#validateResize` (using `checkCollision` on the
+	 * item's frame, supporting nested inner frames) with the item itself
+	 * excluded from the scan, rejecting spans below the 1x1 floor.
 	 *
 	 * Caller passes _logical_ spans (the values that will be written to
 	 * `setColumnSpan` / `setRowSpan`); the helper handles the rotation
 	 * translation internally.
 	 *
-	 * @internal
+	 * @internal Exposed for unit tests.
 	 */
-	/** @internal Exposed for unit tests. */
 	_validateResize(
 		item: CellGridItem,
 		newColSpan: number,
@@ -1378,7 +1488,8 @@ export default class CellGrid extends Control {
 	 *
 	 * Typical use is programmatic placement where the intended cell is
 	 * occupied and the consumer wants the library's opinion on where an
-	 * item should go instead. `placementMode` does NOT apply here: setter-
+	 * item should go instead. Operates on the root frame only (not nested
+	 * container inner grids). `placementMode` does NOT apply here: setter-
 	 * driven position changes (`setColumn` / `setRow`) always store their
 	 * argument verbatim, and this helper only suggests, never commits.
 	 *
@@ -1566,10 +1677,11 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Repaints the indicator for an active keyboard drag or resize. The
-	 * renderer emits cells and the indicator with no gesture feedback, so a
-	 * render mid-gesture (a bound property update, say) would otherwise hide
-	 * it while the gesture is still running.
+	 * Repaints the indicator for an active keyboard drag or tap-move
+	 * (`_tapMoveItem`); keyboard resize is handled separately. The renderer
+	 * emits cells and the indicator with no gesture feedback, so a render
+	 * mid-gesture (a bound property update, say) would otherwise hide it while
+	 * the gesture is still running.
 	 */
 	private _repaintKeyboardGesture(): void {
 		const dragState = this._keyboardDragState;
@@ -1791,6 +1903,8 @@ export default class CellGrid extends Control {
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
+			sourceParent: sourceParent ?? undefined,
+			sourceParentKey: this._frameKey(sourceParent),
 			targetParent: targetParent ?? undefined,
 			targetParentKey: this._frameKey(targetParent),
 			targetColumn: targetCol,
@@ -2144,6 +2258,8 @@ export default class CellGrid extends Control {
 
 		const allowed = this.fireDropRequested({
 			draggedItem: draggedControl,
+			sourceParent: sourceParent ?? undefined,
+			sourceParentKey: this._frameKey(sourceParent),
 			targetParent: resolved.targetParent ?? undefined,
 			targetParentKey: this._frameKey(resolved.targetParent),
 			targetColumn: targetCol,
@@ -2359,10 +2475,11 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Applies a resolved drop, honouring `dragDropAutoUpdate`: with it off
+	 * Applies a resolved drop, honouring `autoUpdate`: with it off
 	 * the control writes nothing and the consumer commits from the `drop`
 	 * event. Returns the outcome to report and the placements actually
-	 * committed (empty for everything but a swap).
+	 * committed (non-empty for swaps and cross-frame `"Nest"` / `"Unnest"`
+	 * exchanges, empty otherwise).
 	 */
 	private _commitDrop(
 		draggedControl: CellGridItem,
@@ -2370,7 +2487,7 @@ export default class CellGrid extends Control {
 		targetCol: number,
 		targetRow: number,
 	): { result: CellGridDragResult; committedPlacements: DisplacementPlacement[] } {
-		const autoUpdate = this.getDragDropAutoUpdate();
+		const autoUpdate = this.getAutoUpdate();
 
 		if (resolved.action === "Move") {
 			if (autoUpdate) this._updateItemPositions(draggedControl, targetCol, targetRow, []);
@@ -2429,7 +2546,8 @@ export default class CellGrid extends Control {
 	 * items inside the same call stack produce a single re-render of the
 	 * parent `CellGrid`. This is load-bearing for the FLIP: `_captureFlipPositions`
 	 * stashes source rectangles, expects exactly one `onAfterRendering` to
-	 * follow, and `_runPendingFlip` then consumes and clears the capture.
+	 * follow, and `FlipAnimator#onAfterRendering` then consumes and clears the
+	 * capture.
 	 *
 	 * We do NOT pass `suppressInvalidate = true` to the intermediate calls:
 	 * the FLIP regression suite verifies that animations fire end-to-end,
@@ -2847,9 +2965,11 @@ export default class CellGrid extends Control {
 	/**
 	 * Finds a valid position for the occupied item after a swap.
 	 *
-	 * In `Strict` mode the only valid target is the dragged item's source
-	 * position. In `NearestFit` mode the nearest collision-free position by
-	 * Manhattan distance from the source is returned.
+	 * In `Strict` mode, a literal anchor swap to the dragged item's source
+	 * position is tried first; for multi-span occupants, shifted anchors whose
+	 * footprint still contains the source cell are also allowed. In
+	 * `NearestFit` mode the nearest collision-free position by Manhattan
+	 * distance from the source is returned.
 	 *
 	 * All bounds come from `frame`, so a swap inside a container's inner
 	 * grid keeps the displaced occupant within that grid rather than the
@@ -3079,7 +3199,7 @@ export default class CellGrid extends Control {
 
 		if (collision.fits) {
 			action = isCrossFrame ? crossFrameAction : "Move";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length >= 1) {
+		} else if (this.getSwapMode() !== "None" && collision.occupyingItems.length >= 1) {
 			const placements = isCrossFrame
 				? this._findCrossFrameExchange(draggedItem, collision.occupyingItems)
 				: this._findDisplacement(
@@ -3174,9 +3294,11 @@ export default class CellGrid extends Control {
 		return [
 			{
 				item: occupant,
+				itemKey: occupant.getKey(),
 				column: draggedItem.getColumn(),
 				row: draggedItem.getRow(),
 				parent: sourceFrame.parent,
+				parentKey: this._frameKey(sourceFrame.parent),
 			},
 		];
 	}
@@ -3214,7 +3336,16 @@ export default class CellGrid extends Control {
 				frame,
 			);
 			if (swapPos === null) return null;
-			return [{ item: occItem, column: swapPos.column, row: swapPos.row, parent: frame.parent }];
+			return [
+				{
+					item: occItem,
+					itemKey: occItem.getKey(),
+					column: swapPos.column,
+					row: swapPos.row,
+					parent: frame.parent,
+					parentKey: this._frameKey(frame.parent),
+				},
+			];
 		}
 
 		const sourceSpans = draggedItem.getEffectiveSpans();
@@ -3240,7 +3371,15 @@ export default class CellGrid extends Control {
 		});
 		// The search works in frame-relative geometry; naming the frame is
 		// this side's job. A within-frame swap never leaves `frame`.
-		return placements?.map((p) => ({ ...p, parent: frame.parent })) ?? null;
+		const parentKey = this._frameKey(frame.parent);
+		return (
+			placements?.map((p) => ({
+				...p,
+				itemKey: p.item.getKey(),
+				parent: frame.parent,
+				parentKey,
+			})) ?? null
+		);
 	}
 
 	/**
@@ -3548,6 +3687,8 @@ export default class CellGrid extends Control {
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
+			sourceParent: sourceParent ?? undefined,
+			sourceParentKey,
 			targetParent: targetParent ?? undefined,
 			targetParentKey,
 			targetColumn: targetCol,
@@ -3565,7 +3706,7 @@ export default class CellGrid extends Control {
 		if (!allowed) {
 			result = { success: false, reason: "Denied by consumer" };
 		} else {
-			if (this.getDragDropAutoUpdate()) {
+			if (this.getAutoUpdate()) {
 				// Not invalidate-suppressed: a rotation dropped at its own anchor
 				// changes no column/row, so this write is the only invalidation.
 				draggedItem.setProperty("rotation", tentativeRotation);
@@ -3664,7 +3805,7 @@ export default class CellGrid extends Control {
 	 */
 	private _rotateKeyboardDragItem(): void {
 		const state = this._keyboardDragState;
-		if (!state) return;
+		if (!state || !this.getRotateEnabled() || !state.draggedItem.getRotatable()) return;
 
 		const newRotation = ((state.tentativeRotation + 90) % 360) as Rotation;
 		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
@@ -3785,23 +3926,23 @@ export default class CellGrid extends Control {
 		this._announce("CELLGRID_A11Y_DROP_CANCELLED");
 	}
 
+	private _handleKeyboardDragNestKey(event: jQuery.Event): boolean {
+		if (!this._keyboardDragState) return false;
+		const enterNest = event.key === "PageDown" && this._enterKeyboardNestTarget();
+		const exitNest =
+			(event.key === "Backspace" || event.key === "PageUp") && this._exitKeyboardNestFrame();
+		if (!enterNest && !exitNest) return false;
+		event.preventDefault();
+		event.stopPropagation();
+		return true;
+	}
+
 	onkeydown(event: jQuery.Event): void {
 		// Ctrl/Cmd/Alt shortcuts belong to the browser, and keys typed into a
 		// nested control belong to that control.
 		if (event.ctrlKey || event.metaKey || event.altKey || !this._isCellEvent(event)) return;
-		if (this._keyboardDragState) {
-			if (event.key === "PageDown" && this._enterKeyboardNestTarget()) {
-				event.preventDefault();
-				event.stopPropagation();
-				return;
-			}
-			if ((event.key === "Backspace" || event.key === "PageUp") && this._exitKeyboardNestFrame()) {
-				event.preventDefault();
-				event.stopPropagation();
-				return;
-			}
-		}
-		if (event.key !== "r" && event.key !== "R") return;
+		if (this._handleKeyboardDragNestKey(event)) return;
+		if ((event.key !== "r" && event.key !== "R") || !this.getRotateEnabled()) return;
 		event.preventDefault();
 		// Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
 		if (this._keyboardResizeState) return;
@@ -3816,7 +3957,7 @@ export default class CellGrid extends Control {
 
 	private _rotateItemInPlace(event: jQuery.Event): void {
 		const item = this._getTabStopItem();
-		if (!item) return;
+		if (!item || !this.getRotateEnabled() || !item.getRotatable()) return;
 		// The rotated footprint is checked against the frame the item lives
 		// in, so a nested cell turns inside its container's inner grid.
 		const frame = this._getFrameOf(item);
@@ -3871,23 +4012,37 @@ export default class CellGrid extends Control {
 			newRow = shifted.row;
 		}
 
+		const browserEvent = event.originalEvent as KeyboardEvent | undefined;
 		const allowed = this.fireRotateRequested({
 			item,
 			oldRotation,
 			newRotation,
+			oldColumn: currentCol,
+			oldRow: currentRow,
 			newColumn: newCol,
 			newRow: newRow,
-			browserEvent: event.originalEvent as KeyboardEvent | undefined,
+			browserEvent,
 		});
 
 		if (!allowed) return;
 
-		if (this.getDragDropAutoUpdate()) {
+		if (this.getAutoUpdate()) {
 			item.setProperty("rotation", newRotation);
 			if (newCol !== currentCol) item.setProperty("column", newCol);
 			if (newRow !== currentRow) item.setProperty("row", newRow);
 			this._announce("CELLGRID_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
 		}
+
+		this.fireRotate({
+			item,
+			oldRotation,
+			newRotation,
+			oldColumn: currentCol,
+			oldRow: currentRow,
+			newColumn: newCol,
+			newRow: newRow,
+			browserEvent,
+		});
 	}
 
 	exit(): void {

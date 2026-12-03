@@ -12,6 +12,7 @@ const CSS_TEXT_ALIGN: Record<string, string> = {
  * become logical start/end so the browser resolves RTL.
  *
  * @namespace ui5.misc.util.gridvis
+ * @internal
  */
 export function toCssTextAlign(align: string): string {
 	return CSS_TEXT_ALIGN[align] ?? "start";

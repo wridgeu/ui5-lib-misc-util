@@ -426,6 +426,8 @@ QUnit.test("itemPress fires on tap", async (assert: Assert) => {
 	t.attachItemPress((event) => {
 		assert.strictEqual(event.getParameter("key"), "A");
 		assert.strictEqual(event.getParameter("previousSelectedKey"), "");
+		assert.strictEqual(event.getParameter("nextSelectedKey"), "A");
+		assert.strictEqual(event.getParameter("selected"), true);
 		assert.strictEqual(event.getParameter("selectionChanged"), true);
 		done();
 	});
@@ -465,11 +467,19 @@ QUnit.test(
 			selectedKey: "A",
 			items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 		});
-		let captured: { selectionChanged?: boolean; previousSelectedKey?: string; key?: string } = {};
+		let captured: {
+			selectionChanged?: boolean;
+			previousSelectedKey?: string;
+			nextSelectedKey?: string;
+			selected?: boolean;
+			key?: string;
+		} = {};
 		t.attachItemPress((event) => {
 			captured = {
 				selectionChanged: event.getParameter("selectionChanged"),
 				previousSelectedKey: event.getParameter("previousSelectedKey"),
+				nextSelectedKey: event.getParameter("nextSelectedKey"),
+				selected: event.getParameter("selected"),
 				key: event.getParameter("key"),
 			};
 		});
@@ -477,8 +487,53 @@ QUnit.test(
 		tapOnItem(t, dom, "A");
 		assert.strictEqual(captured.selectionChanged, true, "toggle counts as a change");
 		assert.strictEqual(captured.previousSelectedKey, "A");
+		assert.strictEqual(captured.nextSelectedKey, "", "nextSelectedKey is empty on toggle-off");
+		assert.strictEqual(captured.selected, false, "selected is false on toggle-off");
 		assert.strictEqual(captured.key, "A", "key reflects the pressed item");
 		assert.strictEqual(t.getSelectedKey(), "", "selectedKey cleared by toggle-off");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"selectionEnabled=false keeps selectedKey unchanged, fires itemPress, and sets modifier class",
+	async (assert: Assert) => {
+		const t = new CompartmentGrid({
+			selectionEnabled: false,
+			selectedKey: "A",
+			items: [
+				new CompartmentGridItem({ key: "A", logPos: 11 }),
+				new CompartmentGridItem({ key: "B", logPos: 12 }),
+			],
+		});
+		let captured: {
+			key?: string;
+			previousSelectedKey?: string;
+			nextSelectedKey?: string;
+			selected?: boolean;
+			selectionChanged?: boolean;
+		} = {};
+		t.attachItemPress((event) => {
+			captured = {
+				key: event.getParameter("key"),
+				previousSelectedKey: event.getParameter("previousSelectedKey"),
+				nextSelectedKey: event.getParameter("nextSelectedKey"),
+				selected: event.getParameter("selected"),
+				selectionChanged: event.getParameter("selectionChanged"),
+			};
+		});
+		const dom = await placeAndRender(t);
+		assert.ok(
+			dom.classList.contains("ui5MiscUtilCompartmentGrid--nonSelectable"),
+			"nonSelectable modifier class is emitted when selectionEnabled=false",
+		);
+		tapOnItem(t, dom, "B");
+		assert.strictEqual(captured.key, "B", "itemPress still fires with pressed item key");
+		assert.strictEqual(captured.previousSelectedKey, "A");
+		assert.strictEqual(captured.nextSelectedKey, "", "nextSelectedKey is empty");
+		assert.strictEqual(captured.selected, false, "selected is false");
+		assert.strictEqual(captured.selectionChanged, false, "selectionChanged is false");
+		assert.strictEqual(t.getSelectedKey(), "A", "selectedKey was not mutated");
 		t.destroy();
 	},
 );

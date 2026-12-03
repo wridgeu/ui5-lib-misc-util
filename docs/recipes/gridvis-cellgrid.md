@@ -2,7 +2,7 @@
 
 # gridvis/cellgrid
 
-`CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content. For the warehouse names it goes by (tray, shelf board, rack level) see [API reference § Vocabulary](../controls/README.md#vocabulary).
+`CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (None / Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content. For the warehouse names it goes by (tray, shelf board, rack level) see [API reference § Vocabulary](../controls/README.md#vocabulary).
 
 **Demo view:** [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml) · [`controller/GridvisCellGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGrid.controller.ts)
 
@@ -18,7 +18,7 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 
 ## Recipe: outer shell header via properties or aggregation
 
-The playground's **Look** panel exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell react without redrawing the grid. An empty `title` suppresses the header element entirely; any non-empty value surfaces the bold title line with the subtitle below it.
+The playground's **Look** panel exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell update live. The header element is suppressed only when both `title` and `subtitle` are empty (and the `header` aggregation is empty); setting either renders the header above the shell.
 
 ```xml
 <cellgrid:CellGrid
@@ -144,8 +144,8 @@ Outside resize mode <kbd>R</kbd> rotates only without <kbd>Ctrl</kbd> / <kbd>Cmd
 - `cellWidth="auto"` combined with drag-and-drop fights UI5's DnD framework: UI5 adds `overflow: hidden` to `<html>` during drag (`sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute visibly. Prefer `1fr` (the default) or wrap the control in a fixed-width container.
 - Grid geometry (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`) must be **stable during an active drag**. All six setters are guarded: changing any of them cancels an active keyboard drag or resize and discards any pending FLIP capture before applying the change. For mouse drags, release before mutating geometry.
 - Rotation swaps the item's `columnSpan`/`rowSpan` footprint but does not transform content. For rotation-aware UI use the `core:CustomData[key="rotation-aware"]` pattern above.
-- `dragDropAutoUpdate="false"` puts you in charge of committing moves. Without it `drop` fires but items do not move until your handler updates the model.
-- `CellGrid` ships a swap-destination indicator overlay (enable via `showSwapDestination`) that labels displaced items' projected landing cells. Most useful under `swapMode="Multi"`.
+- `autoUpdate="false"` puts you in charge of committing moves, swaps, rotation, and resize. With `autoUpdate="false"`, `drop` / `rotate` / `resize` fire without mutating the items until your handler updates the model.
+- `CellGrid` ships a swap-destination indicator overlay (enable via `showSwapDestination`) that labels displaced items' projected landing cells during swaps and cross-frame `"Nest"` / `"Unnest"` exchanges. Most useful under `swapMode="Multi"`.
 
 ---
 
@@ -179,7 +179,7 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
         gap="0.4rem"
         accent="{viewState>/options/accent}"
         dragDropEnabled="true"
-        dragDropAutoUpdate="true"
+        autoUpdate="true"
         title="Tray layout"
         subtitle="Sub-HUs and material lines packed in HU-T-1710-001"
         items="{
@@ -245,9 +245,9 @@ Fix: add `targetType: 'any'` to each boolean part. The V4 model then skips type 
 
 `Edm.Decimal` parts need the override too. The subtitle's `_NestedHandlingUnit/GrossWeight` and `HandlingUnitQuantity` parts carry `targetType: 'any'`: without it the V4 Decimal type hands the formatter a grouped, locale-formatted string (de-DE `85,500`), which `quantityWithUnit`'s `parseFloat` truncates to `85`. String parts like `HandlingUnitTypeOfContent` can omit `targetType`; the default formatter leaves strings as-is.
 
-## `dragDropAutoUpdate: true` for V4 TwoWay binding
+## `autoUpdate: true` for V4 TwoWay binding
 
-`dragDropAutoUpdate="true"` tells `CellGrid` to call `setColumn` and `setRow` (and the span counterparts) on the `CellGridItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay` through the `_LayoutPosition` navigation, each setter triggers a V4 PATCH against the sibling `HandlingUnitItemLayoutPosition` entity, sent through the model's default `$auto` update group, so the column/row setters of one drop go out in a single `$batch`. An application group such as `'huGroup'` has `SubmitMode.API` and needs an explicit `submitBatch`, which is why the demo does not declare one.
+`autoUpdate="true"` tells `CellGrid` to call `setColumn` and `setRow` (and the span counterparts) on the `CellGridItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay` through the `_LayoutPosition` navigation, each setter triggers a V4 PATCH against the sibling `HandlingUnitItemLayoutPosition` entity, sent through the model's default `$auto` update group, so the column/row setters of one drop go out in a single `$batch`. An application group such as `'huGroup'` has `SubmitMode.API` and needs an explicit `submitBatch`, which is why the demo does not declare one.
 
 The `drop` event only means the PATCH is queued. The back end's answer arrives as a `patchCompleted` event (`success` parameter) on the binding that owns the data service request. With `autoExpandSelect`, the relative `items` binding sends no request of its own (its `$expand` merges into the Panel's request), so the event is attached to the Panel's context binding through its binding info's `events`; the demo logs each queued drop as `OK` or `ERR` from there.
 
@@ -431,8 +431,8 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 	cellHeight="7.5rem"
 	gap="0.25rem"
 	dragDropEnabled="true"
-	dropSwapEnabled="true"
-	dragDropAutoUpdate="false"
+	swapMode="Single"
+	autoUpdate="false"
 	placementMode="NearestFit"
 	dropRequested=".onDropRequested"
 	drop=".onDrop"
@@ -471,9 +471,9 @@ An invisible item is not rendered, is not a collision occupant, is not a drop ta
 
 ## Recipe: commit through a function import
 
-Every entity set on this service is `sap:updatable="false"`, so the documented `TwoWay` + `dragDropAutoUpdate="true"` write-back is unavailable: the PATCH it queues would be rejected. Positions move only through the `PackOnTray` function import.
+Every entity set on this service is `sap:updatable="false"`, so the documented `TwoWay` + `autoUpdate="true"` write-back is unavailable: the PATCH it queues would be rejected. Positions move only through the `PackOnTray` function import.
 
-With `dragDropAutoUpdate="false"` the control writes nothing. The handler reads the destination as a domain key, calls the function import, and refreshes the binding:
+With `autoUpdate="false"` the control writes nothing. The handler reads the destination as a domain key, calls the function import, and refreshes the binding:
 
 ```ts
 public onDrop(event: CellGrid$DropEvent): void {

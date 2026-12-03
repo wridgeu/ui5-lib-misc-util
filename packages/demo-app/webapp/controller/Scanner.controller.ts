@@ -2,7 +2,7 @@ import type { Button$PressEvent } from "sap/m/Button";
 import type InputBase from "sap/m/InputBase";
 import type ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
-import { alphaInput, compose, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
+import { alphaInput, pipe, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import BaseController from "./BaseController";
 
@@ -26,7 +26,7 @@ export function visibleWhitespace(value: string | null | undefined): string {
 /**
  * Controller for the Scanner demo page. Wires `ScannerInput`
  * instances: pass-through, a digits-only parser, the `clearOnSubmit`
- * toggle, the `enableBrowserAutoComplete` toggle, a composed
+ * toggle, the `autocomplete` toggle, a piped
  * digits-then-strip-leading-zeros parser built from the shipped parser
  * utilities, and a `TrimmedInput` subclass override. Every submit lands
  * in a JSON-model-backed log table so the raw vs. post-parse values are
@@ -47,7 +47,7 @@ export default class Scanner extends BaseController {
 	// #endregion doc:scanner-parse-digits
 
 	/** Pads the extracted digits to eight characters using SAP ALPHA conversion. */
-	public onParsePadded = compose(digitsOnly, (digits: string) => alphaInput(digits, 8));
+	public onParsePadded = pipe(digitsOnly, (digits: string) => alphaInput(digits, 8));
 
 	/** Throws for inputs starting with "FAIL"; ScannerInput then falls back to the raw value. */
 	public onParseFailing(rawValue: string): string {
@@ -72,12 +72,12 @@ export default class Scanner extends BaseController {
 	}
 
 	/**
-	 * Composed parser that strips non-digit characters, then strips
-	 * leading zeros. Demonstrates composing library helpers with an
+	 * Piped parser that strips non-digit characters, then strips
+	 * leading zeros. Demonstrates piping library helpers with an
 	 * inline consumer-defined step.
 	 */
 	// #region doc:scanner-compose
-	public onParseDigitsThenStrip = compose(digitsOnly, stripLeadingZeros);
+	public onParseDigitsThenStrip = pipe(digitsOnly, stripLeadingZeros);
 	// #endregion doc:scanner-compose
 
 	// #region doc:scanner-submit

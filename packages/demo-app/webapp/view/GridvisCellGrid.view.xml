@@ -144,9 +144,10 @@
 						title="{playground>/title}"
 						subtitle="{playground>/subtitle}"
 						headerTextAlign="{playground>/headerTextAlign}"
-						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						dragDropEnabled="{playground>/dragDropEnabled}"
 						swapMode="{playground>/swapMode}"
-						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+						autoUpdate="{playground>/autoUpdate}"
+						rotateEnabled="true"
 						showDebugGrid="{playground>/showDebugGrid}"
 						showSwapDestination="{playground>/showSwapDestination}"
 						placementMode="{playground>/placementMode}"
@@ -192,9 +193,10 @@
 						title="{playground>/title}"
 						subtitle="{playground>/subtitle}"
 						headerTextAlign="{playground>/headerTextAlign}"
-						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						dragDropEnabled="{playground>/dragDropEnabled}"
 						swapMode="{playground>/swapMode}"
-						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+						autoUpdate="{playground>/autoUpdate}"
+						rotateEnabled="true"
 						showDebugGrid="{playground>/showDebugGrid}"
 						showSwapDestination="{playground>/showSwapDestination}"
 						placementMode="{playground>/placementMode}"
@@ -353,6 +355,7 @@
 									<Label text="{i18n>cellGrid.swapMode}" labelFor="swapModeSelect" />
 									<SegmentedButton id="swapModeSelect" selectedKey="{playground>/swapMode}">
 										<items>
+											<SegmentedButtonItem key="None" text="{i18n>basicCellGrid.none}" />
 											<SegmentedButtonItem key="Single" text="{i18n>cellGrid.single}" />
 											<SegmentedButtonItem key="Multi" text="{i18n>cellGrid.multi}" />
 										</items>
@@ -361,11 +364,8 @@
 								<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 									<CheckBox wrapping="true" text="{i18n>cellGrid.dnd}" selected="{playground>/dragDropEnabled}" />
 								</VBox>
-								<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-									<CheckBox wrapping="true" text="{i18n>cellGrid.swap}" selected="{playground>/dropSwapEnabled}" />
-								</VBox>
 								<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-									<CheckBox wrapping="true" text="{i18n>cellGrid.autoUpdate}" selected="{playground>/dragDropAutoUpdate}" />
+									<CheckBox wrapping="true" text="{i18n>cellGrid.autoUpdate}" selected="{playground>/autoUpdate}" />
 									<Button id="autoInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>cellGrid.aboutAutoUpdateOnDrop}" press=".onInfoPress($event, 'autoInfoPopover')" class="sapUiNoMarginBegin" />
 								</HBox>
 								<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
@@ -392,7 +392,7 @@
 									<CheckBox wrapping="true" text="{i18n>cellGrid.vetoDrops}" selected="{playground>/vetoDrops}" tooltip="{i18n>cellGrid.vetoDropsTooltip}" />
 								</VBox>
 								<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
-									visible="{= !${playground>/dragDropAutoUpdate} }">
+									visible="{= !${playground>/autoUpdate} }">
 									<Button text="{i18n>cellGrid.applyLastMove}" icon="sap-icon://accept"
 										enabled="{playground>/hasPendingMove}"
 										tooltip="{i18n>cellGrid.applyLastMoveTooltip}"

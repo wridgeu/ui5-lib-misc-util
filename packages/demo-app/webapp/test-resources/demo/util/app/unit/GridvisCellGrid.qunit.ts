@@ -488,7 +488,7 @@ QUnit.test(
 		const data = new JSONModel({
 			items: [{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }],
 		});
-		const grid = new CellGrid({ columns: 4, rows: 3, dragDropAutoUpdate: false });
+		const grid = new CellGrid({ columns: 4, rows: 3, autoUpdate: false });
 		grid.setModel(data, "cellgrid");
 		grid.bindAggregation("items", {
 			path: "cellgrid>/items",

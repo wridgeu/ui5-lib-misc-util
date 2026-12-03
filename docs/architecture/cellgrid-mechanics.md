@@ -22,7 +22,7 @@ Each CSS-Grid control keeps its coordinate math and collision detection in a pur
 | `findNearestFreePosition(options)` / `findNearestFreePositions(options, limit)`                              | Searches outward from a desired cell for the closest non-colliding placement(s) (`PlacementMode: "NearestFit"` and consumer suggestion helpers).                                                                                                                                 |
 | `findItemAtPhysicalCell(physicalCol, physicalRow, items, maxColumns, maxRows, rotation)`                     | Hit-tests which item occupies a physical cell.                                                                                                                                                                                                                                   |
 | `calculateDragOffset(draggedColumn, draggedRow, grabColumn, grabRow)`                                        | Computes grab-cell offset so dragging a multi-cell item anchors relative to the grabbed cell rather than its top-left corner.                                                                                                                                                    |
-| `findMultiItemDisplacement(options)`                                                                         | Plans `PlacementGeometry[]` (`Omit<DisplacementPlacement, "parent">`) for `SwapMode: "Multi"`, relocating one or more displaced items when a drop overlaps multiple targets.                                                                                                     |
+| `findMultiItemDisplacement(options)`                                                                         | Plans `PlacementGeometry[]` (`Omit<DisplacementPlacement, "itemKey" \| "parent" \| "parentKey">`) for `SwapMode: "Multi"`, relocating one or more displaced items when a drop overlaps multiple targets.                                                                         |
 
 ### `BasicCellGridHelper` ([`packages/lib/src/gridvis/basiccellgrid/BasicCellGridHelper.ts`](../../packages/lib/src/gridvis/basiccellgrid/BasicCellGridHelper.ts))
 
@@ -57,13 +57,13 @@ Internal (`@internal`) helpers for logical-position (`LogPos`) decoding and corn
 When a drag-and-drop gesture targets a cell in `CellGrid`:
 
 1. **Action classification (`DropAction`):**
-   - `"Move"`: target footprint is empty (or resolved via `NearestFit`).
+   - `"Move"`: target footprint is empty.
    - `"Swap"`: target overlaps one (`SwapMode: "Single"`) or more (`SwapMode: "Multi"`) `displaceable` items whose vacated space can accommodate the displaced items.
    - `"Nest"` / `"Unnest"`: dropping onto a container item or out of a nested frame into an ancestor/root frame.
-   - `"Blocked"`: out of bounds, collides with a non-`displaceable` item, no valid displacement exists, or vetoed by `dropFilter`.
+   - `"Blocked"`: out of bounds, target is occupied while `swapMode: "None"` (default), collides with a non-`displaceable` item, no valid displacement exists, or vetoed by `dropFilter`.
 2. **Displacement payload (`DisplacementPlacement`):**
    - `CellGridHelper.findMultiItemDisplacement` computes frame-relative `PlacementGeometry` (`{ item, column, row }`).
-   - `CellGrid` stamps `parent: CellGridItem | null` onto each entry (`null` for the root grid, or the hosting container item for a nested frame) to produce [`DisplacementPlacement`](../../packages/lib/src/gridvis/cellgrid/DisplacementPlacement.ts) entries emitted on `dropRequested` and `drop`.
+   - `CellGrid` stamps `itemKey: string`, `parent: CellGridItem | null` (`null` for the root grid, or the hosting container item for a nested frame), and `parentKey: string` onto each entry to produce [`DisplacementPlacement`](../../packages/lib/src/gridvis/cellgrid/DisplacementPlacement.ts) entries emitted on `dropRequested` and `drop`.
    - `CellGridDragResult` / `BasicCellGridDragResult` are type-only metadata modules describing the structured drop preview/result contracts.
 
 ---

@@ -42,7 +42,7 @@ const product = await this.getOwnerComponent()
 // against an odata2ts-generated interface. Without `parse` the result is `unknown`.
 const unchecked = await this.getOwnerComponent()
 	.getODataService()
-	.read("/Products('P-123')", { parse: (data) => data as IProduct });
+	.read("/Products('P-123')", { parse: (data) => data as ProductDto });
 
 await this.getOwnerComponent()
 	.getODataService()
@@ -59,13 +59,18 @@ const orderResult = await this.getOwnerComponent()
 	});
 ```
 
-`read`, `create`, `update`, `callFunction`, and `callFunctionWithContext` take an optional `parse` in their parameter bag, and their result type is inferred from it. A [Standard Schema](../getting-started/boundaries-and-scope.md#schema-validation-at-boundaries) is validated (asynchronous ones are awaited) and rejects with `SchemaValidationError`, whose `issues` array carries the validator's findings. A function's return value is used as is, and whatever it throws becomes the rejection. The library takes no validator dependency. It types `parse` against [`@standard-schema/spec`](https://www.npmjs.com/package/@standard-schema/spec), a types-only package that loads nothing at runtime, so any conformant validator works. See the generated [`ODataV2ModelPromisifier` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) for all method signatures and options.
+`read`, `create`, `update`, `callFunction`, `callFunctionWithContext`, and `submitChanges` take an optional `parse` in their parameter bag, and their result type is inferred from it. A [Standard Schema](../getting-started/boundaries-and-scope.md#schema-validation-at-boundaries) is validated (asynchronous ones are awaited) and rejects with `SchemaValidationError`, whose `issues` array carries the validator's findings. A function's return value is used as is (async function parsers are awaited and unwrapped via `Awaited`), and whatever it throws becomes the rejection. `SchemaValidationError` is module-scoped per the library's extractability design (`odata` and `websocket` each define their own class so modules stay free of cross-module imports). The library takes no validator dependency. It types `parse` against [`@standard-schema/spec`](https://www.npmjs.com/package/@standard-schema/spec), a types-only package that loads nothing at runtime, so any conformant validator works. See the generated [`ODataV2ModelPromisifier` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) for all method signatures and options.
 
 Rejections are `Error` instances carrying the `V2ODataError` fields (`message`, `statusCode`, `statusText`, `responseText`, `headers`); V2 delivers `statusCode` as a string inside a `$batch` and as a number otherwise, so compare with `Number(statusCode)`. Every call waits for `metadataLoaded(true)` and rejects if `$metadata` fails to load. A function name must start with `/`; without it both function calls reject before any request, naming the missing slash, as they do when no function import in `$metadata` matches the name and HTTP method.
 
-A `groupId` of `ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING` puts a function call on a deferred group the constructor registers on the model, and the helper submits that group right after queuing the call, so the call runs immediately and outside the default batch order. Multiple `ODataV2ModelPromisifier` instances sharing the same `ODataModel` are reference-counted per model, so `destroy()` only removes `GROUP_ID_OUT_OF_ORDER_BATCHING` once the last sibling sharing that model is destroyed.
+A `groupId` of `ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING` puts a function call on a deferred group the constructor registers on the model, and the helper submits that group right after queuing the call, so the call runs immediately and outside the default batch order. Auto-submission applies **only** to `callFunction` and `callFunctionWithContext`—passing `GROUP_ID_OUT_OF_ORDER_BATCHING` to `read`, `create`, `update`, or `remove` queues them on that deferred group without auto-submitting. Multiple `ODataV2ModelPromisifier` instances sharing the same `ODataModel` are reference-counted per model, so `destroy()` only removes `GROUP_ID_OUT_OF_ORDER_BATCHING` once the last sibling sharing that model is destroyed.
 
-To flush deferred writes or changesets queued with a custom `groupId` / `changeSetId`, call `submitChanges(groupId)` (or pass an options object with `groupId`, `parse`, and/or `includeResponse`). Because OData V2 returns HTTP `202 Accepted` for the `$batch` envelope even when a sub-request fails, `submitChanges` resolves with `{ __batchResponses }` while each failed sub-request's own promise rejects; collect and settle the queued promises (`Promise.allSettled`) instead of discarding them with `void`. Pass `includeResponse: true` on `read`, `create`, `update`, `remove`, `callFunction`, `callFunctionWithContext`, or `submitChanges` to also receive the raw V2 HTTP response metadata (`response.headers`, `ETag`, `sap-message`, `statusCode`) without changing the default return shape for other callers.
+To flush deferred writes or changesets queued with a custom `groupId` / `changeSetId`, call `submitChanges(groupId)` (or pass an options object with `groupId`, `parse`, and/or `includeResponse`). Register custom deferred groups on the model without overwriting existing ones (`model.setDeferredGroups([...model.getDeferredGroups(), "myGroup"])`). Do not `await` a V2 call queued on a deferred `groupId` before calling `submitChanges(groupId)`: the queued promise settles only after the batch is submitted, so awaiting it first deadlocks. Because OData V2 returns HTTP `202 Accepted` for the `$batch` envelope even when a sub-request fails, `submitChanges` resolves with `{ __batchResponses }` while each failed sub-request's own promise rejects; collect and settle the queued promises (`Promise.allSettled`) instead of discarding them with `void`. Pass `includeResponse: true` on `read`, `create`, `update`, `remove`, `callFunction`, `callFunctionWithContext`, or `submitChanges` to also receive the raw V2 HTTP response metadata (`response.headers`, `ETag`, `sap-message`, `statusCode`) without changing the default return shape for other callers.
+
+Option interactions to watch on V2 calls:
+
+- **`eTag` vs `headers["If-Match"]`:** `update`, `remove`, `callFunction`, and `callFunctionWithContext` send `eTag` as the `If-Match` header via UI5; do not set both `eTag` and `headers["If-Match"]` on the same call.
+- **`filters` / `sorters` vs `urlParameters`:** on `read`, UI5 translates `filters` and `sorters` into `$filter` and `$orderby` query parameters; avoid duplicating those keys in `urlParameters`.
 
 Its tests run a real V2 `ODataModel` against the published V2 `$metadata` of [Northwind](https://services.odata.org/V2/Northwind/Northwind.svc/$metadata) and [OData.svc](https://services.odata.org/V2/OData/OData.svc/$metadata), kept unchanged in [`test/qunit/odata/fixtures`](../../packages/lib/test/qunit/odata/fixtures), so key building and function-import lookup run through UI5's own metadata handling.
 
@@ -158,14 +163,14 @@ The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it do
 
 ### Result shapes
 
-`requestObject` and `requestList` resolve with clones of the entity data. For `invoke`, UI5 wraps primitive and collection results in `{ value }`; the helper reads the operation's `<ReturnType>` from `$metadata` and unwraps them:
+`requestObject` and `requestList` resolve with clones of the entity data. For `invoke`, UI5 wraps primitive, enum (`EnumType`), and collection results in `{ value }`; the helper reads the operation's `<ReturnType>` from `$metadata` and unwraps them:
 
-| Operation return type          | Result                                |
-| ------------------------------ | ------------------------------------- |
-| Entity or complex type         | The object itself                     |
-| Primitive                      | The value (`42`, not `{ value: 42 }`) |
-| Collection                     | The array                             |
-| None (the backend answers 204) | `{}`                                  |
+| Operation return type          | Result                                           |
+| ------------------------------ | ------------------------------------------------ |
+| Entity or complex type         | The object itself                                |
+| Primitive or enum (`EnumType`) | The value (`42` or `"Open"`, not `{ value: … }`) |
+| Collection                     | The array                                        |
+| None (the backend answers 204) | `{}`                                             |
 
 `parse` receives the unwrapped result, for example `parse: z.number()` for a primitive.
 
@@ -234,7 +239,7 @@ With [`MessageHandler.attachToModel`](messaging.md#attaching-to-a-messageprocess
 
 - `@odata.nextLink` is not followed. A `requestList` with the default `length` that the server pages rejects with `server-driven paging truncated …` instead of resolving a short result; pass `start` and `length` to page explicitly.
 - The default `length` is `Infinity`, not the model's size limit of 100. `length` must be `> 0`: UI5 would silently turn `0` into the size limit.
-- `filters` and `sorters` need `operationMode: Server` on the model or `$$operationMode` in `parameters`; otherwise UI5 throws `Unsupported operation mode`.
+- `filters` and `sorters` need `operationMode: Server` on the model or `$$operationMode` in `parameters`; otherwise UI5 throws `Unsupported operation mode`. When combined with `$filter`/`$orderby` in `parameters`, UI5 merges them; `$top` and `$skip` are disallowed in `parameters` by UI5 (use `start` and `length` instead).
 - Reads use the model's default group. On a model whose default group is an application group, they wait for someone else's submit; use a `$auto` or `$direct` model for helper reads.
 - UI5 silently drops operation parameters the operation does not declare. Check the request body in the network tab.
 - With `autoExpandSelect`, pass an explicit `$select`.
@@ -261,6 +266,12 @@ import {
 // Structured entries (message, code, severity, target)
 const messages = extractODataErrorMessages(error);
 
-// Directly usable in ActionState.getErrorText (returns undefined when empty)
+// Directly usable in ActionState.getErrorText (returns undefined when empty;
+// passing `{ fallback: "..." }` narrows the return type to `string`)
 const text = extractODataErrorText(error);
 ```
+
+Top-level vs. detail extraction rules:
+
+- **V2 JSON (`error.innererror.errordetails`) and V2 XML (`<errordetail>`):** when one or more detail entries exist, they replace the generic top-level `error.message`; when details are absent or empty, the top-level message is returned.
+- **V4 (`error.details`):** the top-level `error.message` is kept alongside `error.details` and deduplicated by `(message, target)` (merging metadata onto the kept entry).

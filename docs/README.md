@@ -37,16 +37,16 @@ Working snippets lifted from [`packages/demo-app`](../packages/demo-app/README.m
 
 Each non-`gridvis` module has zero cross-module imports and can be consumed from the library or [extracted standalone](getting-started/extraction-guide.md).
 
-| Module                | API Reference                           | Recipes                                     | Summary                                                                                                              |
-| :-------------------- | :-------------------------------------- | :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------- |
-| `dialog`              | [API](modules/dialog.md)                | [Recipes](recipes/dialog.md)                | Component-scoped `Dialog` / `Popover` / `ResponsivePopover` lifecycle, caching, deferred events, inline content mode |
-| `messaging`           | [API](modules/messaging.md)             | [Recipes](recipes/messaging.md)             | `Toast` / `Box` / `Popover` facade, HTTP categorization, OData V2/V4 `MessageProcessor` routing                      |
-| `messageBoxSequencer` | [API](modules/message-box-sequencer.md) | [Recipes](recipes/message-box-sequencer.md) | FIFO queue around `sap.m.MessageBox`                                                                                 |
-| `websocket`           | [API](modules/websocket.md)             | [Recipes](recipes/websocket.md)             | Layered WebSocket transport (`WebSocketService`, `RetryStrategy`, PCP headers) and opt-in `WebSocketActionRouter`    |
-| `odata`               | [API](modules/odata.md)                 | [Recipes](recipes/odata.md)                 | `ODataV2ModelPromisifier` and `ODataV4ModelHelper` with optional Standard Schema `parse` validation                  |
-| `focus`               | [API](modules/focus.md)                 | [Recipes](recipes/focus.md)                 | Controller-scoped focus queueing, post-render deferral, and explicit delay                                           |
-| `actions`             | [API](modules/actions.md)               | [Recipes](recipes/actions.md)               | Derived action availability (`ActionState`) and optional process `StateMachine`                                      |
-| `scanner`             | [API](modules/scanner.md)               | [Recipes](recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) and composable parser utilities                                          |
+| Module                | API Reference                           | Recipes                                     | Summary                                                                                                                            |
+| :-------------------- | :-------------------------------------- | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- |
+| `dialog`              | [API](modules/dialog.md)                | [Recipes](recipes/dialog.md)                | Component-scoped `Dialog` / `Popover` / `ResponsivePopover` lifecycle, caching, deferred events, inline content mode               |
+| `messaging`           | [API](modules/messaging.md)             | [Recipes](recipes/messaging.md)             | `Toast` / `Box` / `Popover` facade, HTTP categorization, OData V2/V4 `MessageProcessor` routing                                    |
+| `messageBoxSequencer` | [API](modules/message-box-sequencer.md) | [Recipes](recipes/message-box-sequencer.md) | FIFO queue around `sap.m.MessageBox`                                                                                               |
+| `websocket`           | [API](modules/websocket.md)             | [Recipes](recipes/websocket.md)             | Layered WebSocket transport (`WebSocketService`, exponential-backoff reconnection, PCP headers) and opt-in `WebSocketActionRouter` |
+| `odata`               | [API](modules/odata.md)                 | [Recipes](recipes/odata.md)                 | `ODataV2ModelPromisifier` and `ODataV4ModelHelper` with optional Standard Schema `parse` validation                                |
+| `focus`               | [API](modules/focus.md)                 | [Recipes](recipes/focus.md)                 | Controller-scoped focus queueing, post-render deferral, and explicit delay                                                         |
+| `actions`             | [API](modules/actions.md)               | [Recipes](recipes/actions.md)               | Derived action availability (`ActionState`) and optional process `StateMachine`                                                    |
+| `scanner`             | [API](modules/scanner.md)               | [Recipes](recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) and composable parser utilities                                                        |
 
 ---
 

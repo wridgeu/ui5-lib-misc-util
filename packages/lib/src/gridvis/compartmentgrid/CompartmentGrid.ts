@@ -74,11 +74,15 @@ export default class CompartmentGrid extends Control {
 				group: "Appearance",
 				defaultValue: "Rounded",
 			},
-			/** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
+			/**
+			 * Grid columns. Values below `1` are clamped to `1` and values above
+			 * `9` (the LogPos encoding envelope) are clamped to `9`, each with a
+			 * console warning.
+			 */
 			columns: { type: "int", group: "Dimension", defaultValue: 2 },
 			/**
 			 * Alignment of the header text when the property-based header path is active
-			 * (i.e. when `title` is set and the `header` aggregation is empty).
+			 * (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
 			 * Maps to the `text-align` value applied inline on the header element via
 			 * the `--ui5MiscUtilCompartmentGrid-headerAlign` CSS custom property.
 			 * Has no effect when the `header` aggregation is filled; consumer controls
@@ -89,19 +93,45 @@ export default class CompartmentGrid extends Control {
 				group: "Appearance",
 				defaultValue: "Begin",
 			},
-			/** Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning. */
+			/**
+			 * Grid rows. Values below `1` are clamped to `1` and values above
+			 * `9` (the LogPos encoding envelope) are clamped to `9`, each with a
+			 * console warning.
+			 */
 			rows: { type: "int", group: "Dimension", defaultValue: 2 },
-			/** Key of the currently selected item. Two-way bindable. */
+			/**
+			 * Key of the currently selected item. Two-way bindable. Activating
+			 * the already-selected item toggles selection off (`""`). An
+			 * unmatched key is retained as-is without highlighting any item.
+			 * Updates the DOM (`--selected` class and `aria-current`) in place
+			 * without re-rendering the grid.
+			 */
 			selectedKey: { type: "string", group: "Data", defaultValue: "" },
+			/**
+			 * Whether activating an item updates `selectedKey`. When `false`,
+			 * clicking or pressing Enter/Space still fires `itemPress` (with
+			 * `selected: false`, `nextSelectedKey: ""`, and
+			 * `selectionChanged: false`), but `selectedKey` is not mutated and
+			 * items render with default cursor instead of pointer cursor.
+			 * Programmatic `setSelectedKey()` still works. Default `true`.
+			 */
+			selectionEnabled: { type: "boolean", group: "Behavior", defaultValue: true },
 			/** Which visual corner maps to LogPos 1,1. */
 			startCorner: {
 				type: "ui5.misc.util.gridvis.compartmentgrid.StartCorner",
 				group: "Appearance",
 				defaultValue: "TopLeft",
 			},
-			/** Optional secondary label rendered below the title. */
+			/**
+			 * Optional secondary label rendered below the title. Ignored when
+			 * the `header` aggregation is non-empty.
+			 */
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
-			/** Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. */
+			/**
+			 * Primary label rendered in the header above the shell. Typically
+			 * the handling-unit identifier in EWM scenarios. Ignored when the
+			 * `header` aggregation is non-empty.
+			 */
 			title: { type: "string", group: "Data", defaultValue: "" },
 		},
 		associations: {
@@ -159,7 +189,24 @@ export default class CompartmentGrid extends Control {
 					key: { type: "string" },
 					/** `selectedKey` value prior to this activation. */
 					previousSelectedKey: { type: "string" },
-					/** Whether `key` differs from `previousSelectedKey`. */
+					/**
+					 * Resulting `selectedKey` if not prevented, or `""` when toggling
+					 * off or when `selectionEnabled` is `false`.
+					 */
+					nextSelectedKey: { type: "string" },
+					/**
+					 * Whether this activation selects the pressed item (`true` when
+					 * `selectionEnabled` is `true`, the item has a non-empty `key`, and
+					 * it was not already selected; `false` on toggle-off, keyless items,
+					 * or when `selectionEnabled` is `false`).
+					 */
+					selected: { type: "boolean" },
+					/**
+					 * Whether the resulting `selectedKey` differs from `previousSelectedKey`
+					 * (`nextSelectedKey !== previousSelectedKey`). `true` on both selecting
+					 * a different item and toggling off (deselecting) the currently selected
+					 * item; always `false` when `selectionEnabled` is `false`.
+					 */
 					selectionChanged: { type: "boolean" },
 				},
 			},
@@ -283,20 +330,29 @@ export default class CompartmentGrid extends Control {
 	private _activateItem(item: CompartmentGridItem): void {
 		const key = item.getKey();
 		const previousSelectedKey = this.getSelectedKey();
+		const selectionEnabled = this.getSelectionEnabled();
 		// Keyless items cannot own selection; activating one must not deselect
 		// another selected item. Toggle off when pressing the already-selected item.
-		const nextSelectedKey =
-			key === "" ? previousSelectedKey : key === previousSelectedKey ? "" : key;
-		const selectionChanged = nextSelectedKey !== previousSelectedKey;
+		const nextSelectedKey = !selectionEnabled
+			? ""
+			: key === ""
+				? previousSelectedKey
+				: key === previousSelectedKey
+					? ""
+					: key;
+		const selected = selectionEnabled && key !== "" && nextSelectedKey === key;
+		const selectionChanged = selectionEnabled && nextSelectedKey !== previousSelectedKey;
 
 		const defaultPrevented = !this.fireItemPress({
 			item,
 			key,
 			previousSelectedKey,
+			nextSelectedKey,
+			selected,
 			selectionChanged,
 		});
 
-		if (!defaultPrevented && selectionChanged) {
+		if (selectionEnabled && !defaultPrevented && selectionChanged) {
 			this.setSelectedKey(nextSelectedKey);
 		}
 	}

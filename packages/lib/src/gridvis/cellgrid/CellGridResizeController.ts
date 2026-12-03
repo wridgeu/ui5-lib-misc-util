@@ -58,7 +58,7 @@ export interface CellGridResizeHost {
 	setKeyboardState(state: KeyboardResizeState | undefined): void;
 	isGestureItemAlive(item: CellGridItem): boolean;
 	getResizeEnabled(): boolean;
-	getDragDropAutoUpdate(): boolean;
+	getAutoUpdate(): boolean;
 	getGridDomRef(): HTMLElement | null;
 	getDomListenerSignal(): AbortSignal | undefined;
 	getItemById(id: string): CellGridItem | null;
@@ -259,7 +259,7 @@ export class CellGridResizeController extends BaseObject {
 		});
 		if (!allowed) return;
 
-		if (host.getDragDropAutoUpdate()) {
+		if (host.getAutoUpdate()) {
 			item.setColumnSpan(newColSpan);
 			item.setRowSpan(newRowSpan);
 		}

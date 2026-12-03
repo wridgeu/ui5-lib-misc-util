@@ -36,11 +36,26 @@ export default class DynamicGridItem extends Element {
 			gridX: { type: "int", group: "Data", defaultValue: 1 },
 			/** 1-based row position in the grid. */
 			gridY: { type: "int", group: "Data", defaultValue: 1 },
-			/** Number of columns this item spans (>= 1). */
+			/**
+			 * Number of columns this item spans (>= 1). Multi-column spanning items
+			 * are rigid during column-gap redistribution (they keep their natural
+			 * vertical position and height and do not expand into adjacent column
+			 * gaps).
+			 */
 			spanX: { type: "int", group: "Data", defaultValue: 1 },
-			/** Number of rows this item spans (>= 1). */
+			/**
+			 * Number of rows this item spans (>= 1). Spanning items are rigid
+			 * during row-gap redistribution (they keep their authored span and do
+			 * not expand into adjacent row gaps).
+			 */
 			spanY: { type: "int", group: "Data", defaultValue: 1 },
-			/** Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed. */
+			/**
+			 * Whether the cell is present (`true`) or an absent gap (`false`)
+			 * whose track space may be redistributed. When `false`, no cell DOM
+			 * is rendered and display/content/key/tooltip properties (`title`,
+			 * `subtitle`, `state`, `customClass`, `content`, `key`, `tooltip`)
+			 * are ignored.
+			 */
 			present: { type: "boolean", group: "Data", defaultValue: true },
 			/** Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`. */
 			fillDirection: {
@@ -48,7 +63,13 @@ export default class DynamicGridItem extends Element {
 				group: "Behavior",
 				defaultValue: "Row",
 			},
-			/** Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only). */
+			/**
+			 * Redistribution scope for absent row gaps (`fillDirection="Row"`):
+			 * `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+			 * Evaluated row-wide: if any absent item in the row specifies
+			 * `"Neighbors"`, that row uses `"Neighbors"` unless the row contains
+			 * a multi-row spanning item (`spanY > 1`), which falls back to `"All"`.
+			 */
 			fillScope: {
 				type: "ui5.misc.util.gridvis.dynamicgrid.FillScope",
 				group: "Behavior",
@@ -60,7 +81,9 @@ export default class DynamicGridItem extends Element {
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * State string written as the CSS class suffix
-			 * `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
+			 * `ui5MiscUtilDynamicGridCell--{state}` on the cell. Avoid `"selected"`,
+			 * which collides with the selection class managed by
+			 * `DynamicGrid.selectedKey`. See
 			 * [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
 			 */
 			state: { type: "string", group: "Appearance", defaultValue: "" },
@@ -91,6 +114,8 @@ export default class DynamicGridItem extends Element {
 	/**
 	 * Snapshot of this element as a plain `EngineItem` suitable for GridEngine.
 	 * `ref` is set to this element so the renderer can map engine rects back.
+	 *
+	 * @internal
 	 */
 	toEngineItem(): EngineItem {
 		return {

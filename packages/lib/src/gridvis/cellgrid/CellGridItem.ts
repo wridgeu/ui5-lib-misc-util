@@ -49,7 +49,7 @@ export default class CellGridItem extends Element {
 			 * Domain key identifying this item within its grid. One value,
 			 * several jobs:
 			 *
-			 * - Nesting anchor: other items' {@link #getParentKey parentKey}
+			 * - Nesting anchor: other items' `parentKey`
 			 *   names it, and drop events report it as `targetParentKey` /
 			 *   `sourceParentKey` for this item's inner frame.
 			 * - Label fallback: screen-reader announcements use
@@ -84,13 +84,20 @@ export default class CellGridItem extends Element {
 			/**
 			 * Label shown in the swap destination indicator when this item is
 			 * displaced during a drag-and-drop swap. Only relevant when
-			 * {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getShowSwapDestination showSwapDestination}
-			 * is enabled on the parent CellGrid.
+			 * `showSwapDestination` is enabled on the parent `CellGrid`.
 			 *
 			 * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
 			 */
 			indicatorLabel: { type: "string", group: "Data", defaultValue: "" },
-			/** Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270. */
+			/**
+			 * Item rotation in degrees (`0`, `90`, `180`, `270`). Swaps
+			 * `columnSpan` / `rowSpan` at `90` / `270`. Interactive rotation is
+			 * keyboard-only (`R` on a focused item; not available during an HTML5
+			 * mouse drag), requires `rotateEnabled` on the parent `CellGrid` and
+			 * `rotatable` on this item, and fires `rotateRequested` followed by
+			 * `rotate` on the parent `CellGrid` (which auto-updates this property
+			 * when `autoUpdate` is `true`).
+			 */
 			rotation: {
 				type: "ui5.misc.util.gridvis.cellgrid.Rotation",
 				group: "Appearance",
@@ -99,11 +106,10 @@ export default class CellGridItem extends Element {
 			/**
 			 * Drag side of drag-and-drop. When `false`, the item cannot be picked
 			 * up by mouse or keyboard and `dragStart` never fires for it. It can
-			 * still be displaced by another item's drop unless
-			 * {@link #getDisplaceable displaceable} is `false` too, and it can
-			 * still be resized unless {@link #getResizable resizable} is `false`.
-			 * `R` still rotates it, but only in place: `NearestFit` does not shift it.
-			 * The `press` event still fires.
+			 * still be displaced by another item's drop unless `displaceable` is
+			 * `false` too, and it can still be resized unless `resizable` is
+			 * `false`. `R` still rotates it, but only in place: `NearestFit` does
+			 * not shift it. The `press` event still fires.
 			 *
 			 * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
 			 * styled by default with dimmed opacity, `default` cursor, and a lock
@@ -119,8 +125,7 @@ export default class CellGridItem extends Element {
 			 * never move this one: it is not a swap target, not pushed aside by a
 			 * multi-item swap cascade, and not traded in a cross-frame exchange. A
 			 * drop that would need to move it resolves to `"Blocked"`. The item
-			 * can still be picked up itself unless {@link #getMovable movable} is
-			 * `false` too.
+			 * can still be picked up itself unless `movable` is `false` too.
 			 *
 			 * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
 			 * styled by default with a pin marker (tunable via
@@ -135,14 +140,24 @@ export default class CellGridItem extends Element {
 			/**
 			 * Per-item opt-out for user-driven resize. When `false`, this cell shows
 			 * no corner grip and the keyboard resize toggle does nothing for it,
-			 * regardless of the parent CellGrid's
-			 * {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getResizeEnabled resizeEnabled}.
+			 * regardless of the parent `CellGrid`'s `resizeEnabled`.
 			 *
-			 * Independent of {@link #getMovable movable}: an item that cannot be
+			 * Independent of `movable`: an item that cannot be
 			 * picked up can still be resized. Has no effect when the parent's
 			 * `resizeEnabled` is `false`. Default `true`. Bindable.
 			 */
 			resizable: { type: "boolean", group: "Behavior", defaultValue: true },
+			/**
+			 * Per-item opt-out for user-driven rotation (`R` key). When `false`,
+			 * pressing `R` on this cell (standalone or during keyboard drag) does
+			 * nothing and `aria-keyshortcuts="r"` is omitted, regardless of the
+			 * parent `CellGrid`'s `rotateEnabled`.
+			 *
+			 * Independent of `movable`: an item that cannot be picked up can still
+			 * be rotated in place unless `rotatable` is `false`. Has no effect when
+			 * the parent's `rotateEnabled` is `false`. Default `true`. Bindable.
+			 */
+			rotatable: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
 			 * Inner-grid column count for items that contain other items.
 			 * Default `1`. When `innerColumns === 1 && innerRows === 1` the
@@ -168,18 +183,18 @@ export default class CellGridItem extends Element {
 			 */
 			innerColumns: { type: "int", group: "Behavior", defaultValue: 1 },
 			/**
-			 * Inner-grid row count. See {@link #getInnerColumns innerColumns}
-			 * for the full container semantics. Default `1`. Bindable.
+			 * Inner-grid row count. See `innerColumns` for the full container
+			 * semantics. Default `1`. Bindable.
 			 */
 			innerRows: { type: "int", group: "Behavior", defaultValue: 1 },
 			/**
-			 * {@link #getKey key} of the container item that holds this
+			 * `key` of the container item that holds this
 			 * one. Empty (the default) places the item in the root frame,
 			 * and so does a key that names no sibling or that names the
 			 * owning grid itself. A key resolving to this item or to one
 			 * of its own descendants is logged and treated as root.
 			 *
-			 * This and {@link #getKey key} are plain identifiers scoped
+			 * This and `key` are plain identifiers scoped
 			 * to the owning grid. Literal values written in a view are a
 			 * first-class use: nesting needs no service, no foreign key
 			 * and no model at all.
@@ -220,6 +235,10 @@ export default class CellGridItem extends Element {
 			 * inherit the cell's grid track size; consumers control overflow,
 			 * padding, and inner layout themselves (e.g. via a `VBox` with a fixed
 			 * height, or by styling the content in a consumer stylesheet).
+			 *
+			 * On container items (`innerColumns > 1 || innerRows > 1`), `content`
+			 * is ignored with a console warning; containers render their header
+			 * (`title` / `subtitle`) and inner grid instead.
 			 */
 			content: { type: "sap.ui.core.Control", multiple: true, singularName: "content" },
 		},

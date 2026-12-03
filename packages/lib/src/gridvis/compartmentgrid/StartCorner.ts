@@ -7,6 +7,13 @@
  * transform when placing items onto CSS Grid tracks.
  *
  * Registered as a UI5 enum in `library.ts` via `DataType.registerEnum`.
+ * Import runtime values from `ui5/misc/util/library` (`StartCorner`), never
+ * from this type-only module.
+ *
+ * RTL note: `StartCorner` mirrors logical coordinates onto CSS Grid tracks in
+ * inline-start order. Under RTL (`dir="rtl"`), CSS Grid flows columns from
+ * right to left, so `TopLeft` maps to the visual top-right corner and
+ * `TopRight` maps to the visual top-left corner.
  *
  * @namespace ui5.misc.util.gridvis.compartmentgrid
  * @since 0.1.0

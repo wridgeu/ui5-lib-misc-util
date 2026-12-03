@@ -49,6 +49,7 @@ export function alphaInput(raw: string, width: number): string {
  *   stripLeadingZeros("0000")      // "0"
  *   stripLeadingZeros("00012")     // "12"
  *   stripLeadingZeros("001020")    // "1020"
+ *   stripLeadingZeros("00abc")     // "abc"
  *
  * @since 0.1.0
  */
@@ -59,19 +60,19 @@ export function stripLeadingZeros(raw: string): string {
 }
 
 /**
- * Composes parsers left-to-right into a single parser. The first parser in
+ * Pipes parsers left-to-right into a single parser. The first parser in
  * the list receives the raw value; each subsequent parser receives the
- * previous parser's output. An empty `compose()` returns an identity
+ * previous parser's output. An empty `pipe()` returns an identity
  * function.
  *
  * @example
  *   const digits = (v: string) => v.replace(/\D/g, "");
- *   const parser = compose(digits, stripLeadingZeros);
+ *   const parser = pipe(digits, stripLeadingZeros);
  *   parser("abc 0042xyz"); // "42"
  *
  * @since 0.1.0
  */
-export function compose(
+export function pipe(
 	...parsers: ReadonlyArray<(value: string) => string>
 ): (value: string) => string {
 	return (raw) => parsers.reduce((v, p) => p(v), raw);

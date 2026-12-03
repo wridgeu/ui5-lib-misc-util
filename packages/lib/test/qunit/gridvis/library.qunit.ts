@@ -9,6 +9,7 @@ import library, {
 	FillDirection,
 	FillScope,
 	PlacementMode,
+	Rotation,
 	StartCorner,
 	SwapMode,
 } from "ui5/misc/util/library";
@@ -35,8 +36,8 @@ const stringEnums: StringEnumCase[] = [
 	},
 	{
 		name: "ui5.misc.util.gridvis.cellgrid.SwapMode",
-		values: ["Single", "Multi"],
-		rejects: ["single", "None"],
+		values: ["None", "Single", "Multi"],
+		rejects: ["single", "All"],
 	},
 	{
 		name: "ui5.misc.util.gridvis.dynamicgrid.FillDirection",
@@ -141,6 +142,7 @@ QUnit.test("ui5.misc.util.gridvis.cellgrid.Rotation: registered numeric type", (
 
 QUnit.test("library.ts exposes typed named and default enum exports", (assert: Assert) => {
 	assert.strictEqual(library.StartCorner, StartCorner, "default.StartCorner matches named export");
+	assert.strictEqual(library.Rotation, Rotation, "default.Rotation matches named export");
 	assert.strictEqual(library.PlacementMode, PlacementMode, "default.PlacementMode matches named");
 	assert.strictEqual(library.SwapMode, SwapMode, "default.SwapMode matches named");
 	assert.strictEqual(library.FillDirection, FillDirection, "default.FillDirection matches named");
@@ -151,6 +153,8 @@ QUnit.test("library.ts exposes typed named and default enum exports", (assert: A
 	assert.strictEqual(library.DebounceMode, DebounceMode, "default.DebounceMode matches named");
 	const topLeft: "TopLeft" = library.StartCorner.TopLeft;
 	assert.strictEqual(topLeft, "TopLeft", "enum members keep literal string types");
+	const quarter: 90 = library.Rotation.Quarter;
+	assert.strictEqual(quarter, 90, "Rotation members keep literal numeric types");
 });
 
 // Lib.init falls back to a sync load, with a warning, for every dependency

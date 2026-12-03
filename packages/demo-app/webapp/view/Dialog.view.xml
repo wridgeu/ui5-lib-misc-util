@@ -50,7 +50,6 @@
 								<HBox wrap="Wrap">
 									<Button text="{i18n>dialog.advanced.openOnce}" press=".onOpenAwaitSave" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 									<Button text="{i18n>dialog.advanced.updateData}" press=".onProviderUpdateData" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-									<Button text="{i18n>dialog.advanced.providerOpen}" press=".onProviderOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 									<Button text="{i18n>dialog.advanced.providerClose}" press=".onTimedProviderClose" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 									<Button text="{i18n>dialog.advanced.providerInfo}" press=".onProviderInfo" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 									<Button text="{i18n>dialog.advanced.providerDestroy}" press=".onProviderDestroy" type="Reject" class="sapUiTinyMarginBottom" />
