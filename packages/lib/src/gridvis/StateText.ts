@@ -25,6 +25,7 @@ export function normalizeBuiltInState(state: string): string {
 	const trimmed = state.trim();
 	if (!trimmed) return "";
 	const lower = trimmed.toLowerCase();
+	if (lower === "none") return "";
 	if (Object.hasOwn(STATE_KEYS, lower)) return lower;
 	if (!SAFE_STATE_TOKEN_RE.test(trimmed)) {
 		Log.warning(
@@ -47,6 +48,7 @@ export function normalizeBuiltInState(state: string): string {
 export function getStateText(state: string): string {
 	const trimmed = state.trim();
 	const lower = trimmed.toLowerCase();
+	if (!trimmed || lower === "none") return "";
 	const key = Object.hasOwn(STATE_KEYS, lower) ? STATE_KEYS[lower] : undefined;
-	return (key && Lib.getResourceBundleFor("ui5.misc.util")?.getText(key)) || state;
+	return (key && Lib.getResourceBundleFor("ui5.misc.util")?.getText(key)) || trimmed;
 }

@@ -1,3 +1,4 @@
+import Log from "sap/base/Log";
 import {
 	calculateLayout,
 	MAX_GRID_CELLS,
@@ -207,4 +208,28 @@ QUnit.test("Phase 0 may clamp spanX/spanY on input items, including absent", (as
 	assert.strictEqual(oversized.spanY, 3, "Present spanY clamped to grid remainder");
 	assert.strictEqual(oversizedAbsent.spanX, 1, "Absent spanX clamped to grid remainder");
 	assert.strictEqual(oversizedAbsent.spanY, 1, "Absent spanY clamped to grid remainder");
+});
+
+QUnit.test("invalid grid dimensions and span 0 emit Log.warning", (assert: Assert) => {
+	const messages: string[] = [];
+	const origWarning = Log.warning;
+	Log.warning = ((msg: string) => {
+		messages.push(msg);
+	}) as typeof Log.warning;
+	try {
+		calculateLayout([{ gridX: 1, gridY: 1 }], 0, 3);
+		assert.ok(
+			messages.some((m) => m.includes("invalid grid dimensions")),
+			"logs warning for maxCols <= 0",
+		);
+		messages.length = 0;
+
+		calculateLayout([{ gridX: 1, gridY: 1, spanX: 0, spanY: 1 }], 3, 3);
+		assert.ok(
+			messages.some((m) => m.includes("clamping span") && m.includes("0x1")),
+			"logs clamping warning for spanX: 0",
+		);
+	} finally {
+		Log.warning = origWarning;
+	}
 });

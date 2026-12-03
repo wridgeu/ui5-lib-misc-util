@@ -336,3 +336,57 @@ QUnit.test("ignores Object.prototype keys in severity strings", (assert) => {
 		"falls back to numericSeverity when string severity is not a known value",
 	);
 });
+
+QUnit.test(
+	"extracts V4 details and V2 innererror.errordetails from unwrapped error envelopes",
+	(assert) => {
+		const unwrappedV4 = {
+			code: "/SCWM/L3/010",
+			message: "Top-level V4 message",
+			"@SAP__common.numericSeverity": 4,
+			details: [
+				{
+					code: "/SCWM/L3/011",
+					message: "Detail V4 message",
+					target: "Quantity",
+					"@SAP__common.numericSeverity": 3,
+				},
+			],
+		};
+
+		assert.deepEqual(
+			extractODataErrorMessages(unwrappedV4),
+			[
+				{ message: "Top-level V4 message", code: "/SCWM/L3/010", severity: "error" },
+				{
+					message: "Detail V4 message",
+					code: "/SCWM/L3/011",
+					severity: "warning",
+					target: "Quantity",
+				},
+			],
+			"unwrapped V4 envelope preserves details",
+		);
+
+		const unwrappedV2 = {
+			code: "SY/530",
+			message: { lang: "en", value: "Generic V2 message" },
+			innererror: {
+				errordetails: [
+					{
+						code: "/SCWM/001",
+						message: "Bin A-01-01 blocked",
+						severity: "error",
+						target: "/Bin",
+					},
+				],
+			},
+		};
+
+		assert.deepEqual(
+			extractODataErrorMessages(unwrappedV2),
+			[{ message: "Bin A-01-01 blocked", code: "/SCWM/001", severity: "error", target: "/Bin" }],
+			"unwrapped V2 envelope preserves innererror.errordetails",
+		);
+	},
+);

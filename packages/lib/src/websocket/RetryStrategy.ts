@@ -1,4 +1,7 @@
+import Log from "sap/base/Log";
 import EventProvider from "sap/ui/base/EventProvider";
+
+const logger = Log.getLogger("ui5.misc.util.websocket.RetryStrategy");
 
 /**
  * Configuration for the exponential backoff retry strategy.
@@ -17,8 +20,13 @@ export interface RetryStrategyOptions {
 	maxJitter?: number;
 }
 
-function nonNegativeFinite(value: number | undefined, fallback: number): number {
-	return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+function nonNegativeFinite(name: string, value: number | undefined, fallback: number): number {
+	if (value === undefined) return fallback;
+	if (Number.isFinite(value) && value >= 0) return value;
+	logger.warning(
+		`RetryStrategy: invalid ${name} (${String(value)}); falling back to default ${fallback}`,
+	);
+	return fallback;
 }
 
 /**
@@ -46,10 +54,10 @@ export default class RetryStrategy extends EventProvider {
 	 */
 	constructor(settings?: RetryStrategyOptions) {
 		super();
-		this._initialDelay = nonNegativeFinite(settings?.initialDelay, 1000);
-		this._maxDelay = nonNegativeFinite(settings?.maxDelay, 16000);
-		this._maxAttempts = nonNegativeFinite(settings?.maxAttempts, 10);
-		this._maxJitter = nonNegativeFinite(settings?.maxJitter, 3000);
+		this._initialDelay = nonNegativeFinite("initialDelay", settings?.initialDelay, 1000);
+		this._maxDelay = nonNegativeFinite("maxDelay", settings?.maxDelay, 16000);
+		this._maxAttempts = nonNegativeFinite("maxAttempts", settings?.maxAttempts, 10);
+		this._maxJitter = nonNegativeFinite("maxJitter", settings?.maxJitter, 3000);
 		this._currentDelay = Math.min(this._initialDelay, this._maxDelay);
 	}
 
@@ -131,6 +139,13 @@ export default class RetryStrategy extends EventProvider {
 	 */
 	public getAttempts(): number {
 		return this._attempts;
+	}
+
+	/**
+	 * Returns the configured maximum number of retry attempts.
+	 */
+	public getMaxAttempts(): number {
+		return this._maxAttempts;
 	}
 
 	/**

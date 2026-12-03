@@ -1,8 +1,8 @@
 import CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+import Rotation from "ui5/misc/util/gridvis/cellgrid/Rotation";
 import DropAction from "ui5/misc/util/gridvis/DropAction";
 import DisplacementPlacement from "ui5/misc/util/gridvis/cellgrid/DisplacementPlacement";
 import CellGridDragResult from "ui5/misc/util/gridvis/cellgrid/CellGridDragResult";
-import Rotation from "ui5/misc/util/gridvis/cellgrid/Rotation";
 import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import CornerShape from "ui5/misc/util/gridvis/CornerShape";
@@ -1878,6 +1878,9 @@ declare module "./CellGrid" {
         should carry.
          * @param [mParameters.targetColumn] Target 1-based column in the destination frame.
          * @param [mParameters.targetRow] Target 1-based row in the destination frame.
+         * @param [mParameters.targetRotation] Target rotation in degrees (`0`, `90`, `180`, or `270`). Equals
+        `draggedItem.getRotation()` for mouse and tap drops, or the
+        tentative rotation chosen via `R` during a keyboard drag.
          * @param [mParameters.occupyingItems] Items occupying the target area within the destination frame.
          * @param [mParameters.action] The action the drop resolved to.
         
@@ -1992,6 +1995,9 @@ declare module "./CellGrid" {
         should carry.
          * @param [mParameters.targetColumn] Target 1-based column in the destination frame.
          * @param [mParameters.targetRow] Target 1-based row in the destination frame.
+         * @param [mParameters.targetRotation] Target rotation in degrees (`0`, `90`, `180`, or `270`). Equals
+        `draggedItem.getRotation()` for mouse and tap drops, or the
+        tentative rotation chosen via `R` during a keyboard drag.
          * @param [mParameters.occupyingItems] Items that occupied the target area within the destination frame.
          * @param [mParameters.displacedPlacements] Destinations applied to each displaced item when the drop
         produced a swap or a cross-frame exchange. Order matches
@@ -2429,6 +2435,13 @@ declare module "./CellGrid" {
         targetRow?: number;
 
         /**
+         * Target rotation in degrees (`0`, `90`, `180`, or `270`). Equals
+        `draggedItem.getRotation()` for mouse and tap drops, or the
+        tentative rotation chosen via `R` during a keyboard drag.
+         */
+        targetRotation?: Rotation;
+
+        /**
          * Items occupying the target area within the destination frame.
          */
         occupyingItems?: CellGridItem[];
@@ -2527,6 +2540,13 @@ declare module "./CellGrid" {
          * Target 1-based row in the destination frame.
          */
         targetRow?: number;
+
+        /**
+         * Target rotation in degrees (`0`, `90`, `180`, or `270`). Equals
+        `draggedItem.getRotation()` for mouse and tap drops, or the
+        tentative rotation chosen via `R` during a keyboard drag.
+         */
+        targetRotation?: Rotation;
 
         /**
          * Items that occupied the target area within the destination frame.

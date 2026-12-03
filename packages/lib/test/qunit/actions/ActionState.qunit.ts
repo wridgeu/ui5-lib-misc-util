@@ -412,13 +412,19 @@ QUnit.test(
 		const error = this.stub(Log, "error"); // execute() logs programming errors
 		broken = true;
 		await actions.execute("add"); // resolves, does not reject
-		assert.strictEqual(read(actions, "/message"), "rule bug", "reported");
+		assert.strictEqual(
+			read(actions, "/message"),
+			FAILED,
+			"generic failure text shown without leaking internal error",
+		);
 		assert.strictEqual(read(actions, "/messageType"), "Error", "as an error");
 		assert.strictEqual(error.callCount, 1, "and logged");
+		assert.ok(String(error.firstCall.args[1]).includes("rule bug"), "detailed error logged");
 		await actions.execute("unknown" as Id);
+		assert.strictEqual(read(actions, "/message"), FAILED, "generic failure text for unknown id");
 		assert.ok(
-			String(read(actions, "/message")).includes('unknown action "unknown"'),
-			"unknown id reported",
+			String(error.secondCall.args[1]).includes('unknown action "unknown"'),
+			"unknown id logged",
 		);
 		await actions.execute("start");
 		assert.strictEqual(start.callCount, 1, "later actions still run");
@@ -988,5 +994,147 @@ QUnit.test(
 		rejectHandler(new Error("late failure"));
 		assert.strictEqual(await pending, "failed", "still resolves as failed");
 		assert.ok(getErrorText.notCalled, "getErrorText skipped after destroy()");
+	},
+);
+
+QUnit.test(
+	"dropWhileBusy allows immediate execute() when /busy transitions to false synchronously during _update()",
+	async (assert: Assert) => {
+		const pending = deferred();
+		const addSpy = sinon.spy();
+		const actions = new ActionState<State, Id>({
+			state: { ready: true, count: 0, station: true },
+			rules,
+			handlers: {
+				start: () => pending.promise,
+				add: addSpy,
+				print: () => undefined,
+			},
+			dropWhileBusy: true,
+		});
+
+		let followUp: Promise<string> | undefined;
+		const busyBinding = actions.getModel().bindProperty("/busy");
+		busyBinding.attachChange(() => {
+			if (busyBinding.getValue() === false && !followUp) {
+				followUp = actions.execute("add");
+			}
+		});
+
+		const first = actions.execute("start");
+		await Promise.resolve();
+		assert.strictEqual(read(actions, "/busy"), true, "busy while start runs");
+
+		pending.resolve();
+		assert.strictEqual(await first, "executed", "first action completes");
+		assert.ok(followUp, "follow-up execute triggered synchronously on /busy=false");
+		assert.strictEqual(
+			await followUp,
+			"executed",
+			"follow-up execute is not dropped by stale _pendingCount",
+		);
+		assert.strictEqual(addSpy.callCount, 1, "follow-up handler ran");
+		busyBinding.destroy();
+		actions.destroy();
+	},
+);
+
+QUnit.test(
+	"constructor rejects empty action id and action ids containing '/'",
+	(assert: Assert) => {
+		assert.throws(
+			() =>
+				new ActionState({
+					state: {},
+					rules: { "": enabled },
+					handlers: { "": () => undefined },
+				}),
+			/invalid action id ""/,
+			"empty string action id rejected",
+		);
+		assert.throws(
+			() =>
+				new ActionState({
+					state: {},
+					rules: { "a/b": enabled },
+					handlers: { "a/b": () => undefined },
+				}),
+			/invalid action id "a\/b"/,
+			"action id containing '/' rejected",
+		);
+	},
+);
+
+QUnit.test("constructor ignores inherited reserved keys on rules prototype", (assert: Assert) => {
+	const proto = { busy: enabled };
+	const ownRules = Object.assign(Object.create(proto) as Record<string, Rule<object>>, {
+		pack: enabled,
+	});
+	const actions = new ActionState({
+		state: {},
+		rules: ownRules,
+		handlers: { pack: () => undefined },
+	});
+	assert.strictEqual(actions.getModel().getProperty("/pack/enabled"), true, "own rule works");
+	actions.destroy();
+});
+
+QUnit.test(
+	"constructor snapshots rules, handlers, and explainWhenDisabled against later mutation",
+	async (assert: Assert) => {
+		const originalHandler = sinon.spy();
+		const rulesMap: Record<"start", Rule<State>> = { start: needReady };
+		const handlersMap: Record<"start", () => unknown> = { start: originalHandler };
+		const explainList: "start"[] = ["start"];
+
+		const actions = new ActionState<State, "start">({
+			state: { ready: false, count: 0, station: true },
+			rules: rulesMap,
+			handlers: handlersMap,
+			explainWhenDisabled: explainList,
+		});
+
+		// Mutate caller-owned objects after construction
+		rulesMap.start = () => "hidden";
+		handlersMap.start = () => {
+			throw new Error("mutated handler");
+		};
+		explainList.length = 0;
+
+		actions.refresh();
+		assert.strictEqual(
+			actions.getModel().getProperty("/start/visible"),
+			true,
+			"rules snapshot preserved",
+		);
+		assert.strictEqual(
+			actions.getModel().getProperty("/start/enabled"),
+			true,
+			"explainWhenDisabled snapshot preserved",
+		);
+
+		actions.setState({ ready: true });
+		assert.strictEqual(await actions.execute("start"), "executed", "handlers snapshot preserved");
+		assert.strictEqual(originalHandler.callCount, 1, "original handler invoked");
+		actions.destroy();
+	},
+);
+
+QUnit.test(
+	"constructor logs a warning when both dropWhileBusy and clearQueueOnError are true",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const actions = new ActionState<State, Id>({
+			state: { ready: true, count: 0, station: true },
+			rules,
+			handlers: { start: () => undefined, add: () => undefined, print: () => undefined },
+			dropWhileBusy: true,
+			clearQueueOnError: true,
+		});
+		assert.ok(
+			warn.calledWithMatch(sinon.match(/clearQueueOnError.*dropWhileBusy/i)),
+			"warning logged when both dropWhileBusy and clearQueueOnError are enabled",
+		);
+		actions.destroy();
 	},
 );

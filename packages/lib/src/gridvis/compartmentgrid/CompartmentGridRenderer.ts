@@ -32,6 +32,21 @@ export interface PlacedRect {
 
 const LOG_COMPONENT = "ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid";
 
+function warnIfSpanClamped(
+	item: CompartmentGridItem,
+	rawColumnSpan: number,
+	rawRowSpan: number,
+	clamped: { columnSpan: number; rowSpan: number },
+): void {
+	if (clamped.columnSpan === rawColumnSpan && clamped.rowSpan === rawRowSpan) return;
+	const reason = rawColumnSpan < 1 || rawRowSpan < 1 ? "is below 1" : "overflows grid bounds";
+	Log.warning(
+		`CompartmentGrid: item '${item.getKey()}' span (${rawColumnSpan}x${rawRowSpan}) ${reason} from logPos=${item.getLogPos()}. Clamping to ${clamped.columnSpan}x${clamped.rowSpan}.`,
+		undefined,
+		LOG_COMPONENT,
+	);
+}
+
 /**
  * Renderer for the `CompartmentGrid` control.
  *
@@ -107,10 +122,11 @@ const CompartmentGridRenderer = {
 			return;
 		}
 		const title = control.getTitle();
-		if (title === "") {
+		const subtitle = control.getSubtitle();
+		if (title === "" && subtitle === "") {
 			return;
 		}
-		this._renderHeaderProperties(rm, control, title);
+		this._renderHeaderProperties(rm, control, title, subtitle);
 	},
 
 	/**
@@ -190,13 +206,7 @@ const CompartmentGridRenderer = {
 			const rawColumnSpan = item.getColumnSpan();
 			const rawRowSpan = item.getRowSpan();
 			const clamped = clampSpan(col, row, rawColumnSpan, rawRowSpan, columns, rows);
-			if (clamped.columnSpan !== rawColumnSpan || clamped.rowSpan !== rawRowSpan) {
-				Log.warning(
-					`CompartmentGrid: item '${item.getKey()}' span (${rawColumnSpan}x${rawRowSpan}) overflows grid bounds from logPos=${item.getLogPos()}. Clamping to ${clamped.columnSpan}x${clamped.rowSpan}.`,
-					undefined,
-					LOG_COMPONENT,
-				);
-			}
+			warnIfSpanClamped(item, rawColumnSpan, rawRowSpan, clamped);
 
 			const collision = checkCollision(col, row, clamped.columnSpan, clamped.rowSpan, placed);
 			if (!collision.fits) {
@@ -346,12 +356,13 @@ const CompartmentGridRenderer = {
 	 * "title, subtitle, state" (or "<custom content>, state").
 	 */
 	renderA11yState(rm: RenderManager, item: CompartmentGridItem): void {
-		const state = item.getState();
-		if (!state) return;
+		const state = item.getState().trim();
+		const stateText = state ? getStateText(state) : "";
+		if (!stateText) return;
 		rm.openStart("span", `${item.getId()}-a11yState`)
 			.class("ui5MiscUtilCompartmentGridItem__a11yText")
 			.openEnd();
-		rm.text(getStateText(state));
+		rm.text(stateText);
 		rm.close("span");
 	},
 
@@ -389,17 +400,25 @@ const CompartmentGridRenderer = {
 	 * Applies the headerTextAlign value as an inline CSS custom property so the
 	 * text-align rule in the LESS sheet picks it up.
 	 */
-	_renderHeaderProperties(rm: RenderManager, control: CompartmentGrid, title: string): void {
+	_renderHeaderProperties(
+		rm: RenderManager,
+		control: CompartmentGrid,
+		title: string,
+		subtitle: string,
+	): void {
 		const headerId = `${control.getId()}-header`;
 		const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
 		rm.openStart("div", headerId)
 			.class("ui5MiscUtilCompartmentGrid__header")
 			.style("--ui5MiscUtilCompartmentGrid-headerAlign", cssAlign)
 			.openEnd();
-		rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCompartmentGrid__title").openEnd();
-		rm.text(title);
-		rm.close("span");
-		const subtitle = control.getSubtitle();
+		if (title !== "") {
+			rm.openStart("span", `${headerId}-title`)
+				.class("ui5MiscUtilCompartmentGrid__title")
+				.openEnd();
+			rm.text(title);
+			rm.close("span");
+		}
 		if (subtitle !== "") {
 			rm.openStart("span", `${headerId}-subtitle`)
 				.class("ui5MiscUtilCompartmentGrid__subtitle")
@@ -435,7 +454,13 @@ const CompartmentGridRenderer = {
 	 * element will exist.
 	 */
 	_headerIdIfPresent(control: CompartmentGrid): string | null {
-		if (control.getHeader().length === 0 && control.getTitle() === "") return null;
+		if (
+			control.getHeader().length === 0 &&
+			control.getTitle() === "" &&
+			control.getSubtitle() === ""
+		) {
+			return null;
+		}
 		return `${control.getId()}-header`;
 	},
 };

@@ -1766,3 +1766,50 @@ QUnit.test(
 		assert.strictEqual(fnCtxRes.response, mockResponse, "callFunctionWithContext response");
 	},
 );
+
+QUnit.test(
+	"re-ensures OUT_OF_ORDER_BATCHING in deferredGroups before callFunction and callFunctionWithContext if overwritten",
+	async (assert: Assert) => {
+		let groups: string[] = [];
+		const groupsAtCall: string[][] = [];
+		const paramContext: ContextLike = { getObject: () => ({}) };
+		const mockModel = makeMockModel({
+			getDeferredGroups: () => groups,
+			setDeferredGroups: (next: string[]) => {
+				groups = next;
+			},
+			callFunction: (_name: string, options: FunctionOptions): CallFunctionHandle => {
+				groupsAtCall.push([...groups]);
+				setTimeout(() => options.success?.({ ok: true }), 0);
+				return { abort: () => {}, contextCreated: () => Promise.resolve(paramContext) };
+			},
+			submitChanges: () => {},
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		try {
+			// Simulate consumer overwriting deferredGroups after construction.
+			groups = ["consumerGroup"];
+			await promisifier.callFunction("/DoWork", {
+				groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+			});
+			assert.deepEqual(
+				groupsAtCall[0],
+				["consumerGroup", ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
+				"callFunction re-adds OUT_OF_ORDER_BATCHING before queuing",
+			);
+
+			groups = ["consumerGroup2"];
+			await promisifier.callFunctionWithContext("/CreateOrder", {
+				groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+			});
+			assert.deepEqual(
+				groupsAtCall[1],
+				["consumerGroup2", ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
+				"callFunctionWithContext re-adds OUT_OF_ORDER_BATCHING before queuing",
+			);
+		} finally {
+			promisifier.destroy();
+		}
+	},
+);

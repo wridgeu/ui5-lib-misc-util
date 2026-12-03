@@ -1761,3 +1761,158 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"reconnectOnOnline and reconnectOnVisible do not resurrect server-closed (1000) sessions or bypass maxAttempts: 0",
+	(assert: Assert) => {
+		const visState: DocumentVisibilityState = "visible";
+		const visDescriptor = Object.getOwnPropertyDescriptor(document, "visibilityState");
+		Object.defineProperty(document, "visibilityState", {
+			configurable: true,
+			get: () => visState,
+		});
+		const normalCloseSvc = new WebSocketService({
+			maxAttempts: 3,
+			reconnectOnOnline: true,
+			reconnectOnVisible: true,
+		});
+		const noRetrySvc = new WebSocketService({
+			maxAttempts: 0,
+			reconnectOnOnline: true,
+			reconnectOnVisible: true,
+		});
+		const normalSetupStub = sinon.stub(normalCloseSvc, "setupConnection");
+		const noRetrySetupStub = sinon.stub(noRetrySvc, "setupConnection");
+		try {
+			// Server closes normally with code 1000 -> online/visible must not resurrect
+			internals(normalCloseSvc)._connectionUrl = "ws://test/normal";
+			internals(normalCloseSvc)._socket = makeMockSocket();
+			internals(normalCloseSvc)._onClose(makeCloseEvent(normalCloseSvc, { code: "1000" }));
+			window.dispatchEvent(new window.Event("online"));
+			document.dispatchEvent(new window.Event("visibilitychange"));
+			assert.ok(
+				normalSetupStub.notCalled,
+				"online/visible events do not resurrect a server-closed 1000 session",
+			);
+
+			// maxAttempts: 0 disables reconnect even on online/visible events
+			internals(noRetrySvc)._connectionUrl = "ws://test/noretry";
+			internals(noRetrySvc)._socket = makeMockSocket();
+			internals(noRetrySvc)._onClose(makeCloseEvent(noRetrySvc, { code: "1006" }));
+			window.dispatchEvent(new window.Event("online"));
+			document.dispatchEvent(new window.Event("visibilitychange"));
+			assert.ok(noRetrySetupStub.notCalled, "online/visible events do not bypass maxAttempts: 0");
+		} finally {
+			normalSetupStub.restore();
+			noRetrySetupStub.restore();
+			normalCloseSvc.destroy();
+			noRetrySvc.destroy();
+			if (visDescriptor) {
+				Object.defineProperty(document, "visibilityState", visDescriptor);
+			} else {
+				delete (document as unknown as { visibilityState?: unknown }).visibilityState;
+			}
+		}
+	},
+);
+
+QUnit.test(
+	"setupConnection aborts if a synchronous retryReset listener calls close()",
+	(assert: Assert) => {
+		const service = new WebSocketService({ maxAttempts: 3, initialDelay: 10, maxJitter: 0 });
+		try {
+			internals(service)._retryStrategy.schedule(() => {});
+			service.attachRetryReset(() => {
+				service.close();
+			});
+			service.setupConnection("ws://localhost:1/never-opened");
+			assert.strictEqual(
+				internals(service)._socket,
+				null,
+				"no socket opened when retryReset listener calls close()",
+			);
+			assert.strictEqual(internals(service)._closed, true, "_closed remains true");
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"server-push-only watchdog arms when heartbeatTimeout > 0 and heartbeatInterval === 0",
+	(assert: Assert) => {
+		const clock = sinon.useFakeTimers();
+		try {
+			const service = new WebSocketService({
+				stabilityThreshold: 0,
+				heartbeatInterval: 0,
+				heartbeatTimeout: 2000,
+			});
+			try {
+				const mockSocket = makeMockSocket();
+				internals(service)._socket = mockSocket;
+				const probeSpy = sinon.spy();
+				service.attachHeartbeatProbe(probeSpy);
+				const scheduleSpy = sinon.stub(internals(service)._retryStrategy, "schedule").returns(true);
+
+				internals(service)._onOpen();
+				assert.strictEqual(internals(service)._heartbeatTimer, null, "no probe interval armed");
+				assert.notStrictEqual(internals(service)._watchdogTimer, null, "watchdog timer armed");
+
+				clock.tick(1500);
+				internals(service)._onMessage(makeMessageEvent(service, { data: "push" }));
+				clock.tick(1500);
+				assert.ok(mockSocket.close.notCalled, "inbound server push resets watchdog");
+
+				clock.tick(600);
+				assert.ok(probeSpy.notCalled, "no heartbeatProbe fired in server-push-only mode");
+				assert.ok(mockSocket.close.calledOnce, "watchdog expired after 2000ms of silence");
+				assert.ok(scheduleSpy.calledOnce, "retry scheduled on watchdog expiry");
+			} finally {
+				internals(service)._socket = null;
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);
+
+QUnit.test(
+	"constructor warns on invalid numeric options and when heartbeatTimeout <= heartbeatInterval",
+	(assert: Assert) => {
+		const warnStub = sinon.stub(Log, "warning");
+		const svc1 = new WebSocketService({
+			stabilityThreshold: -1,
+			heartbeatInterval: Number.NaN,
+			heartbeatTimeout: -10,
+		});
+		const svc2 = new WebSocketService({
+			heartbeatInterval: 1000,
+			heartbeatTimeout: 1000,
+		});
+		try {
+			const messages = warnStub.getCalls().map((c) => String(c.args[0]));
+			assert.ok(
+				messages.some((m) => m.includes("stabilityThreshold")),
+				"warns on invalid stabilityThreshold",
+			);
+			assert.ok(
+				messages.some((m) => m.includes("heartbeatInterval")),
+				"warns on invalid heartbeatInterval",
+			);
+			assert.ok(
+				messages.some((m) => m.includes("invalid heartbeatTimeout")),
+				"warns on invalid heartbeatTimeout",
+			);
+			assert.ok(
+				messages.some((m) => m.includes("should exceed heartbeatInterval")),
+				"warns when heartbeatTimeout <= heartbeatInterval",
+			);
+		} finally {
+			warnStub.restore();
+			svc1.destroy();
+			svc2.destroy();
+		}
+	},
+);

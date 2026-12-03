@@ -1,4 +1,5 @@
 import Localization from "sap/base/i18n/Localization";
+import Log from "sap/base/Log";
 import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import type { FocusInfo } from "sap/ui/core/library";
@@ -124,6 +125,18 @@ export default class DynamicGrid extends Control {
 	// Built lazily by `getOccupiedMap()`; reset in `onBeforeRendering`.
 	private _occupiedCache: ReadonlySet<string> | undefined = undefined;
 	private _lastCollectedRects: Map<HTMLElement, CellRect> = new Map();
+
+	public setGap(value: number): this {
+		if (value != null && value < 0) {
+			Log.warning(
+				`DynamicGrid: 'gap' value ${value} is below 0. Clamping to 0.`,
+				undefined,
+				"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
+			);
+			return this.setProperty("gap", 0);
+		}
+		return this.setProperty("gap", value);
+	}
 
 	/**
 	 * Updates `selectedKey` in place without invalidating the control.
@@ -331,7 +344,7 @@ export default class DynamicGrid extends Control {
 	}
 
 	onsapenter(oEvent: jQuery.Event & MarkedEvent): void {
-		if (oEvent.isMarked?.()) return;
+		if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
 		this._dispatchActivation(oEvent);
 	}
 
@@ -460,8 +473,9 @@ export default class DynamicGrid extends Control {
 			if (cell && this._owns(cell)) return cell;
 		}
 		if (this._focusedCellKey) {
+			const escaped = CSS.escape(this._focusedCellKey);
 			const byKey = root.querySelectorAll<HTMLElement>(
-				`[data-grid-key="${this._focusedCellKey}"], [data-grid-placeholder-key="${this._focusedCellKey}"]`,
+				`[data-grid-key="${escaped}"], [data-grid-placeholder-key="${escaped}"]`,
 			);
 			const own = Array.from(byKey).find((el) => this._owns(el));
 			if (own) return own;

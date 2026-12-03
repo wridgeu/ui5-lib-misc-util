@@ -182,12 +182,14 @@ DataType.createType(
 	{
 		isValid(v: string): boolean {
 			if (typeof v !== "string") return false;
+			if (!v.trim()) return false;
 			if (!hasBalancedParens(v)) return false;
 			let remaining = v.replace(
-				/(minmax|repeat|fit-content|max-content|min-content|auto-fill|auto-fit|fr|min|max)/g,
+				/\b(minmax|repeat|fit-content|max-content|min-content|auto-fill|auto-fit)\b/g,
 				"",
 			);
 			remaining = remaining.replace(CSS_SIZE_REGEX, "");
+			remaining = remaining.replace(/\b(min|max)\b|fr\b/g, "");
 			remaining = remaining.replace(/\(|\)|\+|-|\*|\/|calc|%|,/g, "");
 			remaining = remaining.replace(/[0-9]/g, "");
 			remaining = remaining.replace(/\s/g, "");

@@ -155,6 +155,16 @@ function checkAbsolute(path: string, method: string): void {
 	if (!path.startsWith("/")) throw fail(method, `path must be absolute: ${path}`);
 }
 
+function entitySetMetaPath(target: EntityTarget, method: string): string {
+	if (target.entitySet === "" || target.entitySet.startsWith("/")) {
+		throw fail(
+			method,
+			`entitySet must be a non-empty name without a leading "/": ${target.entitySet}`,
+		);
+	}
+	return "/" + target.entitySet;
+}
+
 /** Runtime guard for JavaScript callers; the parameter types already exclude `$$groupId`. */
 function rejectGroupId(parameters: object | undefined, method: string): void {
 	if ((parameters as { $$groupId?: unknown } | undefined)?.$$groupId !== undefined) {
@@ -178,7 +188,7 @@ function operationName(operation: string, bound: boolean): string {
 }
 
 const isEntityTarget = (entity: EntityTarget | Context): entity is EntityTarget =>
-	"entitySet" in entity;
+	typeof entity === "object" && entity !== null && "entitySet" in entity;
 
 const isBoundTo = (overload: Overload, type: string): boolean =>
 	overload.$IsBound === true &&
@@ -265,7 +275,7 @@ class ODataV4ModelHelper extends BaseObject {
 	/** Active `submitBatch(groupId)` waiters, used to re-submit strict-handling confirmations on API groups. */
 	private readonly _activeSubmits = new Map<string, Set<(reason: unknown) => void>>();
 
-	private readonly _resubmitTimers = new Set<ReturnType<typeof setTimeout>>();
+	private readonly _resubmitTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	private _destroyed = false;
 
@@ -331,7 +341,7 @@ class ODataV4ModelHelper extends BaseObject {
 			checkAbsolute(target, method);
 			return target;
 		}
-		const metaPath = "/" + target.entitySet;
+		const metaPath = entitySetMetaPath(target, method);
 		const predicate = await this._model.requestKeyPredicate(metaPath, target.key);
 		if (predicate === undefined) {
 			throw fail(
@@ -561,7 +571,7 @@ class ODataV4ModelHelper extends BaseObject {
 	private async _boundOperation(name: string, entity: EntityTarget | Context): Promise<Operation> {
 		const meta = this._model.getMetaModel();
 		const metaPath = isEntityTarget(entity)
-			? "/" + entity.entitySet
+			? entitySetMetaPath(entity, "invoke")
 			: meta.getMetaPath(entity.getPath());
 		const type = (await meta.requestObject(metaPath + "/$Type")) as string | undefined;
 		if (type === undefined) throw fail("invoke", `no entity type at ${metaPath} in $metadata`);
@@ -659,8 +669,9 @@ class ODataV4ModelHelper extends BaseObject {
 	 * the next macrotask once UI5's microtask continuation has enqueued the retry.
 	 */
 	private _resubmitIfWaiting(groupId: string): void {
+		if (this._resubmitTimers.has(groupId)) return;
 		const timer = setTimeout(() => {
-			this._resubmitTimers.delete(timer);
+			this._resubmitTimers.delete(groupId);
 			if (this._destroyed) return;
 			const waiters = this._activeSubmits.get(groupId);
 			if (!waiters || waiters.size === 0) return;
@@ -668,7 +679,7 @@ class ODataV4ModelHelper extends BaseObject {
 				for (const rejectWaiter of waiters) rejectWaiter(error);
 			});
 		}, 0);
-		this._resubmitTimers.add(timer);
+		this._resubmitTimers.set(groupId, timer);
 	}
 
 	/**
@@ -679,7 +690,7 @@ class ODataV4ModelHelper extends BaseObject {
 	public override destroy(): void {
 		if (this._destroyed) return;
 		this._destroyed = true;
-		for (const timer of this._resubmitTimers) clearTimeout(timer);
+		for (const timer of this._resubmitTimers.values()) clearTimeout(timer);
 		this._resubmitTimers.clear();
 		const inFlight = [...this._pending];
 		this._pending.clear();

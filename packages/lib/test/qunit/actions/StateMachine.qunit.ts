@@ -50,3 +50,13 @@ QUnit.test("Object.prototype keys are not treated as valid steps or events", (as
 		"next() throws for proto event",
 	);
 });
+
+QUnit.test("a null transition map entry is treated as no transitions", (assert) => {
+	const sparse = { idle: null } as unknown as StateMachine<Step, Event>;
+	assert.strictEqual(can(sparse, "idle", "start"), false, "can() returns false for null entry");
+	assert.throws(
+		() => next(sparse, "idle", "start"),
+		/step "idle" does not accept "start"/,
+		"next() throws StateMachine error instead of TypeError",
+	);
+});

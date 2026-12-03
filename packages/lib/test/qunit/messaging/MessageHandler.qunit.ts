@@ -2828,8 +2828,8 @@ QUnit.test(
 );
 
 QUnit.test(
-	"synchronous MessageBox throw rolls back tracking state in show* and confirm()",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	"synchronous MessageBox throw rolls back tracking state in show* and rejects confirm() Promise",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(MessageBox, "error").throws(new Error("sync show boom"));
 		this.stub(MessageBox, "confirm").throws(new Error("sync confirm boom"));
 		const handler = new MessageHandler();
@@ -2841,10 +2841,15 @@ QUnit.test(
 			/sync show boom/,
 			"rethrows synchronous MessageBox.error failure",
 		);
-		assert.throws(
-			() => handler.confirm({ text: "fail", actions: ["OK"], onClose: confirmOnClose }),
-			/sync confirm boom/,
-			"rethrows synchronous MessageBox.confirm failure",
+		let caughtConfirmError: unknown;
+		try {
+			await handler.confirm({ text: "fail", actions: ["OK"], onClose: confirmOnClose });
+		} catch (error) {
+			caughtConfirmError = error;
+		}
+		assert.ok(
+			caughtConfirmError instanceof Error && /sync confirm boom/.test(caughtConfirmError.message),
+			"confirm() rejects its returned Promise instead of throwing synchronously",
 		);
 		assert.strictEqual(internals(handler)._openBoxIds.size, 0, "_openBoxIds rolled back");
 
@@ -2871,5 +2876,197 @@ QUnit.test(
 			null,
 			"no new MessageView dialog opened after previousOnClose destroyed the handler",
 		);
+	},
+);
+
+QUnit.module("MessageHandler - P0 correctness regressions");
+
+QUnit.test(
+	"handleHttpError maps empty and whitespace status strings to UNKNOWN, not NETWORK",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error");
+		const logSpy = this.spy(Log, "error");
+		const handler = new MessageHandler();
+
+		handler.handleHttpError({ status: "" } as HttpError, "Empty status");
+		handler.handleHttpError({ statusCode: "   " } as HttpError, "Whitespace status");
+
+		assert.ok(
+			String(logSpy.getCall(0).args[0]).includes("[UNKNOWN]"),
+			'empty status "" maps to UNKNOWN',
+		);
+		assert.ok(
+			String(logSpy.getCall(1).args[0]).includes("[UNKNOWN]"),
+			'whitespace status "   " maps to UNKNOWN',
+		);
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"attachToModel with displayMode=POPOVER does not open modal showMessageView for batches of 2+",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const handler = new MessageHandler();
+		const viewSpy = this.spy(handler, "showMessageView");
+		const boxStub = this.stub(MessageBox, "error");
+		const model = makeProcessor();
+
+		handler.attachToModel(model, { displayMode: MessageDisplayMode.POPOVER });
+		fireMessageChange(model, [
+			makeMessage({ type: MessageType.Error, text: "first" }),
+			makeMessage({ type: MessageType.Warning, text: "second" }),
+		]);
+
+		assert.ok(viewSpy.notCalled, "showMessageView is not opened in POPOVER mode");
+		assert.ok(boxStub.notCalled, "no MessageBox opened in POPOVER mode");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"showError() and handleHttpError() are no-ops after destroy()",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const boxStub = this.stub(MessageBox, "error");
+		const categorizer = this.spy((): HttpErrorCategory => ({
+			category: ErrorCategory.TECHNICAL,
+			type: MessageType.Error,
+			displayMode: MessageDisplayMode.BOX,
+		}));
+		const handler = new MessageHandler({ categorize: categorizer });
+		handler.destroy();
+
+		handler.showError("after destroy", { error: new Error("boom") });
+		handler.handleHttpError({ status: 500 }, "after destroy");
+
+		assert.ok(logErrorStub.notCalled, "no Log.error after destroy()");
+		assert.ok(categorizer.notCalled, "categorizer not called after destroy()");
+		assert.ok(boxStub.notCalled, "no MessageBox after destroy()");
+	},
+);
+
+QUnit.test(
+	"re-entrant showMessageView inside previousOnClose does not leak an untracked Dialog",
+	(assert: Assert) => {
+		const handler = new MessageHandler();
+		let reentrantDialog: Dialog | null = null;
+		const reentrantOnClose = sinon.spy();
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "first" })], {
+			onClose: () => {
+				handler.showMessageView([makeMessage({ type: MessageType.Warning, text: "re-entrant" })], {
+					onClose: reentrantOnClose,
+				});
+				reentrantDialog = internals(handler)._activeMessageViewDialog;
+			},
+		});
+
+		handler.showMessageView([makeMessage({ type: MessageType.Information, text: "outer-second" })]);
+		const finalDialog = internals(handler)._activeMessageViewDialog;
+
+		assert.ok(reentrantDialog, "re-entrant dialog was created during previousOnClose");
+		assert.ok(
+			(reentrantDialog as Dialog | null)?.isDestroyed(),
+			"re-entrant dialog was destroyed instead of leaked",
+		);
+		assert.deepEqual(
+			reentrantOnClose.args,
+			[[false, true]],
+			"re-entrant dialog onClose was settled as replaced",
+		);
+		assert.ok(finalDialog && !finalDialog.isDestroyed(), "outer second dialog is the active one");
+		assert.notStrictEqual(finalDialog, reentrantDialog, "active dialog is the outer second dialog");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"destroy() during showMessageView close animation preserves closedByUser=true when user clicked Close",
+	(assert: Assert) => {
+		const handler = new MessageHandler();
+		const onClose = sinon.spy();
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "closing" })], {
+			onClose,
+		});
+		const dialog = internals(handler)._activeMessageViewDialog!;
+		// Click the Close button so closedByUser becomes true and beforeClose moves it to _closingMessageViews.
+		dialog.getButtons()[0]!.firePress();
+
+		handler.destroy();
+
+		assert.deepEqual(
+			onClose.args,
+			[[true]],
+			"destroy() during close animation reports closedByUser=true (and no replaced flag)",
+		);
+	},
+);
+
+QUnit.test(
+	"synchronous throws in dispatcher and showMessageView afterClose onClose are caught and logged",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler();
+		const model = makeProcessor();
+
+		handler.attachToModel(model, {
+			dispatcher: () => {
+				throw new Error("sync dispatcher boom");
+			},
+		});
+		fireMessageChange(model, [makeMessage({ type: MessageType.Error, text: "m1" })]);
+
+		assert.ok(
+			logErrorStub.getCalls().some((c) => String(c.args[0]).includes("Dispatcher callback threw")),
+			"sync dispatcher throw caught and logged",
+		);
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "m2" })], {
+			onClose: () => {
+				throw new Error("sync afterClose boom");
+			},
+		});
+		const dialog = internals(handler)._activeMessageViewDialog!;
+		dialog.fireEvent("afterClose");
+
+		assert.ok(
+			logErrorStub
+				.getCalls()
+				.some((c) => String(c.args[0]).includes("ShowMessageView onClose callback threw")),
+			"sync showMessageView afterClose onClose throw caught and logged",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"showError() logs falsy non-undefined errors and handleHttpError() formats plain non-Error payloads as JSON",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		this.stub(MessageBox, "error");
+		const handler = new MessageHandler();
+
+		handler.showError("falsy zero", { error: 0 });
+		handler.showError("falsy empty string", { error: "" });
+		handler.showError("falsy null", { error: null });
+
+		assert.strictEqual(logErrorStub.getCall(0).args[1], "0", "error: 0 logged as '0'");
+		assert.strictEqual(logErrorStub.getCall(1).args[1], "", "error: '' logged as ''");
+		assert.strictEqual(logErrorStub.getCall(2).args[1], "null", "error: null logged as 'null'");
+
+		const plainPayload = { status: 400, code: "LOCKED", detail: "HU locked" };
+		handler.handleHttpError(plainPayload, "Confirm failed");
+
+		assert.strictEqual(
+			logErrorStub.getCall(3).args[1],
+			JSON.stringify(plainPayload),
+			"handleHttpError formats plain non-Error object as JSON",
+		);
+
+		handler.destroy();
 	},
 );

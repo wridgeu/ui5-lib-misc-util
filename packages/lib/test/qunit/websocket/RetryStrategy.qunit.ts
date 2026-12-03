@@ -1,5 +1,6 @@
 import RetryStrategy from "ui5/misc/util/websocket/RetryStrategy";
 
+import Log from "sap/base/Log";
 import type Event from "sap/ui/base/Event";
 
 // ============================================================
@@ -459,25 +460,36 @@ QUnit.test("initialDelay > maxDelay is clamped on attempt 1 and after reset", (a
 	}
 });
 
-QUnit.test("non-finite or negative constructor options fall back to defaults", (assert: Assert) => {
-	const strategy = new RetryStrategy({
-		initialDelay: -100,
-		maxDelay: Number.NaN,
-		maxAttempts: Number.POSITIVE_INFINITY,
-		maxJitter: -50,
-	});
-	try {
-		const delays: number[] = [];
-		strategy.attachEvent("scheduled", (event: Event) => {
-			delays.push((event.getParameters() as { delay: number }).delay);
+QUnit.test(
+	"non-finite or negative constructor options fall back to defaults and log warnings",
+	(assert: Assert) => {
+		const warnStub = sinon.stub(Log, "warning");
+		const strategy = new RetryStrategy({
+			initialDelay: -100,
+			maxDelay: Number.NaN,
+			maxAttempts: Number.POSITIVE_INFINITY,
+			maxJitter: -50,
 		});
-		const scheduled = strategy.schedule(() => {});
-		assert.strictEqual(scheduled, true, "falls back to default maxAttempts (10)");
-		assert.ok(
-			Number.isFinite(delays[0]) && delays[0] >= 1000 && delays[0] < 4000,
-			`delay uses finite defaults [1000, 4000), got ${delays[0]}`,
-		);
-	} finally {
-		strategy.destroy();
-	}
-});
+		try {
+			const delays: number[] = [];
+			strategy.attachEvent("scheduled", (event: Event) => {
+				delays.push((event.getParameters() as { delay: number }).delay);
+			});
+			const scheduled = strategy.schedule(() => {});
+			assert.strictEqual(scheduled, true, "falls back to default maxAttempts (10)");
+			assert.strictEqual(strategy.getMaxAttempts(), 10, "getMaxAttempts reflects default 10");
+			assert.ok(
+				Number.isFinite(delays[0]) && delays[0] >= 1000 && delays[0] < 4000,
+				`delay uses finite defaults [1000, 4000), got ${delays[0]}`,
+			);
+			assert.strictEqual(
+				warnStub.callCount,
+				4,
+				"logs a warning for each invalid numeric option falling back to default",
+			);
+		} finally {
+			warnStub.restore();
+			strategy.destroy();
+		}
+	},
+);

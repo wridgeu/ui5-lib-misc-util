@@ -104,10 +104,17 @@ QUnit.test(
 			"50%",
 			"120px",
 			"8ch",
+			"10vmin",
+			"5vmax",
+			"minmax(10vmin, 1fr)",
+			"repeat(auto-fill, minmax(5vmax, 1fr))",
+			"min(10vmin, 5rem)",
 		]) {
 			assert.ok(t!.isValid(v), `CSSGridTrack accepts ${JSON.stringify(v)}`);
 		}
 		for (const v of [
+			"",
+			"   ",
 			"1fr; background: red",
 			"1fr} body { color: red",
 			"url(javascript:alert(1))",

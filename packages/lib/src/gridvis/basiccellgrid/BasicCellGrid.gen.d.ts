@@ -1397,6 +1397,8 @@ declare module "./BasicCellGrid" {
          * @param [mParameters.targetRow] Target 1-based row.
          * @param [mParameters.occupyingItems] Items currently occupying the target footprint.
          * @param [mParameters.action] Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`).
+         * @param [mParameters.swapColumn] Resolved 1-based destination column for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise.
+         * @param [mParameters.swapRow] Resolved 1-based destination row for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise.
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent` for
         mouse drop, `KeyboardEvent` for keyboard drop (Space).
          *
@@ -1463,6 +1465,8 @@ declare module "./BasicCellGrid" {
          * @param [mParameters.targetRow] Target 1-based row.
          * @param [mParameters.occupyingItems] Items that occupied the target footprint.
          * @param [mParameters.action] Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`).
+         * @param [mParameters.swapColumn] Resolved 1-based destination column for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise.
+         * @param [mParameters.swapRow] Resolved 1-based destination row for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise.
          * @param [mParameters.result] Outcome of the drop (`{ success, reason }`).
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent` for
         mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -1602,6 +1606,16 @@ declare module "./BasicCellGrid" {
         action?: DropAction;
 
         /**
+         * Resolved 1-based destination column for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise.
+         */
+        swapColumn?: number;
+
+        /**
+         * Resolved 1-based destination row for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise.
+         */
+        swapRow?: number;
+
+        /**
          * The native event that originated this action. `DragEvent` for
         mouse drop, `KeyboardEvent` for keyboard drop (Space).
          */
@@ -1648,6 +1662,16 @@ declare module "./BasicCellGrid" {
          * Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`).
          */
         action?: DropAction;
+
+        /**
+         * Resolved 1-based destination column for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise.
+         */
+        swapColumn?: number;
+
+        /**
+         * Resolved 1-based destination row for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise.
+         */
+        swapRow?: number;
 
         /**
          * Outcome of the drop (`{ success, reason }`).

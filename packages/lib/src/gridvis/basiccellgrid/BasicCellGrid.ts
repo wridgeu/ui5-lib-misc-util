@@ -351,6 +351,10 @@ export default class BasicCellGrid extends Control {
 					},
 					/** Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`). */
 					action: { type: "ui5.misc.util.gridvis.DropAction" },
+					/** Resolved 1-based destination column for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise. */
+					swapColumn: { type: "int" },
+					/** Resolved 1-based destination row for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise. */
+					swapRow: { type: "int" },
 					/**
 					 * The native event that originated this action. `DragEvent` for
 					 * mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -377,6 +381,10 @@ export default class BasicCellGrid extends Control {
 					},
 					/** Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`). */
 					action: { type: "ui5.misc.util.gridvis.DropAction" },
+					/** Resolved 1-based destination column for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise. */
+					swapColumn: { type: "int" },
+					/** Resolved 1-based destination row for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise. */
+					swapRow: { type: "int" },
 					/** Outcome of the drop (`{ success, reason }`). */
 					result: { type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridDragResult" },
 					/**
@@ -795,6 +803,10 @@ export default class BasicCellGrid extends Control {
 		}
 	}
 
+	private _isOwnedLiveItem(item: BasicCellGridItem | undefined): item is BasicCellGridItem {
+		return Boolean(item && !item.isDestroyed() && item.getParent() === this);
+	}
+
 	private _onDragEnd(event: DragInfo$DragEndEvent): void {
 		this._clearDropIndicator();
 		const dragSession = event.getParameter("dragSession");
@@ -802,7 +814,7 @@ export default class BasicCellGrid extends Control {
 			| BasicCellGridItem
 			| undefined;
 		const browserEvent = event.getParameter("browserEvent");
-		if (item) {
+		if (this._isOwnedLiveItem(item)) {
 			this.fireDragEnd({ draggedItem: item, browserEvent });
 		}
 	}
@@ -880,7 +892,10 @@ export default class BasicCellGrid extends Control {
 		const draggedItem = dragSession.getComplexData("basicCellGridDragged") as
 			| BasicCellGridItem
 			| undefined;
-		if (!draggedItem) return;
+		if (!this._isOwnedLiveItem(draggedItem)) {
+			this._clearDropIndicator();
+			return;
+		}
 
 		const target = this._resolveDropTarget(dragSession, browserEvent, draggedItem);
 		if (!target) {
@@ -1029,6 +1044,37 @@ export default class BasicCellGrid extends Control {
 		return { action: "Blocked", occupyingItems };
 	}
 
+	private _resolveDropCoords(
+		dragSession: NonNullable<DropInfo$DropEventParameters["dragSession"]>,
+		browserEvent: DropInfo$DropEventParameters["browserEvent"],
+		draggedItem: BasicCellGridItem,
+		cachedState: BasicCellGrid["_dropIndicatorState"],
+	): { targetCol: number; targetRow: number } | null {
+		// Re-resolve drop coordinates from the drop event so an intervening
+		// re-render (which clears _dropIndicatorState) does not swallow the
+		// drop. Fall back to cached indicator coordinates only when a synthetic
+		// drop event carries no pointer coordinates.
+		if (browserEvent?.clientX != null && browserEvent.clientY != null) {
+			return this._resolveDropTarget(dragSession, browserEvent, draggedItem, true);
+		}
+		return cachedState
+			? { targetCol: cachedState.targetColumn, targetRow: cachedState.targetRow }
+			: null;
+	}
+
+	private _resolveSwapParams(
+		action: DropAction,
+		swapPos: { column: number; row: number } | undefined,
+		sourceColumn: number,
+		sourceRow: number,
+	): { swapColumn?: number; swapRow?: number } {
+		if (action !== "Swap") return {};
+		return {
+			swapColumn: swapPos?.column ?? sourceColumn,
+			swapRow: swapPos?.row ?? sourceRow,
+		};
+	}
+
 	private _onDrop(event: DropInfo$DropEvent): void {
 		const cachedState = this._dropIndicatorState;
 		const dragSession = event.getParameter("dragSession");
@@ -1037,23 +1083,12 @@ export default class BasicCellGrid extends Control {
 			| BasicCellGridItem
 			| undefined;
 
-		if (!draggedItem || !dragSession) {
+		if (!dragSession || !this._isOwnedLiveItem(draggedItem)) {
 			this._clearDropIndicator();
 			return;
 		}
 
-		// Re-resolve drop coordinates from the drop event so an intervening
-		// re-render (which clears _dropIndicatorState) does not swallow the
-		// drop. Fall back to cached indicator coordinates only when a synthetic
-		// drop event carries no pointer coordinates.
-		const hasPointerCoords =
-			browserEvent != null && browserEvent.clientX != null && browserEvent.clientY != null;
-		const target = hasPointerCoords
-			? this._resolveDropTarget(dragSession, browserEvent, draggedItem, true)
-			: cachedState
-				? { targetCol: cachedState.targetColumn, targetRow: cachedState.targetRow }
-				: null;
-
+		const target = this._resolveDropCoords(dragSession, browserEvent, draggedItem, cachedState);
 		if (!target) {
 			this._clearDropIndicator();
 			return;
@@ -1069,6 +1104,12 @@ export default class BasicCellGrid extends Control {
 
 		const sourceColumn = draggedItem.getColumn();
 		const sourceRow = draggedItem.getRow();
+		const { swapColumn, swapRow } = this._resolveSwapParams(
+			action,
+			swapPos,
+			sourceColumn,
+			sourceRow,
+		);
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
@@ -1076,25 +1117,20 @@ export default class BasicCellGrid extends Control {
 			targetRow: target.targetRow,
 			occupyingItems,
 			action,
+			swapColumn,
+			swapRow,
 			browserEvent,
 		});
 
-		let result: BasicCellGridDragResult;
-		if (!allowed) {
-			result = { success: false, reason: "Denied by consumer" };
-		} else if (action === "Blocked") {
-			result = { success: false, reason: "Blocked" };
-		} else {
-			this._applyMoveOrSwap(
-				draggedItem,
-				target.targetCol,
-				target.targetRow,
-				occupyingItems,
-				action,
-				swapPos,
-			);
-			result = { success: true, reason: action === "Move" ? "Moved" : "Swapped" };
-		}
+		const result = this._commitDropOutcome(
+			allowed,
+			action,
+			draggedItem,
+			target.targetCol,
+			target.targetRow,
+			occupyingItems,
+			swapPos,
+		);
 
 		this.fireDrop({
 			draggedItem,
@@ -1104,6 +1140,8 @@ export default class BasicCellGrid extends Control {
 			targetRow: target.targetRow,
 			occupyingItems,
 			action,
+			swapColumn,
+			swapRow,
 			result,
 			browserEvent,
 		});
@@ -1111,13 +1149,28 @@ export default class BasicCellGrid extends Control {
 		if (result.success) {
 			this._announce(
 				"BASICCELLGRID_A11Y_DROPPED",
-				draggedItem.getKey(),
+				draggedItem.getTitle() || draggedItem.getKey(),
 				target.targetCol,
 				target.targetRow,
 			);
 		}
 
 		this._clearDropIndicator();
+	}
+
+	private _commitDropOutcome(
+		allowed: boolean,
+		action: DropAction,
+		draggedItem: BasicCellGridItem,
+		targetCol: number,
+		targetRow: number,
+		occupyingItems: BasicCellGridItem[],
+		swapPos?: { column: number; row: number },
+	): BasicCellGridDragResult {
+		if (!allowed) return { success: false, reason: "Denied by consumer" };
+		if (action === "Blocked") return { success: false, reason: "Blocked" };
+		this._applyMoveOrSwap(draggedItem, targetCol, targetRow, occupyingItems, action, swapPos);
+		return { success: true, reason: action === "Move" ? "Moved" : "Swapped" };
 	}
 
 	private _applyMoveOrSwap(
@@ -1215,7 +1268,12 @@ export default class BasicCellGrid extends Control {
 		this._lastAnnouncedIndicator = token;
 
 		if (action === "Swap" && occupyingItems.length > 0) {
-			this._announce("BASICCELLGRID_A11Y_INDICATOR_SWAP", column, row, occupyingItems[0].getKey());
+			this._announce(
+				"BASICCELLGRID_A11Y_INDICATOR_SWAP",
+				column,
+				row,
+				occupyingItems[0].getTitle() || occupyingItems[0].getKey(),
+			);
 		} else if (action === "Move") {
 			this._announce("BASICCELLGRID_A11Y_INDICATOR_MOVE", column, row);
 		} else {
@@ -1496,17 +1554,18 @@ export default class BasicCellGrid extends Control {
 		// Seed the indicator dedup token to the pickup cell so the initial
 		// indicator update stays silent. PICKED_UP already tells the SR
 		// user where the item is, and INDICATOR_MOVE at the same cell would
-		// be redundant chatter.
+		// be redundant chatter. Announce PICKED_UP before painting so a
+		// dropFilter-blocked home cell announces pickup first, then Blocked.
 		this._lastAnnouncedIndicator = `Move:${focused.getColumn()}:${focused.getRow()}:`;
-		// Paint the pickup cell through the same resolve + dropFilter path as
-		// every later indicator move.
-		this._moveKeyboardIndicator(0, 0);
 		this._announce(
 			"BASICCELLGRID_A11Y_PICKED_UP",
-			focused.getKey(),
+			focused.getTitle() || focused.getKey(),
 			focused.getColumn(),
 			focused.getRow(),
 		);
+		// Paint the pickup cell through the same resolve + dropFilter path as
+		// every later indicator move.
+		this._moveKeyboardIndicator(0, 0);
 	}
 
 	onsapescape(event: jQuery.Event): void {
@@ -1588,12 +1647,17 @@ export default class BasicCellGrid extends Control {
 			return;
 		}
 
+		const swapColumn = action === "Swap" ? (swapPos?.column ?? sourceColumn) : undefined;
+		const swapRow = action === "Swap" ? (swapPos?.row ?? sourceRow) : undefined;
+
 		const allowed = this.fireDropRequested({
 			draggedItem,
 			targetColumn: indicatorColumn,
 			targetRow: indicatorRow,
 			occupyingItems,
 			action,
+			swapColumn,
+			swapRow,
 			browserEvent: keyboardEvent,
 		});
 
@@ -1615,15 +1679,11 @@ export default class BasicCellGrid extends Control {
 			};
 		}
 
-		// Clean up drag state before firing dragEnd/drop so handlers see clean state
+		// Clean up drag state before firing drop/dragEnd so handlers see clean state
 		state.sourceItemElement?.classList.remove("ui5MiscUtilBasicCellGridCell--keyboardDragging");
 		this._keyboardDragState = undefined;
 		this._clearDropIndicator();
 
-		this.fireDragEnd({
-			draggedItem,
-			browserEvent: keyboardEvent,
-		});
 		this.fireDrop({
 			draggedItem,
 			sourceColumn,
@@ -1632,7 +1692,13 @@ export default class BasicCellGrid extends Control {
 			targetRow: indicatorRow,
 			occupyingItems,
 			action,
+			swapColumn,
+			swapRow,
 			result,
+			browserEvent: keyboardEvent,
+		});
+		this.fireDragEnd({
+			draggedItem,
 			browserEvent: keyboardEvent,
 		});
 
@@ -1642,7 +1708,7 @@ export default class BasicCellGrid extends Control {
 		if (result.success) {
 			this._announce(
 				"BASICCELLGRID_A11Y_DROPPED",
-				draggedItem.getKey(),
+				draggedItem.getTitle() || draggedItem.getKey(),
 				indicatorColumn,
 				indicatorRow,
 			);

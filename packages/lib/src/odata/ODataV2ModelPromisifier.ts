@@ -335,7 +335,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 	constructor(model: ODataModel) {
 		super();
 		this._model = model;
+		this._ensureOutOfOrderGroup();
+		outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
+	}
 
+	private _ensureOutOfOrderGroup(): void {
 		const deferredGroups = this._model.getDeferredGroups();
 		if (!deferredGroups.includes(ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING)) {
 			this._model.setDeferredGroups([
@@ -343,7 +347,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 				ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 			]);
 		}
-		outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
 	}
 
 	/**
@@ -884,6 +887,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 		success: (data: unknown, response?: V2ODataResponse) => void,
 		error: (reason: unknown) => void,
 	): FunctionHandle | undefined {
+		if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
+			this._ensureOutOfOrderGroup();
+		}
 		return this._model.callFunction(functionName, {
 			method: methodOf(parameters),
 			urlParameters: parameters?.urlParameters,

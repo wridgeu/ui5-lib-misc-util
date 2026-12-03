@@ -87,5 +87,19 @@ QUnit.test("produces EngineItem with all engine fields and ref=self", (assert: A
 	assert.strictEqual(engine.fillDirection, "None", "engine.fillDirection");
 	assert.strictEqual(engine.fillScope, "Neighbors", "engine.fillScope");
 	assert.strictEqual(engine.ref, item, "engine.ref is the item itself");
+	assert.strictEqual(
+		engine.label,
+		item.getId(),
+		"engine.label falls back to id when key/title empty",
+	);
 	item.destroy();
+});
+
+QUnit.test("toEngineItem populates label from key, else title, else id", (assert: Assert) => {
+	const withKey = new DynamicGridItem({ key: "BIN-1", title: "Title 1" });
+	const withTitle = new DynamicGridItem({ title: "Title 2" });
+	assert.strictEqual(withKey.toEngineItem().label, "BIN-1", "prefers explicit key");
+	assert.strictEqual(withTitle.toEngineItem().label, "Title 2", "falls back to title");
+	withKey.destroy();
+	withTitle.destroy();
 });

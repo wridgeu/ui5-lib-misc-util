@@ -1,4 +1,5 @@
 import Localization from "sap/base/i18n/Localization";
+import Log from "sap/base/Log";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import Lib from "sap/ui/core/Lib";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
@@ -1423,6 +1424,54 @@ QUnit.test(
 		assert.notOk(
 			bDom.classList.contains("ui5MiscUtilDynamicGridCell--selected"),
 			"empty selectedKey clears selection",
+		);
+		grid.destroy();
+	},
+);
+
+QUnit.module("DynamicGrid - P0 correctness regressions");
+
+QUnit.test(
+	"negative gap clamps to 0 with warning, _findFocusedCell escapes key, and onsapenter ignores nested content",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const nestedInput = new Input();
+		const item = new DynamicGridItem({
+			gridX: 1,
+			gridY: 1,
+			title: "Cell",
+			content: [nestedInput],
+		});
+		const grid = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 1,
+			gap: -5,
+			items: [item],
+		});
+		assert.strictEqual(grid.getGap(), 0, "negative gap clamped to 0");
+		assert.ok(warn.calledOnce, "warning logged for negative gap");
+
+		let pressed = false;
+		grid.attachItemPress(() => {
+			pressed = true;
+		});
+		await placeInDom(grid);
+
+		// onsapenter from nested Input must be ignored
+		const inputEl = nestedInput.getFocusDomRef() as HTMLElement;
+		grid.onsapenter({ target: inputEl } as unknown as jQuery.Event);
+		assert.notOk(pressed, "onsapenter ignores Enter from nested focusable content");
+
+		// _findFocusedCell must not throw when _focusedCellKey contains CSS selector metacharacters
+		const internals = grid as unknown as {
+			_focusedCellKey: string;
+			_findFocusedCell(): HTMLElement | null;
+		};
+		internals._focusedCellKey = 'bad"key[1]';
+		assert.strictEqual(
+			internals._findFocusedCell(),
+			null,
+			"_findFocusedCell safely escapes metacharacters",
 		);
 		grid.destroy();
 	},

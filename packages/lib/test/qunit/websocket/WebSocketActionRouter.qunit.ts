@@ -1099,3 +1099,82 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"warns on pcpFields with plain socket, unroutable frames without onError, and post-destroy calls",
+	(assert: Assert) => {
+		const warnStub = sinon.stub(Log, "warning");
+		const svc = new WebSocketService();
+		const router = new WebSocketActionRouter(svc);
+		try {
+			const sock = installFakePlainSocket(svc);
+			router.sendAction("PING", { ok: true }, { extra: "ignored" });
+			assert.ok(sock.send.calledOnce, "plain frame still sent");
+			assert.ok(
+				warnStub
+					.getCalls()
+					.some((c) => String(c.args[0]).includes("pcpFields ignored on a plain WebSocket")),
+				"warns when pcpFields passed on a plain socket",
+			);
+
+			svcInternals(svc)._onMessage(makeMessageEvent(svc, { data: "unroutable-frame" }));
+			assert.ok(
+				warnStub.getCalls().some((c) => String(c.args[0]).includes("frame could not be routed")),
+				"warns on unroutable frame when onError is unset",
+			);
+
+			router.destroy();
+			router.registerAction("AFTER", sinon.spy());
+			router.sendAction("AFTER", { ok: true });
+			assert.ok(
+				warnStub
+					.getCalls()
+					.some((c) => String(c.args[0]).includes("registerAction: called after destroy()")),
+				"warns on post-destroy registerAction",
+			);
+			assert.ok(
+				warnStub
+					.getCalls()
+					.some((c) => String(c.args[0]).includes("sendAction: called after destroy()")),
+				"warns on post-destroy sendAction",
+			);
+		} finally {
+			warnStub.restore();
+			svcInternals(svc)._socket = null;
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"runParser rejects asynchronous custom parser functions and suppresses rejections",
+	async (assert: Assert) => {
+		const svc = new WebSocketService();
+		const errors: unknown[] = [];
+		const router = new WebSocketActionRouter(svc, {
+			onError: (err) => errors.push(err),
+		});
+		const logError = sinon.stub(Log, "error");
+		try {
+			const handler = sinon.spy();
+			router.registerAction(
+				"ASYNC_FN",
+				async () => Promise.reject(new Error("async parser boom")),
+				handler,
+			);
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, { data: JSON.stringify({ action: "ASYNC_FN", data: 1 }) }),
+			);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+
+			assert.ok(handler.notCalled, "handler skipped for async parser function");
+			assert.strictEqual(errors.length, 1, "reported to onError");
+			assert.ok(errors[0] instanceof TypeError, "throws TypeError");
+		} finally {
+			logError.restore();
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);

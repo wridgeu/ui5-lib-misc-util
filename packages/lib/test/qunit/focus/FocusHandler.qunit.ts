@@ -1808,3 +1808,144 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"clipped field scroll probe uses behavior: 'instant'",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const target = new Input();
+		const dialog = new Dialog({
+			contentHeight: "80px",
+			content: [new Input(), new VBox({ height: "100px" }), target],
+		});
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			await openDialog(dialog);
+			const focusDom = target.getFocusDomRef() as HTMLElement;
+			const scrollSpy = this.spy(focusDom, "scrollIntoView");
+			handler.force(target);
+			assert.ok(scrollSpy.calledOnce, "scrollIntoView invoked for clipped target");
+			assert.deepEqual(
+				scrollSpy.firstCall.args[0],
+				{ block: "nearest", inline: "nearest", behavior: "instant" },
+				"scrollIntoView uses instant behavior",
+			);
+		} finally {
+			handler.destroy();
+			dialog.destroy();
+		}
+	},
+);
+
+QUnit.module("FocusHandler - input guards and trace lifecycle", {
+	beforeEach(this: FakeClockContext) {
+		this.clock = sinon.useFakeTimers();
+	},
+	afterEach(this: FakeClockContext) {
+		this.clock.restore();
+	},
+});
+
+QUnit.test(
+	"clear() and force() reset pending trace(true); trace() returns [] after destroy()",
+	function (this: FakeClockContext & sinon.SinonSandbox, assert: Assert) {
+		const info = this.stub(Log, "info");
+		const el1 = makeMockElement("el1");
+		const el2 = makeMockElement("el2");
+		const handler = new FocusHandler(asView({ byId: (id: string) => (id === "el1" ? el1 : el2) }));
+
+		// clear() resets _traceCall
+		handler.set("el1");
+		handler.trace(true);
+		handler.clear();
+		handler.set("el2");
+		this.clock.tick(0);
+		assert.ok(info.notCalled, "clear() reset _traceCall so subsequent flush did not log");
+
+		// force() resets _traceCall
+		handler.set("el1");
+		handler.trace(true);
+		handler.force("el2");
+		handler.set("el1");
+		this.clock.tick(0);
+		assert.ok(info.notCalled, "force() reset _traceCall so subsequent flush did not log");
+
+		// trace() after destroy() returns []
+		handler.destroy();
+		assert.deepEqual(handler.trace(true), [], "trace() returns empty array after destroy()");
+	},
+);
+
+QUnit.test(
+	"set() and force() eagerly reject destroyed elements with a warning",
+	function (this: FakeClockContext & sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const el = makeMockElement("gone") as MockElement & { isDestroyed(): boolean };
+		el.isDestroyed = () => true;
+		const handler = new FocusHandler(asView({ byId: () => el }));
+
+		handler.set("gone");
+		assert.deepEqual(handler.trace(false), [], "destroyed element not pushed onto stack");
+		assert.ok(
+			warn.calledWithMatch(sinon.match(/FocusHandler\.set: element "gone" is destroyed/)),
+			"set() warned eagerly for destroyed element",
+		);
+
+		warn.resetHistory();
+		handler.force("gone");
+		assertNotFocused(assert, el, "force() did not focus destroyed element");
+		assert.ok(
+			warn.calledWithMatch(sinon.match(/FocusHandler\.force: element "gone" is destroyed/)),
+			"force() warned eagerly for destroyed element",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"set() warns and falls back to 0 delay for non-finite options.delay (NaN, Infinity)",
+	function (this: FakeClockContext & sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const el = makeMockElement("el");
+		const handler = new FocusHandler(asView({ byId: () => el }));
+
+		for (const badDelay of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+			warn.resetHistory();
+			el.applyFocusInfo.resetHistory();
+			handler.set("el", { delay: badDelay });
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/invalid delay/)),
+				`warning logged for delay=${String(badDelay)}`,
+			);
+			this.clock.tick(0);
+			assertFocused(assert, el, `delay=${String(badDelay)} fell back to 0ms flush`);
+		}
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"set() and force() reject raw HTMLElement with a warning instead of crashing asynchronously",
+	function (this: FakeClockContext & sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const rawInput = document.createElement("input");
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+
+		handler.set(rawInput as unknown as Element);
+		this.clock.tick(0);
+		assert.ok(
+			warn.calledWithMatch(sinon.match(/FocusHandler\.set: could not resolve element/)),
+			"set() warned on raw HTMLElement",
+		);
+
+		warn.resetHistory();
+		handler.force(rawInput as unknown as Element);
+		assert.ok(
+			warn.calledWithMatch(sinon.match(/FocusHandler\.force: could not resolve element/)),
+			"force() warned on raw HTMLElement",
+		);
+
+		handler.destroy();
+	},
+);

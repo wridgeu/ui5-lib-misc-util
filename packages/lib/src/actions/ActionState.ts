@@ -183,6 +183,7 @@ export type ActionStateOptions<S extends object, A extends string> = {
 export default class ActionState<S extends object, A extends string> extends BaseObject {
 	private readonly _model = new JSONModel();
 	private readonly _settings: ActionStateOptions<S, A>;
+	private readonly _explainWhenDisabled: ReadonlySet<A>;
 	private _state: S;
 	/** The id whose handler runs, `""` when idle. */
 	private _running: A | "" = "";
@@ -199,15 +200,27 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	constructor(settings: ActionStateOptions<S, A>) {
 		super();
 		for (const reserved of ["busy", "running", "message", "messageType"]) {
-			if (reserved in settings.rules)
+			if (Object.hasOwn(settings.rules, reserved))
 				throw new Error(`ActionState: "${reserved}" is reserved, rename the action`);
 		}
 		// TS checks this; JS apps would otherwise only find out on the first press.
 		for (const id of Object.keys(settings.rules) as A[]) {
+			if (id === "" || id.includes("/"))
+				throw new Error(
+					`ActionState: invalid action id "${id}" (must be non-empty and not contain "/")`,
+				);
 			if (!Object.hasOwn(settings.handlers, id) || typeof settings.handlers[id] !== "function")
 				throw new Error(`ActionState: no handler for action "${id}"`);
 		}
-		this._settings = settings;
+		if (settings.dropWhileBusy && settings.clearQueueOnError) {
+			logger.warning("ActionState: clearQueueOnError has no effect when dropWhileBusy is true");
+		}
+		this._settings = {
+			...settings,
+			rules: { ...settings.rules },
+			handlers: { ...settings.handlers },
+		};
+		this._explainWhenDisabled = new Set(settings.explainWhenDisabled ?? []);
 		this._state = { ...settings.state };
 		this._model.setDefaultBindingMode(BindingMode.OneWay);
 		this._initI18n(settings.i18n);
@@ -261,16 +274,21 @@ export default class ActionState<S extends object, A extends string> extends Bas
 			return Promise.resolve("blocked");
 		}
 		this._pendingCount += 1;
+		let decremented = false;
+		const markDone = (): void => {
+			if (decremented) return;
+			decremented = true;
+			this._pendingCount -= 1;
+		};
 		const queuedEpoch = this._errorEpoch;
 		const result = this._queue
-			.then(() => this._run(id, arg, queuedEpoch))
+			.then(() => this._run(id, arg, queuedEpoch, markDone))
 			.catch((error: unknown): ExecuteResult => {
+				markDone();
 				this._fail(error);
 				return "failed";
 			})
-			.finally(() => {
-				this._pendingCount -= 1;
-			});
+			.finally(markDone);
 		this._queue = result;
 		return result;
 	}
@@ -303,13 +321,23 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		super.destroy();
 	}
 
-	private async _run(id: A, arg: unknown, queuedEpoch: number): Promise<ExecuteResult> {
-		if (this._destroyed) return "blocked";
+	private async _run(
+		id: A,
+		arg: unknown,
+		queuedEpoch: number,
+		markDone: () => void,
+	): Promise<ExecuteResult> {
+		if (this._destroyed) {
+			markDone();
+			return "blocked";
+		}
 		if (this._settings.clearQueueOnError && queuedEpoch !== this._errorEpoch) {
+			markDone();
 			return "blocked";
 		}
 		const availability = this.getAvailability(id);
 		if (availability !== "enabled") {
+			markDone();
 			this._setMessage(this._blockedText(availability), "Warning", true);
 			this._update();
 			return "blocked";
@@ -331,6 +359,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 			return "failed";
 		} finally {
 			this._running = "";
+			markDone();
 			this._update();
 		}
 	}
@@ -342,7 +371,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		}
 		logError("Action failed outside its handler", error);
 		if (this._destroyed) return;
-		this._setMessage(errorText(error), "Error");
+		this._setMessage(libText("ACTIONS_FAILED"), "Error");
 		this._update();
 	}
 
@@ -441,7 +470,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 			logError(`Rule for action "${id}" failed`, error);
 			return { enabled: false, visible: true, reason: "" };
 		}
-		const explain = this._settings.explainWhenDisabled?.includes(id) ?? false;
+		const explain = this._explainWhenDisabled.has(id);
 		return {
 			enabled: availability === "enabled" || (explain && availability !== "hidden"),
 			visible: availability !== "hidden",
