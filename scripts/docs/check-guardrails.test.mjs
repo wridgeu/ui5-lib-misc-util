@@ -50,7 +50,7 @@ describe("check-api", () => {
 		assert.ok(res.linksChecked >= 50);
 	});
 
-	it("catches unresolved {@link} tags, private/internal member links, and bad module: links", () => {
+	it("catches unresolved {@link} tags (including inside static readonly metadata), private/internal member links, and bad module: links", () => {
 		withTempProgram(
 			{
 				"packages/lib/src/sample/Sample.ts": [
@@ -64,9 +64,17 @@ describe("check-api", () => {
 					" * Valid module {@link module:ui5/misc/util/sample/Sample}.",
 					" * Broken link {@link DoesNotExist} and internal links {@link SecretHelper} {@link SecretMap}.",
 					" * Bad module links {@link module:ui5/misc/util/gridvis/StateText} {@link module:ui5/misc/util/nope/Missing}.",
+					" * @example",
+					" * // {@link IgnoredInsideExampleTag} must not fail",
 					" * @since 0.1.0",
 					" */",
 					"export class PublicService<T = unknown> {",
+					"  static readonly metadata = {",
+					"    properties: {",
+					"      /** Broken metadata link {@link MissingMetadataTarget}. */",
+					'      count: { type: "int", defaultValue: 0 },',
+					"    },",
+					"  };",
 					"  private _secret(): void {}",
 					"  /** Bad members {@link #missingMethod} {@link #_secret} {@link PublicService#ghost}. */",
 					"  run(): void {}",
@@ -78,7 +86,13 @@ describe("check-api", () => {
 					schemaVersion: 1,
 					library: "ui5.misc.util",
 					version: "0.1.0",
-					manifest: { name: "ui5.misc.util", controls: [], elements: [], types: [] },
+					manifest: {
+						name: "ui5.misc.util",
+						controls: [],
+						elements: [],
+						types: [],
+						registeredDataTypes: [],
+					},
 					modules: [
 						{
 							id: "ui5/misc/util/sample/Sample",
@@ -104,16 +118,18 @@ describe("check-api", () => {
 				assert.ok(res.errors.some((e) => e.includes("SecretMap") && e.includes("@internal")));
 				assert.ok(res.errors.some((e) => e.includes("StateText") && e.includes("internal module")));
 				assert.ok(res.errors.some((e) => e.includes("nope/Missing")));
+				assert.ok(res.errors.some((e) => e.includes("MissingMetadataTarget")));
 				assert.ok(res.errors.some((e) => e.includes("#missingMethod")));
 				assert.ok(res.errors.some((e) => e.includes("#_secret")));
 				assert.ok(res.errors.some((e) => e.includes("ghost")));
+				assert.ok(!res.errors.some((e) => e.includes("IgnoredInsideExampleTag")));
 				assert.ok(!res.errors.some((e) => e.includes("PublicService<string>")));
 				assert.ok(!res.errors.some((e) => e.includes("PublicService#run")));
 			},
 		);
 	});
 
-	it("enforces no Hungarian I-prefix interfaces, no TS enums (including default exports), and @namespace on controls", () => {
+	it("enforces no Hungarian I-prefix interfaces, no TS enums (including default exports), and @namespace on real metadata controls even when omitted from library.ts", () => {
 		withTempProgram(
 			{
 				"packages/lib/src/sample/BadControl.ts": [
@@ -122,36 +138,16 @@ describe("check-api", () => {
 					"export { type IBadDefault };",
 					"enum BadDefaultEnum { A = 'A' }",
 					"export enum Rotation { None = 0 }",
-					"/** Missing namespace tag */",
-					"export default class BadControl {}",
+					"/** Missing namespace tag on a real UI5 metadata class omitted from library.ts */",
+					"export default class BadControl {",
+					'  static readonly metadata = { properties: { label: { type: "string" } } };',
+					"}",
 					"/** Plain helper class in same file does not require @namespace */",
 					"export class PlainHelper {}",
 				].join("\n"),
 			},
 			(prog, paths, tmp) => {
-				const fakeModel = {
-					schemaVersion: 1,
-					library: "ui5.misc.util",
-					version: "0.1.0",
-					manifest: { name: "ui5.misc.util", controls: [], elements: [], types: [] },
-					modules: [
-						{
-							id: "ui5/misc/util/sample/BadControl",
-							fqn: "ui5.misc.util.sample.BadControl",
-							moduleGroup: "sample",
-							sourceFile: "packages/lib/src/sample/BadControl.ts",
-							symbols: [
-								{
-									name: "BadControl",
-									fqn: "ui5.misc.util.sample.BadControl",
-									kind: "control",
-									since: "0.1.0",
-								},
-							],
-						},
-					],
-				};
-				const res = checkApiConventions(prog, fakeModel, paths, tmp);
+				const res = checkApiConventions(prog, paths, tmp);
 				assert.equal(res.ok, false);
 				assert.ok(res.errors.some((e) => e.includes("IBadInline")));
 				assert.ok(res.errors.some((e) => e.includes("IBadDefault")));
@@ -167,14 +163,11 @@ describe("check-api", () => {
 		const driftedModel = structuredClone(model);
 		driftedModel.manifest.controls.push("ui5.misc.util.ghost.GhostControl");
 		driftedModel.manifest.types.push("ui5.misc.util.ghost.GhostType");
-		const res = checkLibraryManifestParity(
-			driftedModel,
-			'DataType.registerEnum("ui5.misc.util.unlisted.UnlistedEnum", {});',
-			{
-				controls: new Set([...model.manifest.controls, "ui5.misc.util.new.MissingFromLib"]),
-				elements: new Set(model.manifest.elements),
-			},
-		);
+		driftedModel.manifest.registeredDataTypes.push("ui5.misc.util.unlisted.UnlistedEnum");
+		const res = checkLibraryManifestParity(driftedModel, {
+			controls: new Set([...model.manifest.controls, "ui5.misc.util.new.MissingFromLib"]),
+			elements: new Set(model.manifest.elements),
+		});
 		assert.equal(res.ok, false);
 		assert.ok(res.errors.some((e) => e.includes("GhostControl")));
 		assert.ok(res.errors.some((e) => e.includes("GhostType")));
@@ -195,7 +188,6 @@ describe("check-docs-symbols", () => {
 		try {
 			mkdirSync(join(tmp, "docs/modules"), { recursive: true });
 			mkdirSync(join(tmp, "docs/architecture"), { recursive: true });
-			mkdirSync(join(tmp, "docs/controls"), { recursive: true });
 			mkdirSync(join(tmp, "packages/lib"), { recursive: true });
 
 			writeFileSync(
@@ -204,13 +196,12 @@ describe("check-docs-symbols", () => {
 				"utf8",
 			);
 			writeFileSync(join(tmp, "packages/lib/README.md"), "# Lib\n", "utf8");
-			writeFileSync(join(tmp, "docs/controls/README.md"), "# Controls\nBasicCellGrid\n", "utf8");
 			writeFileSync(
 				join(tmp, "docs/modules/sample.md"),
 				[
 					"Import ui5/misc/util/does/NotExist. Also `ui5/misc/util/gridvis/StateText`.",
 					"Use `MessageDisplayMode.BOX`, `CellGrid#doesNotExist()`, and `new RetryStrategy()`.",
-					"Valid: `ScannerInput#setValueState`, `CellGrid.ts`.",
+					"Valid: `ScannerInput#setValueState`, `CellGrid.ts`, `CellGrid.svg`.",
 					"````ts",
 					"```",
 					"`CellGrid.ignoredInsideFence()`",
@@ -238,18 +229,12 @@ describe("check-docs-symbols", () => {
 			assert.ok(res.errors.some((e) => e.includes("RetryStrategy") && e.includes("sample.md")));
 			assert.ok(!res.errors.some((e) => e.includes("setValueState")));
 			assert.ok(!res.errors.some((e) => e.includes("CellGrid.ts")));
+			assert.ok(!res.errors.some((e) => e.includes("CellGrid.svg")));
 			assert.ok(!res.errors.some((e) => e.includes("ignoredInsideFence")));
 			// BasicCellGrid must not satisfy word-boundary check for CellGrid!
 			assert.ok(
 				res.errors.some(
 					(e) => e.includes("docs/README.md") && e.includes("missing public control `CellGrid`"),
-				),
-			);
-			assert.ok(
-				res.errors.some(
-					(e) =>
-						e.includes("docs/controls/README.md") &&
-						e.includes("missing gridvis control `CellGrid`"),
 				),
 			);
 		} finally {

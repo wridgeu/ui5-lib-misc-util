@@ -89,7 +89,6 @@ export function checkGenInterfaceIntegrity(files, baseDir = root) {
 	const errors = [];
 	for (const rel of files) {
 		const content = readFileSync(resolve(baseDir, rel), "utf8");
-		const sf = ts.createSourceFile(rel, content, ts.ScriptTarget.ES2022, false);
 		const scanner = ts.createScanner(
 			ts.ScriptTarget.ES2022,
 			false,
@@ -103,8 +102,7 @@ export function checkGenInterfaceIntegrity(files, baseDir = root) {
 				if (text.startsWith("/**")) {
 					const nestedIdx = text.indexOf("/**", 3);
 					if (nestedIdx !== -1) {
-						const line =
-							sf.getLineAndCharacterOfPosition(scanner.getTokenPos() + nestedIdx).line + 1;
+						const line = content.slice(0, scanner.getTokenPos() + nestedIdx).split("\n").length;
 						errors.push(`${rel}:${line}: nested \`/**\` inside open JSDoc comment`);
 					}
 				}

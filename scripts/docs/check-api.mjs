@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // CI gate: validates public API conventions, `@since` coverage, JSDoc `{@link}`
 // targets, `@internal` boundary hygiene, and `library.ts` manifest parity in a
-// single TypeScript compilation pass.
+// single TypeScript compilation pass. Pass `--with-docs` to also run the active
+// Markdown docs symbol/path checks using the same TS program.
 //
-// Usage: node scripts/docs/check-api.mjs
+// Usage: node scripts/docs/check-api.mjs [--with-docs]
 
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,9 +16,6 @@ import { readControlMetadata, readJSDocInfo } from "./metadata-reader.mjs";
 
 const ALLOWED_TS_ENUMS = new Set(["Rotation"]);
 const HUNGARIAN_INTERFACE_RE = /^I[A-Z]/;
-const JSDOC_LINK_RE = /\{@link(?:code|plain)?\s+([^}]+)\}/g;
-const DATA_TYPE_CREATE_RE = /DataType\.createType\(\s*["']([^"']+)["']/g;
-const DATA_TYPE_REGISTER_ENUM_RE = /DataType\.registerEnum\(\s*["']([^"']+)["']/g;
 
 /** @param {string} p */
 function toPosix(p) {
@@ -48,6 +46,20 @@ function hasInternalTag(node) {
 /** @param {ts.Node} node */
 function hasNamespaceTag(node) {
 	return ts.getJSDocTags(node).some((t) => t.tagName.text === "namespace");
+}
+
+/**
+ * Shared public-member predicate aligned with `extract-api.mjs` (private,
+ * `_`-prefixed, and `@internal` members are hidden; `protected` members remain
+ * part of the public subclassing API).
+ *
+ * @param {ts.Symbol | undefined} propSym
+ */
+export function isPublicTsMember(propSym) {
+	if (!propSym || propSym.name.startsWith("_")) return false;
+	const decl = propSym.valueDeclaration ?? propSym.declarations?.[0];
+	if (!decl) return true;
+	return !isPrivateMember(decl) && !hasInternalTag(decl);
 }
 
 /**
@@ -87,7 +99,7 @@ function isPublicStatement(stmt, indirectExports) {
 function collectSymbolMemberNames(sym) {
 	/** @type {Set<string>} */
 	const members = new Set();
-	const namedGroups = [
+	const groups = [
 		sym.members?.properties,
 		sym.members?.methods,
 		sym.ui5Metadata?.properties,
@@ -96,7 +108,7 @@ function collectSymbolMemberNames(sym) {
 		sym.ui5Metadata?.events,
 		sym.values,
 	];
-	for (const group of namedGroups) {
+	for (const group of groups) {
 		for (const item of group ?? []) members.add(item.name);
 	}
 	for (const acc of sym.ui5Metadata?.generatedAccessors ?? []) members.add(acc);
@@ -137,33 +149,73 @@ export function buildApiIndex(model) {
 	return { moduleIds, symbolsByName, symbolsByFqn, symbolMembers, settingsTypes };
 }
 
-/**
- * Collect `@internal`-tagged top-level symbol names and basenames of internal
- * helper modules so public JSDoc and Markdown docs cannot link to them.
- *
- * @param {ts.Program} program
- * @param {string[]} publicFiles
- */
-export function collectInternalNames(program, publicFiles) {
-	/** @type {Set<string>} */
-	const internalSymbols = new Set();
-	for (const rel of INTERNAL_SRC_PATHS) {
-		const base = rel.split("/").pop()?.replace(/\.ts$/, "");
-		if (base) internalSymbols.add(base);
-	}
-	for (const filePath of publicFiles) {
-		const sf = program.getSourceFile(filePath);
-		if (!sf) continue;
-		for (const stmt of sf.statements) {
-			if (!hasInternalTag(stmt)) continue;
-			recordNamedStatement(stmt, internalSymbols);
+/** @param {ts.Declaration | undefined} decl */
+function getDeclModuleName(decl) {
+	let cur = decl?.parent;
+	while (cur) {
+		if (ts.isModuleDeclaration(cur) && ts.isStringLiteral(cur.name)) {
+			return cur.name.text;
 		}
+		cur = cur.parent;
 	}
-	return internalSymbols;
+	return toPosix(decl?.getSourceFile().fileName ?? "");
+}
+
+/**
+ * Classify a UI5 `static readonly metadata` class by walking its TypeScript
+ * base-type chain and inspecting the ancestor's ambient module declaration
+ * (`"sap/ui/core/Control"` vs `"sap/ui/core/Element"`). Returns `null` for
+ * plain `ManagedObject` subclasses that are neither a Control nor an Element.
+ *
+ * @param {ts.TypeChecker} checker
+ * @param {ts.ClassDeclaration} stmt
+ * @returns {"control" | "element" | null}
+ */
+function classifyUi5MetadataClass(checker, stmt) {
+	const sym = stmt.name ? checker.getSymbolAtLocation(stmt.name) : undefined;
+	const root = sym ? checker.getDeclaredTypeOfSymbol(sym) : checker.getTypeAtLocation(stmt);
+	const stack = [root];
+	const seen = new Set();
+	let isElement = false;
+
+	while (stack.length > 0) {
+		const cur = stack.pop();
+		if (!cur || seen.has(cur)) continue;
+		seen.add(cur);
+		const modName = getDeclModuleName(cur.getSymbol()?.declarations?.[0]);
+		if (modName === "sap/ui/core/Control" || modName.endsWith("sap/ui/core/Control.d.ts")) {
+			return "control";
+		}
+		if (modName === "sap/ui/core/Element" || modName.endsWith("sap/ui/core/Element.d.ts")) {
+			isElement = true;
+		}
+		const bases = cur.isClassOrInterface() ? checker.getBaseTypes(cur) : [];
+		for (const base of bases) stack.push(base);
+	}
+	return isElement ? "element" : null;
+}
+
+/**
+ * Record properties of a TypeScript type into the public and all member maps.
+ *
+ * @param {string} name
+ * @param {ts.Type} type
+ * @param {Map<string, Set<string>>} publicTsMembers
+ * @param {Map<string, Set<string>>} allTsMembers
+ */
+function recordTypeMembers(name, type, publicTsMembers, allTsMembers) {
+	const pubSet = publicTsMembers.get(name) ?? new Set();
+	const allSet = allTsMembers.get(name) ?? new Set();
+	for (const prop of type.getProperties()) {
+		allSet.add(prop.name);
+		if (isPublicTsMember(prop)) pubSet.add(prop.name);
+	}
+	publicTsMembers.set(name, pubSet);
+	allTsMembers.set(name, allSet);
 }
 
 /** @param {ts.Statement} stmt @param {Set<string>} out */
-function recordNamedStatement(stmt, out) {
+function recordStatementNames(stmt, out) {
 	if (
 		(ts.isClassDeclaration(stmt) ||
 			ts.isInterfaceDeclaration(stmt) ||
@@ -180,6 +232,128 @@ function recordNamedStatement(stmt, out) {
 	}
 }
 
+/**
+ * @param {ts.Statement} stmt
+ * @param {ts.TypeChecker} checker
+ * @param {Map<string, ts.Node[]>} declBySymbolName
+ * @param {Map<string, Set<string>>} publicTsMembers
+ * @param {Map<string, Set<string>>} allTsMembers
+ */
+function indexStatementDeclsAndMembers(
+	stmt,
+	checker,
+	declBySymbolName,
+	publicTsMembers,
+	allTsMembers,
+) {
+	if (
+		(ts.isClassDeclaration(stmt) ||
+			ts.isInterfaceDeclaration(stmt) ||
+			ts.isTypeAliasDeclaration(stmt) ||
+			ts.isEnumDeclaration(stmt)) &&
+		stmt.name
+	) {
+		const name = stmt.name.text;
+		const list = declBySymbolName.get(name) ?? [];
+		list.push(stmt);
+		declBySymbolName.set(name, list);
+		if (!ts.isTypeAliasDeclaration(stmt)) {
+			recordTypeMembers(name, checker.getTypeAtLocation(stmt), publicTsMembers, allTsMembers);
+			if (ts.isClassDeclaration(stmt)) {
+				const sym = checker.getSymbolAtLocation(stmt.name);
+				if (sym) {
+					recordTypeMembers(
+						name,
+						checker.getTypeOfSymbolAtLocation(sym, stmt),
+						publicTsMembers,
+						allTsMembers,
+					);
+				}
+			}
+		}
+		return;
+	}
+	if (ts.isVariableStatement(stmt)) {
+		for (const decl of stmt.declarationList.declarations) {
+			if (!ts.isIdentifier(decl.name)) continue;
+			const name = decl.name.text;
+			const list = declBySymbolName.get(name) ?? [];
+			list.push(decl);
+			declBySymbolName.set(name, list);
+			recordTypeMembers(
+				name,
+				checker.getTypeAtLocation(decl.initializer ?? decl),
+				publicTsMembers,
+				allTsMembers,
+			);
+		}
+	}
+}
+
+/**
+ * Single AST analysis pass over all public library source files. Replaces
+ * repeated statement walks across API convention, JSDoc link, manifest parity,
+ * and Markdown symbol validators.
+ *
+ * @param {ts.Program} program
+ * @param {string[]} publicFiles
+ * @param {string} srcDir
+ */
+export function analyzePublicSources(program, publicFiles, srcDir) {
+	const checker = program.getTypeChecker();
+	/** @type {Set<string>} */
+	const internalNames = new Set();
+	/** @type {Map<string, ts.Node[]>} */
+	const declBySymbolName = new Map();
+	/** @type {Set<string>} */
+	const controls = new Set();
+	/** @type {Set<string>} */
+	const elements = new Set();
+	/** @type {Map<string, Set<string>>} */
+	const controlNamesByFile = new Map();
+	/** @type {Map<string, Set<string>>} */
+	const publicTsMembers = new Map();
+	/** @type {Map<string, Set<string>>} */
+	const allTsMembers = new Map();
+
+	for (const rel of INTERNAL_SRC_PATHS) {
+		const base = rel.split("/").pop()?.replace(/\.ts$/, "");
+		if (base) internalNames.add(base);
+	}
+
+	for (const filePath of publicFiles) {
+		const sf = program.getSourceFile(filePath);
+		if (!sf) continue;
+		const fqn = `ui5.misc.util.${toPosix(relative(srcDir, filePath)).replace(/\.ts$/, "").replaceAll("/", ".")}`;
+
+		for (const stmt of sf.statements) {
+			if (hasInternalTag(stmt)) {
+				recordStatementNames(stmt, internalNames);
+				continue;
+			}
+			indexStatementDeclsAndMembers(stmt, checker, declBySymbolName, publicTsMembers, allTsMembers);
+			if (ts.isClassDeclaration(stmt) && readControlMetadata(stmt)) {
+				const set = controlNamesByFile.get(filePath) ?? new Set();
+				set.add(stmt.name?.text ?? "default");
+				controlNamesByFile.set(filePath, set);
+				const kind = classifyUi5MetadataClass(checker, stmt);
+				if (kind === "control") controls.add(fqn);
+				else if (kind === "element") elements.add(fqn);
+			}
+		}
+	}
+
+	return {
+		internalNames,
+		declBySymbolName,
+		controls,
+		elements,
+		controlNamesByFile,
+		publicTsMembers,
+		allTsMembers,
+	};
+}
+
 /** @param {ts.SourceFile} sf */
 function collectFileImports(sf) {
 	/** @type {Map<string, string>} */
@@ -191,9 +365,7 @@ function collectFileImports(sf) {
 		if (!clause) continue;
 		if (clause.name) imports.set(clause.name.text, spec);
 		if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
-			for (const el of clause.namedBindings.elements) {
-				imports.set(el.name.text, spec);
-			}
+			for (const el of clause.namedBindings.elements) imports.set(el.name.text, spec);
 		} else if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
 			imports.set(clause.namedBindings.name.text, spec);
 		}
@@ -205,9 +377,7 @@ function collectFileImports(sf) {
 function collectFileTopLevelDecls(sf) {
 	/** @type {Set<string>} */
 	const names = new Set();
-	for (const stmt of sf.statements) {
-		recordNamedStatement(stmt, names);
-	}
+	for (const stmt of sf.statements) recordStatementNames(stmt, names);
 	return names;
 }
 
@@ -217,45 +387,58 @@ function parseLinkTarget(rawTarget) {
 	return cleaned.replace(/<[^>]*>/g, "").replace(/\(\)$/, "");
 }
 
+/**
+ * Extract `{@link}` targets from a TypeScript JSDoc comment node list using
+ * native `ts.JSDocLink*` AST nodes (ignoring detached comments and `@example`).
+ *
+ * @param {string | ts.NodeArray<ts.JSDocComment> | undefined} comment
+ * @param {ts.SourceFile} sf
+ * @param {Array<{ target: string, line: number }>} out
+ */
+function collectLinksFromComment(comment, sf, out) {
+	if (!comment || typeof comment === "string") return;
+	for (const part of comment) {
+		if (!ts.isJSDocLink(part) && !ts.isJSDocLinkCode(part) && !ts.isJSDocLinkPlain(part)) continue;
+		const raw = part.name
+			? /^[:/#.]/.test(part.text)
+				? `${part.name.getText(sf)}${part.text}`
+				: part.name.getText(sf)
+			: part.text;
+		const target = parseLinkTarget(raw);
+		if (!target) continue;
+		const line = sf.getLineAndCharacterOfPosition(part.getStart(sf)).line + 1;
+		out.push({ target, line });
+	}
+}
+
 /** @param {ts.Node} node @param {ts.SourceFile} sf */
 function extractJsDocLinkTargets(node, sf) {
-	const fullText = sf.getFullText();
-	const ranges = ts.getLeadingCommentRanges(fullText, node.getFullStart()) ?? [];
 	/** @type {Array<{ target: string, line: number }>} */
 	const results = [];
-	for (const range of ranges) {
-		const comment = fullText.slice(range.pos, range.end);
-		if (!comment.startsWith("/**")) continue;
-		for (const match of comment.matchAll(JSDOC_LINK_RE)) {
-			const target = parseLinkTarget(match[1] ?? "");
-			if (!target) continue;
-			const offset = range.pos + (match.index ?? 0);
-			const line = sf.getLineAndCharacterOfPosition(offset).line + 1;
-			results.push({ target, line });
+	for (const entry of ts.getJSDocCommentsAndTags(node)) {
+		if (ts.isJSDoc(entry)) {
+			collectLinksFromComment(entry.comment, sf, results);
+			for (const tag of entry.tags ?? []) {
+				if (tag.tagName.text === "example") continue;
+				collectLinksFromComment(tag.comment, sf, results);
+			}
+		} else if (entry.tagName.text !== "example") {
+			collectLinksFromComment(entry.comment, sf, results);
 		}
 	}
 	return results;
-}
-
-/** @param {ts.Symbol | undefined} propSym */
-function isPublicTsProperty(propSym) {
-	if (!propSym) return false;
-	if (propSym.name.startsWith("_")) return false;
-	const decl = propSym.valueDeclaration ?? propSym.declarations?.[0];
-	if (!decl) return true;
-	return !isPrivateMember(decl) && !hasInternalTag(decl);
 }
 
 /** @param {ts.TypeChecker} checker @param {ts.Node | null} ownerNode @param {string} memberName */
 function typeHasPublicMember(checker, ownerNode, memberName) {
 	if (!ownerNode) return false;
 	const type = checker.getTypeAtLocation(ownerNode);
-	if (isPublicTsProperty(type.getProperty(memberName))) return true;
+	if (isPublicTsMember(type.getProperty(memberName))) return true;
 	if (ts.isClassDeclaration(ownerNode)) {
 		const sym = checker.getSymbolAtLocation(ownerNode.name ?? ownerNode);
 		if (sym) {
 			const staticType = checker.getTypeOfSymbolAtLocation(sym, ownerNode);
-			if (isPublicTsProperty(staticType.getProperty(memberName))) return true;
+			if (isPublicTsMember(staticType.getProperty(memberName))) return true;
 		}
 	}
 	return false;
@@ -356,38 +539,7 @@ function validateLinkTarget(target, ctx) {
 	return isKnownBareTarget(target, ctx) ? null : `unresolved JSDoc \`{@link ${target}}\``;
 }
 
-/** @param {ts.Program} program @param {string[]} publicFiles */
-function buildDeclBySymbolName(program, publicFiles) {
-	/** @type {Map<string, ts.Node[]>} */
-	const map = new Map();
-	for (const filePath of publicFiles) {
-		const sf = program.getSourceFile(filePath);
-		if (!sf) continue;
-		for (const stmt of sf.statements) {
-			if (
-				(ts.isClassDeclaration(stmt) ||
-					ts.isInterfaceDeclaration(stmt) ||
-					ts.isTypeAliasDeclaration(stmt) ||
-					ts.isEnumDeclaration(stmt)) &&
-				stmt.name
-			) {
-				const list = map.get(stmt.name.text) ?? [];
-				list.push(stmt);
-				map.set(stmt.name.text, list);
-			}
-		}
-	}
-	return map;
-}
-
-/**
- * Walk nested JSDoc-bearing nodes inside `static readonly metadata` so `{@link}`
- * tags on UI5 properties, aggregations, associations, events, and event params
- * are validated too.
- *
- * @param {ts.ObjectLiteralExpression} obj
- * @param {(node: ts.Node) => void} visit
- */
+/** @param {ts.ObjectLiteralExpression} obj @param {(node: ts.Node) => void} visit */
 function walkObjectLiteralProps(obj, visit) {
 	for (const prop of obj.properties) {
 		if (!ts.isPropertyAssignment(prop)) continue;
@@ -412,13 +564,7 @@ function checkContainerMember(member, stmt, checkNode) {
 	}
 }
 
-/**
- * Walk child declarations inside an exported statement (class/interface members,
- * enum members, type-literal properties, and UI5 `static readonly metadata`).
- *
- * @param {ts.Statement} stmt
- * @param {(node: ts.Node, owner: ts.Node | null) => void} checkNode
- */
+/** @param {ts.Statement} stmt @param {(node: ts.Node, owner: ts.Node | null) => void} checkNode */
 function checkStatementChildren(stmt, checkNode) {
 	if (ts.isClassDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) {
 		for (const member of stmt.members) checkContainerMember(member, stmt, checkNode);
@@ -440,13 +586,14 @@ function checkStatementChildren(stmt, checkNode) {
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  * @param {string[]} publicFiles
  * @param {string} rootDir
- * @param {ReturnType<typeof buildApiIndex>} [prebuiltIndex]
+ * @param {{ index?: ReturnType<typeof buildApiIndex>, analysis?: ReturnType<typeof analyzePublicSources> }} [shared]
  */
-export function checkJsDocLinks(program, model, publicFiles, rootDir, prebuiltIndex) {
+export function checkJsDocLinks(program, model, publicFiles, rootDir, shared = {}) {
 	const checker = program.getTypeChecker();
-	const index = prebuiltIndex ?? buildApiIndex(model);
-	const internalNames = collectInternalNames(program, publicFiles);
-	const declBySymbolName = buildDeclBySymbolName(program, publicFiles);
+	const index = shared.index ?? buildApiIndex(model);
+	const analysis =
+		shared.analysis ??
+		analyzePublicSources(program, publicFiles, resolve(rootDir, "packages/lib/src"));
 	/** @type {string[]} */
 	const errors = [];
 	let linksChecked = 0;
@@ -469,8 +616,8 @@ export function checkJsDocLinks(program, model, publicFiles, rootDir, prebuiltIn
 					fileImports,
 					fileDecls,
 					index,
-					internalNames,
-					declBySymbolName,
+					internalNames: analysis.internalNames,
+					declBySymbolName: analysis.declBySymbolName,
 				});
 				if (err) errors.push(`${rel}:${line}: ${err}`);
 			}
@@ -485,56 +632,6 @@ export function checkJsDocLinks(program, model, publicFiles, rootDir, prebuiltIn
 	}
 
 	return { ok: errors.length === 0, errors, linksChecked };
-}
-
-/**
- * Classify a UI5 metadata-bearing class as a Control vs Element using the
- * TypeScript instance type: `sap.ui.core.Control` defines `placeAt` while
- * `sap.ui.core.Element` does not.
- *
- * @param {ts.TypeChecker} checker
- * @param {ts.ClassDeclaration} stmt
- */
-function isElementClass(checker, stmt) {
-	const sym = stmt.name ? checker.getSymbolAtLocation(stmt.name) : undefined;
-	const instanceType = sym ? checker.getDeclaredTypeOfSymbol(sym) : checker.getTypeAtLocation(stmt);
-	return !instanceType.getProperty("placeAt");
-}
-
-/**
- * Independently detect UI5 Control / Element classes from AST (`static readonly metadata`)
- * so manifest parity and `@namespace` checks do not depend circularly on `library.ts`.
- *
- * @param {ts.Program} program
- * @param {string[]} publicFiles
- * @param {string} srcDir
- */
-function discoverAstUi5ControlsAndElements(program, publicFiles, srcDir) {
-	const checker = program.getTypeChecker();
-	/** @type {Set<string>} */
-	const controls = new Set();
-	/** @type {Set<string>} */
-	const elements = new Set();
-	/** @type {Map<string, Set<string>>} */
-	const controlNamesByFile = new Map();
-
-	for (const filePath of publicFiles) {
-		const sf = program.getSourceFile(filePath);
-		if (!sf) continue;
-		const relFromSrc = toPosix(relative(srcDir, filePath));
-		const fqn = `ui5.misc.util.${relFromSrc.replace(/\.ts$/, "").replaceAll("/", ".")}`;
-		for (const stmt of sf.statements) {
-			if (!ts.isClassDeclaration(stmt) || hasInternalTag(stmt) || !readControlMetadata(stmt)) {
-				continue;
-			}
-			const set = controlNamesByFile.get(filePath) ?? new Set();
-			set.add(stmt.name?.text ?? "default");
-			controlNamesByFile.set(filePath, set);
-			(isElementClass(checker, stmt) ? elements : controls).add(fqn);
-		}
-	}
-
-	return { controls, elements, controlNamesByFile };
 }
 
 /**
@@ -586,30 +683,14 @@ function checkStatementConventions(stmt, sf, rel, indirectExports, controlNames,
  *   tooling no longer strictly requires it)
  *
  * @param {ts.Program} program
- * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  * @param {string[]} publicFiles
  * @param {string} rootDir
- * @param {string} [srcDir]
+ * @param {ReturnType<typeof analyzePublicSources>} [prebuiltAnalysis]
  */
-export function checkApiConventions(program, model, publicFiles, rootDir, srcDir) {
-	const resolvedSrcDir = srcDir ?? resolve(rootDir, "packages/lib/src");
-	const { controlNamesByFile } = discoverAstUi5ControlsAndElements(
-		program,
-		publicFiles,
-		resolvedSrcDir,
-	);
-	// Also include any controls/elements declared in `model` for synthetic unit tests
-	// that pass classes without `static readonly metadata`.
-	for (const mod of model.modules) {
-		const abs = resolve(rootDir, mod.sourceFile);
-		for (const sym of mod.symbols) {
-			if (sym.kind === "control" || sym.kind === "element") {
-				const set = controlNamesByFile.get(abs) ?? new Set();
-				set.add(sym.name);
-				controlNamesByFile.set(abs, set);
-			}
-		}
-	}
+export function checkApiConventions(program, publicFiles, rootDir, prebuiltAnalysis) {
+	const analysis =
+		prebuiltAnalysis ??
+		analyzePublicSources(program, publicFiles, resolve(rootDir, "packages/lib/src"));
 
 	/** @type {string[]} */
 	const errors = [];
@@ -618,7 +699,7 @@ export function checkApiConventions(program, model, publicFiles, rootDir, srcDir
 		if (!sf) continue;
 		const rel = toPosix(relative(rootDir, filePath));
 		const indirectExports = collectIndirectExportNames(sf);
-		const controlNames = controlNamesByFile.get(filePath) ?? new Set();
+		const controlNames = analysis.controlNamesByFile.get(filePath) ?? new Set();
 		for (const stmt of sf.statements) {
 			checkStatementConventions(stmt, sf, rel, indirectExports, controlNames, errors);
 		}
@@ -648,48 +729,22 @@ function diffManifestSet(manifestSet, discoveredSet, label, errors) {
 
 /**
  * Verify two-way parity between `library.ts` (`Lib.init` + `DataType.createType`
- * / `DataType.registerEnum`) and the public controls/elements/types discovered
- * from source ASTs.
+ * / `DataType.registerEnum` parsed from AST in `readLibraryManifest`) and the
+ * public controls/elements discovered from source ASTs.
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
- * @param {string} librarySourceText
- * @param {{ controls?: Set<string>, elements?: Set<string>, index?: ReturnType<typeof buildApiIndex> }} [discovered]
+ * @param {{ controls: Set<string>, elements: Set<string>, index?: ReturnType<typeof buildApiIndex> }} discovered
  */
-export function checkLibraryManifestParity(model, librarySourceText, discovered = {}) {
+export function checkLibraryManifestParity(model, discovered) {
 	/** @type {string[]} */
 	const errors = [];
 	const index = discovered.index ?? buildApiIndex(model);
 
-	const astControls =
-		discovered.controls ??
-		new Set(
-			model.modules
-				.flatMap((m) => m.symbols)
-				.filter((s) => s.kind === "control")
-				.map((s) => s.fqn),
-		);
-	const astElements =
-		discovered.elements ??
-		new Set(
-			model.modules
-				.flatMap((m) => m.symbols)
-				.filter((s) => s.kind === "element")
-				.map((s) => s.fqn),
-		);
-
-	/** @type {Set<string>} */
-	const registeredDataTypes = new Set();
-	for (const m of librarySourceText.matchAll(DATA_TYPE_CREATE_RE)) {
-		if (m[1]) registeredDataTypes.add(m[1]);
-	}
-	for (const m of librarySourceText.matchAll(DATA_TYPE_REGISTER_ENUM_RE)) {
-		if (m[1]) registeredDataTypes.add(m[1]);
-	}
-
-	diffManifestSet(new Set(model.manifest.controls), astControls, "control", errors);
-	diffManifestSet(new Set(model.manifest.elements), astElements, "element", errors);
+	diffManifestSet(new Set(model.manifest.controls), discovered.controls, "control", errors);
+	diffManifestSet(new Set(model.manifest.elements), discovered.elements, "element", errors);
 
 	const manifestTypes = new Set(model.manifest.types);
+	const registeredDataTypes = new Set(model.manifest.registeredDataTypes ?? []);
 	for (const fqn of manifestTypes) {
 		if (!index.symbolsByFqn.has(fqn) && !registeredDataTypes.has(fqn)) {
 			errors.push(
@@ -725,16 +780,14 @@ export function checkApi(options = {}) {
 
 	const { model, program, publicFiles, rootDir, srcDir } = extracted;
 	const index = buildApiIndex(model);
-	const librarySf = program.getSourceFile(resolve(srcDir, "library.ts"));
-	const libraryText = librarySf ? librarySf.getFullText() : "";
-	const { controls, elements } = discoverAstUi5ControlsAndElements(program, publicFiles, srcDir);
+	const analysis = analyzePublicSources(program, publicFiles, srcDir);
 
 	const sinceRes = checkSince(model);
-	const linksRes = checkJsDocLinks(program, model, publicFiles, rootDir, index);
-	const convRes = checkApiConventions(program, model, publicFiles, rootDir, srcDir);
-	const manifestRes = checkLibraryManifestParity(model, libraryText, {
-		controls,
-		elements,
+	const linksRes = checkJsDocLinks(program, model, publicFiles, rootDir, { index, analysis });
+	const convRes = checkApiConventions(program, publicFiles, rootDir, analysis);
+	const manifestRes = checkLibraryManifestParity(model, {
+		controls: analysis.controls,
+		elements: analysis.elements,
 		index,
 	});
 
@@ -746,22 +799,47 @@ export function checkApi(options = {}) {
 		checkedCount: sinceRes.checkedCount,
 		linksChecked: linksRes.linksChecked,
 		moduleCount: model.modules.length,
+		extracted,
+		index,
+		analysis,
 	};
 }
 
-function main() {
+async function main() {
+	const withDocs = process.argv.includes("--with-docs");
 	const result = checkApi();
-	if (!result.ok) {
-		for (const err of result.errors) {
+	const errors = [...result.errors];
+	let docsScanned = 0;
+
+	if (withDocs) {
+		const { checkDocsSymbols } = await import("./check-docs-symbols.mjs");
+		const docsRes = checkDocsSymbols({
+			rootDir: result.extracted.rootDir,
+			model: result.extracted.model,
+			program: result.extracted.program,
+			publicFiles: result.extracted.publicFiles,
+			index: result.index,
+			analysis: result.analysis,
+		});
+		errors.push(...docsRes.errors);
+		docsScanned = docsRes.filesScanned;
+	}
+
+	if (errors.length > 0) {
+		for (const err of errors) {
 			console.error(`ERROR: ${err}`);
 		}
 		process.exit(1);
 	}
+	const docsSuffix = withDocs ? `, ${docsScanned} active Markdown files` : "";
 	console.log(
-		`check-api: OK (${result.checkedCount} public symbols, ${result.linksChecked} JSDoc links checked across ${result.moduleCount} modules)`,
+		`check-api: OK (${result.checkedCount} public symbols, ${result.linksChecked} JSDoc links across ${result.moduleCount} modules${docsSuffix})`,
 	);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-	main();
+	main().catch((err) => {
+		console.error(err);
+		process.exit(1);
+	});
 }

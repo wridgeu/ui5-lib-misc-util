@@ -29,7 +29,7 @@
 		"dev:docs": "npm run docs:extract && node ./scripts/docs/build-demo-pages.mjs --if-missing && npm run dev --workspace=site",
 		"build:docs": "npm run docs:extract && npm run build:demo-pages && npm run build --workspace=site && npm run check:site",
 		"test:docs-scripts": "node --test scripts/*.test.mjs scripts/docs/*.test.mjs",
-		"check": "npm run fmt:check && npm run lint && npm run lint:generics && npm run lint:ui5 && npm run typecheck && npm run verify:gen-interfaces --workspace=packages/lib && npm run check:links && npm run check:api && npm run check:docs-symbols && npm run check:snippets && npm run test:docs-scripts",
+		"check": "npm run fmt:check && npm run lint && npm run lint:generics && npm run lint:ui5 && npm run typecheck && npm run verify:gen-interfaces --workspace=packages/lib && npm run check:links && npm run check:api -- --with-docs && npm run check:snippets && npm run test:docs-scripts",
 		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json && tsc --noEmit -p tsconfig.wdio.json && npm run typecheck --workspace=site",
 		"build": "npm run build --workspace=packages/lib",
 		"start": "npm start --workspace=packages/demo-app",
