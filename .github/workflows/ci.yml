@@ -6,10 +6,6 @@ on:
   workflow_call:
   workflow_dispatch:
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 # Declared explicitly: a called workflow without its own `permissions` block
 # inherits the caller's token, and release.yml grants write scopes.
 permissions:
@@ -19,6 +15,11 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Job-level concurrency so it also applies when called via `workflow_call`
+    # from release.yml (top-level concurrency is ignored on called workflows).
+    concurrency:
+      group: ci-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
