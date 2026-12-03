@@ -57,7 +57,7 @@ declare module "./BasicCellGrid" {
 
         /**
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilBasicCellGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -155,7 +155,7 @@ declare module "./BasicCellGrid" {
         binding. Without it, a read-only service forces the consumer
         to revert the control's own write on every drop.
          */
-        dragDropAutoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
+        autoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Whether to show a debug grid overlay visualizing all cell positions
@@ -397,7 +397,7 @@ declare module "./BasicCellGrid" {
          * Gets current value of property "headerTextAlign".
          *
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilBasicCellGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -412,7 +412,7 @@ declare module "./BasicCellGrid" {
          * Sets a new value for property "headerTextAlign".
          *
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilBasicCellGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -728,10 +728,10 @@ declare module "./BasicCellGrid" {
          */
         setDropSwapEnabled(dropSwapEnabled: boolean): this;
 
-        // property: dragDropAutoUpdate
+        // property: autoUpdate
 
         /**
-         * Gets current value of property "dragDropAutoUpdate".
+         * Gets current value of property "autoUpdate".
          *
          * Whether a committed drop writes the new positions onto the
         items (requires `dragDropEnabled`). Default `true`: the dragged
@@ -746,12 +746,12 @@ declare module "./BasicCellGrid" {
         to revert the control's own write on every drop.
          *
          * Default value is: true
-         * @returns Value of property "dragDropAutoUpdate"
+         * @returns Value of property "autoUpdate"
          */
-        getDragDropAutoUpdate(): boolean;
+        getAutoUpdate(): boolean;
 
         /**
-         * Sets a new value for property "dragDropAutoUpdate".
+         * Sets a new value for property "autoUpdate".
          *
          * Whether a committed drop writes the new positions onto the
         items (requires `dragDropEnabled`). Default `true`: the dragged
@@ -768,10 +768,10 @@ declare module "./BasicCellGrid" {
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: true
-         * @param [dragDropAutoUpdate=true] New value for property "dragDropAutoUpdate"
+         * @param [autoUpdate=true] New value for property "autoUpdate"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setDragDropAutoUpdate(dragDropAutoUpdate: boolean): this;
+        setAutoUpdate(autoUpdate: boolean): this;
 
         // property: showDebugGrid
 

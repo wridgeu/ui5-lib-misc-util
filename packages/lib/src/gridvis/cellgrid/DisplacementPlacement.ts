@@ -15,6 +15,8 @@ import type CellGridItem from "./CellGridItem";
 interface DisplacementPlacement {
 	/** The displaced item. */
 	item: CellGridItem;
+	/** Domain key of the displaced item (`item.getKey()`). Survives model refreshes. */
+	itemKey: string;
 	/** 1-based destination column. */
 	column: number;
 	/** 1-based destination row. */
@@ -26,6 +28,12 @@ interface DisplacementPlacement {
 	 * item vacated when a cross-frame drop resolved as an exchange.
 	 */
 	parent: CellGridItem | null;
+	/**
+	 * Domain key of the destination frame: `parent.getKey()` for an inner
+	 * frame, or the owning `CellGrid`'s `key` for the root frame. Survives
+	 * model refreshes.
+	 */
+	parentKey: string;
 }
 
 export default DisplacementPlacement;

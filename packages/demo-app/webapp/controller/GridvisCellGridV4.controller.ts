@@ -41,8 +41,7 @@ interface ViewState {
 		type: MessageType;
 	};
 	options: {
-		swap: boolean;
-		swapMode: "Single" | "Multi";
+		swapMode: "None" | "Single" | "Multi";
 		placementMode: "Strict" | "NearestFit";
 		resize: boolean;
 		accent: "Grey" | "Blue" | "Red" | "White" | "None";
@@ -97,7 +96,6 @@ export default class GridvisCellGridV4 extends BaseController {
 				// Empty text: the view falls back to its idle sentence until the first live status.
 				strip: { text: "", type: MessageType.Information },
 				options: {
-					swap: true,
 					swapMode: "Single",
 					placementMode: "NearestFit",
 					resize: false,
@@ -140,7 +138,7 @@ export default class GridvisCellGridV4 extends BaseController {
 
 	/**
 	 * Drop event. Fires on every drop including vetoed ones. With
-	 * `dragDropAutoUpdate: true` the control writes setColumn / setRow
+	 * `autoUpdate: true` the control writes setColumn / setRow
 	 * (and span counterparts) on the CellGridItem only when
 	 * `result.success` is true; the TwoWay bindings then PATCH the
 	 * sibling HandlingUnitItemLayoutPosition entity through the V4 model;
@@ -213,7 +211,7 @@ export default class GridvisCellGridV4 extends BaseController {
 		});
 	}
 
-	/** Resize committed (Shift+Space or grip); `dragDropAutoUpdate` writes the spans, the TwoWay bindings PATCH them. */
+	/** Resize committed (Shift+Space or grip); `autoUpdate` writes the spans, the TwoWay bindings PATCH them. */
 	public onHuResize(event: CellGrid$ResizeEvent): void {
 		const item = event.getParameter("item");
 		const label = `PATCH ${item ? name(item) : "?"} → _LayoutPosition ColumnSpan=${event.getParameter("newColumnSpan")}, RowSpan=${event.getParameter("newRowSpan")}`;

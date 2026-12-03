@@ -4,11 +4,7 @@ import type SapDialog from "sap/m/Dialog";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type {
-	CacheMode,
-	DependentTarget,
-	IDialogProvider,
-} from "ui5/misc/util/dialog/DialogProvider";
+import type { CacheMode, DependentTarget, DialogHandle } from "ui5/misc/util/dialog/DialogProvider";
 import BaseController from "./BaseController";
 
 // #region doc:dialog-config
@@ -36,7 +32,7 @@ const DIALOGS = {
  */
 export default class Dialog extends BaseController {
 	private bundle?: ResourceBundle;
-	private sampleProvider?: IDialogProvider;
+	private sampleProvider?: DialogHandle;
 	private openCount = 0;
 	private closeTimer?: number;
 
@@ -92,7 +88,7 @@ export default class Dialog extends BaseController {
 		model.setProperty("/dataToPass", this.t(`dialog.preset.${cacheMode}`));
 	}
 
-	private openSample(): IDialogProvider {
+	private openSample(): DialogHandle {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const dataToPass = model.getProperty("/dataToPass") as string;
 		const cacheMode = model.getProperty("/cacheMode") as CacheMode;
@@ -100,7 +96,7 @@ export default class Dialog extends BaseController {
 		this.openCount += 1;
 
 		// #region doc:dialog-open
-		const provider: IDialogProvider = this.getOwnerComponent()
+		const provider: DialogHandle = this.getOwnerComponent()
 			.getDialogManager()
 			.open({
 				id,
@@ -136,7 +132,7 @@ export default class Dialog extends BaseController {
 		void this.awaitSave(this.openSample());
 	}
 
-	private async awaitSave(provider: IDialogProvider): Promise<void> {
+	private async awaitSave(provider: DialogHandle): Promise<void> {
 		try {
 			await provider.once("SAVE");
 			if (!this.getView()) return;
@@ -148,7 +144,7 @@ export default class Dialog extends BaseController {
 	}
 
 	/** Runs a provider call on the kept handle; the handle may be dead or missing. */
-	private withProvider(action: string, call: (provider: IDialogProvider) => void): void {
+	private withProvider(action: string, call: (provider: DialogHandle) => void): void {
 		const provider = this.sampleProvider;
 		if (!provider) {
 			this.logEvent(this.t("dialog.log.noProvider"));
@@ -160,14 +156,6 @@ export default class Dialog extends BaseController {
 		} catch (error) {
 			this.logEvent(this.t("dialog.log.providerFailed", action, String(error)));
 		}
-	}
-
-	public onProviderOpen(): void {
-		this.withProvider("open", (provider) => {
-			void provider.open().catch((error: unknown) => {
-				this.logEvent(this.t("dialog.log.providerFailed", "open", String(error)));
-			});
-		});
 	}
 
 	public onProviderClose(): void {

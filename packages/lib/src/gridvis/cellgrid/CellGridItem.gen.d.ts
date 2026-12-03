@@ -80,9 +80,10 @@ declare module "./CellGridItem" {
          * Item rotation in degrees (`0`, `90`, `180`, `270`). Swaps
         `columnSpan` / `rowSpan` at `90` / `270`. Interactive rotation is
         keyboard-only (`R` on a focused item; not available during an HTML5
-        mouse drag) and fires `rotateRequested` on the parent `CellGrid`
-        (which auto-updates this property when `dragDropAutoUpdate` is
-        `true`; there is no separate post-commit `rotate` event).
+        mouse drag), requires `rotateEnabled` on the parent `CellGrid` and
+        `rotatable` on this item, and fires `rotateRequested` followed by
+        `rotate` on the parent `CellGrid` (which auto-updates this property
+        when `autoUpdate` is `true`).
          */
         rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
 
@@ -132,6 +133,18 @@ declare module "./CellGridItem" {
         `resizeEnabled` is `false`. Default `true`. Bindable.
          */
         resizable?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Per-item opt-out for user-driven rotation (`R` key). When `false`,
+        pressing `R` on this cell (standalone or during keyboard drag) does
+        nothing and `aria-keyshortcuts="r"` is omitted, regardless of the
+        parent `CellGrid`'s `rotateEnabled`.
+        
+        Independent of `movable`: an item that cannot be picked up can still
+        be rotated in place unless `rotatable` is `false`. Has no effect when
+        the parent's `rotateEnabled` is `false`. Default `true`. Bindable.
+         */
+        rotatable?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Inner-grid column count for items that contain other items.
@@ -495,9 +508,10 @@ declare module "./CellGridItem" {
          * Item rotation in degrees (`0`, `90`, `180`, `270`). Swaps
         `columnSpan` / `rowSpan` at `90` / `270`. Interactive rotation is
         keyboard-only (`R` on a focused item; not available during an HTML5
-        mouse drag) and fires `rotateRequested` on the parent `CellGrid`
-        (which auto-updates this property when `dragDropAutoUpdate` is
-        `true`; there is no separate post-commit `rotate` event).
+        mouse drag), requires `rotateEnabled` on the parent `CellGrid` and
+        `rotatable` on this item, and fires `rotateRequested` followed by
+        `rotate` on the parent `CellGrid` (which auto-updates this property
+        when `autoUpdate` is `true`).
          *
          * Default value is: 0
          * @returns Value of property "rotation"
@@ -510,9 +524,10 @@ declare module "./CellGridItem" {
          * Item rotation in degrees (`0`, `90`, `180`, `270`). Swaps
         `columnSpan` / `rowSpan` at `90` / `270`. Interactive rotation is
         keyboard-only (`R` on a focused item; not available during an HTML5
-        mouse drag) and fires `rotateRequested` on the parent `CellGrid`
-        (which auto-updates this property when `dragDropAutoUpdate` is
-        `true`; there is no separate post-commit `rotate` event).
+        mouse drag), requires `rotateEnabled` on the parent `CellGrid` and
+        `rotatable` on this item, and fires `rotateRequested` followed by
+        `rotate` on the parent `CellGrid` (which auto-updates this property
+        when `autoUpdate` is `true`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -660,6 +675,45 @@ declare module "./CellGridItem" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setResizable(resizable: boolean): this;
+
+        // property: rotatable
+
+        /**
+         * Gets current value of property "rotatable".
+         *
+         * Per-item opt-out for user-driven rotation (`R` key). When `false`,
+        pressing `R` on this cell (standalone or during keyboard drag) does
+        nothing and `aria-keyshortcuts="r"` is omitted, regardless of the
+        parent `CellGrid`'s `rotateEnabled`.
+        
+        Independent of `movable`: an item that cannot be picked up can still
+        be rotated in place unless `rotatable` is `false`. Has no effect when
+        the parent's `rotateEnabled` is `false`. Default `true`. Bindable.
+         *
+         * Default value is: true
+         * @returns Value of property "rotatable"
+         */
+        getRotatable(): boolean;
+
+        /**
+         * Sets a new value for property "rotatable".
+         *
+         * Per-item opt-out for user-driven rotation (`R` key). When `false`,
+        pressing `R` on this cell (standalone or during keyboard drag) does
+        nothing and `aria-keyshortcuts="r"` is omitted, regardless of the
+        parent `CellGrid`'s `rotateEnabled`.
+        
+        Independent of `movable`: an item that cannot be picked up can still
+        be rotated in place unless `rotatable` is `false`. Has no effect when
+        the parent's `rotateEnabled` is `false`. Default `true`. Bindable.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: true
+         * @param [rotatable=true] New value for property "rotatable"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setRotatable(rotatable: boolean): this;
 
         // property: innerColumns
 

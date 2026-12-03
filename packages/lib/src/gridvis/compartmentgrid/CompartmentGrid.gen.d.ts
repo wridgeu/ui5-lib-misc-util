@@ -47,7 +47,7 @@ declare module "./CompartmentGrid" {
 
         /**
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilCompartmentGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -70,6 +70,16 @@ declare module "./CompartmentGrid" {
         without re-rendering the grid.
          */
         selectedKey?: string | PropertyBindingInfo;
+
+        /**
+         * Whether activating an item updates `selectedKey`. When `false`,
+        clicking or pressing Enter/Space still fires `itemPress` (with
+        `selected: false`, `nextSelectedKey: ""`, and
+        `selectionChanged: false`), but `selectedKey` is not mutated and
+        items render with default cursor instead of pointer cursor.
+        Programmatic `setSelectedKey()` still works. Default `true`.
+         */
+        selectionEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Which visual corner maps to LogPos 1,1.
@@ -253,7 +263,7 @@ declare module "./CompartmentGrid" {
          * Gets current value of property "headerTextAlign".
          *
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilCompartmentGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -268,7 +278,7 @@ declare module "./CompartmentGrid" {
          * Sets a new value for property "headerTextAlign".
          *
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilCompartmentGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -343,6 +353,41 @@ declare module "./CompartmentGrid" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setSelectedKey(selectedKey: string): this;
+
+        // property: selectionEnabled
+
+        /**
+         * Gets current value of property "selectionEnabled".
+         *
+         * Whether activating an item updates `selectedKey`. When `false`,
+        clicking or pressing Enter/Space still fires `itemPress` (with
+        `selected: false`, `nextSelectedKey: ""`, and
+        `selectionChanged: false`), but `selectedKey` is not mutated and
+        items render with default cursor instead of pointer cursor.
+        Programmatic `setSelectedKey()` still works. Default `true`.
+         *
+         * Default value is: true
+         * @returns Value of property "selectionEnabled"
+         */
+        getSelectionEnabled(): boolean;
+
+        /**
+         * Sets a new value for property "selectionEnabled".
+         *
+         * Whether activating an item updates `selectedKey`. When `false`,
+        clicking or pressing Enter/Space still fires `itemPress` (with
+        `selected: false`, `nextSelectedKey: ""`, and
+        `selectionChanged: false`), but `selectedKey` is not mutated and
+        items render with default cursor instead of pointer cursor.
+        Programmatic `setSelectedKey()` still works. Default `true`.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: true
+         * @param [selectionEnabled=true] New value for property "selectionEnabled"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setSelectionEnabled(selectionEnabled: boolean): this;
 
         // property: startCorner
 
@@ -783,10 +828,16 @@ declare module "./CompartmentGrid" {
          * @param [mParameters.item] The activated compartment item.
          * @param [mParameters.key] Key of the activated compartment item.
          * @param [mParameters.previousSelectedKey] `selectedKey` value prior to this activation.
+         * @param [mParameters.nextSelectedKey] Resulting `selectedKey` if not prevented, or `""` when toggling
+        off or when `selectionEnabled` is `false`.
+         * @param [mParameters.selected] Whether this activation selects the pressed item (`true` when
+        `selectionEnabled` is `true`, the item has a non-empty `key`, and
+        it was not already selected; `false` on toggle-off, keyless items,
+        or when `selectionEnabled` is `false`).
          * @param [mParameters.selectionChanged] Whether the resulting `selectedKey` differs from `previousSelectedKey`
         (`nextSelectedKey !== previousSelectedKey`). `true` on both selecting
         a different item and toggling off (deselecting) the currently selected
-        item.
+        item; always `false` when `selectionEnabled` is `false`.
          *
          * @returns Whether or not to prevent the default action
          */
@@ -816,10 +867,24 @@ declare module "./CompartmentGrid" {
         previousSelectedKey?: string;
 
         /**
+         * Resulting `selectedKey` if not prevented, or `""` when toggling
+        off or when `selectionEnabled` is `false`.
+         */
+        nextSelectedKey?: string;
+
+        /**
+         * Whether this activation selects the pressed item (`true` when
+        `selectionEnabled` is `true`, the item has a non-empty `key`, and
+        it was not already selected; `false` on toggle-off, keyless items,
+        or when `selectionEnabled` is `false`).
+         */
+        selected?: boolean;
+
+        /**
          * Whether the resulting `selectedKey` differs from `previousSelectedKey`
         (`nextSelectedKey !== previousSelectedKey`). `true` on both selecting
         a different item and toggling off (deselecting) the currently selected
-        item.
+        item; always `false` when `selectionEnabled` is `false`.
          */
         selectionChanged?: boolean;
     }

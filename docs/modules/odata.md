@@ -42,7 +42,7 @@ const product = await this.getOwnerComponent()
 // against an odata2ts-generated interface. Without `parse` the result is `unknown`.
 const unchecked = await this.getOwnerComponent()
 	.getODataService()
-	.read("/Products('P-123')", { parse: (data) => data as IProduct });
+	.read("/Products('P-123')", { parse: (data) => data as ProductDto });
 
 await this.getOwnerComponent()
 	.getODataService()
@@ -69,7 +69,7 @@ To flush deferred writes or changesets queued with a custom `groupId` / `changeS
 
 Option interactions to watch on V2 calls:
 
-- **`eTag` vs `headers["If-Match"]`:** `update`, `remove`, and `callFunction` send `eTag` as the `If-Match` header via UI5; do not set both `eTag` and `headers["If-Match"]` on the same call.
+- **`eTag` vs `headers["If-Match"]`:** `update`, `remove`, `callFunction`, and `callFunctionWithContext` send `eTag` as the `If-Match` header via UI5; do not set both `eTag` and `headers["If-Match"]` on the same call.
 - **`filters` / `sorters` vs `urlParameters`:** on `read`, UI5 translates `filters` and `sorters` into `$filter` and `$orderby` query parameters; avoid duplicating those keys in `urlParameters`.
 
 Its tests run a real V2 `ODataModel` against the published V2 `$metadata` of [Northwind](https://services.odata.org/V2/Northwind/Northwind.svc/$metadata) and [OData.svc](https://services.odata.org/V2/OData/OData.svc/$metadata), kept unchanged in [`test/qunit/odata/fixtures`](../../packages/lib/test/qunit/odata/fixtures), so key building and function-import lookup run through UI5's own metadata handling.

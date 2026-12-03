@@ -160,7 +160,7 @@ const BasicCellGridRenderer = {
 	/**
 	 * Header: routes between three paths:
 	 * 1. `header` aggregation is non-empty -- renders consumer controls.
-	 * 2. `title` is set -- renders property-based title/subtitle.
+	 * 2. `title` or `subtitle` is set -- renders property-based title/subtitle.
 	 * 3. Both empty -- no header element emitted at all.
 	 */
 	renderHeader(rm: RenderManager, control: BasicCellGrid): void {
@@ -180,8 +180,8 @@ const BasicCellGridRenderer = {
 	/**
 	 * Shell: bordered container body. Carries the accent variant class and
 	 * becomes `role=region` when at least one accessible-name source is
-	 * present: the internal header id (from `title` or the `header`
-	 * aggregation), the `ariaLabelledBy` association, or a Label whose
+	 * present: the internal header id (from `title`, `subtitle`, or the
+	 * `header` aggregation), the `ariaLabelledBy` association, or a Label whose
 	 * `labelFor` targets the control. Without a label source the shell
 	 * renders as a plain div, because an unnamed region landmark is an
 	 * ARIA 1.2 / APG violation. The association and Label ids are merged in

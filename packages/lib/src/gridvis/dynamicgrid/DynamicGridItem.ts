@@ -37,9 +37,10 @@ export default class DynamicGridItem extends Element {
 			/** 1-based row position in the grid. */
 			gridY: { type: "int", group: "Data", defaultValue: 1 },
 			/**
-			 * Number of columns this item spans (>= 1). Spanning items are rigid
-			 * during row-gap redistribution (they keep their authored span and do
-			 * not expand into adjacent row gaps).
+			 * Number of columns this item spans (>= 1). Multi-column spanning items
+			 * are rigid during column-gap redistribution (they keep their natural
+			 * vertical position and height and do not expand into adjacent column
+			 * gaps).
 			 */
 			spanX: { type: "int", group: "Data", defaultValue: 1 },
 			/**

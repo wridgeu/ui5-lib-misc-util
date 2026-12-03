@@ -65,11 +65,49 @@ QUnit.test("unregisterAction removes the handler", (assert: Assert) => {
 	try {
 		const handler = sinon.spy();
 		router.registerAction("X", handler);
-		router.unregisterAction("X");
+		router.unregisterAction("X", handler);
 		svcInternals(svc)._onMessage(
 			makeMessageEvent(svc, { data: JSON.stringify({ action: "X", data: 1 }) }),
 		);
 		assert.ok(handler.notCalled);
+	} finally {
+		router.destroy();
+		svc.destroy();
+	}
+});
+
+QUnit.test("unregisterAllActions clears one action or all actions", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	try {
+		const a1 = sinon.spy();
+		const a2 = sinon.spy();
+		const b1 = sinon.spy();
+		const c1 = sinon.spy();
+		router.registerAction("A", a1);
+		router.registerAction("A", a2);
+		router.registerAction("B", b1);
+		router.registerAction("C", c1);
+
+		router.unregisterAllActions("A");
+		svcInternals(svc)._onMessage(
+			makeMessageEvent(svc, { data: JSON.stringify({ action: "A", data: 1 }) }),
+		);
+		svcInternals(svc)._onMessage(
+			makeMessageEvent(svc, { data: JSON.stringify({ action: "B", data: 1 }) }),
+		);
+		assert.ok(a1.notCalled && a2.notCalled, "all handlers for A removed");
+		assert.ok(b1.calledOnce, "B unaffected");
+
+		router.unregisterAllActions();
+		svcInternals(svc)._onMessage(
+			makeMessageEvent(svc, { data: JSON.stringify({ action: "B", data: 2 }) }),
+		);
+		svcInternals(svc)._onMessage(
+			makeMessageEvent(svc, { data: JSON.stringify({ action: "C", data: 2 }) }),
+		);
+		assert.strictEqual(b1.callCount, 1, "B cleared by unregisterAllActions()");
+		assert.ok(c1.notCalled, "C cleared by unregisterAllActions()");
 	} finally {
 		router.destroy();
 		svc.destroy();
@@ -1085,14 +1123,14 @@ QUnit.test(
 
 			const clearedSibling = sinon.spy();
 			router.registerAction("CLEAR_ALL", () => {
-				router.unregisterAction("CLEAR_ALL");
+				router.unregisterAllActions("CLEAR_ALL");
 			});
 			router.registerAction("CLEAR_ALL", clearedSibling);
 
 			svcInternals(svc)._onMessage(
 				makeMessageEvent(svc, { data: JSON.stringify({ action: "CLEAR_ALL", data: 1 }) }),
 			);
-			assert.ok(clearedSibling.notCalled, "sibling skipped after unregisterAction(action)");
+			assert.ok(clearedSibling.notCalled, "sibling skipped after unregisterAllActions(action)");
 		} finally {
 			router.destroy();
 			svc.destroy();

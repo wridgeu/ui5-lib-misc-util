@@ -31,7 +31,7 @@ interface Placement {
 	column: number;
 	row: number;
 }
-/** A drop the consumer must commit itself because `dragDropAutoUpdate` is off. */
+/** A drop the consumer must commit itself because `autoUpdate` is off. */
 interface PendingMove extends Placement {
 	displaced: Placement[];
 }
@@ -71,9 +71,8 @@ export default class GridvisCellGrid extends BaseController {
 		gap: "0.25rem",
 		rotation: 0,
 		dragDropEnabled: true,
-		dropSwapEnabled: true,
 		swapMode: "Single",
-		dragDropAutoUpdate: true,
+		autoUpdate: true,
 		showDebugGrid: false,
 		muteFocusHover: false,
 		showSwapDestination: true,
@@ -510,9 +509,9 @@ export default class GridvisCellGrid extends BaseController {
 		);
 	}
 
-	/** With `dragDropAutoUpdate` off the drop moved nothing; keep what it asked for. */
+	/** With `autoUpdate` off the drop moved nothing; keep what it asked for. */
 	private _rememberPendingMove(event: CellGrid$DropEvent): void {
-		if ((event.getSource() as CellGrid).getDragDropAutoUpdate()) return;
+		if ((event.getSource() as CellGrid).getAutoUpdate()) return;
 		const dragged = event.getParameter("draggedItem");
 		if (!dragged) return;
 		const displaced = (event.getParameter("displacedPlacements") ?? []).map((p) => ({

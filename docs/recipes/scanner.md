@@ -57,9 +57,9 @@ Use it in XML views through a custom namespace pointing at your control folder, 
 
 See: [`TrimmedInput.ts`](../../packages/demo-app/webapp/control/TrimmedInput.ts). Usage in the view: [`Scanner.view.xml`](../../packages/demo-app/webapp/view/Scanner.view.xml) (TrimmedInput panel).
 
-## Recipe: compose library helpers
+## Recipe: pipe library helpers
 
-The library ships `stripLeadingZeros`, `alphaInput`, and `compose` for common scanner pre-processing (for unconditional leading-zero padding on arbitrary strings, use built-in `(raw) => raw.padStart(width, "0")`). Combine them with inline consumer functions; composition is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
+The library ships `stripLeadingZeros`, `alphaInput`, and `pipe` for common scanner pre-processing (for unconditional leading-zero padding on arbitrary strings, use built-in `(raw) => raw.padStart(width, "0")`). Combine them with inline consumer functions; execution is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
 
 <<< ../../packages/demo-app/webapp/controller/Scanner.controller.ts#doc:scanner-compose
 
@@ -192,6 +192,6 @@ The wiring contract stays the same regardless of parser choice; swap the import 
 - **Import `DebounceMode` from `ui5/misc/util/library` at runtime.** `ui5/misc/util/scanner/DebounceMode` is a type-only UI5 string-enum module; importing it as a value at runtime resolves to `undefined`. Use `import { DebounceMode } from "ui5/misc/util/library"` (or string literals `"Trailing"` / `"Leading"` / `"Dedupe"`).
 - **Inherited `change` event is un-debounced and carries `rawValue`.** `InputBase.onsapenter` fires `change` before parsing and debouncing, so `change` still fires with `rawValue` even when `cancelOnParseError="true"` suppresses `submit`.
 - **`clearOnSubmit="true"` overwrites `setValue(...)` inside a `submit` listener.** `setValue("")` runs immediately after `fireSubmit()`; if a listener needs to leave a normalized or fallback value in the field, leave `clearOnSubmit="false"` and clear manually.
-- **Empty input, `required="true"`, and `valueState="Error"` do not block `submit`.** Validate in `parser` (with `cancelOnParseError="true"`) or inside your `submit` handler. Under `Leading` / `Dedupe`, a parse cancelled by `cancelOnParseError="true"` does not start the debounce suppression window.
+- **Empty input, `required="true"`, and `valueState="Error"` do not block `submit`.** Validate in `parser` (with `cancelOnParseError="true"` or by calling `event.preventDefault()` on `parserError`) or inside your `submit` handler. Under `Leading` / `Dedupe`, a parse cancelled by `cancelOnParseError="true"` or `event.preventDefault()` on `parserError` does not start the debounce suppression window.
 - **The parser is synchronous.** Server-side validation belongs in the submit handler (issue the request, then update `valueState` or roll back the value as needed). Async parsing is out of scope for this control.
 - **Scanner device configuration matters.** Some devices default to <kbd>Tab</kbd> or another suffix depending on firmware. Configure the device to emit <kbd>Enter</kbd> (CR / `\r`); the control listens for `onsapenter`.

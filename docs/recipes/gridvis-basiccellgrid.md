@@ -39,6 +39,6 @@ If any of the above are needed, reach for `CellGrid`. If you also need compartme
 
 ## Known gotchas
 
-- `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Observe via the `drop` event or two-way binding propagation.
+- `BasicCellGrid` auto-commits position changes on drop while `autoUpdate` is `true` (the default). Observe via the `drop` event or two-way binding propagation.
 - `dropFilter` signature differs from `CellGrid`: `(draggedItem, col, row, occupyingItems) => boolean`. BasicCellGrid has no cascade, so no `displacedPlacements` parameter.
 - CSS variable namespace is `--ui5MiscUtilBasicCellGrid-*` / `--ui5MiscUtilBasicCellGridCell-*`, distinct from CellGrid's `--ui5MiscUtilCellGrid-*`.

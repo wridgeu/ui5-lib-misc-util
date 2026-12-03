@@ -43,6 +43,7 @@ export const PlacementMode = {
  * @since 0.1.0
  */
 export const SwapMode = {
+	None: "None",
 	Single: "Single",
 	Multi: "Multi",
 } as const;

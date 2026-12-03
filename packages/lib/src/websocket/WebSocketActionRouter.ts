@@ -23,9 +23,12 @@ const DEFAULT_ACTION_HEADER = "action";
 
 /**
  * Turns an untyped payload into a typed value. Either a synchronous Standard
- * Schema, or a function that returns the value or throws. A function can also
- * be an explicit unchecked cast, `(data) => data as Order`, which keeps the
- * assertion visible at the call site.
+ * Schema, or a synchronous function that returns the value or throws. Both
+ * must run synchronously (asynchronous schemas or functions returning a
+ * thenable are refused with a `TypeError`, logged, reported to `onError`, and
+ * skipped). A function can also be an explicit unchecked cast,
+ * `(data) => data as Order`, which keeps the assertion visible at the call
+ * site.
  *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0
@@ -255,8 +258,10 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * passed as the second argument. When `parse` rejects a payload (a Standard
 	 * Schema reports issues, or the function throws) the frame is logged as
 	 * an error (and reported to `onError` if configured) and the handler is
-	 * skipped. Standard Schemas must validate synchronously; an asynchronous
-	 * one is logged and skipped the same way.
+	 * skipped. Both Standard Schemas and parser functions must run
+	 * synchronously; an asynchronous schema or function returning a thenable is
+	 * refused with a `TypeError`, logged, reported to `onError`, and skipped
+	 * the same way.
 	 *
 	 * Multiple handlers can be registered for the same action name; they run in
 	 * registration order and are isolated from each other's errors. Registering
@@ -325,20 +330,18 @@ export default class WebSocketActionRouter extends BaseObject {
 	}
 
 	/**
-	 * Removes a previously registered action handler. When `handler` is
-	 * omitted, removes all handlers registered for `actionName`. When `handler`
-	 * is provided, removes all registrations using that handler function.
+	 * Removes all registrations matching `handler` for `actionName`.
 	 * No-op if not registered.
+	 *
+	 * `handler` is required to prevent a view's `onExit` from accidentally
+	 * wiping sibling views' subscriptions on a shared component-scoped router.
+	 * For explicit bulk removal, use {@link unregisterAllActions}.
 	 *
 	 * `handler` is typed `ActionHandler<never>` so typed handlers registered via
 	 * `registerAction(name, parse, handler)` can be passed without a cast
 	 * (function parameters are contravariant).
 	 */
-	public unregisterAction(actionName: string, handler?: ActionHandler<never>): void {
-		if (handler === undefined) {
-			this._registry.delete(actionName);
-			return;
-		}
+	public unregisterAction(actionName: string, handler: ActionHandler<never>): void {
 		const entries = this._registry.get(actionName);
 		if (!entries) return;
 		for (const entry of entries) {
@@ -347,6 +350,21 @@ export default class WebSocketActionRouter extends BaseObject {
 			}
 		}
 		if (entries.size === 0) this._registry.delete(actionName);
+	}
+
+	/**
+	 * Removes all handlers registered for `actionName`, or clears the entire
+	 * action registry when `actionName` is omitted. No-op if nothing matches.
+	 *
+	 * @param actionName - Optional action name to clear; omit to clear all actions
+	 * @since 0.1.0
+	 */
+	public unregisterAllActions(actionName?: string): void {
+		if (actionName === undefined) {
+			this._registry.clear();
+			return;
+		}
+		this._registry.delete(actionName);
 	}
 
 	/**

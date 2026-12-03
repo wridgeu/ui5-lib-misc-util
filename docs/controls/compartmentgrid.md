@@ -148,7 +148,7 @@ this.setModel(
 
 The CompartmentGrid header has three customization layers:
 
-1. **String properties (default).** Set `title` (typically bound to the HU identifier) to get a rendered header with the default layout. `subtitle` adds a second line below. The renderer emits a `__header` div with a `__title` span and, when set, a `__subtitle` span. An empty `title` suppresses the header element entirely.
+1. **String properties (default).** Set `title` (typically bound to the HU identifier) and/or `subtitle` to get a rendered header with the default layout. The renderer emits a `__header` div containing a `__title` span when `title` is set and a `__subtitle` span when `subtitle` is set. The header element is suppressed only when both `title` and `subtitle` are empty (and the `header` aggregation is empty).
 
 2. **`headerTextAlign` property (alignment-only tweak).** When the property-based path is active, set `headerTextAlign` (a `sap.ui.core.TextAlign` value: `"Begin"`, `"Center"`, `"End"`, `"Left"`, `"Right"`, `"Initial"`) to control the text alignment. The value is applied inline as a `--ui5MiscUtilCompartmentGrid-headerAlign` CSS custom property. The default is `"Begin"` (RTL-safe start alignment). This property has no effect when the `header` aggregation is filled.
 
@@ -175,9 +175,11 @@ This three-layer pattern matches the precedent used by `CompartmentGridItem` (st
 `selectedKey` is the single source of truth for the selection state.
 
 - Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) updates the matching compartment in place (suppressing rerendering) with the `ui5MiscUtilCompartmentGridItem--selected` class and `aria-current="true"`.
-- Clicking, tapping, or activating a compartment via keyboard fires `itemPress` with payload `{ item: CompartmentGridItem, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
-- The default action of `itemPress` assigns the pressed compartment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
-- Pressing the already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selectionChanged: true` and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
+- Selection styling uses an inset `box-shadow` (and a thicker double border under `forced-colors: active`) rather than `outline`, so selection stays visually distinct from the `:focus-visible` focus outline.
+- Clicking, tapping, or activating a compartment via keyboard fires `itemPress` with payload `{ item: CompartmentGridItem, key: string, previousSelectedKey: string, nextSelectedKey: string, selected: boolean, selectionChanged: boolean }`.
+- The default action of `itemPress` assigns `nextSelectedKey` to `selectedKey` (when `selectionEnabled` is `true`, the default). Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
+- Set `selectionEnabled="false"` for display-only or press-only grids: activating a compartment still fires `itemPress` (with `selected: false`, `nextSelectedKey: ""`, and `selectionChanged: false`), but `selectedKey` is not mutated and items render with default cursor instead of pointer cursor. Programmatic `setSelectedKey()` still works.
+- Pressing the already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selected: false`, `nextSelectedKey: ""`, `selectionChanged: true`, and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
 - Setting `selectedKey` to a value that no current compartment matches is silent: the stored value is kept and no compartment receives the selected class or `aria-current`. This supports late-binding scenarios where the target key is known before the compartment data arrives.
 - Empty placeholder cells are not focusable and do not fire `itemPress`.
 
@@ -200,13 +202,13 @@ Arrow navigation is span-aware: from a spanning compartment, <kbd>ArrowRight</kb
 
 ARIA roles:
 
-| Element           | Role       | Attributes                                                                                                                                                                                                                                               |
-| ----------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Outer wrapper     | none       | Pure layout box for header + shell. No role, no ARIA attributes.                                                                                                                                                                                         |
-| Shell             | `region`   | Only when a label source is present (internal header via `title` or the `header` aggregation, the `ariaLabelledBy` association, or a referencing `<Label labelFor>`). `aria-labelledby` points at the internal header id and appends external label ids. |
-| Grid container    | `list`     | Matches the `sap.f.GridContainer` precedent; the APG grid pattern does not model spanning compartments in a free-form CSS Grid layout.                                                                                                                   |
-| Compartment cell  | `listitem` | `aria-posinset` and `aria-setsize`; `aria-current="true"` on the currently selected compartment.                                                                                                                                                         |
-| Empty placeholder | none       | `aria-hidden="true"`; skipped by screen readers and not counted toward `posinset` / `setsize`.                                                                                                                                                           |
+| Element           | Role       | Attributes                                                                                                                                                                                                                                                            |
+| ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Outer wrapper     | none       | Pure layout box for header + shell. No role, no ARIA attributes.                                                                                                                                                                                                      |
+| Shell             | `region`   | Only when a label source is present (internal header via `title`, `subtitle`, or the `header` aggregation, the `ariaLabelledBy` association, or a referencing `<Label labelFor>`). `aria-labelledby` points at the internal header id and appends external label ids. |
+| Grid container    | `list`     | Matches the `sap.f.GridContainer` precedent; the APG grid pattern does not model spanning compartments in a free-form CSS Grid layout.                                                                                                                                |
+| Compartment cell  | `listitem` | `aria-posinset` and `aria-setsize`; `aria-current="true"` on the currently selected compartment.                                                                                                                                                                      |
+| Empty placeholder | none       | `aria-hidden="true"`; skipped by screen readers and not counted toward `posinset` / `setsize`.                                                                                                                                                                        |
 
 Aggregation-content contract for the `header` slot: at least one child must contribute to the accessible name (visible text, `tooltip`, `alt`) so the region's `aria-labelledby` resolves to a non-empty string. A header filled with decorative-only icons produces an unnamed region landmark, which screen readers typically drop from the landmarks list.
 
@@ -218,7 +220,7 @@ Implementation note: `CompartmentGrid` owns its roving tabindex, as every gridvi
 
 ## State styling
 
-`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the compartment cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract, override recipe, and the pre-1.127 fallback options.
+`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the compartment cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.
 
 ## Theming overrides
 

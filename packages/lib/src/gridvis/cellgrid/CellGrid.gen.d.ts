@@ -68,7 +68,7 @@ declare module "./CellGrid" {
 
         /**
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilCellGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -138,18 +138,17 @@ declare module "./CellGrid" {
         dragDropEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether dropping on occupied cells triggers a position swap.
-        Only effective when `dragDropEnabled` is `true`.
-         */
-        dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
-
-        /**
-         * How many items may be displaced by a single swap-drop. `Single`
-        (default) allows swap only when exactly one item is hit; `Multi`
-        permits any collision count. Only effective with `dropSwapEnabled: true`.
-        Cross-frame exchanges (`"Nest"` / `"Unnest"`) always allow at most 1
-        occupant regardless of `swapMode`. See `docs/controls/cellgrid.md` for
-        the `Strict` vs `NearestFit` semantics.
+         * How many items may be displaced by a single swap-drop.
+        - `None` (default): swapping is disabled; drops onto occupied cells
+          are blocked.
+        - `Single`: allows swap only when exactly one item is hit.
+        - `Multi`: permits any collision count.
+        
+        Only effective when `dragDropEnabled` is `true`. Cross-frame
+        exchanges (`"Nest"` / `"Unnest"`) always allow at most 1 occupant
+        regardless of `swapMode` (when `swapMode !== "None"`). See
+        `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit`
+        semantics.
          */
         swapMode?: SwapMode | PropertyBindingInfo | `{${string}}`;
 
@@ -162,7 +161,7 @@ declare module "./CellGrid" {
           capped to a small radius to prevent surprising jumps. An item with
           `movable=false` is never repositioned; its rotation is blocked instead.
         
-        When `dropSwapEnabled` is `false`, `placementMode` applies only to
+        When `swapMode` is `"None"`, `placementMode` applies only to
         rotation. Cross-frame exchanges (`"Nest"` / `"Unnest"`) always use
         exact fit and do not fall back to nearest-fit search.
          */
@@ -171,7 +170,7 @@ declare module "./CellGrid" {
         /**
          * Whether to show a preview indicator at the position where the
         displaced item will land during a swap. Only effective when
-        `dropSwapEnabled` is also `true`.
+        `swapMode` is not `"None"`.
         
         The indicator text is resolved from the displaced `CellGridItem`'s
         properties using the fallback chain:
@@ -211,24 +210,25 @@ declare module "./CellGrid" {
         `row` (and `parentKey` / `rotation` when changed), keyboard rotation
         commits update `rotation` (and `column` / `row` when `NearestFit`
         shifts the item), and resize commits update `columnSpan` / `rowSpan`
-        on the item. When `false`, the control fires `drop` / `rotateRequested`
+        on the item. When `false`, the control fires `drop` / `rotate`
         / `resize` and leaves the write to the consumer (e.g. for
         server-confirmed flows).
         
         Two-way bindings receive the position write synchronously on drop.
         Server-confirmed flows should set this to `false` and commit from the
-        `drop` / `rotateRequested` / `resize` event (or use
+        `drop` / `rotate` / `resize` event (or use
         `dropRequested.preventDefault()` to veto). See
         [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards).
          */
-        dragDropAutoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
+        autoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Only effective when `dragDropEnabled` is `true`; does not apply to
-        resize gestures. Can be bound declaratively in XML views
-        (`dropFilter=".onDropFilter"`).
+        Effective during drag-and-drop (`dragDropEnabled="true"`) and
+        during `NearestFit` keyboard rotation shifts
+        (`rotateEnabled="true"`); does not apply to resize gestures. Can
+        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -265,6 +265,17 @@ declare module "./CellGrid" {
         resizeEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
+         * Master switch for user-driven keyboard rotation (`R` key on a focused
+        cell or during a keyboard drag). When `false` (default), pressing `R`
+        does nothing, `aria-keyshortcuts="r"` is omitted, and per-item
+        `rotatable` has no effect. Symmetric with `dragDropEnabled` and
+        `resizeEnabled`.
+        
+        Effective rotation requires this flag and the per-item `rotatable` flag.
+         */
+        rotateEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
          * Custom header content. When non-empty, overrides the default
         header rendering driven by `title` / `subtitle` /
         `headerTextAlign`. Drop a `Title` element with your own
@@ -297,13 +308,14 @@ declare module "./CellGrid" {
         ariaLabelledBy?: Control | string | (Control | string)[];
 
         /**
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          */
         press?: (event: CellGrid$PressEvent) => void;
 
@@ -356,17 +368,26 @@ declare module "./CellGrid" {
 
         /**
          * Fired when a keyboard item rotation is requested (pressing `R` on a
-        focused item; rotation is keyboard-only and not available during an
+        focused item when `rotateEnabled` is `true` and `item.getRotatable()`
+        is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
         handler to deny the rotation.
         
-        When not prevented and `dragDropAutoUpdate` is `true`, the control
+        When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
-        shifted the item) directly. When `dragDropAutoUpdate` is `false`,
-        the consumer applies the update from this handler. There is no
-        separate post-commit `rotate` event.
+        shifted the item) directly, then fires `rotate`. When `autoUpdate`
+        is `false`, the consumer applies the update from `rotate` (or from
+        this handler).
          */
         rotateRequested?: (event: CellGrid$RotateRequestedEvent) => void;
+
+        /**
+         * Fired after a keyboard item rotation has been processed (either
+        auto-applied by the control when `autoUpdate` is `true`, or left
+        to the consumer when `autoUpdate` is `false`). Does not fire when
+        `rotateRequested` was prevented or the rotation was blocked.
+         */
+        rotate?: (event: CellGrid$RotateEvent) => void;
 
         /**
          * Fired before a resize is committed. Call `preventDefault()` to deny.
@@ -385,7 +406,7 @@ declare module "./CellGrid" {
 
         /**
          * Fired after a resize has been processed (either auto-applied by the
-        control, or left to the consumer when `dragDropAutoUpdate` is
+        control, or left to the consumer when `autoUpdate` is
         `false`). Does not fire when `resizeRequested` was prevented or the
         gesture was blocked.
          */
@@ -561,7 +582,7 @@ declare module "./CellGrid" {
          * Gets current value of property "headerTextAlign".
          *
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilCellGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -576,7 +597,7 @@ declare module "./CellGrid" {
          * Sets a new value for property "headerTextAlign".
          *
          * Alignment of the header text when the property-based header path is active
-        (i.e. when `title` is set and the `header` aggregation is empty).
+        (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
         Maps to the `text-align` value applied inline on the header element via
         the `--ui5MiscUtilCellGrid-headerAlign` CSS custom property.
         Has no effect when the `header` aggregation is filled; consumer controls
@@ -847,46 +868,24 @@ declare module "./CellGrid" {
          */
         setDragDropEnabled(dragDropEnabled: boolean): this;
 
-        // property: dropSwapEnabled
-
-        /**
-         * Gets current value of property "dropSwapEnabled".
-         *
-         * Whether dropping on occupied cells triggers a position swap.
-        Only effective when `dragDropEnabled` is `true`.
-         *
-         * Default value is: false
-         * @returns Value of property "dropSwapEnabled"
-         */
-        getDropSwapEnabled(): boolean;
-
-        /**
-         * Sets a new value for property "dropSwapEnabled".
-         *
-         * Whether dropping on occupied cells triggers a position swap.
-        Only effective when `dragDropEnabled` is `true`.
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: false
-         * @param [dropSwapEnabled=false] New value for property "dropSwapEnabled"
-         * @returns Reference to "this" in order to allow method chaining
-         */
-        setDropSwapEnabled(dropSwapEnabled: boolean): this;
-
         // property: swapMode
 
         /**
          * Gets current value of property "swapMode".
          *
-         * How many items may be displaced by a single swap-drop. `Single`
-        (default) allows swap only when exactly one item is hit; `Multi`
-        permits any collision count. Only effective with `dropSwapEnabled: true`.
-        Cross-frame exchanges (`"Nest"` / `"Unnest"`) always allow at most 1
-        occupant regardless of `swapMode`. See `docs/controls/cellgrid.md` for
-        the `Strict` vs `NearestFit` semantics.
+         * How many items may be displaced by a single swap-drop.
+        - `None` (default): swapping is disabled; drops onto occupied cells
+          are blocked.
+        - `Single`: allows swap only when exactly one item is hit.
+        - `Multi`: permits any collision count.
+        
+        Only effective when `dragDropEnabled` is `true`. Cross-frame
+        exchanges (`"Nest"` / `"Unnest"`) always allow at most 1 occupant
+        regardless of `swapMode` (when `swapMode !== "None"`). See
+        `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit`
+        semantics.
          *
-         * Default value is: "Single"
+         * Default value is: "None"
          * @returns Value of property "swapMode"
          */
         getSwapMode(): SwapMode;
@@ -894,17 +893,22 @@ declare module "./CellGrid" {
         /**
          * Sets a new value for property "swapMode".
          *
-         * How many items may be displaced by a single swap-drop. `Single`
-        (default) allows swap only when exactly one item is hit; `Multi`
-        permits any collision count. Only effective with `dropSwapEnabled: true`.
-        Cross-frame exchanges (`"Nest"` / `"Unnest"`) always allow at most 1
-        occupant regardless of `swapMode`. See `docs/controls/cellgrid.md` for
-        the `Strict` vs `NearestFit` semantics.
+         * How many items may be displaced by a single swap-drop.
+        - `None` (default): swapping is disabled; drops onto occupied cells
+          are blocked.
+        - `Single`: allows swap only when exactly one item is hit.
+        - `Multi`: permits any collision count.
+        
+        Only effective when `dragDropEnabled` is `true`. Cross-frame
+        exchanges (`"Nest"` / `"Unnest"`) always allow at most 1 occupant
+        regardless of `swapMode` (when `swapMode !== "None"`). See
+        `docs/controls/cellgrid.md` for the `Strict` vs `NearestFit`
+        semantics.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
-         * Default value is: "Single"
-         * @param [swapMode="Single"] New value for property "swapMode"
+         * Default value is: "None"
+         * @param [swapMode="None"] New value for property "swapMode"
          * @returns Reference to "this" in order to allow method chaining
          */
         setSwapMode(swapMode: SwapMode): this;
@@ -922,7 +926,7 @@ declare module "./CellGrid" {
           capped to a small radius to prevent surprising jumps. An item with
           `movable=false` is never repositioned; its rotation is blocked instead.
         
-        When `dropSwapEnabled` is `false`, `placementMode` applies only to
+        When `swapMode` is `"None"`, `placementMode` applies only to
         rotation. Cross-frame exchanges (`"Nest"` / `"Unnest"`) always use
         exact fit and do not fall back to nearest-fit search.
          *
@@ -942,7 +946,7 @@ declare module "./CellGrid" {
           capped to a small radius to prevent surprising jumps. An item with
           `movable=false` is never repositioned; its rotation is blocked instead.
         
-        When `dropSwapEnabled` is `false`, `placementMode` applies only to
+        When `swapMode` is `"None"`, `placementMode` applies only to
         rotation. Cross-frame exchanges (`"Nest"` / `"Unnest"`) always use
         exact fit and do not fall back to nearest-fit search.
          *
@@ -961,7 +965,7 @@ declare module "./CellGrid" {
          *
          * Whether to show a preview indicator at the position where the
         displaced item will land during a swap. Only effective when
-        `dropSwapEnabled` is also `true`.
+        `swapMode` is not `"None"`.
         
         The indicator text is resolved from the displaced `CellGridItem`'s
         properties using the fallback chain:
@@ -977,7 +981,7 @@ declare module "./CellGrid" {
          *
          * Whether to show a preview indicator at the position where the
         displaced item will land during a swap. Only effective when
-        `dropSwapEnabled` is also `true`.
+        `swapMode` is not `"None"`.
         
         The indicator text is resolved from the displaced `CellGridItem`'s
         properties using the fallback chain:
@@ -1088,56 +1092,56 @@ declare module "./CellGrid" {
          */
         setShowDebugGrid(showDebugGrid: boolean): this;
 
-        // property: dragDropAutoUpdate
+        // property: autoUpdate
 
         /**
-         * Gets current value of property "dragDropAutoUpdate".
+         * Gets current value of property "autoUpdate".
          *
          * Whether the control writes item state automatically after a successful
         gesture commit. When `true` (default), drop commits update `column` /
         `row` (and `parentKey` / `rotation` when changed), keyboard rotation
         commits update `rotation` (and `column` / `row` when `NearestFit`
         shifts the item), and resize commits update `columnSpan` / `rowSpan`
-        on the item. When `false`, the control fires `drop` / `rotateRequested`
+        on the item. When `false`, the control fires `drop` / `rotate`
         / `resize` and leaves the write to the consumer (e.g. for
         server-confirmed flows).
         
         Two-way bindings receive the position write synchronously on drop.
         Server-confirmed flows should set this to `false` and commit from the
-        `drop` / `rotateRequested` / `resize` event (or use
+        `drop` / `rotate` / `resize` event (or use
         `dropRequested.preventDefault()` to veto). See
         [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards).
          *
          * Default value is: true
-         * @returns Value of property "dragDropAutoUpdate"
+         * @returns Value of property "autoUpdate"
          */
-        getDragDropAutoUpdate(): boolean;
+        getAutoUpdate(): boolean;
 
         /**
-         * Sets a new value for property "dragDropAutoUpdate".
+         * Sets a new value for property "autoUpdate".
          *
          * Whether the control writes item state automatically after a successful
         gesture commit. When `true` (default), drop commits update `column` /
         `row` (and `parentKey` / `rotation` when changed), keyboard rotation
         commits update `rotation` (and `column` / `row` when `NearestFit`
         shifts the item), and resize commits update `columnSpan` / `rowSpan`
-        on the item. When `false`, the control fires `drop` / `rotateRequested`
+        on the item. When `false`, the control fires `drop` / `rotate`
         / `resize` and leaves the write to the consumer (e.g. for
         server-confirmed flows).
         
         Two-way bindings receive the position write synchronously on drop.
         Server-confirmed flows should set this to `false` and commit from the
-        `drop` / `rotateRequested` / `resize` event (or use
+        `drop` / `rotate` / `resize` event (or use
         `dropRequested.preventDefault()` to veto). See
         [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: true
-         * @param [dragDropAutoUpdate=true] New value for property "dragDropAutoUpdate"
+         * @param [autoUpdate=true] New value for property "autoUpdate"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setDragDropAutoUpdate(dragDropAutoUpdate: boolean): this;
+        setAutoUpdate(autoUpdate: boolean): this;
 
         // property: dropFilter
 
@@ -1146,9 +1150,10 @@ declare module "./CellGrid" {
          *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Only effective when `dragDropEnabled` is `true`; does not apply to
-        resize gestures. Can be bound declaratively in XML views
-        (`dropFilter=".onDropFilter"`).
+        Effective during drag-and-drop (`dragDropEnabled="true"`) and
+        during `NearestFit` keyboard rotation shifts
+        (`rotateEnabled="true"`); does not apply to resize gestures. Can
+        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -1180,9 +1185,10 @@ declare module "./CellGrid" {
          *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Only effective when `dragDropEnabled` is `true`; does not apply to
-        resize gestures. Can be bound declaratively in XML views
-        (`dropFilter=".onDropFilter"`).
+        Effective during drag-and-drop (`dragDropEnabled="true"`) and
+        during `NearestFit` keyboard rotation shifts
+        (`rotateEnabled="true"`); does not apply to resize gestures. Can
+        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -1248,6 +1254,43 @@ declare module "./CellGrid" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setResizeEnabled(resizeEnabled: boolean): this;
+
+        // property: rotateEnabled
+
+        /**
+         * Gets current value of property "rotateEnabled".
+         *
+         * Master switch for user-driven keyboard rotation (`R` key on a focused
+        cell or during a keyboard drag). When `false` (default), pressing `R`
+        does nothing, `aria-keyshortcuts="r"` is omitted, and per-item
+        `rotatable` has no effect. Symmetric with `dragDropEnabled` and
+        `resizeEnabled`.
+        
+        Effective rotation requires this flag and the per-item `rotatable` flag.
+         *
+         * Default value is: false
+         * @returns Value of property "rotateEnabled"
+         */
+        getRotateEnabled(): boolean;
+
+        /**
+         * Sets a new value for property "rotateEnabled".
+         *
+         * Master switch for user-driven keyboard rotation (`R` key on a focused
+        cell or during a keyboard drag). When `false` (default), pressing `R`
+        does nothing, `aria-keyshortcuts="r"` is omitted, and per-item
+        `rotatable` has no effect. Symmetric with `dragDropEnabled` and
+        `resizeEnabled`.
+        
+        Effective rotation requires this flag and the per-item `rotatable` flag.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: false
+         * @param [rotateEnabled=false] New value for property "rotateEnabled"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setRotateEnabled(rotateEnabled: boolean): this;
 
         // aggregation: header
 
@@ -1557,13 +1600,14 @@ declare module "./CellGrid" {
         /**
          * Attaches event handler "fn" to the "press" event of this "CellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1578,13 +1622,14 @@ declare module "./CellGrid" {
         /**
          * Attaches event handler "fn" to the "press" event of this "CellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1600,13 +1645,14 @@ declare module "./CellGrid" {
         /**
          * Detaches event handler "fn" from the "press" event of this "CellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -1619,13 +1665,14 @@ declare module "./CellGrid" {
         /**
          * Fires event "press" to attached listeners.
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.column] 1-based logical column. Equals `item.getColumn()` when an item was hit.
@@ -1908,6 +1955,12 @@ declare module "./CellGrid" {
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.draggedItem] The item being dragged
+         * @param [mParameters.sourceParent] The frame the dragged item came from, or `undefined` if
+        it was at root level before the drop. UI5 metadata cannot
+        express the absent case, so it is reported as `undefined`
+        rather than `null`.
+         * @param [mParameters.sourceParentKey] Domain key of the frame the item came from, under the
+        same contract as `targetParentKey`.
          * @param [mParameters.targetParent] The destination frame's container item, or `undefined`
         for the root grid's frame. UI5 metadata cannot express
         the absent case, so it is reported as `undefined` rather
@@ -2057,15 +2110,16 @@ declare module "./CellGrid" {
          * Attaches event handler "fn" to the "rotateRequested" event of this "CellGrid".
          *
          * Fired when a keyboard item rotation is requested (pressing `R` on a
-        focused item; rotation is keyboard-only and not available during an
+        focused item when `rotateEnabled` is `true` and `item.getRotatable()`
+        is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
         handler to deny the rotation.
         
-        When not prevented and `dragDropAutoUpdate` is `true`, the control
+        When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
-        shifted the item) directly. When `dragDropAutoUpdate` is `false`,
-        the consumer applies the update from this handler. There is no
-        separate post-commit `rotate` event.
+        shifted the item) directly, then fires `rotate`. When `autoUpdate`
+        is `false`, the consumer applies the update from `rotate` (or from
+        this handler).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -2081,15 +2135,16 @@ declare module "./CellGrid" {
          * Attaches event handler "fn" to the "rotateRequested" event of this "CellGrid".
          *
          * Fired when a keyboard item rotation is requested (pressing `R` on a
-        focused item; rotation is keyboard-only and not available during an
+        focused item when `rotateEnabled` is `true` and `item.getRotatable()`
+        is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
         handler to deny the rotation.
         
-        When not prevented and `dragDropAutoUpdate` is `true`, the control
+        When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
-        shifted the item) directly. When `dragDropAutoUpdate` is `false`,
-        the consumer applies the update from this handler. There is no
-        separate post-commit `rotate` event.
+        shifted the item) directly, then fires `rotate`. When `autoUpdate`
+        is `false`, the consumer applies the update from `rotate` (or from
+        this handler).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -2106,15 +2161,16 @@ declare module "./CellGrid" {
          * Detaches event handler "fn" from the "rotateRequested" event of this "CellGrid".
          *
          * Fired when a keyboard item rotation is requested (pressing `R` on a
-        focused item; rotation is keyboard-only and not available during an
+        focused item when `rotateEnabled` is `true` and `item.getRotatable()`
+        is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
         handler to deny the rotation.
         
-        When not prevented and `dragDropAutoUpdate` is `true`, the control
+        When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
-        shifted the item) directly. When `dragDropAutoUpdate` is `false`,
-        the consumer applies the update from this handler. There is no
-        separate post-commit `rotate` event.
+        shifted the item) directly, then fires `rotate`. When `autoUpdate`
+        is `false`, the consumer applies the update from `rotate` (or from
+        this handler).
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -2128,15 +2184,16 @@ declare module "./CellGrid" {
          * Fires event "rotateRequested" to attached listeners.
          *
          * Fired when a keyboard item rotation is requested (pressing `R` on a
-        focused item; rotation is keyboard-only and not available during an
+        focused item when `rotateEnabled` is `true` and `item.getRotatable()`
+        is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
         handler to deny the rotation.
         
-        When not prevented and `dragDropAutoUpdate` is `true`, the control
+        When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
-        shifted the item) directly. When `dragDropAutoUpdate` is `false`,
-        the consumer applies the update from this handler. There is no
-        separate post-commit `rotate` event.
+        shifted the item) directly, then fires `rotate`. When `autoUpdate`
+        is `false`, the consumer applies the update from `rotate` (or from
+        this handler).
          *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
          * The return value of this method indicates whether the default action should be executed.
@@ -2145,11 +2202,13 @@ declare module "./CellGrid" {
          * @param [mParameters.item] The item being rotated
          * @param [mParameters.oldRotation] Rotation before the change
          * @param [mParameters.newRotation] Requested new rotation
-         * @param [mParameters.newColumn] Target 1-based column after rotation. Equals the item's current
-        column unless `placementMode` is `NearestFit` and the rotated
+         * @param [mParameters.oldColumn] 1-based column before rotation
+         * @param [mParameters.oldRow] 1-based row before rotation
+         * @param [mParameters.newColumn] Target 1-based column after rotation. Equals `oldColumn`
+        unless `placementMode` is `NearestFit` and the rotated
         footprint required a repositioning.
-         * @param [mParameters.newRow] Target 1-based row after rotation. Equals the item's current
-        row unless `placementMode` is `NearestFit` and the rotated
+         * @param [mParameters.newRow] Target 1-based row after rotation. Equals `oldRow`
+        unless `placementMode` is `NearestFit` and the rotated
         footprint required a repositioning.
          * @param [mParameters.browserEvent] The native event that originated this rotation: the `KeyboardEvent`
         of the R key.
@@ -2157,6 +2216,84 @@ declare module "./CellGrid" {
          * @returns Whether or not to prevent the default action
          */
         fireRotateRequested(parameters?: CellGrid$RotateRequestedEventParameters): boolean;
+
+        // event: rotate
+
+        /**
+         * Attaches event handler "fn" to the "rotate" event of this "CellGrid".
+         *
+         * Fired after a keyboard item rotation has been processed (either
+        auto-applied by the control when `autoUpdate` is `true`, or left
+        to the consumer when `autoUpdate` is `false`). Does not fire when
+        `rotateRequested` was prevented or the rotation was blocked.
+         *
+         * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+         * otherwise it will be bound to this "CellGrid" itself.
+         *
+         * @param fn The function to be called when the event occurs
+         * @param listener Context object to call the event handler with. Defaults to this "CellGrid" itself
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        attachRotate(fn: (event: CellGrid$RotateEvent) => void, listener?: object): this;
+
+        /**
+         * Attaches event handler "fn" to the "rotate" event of this "CellGrid".
+         *
+         * Fired after a keyboard item rotation has been processed (either
+        auto-applied by the control when `autoUpdate` is `true`, or left
+        to the consumer when `autoUpdate` is `false`). Does not fire when
+        `rotateRequested` was prevented or the rotation was blocked.
+         *
+         * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+         * otherwise it will be bound to this "CellGrid" itself.
+         *
+         * @param data An application-specific payload object that will be passed to the event handler along with the event object when firing the event
+         * @param fn The function to be called when the event occurs
+         * @param listener Context object to call the event handler with. Defaults to this "CellGrid" itself
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        attachRotate<CustomDataType extends object>(data: CustomDataType, fn: (event: CellGrid$RotateEvent, data: CustomDataType) => void, listener?: object): this;
+
+        /**
+         * Detaches event handler "fn" from the "rotate" event of this "CellGrid".
+         *
+         * Fired after a keyboard item rotation has been processed (either
+        auto-applied by the control when `autoUpdate` is `true`, or left
+        to the consumer when `autoUpdate` is `false`). Does not fire when
+        `rotateRequested` was prevented or the rotation was blocked.
+         *
+         * The passed function and listener object must match the ones used for event registration.
+         *
+         * @param fn The function to be called, when the event occurs
+         * @param listener Context object on which the given function had to be called
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        detachRotate(fn: (event: CellGrid$RotateEvent) => void, listener?: object): this;
+
+        /**
+         * Fires event "rotate" to attached listeners.
+         *
+         * Fired after a keyboard item rotation has been processed (either
+        auto-applied by the control when `autoUpdate` is `true`, or left
+        to the consumer when `autoUpdate` is `false`). Does not fire when
+        `rotateRequested` was prevented or the rotation was blocked.
+         *
+         * @param parameters Parameters to pass along with the event
+         * @param [mParameters.item] The rotated item
+         * @param [mParameters.oldRotation] Rotation before the change
+         * @param [mParameters.newRotation] New rotation (already applied on the item when `autoUpdate` is `true`)
+         * @param [mParameters.oldColumn] 1-based column before rotation
+         * @param [mParameters.oldRow] 1-based row before rotation
+         * @param [mParameters.newColumn] New 1-based column (already applied on the item when `autoUpdate` is `true`)
+         * @param [mParameters.newRow] New 1-based row (already applied on the item when `autoUpdate` is `true`)
+         * @param [mParameters.browserEvent] The native event that originated this rotation: the `KeyboardEvent`
+        of the R key.
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        fireRotate(parameters?: CellGrid$RotateEventParameters): this;
 
         // event: resizeRequested
 
@@ -2271,7 +2408,7 @@ declare module "./CellGrid" {
          * Attaches event handler "fn" to the "resize" event of this "CellGrid".
          *
          * Fired after a resize has been processed (either auto-applied by the
-        control, or left to the consumer when `dragDropAutoUpdate` is
+        control, or left to the consumer when `autoUpdate` is
         `false`). Does not fire when `resizeRequested` was prevented or the
         gesture was blocked.
          *
@@ -2289,7 +2426,7 @@ declare module "./CellGrid" {
          * Attaches event handler "fn" to the "resize" event of this "CellGrid".
          *
          * Fired after a resize has been processed (either auto-applied by the
-        control, or left to the consumer when `dragDropAutoUpdate` is
+        control, or left to the consumer when `autoUpdate` is
         `false`). Does not fire when `resizeRequested` was prevented or the
         gesture was blocked.
          *
@@ -2308,7 +2445,7 @@ declare module "./CellGrid" {
          * Detaches event handler "fn" from the "resize" event of this "CellGrid".
          *
          * Fired after a resize has been processed (either auto-applied by the
-        control, or left to the consumer when `dragDropAutoUpdate` is
+        control, or left to the consumer when `autoUpdate` is
         `false`). Does not fire when `resizeRequested` was prevented or the
         gesture was blocked.
          *
@@ -2324,7 +2461,7 @@ declare module "./CellGrid" {
          * Fires event "resize" to attached listeners.
          *
          * Fired after a resize has been processed (either auto-applied by the
-        control, or left to the consumer when `dragDropAutoUpdate` is
+        control, or left to the consumer when `autoUpdate` is
         `false`). Does not fire when `resizeRequested` was prevented or the
         gesture was blocked.
          *
@@ -2332,8 +2469,8 @@ declare module "./CellGrid" {
          * @param [mParameters.item] The resized item
          * @param [mParameters.oldColumnSpan] Column span before the resize
          * @param [mParameters.oldRowSpan] Row span before the resize
-         * @param [mParameters.newColumnSpan] New column span (already applied on the item when `dragDropAutoUpdate` is `true`)
-         * @param [mParameters.newRowSpan] New row span (already applied on the item when `dragDropAutoUpdate` is `true`)
+         * @param [mParameters.newColumnSpan] New column span (already applied on the item when `autoUpdate` is `true`)
+         * @param [mParameters.newRowSpan] New row span (already applied on the item when `autoUpdate` is `true`)
          * @param [mParameters.browserEvent] The native event that originated this commit. Pointer event
         for mouse commits, `KeyboardEvent` for keyboard commits.
          *
@@ -2344,13 +2481,14 @@ declare module "./CellGrid" {
 
     /**
      * Interface describing the parameters of CellGrid's 'press' event.
-     * Fired when a grid cell is clicked or tapped. When the click lands
-    on an item (including spanning or rotated items), `column` and
-    `row` report the item's logical anchor (`item.getColumn()` /
-    `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-    empty-cell hits, `item` is omitted (the parameter is `undefined`)
-    and `column` / `row` are the pixel-mapped logical coordinates of
-    the clicked cell.
+     * Fired when a grid cell is clicked, tapped, or activated from the
+    keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+    When the click lands on an item (including spanning or rotated
+    items), `column` and `row` report the item's logical anchor
+    (`item.getColumn()` / `item.getRow()`), matching
+    `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+    omitted (the parameter is `undefined`) and `column` / `row` are
+    the pixel-mapped logical coordinates of the clicked cell.
      */
     export interface CellGrid$PressEventParameters {
 
@@ -2455,6 +2593,20 @@ declare module "./CellGrid" {
          * The item being dragged
          */
         draggedItem?: CellGridItem;
+
+        /**
+         * The frame the dragged item came from, or `undefined` if
+        it was at root level before the drop. UI5 metadata cannot
+        express the absent case, so it is reported as `undefined`
+        rather than `null`.
+         */
+        sourceParent?: CellGridItem;
+
+        /**
+         * Domain key of the frame the item came from, under the
+        same contract as `targetParentKey`.
+         */
+        sourceParentKey?: string;
 
         /**
          * The destination frame's container item, or `undefined`
@@ -2629,15 +2781,16 @@ declare module "./CellGrid" {
     /**
      * Interface describing the parameters of CellGrid's 'rotateRequested' event.
      * Fired when a keyboard item rotation is requested (pressing `R` on a
-    focused item; rotation is keyboard-only and not available during an
+    focused item when `rotateEnabled` is `true` and `item.getRotatable()`
+    is `true`; rotation is keyboard-only and not available during an
     HTML5 mouse drag). Call `preventDefault()` synchronously inside the
     handler to deny the rotation.
     
-    When not prevented and `dragDropAutoUpdate` is `true`, the control
+    When not prevented and `autoUpdate` is `true`, the control
     applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
-    shifted the item) directly. When `dragDropAutoUpdate` is `false`,
-    the consumer applies the update from this handler. There is no
-    separate post-commit `rotate` event.
+    shifted the item) directly, then fires `rotate`. When `autoUpdate`
+    is `false`, the consumer applies the update from `rotate` (or from
+    this handler).
      */
     export interface CellGrid$RotateRequestedEventParameters {
 
@@ -2657,16 +2810,77 @@ declare module "./CellGrid" {
         newRotation?: Rotation;
 
         /**
-         * Target 1-based column after rotation. Equals the item's current
-        column unless `placementMode` is `NearestFit` and the rotated
+         * 1-based column before rotation
+         */
+        oldColumn?: number;
+
+        /**
+         * 1-based row before rotation
+         */
+        oldRow?: number;
+
+        /**
+         * Target 1-based column after rotation. Equals `oldColumn`
+        unless `placementMode` is `NearestFit` and the rotated
         footprint required a repositioning.
          */
         newColumn?: number;
 
         /**
-         * Target 1-based row after rotation. Equals the item's current
-        row unless `placementMode` is `NearestFit` and the rotated
+         * Target 1-based row after rotation. Equals `oldRow`
+        unless `placementMode` is `NearestFit` and the rotated
         footprint required a repositioning.
+         */
+        newRow?: number;
+
+        /**
+         * The native event that originated this rotation: the `KeyboardEvent`
+        of the R key.
+         */
+        browserEvent?: object | null;
+    }
+
+    /**
+     * Interface describing the parameters of CellGrid's 'rotate' event.
+     * Fired after a keyboard item rotation has been processed (either
+    auto-applied by the control when `autoUpdate` is `true`, or left
+    to the consumer when `autoUpdate` is `false`). Does not fire when
+    `rotateRequested` was prevented or the rotation was blocked.
+     */
+    export interface CellGrid$RotateEventParameters {
+
+        /**
+         * The rotated item
+         */
+        item?: CellGridItem;
+
+        /**
+         * Rotation before the change
+         */
+        oldRotation?: Rotation;
+
+        /**
+         * New rotation (already applied on the item when `autoUpdate` is `true`)
+         */
+        newRotation?: Rotation;
+
+        /**
+         * 1-based column before rotation
+         */
+        oldColumn?: number;
+
+        /**
+         * 1-based row before rotation
+         */
+        oldRow?: number;
+
+        /**
+         * New 1-based column (already applied on the item when `autoUpdate` is `true`)
+         */
+        newColumn?: number;
+
+        /**
+         * New 1-based row (already applied on the item when `autoUpdate` is `true`)
          */
         newRow?: number;
 
@@ -2728,7 +2942,7 @@ declare module "./CellGrid" {
     /**
      * Interface describing the parameters of CellGrid's 'resize' event.
      * Fired after a resize has been processed (either auto-applied by the
-    control, or left to the consumer when `dragDropAutoUpdate` is
+    control, or left to the consumer when `autoUpdate` is
     `false`). Does not fire when `resizeRequested` was prevented or the
     gesture was blocked.
      */
@@ -2750,12 +2964,12 @@ declare module "./CellGrid" {
         oldRowSpan?: number;
 
         /**
-         * New column span (already applied on the item when `dragDropAutoUpdate` is `true`)
+         * New column span (already applied on the item when `autoUpdate` is `true`)
          */
         newColumnSpan?: number;
 
         /**
-         * New row span (already applied on the item when `dragDropAutoUpdate` is `true`)
+         * New row span (already applied on the item when `autoUpdate` is `true`)
          */
         newRowSpan?: number;
 
@@ -2768,13 +2982,14 @@ declare module "./CellGrid" {
 
     /**
      * Type describing the CellGrid's 'press' event.
-     * Fired when a grid cell is clicked or tapped. When the click lands
-    on an item (including spanning or rotated items), `column` and
-    `row` report the item's logical anchor (`item.getColumn()` /
-    `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-    empty-cell hits, `item` is omitted (the parameter is `undefined`)
-    and `column` / `row` are the pixel-mapped logical coordinates of
-    the clicked cell.
+     * Fired when a grid cell is clicked, tapped, or activated from the
+    keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+    When the click lands on an item (including spanning or rotated
+    items), `column` and `row` report the item's logical anchor
+    (`item.getColumn()` / `item.getRow()`), matching
+    `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+    omitted (the parameter is `undefined`) and `column` / `row` are
+    the pixel-mapped logical coordinates of the clicked cell.
      */
     export type CellGrid$PressEvent = Event<CellGrid$PressEventParameters>;
 
@@ -2832,17 +3047,27 @@ declare module "./CellGrid" {
     /**
      * Type describing the CellGrid's 'rotateRequested' event.
      * Fired when a keyboard item rotation is requested (pressing `R` on a
-    focused item; rotation is keyboard-only and not available during an
+    focused item when `rotateEnabled` is `true` and `item.getRotatable()`
+    is `true`; rotation is keyboard-only and not available during an
     HTML5 mouse drag). Call `preventDefault()` synchronously inside the
     handler to deny the rotation.
     
-    When not prevented and `dragDropAutoUpdate` is `true`, the control
+    When not prevented and `autoUpdate` is `true`, the control
     applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
-    shifted the item) directly. When `dragDropAutoUpdate` is `false`,
-    the consumer applies the update from this handler. There is no
-    separate post-commit `rotate` event.
+    shifted the item) directly, then fires `rotate`. When `autoUpdate`
+    is `false`, the consumer applies the update from `rotate` (or from
+    this handler).
      */
     export type CellGrid$RotateRequestedEvent = Event<CellGrid$RotateRequestedEventParameters>;
+
+    /**
+     * Type describing the CellGrid's 'rotate' event.
+     * Fired after a keyboard item rotation has been processed (either
+    auto-applied by the control when `autoUpdate` is `true`, or left
+    to the consumer when `autoUpdate` is `false`). Does not fire when
+    `rotateRequested` was prevented or the rotation was blocked.
+     */
+    export type CellGrid$RotateEvent = Event<CellGrid$RotateEventParameters>;
 
     /**
      * Type describing the CellGrid's 'resizeRequested' event.
@@ -2863,7 +3088,7 @@ declare module "./CellGrid" {
     /**
      * Type describing the CellGrid's 'resize' event.
      * Fired after a resize has been processed (either auto-applied by the
-    control, or left to the consumer when `dragDropAutoUpdate` is
+    control, or left to the consumer when `autoUpdate` is
     `false`). Does not fire when `resizeRequested` was prevented or the
     gesture was blocked.
      */

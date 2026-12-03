@@ -337,6 +337,7 @@ QUnit.test(
 		const ctrl = new ScannerInput({
 			value: "SCAN-LATE",
 			debounceMs: 25,
+			debounceMode: DebounceMode.Trailing,
 			submit: () => {
 				fired = true;
 			},
@@ -372,11 +373,11 @@ QUnit.test("autocomplete default: off", async (assert: Assert) => {
 });
 
 QUnit.test(
-	"autocomplete opt-in: attribute absent when enableBrowserAutoComplete=true",
+	"autocomplete opt-in: attribute absent when autocomplete=true",
 	async (assert: Assert) => {
 		const host = document.createElement("div");
 		document.body.appendChild(host);
-		const ctrl = createScannerInput({ value: "x", enableBrowserAutoComplete: true });
+		const ctrl = createScannerInput({ value: "x", autocomplete: true });
 		const input = await placeInto(ctrl, host);
 		// InputBaseRenderer does not write autocomplete itself; our renderer
 		// only writes it when the flag is off.
@@ -450,7 +451,11 @@ QUnit.test(
 	async (assert: Assert) => {
 		const host = document.createElement("div");
 		document.body.appendChild(host);
-		const ctrl = createScannerInput({ value: "PKG-001", debounceMs: 100 });
+		const ctrl = createScannerInput({
+			value: "PKG-001",
+			debounceMs: 100,
+			debounceMode: DebounceMode.Trailing,
+		});
 		await renderInto(ctrl, host);
 		const clock = sinon.useFakeTimers();
 		try {
@@ -478,7 +483,11 @@ QUnit.test(
 	async (assert: Assert) => {
 		const host = document.createElement("div");
 		document.body.appendChild(host);
-		const ctrl = createScannerInput({ value: "PKG-002", debounceMs: 100 });
+		const ctrl = createScannerInput({
+			value: "PKG-002",
+			debounceMs: 100,
+			debounceMode: DebounceMode.Trailing,
+		});
 		await renderInto(ctrl, host);
 		const clock = sinon.useFakeTimers();
 		try {
@@ -524,6 +533,7 @@ QUnit.test(
 		const ctrl = createScannerInput({
 			value: "PKG-005",
 			debounceMs: 100,
+			debounceMode: DebounceMode.Trailing,
 			clearOnSubmit: true,
 		});
 		await renderInto(ctrl, host);
@@ -558,6 +568,7 @@ QUnit.test(
 		const ctrl = createScannerInput({
 			value: "abc",
 			debounceMs: 100,
+			debounceMode: DebounceMode.Trailing,
 			parser: (raw: string) => "P-" + raw,
 		});
 		await renderInto(ctrl, host);
@@ -591,7 +602,11 @@ QUnit.test(
 QUnit.test("destroy cancels a pending debounced submit", async (assert: Assert) => {
 	const host = document.createElement("div");
 	document.body.appendChild(host);
-	const ctrl = createScannerInput({ value: "PKG-004", debounceMs: 100 });
+	const ctrl = createScannerInput({
+		value: "PKG-004",
+		debounceMs: 100,
+		debounceMode: DebounceMode.Trailing,
+	});
 	await renderInto(ctrl, host);
 	const clock = sinon.useFakeTimers();
 	try {
@@ -774,7 +789,63 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"parserError event.preventDefault() suppresses submit and clearOnSubmit even when cancelOnParseError=false",
+	async (assert: Assert) => {
+		const errSpy = sinon.spy(Log, "error");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "BAD-SCAN",
+			clearOnSubmit: true,
+			debounceMs: 200,
+			parser: (raw: string) => {
+				if (raw === "BAD-SCAN") throw new Error("reject");
+				return raw;
+			},
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachParserError((e) => {
+				e.preventDefault();
+			});
+			ctrl.attachSubmit((e) => {
+				submitted.push(e.getParameter("value") ?? "");
+			});
+
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, [], "submit suppressed by preventDefault()");
+			assert.strictEqual(ctrl.getValue(), "BAD-SCAN", "clearOnSubmit skipped on prevented parse");
+
+			ctrl.setValue("GOOD-SCAN");
+			fireEnter(ctrl);
+			assert.deepEqual(
+				submitted,
+				["GOOD-SCAN"],
+				"prevented parse did not start Leading debounce cooldown",
+			);
+		} finally {
+			clock.restore();
+			errSpy.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
 QUnit.module("ScannerInput - debounceMode (Leading & Dedupe)");
+
+QUnit.test("debounceMode defaults to Leading", (assert: Assert) => {
+	const ctrl = createScannerInput();
+	assert.strictEqual(
+		ctrl.getDebounceMode(),
+		DebounceMode.Leading,
+		"default debounceMode is Leading",
+	);
+	ctrl.destroy();
+});
 
 QUnit.test(
 	"debounceMode=Leading submits and clears immediately, ignoring Enters during cooldown",

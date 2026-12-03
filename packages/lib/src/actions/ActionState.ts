@@ -123,12 +123,13 @@ export type ActionStatus = {
 export type ActionMessageType = "Information" | "Success" | "Warning" | "Error";
 
 /**
- * What `execute` did: ran the handler, was blocked by its rule, or failed. A call after
- * `destroy()` also resolves `"blocked"`, so check `isDestroyed()` before acting on it.
+ * What `execute` did: ran the handler (`"executed"`), was blocked by its rule (`"blocked"`),
+ * failed (`"failed"`), or was dropped without running or writing `/message` (`"dropped"` —
+ * after `destroy()`, by `dropWhileBusy`, or by `clearQueueOnError`).
  *
  * @since 0.1.0
  */
-export type ExecuteResult = "executed" | "blocked" | "failed";
+export type ExecuteResult = "executed" | "blocked" | "failed" | "dropped";
 
 /**
  * Configuration options for {@link ActionState}.
@@ -176,7 +177,7 @@ export type ActionStateOptions<S extends object, A extends string> = {
 	i18n?: ResourceModel | ResourceBundle | Promise<ResourceBundle>;
 	/**
 	 * When `true`, any action calls already queued behind a failing action are dropped
-	 * (resolving `"blocked"` without running their handlers or overwriting the error
+	 * (resolving `"dropped"` without running their handlers or overwriting the error
 	 * `/message`). Subsequent calls made after the failure run normally. Has no effect
 	 * when `dropWhileBusy: true` (nothing ever queues; logs a warning in the constructor).
 	 * Defaults to `false`.
@@ -184,7 +185,7 @@ export type ActionStateOptions<S extends object, A extends string> = {
 	clearQueueOnError?: boolean;
 	/**
 	 * When `true`, calling `execute()` while another action is already running or queued
-	 * immediately resolves `"blocked"` without queueing the call or overwriting
+	 * immediately resolves `"dropped"` without queueing the call or overwriting
 	 * `/message`. Useful on packstations where rapid scans should not queue behind an
 	 * in-flight OData request. Makes `clearQueueOnError: true` a no-op and also drops
 	 * un-awaited `execute()` calls triggered from inside a running handler. Defaults to
@@ -327,9 +328,9 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	 */
 	public execute(id: A, arg?: unknown): Promise<ExecuteResult> {
 		// Not behind the queue: a handler that never settled must not hang calls after destroy.
-		if (this._destroyed) return Promise.resolve("blocked");
+		if (this._destroyed) return Promise.resolve("dropped");
 		if (this._settings.dropWhileBusy && this._pendingCount > 0) {
-			return Promise.resolve("blocked");
+			return Promise.resolve("dropped");
 		}
 		this._pendingCount += 1;
 		let decremented = false;
@@ -385,7 +386,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	/**
 	 * Destroys the internal view model and marks this instance destroyed. Subsequent
 	 * `setState`, `setMessage`, and `refresh` calls become no-ops, and `execute` resolves
-	 * `"blocked"` immediately.
+	 * `"dropped"` immediately.
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
@@ -402,11 +403,11 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	): Promise<ExecuteResult> {
 		if (this._destroyed) {
 			markDone();
-			return "blocked";
+			return "dropped";
 		}
 		if (this._settings.clearQueueOnError && queuedEpoch !== this._errorEpoch) {
 			markDone();
-			return "blocked";
+			return "dropped";
 		}
 		const availability = this.getAvailability(id);
 		if (availability !== "enabled") {

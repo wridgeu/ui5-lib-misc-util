@@ -36,8 +36,8 @@ const stringEnums: StringEnumCase[] = [
 	},
 	{
 		name: "ui5.misc.util.gridvis.cellgrid.SwapMode",
-		values: ["Single", "Multi"],
-		rejects: ["single", "None"],
+		values: ["None", "Single", "Multi"],
+		rejects: ["single", "All"],
 	},
 	{
 		name: "ui5.misc.util.gridvis.dynamicgrid.FillDirection",

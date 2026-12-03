@@ -69,8 +69,8 @@ function bindV4(model: JSONModel, settings?: $CellGridSettings): CellGrid {
 		columns: 4,
 		rows: 4,
 		dragDropEnabled: true,
-		dropSwapEnabled: true,
-		dragDropAutoUpdate: true,
+		swapMode: "Single",
+		autoUpdate: true,
 		...settings,
 	});
 	cellGrid.setModel(model);
@@ -167,7 +167,14 @@ QUnit.test(
 
 		const internals = cellGrid as unknown as UpdatePositionsInternals;
 		internals._updateItemPositions(dragged, 2, 1, [
-			{ item: displaced, column: 1, row: 1, parent: null },
+			{
+				item: displaced,
+				itemKey: displaced.getKey(),
+				column: 1,
+				row: 1,
+				parent: null,
+				parentKey: "",
+			},
 		]);
 
 		const rows = model.getProperty("/HandlingUnitItem") as HuItemFixture[];
@@ -195,7 +202,7 @@ QUnit.test(
 QUnit.module("CellGrid V4 binding - dropRequested veto");
 
 QUnit.test(
-	"dragDropAutoUpdate=false leaves the model untouched on consumer-driven update path",
+	"autoUpdate=false leaves the model untouched on consumer-driven update path",
 	async (assert: Assert) => {
 		// When the consumer disables autoUpdate (e.g. to issue a V4 PATCH first
 		// and only mutate the model on success), CellGrid must not write
@@ -203,7 +210,7 @@ QUnit.test(
 		// update flow where drop is observed and the model is updated by the
 		// consumer once the OData call returns.
 		const model = makeModel([makeRow("HU-1000001", 1, 1)]);
-		const cellGrid = bindV4(model, { dragDropAutoUpdate: false });
+		const cellGrid = bindV4(model, { autoUpdate: false });
 		cellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const dragged = cellGrid.getItems()[0];

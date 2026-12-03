@@ -122,7 +122,7 @@
 								<CheckBox wrapping="true" text="{i18n>basicCellGrid.swap}" selected="{playground>/dropSwapEnabled}" tooltip="{i18n>basicCellGrid.swapTooltip}" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-								<CheckBox wrapping="true" text="{i18n>basicCellGrid.autoCommit}" selected="{playground>/dragDropAutoUpdate}" tooltip="{i18n>basicCellGrid.autoCommitTooltip}" />
+								<CheckBox wrapping="true" text="{i18n>basicCellGrid.autoCommit}" selected="{playground>/autoUpdate}" tooltip="{i18n>basicCellGrid.autoCommitTooltip}" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox wrapping="true" text="{i18n>basicCellGrid.veto}" selected="{playground>/vetoDrops}" tooltip="{i18n>basicCellGrid.vetoTooltip}" />
@@ -252,7 +252,7 @@
 						subtitle="{playground>/subtitle}"
 						headerTextAlign="{playground>/headerTextAlign}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
-						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+						autoUpdate="{playground>/autoUpdate}"
 						showDebugGrid="{playground>/showDebugGrid}"
 						press=".onCellPress"
 						dragStart=".onDragStart"
@@ -284,7 +284,7 @@
 						subtitle="{playground>/subtitle}"
 						headerTextAlign="{playground>/headerTextAlign}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
-						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+						autoUpdate="{playground>/autoUpdate}"
 						showDebugGrid="{playground>/showDebugGrid}"
 						press=".onCellPress"
 						dragStart=".onDragStart"

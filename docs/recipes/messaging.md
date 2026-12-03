@@ -10,7 +10,7 @@ For the `attachToModel` pipeline, custom dispatchers, custom response headers, a
 
 ## Recipe: route a message through `show()` with an explicit display mode
 
-`show()` is the unified entry point. Pass `type` (the `MessageType` enum) and `displayMode` (the library's `MessageDisplayMode` enum) and the handler routes accordingly: `TOAST` through `MessageToast`, `BOX` through `MessageBox`, `POPOVER` as a non-intrusive `Message` in the `MessageModel`.
+`show()` is the unified entry point. Pass `type` (the `MessageType` enum) and `displayMode` (the library's `MessageDisplayMode`) and the handler routes accordingly: `Toast` through `MessageToast`, `Box` through `MessageBox`, `Popover` as a non-intrusive `Message` in the `MessageModel`.
 
 <<< ../../packages/demo-app/webapp/controller/Messaging.controller.ts#doc:messaging-show
 
@@ -18,7 +18,7 @@ See: [`Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messa
 
 ## Recipe: convenience methods per severity
 
-Each severity has a one-liner with a sensible default display mode (`showSuccess`/`showInfo` default to `TOAST`; `showError`/`showWarning` default to `BOX`). Attach the original error to `showError` to get the stack traced to `Log.error` before display.
+Each severity has a one-liner with a sensible default display mode (`showSuccess`/`showInfo` default to `Toast`; `showError`/`showWarning` default to `Box`). Attach the original error to `showError` to get the stack traced to `Log.error` before display.
 
 ```ts
 this.getOwnerComponent().getMessageHandler().showSuccess(text);
@@ -56,7 +56,7 @@ See: [`Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messa
 
 ## Known gotchas
 
-- The display-mode XML control binds string keys (`"TOAST"`, `"BOX"`, `"POPOVER"`); the controller maps those to the `MessageDisplayMode` enum before calling `show()`. UI5 enums are runtime strings, so the mapping is a plain `Record<string, MessageDisplayMode>`.
+- The display-mode XML control binds string keys (`"Toast"`, `"Box"`, `"Popover"`); the controller maps those to `MessageDisplayMode` before calling `show()`. `MessageDisplayMode` values are runtime strings, so the mapping is a plain `Record<string, MessageDisplayMode>`.
 - `showError(text, { error })` writes ``Log.error(`MessageHandler.showError: ${text}`, details, "ui5.misc.util.messaging.MessageHandler")`` _before_ displaying. `Error` instances and strings are forwarded as-is, so the browser console renders an `Error`'s source-mapped stack; other payloads (e.g. an OData rejection object) are JSON-serialized so the log entry shows the structured detail rather than `[object Object]`, falling back to `String(err)`. Drop the `error` property when the text is not derived from an exception.
 - For i18n, resolve plain strings yourself and pass them in. The handler never reads an i18n bundle; see the `BaseController.showI18n` wrapper recipe in the [messaging module guide](../modules/messaging.md).
 - The `MessageHandler` is component-scoped, so a categorizer set with `setCategorize` applies to every page. The demo's "custom categorizer" toggle therefore installs it only while the `messaging` route is matched and clears it on any other route and on `onExit`; otherwise it would leak into the OData demos. Views are kept alive by the router, so follow the route, not `onExit`.

@@ -30,9 +30,10 @@ declare module "./DynamicGridItem" {
         gridY?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of columns this item spans (>= 1). Spanning items are rigid
-        during row-gap redistribution (they keep their authored span and do
-        not expand into adjacent row gaps).
+         * Number of columns this item spans (>= 1). Multi-column spanning items
+        are rigid during column-gap redistribution (they keep their natural
+        vertical position and height and do not expand into adjacent column
+        gaps).
          */
         spanX?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -182,9 +183,10 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "spanX".
          *
-         * Number of columns this item spans (>= 1). Spanning items are rigid
-        during row-gap redistribution (they keep their authored span and do
-        not expand into adjacent row gaps).
+         * Number of columns this item spans (>= 1). Multi-column spanning items
+        are rigid during column-gap redistribution (they keep their natural
+        vertical position and height and do not expand into adjacent column
+        gaps).
          *
          * Default value is: 1
          * @returns Value of property "spanX"
@@ -194,9 +196,10 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "spanX".
          *
-         * Number of columns this item spans (>= 1). Spanning items are rigid
-        during row-gap redistribution (they keep their authored span and do
-        not expand into adjacent row gaps).
+         * Number of columns this item spans (>= 1). Multi-column spanning items
+        are rigid during column-gap redistribution (they keep their natural
+        vertical position and height and do not expand into adjacent column
+        gaps).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

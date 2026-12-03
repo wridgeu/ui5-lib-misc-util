@@ -10,7 +10,7 @@ Architectural overview of how [`MessageHandler`](../modules/messaging.md) ([`pac
 
 `MessageHandler` is a **component-scoped** `sap.ui.core.message.MessageProcessor` subclass:
 
-1. Normalizes user-facing notifications across three display surfaces (`TOAST`, `BOX`, `POPOVER`).
+1. Normalizes user-facing notifications across three display surfaces (`Toast`, `Box`, `Popover`).
 2. Registers itself with `sap/ui/core/Messaging` on construction and tags messages added via `addMessage()` with `processor: this`. Calling `clearMessages()` or `destroy()` drops only messages owned by this handler without wiping messages from OData models or sibling components.
 3. Subscribes to external `MessageProcessor` instances (V2 or V4 `ODataModel`) via `attachToModel()` to observe backend messages and route them through an optional custom dispatcher.
 4. Remains **i18n-agnostic**: every method takes plain resolved strings.
@@ -67,6 +67,6 @@ Because `MessageHandler` is component-scoped, a categorizer installed via `setCa
 `sap/ui/core/Messaging` is page-global. In an SAP Fiori Launchpad (FLP), navigating away destroys the app's `UIComponent` without reloading the page. Calling `messageHandler.destroy()` in `Component.exit()`:
 
 1. Marks the handler destroyed and detaches every `messageChange` listener registered via `attachToModel()`, releasing the `MessageModel` dedupe observer.
-2. Settles any pending `confirm()` callbacks (with `-1` or the already-pressed index) and `showMessageView()` callbacks before tearing down dialogs, preventing late callbacks from firing against a destroyed view.
+2. Settles any pending `confirm()` callbacks (with `-1` or the already-pressed index), pending `show()` `onClose` callbacks (for open `Box` dialogs, with `null`), and `showMessageView()` callbacks before tearing down dialogs, preventing late callbacks from firing against a destroyed view.
 3. Closes tracked `MessageBox` dialogs and destroys any active `MessageView` dialog.
 4. Calls `super.destroy()`, unregistering the `MessageProcessor` and removing all messages scoped to it.

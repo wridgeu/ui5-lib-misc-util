@@ -321,7 +321,11 @@ QUnit.test(
 	"the options start with swap on and resize off",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, models } = stubController(this);
-		assert.strictEqual(models.viewState.getProperty("/options/swap"), true, "Swap on");
+		assert.strictEqual(
+			models.viewState.getProperty("/options/swapMode"),
+			"Single",
+			"Swap mode Single",
+		);
 		assert.strictEqual(models.viewState.getProperty("/options/resize"), false, "Resize off");
 		controller.destroy();
 	},

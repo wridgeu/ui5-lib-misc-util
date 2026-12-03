@@ -5,10 +5,10 @@ import type DisplacementPlacement from "./DisplacementPlacement";
 
 /**
  * Where one displaced item lands inside a frame. Frame-relative geometry
- * only: which frame that is belongs to the control, which stamps `parent`
- * onto the result before it reaches a consumer.
+ * only: the control stamps `itemKey`, `parent`, and `parentKey` onto the
+ * result before it reaches a consumer.
  */
-export type PlacementGeometry = Omit<DisplacementPlacement, "parent">;
+export type PlacementGeometry = Omit<DisplacementPlacement, "itemKey" | "parent" | "parentKey">;
 
 /**
  * Map pixel coordinates to a grid cell position, accounting for rotation
@@ -175,20 +175,6 @@ export function resizeGrowthSigns(rotation: Rotation, rtl: boolean): { x: number
 	return { x: rtl ? -physicalX : physicalX, y: physicalY };
 }
 
-/**
- * Check if a cell of given dimensions fits at a position without overlapping existing items.
- * Also checks grid boundary constraints.
- *
- * @param column - 1-based target column
- * @param row - 1-based target row
- * @param columnSpan - Number of columns the item spans
- * @param rowSpan - Number of rows the item spans
- * @param maxColumns - Total columns in the grid
- * @param maxRows - Total rows in the grid
- * @param existingItems - Currently placed items to check against
- * @param excludeId - Optional id to exclude from collision checks (the item being moved)
- * @returns Whether it fits, and which existing items occupy the target area
- */
 function isValidPlacementRect(
 	column: number,
 	row: number,
@@ -213,6 +199,20 @@ function isValidPlacementRect(
 	);
 }
 
+/**
+ * Check if a cell of given dimensions fits at a position without overlapping existing items.
+ * Also checks grid boundary constraints.
+ *
+ * @param column - 1-based target column
+ * @param row - 1-based target row
+ * @param columnSpan - Number of columns the item spans
+ * @param rowSpan - Number of rows the item spans
+ * @param maxColumns - Total columns in the grid
+ * @param maxRows - Total rows in the grid
+ * @param existingItems - Currently placed items to check against
+ * @param excludeId - Optional id to exclude from collision checks (the item being moved)
+ * @returns Whether it fits, and which existing items occupy the target area
+ */
 export function checkCollision(
 	column: number,
 	row: number,

@@ -1956,3 +1956,96 @@ QUnit.test("isDestroyed reflects instance lifecycle", (assert: Assert) => {
 	handler.destroy();
 	assert.strictEqual(handler.isDestroyed(), true, "true after destroy()");
 });
+
+QUnit.test(
+	"force() returns true when focus is applied and false when it no-ops",
+	function (this: FakeClockContext & sinon.SinonSandbox, assert: Assert) {
+		this.stub(Log, "warning");
+		const focusable = makeMockElement("primary");
+		const unfocusable = makeMockElement("hidden", { focusable: false });
+		const fallback = makeMockElement("fallback");
+		const map: Record<string, MockElement> = {
+			primary: focusable,
+			hidden: unfocusable,
+			fallback,
+		};
+		const handler = new FocusHandler(asView({ byId: (id) => map[id] }));
+
+		assert.strictEqual(handler.force("primary"), true, "returns true when focus is applied");
+		assertFocused(assert, focusable, "primary received focus");
+
+		assert.strictEqual(handler.force("missing"), false, "returns false for unresolvable ID");
+		assert.strictEqual(handler.force("hidden"), false, "returns false for unfocusable element");
+
+		// Fallback pattern: if (!force("hidden")) set("fallback")
+		if (!handler.force("hidden")) {
+			handler.set("fallback");
+		}
+		this.clock.tick(0);
+		assertFocused(assert, fallback, "fallback focused after force() returned false");
+
+		handler.destroy();
+		assert.strictEqual(handler.force("primary"), false, "returns false after destroy()");
+	},
+);
+
+QUnit.test(
+	"cancel() drops pending timer, render delegate, stack, and trace without blurring document.activeElement",
+	function (this: FakeClockContext & sinon.SinonSandbox, assert: Assert) {
+		const info = this.stub(Log, "info");
+		const viewHost = document.createElement("div");
+		const activeInput = document.createElement("input");
+		viewHost.appendChild(activeInput);
+		document.body.appendChild(viewHost);
+		const el1 = makeMockElement("el1");
+		let capturedDelegate: RenderDelegate | undefined;
+		const deferredEl = makeMockElement("deferred", {
+			focusable: false,
+			captureDelegate: (d) => {
+				capturedDelegate = d;
+			},
+		});
+		const handler = new FocusHandler(
+			asView({
+				byId: (id) => (id === "el1" ? el1 : id === "deferred" ? deferredEl : undefined),
+				getDomRef: () => viewHost,
+			}),
+		);
+		try {
+			activeInput.focus();
+			assert.strictEqual(document.activeElement, activeInput, "input holds focus inside view");
+
+			// Pending timer + trace
+			handler.set("el1", { delay: 500 });
+			assert.deepEqual(handler.trace(true), ["el1"], "el1 queued");
+			handler.cancel();
+			assert.deepEqual(handler.trace(false), [], "stack cleared by cancel()");
+			this.clock.tick(1000);
+			assert.ok(el1.applyFocusInfo.notCalled, "pending timer cancelled");
+			assert.ok(info.notCalled, "pending trace log cancelled");
+			assert.strictEqual(
+				document.activeElement,
+				activeInput,
+				"cancel() does not blur activeElement inside view",
+			);
+
+			// Pending render delegate
+			handler.set("deferred");
+			this.clock.tick(0);
+			assert.ok(capturedDelegate, "render delegate attached");
+			handler.cancel();
+			assert.ok(
+				(deferredEl.removeEventDelegate as sinon.SinonSpy).calledOnceWithExactly(capturedDelegate),
+				"render delegate removed by cancel()",
+			);
+			assert.strictEqual(
+				document.activeElement,
+				activeInput,
+				"activeElement still untouched after cancelling render delegate",
+			);
+		} finally {
+			handler.destroy();
+			viewHost.remove();
+		}
+	},
+);

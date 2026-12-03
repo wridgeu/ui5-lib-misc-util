@@ -136,6 +136,7 @@ export interface CellRenderContext {
 	gap: string;
 	isSharp: boolean;
 	resizeEnabled: boolean;
+	rotateEnabled: boolean;
 	/**
 	 * The single cell carrying the roving tabindex: the focused item in any
 	 * frame, or the first root item while nothing has been focused yet, so
@@ -160,6 +161,30 @@ export interface FrameRenderContext {
 	columns: number;
 	rows: number;
 	rotation: number;
+}
+
+/** Writes cell CSS modifier classes and selection/container attributes. */
+function writeCellModifiers(
+	rm: RenderManager,
+	ctx: CellRenderContext,
+	item: CellGridItem,
+	isContainer: boolean,
+): void {
+	rm.class("ui5MiscUtilCellGridCell");
+	if (ctx.selectedKey !== "" && item.getKey() === ctx.selectedKey) {
+		rm.class("ui5MiscUtilCellGridCell--selected");
+		rm.attr("aria-current", "true");
+	}
+	const state = item.getState();
+	const stateSuffix = state ? normalizeBuiltInState(state) : "";
+	if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);
+	if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
+	if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
+	if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
+	if (isContainer) {
+		rm.class("ui5MiscUtilCellGridCell--container");
+		rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
+	}
 }
 
 /** The cell's accessibility state; an opted-out cell points at its hint spans. */
@@ -255,7 +280,7 @@ const CellGridRenderer = {
 	/**
 	 * Header: routes between three paths:
 	 * 1. `header` aggregation is non-empty -- renders consumer controls.
-	 * 2. `title` is set -- renders property-based title/subtitle.
+	 * 2. `title` or `subtitle` is set -- renders property-based title/subtitle.
 	 * 3. Both empty -- no header element emitted at all.
 	 */
 	renderHeader(rm: RenderManager, control: CellGrid): void {
@@ -275,8 +300,8 @@ const CellGridRenderer = {
 	/**
 	 * Shell: bordered container body. Carries the accent variant class and
 	 * becomes `role=region` when at least one accessible-name source is
-	 * present: the internal header id (from `title` or the `header`
-	 * aggregation), the `ariaLabelledBy` association, or a Label whose
+	 * present: the internal header id (from `title`, `subtitle`, or the
+	 * `header` aggregation), the `ariaLabelledBy` association, or a Label whose
 	 * `labelFor` targets the control. Without a label source the shell
 	 * renders as a plain div, because an unnamed region landmark is an
 	 * ARIA 1.2 / APG violation. The association and Label ids are merged in
@@ -356,6 +381,7 @@ const CellGridRenderer = {
 			gap,
 			isSharp: control.getCornerShape() === "Sharp",
 			resizeEnabled: control.getResizeEnabled(),
+			rotateEnabled: control.getRotateEnabled(),
 			tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null,
 			selectedKey: control.getSelectedKey(),
 		};
@@ -437,29 +463,17 @@ const CellGridRenderer = {
 			.accessibilityState(item, cellA11yState(itemIndex, items.length, hints));
 		// WCAG 2.1.4 exception "active only on focus" applies: the
 		// `R` rotation only fires when a cell has focus, so the
-		// single-letter shortcut is conformant. Every frame can perform it.
-		rm.attr("aria-keyshortcuts", "r");
+		// single-letter shortcut is conformant. Only advertised when rotation
+		// is enabled on the grid and permitted on this item.
+		if (ctx.rotateEnabled && item.getRotatable()) {
+			rm.attr("aria-keyshortcuts", "r");
+		}
 		// Hover text for a label cut off by the ellipsis, or a nested cell too
 		// small to show one. A listitem takes no name from its content, so this
 		// also becomes the cell's accessible name.
 		const tooltip = item.getTooltip_AsString();
 		if (tooltip) rm.attr("title", tooltip);
-		rm.class("ui5MiscUtilCellGridCell");
-		const isSelected = ctx.selectedKey !== "" && item.getKey() === ctx.selectedKey;
-		if (isSelected) {
-			rm.class("ui5MiscUtilCellGridCell--selected");
-			rm.attr("aria-current", "true");
-		}
-		const state = item.getState();
-		const stateSuffix = state ? normalizeBuiltInState(state) : "";
-		if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);
-		if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
-		if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
-		if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
-		if (isContainer) {
-			rm.class("ui5MiscUtilCellGridCell--container");
-			rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
-		}
+		writeCellModifiers(rm, ctx, item, isContainer);
 		rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
 			.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
 			.openEnd();
@@ -616,14 +630,14 @@ const CellGridRenderer = {
 	/**
 	 * Renders the drop-indicator overlay as the grid's last child, with the
 	 * primary drop-indicator emitted up front in `--hidden` state.
-	 * `CellGrid` toggles visibility, position, and text via
-	 * `_updateDropIndicator` / `_removeDropIndicator` without ever creating or
-	 * removing the indicator DOM, so the element is always renderer-owned and
-	 * survives apiVersion 4 in-place patching by construction. Swap-destination
-	 * overlays remain dynamically created per displaced item; they are cleared
-	 * explicitly in `_removeDropIndicator` and on re-render. Grid-template and
-	 * padding are synced from the grid's computed styles on every indicator
-	 * update (`_resolveDropIndicatorEl`) so the overlay tracks align 1:1 with
+	 * `CellGridDropIndicator` toggles visibility, position, and text via
+	 * `showIn` / `update` / `remove` without ever creating or removing the
+	 * indicator DOM, so the element is always renderer-owned and survives
+	 * apiVersion 4 in-place patching by construction. Swap-destination overlays
+	 * remain dynamically created per displaced item; they are cleared explicitly
+	 * in `remove` and on re-render. Grid-template and padding are synced from
+	 * the grid's computed styles once per gesture session (re-synced after
+	 * re-render, resize, or theme change) so the overlay tracks align 1:1 with
 	 * the real grid.
 	 *
 	 * Exposed as a separate renderer method so subclasses can extend the

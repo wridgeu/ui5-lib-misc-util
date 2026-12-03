@@ -12,11 +12,11 @@ declare module "./BasicCellGridItem" {
 
         /**
          * Consumer-defined key identifying this item. The library never
-        resolves items by it, but it is the label keyboard drag
-        announcements read out (pick-up and drop), it is rendered as
-        `data-basiccellgrid-key`, and console warnings name the item
-        by it. Keep it non-empty and human-readable for screen-reader
-        users.
+        resolves items by it, but keyboard drag announcements read
+        `title || key` (falling back to `key` when `title` is empty),
+        it is rendered as `data-basiccellgrid-key`, and console
+        warnings name the item by it. Keep `title` or `key` non-empty
+        and human-readable for screen-reader users.
          */
         key?: string | PropertyBindingInfo;
 
@@ -119,11 +119,11 @@ declare module "./BasicCellGridItem" {
          * Gets current value of property "key".
          *
          * Consumer-defined key identifying this item. The library never
-        resolves items by it, but it is the label keyboard drag
-        announcements read out (pick-up and drop), it is rendered as
-        `data-basiccellgrid-key`, and console warnings name the item
-        by it. Keep it non-empty and human-readable for screen-reader
-        users.
+        resolves items by it, but keyboard drag announcements read
+        `title || key` (falling back to `key` when `title` is empty),
+        it is rendered as `data-basiccellgrid-key`, and console
+        warnings name the item by it. Keep `title` or `key` non-empty
+        and human-readable for screen-reader users.
          *
          * Default value is: ""
          * @returns Value of property "key"
@@ -134,11 +134,11 @@ declare module "./BasicCellGridItem" {
          * Sets a new value for property "key".
          *
          * Consumer-defined key identifying this item. The library never
-        resolves items by it, but it is the label keyboard drag
-        announcements read out (pick-up and drop), it is rendered as
-        `data-basiccellgrid-key`, and console warnings name the item
-        by it. Keep it non-empty and human-readable for screen-reader
-        users.
+        resolves items by it, but keyboard drag announcements read
+        `title || key` (falling back to `key` when `title` is empty),
+        it is rendered as `data-basiccellgrid-key`, and console
+        warnings name the item by it. Keep `title` or `key` non-empty
+        and human-readable for screen-reader users.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
