@@ -66,7 +66,7 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       const active = Element.getActiveElement();
       if (active) {
         const label = Focus.describeFocus(active.getId(), active instanceof Button ? active.getText() : undefined, this.text("focus.otherControl"));
-        const isInput = active.isA("sap.m.InputBase");
+        const isInput = active.isA(["sap.m.InputBase", "sap.ui.core.webc.WebComponent"]);
         model.setProperty("/currentlyFocused", label);
         if (isInput) model.setProperty("/pendingText", "");
         if (Focus.shouldLogFocus(isInput, model.getProperty("/hideButtonFocus"))) {
@@ -156,6 +156,16 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       this.focusHandler.set(this.byId("clearLogBtn"));
       this.logEvent(this.text("focus.logFocusButton"));
     },
+    onSetWcFocus: function _onSetWcFocus() {
+      this.focusHandler.set("wcInput");
+      this.playground().setProperty("/pendingText", "");
+      this.logEvent(this.text("focus.logSet", "wcInput"));
+    },
+    onForceWcFocus: function _onForceWcFocus() {
+      this.focusHandler.force("wcInput");
+      this.playground().setProperty("/pendingText", "");
+      this.logEvent(this.text("focus.logForce", "wcInput"));
+    },
     onQueueFocusInfoPress: function _onQueueFocusInfoPress() {
       const popover = this.byId("queueFocusInfoPopover");
       const button = this.byId("queueFocusInfoBtn");
@@ -186,6 +196,7 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
     if (input) return `Input ${input[1]}`;
     if (shortId === "busyInput") return "Busy input";
     if (shortId === "dialogInput") return "Dialog input";
+    if (shortId === "wcInput") return "Web Component input";
     return text || fallback;
   };
   /** Button focus lines are noise next to FocusHandler results when "Hide button focus" is on. */
