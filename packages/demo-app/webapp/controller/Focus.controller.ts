@@ -25,6 +25,7 @@ export default class Focus extends BaseController {
 		if (input) return `Input ${input[1]}`;
 		if (shortId === "busyInput") return "Busy input";
 		if (shortId === "dialogInput") return "Dialog input";
+		if (shortId === "wcInput") return "Web Component input";
 		return text || fallback;
 	}
 
@@ -100,7 +101,7 @@ export default class Focus extends BaseController {
 				active instanceof Button ? active.getText() : undefined,
 				this.text("focus.otherControl"),
 			);
-			const isInput = active.isA("sap.m.InputBase");
+			const isInput = active.isA(["sap.m.InputBase", "sap.ui.core.webc.WebComponent"]);
 			model.setProperty("/currentlyFocused", label);
 			if (isInput) model.setProperty("/pendingText", "");
 			if (Focus.shouldLogFocus(isInput, model.getProperty("/hideButtonFocus") as boolean)) {
@@ -195,6 +196,18 @@ export default class Focus extends BaseController {
 	public onFocusButton(): void {
 		this.focusHandler.set(this.byId("clearLogBtn") as Control);
 		this.logEvent(this.text("focus.logFocusButton"));
+	}
+
+	public onSetWcFocus(): void {
+		this.focusHandler.set("wcInput");
+		this.playground().setProperty("/pendingText", "");
+		this.logEvent(this.text("focus.logSet", "wcInput"));
+	}
+
+	public onForceWcFocus(): void {
+		this.focusHandler.force("wcInput");
+		this.playground().setProperty("/pendingText", "");
+		this.logEvent(this.text("focus.logForce", "wcInput"));
 	}
 
 	public onQueueFocusInfoPress(): void {

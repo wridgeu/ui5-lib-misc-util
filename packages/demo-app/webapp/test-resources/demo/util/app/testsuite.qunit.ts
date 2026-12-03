@@ -1,10 +1,12 @@
 /**
  * UI5 Test Starter suite for the demo app.
  *
- * The demo app is a manual harness first, so this covers controller and
- * formatter logic only: no OPA5, no component launch. Anything that needs
- * a rendered control belongs in the library's own QUnit suite, which
- * already owns every `gridvis` control.
+ * The demo app is a manual harness first, so this mostly covers controller
+ * and formatter logic: no OPA5, no component launch. Rendered control tests
+ * normally live in `packages/lib`'s own QUnit suite; the intentional
+ * exception is `Focus.qunit.ts`, which renders real `@ui5/webcomponents`
+ * controls here (via `ui5-tooling-modules`) so `packages/lib` stays free of
+ * any Web Components dependency.
  */
 export default {
 	name: "QUnit TestSuite for demo.util.app",

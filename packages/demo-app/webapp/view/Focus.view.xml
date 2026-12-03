@@ -1,6 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.Focus"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
-	xmlns:core="sap.ui.core">
+	xmlns:core="sap.ui.core"
+	xmlns:wc="@ui5/webcomponents/dist">
 	<Page id="focusPage" title="{i18n>focus.focusHandlerDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -52,6 +53,7 @@
 										<core:Item key="input1" text="{i18n>focus.input1_2}" />
 										<core:Item key="input2" text="{i18n>focus.input2_2}" />
 										<core:Item key="input3" text="{i18n>focus.input3_2}" />
+										<core:Item key="wcInput" text="{i18n>focus.wcInputShort}" />
 									</items>
 								</Select>
 							</VBox>
@@ -81,6 +83,18 @@
 						<Input id="input2" placeholder="{i18n>focus.input2_2}" class="sapUiSmallMarginBottom demoFocusRing" />
 						<Label text="{i18n>focus.input3}" labelFor="input3" />
 						<Input id="input3" placeholder="{i18n>focus.input3_2}" value="{i18n>focus.input3Value}" class="sapUiSmallMarginBottom demoFocusRing" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>focus.webComponents}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Text text="{i18n>focus.wcDesc}" class="sapUiSmallMarginBottom" />
+						<Label text="{i18n>focus.wcInput}" labelFor="wcInput" />
+						<wc:Input id="wcInput" placeholder="{i18n>focus.wcInputPlaceholder}" class="sapUiSmallMarginBottom demoFocusRing" />
+						<HBox wrap="Wrap">
+							<Button text="{i18n>focus.wcSetFocus}" press=".onSetWcFocus" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>focus.wcForceFocus}" press=".onForceWcFocus" />
+						</HBox>
 					</VBox>
 				</Panel>
 

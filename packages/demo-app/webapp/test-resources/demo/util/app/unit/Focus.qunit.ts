@@ -1,7 +1,65 @@
+import Log from "sap/base/Log";
+import Dialog from "sap/m/Dialog";
+import Input from "sap/m/Input";
 import MessageToast from "sap/m/MessageToast";
+import Panel from "sap/m/Panel";
 import Element from "sap/ui/core/Element";
+import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import WcInput from "@ui5/webcomponents/dist/Input";
+import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 import Focus from "demo/util/app/controller/Focus.controller";
+
+function nextTick(ms = 0): Promise<void> {
+	return new Promise((resolve) => {
+		window.setTimeout(resolve, ms);
+	});
+}
+
+function asView(mock: {
+	byId(id: string): Element | undefined;
+	getDomRef?(): HTMLElement | null;
+}): View {
+	return mock as unknown as View;
+}
+
+function pendingRenderDelegate(handler: FocusHandler): unknown {
+	return (handler as unknown as { _pendingRenderDelegate: unknown })._pendingRenderDelegate;
+}
+
+/**
+ * Waits for OpenUI5 rendering AND the UI5 Web Component's asynchronous ShadowRoot render
+ * so the inner `<input>` exists before assertions run.
+ */
+async function waitForWcInput(control: WcInput): Promise<HTMLInputElement> {
+	await nextUIUpdate();
+	return new Promise<HTMLInputElement>((resolve, reject) => {
+		const deadline = Date.now() + 5000;
+		const poll = (): void => {
+			const inner = control.getDomRef()?.shadowRoot?.querySelector("input");
+			if (inner instanceof HTMLInputElement) {
+				resolve(inner);
+				return;
+			}
+			if (Date.now() >= deadline) {
+				reject(
+					new Error("Timed out waiting for @ui5/webcomponents Input inner <input> in ShadowRoot"),
+				);
+				return;
+			}
+			window.requestAnimationFrame(poll);
+		};
+		poll();
+	});
+}
+
+function openDialog(dialog: Dialog): Promise<void> {
+	return new Promise((resolve) => {
+		dialog.attachEventOnce("afterOpen", () => resolve());
+		dialog.open();
+	});
+}
 
 const CONTROLLER_NAME = "demo.util.app.controller.Focus";
 
@@ -58,6 +116,10 @@ QUnit.test("describeFocus names inputs and falls back for generated ids", (asser
 	assert.strictEqual(
 		Focus.describeFocus("container-app---focus--dialogInput", undefined, "other"),
 		"Dialog input",
+	);
+	assert.strictEqual(
+		Focus.describeFocus("container-app---focus--wcInput", undefined, "other"),
+		"Web Component input",
 	);
 	assert.strictEqual(Focus.describeFocus("__button20", "Clear log", "other"), "Clear log");
 	assert.strictEqual(Focus.describeFocus("__button20", undefined, "other"), "other");
@@ -248,6 +310,23 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"Web Component focus buttons delegate to FocusHandler.set and force",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model, handler } = setup(this, { pendingText: "x", eventLog: "" });
+
+		controller.onSetWcFocus();
+		assert.ok(handler.set.calledOnceWithExactly("wcInput"), "set called for wcInput");
+		assert.strictEqual(model.getProperty("/pendingText"), "", "pending text cleared");
+
+		model.setProperty("/pendingText", "x");
+		controller.onForceWcFocus();
+		assert.ok(handler.force.calledOnceWithExactly("wcInput"), "force called for wcInput");
+		assert.strictEqual(model.getProperty("/pendingText"), "", "pending text cleared");
+		controller.destroy();
+	},
+);
+
 QUnit.module("Focus - delayed UI changes");
 
 for (const [withDelay, options] of [
@@ -328,5 +407,289 @@ QUnit.test(
 		assert.strictEqual(model.getProperty("/currentlyFocused"), "Input 3", "label updated");
 		assert.strictEqual(model.getProperty("/pendingText"), "", "input focus ends the wait");
 		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"focusing a UI5 Web Component updates the label and clears pending text",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = setup(this, {
+			currentlyFocused: "(none)",
+			pendingText: "wait",
+			hideButtonFocus: true,
+			eventLog: "",
+		});
+		this.stub(Element, "getActiveElement").returns({
+			getId: () => "view--wcInput",
+			isA: (types: string | string[]) =>
+				Array.isArray(types)
+					? types.includes("sap.ui.core.webc.WebComponent")
+					: types === "sap.ui.core.webc.WebComponent",
+		} as never);
+
+		(controller as unknown as { onFocusChange(): void }).onFocusChange();
+
+		assert.strictEqual(
+			model.getProperty("/currentlyFocused"),
+			"Web Component input",
+			"label updated for Web Component",
+		);
+		assert.strictEqual(model.getProperty("/pendingText"), "", "pending text cleared");
+		assert.ok(
+			(model.getProperty("/eventLog") as string).includes("Web Component input"),
+			"Web Component focus logged even when button focus is hidden",
+		);
+		controller.destroy();
+	},
+);
+
+// ============================================================
+// Module: FocusHandler - real @ui5/webcomponents (real Chrome)
+// ============================================================
+QUnit.module("FocusHandler - real @ui5/webcomponents (real Chrome)");
+
+QUnit.test(
+	"set() and force() focus a real @ui5/webcomponents Input inside its ShadowRoot",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const wcInput = new WcInput({ value: "hello" });
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			wcInput.placeAt(host);
+			other.placeAt(host);
+			const innerInput = await waitForWcInput(wcInput);
+
+			// set()
+			other.focus();
+			handler.set(wcInput);
+			await nextTick();
+			assert.ok(warn.notCalled, "set() logged no warning");
+			assert.strictEqual(
+				wcInput.getDomRef()?.shadowRoot?.activeElement,
+				innerInput,
+				"set() focused the inner <input> inside the Web Component ShadowRoot",
+			);
+
+			// force()
+			other.focus();
+			assert.notStrictEqual(
+				wcInput.getDomRef()?.shadowRoot?.activeElement,
+				innerInput,
+				"precondition: focus moved away to sap.m.Input",
+			);
+			handler.force(wcInput);
+			// OpenUI5 1.127 calls the async UI5Element.prototype.focus() on the host element;
+			// 1.140+ resolves WebComponent.getFocusDomRef() synchronously. Wait one tick for both.
+			await nextTick();
+			assert.ok(warn.notCalled, "force() logged no warning");
+			assert.strictEqual(
+				wcInput.getDomRef()?.shadowRoot?.activeElement,
+				innerInput,
+				"force() focused the inner <input> inside the Web Component ShadowRoot",
+			);
+		} finally {
+			handler.destroy();
+			wcInput.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"Web Component Input inside a modal sap.m.Dialog (above .sapUiBLy) is not falsely skipped",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const wcInput = new WcInput({ placeholder: "In dialog" });
+		const leadingInput = new Input();
+		const dialog = new Dialog({
+			title: "Web Component Dialog",
+			content: [leadingInput, wcInput],
+		});
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			await openDialog(dialog);
+			const innerInput = await waitForWcInput(wcInput);
+
+			assert.ok(
+				document.querySelector(".sapUiBLy"),
+				"precondition: modal dialog rendered .sapUiBLy block layer",
+			);
+			assert.notStrictEqual(
+				wcInput.getDomRef()?.shadowRoot?.activeElement,
+				innerInput,
+				"precondition: leading sap.m.Input holds initial dialog focus",
+			);
+
+			handler.set(wcInput);
+			await nextTick();
+
+			assert.ok(warn.notCalled, "Web Component inside modal Dialog is not falsely skipped");
+			assert.strictEqual(
+				wcInput.getDomRef()?.shadowRoot?.activeElement,
+				innerInput,
+				"inner <input> inside the modal Dialog received focus",
+			);
+		} finally {
+			handler.destroy();
+			dialog.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"Web Component Input inside a busy sap.m.Panel is skipped with warning and does not hijack on later re-render",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const wcInput = new WcInput();
+		const panel = new Panel({ busyIndicatorDelay: 0, content: [wcInput] });
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			panel.placeAt(host);
+			other.placeAt(host);
+			const innerInput = await waitForWcInput(wcInput);
+
+			panel.setBusy(true);
+			handler.set(wcInput);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"busy Panel wrapping Web Component skips focus with warning",
+			);
+			assert.strictEqual(pendingRenderDelegate(handler), null, "no dormant render delegate parked");
+			assert.notStrictEqual(
+				wcInput.getDomRef()?.shadowRoot?.activeElement,
+				innerInput,
+				"Web Component was not focused while Panel is busy",
+			);
+
+			panel.setBusy(false);
+			other.focus();
+			wcInput.invalidate();
+			await nextUIUpdate();
+			await nextTick();
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"later re-render does not steal focus from the user",
+			);
+		} finally {
+			handler.destroy();
+			panel.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"Web Component Input inside an inert ancestor (OpenUI5 1.154+ busy model) is skipped with warning and does not hijack",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const inertHost = document.createElement("div");
+		inertHost.inert = true;
+		host.appendChild(inertHost);
+		const wcInput = new WcInput();
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			wcInput.placeAt(inertHost);
+			other.placeAt(host);
+			const innerInput = await waitForWcInput(wcInput);
+
+			handler.set(wcInput);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"inert ancestor wrapping Web Component skips focus with warning",
+			);
+			assert.strictEqual(pendingRenderDelegate(handler), null, "no dormant render delegate parked");
+			assert.notStrictEqual(
+				wcInput.getDomRef()?.shadowRoot?.activeElement,
+				innerInput,
+				"Web Component was not focused while inert",
+			);
+
+			inertHost.inert = false;
+			other.focus();
+			wcInput.invalidate();
+			await nextUIUpdate();
+			await nextTick();
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"later re-render after removing inert does not steal focus",
+			);
+		} finally {
+			handler.destroy();
+			wcInput.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"clear() blurs focus inside a Web Component within the view and leaves focus outside the view untouched",
+	async (assert: Assert) => {
+		const viewRoot = document.createElement("div");
+		const outsideHost = document.createElement("div");
+		document.body.appendChild(viewRoot);
+		document.body.appendChild(outsideHost);
+		const insideWc = new WcInput();
+		const outsideWc = new WcInput();
+		const handler = new FocusHandler(asView({ byId: () => undefined, getDomRef: () => viewRoot }));
+		try {
+			insideWc.placeAt(viewRoot);
+			outsideWc.placeAt(outsideHost);
+			const insideInner = await waitForWcInput(insideWc);
+			const outsideInner = await waitForWcInput(outsideWc);
+
+			// Active inside the view -> blurred cleanly.
+			handler.force(insideWc);
+			await nextTick();
+			assert.strictEqual(
+				insideWc.getDomRef()?.shadowRoot?.activeElement,
+				insideInner,
+				"precondition: inside Web Component holds focus",
+			);
+			handler.clear();
+			assert.strictEqual(
+				insideWc.getDomRef()?.shadowRoot?.activeElement,
+				null,
+				"clear() blurred focus inside the view's Web Component",
+			);
+
+			// Active outside the view -> left untouched.
+			outsideWc.focus();
+			await nextTick();
+			assert.strictEqual(
+				outsideWc.getDomRef()?.shadowRoot?.activeElement,
+				outsideInner,
+				"precondition: outside Web Component holds focus",
+			);
+			handler.clear();
+			assert.strictEqual(
+				outsideWc.getDomRef()?.shadowRoot?.activeElement,
+				outsideInner,
+				"clear() left focus inside a Web Component outside the view untouched",
+			);
+		} finally {
+			handler.destroy();
+			insideWc.destroy();
+			outsideWc.destroy();
+			viewRoot.remove();
+			outsideHost.remove();
+		}
 	},
 );
