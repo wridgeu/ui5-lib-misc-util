@@ -1,5 +1,7 @@
-sap.ui.define(["sap/ui/base/EventProvider"], function (EventProvider) {
+sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider"], function (Log, EventProvider) {
   "use strict";
+
+  const logger = Log.getLogger("ui5.misc.util.websocket.RetryStrategy");
 
   /**
    * Configuration for the exponential backoff retry strategy.
@@ -8,8 +10,11 @@ sap.ui.define(["sap/ui/base/EventProvider"], function (EventProvider) {
    * @since 0.1.0
    */
 
-  function nonNegativeFinite(value, fallback) {
-    return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+  function nonNegativeFinite(name, value, fallback) {
+    if (value === undefined) return fallback;
+    if (Number.isFinite(value) && value >= 0) return value;
+    logger.warning(`RetryStrategy: invalid ${name} (${String(value)}); falling back to default ${fallback}`);
+    return fallback;
   }
 
   /**
@@ -30,10 +35,10 @@ sap.ui.define(["sap/ui/base/EventProvider"], function (EventProvider) {
       this._attempts = 0;
       this._timeoutHandle = null;
       this._destroyed = false;
-      this._initialDelay = nonNegativeFinite(settings?.initialDelay, 1000);
-      this._maxDelay = nonNegativeFinite(settings?.maxDelay, 16000);
-      this._maxAttempts = nonNegativeFinite(settings?.maxAttempts, 10);
-      this._maxJitter = nonNegativeFinite(settings?.maxJitter, 3000);
+      this._initialDelay = nonNegativeFinite("initialDelay", settings?.initialDelay, 1000);
+      this._maxDelay = nonNegativeFinite("maxDelay", settings?.maxDelay, 16000);
+      this._maxAttempts = nonNegativeFinite("maxAttempts", settings?.maxAttempts, 10);
+      this._maxJitter = nonNegativeFinite("maxJitter", settings?.maxJitter, 3000);
       this._currentDelay = Math.min(this._initialDelay, this._maxDelay);
     },
     /**
@@ -111,6 +116,12 @@ sap.ui.define(["sap/ui/base/EventProvider"], function (EventProvider) {
      */
     getAttempts: function _getAttempts() {
       return this._attempts;
+    },
+    /**
+     * Returns the configured maximum number of retry attempts.
+     */
+    getMaxAttempts: function _getMaxAttempts() {
+      return this._maxAttempts;
     },
     /**
      * Cancels any pending timeout, marks the strategy as destroyed so later

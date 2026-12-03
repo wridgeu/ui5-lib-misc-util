@@ -3,8 +3,8 @@ sap.ui.define([], function () {
 
   /**
    * Where one displaced item lands inside a frame. Frame-relative geometry
-   * only: which frame that is belongs to the control, which stamps `parent`
-   * onto the result before it reaches a consumer.
+   * only: the control stamps `itemKey`, `parent`, and `parentKey` onto the
+   * result before it reaches a consumer.
    */
 
   /**
@@ -165,6 +165,9 @@ sap.ui.define([], function () {
       y: physicalY
     };
   }
+  function isValidPlacementRect(column, row, columnSpan, rowSpan, maxColumns, maxRows) {
+    return Number.isFinite(column) && Number.isFinite(row) && Number.isFinite(columnSpan) && Number.isFinite(rowSpan) && Number.isFinite(maxColumns) && Number.isFinite(maxRows) && columnSpan >= 1 && rowSpan >= 1 && column >= 1 && row >= 1 && column + columnSpan - 1 <= maxColumns && row + rowSpan - 1 <= maxRows;
+  }
 
   /**
    * Check if a cell of given dimensions fits at a position without overlapping existing items.
@@ -180,9 +183,6 @@ sap.ui.define([], function () {
    * @param excludeId - Optional id to exclude from collision checks (the item being moved)
    * @returns Whether it fits, and which existing items occupy the target area
    */
-  function isValidPlacementRect(column, row, columnSpan, rowSpan, maxColumns, maxRows) {
-    return Number.isFinite(column) && Number.isFinite(row) && Number.isFinite(columnSpan) && Number.isFinite(rowSpan) && Number.isFinite(maxColumns) && Number.isFinite(maxRows) && columnSpan >= 1 && rowSpan >= 1 && column >= 1 && row >= 1 && column + columnSpan - 1 <= maxColumns && row + rowSpan - 1 <= maxRows;
-  }
   function checkCollision(column, row, columnSpan, rowSpan, maxColumns, maxRows, existingItems, excludeId) {
     // Boundary check. Spans and coordinates must be finite and at least 1 --
     // NaN bypasses `<` / `>` comparisons and a zero or negative span lets

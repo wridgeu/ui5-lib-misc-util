@@ -8,18 +8,13 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
   const isContentProps = __DialogProvider["isContentProps"];
   /** Optional overrides for DialogManager path resolution. */
   /**
-   * Options for {@link IDialogManager.openPopover}.
+   * Options for {@link DialogManager.openPopover}.
    *
    * Derived from the popover content-mode properties so the two cannot drift:
    * `overlayType`, `dockingControl` and `content` are supplied by `openPopover`
    * itself, and `id`/`owner` become optional because it derives them from the
    * docking control when they are omitted. Every other field, and its
    * documentation, is the one `open()` accepts.
-   */
-  /**
-   * Public contract for the dialog manager. Consumers should type their
-   * component/field declarations against this interface rather than the
-   * concrete `DialogManager` class.
    */
   /**
    * Central entry point for opening and managing overlay controls (Dialog, Popover,
@@ -72,11 +67,13 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
      * controller and fragment load; otherwise it is dropped too. This
      * shape is the safer default for FLP back-button and double-tap patterns;
      * consumers that need a guaranteed-fresh open should wait for the previous
-     * cycle to close first, e.g. `await provider.once("CLOSE").catch(() => undefined)`
-     * (every pending `once()` promise rejects when the provider closes).
+     * cycle to finish closing first, e.g. `await provider.once("afterClose").catch(() => undefined)`
+     * (note that `"CLOSE"` is an internal `DialogProvider` event, not an
+     * overlay event, so `provider.once("CLOSE")` will not observe overlay
+     * closure).
      *
      * @param props - Dialog configuration and data
-     * @returns The DialogProvider managing this overlay instance
+     * @returns The {@link DialogHandle} managing this overlay instance
      * @throws {Error} When the manager has been destroyed.
      *
      * @example
@@ -169,6 +166,33 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
       return false;
     },
     /**
+     * Closes all currently open dialogs managed by this manager in LIFO order
+     * without destroying the manager. Reuse-mode dialogs remain cached and can
+     * be reopened via {@link open}.
+     *
+     * @since 0.1.0
+     */
+    closeAll: function _closeAll() {
+      const openIds = this._openOrder.toReversed();
+      for (const id of openIds) {
+        const provider = this._dialogs.get(id);
+        const stackIdx = this._openOrder.indexOf(id);
+        if (stackIdx !== -1) {
+          this._openOrder.splice(stackIdx, 1);
+        }
+        if (!provider || provider.isDestroyed()) {
+          if (provider?.isDestroyed()) {
+            this._dialogs.delete(id);
+          }
+          continue;
+        }
+        if (provider.isClosing()) {
+          continue;
+        }
+        provider.close();
+      }
+    },
+    /**
      * Sugar for opening a `sap.m.Popover` in content mode. Derives the owner
      * view by walking `dockingControl`'s parent chain; pass `options.owner` to
      * override. Auto-generates a stable `id` from the docking control when
@@ -190,12 +214,12 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
       }
       const id = optId ?? DialogManager._popoverId(dockingControl, owner);
       return this.open({
+        ...rest,
         overlayType: "Popover",
         id,
         owner,
         dockingControl,
-        content,
-        ...rest
+        content
       });
     },
     _trackOpen: function _trackOpen(dialogId) {
@@ -220,7 +244,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
     },
     _resolveModuleId: function _resolveModuleId(name, basePath) {
       const trimmedBase = basePath.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
-      return [this._componentNamespace, trimmedBase, name].filter(Boolean).join(".");
+      const trimmedName = name.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
+      return [this._componentNamespace, trimmedBase, trimmedName].filter(Boolean).join(".");
     },
     /**
      * Closes all managed dialogs and releases resources.

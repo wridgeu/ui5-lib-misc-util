@@ -13,13 +13,18 @@ sap.ui.define([], function () {
 
   /**
    * The type a {@link Parser} produces. The Standard Schema branch is checked
-   * first because some schemas (ArkType) are also callable.
+   * first because some schemas (ArkType) are also callable. Async function
+   * parsers are unwrapped via `Awaited<O>`.
    *
+   * @namespace ui5.misc.util.odata
    * @since 0.1.0
    */
 
   /**
    * Rejection reason when a Standard Schema reports issues.
+   *
+   * Defined per-module (separate from `websocket`'s `SchemaValidationError`) so
+   * each module remains independently extractable with no cross-module imports.
    *
    * @namespace ui5.misc.util.odata
    * @since 0.1.0

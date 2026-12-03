@@ -34,10 +34,13 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
   }
 
   /**
-   * Public contract for a dialog provider: the object returned by
-   * `DialogManager.open()`. Consumers should type their variables and
+   * Public handle for an opened dialog returned by `DialogManager.open()` and
+   * `DialogManager.openPopover()`. Consumers should type their variables and
    * dependencies against this interface rather than the concrete
    * `DialogProvider` class.
+   *
+   * @namespace ui5.misc.util.dialog
+   * @since 0.1.0
    */
 
   /**
@@ -52,8 +55,8 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
    *
    * Handles fragment loading, controller instantiation, deferred event handlers,
    * open/close orchestration, dependent management, and optional instance caching.
-   * Created and managed by {@link DialogManager}; consumers type against
-   * {@link IDialogProvider} and never instantiate this class themselves.
+   * Created and managed by `DialogManager`; consumers type against
+   * {@link DialogHandle} and never instantiate this class themselves.
    *
    * @namespace ui5.misc.util.dialog
    * @since 0.1.0
@@ -66,7 +69,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
      * @param ownerComponent - The owning UI5 component
      * @param props - Fragment or content-mode open properties plus per-open data
      *
-     * @internal Instantiated by {@link DialogManager.open}; not part of the
+     * @internal Instantiated by `DialogManager.open()`; not part of the
      *   consumer API. The manager owns the lifecycle, including destroying a
      *   provider whose `open()` rejects. A directly constructed provider is
      *   left half built by a rejected open: the overlay exists without its
@@ -121,7 +124,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
     },
     /**
      * Returns the view-scoped dialog ID used internally by
-     * {@link Fragment.load} and {@link DialogManager}'s registry.
+     * {@link Fragment.load} and `DialogManager`'s registry.
      */
     getId: function _getId() {
       return this._dialogId;
@@ -131,12 +134,20 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
      * its controller, or builds the content-mode shell. In "reuse" cache mode,
      * subsequent calls re-invoke `onData()` without rebuilding the overlay.
      *
+     * Returns immediately (resolving `undefined`) when `_isOpening` is already
+     * `true` or the provider has been destroyed.
+     *
      * The returned promise rejects if any step throws (typically a rejection
      * from the consumer's content Promise or `onData()`, or a fragment/library
-     * load failure).
-     * `DialogManager` catches the rejection, logs it, and destroys the
-     * half-built provider so a retry produces a fresh instance.
+     * load failure). `DialogManager` catches the rejection, logs it, and
+     * destroys the half-built provider so a retry produces a fresh instance;
+     * if the controller or overlay was already created when the error occurred,
+     * teardown invokes `controller.onExit()` (fragment mode) or `onDestroy()`
+     * (content mode).
      *
+     * @internal Called by `DialogManager.open()`; not part of the public
+     *   {@link DialogHandle} contract so consumers always reopen through
+     *   `DialogManager.open()` and never bypass open-order tracking.
      * @returns A promise that resolves when the overlay is open
      */
     open: async function _open() {
@@ -152,6 +163,9 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
         if (this._dialog?.isDestroyed()) {
           this._dialog = null;
           this._closing = false;
+          this._isOpened = false;
+          this._pendingOnceRegistrations = [];
+          this._releaseController();
         }
 
         // Both preludes inline: an idle async helper costs a microtask even when empty,
@@ -576,7 +590,14 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
         }
       }
       for (const eventType of this._closeEvents) {
-        dialog.attachEvent(eventType, () => this._endCycle());
+        const isCustomCloseEvent = eventType !== "afterClose" && eventType !== "INTERNAL_CLOSE";
+        dialog.attachEvent(eventType, () => {
+          const alreadyClosed = this._closeFired;
+          this._endCycle();
+          if (!alreadyClosed && isCustomCloseEvent && this._cacheMode === "reuse" && !this._isOpened && !this._isOpening && this._hasCloseMethod()) {
+            this._closeOverlay();
+          }
+        });
       }
     },
     /** Ends the current cycle once: runs `onClose()`, then fires the provider's `CLOSE`. */_endCycle: function _endCycle() {
@@ -631,8 +652,10 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
     },
     /**
      * Closes the overlay control. A call while the provider is still opening
-     * cancels that open: the overlay is never shown, and the cycle ends as soon
-     * as the in-flight `open()` reaches its open step.
+     * sets a cancellation flag and lets any already-started async steps
+     * (`lazyLibraries`, `Fragment.load`, `content` factory, `onInit`,
+     * `onData`) finish before cancelling right before the overlay is shown,
+     * ending the cycle without displaying the overlay.
      */
     close: function _close() {
       if (this._isOpening) {
@@ -657,6 +680,12 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
      * dismissal). Not invoked on {@link destroy}; subclasses that need a
      * single teardown hook for both paths should override `destroy` instead.
      * Override to perform additional teardown; call `super.onClose()` first.
+     *
+     * In `cacheMode: "destroy"`, `super.onClose()` runs `controller.onExit()`
+     * first (while the fragment is still alive), then releases/destroys the
+     * controller, then destroys the overlay (which invokes content-mode
+     * `onDestroy()`), and finally `_endCycle()` fires the provider's internal
+     * `CLOSE` event.
      */
     onClose: function _onClose() {
       const controller = this._controller;
@@ -891,15 +920,16 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
     /**
      * Destroys the overlay control, releases its controller, and drops all deferred handlers.
      *
-     * Fires the provider's `CLOSE` event before tearing down so any pending
-     * `once()` promises reject with the standard "dialog closed before event
-     * was fired" reason instead of hanging forever.
+     * Fires the provider's internal `CLOSE` event (not an overlay event) before
+     * tearing down so any pending `once()` promises reject with the standard
+     * "dialog closed before event was fired" reason instead of hanging forever.
      */
     destroy: function _destroy() {
       // First, so an in-flight open() bails at its next await instead of attaching an orphaned overlay.
       this._destroyed = true;
       this._resolveCloseSettle?.();
-      // Before super.destroy() clears the bus, so pending once("CLOSE") promises settle.
+      // Before super.destroy() clears the bus, so pending once() promises settle
+      // (CLOSE is an internal DialogProvider event, not an overlay event).
       // Also fire when destroyed mid-open (e.g. during _settleCloseAnimation while
       // _closeFired still reflects the previous cycle).
       if (!this._closeFired || this._isOpening) {
@@ -939,7 +969,10 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
     id,
     owner
   }) {
-    return id ? owner.createId(id) : owner.getId();
+    if (!id || !id.trim()) {
+      throw new Error("DialogProvider: 'id' must be a non-empty string.");
+    }
+    return owner.createId(id);
   };
   DialogProvider.isContentProps = isContentProps;
   return DialogProvider;

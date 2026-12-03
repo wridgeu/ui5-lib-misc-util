@@ -52,6 +52,7 @@ sap.ui.define([], function () {
    *   stripLeadingZeros("0000")      // "0"
    *   stripLeadingZeros("00012")     // "12"
    *   stripLeadingZeros("001020")    // "1020"
+   *   stripLeadingZeros("00abc")     // "abc"
    *
    * @since 0.1.0
    */
@@ -62,19 +63,19 @@ sap.ui.define([], function () {
   }
 
   /**
-   * Composes parsers left-to-right into a single parser. The first parser in
+   * Pipes parsers left-to-right into a single parser. The first parser in
    * the list receives the raw value; each subsequent parser receives the
-   * previous parser's output. An empty `compose()` returns an identity
+   * previous parser's output. An empty `pipe()` returns an identity
    * function.
    *
    * @example
    *   const digits = (v: string) => v.replace(/\D/g, "");
-   *   const parser = compose(digits, stripLeadingZeros);
+   *   const parser = pipe(digits, stripLeadingZeros);
    *   parser("abc 0042xyz"); // "42"
    *
    * @since 0.1.0
    */
-  function compose(...parsers) {
+  function pipe(...parsers) {
     return raw => parsers.reduce((v, p) => p(v), raw);
   }
   var __exports = {
@@ -82,7 +83,7 @@ sap.ui.define([], function () {
   };
   __exports.alphaInput = alphaInput;
   __exports.stripLeadingZeros = stripLeadingZeros;
-  __exports.compose = compose;
+  __exports.pipe = pipe;
   return __exports;
 });
 //# sourceMappingURL=parsers-dbg.js.map

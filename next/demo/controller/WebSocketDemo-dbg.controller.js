@@ -108,9 +108,9 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       this.wsService.detachClose(this._onClose);
       this.wsService.detachOpen(this._onOpen);
       this.wsService.detachMessage(this._onMessage);
-      this.wsRouter.unregisterAction("ORDER_UPDATE_ACK");
-      this.wsRouter.unregisterAction("PONG");
-      this.wsRouter.unregisterAction("HELLO");
+      this.wsRouter.unregisterAction("ORDER_UPDATE_ACK", this._onOrderUpdateAck);
+      this.wsRouter.unregisterAction("PONG", this._onPong);
+      this.wsRouter.unregisterAction("HELLO", this._onHello);
     },
     // #region doc:ws-raw-message
     _handleMessage: function _handleMessage(event) {

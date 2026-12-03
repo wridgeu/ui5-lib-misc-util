@@ -7,7 +7,7 @@
 //
 // PackOnTray is the only write this service offers. Every entity set is
 // read-only, which is the whole reason the demo binds with
-// `dragDropAutoUpdate="false"` and commits from the `drop` event.
+// `autoUpdate="false"` and commits from the `drop` event.
 
 type Entry = Record<string, unknown>;
 

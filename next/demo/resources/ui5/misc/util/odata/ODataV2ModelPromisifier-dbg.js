@@ -14,12 +14,14 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
    * Raw HTTP response metadata delivered as the second argument to OData V2
    * `success(data, response)` callbacks (datajs response shape).
    *
+   * @namespace ui5.misc.util.odata
    * @since 0.1.0
    */
   /**
    * Envelope returned by {@link ODataV2ModelPromisifier} methods when
    * `includeResponse: true` is passed.
    *
+   * @namespace ui5.misc.util.odata
    * @since 0.1.0
    */
   /**
@@ -51,8 +53,19 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
 
   /** What V2 `callFunction` returns when it accepted the call. */
 
-  /** HTTP methods supported by OData function imports. */
+  /**
+   * HTTP methods supported by OData function imports.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
+   */
 
+  /**
+   * Runtime map of HTTP methods supported by OData function imports.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
+   */
   const HTTPMethod = {
     /** HTTP GET */
     GET: "GET",
@@ -66,28 +79,51 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
     DELETE: "DELETE"
   };
 
-  /** Parameters for OData read operations. */
+  /**
+   * Parameters for OData read operations.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
+   */
 
   /**
    * Parameters for `create`. ETag is intentionally absent: POST has no
    * `If-Match` semantics on a resource that does not yet exist. For
    * optimistic-concurrency writes use {@link UpdateOptions} /
    * {@link RemoveOptions}.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
    */
 
   /**
    * Parameters for `update`. Includes `eTag` for optimistic concurrency: V2
    * sends it as `If-Match`, and the server rejects with 412 Precondition Failed
-   * if the entity changed since it was read.
+   * if the entity changed since it was read. Avoid setting both `eTag` and
+   * `headers["If-Match"]` simultaneously.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
    */
 
-  /** Parameters for `remove`. Same shape as {@link UpdateOptions}. */
+  /**
+   * Parameters for `remove`. Same shape as {@link UpdateOptions} without `parse`.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
+   */
 
-  /** Parameters for OData function import calls. */
+  /**
+   * Parameters for OData function import calls.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
+   */
 
   /**
    * Parameters for {@link ODataV2ModelPromisifier#submitChanges}.
    *
+   * @namespace ui5.misc.util.odata
    * @since 0.1.0
    */
 
@@ -95,6 +131,9 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
    * V2 error envelope delivered to `ODataModel.fnError` callbacks. Mirrors the
    * shape that V2 `ODataModel` constructs from the underlying HTTP response.
    * Consumers handling rejected wrapper Promises should narrow against this.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
    */
 
   /** Wraps non-Error rejection reasons (such as V2 error envelopes) in an `Error` instance. */
@@ -124,9 +163,10 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
   }
 
   /**
-   * Promise-based wrapper around OData V2 model operations (read, create, update,
-   * remove, callFunction). Converts the callback-style API into Promises for
-   * cleaner async/await usage.
+   * Promise-based wrapper around OData V2 model operations (`read`, `create`,
+   * `update`, `remove`, `callFunction`, `callFunctionWithContext`,
+   * `submitChanges`). Converts the callback-style API into Promises for cleaner
+   * async/await usage.
    *
    * Also registers a deferred batch group for out-of-order function import calls.
    *
@@ -138,10 +178,9 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
    */
   const ODataV2ModelPromisifier = BaseObject.extend("ui5.misc.util.odata.ODataV2ModelPromisifier", {
     /**
-     * Awaits `metadataLoaded(true)` and reshapes any rejection into a
-     * `V2ODataError`-shaped object so the wrapper's reject path stays uniform
-     * with backend errors. V2 caches its metadata Promise on the model, so
-     * calling per request is effectively free.
+     * Awaits `metadataLoaded(true)` and wraps any rejection in an `Error`
+     * prefixed with `"metadata load failed: "`. V2 caches its metadata Promise
+     * on the model, so calling per request is effectively free.
      */
     _metadataGate: function _metadataGate() {
       return this._model.metadataLoaded(true).catch(reason => {
@@ -203,11 +242,14 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       this._pendingHandles = new Set();
       this._destroyed = false;
       this._model = model;
+      this._ensureOutOfOrderGroup();
+      outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
+    },
+    _ensureOutOfOrderGroup: function _ensureOutOfOrderGroup() {
       const deferredGroups = this._model.getDeferredGroups();
       if (!deferredGroups.includes(ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING)) {
         this._model.setDeferredGroups([...deferredGroups, ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING]);
       }
-      outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
     },
     /**
      * Returns the underlying OData V2 model.
@@ -401,6 +443,9 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       }));
     },
     /** Issues `model.callFunction` with the mapped parameters. */_callFunction: function _callFunction2(functionName, parameters, success, error) {
+      if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
+        this._ensureOutOfOrderGroup();
+      }
       return this._model.callFunction(functionName, {
         method: methodOf(parameters),
         urlParameters: parameters?.urlParameters,
@@ -426,7 +471,11 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       }
     }
   });
-  /** Deferred group ID used for function imports that should be submitted immediately. */
+  /**
+   * Deferred group ID used for function imports that should be submitted
+   * immediately. Auto-submission applies only to {@link callFunction} and
+   * {@link callFunctionWithContext}.
+   */
   ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING = "OUT_OF_ORDER_BATCHING";
   ODataV2ModelPromisifier.SchemaValidationError = SchemaValidationError;
   ODataV2ModelPromisifier.HTTPMethod = HTTPMethod;

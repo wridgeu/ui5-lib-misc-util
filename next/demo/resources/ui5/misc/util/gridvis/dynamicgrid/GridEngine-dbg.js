@@ -413,8 +413,8 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       Log.warning(`Phase 0: rejecting item with invalid position (${gx},${gy})`, _itemLabel(item), COMPONENT);
       return false;
     }
-    const rawSX = item.spanX || 1;
-    const rawSY = item.spanY || 1;
+    const rawSX = item.spanX ?? 1;
+    const rawSY = item.spanY ?? 1;
     const sx = _normalizeSpan(item.spanX, maxCols - gx + 1);
     const sy = _normalizeSpan(item.spanY, maxRows - gy + 1);
     if (sx !== rawSX || sy !== rawSY) {
@@ -1265,12 +1265,14 @@ sap.ui.define(["sap/base/Log"], function (Log) {
    * @since 0.1.0
    */
   function calculateLayout(items, maxCols, maxRows) {
-    if (!items || !Number.isInteger(maxCols) || maxCols < 1 || !Number.isInteger(maxRows) || maxRows < 1) {
-      return items ? items.map(it => ({
+    if (!items) return [];
+    if (!Number.isInteger(maxCols) || maxCols < 1 || !Number.isInteger(maxRows) || maxRows < 1) {
+      Log.warning(`GridEngine: invalid grid dimensions ${maxCols}x${maxRows} (maxCols and maxRows must be positive integers); skipping layout`, "", COMPONENT);
+      return items.map(it => ({
         item: it,
         layout: null,
         redistributed: false
-      })) : [];
+      }));
     }
     const cellCount = maxCols * maxRows;
     if (!Number.isSafeInteger(cellCount) || cellCount > MAX_GRID_CELLS) {

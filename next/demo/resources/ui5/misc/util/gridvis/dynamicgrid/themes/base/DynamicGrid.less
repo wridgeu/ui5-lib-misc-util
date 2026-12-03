@@ -5,8 +5,9 @@
 // theme changes.
 //
 // The library ships four built-in cell-state rules keyed on the lowercase
-// ValueState names: `error`, `warning`, `success`, `information`. Pass the
-// lowercase form via `DynamicGridItem#state` to hit the built-in defaults;
+// ValueState names: `error`, `warning`, `success`, `information`. Built-in
+// states match case-insensitively (both lowercase and PascalCase
+// `sap.ui.core.ValueState` bindings hit the built-in defaults);
 // any other `state` string is a consumer-defined value and needs consumer
 // CSS, declared via manifest.json > sap.ui5.resources.css so it loads after
 // the library.
@@ -98,8 +99,7 @@
 .ui5MiscUtilDynamicGridCell--selected {
 	background: var(--sapList_SelectionBackgroundColor);
 	border-color: var(--sapSelectedColor);
-	outline: 2px solid var(--sapSelectedColor);
-	outline-offset: -2px;
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
 }
 
 .ui5MiscUtilDynamicGridCell--error {

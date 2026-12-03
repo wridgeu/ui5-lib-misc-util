@@ -146,13 +146,6 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
         this.logEvent(this.t("dialog.log.providerFailed", action, String(error)));
       }
     },
-    onProviderOpen: function _onProviderOpen() {
-      this.withProvider("open", provider => {
-        void provider.open().catch(error => {
-          this.logEvent(this.t("dialog.log.providerFailed", "open", String(error)));
-        });
-      });
-    },
     onProviderClose: function _onProviderClose() {
       this.withProvider("close", provider => provider.close());
     },

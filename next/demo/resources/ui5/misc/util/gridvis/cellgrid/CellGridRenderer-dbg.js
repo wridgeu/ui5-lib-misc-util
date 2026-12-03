@@ -70,12 +70,10 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
    */
   function clampItemRect(item, columns, rows, rotation, frame) {
     const spans = item.getEffectiveSpans();
-    // Clamped at both ends: the low end is the grammar break
-    // `warnOnOutOfRangePosition` reports, not merely a small number.
     const clampedColumn = Math.max(1, Math.min(item.getColumn(), columns));
     const clampedRow = Math.max(1, Math.min(item.getRow(), rows));
-    let clampedColumnSpan = spans.columnSpan;
-    let clampedRowSpan = spans.rowSpan;
+    let clampedColumnSpan = Math.max(1, spans.columnSpan);
+    let clampedRowSpan = Math.max(1, spans.rowSpan);
     if (clampedColumn + clampedColumnSpan - 1 > columns) {
       clampedColumnSpan = Math.max(1, columns - clampedColumn + 1);
     }
@@ -85,7 +83,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
     if (clampedColumn !== item.getColumn() || clampedRow !== item.getRow() || clampedColumnSpan !== spans.columnSpan || clampedRowSpan !== spans.rowSpan) {
       const itemRotationNote = item.getRotation() ? `, item rotation ${item.getRotation()}°` : "";
       const controlRotationNote = rotation ? `, control rotation ${rotation}°` : "";
-      Log.warning(`CellGrid: rendered position clamped for item '${item.getKey()}'. ` + `The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} ${frame} frame. ` + `To keep the layout within the explicit tracks, the cell is rendered at (column ${clampedColumn}, row ${clampedRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` + `The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` + `To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows or innerColumns/innerRows, move the item to a position where its full span fits, or rotate it so the visual footprint fits.`, undefined, LOG_COMPONENT);
+      const outOfRangeNote = item.getColumn() <= 0 || item.getRow() <= 0 ? " (out-of-range position; positions are 1-based CSS grid lines; use the 'visible' property for an item that is not placed)" : "";
+      Log.warning(`CellGrid: rendered position clamped for item '${item.getKey()}'${outOfRangeNote}. ` + `The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} ${frame} frame. ` + `To keep the layout within the explicit tracks, the cell is rendered at (column ${clampedColumn}, row ${clampedRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` + `The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` + `To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows or innerColumns/innerRows, move the item to a position where its full span fits, or rotate it so the visual footprint fits.`, undefined, LOG_COMPONENT);
     }
     return {
       column: clampedColumn,
@@ -112,20 +111,23 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
    * @internal Renderer-internal; signature may change without a semver major bump.
    */
 
-  /**
-   * Warns when a rendered item sits at or below the first grid line of its
-   * frame. `grid-column: 0` is not valid CSS grammar and a negative line
-   * counts from the far edge, so either silently renders somewhere the data
-   * did not ask for.
-   *
-   * A bound `null` position never reaches here: `validateProperty` already
-   * turned it into the property default. Keeping an unplaced item off the
-   * grid is what `visible` is for, and an invisible item does not reach
-   * this renderer at all.
-   */
-  function warnOnOutOfRangePosition(item) {
-    if (item.getColumn() > 0 && item.getRow() > 0) return;
-    Log.warning(`CellGrid: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'visible' property for an item that is not placed.`, undefined, LOG_COMPONENT);
+  /** Writes cell CSS modifier classes and selection/container attributes. */
+  function writeCellModifiers(rm, ctx, item, isContainer) {
+    rm.class("ui5MiscUtilCellGridCell");
+    if (ctx.selectedKey !== "" && item.getKey() === ctx.selectedKey) {
+      rm.class("ui5MiscUtilCellGridCell--selected");
+      rm.attr("aria-current", "true");
+    }
+    const state = item.getState();
+    const stateSuffix = state ? normalizeBuiltInState(state) : "";
+    if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);
+    if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
+    if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
+    if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
+    if (isContainer) {
+      rm.class("ui5MiscUtilCellGridCell--container");
+      rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
+    }
   }
 
   /** The cell's accessibility state; an opted-out cell points at its hint spans. */
@@ -219,7 +221,7 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
     /**
      * Header: routes between three paths:
      * 1. `header` aggregation is non-empty -- renders consumer controls.
-     * 2. `title` is set -- renders property-based title/subtitle.
+     * 2. `title` or `subtitle` is set -- renders property-based title/subtitle.
      * 3. Both empty -- no header element emitted at all.
      */
     renderHeader(rm, control) {
@@ -229,16 +231,17 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
         return;
       }
       const title = control.getTitle();
-      if (title === "") {
+      const subtitle = control.getSubtitle();
+      if (title === "" && subtitle === "") {
         return;
       }
-      this._renderHeaderProperties(rm, control, title);
+      this._renderHeaderProperties(rm, control, title, subtitle);
     },
     /**
      * Shell: bordered container body. Carries the accent variant class and
      * becomes `role=region` when at least one accessible-name source is
-     * present: the internal header id (from `title` or the `header`
-     * aggregation), the `ariaLabelledBy` association, or a Label whose
+     * present: the internal header id (from `title`, `subtitle`, or the
+     * `header` aggregation), the `ariaLabelledBy` association, or a Label whose
      * `labelFor` targets the control. Without a label source the shell
      * renders as a plain div, because an unnamed region landmark is an
      * ARIA 1.2 / APG violation. The association and Label ids are merged in
@@ -304,6 +307,7 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
         gap,
         isSharp: control.getCornerShape() === "Sharp",
         resizeEnabled: control.getResizeEnabled(),
+        rotateEnabled: control.getRotateEnabled(),
         tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null,
         selectedKey: control.getSelectedKey()
       };
@@ -350,7 +354,6 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
         rotation
       } = frameCtx;
       const item = items[itemIndex];
-      warnOnOutOfRangePosition(item);
       const isContainer = item.isContainer();
       const hints = getA11yHints(item, "CELLGRID");
       const clamped = clampItemRect(item, columns, rows, rotation, frameCtx.frame);
@@ -358,29 +361,17 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
       rm.openStart("div", item).attr("data-cellgrid-key", item.getKey()).attr("data-cellgrid-col", String(item.getColumn())).attr("data-cellgrid-row", String(item.getRow())).attr("tabindex", item === ctx.tabStop ? "0" : "-1").accessibilityState(item, cellA11yState(itemIndex, items.length, hints));
       // WCAG 2.1.4 exception "active only on focus" applies: the
       // `R` rotation only fires when a cell has focus, so the
-      // single-letter shortcut is conformant. Every frame can perform it.
-      rm.attr("aria-keyshortcuts", "r");
+      // single-letter shortcut is conformant. Only advertised when rotation
+      // is enabled on the grid and permitted on this item.
+      if (ctx.rotateEnabled && item.getRotatable()) {
+        rm.attr("aria-keyshortcuts", "r");
+      }
       // Hover text for a label cut off by the ellipsis, or a nested cell too
       // small to show one. A listitem takes no name from its content, so this
       // also becomes the cell's accessible name.
       const tooltip = item.getTooltip_AsString();
       if (tooltip) rm.attr("title", tooltip);
-      rm.class("ui5MiscUtilCellGridCell");
-      const isSelected = ctx.selectedKey !== "" && item.getKey() === ctx.selectedKey;
-      if (isSelected) {
-        rm.class("ui5MiscUtilCellGridCell--selected");
-        rm.attr("aria-current", "true");
-      }
-      const state = item.getState();
-      const stateSuffix = state ? normalizeBuiltInState(state) : "";
-      if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);
-      if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
-      if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
-      if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
-      if (isContainer) {
-        rm.class("ui5MiscUtilCellGridCell--container");
-        rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
-      }
+      writeCellModifiers(rm, ctx, item, isContainer);
       rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`).style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`).openEnd();
       if (isContainer) {
         this.renderContainerBody(rm, ctx, item);
@@ -467,10 +458,11 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * delivered through the cell's aria-describedby, not as content.
      */
     renderA11yTexts(rm, item, hints) {
-      const state = item.getState();
-      if (state) {
+      const state = item.getState().trim();
+      const stateText = state ? getStateText(state) : "";
+      if (stateText) {
         rm.openStart("span", `${item.getId()}-a11yState`).class("ui5MiscUtilCellGridCell__a11yText").openEnd();
-        rm.text(getStateText(state));
+        rm.text(stateText);
         rm.close("span");
       }
       for (const hint of hints) {
@@ -490,14 +482,14 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
     /**
      * Renders the drop-indicator overlay as the grid's last child, with the
      * primary drop-indicator emitted up front in `--hidden` state.
-     * `CellGrid` toggles visibility, position, and text via
-     * `_updateDropIndicator` / `_removeDropIndicator` without ever creating or
-     * removing the indicator DOM, so the element is always renderer-owned and
-     * survives apiVersion 4 in-place patching by construction. Swap-destination
-     * overlays remain dynamically created per displaced item; they are cleared
-     * explicitly in `_removeDropIndicator` and on re-render. Grid-template and
-     * padding are synced from the grid's computed styles on every indicator
-     * update (`_resolveDropIndicatorEl`) so the overlay tracks align 1:1 with
+     * `CellGridDropIndicator` toggles visibility, position, and text via
+     * `showIn` / `update` / `remove` without ever creating or removing the
+     * indicator DOM, so the element is always renderer-owned and survives
+     * apiVersion 4 in-place patching by construction. Swap-destination overlays
+     * remain dynamically created per displaced item; they are cleared explicitly
+     * in `remove` and on re-render. Grid-template and padding are synced from
+     * the grid's computed styles once per gesture session (re-synced after
+     * re-render, resize, or theme change) so the overlay tracks align 1:1 with
      * the real grid.
      *
      * Exposed as a separate renderer method so subclasses can extend the
@@ -525,14 +517,15 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * Applies the headerTextAlign value as an inline CSS custom property so the
      * text-align rule in the LESS sheet picks it up.
      */
-    _renderHeaderProperties(rm, control, title) {
+    _renderHeaderProperties(rm, control, title, subtitle) {
       const headerId = `${control.getId()}-header`;
       const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
       rm.openStart("div", headerId).class("ui5MiscUtilCellGrid__header").style("--ui5MiscUtilCellGrid-headerAlign", cssAlign).openEnd();
-      rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCellGrid__title").openEnd();
-      rm.text(title);
-      rm.close("span");
-      const subtitle = control.getSubtitle();
+      if (title !== "") {
+        rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCellGrid__title").openEnd();
+        rm.text(title);
+        rm.close("span");
+      }
       if (subtitle !== "") {
         rm.openStart("span", `${headerId}-subtitle`).class("ui5MiscUtilCellGrid__subtitle").openEnd();
         rm.text(subtitle);
@@ -558,7 +551,9 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * element will exist.
      */
     _headerIdIfPresent(control) {
-      if (control.getHeader().length === 0 && control.getTitle() === "") return null;
+      if (control.getHeader().length === 0 && control.getTitle() === "" && control.getSubtitle() === "") {
+        return null;
+      }
       return `${control.getId()}-header`;
     }
   };

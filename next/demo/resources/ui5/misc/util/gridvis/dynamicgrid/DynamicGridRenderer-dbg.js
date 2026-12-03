@@ -66,10 +66,11 @@ sap.ui.define(["sap/ui/core/Lib", "./GridEngine", "../StateText"], function (Lib
     render(rm, control) {
       this.renderGridOpen(rm, control);
       const rects = control.getCalculatedLayout();
-      const placeholderCount = collectPlaceholderCoords(control).length;
+      const placeholderCoords = collectPlaceholderCoords(control);
+      const placeholderCount = placeholderCoords.length;
       const itemCount = rects.filter(r => r.layout && r.item.ref).length;
       const setsize = placeholderCount + itemCount;
-      this.renderPlaceholders(rm, control, rects, setsize);
+      this.renderPlaceholders(rm, control, rects, setsize, placeholderCoords);
       this.renderItems(rm, control, rects, placeholderCount + 1, setsize);
       rm.close("div");
     },
@@ -90,8 +91,8 @@ sap.ui.define(["sap/ui/core/Lib", "./GridEngine", "../StateText"], function (Lib
       if (tooltip) rm.attr("title", tooltip);
       rm.style("width", control.getWidth()).style("height", control.getHeight()).openEnd();
     },
-    renderPlaceholders(rm, control, _rects, setsize) {
-      const coords = collectPlaceholderCoords(control);
+    renderPlaceholders(rm, control, _rects, setsize, precomputedCoords) {
+      const coords = precomputedCoords ?? collectPlaceholderCoords(control);
       for (let i = 0; i < coords.length; i++) {
         const {
           x,
@@ -113,7 +114,7 @@ sap.ui.define(["sap/ui/core/Lib", "./GridEngine", "../StateText"], function (Lib
     renderPlaceholder(rm, control, gridX, gridY, posinset, setsize) {
       const maxCols = control.getMaxCols();
       const maxRows = control.getMaxRows();
-      const gap = control.getGap();
+      const gap = Math.max(0, control.getGap());
       const left = (gridX - 1) / maxCols * 100;
       const top = (gridY - 1) / maxRows * 100;
       const width = 1 / maxCols * 100;
@@ -164,7 +165,7 @@ sap.ui.define(["sap/ui/core/Lib", "./GridEngine", "../StateText"], function (Lib
         width,
         height
       } = layout;
-      const gap = control.getGap();
+      const gap = Math.max(0, control.getGap());
       const a11yState = {
         role: "listitem"
       };
@@ -204,9 +205,11 @@ sap.ui.define(["sap/ui/core/Lib", "./GridEngine", "../StateText"], function (Lib
       rm.openEnd();
       this.renderItemContent(rm, item);
       // Visually-hidden state text appended last so AT reads "<content>, state".
-      if (state) {
+      const trimmedState = state.trim();
+      const stateText = trimmedState ? getStateText(trimmedState) : "";
+      if (stateText) {
         rm.openStart("span", `${item.getId()}-a11yState`).class(`${CELL_CLASS}__a11yText`).openEnd();
-        rm.text(getStateText(state));
+        rm.text(stateText);
         rm.close("span");
       }
       rm.close("div");

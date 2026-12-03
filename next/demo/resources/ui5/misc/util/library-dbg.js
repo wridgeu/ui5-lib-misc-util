@@ -16,6 +16,18 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
   };
 
   /**
+   * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.Rotation`.
+   *
+   * @since 0.1.0
+   */
+  const Rotation = {
+    None: 0,
+    Quarter: 90,
+    Half: 180,
+    ThreeQuarter: 270
+  };
+
+  /**
    * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.PlacementMode`.
    *
    * @since 0.1.0
@@ -31,6 +43,7 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
    * @since 0.1.0
    */
   const SwapMode = {
+    None: "None",
     Single: "Single",
     Multi: "Multi"
   };
@@ -141,9 +154,11 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
   DataType.createType("ui5.misc.util.gridvis.CSSGridTrack", {
     isValid(v) {
       if (typeof v !== "string") return false;
+      if (!v.trim()) return false;
       if (!hasBalancedParens(v)) return false;
-      let remaining = v.replace(/(minmax|repeat|fit-content|max-content|min-content|auto-fill|auto-fit|fr|min|max)/g, "");
+      let remaining = v.replace(/\b(minmax|repeat|fit-content|max-content|min-content|auto-fill|auto-fit)\b/g, "");
       remaining = remaining.replace(CSS_SIZE_REGEX, "");
+      remaining = remaining.replace(/\b(min|max)\b|fr\b/g, "");
       remaining = remaining.replace(/\(|\)|\+|-|\*|\/|calc|%|,/g, "");
       remaining = remaining.replace(/[0-9]/g, "");
       remaining = remaining.replace(/\s/g, "");
@@ -155,6 +170,7 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
   }, DataType.getType("string"));
   thisLib.StartCorner = StartCorner;
   DataType.registerEnum("ui5.misc.util.gridvis.compartmentgrid.StartCorner", StartCorner);
+  thisLib.Rotation = Rotation;
   DataType.createType("ui5.misc.util.gridvis.cellgrid.Rotation", {
     isValid(v) {
       return v === 0 || v === 90 || v === 180 || v === 270;

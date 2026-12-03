@@ -26,24 +26,31 @@ sap.ui.define(["sap/ui/core/Fragment", "sap/ui/core/mvc/Controller"], function (
    * Fragments that are opened against the root view's controller (no dedicated
    * `controllerName`) do not use this class.
    *
+   * Because dialog fragments are loaded without a backing `View`, the inherited
+   * `Controller` methods `this.getView()` and `this.byId()` always return
+   * `undefined`. Use {@link fragmentById} for fragment-scoped control lookups
+   * and {@link getRootControl} for the fragment's root control.
+   *
    * @namespace ui5.misc.util.dialog
    * @since 0.1.0
    */
   const AbstractDialogController = Controller.extend("ui5.misc.util.dialog.AbstractDialogController", {
     /**
-     * Invoked once by `DialogProvider.open()` after the controller is instantiated.
+     * Invoked once by `DialogProvider.open()` after the controller is instantiated
+     * and the fragment has loaded.
      */
     onInit: function _onInit() {},
     /**
-     * Invoked once by `DialogProvider.open()` after the fragment loads, before
+     * Invoked once by `DialogProvider.open()` after `onData()` resolves, before
      * the overlay is opened.
      */
     onBeforeRendering: function _onBeforeRendering() {},
     /**
-     * Invoked by `DialogProvider.open()` synchronously after `dialog.open()`
-     * is called, before the open animation completes and before UI5's own
-     * `_setInitialFocus()` runs. Suitable for post-render setup that does
-     * not interact with focus or animation timing.
+     * Invoked **once** on first open by `DialogProvider.open()`, synchronously
+     * after `dialog.open()` is called, before the open animation completes and
+     * before UI5's own `_setInitialFocus()` runs. Not invoked again on
+     * subsequent reopens in `cacheMode: "reuse"`. Suitable for post-render
+     * setup that does not interact with focus or animation timing.
      *
      * Do not use this hook to focus a control: UI5's open-completion logic
      * runs afterwards and will overwrite any focus set here. Prefer the
@@ -53,9 +60,11 @@ sap.ui.define(["sap/ui/core/Fragment", "sap/ui/core/mvc/Controller"], function (
      */
     onAfterRendering: function _onAfterRendering() {},
     /**
-     * Invoked by `DialogProvider` on every close path. In reuse mode the
-     * controller survives across cycles; in destroy mode it is torn down after
-     * this returns.
+     * Invoked by `DialogProvider` on every close path and during teardown
+     * (including when `onInit()`, `onData()`, or `onBeforeRendering()` throws
+     * and `DialogManager` destroys the half-built provider). In reuse mode the
+     * controller survives across close cycles; in destroy mode it is torn down
+     * after this returns.
      */
     onExit: function _onExit() {},
     /**
@@ -87,7 +96,7 @@ sap.ui.define(["sap/ui/core/Fragment", "sap/ui/core/mvc/Controller"], function (
     /**
      * Stores the root control of the loaded fragment.
      *
-     * Called by {@link DialogProvider} after `Fragment.load()` resolves. Not
+     * Called by `DialogProvider` after `Fragment.load()` resolves. Not
      * intended for direct use by subclasses.
      *
      * @param control - The fragment's root control, or `undefined` to clear

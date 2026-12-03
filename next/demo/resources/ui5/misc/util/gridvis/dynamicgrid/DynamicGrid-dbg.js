@@ -1,4 +1,4 @@
-sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core/Element", "../GridDomUtils", "./DynamicGridItem", "./DynamicGridRenderer", "./GridEngine"], function (Localization, Control, UI5Element, ___GridDomUtils, __DynamicGridItem, __DynamicGridRenderer, ___GridEngine) {
+sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Control", "sap/ui/core/Element", "../GridDomUtils", "./DynamicGridItem", "./DynamicGridRenderer", "./GridEngine"], function (Localization, Log, Control, UI5Element, ___GridDomUtils, __DynamicGridItem, __DynamicGridRenderer, ___GridEngine) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -40,7 +40,12 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
           group: "Data",
           defaultValue: 5
         },
-        /** Gap between grid cells in pixels. Applied by the renderer as a calc() inset on each cell's position. */
+        /**
+         * Per-cell inset in pixels (clamped to `>= 0` with a console warning).
+         * Applied by the renderer as a `calc()` inset on all four sides of each
+         * cell, producing `2 * gap` pixels of visual spacing between adjacent
+         * cells and `gap` pixels along the outer grid edges.
+         */
         gap: {
           type: "int",
           group: "Appearance",
@@ -52,7 +57,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
           group: "Dimension",
           defaultValue: "100%"
         },
-        /** Overall control height (CSS size). */
+        /**
+         * Overall control height (CSS size). Because cells are
+         * absolutely positioned inside the grid box, the default `"100%"`
+         * collapses to `0px` inside an auto-height container unless an
+         * ancestor establishes an explicit height or `height` is set to a
+         * fixed CSS length (e.g. `"20rem"`).
+         */
         height: {
           type: "sap.ui.core.CSSSize",
           group: "Dimension",
@@ -60,6 +71,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
         },
         /**
          * Whether to render interactive placeholders for uncovered grid positions.
+         * Note that omitted cells in a populated row are implicitly absorbed
+         * by row-fill redistribution (producing no placeholder unless an
+         * explicit `present="false"` item with `fillDirection="None"` holds
+         * the hole open).
          *
          * Performance note. Each placeholder is an absolute-positioned
          * `<div>` with role/aria attributes. Total DOM nodes equal
@@ -75,7 +90,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
           group: "Appearance",
           defaultValue: true
         },
-        /** Additional CSS class appended to each placeholder element. */
+        /**
+         * Additional CSS class appended to each placeholder element.
+         * Only effective when `showPlaceholders` is `true`.
+         */
         placeholderClass: {
           type: "string",
           group: "Appearance",
@@ -84,7 +102,11 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
         /**
          * Key of the currently highlighted/selected item (matches
          * `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
-         * Updates the DOM in place without re-rendering the grid.
+         * Controlled-only: `itemPress` does not update `selectedKey`
+         * automatically. Updates the DOM in place without re-rendering the
+         * grid. Avoid setting `DynamicGridItem.state="selected"`, which
+         * collides with the `ui5MiscUtilDynamicGridCell--selected` class
+         * managed by this property.
          */
         selectedKey: {
           type: "string",
@@ -122,13 +144,16 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
             item: {
               type: "ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem"
             },
-            /** The native browser event (`MouseEvent` or `KeyboardEvent`). */
+            /** The UI5 `jQuery.Event` that triggered the activation (access `.originalEvent` for the native event). */
             browserEvent: {
               type: "object"
             }
           }
         },
-        /** Fired when a placeholder cell is activated via click or keyboard. */
+        /**
+         * Fired when a placeholder cell is activated via click or keyboard.
+         * Only fires when `showPlaceholders` is `true`.
+         */
         placeholderPress: {
           parameters: {
             /** 1-based column of the activated placeholder cell. */
@@ -139,7 +164,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
             gridY: {
               type: "int"
             },
-            /** The native browser event (`MouseEvent` or `KeyboardEvent`). */
+            /** The UI5 `jQuery.Event` that triggered the activation (access `.originalEvent` for the native event). */
             browserEvent: {
               type: "object"
             }
@@ -154,6 +179,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
       // Built lazily by `getOccupiedMap()`; reset in `onBeforeRendering`.
       this._occupiedCache = undefined;
       this._lastCollectedRects = new Map();
+    },
+    setGap: function _setGap(value) {
+      if (value != null && value < 0) {
+        Log.warning(`DynamicGrid: 'gap' value ${value} is below 0. Clamping to 0.`, undefined, "ui5.misc.util.gridvis.dynamicgrid.DynamicGrid");
+        return this.setProperty("gap", 0);
+      }
+      return this.setProperty("gap", value);
     },
     /**
      * Updates `selectedKey` in place without invalidating the control.
@@ -340,7 +372,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
       this._dispatchActivation(oEvent);
     },
     onsapenter: function _onsapenter(oEvent) {
-      if (oEvent.isMarked?.()) return;
+      if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
       this._dispatchActivation(oEvent);
     },
     onsapspace: function _onsapspace(oEvent) {
@@ -463,7 +495,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/ui/core/Control", "sap/ui/core
         if (cell && this._owns(cell)) return cell;
       }
       if (this._focusedCellKey) {
-        const byKey = root.querySelectorAll(`[data-grid-key="${this._focusedCellKey}"], [data-grid-placeholder-key="${this._focusedCellKey}"]`);
+        const escaped = CSS.escape(this._focusedCellKey);
+        const byKey = root.querySelectorAll(`[data-grid-key="${escaped}"], [data-grid-placeholder-key="${escaped}"]`);
         const own = Array.from(byKey).find(el => this._owns(el));
         if (own) return own;
       }

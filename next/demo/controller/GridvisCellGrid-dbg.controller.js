@@ -6,7 +6,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "../model/si
   }
   const sizingScenarios = _interopRequireDefault(__sizingScenarios);
   const BaseController = _interopRequireDefault(__BaseController);
-  /** A drop the consumer must commit itself because `dragDropAutoUpdate` is off. */
+  /** A drop the consumer must commit itself because `autoUpdate` is off. */
   const TOAST_OPTIONS = {
     duration: 5000,
     width: "32rem"
@@ -277,8 +277,8 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "../model/si
       this.pendingMove = move;
       this.getView().getModel("playground").setProperty("/hasPendingMove", move !== undefined);
     },
-    /** With `dragDropAutoUpdate` off the drop moved nothing; keep what it asked for. */_rememberPendingMove: function _rememberPendingMove(event) {
-      if (event.getSource().getDragDropAutoUpdate()) return;
+    /** With `autoUpdate` off the drop moved nothing; keep what it asked for. */_rememberPendingMove: function _rememberPendingMove(event) {
+      if (event.getSource().getAutoUpdate()) return;
       const dragged = event.getParameter("draggedItem");
       if (!dragged) return;
       const displaced = (event.getParameter("displacedPlacements") ?? []).map(p => ({
@@ -527,9 +527,8 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "../model/si
     gap: "0.25rem",
     rotation: 0,
     dragDropEnabled: true,
-    dropSwapEnabled: true,
     swapMode: "Single",
-    dragDropAutoUpdate: true,
+    autoUpdate: true,
     showDebugGrid: false,
     muteFocusHover: false,
     showSwapDestination: true,

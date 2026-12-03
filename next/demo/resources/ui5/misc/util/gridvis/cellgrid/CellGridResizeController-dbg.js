@@ -146,7 +146,7 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/i18n/Localization", "./CellGridHe
         browserEvent
       });
       if (!allowed) return;
-      if (host.getDragDropAutoUpdate()) {
+      if (host.getAutoUpdate()) {
         item.setColumnSpan(newColSpan);
         item.setRowSpan(newRowSpan);
       }

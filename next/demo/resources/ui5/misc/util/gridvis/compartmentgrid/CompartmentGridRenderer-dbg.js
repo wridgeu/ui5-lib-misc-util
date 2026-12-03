@@ -16,6 +16,11 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
    * @internal Renderer-internal; signature may change without a semver major bump.
    */
   const LOG_COMPONENT = "ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid";
+  function warnIfSpanClamped(item, rawColumnSpan, rawRowSpan, clamped) {
+    if (clamped.columnSpan === rawColumnSpan && clamped.rowSpan === rawRowSpan) return;
+    const reason = rawColumnSpan < 1 || rawRowSpan < 1 ? "is below 1" : "overflows grid bounds";
+    Log.warning(`CompartmentGrid: item '${item.getKey()}' span (${rawColumnSpan}x${rawRowSpan}) ${reason} from logPos=${item.getLogPos()}. Clamping to ${clamped.columnSpan}x${clamped.rowSpan}.`, undefined, LOG_COMPONENT);
+  }
 
   /**
    * Renderer for the `CompartmentGrid` control.
@@ -65,6 +70,7 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
       const tooltip = control.getTooltip_AsString();
       if (tooltip) rm.attr("title", tooltip);
       if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilCompartmentGrid--sharp");
+      if (!control.getSelectionEnabled()) rm.class("ui5MiscUtilCompartmentGrid--nonSelectable");
       const width = control.getWidth();
       if (width) rm.style("width", width);
       const height = control.getHeight();
@@ -77,7 +83,7 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
     /**
      * Header: routes between three paths:
      * 1. `header` aggregation is non-empty -- renders consumer controls.
-     * 2. `title` is set -- renders property-based title/subtitle.
+     * 2. `title` or `subtitle` is set -- renders property-based title/subtitle.
      * 3. Both empty -- no header element emitted at all.
      */
     renderHeader(rm, control) {
@@ -87,22 +93,23 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
         return;
       }
       const title = control.getTitle();
-      if (title === "") {
+      const subtitle = control.getSubtitle();
+      if (title === "" && subtitle === "") {
         return;
       }
-      this._renderHeaderProperties(rm, control, title);
+      this._renderHeaderProperties(rm, control, title, subtitle);
     },
     /**
      * Shell: bordered container body. Becomes `role=region` when at least
      * one accessible-name source is present: the internal header id (from
-     * `title` or the `header` aggregation) or the `ariaLabelledBy`
-     * association. Without a label source the shell renders as a plain
-     * div, because an unnamed region landmark is an ARIA 1.2 / APG
-     * violation. The association ids are merged in automatically via
-     * `rm.accessibilityState(control, …)` when the role is set; the
-     * internal header id is appended via `{ value, append: true }` so
-     * both sources survive into the final `aria-labelledby` attribute.
-     * Delegates list layout to renderGrid.
+     * `title`, `subtitle`, or the `header` aggregation), the `ariaLabelledBy`
+     * association, or a `Label` whose `labelFor` targets the control. Without
+     * a label source the shell renders as a plain div, because an unnamed
+     * region landmark is an ARIA 1.2 / APG violation. The association and Label
+     * ids are merged in automatically via `rm.accessibilityState(control, …)`
+     * when the role is set; the internal header id is appended via
+     * `{ value, append: true }` so both sources survive into the final
+     * `aria-labelledby` attribute. Delegates list layout to renderGrid.
      */
     renderShell(rm, control) {
       const headerId = this._headerIdIfPresent(control);
@@ -155,9 +162,7 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
         const rawColumnSpan = item.getColumnSpan();
         const rawRowSpan = item.getRowSpan();
         const clamped = clampSpan(col, row, rawColumnSpan, rawRowSpan, columns, rows);
-        if (clamped.columnSpan !== rawColumnSpan || clamped.rowSpan !== rawRowSpan) {
-          Log.warning(`CompartmentGrid: item '${item.getKey()}' span (${rawColumnSpan}x${rawRowSpan}) overflows grid bounds from logPos=${item.getLogPos()}. Clamping to ${clamped.columnSpan}x${clamped.rowSpan}.`, undefined, LOG_COMPONENT);
-        }
+        warnIfSpanClamped(item, rawColumnSpan, rawRowSpan, clamped);
         const collision = checkCollision(col, row, clamped.columnSpan, clamped.rowSpan, placed);
         if (!collision.fits) {
           Log.warning(`CompartmentGrid: item '${item.getKey()}' at logPos=${item.getLogPos()} overlaps ${collision.overlapping.length} prior item(s). Later item wins (renders on top per DOM order).`, undefined, LOG_COMPONENT);
@@ -266,10 +271,11 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * "title, subtitle, state" (or "<custom content>, state").
      */
     renderA11yState(rm, item) {
-      const state = item.getState();
-      if (!state) return;
+      const state = item.getState().trim();
+      const stateText = state ? getStateText(state) : "";
+      if (!stateText) return;
       rm.openStart("span", `${item.getId()}-a11yState`).class("ui5MiscUtilCompartmentGridItem__a11yText").openEnd();
-      rm.text(getStateText(state));
+      rm.text(stateText);
       rm.close("span");
     },
     /**
@@ -291,15 +297,18 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * Renders the header div using property-based content (title/subtitle).
      * Applies the headerTextAlign value as an inline CSS custom property so the
      * text-align rule in the LESS sheet picks it up.
+     *
+     * @internal
      */
-    _renderHeaderProperties(rm, control, title) {
+    _renderHeaderProperties(rm, control, title, subtitle) {
       const headerId = `${control.getId()}-header`;
       const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
       rm.openStart("div", headerId).class("ui5MiscUtilCompartmentGrid__header").style("--ui5MiscUtilCompartmentGrid-headerAlign", cssAlign).openEnd();
-      rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCompartmentGrid__title").openEnd();
-      rm.text(title);
-      rm.close("span");
-      const subtitle = control.getSubtitle();
+      if (title !== "") {
+        rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCompartmentGrid__title").openEnd();
+        rm.text(title);
+        rm.close("span");
+      }
       if (subtitle !== "") {
         rm.openStart("span", `${headerId}-subtitle`).class("ui5MiscUtilCompartmentGrid__subtitle").openEnd();
         rm.text(subtitle);
@@ -310,6 +319,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
     /**
      * Renders the header div using consumer-supplied aggregation controls.
      * No alignment style is applied; consumer controls manage their own alignment.
+     *
+     * @internal
      */
     _renderHeaderAggregation(rm, control, customHeader) {
       rm.openStart("div", `${control.getId()}-header`).class("ui5MiscUtilCompartmentGrid__header").openEnd();
@@ -323,9 +334,13 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * rendered (either path), or `null` when no header is emitted. Used by
      * `renderShell` to set `aria-labelledby` only when a referenceable
      * element will exist.
+     *
+     * @internal
      */
     _headerIdIfPresent(control) {
-      if (control.getHeader().length === 0 && control.getTitle() === "") return null;
+      if (control.getHeader().length === 0 && control.getTitle() === "" && control.getSubtitle() === "") {
+        return null;
+      }
       return `${control.getId()}-header`;
     }
   };

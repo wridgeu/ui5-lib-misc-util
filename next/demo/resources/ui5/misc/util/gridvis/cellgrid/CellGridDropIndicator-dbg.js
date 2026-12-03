@@ -124,7 +124,7 @@ sap.ui.define(["sap/ui/base/Object", "./CellGridHelper"], function (BaseObject, 
       const spanRow = Math.max(1, rotated.row < 1 ? rotated.rowSpan + rotated.row - 1 : rotated.rowSpan);
       indicator.style.gridColumn = `${startCol} / span ${spanCol}`;
       indicator.style.gridRow = `${startRow} / span ${spanRow}`;
-      this._paint(indicator, action, displacedPlacements, null, labelKey);
+      this._paint(indicator, action, displacedPlacements, labelKey);
     }
     remove() {
       this.invalidateOverlayTracks();
@@ -177,9 +177,9 @@ sap.ui.define(["sap/ui/base/Object", "./CellGridHelper"], function (BaseObject, 
       indicator.style.top = `${targetRect.top - overlayRect.top}px`;
       indicator.style.width = `${targetRect.width}px`;
       indicator.style.height = `${targetRect.height}px`;
-      this._paint(indicator, action, displacedPlacements, targetParent, labelKey);
+      this._paint(indicator, action, displacedPlacements, labelKey);
     }
-    _paint(indicator, action, displacedPlacements, frameParent, labelKey) {
+    _paint(indicator, action, displacedPlacements, labelKey) {
       const host = this._host;
       if (!host) return;
       indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--valid", action === "Move");
@@ -190,16 +190,14 @@ sap.ui.define(["sap/ui/base/Object", "./CellGridHelper"], function (BaseObject, 
       const rb = host.getResourceBundle();
       const key = action === "Move" && labelKey ? labelKey : ACTION_TEXT_KEYS[action];
       indicator.textContent = rb?.getText(key) ?? action;
-      this._syncSwapDestinationOverlays(action, displacedPlacements, frameParent);
+      this._syncSwapDestinationOverlays(displacedPlacements);
     }
-    _syncSwapDestinationOverlays(action, displacedPlacements, frameParent) {
+    _syncSwapDestinationOverlays(displacedPlacements) {
       const host = this._host;
       if (!host) return;
-      const container = frameParent?.getDomRef("inner") ?? host.getOverlayDomRef();
-      if (!container) return;
       this._swapDestinationIndicators ??= new Map();
       const overlays = this._swapDestinationIndicators;
-      const showDestinations = action === "Swap" && host.getShowSwapDestination();
+      const showDestinations = displacedPlacements.length > 0 && host.getShowSwapDestination();
       const wanted = showDestinations ? displacedPlacements : [];
       const wantedIds = new Set(wanted.map(p => p.item.getId()));
       for (const [id, node] of overlays) {
@@ -208,8 +206,9 @@ sap.ui.define(["sap/ui/base/Object", "./CellGridHelper"], function (BaseObject, 
           overlays.delete(id);
         }
       }
-      const frame = host.getFrame(frameParent);
       for (const p of wanted) {
+        const container = p.parent?.getDomRef("inner") ?? host.getOverlayDomRef();
+        if (!container) continue;
         const id = p.item.getId();
         let node = overlays.get(id);
         if (!node) {
@@ -219,6 +218,7 @@ sap.ui.define(["sap/ui/base/Object", "./CellGridHelper"], function (BaseObject, 
           overlays.set(id, node);
         }
         if (node.parentElement !== container) container.appendChild(node);
+        const frame = host.getFrame(p.parent);
         const destSpans = p.item.getEffectiveSpans();
         const destRotated = rotateCoordinates(p.column, p.row, destSpans.columnSpan, destSpans.rowSpan, frame.columns, frame.rows, frame.rotation);
         node.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;

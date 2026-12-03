@@ -14,9 +14,9 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
     Information: MessageType.Information
   };
   const modeMap = {
-    TOAST: MessageDisplayMode.TOAST,
-    BOX: MessageDisplayMode.BOX,
-    POPOVER: MessageDisplayMode.POPOVER
+    Toast: MessageDisplayMode.Toast,
+    Box: MessageDisplayMode.Box,
+    Popover: MessageDisplayMode.Popover
   };
 
   /**
@@ -27,7 +27,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
       const model = new JSONModel({
         messageText: "Hello from playground",
         title: "",
-        displayMode: "TOAST",
+        displayMode: "Toast",
         messageType: "Success",
         httpStatus: "404",
         applyOverrides: false,
@@ -59,7 +59,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
       const title = model.getProperty("/title");
       return {
         type: typeMap[model.getProperty("/messageType")] ?? MessageType.Information,
-        displayMode: modeMap[model.getProperty("/displayMode")] ?? MessageDisplayMode.TOAST,
+        displayMode: modeMap[model.getProperty("/displayMode")] ?? MessageDisplayMode.Toast,
         ...(title ? {
           title
         } : {})
@@ -109,9 +109,9 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
       this.getOwnerComponent().getMessageHandler().show({
         type: MessageType.Warning,
         text,
-        displayMode: MessageDisplayMode.POPOVER
+        displayMode: MessageDisplayMode.Popover
       });
-      this.logEvent(`show({ type: Warning, text: ${JSON.stringify(text)}, displayMode: POPOVER })`);
+      this.logEvent(`show({ type: Warning, text: ${JSON.stringify(text)}, displayMode: Popover })`);
     },
     onShowInfo: async function _onShowInfo() {
       const text = await this.text("messaging.textInfo");
@@ -196,12 +196,12 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
       status
     });
   };
-  /** Demo categorizer: every status becomes a Warning toast, 5xx stays TECHNICAL, the rest BUSINESS_LOGIC. */
+  /** Demo categorizer: every status becomes a Warning toast, 5xx stays Technical, the rest BusinessLogic. */
   Messaging.customCategorize = function customCategorize(_error, status) {
     return {
-      category: status !== undefined && status >= 500 ? ErrorCategory.TECHNICAL : ErrorCategory.BUSINESS_LOGIC,
+      category: status !== undefined && status >= 500 ? ErrorCategory.Technical : ErrorCategory.BusinessLogic,
       type: MessageType.Warning,
-      displayMode: MessageDisplayMode.TOAST
+      displayMode: MessageDisplayMode.Toast
     };
   };
   return Messaging;

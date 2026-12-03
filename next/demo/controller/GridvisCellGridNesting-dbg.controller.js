@@ -73,7 +73,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/odata/ODataV2ModelP
    * `parentKey`. Nothing here walks or seeds the nesting.
    *
    * Every entity set on the service is read-only, so the control commits
-   * nothing (`dragDropAutoUpdate="false"`). This controller calls the
+   * nothing (`autoUpdate="false"`). This controller calls the
    * `PackOnTray` function import from the `drop` event and refreshes the
    * binding, which is the supported flow whenever positions move through a
    * function import rather than a PATCH.

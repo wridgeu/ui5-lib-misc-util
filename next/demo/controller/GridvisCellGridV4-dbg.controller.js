@@ -82,7 +82,6 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
           type: MessageType.Information
         },
         options: {
-          swap: true,
           swapMode: "Single",
           placementMode: "NearestFit",
           resize: false,
@@ -117,7 +116,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
     },
     /**
      * Drop event. Fires on every drop including vetoed ones. With
-     * `dragDropAutoUpdate: true` the control writes setColumn / setRow
+     * `autoUpdate: true` the control writes setColumn / setRow
      * (and span counterparts) on the CellGridItem only when
      * `result.success` is true; the TwoWay bindings then PATCH the
      * sibling HandlingUnitItemLayoutPosition entity through the V4 model;
@@ -185,7 +184,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
         status: "INFO"
       });
     },
-    /** Resize committed (Shift+Space or grip); `dragDropAutoUpdate` writes the spans, the TwoWay bindings PATCH them. */onHuResize: function _onHuResize(event) {
+    /** Resize committed (Shift+Space or grip); `autoUpdate` writes the spans, the TwoWay bindings PATCH them. */onHuResize: function _onHuResize(event) {
       const item = event.getParameter("item");
       const label = `PATCH ${item ? name(item) : "?"} → _LayoutPosition ColumnSpan=${event.getParameter("newColumnSpan")}, RowSpan=${event.getParameter("newRowSpan")}`;
       this._pendingPatches.push({

@@ -5,8 +5,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/messageBoxSequencer
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
   const LibMessageBoxSequencer = _interopRequireDefault(__LibMessageBoxSequencer);
-  const BaseController = _interopRequireDefault(__BaseController);
-  // Same limits as the StepInput in the view, which keeps an out-of-range typed value.
+  const BaseController = _interopRequireDefault(__BaseController); // Same limits as the StepInput in the view, which keeps an out-of-range typed value.
   const MIN_COUNT = 1;
   const MAX_COUNT = 10;
   const DELAY_MS = 2000;

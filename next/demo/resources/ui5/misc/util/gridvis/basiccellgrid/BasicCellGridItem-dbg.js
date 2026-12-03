@@ -18,11 +18,11 @@ sap.ui.define(["sap/ui/core/Element"], function (UI5Element) {
       properties: {
         /**
          * Consumer-defined key identifying this item. The library never
-         * resolves items by it, but it is the label keyboard drag
-         * announcements read out (pick-up and drop), it is rendered as
-         * `data-basiccellgrid-key`, and console warnings name the item
-         * by it. Keep it non-empty and human-readable for screen-reader
-         * users.
+         * resolves items by it, but keyboard drag announcements read
+         * `title || key` (falling back to `key` when `title` is empty),
+         * it is rendered as `data-basiccellgrid-key`, and console
+         * warnings name the item by it. Keep `title` or `key` non-empty
+         * and human-readable for screen-reader users.
          */
         key: {
           type: "string",
@@ -67,7 +67,10 @@ sap.ui.define(["sap/ui/core/Element"], function (UI5Element) {
         },
         /**
          * State string written as the CSS class suffix
-         * `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
+         * `ui5MiscUtilBasicCellGridCell--{state}` on the cell. Avoid the
+         * control's reserved modifier suffixes (`sharp`, `immovable`,
+         * `nonDisplaceable`, `keyboardDragging`), which collide with
+         * built-in BEM state classes. See
          * [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          */
         state: {
@@ -79,11 +82,10 @@ sap.ui.define(["sap/ui/core/Element"], function (UI5Element) {
          * Drag side of drag-and-drop. When `false`, the item cannot be picked
          * up by mouse or keyboard and `dragStart` never fires for it. It can
          * still be swapped out of its cell by another item's drop unless
-         * {@link #getDisplaceable displaceable} is `false` too. The `press`
-         * event still fires. The rendered cell carries
-         * `ui5MiscUtilBasicCellGridCell--immovable`, styled by default with
-         * dimmed opacity, `default` cursor, and a lock marker (tunable via
-         * `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
+         * `displaceable` is `false` too. The `press` event still fires. The
+         * rendered cell carries `ui5MiscUtilBasicCellGridCell--immovable`,
+         * styled by default with dimmed opacity, `default` cursor, and a lock
+         * marker (tunable via `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
          * `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
          */
         movable: {
@@ -94,10 +96,9 @@ sap.ui.define(["sap/ui/core/Element"], function (UI5Element) {
         /**
          * Drop side of drag-and-drop. When `false`, the item is never chosen
          * as a swap target: a drop onto it resolves to `"Blocked"`. It can
-         * still be picked up itself unless {@link #getMovable movable} is
-         * `false` too. The rendered cell carries
-         * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, styled by default
-         * with a pin marker (tunable via
+         * still be picked up itself unless `movable` is `false` too. The
+         * rendered cell carries `ui5MiscUtilBasicCellGridCell--nonDisplaceable`,
+         * styled by default with a pin marker (tunable via
          * `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
          */
         displaceable: {

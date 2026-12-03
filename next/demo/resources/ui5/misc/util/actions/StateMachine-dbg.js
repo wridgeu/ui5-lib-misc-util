@@ -27,7 +27,7 @@ sap.ui.define([], function () {
   function lookup(machine, step, event) {
     if (!Object.hasOwn(machine, step)) return undefined;
     const transitions = machine[step];
-    return transitions !== undefined && Object.hasOwn(transitions, event) ? transitions[event] : undefined;
+    return transitions != null && Object.hasOwn(transitions, event) ? transitions[event] : undefined;
   }
 
   /**

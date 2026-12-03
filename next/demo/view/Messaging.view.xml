@@ -31,9 +31,9 @@
 								<Label text="{i18n>messaging.displayMode}" labelFor="displayModeSelect" />
 								<Select id="displayModeSelect" selectedKey="{playground>/displayMode}">
 									<items>
-										<core:Item key="TOAST" text="{i18n>messaging.modeToast}" />
-										<core:Item key="BOX" text="{i18n>messaging.modeBox}" />
-										<core:Item key="POPOVER" text="{i18n>messaging.modePopover}" />
+										<core:Item key="Toast" text="{i18n>messaging.modeToast}" />
+										<core:Item key="Box" text="{i18n>messaging.modeBox}" />
+										<core:Item key="Popover" text="{i18n>messaging.modePopover}" />
 									</items>
 								</Select>
 							</VBox>

@@ -5,7 +5,7 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
   const alphaInput = __ui5_misc_util_scanner_parsers["alphaInput"];
-  const compose = __ui5_misc_util_scanner_parsers["compose"];
+  const pipe = __ui5_misc_util_scanner_parsers["pipe"];
   const stripLeadingZeros = __ui5_misc_util_scanner_parsers["stripLeadingZeros"];
   const BaseController = _interopRequireDefault(__BaseController);
   const digitsOnly = raw => raw.replace(/\D/g, "");
@@ -21,7 +21,7 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
   /**
    * Controller for the Scanner demo page. Wires `ScannerInput`
    * instances: pass-through, a digits-only parser, the `clearOnSubmit`
-   * toggle, the `enableBrowserAutoComplete` toggle, a composed
+   * toggle, the `autocomplete` toggle, a piped
    * digits-then-strip-leading-zeros parser built from the shipped parser
    * utilities, and a `TrimmedInput` subclass override. Every submit lands
    * in a JSON-model-backed log table so the raw vs. post-parse values are
@@ -34,15 +34,15 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
       BaseController.prototype.constructor.apply(this, arguments);
       // #endregion doc:scanner-parse-digits
       /** Pads the extracted digits to eight characters using SAP ALPHA conversion. */
-      this.onParsePadded = compose(digitsOnly, digits => alphaInput(digits, 8));
+      this.onParsePadded = pipe(digitsOnly, digits => alphaInput(digits, 8));
       this.formatVisible = visibleWhitespace;
       /**
-       * Composed parser that strips non-digit characters, then strips
-       * leading zeros. Demonstrates composing library helpers with an
+       * Piped parser that strips non-digit characters, then strips
+       * leading zeros. Demonstrates piping library helpers with an
        * inline consumer-defined step.
        */
       // #region doc:scanner-compose
-      this.onParseDigitsThenStrip = compose(digitsOnly, stripLeadingZeros);
+      this.onParseDigitsThenStrip = pipe(digitsOnly, stripLeadingZeros);
     },
     onInit: function _onInit() {
       const model = new JSONModel({

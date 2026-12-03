@@ -6,24 +6,41 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
   /**
    * Key property values of an entity, in OData JSON format: `Edm.Int64`,
    * `Edm.Decimal` and `Edm.Guid` values are strings.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
    */
-  /** An entity addressed by its entity set and complete key. */
+  /**
+   * An entity addressed by its entity set and complete key.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
+   */
   /**
    * Options for {@link ODataV4ModelHelper#requestObject}.
    *
    * Reads run on the model's default group. On an application (API) group they
    * wait for someone else's `submitBatch`, so give the helper a model whose
    * default group is `$auto` or `$direct`.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
    */
   /**
    * Options for {@link ODataV4ModelHelper#requestList}. Reads run on the model's
    * default group, as for {@link RequestObjectOptions}.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
    */
   /**
    * Options for {@link ODataV4ModelHelper#invoke}.
    *
    * Not supported: `bReplaceWithRVC`, `$$inheritExpandSelect`, and binding
    * parameters on the operation binding.
+   *
+   * @namespace ui5.misc.util.odata
+   * @since 0.1.0
    */
   /** A helper call that has not settled yet. */
   /** One overload of an action or function in the $metadata JSON (`ODataMetaModel#requestData`). */
@@ -38,6 +55,12 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
   }
   function checkAbsolute(path, method) {
     if (!path.startsWith("/")) throw fail(method, `path must be absolute: ${path}`);
+  }
+  function entitySetMetaPath(target, method) {
+    if (target.entitySet === "" || target.entitySet.startsWith("/")) {
+      throw fail(method, `entitySet must be a non-empty name without a leading "/": ${target.entitySet}`);
+    }
+    return "/" + target.entitySet;
   }
 
   /** Runtime guard for JavaScript callers; the parameter types already exclude `$$groupId`. */
@@ -58,7 +81,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
     }
     return name;
   }
-  const isEntityTarget = entity => "entitySet" in entity;
+  const isEntityTarget = entity => typeof entity === "object" && entity !== null && "entitySet" in entity;
   const isBoundTo = (overload, type) => overload.$IsBound === true && overload.$Parameter?.[0]?.$Type === type && overload.$Parameter[0].$isCollection !== true;
 
   /**
@@ -124,7 +147,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       this._batchRejectors = new Set();
       /** Active `submitBatch(groupId)` waiters, used to re-submit strict-handling confirmations on API groups. */
       this._activeSubmits = new Map();
-      this._resubmitTimers = new Set();
+      this._resubmitTimers = new Map();
       this._destroyed = false;
       /** Plain bound operation names resolved by `qualify`, keyed `<entity type>/<name>`; failed lookups are not stored. */
       this._qualified = new Map();
@@ -187,7 +210,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
         checkAbsolute(target, method);
         return target;
       }
-      const metaPath = "/" + target.entitySet;
+      const metaPath = entitySetMetaPath(target, method);
       const predicate = await this._model.requestKeyPredicate(metaPath, target.key);
       if (predicate === undefined) {
         throw fail(method, `incomplete key for ${target.entitySet}: got [${Object.keys(target.key).join(", ")}]`);
@@ -270,7 +293,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
           const data = await (rvc ?? binding).requestObject();
           return await resultOf(this._model.getMetaModel(), resolved.overload, data);
         } finally {
-          // ponytail: an unsubmitted API-group invoke keeps its binding (and its queued request) until model destroy; track bindings per group if this matters.
+          // An unsubmitted API-group invoke retains its binding and queued request until model destroy, because this block runs only after `invoked` settles.
           binding.destroy();
         }
       });
@@ -290,7 +313,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
     },
     /** Resolves a plain or qualified bound name to the qualified name and its overload for the entity's type. */_boundOperation: async function _boundOperation(name, entity) {
       const meta = this._model.getMetaModel();
-      const metaPath = isEntityTarget(entity) ? "/" + entity.entitySet : meta.getMetaPath(entity.getPath());
+      const metaPath = isEntityTarget(entity) ? entitySetMetaPath(entity, "invoke") : meta.getMetaPath(entity.getPath());
       const type = await meta.requestObject(metaPath + "/$Type");
       if (type === undefined) throw fail("invoke", `no entity type at ${metaPath} in $metadata`);
       const key = `${type}/${name}`;
@@ -377,8 +400,9 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
      * the next macrotask once UI5's microtask continuation has enqueued the retry.
      */
     _resubmitIfWaiting: function _resubmitIfWaiting(groupId) {
+      if (this._resubmitTimers.has(groupId)) return;
       const timer = setTimeout(() => {
-        this._resubmitTimers.delete(timer);
+        this._resubmitTimers.delete(groupId);
         if (this._destroyed) return;
         const waiters = this._activeSubmits.get(groupId);
         if (!waiters || waiters.size === 0) return;
@@ -386,7 +410,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
           for (const rejectWaiter of waiters) rejectWaiter(error);
         });
       }, 0);
-      this._resubmitTimers.add(timer);
+      this._resubmitTimers.set(groupId, timer);
     },
     /**
      * Idempotent. Rejects in-flight helper calls. Does not cancel queued or sent requests: an invoke parked on
@@ -396,7 +420,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
     destroy: function _destroy() {
       if (this._destroyed) return;
       this._destroyed = true;
-      for (const timer of this._resubmitTimers) clearTimeout(timer);
+      for (const timer of this._resubmitTimers.values()) clearTimeout(timer);
       this._resubmitTimers.clear();
       const inFlight = [...this._pending];
       this._pending.clear();

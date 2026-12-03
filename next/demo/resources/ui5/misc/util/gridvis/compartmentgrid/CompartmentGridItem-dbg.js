@@ -20,12 +20,12 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
       properties: {
         /**
          * Identifier of the compartment (typically its sub-HU's Huident).
-         * The control resolves items by it: `selectedKey` matches it, a
-         * press or focus is traced back from the rendered
-         * `data-compartmentgrid-key` attribute to the first item with that
-         * key, and `itemPress` reports it. Keys must therefore be unique
-         * within one grid; with duplicates, pressing any of them selects
-         * the first.
+         * Rendered as `data-compartmentgrid-key`, matched against
+         * `selectedKey`, and reported by `itemPress`. Press and focus
+         * resolve the activated item by its DOM element, while selection
+         * highlights every item whose `key` matches `selectedKey` (so keep
+         * keys unique within one grid; with duplicates, all matching items
+         * highlight together).
          */
         key: {
           type: "string",
@@ -46,13 +46,21 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
           group: "Data",
           defaultValue: 0
         },
-        /** Number of columns this item covers. Default 1. */
+        /**
+         * Number of columns this item covers. Default `1`. Clamped at render
+         * time (with a console warning) to at least `1` and at most the
+         * remaining columns within grid bounds from `logPos`.
+         */
         columnSpan: {
           type: "int",
           group: "Data",
           defaultValue: 1
         },
-        /** Number of rows this item covers. Default 1. */
+        /**
+         * Number of rows this item covers. Default `1`. Clamped at render
+         * time (with a console warning) to at least `1` and at most the
+         * remaining rows within grid bounds from `logPos`.
+         */
         rowSpan: {
           type: "int",
           group: "Data",
@@ -72,7 +80,12 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
         },
         /**
          * State string written as the CSS class suffix
-         * `ui5MiscUtilCompartmentGridItem--{state}` on the item cell. See
+         * `ui5MiscUtilCompartmentGridItem--{state}` on the item cell.
+         * Built-in `sap.ui.core.ValueState` names (`Error`, `Warning`,
+         * `Success`, `Information`) match case-insensitively; `"None"`
+         * normalizes to `""` (no state class or screen-reader text). Avoid
+         * the control's reserved modifier suffixes (`selected`, `empty`,
+         * `sharp`), which collide with built-in BEM classes. See
          * [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          */
         state: {

@@ -6,53 +6,117 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
   }
   const RetryStrategy = _interopRequireDefault(__RetryStrategy);
   const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
-  function positiveFiniteOr(value, fallback) {
-    return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
-  }
-  function nonNegativeFiniteOr(value, fallback) {
-    return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+  function nonNegativeFiniteOr(name, value, fallback) {
+    if (value === undefined) return fallback;
+    if (Number.isFinite(value) && value >= 0) return value;
+    logger.warning(`WebSocketService: invalid ${name} (${String(value)}); falling back to default ${fallback}`);
+    return fallback;
   }
 
   /**
    * Configuration for {@link WebSocketService}. Extends {@link RetryStrategyOptions}
    * with WebSocket-service-specific orchestration knobs; retry-algorithm fields
-   * are forwarded to the internal {@link RetryStrategy}.
+   * are forwarded to the internal retry strategy.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
    */
 
-  /** Parameters of the `close` event fired by WebSocketService. */
+  /**
+   * Parameters of the `close` event fired by WebSocketService.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
   /**
    * Parameters of the `message` event fired by WebSocketService for **every**
    * inbound frame. The transport layer does not parse the body or inspect any
    * routing identifier; consumers wanting action dispatch should compose a
    * {@link WebSocketActionRouter} on top.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
    */
 
-  /** Parameters of the `retryScheduled` event forwarded from RetryStrategy. */
+  /**
+   * Parameters of the `retryScheduled` event fired when a reconnect attempt is queued.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** Parameters of the `retryMaxAttemptsReached` event forwarded from RetryStrategy. */
+  /**
+   * Parameters of the `retryMaxAttemptsReached` event fired when retry attempts are exhausted.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
   /**
    * Event map for WebSocketService. Keys are event names, values are the
    * parameter shapes. Single source of truth for the typed eventing surface
    * used by the hand-written `attachX` / `detachX` / `fireX` wrappers below.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
    */
 
-  /** The `open` event fired when a WebSocket connection is established. */
+  /**
+   * The `open` event fired when a WebSocket connection is established.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** The `error` event fired when the underlying socket reports an error. */
+  /**
+   * The `error` event fired when the underlying socket reports an error.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** The `close` event fired when the connection closes (any reason). */
+  /**
+   * The `close` event fired when the connection closes (any reason).
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** The `message` event fired for every inbound frame (raw, no parsing). */
+  /**
+   * The `message` event fired for every inbound frame (raw, no parsing).
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** The `retryScheduled` event fired when a reconnect attempt is queued. */
+  /**
+   * The `retryScheduled` event fired when a reconnect attempt is queued.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** The `retryReset` event fired when the retry counter returns to zero. */
+  /**
+   * The `retryReset` event fired when the retry counter returns to zero.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** The `retryMaxAttemptsReached` event fired once the retry strategy gives up. */
+  /**
+   * The `retryMaxAttemptsReached` event fired once the retry strategy gives up.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** The `heartbeatProbe` event fired every `heartbeatInterval` while OPEN. */
+  /**
+   * The `heartbeatProbe` event fired every `heartbeatInterval` while OPEN.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
   /**
    * Transport-only WebSocket service: open, send, close, retry, lifecycle
    * events. No action routing, no JSON parsing, no envelope assumptions.
@@ -68,11 +132,14 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
    * from EventProvider remain available as untyped escape hatches (use
    * `attachEventOnce("open", handler)` for once-semantics).
    *
-   * Opt-in heartbeat: setting `heartbeatInterval` arms an inbound-message-driven
-   * watchdog that closes the socket when no frame arrives within
-   * `heartbeatTimeout`, releasing the OS-level handle so the existing retry
-   * path takes over. Consumers wire their own ping payload via the
-   * `heartbeatProbe` event; the service sends nothing on its own.
+   * Opt-in heartbeat: setting `heartbeatInterval > 0` fires periodic
+   * `heartbeatProbe` events (consumers wire their own ping payload; the service
+   * sends nothing on its own) and arms an inbound-message-driven watchdog, while
+   * setting `heartbeatTimeout > 0` with `heartbeatInterval: 0` arms a
+   * server-push-only watchdog without probes. When no frame arrives within
+   * `heartbeatTimeout`, the watchdog detaches immediately, requests
+   * `socket.close()` best-effort, fires
+   * `close({ code: undefined, reason: "watchdog" })`, and schedules a reconnect.
    *
    * @namespace ui5.misc.util.websocket
    * @since 0.1.0
@@ -80,7 +147,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
   const WebSocketService = EventProvider.extend("ui5.misc.util.websocket.WebSocketService", {
     /**
      * @param settings - Optional overrides for the WebSocket service and its
-     *   internal {@link RetryStrategy}. Retry-algorithm fields are forwarded to
+     *   internal retry strategy. Retry-algorithm fields are forwarded to
      *   the strategy's constructor; defaults are `initialDelay 1000`,
      *   `maxDelay 16000`, `maxAttempts 10`, `maxJitter 3000`,
      *   `stabilityThreshold 1000`. Settings are constructor-time only and are
@@ -90,6 +157,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       EventProvider.prototype.constructor.call(this);
       this._socket = null;
       this._closed = false;
+      this._serverClosedNormally = false;
       this._destroyed = false;
       this._connectionUrl = "";
       this._usePCP = false;
@@ -102,11 +170,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       this._onOnlineBound = null;
       this._onVisibilityChangeBound = null;
       this._retryStrategy = new RetryStrategy(settings);
-      this._stabilityThreshold = nonNegativeFiniteOr(settings?.stabilityThreshold, 1000);
-      this._heartbeatInterval = positiveFiniteOr(settings?.heartbeatInterval, 0);
+      this._stabilityThreshold = nonNegativeFiniteOr("stabilityThreshold", settings?.stabilityThreshold, 1000);
+      this._heartbeatInterval = nonNegativeFiniteOr("heartbeatInterval", settings?.heartbeatInterval, 0);
       // On an idle channel the last frame is the reply to the probe at +N, so
       // the deadline needs one probe interval plus one reply window.
-      this._heartbeatTimeout = positiveFiniteOr(settings?.heartbeatTimeout, this._heartbeatInterval * 2);
+      const rawTimeout = nonNegativeFiniteOr("heartbeatTimeout", settings?.heartbeatTimeout, 0);
+      this._heartbeatTimeout = rawTimeout > 0 ? rawTimeout : this._heartbeatInterval * 2;
+      if (settings?.heartbeatTimeout !== undefined && this._heartbeatInterval > 0 && this._heartbeatTimeout <= this._heartbeatInterval) {
+        logger.warning(`WebSocketService: heartbeatTimeout (${this._heartbeatTimeout}ms) should exceed heartbeatInterval (${this._heartbeatInterval}ms)`);
+      }
       this._beforeReconnect = settings?.beforeReconnect;
       this._onOnlineBound = this._attachOnlineListener(settings?.reconnectOnOnline);
       this._onVisibilityChangeBound = this._attachVisibilityListener(settings?.reconnectOnVisible);
@@ -143,6 +215,11 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
     /**
      * Establishes a WebSocket connection to the given URL.
      *
+     * External calls reset retry backoff and sticky exhaustion and invalidate
+     * any in-flight `beforeReconnect` hook. If constructing the underlying
+     * socket throws synchronously (e.g. malformed URL), `error` is fired and
+     * the retry path is scheduled automatically.
+     *
      * When called while a socket is already bound, this method returns silently
      * (with a `logger.warning`) without replacing the connection. To switch
      * endpoints (URL or PCP toggle), call {@link close} first, then call this
@@ -171,14 +248,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       // invalidate any in-flight beforeReconnect hook, cancel pending timers,
       // and clear sticky exhaustion / backoff.
       if (!this._retrying) {
-        this._reconnectEpoch++;
+        const epoch = ++this._reconnectEpoch;
         this._reconnecting = false;
         this._retryStrategy.reset();
-        // A synchronous retryReset listener may have destroyed the service or
-        // bound a socket; re-check before opening a new one.
-        if (this._destroyed || this._socket !== null) return;
+        // A synchronous retryReset listener may have closed/destroyed the service
+        // or started another setupConnection(); re-check before opening a socket.
+        if (this._reconnectEpoch !== epoch || this._destroyed || this._socket !== null) return;
       }
       this._closed = false;
+      this._serverClosedNormally = false;
       this._connectionUrl = url;
       this._usePCP = usePCP ?? false;
       try {
@@ -212,6 +290,14 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
         return false;
       }
       return this._socket.getReadyState() === ReadyState.OPEN;
+    },
+    /**
+     * Returns whether a socket connection is currently being established (CONNECTING state).
+     *
+     * @since 0.1.0
+     */
+    isConnecting: function _isConnecting() {
+      return this._socket !== null && this._socket.getReadyState() === ReadyState.CONNECTING;
     },
     /**
      * Returns whether the active socket is a SapPcpWebSocket. Used by
@@ -263,16 +349,14 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
     },
     /**
      * Cancels any pending reconnect, closes the socket, and releases the
-     * reference. Calls `_retryStrategy.reset()` (not `cancel()`) so consumers
-     * wired to `retryReset` observe the transition from active-retry to idle;
-     * a `close()` against an already-idle retry state fires no `retryReset`.
+     * reference. Resets the internal retry state so consumers wired to
+     * `retryReset` observe the transition from active-retry to idle; calling
+     * `close()` while already idle fires no `retryReset`.
      *
      * Detaches the service's listeners from the abandoned socket before asking
-     * the socket to close. Without this, an async close event from the old
-     * socket can fire after the consumer has already called `setupConnection`
-     * for a new endpoint, and `_onClose` on the new instance would null the
-     * freshly bound socket and schedule a stray retry. The synthetic
-     * `close({ code: undefined })` is fired here so the consumer sees a
+     * the socket to close so an async close event from the old socket cannot
+     * interfere with a subsequent `setupConnection` call. Fires a synthetic
+     * `close({ code: undefined, reason: "manual" })` event so consumers see a
      * consistent close signal whether or not a socket was bound.
      */
     close: function _close() {
@@ -292,14 +376,42 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
         socket.close();
       }
       this.fireClose({
-        code: undefined
+        code: undefined,
+        reason: "manual"
       });
     },
     /**
-     * Closes the connection, removes global network/visibility listeners,
-     * destroys the internal retry strategy, marks the service as destroyed so
-     * later `setupConnection()` calls short-circuit, and tears down the
-     * EventProvider.
+     * Re-establishes the connection using the last URL and PCP mode passed to
+     * {@link setupConnection}. Closes any existing socket (if bound), resets
+     * the retry budget and any in-flight `beforeReconnect` hook, and opens a
+     * fresh socket.
+     *
+     * No-op with a warning if {@link destroy} was called or if
+     * {@link setupConnection} has never been called with a non-empty URL.
+     *
+     * @since 0.1.0
+     */
+    reconnect: function _reconnect() {
+      if (this._destroyed) {
+        logger.warning("WebSocketService.reconnect: called after destroy(); ignoring");
+        return;
+      }
+      if (this._connectionUrl === "") {
+        logger.warning("WebSocketService.reconnect: no previous connection URL; call setupConnection() first");
+        return;
+      }
+      if (this._socket !== null) {
+        this.close();
+        if (this._destroyed || this._socket !== null) return;
+      }
+      this.setupConnection(this._connectionUrl, this._usePCP);
+    },
+    /**
+     * Marks the service as destroyed so later `setupConnection()` calls
+     * short-circuit, removes global network/visibility listeners, closes the
+     * connection (firing a synthetic
+     * `close({ code: undefined, reason: "manual" })` event), destroys the
+     * internal retry strategy, and tears down the EventProvider.
      */
     destroy: function _destroy() {
       this._destroyed = true;
@@ -331,7 +443,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * Fires the `open` event. Subclass extension point.
      */
     fireOpen: function _fireOpen(params) {
-      return this.fireEvent("open", params);
+      this.fireEvent("open", params);
+      return this;
     },
     /**
      * Attaches a handler to the `error` event.
@@ -351,7 +464,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * Fires the `error` event. Subclass extension point.
      */
     fireError: function _fireError(params) {
-      return this.fireEvent("error", params);
+      this.fireEvent("error", params);
+      return this;
     },
     /**
      * Attaches a handler to the `close` event.
@@ -371,7 +485,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * Fires the `close` event. Subclass extension point.
      */
     fireClose: function _fireClose(params) {
-      return this.fireEvent("close", params);
+      this.fireEvent("close", params);
+      return this;
     },
     /**
      * Attaches a handler to the `message` event. Fires for every inbound frame.
@@ -391,7 +506,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * Fires the `message` event. Subclass extension point.
      */
     fireMessage: function _fireMessage(params) {
-      return this.fireEvent("message", params);
+      this.fireEvent("message", params);
+      return this;
     },
     /**
      * Attaches a handler to the `retryScheduled` event.
@@ -411,7 +527,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * Fires the `retryScheduled` event. Subclass extension point.
      */
     fireRetryScheduled: function _fireRetryScheduled(params) {
-      return this.fireEvent("retryScheduled", params);
+      this.fireEvent("retryScheduled", params);
+      return this;
     },
     /**
      * Attaches a handler to the `retryReset` event.
@@ -431,7 +548,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * Fires the `retryReset` event. Subclass extension point.
      */
     fireRetryReset: function _fireRetryReset(params) {
-      return this.fireEvent("retryReset", params);
+      this.fireEvent("retryReset", params);
+      return this;
     },
     /**
      * Attaches a handler to the `retryMaxAttemptsReached` event.
@@ -451,7 +569,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * Fires the `retryMaxAttemptsReached` event. Subclass extension point.
      */
     fireRetryMaxAttemptsReached: function _fireRetryMaxAttemptsReached(params) {
-      return this.fireEvent("retryMaxAttemptsReached", params);
+      this.fireEvent("retryMaxAttemptsReached", params);
+      return this;
     },
     // ---------------------------------------------------------------------------
     // Internal socket event handlers
@@ -530,7 +649,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       }
     },
     _resumeFromNetworkEvent: function _resumeFromNetworkEvent() {
-      if (this._destroyed || this._closed || this._socket !== null || this._connectionUrl === "" || this._reconnecting) {
+      if (this._destroyed || this._closed || this._serverClosedNormally || this._socket !== null || this._connectionUrl === "" || this._reconnecting || this._retryStrategy.getMaxAttempts() === 0) {
         return;
       }
       this._retryStrategy.reset();
@@ -554,8 +673,12 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       // consumers always see a number.
       const params = event.getParameters();
       const code = params.code !== undefined ? Number(params.code) : undefined;
+      if (code === 1000) {
+        this._serverClosedNormally = true;
+      }
       this.fireClose({
-        code
+        code,
+        reason: "socket"
       });
 
       // A close listener that called close() or opened a new socket has opted out of the retry.
@@ -580,18 +703,20 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
     // Heartbeat / stall detection
     // ---------------------------------------------------------------------------
     /**
-     * Arms the periodic probe and watchdog against the current `_socket`.
-     * No-op when the heartbeat is disabled (`heartbeatInterval === 0`) or
-     * no socket is bound. Always disarms first so re-arming on reconnection
-     * cannot leak the previous timers.
+     * Arms the periodic probe (when `heartbeatInterval > 0`) and watchdog
+     * (when `heartbeatTimeout > 0`) against the current `_socket`. No-op when
+     * both are disabled or no socket is bound. Always disarms first so
+     * re-arming on reconnection cannot leak the previous timers.
      */
     _armHeartbeat: function _armHeartbeat() {
-      if (this._heartbeatInterval === 0) return;
+      if (this._heartbeatInterval === 0 && this._heartbeatTimeout === 0) return;
       if (this._socket === null) return;
       this._disarmHeartbeat();
-      this._heartbeatTimer = setInterval(() => {
-        this.fireHeartbeatProbe({});
-      }, this._heartbeatInterval);
+      if (this._heartbeatInterval > 0) {
+        this._heartbeatTimer = setInterval(() => {
+          this.fireHeartbeatProbe({});
+        }, this._heartbeatInterval);
+      }
       this._resetWatchdog();
     },
     /** Clears the probe interval and watchdog timer. Idempotent. */_disarmHeartbeat: function _disarmHeartbeat() {
@@ -606,11 +731,11 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
     },
     /**
      * Restarts the watchdog deadline. Called on every inbound frame and
-     * once when the heartbeat is armed. Skipped when the feature is off so
-     * the timer never appears.
+     * once when the heartbeat/watchdog is armed. Skipped when the watchdog is
+     * disabled (`heartbeatTimeout === 0`) so the timer never appears.
      */
     _resetWatchdog: function _resetWatchdog() {
-      if (this._heartbeatInterval === 0 || this._socket === null) return;
+      if (this._heartbeatTimeout === 0 || this._socket === null) return;
       if (this._watchdogTimer !== null) {
         clearTimeout(this._watchdogTimer);
       }
@@ -622,7 +747,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * Watchdog expiry path. Detaches from the stalled socket immediately so a
      * blackholed TCP / Wi-Fi dead-zone cannot stall in `CLOSING` for 30-120+ s
      * waiting for a native `close` event, requests `socket.close()` best-effort,
-     * fires `close({ code: undefined })`, and schedules a reconnect right away.
+     * fires `close({ code: undefined, reason: "watchdog" })`, and schedules a
+     * reconnect right away.
      */
     _onWatchdogExpire: function _onWatchdogExpire() {
       const socket = this._socket;
@@ -637,7 +763,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       this._detachSocket(socket);
       socket.close();
       this.fireClose({
-        code: undefined
+        code: undefined,
+        reason: "watchdog"
       });
       if (this._closed || this._destroyed || this._socket !== null) return;
       this._scheduleReconnect();
@@ -651,7 +778,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
       return this;
     },
     /** Fires the `heartbeatProbe` event. Subclass extension point. */fireHeartbeatProbe: function _fireHeartbeatProbe(params) {
-      return this.fireEvent("heartbeatProbe", params);
+      this.fireEvent("heartbeatProbe", params);
+      return this;
     }
   });
   return WebSocketService;

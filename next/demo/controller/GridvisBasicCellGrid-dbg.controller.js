@@ -276,7 +276,7 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
         this.logModelRow(draggedItem.getKey());
       }
     },
-    /** Shows what the two-way binding wrote back; with dragDropAutoUpdate off the row stays put. */logModelRow: function _logModelRow(key) {
+    /** Shows what the two-way binding wrote back; with autoUpdate off the row stays put. */logModelRow: function _logModelRow(key) {
       const basicCellGridModel = this.getView().getModel("basiccellgrid");
       const rows = basicCellGridModel.getProperty("/items");
       const row = rows?.find(it => it.key === key);
@@ -395,7 +395,7 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
     gap: "0.25rem",
     dragDropEnabled: true,
     dropSwapEnabled: true,
-    dragDropAutoUpdate: true,
+    autoUpdate: true,
     vetoDrops: false,
     themed: false,
     showDebugGrid: false,

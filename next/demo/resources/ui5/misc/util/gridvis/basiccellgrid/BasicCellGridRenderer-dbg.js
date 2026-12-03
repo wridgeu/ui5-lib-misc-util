@@ -32,22 +32,6 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
   }
 
   /**
-   * Warns when a rendered item sits at or below the first grid line.
-   * `grid-column: 0` is not valid CSS grammar and a negative line counts
-   * from the far edge, so either silently renders somewhere the data did
-   * not ask for.
-   *
-   * A bound `null` position never reaches here: `validateProperty` already
-   * turned it into the property default. Keeping an unplaced item off the
-   * grid is what `visible` is for, and an invisible item does not reach
-   * this renderer at all.
-   */
-  function warnOnOutOfRangePosition(item) {
-    if (item.getColumn() > 0 && item.getRow() > 0) return;
-    Log.warning(`BasicCellGrid: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'visible' property for an item that is not placed.`, undefined, LOG_COMPONENT);
-  }
-
-  /**
    * Clamps the visual anchor and span to the grid bounds so a misconfigured
    * item never paints past the explicit tracks (which would let CSS Grid
    * auto-create implicit tracks and let the cell visually overflow). Item data
@@ -58,8 +42,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
     // and a negative line counts back from the end of the grid.
     const renderColumn = Math.max(1, Math.min(item.getColumn(), columns));
     const renderRow = Math.max(1, Math.min(item.getRow(), rows));
-    let clampedColumnSpan = item.getColumnSpan();
-    let clampedRowSpan = item.getRowSpan();
+    let clampedColumnSpan = Math.max(1, item.getColumnSpan());
+    let clampedRowSpan = Math.max(1, item.getRowSpan());
     if (renderColumn + clampedColumnSpan - 1 > columns) {
       clampedColumnSpan = Math.max(1, columns - renderColumn + 1);
     }
@@ -67,7 +51,8 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
       clampedRowSpan = Math.max(1, rows - renderRow + 1);
     }
     if (renderColumn !== item.getColumn() || renderRow !== item.getRow() || clampedColumnSpan !== item.getColumnSpan() || clampedRowSpan !== item.getRowSpan()) {
-      Log.warning(`BasicCellGrid: rendered position clamped for item '${item.getKey()}'. ` + `The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}, which does not fit inside the ${columns}x${rows} grid. ` + `To keep the layout within the explicit tracks, the cell is rendered at (column ${renderColumn}, row ${renderRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` + `The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` + `To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, or move the item to a position where its full span fits.`, undefined, LOG_COMPONENT);
+      const outOfRangeNote = item.getColumn() <= 0 || item.getRow() <= 0 ? " (out-of-range position; positions are 1-based CSS grid lines; use the 'visible' property for an item that is not placed)" : "";
+      Log.warning(`BasicCellGrid: rendered position clamped for item '${item.getKey()}'${outOfRangeNote}. ` + `The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}, which does not fit inside the ${columns}x${rows} grid. ` + `To keep the layout within the explicit tracks, the cell is rendered at (column ${renderColumn}, row ${renderRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` + `The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` + `To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, or move the item to a position where its full span fits.`, undefined, LOG_COMPONENT);
     }
     return {
       renderColumn,
@@ -152,7 +137,7 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
     /**
      * Header: routes between three paths:
      * 1. `header` aggregation is non-empty -- renders consumer controls.
-     * 2. `title` is set -- renders property-based title/subtitle.
+     * 2. `title` or `subtitle` is set -- renders property-based title/subtitle.
      * 3. Both empty -- no header element emitted at all.
      */
     renderHeader(rm, control) {
@@ -162,16 +147,17 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
         return;
       }
       const title = control.getTitle();
-      if (title === "") {
+      const subtitle = control.getSubtitle();
+      if (title === "" && subtitle === "") {
         return;
       }
-      this._renderHeaderProperties(rm, control, title);
+      this._renderHeaderProperties(rm, control, title, subtitle);
     },
     /**
      * Shell: bordered container body. Carries the accent variant class and
      * becomes `role=region` when at least one accessible-name source is
-     * present: the internal header id (from `title` or the `header`
-     * aggregation), the `ariaLabelledBy` association, or a Label whose
+     * present: the internal header id (from `title`, `subtitle`, or the
+     * `header` aggregation), the `ariaLabelledBy` association, or a Label whose
      * `labelFor` targets the control. Without a label source the shell
      * renders as a plain div, because an unnamed region landmark is an
      * ARIA 1.2 / APG violation. The association and Label ids are merged in
@@ -255,7 +241,6 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
     renderItemCell(rm, control, item, idx, totalItems, focusedIdx, isSharp) {
       const columns = Math.max(1, control.getColumns());
       const rows = Math.max(1, control.getRows());
-      warnOnOutOfRangePosition(item);
       const {
         renderColumn,
         renderRow,
@@ -319,10 +304,11 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * "title, subtitle, state" (or "<custom content>, state").
      */
     renderA11yTexts(rm, item, hints) {
-      const state = item.getState();
-      if (state) {
+      const state = item.getState().trim();
+      const stateText = state ? getStateText(state) : "";
+      if (stateText) {
         rm.openStart("span", `${item.getId()}-a11yState`).class("ui5MiscUtilBasicCellGridCell__a11yText").openEnd();
-        rm.text(getStateText(state));
+        rm.text(stateText);
         rm.close("span");
       }
       for (const hint of hints) {
@@ -369,14 +355,15 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * Applies the headerTextAlign value as an inline CSS custom property so the
      * text-align rule in the LESS sheet picks it up.
      */
-    _renderHeaderProperties(rm, control, title) {
+    _renderHeaderProperties(rm, control, title, subtitle) {
       const headerId = `${control.getId()}-header`;
       const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
       rm.openStart("div", headerId).class("ui5MiscUtilBasicCellGrid__header").style("--ui5MiscUtilBasicCellGrid-headerAlign", cssAlign).openEnd();
-      rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilBasicCellGrid__title").openEnd();
-      rm.text(title);
-      rm.close("span");
-      const subtitle = control.getSubtitle();
+      if (title !== "") {
+        rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilBasicCellGrid__title").openEnd();
+        rm.text(title);
+        rm.close("span");
+      }
       if (subtitle !== "") {
         rm.openStart("span", `${headerId}-subtitle`).class("ui5MiscUtilBasicCellGrid__subtitle").openEnd();
         rm.text(subtitle);
@@ -402,7 +389,9 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/base/Log", "../StateText", ".
      * element will exist.
      */
     _headerIdIfPresent(control) {
-      if (control.getHeader().length === 0 && control.getTitle() === "") return null;
+      if (control.getHeader().length === 0 && control.getTitle() === "" && control.getSubtitle() === "") {
+        return null;
+      }
       return `${control.getId()}-header`;
     }
   };

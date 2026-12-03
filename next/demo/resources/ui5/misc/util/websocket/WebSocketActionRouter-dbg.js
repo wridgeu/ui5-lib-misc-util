@@ -7,26 +7,45 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
    * Default PCP custom header field that carries the routing key in PCP mode.
    * Override per-router via {@link WebSocketActionRouterOptions.actionHeader}
    * when the peer pins a different field name (e.g. `"X-Action"`,
-   * `"messageType"`). The body shape contract is unchanged: JSON or empty.
-   * If the peer also carries a different body shape, drop the router and
-   * subscribe to the service's `message` event directly via
-   * {@link WebSocketService.attachMessage} (or `attachEvent("message", ...)`).
+   * `"messageType"`). Inbound body decoding is controlled separately by
+   * {@link WebSocketActionRouterOptions.pcpBodyDecoding} (see
+   * {@link PcpBodyDecoding}). If the peer also carries a different envelope or
+   * header contract, drop the router and subscribe to the service's `message`
+   * event directly via {@link WebSocketService.attachMessage} (or
+   * `attachEvent("message", ...)`).
    */
   const DEFAULT_ACTION_HEADER = "action";
 
   /**
    * Turns an untyped payload into a typed value. Either a synchronous Standard
-   * Schema, or a function that returns the value or throws. A function can also
-   * be an explicit unchecked cast, `(data) => data as Order`, which keeps the
-   * assertion visible at the call site.
+   * Schema, or a synchronous function that returns the value or throws. Both
+   * must run synchronously (asynchronous schemas or functions returning a
+   * thenable are refused with a `TypeError`, logged, reported to `onError`, and
+   * skipped). A function can also be an explicit unchecked cast,
+   * `(data) => data as Order`, which keeps the assertion visible at the call
+   * site.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
    */
 
   /**
    * The type a {@link Parser} produces. The Standard Schema branch is checked
    * first because some schemas (ArkType) are also callable.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
    */
 
-  /** Thrown, and logged by the router, when a Standard Schema reports issues. */
+  /**
+   * Thrown, and logged by the router, when a Standard Schema reports issues.
+   *
+   * Defined per-module (separate from `odata`'s `SchemaValidationError`) so each
+   * module remains independently extractable with no cross-module imports.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
   class SchemaValidationError extends Error {
     issues;
     constructor(label, issues) {
@@ -44,7 +63,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
    * so a schema that validates asynchronously is refused rather than awaited.
    */
   function runParser(parse, data, label) {
-    if (!("~standard" in parse)) return parse(data);
+    if (!("~standard" in parse)) {
+      const parsed = parse(data);
+      if (isPromiseLike(parsed)) {
+        // Suppress any unhandled rejection from the refused async parser.
+        void Promise.resolve(parsed).catch(() => {});
+        throw new TypeError(`${label}: asynchronous parser functions are not supported`);
+      }
+      return parsed;
+    }
     const result = parse["~standard"].validate(data);
     if (isPromiseLike(result)) {
       // Suppress any unhandled rejection from the refused async validation.
@@ -72,12 +99,33 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
    * - `"raw"`: empty body yields `undefined`; non-empty bodies are never
    *   JSON-parsed and always arrive as raw strings.
    *
+   * Inbound-only: outbound {@link WebSocketActionRouter.sendAction} in PCP mode
+   * always `JSON.stringify`-encodes non-`undefined` payloads.
+   *
+   * @namespace ui5.misc.util.websocket
    * @since 0.1.0
    */
 
-  /** Context passed to {@link WebSocketActionRouterOptions.onError}. */
+  /**
+   * Context passed to {@link WebSocketActionRouterOptions.onError}.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
 
-  /** Action handler signature registered on {@link WebSocketActionRouter}. */
+  /**
+   * Action handler signature registered on {@link WebSocketActionRouter}.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
+
+  /**
+   * Configuration options for {@link WebSocketActionRouter}.
+   *
+   * @namespace ui5.misc.util.websocket
+   * @since 0.1.0
+   */
   /**
    * Opt-in action-routing facade composed on top of a {@link WebSocketService}.
    *
@@ -123,7 +171,10 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
       this._service.attachMessage(this._onMessageBound);
     },
     registerAction: function _registerAction(actionName, parseOrHandler, handler) {
-      if (this._destroyed) return () => {};
+      if (this._destroyed) {
+        logger.warning("WebSocketActionRouter.registerAction: called after destroy(); ignoring");
+        return () => {};
+      }
       let registration;
       if (handler === undefined) {
         const fn = parseOrHandler;
@@ -153,16 +204,18 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
       };
     },
     /**
-     * Removes a previously registered action handler. When `handler` is
-     * omitted, removes all handlers registered for `actionName`. When `handler`
-     * is provided, removes only registrations using that handler function.
+     * Removes all registrations matching `handler` for `actionName`.
      * No-op if not registered.
+     *
+     * `handler` is required to prevent a view's `onExit` from accidentally
+     * wiping sibling views' subscriptions on a shared component-scoped router.
+     * For explicit bulk removal, use {@link unregisterAllActions}.
+     *
+     * `handler` is typed `ActionHandler<never>` so typed handlers registered via
+     * `registerAction(name, parse, handler)` can be passed without a cast
+     * (function parameters are contravariant).
      */
     unregisterAction: function _unregisterAction(actionName, handler) {
-      if (handler === undefined) {
-        this._registry.delete(actionName);
-        return;
-      }
       const entries = this._registry.get(actionName);
       if (!entries) return;
       for (const entry of entries) {
@@ -171,6 +224,20 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
         }
       }
       if (entries.size === 0) this._registry.delete(actionName);
+    },
+    /**
+     * Removes all handlers registered for `actionName`, or clears the entire
+     * action registry when `actionName` is omitted. No-op if nothing matches.
+     *
+     * @param actionName - Optional action name to clear; omit to clear all actions
+     * @since 0.1.0
+     */
+    unregisterAllActions: function _unregisterAllActions(actionName) {
+      if (actionName === undefined) {
+        this._registry.clear();
+        return;
+      }
+      this._registry.delete(actionName);
     },
     /**
      * Sends an action-routed frame. Picks the wire format based on the
@@ -194,7 +261,10 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
      * @returns `true` if the frame was sent on an open socket, `false` otherwise.
      */
     sendAction: function _sendAction(action, data, pcpFields) {
-      if (this._destroyed) return false;
+      if (this._destroyed) {
+        logger.warning("WebSocketActionRouter.sendAction: called after destroy(); ignoring");
+        return false;
+      }
       try {
         if (this._service.isPCP()) {
           const body = data === undefined ? "" : JSON.stringify(data) ?? "";
@@ -202,6 +272,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
             ...pcpFields,
             [this._actionHeader]: action
           });
+        }
+        if (pcpFields !== undefined) {
+          logger.warning("WebSocketActionRouter.sendAction: pcpFields ignored on a plain WebSocket (no header channel)");
         }
         return this._service.send(JSON.stringify({
           action,
@@ -264,7 +337,11 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
       const pcpFields = params.pcpFields;
       const decoded = this._decodeFrame(data, pcpFields);
       if (decoded === null) {
-        this._notifyError(new Error("WebSocketActionRouter: frame could not be routed (missing or invalid action)"), {
+        const error = new Error("WebSocketActionRouter: frame could not be routed (missing or invalid action)");
+        if (!this._onError) {
+          logger.warning(error.message);
+        }
+        this._notifyError(error, {
           rawData: data,
           pcpFields
         });

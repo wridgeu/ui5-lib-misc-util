@@ -4,53 +4,73 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
   const ValueState = sap_ui_core_library["ValueState"];
   const LOG_COMPONENT = "ui5.misc.util.messaging.MessageHandler";
 
-  /** HTTP error categories derived from status codes. */
-  var ErrorCategory = /*#__PURE__*/function (ErrorCategory) {
+  /**
+   * HTTP error categories derived from status codes.
+   *
+   * @since 0.1.0
+   */
+  const ErrorCategory = {
     /** Network-level failure (status 0 or undefined) */
-    ErrorCategory["NETWORK"] = "NETWORK";
+    Network: "Network",
     /** Validation error (HTTP 422) */
-    ErrorCategory["VALIDATION"] = "VALIDATION";
+    Validation: "Validation",
     /** Authentication required (HTTP 401) */
-    ErrorCategory["AUTHENTICATION"] = "AUTHENTICATION";
+    Authentication: "Authentication",
     /** Insufficient permissions (HTTP 403) */
-    ErrorCategory["AUTHORIZATION"] = "AUTHORIZATION";
+    Authorization: "Authorization",
     /** Resource not found (HTTP 404) */
-    ErrorCategory["NOT_FOUND"] = "NOT_FOUND";
+    NotFound: "NotFound",
     /** Client error in the 4xx range (excluding specific codes above) */
-    ErrorCategory["BUSINESS_LOGIC"] = "BUSINESS_LOGIC";
+    BusinessLogic: "BusinessLogic",
     /** Server error in the 5xx range */
-    ErrorCategory["TECHNICAL"] = "TECHNICAL";
+    Technical: "Technical",
     /** Unrecognized status code */
-    ErrorCategory["UNKNOWN"] = "UNKNOWN";
-    return ErrorCategory;
-  }(ErrorCategory || {});
-  /** Controls how a message is displayed to the user. */
-  var MessageDisplayMode = /*#__PURE__*/function (MessageDisplayMode) {
+    Unknown: "Unknown"
+  };
+  /**
+   * Controls how a message is displayed to the user.
+   *
+   * @since 0.1.0
+   */
+  const MessageDisplayMode = {
     /** Display in a MessagePopover (adds to MessageModel) */
-    MessageDisplayMode["POPOVER"] = "POPOVER";
+    Popover: "Popover",
     /** Display as a MessageBox dialog */
-    MessageDisplayMode["BOX"] = "BOX";
+    Box: "Box",
     /** Display as a transient MessageToast */
-    MessageDisplayMode["TOAST"] = "TOAST";
-    return MessageDisplayMode;
-  }(MessageDisplayMode || {});
-  /** Close callback for {@link ShowOptions.onClose}. */
+    Toast: "Toast"
+  };
+
+  /**
+   * Close callback for {@link ShowOptions.onClose}.
+   *
+   * @since 0.1.0
+   */
+
   /** Options for the unified MessageHandler.show() method. */
+
   /** Options for the convenience show* methods (showError, showWarning, etc.). */
+
   /** Options for `showError`, adding an optional error object for logging. */
+
   /** Options for adding a message to the MessageModel without displaying it. */
+
   /** Error object with HTTP status information. */
+
   /** Options for handleHttpError, extending show method options with logging control. */
+
   /**
    * Result of categorizing an HTTP error. Drives both the log category and
    * the display routing for `MessageHandler.handleHttpError`.
    */
+
   /**
    * Function signature for customizing how HTTP errors are categorized and
    * displayed. Receives the error and the HTTP status (already extracted from
    * `status` or `statusCode` and normalized to a number; `NaN` if the source
    * was a non-numeric string), returns the routing decision.
    */
+
   /**
    * Options for `MessageHandler.attachToModel()` subscriptions.
    *
@@ -59,16 +79,20 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
    * `normalizePunctuation` guard against repeat notifications from chatty
    * backends.
    */
+
   /** A `showMessageView` close callback; see {@link MessageViewOptions.onClose}. */
+
   /** Options for `MessageHandler.showMessageView()`. */
+
   /** Options for the confirmation dialog. */
+
   function defaultCategorize(_error, status) {
     let category;
-    if (status === undefined || status === 0) category = ErrorCategory.NETWORK;else if (status === 401) category = ErrorCategory.AUTHENTICATION;else if (status === 403) category = ErrorCategory.AUTHORIZATION;else if (status === 404) category = ErrorCategory.NOT_FOUND;else if (status === 422) category = ErrorCategory.VALIDATION;else if (status >= 400 && status < 500) category = ErrorCategory.BUSINESS_LOGIC;else if (status >= 500 && status < 600) category = ErrorCategory.TECHNICAL;else category = ErrorCategory.UNKNOWN;
+    if (status === undefined || status === 0) category = ErrorCategory.Network;else if (status === 401) category = ErrorCategory.Authentication;else if (status === 403) category = ErrorCategory.Authorization;else if (status === 404) category = ErrorCategory.NotFound;else if (status === 422) category = ErrorCategory.Validation;else if (status >= 400 && status < 500) category = ErrorCategory.BusinessLogic;else if (status >= 500 && status < 600) category = ErrorCategory.Technical;else category = ErrorCategory.Unknown;
     return {
       category,
       type: MessageType.Error,
-      displayMode: MessageDisplayMode.BOX
+      displayMode: MessageDisplayMode.Box
     };
   }
 
@@ -148,7 +172,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       this._openConfirms = new Set();
       // Ids of the MessageBoxes on screen, so destroy() can close them (MessageBox accepts a caller-chosen id).
       this._openBoxIds = new Set();
-      // Optional onClose callbacks for open BOX-mode show() dialogs, settled with `null` on destroy().
+      // Optional onClose callbacks for open `Box`-mode show() dialogs, settled with `null` on destroy().
       this._openBoxOnClose = new Map();
       Messaging.registerMessageProcessor(this);
       this._categorize = options?.categorize ?? defaultCategorize;
@@ -166,23 +190,28 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
     setMessages: function _setMessages(_messages) {},
     /**
      * Detaches every model subscription, settles any still-on-screen
-     * showMessageView / confirm with the documented library-driven sentinel
-     * (`replaced=true` for showMessageView, `-1` for confirm) so awaited
-     * Promises resolve instead of hanging, destroys the backing dialogs, and
-     * tears down the MessageProcessor base. UI5's `MessageProcessor` destroy
-     * hook calls `Messaging.unregisterMessageProcessor(this)`, which
-     * auto-removes every message scoped to this processor from the global
-     * `MessageModel`. No explicit `clearMessages()` call needed.
+     * showMessageView / confirm / `Box` `onClose` callbacks so awaited Promises
+     * resolve instead of hanging (`replaced=true` for showMessageView, unless
+     * the user already pressed Close (`closedByUser === true`) before
+     * `destroy()` lands during the close animation, in which case `destroy()`
+     * invokes `onClose(true)`; for confirm, the already-pressed button index
+     * if the user clicked while closing, otherwise `-1`; `null` for `Box`
+     * `ShowOptions.onClose`), destroys the backing dialogs, and tears down the
+     * MessageProcessor base. UI5's `MessageProcessor` destroy hook calls
+     * `Messaging.unregisterMessageProcessor(this)`, which auto-removes every
+     * message scoped to this processor from the global `MessageModel`. No
+     * explicit `clearMessages()` call needed.
      *
      * The settling is needed because UI5 `Dialog.destroy()` does not fire
      * `afterClose`.
      *
-     * Message boxes (`confirm` and the BOX display mode) are opened with an id
+     * Message boxes (`confirm` and the `Box` display mode) are opened with an id
      * this handler chose, because `MessageBox` returns no handle. destroy()
      * closes the ones still on screen by that id, so none stays visible over
      * whatever renders next in a launchpad. `close()` rather than `destroy()`
      * lets MessageBox run its own close handling; the consumer callback is
-     * suppressed, having already been settled with `-1`.
+     * suppressed, having already been settled (with the pressed index if
+     * closing, else `-1` for `confirm`, or `null` for `show`).
      */
     destroy: function _destroy() {
       this._destroyed = true;
@@ -201,9 +230,12 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
         this._settle("ShowMessageView onClose", () => onClose(false, true));
       }
       for (const {
-        onClose
+        onClose,
+        closedByUser
       } of this._closingMessageViews) {
-        if (onClose) this._settle("ShowMessageView onClose", () => onClose(false, true));
+        if (onClose) {
+          this._settle("ShowMessageView onClose", () => closedByUser ? onClose(true) : onClose(false, true));
+        }
       }
       this._closingMessageViews.clear();
       for (const {
@@ -232,8 +264,18 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       MessageProcessor.prototype.destroy.call(this);
     },
     /**
+     * Returns whether {@link destroy} has been called on this handler.
+     *
+     * @returns `true` once `destroy()` was called
+     * @since 0.1.0
+     */
+    isDestroyed: function _isDestroyed() {
+      return this._destroyed;
+    },
+    /**
      * Routes a fire-and-forget consumer callback rejection (`dispatcher`,
-     * `showMessageView`'s `onClose`, `confirm`'s `onClose`) to the UI5 logger
+     * `ShowOptions.onClose`, `showMessageView`'s `onClose`, `confirm`'s
+     * `onClose`) to the UI5 logger
      * so it does not escape as `unhandledrejection`. Short-circuits when the
      * handler is destroyed, mirroring the `oDialog.isDestroyed()` guard
      * pattern used by `sap.m.MessageBox`'s async `details` loader. That covers
@@ -248,8 +290,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       Log.error(`${callbackName} callback rejected`, detail, LOG_COMPONENT);
     },
     /**
-     * Settles a consumer callback during `destroy()`. A synchronous throw is logged
-     * instead of propagating, so the teardown still reaches `super.destroy()`.
+     * Invokes a consumer callback, logging any synchronous throw or returned
+     * Promise rejection instead of letting it propagate.
      */
     _settle: function _settle(callbackName, call) {
       try {
@@ -270,12 +312,14 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
     /**
      * Unified message display. Routes to Toast, MessageBox, or MessageModel based on
      * the displayMode option. Persists to the MessageModel when persist=true.
+     * In `Box` mode, `MessageType.None` renders with the info icon
+     * (`MessageBox.information`). No-op after {@link destroy}.
      *
      * @param options - Display options including type, message text, and display mode
      */
     show: function _show(options) {
       if (this._destroyed) return;
-      const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
+      const displayMode = options.displayMode ?? MessageDisplayMode.Box;
       if (options.persist) {
         this.addMessage({
           type: options.type,
@@ -285,13 +329,13 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
         });
       }
       switch (displayMode) {
-        case MessageDisplayMode.TOAST:
+        case MessageDisplayMode.Toast:
           MessageToast.show(options.text);
           if (options.onClose) {
             this._settle("Show onClose", () => options.onClose?.(null));
           }
           break;
-        case MessageDisplayMode.POPOVER:
+        case MessageDisplayMode.Popover:
           if (!options.persist) {
             this.addMessage({
               type: options.type,
@@ -303,7 +347,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
             this._settle("Show onClose", () => options.onClose?.(null));
           }
           break;
-        case MessageDisplayMode.BOX:
+        case MessageDisplayMode.Box:
         default:
           this._showMessageBox(options.type, options.text, options.title, options.onClose);
           break;
@@ -354,13 +398,24 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       this._openBoxIds.add(id);
       return id;
     },
+    _formatErrorDetails: function _formatErrorDetails(error) {
+      if (error instanceof Error || typeof error === "string") {
+        return error;
+      }
+      try {
+        return JSON.stringify(error);
+      } catch {
+        return String(error);
+      }
+    },
     /**
-     * Shows an error message. Defaults to BOX display mode.
+     * Shows an error message. Defaults to Box display mode.
      * When `options.error` is provided, logs it via `Log.error` before
      * displaying. `Error` instances are forwarded to `Log.error` directly so
      * the browser console renders the stack trace; strings pass through as-is;
      * any other payload is JSON-serialized (with a `String(err)` fallback if
-     * serialization throws, e.g. on circular references).
+     * serialization throws, e.g. on circular references). No-op after
+     * {@link destroy}.
      *
      * @param text - The plain message text (already translated if needed)
      * @param options - Optional display mode, title, persistence, and error object
@@ -373,34 +428,25 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      *
      * @example
      * this.messageHandler.showError("Validation failed", {
-     *   displayMode: MessageDisplayMode.POPOVER,
+     *   displayMode: MessageDisplayMode.Popover,
      *   persist: true,
      * });
      */
     showError: function _showError(text, options) {
-      if (options?.error) {
-        const err = options.error;
-        let details;
-        if (err instanceof Error || typeof err === "string") {
-          details = err;
-        } else {
-          try {
-            details = JSON.stringify(err);
-          } catch {
-            details = String(err);
-          }
-        }
-        Log.error(`MessageHandler.showError: ${text}`, details, LOG_COMPONENT);
+      if (this._destroyed) return;
+      if (options?.error !== undefined) {
+        Log.error(`MessageHandler.showError: ${text}`, this._formatErrorDetails(options.error), LOG_COMPONENT);
       }
       this.show({
         ...options,
         type: MessageType.Error,
         text,
-        displayMode: options?.displayMode ?? MessageDisplayMode.BOX
+        displayMode: options?.displayMode ?? MessageDisplayMode.Box
       });
     },
     /**
-     * Shows a warning message. Defaults to BOX display mode.
+     * Shows a warning message. Defaults to Box display mode. No-op after
+     * {@link destroy}.
      *
      * @param text - The plain message text (already translated if needed)
      * @param options - Optional display mode, title, and persistence
@@ -413,11 +459,12 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
         ...options,
         type: MessageType.Warning,
         text,
-        displayMode: options?.displayMode ?? MessageDisplayMode.BOX
+        displayMode: options?.displayMode ?? MessageDisplayMode.Box
       });
     },
     /**
-     * Shows a success message. Defaults to TOAST display mode.
+     * Shows a success message. Defaults to Toast display mode. No-op after
+     * {@link destroy}.
      *
      * @param text - The plain message text (already translated if needed)
      * @param options - Optional display mode, title, and persistence
@@ -430,18 +477,19 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
         ...options,
         type: MessageType.Success,
         text,
-        displayMode: options?.displayMode ?? MessageDisplayMode.TOAST
+        displayMode: options?.displayMode ?? MessageDisplayMode.Toast
       });
     },
     /**
-     * Shows an informational message. Defaults to TOAST display mode.
+     * Shows an informational message. Defaults to Toast display mode. No-op
+     * after {@link destroy}.
      *
      * @param text - The plain message text (already translated if needed)
      * @param options - Optional display mode, title, and persistence
      *
      * @example
      * this.messageHandler.showInfo("Hint text", {
-     *   displayMode: MessageDisplayMode.BOX,
+     *   displayMode: MessageDisplayMode.Box,
      * });
      */
     showInfo: function _showInfo(text, options) {
@@ -449,7 +497,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
         ...options,
         type: MessageType.Information,
         text,
-        displayMode: options?.displayMode ?? MessageDisplayMode.TOAST
+        displayMode: options?.displayMode ?? MessageDisplayMode.Toast
       });
     },
     /**
@@ -459,6 +507,9 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      * by {@link clearMessages} or automatically when the handler is
      * destroyed. For surgical removal of a specific `Message` instance,
      * call `Messaging.removeMessages(...)` directly.
+     *
+     * After {@link destroy}, still constructs and returns the `Message`
+     * instance without adding it to `Messaging`.
      *
      * @param options - Message type, text, optional description, target, and
      *                  `persistent` flag. The flag is forwarded onto the
@@ -499,7 +550,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      *
      * - direct `Messaging.addMessages(...)` calls without a processor
      * - other `MessageHandler` instances on different components
-     * - the OData V2/V4 message parsers (Layer C) that push backend
+     * - the OData V2/V4 message parsers (Layer A) that push backend
      *   messages with the model as their processor
      * - any UI5-internal `MessageProcessor` (e.g. `ControlMessageProcessor`
      *   for validation messages, a model-level processor on a `Binding`)
@@ -562,35 +613,38 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      *
      * | Status         | Category         |
      * | -------------- | ---------------- |
-     * | 0 / undefined  | `NETWORK`        |
-     * | 401            | `AUTHENTICATION` |
-     * | 403            | `AUTHORIZATION`  |
-     * | 404            | `NOT_FOUND`      |
-     * | 422            | `VALIDATION`     |
-     * | other 4xx      | `BUSINESS_LOGIC` |
-     * | 5xx            | `TECHNICAL`      |
-     * | anything else  | `UNKNOWN`        |
+     * | 0 / undefined  | `Network`        |
+     * | 401            | `Authentication` |
+     * | 403            | `Authorization`  |
+     * | 404            | `NotFound`       |
+     * | 422            | `Validation`     |
+     * | other 4xx      | `BusinessLogic`  |
+     * | 5xx            | `Technical`      |
+     * | anything else  | `Unknown`        |
      *
      * Every default category routes as `MessageType.Error` +
-     * `MessageDisplayMode.BOX`. Override the full mapping by passing a
+     * `MessageDisplayMode.Box`. Override the full mapping by passing a
      * `categorize` callback to the constructor, or replace it at runtime
      * via `setCategorize`. Per-call options on `HttpErrorOptions`
      * (`type`, `displayMode`, `title`) win over the categorizer result.
+     * No-op after {@link destroy}.
      *
      * @param error - The HTTP error. Cast internally; safe to pass an unknown.
      * @param text - The plain user-facing message text (already translated if needed).
      * @param options - Optional display mode, severity, logging, persistence.
      */
     handleHttpError: function _handleHttpError(error, text, options) {
+      if (this._destroyed) return;
       const httpError = error;
       const rawStatus = httpError?.status ?? httpError?.statusCode;
       // V2 batched-response errors deliver statusCode as a string; coerce so
-      // the categorizer's === / >= checks behave uniformly. Malformed inputs
-      // become NaN, which fails every comparison and lands in UNKNOWN.
-      const status = typeof rawStatus === "string" ? Number(rawStatus) : rawStatus;
+      // the categorizer's === / >= checks behave uniformly. Empty/whitespace
+      // strings and malformed inputs become NaN, which fails every comparison
+      // and lands in Unknown.
+      const status = typeof rawStatus === "string" ? rawStatus.trim() === "" ? NaN : Number(rawStatus) : rawStatus;
       const result = this._categorize(httpError, status);
       if (options?.logToConsole !== false) {
-        Log.error(`MessageHandler.handleHttpError [${result.category}] (status: ${String(rawStatus ?? "unknown")}): ${text}`, httpError?.stack ?? httpError?.message, LOG_COMPONENT);
+        Log.error(`MessageHandler.handleHttpError [${result.category}] (status: ${String(rawStatus ?? "unknown")}): ${text}`, error !== undefined ? this._formatErrorDetails(error) : undefined, LOG_COMPONENT);
       }
       this.show({
         text,
@@ -600,12 +654,12 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
     /**
      * Folds the categorizer's result together with the per-call overrides:
      * `HttpErrorOptions` wins over the category, which wins over the
-     * `MessageDisplayMode.BOX` fallback.
+     * `MessageDisplayMode.Box` fallback.
      */
     _resolveHttpDisplay: function _resolveHttpDisplay(result, options) {
       return {
         type: options?.type ?? result.type,
-        displayMode: options?.displayMode ?? result.displayMode ?? MessageDisplayMode.BOX,
+        displayMode: options?.displayMode ?? result.displayMode ?? MessageDisplayMode.Box,
         title: options?.title ?? result.displayTitle,
         persist: options?.persist,
         description: options?.description,
@@ -623,10 +677,23 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       this._categorize = fn ?? defaultCategorize;
     },
     /**
+     * Returns the currently active HTTP error categorizer (either the custom
+     * callback set via the constructor / {@link setCategorize}, or the
+     * built-in default).
+     *
+     * @returns The active HTTP error categorizer
+     * @since 0.1.0
+     */
+    getCategorize: function _getCategorize() {
+      return this._categorize;
+    },
+    /**
      * Shows a confirmation dialog and resolves with the selected action index
      * (or `-1` when dismissed without selecting an action, destroyed while open,
      * or called after `destroy()`). An optional `options.onClose` callback is
-     * also invoked with the same index.
+     * also invoked with the same index — except for calls made after
+     * {@link destroy}, which resolve to `-1` immediately **without** invoking
+     * `options.onClose`.
      *
      * @param options - Confirmation options including message, title, actions, and optional callback
      * @returns Promise resolving to the selected action index, or `-1` on dismiss/destroy
@@ -638,7 +705,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       const emphasizedAction = options.emphasizedAction !== undefined ? escapedActions[options.emphasizedAction] : undefined;
       const {
         promise,
-        resolve
+        resolve,
+        reject
       } = Promise.withResolvers();
       // Keyed per call, not per callback: consumers often pass one shared onClose to every confirm().
       const entry = {
@@ -655,7 +723,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
           emphasizedAction,
           onClose: selectedAction => {
             this._openBoxIds.delete(id);
-            // destroy() already settled this box with `-1`.
+            // destroy() already settled this box.
             if (this._destroyed || !this._openConfirms.delete(entry)) return;
             const index = selectedAction === null ? -1 : escapedActions.indexOf(selectedAction);
             if (options.onClose) {
@@ -667,7 +735,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       } catch (error) {
         this._openBoxIds.delete(id);
         this._openConfirms.delete(entry);
-        throw error;
+        reject(error);
+        return promise;
       }
       // MessageBox reports the answer only after its close animation, so note the press as it happens.
       const buttons = Element.getElementById(id)?.getButtons() ?? [];
@@ -695,7 +764,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      * the prior subscription (detach + re-attach with the new options). This
      * mirrors the singleton-configured ergonomics of other UI5 "set" APIs.
      *
-     * All subscriptions are detached automatically in `destroy()`.
+     * All subscriptions are detached automatically in `destroy()`. No-op after
+     * {@link destroy}.
      *
      * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
      * @param options - Filter, transform, dedupe, and display-mode options
@@ -845,11 +915,15 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
     },
     /** Hands the surviving messages to the dispatcher, or displays them. */_dispatchMessages: function _dispatchMessages(displayable, options) {
       if (options.dispatcher) {
-        this._guard("Dispatcher", options.dispatcher(displayable));
+        this._settle("Dispatcher", () => options.dispatcher?.(displayable));
+        return;
+      }
+      const displayMode = options.displayMode ?? MessageDisplayMode.Box;
+      if (displayMode === MessageDisplayMode.Popover) {
         return;
       }
       if (displayable.length === 1) {
-        this._displaySingle(displayable[0], options.displayMode ?? MessageDisplayMode.BOX);
+        this._displaySingle(displayable[0], displayMode);
       } else {
         this.showMessageView(displayable);
       }
@@ -860,14 +934,10 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       // string values are identical so a direct cast is runtime-safe.
       const type = message.getType();
       switch (displayMode) {
-        case MessageDisplayMode.TOAST:
+        case MessageDisplayMode.Toast:
           MessageToast.show(text);
           break;
-        case MessageDisplayMode.POPOVER:
-          // The original message lives in the MessageModel; a transform
-          // result is not written back, so bindings surface the original.
-          break;
-        case MessageDisplayMode.BOX:
+        case MessageDisplayMode.Box:
         default:
           this._showMessageBox(type, text);
           break;
@@ -907,7 +977,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      * does not fire `afterClose`, so the destroy path on its own would
      * swallow the signal.
      *
-     * Safe to call with an empty array (no-op).
+     * Safe to call with an empty array (no-op). No-op after {@link destroy}.
      *
      * @param messages - The messages to display
      * @param options - Optional title / close-label / group-name / onClose overrides
@@ -957,7 +1027,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
           if (this._activeMessageViewDialog === dialog) {
             closingEntry = {
               dialog,
-              onClose: this._activeMessageViewOnClose
+              onClose: this._activeMessageViewOnClose,
+              closedByUser
             };
             this._closingMessageViews.add(closingEntry);
             this._activeMessageViewDialog = null;
@@ -976,8 +1047,8 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
           }
           dialog.destroy();
           // Destroyed mid-animation: destroy() already settled it.
-          if (!this._destroyed) {
-            this._guard("ShowMessageView onClose", options?.onClose?.(closedByUser));
+          if (!this._destroyed && options?.onClose) {
+            this._settle("ShowMessageView onClose", () => options.onClose?.(closedByUser));
           }
         }
       });
@@ -986,15 +1057,16 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
       dialog.open();
     },
     _replaceActiveMessageView: function _replaceActiveMessageView() {
-      if (!this._activeMessageViewDialog) return;
-      const previousDialog = this._activeMessageViewDialog;
-      const previousOnClose = this._activeMessageViewOnClose;
-      this._activeMessageViewDialog = null;
-      this._activeMessageViewOnClose = null;
-      if (previousOnClose) {
-        this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
+      while (this._activeMessageViewDialog) {
+        const previousDialog = this._activeMessageViewDialog;
+        const previousOnClose = this._activeMessageViewOnClose;
+        this._activeMessageViewDialog = null;
+        this._activeMessageViewOnClose = null;
+        if (previousOnClose) {
+          this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
+        }
+        previousDialog.destroy();
       }
-      previousDialog.destroy();
     },
     _getHardestSeverity: function _getHardestSeverity(messages) {
       let hardest = MessageType.None;

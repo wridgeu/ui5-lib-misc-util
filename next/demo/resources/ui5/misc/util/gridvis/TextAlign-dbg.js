@@ -15,6 +15,7 @@ sap.ui.define([], function () {
    * become logical start/end so the browser resolves RTL.
    *
    * @namespace ui5.misc.util.gridvis
+   * @internal
    */
   function toCssTextAlign(align) {
     return CSS_TEXT_ALIGN[align] ?? "start";

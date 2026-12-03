@@ -39,7 +39,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
    *
    * ## Drag-drop binding hazards
    *
-   * With `dragDropAutoUpdate` left at its default `true`, BasicCellGrid commits a
+   * With `autoUpdate` left at its default `true`, BasicCellGrid commits a
    * successful drop by calling `setColumn` / `setRow` imperatively. With a
    * TwoWay OData binding that triggers a PATCH before any server
    * confirmation; set the property to `false` to suppress the write. See
@@ -60,11 +60,11 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       },
       properties: {
         /**
-         * Domain key of the grid, which is this control's own identity
-         * in the consumer's model. The library does not interpret it;
-         * it exists so a drop handler committing against a service can
-         * name the destination grid without plumbing the key out of
-         * band.
+         * Pass-through domain key of the grid (this control's own identity
+         * in the consumer's model). The library does not interpret it,
+         * render it to the DOM, or include it in event payloads; read it via
+         * `getKey()` in a drop handler committing against a service so the
+         * destination grid can be named without plumbing the key out of band.
          */
         key: {
           type: "string",
@@ -110,7 +110,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         },
         /**
          * Alignment of the header text when the property-based header path is active
-         * (i.e. when `title` is set and the `header` aggregation is empty).
+         * (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
          * Maps to the `text-align` value applied inline on the header element via
          * the `--ui5MiscUtilBasicCellGrid-headerAlign` CSS custom property.
          * Has no effect when the `header` aggregation is filled; consumer controls
@@ -127,13 +127,20 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
           group: "Dimension",
           defaultValue: 1
         },
-        /** Optional secondary label rendered below the title. */
+        /**
+         * Optional secondary label rendered below the title. Ignored when
+         * the `header` aggregation is non-empty.
+         */
         subtitle: {
           type: "string",
           group: "Data",
           defaultValue: ""
         },
-        /** Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. */
+        /**
+         * Primary label rendered in the header above the shell. Typically
+         * the handling-unit identifier in EWM scenarios. Ignored when the
+         * `header` aggregation is non-empty.
+         */
         title: {
           type: "string",
           group: "Data",
@@ -143,6 +150,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
          * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`, `"5rem"`).
          * Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
          * so tracks shrink proportionally instead of overflowing a narrow container.
+         * Note: flexible units like `"1fr"` collapse to `0` inside an auto-sized
+         * parent unless `width` (or an ancestor width) is constrained.
          */
         cellWidth: {
           type: "ui5.misc.util.gridvis.CSSGridTrack",
@@ -152,6 +161,8 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         /**
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
          * Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
+         * Note: flexible units like `"1fr"` collapse to `0` inside an auto-sized
+         * parent unless `height` (or an ancestor height) is constrained.
          */
         cellHeight: {
           type: "ui5.misc.util.gridvis.CSSGridTrack",
@@ -183,6 +194,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         /**
          * Predicate that restricts which grid positions accept a drop.
          * Called during drag indicator movement and before drop execution.
+         * Only effective when `dragDropEnabled` is `true`, and skipped on
+         * targets that are already structurally `"Blocked"` (out of bounds,
+         * collision without `dropSwapEnabled`, or non-displaceable occupant).
+         * Can be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
          *
          * Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
          * Returns true to allow or false to block. When blocked, the
@@ -207,9 +222,9 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         },
         /**
          * Whether a committed drop writes the new positions onto the
-         * items. Default `true`: the dragged item and any displaced
-         * occupant get `setColumn` / `setRow` as soon as the drop
-         * resolves.
+         * items (requires `dragDropEnabled`). Default `true`: the dragged
+         * item and any displaced occupant get `setColumn` / `setRow` as
+         * soon as the drop resolves.
          *
          * Set `false` when the bound entity is not updatable. The
          * `dropRequested` and `drop` events still fire with the
@@ -218,7 +233,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
          * binding. Without it, a read-only service forces the consumer
          * to revert the control's own write on every drop.
          */
-        dragDropAutoUpdate: {
+        autoUpdate: {
           type: "boolean",
           group: "Behavior",
           defaultValue: true
@@ -278,9 +293,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       },
       events: {
         /**
-         * Fired when a grid cell is clicked or tapped. When the click lands
-         * on an item, `column` and `row` report the item's logical anchor
-         * (`item.getColumn()` / `item.getRow()`), matching
+         * Fired when a grid cell is clicked, tapped, or activated from the
+         * keyboard (`Enter`, and `Space` when `dragDropEnabled` is `false`).
+         * When activated on an item, `column` and `row` report the item's
+         * logical anchor (`item.getColumn()` / `item.getRow()`), matching
          * `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
          * omitted (the parameter is `undefined`) and `column` / `row` are
          * the pixel-mapped logical coordinates of the clicked cell.
@@ -299,7 +315,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
             item: {
               type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem"
             },
-            /** The native browser event. */
+            /**
+             * The native browser event (`MouseEvent | TouchEvent | PointerEvent | KeyboardEvent`).
+             * Consumers narrowing on type should use `instanceof`.
+             */
             browserEvent: {
               type: "object"
             }
@@ -394,6 +413,14 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
             action: {
               type: "ui5.misc.util.gridvis.DropAction"
             },
+            /** Resolved 1-based destination column for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise. */
+            swapColumn: {
+              type: "int"
+            },
+            /** Resolved 1-based destination row for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise. */
+            swapRow: {
+              type: "int"
+            },
             /**
              * The native event that originated this action. `DragEvent` for
              * mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -433,6 +460,14 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
             /** Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`). */
             action: {
               type: "ui5.misc.util.gridvis.DropAction"
+            },
+            /** Resolved 1-based destination column for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise. */
+            swapColumn: {
+              type: "int"
+            },
+            /** Resolved 1-based destination row for the displaced swap occupant when `action` is `"Swap"`, or `undefined` otherwise. */
+            swapRow: {
+              type: "int"
             },
             /** Outcome of the drop (`{ success, reason }`). */
             result: {
@@ -776,12 +811,15 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         }
       }
     },
+    _isOwnedLiveItem: function _isOwnedLiveItem(item) {
+      return Boolean(item && !item.isDestroyed() && item.getParent() === this);
+    },
     _onDragEnd: function _onDragEnd(event) {
       this._clearDropIndicator();
       const dragSession = event.getParameter("dragSession");
       const item = dragSession?.getComplexData("basicCellGridDragged");
       const browserEvent = event.getParameter("browserEvent");
-      if (item) {
+      if (this._isOwnedLiveItem(item)) {
         this.fireDragEnd({
           draggedItem: item,
           browserEvent
@@ -831,7 +869,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       const browserEvent = event.getParameter("browserEvent");
       if (!dragSession || !browserEvent) return;
       const draggedItem = dragSession.getComplexData("basicCellGridDragged");
-      if (!draggedItem) return;
+      if (!this._isOwnedLiveItem(draggedItem)) {
+        this._clearDropIndicator();
+        return;
+      }
       const target = this._resolveDropTarget(dragSession, browserEvent, draggedItem);
       if (!target) {
         this._clearDropIndicator();
@@ -959,25 +1000,36 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         occupyingItems
       };
     },
+    _resolveDropCoords: function _resolveDropCoords(dragSession, browserEvent, draggedItem, cachedState) {
+      // Re-resolve drop coordinates from the drop event so an intervening
+      // re-render (which clears _dropIndicatorState) does not swallow the
+      // drop. Fall back to cached indicator coordinates only when a synthetic
+      // drop event carries no pointer coordinates.
+      if (browserEvent?.clientX != null && browserEvent.clientY != null) {
+        return this._resolveDropTarget(dragSession, browserEvent, draggedItem, true);
+      }
+      return cachedState ? {
+        targetCol: cachedState.targetColumn,
+        targetRow: cachedState.targetRow
+      } : null;
+    },
+    _resolveSwapParams: function _resolveSwapParams(action, swapPos, sourceColumn, sourceRow) {
+      if (action !== "Swap") return {};
+      return {
+        swapColumn: swapPos?.column ?? sourceColumn,
+        swapRow: swapPos?.row ?? sourceRow
+      };
+    },
     _onDrop: function _onDrop(event) {
       const cachedState = this._dropIndicatorState;
       const dragSession = event.getParameter("dragSession");
       const browserEvent = event.getParameter("browserEvent");
       const draggedItem = dragSession?.getComplexData("basicCellGridDragged");
-      if (!draggedItem || !dragSession) {
+      if (!dragSession || !this._isOwnedLiveItem(draggedItem)) {
         this._clearDropIndicator();
         return;
       }
-
-      // Re-resolve drop coordinates from the drop event so an intervening
-      // re-render (which clears _dropIndicatorState) does not swallow the
-      // drop. Fall back to cached indicator coordinates only when a synthetic
-      // drop event carries no pointer coordinates.
-      const hasPointerCoords = browserEvent != null && browserEvent.clientX != null && browserEvent.clientY != null;
-      const target = hasPointerCoords ? this._resolveDropTarget(dragSession, browserEvent, draggedItem, true) : cachedState ? {
-        targetCol: cachedState.targetColumn,
-        targetRow: cachedState.targetRow
-      } : null;
+      const target = this._resolveDropCoords(dragSession, browserEvent, draggedItem, cachedState);
       if (!target) {
         this._clearDropIndicator();
         return;
@@ -992,32 +1044,21 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       } = this._resolveFilteredDropAction(draggedItem, target.targetCol, target.targetRow);
       const sourceColumn = draggedItem.getColumn();
       const sourceRow = draggedItem.getRow();
+      const {
+        swapColumn,
+        swapRow
+      } = this._resolveSwapParams(action, swapPos, sourceColumn, sourceRow);
       const allowed = this.fireDropRequested({
         draggedItem,
         targetColumn: target.targetCol,
         targetRow: target.targetRow,
         occupyingItems,
         action,
+        swapColumn,
+        swapRow,
         browserEvent
       });
-      let result;
-      if (!allowed) {
-        result = {
-          success: false,
-          reason: "Denied by consumer"
-        };
-      } else if (action === "Blocked") {
-        result = {
-          success: false,
-          reason: "Blocked"
-        };
-      } else {
-        this._applyMoveOrSwap(draggedItem, target.targetCol, target.targetRow, occupyingItems, action, swapPos);
-        result = {
-          success: true,
-          reason: action === "Move" ? "Moved" : "Swapped"
-        };
-      }
+      const result = this._commitDropOutcome(allowed, action, draggedItem, target.targetCol, target.targetRow, occupyingItems, swapPos);
       this.fireDrop({
         draggedItem,
         sourceColumn,
@@ -1026,16 +1067,33 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         targetRow: target.targetRow,
         occupyingItems,
         action,
+        swapColumn,
+        swapRow,
         result,
         browserEvent
       });
       if (result.success) {
-        this._announce("BASICCELLGRID_A11Y_DROPPED", draggedItem.getKey(), target.targetCol, target.targetRow);
+        this._announce("BASICCELLGRID_A11Y_DROPPED", draggedItem.getTitle() || draggedItem.getKey(), target.targetCol, target.targetRow);
       }
       this._clearDropIndicator();
     },
+    _commitDropOutcome: function _commitDropOutcome(allowed, action, draggedItem, targetCol, targetRow, occupyingItems, swapPos) {
+      if (!allowed) return {
+        success: false,
+        reason: "Denied by consumer"
+      };
+      if (action === "Blocked") return {
+        success: false,
+        reason: "Blocked"
+      };
+      this._applyMoveOrSwap(draggedItem, targetCol, targetRow, occupyingItems, action, swapPos);
+      return {
+        success: true,
+        reason: action === "Move" ? "Moved" : "Swapped"
+      };
+    },
     _applyMoveOrSwap: function _applyMoveOrSwap(draggedItem, targetColumn, targetRow, occupying, action, swapPos) {
-      if (!this.getDragDropAutoUpdate()) return;
+      if (!this.getAutoUpdate()) return;
       if (action === "Swap" && occupying[0]) {
         const occTargetCol = swapPos?.column ?? draggedItem.getColumn();
         const occTargetRow = swapPos?.row ?? draggedItem.getRow();
@@ -1104,7 +1162,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       if (this._lastAnnouncedIndicator === token) return;
       this._lastAnnouncedIndicator = token;
       if (action === "Swap" && occupyingItems.length > 0) {
-        this._announce("BASICCELLGRID_A11Y_INDICATOR_SWAP", column, row, occupyingItems[0].getKey());
+        this._announce("BASICCELLGRID_A11Y_INDICATOR_SWAP", column, row, occupyingItems[0].getTitle() || occupyingItems[0].getKey());
       } else if (action === "Move") {
         this._announce("BASICCELLGRID_A11Y_INDICATOR_MOVE", column, row);
       } else {
@@ -1308,12 +1366,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       // Seed the indicator dedup token to the pickup cell so the initial
       // indicator update stays silent. PICKED_UP already tells the SR
       // user where the item is, and INDICATOR_MOVE at the same cell would
-      // be redundant chatter.
+      // be redundant chatter. Announce PICKED_UP before painting so a
+      // dropFilter-blocked home cell announces pickup first, then Blocked.
       this._lastAnnouncedIndicator = `Move:${focused.getColumn()}:${focused.getRow()}:`;
+      this._announce("BASICCELLGRID_A11Y_PICKED_UP", focused.getTitle() || focused.getKey(), focused.getColumn(), focused.getRow());
       // Paint the pickup cell through the same resolve + dropFilter path as
       // every later indicator move.
       this._moveKeyboardIndicator(0, 0);
-      this._announce("BASICCELLGRID_A11Y_PICKED_UP", focused.getKey(), focused.getColumn(), focused.getRow());
     },
     onsapescape: function _onsapescape(event) {
       const state = this._keyboardDragState;
@@ -1386,12 +1445,16 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         this._announce("BASICCELLGRID_A11Y_INDICATOR_BLOCKED", indicatorColumn, indicatorRow);
         return;
       }
+      const swapColumn = action === "Swap" ? swapPos?.column ?? sourceColumn : undefined;
+      const swapRow = action === "Swap" ? swapPos?.row ?? sourceRow : undefined;
       const allowed = this.fireDropRequested({
         draggedItem,
         targetColumn: indicatorColumn,
         targetRow: indicatorRow,
         occupyingItems,
         action,
+        swapColumn,
+        swapRow,
         browserEvent: keyboardEvent
       });
       let result;
@@ -1408,14 +1471,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         };
       }
 
-      // Clean up drag state before firing dragEnd/drop so handlers see clean state
+      // Clean up drag state before firing drop/dragEnd so handlers see clean state
       state.sourceItemElement?.classList.remove("ui5MiscUtilBasicCellGridCell--keyboardDragging");
       this._keyboardDragState = undefined;
       this._clearDropIndicator();
-      this.fireDragEnd({
-        draggedItem,
-        browserEvent: keyboardEvent
-      });
       this.fireDrop({
         draggedItem,
         sourceColumn,
@@ -1424,14 +1483,20 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         targetRow: indicatorRow,
         occupyingItems,
         action,
+        swapColumn,
+        swapRow,
         result,
+        browserEvent: keyboardEvent
+      });
+      this.fireDragEnd({
+        draggedItem,
         browserEvent: keyboardEvent
       });
 
       // Restore focus on the (possibly moved) dragged item
       this._focusItem(this._getVisibleItems().indexOf(draggedItem));
       if (result.success) {
-        this._announce("BASICCELLGRID_A11Y_DROPPED", draggedItem.getKey(), indicatorColumn, indicatorRow);
+        this._announce("BASICCELLGRID_A11Y_DROPPED", draggedItem.getTitle() || draggedItem.getKey(), indicatorColumn, indicatorRow);
       }
     },
     _cancelKeyboardDrag: function _cancelKeyboardDrag(keyboardEvent) {

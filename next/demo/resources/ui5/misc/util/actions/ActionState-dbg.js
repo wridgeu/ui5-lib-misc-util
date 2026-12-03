@@ -12,23 +12,41 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
    * - `"hidden"`: the action does not exist in this scenario. Reserve it for state that is
    *   fixed for the session (station, role, profile), so buttons do not move under the
    *   user while they work.
+   *
+   * @since 0.1.0
    */
 
-  /** A pure function from state to availability. No UI5 access, no side effects. */
+  /**
+   * A pure function from state to availability. No UI5 access, no side effects.
+   *
+   * @since 0.1.0
+   */
 
-  /** Not available right now, with an i18n reason key. */
+  /**
+   * Not available right now, with an i18n reason key.
+   *
+   * @since 0.1.0
+   */
   function disabled(reason) {
     return {
       disabled: reason
     };
   }
 
-  /** Not part of this scenario; for state that is fixed for the session. */
+  /**
+   * Not part of this scenario; for state that is fixed for the session.
+   *
+   * @since 0.1.0
+   */
   function hidden() {
     return "hidden";
   }
 
-  /** Always available. Neutral element for {@link all}. */
+  /**
+   * Always available. Neutral element for {@link all}.
+   *
+   * @since 0.1.0
+   */
   function enabled() {
     return "enabled";
   }
@@ -61,6 +79,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
    * Combines rules; the most restrictive result wins (`hidden` over `disabled` over
    * `enabled`). Between two `disabled` results the first rule's reason wins, so list the
    * precondition the user has to fix first.
+   *
+   * @since 0.1.0
    */
   function all(...rules) {
     return state => {
@@ -73,16 +93,31 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
     };
   }
 
-  /** What the view model holds per action id. */
+  /**
+   * What the view model holds per action id.
+   *
+   * @since 0.1.0
+   */
 
   /**
    * The `/messageType` values; bind a `MessageStrip`'s `type` to it. `"Information"` while
    * `/message` is empty, because `MessageStrip` does not support `"None"`.
+   *
+   * @since 0.1.0
    */
 
   /**
-   * What `execute` did: ran the handler, was blocked by its rule, or failed. A call after
-   * `destroy()` also resolves `"blocked"`, so check for a destroyed controller before acting on it.
+   * What `execute` did: ran the handler (`"executed"`), was blocked by its rule (`"blocked"`),
+   * failed (`"failed"`), or was dropped without running or writing `/message` (`"dropped"` —
+   * after `destroy()`, by `dropWhileBusy`, or by `clearQueueOnError`).
+   *
+   * @since 0.1.0
+   */
+
+  /**
+   * Configuration options for {@link ActionState}.
+   *
+   * @since 0.1.0
    */
   /**
    * Derives action availability from state and runs every action through `execute`.
@@ -101,6 +136,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
    * @since 0.1.0
    */
   const ActionState = BaseObject.extend("ui5.misc.util.actions.ActionState", {
+    /**
+     * Creates a new `ActionState` instance, snapshots `rules`, `handlers`, and
+     * `explainWhenDisabled`, initializes the OneWay view model, and runs the initial
+     * rule evaluation.
+     *
+     * @param settings - State, rules, handlers, and optional i18n/queue settings.
+     * @throws {Error} When an action id is reserved (`"busy"`, `"running"`, `"message"`,
+     *   `"messageType"`), empty, contains `"/"`, or has no own function handler.
+     */
     constructor: function _constructor(settings) {
       BaseObject.prototype.constructor.call(this);
       this._model = new JSONModel();
@@ -116,13 +160,26 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
       this._bundle = null;
       this._destroyed = false;
       for (const reserved of ["busy", "running", "message", "messageType"]) {
-        if (reserved in settings.rules) throw new Error(`ActionState: "${reserved}" is reserved, rename the action`);
+        if (Object.hasOwn(settings.rules, reserved)) throw new Error(`ActionState: "${reserved}" is reserved, rename the action`);
       }
       // TS checks this; JS apps would otherwise only find out on the first press.
       for (const id of Object.keys(settings.rules)) {
+        if (id === "" || id.includes("/")) throw new Error(`ActionState: invalid action id "${id}" (must be non-empty and not contain "/")`);
         if (!Object.hasOwn(settings.handlers, id) || typeof settings.handlers[id] !== "function") throw new Error(`ActionState: no handler for action "${id}"`);
       }
-      this._settings = settings;
+      if (settings.dropWhileBusy && settings.clearQueueOnError) {
+        logger.warning("ActionState: clearQueueOnError has no effect when dropWhileBusy is true");
+      }
+      this._settings = {
+        ...settings,
+        rules: {
+          ...settings.rules
+        },
+        handlers: {
+          ...settings.handlers
+        }
+      };
+      this._explainWhenDisabled = new Set(settings.explainWhenDisabled ?? []);
       this._state = {
         ...settings.state
       };
@@ -133,15 +190,17 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
     /** The read-only view model (OneWay by default); set it on the view as the `actions` model. */getModel: function _getModel() {
       return this._model;
     },
-    getState: function _getState() {
+    /** Returns the current state snapshot (read-only). */getState: function _getState() {
       return this._state;
     },
     /**
-     * Merges a partial state (shallow, like React's `setState`) and re-evaluates every rule.
-     * When a value actually changes, clears `/message` if it holds a disabled reason (stale
-     * now); a `setMessage()` text or handler error stays until the next action. Resending
-     * unchanged values (a push, a poll) keeps the reason; "unchanged" is `Object.is`, so pass a
-     * new object only when its content changed.
+     * Merges a partial state (shallow, like React's `setState`) and always re-evaluates
+     * every rule, even when no top-level property changed. When a value actually changes
+     * (`Object.is`), clears `/message` if it holds a disabled reason (stale now); a
+     * `setMessage()` text or handler error stays until the next action starts. Resending
+     * unchanged values (a push, a poll) keeps the reason; mutating a nested object in place
+     * keeps the same reference, so a stale disabled reason in `/message` is not cleared —
+     * pass a new object reference when nested fields change.
      */
     setState: function _setState(patch) {
       if (this._destroyed) return;
@@ -153,7 +212,13 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
       if (changed && this._messageIsReason) this._setMessage("", "Information");
       this._update();
     },
-    /** The current availability of one action. */getAvailability: function _getAvailability(id) {
+    /**
+     * Evaluates and returns the current availability of one action.
+     *
+     * @param id - Action id defined in `rules`.
+     * @throws {Error} When `id` is not an own key of `rules`.
+     */
+    getAvailability: function _getAvailability(id) {
       if (!Object.hasOwn(this._settings.rules, id)) throw new Error(`ActionState: unknown action "${id}"`);
       return this._settings.rules[id](this._state);
     },
@@ -166,26 +231,32 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
      */
     execute: function _execute(id, arg) {
       // Not behind the queue: a handler that never settled must not hang calls after destroy.
-      if (this._destroyed) return Promise.resolve("blocked");
+      if (this._destroyed) return Promise.resolve("dropped");
       if (this._settings.dropWhileBusy && this._pendingCount > 0) {
-        return Promise.resolve("blocked");
+        return Promise.resolve("dropped");
       }
       this._pendingCount += 1;
+      let decremented = false;
+      const markDone = () => {
+        if (decremented) return;
+        decremented = true;
+        this._pendingCount -= 1;
+      };
       const queuedEpoch = this._errorEpoch;
-      const result = this._queue.then(() => this._run(id, arg, queuedEpoch)).catch(error => {
+      const result = this._queue.then(() => this._run(id, arg, queuedEpoch, markDone)).catch(error => {
+        markDone();
         this._fail(error);
         return "failed";
-      }).finally(() => {
-        this._pendingCount -= 1;
-      });
+      }).finally(markDone);
       this._queue = result;
       return result;
     },
     /**
      * Writes `/message` and `/messageType`, e.g. a confirmation (`"Success"`) or a warning.
-     * `""` clears it. For a failed request, let the handler throw and map the text with
-     * `getErrorText` instead: a handler that catches and calls `setMessage` resolves, so
-     * `execute` reports `"executed"`.
+     * `""` clears it. The message is cleared automatically when the next queued action
+     * starts running its handler. For a failed request, let the handler throw and map the
+     * text with `getErrorText` instead: a handler that catches and calls `setMessage`
+     * resolves, so `execute` reports `"executed"`.
      */
     setMessage: function _setMessage(text, type) {
       if (this._destroyed) return;
@@ -200,19 +271,37 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
       if (this._destroyed) return;
       this._update();
     },
+    /**
+     * Returns `true` after {@link destroy} has been called.
+     *
+     * @since 0.1.0
+     */
+    isDestroyed: function _isDestroyed() {
+      return this._destroyed;
+    },
+    /**
+     * Destroys the internal view model and marks this instance destroyed. Subsequent
+     * `setState`, `setMessage`, and `refresh` calls become no-ops, and `execute` resolves
+     * `"dropped"` immediately.
+     */
     destroy: function _destroy() {
       this._destroyed = true;
       this._bundle = null;
       this._model.destroy();
       BaseObject.prototype.destroy.call(this);
     },
-    _run: async function _run(id, arg, queuedEpoch) {
-      if (this._destroyed) return "blocked";
+    _run: async function _run(id, arg, queuedEpoch, markDone) {
+      if (this._destroyed) {
+        markDone();
+        return "dropped";
+      }
       if (this._settings.clearQueueOnError && queuedEpoch !== this._errorEpoch) {
-        return "blocked";
+        markDone();
+        return "dropped";
       }
       const availability = this.getAvailability(id);
       if (availability !== "enabled") {
+        markDone();
         this._setMessage(this._blockedText(availability), "Warning", true);
         this._update();
         return "blocked";
@@ -234,6 +323,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
         return "failed";
       } finally {
         this._running = "";
+        markDone();
         this._update();
       }
     },
@@ -243,7 +333,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
       }
       logError("Action failed outside its handler", error);
       if (this._destroyed) return;
-      this._setMessage(errorText(error), "Error");
+      this._setMessage(libText("ACTIONS_FAILED"), "Error");
       this._update();
     },
     _blockedText: function _blockedText(availability) {
@@ -333,7 +423,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
           reason: ""
         };
       }
-      const explain = this._settings.explainWhenDisabled?.includes(id) ?? false;
+      const explain = this._explainWhenDisabled.has(id);
       return {
         enabled: availability === "enabled" || explain && availability !== "hidden",
         visible: availability !== "hidden",

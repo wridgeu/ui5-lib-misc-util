@@ -1,2 +1,2 @@
-sap.ui.define([],function(){"use strict";function e(e,r){if(!Number.isInteger(r)||r<=0||!/^\d+$/.test(e)){return e}return e.padStart(r,"0")}function r(e){if(e==="")return"";const r=e.replace(/^0+/,"");return r===""?"0":r}function t(...e){return r=>e.reduce((e,r)=>r(e),r)}var n={__esModule:true};n.alphaInput=e;n.stripLeadingZeros=r;n.compose=t;return n});
+sap.ui.define([],function(){"use strict";function e(e,r){if(!Number.isInteger(r)||r<=0||!/^\d+$/.test(e)){return e}return e.padStart(r,"0")}function r(e){if(e==="")return"";const r=e.replace(/^0+/,"");return r===""?"0":r}function t(...e){return r=>e.reduce((e,r)=>r(e),r)}var n={__esModule:true};n.alphaInput=e;n.stripLeadingZeros=r;n.pipe=t;return n});
 //# sourceMappingURL=parsers.js.map
