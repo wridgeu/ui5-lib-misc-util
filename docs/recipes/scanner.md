@@ -57,9 +57,9 @@ Use it in XML views through a custom namespace pointing at your control folder, 
 
 See: [`TrimmedInput.ts`](../../packages/demo-app/webapp/control/TrimmedInput.ts). Usage in the view: [`Scanner.view.xml`](../../packages/demo-app/webapp/view/Scanner.view.xml) (TrimmedInput panel).
 
-## Recipe: compose library helpers
+## Recipe: pipe library helpers
 
-The library ships `stripLeadingZeros`, `alphaInput`, and `compose` for common scanner pre-processing (for unconditional leading-zero padding on arbitrary strings, use built-in `(raw) => raw.padStart(width, "0")`). Combine them with inline consumer functions; composition is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
+The library ships `stripLeadingZeros`, `alphaInput`, and `pipe` for common scanner pre-processing (for unconditional leading-zero padding on arbitrary strings, use built-in `(raw) => raw.padStart(width, "0")`). Combine them with inline consumer functions; execution is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
 
 <<< ../../packages/demo-app/webapp/controller/Scanner.controller.ts#doc:scanner-compose
 

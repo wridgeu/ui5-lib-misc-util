@@ -97,6 +97,7 @@ const CompartmentGridRenderer = {
 		const tooltip = control.getTooltip_AsString();
 		if (tooltip) rm.attr("title", tooltip);
 		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilCompartmentGrid--sharp");
+		if (!control.getSelectionEnabled()) rm.class("ui5MiscUtilCompartmentGrid--nonSelectable");
 		const width = control.getWidth();
 		if (width) rm.style("width", width);
 		const height = control.getHeight();

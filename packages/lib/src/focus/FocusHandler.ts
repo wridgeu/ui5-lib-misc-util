@@ -301,8 +301,9 @@ export default class FocusHandler extends BaseObject {
 	 *
 	 * If the target never becomes focusable (permanently hidden, visibility
 	 * bound off), the delegate re-attaches on every render of the target
-	 * until `clear()` or `destroy()` runs; call `clear()` when navigating
-	 * away from a flow whose target may not appear. No-op after `destroy()`.
+	 * until `cancel()`, `clear()`, or `destroy()` runs; call `cancel()` (or
+	 * `clear()` to also blur) when navigating away from a flow whose target
+	 * may not appear. No-op after `destroy()`.
 	 *
 	 * @param element - A UI5 Element or its ID (view-scoped lookup first, then global)
 	 * @param options - Optional deferral controls
@@ -353,32 +354,56 @@ export default class FocusHandler extends BaseObject {
 	 * Focus is applied via `applyFocusInfo({ selectionStart: 0, selectionEnd })`
 	 * so `sap.m.InputBase` descendants select all text.
 	 *
-	 * No-ops if the instance is destroyed, the target cannot be resolved, or
-	 * the target is blocked in the DOM (the target or a UI5 control wrapping
-	 * it is `busy`/`blocked`, `inert` subtree, or modal block layer) or not
-	 * focusable per `Element.isFocusable()`. On a blocked or non-focusable
-	 * target, `force()` logs a warning and drops the queued stack and pending
-	 * render delegate before no-opping. Because `force()` returns `void`,
-	 * check `target.isFocusable()` (or whether focus landed) before falling
-	 * back to `set(fallback)` rather than calling `set(fallback)`
-	 * unconditionally.
+	 * Returns `true` when focus was applied, or `false` when it no-opped
+	 * because the instance is destroyed, the target cannot be resolved or is
+	 * destroyed, or the target is blocked in the DOM (the target or a UI5
+	 * control wrapping it is `busy`/`blocked`, `inert` subtree, or modal block
+	 * layer) or not focusable per `Element.isFocusable()`. On a blocked or
+	 * non-focusable target, `force()` logs a warning and cancels any pending
+	 * `set()` timer and render delegate before returning `false`.
 	 *
 	 * @param element - A UI5 Element or its ID
+	 * @returns `true` if focus was applied, `false` if `force()` no-opped
 	 *
 	 * @example
-	 * this.focusHandler.force("confirmButton");
+	 * if (!this.focusHandler.force("primary")) {
+	 * 	this.focusHandler.set("fallback");
+	 * }
 	 */
-	public force(element: string | Element): void {
-		if (this._destroyed) return;
+	public force(element: string | Element): boolean {
+		if (this._destroyed) return false;
 		const control = this._resolveElement(element);
 		if (!control) {
 			logger.warning(`FocusHandler.force: could not resolve element "${String(element)}"`);
-			return;
+			return false;
 		}
 		if (control.isDestroyed?.()) {
 			logger.warning(`FocusHandler.force: element "${control.getId()}" is destroyed`);
-			return;
+			return false;
 		}
+		this.cancel();
+		const state = getBlockState(control);
+		if (state === "blocked" || !isFocusableNow(control, state)) {
+			logger.warning(
+				`FocusHandler.force: element "${control.getId()}" is not focusable (no DOM ref, blocked, or off-screen)`,
+			);
+			return false;
+		}
+		this._applyFocus(control);
+		return true;
+	}
+
+	/**
+	 * Cancels any pending `set()` timer, render-deferred focus delegate,
+	 * queued stack, and pending trace log without blurring
+	 * `document.activeElement`. Use this instead of `clear()` when you want
+	 * to drop scheduled focus while leaving the user's current focus intact.
+	 * No-op after `destroy()`.
+	 *
+	 * @since 0.1.0
+	 */
+	public cancel(): void {
+		if (this._destroyed) return;
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;
@@ -386,34 +411,20 @@ export default class FocusHandler extends BaseObject {
 		this._cancelPendingRender();
 		this._stack = [];
 		this._traceCall = false;
-		const state = getBlockState(control);
-		if (state === "blocked" || !isFocusableNow(control, state)) {
-			logger.warning(
-				`FocusHandler.force: element "${control.getId()}" is not focusable (no DOM ref, blocked, or off-screen)`,
-			);
-			return;
-		}
-		this._applyFocus(control);
 	}
 
 	/**
 	 * Blurs the currently focused element if it is contained within this
 	 * handler's view (piercing open shadow roots via `composedContains` and
 	 * blurring the deepest shadow `activeElement`) AND cancels any pending
-	 * `set()` flush or render-deferred focus. Focus held outside the view
-	 * DOM—including the FLP shell bar, a newly navigated target view, and
-	 * dialogs/popovers rendered in `#sap-ui-static`—is left untouched. No-op
-	 * after `destroy()`.
+	 * `set()` flush or render-deferred focus via {@link cancel}. Focus held
+	 * outside the view DOM—including the FLP shell bar, a newly navigated
+	 * target view, and dialogs/popovers rendered in `#sap-ui-static`—is left
+	 * untouched. No-op after `destroy()`.
 	 */
 	public clear(): void {
 		if (this._destroyed) return;
-		if (this._timeoutId !== null) {
-			clearTimeout(this._timeoutId);
-			this._timeoutId = null;
-		}
-		this._cancelPendingRender();
-		this._stack = [];
-		this._traceCall = false;
+		this.cancel();
 
 		let activeElement: globalThis.Element | null = document.activeElement;
 		const viewDom = this._view.getDomRef?.();
@@ -543,18 +554,12 @@ export default class FocusHandler extends BaseObject {
 	/**
 	 * Cancels any pending focus flush and render delegate, marks this
 	 * instance destroyed, and releases internal references. Subsequent
-	 * `set()`, `force()`, and `clear()` calls become no-ops, and `trace()`
-	 * returns `[]`.
+	 * `set()`, `force()`, `cancel()`, and `clear()` calls become no-ops
+	 * (`force()` returns `false`), and `trace()` returns `[]`.
 	 */
 	public override destroy(): void {
+		this.cancel();
 		this._destroyed = true;
-		if (this._timeoutId !== null) {
-			clearTimeout(this._timeoutId);
-			this._timeoutId = null;
-		}
-		this._cancelPendingRender();
-		this._stack = [];
-		this._traceCall = false;
 		super.destroy();
 	}
 }

@@ -68,8 +68,8 @@
 									cellHeight="7.5rem"
 									gap="0.25rem"
 									dragDropEnabled="true"
-									dropSwapEnabled="true"
-									dragDropAutoUpdate="false"
+									swapMode="Single"
+									autoUpdate="false"
 									placementMode="NearestFit"
 									dropRequested=".onDropRequested"
 									drop=".onDrop"
@@ -107,7 +107,7 @@
 										cellHeight="5rem"
 										gap="0.25rem"
 										dragDropEnabled="true"
-										dragDropAutoUpdate="false"
+										autoUpdate="false"
 										drop=".onLiteralDrop">
 										<cellgrid:CellGridItem key="lit-box" title="{i18n>cellGridNesting.bOX}" column="1" row="1" columnSpan="2" rowSpan="2" innerColumns="2" innerRows="2" />
 										<cellgrid:CellGridItem key="lit-a" parentKey="lit-box" title="A" column="1" row="1" />

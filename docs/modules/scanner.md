@@ -25,7 +25,7 @@ Two ways to customize the Enter-time transformation:
 2. **`parse()` method override** (subclass): override the protected `parse(rawValue: string): string` method in a TypeScript subclass for domain-named controls that ship a fixed transformation. Subclasses **must** re-declare `static readonly renderer = ScannerInputRenderer;` so UI5 reuses `ScannerInputRenderer` instead of looking up a non-existent subclass renderer.
 
 - **Precedence:** when `parser` is a function, it runs and `parse()` is skipped. When `parser` is `null` (default), `parse()` runs.
-- **Parse errors:** non-string returns log a warning and thrown errors log an error; both fire `parserError`. By default (`cancelOnParseError="false"`), `submit` still fires with `rawValue`. Set `cancelOnParseError="true"` to suppress `submit` and `clearOnSubmit` on invalid scans (the inherited `change` event still fires with `rawValue`, and under `Leading` / `Dedupe` debounce modes a cancelled parse does **not** start the suppression window so an immediate retry is not blocked).
+- **Parse errors:** non-string returns log a warning and thrown errors log an error; both fire `parserError` (named `parserError` rather than `parseError` to avoid colliding with `ManagedObject`'s built-in binding `parseError` event). By default (`cancelOnParseError="false"`), `submit` still fires with `rawValue` unless a `parserError` listener calls `event.preventDefault()`. Set `cancelOnParseError="true"` to suppress `submit` and `clearOnSubmit` unconditionally on invalid scans (the inherited `change` event still fires with `rawValue`, and under `Leading` / `Dedupe` debounce modes a cancelled parse does **not** start the suppression window so an immediate retry is not blocked).
 
 ## Shopfloor HID ergonomics
 
@@ -41,13 +41,13 @@ Set `inputMode="none"` on Zebra/Honeywell handhelds and rugged tablets using HID
 
 Configure `debounceMs` together with `debounceMode`. At runtime, import the enum object from the library module (`import { DebounceMode } from "ui5/misc/util/library"`), not from `ui5/misc/util/scanner/DebounceMode` (which is type-only).
 
-| Mode                   | When `submit` fires        | Suppressed during `debounceMs`                  | Best for                                                                  |
-| :--------------------- | :------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------ |
-| `Trailing` _(default)_ | Once, after quiet window   | Earlier <kbd>Enter</kbd> presses (defers clear) | Burst keystrokes that should coalesce into one submit                     |
-| `Leading`              | Immediately on first Enter | All subsequent <kbd>Enter</kbd> presses         | Hardware double-<kbd>Enter</kbd> (`\r\r`) scanner profiles                |
-| `Dedupe`               | Immediately on Enter       | Only repeats with the same `rawValue`           | Accidental double-scans of the same barcode (distinct scans pass at once) |
+| Mode                  | When `submit` fires        | Suppressed during `debounceMs`                  | Best for                                                                  |
+| :-------------------- | :------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------ |
+| `Leading` _(default)_ | Immediately on first Enter | All subsequent <kbd>Enter</kbd> presses         | Hardware double-<kbd>Enter</kbd> (`\r\r`) scanner profiles                |
+| `Trailing`            | Once, after quiet window   | Earlier <kbd>Enter</kbd> presses (defers clear) | Burst keystrokes that should coalesce into one submit                     |
+| `Dedupe`              | Immediately on Enter       | Only repeats with the same `rawValue`           | Accidental double-scans of the same barcode (distinct scans pass at once) |
 
-When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on suppressed <kbd>Enter</kbd> presses so subsequent HID scans never concatenate. Under `Leading` and `Dedupe`, a parse failure cancelled by `cancelOnParseError="true"` does not start the suppression window so an immediate retry is accepted. A trailing empty `\r` after `clearOnSubmit` has a different `rawValue` (`""`) and is **not** suppressed by `Dedupe`; use `Leading` for hardware `\r\r`.
+When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on suppressed <kbd>Enter</kbd> presses so subsequent HID scans never concatenate. Under `Leading` and `Dedupe`, a parse failure cancelled by `cancelOnParseError="true"` or `event.preventDefault()` does not start the suppression window so an immediate retry is accepted. A trailing empty `\r` after `clearOnSubmit` has a different `rawValue` (`""`) and is **not** suppressed by `Dedupe`; use `Leading` for hardware `\r\r`.
 
 ## Renderer
 
@@ -55,11 +55,11 @@ When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on sup
 
 ## Parser utilities
 
-Small helpers for composing common scanner parsers (`stripLeadingZeros`, `alphaInput`, `compose`). Import from `ui5/misc/util/scanner/parsers`; see the generated [`parsers` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers) for full signatures.
+Small helpers for composing common scanner parsers (`stripLeadingZeros`, `alphaInput`, `pipe`). Import from `ui5/misc/util/scanner/parsers`; see the generated [`parsers` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers) for full signatures.
 
 ```ts
 import ScannerInput from "ui5/misc/util/scanner/ScannerInput";
-import { alphaInput, compose, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
+import { alphaInput, pipe, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
 
 // Strip leading zeros from inbound scans ("00000012" -> "12").
 new ScannerInput({ parser: stripLeadingZeros });
@@ -70,8 +70,8 @@ new ScannerInput({ parser: (raw) => alphaInput(raw, 18) });
 // Unconditional fixed-width leading-zero padding: use built-in String.prototype.padStart.
 new ScannerInput({ parser: (raw) => raw.padStart(20, "0") });
 
-// Extract digits and strip leading zeros via left-to-right composition.
-new ScannerInput({ parser: compose((v) => v.replace(/\D/g, ""), stripLeadingZeros) });
+// Extract digits and strip leading zeros via left-to-right piping.
+new ScannerInput({ parser: pipe((v) => v.replace(/\D/g, ""), stripLeadingZeros) });
 ```
 
 `alphaInput` mirrors SAP `CONVERSION_EXIT_ALPHA_INPUT`: it left-pads purely numeric inputs (`/^\d+$/`) to the target width while leaving alphanumeric IDs (`"MAT-01"`) and empty strings (`""`) untouched. If you instead want unconditional zero-padding on every input regardless of characters, use standard `(raw) => raw.padStart(width, "0")` directly rather than a wrapper helper.

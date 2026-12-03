@@ -183,7 +183,7 @@ export default class ScannerInput extends InputBase {
 			 * Flip to `true` only when manual typing with history
 			 * suggestions is the primary interaction.
 			 */
-			enableBrowserAutoComplete: {
+			autocomplete: {
 				type: "boolean",
 				group: "Behavior",
 				defaultValue: false,
@@ -215,8 +215,10 @@ export default class ScannerInput extends InputBase {
 			 * the submit event unchanged. A non-string return value logs a
 			 * warning and fires `parserError`; a thrown error logs an error
 			 * and fires `parserError`. By default (`cancelOnParseError: false`)
-			 * `submit` still fires with `rawValue`; set `cancelOnParseError: true`
-			 * to suppress `submit` and `clearOnSubmit` on failure.
+			 * `submit` still fires with `rawValue` unless a `parserError`
+			 * listener calls `event.preventDefault()`; set
+			 * `cancelOnParseError: true` to suppress `submit` and
+			 * `clearOnSubmit` unconditionally on failure.
 			 *
 			 * XML view binding caveat: when wired in XML via `parser=".onParse"`,
 			 * UI5 resolves the controller method as a plain function value rather
@@ -251,7 +253,9 @@ export default class ScannerInput extends InputBase {
 			/**
 			 * When `true`, a parser failure (thrown error or non-string return)
 			 * fires `parserError` and suppresses `submit` (as well as
-			 * `clearOnSubmit`) instead of falling back to `rawValue`. Under
+			 * `clearOnSubmit`) instead of falling back to `rawValue`. Individual
+			 * `parserError` listeners can also suppress a single failed scan via
+			 * `event.preventDefault()` while keeping this property `false`. Under
 			 * `Leading` and `Dedupe` debounce modes, a cancelled parse does not
 			 * start the suppression window so an immediate retry is not blocked.
 			 * The inherited `change` event still fires with `rawValue`. Defaults
@@ -271,12 +275,12 @@ export default class ScannerInput extends InputBase {
 			 * Controls how `debounceMs > 0` suppresses rapid Enter gestures
 			 * (ignored when `debounceMs <= 0`):
 			 *
-			 * - `Trailing` (default): consecutive Enter gestures inside the
-			 *   window collapse into a single trailing `submit` (last value wins)
-			 *   and `clearOnSubmit` runs with the trailing submit.
-			 * - `Leading`: the first Enter submits (and clears) immediately, then
-			 *   all subsequent Enters are ignored for `debounceMs` (use for
-			 *   hardware double-Enter `\r\r` suppression).
+			 * - `Leading` (default): the first Enter submits (and clears)
+			 *   immediately, then all subsequent Enters are ignored for
+			 *   `debounceMs` (use for hardware double-Enter `\r\r` suppression).
+			 * - `Trailing`: consecutive Enter gestures inside the window collapse
+			 *   into a single trailing `submit` (last value wins) and
+			 *   `clearOnSubmit` runs with the trailing submit.
 			 * - `Dedupe`: every Enter submits (and clears) immediately unless the
 			 *   same `rawValue` was already submitted within `debounceMs` (use
 			 *   for accidental double-scans of the same barcode).
@@ -284,7 +288,7 @@ export default class ScannerInput extends InputBase {
 			debounceMode: {
 				type: "ui5.misc.util.scanner.DebounceMode",
 				group: "Behavior",
-				defaultValue: "Trailing",
+				defaultValue: "Leading",
 			},
 		},
 		events: {
@@ -309,11 +313,17 @@ export default class ScannerInput extends InputBase {
 
 			/**
 			 * Fired when the configured `parser` (or overridden `parse()`)
-			 * throws an error or returns a non-string value. When
-			 * `cancelOnParseError` is `true`, `submit` is suppressed; otherwise
-			 * `submit` still fires with `rawValue` afterwards.
+			 * throws an error or returns a non-string value. Named `parserError`
+			 * rather than `parseError` to avoid colliding with `ManagedObject`'s
+			 * built-in binding `parseError` event. Calling
+			 * `event.preventDefault()` suppresses `submit` and `clearOnSubmit`
+			 * for this scan (and avoids starting `Leading` / `Dedupe`
+			 * cooldowns). When `cancelOnParseError` is `true`, `submit` is
+			 * suppressed regardless; otherwise `submit` still fires with
+			 * `rawValue` afterwards.
 			 */
 			parserError: {
+				allowPreventDefault: true,
 				parameters: {
 					/** Pre-parse raw input value that failed to parse. */
 					rawValue: { type: "string" },
@@ -524,8 +534,8 @@ export default class ScannerInput extends InputBase {
 		if (!this._canSubmit()) return { committed: false };
 		const resolved = this._resolveParsed(rawValue);
 		if (!resolved.ok) {
-			this.fireParserError({ rawValue, error: resolved.error });
-			if (this.getCancelOnParseError()) {
+			const allowed = this.fireParserError({ rawValue, error: resolved.error });
+			if (!allowed || this.getCancelOnParseError()) {
 				return { committed: false };
 			}
 		}

@@ -29,7 +29,7 @@ const ScannerInputRenderer = Renderer.extend.call(
 			if (control.getType() === InputType.Number) {
 				rm.attr("step", "any");
 			}
-			if (!control.getEnableBrowserAutoComplete()) {
+			if (!control.getAutocomplete()) {
 				rm.attr("autocomplete", "off");
 			}
 			rm.attr("spellcheck", "false");

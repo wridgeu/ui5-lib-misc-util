@@ -1265,3 +1265,73 @@ QUnit.test(
 		manager.destroy();
 	},
 );
+
+QUnit.module("DialogManager - closeAll()", {
+	beforeEach: function (this: sinon.SinonSandbox) {
+		this.stub(DialogProvider.prototype, "open").resolves();
+		this.stub(DialogProvider.prototype, "close").callsFake(function (this: DialogProvider) {
+			providerInternals(this).fireEvent("CLOSE");
+		});
+		closeLatestManager = new DialogManager(makeMockComponent());
+	},
+	afterEach: () => {
+		closeLatestManager.destroy();
+	},
+});
+
+QUnit.test("is a no-op when no dialog is open", (assert: Assert) => {
+	closeLatestManager.closeAll();
+	assert.strictEqual(internals(closeLatestManager)._openOrder.length, 0, "stack remains empty");
+});
+
+QUnit.test(
+	"closes all currently open dialogs in LIFO order without destroying the manager",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
+		const owner = makeMockOwner();
+
+		const first = openDestroyDialog(closeLatestManager, owner, "first");
+		const second = openReuseDialog(closeLatestManager, owner, "second");
+		const third = openDestroyDialog(closeLatestManager, owner, "third");
+
+		closeLatestManager.closeAll();
+
+		assert.strictEqual(closeStub.callCount, 3, "all three open dialogs were closed");
+		assert.ok(closeStub.getCall(0).calledOn(third), "closed third first (LIFO)");
+		assert.ok(closeStub.getCall(1).calledOn(second), "closed second next");
+		assert.ok(closeStub.getCall(2).calledOn(first), "closed first last");
+		assert.strictEqual(internals(closeLatestManager)._openOrder.length, 0, "open stack is empty");
+
+		// Manager is not destroyed and reuse-mode dialog remains cached and reopenable.
+		const reopened = openReuseDialog(closeLatestManager, owner, "second");
+		assert.strictEqual(reopened, second, "reuse-mode provider is still cached and reopened");
+		const fresh = openDestroyDialog(closeLatestManager, owner, "fourth");
+		assert.ok(fresh instanceof DialogProvider, "manager can still open new dialogs after closeAll");
+	},
+);
+
+QUnit.test(
+	"closeAll skips orphaned, destroyed, and already-closing entries",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
+		const owner = makeMockOwner();
+
+		const live = openDestroyDialog(closeLatestManager, owner, "live") as DialogProvider;
+		const closing = openDestroyDialog(closeLatestManager, owner, "closing") as DialogProvider;
+		const deadReuse = openReuseDialog(closeLatestManager, owner, "deadReuse") as DialogProvider;
+
+		this.stub(closing, "isClosing").returns(true);
+		deadReuse.destroy();
+		internals(closeLatestManager)._openOrder.push("viewId--deadReuse", "viewId--orphan");
+
+		closeLatestManager.closeAll();
+
+		assert.strictEqual(closeStub.callCount, 1, "only live dialog was closed");
+		assert.ok(closeStub.firstCall.calledOn(live), "closed the live dialog");
+		assert.strictEqual(internals(closeLatestManager)._openOrder.length, 0, "stack fully cleared");
+		assert.notOk(
+			internals(closeLatestManager)._dialogs.has("viewId--deadReuse"),
+			"destroyed reuse provider evicted from cache",
+		);
+	},
+);

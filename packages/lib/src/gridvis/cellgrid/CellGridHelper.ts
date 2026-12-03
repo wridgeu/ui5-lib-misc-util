@@ -5,10 +5,10 @@ import type DisplacementPlacement from "./DisplacementPlacement";
 
 /**
  * Where one displaced item lands inside a frame. Frame-relative geometry
- * only: which frame that is belongs to the control, which stamps `parent`
- * onto the result before it reaches a consumer.
+ * only: the control stamps `itemKey`, `parent`, and `parentKey` onto the
+ * result before it reaches a consumer.
  */
-export type PlacementGeometry = Omit<DisplacementPlacement, "parent">;
+export type PlacementGeometry = Omit<DisplacementPlacement, "itemKey" | "parent" | "parentKey">;
 
 /**
  * Map pixel coordinates to a grid cell position, accounting for rotation

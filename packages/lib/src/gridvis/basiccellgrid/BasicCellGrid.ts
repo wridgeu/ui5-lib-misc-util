@@ -74,7 +74,7 @@ type BasicCellGridRendererApi = {
  *
  * ## Drag-drop binding hazards
  *
- * With `dragDropAutoUpdate` left at its default `true`, BasicCellGrid commits a
+ * With `autoUpdate` left at its default `true`, BasicCellGrid commits a
  * successful drop by calling `setColumn` / `setRow` imperatively. With a
  * TwoWay OData binding that triggers a PATCH before any server
  * confirmation; set the property to `false` to suppress the write. See
@@ -230,7 +230,7 @@ export default class BasicCellGrid extends Control {
 			 * binding. Without it, a read-only service forces the consumer
 			 * to revert the control's own write on every drop.
 			 */
-			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
+			autoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
 			/** Whether to show a debug grid overlay visualizing all cell positions */
 			showDebugGrid: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
@@ -1200,7 +1200,7 @@ export default class BasicCellGrid extends Control {
 		action: Exclude<DropAction, "Blocked">,
 		swapPos?: { column: number; row: number },
 	): void {
-		if (!this.getDragDropAutoUpdate()) return;
+		if (!this.getAutoUpdate()) return;
 		if (action === "Swap" && occupying[0]) {
 			const occTargetCol = swapPos?.column ?? draggedItem.getColumn();
 			const occTargetRow = swapPos?.row ?? draggedItem.getRow();

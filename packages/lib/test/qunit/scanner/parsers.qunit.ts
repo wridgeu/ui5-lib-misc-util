@@ -1,4 +1,4 @@
-import { alphaInput, compose, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
+import { alphaInput, pipe, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
 
 QUnit.module("scanner/parsers - stripLeadingZeros");
 
@@ -34,26 +34,26 @@ QUnit.test("strips zeros before non-digit characters", (assert: Assert) => {
 	assert.strictEqual(stripLeadingZeros("00abc"), "abc");
 });
 
-QUnit.module("scanner/parsers - compose");
+QUnit.module("scanner/parsers - pipe");
 
-QUnit.test("empty compose returns identity", (assert: Assert) => {
-	assert.strictEqual(compose()("raw"), "raw");
+QUnit.test("empty pipe returns identity", (assert: Assert) => {
+	assert.strictEqual(pipe()("raw"), "raw");
 });
 
-QUnit.test("single parser composed applies that parser", (assert: Assert) => {
+QUnit.test("single parser piped applies that parser", (assert: Assert) => {
 	const shout = (v: string) => v.toUpperCase();
-	assert.strictEqual(compose(shout)("hello"), "HELLO");
+	assert.strictEqual(pipe(shout)("hello"), "HELLO");
 });
 
 QUnit.test("multiple parsers apply left-to-right", (assert: Assert) => {
 	const digits = (v: string) => v.replace(/\D/g, "");
-	const composed = compose(digits, stripLeadingZeros);
-	assert.strictEqual(composed("abc 0042xyz"), "42");
+	const piped = pipe(digits, stripLeadingZeros);
+	assert.strictEqual(piped("abc 0042xyz"), "42");
 });
 
 QUnit.test("round-trip strip then alphaInput", (assert: Assert) => {
-	const composed = compose(stripLeadingZeros, (v) => alphaInput(v, 10));
-	assert.strictEqual(composed("000000042"), "0000000042");
+	const piped = pipe(stripLeadingZeros, (v) => alphaInput(v, 10));
+	assert.strictEqual(piped("000000042"), "0000000042");
 });
 
 QUnit.module("scanner/parsers - alphaInput");

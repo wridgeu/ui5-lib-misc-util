@@ -304,11 +304,11 @@ The library does not promise an event-driven validation API. Drift is a backend 
 
 ## Data binding hazards
 
-`CellGrid` and `BasicCellGrid` (when `dragDropAutoUpdate="true"`, the default on both) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `CellGrid` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
+`CellGrid` and `BasicCellGrid` (when `autoUpdate="true"`, the default on both) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `CellGrid` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
 
 The recommended pattern for server-confirmed flows on `CellGrid`:
 
-1. Set `dragDropAutoUpdate="false"`. Drop and resize commits stop calling the position setters; the control fires the `drop` / `resize` events without writing.
+1. Set `autoUpdate="false"`. Drop and resize commits stop calling the position setters; the control fires the `drop` / `resize` events without writing.
 2. In the `drop` handler, gate on `result.success` and call the OData mutator. Use `ODataV2ModelPromisifier` for V2; for V4, await the model's group-submit Promise.
 3. On success, write the new position back to the model. On failure, log/show the error and leave the model unchanged so the next render restores the original position.
 
@@ -340,7 +340,7 @@ public async onCellDrop(event: CellGrid$DropEvent): Promise<void> {
 }
 ```
 
-With `dragDropAutoUpdate` at its default `true`, a successful `dropRequested` writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To hold the model until the server confirms, either set `dragDropAutoUpdate="false"`, or call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and commit from your own code on success:
+With `autoUpdate` at its default `true`, a successful `dropRequested` writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To hold the model until the server confirms, either set `autoUpdate="false"`, or call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and commit from your own code on success:
 
 ```ts
 public onBasicCellGridDropRequested(event: BasicCellGrid$DropRequestedEvent): void {
@@ -352,7 +352,7 @@ public onBasicCellGridDropRequested(event: BasicCellGrid$DropRequestedEvent): vo
 }
 ```
 
-`preventDefault()` must be synchronous: the cancel flag is read the moment the handler returns. Resolve any async permission check before firing the drop, or veto via `dropFilter` (which runs earlier in the drag-over loop). For `CellGrid`, `dragDropAutoUpdate="false"` is the simpler shape because `drop` carries the full set of post-resolution coordinates including any `displacedPlacements`; for `BasicCellGrid`, `dropRequested` exposes `occupyingItems` and `drop` carries `swapColumn` / `swapRow` for the displaced item's resolved coordinates (which matters for multi-span swaps).
+`preventDefault()` must be synchronous: the cancel flag is read the moment the handler returns. Resolve any async permission check before firing the drop, or veto via `dropFilter` (which runs earlier in the drag-over loop). For `CellGrid`, `autoUpdate="false"` is the simpler shape because `drop` carries the full set of post-resolution coordinates including any `displacedPlacements`; for `BasicCellGrid`, `dropRequested` exposes `occupyingItems` and `drop` carries `swapColumn` / `swapRow` for the displaced item's resolved coordinates (which matters for multi-span swaps).
 
 See [`CellGrid`](./cellgrid.md) and [`BasicCellGrid`](./basiccellgrid.md) for the rest of the drop / drag-end event surface.
 
@@ -411,11 +411,11 @@ That expression is one-way, which would conflict with a `TwoWay` write-back. It 
 
 ### Read-only entity sets
 
-The documented server-backed pattern is a `TwoWay` binding on `column` / `row` plus `dragDropAutoUpdate="true"`. It assumes an updatable layout entity. A service marking its entity sets `sap:updatable="false"` (or carrying `Capabilities.UpdateRestrictions/Updatable=false`) rejects the PATCH that pattern queues, so positions there move through a function import instead.
+The documented server-backed pattern is a `TwoWay` binding on `column` / `row` plus `autoUpdate="true"`. It assumes an updatable layout entity. A service marking its entity sets `sap:updatable="false"` (or carrying `Capabilities.UpdateRestrictions/Updatable=false`) rejects the PATCH that pattern queues, so positions there move through a function import instead.
 
-That is the same `dragDropAutoUpdate="false"` shape as any server-confirmed flow, described in [Data binding hazards](./contracts.md#data-binding-hazards), with the mutator being a function import rather than a PATCH. The one difference worth stating: there is nothing to roll back on failure, because nothing was written locally, and nothing to show on success until the refresh lands. A consumer wanting optimistic feedback paints it themselves.
+That is the same `autoUpdate="false"` shape as any server-confirmed flow, described in [Data binding hazards](./contracts.md#data-binding-hazards), with the mutator being a function import rather than a PATCH. The one difference worth stating: there is nothing to roll back on failure, because nothing was written locally, and nothing to show on success until the refresh lands. A consumer wanting optimistic feedback paints it themselves.
 
-`BasicCellGrid` supports this through the same `dragDropAutoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
+`BasicCellGrid` supports this through the same `autoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
 
 ### A refresh during a gesture
 

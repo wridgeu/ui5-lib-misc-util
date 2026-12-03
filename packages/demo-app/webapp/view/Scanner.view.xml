@@ -67,7 +67,7 @@
 						<VBox class="sapUiSmallMargin">
 							<Text text="{i18n>scanner.p4Prop}" class="demoMono" />
 							<Label text="{i18n>scanner.p4Label}" labelFor="autoCompleteInput" wrapping="true" />
-							<scanner:ScannerInput id="autoCompleteInput" width="100%" placeholder="{i18n>scanner.browserAutocompleteActive}" enableBrowserAutoComplete="true" submit=".onSubmit" />
+							<scanner:ScannerInput id="autoCompleteInput" width="100%" placeholder="{i18n>scanner.browserAutocompleteActive}" autocomplete="true" submit=".onSubmit" />
 							<Text text="{i18n>scanner.p4Expected}" class="sapUiTinyMarginTop" />
 							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
 								<customData>

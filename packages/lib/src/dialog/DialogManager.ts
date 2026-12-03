@@ -61,6 +61,15 @@ export interface IDialogManager {
 	closeLatest(): boolean;
 
 	/**
+	 * Closes all currently open dialogs managed by this manager in LIFO order
+	 * without destroying the manager. Reuse-mode dialogs remain cached and can
+	 * be reopened via {@link open}.
+	 *
+	 * @since 0.1.0
+	 */
+	closeAll(): void;
+
+	/**
 	 * Sugar for opening a `sap.m.Popover` in content mode. Derives the owner
 	 * view by walking `dockingControl`'s parent chain; pass `options.owner` to
 	 * override. Auto-generates a stable `id` from the docking control when
@@ -257,6 +266,34 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Closes all currently open dialogs managed by this manager in LIFO order
+	 * without destroying the manager. Reuse-mode dialogs remain cached and can
+	 * be reopened via {@link open}.
+	 *
+	 * @since 0.1.0
+	 */
+	public closeAll(): void {
+		const openIds = this._openOrder.toReversed();
+		for (const id of openIds) {
+			const provider = this._dialogs.get(id);
+			const stackIdx = this._openOrder.indexOf(id);
+			if (stackIdx !== -1) {
+				this._openOrder.splice(stackIdx, 1);
+			}
+			if (!provider || provider.isDestroyed()) {
+				if (provider?.isDestroyed()) {
+					this._dialogs.delete(id);
+				}
+				continue;
+			}
+			if (provider.isClosing()) {
+				continue;
+			}
+			provider.close();
+		}
 	}
 
 	/**

@@ -107,6 +107,15 @@ export default class CompartmentGrid extends Control {
 			 * without re-rendering the grid.
 			 */
 			selectedKey: { type: "string", group: "Data", defaultValue: "" },
+			/**
+			 * Whether activating an item updates `selectedKey`. When `false`,
+			 * clicking or pressing Enter/Space still fires `itemPress` (with
+			 * `selected: false`, `nextSelectedKey: ""`, and
+			 * `selectionChanged: false`), but `selectedKey` is not mutated and
+			 * items render with default cursor instead of pointer cursor.
+			 * Programmatic `setSelectedKey()` still works. Default `true`.
+			 */
+			selectionEnabled: { type: "boolean", group: "Behavior", defaultValue: true },
 			/** Which visual corner maps to LogPos 1,1. */
 			startCorner: {
 				type: "ui5.misc.util.gridvis.compartmentgrid.StartCorner",
@@ -181,10 +190,22 @@ export default class CompartmentGrid extends Control {
 					/** `selectedKey` value prior to this activation. */
 					previousSelectedKey: { type: "string" },
 					/**
+					 * Resulting `selectedKey` if not prevented, or `""` when toggling
+					 * off or when `selectionEnabled` is `false`.
+					 */
+					nextSelectedKey: { type: "string" },
+					/**
+					 * Whether this activation selects the pressed item (`true` when
+					 * `selectionEnabled` is `true`, the item has a non-empty `key`, and
+					 * it was not already selected; `false` on toggle-off, keyless items,
+					 * or when `selectionEnabled` is `false`).
+					 */
+					selected: { type: "boolean" },
+					/**
 					 * Whether the resulting `selectedKey` differs from `previousSelectedKey`
 					 * (`nextSelectedKey !== previousSelectedKey`). `true` on both selecting
 					 * a different item and toggling off (deselecting) the currently selected
-					 * item.
+					 * item; always `false` when `selectionEnabled` is `false`.
 					 */
 					selectionChanged: { type: "boolean" },
 				},
@@ -309,20 +330,29 @@ export default class CompartmentGrid extends Control {
 	private _activateItem(item: CompartmentGridItem): void {
 		const key = item.getKey();
 		const previousSelectedKey = this.getSelectedKey();
+		const selectionEnabled = this.getSelectionEnabled();
 		// Keyless items cannot own selection; activating one must not deselect
 		// another selected item. Toggle off when pressing the already-selected item.
-		const nextSelectedKey =
-			key === "" ? previousSelectedKey : key === previousSelectedKey ? "" : key;
-		const selectionChanged = nextSelectedKey !== previousSelectedKey;
+		const nextSelectedKey = !selectionEnabled
+			? ""
+			: key === ""
+				? previousSelectedKey
+				: key === previousSelectedKey
+					? ""
+					: key;
+		const selected = selectionEnabled && key !== "" && nextSelectedKey === key;
+		const selectionChanged = selectionEnabled && nextSelectedKey !== previousSelectedKey;
 
 		const defaultPrevented = !this.fireItemPress({
 			item,
 			key,
 			previousSelectedKey,
+			nextSelectedKey,
+			selected,
 			selectionChanged,
 		});
 
-		if (!defaultPrevented && selectionChanged) {
+		if (selectionEnabled && !defaultPrevented && selectionChanged) {
 			this.setSelectedKey(nextSelectedKey);
 		}
 	}

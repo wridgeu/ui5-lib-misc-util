@@ -175,9 +175,10 @@ This three-layer pattern matches the precedent used by `CompartmentGridItem` (st
 `selectedKey` is the single source of truth for the selection state.
 
 - Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) updates the matching compartment in place (suppressing rerendering) with the `ui5MiscUtilCompartmentGridItem--selected` class and `aria-current="true"`.
-- Clicking, tapping, or activating a compartment via keyboard fires `itemPress` with payload `{ item: CompartmentGridItem, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
-- The default action of `itemPress` assigns the pressed compartment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
-- Pressing the already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selectionChanged: true` and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
+- Clicking, tapping, or activating a compartment via keyboard fires `itemPress` with payload `{ item: CompartmentGridItem, key: string, previousSelectedKey: string, nextSelectedKey: string, selected: boolean, selectionChanged: boolean }`.
+- The default action of `itemPress` assigns `nextSelectedKey` to `selectedKey` (when `selectionEnabled` is `true`, the default). Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
+- Set `selectionEnabled="false"` for display-only or press-only grids: activating a compartment still fires `itemPress` (with `selected: false`, `nextSelectedKey: ""`, and `selectionChanged: false`), but `selectedKey` is not mutated and items render with default cursor instead of pointer cursor. Programmatic `setSelectedKey()` still works.
+- Pressing the already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selected: false`, `nextSelectedKey: ""`, `selectionChanged: true`, and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
 - Setting `selectedKey` to a value that no current compartment matches is silent: the stored value is kept and no compartment receives the selected class or `aria-current`. This supports late-binding scenarios where the target key is known before the compartment data arrives.
 - Empty placeholder cells are not focusable and do not fire `itemPress`.
 

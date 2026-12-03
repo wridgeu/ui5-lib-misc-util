@@ -24,9 +24,9 @@ const typeMap: Record<string, MessageType> = {
 	Information: MessageType.Information,
 };
 const modeMap: Record<string, MessageDisplayMode> = {
-	TOAST: MessageDisplayMode.TOAST,
-	BOX: MessageDisplayMode.BOX,
-	POPOVER: MessageDisplayMode.POPOVER,
+	Toast: MessageDisplayMode.Toast,
+	Box: MessageDisplayMode.Box,
+	Popover: MessageDisplayMode.Popover,
 };
 
 /**
@@ -44,15 +44,15 @@ export default class Messaging extends BaseController {
 		return Object.assign(new Error(`HTTP ${status}`), { status });
 	}
 
-	/** Demo categorizer: every status becomes a Warning toast, 5xx stays TECHNICAL, the rest BUSINESS_LOGIC. */
+	/** Demo categorizer: every status becomes a Warning toast, 5xx stays Technical, the rest BusinessLogic. */
 	public static customCategorize(_error: HttpError, status: number | undefined): HttpErrorCategory {
 		return {
 			category:
 				status !== undefined && status >= 500
-					? ErrorCategory.TECHNICAL
-					: ErrorCategory.BUSINESS_LOGIC,
+					? ErrorCategory.Technical
+					: ErrorCategory.BusinessLogic,
 			type: MessageType.Warning,
-			displayMode: MessageDisplayMode.TOAST,
+			displayMode: MessageDisplayMode.Toast,
 		};
 	}
 
@@ -60,7 +60,7 @@ export default class Messaging extends BaseController {
 		const model = new JSONModel({
 			messageText: "Hello from playground",
 			title: "",
-			displayMode: "TOAST",
+			displayMode: "Toast",
 			messageType: "Success",
 			httpStatus: "404",
 			applyOverrides: false,
@@ -103,7 +103,7 @@ export default class Messaging extends BaseController {
 		const title = model.getProperty("/title") as string;
 		return {
 			type: typeMap[model.getProperty("/messageType") as string] ?? MessageType.Information,
-			displayMode: modeMap[model.getProperty("/displayMode") as string] ?? MessageDisplayMode.TOAST,
+			displayMode: modeMap[model.getProperty("/displayMode") as string] ?? MessageDisplayMode.Toast,
 			...(title ? { title } : {}),
 		};
 	}
@@ -149,8 +149,8 @@ export default class Messaging extends BaseController {
 		const text = await this.text("messaging.textWarning");
 		this.getOwnerComponent()
 			.getMessageHandler()
-			.show({ type: MessageType.Warning, text, displayMode: MessageDisplayMode.POPOVER });
-		this.logEvent(`show({ type: Warning, text: ${JSON.stringify(text)}, displayMode: POPOVER })`);
+			.show({ type: MessageType.Warning, text, displayMode: MessageDisplayMode.Popover });
+		this.logEvent(`show({ type: Warning, text: ${JSON.stringify(text)}, displayMode: Popover })`);
 	}
 
 	public async onShowInfo(): Promise<void> {

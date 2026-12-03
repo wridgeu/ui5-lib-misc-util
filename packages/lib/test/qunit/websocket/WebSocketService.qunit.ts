@@ -1937,3 +1937,116 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("close event reports reason: manual, watchdog, and socket", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+			maxAttempts: 0,
+		});
+		const events: Array<{ code: number | undefined; reason: string | undefined }> = [];
+		service.attachClose((event) => {
+			events.push({
+				code: event.getParameter("code"),
+				reason: event.getParameter("reason"),
+			});
+		});
+		try {
+			// 1. Socket-initiated close
+			internals(service)._socket = makeMockSocket();
+			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+			assert.deepEqual(
+				events.at(-1),
+				{ code: 1006, reason: "socket" },
+				"socket close reports reason: 'socket'",
+			);
+
+			// 2. Watchdog expiry close
+			internals(service)._socket = makeMockSocket();
+			internals(service)._onOpen();
+			clock.tick(2001);
+			assert.deepEqual(
+				events.at(-1),
+				{ code: undefined, reason: "watchdog" },
+				"watchdog expiry reports reason: 'watchdog'",
+			);
+
+			// 3. Manual close
+			service.close();
+			assert.deepEqual(
+				events.at(-1),
+				{ code: undefined, reason: "manual" },
+				"close() reports reason: 'manual'",
+			);
+
+			// 4. Destroy close
+			service.destroy();
+			assert.deepEqual(
+				events.at(-1),
+				{ code: undefined, reason: "manual" },
+				"destroy() reports reason: 'manual'",
+			);
+		} finally {
+			internals(service)._socket = null;
+			if (!service.isDestroyed()) service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test(
+	"reconnect() closes any bound socket, resets retry budget, and reopens with last URL and usePCP",
+	(assert: Assert) => {
+		const warnStub = sinon.stub(Log, "warning");
+		const service = new WebSocketService({ maxAttempts: 1, initialDelay: 10, maxJitter: 0 });
+		const setupStub = sinon.stub(service, "setupConnection");
+		try {
+			// No previous URL -> warns and no-ops
+			service.reconnect();
+			assert.ok(setupStub.notCalled, "no-op before any setupConnection()");
+			assert.ok(
+				warnStub.getCalls().some((c) => String(c.args[0]).includes("no previous connection URL")),
+				"warns when no previous URL",
+			);
+
+			// Disconnected / exhausted -> opens fresh connection with last URL and PCP mode
+			internals(service)._connectionUrl = "ws://test/apc";
+			internals(service)._usePCP = true;
+			service.reconnect();
+			assert.ok(
+				setupStub.calledOnceWithExactly("ws://test/apc", true),
+				"reopens with last URL and usePCP when disconnected",
+			);
+
+			// With a bound socket -> closes it first, then calls setupConnection
+			const mockSocket = makeMockSocket();
+			internals(service)._socket = mockSocket;
+			service.reconnect();
+			assert.ok(mockSocket.close.calledOnce, "existing socket closed before reconnect");
+			assert.strictEqual(setupStub.callCount, 2, "setupConnection called again after close");
+			assert.ok(
+				setupStub.secondCall.calledWithExactly("ws://test/apc", true),
+				"preserved URL and usePCP",
+			);
+
+			// After destroy -> warns and no-ops
+			service.destroy();
+			service.reconnect();
+			assert.strictEqual(setupStub.callCount, 2, "no-op after destroy()");
+			assert.ok(
+				warnStub
+					.getCalls()
+					.some((c) => String(c.args[0]).includes("reconnect: called after destroy()")),
+				"warns after destroy()",
+			);
+		} finally {
+			warnStub.restore();
+			setupStub.restore();
+			internals(service)._socket = null;
+			if (!service.isDestroyed()) service.destroy();
+		}
+	},
+);

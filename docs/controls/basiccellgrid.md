@@ -45,7 +45,7 @@ Keyboard drag: <kbd>Space</kbd> picks the focused item up, arrow keys move the i
 `BasicCellGridItem` exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template. `BasicCellGridItem` has no `rotation` property (use `CellGrid` / `CellGridItem` if rotation is required).
 
 > [!NOTE]
-> `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
+> `BasicCellGrid` auto-commits position changes on drop while `autoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
 
 ## State styling
 
@@ -151,4 +151,4 @@ Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` from consumer CSS to
 `BasicCellGrid` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `CellGrid` (see [§ CellGrid / Binding against OData V4 (EWM)](cellgrid.md#binding-against-odata-v4-ewm)). The mapping carries over with two deltas:
 
 - `BasicCellGridItem` has no `rotation` property; rotation fields are not bound.
-- `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set it to `false`, or gate via `dropRequested` `preventDefault`, for server-confirmed flows.
+- `BasicCellGrid` auto-commits position changes on drop while `autoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set it to `false`, or gate via `dropRequested` `preventDefault`, for server-confirmed flows.

@@ -325,20 +325,18 @@ export default class WebSocketActionRouter extends BaseObject {
 	}
 
 	/**
-	 * Removes a previously registered action handler. When `handler` is
-	 * omitted, removes all handlers registered for `actionName`. When `handler`
-	 * is provided, removes all registrations using that handler function.
+	 * Removes all registrations matching `handler` for `actionName`.
 	 * No-op if not registered.
+	 *
+	 * `handler` is required to prevent a view's `onExit` from accidentally
+	 * wiping sibling views' subscriptions on a shared component-scoped router.
+	 * For explicit bulk removal, use {@link unregisterAllActions}.
 	 *
 	 * `handler` is typed `ActionHandler<never>` so typed handlers registered via
 	 * `registerAction(name, parse, handler)` can be passed without a cast
 	 * (function parameters are contravariant).
 	 */
-	public unregisterAction(actionName: string, handler?: ActionHandler<never>): void {
-		if (handler === undefined) {
-			this._registry.delete(actionName);
-			return;
-		}
+	public unregisterAction(actionName: string, handler: ActionHandler<never>): void {
 		const entries = this._registry.get(actionName);
 		if (!entries) return;
 		for (const entry of entries) {
@@ -347,6 +345,21 @@ export default class WebSocketActionRouter extends BaseObject {
 			}
 		}
 		if (entries.size === 0) this._registry.delete(actionName);
+	}
+
+	/**
+	 * Removes all handlers registered for `actionName`, or clears the entire
+	 * action registry when `actionName` is omitted. No-op if nothing matches.
+	 *
+	 * @param actionName - Optional action name to clear; omit to clear all actions
+	 * @since 0.1.0
+	 */
+	public unregisterAllActions(actionName?: string): void {
+		if (actionName === undefined) {
+			this._registry.clear();
+			return;
+		}
+		this._registry.delete(actionName);
 	}
 
 	/**

@@ -50,8 +50,10 @@ export default class Main extends Controller {
 	}
 
 	public onDialogOpened(): void {
-		// Immediate focus, bypasses queue
-		this.focusHandler.force("nameInput");
+		// Immediate focus, bypasses queue; returns false if it no-opped
+		if (!this.focusHandler.force("nameInput")) {
+			this.focusHandler.set("fallbackInput");
+		}
 	}
 
 	public onExit(): void {
@@ -65,9 +67,9 @@ export default class Main extends Controller {
 - **Synchronous element resolution:** `set("id")` and `force("id")` resolve the UI5 `Element` synchronously via `view.byId(id)` (falling back to `Element.getElementById(id)`). Only DOM rendering is deferred via `onAfterRendering`—the control instance itself must already exist when `set()` is called, or `set()` logs a warning and returns immediately.
 - **Select-all via `applyFocusInfo`:** Focus is applied through `element.applyFocusInfo({ selectionStart: 0, selectionEnd })`, giving `sap.m.InputBase` descendants (`Input`, `TextArea`, `MaskInput`, `ScannerInput`) select-all-on-focus while respecting control-specific overrides (for example `DatePicker` skipping focus on touch devices).
 - **Automatic `scrollIntoView` for clipped targets:** If an unblocked target is scrolled out of view inside a scroll container, `FocusHandler` calls `scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })` before re-checking `isFocusable()`, and restores scroll positions if the target is still not focusable (e.g. disabled).
-- **Cross-tick preemption & `delay` clamping:** A later `set()`—even with no delay or a shorter delay—cancels and supersedes a pending delayed `set()` timer across ticks (`force()` and `clear()` also cancel any pending timer and render delegate). Negative `delay` values are clamped to `0`; non-finite values (`NaN`, `Infinity`) log a warning and fall back to `0`.
-- **View-scoped `clear()` (shadow-DOM piercing, `#sap-ui-static` excluded):** Cancels pending focus requests and blurs `document.activeElement` only when it is contained within `view.getDomRef()` via shadow-DOM-piercing `composedContains` (blurring the deepest shadow `activeElement` for Web Components). Focus outside the view DOM—including the FLP shell bar, a newly navigated target view, and dialogs/popovers rendered in `#sap-ui-static`—is left untouched.
-- **Post-`destroy()` behavior & `isDestroyed()`:** After `destroy()`, `isDestroyed()` returns `true`, `set()`/`force()`/`clear()` become no-ops, and `trace()` returns `[]`.
+- **Cross-tick preemption & `delay` clamping:** A later `set()`—even with no delay or a shorter delay—cancels and supersedes a pending delayed `set()` timer across ticks (`force()`, `cancel()`, and `clear()` also cancel any pending timer and render delegate). Negative `delay` values are clamped to `0`; non-finite values (`NaN`, `Infinity`) log a warning and fall back to `0`.
+- **Non-blurring `cancel()` vs. view-scoped `clear()`:** `cancel()` drops any pending `set()` timer, render delegate, queued stack, and pending trace log without touching `document.activeElement`. `clear()` calls `cancel()` and also blurs `document.activeElement` only when it is contained within `view.getDomRef()` via shadow-DOM-piercing `composedContains` (blurring the deepest shadow `activeElement` for Web Components). Focus outside the view DOM—including the FLP shell bar, a newly navigated target view, and dialogs/popovers rendered in `#sap-ui-static`—is left untouched.
+- **Post-`destroy()` behavior & `isDestroyed()`:** After `destroy()`, `isDestroyed()` returns `true`, `set()`/`force()`/`cancel()`/`clear()` become no-ops (`force()` returns `false`), and `trace()` returns `[]`.
 - **Debugging with `trace(logOnFlush?)`:** Returns the array of currently queued element IDs. When `logOnFlush` is `true` (the default), it also logs the stack via `sap/base/Log` on the next flush.
 - **Coexistence with UI5:** UI5's internal `FocusHandler` still handles standard re-render focus preservation; this helper only bridges timing gaps.
 
@@ -115,7 +117,7 @@ flowchart TD
   Render --> Blocked
 ```
 
-`force()` runs the same blocker check synchronously (skipping both the `setTimeout` flush and render deferral; it warns and no-ops if blocked or not focusable). Blocker checks walk the rendered DOM (through Shadow DOM hosts and slots), not `getParent()`, and treat a `busy`/`blocked` control as blocking only when the section UI5 blocks wraps the target. So controls inside a dependent `Dialog`/`Popover` in `#sap-ui-static` stay focusable while the owning `View`/`Panel` is `busy`, a `Page` with `contentOnlyBusy` keeps its header, subheader and footer focusable, a list's header toolbar stays focusable while its items load, and a busy `ComponentContainer` blocks the controls of its component. A target scrolled out of view inside an unblocked scroll container is scrolled in and focused; a target in a dialog covered by a second modal is skipped. Parking an `onAfterRendering` delegate on a non-invalidating blocker would leave it dormant until an unrelated future re-render (such as a binding updating `valueState` or `placeholder`), hijacking focus from whatever the user is doing; logging a warning and skipping avoids that.
+`force()` runs the same blocker check synchronously (skipping both the `setTimeout` flush and render deferral; it warns and returns `false` if blocked or not focusable, and returns `true` when focus was applied). Blocker checks walk the rendered DOM (through Shadow DOM hosts and slots), not `getParent()`, and treat a `busy`/`blocked` control as blocking only when the section UI5 blocks wraps the target. So controls inside a dependent `Dialog`/`Popover` in `#sap-ui-static` stay focusable while the owning `View`/`Panel` is `busy`, a `Page` with `contentOnlyBusy` keeps its header, subheader and footer focusable, a list's header toolbar stays focusable while its items load, and a busy `ComponentContainer` blocks the controls of its component. A target scrolled out of view inside an unblocked scroll container is scrolled in and focused; a target in a dialog covered by a second modal is skipped. Parking an `onAfterRendering` delegate on a non-invalidating blocker would leave it dormant until an unrelated future re-render (such as a binding updating `valueState` or `placeholder`), hijacking focus from whatever the user is doing; logging a warning and skipping avoids that.
 
 > [!TIP]
 > **Refocusing reliably across all OpenUI5 versions:** call `focusHandler.set(...)` when the blocker clears:

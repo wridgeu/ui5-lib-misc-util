@@ -136,6 +136,7 @@ export interface CellRenderContext {
 	gap: string;
 	isSharp: boolean;
 	resizeEnabled: boolean;
+	rotateEnabled: boolean;
 	/**
 	 * The single cell carrying the roving tabindex: the focused item in any
 	 * frame, or the first root item while nothing has been focused yet, so
@@ -160,6 +161,30 @@ export interface FrameRenderContext {
 	columns: number;
 	rows: number;
 	rotation: number;
+}
+
+/** Writes cell CSS modifier classes and selection/container attributes. */
+function writeCellModifiers(
+	rm: RenderManager,
+	ctx: CellRenderContext,
+	item: CellGridItem,
+	isContainer: boolean,
+): void {
+	rm.class("ui5MiscUtilCellGridCell");
+	if (ctx.selectedKey !== "" && item.getKey() === ctx.selectedKey) {
+		rm.class("ui5MiscUtilCellGridCell--selected");
+		rm.attr("aria-current", "true");
+	}
+	const state = item.getState();
+	const stateSuffix = state ? normalizeBuiltInState(state) : "";
+	if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);
+	if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
+	if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
+	if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
+	if (isContainer) {
+		rm.class("ui5MiscUtilCellGridCell--container");
+		rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
+	}
 }
 
 /** The cell's accessibility state; an opted-out cell points at its hint spans. */
@@ -356,6 +381,7 @@ const CellGridRenderer = {
 			gap,
 			isSharp: control.getCornerShape() === "Sharp",
 			resizeEnabled: control.getResizeEnabled(),
+			rotateEnabled: control.getRotateEnabled(),
 			tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null,
 			selectedKey: control.getSelectedKey(),
 		};
@@ -437,29 +463,17 @@ const CellGridRenderer = {
 			.accessibilityState(item, cellA11yState(itemIndex, items.length, hints));
 		// WCAG 2.1.4 exception "active only on focus" applies: the
 		// `R` rotation only fires when a cell has focus, so the
-		// single-letter shortcut is conformant. Every frame can perform it.
-		rm.attr("aria-keyshortcuts", "r");
+		// single-letter shortcut is conformant. Only advertised when rotation
+		// is enabled on the grid and permitted on this item.
+		if (ctx.rotateEnabled && item.getRotatable()) {
+			rm.attr("aria-keyshortcuts", "r");
+		}
 		// Hover text for a label cut off by the ellipsis, or a nested cell too
 		// small to show one. A listitem takes no name from its content, so this
 		// also becomes the cell's accessible name.
 		const tooltip = item.getTooltip_AsString();
 		if (tooltip) rm.attr("title", tooltip);
-		rm.class("ui5MiscUtilCellGridCell");
-		const isSelected = ctx.selectedKey !== "" && item.getKey() === ctx.selectedKey;
-		if (isSelected) {
-			rm.class("ui5MiscUtilCellGridCell--selected");
-			rm.attr("aria-current", "true");
-		}
-		const state = item.getState();
-		const stateSuffix = state ? normalizeBuiltInState(state) : "";
-		if (stateSuffix) rm.class(`ui5MiscUtilCellGridCell--${stateSuffix}`);
-		if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
-		if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
-		if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
-		if (isContainer) {
-			rm.class("ui5MiscUtilCellGridCell--container");
-			rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
-		}
+		writeCellModifiers(rm, ctx, item, isContainer);
 		rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
 			.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
 			.openEnd();

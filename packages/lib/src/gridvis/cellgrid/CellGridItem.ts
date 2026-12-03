@@ -93,9 +93,10 @@ export default class CellGridItem extends Element {
 			 * Item rotation in degrees (`0`, `90`, `180`, `270`). Swaps
 			 * `columnSpan` / `rowSpan` at `90` / `270`. Interactive rotation is
 			 * keyboard-only (`R` on a focused item; not available during an HTML5
-			 * mouse drag) and fires `rotateRequested` on the parent `CellGrid`
-			 * (which auto-updates this property when `dragDropAutoUpdate` is
-			 * `true`; there is no separate post-commit `rotate` event).
+			 * mouse drag), requires `rotateEnabled` on the parent `CellGrid` and
+			 * `rotatable` on this item, and fires `rotateRequested` followed by
+			 * `rotate` on the parent `CellGrid` (which auto-updates this property
+			 * when `autoUpdate` is `true`).
 			 */
 			rotation: {
 				type: "ui5.misc.util.gridvis.cellgrid.Rotation",
@@ -146,6 +147,17 @@ export default class CellGridItem extends Element {
 			 * `resizeEnabled` is `false`. Default `true`. Bindable.
 			 */
 			resizable: { type: "boolean", group: "Behavior", defaultValue: true },
+			/**
+			 * Per-item opt-out for user-driven rotation (`R` key). When `false`,
+			 * pressing `R` on this cell (standalone or during keyboard drag) does
+			 * nothing and `aria-keyshortcuts="r"` is omitted, regardless of the
+			 * parent `CellGrid`'s `rotateEnabled`.
+			 *
+			 * Independent of `movable`: an item that cannot be picked up can still
+			 * be rotated in place unless `rotatable` is `false`. Has no effect when
+			 * the parent's `rotateEnabled` is `false`. Default `true`. Bindable.
+			 */
+			rotatable: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
 			 * Inner-grid column count for items that contain other items.
 			 * Default `1`. When `innerColumns === 1 && innerRows === 1` the

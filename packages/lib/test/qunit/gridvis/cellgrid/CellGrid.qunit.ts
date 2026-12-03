@@ -27,6 +27,7 @@ import type {
 	CellGrid$DropRequestedEventParameters,
 	CellGrid$PressEventParameters,
 	CellGrid$ResizeEventParameters,
+	CellGrid$RotateEventParameters,
 	CellGrid$RotateRequestedEventParameters,
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import CellGridItem, {
@@ -70,9 +71,10 @@ QUnit.test("all defaults are correct", (assert: Assert) => {
 	assert.strictEqual(cellGrid.getGap(), "0.25rem", "Default gap = 0.25rem");
 	assert.strictEqual(cellGrid.getRotation(), 0, "Default rotation = 0");
 	assert.strictEqual(cellGrid.getDragDropEnabled(), false, "Default dragDropEnabled = false");
-	assert.strictEqual(cellGrid.getDropSwapEnabled(), false, "Default dropSwapEnabled = false");
-	assert.strictEqual(cellGrid.getDragDropAutoUpdate(), true, "Default dragDropAutoUpdate = true");
+	assert.strictEqual(cellGrid.getSwapMode(), "None", "Default swapMode = None");
+	assert.strictEqual(cellGrid.getAutoUpdate(), true, "Default autoUpdate = true");
 	assert.strictEqual(cellGrid.getResizeEnabled(), false, "resizeEnabled defaults to false");
+	assert.strictEqual(cellGrid.getRotateEnabled(), false, "rotateEnabled defaults to false");
 	assert.strictEqual(
 		cellGrid.getShowSwapDestination(),
 		false,
@@ -204,37 +206,49 @@ QUnit.test(
 	},
 );
 
-QUnit.test('aria-keyshortcuts="r" is rendered when dragDropEnabled', async (assert: Assert) => {
-	renderCellGrid = createCellGrid({
-		columns: 2,
-		rows: 2,
-		dragDropEnabled: true,
-		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
-	});
-	await render(renderCellGrid);
-	const itemDom = renderCellGrid.getItems()[0].getDomRef() as HTMLElement;
-	assert.strictEqual(
-		itemDom.getAttribute("aria-keyshortcuts"),
-		"r",
-		"aria-keyshortcuts is set when DnD enabled",
-	);
-});
-
 QUnit.test(
-	"aria-keyshortcuts is rendered when dragDropEnabled is false",
+	'aria-keyshortcuts="r" is omitted when rotateEnabled is false',
 	async (assert: Assert) => {
-		// The R rotation shortcut works without DnD, so it is always advertised.
 		renderCellGrid = createCellGrid({
 			columns: 2,
 			rows: 2,
+			dragDropEnabled: true,
 			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 		});
 		await render(renderCellGrid);
 		const itemDom = renderCellGrid.getItems()[0].getDomRef() as HTMLElement;
 		assert.strictEqual(
 			itemDom.getAttribute("aria-keyshortcuts"),
+			null,
+			"aria-keyshortcuts omitted when rotateEnabled is false",
+		);
+	},
+);
+
+QUnit.test(
+	'aria-keyshortcuts="r" is rendered when rotateEnabled is true and item is rotatable',
+	async (assert: Assert) => {
+		renderCellGrid = createCellGrid({
+			columns: 2,
+			rows: 2,
+			rotateEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1, title: "A" }),
+				createItem({ key: "b", column: 2, row: 1, title: "B", rotatable: false }),
+			],
+		});
+		await render(renderCellGrid);
+		const aDom = renderCellGrid.getItems()[0].getDomRef() as HTMLElement;
+		const bDom = renderCellGrid.getItems()[1].getDomRef() as HTMLElement;
+		assert.strictEqual(
+			aDom.getAttribute("aria-keyshortcuts"),
 			"r",
-			"aria-keyshortcuts is set when DnD disabled",
+			"aria-keyshortcuts is set when rotateEnabled and rotatable are true",
+		);
+		assert.strictEqual(
+			bDom.getAttribute("aria-keyshortcuts"),
+			null,
+			"aria-keyshortcuts is omitted when item rotatable is false",
 		);
 	},
 );
@@ -1208,6 +1222,7 @@ QUnit.test(
 			columns: 2,
 			rows: 2,
 			placementMode: "Strict",
+			rotateEnabled: true,
 			items: [createItem({ key: "a", column: 1, row: 2, columnSpan: 2, rowSpan: 1 })],
 		});
 		pmCellGrid.placeAt("qunit-fixture");
@@ -1231,6 +1246,7 @@ QUnit.test(
 			columns: 3,
 			rows: 2,
 			placementMode: "NearestFit",
+			rotateEnabled: true,
 			items: [createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2 })],
 		});
 		pmCellGrid.placeAt("qunit-fixture");
@@ -1252,6 +1268,7 @@ QUnit.test("NearestFit: an immovable item is not shifted to rotate", async (asse
 		columns: 3,
 		rows: 2,
 		placementMode: "NearestFit",
+		rotateEnabled: true,
 		items: [createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2, movable: false })],
 	});
 	pmCellGrid.placeAt("qunit-fixture");
@@ -1272,6 +1289,7 @@ QUnit.test("NearestFit: rotation blocked when no free slot within cap", async (a
 		columns: 3,
 		rows: 3,
 		placementMode: "NearestFit",
+		rotateEnabled: true,
 		items: [
 			createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 3 }),
 			createItem({ key: "f1", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
@@ -1295,6 +1313,7 @@ QUnit.test("rotateRequested event: newColumn/newRow present always", async (asse
 		columns: 2,
 		rows: 2,
 		placementMode: "Strict",
+		rotateEnabled: true,
 		items: [createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 })],
 	});
 	pmCellGrid.placeAt("qunit-fixture");
@@ -1309,6 +1328,8 @@ QUnit.test("rotateRequested event: newColumn/newRow present always", async (asse
 	await pressRotate(item);
 
 	assert.ok(payload, "Event fired");
+	assert.strictEqual(payload!.oldColumn, 1, "oldColumn = current");
+	assert.strictEqual(payload!.oldRow, 1, "oldRow = current");
 	assert.strictEqual(payload!.newColumn, 1, "newColumn = current (no shift)");
 	assert.strictEqual(payload!.newRow, 1, "newRow = current (no shift)");
 });
@@ -1320,6 +1341,7 @@ QUnit.test(
 			columns: 3,
 			rows: 2,
 			placementMode: "NearestFit",
+			rotateEnabled: true,
 			items: [createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2 })],
 		});
 		pmCellGrid.placeAt("qunit-fixture");
@@ -1335,9 +1357,14 @@ QUnit.test(
 
 		assert.ok(payload, "Event fired");
 		assert.deepEqual(
-			{ newColumn: payload?.newColumn, newRow: payload?.newRow },
-			{ newColumn: 2, newRow: 1 },
-			"Shifted position reported in event",
+			{
+				oldColumn: payload?.oldColumn,
+				oldRow: payload?.oldRow,
+				newColumn: payload?.newColumn,
+				newRow: payload?.newRow,
+			},
+			{ oldColumn: 3, oldRow: 1, newColumn: 2, newRow: 1 },
+			"Old and shifted positions reported in event",
 		);
 	},
 );
@@ -1562,6 +1589,7 @@ QUnit.test(
 			columns: 5,
 			rows: 5,
 			placementMode: "NearestFit",
+			rotateEnabled: true,
 			items: [createItem({ key: "a", column: 5, row: 1, columnSpan: 1, rowSpan: 3 })],
 		});
 		pmCellGrid.placeAt("qunit-fixture");
@@ -1587,6 +1615,7 @@ QUnit.test(
 			columns: 20,
 			rows: 20,
 			placementMode: "NearestFit",
+			rotateEnabled: true,
 			items: [createItem({ key: "a", column: 20, row: 1, columnSpan: 1, rowSpan: 4 })],
 		});
 		pmCellGrid.placeAt("qunit-fixture");
@@ -1614,6 +1643,7 @@ QUnit.test("NearestFit rotation: very large item gets adequate leeway", async (a
 		columns: 25,
 		rows: 25,
 		placementMode: "NearestFit",
+		rotateEnabled: true,
 		items: [createItem({ key: "a", column: 16, row: 1, columnSpan: 1, rowSpan: 20 })],
 	});
 	pmCellGrid.placeAt("qunit-fixture");
@@ -1894,7 +1924,7 @@ QUnit.test("swap creates a Web Animations FLIP on the displaced item", async (as
 		columns: 4,
 		rows: 2,
 		dragDropEnabled: true,
-		dropSwapEnabled: true,
+		swapMode: "Single",
 		items: [
 			createItem({ key: "a", column: 1, row: 1 }),
 			createItem({ key: "b", column: 2, row: 1 }),
@@ -1924,7 +1954,7 @@ QUnit.test(
 			rows: 2,
 			placementMode: "Strict",
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			swapMode: "Single",
 			items: [
 				createItem({ key: "a", column: 1, row: 1 }),
 				createItem({ key: "b", column: 2, row: 1 }),
@@ -1955,7 +1985,7 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			swapMode: "Single",
 			items: [
 				createItem({ key: "a", column: 1, row: 1 }),
 				createItem({ key: "b", column: 2, row: 1 }),
@@ -1981,7 +2011,7 @@ QUnit.test("animation skipped when no displacement happens (move-only)", async (
 		columns: 4,
 		rows: 2,
 		dragDropEnabled: true,
-		dropSwapEnabled: true,
+		swapMode: "Single",
 		items: [createItem({ key: "a", column: 1, row: 1 })],
 	});
 	animCellGrid.placeAt("qunit-fixture");
@@ -2012,7 +2042,7 @@ QUnit.test(
 			columns: 5,
 			rows: 1,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			swapMode: "Single",
 			items: [
 				createItem({ key: "a", column: 1, row: 1 }),
 				createItem({ key: "b", column: 2, row: 1 }),
@@ -2043,7 +2073,7 @@ QUnit.test("destroy cancels in-flight swap animations", async (assert: Assert) =
 		columns: 4,
 		rows: 2,
 		dragDropEnabled: true,
-		dropSwapEnabled: true,
+		swapMode: "Single",
 		items: [
 			createItem({ key: "a", column: 1, row: 1 }),
 			createItem({ key: "b", column: 2, row: 1 }),
@@ -2412,9 +2442,9 @@ QUnit.module("CellGrid - swapMode", {
 	},
 });
 
-QUnit.test("default swapMode is Single", (assert: Assert) => {
+QUnit.test("default swapMode is None", (assert: Assert) => {
 	swapModeCellGrid = createCellGrid();
-	assert.strictEqual(swapModeCellGrid.getSwapMode(), "Single", "Default swapMode = Single");
+	assert.strictEqual(swapModeCellGrid.getSwapMode(), "None", "Default swapMode = None");
 });
 
 QUnit.test(
@@ -2424,7 +2454,7 @@ QUnit.test(
 			columns: 4,
 			rows: 1,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			swapMode: "Single",
 			items: [
 				createItem({ key: "a", column: 1, row: 1 }),
 				createItem({ key: "b", column: 2, row: 1 }),
@@ -2448,7 +2478,6 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Single",
 			items: [
 				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
@@ -2476,7 +2505,6 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Multi",
 			placementMode: "NearestFit",
 			items: [
@@ -2509,7 +2537,6 @@ QUnit.test(
 			columns: 4,
 			rows: 3,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Multi",
 			placementMode: "Strict",
 			items: [
@@ -2539,7 +2566,6 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Multi",
 			placementMode: "NearestFit",
 			items: [
@@ -2584,7 +2610,7 @@ QUnit.test(
 			columns: 4,
 			rows: 3,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			rotateEnabled: true,
 			swapMode: "Multi",
 			placementMode: "NearestFit",
 			items: [
@@ -2645,7 +2671,7 @@ QUnit.test(
 			columns: 4,
 			rows: 3,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			rotateEnabled: true,
 			swapMode: "Multi",
 			placementMode: "Strict",
 			items: [
@@ -2681,7 +2707,7 @@ QUnit.test(
 			columns: 4,
 			rows: 3,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			rotateEnabled: true,
 			swapMode: "Multi",
 			placementMode: "Strict",
 			items: [
@@ -2712,7 +2738,7 @@ QUnit.test(
 			columns: 3,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			rotateEnabled: true,
 			swapMode: "Single",
 			placementMode: "NearestFit",
 			items: [
@@ -2744,7 +2770,7 @@ QUnit.test(
 			columns: 4,
 			rows: 3,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			rotateEnabled: true,
 			swapMode: "Single",
 			placementMode: "Strict",
 			items: [
@@ -2776,6 +2802,7 @@ QUnit.test(
 			columns: 2,
 			rows: 3,
 			dragDropEnabled: true,
+			rotateEnabled: true,
 			items: [createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 3 })],
 		});
 		swapModeCellGrid.placeAt("qunit-fixture");
@@ -2815,6 +2842,7 @@ QUnit.test(
 				rotation,
 				placementMode: "Strict",
 				dragDropEnabled: true,
+				rotateEnabled: true,
 				items: [createItem(item)],
 			});
 			t.placeAt("qunit-fixture");
@@ -2847,6 +2875,7 @@ QUnit.test(
 			columns: 3,
 			rows: 3,
 			dragDropEnabled: true,
+			rotateEnabled: true,
 			items: [createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 })],
 		});
 		swapModeCellGrid.placeAt("qunit-fixture");
@@ -2869,7 +2898,6 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Multi",
 			placementMode: "NearestFit",
 			items: [
@@ -2925,7 +2953,6 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Multi",
 			placementMode: "NearestFit",
 			items: [d, a],
@@ -2956,7 +2983,6 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Multi",
 			placementMode: "NearestFit",
 			dropFilter: () => false,
@@ -2998,7 +3024,7 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: false,
+			swapMode: "None",
 			dropFilter: (
 				item: CellGridItem,
 				column: number,
@@ -3091,7 +3117,6 @@ QUnit.test(
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Single",
 			dropFilter: (
 				_item: CellGridItem,
@@ -3511,7 +3536,6 @@ QUnit.test(
 			items: [a, b],
 			swapMode: "Single",
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 		});
 
 		const resolved = resolveDropInternals(cellGrid)._resolveDropAction(a, 2, 1, {
@@ -3539,7 +3563,6 @@ QUnit.test("an immovable item can still be swapped out", (assert: Assert) => {
 		items: [a, b],
 		swapMode: "Single",
 		dragDropEnabled: true,
-		dropSwapEnabled: true,
 	});
 
 	const resolved = resolveDropInternals(cellGrid)._resolveDropAction(a, 2, 1, {
@@ -4700,13 +4723,13 @@ QUnit.test(
 QUnit.module("CellGrid - resize commit semantics");
 
 QUnit.test(
-	"keyboard commit writes spans and fires resize when dragDropAutoUpdate is true",
+	"keyboard commit writes spans and fires resize when autoUpdate is true",
 	async (assert: Assert) => {
 		const t = createCellGrid({
 			columns: 4,
 			rows: 3,
 			resizeEnabled: true,
-			dragDropAutoUpdate: true,
+			autoUpdate: true,
 			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 		});
 		t.placeAt("qunit-fixture");
@@ -4735,13 +4758,13 @@ QUnit.test(
 );
 
 QUnit.test(
-	"keyboard commit fires resize but does not write spans when dragDropAutoUpdate is false",
+	"keyboard commit fires resize but does not write spans when autoUpdate is false",
 	async (assert: Assert) => {
 		const t = createCellGrid({
 			columns: 4,
 			rows: 3,
 			resizeEnabled: true,
-			dragDropAutoUpdate: false,
+			autoUpdate: false,
 			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 		});
 		t.placeAt("qunit-fixture");
@@ -4771,7 +4794,7 @@ QUnit.test(
 			columns: 4,
 			rows: 3,
 			resizeEnabled: true,
-			dragDropAutoUpdate: true,
+			autoUpdate: true,
 			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 		});
 		t.placeAt("qunit-fixture");
@@ -5207,7 +5230,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"pointer drag with dragDropAutoUpdate=false fires resize but does not write spans",
+	"pointer drag with autoUpdate=false fires resize but does not write spans",
 	async (assert: Assert) => {
 		const t = createCellGrid({
 			columns: 4,
@@ -5215,7 +5238,7 @@ QUnit.test(
 			cellWidth: "5rem",
 			cellHeight: "5rem",
 			resizeEnabled: true,
-			dragDropAutoUpdate: false,
+			autoUpdate: false,
 			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 		});
 		t.placeAt("qunit-fixture");
@@ -5393,7 +5416,7 @@ QUnit.test("Space commits, item spans updated", async (assert: Assert) => {
 		columns: 4,
 		rows: 3,
 		resizeEnabled: true,
-		dragDropAutoUpdate: true,
+		autoUpdate: true,
 		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 	});
 	t.placeAt("qunit-fixture");
@@ -6035,7 +6058,6 @@ QUnit.test("within-frame swap resolves to swap with one displacement", async (as
 		columns: 4,
 		rows: 3,
 		dragDropEnabled: true,
-		dropSwapEnabled: true,
 		swapMode: "Single",
 		items: [a, b],
 	});
@@ -6171,7 +6193,6 @@ QUnit.test(
 			columns: 6,
 			rows: 4,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
 			swapMode: "Single",
 			placementMode: "NearestFit",
 			items: [container, a, b],
@@ -6223,7 +6244,6 @@ const exchangeFixture = (settings?: Partial<$CellGridSettings>) => {
 		columns: 4,
 		rows: 3,
 		dragDropEnabled: true,
-		dropSwapEnabled: true,
 		swapMode: "Single",
 		items: [container, child, dragged],
 		...settings,
@@ -6330,9 +6350,9 @@ QUnit.test("a non-displaceable occupant refuses the exchange", async (assert: As
 });
 
 QUnit.test(
-	"dropSwapEnabled=false keeps the occupied cross-frame cell blocked",
+	'swapMode="None" keeps the occupied cross-frame cell blocked',
 	async (assert: Assert) => {
-		const { t, container, dragged } = exchangeFixture({ dropSwapEnabled: false });
+		const { t, container, dragged } = exchangeFixture({ swapMode: "None" });
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const resolved = resolveDropInternals(t)._resolveDropAction(
@@ -6342,7 +6362,7 @@ QUnit.test(
 			{ columnSpan: 1, rowSpan: 1 },
 			container,
 		);
-		assert.strictEqual(resolved.action, "Blocked", "the exchange is gated by dropSwapEnabled");
+		assert.strictEqual(resolved.action, "Blocked", "the exchange is gated by swapMode");
 		t.destroy();
 	},
 );
@@ -7237,7 +7257,7 @@ QUnit.test("a nest drop reports both frame keys", async (assert: Assert) => {
 
 QUnit.test("a nest drop onto a taken cell trades the two items", async (assert: Assert) => {
 	const { cellGrid, carton, loose, innerGrid } = await createTray();
-	cellGrid.setDropSwapEnabled(true);
+	cellGrid.setSwapMode("Single");
 	await nextUIUpdate();
 	let payload: CellGrid$DropEventParameters | undefined;
 	cellGrid.attachDrop((event) => {
@@ -7299,9 +7319,9 @@ QUnit.test("a container moves onto a cell under its own footprint", async (asser
 	cellGrid.destroy();
 });
 
-QUnit.test("dragDropAutoUpdate false writes nothing on a nest drop", async (assert: Assert) => {
+QUnit.test("autoUpdate false writes nothing on a nest drop", async (assert: Assert) => {
 	const { cellGrid, loose, innerGrid } = await createTray();
-	cellGrid.setDragDropAutoUpdate(false);
+	cellGrid.setAutoUpdate(false);
 	await nextUIUpdate();
 	let payload: CellGrid$DropEventParameters | undefined;
 	cellGrid.attachDrop((event) => {
@@ -7657,6 +7677,7 @@ QUnit.test("R on a nested cell rotates that cell", async (assert: Assert) => {
 	navCellGrid = createCellGrid({
 		columns: 4,
 		rows: 3,
+		rotateEnabled: true,
 		items: [container, child],
 	});
 	child.setParentKey(container.getKey());
@@ -8357,7 +8378,7 @@ QUnit.test(
 			cellHeight: "60px",
 			gap: "0px",
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			swapMode: "Single",
 			showSwapDestination: true,
 			items: [pallet, left, right],
 		});
@@ -8965,12 +8986,13 @@ QUnit.test(
 	},
 );
 
-QUnit.test("_rotateItemInPlace respects dragDropAutoUpdate='false'", async (assert: Assert) => {
+QUnit.test("_rotateItemInPlace respects autoUpdate='false'", async (assert: Assert) => {
 	const item = createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
 	const t = new CellGrid({
 		columns: 3,
 		rows: 3,
-		dragDropAutoUpdate: false,
+		rotateEnabled: true,
+		autoUpdate: false,
 		items: [item],
 	});
 	t.placeAt("qunit-fixture");
@@ -8994,11 +9016,7 @@ QUnit.test("_rotateItemInPlace respects dragDropAutoUpdate='false'", async (asse
 	} as unknown as jQuery.Event);
 
 	assert.strictEqual(requestedNewRotation, 90, "rotateRequested fired with newRotation=90");
-	assert.strictEqual(
-		item.getRotation(),
-		0,
-		"item rotation not mutated when dragDropAutoUpdate=false",
-	);
+	assert.strictEqual(item.getRotation(), 0, "item rotation not mutated when autoUpdate=false");
 	t.destroy();
 });
 
@@ -9104,7 +9122,7 @@ QUnit.test(
 			rows: 1,
 			dragDropEnabled: true,
 			tapMoveEnabled: true,
-			dropSwapEnabled: true,
+			swapMode: "Single",
 			items: [a, b],
 		});
 		const events: string[] = [];
@@ -9344,7 +9362,8 @@ QUnit.test(
 			columns: 3,
 			rows: 3,
 			dragDropEnabled: true,
-			dragDropAutoUpdate: false,
+			rotateEnabled: true,
+			autoUpdate: false,
 			items: [item],
 		});
 		const events: string[] = [];
@@ -9374,22 +9393,19 @@ QUnit.test(
 		);
 		assert.strictEqual(requestedRotation, 90, "dropRequested carries tentative targetRotation");
 		assert.strictEqual(dropRotation, 90, "drop carries tentative targetRotation");
-		assert.strictEqual(
-			item.getRotation(),
-			0,
-			"dragDropAutoUpdate=false leaves item rotation unchanged",
-		);
+		assert.strictEqual(item.getRotation(), 0, "autoUpdate=false leaves item rotation unchanged");
 		t.destroy();
 	},
 );
 
 QUnit.test(
-	"standalone R rotation validates NearestFit shifted target against dropFilter and respects dragDropAutoUpdate for announcements",
+	"standalone R rotation validates NearestFit shifted target against dropFilter and respects autoUpdate for announcements",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const item = createItem({ key: "A", column: 2, row: 1, columnSpan: 1, rowSpan: 2 });
 		const t = createCellGrid({
 			columns: 2,
 			rows: 2,
+			rotateEnabled: true,
 			placementMode: "NearestFit",
 			dropFilter: (_dragged: CellGridItem, col: number) => col !== 1,
 			items: [item],
@@ -9406,9 +9422,9 @@ QUnit.test(
 		assert.notOk(rotateFired, "dropFilter blocks NearestFit shifted rotation");
 		assert.strictEqual(item.getRotation(), 0, "item stays unrotated");
 
-		// When dragDropAutoUpdate=false and rotation is allowed, CELLGRID_A11Y_ROTATED is not announced.
+		// When autoUpdate=false and rotation is allowed, CELLGRID_A11Y_ROTATED is not announced.
 		t.setDropFilter(null);
-		t.setDragDropAutoUpdate(false);
+		t.setAutoUpdate(false);
 		const announced: string[] = [];
 		this.stub(t as unknown as { _announce(key: string): void }, "_announce").callsFake(
 			(key: string) => {
@@ -9419,7 +9435,7 @@ QUnit.test(
 		assert.ok(rotateFired, "rotateRequested fired when filter cleared");
 		assert.notOk(
 			announced.includes("CELLGRID_A11Y_ROTATED"),
-			"CELLGRID_A11Y_ROTATED is not announced when dragDropAutoUpdate=false",
+			"CELLGRID_A11Y_ROTATED is not announced when autoUpdate=false",
 		);
 		t.destroy();
 	},
@@ -9441,7 +9457,7 @@ QUnit.test(
 			columns: 2,
 			rows: 1,
 			dragDropEnabled: true,
-			dropSwapEnabled: true,
+			swapMode: "Single",
 			showSwapDestination: true,
 			items: [rootItem, container, nested],
 		});
@@ -9516,6 +9532,143 @@ QUnit.test(
 			1,
 			"single consolidated warning for col <= 0 / row <= 0",
 		);
+		t.destroy();
+	},
+);
+
+QUnit.module("CellGrid - P2 API ergonomics");
+
+QUnit.test(
+	"rotateEnabled=false (default) blocks standalone and keyboard-drag rotation; rotatable=false gates per item",
+	async (assert: Assert) => {
+		const a = createItem({ key: "A", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
+		const b = createItem({
+			key: "B",
+			column: 1,
+			row: 2,
+			columnSpan: 2,
+			rowSpan: 1,
+			rotatable: false,
+		});
+		const t = createCellGrid({
+			columns: 3,
+			rows: 3,
+			dragDropEnabled: true,
+			items: [a, b],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let rotateRequestedCount = 0;
+		t.attachRotateRequested(() => {
+			rotateRequestedCount++;
+		});
+
+		await pressRotate(a);
+		assert.strictEqual(a.getRotation(), 0, "standalone R ignored when rotateEnabled=false");
+		assert.strictEqual(rotateRequestedCount, 0, "rotateRequested not fired");
+
+		await performKeyboardSwap(a, ["r"]);
+		assert.strictEqual(a.getRotation(), 0, "keyboard-drag R ignored when rotateEnabled=false");
+
+		t.setRotateEnabled(true);
+		await nextUIUpdate();
+
+		await pressRotate(b);
+		assert.strictEqual(b.getRotation(), 0, "standalone R ignored when item rotatable=false");
+		assert.strictEqual(rotateRequestedCount, 0, "rotateRequested not fired for non-rotatable item");
+
+		await performKeyboardSwap(b, ["r"]);
+		assert.strictEqual(b.getRotation(), 0, "keyboard-drag R ignored when item rotatable=false");
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"rotate post-commit event fires with old/new coordinates and is skipped when rotateRequested is prevented",
+	async (assert: Assert) => {
+		const item = createItem({ key: "A", column: 3, row: 1, columnSpan: 1, rowSpan: 2 });
+		const t = createCellGrid({
+			columns: 3,
+			rows: 2,
+			rotateEnabled: true,
+			placementMode: "NearestFit",
+			items: [item],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let veto = true;
+		let rotatePayload: CellGrid$RotateEventParameters | undefined;
+		t.attachRotateRequested((e) => {
+			if (veto) e.preventDefault();
+		});
+		t.attachRotate((e) => {
+			rotatePayload = e.getParameters();
+		});
+
+		await pressRotate(item);
+		assert.strictEqual(rotatePayload, undefined, "rotate not fired when rotateRequested prevented");
+
+		veto = false;
+		await pressRotate(item);
+		assert.ok(rotatePayload, "rotate fired after allowed rotateRequested");
+		assert.strictEqual(rotatePayload!.item, item, "item matches");
+		assert.strictEqual(rotatePayload!.oldRotation, 0, "oldRotation");
+		assert.strictEqual(rotatePayload!.newRotation, 90, "newRotation");
+		assert.strictEqual(rotatePayload!.oldColumn, 3, "oldColumn");
+		assert.strictEqual(rotatePayload!.oldRow, 1, "oldRow");
+		assert.strictEqual(rotatePayload!.newColumn, 2, "newColumn");
+		assert.strictEqual(rotatePayload!.newRow, 1, "newRow");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"dropRequested carries sourceParent/sourceParentKey and DisplacementPlacement carries itemKey/parentKey",
+	async (assert: Assert) => {
+		const container = createItem({
+			key: "BOX",
+			column: 2,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		const child = createItem({ key: "CHILD", parentKey: "BOX", column: 1, row: 1 });
+		const rootItem = createItem({ key: "ROOT", column: 1, row: 1 });
+		const t = createCellGrid({
+			key: "TRAY-1",
+			columns: 3,
+			rows: 2,
+			dragDropEnabled: true,
+			swapMode: "Single",
+			items: [container, child, rootItem],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let requested: CellGrid$DropRequestedEventParameters | undefined;
+		t.attachDropRequested((e) => {
+			requested = e.getParameters();
+		});
+
+		// Cross-frame exchange via keyboard drag: pick up rootItem at (1,1), move right onto BOX, PageDown to nest at (1,1) occupied by child, Space to drop.
+		await performKeyboardSwap(rootItem, ["ArrowRight", "PageDown"]);
+
+		assert.ok(requested, "dropRequested fired");
+		assert.strictEqual(requested!.sourceParent, undefined, "root sourceParent is undefined");
+		assert.strictEqual(requested!.sourceParentKey, "TRAY-1", "root sourceParentKey is grid key");
+		assert.strictEqual(requested!.targetParent, container, "targetParent is container");
+		assert.strictEqual(requested!.targetParentKey, "BOX", "targetParentKey is container key");
+		assert.strictEqual(requested!.displacedPlacements?.length, 1, "one displaced placement");
+		const placement = requested!.displacedPlacements![0];
+		assert.strictEqual(placement.item, child, "displaced item is child");
+		assert.strictEqual(placement.itemKey, "CHILD", "placement.itemKey populated");
+		assert.strictEqual(placement.parent, null, "placement.parent is null (root frame)");
+		assert.strictEqual(placement.parentKey, "TRAY-1", "placement.parentKey is root grid key");
 		t.destroy();
 	},
 );

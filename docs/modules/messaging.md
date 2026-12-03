@@ -63,17 +63,17 @@ Same shape works for `addMessage`, `confirm`, and `showMessageView`.
 
 The library doesn't ship a built-in version because the resource bundle's access path is app-specific: which model name holds it in the manifest, whether it loads sync or async, and where on the controller chain the lookup helper sits. A built-in would have to pick one of those for everyone.
 
-Display modes: `TOAST` (transient), `BOX` (modal), `POPOVER` (non-intrusive via MessageModel).
+Display modes: `Toast` (transient), `Box` (modal), `Popover` (non-intrusive via MessageModel).
 
 ```ts
 // Convenience methods with default display modes (all accept optional onClose)
 handler.showError("Loading failed", {
 	error,
 	onClose: () => this.focusHandler.set("scanInput"),
-}); // default: BOX
-handler.showSuccess("Saved"); // default: TOAST
-handler.showWarning("Unsaved changes"); // default: BOX
-handler.showInfo("Hint text"); // default: TOAST
+}); // default: Box
+handler.showSuccess("Saved"); // default: Toast
+handler.showWarning("Unsaved changes"); // default: Box
+handler.showInfo("Hint text"); // default: Toast
 
 // HTTP error handling with auto-categorization
 handler.handleHttpError(error, "Request failed", {
@@ -114,12 +114,12 @@ handler.attachToModel(this.getModel() as ODataModel, {
 	filter: (msg) => msg.getCode() !== "INFORMATIONAL_TRACE",
 
 	// Reshape or drop. Returning null also removes the message
-	// from the global MessageModel. Under POPOVER a single rewritten
+	// from the global MessageModel. Under Popover a single rewritten
 	// message is not written back; the popover shows the original.
 	transform: (msg) => (msg.getType() === "Success" ? null : msg),
 
 	// Default display mode for a single surviving message.
-	displayMode: MessageDisplayMode.BOX,
+	displayMode: MessageDisplayMode.Box,
 
 	// Drop duplicates by {type, text, target} while an identical message
 	// is still in the global MessageModel. Enabled by default.
@@ -156,11 +156,11 @@ V4 has no equivalent. The model handles `sap-messages` headers and `@Common.Mess
 
 ## HTTP error categorization
 
-`handleHttpError(error, text, options?)` extracts the HTTP status from `error.status` / `error.statusCode`, runs it through a categorizer, logs with the resolved category, and shows the result through `show()`. The default status-to-category mapping lives on the `ErrorCategory` enum: `NETWORK` (status 0 / undefined), `AUTHENTICATION` (401), `AUTHORIZATION` (403), `NOT_FOUND` (404), `VALIDATION` (422), `BUSINESS_LOGIC` (other 4xx), `TECHNICAL` (5xx), `UNKNOWN` (anything else).
+`handleHttpError(error, text, options?)` extracts the HTTP status from `error.status` / `error.statusCode`, runs it through a categorizer, logs with the resolved category, and shows the result through `show()`. The default status-to-category mapping uses `ErrorCategory`: `Network` (status 0 / undefined), `Authentication` (401), `Authorization` (403), `NotFound` (404), `Validation` (422), `BusinessLogic` (other 4xx), `Technical` (5xx), `Unknown` (anything else).
 
-The status is normalised to a number before reaching the categorizer: V2 ODataModel batched-response errors carry `statusCode` as a string (`"404"`), and `Number()` coercion lets the same `===` checks fire for both shapes. A non-numeric source (e.g. `status: "abc"`) coerces to `NaN`; the default categorizer falls through to `UNKNOWN` because every comparison against `NaN` is false. A custom categorizer that combines `===` and `>=` checks should account for `NaN` (typically by returning UNKNOWN in the final `else`).
+The status is normalised to a number before reaching the categorizer: V2 ODataModel batched-response errors carry `statusCode` as a string (`"404"`), and `Number()` coercion lets the same `===` checks fire for both shapes. A non-numeric source (e.g. `status: "abc"`) coerces to `NaN`; the default categorizer falls through to `Unknown` because every comparison against `NaN` is false. A custom categorizer that combines `===` and `>=` checks should account for `NaN` (typically by returning `ErrorCategory.Unknown` in the final `else`).
 
-The default routes every category as `MessageType.Error` + `MessageDisplayMode.BOX`. To change that app-wide, pass a `categorize` callback to the constructor. The callback receives the error and the extracted status, and returns the routing decision:
+The default routes every category as `MessageType.Error` + `MessageDisplayMode.Box`. To change that app-wide, pass a `categorize` callback to the constructor. The callback receives the error and the extracted status, and returns the routing decision:
 
 ```ts
 import MessageType from "sap/ui/core/message/MessageType";
@@ -173,16 +173,16 @@ this.messageHandler = new MessageHandler({
 	categorize: (_error, status) => {
 		if (status === 422) {
 			return {
-				category: ErrorCategory.VALIDATION,
+				category: ErrorCategory.Validation,
 				type: MessageType.Warning,
-				displayMode: MessageDisplayMode.POPOVER,
+				displayMode: MessageDisplayMode.Popover,
 			};
 		}
 		// Fall through to default-ish routing for everything else.
 		return {
-			category: ErrorCategory.TECHNICAL,
+			category: ErrorCategory.Technical,
 			type: MessageType.Error,
-			displayMode: MessageDisplayMode.BOX,
+			displayMode: MessageDisplayMode.Box,
 		};
 	},
 });
@@ -210,7 +210,7 @@ import ControlMessageProcessor from "sap/ui/core/message/ControlMessageProcessor
 // ControlMessageProcessor's constructor is a singleton, so `new` always
 // returns the same shared instance UI5 uses internally.
 handler.attachToModel(new ControlMessageProcessor(), {
-	displayMode: MessageDisplayMode.TOAST,
+	displayMode: MessageDisplayMode.Toast,
 });
 ```
 
@@ -219,8 +219,8 @@ handler.attachToModel(new ControlMessageProcessor(), {
 Backend messages and validation messages have different ergonomics (backend errors often deserve a modal; validation errors are usually inline-plus-toast). Two attachments with different options keep the flows independent:
 
 ```ts
-handler.attachToModel(odataModel, { displayMode: MessageDisplayMode.BOX });
-handler.attachToModel(new ControlMessageProcessor(), { displayMode: MessageDisplayMode.TOAST });
+handler.attachToModel(odataModel, { displayMode: MessageDisplayMode.Box });
+handler.attachToModel(new ControlMessageProcessor(), { displayMode: MessageDisplayMode.Toast });
 ```
 
 ### Scenario 4: custom dispatch (own dialog, MessagePopover, queue)

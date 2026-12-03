@@ -10,7 +10,7 @@ Architectural overview of how [`MessageHandler`](../modules/messaging.md) ([`pac
 
 `MessageHandler` is a **component-scoped** `sap.ui.core.message.MessageProcessor` subclass:
 
-1. Normalizes user-facing notifications across three display surfaces (`TOAST`, `BOX`, `POPOVER`).
+1. Normalizes user-facing notifications across three display surfaces (`Toast`, `Box`, `Popover`).
 2. Registers itself with `sap/ui/core/Messaging` on construction and tags messages added via `addMessage()` with `processor: this`. Calling `clearMessages()` or `destroy()` drops only messages owned by this handler without wiping messages from OData models or sibling components.
 3. Subscribes to external `MessageProcessor` instances (V2 or V4 `ODataModel`) via `attachToModel()` to observe backend messages and route them through an optional custom dispatcher.
 4. Remains **i18n-agnostic**: every method takes plain resolved strings.

@@ -1,6 +1,7 @@
 /**
- * How many items may be displaced by a single swap-drop.
+ * How many items may be displaced by a single swap-drop on `CellGrid`.
  *
+ * - `None`: swapping is disabled; drops onto occupied cells are blocked.
  * - `Single`: only swaps where the dragged item collides with exactly one
  *   other item are allowed.
  * - `Multi`: any collision count is eligible; all displaced items are
@@ -19,6 +20,6 @@
  * @namespace ui5.misc.util.gridvis.cellgrid
  * @since 0.1.0
  */
-type SwapMode = "Single" | "Multi";
+type SwapMode = "None" | "Single" | "Multi";
 
 export default SwapMode;

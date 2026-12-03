@@ -39,7 +39,7 @@ See: [`GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/Gri
 
 ## Recipe: toggle-off selection feedback
 
-`itemPress` fires on both select and deselect. Compare `key` against `previousSelectedKey` to detect the toggle-off path and surface appropriate feedback.
+`itemPress` fires on both select and deselect. Read `selected` / `nextSelectedKey` (or compare `key` against `previousSelectedKey`) to detect the toggle-off path and surface appropriate feedback.
 
 <<< ../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts#doc:compartmentgrid-item-press
 

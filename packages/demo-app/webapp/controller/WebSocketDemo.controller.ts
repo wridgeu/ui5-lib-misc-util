@@ -130,9 +130,9 @@ export default class WebSocketDemo extends BaseController {
 		this.wsService.detachOpen(this._onOpen);
 		this.wsService.detachMessage(this._onMessage);
 
-		this.wsRouter.unregisterAction("ORDER_UPDATE_ACK");
-		this.wsRouter.unregisterAction("PONG");
-		this.wsRouter.unregisterAction("HELLO");
+		this.wsRouter.unregisterAction("ORDER_UPDATE_ACK", this._onOrderUpdateAck);
+		this.wsRouter.unregisterAction("PONG", this._onPong);
+		this.wsRouter.unregisterAction("HELLO", this._onHello);
 	}
 
 	// #region doc:ws-raw-message

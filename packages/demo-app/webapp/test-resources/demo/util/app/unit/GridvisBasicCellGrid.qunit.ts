@@ -516,7 +516,7 @@ QUnit.test(
 		const { controller, playground } = stubController(
 			this,
 			{
-				dragDropAutoUpdate: false,
+				autoUpdate: false,
 				vetoDrops: true,
 				themed: true,
 				selectedItemVisible: false,
@@ -529,7 +529,7 @@ QUnit.test(
 		controller.onResetLayout();
 
 		assert.deepEqual(
-			["dragDropAutoUpdate", "vetoDrops", "themed", "selectedItemVisible"].map((name) =>
+			["autoUpdate", "vetoDrops", "themed", "selectedItemVisible"].map((name) =>
 				playground.getProperty(`/${name}`),
 			),
 			[true, false, false, true],

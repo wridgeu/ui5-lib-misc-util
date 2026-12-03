@@ -341,18 +341,6 @@ export interface IDialogProvider {
 	getId(): string;
 
 	/**
-	 * Opens the overlay control. Safe to call multiple times: returns a
-	 * resolved promise immediately when an open is already in flight or the
-	 * provider is destroyed. Subsequent calls in reuse mode re-open the cached
-	 * dialog with the latest data.
-	 *
-	 * Reopening a provider directly via `provider.open()` bypasses
-	 * `DialogManager`'s open-order tracking (`closeLatest()`); use
-	 * {@link DialogManager.open} instead.
-	 */
-	open(): Promise<void>;
-
-	/**
 	 * Closes the overlay control. A call while the provider is still opening
 	 * sets a cancellation flag and lets any in-flight async steps
 	 * (`lazyLibraries`, `Fragment.load`, `content` factory, `onInit`,
@@ -551,9 +539,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * subsequent calls re-invoke `onData()` without rebuilding the overlay.
 	 *
 	 * Returns immediately (resolving `undefined`) when `_isOpening` is already
-	 * `true` or the provider has been destroyed. Reopening a provider directly
-	 * via `provider.open()` bypasses `DialogManager._openOrder` tracking (used
-	 * by `closeLatest()`); prefer {@link DialogManager.open} instead.
+	 * `true` or the provider has been destroyed.
 	 *
 	 * The returned promise rejects if any step throws (typically a rejection
 	 * from the consumer's content Promise or `onData()`, or a fragment/library
@@ -563,6 +549,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * teardown invokes `controller.onExit()` (fragment mode) or `onDestroy()`
 	 * (content mode).
 	 *
+	 * @internal Called by {@link DialogManager.open}; not part of the public
+	 *   {@link IDialogProvider} contract so consumers always reopen through
+	 *   `DialogManager.open()` and never bypass open-order tracking.
 	 * @returns A promise that resolves when the overlay is open
 	 */
 	public async open(): Promise<void> {

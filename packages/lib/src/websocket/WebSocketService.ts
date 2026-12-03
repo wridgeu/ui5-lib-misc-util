@@ -99,6 +99,15 @@ export interface WebSocketServiceOptions extends RetryStrategyOptions {
 export interface WebSocketService$CloseEventParameters {
 	/** Close code reported by the underlying socket, or `undefined` on manual close, `destroy()`, or heartbeat watchdog expiry. */
 	code: number | undefined;
+	/**
+	 * Why the connection closed:
+	 * - `"manual"` — closed via {@link WebSocketService.close} or {@link WebSocketService.destroy}
+	 * - `"watchdog"` — detached because the heartbeat watchdog expired
+	 * - `"socket"` — closed by the underlying socket (server or transport)
+	 *
+	 * @since 0.1.0
+	 */
+	reason?: "manual" | "watchdog" | "socket";
 }
 
 /**
@@ -514,8 +523,8 @@ export default class WebSocketService extends EventProvider {
 	 * Detaches the service's listeners from the abandoned socket before asking
 	 * the socket to close so an async close event from the old socket cannot
 	 * interfere with a subsequent `setupConnection` call. Fires a synthetic
-	 * `close({ code: undefined })` event so consumers see a consistent close
-	 * signal whether or not a socket was bound.
+	 * `close({ code: undefined, reason: "manual" })` event so consumers see a
+	 * consistent close signal whether or not a socket was bound.
 	 */
 	public close(): void {
 		if (this._stableTimer !== null) {
@@ -533,11 +542,40 @@ export default class WebSocketService extends EventProvider {
 			this._detachSocket(socket);
 			socket.close();
 		}
-		this.fireClose({ code: undefined });
+		this.fireClose({ code: undefined, reason: "manual" });
 	}
 
 	/**
-	 * Closes the connection (firing a synthetic `close({ code: undefined })`
+	 * Re-establishes the connection using the last URL and PCP mode passed to
+	 * {@link setupConnection}. Closes any existing socket (if bound), resets
+	 * the retry budget and any in-flight `beforeReconnect` hook, and opens a
+	 * fresh socket.
+	 *
+	 * No-op with a warning if {@link destroy} was called or if
+	 * {@link setupConnection} has never been called with a non-empty URL.
+	 *
+	 * @since 0.1.0
+	 */
+	public reconnect(): void {
+		if (this._destroyed) {
+			logger.warning("WebSocketService.reconnect: called after destroy(); ignoring");
+			return;
+		}
+		if (this._connectionUrl === "") {
+			logger.warning(
+				"WebSocketService.reconnect: no previous connection URL; call setupConnection() first",
+			);
+			return;
+		}
+		if (this._socket !== null) {
+			this.close();
+			if (this._destroyed || this._socket !== null) return;
+		}
+		this.setupConnection(this._connectionUrl, this._usePCP);
+	}
+
+	/**
+	 * Closes the connection (firing a synthetic `close({ code: undefined, reason: "manual" })`
 	 * event), removes global network/visibility listeners, destroys the
 	 * internal retry strategy, marks the service as destroyed so later
 	 * `setupConnection()` calls short-circuit, and tears down the
@@ -877,7 +915,7 @@ export default class WebSocketService extends EventProvider {
 		if (code === 1000) {
 			this._serverClosedNormally = true;
 		}
-		this.fireClose({ code });
+		this.fireClose({ code, reason: "socket" });
 
 		// A close listener that called close() or opened a new socket has opted out of the retry.
 		if (this._closed || this._destroyed || this._socket !== null) return;
@@ -953,7 +991,8 @@ export default class WebSocketService extends EventProvider {
 	 * Watchdog expiry path. Detaches from the stalled socket immediately so a
 	 * blackholed TCP / Wi-Fi dead-zone cannot stall in `CLOSING` for 30-120+ s
 	 * waiting for a native `close` event, requests `socket.close()` best-effort,
-	 * fires `close({ code: undefined })`, and schedules a reconnect right away.
+	 * fires `close({ code: undefined, reason: "watchdog" })`, and schedules a
+	 * reconnect right away.
 	 */
 	private _onWatchdogExpire(): void {
 		const socket = this._socket;
@@ -967,7 +1006,7 @@ export default class WebSocketService extends EventProvider {
 		this._socket = null;
 		this._detachSocket(socket);
 		socket.close();
-		this.fireClose({ code: undefined });
+		this.fireClose({ code: undefined, reason: "watchdog" });
 
 		if (this._closed || this._destroyed || this._socket !== null) return;
 		this._scheduleReconnect();

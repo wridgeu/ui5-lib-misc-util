@@ -162,14 +162,6 @@ export default class Dialog extends BaseController {
 		}
 	}
 
-	public onProviderOpen(): void {
-		this.withProvider("open", (provider) => {
-			void provider.open().catch((error: unknown) => {
-				this.logEvent(this.t("dialog.log.providerFailed", "open", String(error)));
-			});
-		});
-	}
-
 	public onProviderClose(): void {
 		this.withProvider("close", (provider) => provider.close());
 	}
