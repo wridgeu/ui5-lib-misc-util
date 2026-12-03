@@ -25,6 +25,7 @@ QUnit.test("onParsePadded extracts digits and pads to eight", (assert: Assert) =
 	const controller = new Scanner(CONTROLLER_NAME);
 	assert.strictEqual(controller.onParsePadded("ab12"), "00000012", "padded to 8");
 	assert.strictEqual(controller.onParsePadded("123456789"), "123456789", "never truncated");
+	assert.strictEqual(controller.onParsePadded("abc"), "", "empty digit extract stays empty");
 	controller.destroy();
 });
 

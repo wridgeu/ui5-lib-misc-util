@@ -49,16 +49,11 @@ When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on sup
 
 ## Parser utilities
 
-Small helpers for composing common scanner parsers (`stripLeadingZeros`, `padLeadingZeros`, `alphaInput`, `compose`). Import from `ui5/misc/util/scanner/parsers`; see the generated [`parsers` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers) for full signatures.
+Small helpers for composing common scanner parsers (`stripLeadingZeros`, `alphaInput`, `compose`). Import from `ui5/misc/util/scanner/parsers`; see the generated [`parsers` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers) for full signatures.
 
 ```ts
 import ScannerInput from "ui5/misc/util/scanner/ScannerInput";
-import {
-	alphaInput,
-	compose,
-	stripLeadingZeros,
-	padLeadingZeros,
-} from "ui5/misc/util/scanner/parsers";
+import { alphaInput, compose, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
 
 // Strip leading zeros from inbound scans ("00000012" -> "12").
 new ScannerInput({ parser: stripLeadingZeros });
@@ -66,11 +61,13 @@ new ScannerInput({ parser: stripLeadingZeros });
 // SAP ALPHA conversion: zero-pad purely numeric scans ("123" -> "000000000000000123", "MAT-01" -> "MAT-01").
 new ScannerInput({ parser: (raw) => alphaInput(raw, 18) });
 
-// Left-pad scans to 20 characters unconditionally before firing submit.
-new ScannerInput({ parser: (raw) => padLeadingZeros(raw, 20) });
+// Unconditional fixed-width leading-zero padding: use built-in String.prototype.padStart.
+new ScannerInput({ parser: (raw) => raw.padStart(20, "0") });
 
 // Extract digits and strip leading zeros via left-to-right composition.
 new ScannerInput({ parser: compose((v) => v.replace(/\D/g, ""), stripLeadingZeros) });
 ```
+
+`alphaInput` mirrors SAP `CONVERSION_EXIT_ALPHA_INPUT`: it left-pads purely numeric inputs (`/^\d+$/`) to the target width while leaving alphanumeric IDs (`"MAT-01"`) and empty strings (`""`) untouched. If you instead want unconditional zero-padding on every input regardless of characters, use standard `(raw) => raw.padStart(width, "0")` directly rather than a wrapper helper.
 
 The library deliberately ships no domain-specific parsers (material numbers, handling units, EAN validators, etc.). Consumers encode their own policy in `parser` / `parse()` and compose the shipped primitives as needed.

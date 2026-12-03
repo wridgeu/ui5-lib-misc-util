@@ -9,8 +9,6 @@
 > [!TIP]
 > Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first. It is the SAP-standard go-to control for barcode scanning and is the right default for most apps. `ScannerInput` is _not_ a barcode detector: it does no camera, image, or hardware decoding. It is a plain input field for HID-keyboard scanners (e.g. Zebra USB/Bluetooth devices) that emit the scanned value followed by <kbd>Enter</kbd>. Reach for it only when the standard control does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
 
-**On this page:** [Basic recipes](#recipe-minimal-pass-through-scannerinput) · [Scanner workflow (scan → OData → dialog → refocus)](#recipe-scanner-workflow-scan-odata-read-dialog-refocus) · [GS1 application-identifier parsing](#recipe-gs1-application-identifier-parsing) · [Known gotchas](#known-gotchas)
-
 ## Recipe: minimal pass-through ScannerInput
 
 The simplest form. Any scanned or typed value followed by <kbd>Enter</kbd> fires a `submit` event with `{ value, rawValue }`:
@@ -61,7 +59,7 @@ See: [`TrimmedInput.ts`](../../packages/demo-app/webapp/control/TrimmedInput.ts)
 
 ## Recipe: compose library helpers
 
-The library ships `stripLeadingZeros`, `padLeadingZeros`, and `compose` for common scanner pre-processing. Combine them with inline consumer functions; composition is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
+The library ships `stripLeadingZeros`, `alphaInput`, and `compose` for common scanner pre-processing (for unconditional leading-zero padding on arbitrary strings, use built-in `(raw) => raw.padStart(width, "0")`). Combine them with inline consumer functions; composition is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
 
 <<< ../../packages/demo-app/webapp/controller/Scanner.controller.ts#doc:scanner-compose
 

@@ -2,7 +2,7 @@ import type { Button$PressEvent } from "sap/m/Button";
 import type InputBase from "sap/m/InputBase";
 import type ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
-import { compose, padLeadingZeros, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
+import { alphaInput, compose, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import BaseController from "./BaseController";
 
@@ -46,8 +46,8 @@ export default class Scanner extends BaseController {
 	}
 	// #endregion doc:scanner-parse-digits
 
-	/** Pads the extracted digits to eight characters. */
-	public onParsePadded = compose(digitsOnly, (digits: string) => padLeadingZeros(digits, 8));
+	/** Pads the extracted digits to eight characters using SAP ALPHA conversion. */
+	public onParsePadded = compose(digitsOnly, (digits: string) => alphaInput(digits, 8));
 
 	/** Throws for inputs starting with "FAIL"; ScannerInput then falls back to the raw value. */
 	public onParseFailing(rawValue: string): string {
