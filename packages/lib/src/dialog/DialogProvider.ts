@@ -331,12 +331,15 @@ export function isContentProps(props: DialogOpenProperties): props is ContentDia
 }
 
 /**
- * Public contract for a dialog provider: the object returned by
- * `DialogManager.open()`. Consumers should type their variables and
+ * Public handle for an opened dialog returned by `DialogManager.open()` and
+ * `DialogManager.openPopover()`. Consumers should type their variables and
  * dependencies against this interface rather than the concrete
  * `DialogProvider` class.
+ *
+ * @namespace ui5.misc.util.dialog
+ * @since 0.1.0
  */
-export interface IDialogProvider {
+export interface DialogHandle {
 	/** Returns the scoped dialog ID (unique per owner). */
 	getId(): string;
 
@@ -359,7 +362,7 @@ export interface IDialogProvider {
 
 	/**
 	 * Attaches a persistent event handler to the overlay control. Unlike
-	 * {@link IDialogProvider.on}, the handler remains attached across
+	 * {@link DialogHandle.on}, the handler remains attached across
 	 * multiple open/close cycles.
 	 *
 	 * @returns This instance for chaining.
@@ -429,12 +432,12 @@ type OverlayHooks = Pick<
  * Handles fragment loading, controller instantiation, deferred event handlers,
  * open/close orchestration, dependent management, and optional instance caching.
  * Created and managed by {@link DialogManager}; consumers type against
- * {@link IDialogProvider} and never instantiate this class themselves.
+ * {@link DialogHandle} and never instantiate this class themselves.
  *
  * @namespace ui5.misc.util.dialog
  * @since 0.1.0
  */
-export default class DialogProvider extends EventProvider implements IDialogProvider {
+export default class DialogProvider extends EventProvider implements DialogHandle {
 	private _isOpened = false;
 	private _isOpening = false;
 	private _closeFired = false;
@@ -550,7 +553,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * (content mode).
 	 *
 	 * @internal Called by {@link DialogManager.open}; not part of the public
-	 *   {@link IDialogProvider} contract so consumers always reopen through
+	 *   {@link DialogHandle} contract so consumers always reopen through
 	 *   `DialogManager.open()` and never bypass open-order tracking.
 	 * @returns A promise that resolves when the overlay is open
 	 */

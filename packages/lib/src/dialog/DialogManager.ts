@@ -8,7 +8,7 @@ import DialogProvider, {
 	isContentProps,
 	type ContentDialogOpenProperties,
 	type DialogOpenProperties,
-	type IDialogProvider,
+	type DialogHandle,
 } from "./DialogProvider";
 
 /** Optional overrides for DialogManager path resolution. */
@@ -20,7 +20,7 @@ export interface DialogManagerOptions {
 }
 
 /**
- * Options for {@link IDialogManager.openPopover}.
+ * Options for {@link DialogManager.openPopover}.
  *
  * Derived from the popover content-mode properties so the two cannot drift:
  * `overlayType`, `dockingControl` and `content` are supplied by `openPopover`
@@ -37,59 +37,6 @@ export type OpenPopoverOptions = Omit<
 };
 
 /**
- * Public contract for the dialog manager. Consumers should type their
- * component/field declarations against this interface rather than the
- * concrete `DialogManager` class.
- */
-export interface IDialogManager {
-	/**
-	 * Opens a dialog from a fragment or inline content. Returns a provider that
-	 * can be used to attach handlers, await events, or close the dialog.
-	 *
-	 * @throws {Error} When the manager has been destroyed.
-	 */
-	open(props: DialogOpenProperties): IDialogProvider;
-
-	/**
-	 * Closes the most recently opened dialog managed by this manager.
-	 * Useful for global keyboard shortcuts (ESC) and back-button handling
-	 * where the consumer wants "dismiss whatever is on top" without
-	 * tracking which provider owns which dialog.
-	 *
-	 * @returns `true` if a dialog was closed, `false` if no dialog was open
-	 */
-	closeLatest(): boolean;
-
-	/**
-	 * Closes all currently open dialogs managed by this manager in LIFO order
-	 * without destroying the manager. Reuse-mode dialogs remain cached and can
-	 * be reopened via {@link open}.
-	 *
-	 * @since 0.1.0
-	 */
-	closeAll(): void;
-
-	/**
-	 * Sugar for opening a `sap.m.Popover` in content mode. Derives the owner
-	 * view by walking `dockingControl`'s parent chain; pass `options.owner` to
-	 * override. Auto-generates a stable `id` from the docking control when
-	 * `options.id` is omitted.
-	 *
-	 * @throws {Error} When `owner` cannot be derived and is not provided.
-	 * @throws {Error} When the manager has been destroyed.
-	 * @since 0.1.0
-	 */
-	openPopover(
-		dockingControl: Control,
-		content: ContentDialogOpenProperties["content"],
-		options?: OpenPopoverOptions,
-	): IDialogProvider;
-
-	/** Destroys all managed providers and clears the registry. */
-	destroy(): void;
-}
-
-/**
  * Central entry point for opening and managing overlay controls (Dialog, Popover,
  * ResponsivePopover) from fragments or inline content. Handles fragment/controller namespace resolution,
  * instance caching, and cleanup.
@@ -103,7 +50,7 @@ export interface IDialogManager {
  * @namespace ui5.misc.util.dialog
  * @since 0.1.0
  */
-export default class DialogManager extends BaseObject implements IDialogManager {
+export default class DialogManager extends BaseObject {
 	private readonly _dialogs: Map<string, DialogProvider> = new Map();
 	// Open dialog ids in open order, for closeLatest(); closes splice their own id so out-of-order closes stay in sync.
 	private readonly _openOrder: string[] = [];
@@ -171,7 +118,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 *   // handle save
 	 * });
 	 */
-	public open(props: DialogOpenProperties): IDialogProvider {
+	public open(props: DialogOpenProperties): DialogHandle {
 		if (this._destroyed) {
 			throw new Error("DialogManager has been destroyed and cannot be used anymore.");
 		}
@@ -310,7 +257,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		dockingControl: Control,
 		content: ContentDialogOpenProperties["content"],
 		options?: OpenPopoverOptions,
-	): IDialogProvider {
+	): DialogHandle {
 		const { id: optId, owner: optOwner, ...rest } = options ?? {};
 		const owner = optOwner ?? DialogManager._findOwnerView(dockingControl);
 		if (!owner) {
@@ -393,5 +340,5 @@ export type {
 	DependentTarget,
 	DialogOpenProperties,
 	FragmentDialogOpenProperties,
-	IDialogProvider,
+	DialogHandle,
 } from "./DialogProvider";

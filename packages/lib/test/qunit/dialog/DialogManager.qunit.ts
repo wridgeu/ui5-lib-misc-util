@@ -2,7 +2,7 @@ import DialogManager, {
 	type CacheMode,
 	type DependentTarget,
 } from "ui5/misc/util/dialog/DialogManager";
-import DialogProvider, { type IDialogProvider } from "ui5/misc/util/dialog/DialogProvider";
+import DialogProvider, { type DialogHandle } from "ui5/misc/util/dialog/DialogProvider";
 
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
@@ -36,7 +36,7 @@ interface DialogProviderInternals {
 	_controllerModuleId?: string;
 }
 
-type AnyProvider = InstanceType<typeof DialogProvider> | IDialogProvider;
+type AnyProvider = InstanceType<typeof DialogProvider> | DialogHandle;
 
 const internals = (m: InstanceType<typeof DialogManager>) => m as unknown as DialogManagerInternals;
 
@@ -768,7 +768,7 @@ const openDestroyDialog = (
 	manager: InstanceType<typeof DialogManager>,
 	owner: View,
 	id: string,
-): IDialogProvider =>
+): DialogHandle =>
 	manager.open({
 		id,
 		owner,
@@ -780,7 +780,7 @@ const openReuseDialog = (
 	manager: InstanceType<typeof DialogManager>,
 	owner: View,
 	id: string,
-): IDialogProvider =>
+): DialogHandle =>
 	manager.open({
 		id,
 		owner,
@@ -1216,7 +1216,7 @@ QUnit.test(
 	"openPopover does not let extra option fields overwrite overlayType, id, owner, dockingControl, or content",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const manager = new DialogManager(makeMockComponent());
-		const openSpy = this.stub(manager, "open").returns({} as IDialogProvider);
+		const openSpy = this.stub(manager, "open").returns({} as DialogHandle);
 		const owner = makeMockOwner();
 		const ctrl = asControl(makeMockControl("viewId--btn", null));
 		const otherCtrl = asControl(makeMockControl("viewId--other", null));

@@ -70,7 +70,7 @@ Both observers can coexist on the same connection: a router-handled `PONG` frame
 
 ## Recipe: failing-endpoint simulator
 
-The wsmock middleware exposes `/ws/notifications-broken`, a route whose handler `terminate()`s immediately on connect. With the demo's reduced retry settings (`{ initialDelay: 300, maxDelay: 1500, maxAttempts: 3, maxJitter: 200 }` passed to `new WebSocketService(...)`), connecting to that endpoint exhausts the retry strategy in ~3-5 seconds and surfaces `retryMaxAttemptsReached`. The Reconnect button in the demo view is enabled in the exhausted state and calls `_connect()` (`close()` followed by `setupConnection()`), which re-arms the retry strategy and starts a fresh retry cycle against the current URL. (External `setupConnection()` calls also reset the retry strategy.)
+The wsmock middleware exposes `/ws/notifications-broken`, a route whose handler `terminate()`s immediately on connect. With the demo's reduced retry settings (`{ initialDelay: 300, maxDelay: 1500, maxAttempts: 3, maxJitter: 200 }` passed to `new WebSocketService(...)`), connecting to that endpoint exhausts the retry strategy in ~3-5 seconds and surfaces `retryMaxAttemptsReached`. The Reconnect button in the demo view is enabled in the exhausted state and calls `_connect()` (`close()` followed by `setupConnection()`), which re-arms the retry strategy and starts a fresh retry cycle against the current URL. (Consumer apps can also call `WebSocketService#reconnect()` as a one-call library shortcut to reset retries and reconnect to the last configured URL and `usePCP` mode; external `setupConnection()` calls reset the retry strategy as well.)
 
 ```ts
 // Demo Component instantiates the service with reduced settings so the

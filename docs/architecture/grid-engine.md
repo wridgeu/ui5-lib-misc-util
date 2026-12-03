@@ -31,7 +31,7 @@ Pre-computing rects in JS also avoids DOM readbacks for two renderer/control nee
 ## Design Guarantees
 
 - **Deterministic & DOM-free:** no DOM reads, no randomness, no wall-clock access, and explicit numeric sorting inside every phase. Runs identically in browsers and plain Node.js.
-- **Bounded memory (`MAX_GRID_CELLS = 10_000`):** grids with non-integer/non-positive dimensions or `maxCols * maxRows > 10_000` bail safely with unplaced rects (`layout: null`) to prevent unbounded allocation on untrusted backend data; only the `MAX_GRID_CELLS` overflow also logs a `Log.warning`.
+- **Bounded memory (`MAX_GRID_CELLS = 10_000`):** grids with non-integer/non-positive dimensions or `maxCols * maxRows > 10_000` bail safely with unplaced rects (`layout: null`) and a `Log.warning` to prevent unbounded allocation on untrusted backend data.
 - **Flat bitmask indexing:** per-cell state lives in a single `Uint8Array` of length `maxCols * maxRows` indexed via `(row - 1) * maxCols + (col - 1)` (zero dynamic-key object lookups).
 - **1:1 input-order output:** `calculateLayout(items, maxCols, maxRows)` returns an `EngineRect[]` in the exact order of `items`, where each `rect.item` is reference-equal to the input item.
 - **In-place span normalization:** Phase 0 writes floored and clamped `spanX` / `spanY` values back onto every input `EngineItem` with a valid `(gridX, gridY)` position (including items subsequently rejected for overlap). `DynamicGridItem.toEngineItem()` passes fresh copies; direct callers should pass cloneable objects if mutating inputs is undesirable.
@@ -44,15 +44,15 @@ Pre-computing rects in JS also avoids DOM readbacks for two renderer/control nee
 
 Only `gridX` and `gridY` (1-based) are required. Phase 0 applies defaults for omitted fields:
 
-| Field            | Default      | Meaning                                                                                         |
-| :--------------- | :----------- | :---------------------------------------------------------------------------------------------- |
-| `gridX`, `gridY` | _(required)_ | 1-based column and row origin. Out-of-range or non-integer values drop the item with a warning. |
-| `spanX`, `spanY` | `1`          | Footprint in grid units (`>= 1`). Floored and clamped to the remaining grid tracks.             |
-| `present`        | `true`       | `true` = visible cell; `false` = absent cell (gap).                                             |
-| `fillDirection`  | `"Row"`      | Redistribution axis for absent cells: `"Row"`, `"Column"`, or `"None"`.                         |
-| `fillScope`      | `"All"`      | Row-fill reach: `"All"` or `"Neighbors"`. Ignored by column fill.                               |
-| `ref`            | `undefined`  | Opaque passthrough used by `DynamicGridRenderer` to round-trip back to `DynamicGridItem`.       |
-| `label`          | `undefined`  | Diagnostic label used only in log output.                                                       |
+| Field            | Default      | Meaning                                                                                                                                                      |
+| :--------------- | :----------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gridX`, `gridY` | _(required)_ | 1-based column and row origin. Out-of-range or non-integer values drop the item with a warning.                                                              |
+| `spanX`, `spanY` | `1`          | Footprint in grid units (`>= 1`). Floored and clamped to the remaining grid tracks; values `< 1` (including `0`) or `NaN` clamp to `1` with a `Log.warning`. |
+| `present`        | `true`       | `true` = visible cell; `false` = absent cell (gap).                                                                                                          |
+| `fillDirection`  | `"Row"`      | Redistribution axis for absent cells: `"Row"`, `"Column"`, or `"None"`.                                                                                      |
+| `fillScope`      | `"All"`      | Row-fill reach: `"All"` or `"Neighbors"`. Ignored by column fill.                                                                                            |
+| `ref`            | `undefined`  | Opaque passthrough used by `DynamicGridRenderer` to round-trip back to `DynamicGridItem`.                                                                    |
+| `label`          | `undefined`  | Diagnostic label used only in log output.                                                                                                                    |
 
 ### Output (`EngineRect`)
 

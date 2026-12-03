@@ -7,7 +7,7 @@ import type View from "sap/ui/core/mvc/View";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import ActionState from "ui5/misc/util/actions/ActionState";
-import type { IDialogProvider } from "ui5/misc/util/dialog/DialogProvider";
+import type { DialogHandle } from "ui5/misc/util/dialog/DialogProvider";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 import type ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
@@ -36,7 +36,7 @@ export default class Packstation extends BaseController {
 	private odata!: ODataV2ModelPromisifier;
 	private focusHandler!: FocusHandler;
 	private order!: JSONModel;
-	private dialog?: IDialogProvider;
+	private dialog?: DialogHandle;
 	private bundle?: ResourceBundle;
 	private destroyed = false;
 	private active = true;

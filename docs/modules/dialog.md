@@ -12,10 +12,10 @@ Overlay lifecycle management for fragment-based and inline-content (content mode
 `DialogManager` is component-scoped. Initialize it in your `Component.init()`:
 
 ```ts
-import DialogManager, { type IDialogManager } from "ui5/misc/util/dialog/DialogManager";
+import DialogManager from "ui5/misc/util/dialog/DialogManager";
 
 export default class Component extends UIComponent {
-	private dialogManager!: IDialogManager;
+	private dialogManager!: DialogManager;
 
 	public init(): void {
 		super.init();
@@ -25,7 +25,7 @@ export default class Component extends UIComponent {
 		});
 	}
 
-	public getDialogManager(): IDialogManager {
+	public getDialogManager(): DialogManager {
 		return this.dialogManager;
 	}
 	public exit(): void {
@@ -99,9 +99,9 @@ const event = await Promise.race([
 
 - **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` its lifetime is a single open cycle (`DialogManager.open()` builds a new provider each time), but it still fires on every occurrence within that cycle; in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
 
-These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern. See the generated [`DialogProvider` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogProvider) for the full `IDialogProvider` method list (`getId`, `close`, `on`, `onPersistent`, `once`, `getController`, `getCacheMode`, `updateData`, `destroy`).
+These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern. See the generated [`DialogProvider` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogProvider) for the full `DialogHandle` method list (`getId`, `close`, `on`, `onPersistent`, `once`, `getController`, `getCacheMode`, `updateData`, `destroy`). At the manager level, `DialogManager#closeLatest()` closes the most recently opened overlay in LIFO order and `DialogManager#closeAll()` closes all open managed overlays.
 
-`cacheMode: "reuse"` preserves form state across opens by design: two-way bound model values, input contents, scroll positions, and DOM-only state (validation markers, expanded sections, selected items) all survive a close/reopen cycle. The library does not snapshot or reset bindings; it cannot tell which fields are "persist this" (a chosen tab, a partial entry the user paused on) from "reset this" (a previously-saved order id). `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Clear in `onData()` exactly the state that should not survive into the next open. Switch to `cacheMode: "destroy"` when recreate-everything semantics fit better than per-field reset discipline.
+`cacheMode: "reuse"` preserves form state across opens by design: two-way bound model values, input contents, scroll positions, and DOM-only state (validation markers, expanded sections, selected items) all survive a close/reopen cycle. Firing a custom `closeEvents` event in `cacheMode: "reuse"` also calls `overlay.close()` to dismiss the visual overlay (while keeping the cached provider intact). The library does not snapshot or reset bindings; it cannot tell which fields are "persist this" (a chosen tab, a partial entry the user paused on) from "reset this" (a previously-saved order id). `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Clear in `onData()` exactly the state that should not survive into the next open. Switch to `cacheMode: "destroy"` when recreate-everything semantics fit better than per-field reset discipline.
 
 Fragments that ship their own dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides fragment-scoped control lookup plus a `fireDialogEvent` helper for firing custom dialog events:
 
@@ -229,7 +229,7 @@ Constraints:
 - `title`, button `text`, and string content are constructor settings, so UI5's binding parser processes them like any other: `{i18n>foo}` resolves against the dialog's inherited model context, and a literal `{` starts a binding (an unbalanced one makes `open()` fail). Wrap literal or user-supplied text in `ManagedObject.escapeSettingsValue()` (`sap/ui/base/ManagedObject`), e.g. `title: ManagedObject.escapeSettingsValue(order.name)`.
 - The provider owns the controls the factory returns and destroys them with the overlay. Build fresh controls in the factory instead of handing back instances cached from an earlier call.
 - The provider does not prefix content control IDs. Fixed IDs collide as soon as two overlays built with them are alive at once (two dialog `id`s sharing a content builder, or two instances of the owner view); rely on generated IDs. If you need owner-scoped fixed IDs, use `scope.createId(localId)` inside the content factory (see [_Content factory scope_](#content-factory-scope) below).
-- `open()` with an `id` the manager still has cached (a destroy-mode dialog until it closes, a reuse-mode dialog until the manager is destroyed) applies at most the new `data`; `content`, `title`, callbacks and every other property come from the call that created the provider.
+- `open()` with an `id` the manager still has cached (a destroy-mode dialog until it closes, a reuse-mode dialog until the manager is destroyed) applies at most the new `data`; `content`, `title`, callbacks and every other property come from the call that created the provider. However, in `cacheMode: "destroy"`, if a cached provider is mid-close animation (`isClosing()`), `DialogManager.open()` destroys it and builds a fresh provider from the new `props`.
 - `sap.m.Popover` renders `beginButton` / `endButton` in its header, not a footer, so content mode does not accept them for `overlayType: "Popover"`. For header buttons call `setBeginButton` / `setEndButton` in `configure(overlay)`; for footer buttons set a `footer` there, or switch to `overlayType: "ResponsivePopover"`, which renders them in a footer.
 - `state` (`sap.ui.core.ValueState`), which `sap.m.Dialog` renders as a severity color band in the header, is Dialog-only: the type rejects it for `Popover` / `ResponsivePopover`.
 - The provider applies UI5's `sapUiContentPadding` (1rem) to every shell it builds. A bare `sap.m.Dialog` / `Popover` has no content padding by design, so programmatic content would otherwise sit flush against the overlay edges; in a fragment the author supplies the same thing by hand, either on the root control or with a margin class on the content. Change it in `configure`: `addStyleClass("sapUiNoContentPadding")` (or `removeStyleClass("sapUiContentPadding")`) for full-bleed content such as a `sap.m.List` whose items should reach the edges, or `sapUiResponsiveContentPadding` for screen-width-dependent padding; that one drops to 0 below 600px, which is why it is not the default for an overlay. The class sets `box-sizing: border-box`, so `contentWidth` / `contentHeight` still describe the whole content area.

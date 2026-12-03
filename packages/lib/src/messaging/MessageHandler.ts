@@ -407,7 +407,7 @@ const SEVERITY_ORDER: MessageType[] = [
 	MessageType.Error,
 ];
 
-interface IModelSubscription {
+interface ModelSubscription {
 	handler: (event: MessageProcessor$MessageChangeEvent) => void;
 	options: AttachOptions;
 	/**
@@ -465,7 +465,7 @@ export interface MessageHandlerOptions {
  */
 export default class MessageHandler extends MessageProcessor {
 	private _destroyed = false;
-	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
+	private _modelSubscriptions: Map<MessageProcessor, ModelSubscription> = new Map();
 	/** Change binding on the global MessageModel, shared by every dedupe subscription. */
 	private _liveBinding: PropertyBinding | null = null;
 	/**
@@ -1165,7 +1165,7 @@ export default class MessageHandler extends MessageProcessor {
 			this.detachFromModel(model);
 		}
 		const resolvedOptions = options ?? {};
-		const subscription: IModelSubscription = {
+		const subscription: ModelSubscription = {
 			handler: (event: MessageProcessor$MessageChangeEvent) =>
 				this._onMessageChange(event, resolvedOptions, subscription),
 			options: resolvedOptions,
@@ -1225,7 +1225,7 @@ export default class MessageHandler extends MessageProcessor {
 	private _onMessageChange(
 		event: MessageProcessor$MessageChangeEvent,
 		options: AttachOptions,
-		subscription: IModelSubscription,
+		subscription: ModelSubscription,
 	): void {
 		// Typed as a single Message, but Messaging.updateMessages always fires arrays on both slots.
 		const newMessages = event.getParameter("newMessages") as Message[] | undefined;
@@ -1270,7 +1270,7 @@ export default class MessageHandler extends MessageProcessor {
 	 */
 	private _collectHeldKeys(
 		oldMessages: Message[] | undefined,
-		subscription: IModelSubscription,
+		subscription: ModelSubscription,
 	): Set<string> {
 		const heldKeys = new Set<string>();
 		const live = new Set(this._liveMessages());
@@ -1293,7 +1293,7 @@ export default class MessageHandler extends MessageProcessor {
 	private _partitionMessages(
 		newMessages: Message[],
 		options: AttachOptions,
-		subscription: IModelSubscription,
+		subscription: ModelSubscription,
 		heldKeys: Set<string>,
 	): { displayable: Message[]; dropped: Message[] } {
 		const dedupeEnabled = options.dedupe !== false;

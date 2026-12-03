@@ -49,10 +49,10 @@ The default `cellWidth` is `"1fr"`, which distributes available space equally ac
 
 The header above the shell is driven by one of two paths:
 
-- **Property-driven:** set `title` / `subtitle` / `headerTextAlign`. When `title` is empty no header element is emitted at all and the shell sits flush at the top.
+- **Property-driven:** set `title` / `subtitle` / `headerTextAlign`. A header element is suppressed only when both `title` and `subtitle` are empty (and the `header` aggregation is empty); otherwise the header renders above the shell.
 - **Aggregation-driven:** fill the `header` aggregation with any controls (`sap.m.Title`, `sap.m.ObjectStatus`, icons, etc.). When non-empty it wins over the property path.
 
-Accessibility: the `__shell` is promoted to `role=region` only when at least one accessible-name source is present (`title`, the `header` aggregation, the `ariaLabelledBy` association, or a `sap.m.Label` whose `labelFor` targets the control; its id is merged into `aria-labelledby`). Without any source, the shell renders as a plain `div` (an unnamed `region` landmark is an ARIA 1.2 violation that screen readers drop from the landmarks list). When `role=region` is emitted, `aria-labelledby` points at the internal header id and appends any `ariaLabelledBy` ids the consumer supplied. Aggregation children must contribute to the accessible name (visible text, `tooltip`, `alt`); a header aggregation filled with only decorative icons produces an empty region name.
+Accessibility: the `__shell` is promoted to `role=region` only when at least one accessible-name source is present (`title`, `subtitle`, the `header` aggregation, the `ariaLabelledBy` association, or a `sap.m.Label` whose `labelFor` targets the control; its id is merged into `aria-labelledby`). Without any source, the shell renders as a plain `div` (an unnamed `region` landmark is an ARIA 1.2 violation that screen readers drop from the landmarks list). When `role=region` is emitted, `aria-labelledby` points at the internal header id and appends any `ariaLabelledBy` ids the consumer supplied. Aggregation children must contribute to the accessible name (visible text, `tooltip`, `alt`); a header aggregation filled with only decorative icons produces an empty region name.
 
 The `__grid` inside the shell is a `role=list`; each item cell is a `role=listitem` with `aria-posinset` / `aria-setsize`. This matches `sap.f.GridContainer` and the APG list pattern; the APG grid pattern does not model spanning items in a free-form CSS Grid layout.
 
@@ -92,7 +92,7 @@ The drag-time rotation indicator goes through the same drop-resolution path as a
 The `rotateRequested` event (cancelable) fires before a **standalone** rotation is applied: when the user presses <kbd>R</kbd> on a focused rotatable item with `rotateEnabled="true"` and no active drag. Its payload includes `oldColumn`, `oldRow`, `newColumn`, and `newRow`. `newColumn` and `newRow` equal `oldColumn` / `oldRow` unless `placementMode="NearestFit"` shifted the item to make room for the rotated footprint. When not prevented, the control applies the rotation (when `autoUpdate="true"`) and fires the post-commit `rotate` event with the same payload. An item with `movable="false"` is never shifted: it rotates in place when the rotated footprint fits there, and the rotation is blocked otherwise.
 
 > [!IMPORTANT]
-> Drag-time rotation is vetoed via `dropRequested`, not `rotateRequested`. Call `preventDefault()` on `dropRequested` to suppress both the move and the associated rotation.
+> Drag-time rotation is vetoed via `dropRequested`, not `rotateRequested`. Both `dropRequested` and `drop` carry `targetRotation` (the orientation to commit, whether rotated during the drag or unchanged). Call `preventDefault()` on `dropRequested` to suppress both the move and the associated rotation.
 
 > [!NOTE]
 > When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
@@ -153,7 +153,7 @@ Some other mid-gesture changes end the gesture at the next render. Setting `drag
 | `dragStart` | yes        | A drag begins: mouse drag-start, keyboard pickup via <kbd>Space</kbd>, or tap-move first tap (`tapMoveEnabled="true"`).                          |
 | `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (<kbd>Escape</kbd>, re-tap in tap-move, or drop denied by `dropRequested.preventDefault`). |
 
-`dragStart` carries `draggedItem`, `sourceColumn`, `sourceRow`, and `browserEvent`; `dragEnd` carries `draggedItem` and `browserEvent`. `browserEvent` is the originating native event (`DragEvent` for mouse, `KeyboardEvent` for keyboard <kbd>Space</kbd> / <kbd>Escape</kbd>, `MouseEvent`/`TouchEvent` for tap-move, or `undefined` on implicit-cancel paths such as focusout or dimension setters).
+`dragStart` carries `draggedItem`, `sourceColumn`, `sourceRow`, and `browserEvent`; `dragEnd` carries `draggedItem` and `browserEvent`. `browserEvent` is the originating native event (`DragEvent` for mouse, `KeyboardEvent` for keyboard <kbd>Space</kbd> / <kbd>Escape</kbd>, `MouseEvent`/`TouchEvent` for tap-move, or `undefined` on implicit-cancel paths such as focusout or dimension setters). On a completed drop (pointer, tap-move, or keyboard), events fire in the order `dropRequested` → `drop` → `dragEnd`.
 
 Calling `preventDefault()` on `dragStart` blocks the drag from starting at all, which is useful for per-item or per-condition gating where letting the user begin a drag and rejecting at drop time would feel late. `dragEnd` is the symmetric counterpart for cleaning up visual state (highlights, dimmed zones) set up on `dragStart`.
 
@@ -210,7 +210,7 @@ The default is `NearestFit`, which shifts items to a nearby valid slot when the 
 <cellgrid:CellGrid placementMode="NearestFit"> ... </cellgrid:CellGrid>
 ```
 
-The runtime enum is registered on the library namespace. TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/cellgrid/PlacementMode"` for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
+The runtime enum is registered on the library namespace alongside `SwapMode` (`"None"`, `"Single"`, `"Multi"`) and `Rotation` (`None: 0`, `Quarter: 90`, `Half: 180`, `ThreeQuarter: 270`). TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/cellgrid/PlacementMode"` (and likewise for `SwapMode` / `Rotation`) for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
 
 **Axis-biased swap displacement.** Under `NearestFit`, the displaced item prefers the slot along the dominant drag axis toward the vacated source. A drag down pushes the displaced item up within the same column; a drag right pushes it left within the same row. If that slot is blocked, the algorithm falls back to the nearest slot by Manhattan distance (no axis preference). Exactly-diagonal drags (`|deltaCol| === |deltaRow|`) have no dominant axis; the bias is suppressed and the fallback applies directly.
 
@@ -233,7 +233,7 @@ A grid-relative alternative (`max(2, ceil(min(columns, rows) / 3))`) would scale
 
 If no slot exists within the cap, the rotation is blocked. Swap has no cap because the drag target is user-chosen.
 
-**`rotateRequested` and `rotate` event payloads.** Parameters: `item`, `oldRotation`, `newRotation`, `oldColumn`, `oldRow`, `newColumn`, `newRow`, `browserEvent` (the `KeyboardEvent` of the <kbd>R</kbd> key). `newColumn` and `newRow` always carry the post-rotation target. Calling `preventDefault()` on `rotateRequested` blocks the rotation, any associated shift, and the subsequent `rotate` event.
+**`rotateRequested` and `rotate` event payloads.** Parameters: `item`, `oldRotation`, `newRotation`, `oldColumn`, `oldRow`, `newColumn`, `newRow`, `browserEvent` (the `KeyboardEvent` of the <kbd>R</kbd> key). `newColumn` and `newRow` always carry the post-rotation target. Calling `preventDefault()` on `rotateRequested` blocks the rotation, any associated shift, and the subsequent `rotate` event. For drag-time rotation, the post-rotation orientation is carried as `targetRotation` on `dropRequested` and `drop` instead.
 
 ## Swap mode (none, single, or multi-item)
 
@@ -249,7 +249,7 @@ The `swapMode` property controls whether and how many items may be displaced by 
 <cellgrid:CellGrid swapMode="Multi" placementMode="NearestFit"> ... </cellgrid:CellGrid>
 ```
 
-`showSwapDestination` (default `false`, effective when `swapMode !== "None"`) previews where each displaced item lands during a swap. The preview label falls back from the displaced item's `indicatorLabel` to its `key`, then its `title`.
+`showSwapDestination` (default `false`, effective when `swapMode !== "None"`) previews where each displaced item lands during a swap as well as during cross-frame `"Nest"` / `"Unnest"` exchanges (including inside a container's inner grid). The preview label falls back from the displaced item's `indicatorLabel` to its `key`, then its `title`.
 
 **Interaction with `placementMode`.**
 
@@ -378,6 +378,7 @@ cellgrid.attachDrop((event) => {
 		dragged.setColumn(event.getParameter("targetColumn")!);
 		dragged.setRow(event.getParameter("targetRow")!);
 		for (const dp of event.getParameter("displacedPlacements") ?? []) {
+			dp.item.setParentKey(dp.parentKey);
 			dp.item.setColumn(dp.column);
 			dp.item.setRow(dp.row);
 		}
@@ -405,7 +406,7 @@ HTML5 drag-and-drop does not operate on iOS/Android touchscreens. Set `tapMoveEn
 
 ## State styling
 
-`CellGridItem.state` writes `ui5MiscUtilCellGridCell--{state}` on the cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full table, override recipe, and the pre-1.127 fallback options.
+`CellGridItem.state` writes `ui5MiscUtilCellGridCell--{state}` on the cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full table and override recipe.
 
 Custom cell content via aggregation:
 

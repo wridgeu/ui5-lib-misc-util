@@ -41,17 +41,17 @@ Set `inputMode="none"` on Zebra/Honeywell handhelds and rugged tablets using HID
 
 Configure `debounceMs` together with `debounceMode`. At runtime, import the enum object from the library module (`import { DebounceMode } from "ui5/misc/util/library"`), not from `ui5/misc/util/scanner/DebounceMode` (which is type-only).
 
-| Mode                  | When `submit` fires        | Suppressed during `debounceMs`                  | Best for                                                                  |
-| :-------------------- | :------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------ |
-| `Leading` _(default)_ | Immediately on first Enter | All subsequent <kbd>Enter</kbd> presses         | Hardware double-<kbd>Enter</kbd> (`\r\r`) scanner profiles                |
-| `Trailing`            | Once, after quiet window   | Earlier <kbd>Enter</kbd> presses (defers clear) | Burst keystrokes that should coalesce into one submit                     |
-| `Dedupe`              | Immediately on Enter       | Only repeats with the same `rawValue`           | Accidental double-scans of the same barcode (distinct scans pass at once) |
+| Mode                  | When `submit` fires        | Suppressed during `debounceMs`                                          | Best for                                                                  |
+| :-------------------- | :------------------------- | :---------------------------------------------------------------------- | :------------------------------------------------------------------------ |
+| `Leading` _(default)_ | Immediately on first Enter | All subsequent <kbd>Enter</kbd> presses                                 | Hardware double-<kbd>Enter</kbd> (`\r\r`) scanner profiles                |
+| `Trailing`            | Once, after quiet window   | Earlier <kbd>Enter</kbd> presses (defers clear)                         | Burst keystrokes that should coalesce into one submit                     |
+| `Dedupe`              | Immediately on Enter       | Only repeats matching the previous `rawValue` or committed parsed value | Accidental double-scans of the same barcode (distinct scans pass at once) |
 
 When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on suppressed <kbd>Enter</kbd> presses so subsequent HID scans never concatenate. Under `Leading` and `Dedupe`, a parse failure cancelled by `cancelOnParseError="true"` or `event.preventDefault()` does not start the suppression window so an immediate retry is accepted. A trailing empty `\r` after `clearOnSubmit` has a different `rawValue` (`""`) and is **not** suppressed by `Dedupe`; use `Leading` for hardware `\r\r`.
 
 ## Renderer
 
-`ScannerInputRenderer` extends `sap.m.InputBaseRenderer` and overrides only `writeInnerAttributes` to mirror `sap.m.InputRenderer`'s pattern for `type` (lowercased), conditional `autocomplete="off"`, `spellcheck="false"`, and optional `inputmode`. It ships as a standalone module (`ui5/misc/util/scanner/ScannerInputRenderer`) so subclasses can reuse it via `static readonly renderer = ScannerInputRenderer;`. Accessibility output is inherited unchanged from the base renderer (`aria-invalid` / `aria-errormessage`, `aria-labelledby`, `aria-describedby`; disabled and read-only are conveyed by the native `disabled` / `readonly` attributes).
+`ScannerInputRenderer` extends `sap.m.InputBaseRenderer` and overrides only `writeInnerAttributes` to mirror `sap.m.InputRenderer`'s pattern for `type` (lowercased), `step="any"` (when `type === InputType.Number`), conditional `autocomplete="off"`, `spellcheck="false"`, and optional `inputmode`. It ships as a standalone module (`ui5/misc/util/scanner/ScannerInputRenderer`) so subclasses can reuse it via `static readonly renderer = ScannerInputRenderer;`. Accessibility output is inherited unchanged from the base renderer (`aria-invalid` / `aria-errormessage`, `aria-labelledby`, `aria-describedby`; disabled and read-only are conveyed by the native `disabled` / `readonly` attributes).
 
 ## Parser utilities
 

@@ -135,7 +135,7 @@ export default class BasicCellGrid extends Control {
 			},
 			/**
 			 * Alignment of the header text when the property-based header path is active
-			 * (i.e. when `title` is set and the `header` aggregation is empty).
+			 * (i.e. when `title` or `subtitle` is set and the `header` aggregation is empty).
 			 * Maps to the `text-align` value applied inline on the header element via
 			 * the `--ui5MiscUtilBasicCellGrid-headerAlign` CSS custom property.
 			 * Has no effect when the `header` aggregation is filled; consumer controls

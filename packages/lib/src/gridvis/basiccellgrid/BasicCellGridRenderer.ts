@@ -160,7 +160,7 @@ const BasicCellGridRenderer = {
 	/**
 	 * Header: routes between three paths:
 	 * 1. `header` aggregation is non-empty -- renders consumer controls.
-	 * 2. `title` is set -- renders property-based title/subtitle.
+	 * 2. `title` or `subtitle` is set -- renders property-based title/subtitle.
 	 * 3. Both empty -- no header element emitted at all.
 	 */
 	renderHeader(rm: RenderManager, control: BasicCellGrid): void {

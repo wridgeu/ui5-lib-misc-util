@@ -89,7 +89,7 @@ describe("extractApi", () => {
 
 	it("marks internal and external re-exports cleanly", () => {
 		const dm = model.modules.find((m) => m.id === "ui5/misc/util/dialog/DialogManager");
-		const reExport = dm?.symbols.find((s) => s.name === "IDialogProvider");
+		const reExport = dm?.symbols.find((s) => s.name === "DialogHandle");
 		assert.equal(reExport?.reExportedFrom, "ui5/misc/util/dialog/DialogProvider");
 
 		const mh = model.modules.find((m) => m.id === "ui5/misc/util/messaging/MessageHandler");

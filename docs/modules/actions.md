@@ -94,7 +94,7 @@ export default class Packing extends Controller {
 | `/message`      | The last disabled reason, handler error or `setMessage()` text. Clears when a handler starts; a disabled reason also clears on a `setState` that changes a value (`Object.is`).            |
 | `/messageType`  | For `MessageStrip type`: `Warning` for a disabled reason, `Error` for a failure, the `setMessage()` type, `Information` while `/message` is empty (`MessageStrip` does not support `None`) |
 
-`busy`, `running`, `message` and `messageType` are reserved: an action with one of these ids throws in the constructor, and so does a rule without a handler (TypeScript reports that at compile time, JavaScript apps get it in `onInit` instead of on the first press).
+`busy`, `running`, `message` and `messageType` are reserved: an action with one of these ids—as well as an empty action id (`""`) or an action id containing `"/"`—throws in the constructor, and so does a rule without a handler (TypeScript reports that at compile time, JavaScript apps get it in `onInit` instead of on the first press).
 
 **Methods**
 

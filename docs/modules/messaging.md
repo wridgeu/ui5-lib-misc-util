@@ -101,7 +101,7 @@ The handler supports two independent ways to surface messages. Pick one per appl
 
 2. **Imperative `showMessageView` dialog.** Each call opens a one-shot `sap.m.Dialog` containing a `sap.m.MessageView` for the given batch, titled and colored by the hardest severity. The dialog is destroyed on close. Calling `showMessageView` during an open dialog replaces it: this is not a queue and it does not accumulate messages across calls. Best for freestyle apps that want a forced-to-front modal instead of a popover.
 
-`attachToModel`'s routing is batch-scoped: a batch of 2+ goes through `showMessageView`, a single surviving message goes through the convenience flow (`MessageBox` / `MessageToast`). A single message arriving during an open `showMessageView` dialog therefore pops a separate `MessageBox` on top of the dialog; consumers who want live accumulation should wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
+`attachToModel`'s routing is batch-scoped: a batch of 2+ goes through `showMessageView`—unless `displayMode` is `MessageDisplayMode.Popover`, which skips the modal `showMessageView` so messages stay in the `MessageModel` for a bound `MessagePopover`—while a single surviving message goes through the convenience flow (`MessageBox` / `MessageToast` / `Popover`). A single message arriving during an open `showMessageView` dialog therefore pops a separate `MessageBox` on top of the dialog; consumers who want live accumulation should wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
 
 ## Attaching to a MessageProcessor
 
@@ -128,7 +128,7 @@ handler.attachToModel(this.getModel() as ODataModel, {
 });
 ```
 
-Batches of 2+ surviving messages dispatch through `showMessageView`, which opens a single `sap.m.Dialog` containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
+Batches of 2+ surviving messages dispatch through `showMessageView` (unless `displayMode` is `MessageDisplayMode.Popover`, which skips the modal dialog so messages stay in the `MessageModel` for a bound `MessagePopover`), which opens a single `sap.m.Dialog` containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
 
 ```ts
 handler.showMessageView(someMessages, {
@@ -140,7 +140,7 @@ handler.showMessageView(someMessages, {
 });
 ```
 
-`onClose(closedByUser, replaced)` runs once per dialog. Pressing the dialog's Close button reports `(true)`; any other dismissal (e.g. Escape) reports `(false)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`.
+`onClose(closedByUser, replaced)` runs once per dialog. Pressing the dialog's Close button reports `(true)`; any other dismissal (e.g. Escape) reports `(false)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`—unless the user already pressed Close (`closedByUser === true`) before `destroy()` lands during the close animation, in which case `onClose(true)` is reported.
 
 Calling `attachToModel` twice with the same processor replaces the prior subscription (detach + re-attach with the new options). Different processors keep independent subscriptions. `detachFromModel(processor)` removes one subscription (no-op when not attached); all subscriptions are detached in `destroy()`.
 
@@ -188,7 +188,7 @@ this.messageHandler = new MessageHandler({
 });
 ```
 
-Use `messageHandler.setCategorize(fn)` to swap the callback at runtime. Per-call options on `handleHttpError(error, text, options)` (`type`, `displayMode`, `title`) win over the categorizer's result, so one call can override the app-wide routing without replacing the categorizer.
+Use `messageHandler.setCategorize(fn)` to swap the callback at runtime and `messageHandler.getCategorize()` to read the active callback (`undefined` when using the default). Per-call options on `handleHttpError(error, text, options)` (`type`, `displayMode`, `title`) win over the categorizer's result, so one call can override the app-wide routing without replacing the categorizer.
 
 ## Integration scenarios
 
@@ -242,11 +242,11 @@ handler.attachToModel(odataModel, {
 
 ### Async callbacks
 
-The fire-and-forget callbacks `dispatcher`, `ShowOptions.onClose`, `showMessageView`'s `onClose`, and `confirm`'s `onClose` accept `void | Promise<void>`. Returning a Promise is supported; rejections are captured and logged via `Log.error` under the `ui5.misc.util.messaging.MessageHandler` component. The library does not `await` these callbacks; they remain fire-and-forget by design.
+The fire-and-forget callbacks `dispatcher`, `ShowOptions.onClose` (exported as the `ShowOnClose` type), `showMessageView`'s `onClose`, and `confirm`'s `onClose` accept `void | Promise<void>`. Returning a Promise is supported; rejections are captured and logged via `Log.error` under the `ui5.misc.util.messaging.MessageHandler` component. The library does not `await` these callbacks; they remain fire-and-forget by design.
 
 The pipeline-shaping callbacks `filter` and `transform` stay strictly synchronous because they run inside the synchronous `messageChange` event handler. Returning a Promise from them is a type error in TypeScript; in untyped JS the returned Promise is a truthy non-boolean, so `filter` always passes and `transform` returns the Promise object itself instead of a `Message`, neither of which is what a consumer would intend.
 
-If a consumer's `onClose` Promise rejects after the `MessageHandler` is destroyed, the rejection is suppressed (no log) so the rejection cannot trigger application logic against a torn-down component.
+If a consumer's `onClose` Promise rejects after the `MessageHandler` is destroyed, the rejection is suppressed (no log) so the rejection cannot trigger application logic against a torn-down component. Use `isDestroyed()` to check whether `destroy()` has already been called on the handler.
 
 ## Scope: what this library does, and what it doesn't
 

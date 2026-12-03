@@ -67,6 +67,6 @@ Because `MessageHandler` is component-scoped, a categorizer installed via `setCa
 `sap/ui/core/Messaging` is page-global. In an SAP Fiori Launchpad (FLP), navigating away destroys the app's `UIComponent` without reloading the page. Calling `messageHandler.destroy()` in `Component.exit()`:
 
 1. Marks the handler destroyed and detaches every `messageChange` listener registered via `attachToModel()`, releasing the `MessageModel` dedupe observer.
-2. Settles any pending `confirm()` callbacks (with `-1` or the already-pressed index) and `showMessageView()` callbacks before tearing down dialogs, preventing late callbacks from firing against a destroyed view.
+2. Settles any pending `confirm()` callbacks (with `-1` or the already-pressed index), pending `show()` `onClose` callbacks (for open `Box` dialogs, with `null`), and `showMessageView()` callbacks before tearing down dialogs, preventing late callbacks from firing against a destroyed view.
 3. Closes tracked `MessageBox` dialogs and destroys any active `MessageView` dialog.
 4. Calls `super.destroy()`, unregistering the `MessageProcessor` and removing all messages scoped to it.
