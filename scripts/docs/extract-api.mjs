@@ -504,11 +504,13 @@ function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
 }
 
 /**
- * Extract the full normalized API model for `packages/lib`.
+ * Extract the full normalized API model for `packages/lib` alongside the
+ * TypeScript `Program` and public source file list so validation scripts can
+ * reuse the same compilation pass without building a second program.
  *
  * @param {{ rootDir?: string }} [options]
  */
-export function extractApi(options = {}) {
+export function extractApiWithProgram(options = {}) {
 	const rootDir = resolve(options.rootDir ?? DEFAULT_ROOT);
 	const libDir = resolve(rootDir, "packages/lib");
 	const srcDir = resolve(libDir, "src");
@@ -554,13 +556,24 @@ export function extractApi(options = {}) {
 		.map((sf) => extractModule(checker, program, sf, rootDir, srcDir, manifestSets))
 		.filter(Boolean);
 
-	return {
+	const model = {
 		schemaVersion: 1,
 		library: manifest.name,
 		version: libPkg.version,
 		manifest,
 		modules,
 	};
+
+	return { model, program, publicFiles, rootDir, srcDir };
+}
+
+/**
+ * Extract the full normalized API model for `packages/lib`.
+ *
+ * @param {{ rootDir?: string }} [options]
+ */
+export function extractApi(options = {}) {
+	return extractApiWithProgram(options).model;
 }
 
 function main() {

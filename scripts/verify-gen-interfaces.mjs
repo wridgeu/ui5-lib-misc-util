@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 const root = resolve(import.meta.dirname, "..");
 const libPkg = resolve(root, "packages/lib");
@@ -74,6 +75,46 @@ export function restoreSnapshot(snapshot, postGenFiles, baseDir = root) {
 	}
 }
 
+/**
+ * Inspect generated `*.gen.d.ts` files for corrupted JSDoc blocks (a nested
+ * `/**` inside an already-open JSDoc comment, which `@ui5/ts-interface-generator`
+ * can emit when control metadata JSDoc is malformed). Uses the TypeScript
+ * scanner so string literals and `//` comments are ignored accurately.
+ *
+ * @param {string[]} files
+ * @param {string} [baseDir]
+ */
+export function checkGenInterfaceIntegrity(files, baseDir = root) {
+	/** @type {string[]} */
+	const errors = [];
+	for (const rel of files) {
+		const content = readFileSync(resolve(baseDir, rel), "utf8");
+		const sf = ts.createSourceFile(rel, content, ts.ScriptTarget.ES2022, false);
+		const scanner = ts.createScanner(
+			ts.ScriptTarget.ES2022,
+			false,
+			ts.LanguageVariant.Standard,
+			content,
+		);
+		let token = scanner.scan();
+		while (token !== ts.SyntaxKind.EndOfFileToken) {
+			if (token === ts.SyntaxKind.MultiLineCommentTrivia) {
+				const text = scanner.getTokenText();
+				if (text.startsWith("/**")) {
+					const nestedIdx = text.indexOf("/**", 3);
+					if (nestedIdx !== -1) {
+						const line =
+							sf.getLineAndCharacterOfPosition(scanner.getTokenPos() + nestedIdx).line + 1;
+						errors.push(`${rel}:${line}: nested \`/**\` inside open JSDoc comment`);
+					}
+				}
+			}
+			token = scanner.scan();
+		}
+	}
+	return errors;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	const snapshot = snapshotFiles(listGenFiles());
 	let exitCode = 0;
@@ -91,6 +132,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 			if (drifted.length > 0) {
 				process.stderr.write(
 					`\n*.gen.d.ts files differ from generator output:\n${drifted.map((f) => `  - ${f}`).join("\n")}\nDo not hand-edit *.gen.d.ts; run \`npm run generate-interfaces\` in packages/lib and stage the output alongside the source change.\n`,
+				);
+				exitCode = 1;
+			}
+			const integrityErrors = checkGenInterfaceIntegrity(postGenFiles);
+			if (integrityErrors.length > 0) {
+				process.stderr.write(
+					`\n*.gen.d.ts integrity check failed:\n${integrityErrors.map((e) => `  - ${e}`).join("\n")}\nFix the metadata JSDoc in the corresponding control/element .ts source file (avoid raw \`/**\` inside comments) and re-run \`npm run generate-interfaces\` in packages/lib.\n`,
 				);
 				exitCode = 1;
 			}

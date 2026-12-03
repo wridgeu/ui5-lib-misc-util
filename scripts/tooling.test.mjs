@@ -15,7 +15,12 @@ import { join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
 import { pruneIndexDts } from "./prune-index-dts.mjs";
-import { findDrift, restoreSnapshot, snapshotFiles } from "./verify-gen-interfaces.mjs";
+import {
+	checkGenInterfaceIntegrity,
+	findDrift,
+	restoreSnapshot,
+	snapshotFiles,
+} from "./verify-gen-interfaces.mjs";
 import { filterQUnitTests } from "./wdio-qunit-shared.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -184,6 +189,40 @@ describe("verify-gen-interfaces snapshot/drift helpers", () => {
 			assert.strictEqual(readFileSync(join(tmp, "A.gen.d.ts"), "utf8"), "original A\n");
 			assert.strictEqual(readFileSync(join(tmp, "B.gen.d.ts"), "utf8"), "original B\n");
 			assert.strictEqual(existsSync(join(tmp, "C.gen.d.ts")), false);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("detects nested JSDoc openers in *.gen.d.ts without flagging string literals or valid {@link} tags", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "verify-gen-integrity-"));
+		try {
+			writeFileSync(
+				join(tmp, "Clean.gen.d.ts"),
+				[
+					"/**",
+					" * Gets the value of property `columns`. See {@link PlacementMode}.",
+					" */",
+					'export interface Clean { readonly literal: "/** not a comment"; getColumns(): number; }',
+				].join("\n"),
+			);
+			assert.deepEqual(checkGenInterfaceIntegrity(["Clean.gen.d.ts"], tmp), []);
+
+			writeFileSync(
+				join(tmp, "Broken.gen.d.ts"),
+				[
+					"/**",
+					" * Outer comment",
+					" * /** Accidental nested JSDoc",
+					" */",
+					"/** /** Same-line nested JSDoc */",
+					"export interface Broken {}",
+				].join("\n"),
+			);
+			const errs = checkGenInterfaceIntegrity(["Broken.gen.d.ts"], tmp);
+			assert.equal(errs.length, 2);
+			assert.match(errs[0], /Broken\.gen\.d\.ts:3: nested `\/\*\*`/);
+			assert.match(errs[1], /Broken\.gen\.d\.ts:5: nested `\/\*\*`/);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

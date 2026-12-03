@@ -38,6 +38,11 @@
 		"no-explicit-any": "error",
 		"no-param-reassign": "error",
 
+		// `const enum` breaks single-file transpilation (UI5 Babel / isolatedModules)
+		// and modern TypeScript's erasable-syntax direction; use `as const` objects
+		// + union types (and `DataType.registerEnum` for UI5 control metadata enums).
+		"oxc/no-const-enum": "error",
+
 		// `ignoreReadBeforeAssign` keeps the "declare, capture in a closure,
 		// assign once the value exists" pattern legal — a `const` cannot be
 		// hoisted above the closure that reads it.
