@@ -86,7 +86,7 @@ npm run lint:ui5           # ui5lint per-workspace
 npm run fmt / fmt:check    # oxfmt
 npm run test:engine -w packages/lib    # GridEngine QUnit under Node (no browser)
 npm run test:mutation -w packages/lib  # Stryker on GridEngine.ts; manual, outside npm test / check
-npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:api + check:docs-symbols + check:snippets + test:docs-scripts (run before claiming done)
+npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:api (--with-docs) + check:snippets + test:docs-scripts (run before claiming done)
 ```
 
 **Single QUnit test:** set `UI5_TEST_FILTER` (comma-separated, case-insensitive substring match against test names, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit` or `UI5_TEST_FILTER=formatter npm run test:demo`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. The `npm test` server lifecycle is managed by `scripts/run-with-server.mjs`; don't start it separately.

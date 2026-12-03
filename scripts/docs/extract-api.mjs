@@ -534,7 +534,7 @@ export function extractApiWithProgram(options = {}) {
 	const librarySf = program.getSourceFile(resolve(srcDir, "library.ts"));
 	const manifest = librarySf
 		? readLibraryManifest(librarySf)
-		: { name: "ui5.misc.util", controls: [], elements: [], types: [] };
+		: { name: "ui5.misc.util", controls: [], elements: [], types: [], registeredDataTypes: [] };
 	const manifestSets = {
 		controls: new Set(manifest.controls),
 		elements: new Set(manifest.elements),

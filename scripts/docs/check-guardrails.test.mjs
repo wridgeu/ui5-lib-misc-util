@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
 import {
@@ -43,11 +44,19 @@ function withTempProgram(files, fn) {
 }
 
 describe("check-api", () => {
-	it("passes on the live repository", () => {
+	it("passes on the live repository (including --with-docs CLI entrypoint)", () => {
 		const res = checkApi(extracted);
 		assert.equal(res.ok, true, res.errors.join("\n"));
 		assert.ok(res.checkedCount >= 100);
 		assert.ok(res.linksChecked >= 50);
+
+		const cli = spawnSync(
+			process.execPath,
+			[resolve(rootDir, "scripts/docs/check-api.mjs"), "--with-docs"],
+			{ cwd: rootDir, encoding: "utf8" },
+		);
+		assert.equal(cli.status, 0, cli.stderr);
+		assert.match(cli.stdout, /active Markdown files/);
 	});
 
 	it("catches unresolved {@link} tags (including inside static readonly metadata), private/internal member links, and bad module: links", () => {
@@ -75,8 +84,11 @@ describe("check-api", () => {
 					'      count: { type: "int", defaultValue: 0 },',
 					"    },",
 					"  };",
-					"  private _secret(): void {}",
-					"  /** Bad members {@link #missingMethod} {@link #_secret} {@link PublicService#ghost}. */",
+					"  private secret(): void {}",
+					"  /** @internal */",
+					"  internalOnly(): void {}",
+					"  protected hook(): void {}",
+					"  /** Valid {@link #hook}; bad {@link #missingMethod} {@link #secret} {@link #internalOnly} {@link PublicService<string>#ghost}. */",
 					"  run(): void {}",
 					"}",
 				].join("\n"),
@@ -120,8 +132,10 @@ describe("check-api", () => {
 				assert.ok(res.errors.some((e) => e.includes("nope/Missing")));
 				assert.ok(res.errors.some((e) => e.includes("MissingMetadataTarget")));
 				assert.ok(res.errors.some((e) => e.includes("#missingMethod")));
-				assert.ok(res.errors.some((e) => e.includes("#_secret")));
+				assert.ok(res.errors.some((e) => e.includes("#secret")));
+				assert.ok(res.errors.some((e) => e.includes("#internalOnly")));
 				assert.ok(res.errors.some((e) => e.includes("ghost")));
+				assert.ok(!res.errors.some((e) => e.includes("#hook")));
 				assert.ok(!res.errors.some((e) => e.includes("IgnoredInsideExampleTag")));
 				assert.ok(!res.errors.some((e) => e.includes("PublicService<string>")));
 				assert.ok(!res.errors.some((e) => e.includes("PublicService#run")));
@@ -200,8 +214,8 @@ describe("check-docs-symbols", () => {
 				join(tmp, "docs/modules/sample.md"),
 				[
 					"Import ui5/misc/util/does/NotExist. Also `ui5/misc/util/gridvis/StateText`.",
-					"Use `MessageDisplayMode.BOX`, `CellGrid#doesNotExist()`, and `new RetryStrategy()`.",
-					"Valid: `ScannerInput#setValueState`, `CellGrid.ts`, `CellGrid.svg`.",
+					"Use `MessageDisplayMode.BOX`, `CellGrid.bogus`, `CellGrid.nonExistent / 2`, and `new RetryStrategy()`.",
+					"Valid: `ScannerInput#setValueState`, `CellGrid.ts`, `CellGrid.svg`, `packages/lib/src/gridvis/CellGrid.ts`.",
 					"````ts",
 					"```",
 					"`CellGrid.ignoredInsideFence()`",
@@ -225,7 +239,8 @@ describe("check-docs-symbols", () => {
 			);
 			assert.ok(!res.errors.some((e) => e.includes("architecture/internal.md")));
 			assert.ok(res.errors.some((e) => e.includes("MessageDisplayMode") && e.includes("BOX")));
-			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("doesNotExist")));
+			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("bogus")));
+			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("nonExistent")));
 			assert.ok(res.errors.some((e) => e.includes("RetryStrategy") && e.includes("sample.md")));
 			assert.ok(!res.errors.some((e) => e.includes("setValueState")));
 			assert.ok(!res.errors.some((e) => e.includes("CellGrid.ts")));

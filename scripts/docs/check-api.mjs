@@ -12,7 +12,7 @@ import ts from "typescript";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { checkSince } from "./check-since.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
-import { readControlMetadata, readJSDocInfo } from "./metadata-reader.mjs";
+import { readControlMetadata } from "./metadata-reader.mjs";
 
 const ALLOWED_TS_ENUMS = new Set(["Rotation"]);
 const HUNGARIAN_INTERFACE_RE = /^I[A-Z]/;
@@ -40,7 +40,7 @@ function isPrivateMember(node) {
 
 /** @param {ts.Node} node */
 function hasInternalTag(node) {
-	return readJSDocInfo(node).internal;
+	return ts.getJSDocTags(node).some((t) => t.tagName.text === "internal");
 }
 
 /** @param {ts.Node} node */
@@ -55,7 +55,7 @@ function hasNamespaceTag(node) {
  *
  * @param {ts.Symbol | undefined} propSym
  */
-export function isPublicTsMember(propSym) {
+function isPublicTsMember(propSym) {
 	if (!propSym || propSym.name.startsWith("_")) return false;
 	const decl = propSym.valueDeclaration ?? propSym.declarations?.[0];
 	if (!decl) return true;
@@ -161,6 +161,21 @@ function getDeclModuleName(decl) {
 	return toPosix(decl?.getSourceFile().fileName ?? "");
 }
 
+/** @param {ts.Type} target @returns {"control" | "element" | null} */
+function matchUi5BaseKind(target) {
+	let isElement = false;
+	for (const decl of target.getSymbol()?.declarations ?? []) {
+		const modName = getDeclModuleName(decl);
+		if (modName === "sap/ui/core/Control" || modName.endsWith("sap/ui/core/Control.d.ts")) {
+			return "control";
+		}
+		if (modName === "sap/ui/core/Element" || modName.endsWith("sap/ui/core/Element.d.ts")) {
+			isElement = true;
+		}
+	}
+	return isElement ? "element" : null;
+}
+
 /**
  * Classify a UI5 `static readonly metadata` class by walking its TypeScript
  * base-type chain and inspecting the ancestor's ambient module declaration
@@ -182,14 +197,11 @@ function classifyUi5MetadataClass(checker, stmt) {
 		const cur = stack.pop();
 		if (!cur || seen.has(cur)) continue;
 		seen.add(cur);
-		const modName = getDeclModuleName(cur.getSymbol()?.declarations?.[0]);
-		if (modName === "sap/ui/core/Control" || modName.endsWith("sap/ui/core/Control.d.ts")) {
-			return "control";
-		}
-		if (modName === "sap/ui/core/Element" || modName.endsWith("sap/ui/core/Element.d.ts")) {
-			isElement = true;
-		}
-		const bases = cur.isClassOrInterface() ? checker.getBaseTypes(cur) : [];
+		const target = "target" in cur && cur.target ? /** @type {ts.Type} */ (cur.target) : cur;
+		const match = matchUi5BaseKind(target);
+		if (match === "control") return "control";
+		if (match === "element") isElement = true;
+		const bases = target.isClassOrInterface() ? checker.getBaseTypes(target) : [];
 		for (const base of bases) stack.push(base);
 	}
 	return isElement ? "element" : null;
@@ -356,18 +368,17 @@ export function analyzePublicSources(program, publicFiles, srcDir) {
 
 /** @param {ts.SourceFile} sf */
 function collectFileImports(sf) {
-	/** @type {Map<string, string>} */
-	const imports = new Map();
+	/** @type {Set<string>} */
+	const imports = new Set();
 	for (const stmt of sf.statements) {
 		if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
-		const spec = stmt.moduleSpecifier.text;
 		const clause = stmt.importClause;
 		if (!clause) continue;
-		if (clause.name) imports.set(clause.name.text, spec);
+		if (clause.name) imports.add(clause.name.text);
 		if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
-			for (const el of clause.namedBindings.elements) imports.set(el.name.text, spec);
+			for (const el of clause.namedBindings.elements) imports.add(el.name.text);
 		} else if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
-			imports.set(clause.namedBindings.name.text, spec);
+			imports.add(clause.namedBindings.name.text);
 		}
 	}
 	return imports;
@@ -399,11 +410,10 @@ function collectLinksFromComment(comment, sf, out) {
 	if (!comment || typeof comment === "string") return;
 	for (const part of comment) {
 		if (!ts.isJSDocLink(part) && !ts.isJSDocLinkCode(part) && !ts.isJSDocLinkPlain(part)) continue;
-		const raw = part.name
-			? /^[:/#.]/.test(part.text)
-				? `${part.name.getText(sf)}${part.text}`
-				: part.name.getText(sf)
-			: part.text;
+		const raw = part
+			.getText(sf)
+			.replace(/^\{@link(?:code|plain)?\s*|\}$/g, "")
+			.replace(/\r?\n\s*\*\s*/g, " ");
 		const target = parseLinkTarget(raw);
 		if (!target) continue;
 		const line = sf.getLineAndCharacterOfPosition(part.getStart(sf)).line + 1;
@@ -470,7 +480,7 @@ function validateModuleLink(target, index) {
  * @param {number} sepIdx
  * @param {{
  *   checker: ts.TypeChecker,
- *   fileImports: Map<string, string>,
+ *   fileImports: Set<string>,
  *   index: ReturnType<typeof buildApiIndex>,
  *   declBySymbolName: Map<string, ts.Node[]>,
  * }} ctx
@@ -508,7 +518,7 @@ function isKnownBareTarget(target, ctx) {
  * @param {{
  *   checker: ts.TypeChecker,
  *   ownerNode: ts.Node | null,
- *   fileImports: Map<string, string>,
+ *   fileImports: Set<string>,
  *   fileDecls: Set<string>,
  *   index: ReturnType<typeof buildApiIndex>,
  *   internalNames: Set<string>,

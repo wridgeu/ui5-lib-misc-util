@@ -20,6 +20,7 @@ describe("extractApi", () => {
 		assert.equal(model.manifest.controls.length, 5);
 		assert.equal(model.manifest.elements.length, 4);
 		assert.equal(model.manifest.types.length, 11);
+		assert.equal(model.manifest.registeredDataTypes.length, 11);
 	});
 
 	it("excludes internal helper modules and renderer files", () => {
