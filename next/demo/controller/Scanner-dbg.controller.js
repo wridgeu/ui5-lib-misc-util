@@ -4,8 +4,8 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
+  const alphaInput = __ui5_misc_util_scanner_parsers["alphaInput"];
   const compose = __ui5_misc_util_scanner_parsers["compose"];
-  const padLeadingZeros = __ui5_misc_util_scanner_parsers["padLeadingZeros"];
   const stripLeadingZeros = __ui5_misc_util_scanner_parsers["stripLeadingZeros"];
   const BaseController = _interopRequireDefault(__BaseController);
   const digitsOnly = raw => raw.replace(/\D/g, "");
@@ -33,8 +33,8 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
     constructor: function constructor() {
       BaseController.prototype.constructor.apply(this, arguments);
       // #endregion doc:scanner-parse-digits
-      /** Pads the extracted digits to eight characters. */
-      this.onParsePadded = compose(digitsOnly, digits => padLeadingZeros(digits, 8));
+      /** Pads the extracted digits to eight characters using SAP ALPHA conversion. */
+      this.onParsePadded = compose(digitsOnly, digits => alphaInput(digits, 8));
       this.formatVisible = visibleWhitespace;
       /**
        * Composed parser that strips non-digit characters, then strips
