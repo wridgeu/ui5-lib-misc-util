@@ -44,14 +44,29 @@ export default class DynamicGrid extends Control {
 			maxCols: { type: "int", group: "Data", defaultValue: 5 },
 			/** Maximum number of rows in the grid coordinate space. */
 			maxRows: { type: "int", group: "Data", defaultValue: 5 },
-			/** Gap between grid cells in pixels. Applied by the renderer as a calc() inset on each cell's position. */
+			/**
+			 * Per-cell inset in pixels (clamped to `>= 0` with a console warning).
+			 * Applied by the renderer as a `calc()` inset on all four sides of each
+			 * cell, producing `2 * gap` pixels of visual spacing between adjacent
+			 * cells and `gap` pixels along the outer grid edges.
+			 */
 			gap: { type: "int", group: "Appearance", defaultValue: 3 },
 			/** Overall control width (CSS size). */
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "100%" },
-			/** Overall control height (CSS size). */
+			/**
+			 * Overall control height (CSS size). Because cells are
+			 * absolutely positioned inside the grid box, the default `"100%"`
+			 * collapses to `0px` inside an auto-height container unless an
+			 * ancestor establishes an explicit height or `height` is set to a
+			 * fixed CSS length (e.g. `"20rem"`).
+			 */
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "100%" },
 			/**
 			 * Whether to render interactive placeholders for uncovered grid positions.
+			 * Note that omitted cells in a populated row are implicitly absorbed
+			 * by row-fill redistribution (producing no placeholder unless an
+			 * explicit `present="false"` item with `fillDirection="None"` holds
+			 * the hole open).
 			 *
 			 * Performance note. Each placeholder is an absolute-positioned
 			 * `<div>` with role/aria attributes. Total DOM nodes equal
@@ -63,12 +78,19 @@ export default class DynamicGrid extends Control {
 			 * required.
 			 */
 			showPlaceholders: { type: "boolean", group: "Appearance", defaultValue: true },
-			/** Additional CSS class appended to each placeholder element. */
+			/**
+			 * Additional CSS class appended to each placeholder element.
+			 * Only effective when `showPlaceholders` is `true`.
+			 */
 			placeholderClass: { type: "string", group: "Appearance", defaultValue: "" },
 			/**
 			 * Key of the currently highlighted/selected item (matches
 			 * `DynamicGridItem.key`, or `"{gridX}-{gridY}"` when `key` is empty).
-			 * Updates the DOM in place without re-rendering the grid.
+			 * Controlled-only: `itemPress` does not update `selectedKey`
+			 * automatically. Updates the DOM in place without re-rendering the
+			 * grid. Avoid setting `DynamicGridItem.state="selected"`, which
+			 * collides with the `ui5MiscUtilDynamicGridCell--selected` class
+			 * managed by this property.
 			 */
 			selectedKey: { type: "string", group: "Data", defaultValue: "" },
 		},
@@ -100,18 +122,21 @@ export default class DynamicGrid extends Control {
 				parameters: {
 					/** The activated grid item. */
 					item: { type: "ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem" },
-					/** The native browser event (`MouseEvent` or `KeyboardEvent`). */
+					/** The UI5 `jQuery.Event` that triggered the activation (access `.originalEvent` for the native event). */
 					browserEvent: { type: "object" },
 				},
 			},
-			/** Fired when a placeholder cell is activated via click or keyboard. */
+			/**
+			 * Fired when a placeholder cell is activated via click or keyboard.
+			 * Only fires when `showPlaceholders` is `true`.
+			 */
 			placeholderPress: {
 				parameters: {
 					/** 1-based column of the activated placeholder cell. */
 					gridX: { type: "int" },
 					/** 1-based row of the activated placeholder cell. */
 					gridY: { type: "int" },
-					/** The native browser event (`MouseEvent` or `KeyboardEvent`). */
+					/** The UI5 `jQuery.Event` that triggered the activation (access `.originalEvent` for the native event). */
 					browserEvent: { type: "object" },
 				},
 			},

@@ -8,24 +8,50 @@ import InstanceManager from "sap/m/InstanceManager";
 
 const logger = Log.getLogger("ui5.misc.util.messageBoxSequencer.MessageBoxSequencer");
 
-type MessageBoxOptions = Parameters<typeof MessageBox.show>[1];
+/**
+ * Options accepted by {@link MessageBoxSequencer.handleMessage}.
+ *
+ * Matches `sap.m.MessageBox.show`'s options except:
+ * - `id` is omitted because the sequencer assigns its own instance-scoped ID
+ *   (passing `id` at runtime logs a warning and is overridden).
+ * - `onClose` may return a `Promise<void>` in addition to `void`; rejections
+ *   are caught and logged via `Log.error`.
+ *
+ * @namespace ui5.misc.util.messageBoxSequencer
+ * @since 0.1.0
+ */
+export type MessageBoxSequencerOptions = Omit<
+	NonNullable<Parameters<typeof MessageBox.show>[1]>,
+	"id" | "onClose"
+> & {
+	onClose?: (action: string | null) => void | Promise<void>;
+};
 
 interface QueuedMessage {
 	message: string;
-	options?: MessageBoxOptions;
+	options?: MessageBoxSequencerOptions;
 	resolve: (action: string | null) => void;
 }
 
 /**
  * Ensures MessageBox dialogs are shown sequentially in FIFO order. When a
- * MessageBox is already open, subsequent calls are queued and shown one at
- * a time as each is closed.
+ * MessageBox opened through this sequencer instance is already open,
+ * subsequent calls are queued and shown one at a time as each is closed.
+ * Tracking is per-instance: MessageBoxes opened directly via `MessageBox.*`,
+ * through `MessageHandler`, or through another `MessageBoxSequencer` instance
+ * are not tracked.
  *
  * Result handling is per-call: `handleMessage()` returns a `Promise<string | null>`
  * that resolves with the chosen `MessageBox` action string (or `null` on
- * dismiss, `clear()`, `destroy()`, or when called after `destroy()`). An
- * optional `options.onClose(action)` callback is also invoked with the same
- * value.
+ * dismiss, `clear()`, `destroy()`, synchronous `MessageBox.show()` throw, or
+ * when called after `destroy()`). An optional `options.onClose(action)`
+ * callback is also invoked with the same value — except for calls made after
+ * `destroy()`, which resolve to `null` immediately without invoking
+ * `options.onClose`.
+ *
+ * Note on `closeOnNavigation`: `sap.m.MessageBox` defaults `closeOnNavigation`
+ * to `true`, so a route change closes the active box and fires `afterClose`,
+ * which pops the next queued message unless you call {@link clear} first.
  *
  * @namespace ui5.misc.util.messageBoxSequencer
  * @since 0.1.0
@@ -44,18 +70,30 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	/**
-	 * Shows a message or queues it if another MessageBox is already open.
-	 * Messages are displayed in FIFO order, one at a time.
+	 * Shows a message or queues it if another MessageBox from this sequencer
+	 * instance is already open. Messages are displayed in FIFO order, one at a
+	 * time.
 	 *
-	 * Calls after {@link destroy} no-op and resolve to `null` so a late callback
-	 * (a resolved promise, a delayed timer, an FLP cross-app intent firing after
-	 * `Component.exit`) cannot pop a stray dialog from a torn-down sequencer.
+	 * - Calls after {@link destroy} no-op and resolve to `null` immediately
+	 *   **without** invoking `options.onClose`, so a late callback (a resolved
+	 *   promise, a delayed timer, an FLP cross-app intent firing after
+	 *   `Component.exit`) cannot pop a stray dialog or run handlers against a
+	 *   torn-down sequencer.
+	 * - If `MessageBox.show()` throws synchronously (or fails to register an
+	 *   open dialog), the failed entry settles with `null` (invoking
+	 *   `options.onClose(null)` and resolving its Promise with `null`) and the
+	 *   sequencer immediately continues draining the next queued message.
+	 * - Caller-supplied `options.id` (e.g. from untyped JS) is overridden with
+	 *   the sequencer's scoped ID and logs a warning.
 	 *
 	 * @param message - The message text to display
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
-	 * @returns Promise resolving with the selected action string, or `null` on dismiss / clear / destroy
+	 * @returns Promise resolving with the selected action string, or `null` on dismiss / clear / destroy / show failure
 	 */
-	public handleMessage(message: string, options?: MessageBoxOptions): Promise<string | null> {
+	public handleMessage(
+		message: string,
+		options?: MessageBoxSequencerOptions,
+	): Promise<string | null> {
 		if (this._destroyed) return Promise.resolve(null);
 		if (this._currentDialog?.isDestroyed()) {
 			this._currentDialog = null;
@@ -83,9 +121,38 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * Returns the count of queued messages waiting to display. Excludes the
 	 * currently-displayed message. Useful for rendering a queue-depth badge
 	 * without consumer-side bookkeeping.
+	 *
+	 * Timing note: `sap.m.MessageBox` invokes `options.onClose` before
+	 * `afterClose` dequeues the next message, so reading `getQueueDepth()`
+	 * synchronously inside `onClose` still includes the next waiting message.
+	 * Read it after `await handleMessage(...)` (or in a subsequent tick) to
+	 * observe the post-dequeue depth.
+	 *
+	 * @returns Number of messages currently waiting in the queue
 	 */
 	public getQueueDepth(): number {
 		return this._messageQueue.length;
+	}
+
+	/**
+	 * Returns whether this sequencer currently has a live (non-destroyed)
+	 * MessageBox dialog open.
+	 *
+	 * @returns `true` if a sequencer-owned dialog is currently open
+	 * @since 0.1.0
+	 */
+	public isOpen(): boolean {
+		return Boolean(this._currentDialog && !this._currentDialog.isDestroyed());
+	}
+
+	/**
+	 * Returns whether {@link destroy} has been called on this sequencer.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
 	}
 
 	/**
@@ -149,7 +216,8 @@ export default class MessageBoxSequencer extends BaseObject {
 
 	private _tryShow(entry: QueuedMessage): boolean {
 		const { message, options } = entry;
-		if (options?.id !== undefined && options.id !== this._dialogId) {
+		const callerId = (options as { id?: unknown } | undefined)?.id;
+		if (callerId !== undefined && callerId !== this._dialogId) {
 			logger.warning(
 				"MessageBoxSequencer.handleMessage: caller-provided 'id' was overridden by the sequencer's scoped id; pass options without 'id' to silence this warning.",
 			);

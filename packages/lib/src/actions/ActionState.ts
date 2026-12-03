@@ -17,23 +17,41 @@ const logger = Log.getLogger("ui5.misc.util.actions.ActionState");
  * - `"hidden"`: the action does not exist in this scenario. Reserve it for state that is
  *   fixed for the session (station, role, profile), so buttons do not move under the
  *   user while they work.
+ *
+ * @since 0.1.0
  */
 export type Availability = "enabled" | "hidden" | { disabled: string };
 
-/** A pure function from state to availability. No UI5 access, no side effects. */
+/**
+ * A pure function from state to availability. No UI5 access, no side effects.
+ *
+ * @since 0.1.0
+ */
 export type Rule<S> = (state: Readonly<S>) => Availability;
 
-/** Not available right now, with an i18n reason key. */
+/**
+ * Not available right now, with an i18n reason key.
+ *
+ * @since 0.1.0
+ */
 export function disabled(reason: string): Availability {
 	return { disabled: reason };
 }
 
-/** Not part of this scenario; for state that is fixed for the session. */
+/**
+ * Not part of this scenario; for state that is fixed for the session.
+ *
+ * @since 0.1.0
+ */
 export function hidden(): Availability {
 	return "hidden";
 }
 
-/** Always available. Neutral element for {@link all}. */
+/**
+ * Always available. Neutral element for {@link all}.
+ *
+ * @since 0.1.0
+ */
 export function enabled(): Availability {
 	return "enabled";
 }
@@ -70,6 +88,8 @@ function rank(availability: Availability): number {
  * Combines rules; the most restrictive result wins (`hidden` over `disabled` over
  * `enabled`). Between two `disabled` results the first rule's reason wins, so list the
  * precondition the user has to fix first.
+ *
+ * @since 0.1.0
  */
 export function all<S>(...rules: Rule<S>[]): Rule<S> {
 	return (state) => {
@@ -82,7 +102,11 @@ export function all<S>(...rules: Rule<S>[]): Rule<S> {
 	};
 }
 
-/** What the view model holds per action id. */
+/**
+ * What the view model holds per action id.
+ *
+ * @since 0.1.0
+ */
 export type ActionStatus = {
 	enabled: boolean;
 	visible: boolean;
@@ -93,15 +117,24 @@ export type ActionStatus = {
 /**
  * The `/messageType` values; bind a `MessageStrip`'s `type` to it. `"Information"` while
  * `/message` is empty, because `MessageStrip` does not support `"None"`.
+ *
+ * @since 0.1.0
  */
 export type ActionMessageType = "Information" | "Success" | "Warning" | "Error";
 
 /**
  * What `execute` did: ran the handler, was blocked by its rule, or failed. A call after
- * `destroy()` also resolves `"blocked"`, so check for a destroyed controller before acting on it.
+ * `destroy()` also resolves `"blocked"`, so check `isDestroyed()` before acting on it.
+ *
+ * @since 0.1.0
  */
 export type ExecuteResult = "executed" | "blocked" | "failed";
 
+/**
+ * Configuration options for {@link ActionState}.
+ *
+ * @since 0.1.0
+ */
 export type ActionStateOptions<S extends object, A extends string> = {
 	/** Initial state. Copied; later changes go through `setState`. */
 	state: S;
@@ -117,12 +150,13 @@ export type ActionStateOptions<S extends object, A extends string> = {
 	/**
 	 * Actions that stay pressable while disabled, so a press shows the reason instead of
 	 * doing nothing. Use it where the user might not know how to enable a disabled control,
-	 * typically finalizing actions such as Close or Post.
+	 * typically finalizing actions such as Close or Post. Has no effect on `"hidden"`
+	 * actions (`visible` and `enabled` remain `false`).
 	 */
 	explainWhenDisabled?: readonly NoInfer<A>[];
 	/**
-	 * The reason key (looked up through `getText`) a press on a hidden action shows. Default:
-	 * the library's "This action is not available here."
+	 * The reason key (looked up through `getText` or `i18n`) a press on a hidden action
+	 * shows. Default: the library's "This action is not available here."
 	 */
 	hiddenReason?: string;
 	/**
@@ -136,21 +170,25 @@ export type ActionStateOptions<S extends object, A extends string> = {
 	 * to translate reason keys without manual async bundle caching and `refresh()`
 	 * boilerplate. When a `ResourceModel` or `Promise<ResourceBundle>` resolves
 	 * asynchronously, the view model is automatically refreshed once loaded (unless
-	 * already destroyed). Ignored if `getText` is also provided.
+	 * already destroyed); an already-shown `/message` is not re-translated. Ignored if
+	 * `getText` is also provided.
 	 */
 	i18n?: ResourceModel | ResourceBundle | Promise<ResourceBundle>;
 	/**
 	 * When `true`, any action calls already queued behind a failing action are dropped
 	 * (resolving `"blocked"` without running their handlers or overwriting the error
-	 * `/message`). Subsequent calls made after the failure run normally. Defaults to
-	 * `false`.
+	 * `/message`). Subsequent calls made after the failure run normally. Has no effect
+	 * when `dropWhileBusy: true` (nothing ever queues; logs a warning in the constructor).
+	 * Defaults to `false`.
 	 */
 	clearQueueOnError?: boolean;
 	/**
 	 * When `true`, calling `execute()` while another action is already running or queued
 	 * immediately resolves `"blocked"` without queueing the call or overwriting
 	 * `/message`. Useful on packstations where rapid scans should not queue behind an
-	 * in-flight OData request. Defaults to `false`.
+	 * in-flight OData request. Makes `clearQueueOnError: true` a no-op and also drops
+	 * un-awaited `execute()` calls triggered from inside a running handler. Defaults to
+	 * `false`.
 	 */
 	dropWhileBusy?: boolean;
 	/**
@@ -159,7 +197,10 @@ export type ActionStateOptions<S extends object, A extends string> = {
 	 * ODataModel's `error` callback (and so ODataV2ModelPromisifier's rejection) carries the
 	 * generic "HTTP request failed" and keeps the server text in `responseText`, so map it
 	 * here. Return `""` when the error is already shown elsewhere, e.g. the OData models'
-	 * server messages in `Messaging`, and `undefined` to keep the default.
+	 * server messages in `Messaging`, and `undefined` to keep the default. Runs only for
+	 * errors thrown/rejected by action handlers; internal programming errors outside
+	 * handlers (such as an unknown action id or a throwing rule) bypass `getErrorText` and
+	 * write the library's generic `ACTIONS_FAILED` message instead.
 	 */
 	getErrorText?: (error: unknown, id: NoInfer<A>) => string | undefined;
 };
@@ -197,6 +238,15 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	private _bundle: ResourceBundle | null = null;
 	private _destroyed = false;
 
+	/**
+	 * Creates a new `ActionState` instance, snapshots `rules`, `handlers`, and
+	 * `explainWhenDisabled`, initializes the OneWay view model, and runs the initial
+	 * rule evaluation.
+	 *
+	 * @param settings - State, rules, handlers, and optional i18n/queue settings.
+	 * @throws {Error} When an action id is reserved (`"busy"`, `"running"`, `"message"`,
+	 *   `"messageType"`), empty, contains `"/"`, or has no own function handler.
+	 */
 	constructor(settings: ActionStateOptions<S, A>) {
 		super();
 		for (const reserved of ["busy", "running", "message", "messageType"]) {
@@ -232,16 +282,19 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		return this._model;
 	}
 
+	/** Returns the current state snapshot (read-only). */
 	public getState(): Readonly<S> {
 		return this._state;
 	}
 
 	/**
-	 * Merges a partial state (shallow, like React's `setState`) and re-evaluates every rule.
-	 * When a value actually changes, clears `/message` if it holds a disabled reason (stale
-	 * now); a `setMessage()` text or handler error stays until the next action. Resending
-	 * unchanged values (a push, a poll) keeps the reason; "unchanged" is `Object.is`, so pass a
-	 * new object only when its content changed.
+	 * Merges a partial state (shallow, like React's `setState`) and always re-evaluates
+	 * every rule, even when no top-level property changed. When a value actually changes
+	 * (`Object.is`), clears `/message` if it holds a disabled reason (stale now); a
+	 * `setMessage()` text or handler error stays until the next action starts. Resending
+	 * unchanged values (a push, a poll) keeps the reason; mutating a nested object in place
+	 * keeps the same reference, so a stale disabled reason in `/message` is not cleared —
+	 * pass a new object reference when nested fields change.
 	 */
 	public setState(patch: Partial<S>): void {
 		if (this._destroyed) return;
@@ -253,7 +306,12 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		this._update();
 	}
 
-	/** The current availability of one action. */
+	/**
+	 * Evaluates and returns the current availability of one action.
+	 *
+	 * @param id - Action id defined in `rules`.
+	 * @throws {Error} When `id` is not an own key of `rules`.
+	 */
 	public getAvailability(id: A): Availability {
 		if (!Object.hasOwn(this._settings.rules, id))
 			throw new Error(`ActionState: unknown action "${id}"`);
@@ -295,9 +353,10 @@ export default class ActionState<S extends object, A extends string> extends Bas
 
 	/**
 	 * Writes `/message` and `/messageType`, e.g. a confirmation (`"Success"`) or a warning.
-	 * `""` clears it. For a failed request, let the handler throw and map the text with
-	 * `getErrorText` instead: a handler that catches and calls `setMessage` resolves, so
-	 * `execute` reports `"executed"`.
+	 * `""` clears it. The message is cleared automatically when the next queued action
+	 * starts running its handler. For a failed request, let the handler throw and map the
+	 * text with `getErrorText` instead: a handler that catches and calls `setMessage`
+	 * resolves, so `execute` reports `"executed"`.
 	 */
 	public setMessage(text: string, type: ActionMessageType): void {
 		if (this._destroyed) return;
@@ -314,6 +373,20 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		this._update();
 	}
 
+	/**
+	 * Returns `true` after {@link destroy} has been called.
+	 *
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
+	 * Destroys the internal view model and marks this instance destroyed. Subsequent
+	 * `setState`, `setMessage`, and `refresh` calls become no-ops, and `execute` resolves
+	 * `"blocked"` immediately.
+	 */
 	public override destroy(): void {
 		this._destroyed = true;
 		this._bundle = null;

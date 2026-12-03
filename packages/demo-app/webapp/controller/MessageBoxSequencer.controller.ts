@@ -1,10 +1,9 @@
-import type MessageBox from "sap/m/MessageBox";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { Input$LiveChangeEvent } from "sap/m/Input";
-import LibMessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
+import LibMessageBoxSequencer, {
+	type MessageBoxSequencerOptions,
+} from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
 import BaseController from "./BaseController";
-
-type MessageBoxOptions = NonNullable<Parameters<typeof MessageBox.show>[1]>;
 
 // Same limits as the StepInput in the view, which keeps an out-of-range typed value.
 const MIN_COUNT = 1;
@@ -75,14 +74,14 @@ export default class MessageBoxSequencer extends BaseController {
 
 	// MessageBox runs onClose before the sequencer's afterClose listener
 	// dequeues the next message, so the depth is re-read on the next tick.
-	private buildOptions(): MessageBoxOptions {
+	private buildOptions(): MessageBoxSequencerOptions {
 		const model = this.playground();
 		const icon = model.getProperty("/boxIcon") as string | undefined;
 		const title = ((model.getProperty("/boxTitle") as string | undefined) ?? "").trim();
 		return {
-			...(icon && icon !== "NONE" ? { icon: icon as MessageBoxOptions["icon"] } : {}),
+			...(icon && icon !== "NONE" ? { icon: icon as MessageBoxSequencerOptions["icon"] } : {}),
 			...(title ? { title } : {}),
-			onClose: (action: unknown) =>
+			onClose: (action) =>
 				this.later(() => {
 					this.refreshQueueDepth();
 					const depth = this.playground().getProperty("/queueDepth") as number;

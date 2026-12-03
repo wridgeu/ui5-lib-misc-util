@@ -103,7 +103,7 @@ The terms in the order you meet them, and where you may already know them from. 
 
 `getAvailability(id)` returns it for one action.
 
-**Reason.** The i18n key in a disabled result (`actions.reason.weighCrateFirst`), translated through your `getText` callback. A disabled action always has one, so the user can be told what to do next.
+**Reason.** The i18n key in a disabled result (`actions.reason.weighCrateFirst`), translated through `i18n` or your `getText` callback. A disabled action always has one, so the user can be told what to do next.
 
 **Handler.** The function that does the work when an action runs: send the request, change the data, then call `setState`. One handler per action id, passed as `handlers`. A handler never sets availability.
 
@@ -159,7 +159,7 @@ The UI5 conventions it relies on:
 - **Controller-scoped lifecycle.** Create it in `onInit` and `destroy()` it in `onExit`. Keep no state at module level: UI5 caches modules for the page lifetime, so module state survives app switches in a launchpad.
 - **Bind, don't manipulate.** Controls bind `enabled`, `visible` and `tooltip` to the view model. There is no `setEnabled` anywhere. The view model defaults to OneWay, so a binding does not write availability back unless it asks for TwoWay explicitly. Treat `getModel()` as read-only in code too.
 - **One `setData` per change.** Every state change rebuilds the whole view model in one `setData`. JSONModel compares each bound value before updating (`deepEqual` in `JSONPropertyBinding.checkUpdate`), so only controls whose value really changed update.
-- **i18n keys as reasons.** Rules return keys. The `getText` callback resolves them through the app's ResourceBundle, and `refresh()` resolves them again once an async bundle has loaded.
+- **i18n keys as reasons.** Rules return keys. Pass `i18n` (`ResourceModel`, `ResourceBundle`, or `Promise<ResourceBundle>`) for automatic async bundle loading and refresh, or supply a synchronous `getText` callback and call `refresh()` once your async bundle has loaded.
 - **Event handler parameters.** `press=".onAction('closeHu')"` lets one controller method serve every button.
 
 ## Hidden, disabled, or pressable with a reason
@@ -492,7 +492,7 @@ From [`unit/packingActions.qunit.ts`](../../packages/demo-app/webapp/test-resour
 - **State named after buttons.** `confirmEnabled` in the state is the button model under another name.
 - **Business rules in XML expressions**, such as `{= ${a>/x} && ${b>/y} }` across models. Move them into a rule, where they can be tested.
 - **Silent no-ops.** A key or button that does nothing without saying why. Route it through `execute`, which always explains.
-- **Dropping repeatable triggers while busy.** Queue them and decide on the newer state; that is what `execute()` does.
+- **Dropping repeatable triggers while busy.** Queue them and decide on the newer state; that is what `execute()` does by default. Reserve `dropWhileBusy: true` for non-repeatable or single-flight flows (such as packstation scans while a lookup is in flight) where concurrent triggers should be ignored rather than queued.
 - **Generating toolbars from configuration** for a handful of buttons. A toolbar of a few buttons is clearer as XML. Keep the controls in XML, and keep only availability derived.
 - **State in module-level variables.** Keep the state on the controller-scoped instance; UI5 keeps modules loaded for the page lifetime.
 - **Using frontend availability as authorization.** It is a convenience for the user. The server must check every request again.
@@ -504,7 +504,7 @@ From [`unit/packingActions.qunit.ts`](../../packages/demo-app/webapp/test-resour
 - **The server is the authority.** Client state can be stale (another user, a background job). Treat a rejected request as a normal path: let the handler throw, map the text once with `getErrorText`, and refresh the data.
 - **One action runs at a time** per `ActionState`. Separate concurrent areas get separate instances. A trigger that has to reach the running handler (cancel a request, stop a scale read) must not go through `execute()`: it would wait in the queue behind that handler and run only after it settled. Call it directly instead.
 - **Cancel.** Create an `AbortController` in the handler and keep it on the controller (`this.abort = new AbortController()`), pass `AbortSignal.any([this.abort.signal, AbortSignal.timeout(ms)])` as the fetch `signal`, and call `this.abort.abort()` from the Cancel button's `press`; bind its `enabled` to `{= ${actions>/running} === '<id>' }`. The handler then rejects with an `AbortError` and `execute` resolves `"failed"`. Return `""` from `getErrorText` when `error.name === "AbortError"`, or the cancel shows as an error in `/message`.
-- **Every handler must settle.** A handler that never settles blocks every action of the instance. Inside a handler, never await another `execute()` (it queues behind the running one), a deferred batch group that only a later Save submits, or a dialog whose buttons call `execute`. Call the other logic directly, fire it without awaiting, or submit in the same handler. Put a timeout on calls that can hang, such as a socket acknowledgement or a fetch without an abort signal.
+- **Every handler must settle.** A handler that never settles blocks every action of the instance. Inside a handler, never await another `execute()` (it queues behind the running one, or resolves `"blocked"` immediately when `dropWhileBusy: true`), a deferred batch group that only a later Save submits, or a dialog whose buttons call `execute`. Call the other logic directly, submit in the same handler, or—when `dropWhileBusy` is `false`—fire it without awaiting (with `dropWhileBusy: true`, an un-awaited `execute()` from inside a running handler is dropped immediately as `"blocked"`, so call the helper logic directly instead). Put a timeout on calls that can hang, such as a socket acknowledgement or a fetch without an abort signal.
 - **Only `execute()` is serialized.** State that changes outside it while a handler runs (a scenario control, a push message, a timer) can invalidate what the handler checked. Disable such inputs while `/busy` is true, as the demo does, route them through `execute()`, or model the in-flight work as a step of its own (`confirming`).
 
 ## Related patterns

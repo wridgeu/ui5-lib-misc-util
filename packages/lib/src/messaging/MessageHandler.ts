@@ -50,22 +50,40 @@ export enum MessageDisplayMode {
 	TOAST = "TOAST",
 }
 
-/** Close callback for {@link ShowOptions.onClose}. */
-type ShowOnClose = (action?: string | null) => void | Promise<void>;
+/**
+ * Close callback for {@link ShowOptions.onClose}.
+ *
+ * @since 0.1.0
+ */
+export type ShowOnClose = (action?: string | null) => void | Promise<void>;
 
 /** Options for the unified MessageHandler.show() method. */
 export interface ShowOptions {
-	/** The message severity */
+	/**
+	 * The message severity. In `BOX` mode, `MessageType.None` falls back to
+	 * `MessageBox.information` (info icon).
+	 */
 	type: MessageType;
 	/** Plain message text (already translated by the caller if needed) */
 	text: string;
-	/** Dialog title (plain text, already translated by the caller) */
+	/**
+	 * Dialog title (plain text, already translated by the caller). Used in
+	 * `BOX` mode only; ignored in `TOAST` and `POPOVER` modes.
+	 */
 	title?: string;
 	/** How to display the message (default: BOX) */
 	displayMode?: MessageDisplayMode;
-	/** Whether to persist the message in the MessageModel */
+	/**
+	 * Whether to persist the message in the MessageModel (`persistent: true`).
+	 * Combined with `displayMode: POPOVER`, writes a single persistent
+	 * `Message` to the MessageModel instead of adding a duplicate.
+	 */
 	persist?: boolean;
-	/** Detailed description (plain text, already translated by the caller) */
+	/**
+	 * Detailed description (plain text, already translated by the caller).
+	 * Stored on the `Message` in `POPOVER` mode or when `persist: true`;
+	 * ignored for `BOX` and `TOAST` display surfaces.
+	 */
 	description?: string;
 	/**
 	 * Optional callback invoked when the displayed message closes.
@@ -147,7 +165,7 @@ export interface HttpErrorCategory {
 	type: MessageType;
 	/** Display surface (defaults to `BOX` when omitted). */
 	displayMode?: MessageDisplayMode;
-	/** Optional title for `BOX` / `POPOVER` display. */
+	/** Optional title for `BOX` display (ignored in `TOAST` and `POPOVER` modes). */
 	displayTitle?: string;
 }
 
@@ -208,24 +226,27 @@ export interface AttachOptions {
 	displayMode?: MessageDisplayMode;
 
 	/**
-	 * Skip messages whose `{type, text, target}` tuple has already been
-	 * displayed through this attachment while an identical message is still
-	 * in the global MessageModel. Prevents re-showing the same validation
-	 * error when a backend replays it on the next request. Once every copy
-	 * has left the model (including via `Messaging.removeMessages` /
-	 * `removeAllMessages`), the next identical message displays again. Such a
-	 * removal is picked up in a microtask; until then, an event that still
-	 * lists the removed message in `oldMessages` (as V2 does) stays suppressed.
+	 * Skip display/dispatch of messages whose `{type, text, target}` tuple has
+	 * already been displayed through this attachment while an identical message
+	 * is still in the global MessageModel. Duplicate `Message` instances remain
+	 * in the global MessageModel (dedupe only suppresses display/dispatch).
+	 * Prevents re-showing the same validation error when a backend replays it
+	 * on the next request. Once every copy has left the model (including via
+	 * `Messaging.removeMessages` / `removeAllMessages`), the next identical
+	 * message displays again. Such a removal is picked up in a microtask; until
+	 * then, an event that still lists the removed message in `oldMessages` (as
+	 * V2 does) stays suppressed.
 	 *
 	 * Default: `true`.
 	 */
 	dedupe?: boolean;
 
 	/**
-	 * Sub-flag for `dedupe`. When `true`, normalizes trailing punctuation
-	 * so `"Field required"` and `"Field required."` compare equal. Works
-	 * around the SAP Gateway V2 quirk that sometimes returns the same
-	 * validation text with and without a trailing period.
+	 * Sub-flag for `dedupe`. When `true`, strips trailing `.!?;:,` punctuation
+	 * before comparing so `"Field required"` and `"Field required."` compare
+	 * equal. Works around the SAP Gateway V2 quirk that sometimes returns the
+	 * same validation text with and without a trailing period. No-op when
+	 * `dedupe: false`.
 	 *
 	 * Default: `false`. Enable only when the backend is known to exhibit
 	 * this behavior.
@@ -306,7 +327,18 @@ export interface ConfirmOptions {
 	 * to the localized `sap.m` confirmation title (`MSGBOX_TITLE_CONFIRM`).
 	 */
 	title?: string;
-	/** Action button labels (plain text, already translated by the caller) */
+	/**
+	 * Action button labels (plain text, already translated by the caller).
+	 *
+	 * Edge cases:
+	 * - Passing an empty array (`[]`) causes `sap.m.MessageBox.confirm` to
+	 *   fall back to its default buttons, and the returned index resolves to
+	 *   `-1` because no entry in `actions` matches.
+	 * - Duplicate labels in `actions` resolve to the first matching index
+	 *   (`indexOf`).
+	 * - Strings matching `MessageBox.Action` enum keys (e.g. `"OK"`, `"CANCEL"`,
+	 *   `"YES"`, `"NO"`) are auto-localized by `sap.m.MessageBox` for display.
+	 */
 	actions: string[];
 	/** Index of the emphasized action button */
 	emphasizedAction?: number;
@@ -481,13 +513,15 @@ export default class MessageHandler extends MessageProcessor {
 
 	/**
 	 * Detaches every model subscription, settles any still-on-screen
-	 * showMessageView / confirm with the documented library-driven sentinel
-	 * (`replaced=true` for showMessageView, `-1` for confirm) so awaited
-	 * Promises resolve instead of hanging, destroys the backing dialogs, and
-	 * tears down the MessageProcessor base. UI5's `MessageProcessor` destroy
-	 * hook calls `Messaging.unregisterMessageProcessor(this)`, which
-	 * auto-removes every message scoped to this processor from the global
-	 * `MessageModel`. No explicit `clearMessages()` call needed.
+	 * showMessageView / confirm / BOX `onClose` callbacks so awaited Promises
+	 * resolve instead of hanging (`replaced=true` for showMessageView; for
+	 * confirm, the already-pressed button index if the user clicked while
+	 * closing, otherwise `-1`; `null` for BOX `ShowOptions.onClose`), destroys
+	 * the backing dialogs, and tears down the MessageProcessor base. UI5's
+	 * `MessageProcessor` destroy hook calls
+	 * `Messaging.unregisterMessageProcessor(this)`, which auto-removes every
+	 * message scoped to this processor from the global `MessageModel`. No
+	 * explicit `clearMessages()` call needed.
 	 *
 	 * The settling is needed because UI5 `Dialog.destroy()` does not fire
 	 * `afterClose`.
@@ -497,7 +531,8 @@ export default class MessageHandler extends MessageProcessor {
 	 * closes the ones still on screen by that id, so none stays visible over
 	 * whatever renders next in a launchpad. `close()` rather than `destroy()`
 	 * lets MessageBox run its own close handling; the consumer callback is
-	 * suppressed, having already been settled with `-1`.
+	 * suppressed, having already been settled (with the pressed index if
+	 * closing, else `-1` for `confirm`, or `null` for `show`).
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
@@ -549,8 +584,19 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
+	 * Returns whether {@link destroy} has been called on this handler.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
 	 * Routes a fire-and-forget consumer callback rejection (`dispatcher`,
-	 * `showMessageView`'s `onClose`, `confirm`'s `onClose`) to the UI5 logger
+	 * `ShowOptions.onClose`, `showMessageView`'s `onClose`, `confirm`'s
+	 * `onClose`) to the UI5 logger
 	 * so it does not escape as `unhandledrejection`. Short-circuits when the
 	 * handler is destroyed, mirroring the `oDialog.isDestroyed()` guard
 	 * pattern used by `sap.m.MessageBox`'s async `details` loader. That covers
@@ -592,6 +638,8 @@ export default class MessageHandler extends MessageProcessor {
 	/**
 	 * Unified message display. Routes to Toast, MessageBox, or MessageModel based on
 	 * the displayMode option. Persists to the MessageModel when persist=true.
+	 * In `BOX` mode, `MessageType.None` renders with the info icon
+	 * (`MessageBox.information`). No-op after {@link destroy}.
 	 *
 	 * @param options - Display options including type, message text, and display mode
 	 */
@@ -689,13 +737,25 @@ export default class MessageHandler extends MessageProcessor {
 		return id;
 	}
 
+	private _formatErrorDetails(error: unknown): string | Error {
+		if (error instanceof Error || typeof error === "string") {
+			return error;
+		}
+		try {
+			return JSON.stringify(error);
+		} catch {
+			return String(error);
+		}
+	}
+
 	/**
 	 * Shows an error message. Defaults to BOX display mode.
 	 * When `options.error` is provided, logs it via `Log.error` before
 	 * displaying. `Error` instances are forwarded to `Log.error` directly so
 	 * the browser console renders the stack trace; strings pass through as-is;
 	 * any other payload is JSON-serialized (with a `String(err)` fallback if
-	 * serialization throws, e.g. on circular references).
+	 * serialization throws, e.g. on circular references). No-op after
+	 * {@link destroy}.
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, persistence, and error object
@@ -712,17 +772,6 @@ export default class MessageHandler extends MessageProcessor {
 	 *   persist: true,
 	 * });
 	 */
-	private _formatErrorDetails(error: unknown): string | Error {
-		if (error instanceof Error || typeof error === "string") {
-			return error;
-		}
-		try {
-			return JSON.stringify(error);
-		} catch {
-			return String(error);
-		}
-	}
-
 	public showError(text: string, options?: ShowErrorOptions): void {
 		if (this._destroyed) return;
 		if (options?.error !== undefined) {
@@ -741,7 +790,8 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
-	 * Shows a warning message. Defaults to BOX display mode.
+	 * Shows a warning message. Defaults to BOX display mode. No-op after
+	 * {@link destroy}.
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
@@ -759,7 +809,8 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
-	 * Shows a success message. Defaults to TOAST display mode.
+	 * Shows a success message. Defaults to TOAST display mode. No-op after
+	 * {@link destroy}.
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
@@ -777,7 +828,8 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
-	 * Shows an informational message. Defaults to TOAST display mode.
+	 * Shows an informational message. Defaults to TOAST display mode. No-op
+	 * after {@link destroy}.
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
@@ -803,6 +855,9 @@ export default class MessageHandler extends MessageProcessor {
 	 * by {@link clearMessages} or automatically when the handler is
 	 * destroyed. For surgical removal of a specific `Message` instance,
 	 * call `Messaging.removeMessages(...)` directly.
+	 *
+	 * After {@link destroy}, still constructs and returns the `Message`
+	 * instance without adding it to `Messaging`.
 	 *
 	 * @param options - Message type, text, optional description, target, and
 	 *                  `persistent` flag. The flag is forwarded onto the
@@ -845,7 +900,7 @@ export default class MessageHandler extends MessageProcessor {
 	 *
 	 * - direct `Messaging.addMessages(...)` calls without a processor
 	 * - other `MessageHandler` instances on different components
-	 * - the OData V2/V4 message parsers (Layer C) that push backend
+	 * - the OData V2/V4 message parsers (Layer A) that push backend
 	 *   messages with the model as their processor
 	 * - any UI5-internal `MessageProcessor` (e.g. `ControlMessageProcessor`
 	 *   for validation messages, a model-level processor on a `Binding`)
@@ -927,6 +982,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * `categorize` callback to the constructor, or replace it at runtime
 	 * via `setCategorize`. Per-call options on `HttpErrorOptions`
 	 * (`type`, `displayMode`, `title`) win over the categorizer result.
+	 * No-op after {@link destroy}.
 	 *
 	 * @param error - The HTTP error. Cast internally; safe to pass an unknown.
 	 * @param text - The plain user-facing message text (already translated if needed).
@@ -990,10 +1046,24 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
+	 * Returns the currently active HTTP error categorizer (either the custom
+	 * callback set via the constructor / {@link setCategorize}, or the
+	 * built-in default).
+	 *
+	 * @returns The active HTTP error categorizer
+	 * @since 0.1.0
+	 */
+	public getCategorize(): HttpErrorCategorizer {
+		return this._categorize;
+	}
+
+	/**
 	 * Shows a confirmation dialog and resolves with the selected action index
 	 * (or `-1` when dismissed without selecting an action, destroyed while open,
 	 * or called after `destroy()`). An optional `options.onClose` callback is
-	 * also invoked with the same index.
+	 * also invoked with the same index — except for calls made after
+	 * {@link destroy}, which resolve to `-1` immediately **without** invoking
+	 * `options.onClose`.
 	 *
 	 * @param options - Confirmation options including message, title, actions, and optional callback
 	 * @returns Promise resolving to the selected action index, or `-1` on dismiss/destroy
@@ -1068,7 +1138,8 @@ export default class MessageHandler extends MessageProcessor {
 	 * the prior subscription (detach + re-attach with the new options). This
 	 * mirrors the singleton-configured ergonomics of other UI5 "set" APIs.
 	 *
-	 * All subscriptions are detached automatically in `destroy()`.
+	 * All subscriptions are detached automatically in `destroy()`. No-op after
+	 * {@link destroy}.
 	 *
 	 * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
 	 * @param options - Filter, transform, dedupe, and display-mode options
@@ -1327,7 +1398,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * does not fire `afterClose`, so the destroy path on its own would
 	 * swallow the signal.
 	 *
-	 * Safe to call with an empty array (no-op).
+	 * Safe to call with an empty array (no-op). No-op after {@link destroy}.
 	 *
 	 * @param messages - The messages to display
 	 * @param options - Optional title / close-label / group-name / onClose overrides

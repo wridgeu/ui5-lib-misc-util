@@ -140,8 +140,10 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * controller and fragment load; otherwise it is dropped too. This
 	 * shape is the safer default for FLP back-button and double-tap patterns;
 	 * consumers that need a guaranteed-fresh open should wait for the previous
-	 * cycle to close first, e.g. `await provider.once("CLOSE").catch(() => undefined)`
-	 * (every pending `once()` promise rejects when the provider closes).
+	 * cycle to finish closing first, e.g. `await provider.once("afterClose").catch(() => undefined)`
+	 * (note that `"CLOSE"` is an internal `DialogProvider` event, not an
+	 * overlay event, so `provider.once("CLOSE")` will not observe overlay
+	 * closure).
 	 *
 	 * @param props - Dialog configuration and data
 	 * @returns The DialogProvider managing this overlay instance

@@ -30,17 +30,25 @@ declare module "./DynamicGridItem" {
         gridY?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of columns this item spans (>= 1).
+         * Number of columns this item spans (>= 1). Spanning items are rigid
+        during row-gap redistribution (they keep their authored span and do
+        not expand into adjacent row gaps).
          */
         spanX?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of rows this item spans (>= 1).
+         * Number of rows this item spans (>= 1). Spanning items are rigid
+        during row-gap redistribution (they keep their authored span and do
+        not expand into adjacent row gaps).
          */
         spanY?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed.
+         * Whether the cell is present (`true`) or an absent gap (`false`)
+        whose track space may be redistributed. When `false`, no cell DOM
+        is rendered and display/content/key/tooltip properties (`title`,
+        `subtitle`, `state`, `customClass`, `content`, `key`, `tooltip`)
+        are ignored.
          */
         present?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -50,7 +58,11 @@ declare module "./DynamicGridItem" {
         fillDirection?: FillDirection | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+         * Redistribution scope for absent row gaps (`fillDirection="Row"`):
+        `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+        Evaluated row-wide: if any absent item in the row specifies
+        `"Neighbors"`, that row uses `"Neighbors"` unless the row contains
+        a multi-row spanning item (`spanY > 1`), which falls back to `"All"`.
          */
         fillScope?: FillScope | PropertyBindingInfo | `{${string}}`;
 
@@ -66,7 +78,9 @@ declare module "./DynamicGridItem" {
 
         /**
          * State string written as the CSS class suffix
-        `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
+        `ui5MiscUtilDynamicGridCell--{state}` on the cell. Avoid `"selected"`,
+        which collides with the selection class managed by
+        `DynamicGrid.selectedKey`. See
         [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
@@ -168,7 +182,9 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "spanX".
          *
-         * Number of columns this item spans (>= 1).
+         * Number of columns this item spans (>= 1). Spanning items are rigid
+        during row-gap redistribution (they keep their authored span and do
+        not expand into adjacent row gaps).
          *
          * Default value is: 1
          * @returns Value of property "spanX"
@@ -178,7 +194,9 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "spanX".
          *
-         * Number of columns this item spans (>= 1).
+         * Number of columns this item spans (>= 1). Spanning items are rigid
+        during row-gap redistribution (they keep their authored span and do
+        not expand into adjacent row gaps).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -193,7 +211,9 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "spanY".
          *
-         * Number of rows this item spans (>= 1).
+         * Number of rows this item spans (>= 1). Spanning items are rigid
+        during row-gap redistribution (they keep their authored span and do
+        not expand into adjacent row gaps).
          *
          * Default value is: 1
          * @returns Value of property "spanY"
@@ -203,7 +223,9 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "spanY".
          *
-         * Number of rows this item spans (>= 1).
+         * Number of rows this item spans (>= 1). Spanning items are rigid
+        during row-gap redistribution (they keep their authored span and do
+        not expand into adjacent row gaps).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -218,7 +240,11 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "present".
          *
-         * Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed.
+         * Whether the cell is present (`true`) or an absent gap (`false`)
+        whose track space may be redistributed. When `false`, no cell DOM
+        is rendered and display/content/key/tooltip properties (`title`,
+        `subtitle`, `state`, `customClass`, `content`, `key`, `tooltip`)
+        are ignored.
          *
          * Default value is: true
          * @returns Value of property "present"
@@ -228,7 +254,11 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "present".
          *
-         * Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed.
+         * Whether the cell is present (`true`) or an absent gap (`false`)
+        whose track space may be redistributed. When `false`, no cell DOM
+        is rendered and display/content/key/tooltip properties (`title`,
+        `subtitle`, `state`, `customClass`, `content`, `key`, `tooltip`)
+        are ignored.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -268,7 +298,11 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "fillScope".
          *
-         * Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+         * Redistribution scope for absent row gaps (`fillDirection="Row"`):
+        `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+        Evaluated row-wide: if any absent item in the row specifies
+        `"Neighbors"`, that row uses `"Neighbors"` unless the row contains
+        a multi-row spanning item (`spanY > 1`), which falls back to `"All"`.
          *
          * Default value is: "All"
          * @returns Value of property "fillScope"
@@ -278,7 +312,11 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "fillScope".
          *
-         * Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+         * Redistribution scope for absent row gaps (`fillDirection="Row"`):
+        `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+        Evaluated row-wide: if any absent item in the row specifies
+        `"Neighbors"`, that row uses `"Neighbors"` unless the row contains
+        a multi-row spanning item (`spanY > 1`), which falls back to `"All"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -344,7 +382,9 @@ declare module "./DynamicGridItem" {
          * Gets current value of property "state".
          *
          * State string written as the CSS class suffix
-        `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
+        `ui5MiscUtilDynamicGridCell--{state}` on the cell. Avoid `"selected"`,
+        which collides with the selection class managed by
+        `DynamicGrid.selectedKey`. See
         [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * Default value is: ""
@@ -356,7 +396,9 @@ declare module "./DynamicGridItem" {
          * Sets a new value for property "state".
          *
          * State string written as the CSS class suffix
-        `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
+        `ui5MiscUtilDynamicGridCell--{state}` on the cell. Avoid `"selected"`,
+        which collides with the selection class managed by
+        `DynamicGrid.selectedKey`. See
         [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.

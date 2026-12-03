@@ -399,6 +399,8 @@ const CompartmentGridRenderer = {
 	 * Renders the header div using property-based content (title/subtitle).
 	 * Applies the headerTextAlign value as an inline CSS custom property so the
 	 * text-align rule in the LESS sheet picks it up.
+	 *
+	 * @internal
 	 */
 	_renderHeaderProperties(
 		rm: RenderManager,
@@ -432,6 +434,8 @@ const CompartmentGridRenderer = {
 	/**
 	 * Renders the header div using consumer-supplied aggregation controls.
 	 * No alignment style is applied; consumer controls manage their own alignment.
+	 *
+	 * @internal
 	 */
 	_renderHeaderAggregation(
 		rm: RenderManager,
@@ -452,6 +456,8 @@ const CompartmentGridRenderer = {
 	 * rendered (either path), or `null` when no header is emitted. Used by
 	 * `renderShell` to set `aria-labelledby` only when a referenceable
 	 * element will exist.
+	 *
+	 * @internal
 	 */
 	_headerIdIfPresent(control: CompartmentGrid): string | null {
 		if (

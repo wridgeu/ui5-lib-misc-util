@@ -12,24 +12,21 @@ declare module "./CellGridItem" {
     interface $CellGridItemSettings extends $ElementSettings {
 
         /**
-         * /**
-                     * Domain key identifying this item within its grid. One value,
-                     * several jobs:
-                     *
-                     * - Nesting anchor: other items'
-        {@link #getParentKey parentKey}
+         * Domain key identifying this item within its grid. One value,
+        several jobs:
         
-                     *   names it, and drop events report it as `targetParentKey` /
-                     *   `sourceParentKey` for this item's inner frame.
-                     * - Label fallback: screen-reader announcements use
-                     *   `title || key`, the swap destination indicator
-                     *   `indicatorLabel || key || title`.
-                     * - DOM hook: rendered as `data-cellgrid-key`.
-                     * - Diagnostics: console warnings name the item by key.
-                     *
-                     * A container must carry a non-empty key that is unique within
-                     * its grid, or children cannot name it. Duplicates are
-                     * logged and the first item wins.
+        - Nesting anchor: other items' `parentKey`
+          names it, and drop events report it as `targetParentKey` /
+          `sourceParentKey` for this item's inner frame.
+        - Label fallback: screen-reader announcements use
+          `title || key`, the swap destination indicator
+          `indicatorLabel || key || title`.
+        - DOM hook: rendered as `data-cellgrid-key`.
+        - Diagnostics: console warnings name the item by key.
+        
+        A container must carry a non-empty key that is unique within
+        its grid, or children cannot name it. Duplicates are
+        logged and the first item wins.
          */
         key?: string | PropertyBindingInfo;
 
@@ -71,83 +68,68 @@ declare module "./CellGridItem" {
         state?: string | PropertyBindingInfo;
 
         /**
-         * /**
-                     * Label shown in the swap destination indicator when this item is
-                     * displaced during a drag-and-drop swap. Only relevant when
-                     *
-        {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getShowSwapDestination showSwapDestination}
+         * Label shown in the swap destination indicator when this item is
+        displaced during a drag-and-drop swap. Only relevant when
+        `showSwapDestination` is enabled on the parent `CellGrid`.
         
-                     * is enabled on the parent CellGrid.
-                     *
-                     * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+        Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
          */
         indicatorLabel?: string | PropertyBindingInfo;
 
         /**
-         * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
+         * Item rotation in degrees (`0`, `90`, `180`, `270`). Swaps
+        `columnSpan` / `rowSpan` at `90` / `270`. Interactive rotation is
+        keyboard-only (`R` on a focused item; not available during an HTML5
+        mouse drag) and fires `rotateRequested` on the parent `CellGrid`
+        (which auto-updates this property when `dragDropAutoUpdate` is
+        `true`; there is no separate post-commit `rotate` event).
          */
         rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * /**
-                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
-                     * up by mouse or keyboard and `dragStart` never fires for it. It can
-                     * still be displaced by another item's drop unless
-                     *
-        {@link #getDisplaceable displaceable}
-         is `false` too, and it can
-                     * still be resized unless
-        {@link #getResizable resizable}
-         is `false`.
-                     * `R` still rotates it, but only in place: `NearestFit` does not shift it.
-                     * The `press` event still fires.
-                     *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
-                     * styled by default with dimmed opacity, `default` cursor, and a lock
-                     * marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
-                     * `-immovableCursor`, and `-immovableMarker`).
-                     *
-                     * Positional only. On a container it does not freeze membership: its
-                     * children can still be dragged out. Default `true`. Bindable.
+         * Drag side of drag-and-drop. When `false`, the item cannot be picked
+        up by mouse or keyboard and `dragStart` never fires for it. It can
+        still be displaced by another item's drop unless `displaceable` is
+        `false` too, and it can still be resized unless `resizable` is
+        `false`. `R` still rotates it, but only in place: `NearestFit` does
+        not shift it. The `press` event still fires.
+        
+        The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
+        styled by default with dimmed opacity, `default` cursor, and a lock
+        marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
+        `-immovableCursor`, and `-immovableMarker`).
+        
+        Positional only. On a container it does not freeze membership: its
+        children can still be dragged out. Default `true`. Bindable.
          */
         movable?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * /**
-                     * Drop side of drag-and-drop. When `false`, another item's drop can
-                     * never move this one: it is not a swap target, not pushed aside by a
-                     * multi-item swap cascade, and not traded in a cross-frame exchange. A
-                     * drop that would need to move it resolves to `"Blocked"`. The item
-                     * can still be picked up itself unless
-        {@link #getMovable movable}
-         is
-                     * `false` too.
-                     *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
-                     * styled by default with a pin marker (tunable via
-                     * `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
-                     *
-                     * Positional only. On a container it does not freeze membership: a
-                     * non-displaceable container still admits `"Nest"` drops. Seal a
-                     * container's contents by vetoing the parent CellGrid's
-                     * `dropRequested` event instead. Default `true`. Bindable.
+         * Drop side of drag-and-drop. When `false`, another item's drop can
+        never move this one: it is not a swap target, not pushed aside by a
+        multi-item swap cascade, and not traded in a cross-frame exchange. A
+        drop that would need to move it resolves to `"Blocked"`. The item
+        can still be picked up itself unless `movable` is `false` too.
+        
+        The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
+        styled by default with a pin marker (tunable via
+        `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
+        
+        Positional only. On a container it does not freeze membership: a
+        non-displaceable container still admits `"Nest"` drops. Seal a
+        container's contents by vetoing the parent CellGrid's
+        `dropRequested` event instead. Default `true`. Bindable.
          */
         displaceable?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * /**
-                     * Per-item opt-out for user-driven resize. When `false`, this cell shows
-                     * no corner grip and the keyboard resize toggle does nothing for it,
-                     * regardless of the parent CellGrid's
-                     *
-        {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getResizeEnabled resizeEnabled}
-        .
-                     *
-                     * Independent of
-        {@link #getMovable movable}
-        : an item that cannot be
-                     * picked up can still be resized. Has no effect when the parent's
-                     * `resizeEnabled` is `false`. Default `true`. Bindable.
+         * Per-item opt-out for user-driven resize. When `false`, this cell shows
+        no corner grip and the keyboard resize toggle does nothing for it,
+        regardless of the parent `CellGrid`'s `resizeEnabled`.
+        
+        Independent of `movable`: an item that cannot be
+        picked up can still be resized. Has no effect when the parent's
+        `resizeEnabled` is `false`. Default `true`. Bindable.
          */
         resizable?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -177,38 +159,30 @@ declare module "./CellGridItem" {
         innerColumns?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * /**
-                     * Inner-grid row count. See
-        {@link #getInnerColumns innerColumns}
-        
-                     * for the full container semantics. Default `1`. Bindable.
+         * Inner-grid row count. See `innerColumns` for the full container
+        semantics. Default `1`. Bindable.
          */
         innerRows?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * /**
-                     *
-        {@link #getKey key}
-         of the container item that holds this
-                     * one. Empty (the default) places the item in the root frame,
-                     * and so does a key that names no sibling or that names the
-                     * owning grid itself. A key resolving to this item or to one
-                     * of its own descendants is logged and treated as root.
-                     *
-                     * This and
-        {@link #getKey key}
-         are plain identifiers scoped
-                     * to the owning grid. Literal values written in a view are a
-                     * first-class use: nesting needs no service, no foreign key
-                     * and no model at all.
-                     *
-                     * The property is also bindable, which is what lets nesting
-                     * come from data. A self-referential parent column on a flat
-                     * collection binds straight onto it, so an aggregation-bound
-                     * `items` binding produces real nesting. Against a service
-                     * whose rows always carry a parent id, root-level rows name
-                     * the grid's frame rather than a sibling, which is why an
-                     * unmatched key is root and not an error.
+         * `key` of the container item that holds this
+        one. Empty (the default) places the item in the root frame,
+        and so does a key that names no sibling or that names the
+        owning grid itself. A key resolving to this item or to one
+        of its own descendants is logged and treated as root.
+        
+        This and `key` are plain identifiers scoped
+        to the owning grid. Literal values written in a view are a
+        first-class use: nesting needs no service, no foreign key
+        and no model at all.
+        
+        The property is also bindable, which is what lets nesting
+        come from data. A self-referential parent column on a flat
+        collection binds straight onto it, so an aggregation-bound
+        `items` binding produces real nesting. Against a service
+        whose rows always carry a parent id, root-level rows name
+        the grid's frame rather than a sibling, which is why an
+        unmatched key is root and not an error.
          */
         parentKey?: string | PropertyBindingInfo;
 
@@ -238,6 +212,10 @@ declare module "./CellGridItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
+        
+        On container items (`innerColumns > 1 || innerRows > 1`), `content`
+        is ignored with a console warning; containers render their header
+        (`title` / `subtitle`) and inner grid instead.
          */
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
@@ -249,24 +227,21 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "key".
          *
-         * /**
-                     * Domain key identifying this item within its grid. One value,
-                     * several jobs:
-                     *
-                     * - Nesting anchor: other items'
-        {@link #getParentKey parentKey}
+         * Domain key identifying this item within its grid. One value,
+        several jobs:
         
-                     *   names it, and drop events report it as `targetParentKey` /
-                     *   `sourceParentKey` for this item's inner frame.
-                     * - Label fallback: screen-reader announcements use
-                     *   `title || key`, the swap destination indicator
-                     *   `indicatorLabel || key || title`.
-                     * - DOM hook: rendered as `data-cellgrid-key`.
-                     * - Diagnostics: console warnings name the item by key.
-                     *
-                     * A container must carry a non-empty key that is unique within
-                     * its grid, or children cannot name it. Duplicates are
-                     * logged and the first item wins.
+        - Nesting anchor: other items' `parentKey`
+          names it, and drop events report it as `targetParentKey` /
+          `sourceParentKey` for this item's inner frame.
+        - Label fallback: screen-reader announcements use
+          `title || key`, the swap destination indicator
+          `indicatorLabel || key || title`.
+        - DOM hook: rendered as `data-cellgrid-key`.
+        - Diagnostics: console warnings name the item by key.
+        
+        A container must carry a non-empty key that is unique within
+        its grid, or children cannot name it. Duplicates are
+        logged and the first item wins.
          *
          * Default value is: ""
          * @returns Value of property "key"
@@ -276,24 +251,21 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "key".
          *
-         * /**
-                     * Domain key identifying this item within its grid. One value,
-                     * several jobs:
-                     *
-                     * - Nesting anchor: other items'
-        {@link #getParentKey parentKey}
+         * Domain key identifying this item within its grid. One value,
+        several jobs:
         
-                     *   names it, and drop events report it as `targetParentKey` /
-                     *   `sourceParentKey` for this item's inner frame.
-                     * - Label fallback: screen-reader announcements use
-                     *   `title || key`, the swap destination indicator
-                     *   `indicatorLabel || key || title`.
-                     * - DOM hook: rendered as `data-cellgrid-key`.
-                     * - Diagnostics: console warnings name the item by key.
-                     *
-                     * A container must carry a non-empty key that is unique within
-                     * its grid, or children cannot name it. Duplicates are
-                     * logged and the first item wins.
+        - Nesting anchor: other items' `parentKey`
+          names it, and drop events report it as `targetParentKey` /
+          `sourceParentKey` for this item's inner frame.
+        - Label fallback: screen-reader announcements use
+          `title || key`, the swap destination indicator
+          `indicatorLabel || key || title`.
+        - DOM hook: rendered as `data-cellgrid-key`.
+        - Diagnostics: console warnings name the item by key.
+        
+        A container must carry a non-empty key that is unique within
+        its grid, or children cannot name it. Duplicates are
+        logged and the first item wins.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -487,15 +459,11 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "indicatorLabel".
          *
-         * /**
-                     * Label shown in the swap destination indicator when this item is
-                     * displaced during a drag-and-drop swap. Only relevant when
-                     *
-        {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getShowSwapDestination showSwapDestination}
+         * Label shown in the swap destination indicator when this item is
+        displaced during a drag-and-drop swap. Only relevant when
+        `showSwapDestination` is enabled on the parent `CellGrid`.
         
-                     * is enabled on the parent CellGrid.
-                     *
-                     * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+        Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
          *
          * Default value is: ""
          * @returns Value of property "indicatorLabel"
@@ -505,15 +473,11 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "indicatorLabel".
          *
-         * /**
-                     * Label shown in the swap destination indicator when this item is
-                     * displaced during a drag-and-drop swap. Only relevant when
-                     *
-        {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getShowSwapDestination showSwapDestination}
+         * Label shown in the swap destination indicator when this item is
+        displaced during a drag-and-drop swap. Only relevant when
+        `showSwapDestination` is enabled on the parent `CellGrid`.
         
-                     * is enabled on the parent CellGrid.
-                     *
-                     * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+        Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -528,7 +492,12 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "rotation".
          *
-         * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
+         * Item rotation in degrees (`0`, `90`, `180`, `270`). Swaps
+        `columnSpan` / `rowSpan` at `90` / `270`. Interactive rotation is
+        keyboard-only (`R` on a focused item; not available during an HTML5
+        mouse drag) and fires `rotateRequested` on the parent `CellGrid`
+        (which auto-updates this property when `dragDropAutoUpdate` is
+        `true`; there is no separate post-commit `rotate` event).
          *
          * Default value is: 0
          * @returns Value of property "rotation"
@@ -538,7 +507,12 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "rotation".
          *
-         * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
+         * Item rotation in degrees (`0`, `90`, `180`, `270`). Swaps
+        `columnSpan` / `rowSpan` at `90` / `270`. Interactive rotation is
+        keyboard-only (`R` on a focused item; not available during an HTML5
+        mouse drag) and fires `rotateRequested` on the parent `CellGrid`
+        (which auto-updates this property when `dragDropAutoUpdate` is
+        `true`; there is no separate post-commit `rotate` event).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -553,26 +527,20 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "movable".
          *
-         * /**
-                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
-                     * up by mouse or keyboard and `dragStart` never fires for it. It can
-                     * still be displaced by another item's drop unless
-                     *
-        {@link #getDisplaceable displaceable}
-         is `false` too, and it can
-                     * still be resized unless
-        {@link #getResizable resizable}
-         is `false`.
-                     * `R` still rotates it, but only in place: `NearestFit` does not shift it.
-                     * The `press` event still fires.
-                     *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
-                     * styled by default with dimmed opacity, `default` cursor, and a lock
-                     * marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
-                     * `-immovableCursor`, and `-immovableMarker`).
-                     *
-                     * Positional only. On a container it does not freeze membership: its
-                     * children can still be dragged out. Default `true`. Bindable.
+         * Drag side of drag-and-drop. When `false`, the item cannot be picked
+        up by mouse or keyboard and `dragStart` never fires for it. It can
+        still be displaced by another item's drop unless `displaceable` is
+        `false` too, and it can still be resized unless `resizable` is
+        `false`. `R` still rotates it, but only in place: `NearestFit` does
+        not shift it. The `press` event still fires.
+        
+        The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
+        styled by default with dimmed opacity, `default` cursor, and a lock
+        marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
+        `-immovableCursor`, and `-immovableMarker`).
+        
+        Positional only. On a container it does not freeze membership: its
+        children can still be dragged out. Default `true`. Bindable.
          *
          * Default value is: true
          * @returns Value of property "movable"
@@ -582,26 +550,20 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "movable".
          *
-         * /**
-                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
-                     * up by mouse or keyboard and `dragStart` never fires for it. It can
-                     * still be displaced by another item's drop unless
-                     *
-        {@link #getDisplaceable displaceable}
-         is `false` too, and it can
-                     * still be resized unless
-        {@link #getResizable resizable}
-         is `false`.
-                     * `R` still rotates it, but only in place: `NearestFit` does not shift it.
-                     * The `press` event still fires.
-                     *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
-                     * styled by default with dimmed opacity, `default` cursor, and a lock
-                     * marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
-                     * `-immovableCursor`, and `-immovableMarker`).
-                     *
-                     * Positional only. On a container it does not freeze membership: its
-                     * children can still be dragged out. Default `true`. Bindable.
+         * Drag side of drag-and-drop. When `false`, the item cannot be picked
+        up by mouse or keyboard and `dragStart` never fires for it. It can
+        still be displaced by another item's drop unless `displaceable` is
+        `false` too, and it can still be resized unless `resizable` is
+        `false`. `R` still rotates it, but only in place: `NearestFit` does
+        not shift it. The `press` event still fires.
+        
+        The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
+        styled by default with dimmed opacity, `default` cursor, and a lock
+        marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
+        `-immovableCursor`, and `-immovableMarker`).
+        
+        Positional only. On a container it does not freeze membership: its
+        children can still be dragged out. Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -616,24 +578,20 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "displaceable".
          *
-         * /**
-                     * Drop side of drag-and-drop. When `false`, another item's drop can
-                     * never move this one: it is not a swap target, not pushed aside by a
-                     * multi-item swap cascade, and not traded in a cross-frame exchange. A
-                     * drop that would need to move it resolves to `"Blocked"`. The item
-                     * can still be picked up itself unless
-        {@link #getMovable movable}
-         is
-                     * `false` too.
-                     *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
-                     * styled by default with a pin marker (tunable via
-                     * `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
-                     *
-                     * Positional only. On a container it does not freeze membership: a
-                     * non-displaceable container still admits `"Nest"` drops. Seal a
-                     * container's contents by vetoing the parent CellGrid's
-                     * `dropRequested` event instead. Default `true`. Bindable.
+         * Drop side of drag-and-drop. When `false`, another item's drop can
+        never move this one: it is not a swap target, not pushed aside by a
+        multi-item swap cascade, and not traded in a cross-frame exchange. A
+        drop that would need to move it resolves to `"Blocked"`. The item
+        can still be picked up itself unless `movable` is `false` too.
+        
+        The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
+        styled by default with a pin marker (tunable via
+        `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
+        
+        Positional only. On a container it does not freeze membership: a
+        non-displaceable container still admits `"Nest"` drops. Seal a
+        container's contents by vetoing the parent CellGrid's
+        `dropRequested` event instead. Default `true`. Bindable.
          *
          * Default value is: true
          * @returns Value of property "displaceable"
@@ -643,24 +601,20 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "displaceable".
          *
-         * /**
-                     * Drop side of drag-and-drop. When `false`, another item's drop can
-                     * never move this one: it is not a swap target, not pushed aside by a
-                     * multi-item swap cascade, and not traded in a cross-frame exchange. A
-                     * drop that would need to move it resolves to `"Blocked"`. The item
-                     * can still be picked up itself unless
-        {@link #getMovable movable}
-         is
-                     * `false` too.
-                     *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
-                     * styled by default with a pin marker (tunable via
-                     * `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
-                     *
-                     * Positional only. On a container it does not freeze membership: a
-                     * non-displaceable container still admits `"Nest"` drops. Seal a
-                     * container's contents by vetoing the parent CellGrid's
-                     * `dropRequested` event instead. Default `true`. Bindable.
+         * Drop side of drag-and-drop. When `false`, another item's drop can
+        never move this one: it is not a swap target, not pushed aside by a
+        multi-item swap cascade, and not traded in a cross-frame exchange. A
+        drop that would need to move it resolves to `"Blocked"`. The item
+        can still be picked up itself unless `movable` is `false` too.
+        
+        The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
+        styled by default with a pin marker (tunable via
+        `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
+        
+        Positional only. On a container it does not freeze membership: a
+        non-displaceable container still admits `"Nest"` drops. Seal a
+        container's contents by vetoing the parent CellGrid's
+        `dropRequested` event instead. Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -675,19 +629,13 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "resizable".
          *
-         * /**
-                     * Per-item opt-out for user-driven resize. When `false`, this cell shows
-                     * no corner grip and the keyboard resize toggle does nothing for it,
-                     * regardless of the parent CellGrid's
-                     *
-        {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getResizeEnabled resizeEnabled}
-        .
-                     *
-                     * Independent of
-        {@link #getMovable movable}
-        : an item that cannot be
-                     * picked up can still be resized. Has no effect when the parent's
-                     * `resizeEnabled` is `false`. Default `true`. Bindable.
+         * Per-item opt-out for user-driven resize. When `false`, this cell shows
+        no corner grip and the keyboard resize toggle does nothing for it,
+        regardless of the parent `CellGrid`'s `resizeEnabled`.
+        
+        Independent of `movable`: an item that cannot be
+        picked up can still be resized. Has no effect when the parent's
+        `resizeEnabled` is `false`. Default `true`. Bindable.
          *
          * Default value is: true
          * @returns Value of property "resizable"
@@ -697,19 +645,13 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "resizable".
          *
-         * /**
-                     * Per-item opt-out for user-driven resize. When `false`, this cell shows
-                     * no corner grip and the keyboard resize toggle does nothing for it,
-                     * regardless of the parent CellGrid's
-                     *
-        {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getResizeEnabled resizeEnabled}
-        .
-                     *
-                     * Independent of
-        {@link #getMovable movable}
-        : an item that cannot be
-                     * picked up can still be resized. Has no effect when the parent's
-                     * `resizeEnabled` is `false`. Default `true`. Bindable.
+         * Per-item opt-out for user-driven resize. When `false`, this cell shows
+        no corner grip and the keyboard resize toggle does nothing for it,
+        regardless of the parent `CellGrid`'s `resizeEnabled`.
+        
+        Independent of `movable`: an item that cannot be
+        picked up can still be resized. Has no effect when the parent's
+        `resizeEnabled` is `false`. Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -789,11 +731,8 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "innerRows".
          *
-         * /**
-                     * Inner-grid row count. See
-        {@link #getInnerColumns innerColumns}
-        
-                     * for the full container semantics. Default `1`. Bindable.
+         * Inner-grid row count. See `innerColumns` for the full container
+        semantics. Default `1`. Bindable.
          *
          * Default value is: 1
          * @returns Value of property "innerRows"
@@ -803,11 +742,8 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "innerRows".
          *
-         * /**
-                     * Inner-grid row count. See
-        {@link #getInnerColumns innerColumns}
-        
-                     * for the full container semantics. Default `1`. Bindable.
+         * Inner-grid row count. See `innerColumns` for the full container
+        semantics. Default `1`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -822,29 +758,24 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "parentKey".
          *
-         * /**
-                     *
-        {@link #getKey key}
-         of the container item that holds this
-                     * one. Empty (the default) places the item in the root frame,
-                     * and so does a key that names no sibling or that names the
-                     * owning grid itself. A key resolving to this item or to one
-                     * of its own descendants is logged and treated as root.
-                     *
-                     * This and
-        {@link #getKey key}
-         are plain identifiers scoped
-                     * to the owning grid. Literal values written in a view are a
-                     * first-class use: nesting needs no service, no foreign key
-                     * and no model at all.
-                     *
-                     * The property is also bindable, which is what lets nesting
-                     * come from data. A self-referential parent column on a flat
-                     * collection binds straight onto it, so an aggregation-bound
-                     * `items` binding produces real nesting. Against a service
-                     * whose rows always carry a parent id, root-level rows name
-                     * the grid's frame rather than a sibling, which is why an
-                     * unmatched key is root and not an error.
+         * `key` of the container item that holds this
+        one. Empty (the default) places the item in the root frame,
+        and so does a key that names no sibling or that names the
+        owning grid itself. A key resolving to this item or to one
+        of its own descendants is logged and treated as root.
+        
+        This and `key` are plain identifiers scoped
+        to the owning grid. Literal values written in a view are a
+        first-class use: nesting needs no service, no foreign key
+        and no model at all.
+        
+        The property is also bindable, which is what lets nesting
+        come from data. A self-referential parent column on a flat
+        collection binds straight onto it, so an aggregation-bound
+        `items` binding produces real nesting. Against a service
+        whose rows always carry a parent id, root-level rows name
+        the grid's frame rather than a sibling, which is why an
+        unmatched key is root and not an error.
          *
          * Default value is: ""
          * @returns Value of property "parentKey"
@@ -854,29 +785,24 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "parentKey".
          *
-         * /**
-                     *
-        {@link #getKey key}
-         of the container item that holds this
-                     * one. Empty (the default) places the item in the root frame,
-                     * and so does a key that names no sibling or that names the
-                     * owning grid itself. A key resolving to this item or to one
-                     * of its own descendants is logged and treated as root.
-                     *
-                     * This and
-        {@link #getKey key}
-         are plain identifiers scoped
-                     * to the owning grid. Literal values written in a view are a
-                     * first-class use: nesting needs no service, no foreign key
-                     * and no model at all.
-                     *
-                     * The property is also bindable, which is what lets nesting
-                     * come from data. A self-referential parent column on a flat
-                     * collection binds straight onto it, so an aggregation-bound
-                     * `items` binding produces real nesting. Against a service
-                     * whose rows always carry a parent id, root-level rows name
-                     * the grid's frame rather than a sibling, which is why an
-                     * unmatched key is root and not an error.
+         * `key` of the container item that holds this
+        one. Empty (the default) places the item in the root frame,
+        and so does a key that names no sibling or that names the
+        owning grid itself. A key resolving to this item or to one
+        of its own descendants is logged and treated as root.
+        
+        This and `key` are plain identifiers scoped
+        to the owning grid. Literal values written in a view are a
+        first-class use: nesting needs no service, no foreign key
+        and no model at all.
+        
+        The property is also bindable, which is what lets nesting
+        come from data. A self-referential parent column on a flat
+        collection binds straight onto it, so an aggregation-bound
+        `items` binding produces real nesting. Against a service
+        whose rows always carry a parent id, root-level rows name
+        the grid's frame rather than a sibling, which is why an
+        unmatched key is root and not an error.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -947,6 +873,10 @@ declare module "./CellGridItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
+        
+        On container items (`innerColumns > 1 || innerRows > 1`), `content`
+        is ignored with a console warning; containers render their header
+        (`title` / `subtitle`) and inner grid instead.
          */
         getContent(): Control[];
 
@@ -962,6 +892,10 @@ declare module "./CellGridItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
+        
+        On container items (`innerColumns > 1 || innerRows > 1`), `content`
+        is ignored with a console warning; containers render their header
+        (`title` / `subtitle`) and inner grid instead.
          *
          * @param content The content to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -980,6 +914,10 @@ declare module "./CellGridItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
+        
+        On container items (`innerColumns > 1 || innerRows > 1`), `content`
+        is ignored with a console warning; containers render their header
+        (`title` / `subtitle`) and inner grid instead.
          *
          * @param content The content to insert; if empty, nothing is inserted
          * @param index The "0"-based index the content should be inserted at; for
@@ -1002,6 +940,10 @@ declare module "./CellGridItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
+        
+        On container items (`innerColumns > 1 || innerRows > 1`), `content`
+        is ignored with a console warning; containers render their header
+        (`title` / `subtitle`) and inner grid instead.
          *
          * @param content The content to remove or its index or id
          * @returns The removed content or "null"
@@ -1021,6 +963,10 @@ declare module "./CellGridItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
+        
+        On container items (`innerColumns > 1 || innerRows > 1`), `content`
+        is ignored with a console warning; containers render their header
+        (`title` / `subtitle`) and inner grid instead.
          *
          * @returns  An array of the removed elements (might be empty)
          */
@@ -1039,6 +985,10 @@ declare module "./CellGridItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
+        
+        On container items (`innerColumns > 1 || innerRows > 1`), `content`
+        is ignored with a console warning; containers render their header
+        (`title` / `subtitle`) and inner grid instead.
          *
          * @param content The content whose index is looked for
          * @returns The index of the provided control in the aggregation if found, or -1 otherwise
@@ -1057,6 +1007,10 @@ declare module "./CellGridItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
+        
+        On container items (`innerColumns > 1 || innerRows > 1`), `content`
+        is ignored with a console warning; containers render their header
+        (`title` / `subtitle`) and inner grid instead.
          *
          * @returns Reference to "this" in order to allow method chaining
          */

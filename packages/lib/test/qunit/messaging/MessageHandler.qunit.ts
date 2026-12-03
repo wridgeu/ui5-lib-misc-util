@@ -16,7 +16,9 @@ import MessageHandler, {
 	MessageType as MessageTypeExport,
 	type AttachOptions,
 	type HttpError,
+	type HttpErrorCategorizer,
 	type HttpErrorCategory,
+	type ShowOnClose,
 } from "ui5/misc/util/messaging/MessageHandler";
 
 // ---------------------------------------------------------------------------
@@ -3068,5 +3070,57 @@ QUnit.test(
 		);
 
 		handler.destroy();
+	},
+);
+
+QUnit.module("MessageHandler - isDestroyed / getCategorize");
+
+QUnit.test("isDestroyed reflects teardown state", (assert: Assert) => {
+	const handler = new MessageHandler();
+	assert.strictEqual(handler.isDestroyed(), false, "isDestroyed is false on a live handler");
+	handler.destroy();
+	assert.strictEqual(handler.isDestroyed(), true, "isDestroyed is true after destroy()");
+});
+
+QUnit.test(
+	"getCategorize returns the active categorizer and reflects setCategorize",
+	(assert: Assert) => {
+		const handler = new MessageHandler();
+		const defaultFn = handler.getCategorize();
+		assert.strictEqual(
+			typeof defaultFn,
+			"function",
+			"getCategorize returns the built-in default categorizer",
+		);
+		assert.strictEqual(
+			defaultFn({ status: 404, message: "not found" } as HttpError, 404).category,
+			ErrorCategory.NOT_FOUND,
+			"returned default categorizer maps 404 to NOT_FOUND",
+		);
+
+		const custom: HttpErrorCategorizer = () => ({
+			category: ErrorCategory.VALIDATION,
+			type: MessageType.Warning,
+			displayMode: MessageDisplayMode.BOX,
+		});
+		handler.setCategorize(custom);
+		assert.strictEqual(
+			handler.getCategorize(),
+			custom,
+			"getCategorize returns the custom callback",
+		);
+
+		handler.setCategorize(undefined);
+		assert.strictEqual(
+			handler.getCategorize(),
+			defaultFn,
+			"getCategorize returns the default categorizer after reset",
+		);
+
+		// Verify exported ShowOnClose type compiles cleanly with show().
+		const onClose: ShowOnClose = () => {};
+		handler.destroy();
+		handler.show({ type: MessageType.Information, text: "post-destroy", onClose });
+		assert.strictEqual(handler.isDestroyed(), true, "handler remains destroyed");
 	},
 );

@@ -11,15 +11,21 @@ A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners ty
 
 Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event (blur-triggered; Enter-triggered `change` respects the [busy guard](#busy-guard)), and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase).
 
+- **Inherited `change` event:** fires synchronously inside `InputBase.onsapenter` before parsing and debouncing, so it is un-debounced, carries `rawValue`, and still fires when `cancelOnParseError="true"` cancels `submit`.
+- **Empty & validation state:** submitting an empty string (`""`), `required="true"`, or `valueState="Error"` does **not** block `submit`. Handle business validation in `parser` (with `cancelOnParseError="true"`) or in the `submit` listener.
+- **`clearOnSubmit="true"`:** clears the control via `setValue("")` right after `submit` fires, unconditionally overwriting any `setValue(...)` call made inside a `submit` listener.
+- **Input `type`:** defaults to `Text`. Non-`Text` modes (`Number`, `Email`, `Tel`, `Url`) impose browser DOM-level filtering that can strip or reject valid barcode characters before `parser` runs; keep `type="Text"` and normalize in `parser`.
+
 ## Extension points
 
 Two ways to customize the Enter-time transformation:
 
 1. **`parser` property** (view-level): assign a function with signature `(rawValue: string) => string`. Primary path for app code and for parsers that vary per usage site.
-2. **`parse()` method override** (subclass): override the protected `parse(rawValue: string): string` method in a TypeScript subclass for domain-named controls that ship a fixed transformation.
+   - **XML `parser=".onParse"` unbound `this` caveat:** UI5 resolves a dot-prefixed property value as a plain function reference, not a bound event handler, so `this` is `undefined` when invoked. Use a pure function (no `this` access) or an arrow-function class property (`public onParse = (raw: string): string => ...`) when controller state is needed.
+2. **`parse()` method override** (subclass): override the protected `parse(rawValue: string): string` method in a TypeScript subclass for domain-named controls that ship a fixed transformation. Subclasses **must** re-declare `static readonly renderer = ScannerInputRenderer;` so UI5 reuses `ScannerInputRenderer` instead of looking up a non-existent subclass renderer.
 
 - **Precedence:** when `parser` is a function, it runs and `parse()` is skipped. When `parser` is `null` (default), `parse()` runs.
-- **Parse errors:** non-string returns log a warning and thrown errors log an error; both fire `parserError`. By default (`cancelOnParseError="false"`), `submit` still fires with `rawValue`. Set `cancelOnParseError="true"` to suppress `submit` and `clearOnSubmit` on invalid scans.
+- **Parse errors:** non-string returns log a warning and thrown errors log an error; both fire `parserError`. By default (`cancelOnParseError="false"`), `submit` still fires with `rawValue`. Set `cancelOnParseError="true"` to suppress `submit` and `clearOnSubmit` on invalid scans (the inherited `change` event still fires with `rawValue`, and under `Leading` / `Dedupe` debounce modes a cancelled parse does **not** start the suppression window so an immediate retry is not blocked).
 
 ## Shopfloor HID ergonomics
 
@@ -33,7 +39,7 @@ Set `inputMode="none"` on Zebra/Honeywell handhelds and rugged tablets using HID
 
 ### Debounce modes
 
-Configure `debounceMs` together with `debounceMode`:
+Configure `debounceMs` together with `debounceMode`. At runtime, import the enum object from the library module (`import { DebounceMode } from "ui5/misc/util/library"`), not from `ui5/misc/util/scanner/DebounceMode` (which is type-only).
 
 | Mode                   | When `submit` fires        | Suppressed during `debounceMs`                  | Best for                                                                  |
 | :--------------------- | :------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------ |
@@ -41,7 +47,7 @@ Configure `debounceMs` together with `debounceMode`:
 | `Leading`              | Immediately on first Enter | All subsequent <kbd>Enter</kbd> presses         | Hardware double-<kbd>Enter</kbd> (`\r\r`) scanner profiles                |
 | `Dedupe`               | Immediately on Enter       | Only repeats with the same `rawValue`           | Accidental double-scans of the same barcode (distinct scans pass at once) |
 
-When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on suppressed <kbd>Enter</kbd> presses so subsequent HID scans never concatenate. A trailing empty `\r` after `clearOnSubmit` has a different `rawValue` (`""`) and is **not** suppressed by `Dedupe`; use `Leading` for hardware `\r\r`.
+When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on suppressed <kbd>Enter</kbd> presses so subsequent HID scans never concatenate. Under `Leading` and `Dedupe`, a parse failure cancelled by `cancelOnParseError="true"` does not start the suppression window so an immediate retry is accepted. A trailing empty `\r` after `clearOnSubmit` has a different `rawValue` (`""`) and is **not** suppressed by `Dedupe`; use `Leading` for hardware `\r\r`.
 
 ## Renderer
 

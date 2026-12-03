@@ -35,7 +35,9 @@ declare module "./ScannerInput" {
          * When `true`, the control's value is cleared after the
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified.
+        Cleared via `setValue("")`, so two-way bindings are notified;
+        this also unconditionally overwrites any `setValue(...)` call
+        made inside a `submit` listener.
         
         With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
         runs together with the trailing submit so the field stays
@@ -58,14 +60,22 @@ declare module "./ScannerInput" {
         `submit` still fires with `rawValue`; set `cancelOnParseError: true`
         to suppress `submit` and `clearOnSubmit` on failure.
         
+        XML view binding caveat: when wired in XML via `parser=".onParse"`,
+        UI5 resolves the controller method as a plain function value rather
+        than a bound event handler, so `this` is `undefined` when invoked.
+        Use a pure function (no `this` access) or an arrow-function class
+        property (`public onParse = (raw: string): string => ...`) when
+        controller state is needed.
+        
         Consumers who prefer subclassing can override the protected
-        `parse` method instead. The property takes precedence over
-        the method when both are set.
+        `parse` method instead (remember to re-declare
+        `static readonly renderer = ScannerInputRenderer;` on the subclass).
+        The property takes precedence over the method when both are set.
         
         The generated setter is typed `Function | null` because
         `@ui5/ts-interface-generator` cannot refine `type: "function"`.
-        Cast assignments to `ScannerInputParser` for the canonical
-        `(rawValue: string) => string` signature.
+        Type-check assignments with `satisfies ScannerInputParser` for
+        the canonical `(rawValue: string) => string` signature.
          */
         parser?: (Function | null) | PropertyBindingInfo | `{${string}}`;
 
@@ -83,7 +93,10 @@ declare module "./ScannerInput" {
         /**
          * When `true`, a parser failure (thrown error or non-string return)
         fires `parserError` and suppresses `submit` (as well as
-        `clearOnSubmit`) instead of falling back to `rawValue`. Defaults
+        `clearOnSubmit`) instead of falling back to `rawValue`. Under
+        `Leading` and `Dedupe` debounce modes, a cancelled parse does not
+        start the suppression window so an immediate retry is not blocked.
+        The inherited `change` event still fires with `rawValue`. Defaults
         to `false` so existing consumers keep pass-through fallback
         behavior.
          */
@@ -213,7 +226,9 @@ declare module "./ScannerInput" {
          * When `true`, the control's value is cleared after the
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified.
+        Cleared via `setValue("")`, so two-way bindings are notified;
+        this also unconditionally overwrites any `setValue(...)` call
+        made inside a `submit` listener.
         
         With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
         runs together with the trailing submit so the field stays
@@ -232,7 +247,9 @@ declare module "./ScannerInput" {
          * When `true`, the control's value is cleared after the
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified.
+        Cleared via `setValue("")`, so two-way bindings are notified;
+        this also unconditionally overwrites any `setValue(...)` call
+        made inside a `submit` listener.
         
         With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
         runs together with the trailing submit so the field stays
@@ -265,14 +282,22 @@ declare module "./ScannerInput" {
         `submit` still fires with `rawValue`; set `cancelOnParseError: true`
         to suppress `submit` and `clearOnSubmit` on failure.
         
+        XML view binding caveat: when wired in XML via `parser=".onParse"`,
+        UI5 resolves the controller method as a plain function value rather
+        than a bound event handler, so `this` is `undefined` when invoked.
+        Use a pure function (no `this` access) or an arrow-function class
+        property (`public onParse = (raw: string): string => ...`) when
+        controller state is needed.
+        
         Consumers who prefer subclassing can override the protected
-        `parse` method instead. The property takes precedence over
-        the method when both are set.
+        `parse` method instead (remember to re-declare
+        `static readonly renderer = ScannerInputRenderer;` on the subclass).
+        The property takes precedence over the method when both are set.
         
         The generated setter is typed `Function | null` because
         `@ui5/ts-interface-generator` cannot refine `type: "function"`.
-        Cast assignments to `ScannerInputParser` for the canonical
-        `(rawValue: string) => string` signature.
+        Type-check assignments with `satisfies ScannerInputParser` for
+        the canonical `(rawValue: string) => string` signature.
          *
          * @returns Value of property "parser"
          */
@@ -293,14 +318,22 @@ declare module "./ScannerInput" {
         `submit` still fires with `rawValue`; set `cancelOnParseError: true`
         to suppress `submit` and `clearOnSubmit` on failure.
         
+        XML view binding caveat: when wired in XML via `parser=".onParse"`,
+        UI5 resolves the controller method as a plain function value rather
+        than a bound event handler, so `this` is `undefined` when invoked.
+        Use a pure function (no `this` access) or an arrow-function class
+        property (`public onParse = (raw: string): string => ...`) when
+        controller state is needed.
+        
         Consumers who prefer subclassing can override the protected
-        `parse` method instead. The property takes precedence over
-        the method when both are set.
+        `parse` method instead (remember to re-declare
+        `static readonly renderer = ScannerInputRenderer;` on the subclass).
+        The property takes precedence over the method when both are set.
         
         The generated setter is typed `Function | null` because
         `@ui5/ts-interface-generator` cannot refine `type: "function"`.
-        Cast assignments to `ScannerInputParser` for the canonical
-        `(rawValue: string) => string` signature.
+        Type-check assignments with `satisfies ScannerInputParser` for
+        the canonical `(rawValue: string) => string` signature.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -353,7 +386,10 @@ declare module "./ScannerInput" {
          *
          * When `true`, a parser failure (thrown error or non-string return)
         fires `parserError` and suppresses `submit` (as well as
-        `clearOnSubmit`) instead of falling back to `rawValue`. Defaults
+        `clearOnSubmit`) instead of falling back to `rawValue`. Under
+        `Leading` and `Dedupe` debounce modes, a cancelled parse does not
+        start the suppression window so an immediate retry is not blocked.
+        The inherited `change` event still fires with `rawValue`. Defaults
         to `false` so existing consumers keep pass-through fallback
         behavior.
          *
@@ -367,7 +403,10 @@ declare module "./ScannerInput" {
          *
          * When `true`, a parser failure (thrown error or non-string return)
         fires `parserError` and suppresses `submit` (as well as
-        `clearOnSubmit`) instead of falling back to `rawValue`. Defaults
+        `clearOnSubmit`) instead of falling back to `rawValue`. Under
+        `Leading` and `Dedupe` debounce modes, a cancelled parse does not
+        start the suppression window so an immediate retry is not blocked.
+        The inherited `change` event still fires with `rawValue`. Defaults
         to `false` so existing consumers keep pass-through fallback
         behavior.
          *

@@ -27,6 +27,7 @@ type Settle<T> = { resolve(value: T): void; reject(reason: unknown): void };
  * Raw HTTP response metadata delivered as the second argument to OData V2
  * `success(data, response)` callbacks (datajs response shape).
  *
+ * @namespace ui5.misc.util.odata
  * @since 0.1.0
  */
 export interface V2ODataResponse {
@@ -48,6 +49,7 @@ export interface V2ODataResponse {
  * Envelope returned by {@link ODataV2ModelPromisifier} methods when
  * `includeResponse: true` is passed.
  *
+ * @namespace ui5.misc.util.odata
  * @since 0.1.0
  */
 export interface V2ResponseResult<T = unknown> {
@@ -91,8 +93,19 @@ function successHandler(
 /** What V2 `callFunction` returns when it accepted the call. */
 type FunctionHandle = { abort(): void; contextCreated: () => Promise<Context> };
 
-/** HTTP methods supported by OData function imports. */
+/**
+ * HTTP methods supported by OData function imports.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
+ */
 export type HTTPMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+/**
+ * Runtime map of HTTP methods supported by OData function imports.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
+ */
 export const HTTPMethod = {
 	/** HTTP GET */
 	GET: "GET",
@@ -106,22 +119,38 @@ export const HTTPMethod = {
 	DELETE: "DELETE",
 } satisfies Record<string, HTTPMethod>;
 
-/** Parameters for OData read operations. */
+/**
+ * Parameters for OData read operations.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
+ */
 export interface ReadOptions {
-	/** URL query parameters appended to the request */
+	/**
+	 * URL query parameters appended to the request. Avoid duplicating
+	 * `$filter` or `$orderby` here when also passing `filters` / `sorters`.
+	 */
 	urlParameters?: Record<string, string>;
-	/** OData filters applied to the read */
+	/** OData filters applied to the read (translated into `$filter` by UI5). */
 	filters?: Filter[];
-	/** OData sorters applied to the read */
+	/** OData sorters applied to the read (translated into `$orderby` by UI5). */
 	sorters?: Sorter[];
 	/** Custom HTTP headers applied to the request */
 	headers?: Record<string, string>;
-	/** Batch group ID for deferred request grouping */
+	/**
+	 * Batch group ID for deferred request grouping. Note: `GROUP_ID_OUT_OF_ORDER_BATCHING`
+	 * only auto-submits for `callFunction` / `callFunctionWithContext`; on `read`
+	 * it queues on that deferred group without auto-submitting.
+	 */
 	groupId?: string;
 	/** Binding context for relative path resolution */
 	context?: Context;
 	/** When true, aggregated messages are updated for the entity. */
 	updateAggregatedMessages?: boolean;
+	/** Optional parser or Standard Schema applied to the response payload. */
+	parse?: undefined;
+	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`). */
+	includeResponse?: false;
 }
 
 /**
@@ -129,11 +158,17 @@ export interface ReadOptions {
  * `If-Match` semantics on a resource that does not yet exist. For
  * optimistic-concurrency writes use {@link UpdateOptions} /
  * {@link RemoveOptions}.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
  */
 export interface CreateOptions {
 	/** URL query parameters appended to the request */
 	urlParameters?: Record<string, string>;
-	/** Batch group ID for deferred request grouping */
+	/**
+	 * Batch group ID for deferred request grouping. Do not `await` a call on a
+	 * deferred group before calling {@link ODataV2ModelPromisifier#submitChanges}.
+	 */
 	groupId?: string;
 	/** Custom HTTP headers applied to the request */
 	headers?: Record<string, string>;
@@ -143,56 +178,92 @@ export interface CreateOptions {
 	changeSetId?: string;
 	/** Binding context for relative path resolution */
 	context?: Context;
+	/** Optional parser or Standard Schema applied to the response payload. */
+	parse?: undefined;
+	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`). */
+	includeResponse?: false;
 }
 
 /**
  * Parameters for `update`. Includes `eTag` for optimistic concurrency: V2
  * sends it as `If-Match`, and the server rejects with 412 Precondition Failed
- * if the entity changed since it was read.
+ * if the entity changed since it was read. Avoid setting both `eTag` and
+ * `headers["If-Match"]` simultaneously.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
  */
 export interface UpdateOptions extends CreateOptions {
-	/** ETag for optimistic concurrency control. Sent as `If-Match`. */
+	/** ETag for optimistic concurrency control. Sent as `If-Match` (do not also set `headers["If-Match"]`). */
 	eTag?: string;
 }
 
-/** Parameters for `remove`. Same shape as {@link UpdateOptions}. */
-export type RemoveOptions = UpdateOptions;
+/**
+ * Parameters for `remove`. Same shape as {@link UpdateOptions} without `parse`.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
+ */
+export type RemoveOptions = Omit<UpdateOptions, "parse">;
 
-/** Parameters for OData function import calls. */
+/**
+ * Parameters for OData function import calls.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
+ */
 export interface FunctionOptions {
 	/** HTTP method for the function import (default: GET) */
 	httpMethod?: HTTPMethod;
 	/** URL query parameters appended to the request */
 	urlParameters?: Record<string, string>;
-	/** Batch group ID for deferred request grouping */
+	/**
+	 * Batch group ID for deferred request grouping. Passing
+	 * {@link ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING} auto-submits
+	 * the call immediately.
+	 */
 	groupId?: string;
 	/** Custom HTTP headers applied to the request */
 	headers?: Record<string, string>;
-	/** ETag for optimistic concurrency control */
+	/** ETag for optimistic concurrency control. Sent as `If-Match` (do not also set `headers["If-Match"]`). */
 	eTag?: string;
 	/** When true, the model is refreshed after the request completes */
 	refreshAfterChange?: boolean;
 	/** Change set ID for grouping changes within a deferred group */
 	changeSetId?: string;
+	/** Optional parser or Standard Schema applied to the response payload. */
+	parse?: undefined;
+	/** When `true`, resolves with {@link V2ResponseResult} (or `{ result, context, response }`). */
+	includeResponse?: false;
 }
 
 /**
  * Parameters for {@link ODataV2ModelPromisifier#submitChanges}.
  *
+ * @namespace ui5.misc.util.odata
  * @since 0.1.0
  */
 export interface SubmitChangesOptions {
 	/**
 	 * Deferred group ID to submit. When omitted, UI5 submits all pending
-	 * deferred groups on the model.
+	 * deferred groups on the model. Register custom deferred groups on the
+	 * model without overwriting existing ones:
+	 * `model.setDeferredGroups([...model.getDeferredGroups(), "myGroup"])`.
 	 */
 	groupId?: string;
+	/** Optional parser or Standard Schema applied to the batch response payload. */
+	parse?: undefined;
+	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`). */
+	includeResponse?: false;
 }
 
 /**
  * V2 error envelope delivered to `ODataModel.fnError` callbacks. Mirrors the
  * shape that V2 `ODataModel` constructs from the underlying HTTP response.
  * Consumers handling rejected wrapper Promises should narrow against this.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
  */
 export interface V2ODataError extends Error {
 	/** Human-readable error message. */
@@ -224,14 +295,15 @@ function toV2ODataError(reason: unknown): Error {
 }
 
 /** The HTTP method a function import is called with. */
-const methodOf = (parameters: FunctionOptions | undefined): HTTPMethod =>
-	parameters?.httpMethod ?? HTTPMethod.GET;
+const methodOf = (
+	parameters: Omit<FunctionOptions, "parse" | "includeResponse"> | undefined,
+): HTTPMethod => parameters?.httpMethod ?? HTTPMethod.GET;
 
 /** The rejection when `contextCreated` reports that no function import matches name and method. */
 function noFunctionImport(
 	caller: string,
 	functionName: string,
-	parameters: FunctionOptions | undefined,
+	parameters: Omit<FunctionOptions, "parse" | "includeResponse"> | undefined,
 ): V2ODataError {
 	return new Error(
 		`${caller}("${functionName}"): no function import with HTTP method ${methodOf(parameters)} in metadata`,
@@ -246,9 +318,10 @@ function noHandle(caller: string, functionName: string): Error {
 }
 
 /**
- * Promise-based wrapper around OData V2 model operations (read, create, update,
- * remove, callFunction). Converts the callback-style API into Promises for
- * cleaner async/await usage.
+ * Promise-based wrapper around OData V2 model operations (`read`, `create`,
+ * `update`, `remove`, `callFunction`, `callFunctionWithContext`,
+ * `submitChanges`). Converts the callback-style API into Promises for cleaner
+ * async/await usage.
  *
  * Also registers a deferred batch group for out-of-order function import calls.
  *
@@ -259,7 +332,11 @@ function noHandle(caller: string, functionName: string): Error {
  * @since 0.1.0
  */
 class ODataV2ModelPromisifier extends BaseObject {
-	/** Deferred group ID used for function imports that should be submitted immediately. */
+	/**
+	 * Deferred group ID used for function imports that should be submitted
+	 * immediately. Auto-submission applies only to {@link callFunction} and
+	 * {@link callFunctionWithContext}.
+	 */
 	public static readonly GROUP_ID_OUT_OF_ORDER_BATCHING = "OUT_OF_ORDER_BATCHING";
 
 	private readonly _model: ODataModel;
@@ -269,10 +346,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	private _destroyed = false;
 
 	/**
-	 * Awaits `metadataLoaded(true)` and reshapes any rejection into a
-	 * `V2ODataError`-shaped object so the wrapper's reject path stays uniform
-	 * with backend errors. V2 caches its metadata Promise on the model, so
-	 * calling per request is effectively free.
+	 * Awaits `metadataLoaded(true)` and wraps any rejection in an `Error`
+	 * prefixed with `"metadata load failed: "`. V2 caches its metadata Promise
+	 * on the model, so calling per request is effectively free.
 	 */
 	private _metadataGate(): Promise<unknown> {
 		return this._model.metadataLoaded(true).catch((reason: unknown) => {
@@ -414,12 +490,16 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * {@link SchemaValidationError}; a function's return value is used as is,
 	 * and whatever it throws becomes the rejection.
 	 *
+	 * Pass `includeResponse: true` to resolve with a {@link V2ResponseResult}
+	 * (`{ data, response }`) carrying the raw V2 HTTP response metadata
+	 * (`statusCode`, `headers`, `body`, etc.) alongside the payload.
+	 *
 	 * V2 entity-set reads resolve with `{ results: TItem[] }`; single-entity
 	 * reads resolve with `TItem` directly. Shape `parse` accordingly.
 	 *
 	 * @param path - The OData entity path or entity-set path
-	 * @param parameters - URL parameters, filters, sorters, and the `parse` step
-	 * @returns A promise resolving with the parsed response
+	 * @param parameters - URL parameters, filters, sorters, optional `includeResponse`, and the `parse` step
+	 * @returns A promise resolving with the parsed response, or {@link V2ResponseResult} when `includeResponse: true`
 	 *
 	 * @example
 	 * const { results } = await promisifier.read("/Products", {
@@ -429,19 +509,23 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public read<P extends Parser>(
 		path: string,
-		parameters: ReadOptions & { parse: P; includeResponse: true },
+		parameters: Omit<ReadOptions, "parse" | "includeResponse"> & {
+			parse: P;
+			includeResponse: true;
+		},
 	): Promise<V2ResponseResult<ParserOutput<P>>>;
 	public read(
 		path: string,
-		parameters: ReadOptions & { includeResponse: true },
+		parameters: Omit<ReadOptions, "includeResponse"> & { includeResponse: true },
 	): Promise<V2ResponseResult<unknown>>;
 	public read<P extends Parser>(
 		path: string,
-		parameters: ReadOptions & { parse: P },
+		parameters: Omit<ReadOptions, "parse"> & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Reads data from the OData service. Without `parse` the response is
-	 * `unknown`; narrow or cast it at the call site.
+	 * `unknown`; narrow or cast it at the call site. Pass `includeResponse: true`
+	 * to resolve with {@link V2ResponseResult} (`{ data, response }`).
 	 *
 	 * @param path - The OData entity path or entity-set path
 	 * @param parameters - Optional URL parameters, filters, and sorters
@@ -450,7 +534,17 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public read(path: string, parameters?: ReadOptions): Promise<unknown>;
 	public read(
 		path: string,
-		parameters?: ReadOptions & { parse?: Parser; includeResponse?: boolean },
+		parameters?: Omit<ReadOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
+	): Promise<unknown>;
+	public read(
+		path: string,
+		parameters?: Omit<ReadOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
 	): Promise<unknown> {
 		const label = `read ${path}`;
 		return this._gatedExec<unknown>(label, (settle) =>
@@ -474,10 +568,13 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * `parse`. The resolved type is inferred from `parse`; see {@link read}
 	 * for how schemas and functions are applied.
 	 *
+	 * Pass `includeResponse: true` to resolve with a {@link V2ResponseResult}
+	 * (`{ data, response }`) carrying raw V2 HTTP response metadata.
+	 *
 	 * @param path - The OData entity set path (e.g. "/Products")
 	 * @param data - The entity data to create
-	 * @param parameters - URL parameters, group ID, and the `parse` step
-	 * @returns A promise resolving with the parsed created entity
+	 * @param parameters - URL parameters, group ID, optional `includeResponse`, and the `parse` step
+	 * @returns A promise resolving with the parsed created entity, or {@link V2ResponseResult} when `includeResponse: true`
 	 *
 	 * @example
 	 * const created = await promisifier.create(
@@ -489,21 +586,25 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public create<P extends Parser>(
 		path: string,
 		data: object,
-		parameters: CreateOptions & { parse: P; includeResponse: true },
+		parameters: Omit<CreateOptions, "parse" | "includeResponse"> & {
+			parse: P;
+			includeResponse: true;
+		},
 	): Promise<V2ResponseResult<ParserOutput<P>>>;
 	public create(
 		path: string,
 		data: object,
-		parameters: CreateOptions & { includeResponse: true },
+		parameters: Omit<CreateOptions, "includeResponse"> & { includeResponse: true },
 	): Promise<V2ResponseResult<unknown>>;
 	public create<P extends Parser>(
 		path: string,
 		data: object,
-		parameters: CreateOptions & { parse: P },
+		parameters: Omit<CreateOptions, "parse"> & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Creates a new entity in the OData service. Without `parse` the
-	 * response is `unknown`.
+	 * response is `unknown`. Pass `includeResponse: true` to resolve with
+	 * {@link V2ResponseResult} (`{ data, response }`).
 	 *
 	 * @param path - The OData entity set path (e.g. "/Products")
 	 * @param data - The entity data to create
@@ -514,7 +615,18 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public create(
 		path: string,
 		data: object,
-		parameters?: CreateOptions & { parse?: Parser; includeResponse?: boolean },
+		parameters?: Omit<CreateOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
+	): Promise<unknown>;
+	public create(
+		path: string,
+		data: object,
+		parameters?: Omit<CreateOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
 	): Promise<unknown> {
 		const label = `create ${path}`;
 		return this._gatedExec<unknown>(label, (settle) =>
@@ -536,29 +648,36 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * with `parse`. The resolved type is inferred from `parse`; see
 	 * {@link read} for how schemas and functions are applied.
 	 *
+	 * Pass `includeResponse: true` to resolve with a {@link V2ResponseResult}
+	 * (`{ data, response }`) carrying raw V2 HTTP response metadata.
+	 *
 	 * @param path - The entity path (e.g. "/Products('123')")
 	 * @param data - The fields to update
-	 * @param parameters - URL parameters, group ID, eTag, and the `parse` step
-	 * @returns A promise resolving with the parsed response
+	 * @param parameters - URL parameters, group ID, eTag, optional `includeResponse`, and the `parse` step
+	 * @returns A promise resolving with the parsed response, or {@link V2ResponseResult} when `includeResponse: true`
 	 */
 	public update<P extends Parser>(
 		path: string,
 		data: object,
-		parameters: UpdateOptions & { parse: P; includeResponse: true },
+		parameters: Omit<UpdateOptions, "parse" | "includeResponse"> & {
+			parse: P;
+			includeResponse: true;
+		},
 	): Promise<V2ResponseResult<ParserOutput<P>>>;
 	public update(
 		path: string,
 		data: object,
-		parameters: UpdateOptions & { includeResponse: true },
+		parameters: Omit<UpdateOptions, "includeResponse"> & { includeResponse: true },
 	): Promise<V2ResponseResult<unknown>>;
 	public update<P extends Parser>(
 		path: string,
 		data: object,
-		parameters: UpdateOptions & { parse: P },
+		parameters: Omit<UpdateOptions, "parse"> & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Updates an existing entity in the OData service. Without `parse` the
-	 * response is `unknown`.
+	 * response is `unknown`. Pass `includeResponse: true` to resolve with
+	 * {@link V2ResponseResult} (`{ data, response }`).
 	 *
 	 * @param path - The entity path (e.g. "/Products('123')")
 	 * @param data - The fields to update
@@ -572,7 +691,18 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public update(
 		path: string,
 		data: object,
-		parameters?: UpdateOptions & { parse?: Parser; includeResponse?: boolean },
+		parameters?: Omit<UpdateOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
+	): Promise<unknown>;
+	public update(
+		path: string,
+		data: object,
+		parameters?: Omit<UpdateOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
 	): Promise<unknown> {
 		const label = `update ${path}`;
 		return this._gatedExec<unknown>(label, (settle) =>
@@ -602,12 +732,16 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public remove(
 		path: string,
-		parameters: RemoveOptions & { includeResponse: true },
+		parameters: Omit<RemoveOptions, "includeResponse"> & { includeResponse: true },
 	): Promise<V2ResponseResult<void>>;
 	public remove(path: string, parameters?: RemoveOptions): Promise<void>;
 	public remove(
 		path: string,
-		parameters?: RemoveOptions & { includeResponse?: boolean },
+		parameters?: Omit<RemoveOptions, "includeResponse"> & { includeResponse?: boolean },
+	): Promise<void | V2ResponseResult<void>>;
+	public remove(
+		path: string,
+		parameters?: Omit<RemoveOptions, "includeResponse"> & { includeResponse?: boolean },
 	): Promise<void | V2ResponseResult<void>> {
 		const includeResponse = parameters?.includeResponse === true;
 		return this._gatedExec<void | V2ResponseResult<void>>(`remove ${path}`, ({ resolve, reject }) =>
@@ -633,11 +767,15 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * group, automatically submits the deferred group so the call executes
 	 * immediately.
 	 *
+	 * Pass `includeResponse: true` to resolve with a {@link V2ResponseResult}
+	 * (`{ data, response }`) carrying raw V2 HTTP response metadata.
+	 *
 	 * @param functionName - The function import name (e.g. "/GetPrice")
-	 * @param parameters - HTTP method, URL parameters, group ID, and the `parse` step
-	 * @returns A promise resolving with the parsed function import result. Also
-	 *   rejects when `functionName` lacks the leading slash or no function
-	 *   import in metadata matches the name and HTTP method.
+	 * @param parameters - HTTP method, URL parameters, group ID, optional `includeResponse`, and the `parse` step
+	 * @returns A promise resolving with the parsed function import result (or
+	 *   {@link V2ResponseResult} when `includeResponse: true`). Also rejects
+	 *   when `functionName` lacks the leading slash or no function import in
+	 *   metadata matches the name and HTTP method.
 	 *
 	 * @example
 	 * const price = await promisifier.callFunction("/GetPrice", {
@@ -648,20 +786,25 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public callFunction<P extends Parser>(
 		functionName: string,
-		parameters: FunctionOptions & { parse: P; includeResponse: true },
+		parameters: Omit<FunctionOptions, "parse" | "includeResponse"> & {
+			parse: P;
+			includeResponse: true;
+		},
 	): Promise<V2ResponseResult<ParserOutput<P>>>;
 	public callFunction(
 		functionName: string,
-		parameters: FunctionOptions & { includeResponse: true },
+		parameters: Omit<FunctionOptions, "includeResponse"> & { includeResponse: true },
 	): Promise<V2ResponseResult<unknown>>;
 	public callFunction<P extends Parser>(
 		functionName: string,
-		parameters: FunctionOptions & { parse: P },
+		parameters: Omit<FunctionOptions, "parse"> & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Calls an OData function import. Without `parse` the result is
 	 * `unknown`. When using the out-of-order batching group, automatically
-	 * submits the deferred group so the call executes immediately.
+	 * submits the deferred group so the call executes immediately. Pass
+	 * `includeResponse: true` to resolve with {@link V2ResponseResult}
+	 * (`{ data, response }`).
 	 *
 	 * @param functionName - The function import name (e.g. "/GetPrice")
 	 * @param parameters - Optional HTTP method, URL parameters, and group ID
@@ -672,7 +815,17 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public callFunction(functionName: string, parameters?: FunctionOptions): Promise<unknown>;
 	public callFunction(
 		functionName: string,
-		parameters?: FunctionOptions & { parse?: Parser; includeResponse?: boolean },
+		parameters?: Omit<FunctionOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
+	): Promise<unknown>;
+	public callFunction(
+		functionName: string,
+		parameters?: Omit<FunctionOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
 	): Promise<unknown> {
 		const label = `callFunction ${functionName}`;
 		return this._gatedExec<unknown>(label, (settle) => {
@@ -714,12 +867,15 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * so the call executes immediately.
 	 *
 	 * `result` is checked with `parse` and its type inferred from it; see
-	 * {@link read} for how schemas and functions are applied.
+	 * {@link read} for how schemas and functions are applied. Pass
+	 * `includeResponse: true` to resolve with `{ result, context, response }`,
+	 * where `response` is the raw {@link V2ODataResponse} metadata.
 	 *
 	 * @param functionName - The function import name (e.g. "/CreateOrder")
-	 * @param parameters - HTTP method, URL parameters, group ID, headers, eTag, and the `parse` step
-	 * @returns A promise resolving with `{ result, context }` once the backend
-	 *   responds; `result` is the parsed response data. Rejects on the
+	 * @param parameters - HTTP method, URL parameters, group ID, headers, eTag, optional `includeResponse`, and the `parse` step
+	 * @returns A promise resolving with `{ result, context }` (or
+	 *   `{ result, context, response }` when `includeResponse: true`) once the
+	 *   backend responds; `result` is the parsed response data. Rejects on the
 	 *   function call's `error`, when the backend returns no entity, when
 	 *   `parse` fails, or when `contextCreated` rejects (no function import
 	 *   in metadata matches the name and HTTP method).
@@ -734,20 +890,24 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public callFunctionWithContext<P extends Parser>(
 		functionName: string,
-		parameters: FunctionOptions & { parse: P; includeResponse: true },
+		parameters: Omit<FunctionOptions, "parse" | "includeResponse"> & {
+			parse: P;
+			includeResponse: true;
+		},
 	): Promise<{ result: ParserOutput<P>; context: Context; response: V2ODataResponse | undefined }>;
 	public callFunctionWithContext(
 		functionName: string,
-		parameters: FunctionOptions & { includeResponse: true },
+		parameters: Omit<FunctionOptions, "includeResponse"> & { includeResponse: true },
 	): Promise<{ result: unknown; context: Context; response: V2ODataResponse | undefined }>;
 	public callFunctionWithContext<P extends Parser>(
 		functionName: string,
-		parameters: FunctionOptions & { parse: P },
+		parameters: Omit<FunctionOptions, "parse"> & { parse: P },
 	): Promise<{ result: ParserOutput<P>; context: Context }>;
 	/**
 	 * Calls an OData function import and returns both the response data and
 	 * the function-import `Context`. Without `parse` the result is
-	 * `unknown`.
+	 * `unknown`. Pass `includeResponse: true` to also receive the raw
+	 * {@link V2ODataResponse} as `response`.
 	 *
 	 * @param functionName - The function import name (e.g. "/CreateOrder")
 	 * @param parameters - Optional HTTP method, URL parameters, group ID, headers, eTag
@@ -759,7 +919,17 @@ class ODataV2ModelPromisifier extends BaseObject {
 	): Promise<{ result: unknown; context: Context }>;
 	public callFunctionWithContext(
 		functionName: string,
-		parameters?: FunctionOptions & { parse?: Parser; includeResponse?: boolean },
+		parameters?: Omit<FunctionOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
+	): Promise<{ result: unknown; context: Context; response?: V2ODataResponse }>;
+	public callFunctionWithContext(
+		functionName: string,
+		parameters?: Omit<FunctionOptions, "parse" | "includeResponse"> & {
+			parse?: Parser;
+			includeResponse?: boolean;
+		},
 	): Promise<{ result: unknown; context: Context; response?: V2ODataResponse }> {
 		const label = `callFunctionWithContext ${functionName}`;
 		const includeResponse = parameters?.includeResponse === true;
@@ -847,13 +1017,16 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * const results = await Promise.allSettled(ops);
 	 */
 	public submitChanges<P extends Parser>(
-		options: SubmitChangesOptions & { parse: P; includeResponse: true },
+		options: Omit<SubmitChangesOptions, "parse" | "includeResponse"> & {
+			parse: P;
+			includeResponse: true;
+		},
 	): Promise<V2ResponseResult<ParserOutput<P>>>;
 	public submitChanges(
-		options: SubmitChangesOptions & { includeResponse: true },
+		options: Omit<SubmitChangesOptions, "includeResponse"> & { includeResponse: true },
 	): Promise<V2ResponseResult<unknown>>;
 	public submitChanges<P extends Parser>(
-		options: SubmitChangesOptions & { parse: P },
+		options: Omit<SubmitChangesOptions, "parse"> & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Submits pending deferred changes on the wrapped V2 model as a Promise.
@@ -866,7 +1039,18 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public submitChanges(
 		groupIdOrOptions?:
 			| string
-			| (SubmitChangesOptions & { parse?: Parser; includeResponse?: boolean }),
+			| (Omit<SubmitChangesOptions, "parse" | "includeResponse"> & {
+					parse?: Parser;
+					includeResponse?: boolean;
+			  }),
+	): Promise<unknown>;
+	public submitChanges(
+		groupIdOrOptions?:
+			| string
+			| (Omit<SubmitChangesOptions, "parse" | "includeResponse"> & {
+					parse?: Parser;
+					includeResponse?: boolean;
+			  }),
 	): Promise<unknown> {
 		const options =
 			typeof groupIdOrOptions === "string" ? { groupId: groupIdOrOptions } : groupIdOrOptions;
@@ -883,7 +1067,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	/** Issues `model.callFunction` with the mapped parameters. */
 	private _callFunction(
 		functionName: string,
-		parameters: FunctionOptions | undefined,
+		parameters: Omit<FunctionOptions, "parse" | "includeResponse"> | undefined,
 		success: (data: unknown, response?: V2ODataResponse) => void,
 		error: (reason: unknown) => void,
 	): FunctionHandle | undefined {
@@ -908,7 +1092,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * error and the call's own `error` can both settle; the first one wins.
 	 */
 	private _submitOutOfOrder(
-		parameters: FunctionOptions | undefined,
+		parameters: Omit<FunctionOptions, "parse" | "includeResponse"> | undefined,
 		reject: (reason: unknown) => void,
 	): void {
 		if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {

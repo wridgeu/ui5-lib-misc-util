@@ -18,7 +18,7 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 
 ## Recipe: outer shell header via properties or aggregation
 
-The playground's **Look** panel exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell react without redrawing the grid. An empty `title` suppresses the header element entirely; any non-empty value surfaces the bold title line with the subtitle below it.
+The playground's **Look** panel exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell update live. An empty `title` suppresses the header element entirely; any non-empty value surfaces the bold title line with the subtitle below it.
 
 ```xml
 <cellgrid:CellGrid

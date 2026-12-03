@@ -114,8 +114,10 @@ function isCoveredByModalLayer(domRef: globalThis.Element): boolean {
  * Canonical signature for the `parser` property. The
  * `@ui5/ts-interface-generator` emits `Function | null` from the
  * `type: "function"` metadata and cannot refine it further, so consumers
- * should cast on assignment, e.g. `scanner.setParser(fn as ScannerInputParser)`
- * or `scanner.setParser(fn satisfies ScannerInputParser)`.
+ * should type-check assignments with `satisfies`, e.g.
+ * `scanner.setParser(fn satisfies ScannerInputParser)`.
+ *
+ * @since 0.1.0
  */
 export type ScannerInputParser = (rawValue: string) => string;
 
@@ -133,9 +135,21 @@ export type ScannerInputParser = (rawValue: string) => string;
  * Duplicate scans: two consecutive Enter presses fire two `submit` events
  * by default. Set `debounceMs` together with `debounceMode` (`Trailing`,
  * `Leading`, or `Dedupe`) when the scanner profile or trigger style produces
- * unintended repeats. For business-level idempotency (request-in-flight
- * guard, server-side idempotency key) keep the responsibility on the
- * consumer; debounce only protects against transport-level repeats.
+ * unintended repeats. At runtime, import the enum object from the library
+ * module (`import { DebounceMode } from "ui5/misc/util/library"`), not from
+ * `ui5/misc/util/scanner/DebounceMode` (which is type-only). For
+ * business-level idempotency (request-in-flight guard, server-side
+ * idempotency key) keep the responsibility on the consumer; debounce only
+ * protects against transport-level repeats.
+ *
+ * Inherited `change` event: `sap.m.InputBase`'s `change` event fires
+ * synchronously inside `super.onsapenter` before parsing and debouncing, so
+ * it is un-debounced, carries `rawValue`, and still fires when
+ * `cancelOnParseError` is `true` and suppresses `submit`.
+ *
+ * Validation state: empty (`""`) input, `required="true"`, and
+ * `valueState="Error"` do not block `submit`; handle business validation in
+ * `parser` (with `cancelOnParseError: true`) or in the `submit` listener.
  *
  * @namespace ui5.misc.util.scanner
  * @since 0.1.0
@@ -179,7 +193,9 @@ export default class ScannerInput extends InputBase {
 			 * When `true`, the control's value is cleared after the
 			 * `submit` event fires so the next scan starts from an empty
 			 * state. Defaults to `false` to preserve caller-visible state.
-			 * Cleared via `setValue("")`, so two-way bindings are notified.
+			 * Cleared via `setValue("")`, so two-way bindings are notified;
+			 * this also unconditionally overwrites any `setValue(...)` call
+			 * made inside a `submit` listener.
 			 *
 			 * With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
 			 * runs together with the trailing submit so the field stays
@@ -202,14 +218,22 @@ export default class ScannerInput extends InputBase {
 			 * `submit` still fires with `rawValue`; set `cancelOnParseError: true`
 			 * to suppress `submit` and `clearOnSubmit` on failure.
 			 *
+			 * XML view binding caveat: when wired in XML via `parser=".onParse"`,
+			 * UI5 resolves the controller method as a plain function value rather
+			 * than a bound event handler, so `this` is `undefined` when invoked.
+			 * Use a pure function (no `this` access) or an arrow-function class
+			 * property (`public onParse = (raw: string): string => ...`) when
+			 * controller state is needed.
+			 *
 			 * Consumers who prefer subclassing can override the protected
-			 * `parse` method instead. The property takes precedence over
-			 * the method when both are set.
+			 * `parse` method instead (remember to re-declare
+			 * `static readonly renderer = ScannerInputRenderer;` on the subclass).
+			 * The property takes precedence over the method when both are set.
 			 *
 			 * The generated setter is typed `Function | null` because
 			 * `@ui5/ts-interface-generator` cannot refine `type: "function"`.
-			 * Cast assignments to `ScannerInputParser` for the canonical
-			 * `(rawValue: string) => string` signature.
+			 * Type-check assignments with `satisfies ScannerInputParser` for
+			 * the canonical `(rawValue: string) => string` signature.
 			 */
 			parser: { type: "function", group: "Behavior", defaultValue: null },
 
@@ -227,7 +251,10 @@ export default class ScannerInput extends InputBase {
 			/**
 			 * When `true`, a parser failure (thrown error or non-string return)
 			 * fires `parserError` and suppresses `submit` (as well as
-			 * `clearOnSubmit`) instead of falling back to `rawValue`. Defaults
+			 * `clearOnSubmit`) instead of falling back to `rawValue`. Under
+			 * `Leading` and `Dedupe` debounce modes, a cancelled parse does not
+			 * start the suppression window so an immediate retry is not blocked.
+			 * The inherited `change` event still fires with `rawValue`. Defaults
 			 * to `false` so existing consumers keep pass-through fallback
 			 * behavior.
 			 */
@@ -308,7 +335,9 @@ export default class ScannerInput extends InputBase {
 	/**
 	 * Subclass hook. Default pass-through. Override in a subclass to
 	 * provide a domain-specific parse that does not need to live on the
-	 * view.
+	 * view. Subclasses must also declare
+	 * `static readonly renderer = ScannerInputRenderer;` so UI5 does not
+	 * look up a non-existent subclass renderer.
 	 *
 	 * Precedence: if the `parser` property is a function, it is called
 	 * and this method is not. Only when `parser` is `null` does this
@@ -318,6 +347,33 @@ export default class ScannerInput extends InputBase {
 		return rawValue;
 	}
 
+	/**
+	 * Sets `clearOnSubmit` without invalidating the control DOM.
+	 */
+	setClearOnSubmit(clearOnSubmit: boolean): this {
+		return this.setProperty("clearOnSubmit", clearOnSubmit, true);
+	}
+
+	/**
+	 * Sets `parser` without invalidating the control DOM.
+	 * Prefer `fn satisfies ScannerInputParser` at call sites for type safety.
+	 */
+	setParser(parser: Function | null): this {
+		return this.setProperty("parser", parser, true);
+	}
+
+	/**
+	 * Sets `cancelOnParseError` without invalidating the control DOM.
+	 */
+	setCancelOnParseError(cancelOnParseError: boolean): this {
+		return this.setProperty("cancelOnParseError", cancelOnParseError, true);
+	}
+
+	/**
+	 * Sets `debounceMs` without invalidating the control DOM. Negative values
+	 * are clamped to `0` with a warning, and any armed debounce timer or
+	 * suppression window is reset.
+	 */
 	setDebounceMs(debounceMs: number): this {
 		let value = debounceMs;
 		if (value < 0) {
@@ -332,11 +388,22 @@ export default class ScannerInput extends InputBase {
 		return this.setProperty("debounceMs", value, true);
 	}
 
+	/**
+	 * Sets `debounceMode` without invalidating the control DOM and resets
+	 * any armed debounce timer or suppression window.
+	 */
 	setDebounceMode(debounceMode: DebounceMode): this {
 		this._resetDebounceState();
 		return this.setProperty("debounceMode", debounceMode, true);
 	}
 
+	/**
+	 * Handles Enter keystrokes, applying the busy guard, optional debouncing,
+	 * parsing, `submit` firing, and `clearOnSubmit`.
+	 *
+	 * @override
+	 * @protected
+	 */
 	onsapenter(event: jQuery.Event): void {
 		// A newer Enter supersedes an armed Trailing commit even when the guard suppresses it.
 		clearTimeout(this._debounceTimer);
@@ -355,6 +422,12 @@ export default class ScannerInput extends InputBase {
 		this._commit(rawValue);
 	}
 
+	/**
+	 * Clears pending debounce timers before delegating cleanup to `InputBase`.
+	 *
+	 * @override
+	 * @protected
+	 */
 	exit(): void {
 		this._resetDebounceState();
 		// InputBase.exit destroys _oValueStateMessage and _oInvisibleMessage.

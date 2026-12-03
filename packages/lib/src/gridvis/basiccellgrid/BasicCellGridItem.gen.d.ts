@@ -52,38 +52,33 @@ declare module "./BasicCellGridItem" {
 
         /**
          * State string written as the CSS class suffix
-        `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
+        `ui5MiscUtilBasicCellGridCell--{state}` on the cell. Avoid the
+        control's reserved modifier suffixes (`sharp`, `immovable`,
+        `nonDisplaceable`, `keyboardDragging`), which collide with
+        built-in BEM state classes. See
         [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
 
         /**
-         * /**
-                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
-                     * up by mouse or keyboard and `dragStart` never fires for it. It can
-                     * still be swapped out of its cell by another item's drop unless
-                     *
-        {@link #getDisplaceable displaceable}
-         is `false` too. The `press`
-                     * event still fires. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--immovable`, styled by default with
-                     * dimmed opacity, `default` cursor, and a lock marker (tunable via
-                     * `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
-                     * `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
+         * Drag side of drag-and-drop. When `false`, the item cannot be picked
+        up by mouse or keyboard and `dragStart` never fires for it. It can
+        still be swapped out of its cell by another item's drop unless
+        `displaceable` is `false` too. The `press` event still fires. The
+        rendered cell carries `ui5MiscUtilBasicCellGridCell--immovable`,
+        styled by default with dimmed opacity, `default` cursor, and a lock
+        marker (tunable via `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
+        `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
          */
         movable?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * /**
-                     * Drop side of drag-and-drop. When `false`, the item is never chosen
-                     * as a swap target: a drop onto it resolves to `"Blocked"`. It can
-                     * still be picked up itself unless
-        {@link #getMovable movable}
-         is
-                     * `false` too. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, styled by default
-                     * with a pin marker (tunable via
-                     * `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
+         * Drop side of drag-and-drop. When `false`, the item is never chosen
+        as a swap target: a drop onto it resolves to `"Blocked"`. It can
+        still be picked up itself unless `movable` is `false` too. The
+        rendered cell carries `ui5MiscUtilBasicCellGridCell--nonDisplaceable`,
+        styled by default with a pin marker (tunable via
+        `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
          */
         displaceable?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -309,7 +304,10 @@ declare module "./BasicCellGridItem" {
          * Gets current value of property "state".
          *
          * State string written as the CSS class suffix
-        `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
+        `ui5MiscUtilBasicCellGridCell--{state}` on the cell. Avoid the
+        control's reserved modifier suffixes (`sharp`, `immovable`,
+        `nonDisplaceable`, `keyboardDragging`), which collide with
+        built-in BEM state classes. See
         [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * Default value is: ""
@@ -321,7 +319,10 @@ declare module "./BasicCellGridItem" {
          * Sets a new value for property "state".
          *
          * State string written as the CSS class suffix
-        `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
+        `ui5MiscUtilBasicCellGridCell--{state}` on the cell. Avoid the
+        control's reserved modifier suffixes (`sharp`, `immovable`,
+        `nonDisplaceable`, `keyboardDragging`), which collide with
+        built-in BEM state classes. See
         [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
@@ -337,18 +338,14 @@ declare module "./BasicCellGridItem" {
         /**
          * Gets current value of property "movable".
          *
-         * /**
-                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
-                     * up by mouse or keyboard and `dragStart` never fires for it. It can
-                     * still be swapped out of its cell by another item's drop unless
-                     *
-        {@link #getDisplaceable displaceable}
-         is `false` too. The `press`
-                     * event still fires. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--immovable`, styled by default with
-                     * dimmed opacity, `default` cursor, and a lock marker (tunable via
-                     * `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
-                     * `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
+         * Drag side of drag-and-drop. When `false`, the item cannot be picked
+        up by mouse or keyboard and `dragStart` never fires for it. It can
+        still be swapped out of its cell by another item's drop unless
+        `displaceable` is `false` too. The `press` event still fires. The
+        rendered cell carries `ui5MiscUtilBasicCellGridCell--immovable`,
+        styled by default with dimmed opacity, `default` cursor, and a lock
+        marker (tunable via `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
+        `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
          *
          * Default value is: true
          * @returns Value of property "movable"
@@ -358,18 +355,14 @@ declare module "./BasicCellGridItem" {
         /**
          * Sets a new value for property "movable".
          *
-         * /**
-                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
-                     * up by mouse or keyboard and `dragStart` never fires for it. It can
-                     * still be swapped out of its cell by another item's drop unless
-                     *
-        {@link #getDisplaceable displaceable}
-         is `false` too. The `press`
-                     * event still fires. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--immovable`, styled by default with
-                     * dimmed opacity, `default` cursor, and a lock marker (tunable via
-                     * `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
-                     * `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
+         * Drag side of drag-and-drop. When `false`, the item cannot be picked
+        up by mouse or keyboard and `dragStart` never fires for it. It can
+        still be swapped out of its cell by another item's drop unless
+        `displaceable` is `false` too. The `press` event still fires. The
+        rendered cell carries `ui5MiscUtilBasicCellGridCell--immovable`,
+        styled by default with dimmed opacity, `default` cursor, and a lock
+        marker (tunable via `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
+        `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -384,16 +377,12 @@ declare module "./BasicCellGridItem" {
         /**
          * Gets current value of property "displaceable".
          *
-         * /**
-                     * Drop side of drag-and-drop. When `false`, the item is never chosen
-                     * as a swap target: a drop onto it resolves to `"Blocked"`. It can
-                     * still be picked up itself unless
-        {@link #getMovable movable}
-         is
-                     * `false` too. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, styled by default
-                     * with a pin marker (tunable via
-                     * `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
+         * Drop side of drag-and-drop. When `false`, the item is never chosen
+        as a swap target: a drop onto it resolves to `"Blocked"`. It can
+        still be picked up itself unless `movable` is `false` too. The
+        rendered cell carries `ui5MiscUtilBasicCellGridCell--nonDisplaceable`,
+        styled by default with a pin marker (tunable via
+        `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
          *
          * Default value is: true
          * @returns Value of property "displaceable"
@@ -403,16 +392,12 @@ declare module "./BasicCellGridItem" {
         /**
          * Sets a new value for property "displaceable".
          *
-         * /**
-                     * Drop side of drag-and-drop. When `false`, the item is never chosen
-                     * as a swap target: a drop onto it resolves to `"Blocked"`. It can
-                     * still be picked up itself unless
-        {@link #getMovable movable}
-         is
-                     * `false` too. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, styled by default
-                     * with a pin marker (tunable via
-                     * `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
+         * Drop side of drag-and-drop. When `false`, the item is never chosen
+        as a swap target: a drop onto it resolves to `"Blocked"`. It can
+        still be picked up itself unless `movable` is `false` too. The
+        rendered cell carries `ui5MiscUtilBasicCellGridCell--nonDisplaceable`,
+        styled by default with a pin marker (tunable via
+        `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

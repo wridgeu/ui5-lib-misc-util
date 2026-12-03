@@ -39,7 +39,9 @@ declare module "./CompartmentGrid" {
         cornerShape?: CornerShape | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.
+         * Grid columns. Values below `1` are clamped to `1` and values above
+        `9` (the LogPos encoding envelope) are clamped to `9`, each with a
+        console warning.
          */
         columns?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -54,12 +56,18 @@ declare module "./CompartmentGrid" {
         headerTextAlign?: TextAlign | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.
+         * Grid rows. Values below `1` are clamped to `1` and values above
+        `9` (the LogPos encoding envelope) are clamped to `9`, each with a
+        console warning.
          */
         rows?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Key of the currently selected item. Two-way bindable.
+         * Key of the currently selected item. Two-way bindable. Activating
+        the already-selected item toggles selection off (`""`). An
+        unmatched key is retained as-is without highlighting any item.
+        Updates the DOM (`--selected` class and `aria-current`) in place
+        without re-rendering the grid.
          */
         selectedKey?: string | PropertyBindingInfo;
 
@@ -69,12 +77,15 @@ declare module "./CompartmentGrid" {
         startCorner?: StartCorner | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional secondary label rendered below the title.
+         * Optional secondary label rendered below the title. Ignored when
+        the `header` aggregation is non-empty.
          */
         subtitle?: string | PropertyBindingInfo;
 
         /**
-         * Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios.
+         * Primary label rendered in the header above the shell. Typically
+        the handling-unit identifier in EWM scenarios. Ignored when the
+        `header` aggregation is non-empty.
          */
         title?: string | PropertyBindingInfo;
 
@@ -212,7 +223,9 @@ declare module "./CompartmentGrid" {
         /**
          * Gets current value of property "columns".
          *
-         * Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.
+         * Grid columns. Values below `1` are clamped to `1` and values above
+        `9` (the LogPos encoding envelope) are clamped to `9`, each with a
+        console warning.
          *
          * Default value is: 2
          * @returns Value of property "columns"
@@ -222,7 +235,9 @@ declare module "./CompartmentGrid" {
         /**
          * Sets a new value for property "columns".
          *
-         * Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.
+         * Grid columns. Values below `1` are clamped to `1` and values above
+        `9` (the LogPos encoding envelope) are clamped to `9`, each with a
+        console warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -272,7 +287,9 @@ declare module "./CompartmentGrid" {
         /**
          * Gets current value of property "rows".
          *
-         * Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.
+         * Grid rows. Values below `1` are clamped to `1` and values above
+        `9` (the LogPos encoding envelope) are clamped to `9`, each with a
+        console warning.
          *
          * Default value is: 2
          * @returns Value of property "rows"
@@ -282,7 +299,9 @@ declare module "./CompartmentGrid" {
         /**
          * Sets a new value for property "rows".
          *
-         * Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.
+         * Grid rows. Values below `1` are clamped to `1` and values above
+        `9` (the LogPos encoding envelope) are clamped to `9`, each with a
+        console warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -297,7 +316,11 @@ declare module "./CompartmentGrid" {
         /**
          * Gets current value of property "selectedKey".
          *
-         * Key of the currently selected item. Two-way bindable.
+         * Key of the currently selected item. Two-way bindable. Activating
+        the already-selected item toggles selection off (`""`). An
+        unmatched key is retained as-is without highlighting any item.
+        Updates the DOM (`--selected` class and `aria-current`) in place
+        without re-rendering the grid.
          *
          * Default value is: ""
          * @returns Value of property "selectedKey"
@@ -307,7 +330,11 @@ declare module "./CompartmentGrid" {
         /**
          * Sets a new value for property "selectedKey".
          *
-         * Key of the currently selected item. Two-way bindable.
+         * Key of the currently selected item. Two-way bindable. Activating
+        the already-selected item toggles selection off (`""`). An
+        unmatched key is retained as-is without highlighting any item.
+        Updates the DOM (`--selected` class and `aria-current`) in place
+        without re-rendering the grid.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -347,7 +374,8 @@ declare module "./CompartmentGrid" {
         /**
          * Gets current value of property "subtitle".
          *
-         * Optional secondary label rendered below the title.
+         * Optional secondary label rendered below the title. Ignored when
+        the `header` aggregation is non-empty.
          *
          * Default value is: ""
          * @returns Value of property "subtitle"
@@ -357,7 +385,8 @@ declare module "./CompartmentGrid" {
         /**
          * Sets a new value for property "subtitle".
          *
-         * Optional secondary label rendered below the title.
+         * Optional secondary label rendered below the title. Ignored when
+        the `header` aggregation is non-empty.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -372,7 +401,9 @@ declare module "./CompartmentGrid" {
         /**
          * Gets current value of property "title".
          *
-         * Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios.
+         * Primary label rendered in the header above the shell. Typically
+        the handling-unit identifier in EWM scenarios. Ignored when the
+        `header` aggregation is non-empty.
          *
          * Default value is: ""
          * @returns Value of property "title"
@@ -382,7 +413,9 @@ declare module "./CompartmentGrid" {
         /**
          * Sets a new value for property "title".
          *
-         * Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios.
+         * Primary label rendered in the header above the shell. Typically
+        the handling-unit identifier in EWM scenarios. Ignored when the
+        `header` aggregation is non-empty.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -750,7 +783,10 @@ declare module "./CompartmentGrid" {
          * @param [mParameters.item] The activated compartment item.
          * @param [mParameters.key] Key of the activated compartment item.
          * @param [mParameters.previousSelectedKey] `selectedKey` value prior to this activation.
-         * @param [mParameters.selectionChanged] Whether `key` differs from `previousSelectedKey`.
+         * @param [mParameters.selectionChanged] Whether the resulting `selectedKey` differs from `previousSelectedKey`
+        (`nextSelectedKey !== previousSelectedKey`). `true` on both selecting
+        a different item and toggling off (deselecting) the currently selected
+        item.
          *
          * @returns Whether or not to prevent the default action
          */
@@ -780,7 +816,10 @@ declare module "./CompartmentGrid" {
         previousSelectedKey?: string;
 
         /**
-         * Whether `key` differs from `previousSelectedKey`.
+         * Whether the resulting `selectedKey` differs from `previousSelectedKey`
+        (`nextSelectedKey !== previousSelectedKey`). `true` on both selecting
+        a different item and toggling off (deselecting) the currently selected
+        item.
          */
         selectionChanged?: boolean;
     }

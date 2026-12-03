@@ -86,17 +86,17 @@ this.webSocketService = new WebSocketService({
 
 ## Server-initiated disconnect scenarios
 
-The demo's `notifications` handler exposes two server-initiated disconnect actions so the `WebSocketService.RetryStrategy` can be observed end-to-end:
+The demo's `notifications` handler exposes two server-initiated disconnect actions so `WebSocketService`'s retry behavior can be observed end-to-end:
 
-- **DISCONNECT** sends from the client; the server closes with code 1001. RetryStrategy schedules a reconnect.
-- **TERMINATE** hard-kills the socket; the client observes 1006. RetryStrategy schedules a reconnect.
+- **DISCONNECT** sends from the client; the server closes with code 1001. `WebSocketService` schedules a reconnect.
+- **TERMINATE** hard-kills the socket; the client observes 1006. `WebSocketService` schedules a reconnect.
 
 A manual `Disconnect` button on the client calls `close()`, which fires `close` with no code and bypasses retry.
 
 ## Notes
 
 - **PCP frames route via the `action` custom header field (configurable per router via `actionHeader`), plain frames via a flat `{ action, data }` JSON envelope.** This matches the PCP v1.0 spec's intent that applications carry routing metadata in header fields while the body holds the payload. The router's `sendAction` picks the right shape per mode; the demo handler (`wsmock/wsdata/notifications.ts`) mirrors that contract by reading `message.fields[actionHeader]` in PCP mode (and replying via `ctx.send({ fields, body })`) and JSON-parsing the body as `{ action, data }` in plain mode. Handlers do not see the distinction. The plain-mode envelope shape is fixed; if a peer uses a different envelope, drop the router and subscribe to `service.attachMessage` directly.
-- **Action names are matched verbatim.** Case, whitespace, and Unicode are all significant. If a peer emits `"ORDER_UPDATE"` and you registered `"order_update"`, the frame falls through to `attachMessage` listeners and is not dispatched. Normalization, if you need it, is your responsibility on both register and decode sides.
+- **Action names are matched verbatim.** Case, whitespace, and Unicode are all significant. `attachMessage` listeners on `WebSocketService` always fire on every inbound frame regardless of router matching; if a peer emits `"ORDER_UPDATE"` and you registered `"order_update"`, the router does not dispatch the handler and instead invokes `onUnhandledAction` if configured. Normalization, if you need it, is your responsibility on both register and decode sides.
 - **Multiple handlers per action.** Registering `PING` twice invokes both handlers in registration order; save the returned unsubscribe function (or pass `(name, handler)` to `unregisterAction`) to clean up only your view's subscription in `onExit`. Calling `unregisterAction(name)` without a handler removes all handlers for `name`.
 - **PCP body decoding.** By default (`pcpBodyDecoding: "auto"`), any valid JSON PCP body (including bare numbers) is JSON-parsed. If your ABAP APC/PCP peer sends bare numeric strings such as 18-digit EWM SSCCs in the body, configure `pcpBodyDecoding: "structured"` (only `{...}` / `[...]` parsed) or `"raw"` to prevent precision loss.
 - **Destruction order.** Destroying `router.destroy()` before `service.destroy()` (as in `Component.exit()` above) is clean practice, though `router.destroy()` checks `service.isDestroyed()` and is safe either way.

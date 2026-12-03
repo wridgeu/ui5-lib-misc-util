@@ -1949,3 +1949,10 @@ QUnit.test(
 		handler.destroy();
 	},
 );
+
+QUnit.test("isDestroyed reflects instance lifecycle", (assert: Assert) => {
+	const handler = new FocusHandler(asView({ byId: () => undefined }));
+	assert.strictEqual(handler.isDestroyed(), false, "false before destroy()");
+	handler.destroy();
+	assert.strictEqual(handler.isDestroyed(), true, "true after destroy()");
+});

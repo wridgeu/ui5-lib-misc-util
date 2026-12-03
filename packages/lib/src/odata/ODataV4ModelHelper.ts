@@ -13,10 +13,18 @@ export type { Parser, ParserOutput };
 /**
  * Key property values of an entity, in OData JSON format: `Edm.Int64`,
  * `Edm.Decimal` and `Edm.Guid` values are strings.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
  */
 export type EntityKey = Record<string, string | number | boolean>;
 
-/** An entity addressed by its entity set and complete key. */
+/**
+ * An entity addressed by its entity set and complete key.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
+ */
 export interface EntityTarget {
 	/** Entity set name as in $metadata, without a leading "/" (e.g. `"Products"`). */
 	entitySet: string;
@@ -36,20 +44,29 @@ type BindListParameters = Omit<NonNullable<Parameters<ODataModel["bindList"]>[4]
  * Reads run on the model's default group. On an application (API) group they
  * wait for someone else's `submitBatch`, so give the helper a model whose
  * default group is `$auto` or `$direct`.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
  */
 export interface RequestObjectOptions {
 	/** Binding parameters (`$select`, `$expand`, custom query options). `$$groupId` is not supported. */
 	parameters?: BindContextParameters;
+	/** Optional parser or Standard Schema applied to the entity payload. */
+	parse?: undefined;
 }
 
 /**
  * Options for {@link ODataV4ModelHelper#requestList}. Reads run on the model's
  * default group, as for {@link RequestObjectOptions}.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
  */
 export interface RequestListOptions {
 	/**
 	 * Binding parameters (`$select`, `$expand`, `$orderby`, `$filter`,
-	 * `$$operationMode`, custom query options). `$$groupId` is not supported.
+	 * `$$operationMode`, custom query options). `$$groupId` is not supported,
+	 * and `$top`/`$skip` are disallowed by UI5 (use `start`/`length` instead).
 	 */
 	parameters?: BindListParameters;
 	/** Needs `operationMode: Server` on the model or `$$operationMode` in `parameters`; UI5 throws otherwise. */
@@ -65,6 +82,8 @@ export interface RequestListOptions {
 	 * to page explicitly.
 	 */
 	length?: number;
+	/** Optional parser or Standard Schema applied to the row array. */
+	parse?: undefined;
 }
 
 /**
@@ -72,6 +91,9 @@ export interface RequestListOptions {
  *
  * Not supported: `bReplaceWithRVC`, `$$inheritExpandSelect`, and binding
  * parameters on the operation binding.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
  */
 export interface InvokeOptions {
 	/**
@@ -115,6 +137,8 @@ export interface InvokeOptions {
 	 * @since 0.1.0
 	 */
 	onStrictHandlingFailed?: (messages: Message[]) => Promise<boolean>;
+	/** Optional parser or Standard Schema applied to the unwrapped operation result. */
+	parse?: undefined;
 }
 
 /** A helper call that has not settled yet. */
@@ -367,7 +391,7 @@ class ODataV4ModelHelper extends BaseObject {
 	 */
 	public requestObject<P extends Parser>(
 		target: string | EntityTarget,
-		options: RequestObjectOptions & { parse: P },
+		options: Omit<RequestObjectOptions, "parse"> & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * One-shot entity read. Without `parse` the result is `unknown`.
@@ -382,7 +406,11 @@ class ODataV4ModelHelper extends BaseObject {
 	): Promise<unknown>;
 	public requestObject(
 		target: string | EntityTarget,
-		options?: RequestObjectOptions & { parse?: Parser },
+		options?: Omit<RequestObjectOptions, "parse"> & { parse?: Parser },
+	): Promise<unknown>;
+	public requestObject(
+		target: string | EntityTarget,
+		options?: Omit<RequestObjectOptions, "parse"> & { parse?: Parser },
 	): Promise<unknown> {
 		const label = `requestObject ${typeof target === "string" ? target : target.entitySet}`;
 		return this._run(label, undefined, options?.parse, async () => {
@@ -415,7 +443,7 @@ class ODataV4ModelHelper extends BaseObject {
 	 */
 	public requestList<P extends Parser>(
 		path: string,
-		options: RequestListOptions & { parse: P },
+		options: Omit<RequestListOptions, "parse"> & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * One-shot collection read. Without `parse` the result is `unknown[]`.
@@ -427,7 +455,11 @@ class ODataV4ModelHelper extends BaseObject {
 	public requestList(path: string, options?: RequestListOptions): Promise<unknown[]>;
 	public requestList(
 		path: string,
-		options?: RequestListOptions & { parse?: Parser },
+		options?: Omit<RequestListOptions, "parse"> & { parse?: Parser },
+	): Promise<unknown>;
+	public requestList(
+		path: string,
+		options?: Omit<RequestListOptions, "parse"> & { parse?: Parser },
 	): Promise<unknown> {
 		return this._run(`requestList ${path}`, undefined, options?.parse, async () => {
 			checkAbsolute(path, "requestList");
@@ -469,9 +501,9 @@ class ODataV4ModelHelper extends BaseObject {
 	 * resolved among the loaded operations bound to the entity's type. A
 	 * trailing "(...)" is optional.
 	 *
-	 * An entity or complex result resolves as the object, a primitive or
-	 * collection result is unwrapped from UI5's `{ value }`, and an action
-	 * without a return type (204) resolves `{}`.
+	 * An entity or complex result resolves as the object, a primitive, enum
+	 * (`EnumType`), or collection result is unwrapped from UI5's `{ value }`,
+	 * and an action without a return type (204) resolves `{}`.
 	 *
 	 * @param operation - Import name (unbound), or plain or namespace-qualified name (bound)
 	 * @param options - Bound entity, operation parameters, group and the `parse` step
@@ -485,7 +517,7 @@ class ODataV4ModelHelper extends BaseObject {
 	 */
 	public invoke<P extends Parser>(
 		operation: string,
-		options: InvokeOptions & { parse: P },
+		options: Omit<InvokeOptions, "parse"> & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Invokes an action or function. Without `parse` the result is `unknown`.
@@ -495,7 +527,14 @@ class ODataV4ModelHelper extends BaseObject {
 	 * @returns A promise resolving with the result
 	 */
 	public invoke(operation: string, options?: InvokeOptions): Promise<unknown>;
-	public invoke(operation: string, options?: InvokeOptions & { parse?: Parser }): Promise<unknown> {
+	public invoke(
+		operation: string,
+		options?: Omit<InvokeOptions, "parse"> & { parse?: Parser },
+	): Promise<unknown>;
+	public invoke(
+		operation: string,
+		options?: Omit<InvokeOptions, "parse"> & { parse?: Parser },
+	): Promise<unknown> {
 		const entity = options?.entity;
 		const parent = entity !== undefined && !isEntityTarget(entity) ? entity : undefined;
 		// The group UI5 will lock (ODataBinding#getGroupId): the Context's own group, else the
@@ -547,7 +586,7 @@ class ODataV4ModelHelper extends BaseObject {
 				const data: unknown = await (rvc ?? binding).requestObject();
 				return await resultOf(this._model.getMetaModel(), resolved.overload, data);
 			} finally {
-				// ponytail: an unsubmitted API-group invoke keeps its binding (and its queued request) until model destroy; track bindings per group if this matters.
+				// An unsubmitted API-group invoke retains its binding and queued request until model destroy, because this block runs only after `invoked` settles.
 				binding.destroy();
 			}
 		});

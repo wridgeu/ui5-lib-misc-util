@@ -277,6 +277,27 @@ QUnit.test("isConnected() returns false before setupConnection is called", (asse
 	}
 });
 
+QUnit.test("isConnecting() reflects socket ReadyState.CONNECTING", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		assert.strictEqual(service.isConnecting(), false, "false before setupConnection");
+
+		internals(service)._socket = makeMockSocket(() => ReadyState.CONNECTING);
+		assert.strictEqual(service.isConnecting(), true, "true when socket is CONNECTING");
+		assert.strictEqual(service.isConnected(), false, "isConnected is false while CONNECTING");
+
+		internals(service)._socket = makeMockSocket(() => ReadyState.OPEN);
+		assert.strictEqual(service.isConnecting(), false, "false when socket is OPEN");
+		assert.strictEqual(service.isConnected(), true, "isConnected is true when OPEN");
+
+		internals(service)._socket = makeMockSocket(() => ReadyState.CLOSED);
+		assert.strictEqual(service.isConnecting(), false, "false when socket is CLOSED");
+	} finally {
+		internals(service)._socket = null;
+		service.destroy();
+	}
+});
+
 QUnit.test("isPCP() returns false before setupConnection is called", (assert: Assert) => {
 	const service = new WebSocketService();
 	try {

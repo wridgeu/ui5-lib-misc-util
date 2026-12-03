@@ -1138,3 +1138,10 @@ QUnit.test(
 		actions.destroy();
 	},
 );
+
+QUnit.test("isDestroyed reflects instance lifecycle", (assert: Assert) => {
+	const actions = create({});
+	assert.strictEqual(actions.isDestroyed(), false, "false before destroy()");
+	actions.destroy();
+	assert.strictEqual(actions.isDestroyed(), true, "true after destroy()");
+});

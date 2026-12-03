@@ -1587,3 +1587,32 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"behavioral property setters (clearOnSubmit, parser, cancelOnParseError) do not invalidate",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "SCAN-1" });
+		try {
+			await renderInto(ctrl, host);
+			const invalidateSpy = sinon.spy(ctrl, "invalidate");
+
+			ctrl.setClearOnSubmit(true);
+			ctrl.setParser((raw: string) => raw.trim());
+			ctrl.setCancelOnParseError(true);
+
+			assert.strictEqual(
+				invalidateSpy.callCount,
+				0,
+				"setClearOnSubmit, setParser, and setCancelOnParseError suppress invalidation",
+			);
+			assert.strictEqual(ctrl.getClearOnSubmit(), true, "clearOnSubmit updated");
+			assert.strictEqual(typeof ctrl.getParser(), "function", "parser updated");
+			assert.strictEqual(ctrl.getCancelOnParseError(), true, "cancelOnParseError updated");
+		} finally {
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);

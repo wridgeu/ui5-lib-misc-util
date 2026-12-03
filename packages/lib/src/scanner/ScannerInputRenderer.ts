@@ -8,8 +8,9 @@ import type ScannerInput from "./ScannerInput";
  * Renderer for `ScannerInput`. Extends `sap.m.InputBaseRenderer` so that
  * parent-renderer hooks stay callable via `this` from the inherited
  * `render()`. Overrides `writeInnerAttributes` to mirror
- * `sap.m.InputRenderer`'s pattern: lowercased `type` attribute and
- * conditional `autocomplete="off"`.
+ * `sap.m.InputRenderer`'s pattern: lowercased `type` attribute,
+ * `step="any"` when `type` is `Number`, conditional `autocomplete="off"`,
+ * `spellcheck="false"`, and optional `inputmode`.
  *
  * Exported as a standalone object so subclasses of `ScannerInput` can
  * reuse it with `static readonly renderer = ScannerInputRenderer;`.

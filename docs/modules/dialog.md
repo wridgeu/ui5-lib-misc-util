@@ -12,10 +12,10 @@ Overlay lifecycle management for fragment-based and inline-content (content mode
 `DialogManager` is component-scoped. Initialize it in your `Component.init()`:
 
 ```ts
-import DialogManager from "ui5/misc/util/dialog/DialogManager";
+import DialogManager, { type IDialogManager } from "ui5/misc/util/dialog/DialogManager";
 
 export default class Component extends UIComponent {
-	private dialogManager!: DialogManager;
+	private dialogManager!: IDialogManager;
 
 	public init(): void {
 		super.init();
@@ -25,7 +25,7 @@ export default class Component extends UIComponent {
 		});
 	}
 
-	public getDialogManager(): DialogManager {
+	public getDialogManager(): IDialogManager {
 		return this.dialogManager;
 	}
 	public exit(): void {
@@ -203,7 +203,7 @@ this.dialogManager.open({
 });
 ```
 
-`"Popover"` and `"ResponsivePopover"` require `dockingControl`: the type rejects a popover without one, and `open()` rejects at runtime. Pass `dependentTarget: "control"` to inherit the docking control's models and binding context instead of the owner's; the overlay then shares that control's lifetime, so destroying the control destroys the overlay without `afterClose`. The provider is not notified: `onDestroy` does not run, pending `once()` promises do not settle, and `DialogManager` keeps the id registered until the manager is destroyed. In destroy mode, later `open()` calls with that id return the dead provider and show nothing, and `closeLatest()` throws when it reaches that id; in reuse mode, the next `open()` fails and evicts the provider. Close the overlay before the docking control can be destroyed, or keep the default `"owner"`.
+`"Popover"` and `"ResponsivePopover"` require `dockingControl`: the type rejects a popover without one, and `open()` rejects at runtime. Pass `dependentTarget: "control"` to inherit the docking control's models and binding context instead of the owner's; the overlay then shares that control's lifetime, so destroying the control destroys the overlay without `afterClose`. The provider is not notified: `onDestroy` does not run, pending `once()` promises do not settle, and `DialogManager` keeps the id registered until the manager is destroyed. In destroy mode, later `open()` calls with that id return the dead provider and show nothing, and `closeLatest()` calls `close()` on the destroyed overlay when it reaches that id; in reuse mode, the next `open()` detects the destroyed overlay and rebuilds a fresh one, but because reuse mode locks `dockingControl` to the first call, it attempts to re-attach and `openBy()` the destroyed control (which cannot anchor properly, and if it throws, `DialogManager` evicts the provider). Close the overlay before the docking control can be destroyed, or keep the default `"owner"`.
 
 When the factory returns a Promise, `open()` awaits it before building the shell, exactly as it awaits a fragment load: nothing is on screen until the content resolves, and the resolved controls are the overlay's content from the first frame, so `configure`, `initialFocus` and UI5's auto-focus fallback all see them. A rejection rejects `open()` and no overlay is built; through `DialogManager` that means a logged error, the id evicted, the provider destroyed, and pending `once()` promises rejected. Catch inside the factory to render a fallback instead of failing the open.
 

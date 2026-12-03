@@ -20,6 +20,7 @@ const STATE_KEYS: Record<string, string> = {
  * extra classes.
  *
  * @namespace ui5.misc.util.gridvis
+ * @internal
  */
 export function normalizeBuiltInState(state: string): string {
 	const trimmed = state.trim();
@@ -44,6 +45,7 @@ export function normalizeBuiltInState(state: string): string {
  * returned verbatim. Looked up per call so locale changes apply.
  *
  * @namespace ui5.misc.util.gridvis
+ * @internal
  */
 export function getStateText(state: string): string {
 	const trimmed = state.trim();

@@ -20,11 +20,11 @@ declare module "./BasicCellGrid" {
     interface $BasicCellGridSettings extends $ControlSettings {
 
         /**
-         * Domain key of the grid, which is this control's own identity
-        in the consumer's model. The library does not interpret it;
-        it exists so a drop handler committing against a service can
-        name the destination grid without plumbing the key out of
-        band.
+         * Pass-through domain key of the grid (this control's own identity
+        in the consumer's model). The library does not interpret it,
+        render it to the DOM, or include it in event payloads; read it via
+        `getKey()` in a drop handler committing against a service so the
+        destination grid can be named without plumbing the key out of band.
          */
         key?: string | PropertyBindingInfo;
 
@@ -71,12 +71,15 @@ declare module "./BasicCellGrid" {
         rows?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional secondary label rendered below the title.
+         * Optional secondary label rendered below the title. Ignored when
+        the `header` aggregation is non-empty.
          */
         subtitle?: string | PropertyBindingInfo;
 
         /**
-         * Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios.
+         * Primary label rendered in the header above the shell. Typically
+        the handling-unit identifier in EWM scenarios. Ignored when the
+        `header` aggregation is non-empty.
          */
         title?: string | PropertyBindingInfo;
 
@@ -84,12 +87,16 @@ declare module "./BasicCellGrid" {
          * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`, `"5rem"`).
         Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
         so tracks shrink proportionally instead of overflowing a narrow container.
+        Note: flexible units like `"1fr"` collapse to `0` inside an auto-sized
+        parent unless `width` (or an ancestor width) is constrained.
          */
         cellWidth?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
         Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
+        Note: flexible units like `"1fr"` collapse to `0` inside an auto-sized
+        parent unless `height` (or an ancestor height) is constrained.
          */
         cellHeight?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
@@ -113,6 +120,10 @@ declare module "./BasicCellGrid" {
         /**
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
+        Only effective when `dragDropEnabled` is `true`, and skipped on
+        targets that are already structurally `"Blocked"` (out of bounds,
+        collision without `dropSwapEnabled`, or non-displaceable occupant).
+        Can be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
@@ -133,9 +144,9 @@ declare module "./BasicCellGrid" {
 
         /**
          * Whether a committed drop writes the new positions onto the
-        items. Default `true`: the dragged item and any displaced
-        occupant get `setColumn` / `setRow` as soon as the drop
-        resolves.
+        items (requires `dragDropEnabled`). Default `true`: the dragged
+        item and any displaced occupant get `setColumn` / `setRow` as
+        soon as the drop resolves.
         
         Set `false` when the bound entity is not updatable. The
         `dropRequested` and `drop` events still fire with the
@@ -183,9 +194,10 @@ declare module "./BasicCellGrid" {
         ariaLabelledBy?: Control | string | (Control | string)[];
 
         /**
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item, `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (`Enter`, and `Space` when `dragDropEnabled` is `false`).
+        When activated on an item, `column` and `row` report the item's
+        logical anchor (`item.getColumn()` / `item.getRow()`), matching
         `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
         omitted (the parameter is `undefined`) and `column` / `row` are
         the pixel-mapped logical coordinates of the clicked cell.
@@ -237,11 +249,11 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "key".
          *
-         * Domain key of the grid, which is this control's own identity
-        in the consumer's model. The library does not interpret it;
-        it exists so a drop handler committing against a service can
-        name the destination grid without plumbing the key out of
-        band.
+         * Pass-through domain key of the grid (this control's own identity
+        in the consumer's model). The library does not interpret it,
+        render it to the DOM, or include it in event payloads; read it via
+        `getKey()` in a drop handler committing against a service so the
+        destination grid can be named without plumbing the key out of band.
          *
          * Default value is: ""
          * @returns Value of property "key"
@@ -251,11 +263,11 @@ declare module "./BasicCellGrid" {
         /**
          * Sets a new value for property "key".
          *
-         * Domain key of the grid, which is this control's own identity
-        in the consumer's model. The library does not interpret it;
-        it exists so a drop handler committing against a service can
-        name the destination grid without plumbing the key out of
-        band.
+         * Pass-through domain key of the grid (this control's own identity
+        in the consumer's model). The library does not interpret it,
+        render it to the DOM, or include it in event payloads; read it via
+        `getKey()` in a drop handler committing against a service so the
+        destination grid can be named without plumbing the key out of band.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -444,7 +456,8 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "subtitle".
          *
-         * Optional secondary label rendered below the title.
+         * Optional secondary label rendered below the title. Ignored when
+        the `header` aggregation is non-empty.
          *
          * Default value is: ""
          * @returns Value of property "subtitle"
@@ -454,7 +467,8 @@ declare module "./BasicCellGrid" {
         /**
          * Sets a new value for property "subtitle".
          *
-         * Optional secondary label rendered below the title.
+         * Optional secondary label rendered below the title. Ignored when
+        the `header` aggregation is non-empty.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -469,7 +483,9 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "title".
          *
-         * Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios.
+         * Primary label rendered in the header above the shell. Typically
+        the handling-unit identifier in EWM scenarios. Ignored when the
+        `header` aggregation is non-empty.
          *
          * Default value is: ""
          * @returns Value of property "title"
@@ -479,7 +495,9 @@ declare module "./BasicCellGrid" {
         /**
          * Sets a new value for property "title".
          *
-         * Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios.
+         * Primary label rendered in the header above the shell. Typically
+        the handling-unit identifier in EWM scenarios. Ignored when the
+        `header` aggregation is non-empty.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -497,6 +515,8 @@ declare module "./BasicCellGrid" {
          * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`, `"5rem"`).
         Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
         so tracks shrink proportionally instead of overflowing a narrow container.
+        Note: flexible units like `"1fr"` collapse to `0` inside an auto-sized
+        parent unless `width` (or an ancestor width) is constrained.
          *
          * Default value is: "1fr"
          * @returns Value of property "cellWidth"
@@ -509,6 +529,8 @@ declare module "./BasicCellGrid" {
          * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`, `"5rem"`).
         Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
         so tracks shrink proportionally instead of overflowing a narrow container.
+        Note: flexible units like `"1fr"` collapse to `0` inside an auto-sized
+        parent unless `width` (or an ancestor width) is constrained.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -525,6 +547,8 @@ declare module "./BasicCellGrid" {
          *
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
         Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
+        Note: flexible units like `"1fr"` collapse to `0` inside an auto-sized
+        parent unless `height` (or an ancestor height) is constrained.
          *
          * Default value is: "5rem"
          * @returns Value of property "cellHeight"
@@ -536,6 +560,8 @@ declare module "./BasicCellGrid" {
          *
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
         Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
+        Note: flexible units like `"1fr"` collapse to `0` inside an auto-sized
+        parent unless `height` (or an ancestor height) is constrained.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -631,6 +657,10 @@ declare module "./BasicCellGrid" {
          *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
+        Only effective when `dragDropEnabled` is `true`, and skipped on
+        targets that are already structurally `"Blocked"` (out of bounds,
+        collision without `dropSwapEnabled`, or non-displaceable occupant).
+        Can be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
@@ -651,6 +681,10 @@ declare module "./BasicCellGrid" {
          *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
+        Only effective when `dragDropEnabled` is `true`, and skipped on
+        targets that are already structurally `"Blocked"` (out of bounds,
+        collision without `dropSwapEnabled`, or non-displaceable occupant).
+        Can be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
@@ -700,9 +734,9 @@ declare module "./BasicCellGrid" {
          * Gets current value of property "dragDropAutoUpdate".
          *
          * Whether a committed drop writes the new positions onto the
-        items. Default `true`: the dragged item and any displaced
-        occupant get `setColumn` / `setRow` as soon as the drop
-        resolves.
+        items (requires `dragDropEnabled`). Default `true`: the dragged
+        item and any displaced occupant get `setColumn` / `setRow` as
+        soon as the drop resolves.
         
         Set `false` when the bound entity is not updatable. The
         `dropRequested` and `drop` events still fire with the
@@ -720,9 +754,9 @@ declare module "./BasicCellGrid" {
          * Sets a new value for property "dragDropAutoUpdate".
          *
          * Whether a committed drop writes the new positions onto the
-        items. Default `true`: the dragged item and any displaced
-        occupant get `setColumn` / `setRow` as soon as the drop
-        resolves.
+        items (requires `dragDropEnabled`). Default `true`: the dragged
+        item and any displaced occupant get `setColumn` / `setRow` as
+        soon as the drop resolves.
         
         Set `false` when the bound entity is not updatable. The
         `dropRequested` and `drop` events still fire with the
@@ -1065,9 +1099,10 @@ declare module "./BasicCellGrid" {
         /**
          * Attaches event handler "fn" to the "press" event of this "BasicCellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item, `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (`Enter`, and `Space` when `dragDropEnabled` is `false`).
+        When activated on an item, `column` and `row` report the item's
+        logical anchor (`item.getColumn()` / `item.getRow()`), matching
         `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
         omitted (the parameter is `undefined`) and `column` / `row` are
         the pixel-mapped logical coordinates of the clicked cell.
@@ -1085,9 +1120,10 @@ declare module "./BasicCellGrid" {
         /**
          * Attaches event handler "fn" to the "press" event of this "BasicCellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item, `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (`Enter`, and `Space` when `dragDropEnabled` is `false`).
+        When activated on an item, `column` and `row` report the item's
+        logical anchor (`item.getColumn()` / `item.getRow()`), matching
         `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
         omitted (the parameter is `undefined`) and `column` / `row` are
         the pixel-mapped logical coordinates of the clicked cell.
@@ -1106,9 +1142,10 @@ declare module "./BasicCellGrid" {
         /**
          * Detaches event handler "fn" from the "press" event of this "BasicCellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item, `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (`Enter`, and `Space` when `dragDropEnabled` is `false`).
+        When activated on an item, `column` and `row` report the item's
+        logical anchor (`item.getColumn()` / `item.getRow()`), matching
         `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
         omitted (the parameter is `undefined`) and `column` / `row` are
         the pixel-mapped logical coordinates of the clicked cell.
@@ -1124,9 +1161,10 @@ declare module "./BasicCellGrid" {
         /**
          * Fires event "press" to attached listeners.
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item, `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (`Enter`, and `Space` when `dragDropEnabled` is `false`).
+        When activated on an item, `column` and `row` report the item's
+        logical anchor (`item.getColumn()` / `item.getRow()`), matching
         `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
         omitted (the parameter is `undefined`) and `column` / `row` are
         the pixel-mapped logical coordinates of the clicked cell.
@@ -1135,7 +1173,8 @@ declare module "./BasicCellGrid" {
          * @param [mParameters.column] 1-based logical column. Equals `item.getColumn()` when an item was hit.
          * @param [mParameters.row] 1-based logical row. Equals `item.getRow()` when an item was hit.
          * @param [mParameters.item] The BasicCellGridItem at this position, or `undefined` for empty-cell hits.
-         * @param [mParameters.browserEvent] The native browser event.
+         * @param [mParameters.browserEvent] The native browser event (`MouseEvent | TouchEvent | PointerEvent | KeyboardEvent`).
+        Consumers narrowing on type should use `instanceof`.
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -1478,9 +1517,10 @@ declare module "./BasicCellGrid" {
 
     /**
      * Interface describing the parameters of BasicCellGrid's 'press' event.
-     * Fired when a grid cell is clicked or tapped. When the click lands
-    on an item, `column` and `row` report the item's logical anchor
-    (`item.getColumn()` / `item.getRow()`), matching
+     * Fired when a grid cell is clicked, tapped, or activated from the
+    keyboard (`Enter`, and `Space` when `dragDropEnabled` is `false`).
+    When activated on an item, `column` and `row` report the item's
+    logical anchor (`item.getColumn()` / `item.getRow()`), matching
     `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
     omitted (the parameter is `undefined`) and `column` / `row` are
     the pixel-mapped logical coordinates of the clicked cell.
@@ -1503,7 +1543,8 @@ declare module "./BasicCellGrid" {
         item?: BasicCellGridItem;
 
         /**
-         * The native browser event.
+         * The native browser event (`MouseEvent | TouchEvent | PointerEvent | KeyboardEvent`).
+        Consumers narrowing on type should use `instanceof`.
          */
         browserEvent?: object | null;
     }
@@ -1687,9 +1728,10 @@ declare module "./BasicCellGrid" {
 
     /**
      * Type describing the BasicCellGrid's 'press' event.
-     * Fired when a grid cell is clicked or tapped. When the click lands
-    on an item, `column` and `row` report the item's logical anchor
-    (`item.getColumn()` / `item.getRow()`), matching
+     * Fired when a grid cell is clicked, tapped, or activated from the
+    keyboard (`Enter`, and `Space` when `dragDropEnabled` is `false`).
+    When activated on an item, `column` and `row` report the item's
+    logical anchor (`item.getColumn()` / `item.getRow()`), matching
     `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
     omitted (the parameter is `undefined`) and `column` / `row` are
     the pixel-mapped logical coordinates of the clicked cell.

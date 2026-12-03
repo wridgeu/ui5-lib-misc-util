@@ -16,6 +16,18 @@ export const StartCorner = {
 } as const;
 
 /**
+ * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.Rotation`.
+ *
+ * @since 0.1.0
+ */
+export const Rotation = {
+	None: 0,
+	Quarter: 90,
+	Half: 180,
+	ThreeQuarter: 270,
+} as const;
+
+/**
  * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.PlacementMode`.
  *
  * @since 0.1.0
@@ -111,6 +123,7 @@ export const DebounceMode = {
  */
 export interface LibraryNamespace {
 	StartCorner: typeof StartCorner;
+	Rotation: typeof Rotation;
 	PlacementMode: typeof PlacementMode;
 	SwapMode: typeof SwapMode;
 	FillDirection: typeof FillDirection;
@@ -205,6 +218,7 @@ DataType.createType(
 thisLib.StartCorner = StartCorner;
 DataType.registerEnum("ui5.misc.util.gridvis.compartmentgrid.StartCorner", StartCorner);
 
+thisLib.Rotation = Rotation;
 DataType.createType(
 	"ui5.misc.util.gridvis.cellgrid.Rotation",
 	{

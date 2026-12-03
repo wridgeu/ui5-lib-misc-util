@@ -49,6 +49,7 @@ export function alphaInput(raw: string, width: number): string {
  *   stripLeadingZeros("0000")      // "0"
  *   stripLeadingZeros("00012")     // "12"
  *   stripLeadingZeros("001020")    // "1020"
+ *   stripLeadingZeros("00abc")     // "abc"
  *
  * @since 0.1.0
  */

@@ -6,11 +6,11 @@
 
 Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target a control:
 
-- **Async fragment loading:** the focus target does not exist yet when `focus()` is called.
+- **Async fragment loading:** the fragment has been instantiated and attached to the view (so `byId()` resolves the control), but its DOM is not rendered yet when `focus()` is called.
 - **Cached view navigation:** the target's DOM was discarded and re-instantiated, so a cached reference points at detached DOM.
 - **Dialog content:** content renders after the dialog attaches to its parent.
 
-`FocusHandler` queues `set()` calls until the end of the current event-loop tick; the last call in a tick wins.
+`FocusHandler` resolves the UI5 `Element` synchronously when `set()` is called (only DOM rendering is deferred; if the control instance does not exist yet, `set()` logs a warning and returns immediately). Calls to `set()` are queued until the end of the current event-loop tick (or `options.delay` ms); the last call wins, including across ticks when a later `set()` supersedes a pending delayed `set()`.
 
 ## Deferral mechanisms
 
@@ -25,6 +25,8 @@ Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet 
 ## Usage
 
 ```ts
+import Controller from "sap/ui/core/mvc/Controller";
+import type View from "sap/ui/core/mvc/View";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 
 // Controller-scoped (not component-scoped)
@@ -32,7 +34,7 @@ export default class Main extends Controller {
 	private focusHandler!: FocusHandler;
 
 	public onInit(): void {
-		this.focusHandler = new FocusHandler(this.getView());
+		this.focusHandler = new FocusHandler(this.getView() as View);
 	}
 
 	public onNavigateBack(): void {
@@ -60,8 +62,13 @@ export default class Main extends Controller {
 
 ## Runtime behavior
 
+- **Synchronous element resolution:** `set("id")` and `force("id")` resolve the UI5 `Element` synchronously via `view.byId(id)` (falling back to `Element.getElementById(id)`). Only DOM rendering is deferred via `onAfterRendering`—the control instance itself must already exist when `set()` is called, or `set()` logs a warning and returns immediately.
 - **Select-all via `applyFocusInfo`:** Focus is applied through `element.applyFocusInfo({ selectionStart: 0, selectionEnd })`, giving `sap.m.InputBase` descendants (`Input`, `TextArea`, `MaskInput`, `ScannerInput`) select-all-on-focus while respecting control-specific overrides (for example `DatePicker` skipping focus on touch devices).
-- **View-scoped `clear()`:** Cancels pending focus requests and blurs `document.activeElement` only when it lives inside `view.getDomRef()`, so navigating away never steals focus from the FLP shell bar or the target view.
+- **Automatic `scrollIntoView` for clipped targets:** If an unblocked target is scrolled out of view inside a scroll container, `FocusHandler` calls `scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })` before re-checking `isFocusable()`, and restores scroll positions if the target is still not focusable (e.g. disabled).
+- **Cross-tick preemption & `delay` clamping:** A later `set()`—even with no delay or a shorter delay—cancels and supersedes a pending delayed `set()` timer across ticks (`force()` and `clear()` also cancel any pending timer and render delegate). Negative `delay` values are clamped to `0`; non-finite values (`NaN`, `Infinity`) log a warning and fall back to `0`.
+- **View-scoped `clear()` (shadow-DOM piercing, `#sap-ui-static` excluded):** Cancels pending focus requests and blurs `document.activeElement` only when it is contained within `view.getDomRef()` via shadow-DOM-piercing `composedContains` (blurring the deepest shadow `activeElement` for Web Components). Focus outside the view DOM—including the FLP shell bar, a newly navigated target view, and dialogs/popovers rendered in `#sap-ui-static`—is left untouched.
+- **Post-`destroy()` behavior & `isDestroyed()`:** After `destroy()`, `isDestroyed()` returns `true`, `set()`/`force()`/`clear()` become no-ops, and `trace()` returns `[]`.
+- **Debugging with `trace(logOnFlush?)`:** Returns the array of currently queued element IDs. When `logOnFlush` is `true` (the default), it also logs the stack via `sap/base/Log` on the next flush.
 - **Coexistence with UI5:** UI5's internal `FocusHandler` still handles standard re-render focus preservation; this helper only bridges timing gaps.
 
 ## How UI5 busy and modal blocking interacts with `FocusHandler`

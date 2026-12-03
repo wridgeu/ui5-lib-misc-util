@@ -35,6 +35,9 @@ export interface ContentButtonConfig<
 	 * Press handler. Receives the original `press` event, a `close` helper
 	 * that calls `provider.close()` on the owning provider, and the built
 	 * `overlay` shell (`Dialog` or `ResponsivePopover`).
+	 *
+	 * Omitting `press` renders a button with no press handler (a no-op button;
+	 * it does not automatically close the overlay).
 	 */
 	press?: (event: Event, close: () => void, overlay: Overlay) => void;
 }
@@ -49,9 +52,25 @@ interface BaseDialogOpenProperties {
 	owner: View;
 	/** Data passed to `onData()`. A `sap.ui.model.Context` or `sap.ui.base.Object` may be passed directly. */
 	data?: object | Context | BaseObject | null;
-	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
+	/**
+	 * Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it).
+	 *
+	 * In `cacheMode: "reuse"`, `dockingControl` is captured on the first open
+	 * and locked for the lifetime of the cached provider; subsequent
+	 * `DialogManager.open()` calls with the same `id` only update `data`.
+	 */
 	dockingControl?: Control;
-	/** Overlay events that close the dialog, in addition to `afterClose`. */
+	/**
+	 * Overlay events that close the dialog, in addition to `afterClose`.
+	 *
+	 * In `cacheMode: "destroy"`, the first matching event (`closeEvents` or
+	 * `afterClose`) immediately runs the teardown sequence: `controller.onExit()`
+	 * (while the fragment is still alive), controller destruction, overlay
+	 * destruction (which invokes content-mode `onDestroy()`), and finally the
+	 * provider's internal `CLOSE` event. In `cacheMode: "reuse"`, a custom
+	 * `closeEvents` event ends the cycle and also calls `overlay.close()` to
+	 * dismiss the visual overlay.
+	 */
 	closeEvents?: readonly string[];
 	/**
 	 * Cache mode: "destroy" recreates the overlay (and, in fragment mode,
@@ -243,9 +262,11 @@ interface ContentDialogOpenPropertiesBase<
 
 	/**
 	 * Runs each time the provider destroys the overlay: after every close in
-	 * `cacheMode: "destroy"`, and on `provider.destroy()` while an overlay is
-	 * alive (in `"reuse"`, the only time). Through `DialogManager` it runs once
-	 * per destroy-mode dialog, and at manager teardown for a reuse-mode one.
+	 * `cacheMode: "destroy"`, on `provider.destroy()` while an overlay is
+	 * alive (in `"reuse"`, the only time), and during teardown if `configure()`
+	 * or `onData()` throws after the overlay shell was built. Through
+	 * `DialogManager` it runs once per destroy-mode dialog, and at manager
+	 * teardown for a reuse-mode one.
 	 * For per-close cleanup, listen to the overlay's native `afterClose`:
 	 * `provider.on("afterClose", ...)` for the current cycle,
 	 * `provider.onPersistent("afterClose", ...)` for every cycle.
@@ -260,6 +281,8 @@ interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesB
 	state?: ValueState | keyof typeof ValueState;
 	beginButton?: ContentButtonConfig<Dialog>;
 	endButton?: ContentButtonConfig<Dialog>;
+	// Discriminator pin: Dialog has no Popover placement.
+	placement?: never;
 }
 
 /** Content mode for `sap.m.Popover`. No footer buttons or value state. */
@@ -269,6 +292,10 @@ interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenProperties
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
 	placement?: PlacementType | keyof typeof PlacementType;
+	// Discriminator pins: Popover has no value state or footer buttons.
+	state?: never;
+	beginButton?: never;
+	endButton?: never;
 }
 
 /** Content mode for `sap.m.ResponsivePopover`. Footer buttons, no value state. */
@@ -280,6 +307,8 @@ interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpen
 	placement?: PlacementType | keyof typeof PlacementType;
 	beginButton?: ContentButtonConfig<ResponsivePopover>;
 	endButton?: ContentButtonConfig<ResponsivePopover>;
+	// Discriminator pin: ResponsivePopover has no value state.
+	state?: never;
 }
 
 /** Properties for opening a content-mode (programmatic) dialog. */
@@ -312,16 +341,22 @@ export interface IDialogProvider {
 	getId(): string;
 
 	/**
-	 * Opens the overlay control. Safe to call multiple times. A call while
-	 * the provider is still opening is a no-op; subsequent calls in reuse
-	 * mode re-open the cached dialog with the latest data.
+	 * Opens the overlay control. Safe to call multiple times: returns a
+	 * resolved promise immediately when an open is already in flight or the
+	 * provider is destroyed. Subsequent calls in reuse mode re-open the cached
+	 * dialog with the latest data.
+	 *
+	 * Reopening a provider directly via `provider.open()` bypasses
+	 * `DialogManager`'s open-order tracking (`closeLatest()`); use
+	 * {@link DialogManager.open} instead.
 	 */
 	open(): Promise<void>;
 
 	/**
 	 * Closes the overlay control. A call while the provider is still opening
-	 * cancels that open: the overlay is never shown, and the cycle ends as
-	 * soon as the in-flight `open()` reaches its open step.
+	 * sets a cancellation flag and lets any in-flight async steps
+	 * (`lazyLibraries`, `Fragment.load`, `content` factory, `onInit`,
+	 * `onData`) finish before cancelling right before the overlay is shown.
 	 */
 	close(): void;
 
@@ -515,11 +550,18 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * its controller, or builds the content-mode shell. In "reuse" cache mode,
 	 * subsequent calls re-invoke `onData()` without rebuilding the overlay.
 	 *
+	 * Returns immediately (resolving `undefined`) when `_isOpening` is already
+	 * `true` or the provider has been destroyed. Reopening a provider directly
+	 * via `provider.open()` bypasses `DialogManager._openOrder` tracking (used
+	 * by `closeLatest()`); prefer {@link DialogManager.open} instead.
+	 *
 	 * The returned promise rejects if any step throws (typically a rejection
 	 * from the consumer's content Promise or `onData()`, or a fragment/library
-	 * load failure).
-	 * `DialogManager` catches the rejection, logs it, and destroys the
-	 * half-built provider so a retry produces a fresh instance.
+	 * load failure). `DialogManager` catches the rejection, logs it, and
+	 * destroys the half-built provider so a retry produces a fresh instance;
+	 * if the controller or overlay was already created when the error occurred,
+	 * teardown invokes `controller.onExit()` (fragment mode) or `onDestroy()`
+	 * (content mode).
 	 *
 	 * @returns A promise that resolves when the overlay is open
 	 */
@@ -1090,8 +1132,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Closes the overlay control. A call while the provider is still opening
-	 * cancels that open: the overlay is never shown, and the cycle ends as soon
-	 * as the in-flight `open()` reaches its open step.
+	 * sets a cancellation flag and lets any already-started async steps
+	 * (`lazyLibraries`, `Fragment.load`, `content` factory, `onInit`,
+	 * `onData`) finish before cancelling right before the overlay is shown,
+	 * ending the cycle without displaying the overlay.
 	 */
 	public close(): void {
 		if (this._isOpening) {
@@ -1118,6 +1162,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * dismissal). Not invoked on {@link destroy}; subclasses that need a
 	 * single teardown hook for both paths should override `destroy` instead.
 	 * Override to perform additional teardown; call `super.onClose()` first.
+	 *
+	 * In `cacheMode: "destroy"`, `super.onClose()` runs `controller.onExit()`
+	 * first (while the fragment is still alive), then releases/destroys the
+	 * controller, then destroys the overlay (which invokes content-mode
+	 * `onDestroy()`), and finally `_endCycle()` fires the provider's internal
+	 * `CLOSE` event.
 	 */
 	protected onClose(): void {
 		const controller = this._controller;
@@ -1352,15 +1402,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	/**
 	 * Destroys the overlay control, releases its controller, and drops all deferred handlers.
 	 *
-	 * Fires the provider's `CLOSE` event before tearing down so any pending
-	 * `once()` promises reject with the standard "dialog closed before event
-	 * was fired" reason instead of hanging forever.
+	 * Fires the provider's internal `CLOSE` event (not an overlay event) before
+	 * tearing down so any pending `once()` promises reject with the standard
+	 * "dialog closed before event was fired" reason instead of hanging forever.
 	 */
 	public override destroy(): void {
 		// First, so an in-flight open() bails at its next await instead of attaching an orphaned overlay.
 		this._destroyed = true;
 		this._resolveCloseSettle?.();
-		// Before super.destroy() clears the bus, so pending once("CLOSE") promises settle.
+		// Before super.destroy() clears the bus, so pending once() promises settle
+		// (CLOSE is an internal DialogProvider event, not an overlay event).
 		// Also fire when destroyed mid-open (e.g. during _settleCloseAnimation while
 		// _closeFired still reflects the previous cycle).
 		if (!this._closeFired || this._isOpening) {

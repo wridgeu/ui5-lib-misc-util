@@ -1726,3 +1726,22 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"overloads accept optional dynamic parse on requestObject, requestList, and invoke",
+	async (assert) => {
+		const h = makeMockModel();
+		const helper = new ODataV4ModelHelper(h.model);
+		const dynamicOpts: { parse?: (data: unknown) => unknown } = {};
+		try {
+			const obj = await helper.requestObject("/A(1)", { parse: dynamicOpts.parse });
+			const list = await helper.requestList("/A", { parse: dynamicOpts.parse });
+			const invoked = await helper.invoke("GetX", { parse: dynamicOpts.parse });
+			assert.deepEqual(obj, DATA, "requestObject with optional parse resolves");
+			assert.ok(Array.isArray(list), "requestList with optional parse resolves");
+			assert.deepEqual(invoked, DATA, "invoke with optional parse resolves");
+		} finally {
+			helper.destroy();
+		}
+	},
+);

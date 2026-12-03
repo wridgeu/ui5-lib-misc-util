@@ -197,6 +197,15 @@ function rawResponseText(error: Record<string, unknown>): string | undefined {
  * error envelope, `AggregateError` (e.g. from `ODataV4ModelHelper#submitBatch`),
  * or generic `Error` / string rejection.
  *
+ * Top-level vs. detail rules:
+ * - **OData V2 (JSON `error.innererror.errordetails` and XML `<errordetail>`)**:
+ *   when one or more detail entries are present, they replace the top-level
+ *   `error.message` (which SAP Gateway typically populates with a generic
+ *   wrapper text); when details are absent or empty, the top-level message is
+ *   returned.
+ * - **OData V4 (`error.details`)**: the top-level `error.message` is retained
+ *   alongside `error.details` and deduplicated by `(message, target)`.
+ *
  * @param error - Any rejected value or OData error envelope
  * @returns Deduplicated array of extracted messages (empty when none found)
  * @namespace ui5.misc.util.odata
@@ -240,6 +249,14 @@ export function extractODataErrorMessages(error: unknown): ODataErrorMessage[] {
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
  */
+export function extractODataErrorText(
+	error: unknown,
+	options: ExtractODataErrorTextOptions & { fallback: string },
+): string;
+export function extractODataErrorText(
+	error: unknown,
+	options?: ExtractODataErrorTextOptions,
+): string | undefined;
 export function extractODataErrorText(
 	error: unknown,
 	options?: ExtractODataErrorTextOptions,

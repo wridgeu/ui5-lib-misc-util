@@ -155,7 +155,7 @@ The CompartmentGrid header has three customization layers:
 3. **`header` aggregation (full content override).** When one or more controls are added to the `header` aggregation, the renderer skips the property-based path entirely and renders those controls inside the `__header` div. Use this for richer header content: a status badge alongside the title, an icon, a custom layout, and so on. The consumer's controls manage their own alignment.
 
 ```xml
-<compartmentgrid:CompartmentGrid title="HU-TOP-001" columns="2" rows="2" items="{compartmentgrid>/items}">
+<compartmentgrid:CompartmentGrid columns="2" rows="2" items="{compartmentgrid>/items}">
     <compartmentgrid:header>
         <Title text="HU-TOP-001" level="H4" />
         <ObjectStatus state="Success" text="Ready" />

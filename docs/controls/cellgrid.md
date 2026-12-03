@@ -142,7 +142,7 @@ Grid configuration must be stable during an active drag. Changing `columns`, `ro
 
 All six setters (`columns`, `rows`, `rotation`, `cellWidth`, `cellHeight`, `gap`) cancel an active keyboard drag, keyboard resize, or tap-move pickup and clear any pending FLIP capture before applying the change. An active mouse drag is not cancelled; release it before changing grid geometry.
 
-Some other mid-gesture changes end the gesture at the next render. Setting `dragDropEnabled` or the dragged item's `movable` to `false` cancels an active keyboard drag or tap-move pickup (`dragEnd` fires). Setting `resizeEnabled` or the item's `resizable` to `false` cancels an active keyboard resize without committing. Any re-render during a mouse grip resize ends that gesture without a commit. Any other re-render during a keyboard drag, tap-move pickup, or keyboard resize leaves the gesture active and keeps its indicator and dragging feedback.
+Some other mid-gesture changes end the gesture at the next render. Setting `dragDropEnabled` or the dragged item's `movable` to `false` cancels an active keyboard drag or tap-move pickup (`dragEnd` fires); flipping `dragDropEnabled` to `false` mid-drag aborts a running mouse drag without firing `dragEnd`. Setting `resizeEnabled` or the item's `resizable` to `false` cancels an active keyboard resize without committing. Any re-render during a mouse grip resize ends that gesture without a commit. Any other re-render during a keyboard drag, tap-move pickup, or keyboard resize leaves the gesture active and keeps its indicator and dragging feedback.
 
 ## Drag lifecycle events
 
@@ -257,7 +257,7 @@ The `swapMode` property controls how many items may be displaced by a single swa
 
 **Failure is atomic.** If the algorithm cannot place every displaced item, the drop is blocked entirely with no partial commits. For a mouse drop, `dropRequested` fires with `action: "Blocked"` so consumers can react; a blocked keyboard drop only announces the blocked target and keeps the drag active.
 
-**Event payload: `displacedPlacements`.** Both `dropRequested` and `drop` carry a `displacedPlacements: { item, column, row }[]` array whenever `action === "Swap"`, populated in the same order as `occupyingItems`. The single-swap path (`swapMode: "Single"`) populates it too, as a length-1 array, so consumer code can treat single and multi uniformly without branching.
+**Event payload: `displacedPlacements`.** Both `dropRequested` and `drop` carry a `displacedPlacements: { item, column, row, parent }[]` array whenever `action === "Swap"` or a cross-frame `"Nest"` / `"Unnest"` drop resolves as an exchange, populated in the same order as `occupyingItems`. The single-swap path (`swapMode: "Single"`) populates it too, as a length-1 array, so consumer code can treat single and multi uniformly without branching.
 
 ## Nesting (HU-in-HU)
 
@@ -544,6 +544,6 @@ Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` from consumer CSS to disa
 
 `HandlingUnitItemLayoutPosition` is a side-store entity, not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model. The demo wires one shape (a 1:1 sibling entity reached through `_LayoutPosition`). The control's `column` / `row` / `columnSpan` / `rowSpan` accept any source.
 
-**Write-back.** With `dragDropAutoUpdate="true"` (default), drop and resize commits invoke `setColumn` / `setRow` / `setColumnSpan` / `setRowSpan` on the item, and TwoWay binding propagates the value to the V4 model as a queued PATCH. Submit through an `updateGroupId` aligned with your transaction boundaries. For server-confirmed flows, set `dragDropAutoUpdate="false"` and write through `dropRequested` / `resizeRequested` after a `requestSideEffects` round-trip.
+**Write-back.** With `dragDropAutoUpdate="true"` (default), drop and resize commits invoke `setColumn` / `setRow` / `setColumnSpan` / `setRowSpan` on the item, and TwoWay binding propagates the value to the V4 model as a queued PATCH. Submit through an `updateGroupId` aligned with your transaction boundaries. For server-confirmed flows, set `dragDropAutoUpdate="false"` and write through `drop` / `resize` after a `requestSideEffects` round-trip.
 
 For the working V4 demo (view XML, controller, formatters, drop log) see [Recipes: gridvis/cellgrid (EWM V4)](../recipes/gridvis-cellgrid.md#gridviscellgrid-ewm-v4).

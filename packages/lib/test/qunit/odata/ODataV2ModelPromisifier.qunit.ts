@@ -1813,3 +1813,35 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"overloads accept includeResponse: false, optional parse, and async function parsers",
+	async (assert: Assert) => {
+		const mockResponse = { statusCode: 200, headers: { etag: 'W/"2"' } };
+		const promisifier = new ODataV2ModelPromisifier(
+			makeMockModel({
+				read: (_path, options) => {
+					options.success?.({ id: "P-1" }, mockResponse);
+				},
+			}),
+		);
+		try {
+			const plain = await promisifier.read("/Products('P-1')", { includeResponse: false });
+			assert.deepEqual(plain, { id: "P-1" }, "includeResponse: false resolves raw payload");
+
+			const dynamicOpts: { parse?: (data: unknown) => { id: string } } = {};
+			const dynamicRes = await promisifier.read("/Products('P-1')", { parse: dynamicOpts.parse });
+			assert.deepEqual(dynamicRes, { id: "P-1" }, "optional parse compiles and resolves");
+
+			const asyncWrapped = await promisifier.read("/Products('P-1')", {
+				includeResponse: true,
+				parse: async (data: unknown) => Promise.resolve({ id: (data as { id: string }).id }),
+			});
+			const id: string = asyncWrapped.data.id;
+			assert.strictEqual(id, "P-1", "async function parser unwraps Promise in V2ResponseResult");
+			assert.strictEqual(asyncWrapped.response, mockResponse, "response metadata preserved");
+		} finally {
+			promisifier.destroy();
+		}
+	},
+);

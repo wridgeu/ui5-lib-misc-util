@@ -56,9 +56,9 @@ EngineItem[]
    │  • Reject out-of-range / overlapping items; floor & clamp spans; allowlist fillDirection/fillScope
    ▼  Phase 1: Vertical column ATR (per column)
    │  • Split runs around "None"/"Row" barriers and rigid spanX > 1 anchors
-   │  • Distribute height proportionally to spanY; write moved cells to customY
+   │  • Distribute height proportionally to spanY; write moved cells to positions
    ▼  Coverage Bridge
-   │  • Mark tracks covered by customY; flag blocked column gaps unabsorbed
+   │  • Mark tracks covered by positions; flag blocked column gaps unabsorbed
    ▼  Phase 2: Horizontal row ATR (per row)
    │  • Single pass gathers spacers, missing columns, and row-wide fillScope
    │  • Place naturally, Neighbors-spread (O(maxCols)), or All-spread around anchors/spacers
