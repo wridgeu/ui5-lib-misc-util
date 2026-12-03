@@ -225,9 +225,10 @@ declare module "./CellGrid" {
         /**
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Only effective when `dragDropEnabled` is `true`; does not apply to
-        resize gestures. Can be bound declaratively in XML views
-        (`dropFilter=".onDropFilter"`).
+        Effective during drag-and-drop (`dragDropEnabled="true"`) and
+        during `NearestFit` keyboard rotation shifts
+        (`rotateEnabled="true"`); does not apply to resize gestures. Can
+        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -307,13 +308,14 @@ declare module "./CellGrid" {
         ariaLabelledBy?: Control | string | (Control | string)[];
 
         /**
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          */
         press?: (event: CellGrid$PressEvent) => void;
 
@@ -1148,9 +1150,10 @@ declare module "./CellGrid" {
          *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Only effective when `dragDropEnabled` is `true`; does not apply to
-        resize gestures. Can be bound declaratively in XML views
-        (`dropFilter=".onDropFilter"`).
+        Effective during drag-and-drop (`dragDropEnabled="true"`) and
+        during `NearestFit` keyboard rotation shifts
+        (`rotateEnabled="true"`); does not apply to resize gestures. Can
+        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -1182,9 +1185,10 @@ declare module "./CellGrid" {
          *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Only effective when `dragDropEnabled` is `true`; does not apply to
-        resize gestures. Can be bound declaratively in XML views
-        (`dropFilter=".onDropFilter"`).
+        Effective during drag-and-drop (`dragDropEnabled="true"`) and
+        during `NearestFit` keyboard rotation shifts
+        (`rotateEnabled="true"`); does not apply to resize gestures. Can
+        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -1596,13 +1600,14 @@ declare module "./CellGrid" {
         /**
          * Attaches event handler "fn" to the "press" event of this "CellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1617,13 +1622,14 @@ declare module "./CellGrid" {
         /**
          * Attaches event handler "fn" to the "press" event of this "CellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1639,13 +1645,14 @@ declare module "./CellGrid" {
         /**
          * Detaches event handler "fn" from the "press" event of this "CellGrid".
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -1658,13 +1665,14 @@ declare module "./CellGrid" {
         /**
          * Fires event "press" to attached listeners.
          *
-         * Fired when a grid cell is clicked or tapped. When the click lands
-        on an item (including spanning or rotated items), `column` and
-        `row` report the item's logical anchor (`item.getColumn()` /
-        `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-        empty-cell hits, `item` is omitted (the parameter is `undefined`)
-        and `column` / `row` are the pixel-mapped logical coordinates of
-        the clicked cell.
+         * Fired when a grid cell is clicked, tapped, or activated from the
+        keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+        When the click lands on an item (including spanning or rotated
+        items), `column` and `row` report the item's logical anchor
+        (`item.getColumn()` / `item.getRow()`), matching
+        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+        omitted (the parameter is `undefined`) and `column` / `row` are
+        the pixel-mapped logical coordinates of the clicked cell.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.column] 1-based logical column. Equals `item.getColumn()` when an item was hit.
@@ -2473,13 +2481,14 @@ declare module "./CellGrid" {
 
     /**
      * Interface describing the parameters of CellGrid's 'press' event.
-     * Fired when a grid cell is clicked or tapped. When the click lands
-    on an item (including spanning or rotated items), `column` and
-    `row` report the item's logical anchor (`item.getColumn()` /
-    `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-    empty-cell hits, `item` is omitted (the parameter is `undefined`)
-    and `column` / `row` are the pixel-mapped logical coordinates of
-    the clicked cell.
+     * Fired when a grid cell is clicked, tapped, or activated from the
+    keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+    When the click lands on an item (including spanning or rotated
+    items), `column` and `row` report the item's logical anchor
+    (`item.getColumn()` / `item.getRow()`), matching
+    `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+    omitted (the parameter is `undefined`) and `column` / `row` are
+    the pixel-mapped logical coordinates of the clicked cell.
      */
     export interface CellGrid$PressEventParameters {
 
@@ -2973,13 +2982,14 @@ declare module "./CellGrid" {
 
     /**
      * Type describing the CellGrid's 'press' event.
-     * Fired when a grid cell is clicked or tapped. When the click lands
-    on an item (including spanning or rotated items), `column` and
-    `row` report the item's logical anchor (`item.getColumn()` /
-    `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-    empty-cell hits, `item` is omitted (the parameter is `undefined`)
-    and `column` / `row` are the pixel-mapped logical coordinates of
-    the clicked cell.
+     * Fired when a grid cell is clicked, tapped, or activated from the
+    keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+    When the click lands on an item (including spanning or rotated
+    items), `column` and `row` report the item's logical anchor
+    (`item.getColumn()` / `item.getRow()`), matching
+    `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+    omitted (the parameter is `undefined`) and `column` / `row` are
+    the pixel-mapped logical coordinates of the clicked cell.
      */
     export type CellGrid$PressEvent = Event<CellGrid$PressEventParameters>;
 

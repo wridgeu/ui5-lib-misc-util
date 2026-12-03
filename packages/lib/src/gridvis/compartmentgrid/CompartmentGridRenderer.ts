@@ -133,14 +133,14 @@ const CompartmentGridRenderer = {
 	/**
 	 * Shell: bordered container body. Becomes `role=region` when at least
 	 * one accessible-name source is present: the internal header id (from
-	 * `title` or the `header` aggregation) or the `ariaLabelledBy`
-	 * association. Without a label source the shell renders as a plain
-	 * div, because an unnamed region landmark is an ARIA 1.2 / APG
-	 * violation. The association ids are merged in automatically via
-	 * `rm.accessibilityState(control, …)` when the role is set; the
-	 * internal header id is appended via `{ value, append: true }` so
-	 * both sources survive into the final `aria-labelledby` attribute.
-	 * Delegates list layout to renderGrid.
+	 * `title`, `subtitle`, or the `header` aggregation), the `ariaLabelledBy`
+	 * association, or a `Label` whose `labelFor` targets the control. Without
+	 * a label source the shell renders as a plain div, because an unnamed
+	 * region landmark is an ARIA 1.2 / APG violation. The association and Label
+	 * ids are merged in automatically via `rm.accessibilityState(control, …)`
+	 * when the role is set; the internal header id is appended via
+	 * `{ value, append: true }` so both sources survive into the final
+	 * `aria-labelledby` attribute. Delegates list layout to renderGrid.
 	 */
 	renderShell(rm: RenderManager, control: CompartmentGrid): void {
 		const headerId = this._headerIdIfPresent(control);

@@ -175,20 +175,6 @@ export function resizeGrowthSigns(rotation: Rotation, rtl: boolean): { x: number
 	return { x: rtl ? -physicalX : physicalX, y: physicalY };
 }
 
-/**
- * Check if a cell of given dimensions fits at a position without overlapping existing items.
- * Also checks grid boundary constraints.
- *
- * @param column - 1-based target column
- * @param row - 1-based target row
- * @param columnSpan - Number of columns the item spans
- * @param rowSpan - Number of rows the item spans
- * @param maxColumns - Total columns in the grid
- * @param maxRows - Total rows in the grid
- * @param existingItems - Currently placed items to check against
- * @param excludeId - Optional id to exclude from collision checks (the item being moved)
- * @returns Whether it fits, and which existing items occupy the target area
- */
 function isValidPlacementRect(
 	column: number,
 	row: number,
@@ -213,6 +199,20 @@ function isValidPlacementRect(
 	);
 }
 
+/**
+ * Check if a cell of given dimensions fits at a position without overlapping existing items.
+ * Also checks grid boundary constraints.
+ *
+ * @param column - 1-based target column
+ * @param row - 1-based target row
+ * @param columnSpan - Number of columns the item spans
+ * @param rowSpan - Number of rows the item spans
+ * @param maxColumns - Total columns in the grid
+ * @param maxRows - Total rows in the grid
+ * @param existingItems - Currently placed items to check against
+ * @param excludeId - Optional id to exclude from collision checks (the item being moved)
+ * @returns Whether it fits, and which existing items occupy the target area
+ */
 export function checkCollision(
 	column: number,
 	row: number,

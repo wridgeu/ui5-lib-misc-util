@@ -23,9 +23,12 @@ const DEFAULT_ACTION_HEADER = "action";
 
 /**
  * Turns an untyped payload into a typed value. Either a synchronous Standard
- * Schema, or a function that returns the value or throws. A function can also
- * be an explicit unchecked cast, `(data) => data as Order`, which keeps the
- * assertion visible at the call site.
+ * Schema, or a synchronous function that returns the value or throws. Both
+ * must run synchronously (asynchronous schemas or functions returning a
+ * thenable are refused with a `TypeError`, logged, reported to `onError`, and
+ * skipped). A function can also be an explicit unchecked cast,
+ * `(data) => data as Order`, which keeps the assertion visible at the call
+ * site.
  *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0
@@ -255,8 +258,10 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * passed as the second argument. When `parse` rejects a payload (a Standard
 	 * Schema reports issues, or the function throws) the frame is logged as
 	 * an error (and reported to `onError` if configured) and the handler is
-	 * skipped. Standard Schemas must validate synchronously; an asynchronous
-	 * one is logged and skipped the same way.
+	 * skipped. Both Standard Schemas and parser functions must run
+	 * synchronously; an asynchronous schema or function returning a thenable is
+	 * refused with a `TypeError`, logged, reported to `onError`, and skipped
+	 * the same way.
 	 *
 	 * Multiple handlers can be registered for the same action name; they run in
 	 * registration order and are isolated from each other's errors. Registering

@@ -431,7 +431,7 @@ type OverlayHooks = Pick<
  *
  * Handles fragment loading, controller instantiation, deferred event handlers,
  * open/close orchestration, dependent management, and optional instance caching.
- * Created and managed by {@link DialogManager}; consumers type against
+ * Created and managed by `DialogManager`; consumers type against
  * {@link DialogHandle} and never instantiate this class themselves.
  *
  * @namespace ui5.misc.util.dialog
@@ -503,7 +503,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * @param ownerComponent - The owning UI5 component
 	 * @param props - Fragment or content-mode open properties plus per-open data
 	 *
-	 * @internal Instantiated by {@link DialogManager.open}; not part of the
+	 * @internal Instantiated by `DialogManager.open()`; not part of the
 	 *   consumer API. The manager owns the lifecycle, including destroying a
 	 *   provider whose `open()` rejects. A directly constructed provider is
 	 *   left half built by a rejected open: the overlay exists without its
@@ -530,7 +530,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 
 	/**
 	 * Returns the view-scoped dialog ID used internally by
-	 * {@link Fragment.load} and {@link DialogManager}'s registry.
+	 * {@link Fragment.load} and `DialogManager`'s registry.
 	 */
 	public getId(): string {
 		return this._dialogId;
@@ -552,7 +552,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * teardown invokes `controller.onExit()` (fragment mode) or `onDestroy()`
 	 * (content mode).
 	 *
-	 * @internal Called by {@link DialogManager.open}; not part of the public
+	 * @internal Called by `DialogManager.open()`; not part of the public
 	 *   {@link DialogHandle} contract so consumers always reopen through
 	 *   `DialogManager.open()` and never bypass open-order tracking.
 	 * @returns A promise that resolves when the overlay is open

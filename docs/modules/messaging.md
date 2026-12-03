@@ -91,7 +91,7 @@ handler.confirm({
 });
 ```
 
-`confirm()` returns a `Promise<number>` resolving with the index of the chosen action, or `-1` when dismissed or destroyed (`onClose` is optional and receives the same index). `MessageBox` stacks boxes, and each call is tracked on its own: every box delivers its own click when the user answers it, so one shared `onClose` passed to several `confirm()` calls receives exactly one result per call. `destroy()` closes every box still on screen and settles each one: with the action the user had already pressed while it was closing, else `-1`. The consumer callback never runs a second time.
+`confirm()` returns a `Promise<number>` resolving with the index of the chosen action, or `-1` when dismissed or destroyed (`onClose` is optional and receives the same index — except for calls made after `destroy()`, which resolve to `-1` immediately without invoking `onClose`). `MessageBox` stacks boxes, and each call is tracked on its own: every box delivers its own click when the user answers it, so one shared `onClose` passed to several `confirm()` calls receives exactly one result per call. `destroy()` closes every box still on screen and settles each one: with the action the user had already pressed while it was closing, else `-1`. The consumer callback never runs a second time.
 
 ## Display surfaces: bound popover vs. imperative dialog
 
@@ -188,7 +188,7 @@ this.messageHandler = new MessageHandler({
 });
 ```
 
-Use `messageHandler.setCategorize(fn)` to swap the callback at runtime and `messageHandler.getCategorize()` to read the active callback (`undefined` when using the default). Per-call options on `handleHttpError(error, text, options)` (`type`, `displayMode`, `title`) win over the categorizer's result, so one call can override the app-wide routing without replacing the categorizer.
+Use `messageHandler.setCategorize(fn)` to swap the callback at runtime and `messageHandler.getCategorize()` to read the active callback (either the custom callback or the built-in default). Per-call options on `handleHttpError(error, text, options)` (`type`, `displayMode`, `title`) win over the categorizer's result, so one call can override the app-wide routing without replacing the categorizer.
 
 ## Integration scenarios
 
@@ -225,7 +225,7 @@ handler.attachToModel(new ControlMessageProcessor(), { displayMode: MessageDispl
 
 ### Scenario 4: custom dispatch (own dialog, MessagePopover, queue)
 
-Set `dispatcher` on the options to take full control of rendering. When a dispatcher is provided, the default single-message `_showMessageBox` / `MessageToast` path _and_ the batch `showMessageView` path are bypassed. The dispatcher is called with one or more messages that passed `filter` / `transform` / `dedupe`:
+Set `dispatcher` on the options to take full control of rendering. When a dispatcher is provided, the default single-message `MessageBox` / `MessageToast` path _and_ the batch `showMessageView` path are bypassed. The dispatcher is called with one or more messages that passed `filter` / `transform` / `dedupe`:
 
 ```ts
 handler.attachToModel(odataModel, {

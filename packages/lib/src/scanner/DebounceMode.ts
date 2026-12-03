@@ -8,7 +8,8 @@
  *   Enter, then ignore all subsequent Enters for `debounceMs` (use for
  *   hardware double-Enter `\r\r` suppression).
  * - `Dedupe`: submit (and clear if `clearOnSubmit`) immediately on Enter,
- *   suppressing only repeat scans with the same `rawValue` within `debounceMs`
+ *   suppressing only repeat scans whose `rawValue` matches either the previous
+ *   `rawValue` or the previous committed parsed value within `debounceMs`,
  *   while allowing distinct rapid scans through immediately (use for
  *   accidental double-scans of the same barcode).
  *

@@ -300,8 +300,8 @@ const CellGridRenderer = {
 	/**
 	 * Shell: bordered container body. Carries the accent variant class and
 	 * becomes `role=region` when at least one accessible-name source is
-	 * present: the internal header id (from `title` or the `header`
-	 * aggregation), the `ariaLabelledBy` association, or a Label whose
+	 * present: the internal header id (from `title`, `subtitle`, or the
+	 * `header` aggregation), the `ariaLabelledBy` association, or a Label whose
 	 * `labelFor` targets the control. Without a label source the shell
 	 * renders as a plain div, because an unnamed region landmark is an
 	 * ARIA 1.2 / APG violation. The association and Label ids are merged in
@@ -630,14 +630,14 @@ const CellGridRenderer = {
 	/**
 	 * Renders the drop-indicator overlay as the grid's last child, with the
 	 * primary drop-indicator emitted up front in `--hidden` state.
-	 * `CellGrid` toggles visibility, position, and text via
-	 * `_updateDropIndicator` / `_removeDropIndicator` without ever creating or
-	 * removing the indicator DOM, so the element is always renderer-owned and
-	 * survives apiVersion 4 in-place patching by construction. Swap-destination
-	 * overlays remain dynamically created per displaced item; they are cleared
-	 * explicitly in `_removeDropIndicator` and on re-render. Grid-template and
-	 * padding are synced from the grid's computed styles on every indicator
-	 * update (`_resolveDropIndicatorEl`) so the overlay tracks align 1:1 with
+	 * `CellGridDropIndicator` toggles visibility, position, and text via
+	 * `showIn` / `update` / `remove` without ever creating or removing the
+	 * indicator DOM, so the element is always renderer-owned and survives
+	 * apiVersion 4 in-place patching by construction. Swap-destination overlays
+	 * remain dynamically created per displaced item; they are cleared explicitly
+	 * in `remove` and on re-render. Grid-template and padding are synced from
+	 * the grid's computed styles once per gesture session (re-synced after
+	 * re-render, resize, or theme change) so the overlay tracks align 1:1 with
 	 * the real grid.
 	 *
 	 * Exposed as a separate renderer method so subclasses can extend the

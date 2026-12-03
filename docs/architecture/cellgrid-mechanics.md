@@ -57,7 +57,7 @@ Internal (`@internal`) helpers for logical-position (`LogPos`) decoding and corn
 When a drag-and-drop gesture targets a cell in `CellGrid`:
 
 1. **Action classification (`DropAction`):**
-   - `"Move"`: target footprint is empty (or resolved via `NearestFit`).
+   - `"Move"`: target footprint is empty.
    - `"Swap"`: target overlaps one (`SwapMode: "Single"`) or more (`SwapMode: "Multi"`) `displaceable` items whose vacated space can accommodate the displaced items.
    - `"Nest"` / `"Unnest"`: dropping onto a container item or out of a nested frame into an ancestor/root frame.
    - `"Blocked"`: out of bounds, target is occupied while `swapMode: "None"` (default), collides with a non-`displaceable` item, no valid displacement exists, or vetoed by `dropFilter`.

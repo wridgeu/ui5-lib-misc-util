@@ -396,9 +396,10 @@ export default class CellGrid extends Control {
 			/**
 			 * Predicate that restricts which grid positions accept a drop.
 			 * Called during drag indicator movement and before drop execution.
-			 * Only effective when `dragDropEnabled` is `true`; does not apply to
-			 * resize gestures. Can be bound declaratively in XML views
-			 * (`dropFilter=".onDropFilter"`).
+			 * Effective during drag-and-drop (`dragDropEnabled="true"`) and
+			 * during `NearestFit` keyboard rotation shifts
+			 * (`rotateEnabled="true"`); does not apply to resize gestures. Can
+			 * be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
 			 *
 			 * Signature (`CellGridDropFilter`):
 			 * `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -489,13 +490,14 @@ export default class CellGrid extends Control {
 		defaultAggregation: "items",
 		events: {
 			/**
-			 * Fired when a grid cell is clicked or tapped. When the click lands
-			 * on an item (including spanning or rotated items), `column` and
-			 * `row` report the item's logical anchor (`item.getColumn()` /
-			 * `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
-			 * empty-cell hits, `item` is omitted (the parameter is `undefined`)
-			 * and `column` / `row` are the pixel-mapped logical coordinates of
-			 * the clicked cell.
+			 * Fired when a grid cell is clicked, tapped, or activated from the
+			 * keyboard (Enter, and Space when `dragDropEnabled` is `false`).
+			 * When the click lands on an item (including spanning or rotated
+			 * items), `column` and `row` report the item's logical anchor
+			 * (`item.getColumn()` / `item.getRow()`), matching
+			 * `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+			 * omitted (the parameter is `undefined`) and `column` / `row` are
+			 * the pixel-mapped logical coordinates of the clicked cell.
 			 */
 			press: {
 				parameters: {
@@ -1415,9 +1417,10 @@ export default class CellGrid extends Control {
 	 * {@link CellGridItem#getEffectiveSpans} to spans the item does
 	 * not yet hold (e.g. a proposed resize before commit).
 	 *
-	 * `_updateDropIndicator` and `checkPlacement` both expect post-item-
-	 * rotation spans; both pointer and keyboard resize paths route through
-	 * this helper so the rotation translation lives in one place.
+	 * `CellGridDropIndicator` / `_showDropIndicatorIn` and `checkPlacement`
+	 * both expect post-item-rotation spans; both pointer and keyboard resize
+	 * paths route through this helper so the rotation translation lives in one
+	 * place.
 	 *
 	 * @internal
 	 */
@@ -1434,17 +1437,17 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Validates a proposed resize for `item`. Uses {@link checkPlacement}
-	 * with the item itself excluded from the scan. Rejects spans below the
-	 * 1x1 floor; otherwise delegates entirely to the existing engine.
+	 * Validates a proposed resize for `item`. Delegates to
+	 * `CellGridResizeController#validateResize` (using `checkCollision` on the
+	 * item's frame, supporting nested inner frames) with the item itself
+	 * excluded from the scan, rejecting spans below the 1x1 floor.
 	 *
 	 * Caller passes _logical_ spans (the values that will be written to
 	 * `setColumnSpan` / `setRowSpan`); the helper handles the rotation
 	 * translation internally.
 	 *
-	 * @internal
+	 * @internal Exposed for unit tests.
 	 */
-	/** @internal Exposed for unit tests. */
 	_validateResize(
 		item: CellGridItem,
 		newColSpan: number,
@@ -1674,10 +1677,11 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Repaints the indicator for an active keyboard drag or resize. The
-	 * renderer emits cells and the indicator with no gesture feedback, so a
-	 * render mid-gesture (a bound property update, say) would otherwise hide
-	 * it while the gesture is still running.
+	 * Repaints the indicator for an active keyboard drag or tap-move
+	 * (`_tapMoveItem`); keyboard resize is handled separately. The renderer
+	 * emits cells and the indicator with no gesture feedback, so a render
+	 * mid-gesture (a bound property update, say) would otherwise hide it while
+	 * the gesture is still running.
 	 */
 	private _repaintKeyboardGesture(): void {
 		const dragState = this._keyboardDragState;
@@ -2474,7 +2478,8 @@ export default class CellGrid extends Control {
 	 * Applies a resolved drop, honouring `autoUpdate`: with it off
 	 * the control writes nothing and the consumer commits from the `drop`
 	 * event. Returns the outcome to report and the placements actually
-	 * committed (empty for everything but a swap).
+	 * committed (non-empty for swaps and cross-frame `"Nest"` / `"Unnest"`
+	 * exchanges, empty otherwise).
 	 */
 	private _commitDrop(
 		draggedControl: CellGridItem,
@@ -2541,7 +2546,8 @@ export default class CellGrid extends Control {
 	 * items inside the same call stack produce a single re-render of the
 	 * parent `CellGrid`. This is load-bearing for the FLIP: `_captureFlipPositions`
 	 * stashes source rectangles, expects exactly one `onAfterRendering` to
-	 * follow, and `_runPendingFlip` then consumes and clears the capture.
+	 * follow, and `FlipAnimator#onAfterRendering` then consumes and clears the
+	 * capture.
 	 *
 	 * We do NOT pass `suppressInvalidate = true` to the intermediate calls:
 	 * the FLIP regression suite verifies that animations fire end-to-end,
@@ -2959,9 +2965,11 @@ export default class CellGrid extends Control {
 	/**
 	 * Finds a valid position for the occupied item after a swap.
 	 *
-	 * In `Strict` mode the only valid target is the dragged item's source
-	 * position. In `NearestFit` mode the nearest collision-free position by
-	 * Manhattan distance from the source is returned.
+	 * In `Strict` mode, a literal anchor swap to the dragged item's source
+	 * position is tried first; for multi-span occupants, shifted anchors whose
+	 * footprint still contains the source cell are also allowed. In
+	 * `NearestFit` mode the nearest collision-free position by Manhattan
+	 * distance from the source is returned.
 	 *
 	 * All bounds come from `frame`, so a swap inside a container's inner
 	 * grid keeps the displaced occupant within that grid rather than the

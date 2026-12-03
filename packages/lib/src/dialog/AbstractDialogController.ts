@@ -56,11 +56,12 @@ export default abstract class AbstractDialogController extends Controller {
 	private _rootControl: Control | undefined;
 
 	/**
-	 * Invoked once by `DialogProvider.open()` after the controller is instantiated.
+	 * Invoked once by `DialogProvider.open()` after the controller is instantiated
+	 * and the fragment has loaded.
 	 */
 	public override onInit(): void {}
 	/**
-	 * Invoked once by `DialogProvider.open()` after the fragment loads, before
+	 * Invoked once by `DialogProvider.open()` after `onData()` resolves, before
 	 * the overlay is opened.
 	 */
 	public override onBeforeRendering(): void {}
@@ -137,7 +138,7 @@ export default abstract class AbstractDialogController extends Controller {
 	/**
 	 * Stores the root control of the loaded fragment.
 	 *
-	 * Called by {@link DialogProvider} after `Fragment.load()` resolves. Not
+	 * Called by `DialogProvider` after `Fragment.load()` resolves. Not
 	 * intended for direct use by subclasses.
 	 *
 	 * @param control - The fragment's root control, or `undefined` to clear

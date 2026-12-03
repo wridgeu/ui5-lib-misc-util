@@ -41,11 +41,14 @@ export interface WebSocketServiceOptions extends RetryStrategyOptions {
 	 */
 	stabilityThreshold?: number;
 	/**
-	 * Heartbeat probe interval in ms. Default 0 disables the heartbeat
-	 * feature entirely. When set, the service fires a `heartbeatProbe` event
-	 * every interval while a socket is OPEN so consumers can send their own
-	 * ping payload, and arms an inbound-message-driven watchdog that closes
-	 * the socket when no frame arrives within {@link heartbeatTimeout}.
+	 * Heartbeat probe interval in ms. Default `0` disables periodic
+	 * `heartbeatProbe` events (and the default `2 * heartbeatInterval`
+	 * watchdog). Set `heartbeatTimeout > 0` with `heartbeatInterval: 0` to arm
+	 * a server-push-only watchdog without probes. When `heartbeatInterval > 0`,
+	 * the service fires a `heartbeatProbe` event every interval while a socket
+	 * is OPEN so consumers can send their own ping payload, and arms an
+	 * inbound-message-driven watchdog that expires when no frame arrives within
+	 * {@link heartbeatTimeout}.
 	 */
 	heartbeatInterval?: number;
 	/**
@@ -256,11 +259,14 @@ export type WebSocketService$HeartbeatProbeEvent = Event<
  * from EventProvider remain available as untyped escape hatches (use
  * `attachEventOnce("open", handler)` for once-semantics).
  *
- * Opt-in heartbeat: setting `heartbeatInterval` arms an inbound-message-driven
- * watchdog that closes the socket when no frame arrives within
- * `heartbeatTimeout`, releasing the OS-level handle so the existing retry
- * path takes over. Consumers wire their own ping payload via the
- * `heartbeatProbe` event; the service sends nothing on its own.
+ * Opt-in heartbeat: setting `heartbeatInterval > 0` fires periodic
+ * `heartbeatProbe` events (consumers wire their own ping payload; the service
+ * sends nothing on its own) and arms an inbound-message-driven watchdog, while
+ * setting `heartbeatTimeout > 0` with `heartbeatInterval: 0` arms a
+ * server-push-only watchdog without probes. When no frame arrives within
+ * `heartbeatTimeout`, the watchdog detaches immediately, requests
+ * `socket.close()` best-effort, fires
+ * `close({ code: undefined, reason: "watchdog" })`, and schedules a reconnect.
  *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0
@@ -288,7 +294,7 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * @param settings - Optional overrides for the WebSocket service and its
-	 *   internal {@link RetryStrategy}. Retry-algorithm fields are forwarded to
+	 *   internal retry strategy. Retry-algorithm fields are forwarded to
 	 *   the strategy's constructor; defaults are `initialDelay 1000`,
 	 *   `maxDelay 16000`, `maxAttempts 10`, `maxJitter 3000`,
 	 *   `stabilityThreshold 1000`. Settings are constructor-time only and are
@@ -575,11 +581,11 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	/**
-	 * Closes the connection (firing a synthetic `close({ code: undefined, reason: "manual" })`
-	 * event), removes global network/visibility listeners, destroys the
-	 * internal retry strategy, marks the service as destroyed so later
-	 * `setupConnection()` calls short-circuit, and tears down the
-	 * EventProvider.
+	 * Marks the service as destroyed so later `setupConnection()` calls
+	 * short-circuit, removes global network/visibility listeners, closes the
+	 * connection (firing a synthetic
+	 * `close({ code: undefined, reason: "manual" })` event), destroys the
+	 * internal retry strategy, and tears down the EventProvider.
 	 */
 	override destroy(): void {
 		this._destroyed = true;

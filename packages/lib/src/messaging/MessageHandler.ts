@@ -317,7 +317,10 @@ export interface MessageViewOptions {
 	 * `showMessageView` call replaced this dialog (see the
 	 * replace-the-latest semantics on {@link MessageHandler.showMessageView}),
 	 * or {@link MessageHandler.destroy} was called while the dialog was
-	 * still on screen. In both cases `closedByUser` is `false`.
+	 * still on screen. In both cases `closedByUser` is `false` — unless the
+	 * user already pressed Close (`closedByUser === true`) before
+	 * {@link MessageHandler.destroy} lands during the close animation, in
+	 * which case `destroy()` invokes `onClose(true)`.
 	 * `replaced` is `undefined` on the normal user-dismissal path.
 	 *
 	 * May return a Promise; rejections are logged via `Log.error` and
@@ -355,9 +358,12 @@ export interface ConfirmOptions {
 	 * when the dialog is dismissed without a deliberate action: user
 	 * pressed Esc / clicked the X / clicked outside, OR
 	 * {@link MessageHandler.destroy} was called while the confirm was
-	 * still on screen (destroy also closes the box; a click that lands
-	 * before it is gone is suppressed, so the consumer callback never runs
-	 * against a torn-down owner component).
+	 * still on screen — if the user already pressed an action button and
+	 * `destroy()` runs during the close animation, the pressed index is
+	 * preserved (`pressed ?? -1`). `destroy()` also closes the box; any later
+	 * click that lands before it is gone is suppressed, so the consumer
+	 * callback never runs against a torn-down owner component. Calls made
+	 * after `destroy()` resolve immediately to `-1` without invoking `onClose`.
 	 *
 	 * May return a Promise; rejections are logged via `Log.error` and
 	 * otherwise ignored. The library does not await.
@@ -487,7 +493,7 @@ export default class MessageHandler extends MessageProcessor {
 	private _openConfirms = new Set<ConfirmEntry>();
 	// Ids of the MessageBoxes on screen, so destroy() can close them (MessageBox accepts a caller-chosen id).
 	private _openBoxIds = new Set<string>();
-	// Optional onClose callbacks for open BOX-mode show() dialogs, settled with `null` on destroy().
+	// Optional onClose callbacks for open `Box`-mode show() dialogs, settled with `null` on destroy().
 	private _openBoxOnClose = new Map<string, ShowOnClose>();
 	private _categorize: HttpErrorCategorizer;
 
@@ -521,12 +527,14 @@ export default class MessageHandler extends MessageProcessor {
 
 	/**
 	 * Detaches every model subscription, settles any still-on-screen
-	 * showMessageView / confirm / BOX `onClose` callbacks so awaited Promises
-	 * resolve instead of hanging (`replaced=true` for showMessageView; for
-	 * confirm, the already-pressed button index if the user clicked while
-	 * closing, otherwise `-1`; `null` for BOX `ShowOptions.onClose`), destroys
-	 * the backing dialogs, and tears down the MessageProcessor base. UI5's
-	 * `MessageProcessor` destroy hook calls
+	 * showMessageView / confirm / `Box` `onClose` callbacks so awaited Promises
+	 * resolve instead of hanging (`replaced=true` for showMessageView, unless
+	 * the user already pressed Close (`closedByUser === true`) before
+	 * `destroy()` lands during the close animation, in which case `destroy()`
+	 * invokes `onClose(true)`; for confirm, the already-pressed button index
+	 * if the user clicked while closing, otherwise `-1`; `null` for `Box`
+	 * `ShowOptions.onClose`), destroys the backing dialogs, and tears down the
+	 * MessageProcessor base. UI5's `MessageProcessor` destroy hook calls
 	 * `Messaging.unregisterMessageProcessor(this)`, which auto-removes every
 	 * message scoped to this processor from the global `MessageModel`. No
 	 * explicit `clearMessages()` call needed.
@@ -534,7 +542,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * The settling is needed because UI5 `Dialog.destroy()` does not fire
 	 * `afterClose`.
 	 *
-	 * Message boxes (`confirm` and the BOX display mode) are opened with an id
+	 * Message boxes (`confirm` and the `Box` display mode) are opened with an id
 	 * this handler chose, because `MessageBox` returns no handle. destroy()
 	 * closes the ones still on screen by that id, so none stays visible over
 	 * whatever renders next in a launchpad. `close()` rather than `destroy()`
@@ -620,8 +628,8 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
-	 * Settles a consumer callback during `destroy()`. A synchronous throw is logged
-	 * instead of propagating, so the teardown still reaches `super.destroy()`.
+	 * Invokes a consumer callback, logging any synchronous throw or returned
+	 * Promise rejection instead of letting it propagate.
 	 */
 	private _settle(callbackName: string, call: () => void | Promise<void>): void {
 		try {
@@ -1100,7 +1108,7 @@ export default class MessageHandler extends MessageProcessor {
 				emphasizedAction,
 				onClose: (selectedAction: string | null) => {
 					this._openBoxIds.delete(id);
-					// destroy() already settled this box with `-1`.
+					// destroy() already settled this box.
 					if (this._destroyed || !this._openConfirms.delete(entry)) return;
 					const index = selectedAction === null ? -1 : escapedActions.indexOf(selectedAction);
 					if (options.onClose) {
@@ -1358,10 +1366,6 @@ export default class MessageHandler extends MessageProcessor {
 		switch (displayMode) {
 			case MessageDisplayMode.Toast:
 				MessageToast.show(text);
-				break;
-			case MessageDisplayMode.Popover:
-				// The original message lives in the MessageModel; a transform
-				// result is not written back, so bindings surface the original.
 				break;
 			case MessageDisplayMode.Box:
 			default:

@@ -102,7 +102,7 @@ export default class DialogManager extends BaseObject {
 	 * closure).
 	 *
 	 * @param props - Dialog configuration and data
-	 * @returns The DialogProvider managing this overlay instance
+	 * @returns The {@link DialogHandle} managing this overlay instance
 	 * @throws {Error} When the manager has been destroyed.
 	 *
 	 * @example

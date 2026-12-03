@@ -9,7 +9,8 @@ const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
 /**
  * Pending render delegate: a one-shot `onAfterRendering` hook attached to
  * an element that wasn't focusable yet at flush time. Cleared whenever a
- * new `set()`/`force()` supersedes the focus target, or on `destroy()`.
+ * new `set()`/`force()` supersedes the focus target, or on
+ * `cancel()`/`clear()`/`destroy()`.
  */
 type RenderDelegate = { onAfterRendering(): void };
 

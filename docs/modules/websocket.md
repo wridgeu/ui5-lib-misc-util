@@ -46,7 +46,7 @@ Abnormal closes automatically schedule exponential-backoff reconnects via `WebSo
 - **Delay clamping & jitter:** if `initialDelay > maxDelay`, the starting delay is clamped to `maxDelay`. Random jitter in `[0, maxJitter)` is added on top of the current backoff delay, so total wait time before a retry can reach `maxDelay + maxJitter`.
 - **`maxAttempts: 0`:** disables automatic retries—the first abnormal close fires `retryMaxAttemptsReached` with `{ attempts: 0 }` and suppresses online/visibility auto-resume.
 - **`setupConnection()` & synchronous throws:** an external `setupConnection()` call resets retry backoff / sticky exhaustion and invalidates any in-flight `beforeReconnect` hook. If constructing the underlying socket throws synchronously (for example on a malformed URL), `error` is fired and the retry path is scheduled automatically.
-- **`close()` & `destroy()`:** both fire a synthetic `close({ code: undefined, reason: "manual" })` event (`destroy()` delegates to `close()` before removing listeners), while socket-initiated closes report `reason: "socket"` and heartbeat watchdog expiry reports `{ code: undefined, reason: "watchdog" }`.
+- **`close()` & `destroy()`:** both fire a synthetic `close({ code: undefined, reason: "manual" })` event (`destroy()` removes global network/visibility listeners and delegates to `close()` before tearing down `EventProvider` listeners), while socket-initiated closes report `reason: "socket"` and heartbeat watchdog expiry reports `{ code: undefined, reason: "watchdog" }`.
 - **`reconnect()`:** closes any bound socket, resets the retry budget and any in-flight `beforeReconnect` hook, and opens a fresh connection with the last configured URL and `usePCP` mode.
 
 ## Heartbeat / stall detection

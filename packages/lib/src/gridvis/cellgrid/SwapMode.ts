@@ -5,7 +5,7 @@
  * - `Single`: only swaps where the dragged item collides with exactly one
  *   other item are allowed.
  * - `Multi`: any collision count is eligible; all displaced items are
- *   relocated together. Paired with {@link PlacementMode}:
+ *   relocated together. Paired with `PlacementMode`:
  *   - `Strict` + `Multi` requires all displaced items to tile exactly within
  *     the dragged item's source rectangle; otherwise the drop is blocked.
  *   - `NearestFit` + `Multi` searches for valid positions via ordered-greedy

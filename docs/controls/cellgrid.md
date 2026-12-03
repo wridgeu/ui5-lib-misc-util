@@ -103,7 +103,7 @@ When a drop triggers a swap, the displaced item animates from its source cell to
 
 The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` OS preference. When either signals reduced motion, the swap commits without an animation. No per-CellGrid property: global mode is the right knob, matching how `MessageToast` and other UI5 controls handle animation suppression.
 
-The Web Animations API is feature-detected at load. Evergreen browsers (Chrome 79+, Firefox 75+, Safari 14+) support it, well below the OpenUI5 1.127 baseline. On runtimes without the API, the swap commits without a transition.
+The Web Animations API is natively supported across all browsers in the OpenUI5 1.127+ baseline (Chrome 79+, Firefox 75+, Safari 14+).
 
 Only the displaced item animates. The dragged item snaps to its target because the user placed it deliberately and animating it would feel laggy.
 

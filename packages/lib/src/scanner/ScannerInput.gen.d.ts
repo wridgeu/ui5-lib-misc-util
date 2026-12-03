@@ -124,8 +124,9 @@ declare module "./ScannerInput" {
           into a single trailing `submit` (last value wins) and
           `clearOnSubmit` runs with the trailing submit.
         - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs` (use
-          for accidental double-scans of the same barcode).
+          incoming `rawValue` matches either the previous `rawValue` or the
+          previous committed parsed value within `debounceMs` (use for
+          accidental double-scans of the same barcode).
          */
         debounceMode?: DebounceMode | PropertyBindingInfo | `{${string}}`;
 
@@ -479,8 +480,9 @@ declare module "./ScannerInput" {
           into a single trailing `submit` (last value wins) and
           `clearOnSubmit` runs with the trailing submit.
         - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs` (use
-          for accidental double-scans of the same barcode).
+          incoming `rawValue` matches either the previous `rawValue` or the
+          previous committed parsed value within `debounceMs` (use for
+          accidental double-scans of the same barcode).
          *
          * Default value is: "Leading"
          * @returns Value of property "debounceMode"
@@ -500,8 +502,9 @@ declare module "./ScannerInput" {
           into a single trailing `submit` (last value wins) and
           `clearOnSubmit` runs with the trailing submit.
         - `Dedupe`: every Enter submits (and clears) immediately unless the
-          same `rawValue` was already submitted within `debounceMs` (use
-          for accidental double-scans of the same barcode).
+          incoming `rawValue` matches either the previous `rawValue` or the
+          previous committed parsed value within `debounceMs` (use for
+          accidental double-scans of the same barcode).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
