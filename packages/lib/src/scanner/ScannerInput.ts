@@ -1,9 +1,31 @@
 import InputBase from "sap/m/InputBase";
 import Log from "sap/base/Log";
+import type ManagedObject from "sap/ui/base/ManagedObject";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
+
+function composedContains(ancestor: globalThis.Element, node: globalThis.Element): boolean {
+	let current: globalThis.Element | null = node;
+	while (current) {
+		if (ancestor.contains(current)) return true;
+		const root = current.getRootNode();
+		current = root instanceof ShadowRoot ? root.host : null;
+	}
+	return false;
+}
+
+function composedClosest(node: globalThis.Element, selector: string): globalThis.Element | null {
+	let current: globalThis.Element | null = node;
+	while (current) {
+		const match = current.closest(selector);
+		if (match) return match;
+		const root = current.getRootNode();
+		current = root instanceof ShadowRoot ? root.host : null;
+	}
+	return null;
+}
 
 /**
  * Canonical signature for the `parser` property. The
@@ -158,10 +180,11 @@ export default class ScannerInput extends InputBase {
 		events: {
 			/**
 			 * Fired on Enter (keyboard or scanner-injected) when the
-			 * control is enabled and editable. `value` is the post-parse
-			 * string that was set on the control; `rawValue` is the
-			 * pre-parse input content, useful for audit logging and
-			 * diagnosing parser output.
+			 * control is enabled, editable, and neither it nor an ancestor
+			 * control is `busy`. `value` is the post-parse string that was
+			 * set on the control; `rawValue` is the pre-parse input
+			 * content, useful for audit logging and diagnosing parser
+			 * output.
 			 */
 			submit: {
 				parameters: {
@@ -209,10 +232,21 @@ export default class ScannerInput extends InputBase {
 		return rawValue;
 	}
 
+	setDebounceMs(debounceMs: number): this {
+		if (!(debounceMs > 0)) {
+			clearTimeout(this._debounceTimer);
+			this._debounceTimer = undefined;
+			this._leadingBlockedUntil = 0;
+			this._dedupeUntil = 0;
+		}
+		return this.setProperty("debounceMs", debounceMs, true);
+	}
+
 	onsapenter(event: jQuery.Event): void {
+		if (!this._canSubmit()) return;
 		// @ts-expect-error: UI5 keyboard delegate methods are not declared on the InputBase TS type.
 		super.onsapenter(event);
-		if (!this.getEnabled() || !this.getEditable()) return;
+		if (!this._canSubmit()) return;
 
 		const rawValue = this.getValue();
 		const debounceMs = this.getDebounceMs();
@@ -262,18 +296,61 @@ export default class ScannerInput extends InputBase {
 		super.exit();
 	}
 
+	/**
+	 * Returns true when the control is interactive and neither it nor any
+	 * ancestor UI5 control wrapping its DOM is `busy`/`blocked` or `inert`
+	 * (guards Enter handling during UI5's `busyIndicatorDelay` window before
+	 * the DOM block layer mounts, while allowing scans inside a dependent
+	 * Dialog/Popover rendered outside a busy owning View/Panel).
+	 */
+	private _canSubmit(): boolean {
+		const self = this as Partial<{ getBlocked(): boolean }>;
+		if (
+			this.isDestroyed() ||
+			!this.getEnabled() ||
+			!this.getEditable() ||
+			this.getBusy() ||
+			self.getBlocked?.()
+		) {
+			return false;
+		}
+		const domRef = this.getFocusDomRef() ?? this.getDomRef();
+		if (domRef && composedClosest(domRef, "[inert]") !== null) return false;
+		return !this._hasBlockingAncestor(domRef);
+	}
+
+	private _hasBlockingAncestor(domRef: globalThis.Element | null): boolean {
+		let current: ManagedObject | null = this.getParent();
+		while (current) {
+			const candidate = current as Partial<{
+				getBusy(): boolean;
+				getBlocked(): boolean;
+				getDomRef(): globalThis.Element | null;
+			}>;
+			if (candidate.getBusy?.() || candidate.getBlocked?.()) {
+				if (!domRef?.isConnected || typeof candidate.getDomRef !== "function") return true;
+				const ancestorDom = candidate.getDomRef();
+				if (ancestorDom && composedContains(ancestorDom, domRef)) return true;
+			}
+			current = current.getParent();
+		}
+		return false;
+	}
+
 	private _commit(rawValue: string): boolean {
-		if (this.isDestroyed() || !this.getEnabled() || !this.getEditable()) return false;
+		if (!this._canSubmit()) return false;
 		const resolved = this._resolveParsed(rawValue);
 		if (!resolved.ok) {
 			this.fireParserError({ rawValue, error: resolved.error });
-			if (this.isDestroyed() || this.getCancelOnParseError()) {
+			if (this.getCancelOnParseError()) {
 				return false;
 			}
 		}
+		if (!this._canSubmit()) return false;
 		const parsedValue = resolved.value;
 		if (parsedValue !== rawValue) {
 			this.setValue(parsedValue);
+			if (!this._canSubmit()) return false;
 		}
 		this.fireSubmit({ value: parsedValue, rawValue });
 		if (!this.isDestroyed() && this.getClearOnSubmit()) {

@@ -98,6 +98,7 @@ export default defineConfig({
 							link: "/guides/getting-started/boundaries-and-scope",
 						},
 						{ text: "Extraction Guide", link: "/guides/getting-started/extraction-guide" },
+						{ text: "Troubleshooting", link: "/guides/getting-started/troubleshooting" },
 					],
 				},
 				{

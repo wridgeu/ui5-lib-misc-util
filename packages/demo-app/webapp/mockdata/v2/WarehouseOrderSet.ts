@@ -27,6 +27,15 @@ interface MockDataHandler {
 
 type Entry = Record<string, unknown>;
 
+/**
+ * Content-derived ETag over the fields a write can change, so any change by
+ * another user (MERGE, lock toggle) invalidates it. Duplicated in
+ * EntityContainer.ts, which checks it on CompleteWarehouseOrder.
+ */
+function etagOf(order: Entry): string {
+	return `W/"${[order.WarehouseOrderStatus, order.ExecutingResource ?? "", order.TotalWeight].join("-")}"`;
+}
+
 export = {
 	/**
 	 * fe-mockserver calls this once per tenant to seed the in-memory dataset.
@@ -67,6 +76,9 @@ export = {
 	},
 
 	/**
+	 * ETag stamping: attaches a content-derived ETag onto `__metadata.etag`
+	 * for optimistic-concurrency checks (e.g. `CompleteWarehouseOrder`).
+	 *
 	 * Layer C synthesis: augment the happy response for key 1000042 with a
 	 * `_customError` sibling so the client-side attachToModel demo can
 	 * reason about data-shape errors that never reach HTTP status codes.
@@ -78,8 +90,26 @@ export = {
 	 * controller can push its entries into Messaging. Header value is JSON so
 	 * we can ship structured entries (severity/code/text).
 	 */
-	async onAfterRead(data: Entry | Entry[], odataRequest: ODataRequest): Promise<Entry | Entry[]> {
-		const stamp = (entry: Entry) => {
+	async onAfterRead(
+		this: MockDataHandler,
+		data: Entry | Entry[],
+		odataRequest: ODataRequest,
+	): Promise<Entry | Entry[]> {
+		const stamp = async (entry: Entry) => {
+			// fe-mockserver enriches V2 `__metadata` after `$select` and before this hook;
+			// look up the unprojected store entry so `$select` cannot alter the ETag.
+			if (entry?.__metadata) {
+				const full =
+					entry.Warehouse !== undefined && entry.WarehouseOrder !== undefined
+						? ((
+								await this.base.fetchEntries(
+									{ Warehouse: entry.Warehouse, WarehouseOrder: entry.WarehouseOrder },
+									odataRequest,
+								)
+							)?.[0] as Entry | undefined)
+						: undefined;
+				(entry.__metadata as Entry).etag = etagOf(full ?? entry);
+			}
 			if (entry?.Warehouse === "1710" && entry.WarehouseOrder === "1000042") {
 				entry._customError = {
 					severity: "error",
@@ -90,7 +120,7 @@ export = {
 			return entry;
 		};
 		if (Array.isArray(data)) {
-			return data.map(stamp);
+			return Promise.all(data.map(stamp));
 		}
 		if (data?.Warehouse === "1710" && data.WarehouseOrder === "1000007") {
 			odataRequest.addResponseHeader(

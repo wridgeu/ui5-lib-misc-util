@@ -16,9 +16,7 @@ Reusable UI5 utility patterns and spatial grid controls (`gridvis`) for OpenUI5 
 
 Full documentation, per-module API references, working recipes, and architecture deep dives live in the [GitHub Documentation Hub](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/README.md).
 
-> [!IMPORTANT]
-> **UI5 compatibility**
-> Supported package baseline: **OpenUI5 1.127.0**.
+> **UI5 compatibility:** Supported package baseline is **OpenUI5 1.127.0**.
 > The `gridvis` controls reference SAP theme CSS custom properties (`var(--sap*)`), which SAP themes ship natively on `:root` starting in 1.127. The library ships theme CSS for both the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) families.
 > For OpenUI5 1.120-1.126 consumption options, see [Using the library on OpenUI5 1.120-1.126](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md#using-the-library-on-openui5-1120-1126).
 
@@ -64,6 +62,48 @@ Add the package to `tsconfig.json`:
 
 `@sapui5/types` works as well.
 
+## Quick Start
+
+A scanner field that submits on <kbd>Enter</kbd>, clears itself, and takes focus back after each scan:
+
+```xml
+<mvc:View controllerName="my.app.controller.Scan"
+	xmlns:mvc="sap.ui.core.mvc" xmlns:scanner="ui5.misc.util.scanner">
+	<scanner:ScannerInput id="scanInput" clearOnSubmit="true" submit=".onScan" />
+</mvc:View>
+```
+
+```ts
+import MessageToast from "sap/m/MessageToast";
+import Controller from "sap/ui/core/mvc/Controller";
+import type View from "sap/ui/core/mvc/View";
+import FocusHandler from "ui5/misc/util/focus/FocusHandler";
+import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
+
+/** @namespace my.app.controller */
+export default class Scan extends Controller {
+	private focusHandler!: FocusHandler;
+
+	public onInit(): void {
+		this.focusHandler = new FocusHandler(this.getView() as View);
+		// Defers until scanInput is rendered and focusable.
+		this.focusHandler.set("scanInput");
+	}
+
+	public onScan(event: ScannerInput$SubmitEvent): void {
+		MessageToast.show(`Scanned ${event.getParameter("value")}`);
+		// Queues focus to end-of-tick (handy after async work or closing a dialog).
+		this.focusHandler.set("scanInput");
+	}
+
+	public onExit(): void {
+		this.focusHandler.destroy();
+	}
+}
+```
+
+The [scanner workflow recipe](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/scanner.md#recipe-scanner-workflow-scan-odata-read-dialog-refocus) extends this into a scan-to-confirm loop: OData read, detail dialog, ETag-guarded write, and error handling.
+
 ## What's Included
 
 ### Utility Modules
@@ -95,6 +135,7 @@ Start with [Choosing a `gridvis` control](https://github.com/wridgeu/ui5-lib-mis
 ## Further Documentation
 
 - [Documentation Hub](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/README.md)
+- [Troubleshooting](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/troubleshooting.md)
 - [Validation, Typing & Out-of-Scope Features](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/boundaries-and-scope.md)
 - [Extraction Guide & UI5 API Compatibility](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md)
 - [Architecture & Engine Internals](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/architecture/grid-engine.md)

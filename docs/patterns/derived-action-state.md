@@ -1,3 +1,5 @@
+> [Docs](../README.md) › Patterns › Derived Action State
+
 # Derived Action State
 
 A UI5 pattern for screens whose buttons are enabled, disabled, shown or hidden depending on the scenario, the process step and the UI state: packing, picking and putaway stations, approval screens, wizards. Instead of setting button flags by hand, you keep one **state** object, write one **rule** per action, and let the library compute (**derive**) whether each button is enabled. Every press, shortcut or scan then goes through **one entry point**, `execute()`.

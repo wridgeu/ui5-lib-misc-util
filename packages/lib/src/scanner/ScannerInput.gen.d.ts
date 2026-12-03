@@ -114,10 +114,11 @@ declare module "./ScannerInput" {
 
         /**
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled and editable. `value` is the post-parse
-        string that was set on the control; `rawValue` is the
-        pre-parse input content, useful for audit logging and
-        diagnosing parser output.
+        control is enabled, editable, and neither it nor an ancestor
+        control is `busy`. `value` is the post-parse string that was
+        set on the control; `rawValue` is the pre-parse input
+        content, useful for audit logging and diagnosing parser
+        output.
          */
         submit?: (event: ScannerInput$SubmitEvent) => void;
 
@@ -458,10 +459,11 @@ declare module "./ScannerInput" {
          * Attaches event handler "fn" to the "submit" event of this "ScannerInput".
          *
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled and editable. `value` is the post-parse
-        string that was set on the control; `rawValue` is the
-        pre-parse input content, useful for audit logging and
-        diagnosing parser output.
+        control is enabled, editable, and neither it nor an ancestor
+        control is `busy`. `value` is the post-parse string that was
+        set on the control; `rawValue` is the pre-parse input
+        content, useful for audit logging and diagnosing parser
+        output.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ScannerInput" itself.
@@ -477,10 +479,11 @@ declare module "./ScannerInput" {
          * Attaches event handler "fn" to the "submit" event of this "ScannerInput".
          *
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled and editable. `value` is the post-parse
-        string that was set on the control; `rawValue` is the
-        pre-parse input content, useful for audit logging and
-        diagnosing parser output.
+        control is enabled, editable, and neither it nor an ancestor
+        control is `busy`. `value` is the post-parse string that was
+        set on the control; `rawValue` is the pre-parse input
+        content, useful for audit logging and diagnosing parser
+        output.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ScannerInput" itself.
@@ -497,10 +500,11 @@ declare module "./ScannerInput" {
          * Detaches event handler "fn" from the "submit" event of this "ScannerInput".
          *
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled and editable. `value` is the post-parse
-        string that was set on the control; `rawValue` is the
-        pre-parse input content, useful for audit logging and
-        diagnosing parser output.
+        control is enabled, editable, and neither it nor an ancestor
+        control is `busy`. `value` is the post-parse string that was
+        set on the control; `rawValue` is the pre-parse input
+        content, useful for audit logging and diagnosing parser
+        output.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -514,10 +518,11 @@ declare module "./ScannerInput" {
          * Fires event "submit" to attached listeners.
          *
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled and editable. `value` is the post-parse
-        string that was set on the control; `rawValue` is the
-        pre-parse input content, useful for audit logging and
-        diagnosing parser output.
+        control is enabled, editable, and neither it nor an ancestor
+        control is `busy`. `value` is the post-parse string that was
+        set on the control; `rawValue` is the pre-parse input
+        content, useful for audit logging and diagnosing parser
+        output.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.value] Post-parse scanned value set on the control.
@@ -602,10 +607,11 @@ declare module "./ScannerInput" {
     /**
      * Interface describing the parameters of ScannerInput's 'submit' event.
      * Fired on Enter (keyboard or scanner-injected) when the
-    control is enabled and editable. `value` is the post-parse
-    string that was set on the control; `rawValue` is the
-    pre-parse input content, useful for audit logging and
-    diagnosing parser output.
+    control is enabled, editable, and neither it nor an ancestor
+    control is `busy`. `value` is the post-parse string that was
+    set on the control; `rawValue` is the pre-parse input
+    content, useful for audit logging and diagnosing parser
+    output.
      */
     export interface ScannerInput$SubmitEventParameters {
 
@@ -643,10 +649,11 @@ declare module "./ScannerInput" {
     /**
      * Type describing the ScannerInput's 'submit' event.
      * Fired on Enter (keyboard or scanner-injected) when the
-    control is enabled and editable. `value` is the post-parse
-    string that was set on the control; `rawValue` is the
-    pre-parse input content, useful for audit logging and
-    diagnosing parser output.
+    control is enabled, editable, and neither it nor an ancestor
+    control is `busy`. `value` is the post-parse string that was
+    set on the control; `rawValue` is the pre-parse input
+    content, useful for audit logging and diagnosing parser
+    output.
      */
     export type ScannerInput$SubmitEvent = Event<ScannerInput$SubmitEventParameters>;
 

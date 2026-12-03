@@ -3,6 +3,7 @@
 Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), also published as an interactive UI5 SDK-style site at **[wridgeu.github.io/ui5-lib-misc-util](https://wridgeu.github.io/ui5-lib-misc-util/)**, organized by reader task:
 
 - **Evaluating or installing:** [Getting Started](#getting-started)
+- **Fixing an error:** [Troubleshooting](getting-started/troubleshooting.md)
 - **Building a screen:** [Recipes & Patterns](#recipes--patterns)
 - **Looking up APIs or contracts:** [Utility Modules](#utility-modules-api-reference) and [`gridvis` Controls](#gridvis-controls-api-reference)
 - **Reading internals or contributing:** [Architecture & Internals](#architecture--internals)
@@ -16,6 +17,7 @@ Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), also published as an in
 | [Installation & TypeScript](getting-started/installation.md)          | App developers, integrators | All 3 UI5 consumption modes, `manifest.json`, TypeScript `types`, OpenUI5 1.120-1.126 support                  |
 | [Validation, Typing & Scope](getting-started/boundaries-and-scope.md) | App architects, evaluators  | Standard Schema validation (Zod, Valibot, ArkType), `odata2ts` typing, out-of-scope features (GS1, 409 locks)  |
 | [Extraction Guide](getting-started/extraction-guide.md)               | Standalone extractors       | 4 extraction paths (ES module, TS source, UI5 library, manual) and the UI5 1.118-1.123 API compatibility table |
+| [Troubleshooting](getting-started/troubleshooting.md)                 | App developers              | Symptom-first index of UI5, OData and scanner gotchas, linked to the page that explains each fix               |
 
 ---
 

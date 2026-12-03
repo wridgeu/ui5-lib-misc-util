@@ -63,6 +63,11 @@
           <Parameter Name="Warehouse" Type="Edm.String"/>
           <Parameter Name="WarehouseOrder" Type="Edm.String"/>
         </FunctionImport>
+        <FunctionImport Name="CompleteWarehouseOrder"
+          ReturnType="EWM.WarehouseOrder.WarehouseOrder" m:HttpMethod="POST">
+          <Parameter Name="Warehouse" Type="Edm.String"/>
+          <Parameter Name="WarehouseOrder" Type="Edm.String"/>
+        </FunctionImport>
         <FunctionImport Name="ConfirmWarehouseTaskProduct"
           ReturnType="EWM.WarehouseOrder.WarehouseTask" m:HttpMethod="POST">
           <Parameter Name="Warehouse" Type="Edm.String"/>

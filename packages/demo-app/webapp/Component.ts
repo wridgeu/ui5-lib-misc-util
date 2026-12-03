@@ -20,6 +20,7 @@ export default class Component extends UIComponent {
 	private messageHandler!: MessageHandler;
 	private messageBoxSequencer!: MessageBoxSequencer;
 	private odataService!: ODataV2ModelPromisifier;
+	private packstationService!: ODataV2ModelPromisifier;
 	private huTrayService!: ODataV2ModelPromisifier;
 	private odataV4Helper!: ODataV4ModelHelper;
 	private webSocketService!: WebSocketService;
@@ -48,6 +49,11 @@ export default class Component extends UIComponent {
 		});
 		this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
 		this.odataService = new ODataV2ModelPromisifier(this.getModel("v2") as V2ODataModel);
+		// Separate manifest model not attached to MessageHandler, so the scan-to-confirm
+		// flow shows its own scanner-oriented handleHttpError texts without duplicate boxes.
+		this.packstationService = new ODataV2ModelPromisifier(
+			this.getModel("v2Packstation") as V2ODataModel,
+		);
 		this.huTrayService = new ODataV2ModelPromisifier(this.getModel("v2hu") as V2ODataModel);
 		this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4") as V4ODataModel);
 		this.setModel(this.messageHandler.getMessageModel(), "message");
@@ -99,6 +105,14 @@ export default class Component extends UIComponent {
 		return this.odataService;
 	}
 
+	/**
+	 * Promisifier over the dedicated `v2Packstation` manifest model (unattached to
+	 * `MessageHandler` so scanner workflows can handle HTTP errors explicitly).
+	 */
+	public getPackstationService(): ODataV2ModelPromisifier {
+		return this.packstationService;
+	}
+
 	public getODataV4Helper(): ODataV4ModelHelper {
 		return this.odataV4Helper;
 	}
@@ -116,6 +130,7 @@ export default class Component extends UIComponent {
 		this.messageHandler.destroy();
 		this.messageBoxSequencer.destroy();
 		this.odataService.destroy();
+		this.packstationService.destroy();
 		this.huTrayService.destroy();
 		this.odataV4Helper.destroy();
 		// The router detaches from the service, so it goes first.

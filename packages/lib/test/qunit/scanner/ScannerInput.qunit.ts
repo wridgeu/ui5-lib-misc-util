@@ -1,5 +1,6 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import { InputType } from "sap/m/library";
+import Panel from "sap/m/Panel";
 import Log from "sap/base/Log";
 import { DebounceMode } from "ui5/misc/util/library";
 import ScannerInput, { type $ScannerInputSettings } from "ui5/misc/util/scanner/ScannerInput";
@@ -936,6 +937,247 @@ QUnit.test(
 			clock.restore();
 			ctrl.destroy();
 			host.remove();
+		}
+	},
+);
+
+QUnit.module("ScannerInput - busy guard");
+
+QUnit.test(
+	"self busy suppresses submit even during default busyIndicatorDelay and resumes after setBusy(false)",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "SCAN-1", clearOnSubmit: true });
+		await renderInto(ctrl, host);
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			// Default busyIndicatorDelay is 1000ms: block layer has not mounted yet.
+			ctrl.setBusy(true);
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, [], "submit suppressed while control is busy");
+			assert.strictEqual(
+				ctrl.getValue(),
+				"SCAN-1",
+				"clearOnSubmit does not run when submit is suppressed by busy",
+			);
+
+			ctrl.setBusy(false);
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["SCAN-1"], "submit resumes once busy clears");
+			assert.strictEqual(ctrl.getValue(), "", "clearOnSubmit runs normally after busy clears");
+		} finally {
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"ancestor Panel busy suppresses submit during default busyIndicatorDelay and resumes after setBusy(false)",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "SCAN-2", clearOnSubmit: true });
+		const panel = new Panel({ content: [ctrl] });
+		panel.placeAt(host);
+		await nextUIUpdate();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			panel.setBusy(true);
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, [], "submit suppressed while ancestor Panel is busy");
+
+			panel.setBusy(false);
+			fireEnter(ctrl);
+			assert.deepEqual(
+				submitted,
+				["SCAN-2"],
+				"submit resumes once ancestor Panel is no longer busy",
+			);
+		} finally {
+			panel.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"Trailing debounce timer does not commit if control or ancestor becomes busy before it fires",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "DELAYED",
+			debounceMs: 200,
+			debounceMode: "Trailing",
+		});
+		const panel = new Panel({ content: [ctrl] });
+		panel.placeAt(host);
+		await nextUIUpdate();
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			fireEnter(ctrl);
+			clock.tick(100);
+			panel.setBusy(true);
+			clock.tick(150);
+
+			assert.deepEqual(submitted, [], "trailing timer does not commit once ancestor became busy");
+		} finally {
+			clock.restore();
+			panel.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"suppressed Enter while busy does not poison Leading or Dedupe debounce windows",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const dedupeCtrl = createScannerInput({
+			value: "HU-99",
+			debounceMs: 300,
+			debounceMode: "Dedupe",
+		});
+		const leadingCtrl = createScannerInput({
+			value: "HU-88",
+			debounceMs: 300,
+			debounceMode: "Leading",
+		});
+		await renderInto(dedupeCtrl, host);
+		await renderInto(leadingCtrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const dedupeSubmitted: string[] = [];
+			dedupeCtrl.attachSubmit((e) => dedupeSubmitted.push(e.getParameter("value") ?? ""));
+			dedupeCtrl.setBusy(true);
+			fireEnter(dedupeCtrl);
+			assert.deepEqual(dedupeSubmitted, [], "Dedupe: blocked while busy");
+			dedupeCtrl.setBusy(false);
+			fireEnter(dedupeCtrl);
+			assert.deepEqual(
+				dedupeSubmitted,
+				["HU-99"],
+				"Dedupe: same value submits immediately once busy clears",
+			);
+
+			const leadingSubmitted: string[] = [];
+			leadingCtrl.attachSubmit((e) => leadingSubmitted.push(e.getParameter("value") ?? ""));
+			leadingCtrl.setBusy(true);
+			fireEnter(leadingCtrl);
+			assert.deepEqual(leadingSubmitted, [], "Leading: blocked while busy");
+			leadingCtrl.setBusy(false);
+			fireEnter(leadingCtrl);
+			assert.deepEqual(
+				leadingSubmitted,
+				["HU-88"],
+				"Leading: cooldown was not armed by the busy-suppressed Enter",
+			);
+		} finally {
+			clock.restore();
+			dedupeCtrl.destroy();
+			leadingCtrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"setDebounceMs(0) cancels an armed Trailing timer even without a second Enter",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		const ctrl = createScannerInput({
+			value: "ARMED",
+			debounceMs: 200,
+			debounceMode: "Trailing",
+		});
+		let clock: sinon.SinonFakeTimers | undefined;
+		try {
+			document.body.appendChild(host);
+			await renderInto(ctrl, host);
+			clock = sinon.useFakeTimers();
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			fireEnter(ctrl);
+			ctrl.setDebounceMs(0);
+			clock.tick(250);
+
+			assert.deepEqual(submitted, [], "armed trailing timer was cancelled by setDebounceMs(0)");
+		} finally {
+			clock?.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"change listener setting busy=true inside super.onsapenter suppresses submit",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		const ctrl = createScannerInput({ value: "BEFORE", clearOnSubmit: true });
+		try {
+			document.body.appendChild(host);
+			await renderInto(ctrl, host);
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+			ctrl.attachChange(() => {
+				ctrl.setBusy(true);
+			});
+
+			// Mutate inner input DOM value so InputBase.onsapenter fires `change`.
+			const inner = ctrl.getFocusDomRef() as HTMLInputElement;
+			inner.value = "AFTER";
+			fireEnter(ctrl);
+
+			assert.deepEqual(submitted, [], "submit suppressed when change handler marked control busy");
+		} finally {
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"dependent ScannerInput rendered outside a busy owning Panel still submits",
+	async (assert: Assert) => {
+		const panelHost = document.createElement("div");
+		const popupHost = document.createElement("div");
+		const panel = new Panel();
+		const ctrl = createScannerInput({ value: "DIALOG-SCAN" });
+		// Simulates a ScannerInput inside a Dialog/Popover added via addDependent().
+		panel.addDependent(ctrl);
+		try {
+			document.body.appendChild(panelHost);
+			document.body.appendChild(popupHost);
+			panel.placeAt(panelHost);
+			await renderInto(ctrl, popupHost);
+
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			panel.setBusy(true);
+			fireEnter(ctrl);
+
+			assert.deepEqual(
+				submitted,
+				["DIALOG-SCAN"],
+				"dependent control rendered outside busy Panel DOM is not blocked",
+			);
+		} finally {
+			panel.destroy();
+			panelHost.remove();
+			popupHost.remove();
 		}
 	},
 );

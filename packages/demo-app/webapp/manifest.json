@@ -121,6 +121,13 @@
 					"bindableResponseHeaders": ["x-demo-messages"]
 				}
 			},
+			"v2Packstation": {
+				"dataSource": "ewmV2",
+				"type": "sap.ui.model.odata.v2.ODataModel",
+				"settings": {
+					"useBatch": true
+				}
+			},
 			"v4": {
 				"dataSource": "ewmV4",
 				"type": "sap.ui.model.odata.v4.ODataModel",
@@ -262,6 +269,11 @@
 					"name": "scannerGs1",
 					"pattern": "scanner-gs1",
 					"target": "scannerGs1"
+				},
+				{
+					"name": "packstation",
+					"pattern": "packstation",
+					"target": "packstation"
 				}
 			],
 			"targets": {
@@ -335,6 +347,10 @@
 				},
 				"scannerGs1": {
 					"name": "ScannerGs1",
+					"level": 2
+				},
+				"packstation": {
+					"name": "Packstation",
 					"level": 2
 				}
 			}

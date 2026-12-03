@@ -1,6 +1,11 @@
 import Log from "sap/base/Log";
+import Input from "sap/m/Input";
+import Panel from "sap/m/Panel";
+import Control from "sap/ui/core/Control";
 import Element from "sap/ui/core/Element";
+import type RenderManager from "sap/ui/core/RenderManager";
 import type View from "sap/ui/core/mvc/View";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 
 // FocusHandler calls these methods on the resolved element. Mocks below
@@ -874,3 +879,668 @@ QUnit.test("clear() after destroy() does not blur the active element", (assert: 
 		input.remove();
 	}
 });
+
+// ============================================================
+// Module: FocusHandler - non-invalidating blockers (real UI5 controls)
+// ============================================================
+function nextTick(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+QUnit.module("FocusHandler - non-invalidating blockers");
+
+QUnit.test(
+	"busy control: skips focus with warning and does not hijack focus on a later unrelated re-render",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const target = new Input({ busyIndicatorDelay: 0 });
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(host);
+			other.placeAt(host);
+			await nextUIUpdate();
+
+			target.setBusy(true);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"logs a warning instead of deferring on a busy control",
+			);
+
+			// Clear busy, move focus elsewhere, then force an unrelated re-render of target.
+			target.setBusy(false);
+			other.focus();
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"user moved focus to another input",
+			);
+
+			target.invalidate();
+			await nextUIUpdate();
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"no dormant render delegate hijacks focus on a later unrelated re-render",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"busy ancestor Panel: skips focus with warning and does not hijack on later re-render",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const target = new Input();
+		const panel = new Panel({ busyIndicatorDelay: 0, content: [target] });
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			panel.placeAt(host);
+			other.placeAt(host);
+			await nextUIUpdate();
+
+			panel.setBusy(true);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"logs a warning when an ancestor Panel is busy",
+			);
+
+			panel.setBusy(false);
+			other.focus();
+			target.invalidate();
+			await nextUIUpdate();
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"later re-render does not steal focus back from the user",
+			);
+		} finally {
+			handler.destroy();
+			panel.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test("same-tick set() followed by setBusy(false) focuses cleanly", async (assert: Assert) => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	const target = new Input();
+	const panel = new Panel({ busyIndicatorDelay: 0, content: [target] });
+	const handler = new FocusHandler(asView({ byId: () => undefined }));
+	try {
+		panel.placeAt(host);
+		await nextUIUpdate();
+
+		panel.setBusy(true);
+		handler.set(target);
+		panel.setBusy(false);
+		await nextTick();
+
+		assert.strictEqual(
+			document.activeElement,
+			target.getFocusDomRef(),
+			"set() flushes after same-tick setBusy(false) and focuses the target",
+		);
+	} finally {
+		handler.destroy();
+		panel.destroy();
+		host.remove();
+	}
+});
+
+QUnit.test(
+	"inert DOM subtree: skips focus with warning and does not hijack after inert is removed",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		const inertHost = document.createElement("div");
+		inertHost.inert = true;
+		const otherHost = document.createElement("div");
+		host.appendChild(inertHost);
+		host.appendChild(otherHost);
+		document.body.appendChild(host);
+		const target = new Input();
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(inertHost);
+			other.placeAt(otherHost);
+			await nextUIUpdate();
+
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"logs a warning when target sits inside an inert subtree",
+			);
+
+			inertHost.inert = false;
+			other.focus();
+			target.invalidate();
+			await nextUIUpdate();
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"later re-render does not steal focus",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"modal block layer (.sapUiBLy) covering rendered control skips focus without parking a delegate",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		host.style.cssText = "position:fixed;top:0;left:0;z-index:10;";
+		document.body.appendChild(host);
+		const blockLayer = document.createElement("div");
+		blockLayer.className = "sapUiBLy";
+		blockLayer.style.cssText = "position:fixed;inset:0;z-index:100;";
+		const target = new Input();
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(host);
+			other.placeAt(host);
+			await nextUIUpdate();
+
+			document.body.appendChild(blockLayer);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"logs a warning when covered by a modal block layer",
+			);
+
+			blockLayer.remove();
+			other.focus();
+			target.invalidate();
+			await nextUIUpdate();
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"later re-render does not steal focus after modal closes",
+			);
+		} finally {
+			blockLayer.remove();
+			handler.destroy();
+			target.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"disabled control (invalidating state) still defers and focuses once re-enabled",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const target = new Input({ enabled: false });
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(host);
+			await nextUIUpdate();
+
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(warn.notCalled, "disabled control is not treated as a non-invalidating blocker");
+
+			target.setEnabled(true);
+			await nextUIUpdate();
+			assert.strictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"focus applied when re-enabling triggers onAfterRendering",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"force() skips a busy control even during default busyIndicatorDelay",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const target = new Input();
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(host);
+			other.placeAt(host);
+			await nextUIUpdate();
+
+			other.focus();
+			// Default busyIndicatorDelay (1000ms): block layer has not mounted yet.
+			target.setBusy(true);
+			handler.force(target);
+
+			assert.ok(warn.calledOnce, "force() logs a warning for a busy control");
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"focus stays on the previous element instead of moving to the busy target",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"control rendered above a modal block layer (.sapUiBLy) still receives focus",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const blockLayer = document.createElement("div");
+		blockLayer.className = "sapUiBLy";
+		blockLayer.style.cssText = "position:fixed;inset:0;z-index:100;";
+		const overlayHost = document.createElement("div");
+		overlayHost.style.cssText = "position:fixed;top:0;left:0;z-index:200;";
+		document.body.appendChild(blockLayer);
+		document.body.appendChild(overlayHost);
+		const target = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(overlayHost);
+			await nextUIUpdate();
+
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(warn.notCalled, "no warning for a control sitting above .sapUiBLy");
+			assert.strictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"control above the modal block layer receives focus normally",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			overlayHost.remove();
+			blockLayer.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"off-viewport control behind a modal block layer (.sapUiBLy) skips focus",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		host.style.cssText = "position:fixed;top:99999px;left:0;";
+		const blockLayer = document.createElement("div");
+		blockLayer.className = "sapUiBLy";
+		blockLayer.style.cssText = "position:fixed;inset:0;z-index:100;";
+		document.body.appendChild(host);
+		document.body.appendChild(blockLayer);
+		const target = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(host);
+			await nextUIUpdate();
+
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"off-viewport control behind a visible modal block layer is skipped",
+			);
+			assert.notStrictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"off-viewport control did not steal focus behind the modal",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			host.remove();
+			blockLayer.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"off-viewport control inside #sap-ui-static still receives focus while .sapUiBLy covers viewport",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const existingStatic = document.getElementById("sap-ui-static");
+		const staticArea = existingStatic ?? document.createElement("div");
+		if (!existingStatic) {
+			staticArea.id = "sap-ui-static";
+			document.body.appendChild(staticArea);
+		}
+		const dialogShell = document.createElement("div");
+		dialogShell.style.cssText = "position:fixed;inset:0;z-index:200;overflow:hidden;";
+		const host = document.createElement("div");
+		host.style.cssText = "margin-top:99999px;";
+		dialogShell.appendChild(host);
+		staticArea.appendChild(dialogShell);
+		const blockLayer = document.createElement("div");
+		blockLayer.className = "sapUiBLy";
+		blockLayer.style.cssText = "position:fixed;inset:0;z-index:100;";
+		document.body.appendChild(blockLayer);
+		const target = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(host);
+			await nextUIUpdate();
+
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(warn.notCalled, "no warning for off-viewport control inside #sap-ui-static");
+			assert.strictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"control inside #sap-ui-static receives focus",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			dialogShell.remove();
+			blockLayer.remove();
+			if (!existingStatic) staticArea.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"dependent control rendered outside a busy owning Panel still receives focus",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const panelHost = document.createElement("div");
+		const popupHost = document.createElement("div");
+		document.body.appendChild(panelHost);
+		document.body.appendChild(popupHost);
+		const panel = new Panel({ busyIndicatorDelay: 0 });
+		const target = new Input();
+		// Simulates a Dialog/Popover added via addDependent() whose DOM renders outside the Panel.
+		panel.addDependent(target);
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			panel.placeAt(panelHost);
+			target.placeAt(popupHost);
+			await nextUIUpdate();
+
+			panel.setBusy(true);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(warn.notCalled, "dependent rendered outside busy Panel DOM is not blocked");
+			assert.strictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"dependent control receives focus cleanly",
+			);
+		} finally {
+			handler.destroy();
+			panel.destroy();
+			panelHost.remove();
+			popupHost.remove();
+		}
+	},
+);
+
+/**
+ * Minimal UI5 Control whose focus target is an `<input>` inside an open ShadowRoot,
+ * mirroring UI5 Web Components wrappers (`getFocusDomRef()` returning a shadow child).
+ */
+const ShadowInputControl = Control.extend("test.focus.ShadowInputControl", {
+	renderer: {
+		apiVersion: 2,
+		render(rm: RenderManager, control: Control): void {
+			rm.openStart("div", control).style("display", "inline-block").openEnd();
+			rm.close("div");
+		},
+	},
+	onAfterRendering(this: Control & { _shadowInput?: HTMLInputElement | null }): void {
+		const domRef = this.getDomRef();
+		if (!domRef) return;
+		const shadow = domRef.shadowRoot ?? domRef.attachShadow({ mode: "open" });
+		let input = shadow.querySelector("input");
+		if (!input) {
+			input = document.createElement("input");
+			input.type = "text";
+			shadow.appendChild(input);
+		}
+		this._shadowInput = input;
+	},
+	getFocusDomRef(this: Control & { _shadowInput?: HTMLInputElement | null }): HTMLElement | null {
+		return this._shadowInput ?? null;
+	},
+}) as unknown as new () => Control;
+
+QUnit.module("FocusHandler - Shadow DOM controls (real Chrome)");
+
+QUnit.test(
+	"Shadow DOM control above modal .sapUiBLy receives focus inside its ShadowRoot",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const blockLayer = document.createElement("div");
+		blockLayer.className = "sapUiBLy";
+		blockLayer.style.cssText = "position:fixed;inset:0;z-index:100;";
+		const overlayHost = document.createElement("div");
+		overlayHost.style.cssText = "position:fixed;top:0;left:0;z-index:200;";
+		document.body.appendChild(blockLayer);
+		document.body.appendChild(overlayHost);
+		const target = new ShadowInputControl();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(overlayHost);
+			await nextUIUpdate();
+
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(warn.notCalled, "Shadow DOM control above .sapUiBLy is not falsely blocked");
+			assert.strictEqual(
+				target.getDomRef()?.shadowRoot?.activeElement,
+				target.getFocusDomRef(),
+				"inner shadow <input> received focus",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			overlayHost.remove();
+			blockLayer.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"Shadow DOM control inside an inert light-DOM ancestor skips focus with warning",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const inertHost = document.createElement("div");
+		inertHost.inert = true;
+		document.body.appendChild(inertHost);
+		const target = new ShadowInputControl();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(inertHost);
+			await nextUIUpdate();
+
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"composedClosest detects light-DOM [inert] across ShadowRoot boundary",
+			);
+			assert.notStrictEqual(
+				target.getDomRef()?.shadowRoot?.activeElement,
+				target.getFocusDomRef(),
+				"shadow <input> was not focused while inert",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			inertHost.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"Shadow DOM control inside a busy Panel skips focus and does not hijack on later re-render",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const target = new ShadowInputControl();
+		const panel = new Panel({ busyIndicatorDelay: 0, content: [target] });
+		const other = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			panel.placeAt(host);
+			other.placeAt(host);
+			await nextUIUpdate();
+
+			panel.setBusy(true);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"composedContains detects busy Panel wrapping Shadow DOM host",
+			);
+
+			panel.setBusy(false);
+			other.focus();
+			target.invalidate();
+			await nextUIUpdate();
+			assert.strictEqual(
+				document.activeElement,
+				other.getFocusDomRef(),
+				"later re-render does not steal focus from the user",
+			);
+		} finally {
+			handler.destroy();
+			panel.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"clear() blurs active focus inside an open ShadowRoot within the view",
+	async (assert: Assert) => {
+		const viewRoot = document.createElement("div");
+		document.body.appendChild(viewRoot);
+		const target = new ShadowInputControl();
+		const handler = new FocusHandler(asView({ byId: () => undefined, getDomRef: () => viewRoot }));
+		try {
+			target.placeAt(viewRoot);
+			await nextUIUpdate();
+
+			handler.force(target);
+			assert.strictEqual(
+				target.getDomRef()?.shadowRoot?.activeElement,
+				target.getFocusDomRef(),
+				"precondition: inner shadow <input> holds focus",
+			);
+
+			handler.clear();
+			assert.strictEqual(
+				target.getDomRef()?.shadowRoot?.activeElement,
+				null,
+				"clear() blurred the focused element inside the ShadowRoot",
+			);
+		} finally {
+			handler.destroy();
+			target.destroy();
+			viewRoot.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"local .sapUiBlockLayer blocks target inside its parent, but not a sibling in another container",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const hostA = document.createElement("div");
+		hostA.style.cssText = "position:fixed;top:0;left:0;width:200px;height:60px;";
+		const hostB = document.createElement("div");
+		hostB.style.cssText = "position:fixed;top:0;left:220px;width:200px;height:60px;";
+		document.body.appendChild(hostA);
+		document.body.appendChild(hostB);
+
+		const blockedLayerA = document.createElement("div");
+		blockedLayerA.className = "sapUiBlockLayer";
+		blockedLayerA.style.cssText = "position:absolute;inset:0;z-index:50;";
+
+		const siblingLayerB = document.createElement("div");
+		siblingLayerB.className = "sapUiBlockLayer";
+		siblingLayerB.style.cssText = "position:absolute;inset:0;z-index:60;";
+
+		const target = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(hostA);
+			await nextUIUpdate();
+
+			// Same-parent .sapUiBlockLayer covers target -> skipped with warning.
+			hostA.appendChild(blockedLayerA);
+			handler.set(target);
+			await nextTick();
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
+				"same-parent .sapUiBlockLayer blocks focus",
+			);
+
+			// Remove same-parent layer; place unrelated .sapUiBlockLayer inside hostB overlapping hostA.
+			blockedLayerA.remove();
+			warn.resetHistory();
+			hostB.appendChild(siblingLayerB);
+			handler.set(target);
+			await nextTick();
+			assert.ok(
+				warn.notCalled,
+				"unrelated .sapUiBlockLayer inside sibling hostB does not falsely block target in hostA",
+			);
+			assert.strictEqual(document.activeElement, target.getFocusDomRef(), "target focused cleanly");
+		} finally {
+			handler.destroy();
+			target.destroy();
+			hostA.remove();
+			hostB.remove();
+		}
+	},
+);

@@ -9,7 +9,7 @@
 
 A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners typically emit the scanned content followed by an <kbd>Enter</kbd> keypress; `ScannerInput` converts that gesture into a `submit` event, exposes a pluggable parser for normalizing the scanned value, disables the browser's native autocomplete dropdown by default, and optionally clears the field after submit for rapid repeat scans.
 
-Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event, and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase) and behave unchanged.
+Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event (blur-triggered; Enter-triggered `change` respects the [busy guard](#busy-guard)), and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase).
 
 ## Extension points
 
@@ -18,15 +18,30 @@ Two ways to customize the Enter-time transformation:
 1. **`parser` property** (view-level): assign a function with signature `(rawValue: string) => string`. Primary path for app code and for parsers that vary per usage site.
 2. **`parse()` method override** (subclass): override the protected `parse(rawValue: string): string` method in a TypeScript subclass for domain-named controls that ship a fixed transformation.
 
-Precedence: when `parser` is a function, it runs and the method is skipped. When `parser` is `null` (default), the method runs. Both paths share the same error handling: a non-string return logs a warning and fires `parserError`; a thrown error logs an error and fires `parserError`. By default (`cancelOnParseError="false"`), `submit` still fires with `rawValue`; set `cancelOnParseError="true"` to suppress `submit` and `clearOnSubmit` on invalid scans.
+- **Precedence:** when `parser` is a function, it runs and `parse()` is skipped. When `parser` is `null` (default), `parse()` runs.
+- **Parse errors:** non-string returns log a warning and thrown errors log an error; both fire `parserError`. By default (`cancelOnParseError="false"`), `submit` still fires with `rawValue`. Set `cancelOnParseError="true"` to suppress `submit` and `clearOnSubmit` on invalid scans.
 
 ## Shopfloor HID ergonomics
 
-- **Virtual keyboard suppression:** set `inputMode="none"` on Zebra/Honeywell handhelds and rugged tablets using HID or DataWedge keystroke output so focusing `ScannerInput` does not pop up the soft keyboard. `ScannerInputRenderer` also writes `spellcheck="false"` onto the inner `<input>`.
-- **Debounce modes (`debounceMs` + `debounceMode`):**
-  - `Trailing` (default): collapses <kbd>Enter</kbd> presses within `debounceMs` into one trailing `submit` and defers `clearOnSubmit`.
-  - `Leading`: submits (and clears) immediately on the first <kbd>Enter</kbd>, then ignores all <kbd>Enter</kbd> presses for `debounceMs` (still clearing on suppressed <kbd>Enter</kbd> presses when `clearOnSubmit="true"` so subsequent HID scans never concatenate). Use `Leading` when a scanner profile emits a hardware double-<kbd>Enter</kbd> (`\r\r`).
-  - `Dedupe`: submits (and clears) immediately on <kbd>Enter</kbd>, suppressing only repeat scans with the same `rawValue` within `debounceMs` (and clearing on suppressed repeats when `clearOnSubmit="true"`) while letting distinct rapid scans through immediately. Use `Dedupe` for accidental double-scans of the same barcode (a trailing empty `\r` after `clearOnSubmit` has a different `rawValue` and is not suppressed by `Dedupe`).
+### Virtual keyboard suppression
+
+Set `inputMode="none"` on Zebra/Honeywell handhelds and rugged tablets using HID or DataWedge keystroke output so focusing `ScannerInput` does not pop up the soft keyboard. `ScannerInputRenderer` also writes `spellcheck="false"` onto the inner `<input>`.
+
+### Busy guard
+
+`ScannerInput` suppresses `submit` (and Enter-triggered `change` via `onsapenter`, plus pending `Trailing` debounce commits) whenever it or any ancestor UI5 control wrapping its DOM is `busy` (so a `ScannerInput` inside a dependent `Dialog`/`Popover` rendered in `#sap-ui-static` still submits when the owning `View`/`Panel` is `busy`). Because UI5's `busyIndicatorDelay` defaults to 1000 ms, the DOM block layer is not mounted immediately on `setBusy(true)`; guarding at the control level lets consumers put `busy` on the enclosing `Panel` or `Page` with UI5's standard delay instead of forcing `busyIndicatorDelay="0"`.
+
+### Debounce modes
+
+Configure `debounceMs` together with `debounceMode`:
+
+| Mode                   | When `submit` fires        | Suppressed during `debounceMs`                  | Best for                                                                  |
+| :--------------------- | :------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------ |
+| `Trailing` _(default)_ | Once, after quiet window   | Earlier <kbd>Enter</kbd> presses (defers clear) | Burst keystrokes that should coalesce into one submit                     |
+| `Leading`              | Immediately on first Enter | All subsequent <kbd>Enter</kbd> presses         | Hardware double-<kbd>Enter</kbd> (`\r\r`) scanner profiles                |
+| `Dedupe`               | Immediately on Enter       | Only repeats with the same `rawValue`           | Accidental double-scans of the same barcode (distinct scans pass at once) |
+
+When `clearOnSubmit="true"`, `Leading` and `Dedupe` still clear the input on suppressed <kbd>Enter</kbd> presses so subsequent HID scans never concatenate. A trailing empty `\r` after `clearOnSubmit` has a different `rawValue` (`""`) and is **not** suppressed by `Dedupe`; use `Leading` for hardware `\r\r`.
 
 ## Renderer
 
@@ -36,9 +51,8 @@ Precedence: when `parser` is a function, it runs and the method is skipped. When
 
 Small helpers for composing common scanner parsers (`stripLeadingZeros`, `padLeadingZeros`, `alphaInput`, `compose`). Import from `ui5/misc/util/scanner/parsers`; see the generated [`parsers` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers) for full signatures.
 
-Examples:
-
 ```typescript
+import ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import {
 	alphaInput,
 	compose,
@@ -47,16 +61,16 @@ import {
 } from "ui5/misc/util/scanner/parsers";
 
 // Strip leading zeros from inbound scans ("00000012" -> "12").
-parser: stripLeadingZeros;
+new ScannerInput({ parser: stripLeadingZeros });
 
 // SAP ALPHA conversion: zero-pad purely numeric scans ("123" -> "000000000000000123", "MAT-01" -> "MAT-01").
-parser: (raw) => alphaInput(raw, 18);
+new ScannerInput({ parser: (raw) => alphaInput(raw, 18) });
 
 // Left-pad scans to 20 characters unconditionally before firing submit.
-parser: (raw) => padLeadingZeros(raw, 20);
+new ScannerInput({ parser: (raw) => padLeadingZeros(raw, 20) });
 
-// Extract digits and strip zeros via composition.
-parser: compose((v) => v.replace(/\D/g, ""), stripLeadingZeros);
+// Extract digits and strip leading zeros via left-to-right composition.
+new ScannerInput({ parser: compose((v) => v.replace(/\D/g, ""), stripLeadingZeros) });
 ```
 
 The library deliberately ships no domain-specific parsers (material numbers, handling units, EAN validators, etc.). Consumers encode their own policy in `parser` / `parse()` and compose the shipped primitives as needed.

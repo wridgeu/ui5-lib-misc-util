@@ -6,6 +6,11 @@ import NumberFormat from "sap/ui/core/format/NumberFormat";
 // day at boundaries.
 const GS1_DATE_FORMAT = DateFormat.getDateInstance({ pattern: "yyyy-MM-dd", UTC: false });
 
+/** Strips non-digit characters from scanned order/identifier inputs. */
+export function digitsOnly(raw: string): string {
+	return raw.replace(/\D/g, "");
+}
+
 /**
  * View formatter for the GS1 parser's `parsedCodeItems[i].data` field.
  * The parser yields `string | number | Date` on a single binding path,

@@ -4,12 +4,25 @@
 
 > Narrative guide below. Full generated API reference: [`FocusHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/focus/FocusHandler). For consumer recipes (controller-scoped lifecycle, queued `set()` with last-wins semantics, `force()` preemption, observing focus via `onfocusin`) see [Recipes: focus](../recipes/focus.md).
 
-Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target the control. Typical scenarios: async fragment loading (the focus target does not exist at the time `focus()` is called), view navigation with cached views (the focus target's DOM is discarded and re-instantiated, so the cached control reference points at detached DOM), and dialog content that is rendered after the dialog attaches to its parent. The helper queues focus until the end of the current tick; the last call in a tick wins.
+Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target a control:
 
-Two complementary deferral mechanisms cover the realistic failure modes:
+- **Async fragment loading:** the focus target does not exist yet when `focus()` is called.
+- **Cached view navigation:** the target's DOM was discarded and re-instantiated, so a cached reference points at detached DOM.
+- **Dialog content:** content renders after the dialog attaches to its parent.
 
-- **Render deferral (automatic).** When the resolved target is not yet focusable (`Element.isFocusable()` returns false), focus is deferred to the target's next `onAfterRendering` via a one-shot delegate. Mirrors the upstream `sap/ui/core/FocusHandler` patching pattern. Deferral only helps when the target's DOM is not rendered yet. Removing a busy, blocked or modal-covered state (`setBusy(false)`, `setBlocked(false)`, closing a popup) does not re-render the target, so the delegate would move focus on a later, unrelated render. Call `set()` after removing the blocker (e.g. in the popup's `afterClose`), or `clear()` to drop the delegate.
-- **Explicit delay (opt-in, `{ delay: ms }`).** Shifts the flush itself by N milliseconds. Required for scenarios where the DOM is ready but the _environment_ is not: iOS / Android virtual keyboard sliding in, barcode scanner or USB HID keyboard initialising, CSS transitions on an opening dialog or panel, initial-page-load layout that has not settled. These happen _after_ `onAfterRendering` fires, so render deferral alone cannot cover them; real-world Fiori apps reach for an explicit `setTimeout` here. See for example Holger Schäfer's UI5Con 2025 talk "UI5 & Fiori Enhancement" ([timestamped segment](https://youtu.be/0D0_M4RDiZY?t=11373)) where exactly this pattern is used for a scan input on a Fiori initial-page floorplan. The two mechanisms stack: the delay elapses first, and if the element is still not focusable the render delegate takes over.
+`FocusHandler` queues `set()` calls until the end of the current event-loop tick; the last call in a tick wins.
+
+## Deferral mechanisms
+
+| Mechanism           | Activation               | Use when                                                                                                                                         |
+| :------------------ | :----------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Render deferral** | Automatic                | DOM is not rendered yet or is invalidated (e.g. `enabled="false"`, async fragment, cached view). Defers to the target's next `onAfterRendering`. |
+| **Explicit delay**  | Opt-in (`{ delay: ms }`) | DOM is rendered, but the _environment_ is not ready (mobile soft keyboard, HID scanner warm-up, CSS dialog transition, initial layout settle).   |
+
+> [!NOTE]
+> Both mechanisms stack: the explicit delay elapses first, and if the target is still not focusable, the one-shot render delegate takes over. Rendered targets behind a non-invalidating blocker (`busy`, `inert`, `.sapUiBLy`) are skipped instead of deferred (see [below](#how-ui5-busy-and-modal-blocking-interacts-with-focushandler)). For a real-world Fiori scan-input example of `{ delay }`, see Holger Schäfer's UI5Con 2025 talk "UI5 & Fiori Enhancement" ([timestamped segment](https://youtu.be/0D0_M4RDiZY?t=11373)).
+
+## Usage
 
 ```typescript
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
@@ -45,4 +58,61 @@ export default class Main extends Controller {
 }
 ```
 
-UI5 already saves/restores focus across re-renders via its internal `FocusHandler`. Focus is applied via `element.applyFocusInfo({ selectionStart: 0, selectionEnd })` so `sap.m.InputBase` descendants (Input, TextArea, MaskInput) get select-all-on-focus through the control's protected `applyFocusInfo` hook; the base `Element` implementation calls `focus()`, and controls may override it (e.g. DatePicker skips focus on non-desktop touch devices). `clear()` cancels pending focus requests and blurs `document.activeElement` only when it is inside the handler's view (`view.getDomRef()?.contains(activeElement)`), so navigating away never steals focus from the FLP shell bar or the target view.
+## Runtime behavior
+
+- **Select-all via `applyFocusInfo`:** Focus is applied through `element.applyFocusInfo({ selectionStart: 0, selectionEnd })`, giving `sap.m.InputBase` descendants (`Input`, `TextArea`, `MaskInput`, `ScannerInput`) select-all-on-focus while respecting control-specific overrides (for example `DatePicker` skipping focus on touch devices).
+- **View-scoped `clear()`:** Cancels pending focus requests and blurs `document.activeElement` only when it lives inside `view.getDomRef()`, so navigating away never steals focus from the FLP shell bar or the target view.
+- **Coexistence with UI5:** UI5's internal `FocusHandler` still handles standard re-render focus preservation; this helper only bridges timing gaps.
+
+## How UI5 busy and modal blocking interacts with `FocusHandler`
+
+`Control.setBusy(true)` sets `busy` with `bSuppressInvalidate = true` (no re-render) and mounts a `.sapUiBlockLayer` overlay after `busyIndicatorDelay` (default 1000 ms). The underlying DOM mechanism changed across OpenUI5 versions:
+
+| Behavior                              | OpenUI5 1.127 (baseline)                                  | OpenUI5 1.154+                                                                          |
+| :------------------------------------ | :-------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
+| **Blocking mechanism**                | Tabbable sentinel spans + capture-phase event suppression | `inert` attribute on children; `.sapUiBlockLayer` (`tabindex="0"`) is the sole tab stop |
+| **`getFocusDomRef()` while busy**     | Points to inner control DOM                               | Overridden on the busy control to return `.sapUiBlockLayer`                             |
+| **`:sapFocusable` / `isFocusable()`** | Does not check HTML `inert`                               | Respects `inert` and `.sapUiBlockLayer`                                                 |
+| **Focus on `setBusy(false)`**         | Not restored (focus can fall to `<body>`)                 | Restored if focus stayed on the busy indicator                                          |
+
+```mermaid
+flowchart TB
+  subgraph Static["#sap-ui-static (top stacking context)"]
+    Dialog["sap.m.Dialog (focusable)"]
+    ModalBL["Modal block layer (.sapUiBLy, fixed inset:0)"]
+    Dialog -. "sits above" .-> ModalBL
+  end
+
+  subgraph ViewDOM["View DOM"]
+    subgraph Panel["Busy container (busy=true)"]
+      BusyBL[".sapUiBlockLayer (after busyIndicatorDelay)"]
+      Input["Inner control (e.g. ScannerInput)"]
+      BusyBL -. "blocks focus & input" .-> Input
+    end
+  end
+
+  ModalBL -. "covers entire View DOM (incl. off-viewport)" .-> ViewDOM
+```
+
+Because neither `setBusy(false)` nor closing a modal popup (`.sapUiBLy`) triggers `onAfterRendering` on the covered control, `FocusHandler` distinguishes **not-yet-rendered / invalidating** targets from **rendered-but-blocked** targets:
+
+```mermaid
+flowchart TD
+  Start["focusHandler.set(target, opts)"] --> Flush["setTimeout flush (delay ms, default 0)"]
+  Flush --> Blocked{"Blocked in DOM?<br/>target or DOM-wrapping ancestor busy/blocked,<br/>[inert], or .sapUiBLy / .sapUiBlockLayer"}
+  Blocked -- "Yes" --> Skip["Log warning & skip<br/>(no dormant render delegate)"]
+  Blocked -- "No" --> Focusable{"target.isFocusable()?"}
+  Focusable -- "Yes" --> Apply["target.applyFocusInfo({ selectionStart: 0, selectionEnd })"]
+  Focusable -- "No (unrendered or enabled=false)" --> Defer["Attach one-shot onAfterRendering delegate"]
+  Defer --> Render["Next render of target"]
+  Render --> Blocked
+```
+
+`force()` runs the same blocker check synchronously (skipping both the `setTimeout` flush and render deferral; it warns and no-ops if blocked or not focusable). Blocker checks traverse Shadow DOM boundaries and only treat a `busy`/`blocked` ancestor as blocking when its DOM wraps the target, so controls inside a dependent `Dialog`/`Popover` in `#sap-ui-static` remain focusable while the owning `View`/`Panel` is `busy`. Parking an `onAfterRendering` delegate on a non-invalidating blocker would leave it dormant until an unrelated future re-render (such as a binding updating `valueState` or `placeholder`), hijacking focus from whatever the user is doing; logging a warning and skipping avoids that.
+
+> [!TIP]
+> **Refocusing reliably across all OpenUI5 versions:** call `focusHandler.set(...)` when the blocker clears:
+>
+> - **Dialog:** inside `afterClose` (not inside the button `press` handler)
+> - **MessageBox:** inside `onClose`
+> - **Busy container:** in the same tick as `setBusy(false)` (`set()` flushes at end-of-tick, after the block layer and `inert` are removed)

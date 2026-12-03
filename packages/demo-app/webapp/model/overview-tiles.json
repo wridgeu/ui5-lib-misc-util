@@ -152,6 +152,15 @@
 			"group": "input",
 			"needsMock": false,
 			"startHere": false
+		},
+		{
+			"title": "Warehouse Order Scan & Confirm",
+			"description": "Scan an order, review it, complete it, and recover when someone else changed it first.",
+			"target": "packstation",
+			"technical": "Focused scan-to-confirm workflow (ScannerInput, ODataV2ModelPromisifier, ActionState, DialogManager, MessageHandler, FocusHandler) with ETag/412 conflict recovery",
+			"group": "input",
+			"needsMock": true,
+			"startHere": false
 		}
 	]
 }

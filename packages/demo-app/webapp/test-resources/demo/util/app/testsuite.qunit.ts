@@ -47,6 +47,12 @@ export default {
 		packingActions: {
 			title: "QUnit Tests for demo.util.app.model.packingActions",
 		},
+		Packstation: {
+			title: "QUnit Tests for demo.util.app.controller.Packstation",
+		},
+		packstationRules: {
+			title: "QUnit Tests for demo.util.app.model.packstation",
+		},
 		Focus: {
 			title: "QUnit Tests for demo.util.app.controller.Focus",
 		},
