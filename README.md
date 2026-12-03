@@ -136,8 +136,7 @@ ui5-lib-misc-util/
 
 ### Prerequisites
 
-- Node.js >= 22.18 for the library and its Node-side scripts (`test:engine`, `test:fuzz`, `test:regen-snapshots`, `test:mutation`; native TypeScript stripping)
-- Node.js >= 24 for the demo app (`npm start`, `npm run test:demo`): `ui5-middleware-ws-mock` 0.7.x requires it
+- Node.js >= 24
 - npm >= 10
 
 ### Install and run

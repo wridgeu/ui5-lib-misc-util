@@ -76,6 +76,6 @@
 		"commitlint.config.mjs": "oxfmt --ignore-path=.oxfmtignore"
 	},
 	"engines": {
-		"node": ">=22.18"
+		"node": ">=24"
 	}
 }

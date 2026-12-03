@@ -71,6 +71,6 @@
 		"ui5-tooling-transpile": "3.13.1"
 	},
 	"engines": {
-		"node": ">=22.18"
+		"node": ">=24"
 	}
 }

@@ -10,7 +10,7 @@ const tests = Object.keys(testsuite.tests);
 
 export const config: WebdriverIO.Config = {
 	runner: "local",
-	// Chrome runs --headless=new; @wdio/xvfb's xvfb-run wrapper breaks Node 22
+	// Chrome runs --headless=new; @wdio/xvfb's xvfb-run wrapper breaks Node
 	// worker IPC on Linux CI with `write EINVAL`.
 	autoXvfb: false,
 	specs: [],
