@@ -102,6 +102,7 @@ export default class DynamicGridItem extends Element {
 			fillDirection: this.getFillDirection(),
 			fillScope: this.getFillScope(),
 			ref: this,
+			label: (this.getProperty("key") as string) || this.getTitle() || this.getId(),
 		};
 	}
 }

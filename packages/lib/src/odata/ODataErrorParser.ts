@@ -224,8 +224,7 @@ export function extractODataErrorMessages(error: unknown): ODataErrorMessage[] {
 		if (fromResponse.length > 0) return fromResponse;
 	}
 
-	const fallback = toEntry(error);
-	return fallback ? [fallback] : [];
+	return parseEnvelope(error);
 }
 
 /**

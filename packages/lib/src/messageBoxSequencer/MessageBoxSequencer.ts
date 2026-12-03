@@ -57,13 +57,25 @@ export default class MessageBoxSequencer extends BaseObject {
 	 */
 	public handleMessage(message: string, options?: MessageBoxOptions): Promise<string | null> {
 		if (this._destroyed) return Promise.resolve(null);
-		const { promise, resolve } = Promise.withResolvers<string | null>();
-		const entry: QueuedMessage = { message, options, resolve };
-		if (this._currentDialog || this._draining) {
-			this._messageQueue.push(entry);
-			return promise;
+		if (this._currentDialog?.isDestroyed()) {
+			this._currentDialog = null;
+			const dangling = this._currentEntry;
+			this._currentEntry = null;
+			if (dangling) {
+				this._settleEntry(dangling, null);
+			}
+			if (this._destroyed) return Promise.resolve(null);
 		}
-		this._showAndAttach(entry);
+		const { promise, resolve } = Promise.withResolvers<string | null>();
+		const entry: QueuedMessage = {
+			message,
+			options: options ? { ...options } : undefined,
+			resolve,
+		};
+		this._messageQueue.push(entry);
+		if (!this._currentDialog && !this._draining) {
+			this._showAndAttach(this._messageQueue.shift()!);
+		}
 		return promise;
 	}
 
@@ -95,7 +107,14 @@ export default class MessageBoxSequencer extends BaseObject {
 		action: string | null,
 	): void {
 		try {
-			entry.options?.onClose?.(action);
+			const result: unknown = entry.options?.onClose?.(action);
+			if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === "function") {
+				(result as PromiseLike<unknown>).then(undefined, (error: unknown) => {
+					if (!this._destroyed) {
+						logger.error("MessageBoxSequencer: onClose rejected", String(error));
+					}
+				});
+			}
 		} catch (error) {
 			logger.error("MessageBoxSequencer: onClose threw", String(error));
 		}
@@ -161,9 +180,17 @@ export default class MessageBoxSequencer extends BaseObject {
 			return false;
 		}
 		this._currentDialog = this._getDialogInstance() ?? null;
-		if (this._currentDialog) {
-			this._currentDialog.attachAfterClose(this._afterCloseHandler, this);
+		if (!this._currentDialog) {
+			logger.warning(
+				"MessageBoxSequencer: MessageBox.show did not register an open dialog; settling entry with null.",
+			);
+			if (this._currentEntry === entry) {
+				this._currentEntry = null;
+				this._settleEntry(entry, null);
+			}
+			return false;
 		}
+		this._currentDialog.attachAfterClose(this._afterCloseHandler, this);
 		return true;
 	}
 

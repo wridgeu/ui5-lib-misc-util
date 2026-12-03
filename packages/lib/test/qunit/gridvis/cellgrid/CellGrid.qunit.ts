@@ -9333,3 +9333,189 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.module("CellGrid - P0 correctness regressions");
+
+QUnit.test(
+	"keyboard drop fires dropRequested -> drop -> dragEnd and exposes targetRotation",
+	async (assert: Assert) => {
+		const item = createItem({ key: "A", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
+		const t = createCellGrid({
+			columns: 3,
+			rows: 3,
+			dragDropEnabled: true,
+			dragDropAutoUpdate: false,
+			items: [item],
+		});
+		const events: string[] = [];
+		let requestedRotation: number | undefined;
+		let dropRotation: number | undefined;
+		t.attachDragStart(() => events.push("dragStart"));
+		t.attachDropRequested((e) => {
+			events.push("dropRequested");
+			requestedRotation = e.getParameter("targetRotation");
+		});
+		t.attachDrop((e) => {
+			events.push("drop");
+			dropRotation = e.getParameter("targetRotation");
+		});
+		t.attachDragEnd(() => events.push("dragEnd"));
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		await pressKey(item, " ");
+		await pressKey(item, "r");
+		await pressKey(item, " ");
+
+		assert.deepEqual(
+			events,
+			["dragStart", "dropRequested", "drop", "dragEnd"],
+			"keyboard drop matches mouse/tap event order",
+		);
+		assert.strictEqual(requestedRotation, 90, "dropRequested carries tentative targetRotation");
+		assert.strictEqual(dropRotation, 90, "drop carries tentative targetRotation");
+		assert.strictEqual(
+			item.getRotation(),
+			0,
+			"dragDropAutoUpdate=false leaves item rotation unchanged",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"standalone R rotation validates NearestFit shifted target against dropFilter and respects dragDropAutoUpdate for announcements",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const item = createItem({ key: "A", column: 2, row: 1, columnSpan: 1, rowSpan: 2 });
+		const t = createCellGrid({
+			columns: 2,
+			rows: 2,
+			placementMode: "NearestFit",
+			dropFilter: (_dragged: CellGridItem, col: number) => col !== 1,
+			items: [item],
+		});
+		let rotateFired = false;
+		t.attachRotateRequested(() => {
+			rotateFired = true;
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		// Rotating 1x2 at (2,1) -> 2x1 overflows col 2; NearestFit shifts to (1,1) which dropFilter vetoes.
+		await pressKey(item, "r");
+		assert.notOk(rotateFired, "dropFilter blocks NearestFit shifted rotation");
+		assert.strictEqual(item.getRotation(), 0, "item stays unrotated");
+
+		// When dragDropAutoUpdate=false and rotation is allowed, CELLGRID_A11Y_ROTATED is not announced.
+		t.setDropFilter(null);
+		t.setDragDropAutoUpdate(false);
+		const announced: string[] = [];
+		this.stub(t as unknown as { _announce(key: string): void }, "_announce").callsFake(
+			(key: string) => {
+				announced.push(key);
+			},
+		);
+		await pressKey(item, "r");
+		assert.ok(rotateFired, "rotateRequested fired when filter cleared");
+		assert.notOk(
+			announced.includes("CELLGRID_A11Y_ROTATED"),
+			"CELLGRID_A11Y_ROTATED is not announced when dragDropAutoUpdate=false",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"showSwapDestination renders swap-destination overlay for cross-frame Nest exchange",
+	async (assert: Assert) => {
+		const container = createItem({
+			key: "BOX",
+			column: 2,
+			row: 1,
+			innerColumns: 2,
+			innerRows: 1,
+		});
+		const nested = createItem({ key: "IN", column: 1, row: 1, parentKey: "BOX" });
+		const rootItem = createItem({ key: "OUT", column: 1, row: 1 });
+		const t = createCellGrid({
+			columns: 2,
+			rows: 1,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			showSwapDestination: true,
+			items: [rootItem, container, nested],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const internals = t as unknown as {
+			_showDropIndicatorIn(
+				parent: CellGridItem | null,
+				col: number,
+				row: number,
+				colSpan: number,
+				rowSpan: number,
+				action: string,
+				displaced: Array<{
+					item: CellGridItem;
+					column: number;
+					row: number;
+					parent: CellGridItem | null;
+				}>,
+			): void;
+		};
+		internals._showDropIndicatorIn(container, 1, 1, 1, 1, "Nest", [
+			{ item: nested, column: 1, row: 1, parent: null },
+		]);
+		const overlay = t.getDomRef("indicatorOverlay") as HTMLElement;
+		const swapDest = overlay.querySelector(".ui5MiscUtilCellGridSwapDestination");
+		assert.ok(swapDest, "swap-destination overlay rendered in root overlay for Nest exchange");
+		assert.strictEqual(swapDest?.textContent, "IN", "displaced item label shown");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"subtitle-only header renders with aria-labelledby; clampItemRect clamps span < 1 and logs once for col <= 0",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const badSpan = createItem({ key: "S", column: 1, row: 1, columnSpan: 0, rowSpan: -1 });
+		const badPos = createItem({ key: "P", column: 0, row: -1 });
+		const t = createCellGrid({
+			columns: 2,
+			rows: 2,
+			subtitle: "Only subtitle",
+			items: [badSpan, badPos],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const dom = t.getDomRef() as HTMLElement;
+		const header = dom.querySelector(".ui5MiscUtilCellGrid__header") as HTMLElement | null;
+		assert.ok(header, "header rendered when only subtitle is set");
+		assert.strictEqual(header?.querySelector(".ui5MiscUtilCellGrid__title"), null, "no title span");
+		assert.strictEqual(
+			header?.querySelector(".ui5MiscUtilCellGrid__subtitle")?.textContent,
+			"Only subtitle",
+			"subtitle rendered",
+		);
+		const shell = dom.querySelector(".ui5MiscUtilCellGrid__shell") as HTMLElement;
+		assert.strictEqual(
+			shell.getAttribute("aria-labelledby"),
+			header?.id,
+			"shell labelled by header",
+		);
+
+		const badSpanEl = badSpan.getDomRef() as HTMLElement;
+		assert.strictEqual(badSpanEl.style.gridColumn, "1 / span 1", "columnSpan < 1 clamped to 1");
+		assert.strictEqual(badSpanEl.style.gridRow, "1 / span 1", "rowSpan < 1 clamped to 1");
+
+		const posWarnings = warn.getCalls().filter((c) => String(c.args[0]).includes("item 'P'"));
+		assert.strictEqual(
+			posWarnings.length,
+			1,
+			"single consolidated warning for col <= 0 / row <= 0",
+		);
+		t.destroy();
+	},
+);

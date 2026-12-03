@@ -108,6 +108,7 @@ interface DialogProviderInternals {
 	_openerElement: HTMLElement | null;
 	_dialog: unknown;
 	_deferredEventHandlers: unknown[];
+	_pendingOnceRegistrations: unknown[];
 }
 
 const internals = (p: InstanceType<typeof DialogProvider>) =>
@@ -177,16 +178,21 @@ QUnit.test("createDialogId generates scoped ID", (assert: Assert) => {
 	assert.strictEqual(result, "view--myDialog", "ID is scoped to view");
 });
 
-QUnit.test("createDialogId falls back to view ID when no id given", (assert: Assert) => {
-	const result = DialogProvider.createDialogId({
-		id: "",
-		owner: asView({
-			getId: () => "viewId",
-			createId: (id: string) => `view--${id}`,
-		}),
+QUnit.test("createDialogId rejects empty and whitespace-only id", (assert: Assert) => {
+	const owner = asView({
+		getId: () => "viewId",
+		createId: (id: string) => `view--${id}`,
 	});
-
-	assert.strictEqual(result, "viewId", "Falls back to view ID");
+	assert.throws(
+		() => DialogProvider.createDialogId({ id: "", owner }),
+		/non-empty/,
+		"Rejects empty id",
+	);
+	assert.throws(
+		() => DialogProvider.createDialogId({ id: "   ", owner }),
+		/non-empty/,
+		"Rejects whitespace-only id",
+	);
 });
 
 QUnit.test("chaining works with multiple on() calls", (assert: Assert) => {
@@ -1580,20 +1586,27 @@ QUnit.test("returns the view-scoped dialog ID", (assert: Assert) => {
 	provider.destroy();
 });
 
-QUnit.test("falls back to view ID when no id is provided", (assert: Assert) => {
-	const provider = new DialogProvider(asComponent(), {
-		id: "",
-		owner: createMockView(),
-		fragmentName: "Edit",
-	});
-
-	assert.strictEqual(
-		provider.getId(),
-		"view",
-		"getId falls back to the raw view ID when no dialog id is given",
+QUnit.test("constructor rejects empty or whitespace-only id", (assert: Assert) => {
+	assert.throws(
+		() =>
+			new DialogProvider(asComponent(), {
+				id: "",
+				owner: createMockView(),
+				fragmentName: "Edit",
+			}),
+		/non-empty/,
+		"empty id throws in constructor",
 	);
-
-	provider.destroy();
+	assert.throws(
+		() =>
+			new DialogProvider(asComponent(), {
+				id: " \t ",
+				owner: createMockView(),
+				fragmentName: "Edit",
+			}),
+		/non-empty/,
+		"whitespace-only id throws in constructor",
+	);
 });
 
 // ============================================================
@@ -2789,5 +2802,106 @@ QUnit.test(
 			"once() on closed reuse provider rejects on destroy() instead of hanging",
 		);
 		assert.strictEqual(closeCount, 1, "CLOSE is not double-fired on destroy()");
+	},
+);
+
+QUnit.module("DialogProvider - P0 correctness regressions");
+
+QUnit.test(
+	"custom closeEvents in reuse mode closes the overlay visually and fires CLOSE once",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		this.stub(Fragment, "load").resolves(asDialog(dialog));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseCustomClose",
+			owner: createMockView(),
+			fragmentName: "ReuseCustomClose",
+			cacheMode: "reuse",
+			closeEvents: ["CANCEL"],
+		});
+
+		let closeCount = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+
+		await provider.open();
+		dialog.dispatch("CANCEL");
+
+		assert.strictEqual(
+			dialog.close.callCount,
+			1,
+			"overlay.close() was called to visually dismiss the reuse-mode overlay",
+		);
+		assert.strictEqual(closeCount, 1, "CLOSE fired once when custom close event fired");
+
+		// Simulate the follow-up afterClose from overlay.close()
+		dialog.dispatch("afterClose");
+		assert.strictEqual(closeCount, 1, "subsequent afterClose does not double-fire CLOSE");
+		assert.strictEqual(dialog.close.callCount, 1, "overlay.close() was not called a second time");
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"externally destroyed overlay in reuse mode releases controller and clears pending once registrations before rebuilding",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		let firstDestroyed = false;
+		const firstDialog = createEventBusDialog({
+			isDestroyed: () => firstDestroyed,
+		});
+		const secondDialog = createEventBusDialog();
+		const firstController = createMockController();
+		const secondController = createMockController();
+
+		const fragmentStub = this.stub(Fragment, "load");
+		fragmentStub.onFirstCall().resolves(asDialog(firstDialog));
+		fragmentStub.onSecondCall().resolves(asDialog(secondDialog));
+
+		const controllerStub = this.stub(Controller, "create");
+		controllerStub.onFirstCall().resolves(asController(firstController));
+		controllerStub.onSecondCall().resolves(asController(secondController));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "extDestroyedReuse",
+			owner: createMockView(),
+			fragmentName: "ExtDestroyed",
+			controllerName: "ExtDestroyed",
+			cacheMode: "reuse",
+		});
+
+		await provider.open();
+		provider.on("UNFIRED", () => {});
+		assert.strictEqual(
+			internals(provider)._pendingOnceRegistrations.length,
+			1,
+			"precondition: one pending once registration on first overlay",
+		);
+
+		// Simulate external destruction (e.g. dependent parent torn down) without afterClose.
+		firstDestroyed = true;
+
+		await provider.open();
+
+		assert.ok(
+			firstController.setRootControl.calledWith(undefined),
+			"old controller detached from destroyed root control",
+		);
+		assert.ok(firstController.destroy.calledOnce, "old controller was destroyed");
+		assert.strictEqual(
+			internals(provider)._pendingOnceRegistrations.length,
+			0,
+			"stale _pendingOnceRegistrations from destroyed overlay were cleared",
+		);
+		assert.strictEqual(
+			provider.getController(),
+			asController(secondController),
+			"fresh controller installed for rebuilt overlay",
+		);
+		assert.ok(secondDialog.open.calledOnce, "rebuilt overlay opened");
+
+		provider.destroy();
 	},
 );

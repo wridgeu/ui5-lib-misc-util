@@ -553,8 +553,8 @@ function _indexItem(ctx: Context, item: EngineItem): boolean {
 		return false;
 	}
 
-	const rawSX = item.spanX || 1;
-	const rawSY = item.spanY || 1;
+	const rawSX = item.spanX ?? 1;
+	const rawSY = item.spanY ?? 1;
 	const sx = _normalizeSpan(item.spanX, maxCols - gx + 1);
 	const sy = _normalizeSpan(item.spanY, maxRows - gy + 1);
 	if (sx !== rawSX || sy !== rawSY) {
@@ -1535,14 +1535,14 @@ export function calculateLayout(
 	maxCols: number,
 	maxRows: number,
 ): EngineRect[] {
-	if (
-		!items ||
-		!Number.isInteger(maxCols) ||
-		maxCols < 1 ||
-		!Number.isInteger(maxRows) ||
-		maxRows < 1
-	) {
-		return items ? items.map((it) => ({ item: it, layout: null, redistributed: false })) : [];
+	if (!items) return [];
+	if (!Number.isInteger(maxCols) || maxCols < 1 || !Number.isInteger(maxRows) || maxRows < 1) {
+		Log.warning(
+			`GridEngine: invalid grid dimensions ${maxCols}x${maxRows} (maxCols and maxRows must be positive integers); skipping layout`,
+			"",
+			COMPONENT,
+		);
+		return items.map((it) => ({ item: it, layout: null, redistributed: false }));
 	}
 
 	const cellCount = maxCols * maxRows;

@@ -1625,3 +1625,104 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"multiple strict-handling confirmations in the same group coalesce into one follow-up submitBatch",
+	async (assert) => {
+		let submitCount = 0;
+		const triggers: Array<() => Promise<boolean>> = [];
+		const resolvers: Array<() => void> = [];
+		const h = makeMockModel({
+			invoke: (_groupId, _path, _ignoreETag, onStrictHandlingFailed) => {
+				triggers.push(() => onStrictHandlingFailed!([]));
+				return new Promise<undefined>((resolve) => {
+					resolvers.push(() => resolve(undefined));
+				});
+			},
+			submitBatch: async () => {
+				submitCount++;
+				if (submitCount === 1) {
+					for (const trigger of triggers) void trigger();
+					return;
+				}
+				for (const resolve of resolvers) resolve();
+			},
+		});
+		const helper = new ODataV4ModelHelper(h.model);
+		try {
+			const call1 = helper.invoke(NS_OP, {
+				entity: ORDER,
+				groupId: "save",
+				onStrictHandlingFailed: () => Promise.resolve(true),
+			});
+			const call2 = helper.invoke(NS_OP, {
+				entity: ORDER,
+				groupId: "save",
+				onStrictHandlingFailed: () => Promise.resolve(true),
+			});
+
+			await helper.submitBatch("save");
+			await Promise.all([call1, call2]);
+			assert.strictEqual(
+				submitCount,
+				2,
+				"one initial submitBatch plus one coalesced follow-up submitBatch",
+			);
+		} finally {
+			helper.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"invoke stays promise-only when JS callers pass null or primitive entity",
+	async (assert) => {
+		const h = makeMockModel();
+		const helper = new ODataV4ModelHelper(h.model);
+		try {
+			const nullCall = helper.invoke(NS_OP, {
+				entity: null as unknown as EntityTarget,
+			});
+			const primitiveCall = helper.invoke(NS_OP, {
+				entity: 42 as unknown as EntityTarget,
+			});
+			const nullErr = await rejectionOf(assert, withTimeout(nullCall));
+			const primitiveErr = await rejectionOf(assert, withTimeout(primitiveCall));
+			assert.ok(nullErr instanceof Error, "null entity rejects as a promise");
+			assert.ok(primitiveErr instanceof Error, "primitive entity rejects as a promise");
+		} finally {
+			helper.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"requestObject and invoke reject EntityTarget with leading slash or empty entitySet",
+	async (assert) => {
+		const h = makeMockModel();
+		const helper = new ODataV4ModelHelper(h.model);
+		try {
+			for (const badSet of ["", "/WarehouseOrder"]) {
+				const readErr = await rejectionOf(
+					assert,
+					helper.requestObject({ entitySet: badSet, key: { ID: "1" } }),
+				);
+				assert.ok(
+					messageOf(readErr).includes("ODataV4ModelHelper.requestObject"),
+					`requestObject rejects entitySet=${JSON.stringify(badSet)}`,
+				);
+
+				const invokeErr = await rejectionOf(
+					assert,
+					helper.invoke(NS_OP, { entity: { entitySet: badSet, key: { ID: "1" } } }),
+				);
+				assert.ok(
+					messageOf(invokeErr).includes("ODataV4ModelHelper.invoke"),
+					`invoke rejects entitySet=${JSON.stringify(badSet)}`,
+				);
+			}
+		} finally {
+			helper.destroy();
+		}
+	},
+);

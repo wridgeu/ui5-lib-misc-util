@@ -74,10 +74,11 @@ const DynamicGridRenderer = {
 	render(rm: RenderManager, control: DynamicGrid): void {
 		this.renderGridOpen(rm, control);
 		const rects = control.getCalculatedLayout();
-		const placeholderCount = collectPlaceholderCoords(control).length;
+		const placeholderCoords = collectPlaceholderCoords(control);
+		const placeholderCount = placeholderCoords.length;
 		const itemCount = rects.filter((r) => r.layout && r.item.ref).length;
 		const setsize = placeholderCount + itemCount;
-		this.renderPlaceholders(rm, control, rects, setsize);
+		this.renderPlaceholders(rm, control, rects, setsize, placeholderCoords);
 		this.renderItems(rm, control, rects, placeholderCount + 1, setsize);
 		rm.close("div");
 	},
@@ -106,8 +107,9 @@ const DynamicGridRenderer = {
 		control: DynamicGrid,
 		_rects: readonly EngineRect[],
 		setsize?: number,
+		precomputedCoords?: ReadonlyArray<{ x: number; y: number }>,
 	): void {
-		const coords = collectPlaceholderCoords(control);
+		const coords = precomputedCoords ?? collectPlaceholderCoords(control);
 		for (let i = 0; i < coords.length; i++) {
 			const { x, y } = coords[i];
 			this.renderPlaceholder(rm, control, x, y, i + 1, setsize ?? coords.length);
@@ -134,7 +136,7 @@ const DynamicGridRenderer = {
 	): void {
 		const maxCols = control.getMaxCols();
 		const maxRows = control.getMaxRows();
-		const gap = control.getGap();
+		const gap = Math.max(0, control.getGap());
 		const left = ((gridX - 1) / maxCols) * 100;
 		const top = ((gridY - 1) / maxRows) * 100;
 		const width = (1 / maxCols) * 100;
@@ -201,7 +203,7 @@ const DynamicGridRenderer = {
 		const layout = rect.layout;
 		if (!layout) return;
 		const { left, top, width, height } = layout;
-		const gap = control.getGap();
+		const gap = Math.max(0, control.getGap());
 		const a11yState: Record<string, unknown> = { role: "listitem" };
 		if (posinset != null && setsize != null) {
 			a11yState.posinset = posinset;
@@ -239,9 +241,11 @@ const DynamicGridRenderer = {
 		rm.openEnd();
 		this.renderItemContent(rm, item);
 		// Visually-hidden state text appended last so AT reads "<content>, state".
-		if (state) {
+		const trimmedState = state.trim();
+		const stateText = trimmedState ? getStateText(trimmedState) : "";
+		if (stateText) {
 			rm.openStart("span", `${item.getId()}-a11yState`).class(`${CELL_CLASS}__a11yText`).openEnd();
-			rm.text(getStateText(state));
+			rm.text(stateText);
 			rm.close("span");
 		}
 		rm.close("div");

@@ -281,12 +281,12 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		}
 		const id = optId ?? DialogManager._popoverId(dockingControl, owner);
 		return this.open({
+			...rest,
 			overlayType: "Popover",
 			id,
 			owner,
 			dockingControl,
 			content,
-			...rest,
 		} as ContentDialogOpenProperties);
 	}
 
@@ -326,7 +326,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 	private _resolveModuleId(name: string, basePath: string): string {
 		const trimmedBase = basePath.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
-		return [this._componentNamespace, trimmedBase, name].filter(Boolean).join(".");
+		const trimmedName = name.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
+		return [this._componentNamespace, trimmedBase, trimmedName].filter(Boolean).join(".");
 	}
 
 	/**

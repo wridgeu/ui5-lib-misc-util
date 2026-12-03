@@ -558,6 +558,12 @@ export default class CellGrid extends Control {
 					targetColumn: { type: "int" },
 					/** Target 1-based row in the destination frame. */
 					targetRow: { type: "int" },
+					/**
+					 * Target rotation in degrees (`0`, `90`, `180`, or `270`). Equals
+					 * `draggedItem.getRotation()` for mouse and tap drops, or the
+					 * tentative rotation chosen via `R` during a keyboard drag.
+					 */
+					targetRotation: { type: "ui5.misc.util.gridvis.cellgrid.Rotation" },
 					/** Items occupying the target area within the destination frame. */
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.cellgrid.CellGridItem[]",
@@ -638,6 +644,12 @@ export default class CellGrid extends Control {
 					targetColumn: { type: "int" },
 					/** Target 1-based row in the destination frame. */
 					targetRow: { type: "int" },
+					/**
+					 * Target rotation in degrees (`0`, `90`, `180`, or `270`). Equals
+					 * `draggedItem.getRotation()` for mouse and tap drops, or the
+					 * tentative rotation chosen via `R` during a keyboard drag.
+					 */
+					targetRotation: { type: "ui5.misc.util.gridvis.cellgrid.Rotation" },
 					/** Items that occupied the target area within the destination frame. */
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.cellgrid.CellGridItem[]",
@@ -1783,6 +1795,7 @@ export default class CellGrid extends Control {
 			targetParentKey: this._frameKey(targetParent),
 			targetColumn: targetCol,
 			targetRow: targetRow,
+			targetRotation: draggedItem.getRotation(),
 			occupyingItems: resolved.occupyingItems,
 			action: resolved.action,
 			displacedPlacements: resolved.displacedPlacements,
@@ -1808,6 +1821,7 @@ export default class CellGrid extends Control {
 			targetParentKey: this._frameKey(targetParent),
 			targetColumn: targetCol,
 			targetRow: targetRow,
+			targetRotation: draggedItem.getRotation(),
 			occupyingItems: resolved.occupyingItems,
 			displacedPlacements: committedPlacements,
 			action: resolved.action,
@@ -2134,6 +2148,7 @@ export default class CellGrid extends Control {
 			targetParentKey: this._frameKey(resolved.targetParent),
 			targetColumn: targetCol,
 			targetRow: targetRow,
+			targetRotation: draggedControl.getRotation(),
 			occupyingItems: resolved.occupyingItems,
 			action: resolved.action,
 			displacedPlacements: resolved.displacedPlacements,
@@ -2151,6 +2166,7 @@ export default class CellGrid extends Control {
 				targetParentKey: this._frameKey(resolved.targetParent),
 				targetColumn: targetCol,
 				targetRow: targetRow,
+				targetRotation: draggedControl.getRotation(),
 				occupyingItems: resolved.occupyingItems,
 				displacedPlacements: [],
 				action: resolved.action,
@@ -2180,6 +2196,7 @@ export default class CellGrid extends Control {
 			targetParentKey: this._frameKey(resolved.targetParent),
 			targetColumn: targetCol,
 			targetRow: targetRow,
+			targetRotation: draggedControl.getRotation(),
 			occupyingItems: resolved.occupyingItems,
 			displacedPlacements: committedPlacements,
 			action: resolved.action,
@@ -3505,7 +3522,6 @@ export default class CellGrid extends Control {
 		);
 
 		if (resolved.action === "Blocked") {
-			this._cancelKeyboardDrag(keyboardEvent);
 			this.fireDrop({
 				draggedItem,
 				sourceParent: sourceParent ?? undefined,
@@ -3516,6 +3532,7 @@ export default class CellGrid extends Control {
 				targetParentKey,
 				targetColumn: targetCol,
 				targetRow: targetRow,
+				targetRotation: tentativeRotation,
 				occupyingItems: resolved.occupyingItems,
 				displacedPlacements: [],
 				action: "Blocked",
@@ -3525,6 +3542,7 @@ export default class CellGrid extends Control {
 				},
 				browserEvent: keyboardEvent,
 			});
+			this._cancelKeyboardDrag(keyboardEvent);
 			return;
 		}
 
@@ -3534,13 +3552,12 @@ export default class CellGrid extends Control {
 			targetParentKey,
 			targetColumn: targetCol,
 			targetRow: targetRow,
+			targetRotation: tentativeRotation,
 			occupyingItems: resolved.occupyingItems,
 			action: resolved.action,
 			displacedPlacements: resolved.displacedPlacements,
 			browserEvent: keyboardEvent,
 		});
-
-		this._cancelKeyboardDrag(keyboardEvent);
 
 		let result: CellGridDragResult;
 		let committedPlacements: DisplacementPlacement[] = [];
@@ -3568,12 +3585,14 @@ export default class CellGrid extends Control {
 			targetParentKey,
 			targetColumn: targetCol,
 			targetRow: targetRow,
+			targetRotation: tentativeRotation,
 			occupyingItems: resolved.occupyingItems,
 			displacedPlacements: committedPlacements,
 			action: resolved.action,
 			result,
 			browserEvent: keyboardEvent,
 		});
+		this._cancelKeyboardDrag(keyboardEvent);
 
 		if (result.success) {
 			this._focusItemRef(draggedItem);
@@ -3841,7 +3860,9 @@ export default class CellGrid extends Control {
 			if (
 				!shifted ||
 				Math.abs(shifted.column - currentCol) + Math.abs(shifted.row - currentRow) >
-					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan)
+					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan) ||
+				this._applyDropFilter(shifted.column, shifted.row, item, "Move", [], [], frame.parent) ===
+					"Blocked"
 			) {
 				this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
 				return;
@@ -3865,9 +3886,8 @@ export default class CellGrid extends Control {
 			item.setProperty("rotation", newRotation);
 			if (newCol !== currentCol) item.setProperty("column", newCol);
 			if (newRow !== currentRow) item.setProperty("row", newRow);
+			this._announce("CELLGRID_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
 		}
-
-		this._announce("CELLGRID_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
 	}
 
 	exit(): void {

@@ -63,7 +63,15 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
  * so a schema that validates asynchronously is refused rather than awaited.
  */
 function runParser(parse: Parser, data: unknown, label: string): unknown {
-	if (!("~standard" in parse)) return parse(data);
+	if (!("~standard" in parse)) {
+		const parsed = parse(data);
+		if (isPromiseLike(parsed)) {
+			// Suppress any unhandled rejection from the refused async parser.
+			void Promise.resolve(parsed).catch(() => {});
+			throw new TypeError(`${label}: asynchronous parser functions are not supported`);
+		}
+		return parsed;
+	}
 	const result = parse["~standard"].validate(data);
 	if (isPromiseLike(result)) {
 		// Suppress any unhandled rejection from the refused async validation.
@@ -248,7 +256,10 @@ export default class WebSocketActionRouter extends BaseObject {
 		parseOrHandler: Parser | ActionHandler,
 		handler?: ActionHandler,
 	): () => void {
-		if (this._destroyed) return () => {};
+		if (this._destroyed) {
+			logger.warning("WebSocketActionRouter.registerAction: called after destroy(); ignoring");
+			return () => {};
+		}
 		let registration: ActionRegistration;
 		if (handler === undefined) {
 			const fn = parseOrHandler as ActionHandler;
@@ -318,11 +329,19 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * @returns `true` if the frame was sent on an open socket, `false` otherwise.
 	 */
 	public sendAction(action: string, data?: unknown, pcpFields?: Record<string, string>): boolean {
-		if (this._destroyed) return false;
+		if (this._destroyed) {
+			logger.warning("WebSocketActionRouter.sendAction: called after destroy(); ignoring");
+			return false;
+		}
 		try {
 			if (this._service.isPCP()) {
 				const body = data === undefined ? "" : (JSON.stringify(data) ?? "");
 				return this._service.send(body, { ...pcpFields, [this._actionHeader]: action });
+			}
+			if (pcpFields !== undefined) {
+				logger.warning(
+					"WebSocketActionRouter.sendAction: pcpFields ignored on a plain WebSocket (no header channel)",
+				);
 			}
 			return this._service.send(JSON.stringify({ action, data }));
 		} catch (error) {
@@ -398,10 +417,13 @@ export default class WebSocketActionRouter extends BaseObject {
 
 		const decoded = this._decodeFrame(data, pcpFields);
 		if (decoded === null) {
-			this._notifyError(
-				new Error("WebSocketActionRouter: frame could not be routed (missing or invalid action)"),
-				{ rawData: data, pcpFields },
+			const error = new Error(
+				"WebSocketActionRouter: frame could not be routed (missing or invalid action)",
 			);
+			if (!this._onError) {
+				logger.warning(error.message);
+			}
+			this._notifyError(error, { rawData: data, pcpFields });
 			return;
 		}
 

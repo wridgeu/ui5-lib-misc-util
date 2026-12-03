@@ -184,7 +184,7 @@ export class CellGridDropIndicator extends BaseObject {
 		indicator.style.gridColumn = `${startCol} / span ${spanCol}`;
 		indicator.style.gridRow = `${startRow} / span ${spanRow}`;
 
-		this._paint(indicator, action, displacedPlacements, null, labelKey);
+		this._paint(indicator, action, displacedPlacements, labelKey);
 	}
 
 	remove(): void {
@@ -253,14 +253,13 @@ export class CellGridDropIndicator extends BaseObject {
 		indicator.style.width = `${targetRect.width}px`;
 		indicator.style.height = `${targetRect.height}px`;
 
-		this._paint(indicator, action, displacedPlacements, targetParent, labelKey);
+		this._paint(indicator, action, displacedPlacements, labelKey);
 	}
 
 	private _paint(
 		indicator: HTMLElement,
 		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
-		frameParent: CellGridItem | null,
 		labelKey?: string,
 	): void {
 		const host = this._host;
@@ -275,23 +274,16 @@ export class CellGridDropIndicator extends BaseObject {
 		const key = action === "Move" && labelKey ? labelKey : ACTION_TEXT_KEYS[action];
 		indicator.textContent = rb?.getText(key) ?? action;
 
-		this._syncSwapDestinationOverlays(action, displacedPlacements, frameParent);
+		this._syncSwapDestinationOverlays(displacedPlacements);
 	}
 
-	private _syncSwapDestinationOverlays(
-		action: DropAction,
-		displacedPlacements: DisplacementPlacement[],
-		frameParent: CellGridItem | null,
-	): void {
+	private _syncSwapDestinationOverlays(displacedPlacements: DisplacementPlacement[]): void {
 		const host = this._host;
 		if (!host) return;
-		const container = (frameParent?.getDomRef("inner") ??
-			host.getOverlayDomRef()) as HTMLElement | null;
-		if (!container) return;
 		this._swapDestinationIndicators ??= new Map();
 		const overlays = this._swapDestinationIndicators;
 
-		const showDestinations = action === "Swap" && host.getShowSwapDestination();
+		const showDestinations = displacedPlacements.length > 0 && host.getShowSwapDestination();
 		const wanted = showDestinations ? displacedPlacements : [];
 
 		const wantedIds = new Set(wanted.map((p) => p.item.getId()));
@@ -302,8 +294,10 @@ export class CellGridDropIndicator extends BaseObject {
 			}
 		}
 
-		const frame = host.getFrame(frameParent);
 		for (const p of wanted) {
+			const container = (p.parent?.getDomRef("inner") ??
+				host.getOverlayDomRef()) as HTMLElement | null;
+			if (!container) continue;
 			const id = p.item.getId();
 			let node = overlays.get(id);
 			if (!node) {
@@ -313,6 +307,7 @@ export class CellGridDropIndicator extends BaseObject {
 				overlays.set(id, node);
 			}
 			if (node.parentElement !== container) container.appendChild(node);
+			const frame = host.getFrame(p.parent);
 			const destSpans = p.item.getEffectiveSpans();
 			const destRotated = rotateCoordinates(
 				p.column,

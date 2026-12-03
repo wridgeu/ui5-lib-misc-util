@@ -11,12 +11,13 @@ import RetryStrategy, { type RetryStrategyOptions } from "./RetryStrategy";
 
 const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
 
-function positiveFiniteOr(value: number | undefined, fallback: number): number {
-	return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
-}
-
-function nonNegativeFiniteOr(value: number | undefined, fallback: number): number {
-	return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+function nonNegativeFiniteOr(name: string, value: number | undefined, fallback: number): number {
+	if (value === undefined) return fallback;
+	if (Number.isFinite(value) && value >= 0) return value;
+	logger.warning(
+		`WebSocketService: invalid ${name} (${String(value)}); falling back to default ${fallback}`,
+	);
+	return fallback;
 }
 
 /**
@@ -47,9 +48,10 @@ export interface WebSocketServiceOptions extends RetryStrategyOptions {
 	/**
 	 * Watchdog deadline in ms before declaring the connection stalled. When
 	 * 0/unset, defaults to `2 * heartbeatInterval`. Counted from the last
-	 * inbound frame, not from the probe, so it must exceed
-	 * `heartbeatInterval` plus the probe's round-trip time. Ignored when
-	 * `heartbeatInterval` is 0.
+	 * inbound frame, not from the probe, so when `heartbeatInterval > 0` it
+	 * should exceed `heartbeatInterval` plus the probe's round-trip time. When
+	 * `heartbeatInterval` is 0 and `heartbeatTimeout > 0`, arms a server-push-only
+	 * watchdog without firing `heartbeatProbe`.
 	 */
 	heartbeatTimeout?: number;
 	/**
@@ -193,6 +195,7 @@ export type WebSocketService$HeartbeatProbeEvent = Event<
 export default class WebSocketService extends EventProvider {
 	private _socket: UI5WebSocket | null = null;
 	private _closed = false;
+	private _serverClosedNormally = false;
 	private _destroyed = false;
 	private _connectionUrl = "";
 	private _usePCP = false;
@@ -221,14 +224,29 @@ export default class WebSocketService extends EventProvider {
 	constructor(settings?: WebSocketServiceOptions) {
 		super();
 		this._retryStrategy = new RetryStrategy(settings);
-		this._stabilityThreshold = nonNegativeFiniteOr(settings?.stabilityThreshold, 1000);
-		this._heartbeatInterval = positiveFiniteOr(settings?.heartbeatInterval, 0);
+		this._stabilityThreshold = nonNegativeFiniteOr(
+			"stabilityThreshold",
+			settings?.stabilityThreshold,
+			1000,
+		);
+		this._heartbeatInterval = nonNegativeFiniteOr(
+			"heartbeatInterval",
+			settings?.heartbeatInterval,
+			0,
+		);
 		// On an idle channel the last frame is the reply to the probe at +N, so
 		// the deadline needs one probe interval plus one reply window.
-		this._heartbeatTimeout = positiveFiniteOr(
-			settings?.heartbeatTimeout,
-			this._heartbeatInterval * 2,
-		);
+		const rawTimeout = nonNegativeFiniteOr("heartbeatTimeout", settings?.heartbeatTimeout, 0);
+		this._heartbeatTimeout = rawTimeout > 0 ? rawTimeout : this._heartbeatInterval * 2;
+		if (
+			settings?.heartbeatTimeout !== undefined &&
+			this._heartbeatInterval > 0 &&
+			this._heartbeatTimeout <= this._heartbeatInterval
+		) {
+			logger.warning(
+				`WebSocketService: heartbeatTimeout (${this._heartbeatTimeout}ms) should exceed heartbeatInterval (${this._heartbeatInterval}ms)`,
+			);
+		}
 		this._beforeReconnect = settings?.beforeReconnect;
 		this._onOnlineBound = this._attachOnlineListener(settings?.reconnectOnOnline);
 		this._onVisibilityChangeBound = this._attachVisibilityListener(settings?.reconnectOnVisible);
@@ -305,15 +323,16 @@ export default class WebSocketService extends EventProvider {
 		// invalidate any in-flight beforeReconnect hook, cancel pending timers,
 		// and clear sticky exhaustion / backoff.
 		if (!this._retrying) {
-			this._reconnectEpoch++;
+			const epoch = ++this._reconnectEpoch;
 			this._reconnecting = false;
 			this._retryStrategy.reset();
-			// A synchronous retryReset listener may have destroyed the service or
-			// bound a socket; re-check before opening a new one.
-			if (this._destroyed || this._socket !== null) return;
+			// A synchronous retryReset listener may have closed/destroyed the service
+			// or started another setupConnection(); re-check before opening a socket.
+			if (this._reconnectEpoch !== epoch || this._destroyed || this._socket !== null) return;
 		}
 
 		this._closed = false;
+		this._serverClosedNormally = false;
 		this._connectionUrl = url;
 		this._usePCP = usePCP ?? false;
 
@@ -743,9 +762,11 @@ export default class WebSocketService extends EventProvider {
 		if (
 			this._destroyed ||
 			this._closed ||
+			this._serverClosedNormally ||
 			this._socket !== null ||
 			this._connectionUrl === "" ||
-			this._reconnecting
+			this._reconnecting ||
+			this._retryStrategy.getMaxAttempts() === 0
 		) {
 			return;
 		}
@@ -771,6 +792,9 @@ export default class WebSocketService extends EventProvider {
 		// consumers always see a number.
 		const params = event.getParameters() as { code?: string | number };
 		const code = params.code !== undefined ? Number(params.code) : undefined;
+		if (code === 1000) {
+			this._serverClosedNormally = true;
+		}
 		this.fireClose({ code });
 
 		// A close listener that called close() or opened a new socket has opted out of the retry.
@@ -799,18 +823,20 @@ export default class WebSocketService extends EventProvider {
 	// ---------------------------------------------------------------------------
 
 	/**
-	 * Arms the periodic probe and watchdog against the current `_socket`.
-	 * No-op when the heartbeat is disabled (`heartbeatInterval === 0`) or
-	 * no socket is bound. Always disarms first so re-arming on reconnection
-	 * cannot leak the previous timers.
+	 * Arms the periodic probe (when `heartbeatInterval > 0`) and watchdog
+	 * (when `heartbeatTimeout > 0`) against the current `_socket`. No-op when
+	 * both are disabled or no socket is bound. Always disarms first so
+	 * re-arming on reconnection cannot leak the previous timers.
 	 */
 	private _armHeartbeat(): void {
-		if (this._heartbeatInterval === 0) return;
+		if (this._heartbeatInterval === 0 && this._heartbeatTimeout === 0) return;
 		if (this._socket === null) return;
 		this._disarmHeartbeat();
-		this._heartbeatTimer = setInterval(() => {
-			this.fireHeartbeatProbe({});
-		}, this._heartbeatInterval);
+		if (this._heartbeatInterval > 0) {
+			this._heartbeatTimer = setInterval(() => {
+				this.fireHeartbeatProbe({});
+			}, this._heartbeatInterval);
+		}
 		this._resetWatchdog();
 	}
 
@@ -828,11 +854,11 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Restarts the watchdog deadline. Called on every inbound frame and
-	 * once when the heartbeat is armed. Skipped when the feature is off so
-	 * the timer never appears.
+	 * once when the heartbeat/watchdog is armed. Skipped when the watchdog is
+	 * disabled (`heartbeatTimeout === 0`) so the timer never appears.
 	 */
 	private _resetWatchdog(): void {
-		if (this._heartbeatInterval === 0 || this._socket === null) return;
+		if (this._heartbeatTimeout === 0 || this._socket === null) return;
 		if (this._watchdogTimer !== null) {
 			clearTimeout(this._watchdogTimer);
 		}

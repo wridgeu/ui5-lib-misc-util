@@ -177,7 +177,7 @@ function isFocusableNow(element: Element, state: "clipped" | "clear"): boolean {
 	const domRef = element.getFocusDomRef?.() ?? element.getDomRef?.();
 	if (!domRef) return false;
 	const saved = captureScrollPositions(domRef);
-	domRef.scrollIntoView({ block: "nearest", inline: "nearest" });
+	domRef.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
 	if (element.isFocusable()) return true;
 	for (const [el, top, left] of saved) {
 		el.scrollTop = top;
@@ -296,9 +296,20 @@ export default class FocusHandler extends BaseObject {
 			logger.warning(`FocusHandler.set: could not resolve element "${String(element)}"`);
 			return;
 		}
+		if (control.isDestroyed?.()) {
+			logger.warning(`FocusHandler.set: element "${control.getId()}" is destroyed`);
+			return;
+		}
 		this._stack.push(control);
 
-		const delay = Math.max(0, options?.delay ?? 0);
+		const rawDelay = options?.delay ?? 0;
+		let delay: number;
+		if (typeof rawDelay !== "number" || !Number.isFinite(rawDelay)) {
+			logger.warning(`FocusHandler.set: invalid delay "${String(rawDelay)}", falling back to 0`);
+			delay = 0;
+		} else {
+			delay = Math.max(0, rawDelay);
+		}
 
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
@@ -327,12 +338,17 @@ export default class FocusHandler extends BaseObject {
 			logger.warning(`FocusHandler.force: could not resolve element "${String(element)}"`);
 			return;
 		}
+		if (control.isDestroyed?.()) {
+			logger.warning(`FocusHandler.force: element "${control.getId()}" is destroyed`);
+			return;
+		}
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;
 		}
 		this._cancelPendingRender();
 		this._stack = [];
+		this._traceCall = false;
 		const state = getBlockState(control);
 		if (state === "blocked" || !isFocusableNow(control, state)) {
 			logger.warning(
@@ -358,6 +374,7 @@ export default class FocusHandler extends BaseObject {
 		}
 		this._cancelPendingRender();
 		this._stack = [];
+		this._traceCall = false;
 
 		let activeElement: globalThis.Element | null = document.activeElement;
 		const viewDom = this._view.getDomRef?.();
@@ -377,6 +394,7 @@ export default class FocusHandler extends BaseObject {
 	 * @returns Array of queued element IDs
 	 */
 	public trace(logOnFlush = true): string[] {
+		if (this._destroyed) return [];
 		this._traceCall = logOnFlush;
 		return this._stack.map((el) => el.getId());
 	}
@@ -455,7 +473,14 @@ export default class FocusHandler extends BaseObject {
 
 	private _resolveElement(element: string | Element): Element | undefined {
 		if (typeof element !== "string") {
-			return element;
+			const candidate = element as Partial<Element> | null | undefined;
+			if (
+				typeof candidate?.isFocusable === "function" &&
+				typeof candidate?.applyFocusInfo === "function"
+			) {
+				return element;
+			}
+			return undefined;
 		}
 
 		const viewControl = this._view.byId(element);
@@ -478,6 +503,7 @@ export default class FocusHandler extends BaseObject {
 		}
 		this._cancelPendingRender();
 		this._stack = [];
+		this._traceCall = false;
 		super.destroy();
 	}
 }

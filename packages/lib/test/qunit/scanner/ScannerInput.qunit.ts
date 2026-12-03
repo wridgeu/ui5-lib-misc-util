@@ -951,6 +951,177 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"debounceMode=Dedupe with normalizing parser and clearOnSubmit=false suppresses repeat Enter on parsed value",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "  hu-42  ",
+			debounceMs: 200,
+			debounceMode: DebounceMode.Dedupe,
+			clearOnSubmit: false,
+			parser: (raw: string) => raw.trim().toUpperCase(),
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-42"], "first scan commits parsed value");
+			assert.strictEqual(ctrl.getValue(), "HU-42", "control holds normalized value");
+
+			// Immediate repeat Enter with normalized value still in field -> suppressed
+			clock.tick(50);
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-42"], "repeat Enter on normalized value is suppressed");
+
+			// Re-scanning raw value inside window -> also suppressed
+			ctrl.setValue("  hu-42  ");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-42"], "repeat scan of raw value is also suppressed");
+
+			// After dedupe window expires -> commits again
+			clock.tick(150);
+			ctrl.setValue("HU-42");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["HU-42", "HU-42"], "commits again after dedupe window expires");
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"Trailing timer does not clobber in-progress input modified before the timer fires",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "scan-1",
+			debounceMs: 100,
+			debounceMode: DebounceMode.Trailing,
+			clearOnSubmit: true,
+			parser: (raw: string) => raw.toUpperCase(),
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: { value?: string; rawValue?: string }[] = [];
+			ctrl.attachSubmit((e) =>
+				submitted.push({ value: e.getParameter("value"), rawValue: e.getParameter("rawValue") }),
+			);
+
+			fireEnter(ctrl);
+			clock.tick(40);
+			// User starts typing/scanning the next value before the trailing timer fires
+			ctrl.setValue("scan-2-wip");
+			clock.tick(60);
+
+			assert.deepEqual(
+				submitted,
+				[{ value: "SCAN-1", rawValue: "scan-1" }],
+				"trailing submit still fires for the original scan",
+			);
+			assert.strictEqual(
+				ctrl.getValue(),
+				"scan-2-wip",
+				"in-progress input is neither overwritten by parsed value nor cleared by clearOnSubmit",
+			);
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"setDebounceMode resets armed Trailing timer and Leading/Dedupe cooldown state",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "ARMED",
+			debounceMs: 200,
+			debounceMode: DebounceMode.Trailing,
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			// Arm Trailing timer, then switch to Leading -> armed timer cancelled
+			fireEnter(ctrl);
+			ctrl.setDebounceMode(DebounceMode.Leading);
+			clock.tick(250);
+			assert.deepEqual(submitted, [], "switching debounceMode cancelled armed Trailing timer");
+
+			// Commit in Leading (starts 200ms cooldown), then switch to Dedupe -> cooldown cleared
+			ctrl.setValue("SCAN-A");
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["SCAN-A"], "Leading committed immediately");
+			ctrl.setDebounceMode(DebounceMode.Dedupe);
+			fireEnter(ctrl);
+			assert.deepEqual(
+				submitted,
+				["SCAN-A", "SCAN-A"],
+				"switching debounceMode cleared prior debounce state",
+			);
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"setDebounceMs clamps negative values to 0 with warning and resets debounce state on any change",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warnSpy = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "SCAN-1",
+			debounceMs: 200,
+			debounceMode: DebounceMode.Trailing,
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			// Changing debounceMs to another positive value still cancels armed Trailing timer
+			fireEnter(ctrl);
+			ctrl.setDebounceMs(300);
+			clock.tick(350);
+			assert.deepEqual(submitted, [], "changing debounceMs to 300 cancelled armed Trailing timer");
+
+			// Negative debounceMs logs warning and clamps to 0
+			ctrl.setDebounceMs(-50);
+			assert.strictEqual(ctrl.getDebounceMs(), 0, "negative debounceMs clamped to 0");
+			assert.ok(
+				warnSpy.calledWithMatch(sinon.match(/negative debounceMs/i)),
+				"warning logged for negative debounceMs",
+			);
+
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, ["SCAN-1"], "clamped debounceMs=0 submits immediately");
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
 QUnit.module("ScannerInput - busy guard");
 
 QUnit.test(

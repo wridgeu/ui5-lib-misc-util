@@ -32,9 +32,7 @@ function lookup<Step extends string, Event extends string>(
 ): Step | undefined {
 	if (!Object.hasOwn(machine, step)) return undefined;
 	const transitions = machine[step];
-	return transitions !== undefined && Object.hasOwn(transitions, event)
-		? transitions[event]
-		: undefined;
+	return transitions != null && Object.hasOwn(transitions, event) ? transitions[event] : undefined;
 }
 
 /**

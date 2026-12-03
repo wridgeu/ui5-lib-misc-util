@@ -283,8 +283,10 @@ export default class CompartmentGrid extends Control {
 	private _activateItem(item: CompartmentGridItem): void {
 		const key = item.getKey();
 		const previousSelectedKey = this.getSelectedKey();
-		// Toggle: pressing the already-selected item clears the selection.
-		const nextSelectedKey = key === previousSelectedKey ? "" : key;
+		// Keyless items cannot own selection; activating one must not deselect
+		// another selected item. Toggle off when pressing the already-selected item.
+		const nextSelectedKey =
+			key === "" ? previousSelectedKey : key === previousSelectedKey ? "" : key;
 		const selectionChanged = nextSelectedKey !== previousSelectedKey;
 
 		const defaultPrevented = !this.fireItemPress({
@@ -391,6 +393,11 @@ export default class CompartmentGrid extends Control {
 		this._applyTabStop();
 	}
 
+	override exit(): void {
+		this._focusedItem = null;
+		super.exit();
+	}
+
 	/** The last focused item while it is rendered, else the first item in reading order. */
 	private _getTabStopItem(): CompartmentGridItem | null {
 		if (this._focusedItem?.getDomRef()) return this._focusedItem;
@@ -424,6 +431,7 @@ export default class CompartmentGrid extends Control {
 		if (!coords) return null;
 		const columns = this.getColumns();
 		const rows = this.getRows();
+		if (coords.row > rows || coords.col > columns) return null;
 		const startCorner = this.getStartCorner();
 		const { columnSpan, rowSpan } = clampSpan(
 			coords.col,

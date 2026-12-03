@@ -2,6 +2,7 @@ import InputBase from "sap/m/InputBase";
 import Log from "sap/base/Log";
 import type ManagedObject from "sap/ui/base/ManagedObject";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
+import type DebounceMode from "./DebounceMode";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
@@ -302,6 +303,7 @@ export default class ScannerInput extends InputBase {
 	private _leadingBlockedUntil = 0;
 	private _dedupeUntil = 0;
 	private _lastSubmittedValue: string | undefined;
+	private _lastCommittedValue: string | undefined;
 
 	/**
 	 * Subclass hook. Default pass-through. Override in a subclass to
@@ -317,13 +319,22 @@ export default class ScannerInput extends InputBase {
 	}
 
 	setDebounceMs(debounceMs: number): this {
-		if (!(debounceMs > 0)) {
-			clearTimeout(this._debounceTimer);
-			this._debounceTimer = undefined;
-			this._leadingBlockedUntil = 0;
-			this._dedupeUntil = 0;
+		let value = debounceMs;
+		if (value < 0) {
+			Log.warning(
+				`ScannerInput: negative debounceMs (${value}) clamped to 0.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+			value = 0;
 		}
-		return this.setProperty("debounceMs", debounceMs, true);
+		this._resetDebounceState();
+		return this.setProperty("debounceMs", value, true);
+	}
+
+	setDebounceMode(debounceMode: DebounceMode): this {
+		this._resetDebounceState();
+		return this.setProperty("debounceMode", debounceMode, true);
 	}
 
 	onsapenter(event: jQuery.Event): void {
@@ -338,47 +349,60 @@ export default class ScannerInput extends InputBase {
 		const rawValue = this.getValue();
 		const debounceMs = this.getDebounceMs();
 		if (debounceMs > 0) {
-			const mode = this.getDebounceMode();
-			if (mode === "Leading") {
-				const now = Date.now();
-				if (now < this._leadingBlockedUntil) {
-					if (this.getClearOnSubmit()) this.setValue("");
-					return;
-				}
-				if (this._commit(rawValue) && !this.isDestroyed()) {
-					this._leadingBlockedUntil = now + debounceMs;
-				}
-				return;
-			}
-			if (mode === "Dedupe") {
-				const now = Date.now();
-				if (this._lastSubmittedValue === rawValue && now < this._dedupeUntil) {
-					if (this.getClearOnSubmit()) this.setValue("");
-					return;
-				}
-				if (this._commit(rawValue) && !this.isDestroyed()) {
-					this._lastSubmittedValue = rawValue;
-					this._dedupeUntil = now + debounceMs;
-				}
-				return;
-			}
-			this._debounceTimer = setTimeout(() => {
-				this._debounceTimer = undefined;
-				this._commit(rawValue);
-			}, debounceMs);
+			this._submitDebounced(rawValue, debounceMs);
 			return;
 		}
 		this._commit(rawValue);
 	}
 
 	exit(): void {
+		this._resetDebounceState();
+		// InputBase.exit destroys _oValueStateMessage and _oInvisibleMessage.
+		super.exit();
+	}
+
+	private _resetDebounceState(): void {
 		clearTimeout(this._debounceTimer);
 		this._debounceTimer = undefined;
 		this._leadingBlockedUntil = 0;
 		this._dedupeUntil = 0;
 		this._lastSubmittedValue = undefined;
-		// InputBase.exit destroys _oValueStateMessage and _oInvisibleMessage.
-		super.exit();
+		this._lastCommittedValue = undefined;
+	}
+
+	private _submitDebounced(rawValue: string, debounceMs: number): void {
+		const mode = this.getDebounceMode();
+		if (mode === "Leading") {
+			const now = Date.now();
+			if (now < this._leadingBlockedUntil) {
+				if (this.getClearOnSubmit()) this.setValue("");
+				return;
+			}
+			if (this._commit(rawValue).committed && !this.isDestroyed()) {
+				this._leadingBlockedUntil = now + debounceMs;
+			}
+			return;
+		}
+		if (mode === "Dedupe") {
+			const now = Date.now();
+			const isDuplicate =
+				this._lastSubmittedValue === rawValue || this._lastCommittedValue === rawValue;
+			if (isDuplicate && now < this._dedupeUntil) {
+				if (this.getClearOnSubmit()) this.setValue("");
+				return;
+			}
+			const result = this._commit(rawValue);
+			if (result.committed && !this.isDestroyed()) {
+				this._lastSubmittedValue = rawValue;
+				this._lastCommittedValue = result.parsedValue;
+				this._dedupeUntil = now + debounceMs;
+			}
+			return;
+		}
+		this._debounceTimer = setTimeout(() => {
+			this._debounceTimer = undefined;
+			this._commit(rawValue, true);
+		}, debounceMs);
 	}
 
 	/**
@@ -420,26 +444,30 @@ export default class ScannerInput extends InputBase {
 		return false;
 	}
 
-	private _commit(rawValue: string): boolean {
-		if (!this._canSubmit()) return false;
+	private _commit(
+		rawValue: string,
+		fromTrailingTimer = false,
+	): { committed: boolean; parsedValue?: string } {
+		if (!this._canSubmit()) return { committed: false };
 		const resolved = this._resolveParsed(rawValue);
 		if (!resolved.ok) {
 			this.fireParserError({ rawValue, error: resolved.error });
 			if (this.getCancelOnParseError()) {
-				return false;
+				return { committed: false };
 			}
 		}
-		if (!this._canSubmit()) return false;
+		if (!this._canSubmit()) return { committed: false };
 		const parsedValue = resolved.value;
-		if (parsedValue !== rawValue) {
+		const valueUnchanged = !fromTrailingTimer || this.getValue() === rawValue;
+		if (parsedValue !== rawValue && valueUnchanged) {
 			this.setValue(parsedValue);
-			if (!this._canSubmit()) return false;
+			if (!this._canSubmit()) return { committed: false };
 		}
 		this.fireSubmit({ value: parsedValue, rawValue });
-		if (!this.isDestroyed() && this.getClearOnSubmit()) {
+		if (!this.isDestroyed() && this.getClearOnSubmit() && valueUnchanged) {
 			this.setValue("");
 		}
-		return true;
+		return { committed: true, parsedValue };
 	}
 
 	private _resolveParsed(

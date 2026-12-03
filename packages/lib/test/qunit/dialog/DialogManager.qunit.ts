@@ -1209,3 +1209,59 @@ QUnit.test(
 		manager.destroy();
 	},
 );
+
+QUnit.module("DialogManager - P0 correctness regressions");
+
+QUnit.test(
+	"openPopover does not let extra option fields overwrite overlayType, id, owner, dockingControl, or content",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const manager = new DialogManager(makeMockComponent());
+		const openSpy = this.stub(manager, "open").returns({} as IDialogProvider);
+		const owner = makeMockOwner();
+		const ctrl = asControl(makeMockControl("viewId--btn", null));
+		const otherCtrl = asControl(makeMockControl("viewId--other", null));
+
+		manager.openPopover(ctrl, "real content", {
+			owner,
+			id: "realPopover",
+			// Simulate a JS caller or cast passing fields that openPopover owns.
+			...({
+				overlayType: "Dialog",
+				dockingControl: otherCtrl,
+				content: "spoofed",
+				placement: "Bottom",
+			} as Record<string, unknown>),
+		});
+
+		assert.ok(openSpy.calledOnce, "delegated to open()");
+		const passed = openSpy.firstCall.args[0] as unknown as Record<string, unknown>;
+		assert.strictEqual(passed.overlayType, "Popover", "overlayType remains 'Popover'");
+		assert.strictEqual(passed.id, "realPopover", "id preserved");
+		assert.strictEqual(passed.owner, owner, "owner preserved");
+		assert.strictEqual(passed.dockingControl, ctrl, "dockingControl preserved");
+		assert.strictEqual(passed.content, "real content", "content preserved");
+		assert.strictEqual(passed.placement, "Bottom", "legitimate extra option preserved");
+
+		manager.destroy();
+	},
+);
+
+QUnit.test(
+	"_resolveModuleId normalizes slashes to dots in name as well as basePath",
+	(assert: Assert) => {
+		const manager = new DialogManager(makeMockComponent());
+
+		assert.strictEqual(
+			internals(manager)._resolveModuleId("sub/CreateItem", "view/dialogs"),
+			"com.example.myapp.view.dialogs.sub.CreateItem",
+			"slashes in name normalized to dots",
+		);
+		assert.strictEqual(
+			internals(manager)._resolveModuleId("/nested/deep/Edit/", "/view/dialogs/"),
+			"com.example.myapp.view.dialogs.nested.deep.Edit",
+			"leading/trailing slashes trimmed and internal slashes normalized",
+		);
+
+		manager.destroy();
+	},
+);

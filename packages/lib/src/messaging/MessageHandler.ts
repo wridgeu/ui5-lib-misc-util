@@ -198,8 +198,10 @@ export interface AttachOptions {
 
 	/**
 	 * How to display a single surviving message. Batches (2 or more
-	 * messages from one `messageChange` event) always use
-	 * `showMessageView` regardless of this setting.
+	 * messages from one `messageChange` event) use `showMessageView`
+	 * unless `displayMode` is `MessageDisplayMode.POPOVER` (in which case
+	 * messages stay in the global MessageModel for a bound popover without
+	 * opening a modal dialog).
 	 *
 	 * Default: `MessageDisplayMode.BOX`.
 	 */
@@ -436,7 +438,11 @@ export default class MessageHandler extends MessageProcessor {
 	private _activeMessageViewDialog: Dialog | null = null;
 	private _activeMessageViewOnClose: MessageViewOnClose | null = null;
 	// showMessageView dialogs the user is closing: off the slot, but each onClose is owed until afterClose.
-	private _closingMessageViews = new Set<{ dialog: Dialog; onClose: MessageViewOnClose | null }>();
+	private _closingMessageViews = new Set<{
+		dialog: Dialog;
+		onClose: MessageViewOnClose | null;
+		closedByUser: boolean;
+	}>();
 	// MessageBox stacks boxes and returns no handle; destroy() settles every still-open entry with `-1`.
 	private _openConfirms = new Set<ConfirmEntry>();
 	// Ids of the MessageBoxes on screen, so destroy() can close them (MessageBox accepts a caller-chosen id).
@@ -509,8 +515,12 @@ export default class MessageHandler extends MessageProcessor {
 			this._activeMessageViewOnClose = null;
 			this._settle("ShowMessageView onClose", () => onClose(false, true));
 		}
-		for (const { onClose } of this._closingMessageViews) {
-			if (onClose) this._settle("ShowMessageView onClose", () => onClose(false, true));
+		for (const { onClose, closedByUser } of this._closingMessageViews) {
+			if (onClose) {
+				this._settle("ShowMessageView onClose", () =>
+					closedByUser ? onClose(true) : onClose(false, true),
+				);
+			}
 		}
 		this._closingMessageViews.clear();
 		for (const { onClose, resolve, pressed } of this._openConfirms) {
@@ -702,20 +712,25 @@ export default class MessageHandler extends MessageProcessor {
 	 *   persist: true,
 	 * });
 	 */
+	private _formatErrorDetails(error: unknown): string | Error {
+		if (error instanceof Error || typeof error === "string") {
+			return error;
+		}
+		try {
+			return JSON.stringify(error);
+		} catch {
+			return String(error);
+		}
+	}
+
 	public showError(text: string, options?: ShowErrorOptions): void {
-		if (options?.error) {
-			const err = options.error;
-			let details: string | Error;
-			if (err instanceof Error || typeof err === "string") {
-				details = err;
-			} else {
-				try {
-					details = JSON.stringify(err);
-				} catch {
-					details = String(err);
-				}
-			}
-			Log.error(`MessageHandler.showError: ${text}`, details, LOG_COMPONENT);
+		if (this._destroyed) return;
+		if (options?.error !== undefined) {
+			Log.error(
+				`MessageHandler.showError: ${text}`,
+				this._formatErrorDetails(options.error),
+				LOG_COMPONENT,
+			);
 		}
 		this.show({
 			...options,
@@ -918,18 +933,25 @@ export default class MessageHandler extends MessageProcessor {
 	 * @param options - Optional display mode, severity, logging, persistence.
 	 */
 	public handleHttpError(error: unknown, text: string, options?: HttpErrorOptions): void {
+		if (this._destroyed) return;
 		const httpError = error as HttpError;
 		const rawStatus = httpError?.status ?? httpError?.statusCode;
 		// V2 batched-response errors deliver statusCode as a string; coerce so
-		// the categorizer's === / >= checks behave uniformly. Malformed inputs
-		// become NaN, which fails every comparison and lands in UNKNOWN.
-		const status = typeof rawStatus === "string" ? Number(rawStatus) : rawStatus;
+		// the categorizer's === / >= checks behave uniformly. Empty/whitespace
+		// strings and malformed inputs become NaN, which fails every comparison
+		// and lands in UNKNOWN.
+		const status =
+			typeof rawStatus === "string"
+				? rawStatus.trim() === ""
+					? NaN
+					: Number(rawStatus)
+				: rawStatus;
 		const result = this._categorize(httpError, status);
 
 		if (options?.logToConsole !== false) {
 			Log.error(
 				`MessageHandler.handleHttpError [${result.category}] (status: ${String(rawStatus ?? "unknown")}): ${text}`,
-				httpError?.stack ?? httpError?.message,
+				error !== undefined ? this._formatErrorDetails(error) : undefined,
 				LOG_COMPONENT,
 			);
 		}
@@ -986,7 +1008,7 @@ export default class MessageHandler extends MessageProcessor {
 		const emphasizedAction =
 			options.emphasizedAction !== undefined ? escapedActions[options.emphasizedAction] : undefined;
 
-		const { promise, resolve } = Promise.withResolvers<number>();
+		const { promise, resolve, reject } = Promise.withResolvers<number>();
 		// Keyed per call, not per callback: consumers often pass one shared onClose to every confirm().
 		const entry: ConfirmEntry = { onClose: options.onClose, resolve };
 		this._openConfirms.add(entry);
@@ -1012,7 +1034,8 @@ export default class MessageHandler extends MessageProcessor {
 		} catch (error) {
 			this._openBoxIds.delete(id);
 			this._openConfirms.delete(entry);
-			throw error;
+			reject(error);
+			return promise;
 		}
 		// MessageBox reports the answer only after its close animation, so note the press as it happens.
 		const buttons = (Element.getElementById(id) as Dialog | undefined)?.getButtons() ?? [];
@@ -1234,11 +1257,15 @@ export default class MessageHandler extends MessageProcessor {
 	/** Hands the surviving messages to the dispatcher, or displays them. */
 	private _dispatchMessages(displayable: Message[], options: AttachOptions): void {
 		if (options.dispatcher) {
-			this._guard("Dispatcher", options.dispatcher(displayable));
+			this._settle("Dispatcher", () => options.dispatcher?.(displayable));
+			return;
+		}
+		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
+		if (displayMode === MessageDisplayMode.POPOVER) {
 			return;
 		}
 		if (displayable.length === 1) {
-			this._displaySingle(displayable[0]!, options.displayMode ?? MessageDisplayMode.BOX);
+			this._displaySingle(displayable[0]!, displayMode);
 		} else {
 			this.showMessageView(displayable);
 		}
@@ -1336,7 +1363,11 @@ export default class MessageHandler extends MessageProcessor {
 		});
 
 		let closedByUser = false;
-		let closingEntry: { dialog: Dialog; onClose: MessageViewOnClose | null } | null = null;
+		let closingEntry: {
+			dialog: Dialog;
+			onClose: MessageViewOnClose | null;
+			closedByUser: boolean;
+		} | null = null;
 		const dialog = new Dialog({
 			title: ManagedObject.escapeSettingsValue(title),
 			// MessageType and ValueState share member names; reverse-key into ValueState.
@@ -1359,7 +1390,7 @@ export default class MessageHandler extends MessageProcessor {
 			// Free the slot when closing starts, so a showMessageView during the animation does not report a replace.
 			beforeClose: () => {
 				if (this._activeMessageViewDialog === dialog) {
-					closingEntry = { dialog, onClose: this._activeMessageViewOnClose };
+					closingEntry = { dialog, onClose: this._activeMessageViewOnClose, closedByUser };
 					this._closingMessageViews.add(closingEntry);
 					this._activeMessageViewDialog = null;
 					this._activeMessageViewOnClose = null;
@@ -1377,8 +1408,8 @@ export default class MessageHandler extends MessageProcessor {
 				}
 				dialog.destroy();
 				// Destroyed mid-animation: destroy() already settled it.
-				if (!this._destroyed) {
-					this._guard("ShowMessageView onClose", options?.onClose?.(closedByUser));
+				if (!this._destroyed && options?.onClose) {
+					this._settle("ShowMessageView onClose", () => options.onClose?.(closedByUser));
 				}
 			},
 		});
@@ -1389,15 +1420,16 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	private _replaceActiveMessageView(): void {
-		if (!this._activeMessageViewDialog) return;
-		const previousDialog = this._activeMessageViewDialog;
-		const previousOnClose = this._activeMessageViewOnClose;
-		this._activeMessageViewDialog = null;
-		this._activeMessageViewOnClose = null;
-		if (previousOnClose) {
-			this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
+		while (this._activeMessageViewDialog) {
+			const previousDialog = this._activeMessageViewDialog;
+			const previousOnClose = this._activeMessageViewOnClose;
+			this._activeMessageViewDialog = null;
+			this._activeMessageViewOnClose = null;
+			if (previousOnClose) {
+				this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
+			}
+			previousDialog.destroy();
 		}
-		previousDialog.destroy();
 	}
 
 	private _getHardestSeverity(messages: Message[]): MessageType {

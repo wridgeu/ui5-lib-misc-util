@@ -3,6 +3,12 @@ import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import "ui5/misc/util/library";
 import CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+import BasicCellGrid from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid";
+import BasicCellGridItem from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridItem";
+import CompartmentGrid from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGrid";
+import CompartmentGridItem from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGridItem";
+import DynamicGrid from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
+import DynamicGridItem from "ui5/misc/util/gridvis/dynamicgrid/DynamicGridItem";
 import { getStateText, normalizeBuiltInState } from "ui5/misc/util/gridvis/StateText";
 import { toCssTextAlign } from "ui5/misc/util/gridvis/TextAlign";
 
@@ -104,6 +110,76 @@ QUnit.test(
 			);
 		} finally {
 			grid.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"ValueState.None and whitespace-only states normalize to empty and emit no a11y state span",
+	async (assert: Assert) => {
+		for (const raw of ["None", "none", "  NONE  ", "   ", ""]) {
+			assert.strictEqual(
+				normalizeBuiltInState(raw),
+				"",
+				`normalizeBuiltInState(${JSON.stringify(raw)}) === ""`,
+			);
+			assert.strictEqual(getStateText(raw), "", `getStateText(${JSON.stringify(raw)}) === ""`);
+		}
+
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const controls = [
+			new CellGrid({
+				columns: 2,
+				rows: 1,
+				items: [
+					new CellGridItem({ key: "a", column: 1, row: 1, state: "None" }),
+					new CellGridItem({ key: "b", column: 2, row: 1, state: "   " }),
+				],
+			}),
+			new BasicCellGrid({
+				columns: 2,
+				rows: 1,
+				items: [
+					new BasicCellGridItem({ key: "a", column: 1, row: 1, state: "None" }),
+					new BasicCellGridItem({ key: "b", column: 2, row: 1, state: "   " }),
+				],
+			}),
+			new CompartmentGrid({
+				columns: 2,
+				rows: 1,
+				items: [
+					new CompartmentGridItem({ key: "a", logPos: 11, state: "None" }),
+					new CompartmentGridItem({ key: "b", logPos: 12, state: "   " }),
+				],
+			}),
+			new DynamicGrid({
+				maxCols: 2,
+				maxRows: 1,
+				items: [
+					new DynamicGridItem({ key: "a", gridX: 1, gridY: 1, state: "None" }),
+					new DynamicGridItem({ key: "b", gridX: 2, gridY: 1, state: "   " }),
+				],
+			}),
+		];
+		try {
+			for (const ctrl of controls) {
+				ctrl.placeAt(host);
+			}
+			await nextUIUpdate();
+			assert.strictEqual(
+				host.querySelectorAll('[id$="-a11yState"]').length,
+				0,
+				"none of the 4 gridvis renderers emit an a11yState span for None or whitespace states",
+			);
+			assert.strictEqual(
+				host.querySelectorAll('[class*="--none"], [class*="--None"]').length,
+				0,
+				"no --none/--None modifier class emitted",
+			);
+		} finally {
+			for (const ctrl of controls) ctrl.destroy();
 			host.remove();
 		}
 	},

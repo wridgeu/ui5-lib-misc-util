@@ -464,7 +464,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @returns The scoped dialog ID
 	 */
 	public static createDialogId({ id, owner }: Pick<DialogOpenProperties, "id" | "owner">): string {
-		return id ? owner.createId(id) : owner.getId();
+		if (!id || !id.trim()) {
+			throw new Error("DialogProvider: 'id' must be a non-empty string.");
+		}
+		return owner.createId(id);
 	}
 
 	/**
@@ -534,6 +537,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			if (this._dialog?.isDestroyed()) {
 				this._dialog = null;
 				this._closing = false;
+				this._isOpened = false;
+				this._pendingOnceRegistrations = [];
+				this._releaseController();
 			}
 
 			// Both preludes inline: an idle async helper costs a microtask even when empty,
@@ -1005,7 +1011,21 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 
 		for (const eventType of this._closeEvents) {
-			dialog.attachEvent(eventType, () => this._endCycle());
+			const isCustomCloseEvent = eventType !== "afterClose" && eventType !== "INTERNAL_CLOSE";
+			dialog.attachEvent(eventType, () => {
+				const alreadyClosed = this._closeFired;
+				this._endCycle();
+				if (
+					!alreadyClosed &&
+					isCustomCloseEvent &&
+					this._cacheMode === "reuse" &&
+					!this._isOpened &&
+					!this._isOpening &&
+					this._hasCloseMethod()
+				) {
+					this._closeOverlay();
+				}
+			});
 		}
 	}
 

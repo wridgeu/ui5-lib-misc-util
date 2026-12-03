@@ -85,12 +85,10 @@ function clampItemRect(
 	frame: "root" | "inner",
 ): { column: number; row: number; columnSpan: number; rowSpan: number } {
 	const spans = item.getEffectiveSpans();
-	// Clamped at both ends: the low end is the grammar break
-	// `warnOnOutOfRangePosition` reports, not merely a small number.
 	const clampedColumn = Math.max(1, Math.min(item.getColumn(), columns));
 	const clampedRow = Math.max(1, Math.min(item.getRow(), rows));
-	let clampedColumnSpan = spans.columnSpan;
-	let clampedRowSpan = spans.rowSpan;
+	let clampedColumnSpan = Math.max(1, spans.columnSpan);
+	let clampedRowSpan = Math.max(1, spans.rowSpan);
 	if (clampedColumn + clampedColumnSpan - 1 > columns) {
 		clampedColumnSpan = Math.max(1, columns - clampedColumn + 1);
 	}
@@ -105,8 +103,12 @@ function clampItemRect(
 	) {
 		const itemRotationNote = item.getRotation() ? `, item rotation ${item.getRotation()}°` : "";
 		const controlRotationNote = rotation ? `, control rotation ${rotation}°` : "";
+		const outOfRangeNote =
+			item.getColumn() <= 0 || item.getRow() <= 0
+				? " (out-of-range position; positions are 1-based CSS grid lines; use the 'visible' property for an item that is not placed)"
+				: "";
 		Log.warning(
-			`CellGrid: rendered position clamped for item '${item.getKey()}'. ` +
+			`CellGrid: rendered position clamped for item '${item.getKey()}'${outOfRangeNote}. ` +
 				`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} ${frame} frame. ` +
 				`To keep the layout within the explicit tracks, the cell is rendered at (column ${clampedColumn}, row ${clampedRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
 				`The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
@@ -158,26 +160,6 @@ export interface FrameRenderContext {
 	columns: number;
 	rows: number;
 	rotation: number;
-}
-
-/**
- * Warns when a rendered item sits at or below the first grid line of its
- * frame. `grid-column: 0` is not valid CSS grammar and a negative line
- * counts from the far edge, so either silently renders somewhere the data
- * did not ask for.
- *
- * A bound `null` position never reaches here: `validateProperty` already
- * turned it into the property default. Keeping an unplaced item off the
- * grid is what `visible` is for, and an invisible item does not reach
- * this renderer at all.
- */
-function warnOnOutOfRangePosition(item: CellGridItem): void {
-	if (item.getColumn() > 0 && item.getRow() > 0) return;
-	Log.warning(
-		`CellGrid: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'visible' property for an item that is not placed.`,
-		undefined,
-		LOG_COMPONENT,
-	);
 }
 
 /** The cell's accessibility state; an opted-out cell points at its hint spans. */
@@ -283,10 +265,11 @@ const CellGridRenderer = {
 			return;
 		}
 		const title = control.getTitle();
-		if (title === "") {
+		const subtitle = control.getSubtitle();
+		if (title === "" && subtitle === "") {
 			return;
 		}
-		this._renderHeaderProperties(rm, control, title);
+		this._renderHeaderProperties(rm, control, title, subtitle);
 	},
 
 	/**
@@ -433,7 +416,6 @@ const CellGridRenderer = {
 	): void {
 		const { items, columns, rows, rotation } = frameCtx;
 		const item = items[itemIndex];
-		warnOnOutOfRangePosition(item);
 		const isContainer = item.isContainer();
 		const hints = getA11yHints(item, "CELLGRID");
 		const clamped = clampItemRect(item, columns, rows, rotation, frameCtx.frame);
@@ -597,12 +579,13 @@ const CellGridRenderer = {
 	 * delivered through the cell's aria-describedby, not as content.
 	 */
 	renderA11yTexts(rm: RenderManager, item: CellGridItem, hints: A11yHint[]): void {
-		const state = item.getState();
-		if (state) {
+		const state = item.getState().trim();
+		const stateText = state ? getStateText(state) : "";
+		if (stateText) {
 			rm.openStart("span", `${item.getId()}-a11yState`)
 				.class("ui5MiscUtilCellGridCell__a11yText")
 				.openEnd();
-			rm.text(getStateText(state));
+			rm.text(stateText);
 			rm.close("span");
 		}
 		for (const hint of hints) {
@@ -675,17 +658,23 @@ const CellGridRenderer = {
 	 * Applies the headerTextAlign value as an inline CSS custom property so the
 	 * text-align rule in the LESS sheet picks it up.
 	 */
-	_renderHeaderProperties(rm: RenderManager, control: CellGrid, title: string): void {
+	_renderHeaderProperties(
+		rm: RenderManager,
+		control: CellGrid,
+		title: string,
+		subtitle: string,
+	): void {
 		const headerId = `${control.getId()}-header`;
 		const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
 		rm.openStart("div", headerId)
 			.class("ui5MiscUtilCellGrid__header")
 			.style("--ui5MiscUtilCellGrid-headerAlign", cssAlign)
 			.openEnd();
-		rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCellGrid__title").openEnd();
-		rm.text(title);
-		rm.close("span");
-		const subtitle = control.getSubtitle();
+		if (title !== "") {
+			rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCellGrid__title").openEnd();
+			rm.text(title);
+			rm.close("span");
+		}
 		if (subtitle !== "") {
 			rm.openStart("span", `${headerId}-subtitle`).class("ui5MiscUtilCellGrid__subtitle").openEnd();
 			rm.text(subtitle);
@@ -713,7 +702,13 @@ const CellGridRenderer = {
 	 * element will exist.
 	 */
 	_headerIdIfPresent(control: CellGrid): string | null {
-		if (control.getHeader().length === 0 && control.getTitle() === "") return null;
+		if (
+			control.getHeader().length === 0 &&
+			control.getTitle() === "" &&
+			control.getSubtitle() === ""
+		) {
+			return null;
+		}
 		return `${control.getId()}-header`;
 	},
 };

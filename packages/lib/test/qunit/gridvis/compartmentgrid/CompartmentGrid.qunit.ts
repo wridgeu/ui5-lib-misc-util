@@ -3,6 +3,7 @@ import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import qutils from "sap/ui/qunit/QUnitUtils";
 import InvisibleText from "sap/ui/core/InvisibleText";
 import Localization from "sap/base/i18n/Localization";
+import Log from "sap/base/Log";
 import Input from "sap/m/Input";
 import Text from "sap/m/Text";
 import CompartmentGrid from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGrid";
@@ -1217,21 +1218,45 @@ QUnit.test(
 );
 
 QUnit.test(
-	"no header is rendered when aggregation is empty AND title is empty",
+	"header renders when only subtitle is set and omits when title, subtitle, and header are empty",
 	async (assert: Assert) => {
-		const t = new CompartmentGrid({ subtitle: "only subtitle" });
-		const dom = await placeAndRender(t);
+		const withSub = new CompartmentGrid({ subtitle: "only subtitle" });
+		const domSub = await placeAndRender(withSub);
+		const header = domSub.querySelector(
+			".ui5MiscUtilCompartmentGrid__header",
+		) as HTMLElement | null;
+		assert.ok(header, "header renders when subtitle is set");
 		assert.strictEqual(
-			dom.querySelector(".ui5MiscUtilCompartmentGrid__header"),
+			header?.querySelector(".ui5MiscUtilCompartmentGrid__title"),
 			null,
-			"no header when aggregation empty and title empty",
+			"title span omitted when title is empty",
 		);
-		const shell = dom.querySelector(".ui5MiscUtilCompartmentGrid__shell") as HTMLElement;
+		assert.strictEqual(
+			header?.querySelector(".ui5MiscUtilCompartmentGrid__subtitle")?.textContent,
+			"only subtitle",
+			"subtitle text rendered",
+		);
+		const shellSub = domSub.querySelector(".ui5MiscUtilCompartmentGrid__shell") as HTMLElement;
+		assert.strictEqual(
+			shellSub.getAttribute("aria-labelledby"),
+			header?.id,
+			"shell aria-labelledby points to subtitle-only header",
+		);
+		withSub.destroy();
+
+		const empty = new CompartmentGrid();
+		const domEmpty = await placeAndRender(empty);
+		assert.strictEqual(
+			domEmpty.querySelector(".ui5MiscUtilCompartmentGrid__header"),
+			null,
+			"no header when aggregation, title, and subtitle are all empty",
+		);
+		const shellEmpty = domEmpty.querySelector(".ui5MiscUtilCompartmentGrid__shell") as HTMLElement;
 		assert.notOk(
-			shell.hasAttribute("aria-labelledby"),
+			shellEmpty.hasAttribute("aria-labelledby"),
 			"shell has no aria-labelledby without a header",
 		);
-		t.destroy();
+		empty.destroy();
 	},
 );
 
@@ -1537,3 +1562,75 @@ QUnit.test("tooltip renders as title attribute on root and item cells", async (a
 	);
 	t.destroy();
 });
+
+QUnit.test(
+	"activating a keyless item does not deselect another selected item",
+	async (assert: Assert) => {
+		const a = new CompartmentGridItem({ key: "A", logPos: 11 });
+		const keyless = new CompartmentGridItem({ key: "", logPos: 12 });
+		const t = new CompartmentGrid({
+			columns: 2,
+			rows: 1,
+			selectedKey: "A",
+			items: [a, keyless],
+		});
+		let pressEvent: { key?: string; selectionChanged?: boolean } | undefined;
+		t.attachItemPress((e) => {
+			pressEvent = {
+				key: e.getParameter("key"),
+				selectionChanged: e.getParameter("selectionChanged"),
+			};
+		});
+		await placeAndRender(t);
+		const keylessDom = keyless.getDomRef() as HTMLElement;
+		t.ontap({ target: keylessDom } as unknown as jQuery.Event);
+		assert.strictEqual(t.getSelectedKey(), "A", "selectedKey preserved when clicking keyless item");
+		assert.strictEqual(pressEvent?.key, "", "itemPress still fires with empty key");
+		assert.strictEqual(pressEvent?.selectionChanged, false, "selectionChanged is false");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"out-of-bounds logPos returns null from _visualRect and does not hijack arrow navigation",
+	async (assert: Assert) => {
+		const a = new CompartmentGridItem({ key: "A", logPos: 11 });
+		const b = new CompartmentGridItem({ key: "B", logPos: 12 });
+		const oob = new CompartmentGridItem({ key: "OOB", logPos: 13 });
+		const t = new CompartmentGrid({
+			columns: 2,
+			rows: 1,
+			items: [a, b, oob],
+		});
+		await placeAndRender(t);
+		const internals = t as unknown as {
+			_visualRect(item: CompartmentGridItem): unknown;
+			_focusedItem: CompartmentGridItem | null;
+		};
+		assert.strictEqual(internals._visualRect(oob), null, "out-of-bounds item has null visualRect");
+		const aDom = a.getDomRef() as HTMLElement;
+		aDom.focus();
+		t.onsapright({
+			target: aDom,
+			preventDefault: () => {},
+		} as unknown as jQuery.Event);
+		assert.strictEqual(document.activeElement, b.getDomRef(), "ArrowRight reaches B cleanly");
+		t.destroy();
+		assert.strictEqual(internals._focusedItem, null, "exit() clears _focusedItem");
+	},
+);
+
+QUnit.test(
+	"span below 1 logs underflow warning instead of overflow message",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const item = new CompartmentGridItem({ key: "A", logPos: 11, columnSpan: 0 });
+		const t = new CompartmentGrid({ columns: 2, rows: 2, items: [item] });
+		await placeAndRender(t);
+		assert.ok(
+			warn.calledWithMatch(sinon.match("is below 1")),
+			"warning distinguishes span < 1 underflow from grid overflow",
+		);
+		t.destroy();
+	},
+);

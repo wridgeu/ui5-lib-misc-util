@@ -3422,3 +3422,175 @@ QUnit.test("tooltip renders as title attribute on root and item cells", async (a
 	assert.strictEqual(item.getDomRef()?.getAttribute("title"), "Item tip", "item emits title");
 	t.destroy();
 });
+
+QUnit.module("BasicCellGrid - P0 correctness regressions");
+
+QUnit.test(
+	"keyboard drop fires dropRequested -> drop -> dragEnd and exposes swapColumn/swapRow",
+	async (assert: Assert) => {
+		const small = new BasicCellGridItem({ key: "S", title: "Small", column: 1, row: 3 });
+		const tall = new BasicCellGridItem({
+			key: "T",
+			title: "Tall",
+			column: 1,
+			row: 1,
+			rowSpan: 2,
+		});
+		const t = new BasicCellGrid({
+			columns: 1,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			dragDropAutoUpdate: false,
+			items: [small, tall],
+		});
+		const events: string[] = [];
+		let reqSwap: { col?: number; row?: number } = {};
+		let dropSwap: { col?: number; row?: number } = {};
+		t.attachDragStart(() => events.push("dragStart"));
+		t.attachDropRequested((e) => {
+			events.push("dropRequested");
+			reqSwap = { col: e.getParameter("swapColumn"), row: e.getParameter("swapRow") };
+		});
+		t.attachDrop((e) => {
+			events.push("drop");
+			dropSwap = { col: e.getParameter("swapColumn"), row: e.getParameter("swapRow") };
+		});
+		t.attachDragEnd(() => events.push("dragEnd"));
+
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const sDom = small.getDomRef() as HTMLElement;
+		sDom.focus();
+		t.onsapspace({ target: sDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapup({ target: sDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapup({ target: sDom, preventDefault: () => {} } as unknown as jQuery.Event);
+		t.onsapspace({ target: sDom, preventDefault: () => {} } as unknown as jQuery.Event);
+
+		assert.deepEqual(
+			events,
+			["dragStart", "dropRequested", "drop", "dragEnd"],
+			"keyboard drop fires drop before dragEnd",
+		);
+		assert.deepEqual(reqSwap, { col: 1, row: 2 }, "dropRequested exposes shifted swapPos");
+		assert.deepEqual(dropSwap, { col: 1, row: 2 }, "drop exposes shifted swapPos");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"keyboard pickup announces PICKED_UP before Blocked when home cell is vetoed, using title || key",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const item = new BasicCellGridItem({ key: "K1", title: "Box One", column: 1, row: 1 });
+		const t = new BasicCellGrid({
+			columns: 2,
+			rows: 1,
+			dragDropEnabled: true,
+			dropFilter: () => false,
+			items: [item],
+		});
+		const calls: Array<{ key: string; args: unknown[] }> = [];
+		this.stub(
+			t as unknown as { _announce(k: string, ...a: unknown[]): void },
+			"_announce",
+		).callsFake((key: string, ...args: unknown[]) => {
+			calls.push({ key, args });
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const dom = item.getDomRef() as HTMLElement;
+		dom.focus();
+		t.onsapspace({ target: dom, preventDefault: () => {} } as unknown as jQuery.Event);
+
+		assert.strictEqual(calls[0]?.key, "BASICCELLGRID_A11Y_PICKED_UP", "PICKED_UP announced first");
+		assert.strictEqual(calls[0]?.args[0], "Box One", "uses title before key");
+		assert.strictEqual(
+			calls[1]?.key,
+			"BASICCELLGRID_A11Y_INDICATOR_BLOCKED",
+			"Blocked announced after PICKED_UP",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"_onDragOver, _onDrop, and _onDragEnd cancel cleanly when draggedItem is destroyed mid-drag",
+	async (assert: Assert) => {
+		const item = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({ columns: 2, rows: 1, dragDropEnabled: true, items: [item] });
+		let dragEndFired = false;
+		let dropFired = false;
+		t.attachDragEnd(() => {
+			dragEndFired = true;
+		});
+		t.attachDrop(() => {
+			dropFired = true;
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		item.destroy();
+		const fakeSession = { getComplexData: () => item };
+		const fakeEvent = {
+			getParameter: (name: string) =>
+				name === "dragSession" ? fakeSession : { clientX: 10, clientY: 10 },
+		};
+		const internals = t as unknown as {
+			_onDragOver(e: unknown): void;
+			_onDrop(e: unknown): void;
+			_onDragEnd(e: unknown): void;
+		};
+		internals._onDragOver(fakeEvent);
+		internals._onDrop(fakeEvent);
+		internals._onDragEnd(fakeEvent);
+
+		assert.notOk(dropFired, "drop does not fire for destroyed item");
+		assert.notOk(dragEndFired, "dragEnd does not fire for destroyed item");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"subtitle-only header renders; clampItemRect clamps span < 1 and logs once for col <= 0",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const badSpan = new BasicCellGridItem({
+			key: "S",
+			column: 1,
+			row: 1,
+			columnSpan: 0,
+			rowSpan: -2,
+		});
+		const badPos = new BasicCellGridItem({ key: "P", column: 0, row: -1 });
+		const t = new BasicCellGrid({
+			columns: 2,
+			rows: 2,
+			subtitle: "Only subtitle",
+			items: [badSpan, badPos],
+		});
+		const dom = await renderBasicCellGrid(t);
+
+		const header = dom.querySelector(".ui5MiscUtilBasicCellGrid__header") as HTMLElement | null;
+		assert.ok(header, "header rendered when only subtitle is set");
+		assert.strictEqual(header?.querySelector(".ui5MiscUtilBasicCellGrid__title"), null, "no title");
+		assert.strictEqual(
+			header?.querySelector(".ui5MiscUtilBasicCellGrid__subtitle")?.textContent,
+			"Only subtitle",
+			"subtitle rendered",
+		);
+		const shell = dom.querySelector(".ui5MiscUtilBasicCellGrid__shell") as HTMLElement;
+		assert.strictEqual(shell.getAttribute("aria-labelledby"), header?.id, "shell labelled");
+
+		const badSpanEl = badSpan.getDomRef() as HTMLElement;
+		assert.strictEqual(badSpanEl.style.gridColumn, "1 / span 1", "columnSpan < 1 clamped to 1");
+		assert.strictEqual(badSpanEl.style.gridRow, "1 / span 1", "rowSpan < 1 clamped to 1");
+
+		const posWarnings = warn.getCalls().filter((c) => String(c.args[0]).includes("item 'P'"));
+		assert.strictEqual(
+			posWarnings.length,
+			1,
+			"single consolidated warning for col <= 0 / row <= 0",
+		);
+		t.destroy();
+	},
+);
