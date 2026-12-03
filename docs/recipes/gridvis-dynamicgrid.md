@@ -18,60 +18,9 @@ See: [`GridvisDynamicGrid.view.xml`](../../packages/demo-app/webapp/view/Gridvis
 
 ## Recipe: merge selected cells into one anchor
 
-A merge requires the selection to form a **filled rectangle**: every present cell inside the selection's bounding rectangle must itself be in the selection. An L-shape (for example `a1`, `b1`, `b2` with `a2` unselected) would otherwise absorb `a2` into the anchor's footprint, so the controller stores the offending cell's label in `/mergeError`, which an inline `MessageStrip` formats with the i18n text `dynamicgrid.mergeError`, and leaves `/items` untouched. On a valid selection the top-left anchor grows to cover the rectangle and every other item inside it is marked `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
+A merge requires the selection to form a **filled rectangle**: every present item overlapping the selection's bounding rectangle must itself be in the selection, and the top-left anchor must be a selected, present item. An L-shape (for example `a1`, `b1`, `b2` with `a2` unselected) would otherwise absorb `a2` into the anchor's footprint, so the controller stores the offending cell's label in `/mergeError`, which an inline `MessageStrip` formats with the i18n text `dynamicgrid.mergeError`, and leaves `/items` untouched. On a valid selection the top-left anchor grows to cover the rectangle and every other item inside it is marked `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
 
-```typescript
-public onMerge(): void {
-    const model = this._model();
-    const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
-    const items = this._items();
-    const selectedItems = items.filter((it) => selected.includes(GridvisDynamicGrid._keyOf(it)));
-    // Compute minX, minY, maxX, maxY from selectedItems
-
-    // Reject non-rectangular selections before mutating /items.
-    const selectedKeys = new Set(selected);
-    const offending = items.find(
-        (it) =>
-            it.present &&
-            !selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
-            it.gridX >= minX &&
-            it.gridX <= maxX &&
-            it.gridY >= minY &&
-            it.gridY <= maxY,
-    );
-    if (offending) {
-        model.setProperty("/mergeError", GridvisDynamicGrid._labelOf(offending));
-        return;
-    }
-    model.setProperty("/mergeError", "");
-
-    const anchor = items.find((it) => it.gridX === minX && it.gridY === minY);
-    if (!anchor) return;
-    const anchorKey = GridvisDynamicGrid._keyOf(anchor);
-
-    const next = items.map((it): PlaygroundItem => {
-        const key = GridvisDynamicGrid._keyOf(it);
-        if (key === anchorKey) {
-            return {
-                ...it,
-                spanX: maxX - minX + 1,
-                spanY: maxY - minY + 1,
-                present: true,
-            };
-        }
-        if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-            // Reset to "None" so the slot stays a clean placeholder if the anchor is later unmerged;
-            // while covered by the anchor, GridEngine ignores redundant absent rules on occupied cells.
-            return { ...it, present: false, spanX: 1, spanY: 1, fillDirection: "None" };
-        }
-        return it;
-    });
-
-    model.setProperty("/selectedKeys", [anchorKey]);
-    this._setItems(next);
-    // ...then syncs /editor to the anchor
-}
-```
+<<< ../../packages/demo-app/webapp/controller/GridvisDynamicGrid.controller.ts#doc:dynamicgrid-merge
 
 The `MessageStrip` is bound with `visible="{= !!${/mergeError} }"` so the rejection surfaces next to the Merge button. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` again as soon as the user adjusts the selection.
 

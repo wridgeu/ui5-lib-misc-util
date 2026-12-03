@@ -68,12 +68,12 @@ export default class Main extends Controller {
 
 `Control.setBusy(true)` sets `busy` with `bSuppressInvalidate = true` (no re-render) and mounts a `.sapUiBlockLayer` overlay after `busyIndicatorDelay` (default 1000 ms). The underlying DOM mechanism changed across OpenUI5 versions:
 
-| Behavior                              | OpenUI5 1.127 (baseline)                                  | OpenUI5 1.154+                                                                          |
-| :------------------------------------ | :-------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
-| **Blocking mechanism**                | Tabbable sentinel spans + capture-phase event suppression | `inert` attribute on children; `.sapUiBlockLayer` (`tabindex="0"`) is the sole tab stop |
-| **`getFocusDomRef()` while busy**     | Points to inner control DOM                               | Overridden on the busy control to return `.sapUiBlockLayer`                             |
-| **`:sapFocusable` / `isFocusable()`** | Does not check HTML `inert`                               | Respects `inert` and `.sapUiBlockLayer`                                                 |
-| **Focus on `setBusy(false)`**         | Not restored (focus can fall to `<body>`)                 | Restored if focus stayed on the busy indicator                                          |
+| Behavior                              | OpenUI5 1.127 (baseline)                                                                                          | OpenUI5 1.154+                                                                                                                                                                |
+| :------------------------------------ | :---------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Blocking mechanism**                | Tabbable sentinel spans + capture-phase event suppression                                                         | `inert` attribute on children; `.sapUiBlockLayer` (`tabindex="0"`) is the sole tab stop                                                                                       |
+| **`getFocusDomRef()` while busy**     | Points to inner control DOM                                                                                       | Overridden on the busy control to return `.sapUiBlockLayer`                                                                                                                   |
+| **`isFocusable()` / `:sapFocusable`** | `isFocusable()` hit-tests for a mounted `.sapUiBLy` / `.sapUiBlockLayer` above the target; neither checks `inert` | Same hit test, but `>=` also rejects a busy control whose `getFocusDomRef()` is the block layer; still no `inert` check (the browser refuses focus on `inert` nodes natively) |
+| **Focus on `setBusy(false)`**         | `control.focus()` if the block layer held focus; a non-focusable container (`Panel`, `View`) drops it to `<body>` | Restored if focus stayed on the busy indicator                                                                                                                                |
 
 ```mermaid
 flowchart TB
@@ -108,7 +108,7 @@ flowchart TD
   Render --> Blocked
 ```
 
-`force()` runs the same blocker check synchronously (skipping both the `setTimeout` flush and render deferral; it warns and no-ops if blocked or not focusable). Blocker checks traverse Shadow DOM boundaries and only treat a `busy`/`blocked` ancestor as blocking when its DOM wraps the target, so controls inside a dependent `Dialog`/`Popover` in `#sap-ui-static` remain focusable while the owning `View`/`Panel` is `busy`. Parking an `onAfterRendering` delegate on a non-invalidating blocker would leave it dormant until an unrelated future re-render (such as a binding updating `valueState` or `placeholder`), hijacking focus from whatever the user is doing; logging a warning and skipping avoids that.
+`force()` runs the same blocker check synchronously (skipping both the `setTimeout` flush and render deferral; it warns and no-ops if blocked or not focusable). Blocker checks walk the rendered DOM (through Shadow DOM hosts and slots), not `getParent()`, and treat a `busy`/`blocked` control as blocking only when the section UI5 blocks wraps the target. So controls inside a dependent `Dialog`/`Popover` in `#sap-ui-static` stay focusable while the owning `View`/`Panel` is `busy`, a `Page` with `contentOnlyBusy` keeps its header, subheader and footer focusable, a list's header toolbar stays focusable while its items load, and a busy `ComponentContainer` blocks the controls of its component. A target scrolled out of view inside an unblocked scroll container is scrolled in and focused; a target in a dialog covered by a second modal is skipped. Parking an `onAfterRendering` delegate on a non-invalidating blocker would leave it dormant until an unrelated future re-render (such as a binding updating `valueState` or `placeholder`), hijacking focus from whatever the user is doing; logging a warning and skipping avoids that.
 
 > [!TIP]
 > **Refocusing reliably across all OpenUI5 versions:** call `focusHandler.set(...)` when the blocker clears:

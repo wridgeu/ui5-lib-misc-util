@@ -1,6 +1,16 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import { InputType } from "sap/m/library";
+import Bar from "sap/m/Bar";
+import Dialog from "sap/m/Dialog";
+import Input from "sap/m/Input";
+import List from "sap/m/List";
+import Page from "sap/m/Page";
 import Panel from "sap/m/Panel";
+import Toolbar from "sap/m/Toolbar";
+import ComponentContainer from "sap/ui/core/ComponentContainer";
+import type Control from "sap/ui/core/Control";
+import HTML from "sap/ui/core/HTML";
+import UIComponent from "sap/ui/core/UIComponent";
 import Log from "sap/base/Log";
 import { DebounceMode } from "ui5/misc/util/library";
 import ScannerInput, { type $ScannerInputSettings } from "ui5/misc/util/scanner/ScannerInput";
@@ -1039,6 +1049,47 @@ QUnit.test(
 );
 
 QUnit.test(
+	"Trailing: an Enter suppressed by the busy guard still cancels the older armed timer",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "SCAN-1",
+			debounceMs: 200,
+			debounceMode: "Trailing",
+		});
+		const panel = new Panel({ content: [ctrl] });
+		panel.placeAt(host);
+		await nextUIUpdate();
+		const clock = sinon.useFakeTimers();
+		try {
+			const submitted: string[] = [];
+			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+
+			fireEnter(ctrl);
+			clock.tick(50);
+			// The newer scan's change handler starts a short busy check, so its Enter is suppressed.
+			ctrl.attachEventOnce("change", () => panel.setBusy(true));
+			(ctrl.getFocusDomRef() as HTMLInputElement).value = "SCAN-2";
+			fireEnter(ctrl);
+			clock.tick(50);
+			panel.setBusy(false);
+			clock.tick(200);
+
+			assert.deepEqual(
+				submitted,
+				[],
+				"superseded SCAN-1 is not submitted after the busy check ends",
+			);
+		} finally {
+			clock.restore();
+			panel.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
 	"suppressed Enter while busy does not poison Leading or Dedupe debounce windows",
 	async (assert: Assert) => {
 		const host = document.createElement("div");
@@ -1152,16 +1203,20 @@ QUnit.test(
 	"dependent ScannerInput rendered outside a busy owning Panel still submits",
 	async (assert: Assert) => {
 		const panelHost = document.createElement("div");
-		const popupHost = document.createElement("div");
+		document.body.appendChild(panelHost);
 		const panel = new Panel();
 		const ctrl = createScannerInput({ value: "DIALOG-SCAN" });
-		// Simulates a ScannerInput inside a Dialog/Popover added via addDependent().
-		panel.addDependent(ctrl);
+		// Dialog added via addDependent(): getParent() chain reaches the Panel, DOM renders in #sap-ui-static.
+		const dialog = new Dialog({ content: [ctrl] });
+		panel.addDependent(dialog);
 		try {
-			document.body.appendChild(panelHost);
-			document.body.appendChild(popupHost);
 			panel.placeAt(panelHost);
-			await renderInto(ctrl, popupHost);
+			await nextUIUpdate();
+			await new Promise<void>((resolve) => {
+				dialog.attachEventOnce("afterOpen", () => resolve());
+				dialog.open();
+			});
+			assert.strictEqual(dialog.getParent(), panel, "busy Panel stays in the parent chain");
 
 			const submitted: string[] = [];
 			ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
@@ -1177,7 +1232,187 @@ QUnit.test(
 		} finally {
 			panel.destroy();
 			panelHost.remove();
-			popupHost.remove();
+		}
+	},
+);
+
+QUnit.module("ScannerInput - framework edge cases (real Chrome)");
+
+/** Minimal UIComponent whose root control is passed in via componentData. */
+const ContentComponent = UIComponent.extend("test.scanner.ContentComponent", {
+	metadata: { manifest: { "sap.app": { id: "test.scanner.ContentComponent" } } },
+	createContent(this: UIComponent) {
+		return (this.getComponentData() as { content: Control }).content;
+	},
+}) as unknown as new (settings: { componentData: { content: Control } }) => UIComponent;
+
+function collectSubmits(ctrl: ScannerInput): string[] {
+	const submitted: string[] = [];
+	ctrl.attachSubmit((e) => submitted.push(e.getParameter("value") ?? ""));
+	return submitted;
+}
+
+QUnit.test(
+	"Page with contentOnlyBusy still submits from a subHeader ScannerInput",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "HEADER-SCAN" });
+		const page = new Page({ contentOnlyBusy: true, subHeader: new Bar({ contentLeft: [ctrl] }) });
+		try {
+			page.placeAt(host);
+			await nextUIUpdate();
+			const submitted = collectSubmits(ctrl);
+			page.setBusy(true);
+			fireEnter(ctrl);
+			assert.deepEqual(
+				submitted,
+				["HEADER-SCAN"],
+				"busy content section does not block the subHeader",
+			);
+		} finally {
+			page.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"List busy on its listUl section still submits from the header toolbar",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "TOOLBAR-SCAN" });
+		const list = new List({ headerToolbar: new Toolbar({ content: [ctrl] }) });
+		try {
+			list.placeAt(host);
+			await nextUIUpdate();
+			const submitted = collectSubmits(ctrl);
+			// The section ListBase itself uses while a binding loads.
+			(list as unknown as { setBusy(busy: boolean, section: string): void }).setBusy(
+				true,
+				"listUl",
+			);
+			fireEnter(ctrl);
+			assert.deepEqual(
+				submitted,
+				["TOOLBAR-SCAN"],
+				"busy item area does not block the header toolbar",
+			);
+		} finally {
+			list.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"busy ComponentContainer suppresses submit inside its component",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "NESTED-SCAN" });
+		const component = new ContentComponent({ componentData: { content: ctrl } });
+		const container = new ComponentContainer({ component });
+		try {
+			container.placeAt(host);
+			await nextUIUpdate();
+			const submitted = collectSubmits(ctrl);
+			container.setBusy(true);
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, [], "busy container outside the getParent() chain is detected");
+		} finally {
+			container.destroy();
+			component.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"Trailing commit is dropped when a modal dialog opens over the input",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "BEHIND-MODAL",
+			debounceMs: 1000,
+			debounceMode: "Trailing",
+		});
+		const dialog = new Dialog({ content: [new Input()] });
+		try {
+			ctrl.placeAt(host);
+			await nextUIUpdate();
+			const submitted = collectSubmits(ctrl);
+			fireEnter(ctrl);
+			await new Promise<void>((resolve) => {
+				dialog.attachEventOnce("afterOpen", () => resolve());
+				dialog.open();
+			});
+			await new Promise((resolve) => setTimeout(resolve, 1100));
+			assert.deepEqual(submitted, [], "pending scan is not submitted behind the modal");
+		} finally {
+			dialog.destroy();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"ScannerInput slotted into an inert Web Component wrapper does not submit",
+	async (assert: Assert) => {
+		if (!window.customElements.get("test-scanner-inert-slot")) {
+			window.customElements.define(
+				"test-scanner-inert-slot",
+				class extends HTMLElement {
+					constructor() {
+						super();
+						this.attachShadow({ mode: "open" }).innerHTML = "<div inert><slot></slot></div>";
+					}
+				},
+			);
+		}
+		const wrapper = document.createElement("test-scanner-inert-slot");
+		document.body.appendChild(wrapper);
+		const ctrl = createScannerInput({ value: "INERT-SCAN" });
+		try {
+			await renderInto(ctrl, wrapper);
+			const submitted = collectSubmits(ctrl);
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, [], "inert applied through the slot is detected");
+		} finally {
+			ctrl.destroy();
+			wrapper.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"ScannerInput inside a busy sap.ui.core.HTML ancestor without data-sap-ui does not submit",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const html = new HTML({ content: "<div></div>" });
+		const ctrl = createScannerInput({ value: "HTML-BUSY" });
+		try {
+			html.placeAt(host);
+			await nextUIUpdate();
+			const htmlDom = html.getDomRef() as HTMLElement;
+			assert.strictEqual(
+				htmlDom.getAttribute("data-sap-ui"),
+				null,
+				"precondition: HTML root has id but no data-sap-ui",
+			);
+			await renderInto(ctrl, htmlDom);
+			html.setBusy(true);
+			const submitted = collectSubmits(ctrl);
+			fireEnter(ctrl);
+			assert.deepEqual(submitted, [], "busy HTML ancestor blocks submit");
+		} finally {
+			ctrl.destroy();
+			html.destroy();
+			host.remove();
 		}
 	},
 );

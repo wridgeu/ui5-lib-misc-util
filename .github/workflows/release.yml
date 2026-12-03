@@ -34,11 +34,22 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      release_created: ${{ steps.release.outputs['packages/lib--release_created'] }}
-      tag_name: ${{ steps.release.outputs['packages/lib--tag_name'] }}
+      release_created: ${{ steps.release.outputs['packages/lib--release_created'] || steps.release-retry.outputs['packages/lib--release_created'] }}
+      tag_name: ${{ steps.release.outputs['packages/lib--tag_name'] || steps.release-retry.outputs['packages/lib--tag_name'] }}
     steps:
+      # Until the first release tag exists, release-please pages through the whole
+      # history via the GitHub API; a dropped socket ("other side closed") fails the run.
       - uses: googleapis/release-please-action@16a9c90856f42705d54a6fda1823352bdc62cf38 # v4.4.0
         id: release
+        continue-on-error: true
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # Idempotent: a retry finds the release PR / release the first attempt created.
+      - uses: googleapis/release-please-action@16a9c90856f42705d54a6fda1823352bdc62cf38 # v4.4.0
+        id: release-retry
+        if: steps.release.outcome == 'failure'
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json

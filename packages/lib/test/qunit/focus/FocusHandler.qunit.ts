@@ -1,9 +1,16 @@
 import Log from "sap/base/Log";
+import Bar from "sap/m/Bar";
+import Dialog from "sap/m/Dialog";
 import Input from "sap/m/Input";
+import Page from "sap/m/Page";
 import Panel from "sap/m/Panel";
+import VBox from "sap/m/VBox";
+import ComponentContainer from "sap/ui/core/ComponentContainer";
 import Control from "sap/ui/core/Control";
 import Element from "sap/ui/core/Element";
+import HTML from "sap/ui/core/HTML";
 import type RenderManager from "sap/ui/core/RenderManager";
+import UIComponent from "sap/ui/core/UIComponent";
 import type View from "sap/ui/core/mvc/View";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
@@ -1286,18 +1293,22 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const warn = this.stub(Log, "warning");
 		const panelHost = document.createElement("div");
-		const popupHost = document.createElement("div");
 		document.body.appendChild(panelHost);
-		document.body.appendChild(popupHost);
 		const panel = new Panel({ busyIndicatorDelay: 0 });
+		const first = new Input();
 		const target = new Input();
-		// Simulates a Dialog/Popover added via addDependent() whose DOM renders outside the Panel.
-		panel.addDependent(target);
+		// Dialog added via addDependent(): getParent() chain reaches the Panel, DOM renders in #sap-ui-static.
+		const dialog = new Dialog({ content: [first, target], initialFocus: first });
+		panel.addDependent(dialog);
 		const handler = new FocusHandler(asView({ byId: () => undefined }));
 		try {
 			panel.placeAt(panelHost);
-			target.placeAt(popupHost);
 			await nextUIUpdate();
+			await new Promise<void>((resolve) => {
+				dialog.attachEventOnce("afterOpen", () => resolve());
+				dialog.open();
+			});
+			assert.strictEqual(dialog.getParent(), panel, "busy Panel stays in the parent chain");
 
 			panel.setBusy(true);
 			handler.set(target);
@@ -1313,7 +1324,6 @@ QUnit.test(
 			handler.destroy();
 			panel.destroy();
 			panelHost.remove();
-			popupHost.remove();
 		}
 	},
 );
@@ -1525,7 +1535,7 @@ QUnit.test(
 				"same-parent .sapUiBlockLayer blocks focus",
 			);
 
-			// Remove same-parent layer; place unrelated .sapUiBlockLayer inside hostB overlapping hostA.
+			// Remove same-parent layer; an unrelated .sapUiBlockLayer inside hostB (beside hostA, not over it) must not block.
 			blockedLayerA.remove();
 			warn.resetHistory();
 			hostB.appendChild(siblingLayerB);
@@ -1541,6 +1551,260 @@ QUnit.test(
 			target.destroy();
 			hostA.remove();
 			hostB.remove();
+		}
+	},
+);
+
+QUnit.module("FocusHandler - framework edge cases (real Chrome)");
+
+/** Minimal UIComponent whose root control is passed in via componentData. */
+const ContentComponent = UIComponent.extend("test.focus.ContentComponent", {
+	metadata: { manifest: { "sap.app": { id: "test.focus.ContentComponent" } } },
+	createContent(this: UIComponent) {
+		return (this.getComponentData() as { content: Control }).content;
+	},
+}) as unknown as new (settings: { componentData: { content: Control } }) => UIComponent;
+
+function openDialog(dialog: Dialog): Promise<void> {
+	return new Promise((resolve) => {
+		dialog.attachEventOnce("afterOpen", () => resolve());
+		dialog.open();
+	});
+}
+
+function pendingRenderDelegate(handler: FocusHandler): unknown {
+	return (handler as unknown as { _pendingRenderDelegate: unknown })._pendingRenderDelegate;
+}
+
+QUnit.test(
+	"Page with contentOnlyBusy keeps a subHeader field focusable",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const target = new Input();
+		const page = new Page({
+			contentOnlyBusy: true,
+			busyIndicatorDelay: 0,
+			subHeader: new Bar({ contentLeft: [target] }),
+			content: [new Input()],
+		});
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			page.placeAt(host);
+			await nextUIUpdate();
+			page.setBusy(true);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(warn.notCalled, "busy content section does not block the subHeader");
+			assert.strictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"subHeader field focused",
+			);
+		} finally {
+			handler.destroy();
+			page.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"busy ComponentContainer blocks focus inside its component during busyIndicatorDelay",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const target = new Input();
+		const component = new ContentComponent({ componentData: { content: target } });
+		const container = new ComponentContainer({ component });
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			container.placeAt(host);
+			await nextUIUpdate();
+			container.setBusy(true);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked/)),
+				"busy container outside the getParent() chain is detected",
+			);
+			assert.notStrictEqual(document.activeElement, target.getFocusDomRef(), "target not focused");
+		} finally {
+			handler.destroy();
+			container.destroy();
+			component.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"off-viewport field in a lower dialog under a second modal is skipped, not deferred",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const target = new Input();
+		const lower = new Dialog({
+			contentHeight: "150px",
+			// The leading Input takes the dialog's initial focus, so opening does not scroll target into view.
+			content: [new Input(), new VBox({ height: "4000px" }), target],
+		});
+		const upper = new Dialog({ content: [new Input()] });
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			await openDialog(lower);
+			await openDialog(upper);
+			assert.ok(
+				(target.getDomRef() as HTMLElement).getBoundingClientRect().top > window.innerHeight,
+				`precondition: target is below the viewport (top=${(target.getDomRef() as HTMLElement).getBoundingClientRect().top}, vh=${window.innerHeight})`,
+			);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked/)),
+				"covered target is reported as blocked",
+			);
+			assert.ok(pendingRenderDelegate(handler) === null, "no dormant render delegate parked");
+		} finally {
+			handler.destroy();
+			upper.destroy();
+			lower.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"field scrolled out of view inside the topmost dialog still receives focus",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const target = new Input();
+		const dialog = new Dialog({
+			contentHeight: "80px",
+			// The leading Input takes the dialog's initial focus, so opening does not scroll target into view.
+			content: [new Input(), new VBox({ height: "100px" }), target],
+		});
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			await openDialog(dialog);
+			const rect = (target.getDomRef() as HTMLElement).getBoundingClientRect();
+			const content = (dialog.getDomRef("cont") as HTMLElement).getBoundingClientRect();
+			assert.ok(
+				rect.top >= content.bottom && rect.bottom <= window.innerHeight,
+				`precondition: clipped but in viewport (top=${rect.top}, bottom=${rect.bottom}, contBottom=${content.bottom}, vh=${window.innerHeight})`,
+			);
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(warn.notCalled, "clipped target is not reported as blocked");
+			assert.strictEqual(document.activeElement, target.getFocusDomRef(), "target focused");
+		} finally {
+			handler.destroy();
+			dialog.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"control slotted into an inert Web Component wrapper is blocked",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		if (!window.customElements.get("test-focus-inert-slot")) {
+			window.customElements.define(
+				"test-focus-inert-slot",
+				class extends HTMLElement {
+					constructor() {
+						super();
+						this.attachShadow({ mode: "open" }).innerHTML = "<div inert><slot></slot></div>";
+					}
+				},
+			);
+		}
+		const wrapper = document.createElement("test-focus-inert-slot");
+		document.body.appendChild(wrapper);
+		const target = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			target.placeAt(wrapper);
+			await nextUIUpdate();
+			handler.set(target);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked/)),
+				"inert applied through the slot is detected",
+			);
+			assert.ok(pendingRenderDelegate(handler) === null, "no dormant render delegate parked");
+		} finally {
+			handler.destroy();
+			target.destroy();
+			wrapper.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"busy sap.ui.core.HTML control without data-sap-ui is blocked during busyIndicatorDelay",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const html = new HTML({ content: '<div tabindex="0">focusable</div>' });
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			html.placeAt(host);
+			await nextUIUpdate();
+			assert.strictEqual(
+				html.getDomRef()?.getAttribute("data-sap-ui"),
+				null,
+				"precondition: HTML root has id but no data-sap-ui",
+			);
+			html.setBusy(true);
+			handler.set(html);
+			await nextTick();
+
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/blocked/)),
+				"busy HTML control is reported as blocked",
+			);
+			assert.ok(pendingRenderDelegate(handler) === null, "no dormant render delegate parked");
+		} finally {
+			handler.destroy();
+			html.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"clipped unfocusable field does not disturb scroll position when force() fails",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warn = this.stub(Log, "warning");
+		const spacer = new Panel({ height: "400px" });
+		const target = new Input({ enabled: false });
+		const dialog = new Dialog({
+			title: "Scroll",
+			contentHeight: "150px",
+			content: [spacer, target],
+		});
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			await new Promise<void>((resolve) => {
+				dialog.attachEventOnce("afterOpen", () => resolve());
+				dialog.open();
+			});
+			const scroller = dialog.getDomRef("cont")!;
+			scroller.scrollTop = 0;
+			handler.force(target);
+
+			assert.strictEqual(scroller.scrollTop, 0, "scroll position restored after failed focus");
+			assert.ok(warn.called, "warning logged for unfocusable target");
+		} finally {
+			handler.destroy();
+			dialog.destroy();
 		}
 	},
 );

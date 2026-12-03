@@ -18,7 +18,7 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 
 ## Recipe: outer shell header via properties or aggregation
 
-The playground's "Row 4" exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell react without redrawing the grid. An empty `title` suppresses the header element entirely; any non-empty value surfaces the bold title line with the subtitle below it.
+The playground's **Look** panel exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell react without redrawing the grid. An empty `title` suppresses the header element entirely; any non-empty value surfaces the bold title line with the subtitle below it.
 
 ```xml
 <cellgrid:CellGrid
@@ -87,11 +87,11 @@ The mute is input-source-agnostic. While the attribute is set, keyboard Tab and 
 
 The same per-control variable pattern applies to `CompartmentGrid`, `BasicCellGrid`, and `DynamicGrid`. Each gridvis section in the API reference documents the relevant variable name(s). `CompartmentGrid` and `DynamicGrid` only ship a focus variable (no hover styles).
 
-Demo view: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml) (toolbar Row 3, "Mute focus / hover" CheckBox).
+Demo view: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml) (**Behaviour** panel, "Mute focus / hover" CheckBox).
 
 ## Resize
 
-Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the toolbar's "Resize" checkbox to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown to load a layout that exercises the corner cases (pinned-neighbour blocking, item rotation, per-item opt-out).
+Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the "Resize" checkbox in the **Behaviour** panel to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown (**Quick start** panel) to load a layout that exercises the corner cases (pinned-neighbour blocking, item rotation, per-item opt-out).
 
 Cross-reference: [API reference § gridvis/cellgrid > Resize](../controls/cellgrid.md#resize).
 
@@ -124,7 +124,7 @@ Resize never displaces neighbours. An attempt to grow into another item, pinned 
 
 Pointer gestures and keyboard arrows both name the visual axis: visually-right grows the rightmost-visible span, whichever logical span that happens to be. Item rotation 90 / 270 is supported transparently, so on a rotated item Right grows `rowSpan`, because that is the span the cell renders as its width.
 
-Control rotation additionally moves the corner a cell grows away from. The grip follows it, and so do the arrow keys: at `rotation="90"` the grip sits bottom-left and Left is the key that grows. Step the toolbar's **Rot.** dropdown through 90 / 180 / 270 to watch the grip jump corners.
+Control rotation additionally moves the corner a cell grows away from. The grip follows it, and so do the arrow keys: at `rotation="90"` the grip sits bottom-left and Left is the key that grows. Step the **Rotation** dropdown in the **Geometry** panel through 90 / 180 / 270 to watch the grip jump corners.
 
 Keyboard cheat sheet:
 

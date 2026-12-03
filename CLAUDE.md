@@ -149,7 +149,7 @@ Snippets in `docs/recipes/` must trace to a real file in `packages/demo-app/weba
 
 ## Toolchain
 
-- Node ≥ 22.18, npm ≥ 10. TypeScript `~7.0.2` via `@typescript/native` (`tsc` CLI) + `@typescript/typescript6` (`^6.0.2`, aliased as `typescript` for tools requiring the JS compiler API such as `ui5-tooling-transpile-task` `.d.ts` emit) (strict, ES2024, Bundler resolution).
+- Node ≥ 22.18 (demo-app: ≥ 24, required by `ui5-middleware-ws-mock` 0.7.x), npm ≥ 10. TypeScript `~7.0.2` via `@typescript/native` (`tsc` CLI) + `@typescript/typescript6` (`^6.0.2`, aliased as `typescript` for tools requiring the JS compiler API such as `ui5-tooling-transpile-task` `.d.ts` emit) (strict, ES2024, Bundler resolution).
 - Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via native git hooks (`.githooks/`, configured via `core.hooksPath` in `prepare`); commitlint enforces conventional commits.
 - Lint rules live in `.oxlintrc.json` (JSONC; every rule that is off or relaxed carries the reason inline). `complexity` caps every function at 15 and is enforced everywhere with no exemptions; the whole repo was brought under the cap when the rule went in. The `overrides` at the bottom relax other rules for `packages/lib/test/**` and `scripts/**` only. Split the function rather than adding a `complexity` entry there, and prefer fixing a finding over adding an exemption.
 - `patch-package` runs on `postinstall`; patches in `patches/`. Investigate before regenerating.

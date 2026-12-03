@@ -369,3 +369,19 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test(
+	"route leave destroys an open order dialog",
+	async function (this: sinon.SinonSandbox & { controller?: Packstation }, assert: Assert) {
+		const t = setup(this);
+		this.controller = t.controller;
+		await bundleLoaded();
+		t.read.resolves(order);
+
+		await t.internals.actions.execute("lookup", "1000001");
+		assert.ok(t.open.calledOnce, "lookup opened the order dialog");
+
+		t.matchRoute("overview");
+		assert.ok(t.destroy.calledOnce, "leaving the route destroys the open dialog");
+	},
+);

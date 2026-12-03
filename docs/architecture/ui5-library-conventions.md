@@ -10,7 +10,7 @@ Architectural conventions used across `packages/lib` (`ui5.misc.util`).
 
 - **Non-`gridvis` utility modules** (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`) have **zero cross-module imports**. Any one can be lifted out standalone ([Extraction Guide](../getting-started/extraction-guide.md)).
   - Within `odata`, `ODataV2ModelPromisifier` and `ODataV4ModelHelper` share `Parser`, `ParserOutput`, `SchemaValidationError`, and `runParser` through [`odata/Parse.ts`](../../packages/lib/src/odata/Parse.ts) so V4 never loads V2 and the module exposes a single `SchemaValidationError` class.
-- **`gridvis/*` controls** share six family-level files (`Accent.ts`, `CornerShape.ts`, `DropAction.ts`, `A11yHints.ts`, `StateText.ts`, `TextAlign.ts`), the shared `library.ts` type registrations, and the library-root theme entry points.
+- **`gridvis/*` controls** share eight family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `StateText.ts`, `TextAlign.ts`), the shared `library.ts` type registrations, and the library-root theme entry points.
 
 ---
 

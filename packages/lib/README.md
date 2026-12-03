@@ -92,7 +92,7 @@ export default class Scan extends Controller {
 
 	public onScan(event: ScannerInput$SubmitEvent): void {
 		MessageToast.show(`Scanned ${event.getParameter("value")}`);
-		// Queues focus to end-of-tick (handy after async work or closing a dialog).
+		// Queues focus to end-of-tick (handy after async work or from a dialog's afterClose).
 		this.focusHandler.set("scanInput");
 	}
 

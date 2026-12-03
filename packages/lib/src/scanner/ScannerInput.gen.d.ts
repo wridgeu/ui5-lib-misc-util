@@ -114,8 +114,10 @@ declare module "./ScannerInput" {
 
         /**
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled, editable, and neither it nor an ancestor
-        control is `busy`. `value` is the post-parse string that was
+        control is enabled, editable, and not blocked: no control
+        wrapping it in the DOM is `busy`/`blocked` over its section,
+        it is not `inert`, and no modal block layer covers it (see the
+        module docs' "Busy guard"). `value` is the post-parse string that was
         set on the control; `rawValue` is the pre-parse input
         content, useful for audit logging and diagnosing parser
         output.
@@ -459,8 +461,10 @@ declare module "./ScannerInput" {
          * Attaches event handler "fn" to the "submit" event of this "ScannerInput".
          *
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled, editable, and neither it nor an ancestor
-        control is `busy`. `value` is the post-parse string that was
+        control is enabled, editable, and not blocked: no control
+        wrapping it in the DOM is `busy`/`blocked` over its section,
+        it is not `inert`, and no modal block layer covers it (see the
+        module docs' "Busy guard"). `value` is the post-parse string that was
         set on the control; `rawValue` is the pre-parse input
         content, useful for audit logging and diagnosing parser
         output.
@@ -479,8 +483,10 @@ declare module "./ScannerInput" {
          * Attaches event handler "fn" to the "submit" event of this "ScannerInput".
          *
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled, editable, and neither it nor an ancestor
-        control is `busy`. `value` is the post-parse string that was
+        control is enabled, editable, and not blocked: no control
+        wrapping it in the DOM is `busy`/`blocked` over its section,
+        it is not `inert`, and no modal block layer covers it (see the
+        module docs' "Busy guard"). `value` is the post-parse string that was
         set on the control; `rawValue` is the pre-parse input
         content, useful for audit logging and diagnosing parser
         output.
@@ -500,8 +506,10 @@ declare module "./ScannerInput" {
          * Detaches event handler "fn" from the "submit" event of this "ScannerInput".
          *
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled, editable, and neither it nor an ancestor
-        control is `busy`. `value` is the post-parse string that was
+        control is enabled, editable, and not blocked: no control
+        wrapping it in the DOM is `busy`/`blocked` over its section,
+        it is not `inert`, and no modal block layer covers it (see the
+        module docs' "Busy guard"). `value` is the post-parse string that was
         set on the control; `rawValue` is the pre-parse input
         content, useful for audit logging and diagnosing parser
         output.
@@ -518,8 +526,10 @@ declare module "./ScannerInput" {
          * Fires event "submit" to attached listeners.
          *
          * Fired on Enter (keyboard or scanner-injected) when the
-        control is enabled, editable, and neither it nor an ancestor
-        control is `busy`. `value` is the post-parse string that was
+        control is enabled, editable, and not blocked: no control
+        wrapping it in the DOM is `busy`/`blocked` over its section,
+        it is not `inert`, and no modal block layer covers it (see the
+        module docs' "Busy guard"). `value` is the post-parse string that was
         set on the control; `rawValue` is the pre-parse input
         content, useful for audit logging and diagnosing parser
         output.
@@ -607,8 +617,10 @@ declare module "./ScannerInput" {
     /**
      * Interface describing the parameters of ScannerInput's 'submit' event.
      * Fired on Enter (keyboard or scanner-injected) when the
-    control is enabled, editable, and neither it nor an ancestor
-    control is `busy`. `value` is the post-parse string that was
+    control is enabled, editable, and not blocked: no control
+    wrapping it in the DOM is `busy`/`blocked` over its section,
+    it is not `inert`, and no modal block layer covers it (see the
+    module docs' "Busy guard"). `value` is the post-parse string that was
     set on the control; `rawValue` is the pre-parse input
     content, useful for audit logging and diagnosing parser
     output.
@@ -649,8 +661,10 @@ declare module "./ScannerInput" {
     /**
      * Type describing the ScannerInput's 'submit' event.
      * Fired on Enter (keyboard or scanner-injected) when the
-    control is enabled, editable, and neither it nor an ancestor
-    control is `busy`. `value` is the post-parse string that was
+    control is enabled, editable, and not blocked: no control
+    wrapping it in the DOM is `busy`/`blocked` over its section,
+    it is not `inert`, and no modal block layer covers it (see the
+    module docs' "Busy guard"). `value` is the post-parse string that was
     set on the control; `rawValue` is the pre-parse input
     content, useful for audit logging and diagnosing parser
     output.

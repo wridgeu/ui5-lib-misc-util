@@ -140,7 +140,7 @@ handler.showMessageView(someMessages, {
 });
 ```
 
-`onClose(closedByUser, replaced)` runs once per dialog. A user dismissal reports `(true)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`.
+`onClose(closedByUser, replaced)` runs once per dialog. Pressing the dialog's Close button reports `(true)`; any other dismissal (e.g. Escape) reports `(false)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`.
 
 Calling `attachToModel` twice with the same processor replaces the prior subscription (detach + re-attach with the new options). Different processors keep independent subscriptions. `detachFromModel(processor)` removes one subscription (no-op when not attached); all subscriptions are detached in `destroy()`.
 

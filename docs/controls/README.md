@@ -62,15 +62,15 @@ With [Nesting](./cellgrid.md#nesting-hu-in-hu), a `CellGridItem` is itself a con
 
 `DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a CellGrid at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
 
-| Concern                  | CellGrid                    | BasicCellGrid              | CompartmentGrid                            | DynamicGrid                                   |
-| ------------------------ | --------------------------- | -------------------------- | ------------------------------------------ | --------------------------------------------- |
-| Question it answers      | Arrange items in a grid     | Same as CellGrid, baseline | Visualize a container and its compartments | Render backend-emitted grid shape             |
-| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click      | Click + programmatic highlight             | Click + placeholder click                     |
-| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans   | `logPos` + spans                           | `gridX` / `gridY` / spans + presence          |
-| Rotation                 | 0 / 90 / 180 / 270          | None                       | None (binary flip via `startCorner`)       | None                                          |
-| Rearranged by user       | Yes                         | Yes                        | No                                         | No                                            |
-| Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)  | Yes (`title`, `subtitle`)                  | No (`ariaLabelledBy` association / `tooltip`) |
-| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer   | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
+| Concern                  | CellGrid                    | BasicCellGrid              | CompartmentGrid                                          | DynamicGrid                                   |
+| ------------------------ | --------------------------- | -------------------------- | -------------------------------------------------------- | --------------------------------------------- |
+| Question it answers      | Arrange items in a grid     | Same as CellGrid, baseline | Visualize a container and its compartments               | Render backend-emitted grid shape             |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click      | Click + programmatic highlight                           | Click + placeholder click                     |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans   | `logPos` + spans                                         | `gridX` / `gridY` / spans + presence          |
+| Rotation                 | 0 / 90 / 180 / 270          | None                       | None (four-corner reading-order remap via `startCorner`) | None                                          |
+| Rearranged by user       | Yes                         | Yes                        | No                                                       | No                                            |
+| Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)  | Yes (`title`, `subtitle`)                                | No (`ariaLabelledBy` association / `tooltip`) |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer   | Pick-to-tote, put-to-tote                                | Backend-topological grids                     |
 
 Rotation is what forces the choice between the two drag-and-drop siblings. A service carrying an orientation per container cannot be read in a formatter and then ignored, because the rotation changes which physical cell a logical coordinate lands in.
 

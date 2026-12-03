@@ -31,7 +31,7 @@ Pre-computing rects in JS also avoids DOM readbacks for two renderer/control nee
 ## Design Guarantees
 
 - **Deterministic & DOM-free:** no DOM reads, no randomness, no wall-clock access, and explicit numeric sorting inside every phase. Runs identically in browsers and plain Node.js.
-- **Bounded memory (`MAX_GRID_CELLS = 10_000`):** grids with non-integer/non-positive dimensions or `maxCols * maxRows > 10_000` bail safely with unplaced rects (`layout: null`) and a `Log.warning` to prevent unbounded allocation on untrusted backend data.
+- **Bounded memory (`MAX_GRID_CELLS = 10_000`):** grids with non-integer/non-positive dimensions or `maxCols * maxRows > 10_000` bail safely with unplaced rects (`layout: null`) to prevent unbounded allocation on untrusted backend data; only the `MAX_GRID_CELLS` overflow also logs a `Log.warning`.
 - **Flat bitmask indexing:** per-cell state lives in a single `Uint8Array` of length `maxCols * maxRows` indexed via `(row - 1) * maxCols + (col - 1)` (zero dynamic-key object lookups).
 - **1:1 input-order output:** `calculateLayout(items, maxCols, maxRows)` returns an `EngineRect[]` in the exact order of `items`, where each `rect.item` is reference-equal to the input item.
 - **In-place span normalization:** Phase 0 writes floored and clamped `spanX` / `spanY` values back onto every input `EngineItem` with a valid `(gridX, gridY)` position (including items subsequently rejected for overlap). `DynamicGridItem.toEngineItem()` passes fresh copies; direct callers should pass cloneable objects if mutating inputs is undesirable.
@@ -83,9 +83,12 @@ Floating-point boundary comparisons snap near-integer track edges using `TRACK_S
 EngineItem[]
      │
      ▼
+ calculateLayout pre-check: invalid grid dims (<= 0, non-int,
+ > 10,000 cells) → all rects unplaced, pipeline skipped
+     │
+     ▼
 ┌────────────────────────────────────────────────────────────┐
 │ Phase 0: Index & Validate (_indexItems)                    │
-│  - Reject invalid grid dims (<= 0, non-int, > 10,000)      │
 │  - Reject out-of-range / overlapping present or absent     │
 │  - Floor & clamp spanX / spanY; allowlist enum values      │
 │  - Populate flat `flags` bitmask + per-col / per-row lists │

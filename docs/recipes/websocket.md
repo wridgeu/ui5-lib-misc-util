@@ -91,7 +91,7 @@ The demo's `notifications` handler exposes two server-initiated disconnect actio
 - **DISCONNECT** sends from the client; the server closes with code 1001. RetryStrategy schedules a reconnect.
 - **TERMINATE** hard-kills the socket; the client observes 1006. RetryStrategy schedules a reconnect.
 
-A manual `Disconnect` button on the client closes with code 1000 and bypasses retry.
+A manual `Disconnect` button on the client calls `close()`, which fires `close` with no code and bypasses retry.
 
 ## Notes
 

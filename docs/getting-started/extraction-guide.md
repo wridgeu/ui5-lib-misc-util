@@ -20,14 +20,16 @@ This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for
 
 Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. Inside `odata`, both helpers import `Parser`, `ParserOutput`, `SchemaValidationError` and `runParser` from `odata/Parse.ts`; to extract only one helper, copy `Parse.ts` along with it. `odata` and `websocket` import their Standard Schema types from the types-only npm package `@standard-schema/spec`, so the target project needs it as a dependency. `scanner` ships a UI5 control (`ScannerInput`); the others ship helper classes and orchestration code only.
 
-The `gridvis/*` sub-modules are a **family**, not independent units. Six files at the family level are shared:
+The `gridvis/*` sub-modules are a **family**, not independent units. Eight files at the family level are shared:
 
 - `gridvis/Accent.ts` (referenced by `cellgrid` and `basiccellgrid`).
+- `gridvis/CSSGridTrack.ts` (referenced by `cellgrid` and `basiccellgrid`; the CSS Grid track-list property type).
+- `gridvis/GridDomUtils.ts` (referenced by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `dynamicgrid`; internal DOM helpers).
 - `gridvis/CornerShape.ts` (referenced by `cellgrid`, `basiccellgrid`, and `compartmentgrid`).
 - `gridvis/DropAction.ts` (referenced by `cellgrid` and `basiccellgrid`).
 - `gridvis/A11yHints.ts` (referenced by `cellgrid` and `basiccellgrid`; screen-reader hints for locked and pinned items).
 - `gridvis/StateText.ts` (referenced by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `dynamicgrid`; localized screen-reader text for the four built-in `state` values).
-- `gridvis/TextAlign.ts` (referenced by `cellgrid` and `basiccellgrid`; maps `headerTextAlign` to CSS `text-align`).
+- `gridvis/TextAlign.ts` (referenced by `cellgrid`, `basiccellgrid`, and `compartmentgrid`; maps `headerTextAlign` to CSS `text-align`).
 
 Every gridvis control registers its types through the shared `src/library.ts`. Eight string enums register via `DataType.registerEnum` (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`). `Rotation` is a numeric int subtype registered via `DataType.createType` (valid values 0, 90, 180, 270); it does not go through `registerEnum`.
 
@@ -144,10 +146,8 @@ When extracting modules for a UI5 version older than an API's **Since** value, r
 | `Element#isFocusable()`                  | `jQuery(control.getFocusDomRef()).is(":sapFocusable")` (requires `sap/ui/dom/jquery/Selectors`); does not detect busy, blocked or covered controls                                         | 1.110 |
 | `Messaging.addMessages()`                | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118)                                                                                                                    | 1.118 |
 | `Messaging.removeMessages()`             | `sap.ui.getCore().getMessageManager().removeMessages()`                                                                                                                                    | 1.118 |
-| `Messaging.removeAllMessages()`          | `sap.ui.getCore().getMessageManager().removeAllMessages()`                                                                                                                                 | 1.118 |
 | `Messaging.getMessageModel()`            | `sap.ui.getCore().getMessageManager().getMessageModel()`                                                                                                                                   | 1.118 |
 | `Messaging.registerMessageProcessor()`   | `sap.ui.getCore().getMessageManager().registerMessageProcessor()`                                                                                                                          | 1.118 |
-| `Messaging.unregisterMessageProcessor()` | `sap.ui.getCore().getMessageManager().unregisterMessageProcessor()`                                                                                                                        | 1.118 |
 | `Log.getLogger()`                        | `jQuery.sap.log.getLogger()` (deprecated 1.58)                                                                                                                                             | 1.58  |
 | `Fragment.load()`                        | `sap.ui.xmlfragment()` (deprecated 1.58)                                                                                                                                                   | 1.58  |
 | `Controller.create()`                    | `sap.ui.controller()` (deprecated 1.56)                                                                                                                                                    | 1.56  |

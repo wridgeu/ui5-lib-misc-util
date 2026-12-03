@@ -79,7 +79,7 @@ Focused warehouse-order scan-to-confirm loop (not a full EWM packstation layout)
 flowchart LR
   Scan["ScannerInput submit"] --> Lookup["ActionState: lookup<br/>(Panel busy + OData V2 read)"]
   Lookup -- "200 OK" --> Dialog["DialogManager.open<br/>(Complete with If-Match ETag)"]
-  Dialog -- "412 Conflict" --> Reload["ActionState blocks Complete<br/>until Reload fetches fresh ETag"]
+  Dialog -- "412 Precondition Failed" --> Reload["ActionState blocks Complete<br/>until Reload fetches fresh ETag"]
   Dialog -- "afterClose" --> Refocus["FocusHandler.set('scanInput')"]
   Lookup -- "404 / error" --> ErrBox["MessageHandler.handleHttpError"]
   ErrBox -- "onClose" --> Refocus

@@ -1,7 +1,7 @@
 import InputBase from "sap/m/InputBase";
 import Log from "sap/base/Log";
 import type ManagedObject from "sap/ui/base/ManagedObject";
-import type { MetadataOptions } from "sap/ui/core/Element";
+import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
@@ -16,15 +16,97 @@ function composedContains(ancestor: globalThis.Element, node: globalThis.Element
 	return false;
 }
 
-function composedClosest(node: globalThis.Element, selector: string): globalThis.Element | null {
-	let current: globalThis.Element | null = node;
-	while (current) {
-		const match = current.closest(selector);
-		if (match) return match;
-		const root = current.getRootNode();
-		current = root instanceof ShadowRoot ? root.host : null;
+/** Flat-tree parent (slot, light DOM, shadow host): the order `Element.isFocusable` walks. */
+function flatParent(node: globalThis.Element): globalThis.Element | null {
+	if (node.assignedSlot) return node.assignedSlot;
+	if (node.parentElement) return node.parentElement;
+	const root = node.getRootNode();
+	return root instanceof ShadowRoot ? root.host : null;
+}
+
+/** `inert` propagates through the flat tree, so a slotted node inside an inert shadow wrapper is inert too. */
+function isInert(node: globalThis.Element): boolean {
+	for (let current: globalThis.Element | null = node; current; current = flatParent(current)) {
+		if (current.hasAttribute("inert")) return true;
 	}
-	return null;
+	return false;
+}
+
+// `_sBusySection` / `_sBlockSection` are the sections `Control.setBusy` / `setBlocked` cover
+// (`sap.m.Page` contentOnlyBusy: "cont"; `sap.m.ListBase` while loading: "listUl"). UI5 has no public getter.
+type SectionedControl = UI5Element &
+	Partial<{
+		getBusy(): boolean;
+		getBlocked(): boolean;
+		_sBusySection: string | null;
+		_sBlockSection: string | null;
+	}>;
+
+/** Mirrors `Control.js`: the block layer covers `getDomRef(section) || getDomRef()`. */
+function blocksNode(control: SectionedControl, node: globalThis.Element): boolean {
+	const sections: (string | null | undefined)[] = [];
+	if (control.getBusy?.()) sections.push(control._sBusySection);
+	if (control.getBlocked?.()) sections.push(control._sBlockSection);
+	return sections.some((section) => {
+		const blockedDom = (section && control.getDomRef(section)) || control.getDomRef();
+		return Boolean(blockedDom && composedContains(blockedDom, node));
+	});
+}
+
+/**
+ * Walks the rendered DOM rather than `getParent()`: a dependent Dialog/Popover in
+ * #sap-ui-static is not covered by its busy owner, while a busy `ComponentContainer`
+ * (not reachable from its component's controls via `getParent()`) is.
+ */
+function hasBusyOrBlockedDomAncestor(domRef: globalThis.Element): boolean {
+	for (let node: globalThis.Element | null = domRef; node; node = flatParent(node)) {
+		const id = node.getAttribute("data-sap-ui") || node.id;
+		if (!id) continue;
+		const control = UI5Element.getElementById(id);
+		if (control && blocksNode(control, domRef)) return true;
+	}
+	return false;
+}
+
+function toLightDomElement(node: globalThis.Element): globalThis.Element {
+	let current: globalThis.Element = node;
+	let root = current.getRootNode();
+	while (root instanceof ShadowRoot) {
+		current = root.host;
+		root = current.getRootNode();
+	}
+	return current;
+}
+
+function hitAtVisibleCenter(node: globalThis.Element): globalThis.Element[] {
+	const rect = node.getBoundingClientRect();
+	const left = Math.max(rect.left, 0);
+	const right = Math.min(rect.right, window.innerWidth);
+	const top = Math.max(rect.top, 0);
+	const bottom = Math.min(rect.bottom, window.innerHeight);
+	if (right <= left || bottom <= top) return [];
+	return document.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
+}
+
+/**
+ * True when a modal block layer (`.sapUiBLy`: open modal popup or global `BusyIndicator`)
+ * is stacked above the input, or above its nearest hit ancestor when the input is
+ * off-viewport or clipped (as `Element.isFocusable` walks up).
+ */
+function isCoveredByModalLayer(domRef: globalThis.Element): boolean {
+	if (typeof document.elementsFromPoint !== "function") return false;
+	const lightTarget = toLightDomElement(domRef);
+	for (let node: globalThis.Element | null = domRef; node; node = flatParent(node)) {
+		const probe = toLightDomElement(node);
+		const hit = hitAtVisibleCenter(probe);
+		// Probe only where the node itself is painted: ancestors (body) are hit even where it is clipped.
+		if (!hit.some((el) => probe.contains(el))) continue;
+		// As `Element.isFocusable`: the topmost hit element on the target's ancestor chain.
+		const targetIdx = hit.findIndex((el) => el.contains(lightTarget));
+		const blockerIdx = hit.findIndex((el) => el.classList.contains("sapUiBLy"));
+		return blockerIdx !== -1 && blockerIdx <= targetIdx;
+	}
+	return false;
 }
 
 /**
@@ -180,8 +262,10 @@ export default class ScannerInput extends InputBase {
 		events: {
 			/**
 			 * Fired on Enter (keyboard or scanner-injected) when the
-			 * control is enabled, editable, and neither it nor an ancestor
-			 * control is `busy`. `value` is the post-parse string that was
+			 * control is enabled, editable, and not blocked: no control
+			 * wrapping it in the DOM is `busy`/`blocked` over its section,
+			 * it is not `inert`, and no modal block layer covers it (see the
+			 * module docs' "Busy guard"). `value` is the post-parse string that was
 			 * set on the control; `rawValue` is the pre-parse input
 			 * content, useful for audit logging and diagnosing parser
 			 * output.
@@ -243,6 +327,9 @@ export default class ScannerInput extends InputBase {
 	}
 
 	onsapenter(event: jQuery.Event): void {
+		// A newer Enter supersedes an armed Trailing commit even when the guard suppresses it.
+		clearTimeout(this._debounceTimer);
+		this._debounceTimer = undefined;
 		if (!this._canSubmit()) return;
 		// @ts-expect-error: UI5 keyboard delegate methods are not declared on the InputBase TS type.
 		super.onsapenter(event);
@@ -250,8 +337,6 @@ export default class ScannerInput extends InputBase {
 
 		const rawValue = this.getValue();
 		const debounceMs = this.getDebounceMs();
-		clearTimeout(this._debounceTimer);
-		this._debounceTimer = undefined;
 		if (debounceMs > 0) {
 			const mode = this.getDebounceMode();
 			if (mode === "Leading") {
@@ -297,11 +382,12 @@ export default class ScannerInput extends InputBase {
 	}
 
 	/**
-	 * Returns true when the control is interactive and neither it nor any
-	 * ancestor UI5 control wrapping its DOM is `busy`/`blocked` or `inert`
-	 * (guards Enter handling during UI5's `busyIndicatorDelay` window before
-	 * the DOM block layer mounts, while allowing scans inside a dependent
-	 * Dialog/Popover rendered outside a busy owning View/Panel).
+	 * Returns true when the control is interactive: no UI5 control whose rendered
+	 * DOM wraps the input is `busy`/`blocked` over the input's section, the input
+	 * is not `inert`, and no modal block layer covers it. Guards Enter handling
+	 * during UI5's `busyIndicatorDelay` window before the DOM block layer mounts,
+	 * while allowing scans inside a dependent Dialog/Popover rendered outside a
+	 * busy owning View/Panel, or in a toolbar outside a busy list's item area.
 	 */
 	private _canSubmit(): boolean {
 		const self = this as Partial<{ getBlocked(): boolean }>;
@@ -315,24 +401,21 @@ export default class ScannerInput extends InputBase {
 			return false;
 		}
 		const domRef = this.getFocusDomRef() ?? this.getDomRef();
-		if (domRef && composedClosest(domRef, "[inert]") !== null) return false;
-		return !this._hasBlockingAncestor(domRef);
+		if (!domRef?.isConnected) return !this._hasBusyOrBlockedParent();
+		return (
+			!hasBusyOrBlockedDomAncestor(domRef) && !isInert(domRef) && !isCoveredByModalLayer(domRef)
+		);
 	}
 
-	private _hasBlockingAncestor(domRef: globalThis.Element | null): boolean {
-		let current: ManagedObject | null = this.getParent();
-		while (current) {
-			const candidate = current as Partial<{
-				getBusy(): boolean;
-				getBlocked(): boolean;
-				getDomRef(): globalThis.Element | null;
-			}>;
-			if (candidate.getBusy?.() || candidate.getBlocked?.()) {
-				if (!domRef?.isConnected || typeof candidate.getDomRef !== "function") return true;
-				const ancestorDom = candidate.getDomRef();
-				if (ancestorDom && composedContains(ancestorDom, domRef)) return true;
-			}
-			current = current.getParent();
+	/** Not rendered: no DOM to compare against, so any busy/blocked ancestor blocks. */
+	private _hasBusyOrBlockedParent(): boolean {
+		for (
+			let current: ManagedObject | null = this.getParent();
+			current;
+			current = current.getParent()
+		) {
+			const candidate = current as Partial<{ getBusy(): boolean; getBlocked(): boolean }>;
+			if (candidate.getBusy?.() || candidate.getBlocked?.()) return true;
 		}
 		return false;
 	}

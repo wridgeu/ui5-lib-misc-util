@@ -502,6 +502,7 @@ export default class GridvisDynamicGrid extends BaseController {
 		);
 	}
 
+	// #region doc:dynamicgrid-merge
 	public onMerge(): void {
 		const model = this._model();
 		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
@@ -579,6 +580,7 @@ export default class GridvisDynamicGrid extends BaseController {
 			true,
 		);
 	}
+	// #endregion doc:dynamicgrid-merge
 
 	public onUnmerge(): void {
 		const model = this._model();

@@ -79,7 +79,7 @@ public onInit(): void {
 }
 
 public onExit(): void {
-	this.wsRouter.unregisterAction("HU_LOCK");
+	this.wsRouter.unregisterAction("HU_LOCK", this._onHuLock);
 }
 
 // V4: refresh one list binding. Look the binding up when the action fires;
