@@ -1428,9 +1428,7 @@ export default class MessageHandler extends MessageProcessor {
 			if (previousOnClose) {
 				this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
 			}
-			if (!previousDialog.isDestroyed()) {
-				previousDialog.destroy();
-			}
+			previousDialog.destroy();
 		}
 	}
 
