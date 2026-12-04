@@ -18,19 +18,19 @@
 Unlike the focused single-scanner loop in [`Packstation.view.xml`](../../packages/demo-app/webapp/view/Packstation.view.xml) (see [scanner recipe](scanner.md#recipe-scanner-workflow-scan-odata-read-dialog-refocus)), this showcase models an end-to-end **SAP EWM Goods-to-Person (G2P) Pick & Pack Workstation** (`Work Center PK01`, `Warehouse 1710`, inbound bin `PK01-IN-01`, staging bin `GI-ZONE-01`):
 
 1. A divided **Source HU** (storage tote, e.g. `HU-TOTE-1710-01`) arrives at `PK01-IN-01` with open **Pick Warehouse Tasks** (`ActivityType = PICK`) for an Outbound Delivery Order (ODO).
-2. The operator scans the Source HU, opens a **Destination Shipping HU** (carton/pallet), and picks & packs directly from the highlighted compartment (`logPos`) into the active Shipping HU.
-3. Heavy orders can exceed a carton's max weight or slot capacity and split cleanly across multiple Shipping HUs. Packed items can be unpacked back to their source compartment (`UnpackShippingItem`). Outbound shortages (`BIDP` — Pick Denial) and damaged stock (`DIFW` — Difference to Warehouse) are recorded via standard SAP EWM exception codes.
+2. The operator scans the Source HU, opens a **Shipping HU** (carton or pallet), and picks and packs directly from the highlighted compartment (`logPos`) into the active Shipping HU.
+3. Heavy orders can exceed a carton's max weight or slot capacity and split across multiple Shipping HUs. Packed items can be unpacked back to their source compartment (`UnpackShippingItem`). Outbound shortages (`BIDP`, Pick Denial) and damaged stock (`DIFW`, Difference to Warehouse) are recorded with standard SAP EWM exception codes.
 4. Before closing, the operator weighs the Shipping HU (and prints the shipping label for Express deliveries). Closing sends `If-Match` with the HU's ETag and creates a follow-on staging Warehouse Task to `GI-ZONE-01`.
 
 ```mermaid
 flowchart LR
   Scan["Unified ScannerInput<br/>(Source HU / EAN / Shipping HU)"] --> Load["OData V2 Read<br/>SourceHU + Compartments + Tasks"]
-  Load --> Grid["CompartmentGrid &lt;-&gt; Table<br/>(Bidirectional Pick Target Sync)"]
-  Grid --> CreateHU["DialogManager<br/>Create Destination Shipping HU"]
-  CreateHU --> PickPack["ConfirmPickPackTask<br/>(Source Compartment -&gt; Shipping HU)"]
+  Load --> Grid["CompartmentGrid / Table<br/>(Bidirectional Pick Target Sync)"]
+  Grid --> CreateHU["DialogManager<br/>Create Shipping HU"]
+  CreateHU --> PickPack["ConfirmPickPackTask<br/>(Pick &amp; Pack into Shipping HU)"]
   PickPack --> Weigh["Weigh HU &amp; Print Label"]
   Weigh --> Close["CloseShippingHU (If-Match ETag)"]
-  Close -- "200 OK" --> Staged["Staging WT -&gt; GI-ZONE-01"]
+  Close -- "200 OK" --> Staged["Staging WT to GI-ZONE-01"]
   Close -- "412 Conflict" --> Reload["ActionState blocks Close<br/>until Reload HU fetches fresh ETag"]
 ```
 
@@ -44,7 +44,7 @@ A pure prefix classifier routes each scan to the right workflow branch:
 
 <<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-scan-classify
 
-`FocusHandler` returns focus to `workstationScanInput` on route match, on every `DialogManager` modal's `afterClose`, and on `MessageHandler.handleHttpError`'s `onClose` callback.
+`FocusHandler` returns focus to `workstationScanInput` on route match, on every `DialogManager` modal's `afterClose`, and on `MessageHandler` `onClose` callbacks (`showWarning` and `handleHttpError`).
 
 ## Visual packing: `CompartmentGrid` (source) + `CellGrid` (shipping HU)
 
@@ -54,7 +54,7 @@ The divided source tote is rendered with `CompartmentGrid`, projecting each comp
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-grid
 
-On the Shipping HU side, a `SegmentedButton` toggles between **Layout** (`CellGrid`, where packed items occupy footprints derived from product dimensions and can be dragged to reposition via `MovePackedItem`) and **Summary** (packaging material, weight breakdown, label status, ETag, and staging task). Tabular lists (**Warehouse Tasks** and **Packed Contents**) sit cleanly in a lower `IconTabBar`:
+On the Shipping HU side, a `SegmentedButton` toggles between **Layout** (`CellGrid`, where packed items occupy footprints derived from product dimensions and can be dragged or tap-moved via `MovePackedItem`) and **Summary** (packaging material, weight breakdown, label status, ETag, and staging task). **Warehouse Tasks** and **Packed Contents** sit in a lower `IconTabBar`:
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-dest-grid
 

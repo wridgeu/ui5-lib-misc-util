@@ -53,7 +53,6 @@
 		</dependents>
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<!-- Derived ActionState feedback (disabled reasons & live status) -->
 				<MessageStrip
 					text="{actions>/message}"
 					visible="{= !!${actions>/message} }"
@@ -61,7 +60,6 @@
 					showIcon="true"
 					class="sapUiTinyMarginBottom" />
 
-				<!-- Compact single-row Scanner Bar -->
 				<HBox alignItems="Center" wrap="Wrap"
 					busy="{= ${actions>/running} === 'scan' }"
 					class="sapUiSmallMarginBottom">
@@ -98,9 +96,7 @@
 					showIcon="true"
 					visible="{= !${ws>/sourceHu} }" />
 
-				<!-- Balanced two-column workspace: Source HU (left) and Shipping HU (right) -->
 				<HBox class="demoColumns sapUiSmallMarginBottom" visible="{= !!${ws>/sourceHu} }">
-					<!-- LEFT: Source HU (CompartmentGrid) -->
 					<Panel>
 						<headerToolbar>
 							<OverflowToolbar>
@@ -146,7 +142,6 @@
 						<!-- #endregion doc:ewm-packstation-grid -->
 					</Panel>
 
-					<!-- RIGHT: Shipping HU (CellGrid layout or Summary) -->
 					<Panel busy="{= ${actions>/running} === 'weighHu' || ${actions>/running} === 'printLabel' || ${actions>/running} === 'closeHu' || ${actions>/running} === 'reloadHu' || ${actions>/running} === 'moveItem' }">
 						<headerToolbar>
 							<OverflowToolbar>
@@ -211,7 +206,6 @@
 									state="{= ${ws>/activeShipHu/isClosed} ? 'Success' : ${ws>/activeShipHu/weighed} ? 'Information' : 'None' }" />
 							</HBox>
 
-							<!-- Shipping HU Layout View (CellGrid: product-sized footprints + drag/tap-to-place) -->
 							<!-- #region doc:ewm-packstation-dest-grid -->
 							<cellgrid:CellGrid id="shippingHuCellGrid"
 								class="demoCenterSafe"
@@ -246,7 +240,6 @@
 							</cellgrid:CellGrid>
 							<!-- #endregion doc:ewm-packstation-dest-grid -->
 
-							<!-- Shipping HU Summary View (Technical & EWM header details) -->
 							<VBox visible="{= ${ws>/destViewMode} === 'summary' }" class="sapUiSmallMargin" renderType="Bare">
 								<ObjectStatus title="{i18n>ewmPackstation.pkgMatLabel}"
 									text="{parts: ['i18n>ewmPackstation.pkgMatValue', 'ws>/activeShipHu/packagingMaterial', 'ws>/activeShipHu/packagingMaterialDesc'], formatter: 'formatMessage'}"
@@ -277,7 +270,6 @@
 					</Panel>
 				</HBox>
 
-				<!-- Lower Tab Bar: separates Warehouse Tasks and Packed Contents cleanly -->
 				<IconTabBar id="workstationTabBar"
 					visible="{= !!${ws>/sourceHu} }"
 					expandable="false"

@@ -1,9 +1,5 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
 	core:require="{ formatter: 'demo/util/app/model/formatter' }">
-	<!--
-		Compact shopfloor compartment tile: position + progress top, product middle,
-		batch + remaining qty bottom. Keeps each cell calm and scannable at a glance.
-	-->
 	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare">
 		<VBox renderType="Bare">
 			<HBox justifyContent="SpaceBetween" alignItems="Center" renderType="Bare">

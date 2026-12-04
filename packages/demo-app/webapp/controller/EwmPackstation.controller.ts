@@ -116,11 +116,7 @@ function emptyViewData(): WorkstationViewData {
 }
 
 /**
- * Goods-to-Person Pick & Pack Workstation (PK01):
- * combines a divided Source HU (`CompartmentGrid`), Shipping HU layout (`CellGrid`)
- * with Layout/Summary toggle, lower `IconTabBar` for Warehouse Tasks and Packed
- * Contents, unified `ScannerInput`, `FocusHandler`, `ActionState`, `DialogManager`,
- * `MessageHandler`, and ETag-guarded OData V2 writes via `ODataV2ModelPromisifier`.
+ * Goods-to-Person Pick & Pack Workstation (PK01) showcase controller.
  *
  * @namespace demo.util.app.controller
  */
