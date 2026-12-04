@@ -14,6 +14,22 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "sap/ui/core/format/NumberFormat
     return raw.replace(/\D/g, "");
   }
 
+  /** Canonicalizes workstation barcodes (trim + uppercase) before dedupe/routing. */
+  function normalizeBarcode(raw) {
+    return raw.trim().toUpperCase();
+  }
+
+  /** Formats a decimal weight/measurement with 2 locale-aware fraction digits. */
+  function decimal2(amount) {
+    if (amount === null || amount === undefined || amount === "") return "";
+    const numeric = typeof amount === "string" ? Number.parseFloat(amount) : amount;
+    if (!Number.isFinite(numeric)) return "";
+    return NumberFormat.getFloatInstance({
+      minFractionDigits: 2,
+      maxFractionDigits: 2
+    }).format(numeric);
+  }
+
   /**
    * View formatter for the GS1 parser's `parsedCodeItems[i].data` field.
    * The parser yields `string | number | Date` on a single binding path,
@@ -138,15 +154,57 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "sap/ui/core/format/NumberFormat
     const key = orientation ?? "";
     return Object.hasOwn(TRAY_ORIENTATIONS, key) ? TRAY_ORIENTATIONS[key] : 0;
   }
+  const TASK_STATUS_STATES = {
+    CONF: "Success",
+    PART: "Warning",
+    EXCP: "Error",
+    OPEN: "Information"
+  };
+
+  /**
+   * Pure XML formatters for the EWM Pick & Pack Workstation (`EwmPackstation.view.xml`
+   * and `EwmPackstationCompartment.fragment.xml`), keeping multi-branch state/label
+   * logic out of nested XML expression bindings.
+   */
+  const ewmPackstation = {
+    /** Semantic ValueState for a Pick & Pack task status badge. */
+    taskStatusState(status) {
+      const key = status ?? "";
+      return Object.hasOwn(TASK_STATUS_STATES, key) ? TASK_STATUS_STATES[key] : "Information";
+    },
+    /** Semantic ValueState for a Pick & Pack task quantity indicator. */
+    taskNumberState(status) {
+      if (status === "CONF") return "Success";
+      if (status === "EXCP") return "Error";
+      return "None";
+    },
+    /** Compact status text inside a Source HU `CompartmentGrid` tile. */
+    compartmentStatusText(stockBlocked, product, taskId, packedQty, targetQty, uom, blockedText, emptyText, otherWoText) {
+      if (stockBlocked) return blockedText ?? "";
+      if (!product) return emptyText ?? "";
+      if (!taskId) return otherWoText ?? "";
+      return `${packedQty ?? 0}/${targetQty ?? 0} ${uom ?? ""}`.trim();
+    },
+    /** Semantic ValueState for a Source HU `CompartmentGrid` tile badge. */
+    compartmentStatusState(stockBlocked, taskStatus, taskId) {
+      if (stockBlocked || taskStatus === "EXCP") return "Error";
+      if (taskStatus === "CONF") return "Success";
+      if (taskId) return "Information";
+      return "None";
+    }
+  };
   var __exports = {
     __esModule: true
   };
   __exports.digitsOnly = digitsOnly;
+  __exports.normalizeBarcode = normalizeBarcode;
+  __exports.decimal2 = decimal2;
   __exports.gs1FieldValue = gs1FieldValue;
   __exports.quantityWithUnit = quantityWithUnit;
   __exports.huState = huState;
   __exports.huItem = huItem;
   __exports.trayRotation = trayRotation;
+  __exports.ewmPackstation = ewmPackstation;
   return __exports;
 });
 //# sourceMappingURL=formatter-dbg.js.map

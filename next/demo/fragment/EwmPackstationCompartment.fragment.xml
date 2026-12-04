@@ -1,0 +1,34 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
+	core:require="{ formatter: 'demo/util/app/model/formatter' }">
+	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare">
+		<VBox renderType="Bare">
+			<HBox justifyContent="SpaceBetween" alignItems="Center" renderType="Bare">
+				<Title text="#{ws>logPos}" level="H3" titleStyle="H6" />
+				<ObjectStatus
+					text="{parts: [
+						'ws>stockBlocked',
+						'ws>product',
+						'ws>taskId',
+						'ws>packedQuantity',
+						'ws>targetQuantity',
+						'ws>unitOfMeasure',
+						'i18n>ewmPackstation.compBlocked',
+						'i18n>ewmPackstation.compEmpty',
+						'i18n>ewmPackstation.compOtherWo'
+					], formatter: 'formatter.ewmPackstation.compartmentStatusText'}"
+					state="{parts: [
+						'ws>stockBlocked',
+						'ws>taskStatus',
+						'ws>taskId'
+					], formatter: 'formatter.ewmPackstation.compartmentStatusState'}" />
+			</HBox>
+			<Text text="{ws>product}" visible="{= !!${ws>product} }" maxLines="1" />
+		</VBox>
+		<HBox justifyContent="SpaceBetween" alignItems="End" renderType="Bare" visible="{= !!${ws>product} }">
+			<Text text="{ws>batch}" maxLines="1" />
+			<ObjectNumber
+				number="{= ${ws>taskId} ? ${ws>remainingQuantity} : ${ws>availableQuantity} }"
+				unit="{ws>unitOfMeasure}" />
+		</HBox>
+	</FlexBox>
+</core:FragmentDefinition>

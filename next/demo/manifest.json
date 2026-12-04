@@ -47,6 +47,14 @@
 					"odataVersion": "2.0",
 					"localUri": "mockdata/v2-hu/metadata.xml"
 				}
+			},
+			"ewmV2Packstation": {
+				"uri": "/sap/opu/odata/sap/API_EWM_PACKSTATION/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0",
+					"localUri": "mockdata/v2-packstation/metadata.xml"
+				}
 			}
 		}
 	},
@@ -161,6 +169,13 @@
 			},
 			"v2hu": {
 				"dataSource": "ewmV2HuTray",
+				"type": "sap.ui.model.odata.v2.ODataModel",
+				"settings": {
+					"useBatch": true
+				}
+			},
+			"v2EwmPackstation": {
+				"dataSource": "ewmV2Packstation",
 				"type": "sap.ui.model.odata.v2.ODataModel",
 				"settings": {
 					"useBatch": true
@@ -290,6 +305,11 @@
 					"name": "packstation",
 					"pattern": "packstation",
 					"target": "packstation"
+				},
+				{
+					"name": "ewmPackstation",
+					"pattern": "ewm-packstation",
+					"target": "ewmPackstation"
 				}
 			],
 			"targets": {
@@ -367,6 +387,10 @@
 				},
 				"packstation": {
 					"name": "Packstation",
+					"level": 2
+				},
+				"ewmPackstation": {
+					"name": "EwmPackstation",
 					"level": 2
 				}
 			}
