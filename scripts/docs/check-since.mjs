@@ -5,7 +5,6 @@
 // Usage: node scripts/docs/check-since.mjs
 
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { extractApi } from "./extract-api.mjs";
 
@@ -78,6 +77,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	main();
 }

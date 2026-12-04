@@ -11,20 +11,10 @@
  */
 import { spawn, execFileSync } from "node:child_process";
 import { constants, platform } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
+import { parseArgs } from "node:util";
 
-const args = process.argv.slice(2);
 const SAFE_SCRIPT_NAME_RE = /^[A-Za-z0-9:_-]+$/;
-
-/**
- * Extract a named CLI argument value from process.argv.
- *
- * @param {string} name Flag name to look up (e.g. "--ready-url")
- * @returns {string | undefined} The value following the flag, or undefined if not present
- */
-function getArg(name) {
-	const idx = args.indexOf(name);
-	return idx !== -1 ? args[idx + 1] : undefined;
-}
 
 /** @param {string} flag @param {string} value */
 function assertSafeScriptName(flag, value) {
@@ -35,12 +25,20 @@ function assertSafeScriptName(flag, value) {
 	return value;
 }
 
-const readyUrl = getArg("--ready-url") || "http://localhost:8083";
+const { values } = parseArgs({
+	options: {
+		"ready-url": { type: "string", default: "http://localhost:8083" },
+		"server-script": { type: "string", default: "start:lib-test" },
+		"test-script": { type: "string", default: "wdio:qunit" },
+	},
+});
+
+const readyUrl = values["ready-url"] || "http://localhost:8083";
 const serverScript = assertSafeScriptName(
 	"--server-script",
-	getArg("--server-script") || "start:lib-test",
+	values["server-script"] || "start:lib-test",
 );
-const testScript = assertSafeScriptName("--test-script", getArg("--test-script") || "wdio:qunit");
+const testScript = assertSafeScriptName("--test-script", values["test-script"] || "wdio:qunit");
 
 let serverExit;
 
@@ -51,7 +49,7 @@ async function waitForServer(url, maxAttempts = 60) {
 			const res = await fetch(url);
 			if (res.ok) return;
 		} catch {}
-		await new Promise((r) => setTimeout(r, 1000));
+		await delay(1000);
 	}
 	throw new Error(`Server not ready at ${url} after ${maxAttempts}s`);
 }

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, posix, relative, resolve, sep } from "node:path";
 import { getGuideDemoConfig } from "../.vitepress/demoRoutes";
 
@@ -23,7 +23,7 @@ function extractRegion(
 	text: string,
 	regionId: string,
 ): { found: boolean; closed: boolean; content: string } {
-	const escaped = regionId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const escaped = RegExp.escape(regionId);
 	const startRe = new RegExp(
 		`^(?:\\s*//\\s*#region\\s+${escaped}\\s*|\\s*<!--\\s*#region\\s+${escaped}\\s*-->\\s*)$`,
 	);
@@ -71,19 +71,6 @@ const MOUNTED_DIRS = [
 
 function toPosix(p: string): string {
 	return p.replaceAll("\\", "/");
-}
-
-function collectDocs(dir: string, out: string[]): void {
-	if (!existsSync(dir)) return;
-	for (const entry of readdirSync(dir)) {
-		const full = resolve(dir, entry);
-		const st = statSync(full);
-		if (st.isDirectory()) {
-			collectDocs(full, out);
-		} else if (entry.endsWith(".md")) {
-			out.push(full);
-		}
-	}
 }
 
 function rewriteLineLinks(line: string, fileDir: string): string {
@@ -187,10 +174,10 @@ function injectLivePlayground(md: string): string {
 
 export default {
 	paths() {
-		const files: string[] = [];
-		for (const sub of MOUNTED_DIRS) {
-			collectDocs(resolve(DOCS_DIR, sub), files);
-		}
+		const files = globSync(
+			MOUNTED_DIRS.map((d) => `${d}/**/*.md`),
+			{ cwd: DOCS_DIR },
+		).map((rel) => resolve(DOCS_DIR, rel));
 
 		return files.map((absFile) => {
 			const rel = toPosix(relative(DOCS_DIR, absFile));

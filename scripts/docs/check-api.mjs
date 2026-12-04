@@ -7,7 +7,6 @@
 // Usage: node scripts/docs/check-api.mjs [--with-docs]
 
 import { basename, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { checkSince } from "./check-since.mjs";
@@ -723,15 +722,11 @@ export function checkApiConventions(program, publicFiles, rootDir, prebuiltAnaly
  * @param {string[]} errors
  */
 function diffManifestSet(manifestSet, discoveredSet, label, errors) {
-	for (const fqn of manifestSet) {
-		if (!discoveredSet.has(fqn)) {
-			errors.push(`library.ts lists ${label} "${fqn}" not found in public library sources`);
-		}
+	for (const fqn of manifestSet.difference(discoveredSet)) {
+		errors.push(`library.ts lists ${label} "${fqn}" not found in public library sources`);
 	}
-	for (const fqn of discoveredSet) {
-		if (!manifestSet.has(fqn)) {
-			errors.push(`Public ${label} "${fqn}" is missing from library.ts Lib.init ${label}s`);
-		}
+	for (const fqn of discoveredSet.difference(manifestSet)) {
+		errors.push(`Public ${label} "${fqn}" is missing from library.ts Lib.init ${label}s`);
 	}
 }
 
@@ -753,17 +748,13 @@ export function checkLibraryManifestParity(model, discovered) {
 
 	const manifestTypes = new Set(model.manifest.types);
 	const registeredDataTypes = new Set(model.manifest.registeredDataTypes ?? []);
-	for (const fqn of manifestTypes) {
-		if (!index.symbolsByFqn.has(fqn) && !registeredDataTypes.has(fqn)) {
-			errors.push(
-				`library.ts lists type "${fqn}" not exported in public API model or DataType.createType/registerEnum`,
-			);
-		}
+	for (const fqn of manifestTypes.difference(registeredDataTypes).difference(index.symbolsByFqn)) {
+		errors.push(
+			`library.ts lists type "${fqn}" not exported in public API model or DataType.createType/registerEnum`,
+		);
 	}
-	for (const fqn of registeredDataTypes) {
-		if (!manifestTypes.has(fqn)) {
-			errors.push(`DataType "${fqn}" registered in library.ts is missing from Lib.init types`);
-		}
+	for (const fqn of registeredDataTypes.difference(manifestTypes)) {
+		errors.push(`DataType "${fqn}" registered in library.ts is missing from Lib.init types`);
 	}
 
 	return { ok: errors.length === 0, errors };
@@ -845,7 +836,7 @@ async function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	main().catch((err) => {
 		console.error(err);
 		process.exit(1);

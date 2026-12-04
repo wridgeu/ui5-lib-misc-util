@@ -10,7 +10,6 @@
 
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { analyzePublicSources, buildApiIndex } from "./check-api.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
@@ -330,6 +329,6 @@ function main() {
 	console.log(`check-docs-symbols: OK (${result.filesScanned} active Markdown files checked)`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	main();
 }

@@ -1024,9 +1024,7 @@ export default class CellGrid extends Control {
 	 * @internal
 	 */
 	public getDropAreaRect(): DOMRect {
-		const root = this.getDomRef() as HTMLElement | null;
-		const shell = root?.querySelector(":scope > .ui5MiscUtilCellGrid__shell") as HTMLElement | null;
-		return (shell ?? root)!.getBoundingClientRect();
+		return (this.getDomRef("shell") ?? this.getDomRef())!.getBoundingClientRect();
 	}
 
 	/**
@@ -1062,7 +1060,7 @@ export default class CellGrid extends Control {
 	 */
 	private _itemFromEventTarget(target: HTMLElement | null): CellGridItem | undefined {
 		const cellEl = target?.closest(".ui5MiscUtilCellGridCell");
-		return cellEl ? this.getItems().find((it) => it.getDomRef() === cellEl) : undefined;
+		return cellEl ? (this._getItemById(cellEl.id) ?? undefined) : undefined;
 	}
 
 	private _getNestParentItem(item: CellGridItem): CellGridItem | null {
@@ -2359,10 +2357,7 @@ export default class CellGrid extends Control {
 	/** The element a frame renders into: the root grid, or a container's inner grid. */
 	private _frameGridEl(parent: CellGridItem | null): HTMLElement | null {
 		if (!parent) return this._getGridDomRef();
-		return (
-			parent.getDomRef()?.querySelector<HTMLElement>(':scope > [data-cellgrid-grid="inner"]') ??
-			null
-		);
+		return (parent.getDomRef("inner") as HTMLElement | null) ?? null;
 	}
 
 	/**

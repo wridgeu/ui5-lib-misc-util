@@ -5,27 +5,11 @@
 //
 // Usage: node scripts/docs/check-snippets.mjs
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
 const INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
-
-/** @param {string} dir @param {string[]} out */
-function collectMarkdownFiles(dir, out) {
-	if (!existsSync(dir)) return;
-	for (const entry of readdirSync(dir)) {
-		const full = resolve(dir, entry);
-		const st = statSync(full);
-		if (st.isDirectory()) {
-			if (entry === "archive" || entry === "node_modules") continue;
-			collectMarkdownFiles(full, out);
-		} else if (entry.endsWith(".md")) {
-			out.push(full);
-		}
-	}
-}
 
 /**
  * Find the body of `#region <id>` ... `#endregion <id>` in a TS/JS or XML/HTML file.
@@ -35,7 +19,7 @@ function collectMarkdownFiles(dir, out) {
  * @param {string} regionId
  */
 export function extractRegion(text, regionId) {
-	const escaped = regionId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const escaped = RegExp.escape(regionId);
 	const startRe = new RegExp(
 		`^(?:\\s*//\\s*#region\\s+${escaped}\\s*|\\s*<!--\\s*#region\\s+${escaped}\\s*-->\\s*)$`,
 	);
@@ -70,8 +54,12 @@ function isOutsideRoot(rootDir, absTarget) {
 export function checkSnippets(options = {}) {
 	const rootDir = resolve(options.rootDir ?? DEFAULT_ROOT);
 	const docsDir = resolve(options.docsDir ?? resolve(rootDir, "docs"));
-	const mdFiles = [];
-	collectMarkdownFiles(docsDir, mdFiles);
+	const mdFiles = existsSync(docsDir)
+		? globSync("**/*.md", {
+				cwd: docsDir,
+				exclude: ["**/archive/**", "**/node_modules/**"],
+			}).map((rel) => resolve(docsDir, rel))
+		: [];
 
 	const errors = [];
 	let checkedCount = 0;
@@ -129,6 +117,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	main();
 }

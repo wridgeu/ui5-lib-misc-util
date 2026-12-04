@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import {
 	existsSync,
+	globSync,
 	mkdtempSync,
 	mkdirSync,
-	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
 import { pruneIndexDts } from "./prune-index-dts.mjs";
@@ -24,18 +24,6 @@ import {
 import { filterQUnitTests } from "./wdio-qunit-shared.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
-
-/** @param {string} dir @param {string[]} out */
-function collectQUnitFiles(dir, out) {
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const full = resolve(dir, entry.name);
-		if (entry.isDirectory()) {
-			collectQUnitFiles(full, out);
-		} else if (entry.name.endsWith(".qunit.ts") && entry.name !== "testsuite.qunit.ts") {
-			out.push(full);
-		}
-	}
-}
 
 describe("pruneIndexDts", () => {
 	it("prunes internal references and allows clean public declarations", () => {
@@ -132,14 +120,11 @@ describe("QUnit testsuite registration", () => {
 		const { default: suite } = await import("../packages/lib/test/qunit/testsuite.qunit.ts");
 		const registered = Object.keys(suite.tests).toSorted();
 
-		const files = [];
-		collectQUnitFiles(qunitDir, files);
-		const onDisk = files
-			.map((f) =>
-				relative(qunitDir, f)
-					.replaceAll("\\", "/")
-					.replace(/\.qunit\.ts$/, ""),
-			)
+		const onDisk = globSync("**/*.qunit.ts", {
+			cwd: qunitDir,
+			exclude: ["**/testsuite.qunit.ts"],
+		})
+			.map((f) => f.replaceAll(sep, "/").replace(/\.qunit\.ts$/, ""))
 			.toSorted();
 
 		assert.deepEqual(registered, onDisk);
@@ -151,14 +136,11 @@ describe("QUnit testsuite registration", () => {
 			await import("../packages/demo-app/webapp/test-resources/demo/util/app/testsuite.qunit.ts");
 		const registered = Object.keys(suite.tests).toSorted();
 
-		const files = [];
-		collectQUnitFiles(unitDir, files);
-		const onDisk = files
-			.map((f) =>
-				relative(unitDir, f)
-					.replaceAll("\\", "/")
-					.replace(/\.qunit\.ts$/, ""),
-			)
+		const onDisk = globSync("**/*.qunit.ts", {
+			cwd: unitDir,
+			exclude: ["**/testsuite.qunit.ts"],
+		})
+			.map((f) => f.replaceAll(sep, "/").replace(/\.qunit\.ts$/, ""))
 			.toSorted();
 
 		assert.deepEqual(registered, onDisk);

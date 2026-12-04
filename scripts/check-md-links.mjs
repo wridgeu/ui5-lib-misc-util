@@ -13,7 +13,7 @@
 // Exits non-zero on any broken link.
 
 import { readFileSync, existsSync, statSync } from "node:fs";
-import { dirname, resolve, relative } from "node:path";
+import { dirname, resolve, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
@@ -195,9 +195,7 @@ const files =
 		? argv.map((p) => resolve(p))
 		: [
 				// VitePress validates its own route links under `site/` during `npm run build:docs`.
-				...gitLsFiles(["*.md"]).filter(
-					(p) => !p.startsWith(`${SITE_DIR}/`) && !p.startsWith(`${SITE_DIR}\\`),
-				),
+				...gitLsFiles(["*.md"]).filter((p) => !p.startsWith(`${SITE_DIR}${sep}`)),
 				...listDemoLinkFiles(),
 			];
 for (const file of files) {

@@ -10,7 +10,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const root = resolve(import.meta.dirname, "..");
@@ -113,7 +112,7 @@ export function checkGenInterfaceIntegrity(files, baseDir = root) {
 	return errors;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	const snapshot = snapshotFiles(listGenFiles());
 	let exitCode = 0;
 	try {

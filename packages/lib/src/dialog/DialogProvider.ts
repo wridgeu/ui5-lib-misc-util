@@ -1198,7 +1198,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 			this._needsFocusRestore &&
 			this._openerElement &&
 			(document.activeElement === null || document.activeElement === document.body) &&
-			document.body.contains(this._openerElement)
+			this._openerElement.isConnected
 		) {
 			this._openerElement.focus();
 		}

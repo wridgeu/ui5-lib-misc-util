@@ -1,21 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { existsSync, globSync, readFileSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
-
-function walkHtml(dir) {
-	const results = [];
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const fullPath = join(dir, entry.name);
-		if (entry.isDirectory()) {
-			results.push(...walkHtml(fullPath));
-		} else if (entry.name.endsWith(".html")) {
-			results.push(fullPath);
-		}
-	}
-	return results;
-}
 
 function checkDemoBundle(distDir, errors) {
 	const demoIndex = join(distDir, "demo/index.html");
@@ -88,18 +74,21 @@ export function checkSiteBuild(distDir = SITE_DIST) {
 		);
 	}
 
-	const htmlFiles = walkHtml(distDir);
+	const htmlFiles = globSync("**/*.html", { cwd: distDir, exclude: ["demo/**"] });
 	const errors = [];
 	let htmlFilesChecked = 0;
 	let mermaidRenderedCount = 0;
 	let apiPagesChecked = 0;
 
-	for (const file of htmlFiles) {
-		const rel = relative(distDir, file).replace(/\\/g, "/");
-		if (rel.startsWith("demo/")) continue;
+	for (const relPath of htmlFiles) {
+		const rel = relPath.replaceAll(sep, "/");
 		htmlFilesChecked++;
 
-		const { mermaidCount, isApiPage } = checkHtmlFile(rel, readFileSync(file, "utf8"), errors);
+		const { mermaidCount, isApiPage } = checkHtmlFile(
+			rel,
+			readFileSync(join(distDir, relPath), "utf8"),
+			errors,
+		);
 		mermaidRenderedCount += mermaidCount;
 		if (isApiPage) apiPagesChecked++;
 	}
@@ -124,7 +113,7 @@ export function checkSiteBuild(distDir = SITE_DIST) {
 	};
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	const result = checkSiteBuild();
 	if (!result.ok) {
 		console.error("check-site-build: FAILED");
