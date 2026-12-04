@@ -129,6 +129,15 @@ export default {
 		"scanner/parsers": {
 			title: "QUnit Tests for ui5.misc.util.scanner.parsers",
 		},
+		"stackvis/StackHelper": {
+			title: "QUnit Tests for ui5.misc.util.stackvis.StackHelper",
+		},
+		"stackvis/StackShapeRegistry": {
+			title: "QUnit Tests for ui5.misc.util.stackvis.StackShapeRegistry",
+		},
+		"stackvis/StackViews": {
+			title: "QUnit Tests for ui5.misc.util.stackvis views",
+		},
 		"websocket/RetryStrategy": {
 			title: "QUnit Tests for ui5.misc.util.websocket.RetryStrategy",
 		},

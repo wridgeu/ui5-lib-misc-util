@@ -380,19 +380,36 @@ export default class ScannerInput extends InputBase {
 	}
 
 	/**
-	 * Sets `debounceMs` without invalidating the control DOM. Negative values
-	 * are clamped to `0` with a warning, and any armed debounce timer or
-	 * suppression window is reset.
+	 * Sets `debounceMs` without invalidating the control DOM. Non-finite or
+	 * negative numbers are clamped to `0` with a warning, values above the
+	 * 32-bit timer limit (`2147483647`) are clamped to `2147483647` with a
+	 * warning, and any armed debounce timer or suppression window is reset.
 	 */
 	setDebounceMs(debounceMs: number): this {
 		let value = debounceMs;
-		if (value < 0) {
-			Log.warning(
-				`ScannerInput: negative debounceMs (${value}) clamped to 0.`,
-				undefined,
-				LOG_COMPONENT,
-			);
-			value = 0;
+		if (typeof value === "number") {
+			if (!Number.isFinite(value)) {
+				Log.warning(
+					`ScannerInput: non-finite debounceMs (${value}) clamped to 0.`,
+					undefined,
+					LOG_COMPONENT,
+				);
+				value = 0;
+			} else if (value < 0) {
+				Log.warning(
+					`ScannerInput: negative debounceMs (${value}) clamped to 0.`,
+					undefined,
+					LOG_COMPONENT,
+				);
+				value = 0;
+			} else if (value > 2_147_483_647) {
+				Log.warning(
+					`ScannerInput: debounceMs (${value}) exceeds 32-bit timer limit; clamped to 2147483647.`,
+					undefined,
+					LOG_COMPONENT,
+				);
+				value = 2_147_483_647;
+			}
 		}
 		this._resetDebounceState();
 		return this.setProperty("debounceMs", value, true);

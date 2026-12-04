@@ -4,6 +4,7 @@ import { getGuideDemoConfig } from "../.vitepress/demoRoutes";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const DOCS_DIR = resolve(ROOT, "docs");
+const SITE_PUBLIC_DIR = resolve(ROOT, "site/public");
 const GITHUB_BLOB = "https://github.com/wridgeu/ui5-lib-misc-util/blob/main/";
 const SITE_API_PREFIX = "https://wridgeu.github.io/ui5-lib-misc-util/next/api/";
 const SNIPPET_INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
@@ -74,8 +75,8 @@ function toPosix(p: string): string {
 }
 
 function rewriteLineLinks(line: string, fileDir: string): string {
-	// Rewrite relative Markdown image paths (e.g. `![alt](assets/foo.png)`) so VitePress
-	// resolves them from `site/guides/` back to the real file under `docs/`.
+	// Rewrite relative Markdown image paths: files inside `site/public/` map to root-relative
+	// `/...` URLs, while `docs/`-local assets resolve from the virtual `site/guides/<subpath>` dir.
 	const withImages = line.replace(
 		/!\[([^\]]*)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
 		(full, alt: string, target: string, title: string | undefined) => {
@@ -83,6 +84,10 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 				return full;
 			}
 			const absTarget = resolve(fileDir, target);
+			const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
+			if (!relFromPublic.startsWith("..") && !isAbsolute(relFromPublic)) {
+				return `![${alt}](/${relFromPublic}${title ?? ""})`;
+			}
 			const virtualDir = resolve(ROOT, "site/guides", relative(DOCS_DIR, fileDir));
 			const relFromVirtual = toPosix(relative(virtualDir, absTarget));
 			return `![${alt}](${relFromVirtual}${title ?? ""})`;

@@ -1,3 +1,4 @@
+/** @file Internal BasicCellGrid geometry helper. @internal */
 import type BasicCellGridItem from "./BasicCellGridItem";
 
 /**

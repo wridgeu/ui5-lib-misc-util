@@ -86,6 +86,11 @@ export const DEMO_GROUPS: Record<string, DemoGroupConfig> = {
 		recipe: "/guides/recipes/gridvis-dynamicgrid",
 		guide: "/guides/controls/dynamicgrid",
 	},
+	stackvis: {
+		samples: [{ route: "stackvis", label: "Stackvis (2D/3D Palletization)" }],
+		recipe: "/guides/recipes/stackvis",
+		guide: "/guides/controls/stackvis",
+	},
 };
 
 /**

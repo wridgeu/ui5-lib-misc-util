@@ -28,6 +28,12 @@ To run the demo app locally (standalone OpenUI5 or SAPUI5 FLP sandbox), see [`pa
 | `gridvis/compartmentgrid` | [CompartmentGrid Recipes](gridvis-compartmentgrid.md)     | [API](../controls/compartmentgrid.md) |
 | `gridvis/dynamicgrid`     | [DynamicGrid Recipes](gridvis-dynamicgrid.md)             | [API](../controls/dynamicgrid.md)     |
 
+## `stackvis` Controls
+
+| Control    | Recipes                                       | API Reference                  |
+| :--------- | :-------------------------------------------- | :----------------------------- |
+| `stackvis` | [Stackvis (2D/3D Palletization)](stackvis.md) | [API](../controls/stackvis.md) |
+
 ## End-to-End Showcases
 
 | Showcase                                                 | Walkthrough                                                    | Combines                                                                                                                   |

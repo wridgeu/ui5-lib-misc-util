@@ -65,6 +65,16 @@ Start with [**Choosing a `gridvis` control**](controls/README.md) for the compar
 
 ---
 
+## `stackvis` Controls (API Reference)
+
+Composable 2D/3D stacking visualization family for load carriers and pallets.
+
+| Document                                 | Recipes                        | Summary                                                                                                                              |
+| :--------------------------------------- | :----------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| [`stackvis` Guide](controls/stackvis.md) | [Recipes](recipes/stackvis.md) | `StackViewBase`, `StackIsoView`, `StackElevationView`, `StackLayerView`, and `StackItem` with synced bindings and custom shape hooks |
+
+---
+
 ## Architecture & Internals
 
 Technical documentation for contributors, maintainers, and integrators extending or extracting internals.

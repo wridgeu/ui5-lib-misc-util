@@ -1,3 +1,4 @@
+/** @file Internal CellGrid resize controller. @internal */
 import BaseObject from "sap/ui/base/Object";
 import Localization from "sap/base/i18n/Localization";
 import type DropAction from "../DropAction";

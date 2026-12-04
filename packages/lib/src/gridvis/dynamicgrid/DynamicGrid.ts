@@ -377,6 +377,7 @@ export default class DynamicGrid extends Control {
 		if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
 		// Suppress page-scroll default before firing activation.
 		oEvent.preventDefault();
+		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._dispatchActivation(oEvent);
 	}
 

@@ -100,6 +100,9 @@ export default {
 		ScannerGs1: {
 			title: "QUnit Tests for demo.util.app.controller.ScannerGs1",
 		},
+		Stackvis: {
+			title: "QUnit E2E Tests for demo.util.app.view.Stackvis",
+		},
 		WebSocketDemo: {
 			title: "QUnit Tests for demo.util.app.controller.WebSocketDemo",
 		},

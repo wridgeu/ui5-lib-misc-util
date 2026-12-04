@@ -1544,6 +1544,7 @@ export default class BasicCellGrid extends Control {
 
 		const keyboardEvent = event.originalEvent as KeyboardEvent | undefined;
 		if (this._keyboardDragState) {
+			event.setMarked?.();
 			this._executeKeyboardDrop(keyboardEvent);
 			return;
 		}
@@ -1552,6 +1553,7 @@ export default class BasicCellGrid extends Control {
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
 		if (!focused.getMovable()) return;
+		event.setMarked?.();
 
 		const allowed = this.fireDragStart({
 			draggedItem: focused,
@@ -1757,6 +1759,7 @@ export default class BasicCellGrid extends Control {
 		// _dndConfig holds aggregation children destroyed by UI5 via the
 		// owner's destroy(); mirrors CellGrid's exit pattern.
 		this._dndConfig = undefined;
+		this._rendererApi = null;
 
 		super.exit();
 	}

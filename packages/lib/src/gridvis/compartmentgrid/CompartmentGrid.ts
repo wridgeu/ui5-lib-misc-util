@@ -366,6 +366,7 @@ export default class CompartmentGrid extends Control {
 	 */
 	ontap(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
+		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
 		this._activateItemFromEvent(event);
 	}
 
@@ -388,6 +389,7 @@ export default class CompartmentGrid extends Control {
 		if (!this._isItemEvent(event)) return;
 		if (event.isMarked?.()) return;
 		event.preventDefault();
+		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateItemFromEvent(event);
 	}
 

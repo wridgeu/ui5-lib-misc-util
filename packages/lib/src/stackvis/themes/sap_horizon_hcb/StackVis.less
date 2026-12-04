@@ -1,0 +1,38 @@
+// SAP High-Contrast Black (Horizon HCB & Quartz HCB):
+// Driven via CSS custom properties on .ui5MiscUtilStackView so base :focus-visible
+// and @media (forced-colors: active) cascades remain intact.
+.ui5MiscUtilStackView {
+	--ui5MiscUtilStackItem-stroke: var(--sapGroup_ContentBorderColor);
+	--ui5MiscUtilStackItem-strokeWidth: 1;
+	--ui5MiscUtilStackItem-labelColor: var(--sapGroup_ContentBackground);
+	--ui5MiscUtilStackItem-labelShadow: none;
+	--ui5MiscUtilStackItem-sheetFillOpacity: 0.2;
+	--ui5MiscUtilStackItem-selectedColor: var(--sapContent_Selected_ForegroundColor);
+	--ui5MiscUtilStackItem-selectedStrokeWidth: 3.5;
+	--ui5MiscUtilStackItem-selectedFilter: drop-shadow(
+		0 0 3px var(--sapContent_Selected_ForegroundColor)
+	);
+	--ui5MiscUtilStackItem-focusStrokeWidth: 3.5;
+	--ui5MiscUtilStackItem-backRowOpacity: 1;
+	--ui5MiscUtilStackItem-backRowActiveOpacity: 1;
+	--ui5MiscUtilStackItem-backRowFilter: none;
+	--ui5MiscUtilStackItem-backRowDasharray: 3 2;
+}
+
+// In HCB, --sapInformativeColor is pure white (#fff), which clashes with white selection strokes;
+// --sapAccentColor6 provides AAA-contrast blue with clear 3D face separation and selection contours.
+.ui5MiscUtilStackItem--information {
+	--ui5MiscUtilStackItem-fill: var(--sapAccentColor6);
+}
+
+.ui5MiscUtilStackItem.ui5MiscUtilStackItem--selected .ui5MiscUtilStackItem__label {
+	font-weight: 700;
+	text-decoration: underline;
+}
+
+.ui5MiscUtilStackElevation__band--active .ui5MiscUtilStackElevation__bandBg,
+.ui5MiscUtilStackElevation__band--active .ui5MiscUtilStackElevation__bandPill,
+.ui5MiscUtilStackElevation__band:focus-visible .ui5MiscUtilStackElevation__bandBg,
+.ui5MiscUtilStackElevation__band:focus-visible .ui5MiscUtilStackElevation__bandPill {
+	stroke-width: 2;
+}

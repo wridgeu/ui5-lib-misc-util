@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
+import { discoverInternalSrcPaths } from "./internal-modules.mjs";
 import { pruneIndexDts } from "./prune-index-dts.mjs";
 import {
 	checkGenInterfaceIntegrity,
@@ -88,6 +89,43 @@ describe("pruneIndexDts", () => {
 				() => pruneIndexDts(tmp, new Set(["./resources/ui5/misc/util/gridvis/Internal.d.ts"])),
 				/references pruned module via relative path "\.\/Internal"/,
 			);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("discovers only files with @file + @internal in the single leading JSDoc block", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "internal-mod-"));
+		try {
+			mkdirSync(join(tmp, "sub"), { recursive: true });
+			writeFileSync(
+				join(tmp, "sub/InternalHelper.ts"),
+				"/** @file Internal helper. @internal */\nexport const a = 1;\n",
+			);
+			writeFileSync(join(tmp, "Empty.ts"), "// comment only\n");
+			writeFileSync(
+				join(tmp, "PublicFile.ts"),
+				"/** @file Public module. */\nexport const p = 1;\n",
+			);
+			writeFileSync(
+				join(tmp, "PublicWithInternalExport.ts"),
+				"/** @file Public helper. */\n/** @internal */\nexport const secret = 1;\n",
+			);
+			writeFileSync(
+				join(tmp, "SymbolOnlyInternal.ts"),
+				"/** @internal */\nexport type Local = string;\n",
+			);
+			writeFileSync(
+				join(tmp, "MyRenderer.ts"),
+				"/** @file Internal. @internal */\nexport default {};\n",
+			);
+			writeFileSync(
+				join(tmp, "Types.d.ts"),
+				"/** @file Internal. @internal */\nexport type T = 1;\n",
+			);
+
+			const found = discoverInternalSrcPaths(tmp);
+			assert.deepEqual([...found], ["sub/InternalHelper.ts"]);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

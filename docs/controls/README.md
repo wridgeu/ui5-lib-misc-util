@@ -1,17 +1,38 @@
-> [Docs](../README.md) › Controls (`gridvis`)
+> [Docs](../README.md) › Controls (`gridvis` & `stackvis`)
 
-# `gridvis` Controls
+# Spatial Controls (`gridvis` & `stackvis`)
 
-Four controls for warehouse and spatial grid visualization: `CellGrid`, `BasicCellGrid`, `CompartmentGrid`, and `DynamicGrid`.
+Two control families for warehouse and spatial visualization:
+
+- **`gridvis`** (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`): 2D discrete and topological grids.
+- **[`stackvis`](stackvis.md)** (`StackIsoView`, `StackElevationView`, `StackLayerView`, `StackItem`): 3D physical-coordinate stacking on load carriers with synced 2D elevation and layer projections.
+
+## Separation of Concerns: Domain Rules vs. Spatial UI
+
+These controls separate **warehouse business rules** from **spatial presentation and interaction**:
+
+- **Backend / consumer owns business rules:** SAP EWM/TM entities (`HU`, `HUTYP`, `LogPos`, `/SCWM/PACKSPEC`), 3D palletization or cartonization solvers, weight/stackability/hazmat/movement-block rules, and persistence.
+- **Controls own spatial UX:** grid or 3D coordinate projection, selection and layer focus, pointer/keyboard interaction, and visual state, overhang, or clearance cues.
+- **Boundary:** the consumer maps domain records into normalized spatial properties; controls render them and fire cancelable intent events (`dropRequested`, `itemPress`, `layerSelect`) without coupling to a specific backend schema.
+
+## Business Scenario to Control Mental Model
+
+| Business / Warehouse Scenario                                                   | Spatial Model                                                        | Control                                                                            | Consumer / Backend Owns                                                                           |
+| :------------------------------------------------------------------------------ | :------------------------------------------------------------------- | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| Shelf, tray, or rack-level arrangement (drag, rotate, resize, HU-in-HU nesting) | 2D discrete grid, user-rearrangeable                                 | `CellGrid` (`BasicCellGrid` without rotation, nesting, or resize)                  | HU hierarchy (`parentKey`), movement blocks (`movable`/`displaceable`), persistence               |
+| Pick-to-tote, put-to-tote, put-wall cubbies                                     | 2D fixed subdivided container (`LogPos`)                             | `CompartmentGrid`                                                                  | `HUTYP` to grid/span mapping, `LogPos`, pick/put highlight (`selectedKey`, `state`)               |
+| Storage-bin face, rack topology, floor or bay map                               | 2D backend-emitted topology with gap redistribution                  | `DynamicGrid`                                                                      | Bin coordinates (`gridX`/`gridY`, spans, presence), fill policy, bin status                       |
+| Pallet build inspection, TM Package Builder output, layer-by-layer loading      | 3D physical `(x, y, z)` coordinates + 2D layer/elevation projections | [`stackvis`](stackvis.md) (`StackIsoView`, `StackElevationView`, `StackLayerView`) | 3D placement solver / TM Package Builder coordinates, weight/stability rules, operational `state` |
 
 ## Controls & Shared Contracts
 
 | Document                                | What it covers                                                                                        |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| :-------------------------------------- | :---------------------------------------------------------------------------------------------------- |
 | [`CellGrid`](cellgrid.md)               | CSS-Grid with rotation (0/90/180/270), DnD, `NearestFit`, swap-displacement, nesting, resize          |
 | [`BasicCellGrid`](basiccellgrid.md)     | Baseline CSS-Grid + DnD without rotation, nesting, or resize                                          |
 | [`CompartmentGrid`](compartmentgrid.md) | Multi-compartment handling units (totes, divided bins) with `startCorner` & selection                 |
 | [`DynamicGrid`](dynamicgrid.md)         | Adaptive Track Redistribution (ATR) grid driven by [`GridEngine`](../architecture/grid-engine.md)     |
+| [`stackvis`](stackvis.md)               | Synced 3D isometric, 2D side elevation, and 2D top-down layer views for stacked load carriers         |
 | [Shared Contracts](contracts.md)        | Shared enums, placement contract, state styling, validation policy, binding hazards, OData V4 mapping |
 
 ## Choosing a gridvis control
