@@ -360,6 +360,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
      */
     ontap: function _ontap(event) {
       if (event.isMarked?.()) return;
+      if ((window.getSelection()?.toString().length ?? 0) > 0) return;
       this._activateItemFromEvent(event);
     },
     /**
@@ -379,6 +380,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
       if (!this._isItemEvent(event)) return;
       if (event.isMarked?.()) return;
       event.preventDefault();
+      if (event.originalEvent?.repeat) return;
       this._activateItemFromEvent(event);
     },
     // ------------------------------------------------------------------

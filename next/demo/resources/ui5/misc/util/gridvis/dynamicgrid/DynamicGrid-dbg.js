@@ -379,6 +379,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
       // Suppress page-scroll default before firing activation.
       oEvent.preventDefault();
+      if (oEvent.originalEvent?.repeat) return;
       this._dispatchActivation(oEvent);
     },
     // Shift/Ctrl/Alt+Enter and +Space activate too, so consumers can read the

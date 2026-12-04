@@ -98,6 +98,9 @@
 				},
 				{
 					"uri": "css/demo-utilities.css"
+				},
+				{
+					"uri": "css/stackvis-categories.css"
 				}
 			]
 		},
@@ -267,6 +270,11 @@
 					"target": "gridvisDynamicGrid"
 				},
 				{
+					"name": "stackvis",
+					"pattern": "stackvis",
+					"target": "stackvis"
+				},
+				{
 					"name": "focus",
 					"pattern": "focus",
 					"target": "focus"
@@ -355,6 +363,10 @@
 				},
 				"gridvisDynamicGrid": {
 					"name": "GridvisDynamicGrid",
+					"level": 2
+				},
+				"stackvis": {
+					"name": "Stackvis",
 					"level": 2
 				},
 				"focus": {

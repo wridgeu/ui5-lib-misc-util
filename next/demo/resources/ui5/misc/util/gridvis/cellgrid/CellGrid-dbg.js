@@ -247,7 +247,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
           group: "Appearance",
           defaultValue: "Grey"
         },
-        /** Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270) */
+        /**
+         * Rotation in degrees (`Rotation.None=0`, `Rotation.Quarter=90`,
+         * `Rotation.Half=180`, `Rotation.ThreeQuarter=270`). At 90/270 degrees,
+         * fixed `cellWidth`/`cellHeight` tracks swap to preserve slot aspect ratio
+         * (flexible tracks stay on their CSS Grid axes); nested container
+         * `innerColumns`/`innerRows` frames do not rotate.
+         */
         rotation: {
           type: "ui5.misc.util.gridvis.cellgrid.Rotation",
           group: "Appearance",
@@ -2487,6 +2493,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       // is routed to `onsapspacemodifiers` and handles the toggle / commit
       // itself; this branch covers the no-modifier commit path.
       if (this._keyboardResizeState) {
+        event.setMarked?.();
         this._executeKeyboardResizeCommit(keyboardEvent);
         return;
       }
@@ -2497,11 +2504,13 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
 
       // Space toggles: pick up if idle, drop if dragging
       if (this._keyboardDragState) {
+        event.setMarked?.();
         this._executeKeyboardDrop(keyboardEvent);
         return;
       }
       const item = this._getTabStopItem();
       if (!item || !item.getMovable()) return;
+      event.setMarked?.();
       this._beginKeyboardDrag(item, keyboardEvent);
     },
     /**
@@ -2547,12 +2556,14 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       event.preventDefault();
       if (original?.repeat) return;
       if (this._keyboardResizeState) {
+        event.setMarked?.();
         this._executeKeyboardResizeCommit(original);
         return;
       }
       const item = this._getTabStopItem();
       if (!item) return;
       if (!item.getResizable()) return;
+      event.setMarked?.();
       this._enterKeyboardResize(item);
     },
     /** Opens keyboard resize mode on the focused item and announces it. */_enterKeyboardResize: function _enterKeyboardResize(item) {
@@ -3407,6 +3418,9 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       this.removeEventDelegate(this._dropIndicator);
       this._dropIndicator.destroy();
       this._nestIndex = null;
+      this._focusedItem = null;
+      this._dndConfigured = false;
+      this._rendererApi = null;
       Control.prototype.exit.call(this);
     }
   });

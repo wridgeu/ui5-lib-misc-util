@@ -1,6 +1,7 @@
 sap.ui.define([], function () {
   "use strict";
 
+  /** @file Internal TextAlign-to-CSS mapping helper. @internal */
   const CSS_TEXT_ALIGN = {
     Begin: "start",
     End: "end",

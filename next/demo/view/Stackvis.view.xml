@@ -1,0 +1,303 @@
+<mvc:View
+	controllerName="demo.util.app.controller.Stackvis"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:l="sap.ui.layout"
+	xmlns:stackvis="ui5.misc.util.stackvis">
+	<Page
+		id="stackvisPage"
+		title="{i18n>stackvis.pageTitle}"
+		titleLevel="H1"
+		showNavButton="true"
+		navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<OverflowToolbar class="sapUiSmallMarginBottom">
+					<SegmentedButton
+						id="stackvisModeSeg"
+						width="9rem"
+						selectedKey="{stack>/primaryMode}"
+						selectionChange=".onPrimaryModeChange">
+						<layoutData>
+							<OverflowToolbarLayoutData priority="NeverOverflow" />
+						</layoutData>
+						<items>
+							<SegmentedButtonItem key="iso" text="{i18n>stackvis.modeIso}" />
+							<SegmentedButtonItem key="layer" text="{i18n>stackvis.modeLayer}" />
+						</items>
+					</SegmentedButton>
+					<Button
+						id="stackvisRotateBtn"
+						text="{i18n>stackvis.rotateClockwise}"
+						icon="sap-icon://synchronize"
+						press=".onRotateClockwise">
+						<layoutData>
+							<OverflowToolbarLayoutData priority="NeverOverflow" />
+						</layoutData>
+					</Button>
+					<Button
+						id="stackvisAllLayersBtn"
+						text="{i18n>stackvis.allLayers}"
+						press=".onShowAllLayers"
+						enabled="{= ${stack>/activeLayer} > 0 }" />
+					<ToolbarSeparator />
+					<Select
+						id="stackvisScenarioSelect"
+						selectedKey="{stack>/scenario}"
+						change=".onScenarioChange"
+						tooltip="{i18n>stackvis.scenarioTooltip}">
+						<core:Item key="euro" text="{i18n>stackvis.scenarioEuro}" />
+						<core:Item key="mixed" text="{i18n>stackvis.scenarioMixed}" />
+						<core:Item key="alerts" text="{i18n>stackvis.scenarioAlerts}" />
+					</Select>
+					<Select
+						id="stackvisColorModeSelect"
+						selectedKey="{stack>/colorMode}"
+						change=".onColorModeChange"
+						tooltip="{i18n>stackvis.colorModeTooltip}">
+						<core:Item key="state" text="{i18n>stackvis.colorState}" />
+						<core:Item key="category" text="{i18n>stackvis.colorCategory}" />
+					</Select>
+					<Select selectedKey="{stack>/baseStyle}" tooltip="{i18n>stackvis.baseStyleTooltip}">
+						<core:Item key="Pallet" text="{i18n>stackvis.basePallet}" />
+						<core:Item key="Platform" text="{i18n>stackvis.basePlatform}" />
+						<core:Item key="None" text="{i18n>stackvis.baseNone}" />
+					</Select>
+					<Select selectedKey="{stack>/showLabels}" tooltip="{i18n>stackvis.labelsTooltip}">
+						<core:Item key="Auto" text="{i18n>stackvis.labelsAuto}" />
+						<core:Item key="Always" text="{i18n>stackvis.labelsAlways}" />
+						<core:Item key="Never" text="{i18n>stackvis.labelsNever}" />
+					</Select>
+					<ToolbarSpacer />
+					<CheckBox
+						text="{i18n>stackvis.optUnderlay}"
+						selected="{stack>/showUnderlay}"
+						enabled="{= ${stack>/primaryMode} === 'layer' &amp;&amp; ${stack>/activeLayer} > 1 }" />
+					<CheckBox text="{i18n>stackvis.optSequence}" selected="{stack>/showSequence}" />
+					<CheckBox text="{i18n>stackvis.optMaxHeight}" selected="{stack>/showMaxHeight}" />
+					<CheckBox text="{i18n>stackvis.optOverhang}" selected="{stack>/showOverhang}" />
+				</OverflowToolbar>
+
+				<l:Grid defaultSpan="XL6 L6 M12 S12" hSpacing="1" vSpacing="1">
+					<VBox>
+						<layoutData>
+							<l:GridData span="XL7 L7 M12 S12" />
+						</layoutData>
+						<stackvis:StackIsoView
+							id="stackIsoView"
+							visible="{= ${stack>/primaryMode} === 'iso' }"
+							title="{i18n>stackvis.isoTitle}"
+							subtitle="{= ${stack>/activeLayer} > 0 ? 'Layer ' + ${stack>/activeLayer} + ' (' + ${stack>/orientation} + ')' : 'All Layers (' + ${stack>/orientation} + ')' }"
+							baseLength="{stack>/baseLength}"
+							baseWidth="{stack>/baseWidth}"
+							maxHeight="{stack>/maxHeight}"
+							baseStyle="{stack>/baseStyle}"
+							selectedKey="{stack>/selectedKey}"
+							activeLayer="{stack>/activeLayer}"
+							orientation="{stack>/orientation}"
+							showLabels="{stack>/showLabels}"
+							showOverhang="{stack>/showOverhang}"
+							showMaxHeight="{stack>/showMaxHeight}"
+							showSequence="{stack>/showSequence}"
+							itemPress=".onItemPress"
+							items="{stack>/boxes}">
+							<stackvis:StackItem
+								key="{stack>key}"
+								x="{stack>x}"
+								y="{stack>y}"
+								z="{stack>z}"
+								length="{stack>length}"
+								width="{stack>width}"
+								height="{stack>height}"
+								layer="{stack>layer}"
+								shape="{stack>shape}"
+								category="{stack>category}"
+								title="{stack>title}"
+								subtitle="{stack>subtitle}"
+								state="{= ${stack>/colorMode} === 'category' ? '' : ${stack>state} }"
+								sequence="{stack>sequence}" />
+						</stackvis:StackIsoView>
+
+						<stackvis:StackLayerView
+							id="stackLayerView"
+							visible="{= ${stack>/primaryMode} === 'layer' }"
+							title="{i18n>stackvis.layerTitle}"
+							subtitle="{= ${stack>/activeLayer} > 1 &amp;&amp; ${stack>/showUnderlay} ? 'Layer ' + ${stack>/activeLayer} + ' (dashed = L' + (${stack>/activeLayer} - 1) + ' support)' : (${stack>/activeLayer} > 0 ? 'Layer ' + ${stack>/activeLayer} : 'Composite Top-Down (All Layers)') }"
+							baseLength="{stack>/baseLength}"
+							baseWidth="{stack>/baseWidth}"
+							maxHeight="{stack>/maxHeight}"
+							baseStyle="{stack>/baseStyle}"
+							selectedKey="{stack>/selectedKey}"
+							activeLayer="{stack>/activeLayer}"
+							orientation="{stack>/orientation}"
+							showLabels="{stack>/showLabels}"
+							showOverhang="{stack>/showOverhang}"
+							showMaxHeight="{stack>/showMaxHeight}"
+							showSequence="{stack>/showSequence}"
+							showUnderlay="{stack>/showUnderlay}"
+							itemPress=".onItemPress"
+							items="{stack>/boxes}">
+							<stackvis:StackItem
+								key="{stack>key}"
+								x="{stack>x}"
+								y="{stack>y}"
+								z="{stack>z}"
+								length="{stack>length}"
+								width="{stack>width}"
+								height="{stack>height}"
+								layer="{stack>layer}"
+								shape="{stack>shape}"
+								category="{stack>category}"
+								title="{stack>title}"
+								subtitle="{stack>subtitle}"
+								state="{= ${stack>/colorMode} === 'category' ? '' : ${stack>state} }"
+								sequence="{stack>sequence}" />
+						</stackvis:StackLayerView>
+					</VBox>
+
+					<VBox>
+						<layoutData>
+							<l:GridData span="XL5 L5 M12 S12" />
+						</layoutData>
+						<stackvis:StackElevationView
+							id="stackElevationView"
+							viewBoxHeight="300"
+							title="{i18n>stackvis.elevationTitle}"
+							subtitle="{i18n>stackvis.elevationSubtitle}"
+							baseLength="{stack>/baseLength}"
+							baseWidth="{stack>/baseWidth}"
+							maxHeight="{stack>/maxHeight}"
+							baseStyle="{stack>/baseStyle}"
+							selectedKey="{stack>/selectedKey}"
+							activeLayer="{stack>/activeLayer}"
+							orientation="{stack>/orientation}"
+							showLabels="{stack>/showLabels}"
+							showOverhang="{stack>/showOverhang}"
+							showMaxHeight="{stack>/showMaxHeight}"
+							showSequence="{stack>/showSequence}"
+							itemPress=".onItemPress"
+							layerSelect=".onLayerSelect"
+							items="{stack>/boxes}">
+							<stackvis:StackItem
+								key="{stack>key}"
+								x="{stack>x}"
+								y="{stack>y}"
+								z="{stack>z}"
+								length="{stack>length}"
+								width="{stack>width}"
+								height="{stack>height}"
+								layer="{stack>layer}"
+								shape="{stack>shape}"
+								category="{stack>category}"
+								title="{stack>title}"
+								subtitle="{stack>subtitle}"
+								state="{= ${stack>/colorMode} === 'category' ? '' : ${stack>state} }"
+								sequence="{stack>sequence}" />
+						</stackvis:StackElevationView>
+					</VBox>
+				</l:Grid>
+
+				<Panel
+					id="stackvisLegendPanel"
+					headerText="{i18n>stackvis.legendTitle}"
+					class="sapUiSmallMarginTop">
+					<VBox class="demoStackvisLegend">
+						<HBox
+							id="stackvisLegendState"
+							visible="{= ${stack>/colorMode} === 'state' }"
+							wrap="Wrap"
+							alignItems="Center"
+							class="demoStackvisLegend__row">
+							<Text text="{i18n>stackvis.legendStatesHeading}" class="demoStackvisLegend__groupLabel" />
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--success' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendSuccess}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--info ui5MiscUtilStackItem--information' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendInfo}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--warning' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendWarning}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--error' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendError}" />
+							</HBox>
+						</HBox>
+						<HBox
+							id="stackvisLegendCategory"
+							visible="{= ${stack>/colorMode} === 'category' }"
+							wrap="Wrap"
+							alignItems="Center"
+							class="demoStackvisLegend__row">
+							<Text text="{i18n>stackvis.legendCategoriesHeading}" class="demoStackvisLegend__groupLabel" />
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch ui5MiscUtilStackItem--cat-carton' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendCarton}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch ui5MiscUtilStackItem--cat-klt' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendKlt}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch ui5MiscUtilStackItem--cat-drum' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendDrum}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch ui5MiscUtilStackItem--cat-divider' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendDivider}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch ui5MiscUtilStackItem--cat-bundle' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendBundle}" />
+							</HBox>
+						</HBox>
+						<HBox wrap="Wrap" alignItems="Center" class="demoStackvisLegend__row">
+							<Text text="{i18n>stackvis.legendCuesHeading}" class="demoStackvisLegend__groupLabel" />
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--selected' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendSelected}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--overhang' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendOverhang}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--maxHeight' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendMaxHeight}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--backRow' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendBackRow}" />
+							</HBox>
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>stackvis.statePanelTitle}" class="sapUiSmallMarginTop">
+					<HBox wrap="Wrap" class="sapUiSmallMargin">
+						<ObjectStatus
+							title="{i18n>stackvis.selectedKeyLabel}"
+							text="{= ${stack>/selectedKey} || ${i18n>stackvis.none} }"
+							state="Information"
+							class="sapUiMediumMarginEnd" />
+						<ObjectStatus
+							title="{i18n>stackvis.activeLayerLabel}"
+							text="{= ${stack>/activeLayer} > 0 ? 'Layer ' + ${stack>/activeLayer} : ${i18n>stackvis.all} }"
+							class="sapUiMediumMarginEnd" />
+						<ObjectStatus
+							title="{i18n>stackvis.orientationLabel}"
+							text="{stack>/orientation}"
+							class="sapUiMediumMarginEnd" />
+						<ObjectStatus
+							title="{i18n>stackvis.lastEventLabel}"
+							text="{stack>/lastEvent}" />
+					</HBox>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

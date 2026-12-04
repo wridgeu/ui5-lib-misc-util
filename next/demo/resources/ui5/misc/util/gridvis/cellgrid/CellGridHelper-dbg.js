@@ -1,6 +1,8 @@
 sap.ui.define([], function () {
   "use strict";
 
+  /** @file Internal CellGrid geometry and placement helper. @internal */
+
   /**
    * Where one displaced item lands inside a frame. Frame-relative geometry
    * only: the control stamps `itemKey`, `parent`, and `parentKey` onto the

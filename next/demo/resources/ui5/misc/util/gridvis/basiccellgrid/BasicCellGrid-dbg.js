@@ -1341,6 +1341,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       }
       const keyboardEvent = event.originalEvent;
       if (this._keyboardDragState) {
+        event.setMarked?.();
         this._executeKeyboardDrop(keyboardEvent);
         return;
       }
@@ -1348,6 +1349,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       const focused = items[this._focusedItemIndex];
       if (!focused) return;
       if (!focused.getMovable()) return;
+      event.setMarked?.();
       const allowed = this.fireDragStart({
         draggedItem: focused,
         sourceColumn: focused.getColumn(),
@@ -1522,6 +1524,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
       // _dndConfig holds aggregation children destroyed by UI5 via the
       // owner's destroy(); mirrors CellGrid's exit pattern.
       this._dndConfig = undefined;
+      this._rendererApi = null;
       Control.prototype.exit.call(this);
     },
     _announce: function _announce(key, ...args) {

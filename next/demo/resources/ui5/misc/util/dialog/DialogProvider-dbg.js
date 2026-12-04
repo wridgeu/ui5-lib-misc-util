@@ -694,9 +694,11 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
         this._runHook("onExit", () => controller.onExit());
       }
 
-      // Reuse keeps the overlay, so unfired once() handlers are detached; destroy mode drops it with them.
+      // Reuse keeps the overlay, so unfired once() and non-persistent deferred handlers are dropped;
+      // destroy mode tears down the overlay along with them.
       if (this._cacheMode === "reuse") {
         this._detachPendingOnceHandlers();
+        this._deferredEventHandlers = this._deferredEventHandlers.filter(h => h.persistent);
       } else {
         this._pendingOnceRegistrations = [];
         this._releaseController();
@@ -925,6 +927,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
      * "dialog closed before event was fired" reason instead of hanging forever.
      */
     destroy: function _destroy() {
+      if (this._destroyed) return;
       // First, so an in-flight open() bails at its next await instead of attaching an orphaned overlay.
       this._destroyed = true;
       this._resolveCloseSettle?.();

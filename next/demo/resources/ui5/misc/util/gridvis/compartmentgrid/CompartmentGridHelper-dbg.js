@@ -1,6 +1,8 @@
 sap.ui.define([], function () {
   "use strict";
 
+  /** @file Internal CompartmentGrid coordinate helper. @internal */
+
   /**
    * Logical grid coordinates in 1-based row/column space.
    *

@@ -1,6 +1,8 @@
 sap.ui.define([], function () {
   "use strict";
 
+  /** @file Internal BasicCellGrid geometry helper. @internal */
+
   /**
    * Find which 1-based track index contains a given pixel position along one
    * axis. Walks the computed track sizes plus inter-track gaps. A position that

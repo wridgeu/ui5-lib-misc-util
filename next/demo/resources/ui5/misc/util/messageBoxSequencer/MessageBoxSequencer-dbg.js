@@ -234,8 +234,8 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/u
     _getDialogInstance: function _getDialogInstance() {
       return InstanceManager.getOpenDialogs().find(dialog => dialog.getId() === this._dialogId);
     },
-    _afterCloseHandler: function _afterCloseHandler() {
-      if (this._destroyed) return;
+    _afterCloseHandler: function _afterCloseHandler(event) {
+      if (this._destroyed || event && event.getSource?.() !== this._currentDialog) return;
       this._currentDialog = null;
       const next = this._messageQueue.shift();
       if (next) {

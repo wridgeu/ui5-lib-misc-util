@@ -414,6 +414,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
      * internal retry strategy, and tears down the EventProvider.
      */
     destroy: function _destroy() {
+      if (this._destroyed) return;
       this._destroyed = true;
       if (this._onOnlineBound !== null) {
         window.removeEventListener("online", this._onOnlineBound);
