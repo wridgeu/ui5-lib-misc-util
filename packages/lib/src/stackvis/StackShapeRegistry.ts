@@ -260,8 +260,8 @@ const OpenCrateShapeRenderer: StackShapeRenderer = {
 				"ui5MiscUtilStackItem__crateInner",
 				ctx.x + inset,
 				ctx.y + inset,
-				Math.max(0, ctx.width - inset * 2),
-				Math.max(0, ctx.height - inset * 2),
+				ctx.width - inset * 2,
+				ctx.height - inset * 2,
 				"2",
 			);
 		}

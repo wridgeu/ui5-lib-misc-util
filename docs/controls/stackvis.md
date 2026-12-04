@@ -147,8 +147,9 @@ In `showLabels="Auto"` mode, `buildStackSnapshot()` marks `isTopCovered` (`true`
 
 - **`itemPress`** (cancelable via `oEvent.preventDefault()`, fired by all three views): fires on click, `Enter`, or `Space` on a `StackItem`. Payload: `item`, `key`, `layer`, `selected`, `previousSelectedKey`, `nextSelectedKey`, `selectionChanged`, `browserEvent`.
 - **`layerSelect`** (cancelable via `oEvent.preventDefault()`, fired by `StackElevationView` layer bands): Payload: `layer` (`0` when toggled back to all), `previousLayer`, `layerChanged`, `browserEvent`.
+- **Aggregations & Associations on `StackViewBase`:** `items` (default aggregation of `StackItem`), `header` (optional custom header controls overriding `title`/`subtitle`), `ariaLabelledBy` (external labelling controls merged onto the shell region).
 - **Methods on `StackViewBase`:** `getStackSnapshot()`, `checkPlacement(x, y, z, length, width, height, excludeKey?)`, `rotateClockwise()`, `rotateCounterClockwise()`, `resolveShapeRenderer(shape)`, `buildItemAriaLabel(box)`.
-- **View layout & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (exposes `fromSvg(sx, sy)` returning oriented `(rx, ry)` carrier coordinates).
+- **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToSvg(clientX, clientY)`, `StackLayerView#clientToCarrier(clientX, clientY)`, and `unorientPoint()` in `StackHelper`.
 
 ## Extensibility: Load Carriers, HU Shapes & Theming
 
@@ -282,6 +283,6 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
 
 ### Accessibility, RTL & High-Contrast Support
 
-- **Keyboard & ARIA:** Items use a roving `tabindex` (`Tab` enters/exits the items container; `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`, `Home`, and `End` move focus between items; `Enter`/`Space` activates). When `selectionEnabled="true"`, items use `role="option"` and `aria-selected`; when `selectionEnabled="false"`, items use `role="listitem"` and `aria-current="true"`. Elevation layer bands use `role="button"`, `aria-pressed`, and `ArrowUp`/`ArrowDown` navigation.
+- **Keyboard & ARIA:** Items use a roving `tabindex` (`Tab` enters/exits the items container; `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`, `Home`, and `End` move focus between items; `Enter`/`Space` activates). When `selectionEnabled="true"`, items use `role="option"` and `aria-selected`; when `selectionEnabled="false"`, items use `role="listitem"` and `aria-current="true"`. Elevation layer bands use `role="button"`, `aria-pressed`, and `ArrowUp`/`ArrowDown`/`Home`/`End` navigation.
 - **RTL:** The SVG coordinate space stays physically LTR (`direction: ltr`) so carrier geometry and viewBox labels never clip, while headers, annotations, and `<text>` use `unicode-bidi: plaintext` and logical alignment.
 - **Themes & Motion:** Full parity across `sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`, `sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`, `@media (forced-colors: active)`, `@media (prefers-reduced-motion: reduce)`, and `html[data-sap-ui-animation="off"|"minimal"]`.

@@ -128,7 +128,7 @@ export default class StackElevationView extends StackViewBase {
 		if (marked.isMarked?.() || !bandEl || !dom?.contains(bandEl)) return false;
 		const bands = Array.from(dom.querySelectorAll<Element>("[data-stackvis-band-layer]"));
 		const idx = bands.indexOf(bandEl);
-		if (idx < 0 || bands.length === 0) return false;
+		if (idx < 0) return false;
 		oEvent.preventDefault();
 		marked.setMarked?.();
 		const next = bands[getNextIndex(idx, bands.length)];

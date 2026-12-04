@@ -333,7 +333,6 @@ function unionRectArea(rects: readonly Rect2D[]): number {
 
 	for (let i = 0; i < xs.length - 1; i++) {
 		const dx = xs[i + 1] - xs[i];
-		if (dx <= 0) continue;
 		const midX = (xs[i] + xs[i + 1]) / 2;
 		const intervals: [number, number][] = [];
 		for (const r of rects) {

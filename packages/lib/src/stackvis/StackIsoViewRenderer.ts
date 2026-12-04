@@ -45,7 +45,7 @@ function isLabelOccludedInIso(
 		{ x: center.x + 10, y: center.y },
 	];
 	for (let j = itemIndex + 1; j < sorted.length; j++) {
-		// Dimmed front boxes still obscure labels visually unless completely hidden; ignore translucent Sheet
+		// Ignore translucent Sheet items and dimmed layers when checking label occlusion.
 		if (sorted[j].box.shape === "Sheet") continue;
 		if (activeLayer > 0 && sorted[j].box.layer !== activeLayer) continue;
 		const faces = (faceCache[j] ??= boxFacePolygons(sorted[j], proj));

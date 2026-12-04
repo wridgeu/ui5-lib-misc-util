@@ -83,12 +83,15 @@ export default class StackLayerView extends StackViewBase {
 		const svg = this.getDomRef("svg") as SVGSVGElement | null;
 		if (!svg || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
 		const ctm = svg.getScreenCTM?.();
-		if (ctm) {
+		if (ctm && Math.abs(ctm.a * ctm.d - ctm.b * ctm.c) > 1e-9) {
 			const inv = ctm.inverse();
-			return {
+			const pt = {
 				x: clientX * inv.a + clientY * inv.c + inv.e,
 				y: clientX * inv.b + clientY * inv.d + inv.f,
 			};
+			if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+				return pt;
+			}
 		}
 		const rect = svg.getBoundingClientRect();
 		if (rect.width <= 0 || rect.height <= 0) return null;

@@ -238,7 +238,7 @@ export default abstract class StackViewBase extends Control {
 		if (isGeometryProp) {
 			this._snapshot = null;
 		}
-		this._isNonGeometryPropUpdate = !isGeometryProp;
+		this._isNonGeometryPropUpdate = !isGeometryProp && !bSuppressInvalidate;
 		try {
 			return super.setProperty(sPropertyName, oValue, bSuppressInvalidate);
 		} finally {
@@ -502,7 +502,7 @@ export default abstract class StackViewBase extends Control {
 			browserEvent,
 		});
 
-		if (allowed && selectionChanged) {
+		if (!this.isDestroyed() && allowed && selectionChanged) {
 			this.setSelectedKey(nextSelectedKey);
 		}
 	}
@@ -521,7 +521,7 @@ export default abstract class StackViewBase extends Control {
 			layerChanged,
 			browserEvent,
 		});
-		if (allowed && layerChanged) {
+		if (!this.isDestroyed() && allowed && layerChanged) {
 			this.setActiveLayer(clamped);
 			const msg =
 				clamped > 0
@@ -539,9 +539,9 @@ export default abstract class StackViewBase extends Control {
 	 * Returns all rendered focusable item elements owned by this control.
 	 */
 	protected getFocusableItemElements(): Element[] {
-		const dom = this.getDomRef();
-		if (!dom) return [];
-		return Array.from(dom.querySelectorAll<Element>("[data-stackvis-key]"));
+		const container = this.getDomRef("items") ?? this.getDomRef();
+		if (!container) return [];
+		return Array.from(container.querySelectorAll<Element>("[data-stackvis-key]"));
 	}
 
 	/**
@@ -580,15 +580,26 @@ export default abstract class StackViewBase extends Control {
 	protected syncRovingTabIndex(): void {
 		const els = this.getFocusableItemElements();
 		if (els.length === 0) {
-			this._focusedKey = null;
+			if (!this.getSelectedKey()) {
+				this._focusedKey = null;
+			}
 			return;
 		}
 		const targetKey = this._focusedKey || this.getSelectedKey();
-		let activeIdx = targetKey
+		const matchedIdx = targetKey
 			? els.findIndex((el) => el.getAttribute("data-stackvis-key") === targetKey)
 			: -1;
-		if (activeIdx < 0) activeIdx = 0;
-		this._applyRovingTabIndex(els, activeIdx);
+		if (matchedIdx < 0) {
+			// If a newly selected key is not in the current DOM yet (pending re-render),
+			// keep `_focusedKey` intact so `onAfterRendering()` focuses it once mounted.
+			const preservePendingKey = targetKey !== "" && targetKey === this.getSelectedKey();
+			this._applyRovingTabIndex(els, 0);
+			if (preservePendingKey) {
+				this._focusedKey = targetKey;
+			}
+			return;
+		}
+		this._applyRovingTabIndex(els, matchedIdx);
 	}
 
 	/** Returns the active roving-tabindex item DOM element for UI5 focus restoration. */
@@ -663,12 +674,7 @@ export default abstract class StackViewBase extends Control {
 		const marked = oEvent as unknown as MarkedEvent;
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const dom = this.getDomRef();
-		if (
-			marked.isMarked?.() ||
-			!target ||
-			!dom ||
-			(window.getSelection()?.toString().length ?? 0) > 0
-		) {
+		if (marked.isMarked?.() || !target || !dom) {
 			return;
 		}
 
@@ -679,6 +685,7 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	public ontap(oEvent: jQuery.Event): void {
+		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
 		this._activateEventTarget(oEvent, false);
 	}
 
@@ -699,7 +706,7 @@ export default abstract class StackViewBase extends Control {
 		if (marked.isMarked?.() || !itemEl || !this.getDomRef()?.contains(itemEl)) return;
 		const els = this.getFocusableItemElements();
 		const idx = els.indexOf(itemEl);
-		if (idx < 0 || els.length === 0) return;
+		if (idx < 0) return;
 		oEvent.preventDefault();
 		marked.setMarked?.();
 		this.focusItemAt(getNextIndex(idx, els.length));
@@ -739,14 +746,24 @@ export default abstract class StackViewBase extends Control {
 		this._activateEventTarget(oEvent, true);
 	}
 
-	public onsapspace(oEvent: jQuery.Event): void {
+	private _handleSpace(oEvent: jQuery.Event): void {
+		const target = oEvent.target instanceof Element ? oEvent.target : null;
+		const dom = this.getDomRef();
+		if (!target || !dom || !dom.contains(target)) return;
+		const ownsTarget = Boolean(target.closest("[data-stackvis-band-layer], [data-stackvis-key]"));
+		if (!ownsTarget) return;
+		// Prevent page scrolling on both initial keydown and auto-repeat.
+		oEvent.preventDefault();
 		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateEventTarget(oEvent, true);
 	}
 
+	public onsapspace(oEvent: jQuery.Event): void {
+		this._handleSpace(oEvent);
+	}
+
 	public onsapspacemodifiers(oEvent: jQuery.Event): void {
-		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
-		this._activateEventTarget(oEvent, true);
+		this._handleSpace(oEvent);
 	}
 
 	public override onAfterRendering(): void {
