@@ -81,9 +81,9 @@ A box covers `[x, x + length] x [y, y + width] x [z, z + height]`. If `layer` is
 
 ### Scale & Real-World Proportions
 
-- **Single linear unit:** pass all dimensions (`baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, and every item's `x`, `y`, `z`, `length`, `width`, `height`) in the same linear unit (e.g. `mm`, `cm`, or `in`) and set `unitLabel` to match.
+- **Single linear unit:** pass all dimensions (`baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, and every item's `x`, `y`, `z`, `length`, `width`, `height`) in the same linear unit (e.g. `mm`, `cm`, or `in`) and set `unitLabel` to match. Collision and painter-order checks use a fixed `1e-3` unit tolerance, so prefer `mm`, `cm`, or `in` over meters when modeling thin items like 1 mm slip-sheets.
 - **Isotropic `1:N` scale across all three views:** `StackIsoView`, `StackElevationView`, and `StackLayerView` each compute a single uniform `scale` (SVG viewBox units per world unit) auto-fitted to their `viewBox`. One unit along X, Y, and Z always renders at the same visual length, so boxes are never stretched or squashed.
-- **Inspecting or matching scale:** read `scale` from `StackLayerView#computeLayout().scale`, `StackElevationView#computeLayout().scale`, or `StackIsoView#createProjection(...).scale` (for example to draw a custom scale bar in `renderOverlay`). Because each view auto-fits independently, comparing two differently sized carriers side-by-side at the same visual scale requires matching their `baseLength`/`baseWidth`/`maxHeight` envelope or overriding `createProjection()`.
+- **Inspecting or matching scale:** read `scale` from `StackLayerView#computeLayout().scale`, `StackElevationView#computeLayout().scale`, or `StackIsoView#createProjection(...).scale` (for example to draw a custom scale bar in `renderOverlay`). Because each view auto-fits independently, comparing two differently sized carriers side-by-side at the same visual scale requires matching their `baseLength`/`baseWidth`/`maxHeight` envelope or overriding `createProjection()` (3D) / `computeLayout()` (2D).
 - **Why `1:N` instead of 1:1 physical screen centimeters:** web browsers map CSS `1cm` to `96px / 2.54` regardless of actual monitor PPI or OS display scaling, and pallets exceed screen dimensions. True physical 1:1 sizing only applies to calibrated print/PDF layouts.
 
 ### 2. Four-Way Camera Orientation (`orientBox`)
@@ -153,7 +153,7 @@ SVG has no depth buffer, so `sortBoxesForIso()` runs Kahn's topological sort usi
 In `showLabels="Auto"` mode:
 
 - `buildStackSnapshot()` sets `isTopCovered = true` when at least 50% of a box's top face union area is covered by non-`Sheet` boxes with `other.z >= box.z + box.height - 1e-3`.
-- All three renderers also hide labels that are occluded in 2D screen space or below minimum pixel-size thresholds.
+- All three renderers hide labels below minimum pixel-size thresholds; `StackIsoView` and `StackElevationView` also hide labels occluded in 2D screen space.
 - When `activeLayer > 0`, `StackIsoView` keeps focused-layer labels visible even when dimmed upper layers sit above them.
 
 ## Properties, Events & Methods Summary

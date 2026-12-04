@@ -126,7 +126,11 @@ declare module "./CellGrid" {
         accent?: Accent | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270)
+         * Rotation in degrees (`Rotation.None=0`, `Rotation.Quarter=90`,
+        `Rotation.Half=180`, `Rotation.ThreeQuarter=270`). At 90/270 degrees,
+        fixed `cellWidth`/`cellHeight` tracks swap to preserve slot aspect ratio
+        (flexible tracks stay on their CSS Grid axes); nested container
+        `innerColumns`/`innerRows` frames do not rotate.
          */
         rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
 
@@ -819,7 +823,11 @@ declare module "./CellGrid" {
         /**
          * Gets current value of property "rotation".
          *
-         * Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270)
+         * Rotation in degrees (`Rotation.None=0`, `Rotation.Quarter=90`,
+        `Rotation.Half=180`, `Rotation.ThreeQuarter=270`). At 90/270 degrees,
+        fixed `cellWidth`/`cellHeight` tracks swap to preserve slot aspect ratio
+        (flexible tracks stay on their CSS Grid axes); nested container
+        `innerColumns`/`innerRows` frames do not rotate.
          *
          * Default value is: 0
          * @returns Value of property "rotation"
@@ -829,7 +837,11 @@ declare module "./CellGrid" {
         /**
          * Sets a new value for property "rotation".
          *
-         * Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270)
+         * Rotation in degrees (`Rotation.None=0`, `Rotation.Quarter=90`,
+        `Rotation.Half=180`, `Rotation.ThreeQuarter=270`). At 90/270 degrees,
+        fixed `cellWidth`/`cellHeight` tracks swap to preserve slot aspect ratio
+        (flexible tracks stay on their CSS Grid axes); nested container
+        `innerColumns`/`innerRows` frames do not rotate.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

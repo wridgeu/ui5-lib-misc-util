@@ -99,6 +99,7 @@
 
 	&.ui5MiscUtilBasicCellGrid--fitWidth {
 		width: var(--ui5MiscUtilBasicCellGrid-width, fit-content);
+		max-width: 100%;
 	}
 
 	&.ui5MiscUtilBasicCellGrid--fitHeight {
@@ -510,6 +511,10 @@ html[data-sap-ui-animation="minimal"] {
 }
 
 @media (forced-colors: active) {
+	.ui5MiscUtilBasicCellGridCell {
+		border-color: CanvasText;
+	}
+
 	.ui5MiscUtilBasicCellGridCell--immovable {
 		opacity: 1;
 		border-style: dashed;

@@ -588,6 +588,7 @@ export default class WebSocketService extends EventProvider {
 	 * internal retry strategy, and tears down the EventProvider.
 	 */
 	override destroy(): void {
+		if (this._destroyed) return;
 		this._destroyed = true;
 		if (this._onOnlineBound !== null) {
 			window.removeEventListener("online", this._onOnlineBound);

@@ -354,14 +354,22 @@ const CellGridRenderer = {
 		const isRotated = rotation === 90 || rotation === 270;
 		const physicalCols = isRotated ? rows : columns;
 		const physicalRows = isRotated ? columns : rows;
+		// Swap non-flexible track dimensions on 90/270 rotation so fixed rectangular
+		// slots (e.g. 6rem x 4rem) preserve their physical aspect ratio. Skip swapping
+		// when either track is flexible (e.g. default 1fr x 5rem) so 1fr is never moved
+		// onto grid-template-rows inside an auto-height container.
+		const swapFixedTracks =
+			isRotated && !isFlexibleTrack(cellWidth) && !isFlexibleTrack(cellHeight);
+		const physicalCellWidth = swapFixedTracks ? cellHeight : cellWidth;
+		const physicalCellHeight = swapFixedTracks ? cellWidth : cellHeight;
 
 		rm.openStart("div", `${controlId}-grid`)
 			.class("ui5MiscUtilCellGrid__grid")
 			.attr("data-cellgrid-grid", "root")
 			.accessibilityState({ role: "list" })
 			.style("display", "grid")
-			.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`)
-			.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`)
+			.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(physicalCellWidth)})`)
+			.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(physicalCellHeight)})`)
 			.style("gap", gap)
 			.openEnd();
 
@@ -369,8 +377,8 @@ const CellGridRenderer = {
 			this.renderDebugGrid(rm, controlId, {
 				cols: physicalCols,
 				rows: physicalRows,
-				cellWidth,
-				cellHeight,
+				cellWidth: physicalCellWidth,
+				cellHeight: physicalCellHeight,
 				gap,
 			});
 		}

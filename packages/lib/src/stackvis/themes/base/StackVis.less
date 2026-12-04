@@ -560,7 +560,8 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 		display: none;
 	}
 
-	.ui5MiscUtilStackItem {
+	.ui5MiscUtilStackItem,
+	.ui5MiscUtilStackItem--error.ui5MiscUtilStackItem--overhang {
 		--_stroke: CanvasText;
 		--_sheetStroke: CanvasText;
 		--_strokeWidth: 1.5;
@@ -584,6 +585,7 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 	.ui5MiscUtilStackItem__crateInner,
 	.ui5MiscUtilStackItem__underlayFace,
 	.ui5MiscUtilStackMaxHeight__pill,
+	.ui5MiscUtilStackMaxHeight--exceeded .ui5MiscUtilStackMaxHeight__pill,
 	.ui5MiscUtilStackElevation__bandPill {
 		fill: Canvas;
 		fill-opacity: 1;
@@ -593,6 +595,8 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 
 	.ui5MiscUtilStackMaxHeight__frame,
 	.ui5MiscUtilStackMaxHeight__post,
+	.ui5MiscUtilStackMaxHeight--exceeded .ui5MiscUtilStackMaxHeight__frame,
+	.ui5MiscUtilStackMaxHeight--exceeded .ui5MiscUtilStackMaxHeight__post,
 	.ui5MiscUtilStackItem__detailLine,
 	.ui5MiscUtilStackItem__crateRim {
 		stroke: CanvasText;
@@ -612,6 +616,7 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 	.ui5MiscUtilStackItem__label,
 	.ui5MiscUtilStackItem__sublabel,
 	.ui5MiscUtilStackMaxHeight__label,
+	.ui5MiscUtilStackMaxHeight--exceeded .ui5MiscUtilStackMaxHeight__label,
 	.ui5MiscUtilStackView__annotation,
 	.ui5MiscUtilStackLayer__underlayLabel,
 	.ui5MiscUtilStackElevation__bandLabel,
@@ -636,6 +641,7 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 	.ui5MiscUtilStackElevation__band--active .ui5MiscUtilStackElevation__bandPill,
 	.ui5MiscUtilStackElevation__band:focus-visible .ui5MiscUtilStackElevation__bandBg,
 	.ui5MiscUtilStackElevation__band:focus-visible .ui5MiscUtilStackElevation__bandPill {
+		fill: Canvas;
 		stroke: Highlight;
 		stroke-width: 2;
 	}

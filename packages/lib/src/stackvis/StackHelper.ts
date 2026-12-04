@@ -823,6 +823,8 @@ function compareIsoPair(a: OrientedStackBox, b: OrientedStackBox, eps: number): 
 /**
  * Sorts oriented axis-aligned boxes in exact back-to-front painter's order
  * for isometric projection (where +X goes down-right, +Y goes down-left, +Z goes up).
+ * Uses Kahn's topological sort with a `1e-3` tolerance; on cyclic 3D occlusion
+ * graphs (Penrose pinwheels), remaining boxes fall back to centroid depth order.
  *
  * @namespace ui5.misc.util.stackvis
  * @since 0.2.0

@@ -31,6 +31,7 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
   xmlns:mvc="sap.ui.core.mvc"
   xmlns:gridvis="ui5.misc.util.gridvis.dynamicgrid">
   <gridvis:DynamicGrid
+    height="20rem"
     maxCols="3" maxRows="2"
     itemPress=".onItemPress"
     items="{/items}">
@@ -43,6 +44,9 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
   </gridvis:DynamicGrid>
 </mvc:View>
 ```
+
+> [!NOTE]
+> `DynamicGrid` defaults to `width="100%"` and `height="100%"` with `position: absolute` cells. Inside an auto-height parent (`VBox`, `Panel`), set an explicit `height` (e.g. `height="20rem"`) or give the parent a definite height, otherwise the grid collapses to `0px`.
 
 ## Engine overview: Adaptive Track Redistribution (ATR)
 

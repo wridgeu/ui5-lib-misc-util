@@ -1,4 +1,5 @@
 import BaseObject from "sap/ui/base/Object";
+import type Event from "sap/ui/base/Event";
 import uid from "sap/base/util/uid";
 import Log from "sap/base/Log";
 import Element from "sap/ui/core/Element";
@@ -268,8 +269,8 @@ export default class MessageBoxSequencer extends BaseObject {
 		);
 	}
 
-	private _afterCloseHandler(): void {
-		if (this._destroyed) return;
+	private _afterCloseHandler(event?: Event): void {
+		if (this._destroyed || (event && event.getSource?.() !== this._currentDialog)) return;
 		this._currentDialog = null;
 		const next = this._messageQueue.shift();
 		if (next) {

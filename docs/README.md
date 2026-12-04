@@ -5,7 +5,7 @@ Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), also published as an in
 - **Evaluating or installing:** [Getting Started](#getting-started)
 - **Fixing an error:** [Troubleshooting](getting-started/troubleshooting.md)
 - **Building a screen:** [Recipes & Patterns](#recipes--patterns)
-- **Looking up APIs or contracts:** [Utility Modules](#utility-modules-api-reference) and [`gridvis` Controls](#gridvis-controls-api-reference)
+- **Looking up APIs or contracts:** [Utility Modules](#utility-modules-api-reference), [`gridvis` Controls](#gridvis-controls-api-reference), and [`stackvis` Controls](#stackvis-controls-api-reference)
 - **Reading internals or contributing:** [Architecture & Internals](#architecture--internals)
 
 ---
@@ -25,17 +25,17 @@ Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), also published as an in
 
 Working snippets lifted from [`packages/demo-app`](../packages/demo-app/README.md), consumer gotchas, and cross-cutting design write-ups.
 
-| Document                                                                   | What it covers                                                                                            |
-| :------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- |
-| [Recipes Index](recipes/README.md)                                         | One recipe guide per module and `gridvis` control, linked back to the demo app                            |
-| [Derived Action State](patterns/derived-action-state.md)                   | Pattern behind `actions`: pure rules, derived read-only view model, single `execute()` entry point        |
-| [State Libraries & UI5 Comparison](patterns/state-libraries-comparison.md) | Comparing `ActionState` with MobX, Redux Toolkit, Zustand, XState, TanStack Query, and built-in UI5 tools |
+| Document                                                                   | What it covers                                                                                              |
+| :------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| [Recipes Index](recipes/README.md)                                         | One recipe guide per utility module, `gridvis` control, and `stackvis` control, linked back to the demo app |
+| [Derived Action State](patterns/derived-action-state.md)                   | Pattern behind `actions`: pure rules, derived read-only view model, single `execute()` entry point          |
+| [State Libraries & UI5 Comparison](patterns/state-libraries-comparison.md) | Comparing `ActionState` with MobX, Redux Toolkit, Zustand, XState, TanStack Query, and built-in UI5 tools   |
 
 ---
 
 ## Utility Modules (API Reference)
 
-Each non-`gridvis` module has zero cross-module imports and can be consumed from the library or [extracted standalone](getting-started/extraction-guide.md).
+Each utility module below has zero cross-module imports and can be consumed from the library or [extracted standalone](getting-started/extraction-guide.md).
 
 | Module                | API Reference                           | Recipes                                     | Summary                                                                                                                            |
 | :-------------------- | :-------------------------------------- | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- |
