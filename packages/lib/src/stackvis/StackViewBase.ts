@@ -353,7 +353,7 @@ export default abstract class StackViewBase extends Control {
 	 * @internal
 	 */
 	public getLibraryText(key: string, args: unknown[] | undefined, fallback: string): string {
-		return Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args) ?? fallback;
+		return Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args, true) ?? fallback;
 	}
 
 	/**
@@ -411,6 +411,10 @@ export default abstract class StackViewBase extends Control {
 		return parts.join(", ");
 	}
 
+	/**
+	 * Sets the active layer (`0` shows all layers; negative/non-finite values clamp to `0`,
+	 * positive fractional values are floored).
+	 */
 	public setActiveLayer(layer: number): this {
 		if (layer === null || layer === undefined) {
 			return this.setProperty("activeLayer", layer);
@@ -426,6 +430,10 @@ export default abstract class StackViewBase extends Control {
 		return this.setProperty("activeLayer", Math.floor(layer));
 	}
 
+	/**
+	 * Sets the selected item key, updating `.ui5MiscUtilStackItem--selected`, ARIA state,
+	 * and roving `tabindex` in place without triggering a full SVG re-render.
+	 */
 	public setSelectedKey(key: string): this {
 		const previous = this.getSelectedKey();
 		const normalized = key ?? "";
@@ -601,9 +609,39 @@ export default abstract class StackViewBase extends Control {
 		}
 	}
 
-	private _dispatchTargetActivation(dom: Element, target: Element, browserEvent?: Event): boolean {
-		const itemEl = target.closest("[data-stackvis-key]");
-		if (itemEl && dom.contains(itemEl)) {
+	private _resolveActiveItemUnderDimmed(
+		dom: Element,
+		itemEl: Element,
+		oEvent: jQuery.Event,
+	): Element {
+		if (
+			this.getActiveLayer() <= 0 ||
+			!itemEl.classList.contains("ui5MiscUtilStackItem--dimmed") ||
+			typeof document.elementsFromPoint !== "function"
+		) {
+			return itemEl;
+		}
+		const cx = oEvent.clientX;
+		const cy = oEvent.clientY;
+		if (!Number.isFinite(cx) || !Number.isFinite(cy)) return itemEl;
+		for (const hit of document.elementsFromPoint(cx, cy)) {
+			const candidate = hit.closest("[data-stackvis-key]");
+			if (
+				candidate &&
+				dom.contains(candidate) &&
+				!candidate.classList.contains("ui5MiscUtilStackItem--dimmed")
+			) {
+				return candidate;
+			}
+		}
+		return itemEl;
+	}
+
+	private _dispatchTargetActivation(dom: Element, target: Element, oEvent: jQuery.Event): boolean {
+		const browserEvent = oEvent.originalEvent;
+		const rawItemEl = target.closest("[data-stackvis-key]");
+		if (rawItemEl && dom.contains(rawItemEl)) {
+			const itemEl = this._resolveActiveItemUnderDimmed(dom, rawItemEl, oEvent);
 			const item = this.resolveStackItem(itemEl);
 			if (!item) return false;
 			this.activateItem(
@@ -625,9 +663,16 @@ export default abstract class StackViewBase extends Control {
 		const marked = oEvent as unknown as MarkedEvent;
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const dom = this.getDomRef();
-		if (marked.isMarked?.() || !target || !dom) return;
+		if (
+			marked.isMarked?.() ||
+			!target ||
+			!dom ||
+			(window.getSelection()?.toString().length ?? 0) > 0
+		) {
+			return;
+		}
 
-		if (this._dispatchTargetActivation(dom, target, oEvent.originalEvent)) {
+		if (this._dispatchTargetActivation(dom, target, oEvent)) {
 			if (preventDefault) oEvent.preventDefault();
 			marked.setMarked?.();
 		}
@@ -695,10 +740,12 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	public onsapspace(oEvent: jQuery.Event): void {
+		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateEventTarget(oEvent, true);
 	}
 
 	public onsapspacemodifiers(oEvent: jQuery.Event): void {
+		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateEventTarget(oEvent, true);
 	}
 

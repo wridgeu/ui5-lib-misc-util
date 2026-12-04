@@ -14,6 +14,7 @@ import {
 	rotateOrientationClockwise,
 	rotateOrientationCounterClockwise,
 	sortBoxesForIso,
+	unorientPoint,
 	type StackBoxInput,
 } from "ui5/misc/util/stackvis/StackHelper";
 
@@ -310,5 +311,21 @@ QUnit.test(
 			elevLayout.sz > 2,
 			"small-unit stack scales to 72 in instead of compressing against a 200 floor",
 		);
+
+		// unorientPoint is the exact inverse of orientBox across all 4 orientations
+		for (const orient of ["Front", "Right", "Back", "Left"] as const) {
+			const ob = orientBox(inSnap.boxes[0], 48, 40, orient);
+			const centerWorld = unorientPoint(
+				ob.rx + ob.rLength / 2,
+				ob.ry + ob.rWidth / 2,
+				48,
+				40,
+				orient,
+			);
+			assert.ok(
+				Math.abs(centerWorld.x - 12) < 1e-6 && Math.abs(centerWorld.y - 10) < 1e-6,
+				`unorientPoint round-trips center in ${orient}`,
+			);
+		}
 	},
 );

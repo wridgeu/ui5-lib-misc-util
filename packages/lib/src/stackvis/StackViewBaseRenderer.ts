@@ -244,21 +244,26 @@ const StackViewBaseRenderer = {
 
 	/**
 	 * Opens the items container `<g>` with appropriate ARIA role (`listbox` when
-	 * selectable, `list` when non-selectable).
+	 * selectable, `list` when non-selectable) and accessible name.
 	 */
 	openItemsContainer(rm: RenderManager, control: StackViewBase): void {
+		const hasHeader = this.hasHeader(control);
 		rm.openStart("g", `${control.getId()}-items`)
 			.class("ui5MiscUtilStackView__items")
 			.accessibilityState({
 				role: control.getSelectionEnabled() ? "listbox" : "list",
+				labelledby: hasHeader ? `${control.getId()}-header` : undefined,
+				label: hasHeader
+					? undefined
+					: control.getLibraryText("STACKVIS_A11Y_ITEMS_REGION", undefined, "Stacked items"),
 			})
 			.openEnd();
 	},
 
 	/**
 	 * Opens the interactive `<g>` wrapper for one visible `StackItem`, applying
-	 * state, category, selection, dimming, overhang, max-height, and deduplicated
-	 * ARIA attributes (`aria-labelledby` pointing to `<title>`).
+	 * state, category, selection, dimming, overhang, max-height, and ARIA
+	 * attributes (`aria-labelledby` pointing to `<title>`).
 	 */
 	openItemGroup(
 		rm: RenderManager,

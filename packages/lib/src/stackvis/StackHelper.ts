@@ -556,7 +556,7 @@ function markTopCoverage(boxes: NormalizedStackBox[]): void {
 		const topZ = box.z + box.height;
 		const overlaps: Rect2D[] = [];
 		for (const other of boxes) {
-			if (other === box || other.z < topZ - LAYER_Z_TOLERANCE) continue;
+			if (other === box || other.shape === "Sheet" || other.z < topZ - LAYER_Z_TOLERANCE) continue;
 			const x0 = Math.max(box.x, other.x);
 			const x1 = Math.min(box.x + box.length, other.x + other.length);
 			const y0 = Math.max(box.y, other.y);
@@ -754,6 +754,32 @@ export function orientBox(
 		rLength: box.length,
 		rWidth: box.width,
 	};
+}
+
+/**
+ * Inverse of `orientBox` for a 2D point: converts oriented carrier coordinates `(rx, ry)`
+ * back into world carrier coordinates `(x, y)` for the given `orientation`.
+ *
+ * @namespace ui5.misc.util.stackvis
+ * @since 0.2.0
+ */
+export function unorientPoint(
+	rx: number,
+	ry: number,
+	baseLength: number,
+	baseWidth: number,
+	orientation: StackOrientation,
+): Point2D {
+	switch (orientation) {
+		case "Right":
+			return { x: ry, y: baseWidth - rx };
+		case "Back":
+			return { x: baseLength - rx, y: baseWidth - ry };
+		case "Left":
+			return { x: baseLength - ry, y: rx };
+		default:
+			return { x: rx, y: ry };
+	}
 }
 
 /**

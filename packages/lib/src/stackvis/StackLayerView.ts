@@ -2,7 +2,9 @@ import type { MetadataOptions } from "sap/ui/core/Element";
 import {
 	computeLayerLayout,
 	orientSnapshotBoxes,
+	unorientPoint,
 	type OrientedStackBox,
+	type Point2D,
 	type StackLayerLayout,
 	type StackSnapshot,
 } from "./StackHelper";
@@ -71,5 +73,55 @@ export default class StackLayerView extends StackViewBase {
 			? Math.max(120, this.getViewBoxHeight())
 			: 260;
 		return computeLayerLayout(snapshot, orientation, oriented, vw, vh);
+	}
+
+	/**
+	 * Converts viewport client coordinates (`clientX`, `clientY`) into SVG `viewBox`
+	 * coordinates, accounting for CSS scaling and `preserveAspectRatio="xMidYMid meet"` letterboxing.
+	 */
+	public clientToSvg(clientX: number, clientY: number): Point2D | null {
+		const svg = this.getDomRef("svg") as SVGSVGElement | null;
+		if (!svg || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+		const ctm = svg.getScreenCTM?.();
+		if (ctm) {
+			const inv = ctm.inverse();
+			return {
+				x: clientX * inv.a + clientY * inv.c + inv.e,
+				y: clientX * inv.b + clientY * inv.d + inv.f,
+			};
+		}
+		const rect = svg.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) return null;
+		const rawW = this.getViewBoxWidth();
+		const rawH = this.getViewBoxHeight();
+		const vw = Number.isFinite(rawW) ? Math.max(120, rawW) : 380;
+		const vh = Number.isFinite(rawH) ? Math.max(120, rawH) : 260;
+		const scale = Math.min(rect.width / vw, rect.height / vh);
+		const padX = (rect.width - vw * scale) / 2;
+		const padY = (rect.height - vh * scale) / 2;
+		return {
+			x: (clientX - rect.left - padX) / scale,
+			y: (clientY - rect.top - padY) / scale,
+		};
+	}
+
+	/**
+	 * Converts viewport client coordinates (`clientX`, `clientY`) into world carrier
+	 * coordinates `(x, y)` (inverse-rotated from the current `orientation`), suitable for
+	 * `checkPlacement(x, y, ...)` or placing new `StackItem`s.
+	 */
+	public clientToCarrier(clientX: number, clientY: number): Point2D | null {
+		const svgPt = this.clientToSvg(clientX, clientY);
+		if (!svgPt) return null;
+		const snap = this.getStackSnapshot();
+		const layout = this.computeLayout(snap);
+		const orientedPt = layout.fromSvg(svgPt.x, svgPt.y);
+		return unorientPoint(
+			orientedPt.x,
+			orientedPt.y,
+			snap.baseLength,
+			snap.baseWidth,
+			this.getOrientation(),
+		);
 	}
 }

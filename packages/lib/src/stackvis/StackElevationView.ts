@@ -8,6 +8,7 @@ import {
 } from "./StackHelper";
 import StackViewBase from "./StackViewBase";
 import StackElevationViewRenderer from "./StackElevationViewRenderer";
+import type { MarkedEvent } from "../gridvis/GridDomUtils";
 
 /**
  * Orthographic 2D side-elevation control and interactive layer stepper for
@@ -81,11 +82,13 @@ export default class StackElevationView extends StackViewBase {
 		);
 	}
 
+	/** Handles layer band activation, toggling back to `0` (all) when `allowToggleAll` is enabled. */
 	protected override onLayerBandTap(layer: number, browserEvent?: Event): void {
 		const nextLayer = this.getAllowToggleAll() && this.getActiveLayer() === layer ? 0 : layer;
 		this.activateLayer(nextLayer, browserEvent);
 	}
 
+	/** Preserves focus on the active layer band across re-renders triggered by `setActiveLayer`. */
 	public override getFocusInfo(): { preventScroll?: boolean; bandId?: string } {
 		const info = super.getFocusInfo() as { preventScroll?: boolean; bandId?: string };
 		const dom = this.getDomRef();
@@ -97,28 +100,38 @@ export default class StackElevationView extends StackViewBase {
 		return info;
 	}
 
+	/** Restores focus onto the previously focused layer band without jump-scrolling the viewport. */
 	public override applyFocusInfo(oFocusInfo: { preventScroll?: boolean; bandId?: string }): this {
-		if (oFocusInfo?.bandId) {
+		const dom = this.getDomRef();
+		if (oFocusInfo?.bandId && dom) {
 			const bandEl: Element | null = document.getElementById(oFocusInfo.bandId);
-			if (bandEl instanceof HTMLElement || bandEl instanceof SVGElement) {
-				bandEl.focus();
+			if (
+				bandEl &&
+				dom.contains(bandEl) &&
+				(bandEl instanceof HTMLElement || bandEl instanceof SVGElement)
+			) {
+				bandEl.focus({ preventScroll: oFocusInfo.preventScroll !== false });
 				return this;
 			}
 		}
 		return super.applyFocusInfo(oFocusInfo);
 	}
 
-	private _moveBandFocus(oEvent: jQuery.Event, delta: number): boolean {
+	private _moveBandFocus(
+		oEvent: jQuery.Event,
+		getNextIndex: (idx: number, len: number) => number,
+	): boolean {
+		const marked = oEvent as unknown as MarkedEvent;
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const bandEl = target?.closest("[data-stackvis-band-layer]");
 		const dom = this.getDomRef();
-		if (!bandEl || !dom?.contains(bandEl)) return false;
+		if (marked.isMarked?.() || !bandEl || !dom?.contains(bandEl)) return false;
 		const bands = Array.from(dom.querySelectorAll<Element>("[data-stackvis-band-layer]"));
 		const idx = bands.indexOf(bandEl);
 		if (idx < 0 || bands.length === 0) return false;
 		oEvent.preventDefault();
-		(oEvent as unknown as { setMarked?: () => void }).setMarked?.();
-		const next = bands[(idx + delta + bands.length) % bands.length];
+		marked.setMarked?.();
+		const next = bands[getNextIndex(idx, bands.length)];
 		if (next instanceof HTMLElement || next instanceof SVGElement) {
 			next.focus();
 		}
@@ -126,14 +139,26 @@ export default class StackElevationView extends StackViewBase {
 	}
 
 	public override onsapup(oEvent: jQuery.Event): void {
-		if (!this._moveBandFocus(oEvent, 1)) {
+		if (!this._moveBandFocus(oEvent, (i, n) => (i + 1) % n)) {
 			super.onsapup(oEvent);
 		}
 	}
 
 	public override onsapdown(oEvent: jQuery.Event): void {
-		if (!this._moveBandFocus(oEvent, -1)) {
+		if (!this._moveBandFocus(oEvent, (i, n) => (i - 1 + n) % n)) {
 			super.onsapdown(oEvent);
+		}
+	}
+
+	public override onsaphome(oEvent: jQuery.Event): void {
+		if (!this._moveBandFocus(oEvent, () => 0)) {
+			super.onsaphome(oEvent);
+		}
+	}
+
+	public override onsapend(oEvent: jQuery.Event): void {
+		if (!this._moveBandFocus(oEvent, (_i, n) => n - 1)) {
+			super.onsapend(oEvent);
 		}
 	}
 }

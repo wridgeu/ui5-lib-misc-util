@@ -213,6 +213,12 @@ const StackElevationViewRenderer = extendStackRenderer({
 			}
 			pillCenters.push(Math.max(pillH / 2 + 2, Math.min(layout.baseY - pillH / 2 - 2, cy)));
 		}
+		// Second top-down pass prevents upper pills from stacking when top-clamped
+		for (let i = orderedLayers.length - 2; i >= 0; i--) {
+			if (pillCenters[i] - pillCenters[i + 1] < minGap) {
+				pillCenters[i] = Math.min(layout.baseY - pillH / 2 - 2, pillCenters[i + 1] + minGap);
+			}
+		}
 
 		rm.openStart("g")
 			.class("ui5MiscUtilStackElevation__bands")
@@ -242,6 +248,18 @@ const StackElevationViewRenderer = extendStackRenderer({
 				.accessibilityState({ role: "button", pressed: isActive, label: bandAria });
 			if (isActive) rm.class("ui5MiscUtilStackElevation__band--active");
 			rm.openEnd();
+
+			// Transparent >=24px touch hit target covering the pill and gutter (WCAG 2.5.8)
+			const hitH = Math.max(24, pillH);
+			rm.openStart("rect")
+				.class("ui5MiscUtilStackElevation__bandHit")
+				.attr("x", "0")
+				.attr("y", Math.max(0, pillCy - hitH / 2).toFixed(1))
+				.attr("width", "38")
+				.attr("height", String(hitH))
+				.attr("fill", "transparent")
+				.openEnd()
+				.close("rect");
 
 			rm.openStart("rect")
 				.class("ui5MiscUtilStackElevation__bandBg")
@@ -388,9 +406,10 @@ const StackElevationViewRenderer = extendStackRenderer({
 		const pillW = Math.max(54, label.length * 5.6 + 12);
 		const pillH = 16;
 
-		// Prefer the right end of the threshold line unless an exceeding item occupies
-		// the right side while the left side is open.
-		const midX = (x1 + x2) / 2;
+		// Prefer the right end of the threshold line unless an exceeding item overlaps
+		// the right pill slot while the left pill slot is open.
+		const leftSlotRight = x1 + pillW + 4;
+		const rightSlotLeft = x2 - pillW - 4;
 		let leftBlocked = false;
 		let rightBlocked = false;
 		for (const ob of oriented) {
@@ -399,8 +418,8 @@ const StackElevationViewRenderer = extendStackRenderer({
 			if (topY <= y + 4 && botY >= y - pillH - 4) {
 				const bx0 = layout.toX(ob.rx);
 				const bx1 = bx0 + ob.rLength * layout.sx;
-				if (bx0 < midX) leftBlocked = true;
-				if (bx1 > midX) rightBlocked = true;
+				if (bx0 < leftSlotRight && bx1 > x1) leftBlocked = true;
+				if (bx1 > rightSlotLeft && bx0 < x2) rightBlocked = true;
 			}
 		}
 		const anchorLeft = rightBlocked && !leftBlocked;

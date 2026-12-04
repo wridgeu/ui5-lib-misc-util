@@ -327,7 +327,10 @@ DataType.createType(
 	"ui5.misc.util.stackvis.StackShape",
 	{
 		isValid(v: string): boolean {
-			return typeof v === "string" && v.trim().length > 0;
+			return typeof v === "string";
+		},
+		parseValue(v: string): string {
+			return typeof v === "string" ? v.trim() || "Box" : "Box";
 		},
 	},
 	DataType.getType("string"),

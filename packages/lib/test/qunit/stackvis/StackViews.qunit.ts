@@ -368,6 +368,7 @@ QUnit.test(
 					length: 400,
 					width: 400,
 					height: 300,
+					shape: "",
 					title: "A",
 				}),
 			],
@@ -376,7 +377,7 @@ QUnit.test(
 		await nextUIUpdate();
 		assert.ok(
 			custom.getDomRef()?.querySelector(".customTestOverlay"),
-			"custom renderOverlay emits SVG DOM",
+			"custom renderOverlay emits SVG DOM and empty shape falls back to Box without ValidateException",
 		);
 		custom.destroy();
 
