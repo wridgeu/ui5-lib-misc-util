@@ -7,15 +7,13 @@
 // Usage: node scripts/check-xml-controls.mjs
 
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { relative, resolve, sep } from "node:path";
 import { SAXParser, SaxEventType } from "sax-wasm";
 import ts from "typescript";
 import { extractApiWithProgram } from "./docs/extract-api.mjs";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "..");
-const require = createRequire(import.meta.url);
-const SAX_WASM_BUFFER = readFileSync(require.resolve("sax-wasm/lib/sax-wasm.wasm"));
+const SAX_WASM_BUFFER = readFileSync(new URL(import.meta.resolve("sax-wasm/lib/sax-wasm.wasm")));
 const sharedParser = new SAXParser(SaxEventType.OpenTag | SaxEventType.CloseTag, {
 	highWaterMark: 64 * 1024,
 });
