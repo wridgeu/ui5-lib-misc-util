@@ -8,8 +8,8 @@
 //
 // Usage: node scripts/docs/check-docs-symbols.mjs
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { existsSync, globSync, readFileSync } from "node:fs";
+import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { analyzePublicSources, buildApiIndex } from "./check-api.mjs";
@@ -32,26 +32,6 @@ const BARE_FILENAME_RE =
 const PATH_LIKE_RE = /^(?:\.{0,2}\/)?[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+$/;
 const NON_MODULE_PREFIXES = ["themes/", "i18n/", "messagebundle"];
 
-/** @param {string} p */
-function toPosix(p) {
-	return p.replaceAll("\\", "/");
-}
-
-/** @param {string} dir @param {string} rootDir @param {string[]} out */
-function walkMarkdown(dir, rootDir, out) {
-	if (!existsSync(dir)) return;
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const full = resolve(dir, entry.name);
-		const rel = toPosix(relative(rootDir, full));
-		if (entry.isDirectory()) {
-			if (rel === "docs/archive" || rel.startsWith("docs/archive/")) continue;
-			walkMarkdown(full, rootDir, out);
-		} else if (entry.name.endsWith(".md")) {
-			out.push(rel);
-		}
-	}
-}
-
 /** @param {string} rootDir */
 function collectActiveDocs(rootDir) {
 	/** @type {string[]} */
@@ -59,7 +39,11 @@ function collectActiveDocs(rootDir) {
 	for (const top of ["README.md", "packages/lib/README.md"]) {
 		if (existsSync(resolve(rootDir, top))) files.push(top);
 	}
-	walkMarkdown(resolve(rootDir, "docs"), rootDir, files);
+	if (existsSync(resolve(rootDir, "docs"))) {
+		for (const rel of globSync("docs/**/*.md", { cwd: rootDir, exclude: ["docs/archive/**"] })) {
+			files.push(rel.replaceAll(sep, "/"));
+		}
+	}
 	return files.toSorted();
 }
 
@@ -212,11 +196,6 @@ function checkProseSymbols(rel, proseLines, index, analysis, errors) {
 	}
 }
 
-/** @param {string} content @param {string} name */
-function containsWord(content, name) {
-	return new RegExp(`\\b${name}\\b`).test(content);
-}
-
 /** @param {string} content @param {string} group */
 function containsGroupRef(content, group) {
 	const kebab = group.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
@@ -251,7 +230,7 @@ function checkDocInventory(model, rootDir, errors) {
 		if (!existsSync(full)) continue;
 		const content = readFileSync(full, "utf8");
 		for (const ctrl of controls) {
-			if (!containsWord(content, ctrl)) {
+			if (!new RegExp(`\\b${ctrl}\\b`).test(content)) {
 				errors.push(`${rel}: missing public control \`${ctrl}\` from overview inventory`);
 			}
 		}
@@ -276,7 +255,7 @@ function buildValidModuleIds(index, program, srcDir) {
 	valid.add("ui5/misc/util/library");
 	for (const sf of program.getSourceFiles()) {
 		if (sf.isDeclarationFile || !sf.fileName.endsWith("Renderer.ts")) continue;
-		const rel = toPosix(relative(srcDir, sf.fileName));
+		const rel = relative(srcDir, sf.fileName).replaceAll(sep, "/");
 		if (!rel.startsWith("..")) {
 			valid.add(`ui5/misc/util/${rel.replace(/\.ts$/, "")}`);
 		}

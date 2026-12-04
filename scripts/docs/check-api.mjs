@@ -6,7 +6,7 @@
 //
 // Usage: node scripts/docs/check-api.mjs [--with-docs]
 
-import { relative, resolve } from "node:path";
+import { basename, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
@@ -17,21 +17,20 @@ import { readControlMetadata } from "./metadata-reader.mjs";
 const ALLOWED_TS_ENUMS = new Set(["Rotation"]);
 const HUNGARIAN_INTERFACE_RE = /^I[A-Z]/;
 
-/** @param {string} p */
-function toPosix(p) {
-	return p.replaceAll("\\", "/");
-}
-
 /** @param {ts.Node} node */
 function isExported(node) {
-	const mods = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
-	return Boolean(mods?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
+	return Boolean(
+		ts.getCombinedModifierFlags(/** @type {ts.Declaration} */ (node)) & ts.ModifierFlags.Export,
+	);
 }
 
 /** @param {ts.Node} node */
 function isPrivateMember(node) {
-	const mods = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
-	if (mods?.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword)) return true;
+	if (
+		ts.getCombinedModifierFlags(/** @type {ts.Declaration} */ (node)) & ts.ModifierFlags.Private
+	) {
+		return true;
+	}
 	if ("name" in node && node.name && ts.isIdentifier(/** @type {ts.Node} */ (node.name))) {
 		return /** @type {ts.Identifier} */ (node.name).text.startsWith("_");
 	}
@@ -158,7 +157,7 @@ function getDeclModuleName(decl) {
 		}
 		cur = cur.parent;
 	}
-	return toPosix(decl?.getSourceFile().fileName ?? "");
+	return decl?.getSourceFile().fileName ?? "";
 }
 
 /** @param {ts.Type} target @returns {"control" | "element" | null} */
@@ -329,14 +328,13 @@ export function analyzePublicSources(program, publicFiles, srcDir) {
 	const allTsMembers = new Map();
 
 	for (const rel of INTERNAL_SRC_PATHS) {
-		const base = rel.split("/").pop()?.replace(/\.ts$/, "");
-		if (base) internalNames.add(base);
+		internalNames.add(basename(rel, ".ts"));
 	}
 
 	for (const filePath of publicFiles) {
 		const sf = program.getSourceFile(filePath);
 		if (!sf) continue;
-		const fqn = `ui5.misc.util.${toPosix(relative(srcDir, filePath)).replace(/\.ts$/, "").replaceAll("/", ".")}`;
+		const fqn = `ui5.misc.util.${relative(srcDir, filePath).replaceAll(sep, "/").replace(/\.ts$/, "").replaceAll("/", ".")}`;
 
 		for (const stmt of sf.statements) {
 			if (hasInternalTag(stmt)) {
@@ -611,7 +609,7 @@ export function checkJsDocLinks(program, model, publicFiles, rootDir, shared = {
 	for (const filePath of publicFiles) {
 		const sf = program.getSourceFile(filePath);
 		if (!sf) continue;
-		const rel = toPosix(relative(rootDir, filePath));
+		const rel = relative(rootDir, filePath).replaceAll(sep, "/");
 		const fileImports = collectFileImports(sf);
 		const fileDecls = collectFileTopLevelDecls(sf);
 		const indirectExports = collectIndirectExportNames(sf);
@@ -707,7 +705,7 @@ export function checkApiConventions(program, publicFiles, rootDir, prebuiltAnaly
 	for (const filePath of publicFiles) {
 		const sf = program.getSourceFile(filePath);
 		if (!sf) continue;
-		const rel = toPosix(relative(rootDir, filePath));
+		const rel = relative(rootDir, filePath).replaceAll(sep, "/");
 		const indirectExports = collectIndirectExportNames(sf);
 		const controlNames = analysis.controlNamesByFile.get(filePath) ?? new Set();
 		for (const stmt of sf.statements) {
