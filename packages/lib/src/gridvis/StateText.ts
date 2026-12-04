@@ -1,3 +1,4 @@
+/** @file Internal state-text normalization helper. @internal */
 import Log from "sap/base/Log";
 import Lib from "sap/ui/core/Lib";
 

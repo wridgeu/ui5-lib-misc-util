@@ -1,0 +1,114 @@
+import Element, { type MetadataOptions } from "sap/ui/core/Element";
+import type { StackBoxInput } from "./StackHelper";
+
+/**
+ * A 3D placed item inside a `stackvis` view (`StackIsoView`, `StackElevationView`,
+ * or `StackLayerView`). Represents one handling unit, carton, crate, drum, or
+ * divider placed at physical coordinates `(x, y, z)` on a load carrier.
+ *
+ * Rendered exclusively by the owning `StackViewBase` subclass renderer; this
+ * element does not render its own DOM.
+ *
+ * @namespace ui5.misc.util.stackvis
+ * @since 0.2.0
+ */
+export default class StackItem extends Element {
+	/**
+	 * Constructs a new StackItem. Delegates to `sap.ui.core.Element`; use the
+	 * {@link $StackItemSettings} interface for the settings shape.
+	 */
+	constructor(idOrSettings?: string | $StackItemSettings);
+	constructor(id?: string, settings?: $StackItemSettings);
+	constructor(id?: string, settings?: $StackItemSettings) {
+		super(id, settings);
+	}
+
+	static readonly metadata: MetadataOptions = {
+		library: "ui5.misc.util",
+		properties: {
+			/** Stable unique identifier (e.g. HU number). Matched against `selectedKey`. */
+			key: { type: "string", group: "Data", defaultValue: "" },
+			/** Left-edge offset along the carrier length (X axis). */
+			x: { type: "float", group: "Dimension", defaultValue: 0 },
+			/** Back-edge offset along the carrier width (Y axis). */
+			y: { type: "float", group: "Dimension", defaultValue: 0 },
+			/** Bottom-face elevation above the carrier deck (Z axis). */
+			z: { type: "float", group: "Dimension", defaultValue: 0 },
+			/** Item extent along the X axis. */
+			length: { type: "float", group: "Dimension", defaultValue: 100 },
+			/** Item extent along the Y axis. */
+			width: { type: "float", group: "Dimension", defaultValue: 100 },
+			/** Item extent along the Z axis. */
+			height: { type: "float", group: "Dimension", defaultValue: 100 },
+			/**
+			 * Optional 1-based layer number for stepping and grouping.
+			 * When `0` (default), the view automatically infers layers by grouping
+			 * items with matching `z` elevations.
+			 */
+			layer: { type: "int", group: "Data", defaultValue: 0 },
+			/**
+			 * Geometric shape preset (`"Box"`, `"OpenCrate"`, `"Cylinder"`, `"Sheet"`)
+			 * or any custom shape name registered via `registerStackShape`.
+			 */
+			shape: {
+				type: "ui5.misc.util.stackvis.StackShape",
+				group: "Appearance",
+				defaultValue: "Box",
+			},
+			/**
+			 * Optional packaging/HU category token (`[A-Za-z0-9_-]+`) written as
+			 * `.ui5MiscUtilStackItem--cat-{category}` so consumers can style
+			 * distinct packaging materials via CSS/SVG patterns independently of `state`.
+			 */
+			category: { type: "string", group: "Appearance", defaultValue: "" },
+			/** Primary display label (defaults to `key` when empty). */
+			title: { type: "string", group: "Data", defaultValue: "" },
+			/** Secondary display label (e.g. dimensions or material). */
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
+			/**
+			 * Semantic state following the shared library state contract:
+			 * `"error"`, `"warning"`, `"success"`, `"information"` (case-insensitive),
+			 * `"none"` / `""`, or any safe custom CSS token. Reserved modifier suffixes
+			 * that must not be used as custom states: `"selected"`, `"dimmed"`,
+			 * `"overhang"`, `"exceedsHeight"`, `"backRow"`, and `"cat-*"`.
+			 *
+			 * See `docs/controls/contracts.md#state-styling-contract`.
+			 */
+			state: { type: "string", group: "Appearance", defaultValue: "" },
+			/**
+			 * Optional 1-based build/packing sequence order. Values `> 0` render a
+			 * `#N` badge when `showSequence="true"` on the parent view.
+			 */
+			sequence: { type: "int", group: "Data", defaultValue: 0 },
+			/** When `false`, the item is omitted from layout, diagnostics, and rendering. */
+			visible: { type: "boolean", group: "Appearance", defaultValue: true },
+		},
+	};
+
+	/**
+	 * Converts this UI5 element into a plain `StackBoxInput` geometry object
+	 * consumed by `StackHelper`.
+	 *
+	 * @internal
+	 */
+	public toGeometry(): StackBoxInput {
+		return {
+			key: this.getKey(),
+			x: this.getX(),
+			y: this.getY(),
+			z: this.getZ(),
+			length: this.getLength(),
+			width: this.getWidth(),
+			height: this.getHeight(),
+			layer: this.getLayer(),
+			shape: this.getShape(),
+			category: this.getCategory(),
+			title: this.getTitle(),
+			subtitle: this.getSubtitle(),
+			state: this.getState(),
+			sequence: this.getSequence(),
+			visible: this.getVisible(),
+			ref: this,
+		};
+	}
+}

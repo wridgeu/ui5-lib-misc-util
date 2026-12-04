@@ -1,3 +1,4 @@
+/** @file Internal CompartmentGrid coordinate helper. @internal */
 import type StartCorner from "./StartCorner";
 
 /**

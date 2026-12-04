@@ -348,6 +348,26 @@
 // Bump the alpha for nested cells to keep them visibly separated from
 // each other and from the inner-grid background, and tighten the padding
 // so the shrunken cells reserve more space for content.
+.ui5MiscUtilCellGridCell:hover {
+	box-shadow: var(
+		--ui5MiscUtilCellGridCell-hoverShadow,
+		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
+		0 2px 6px color-mix(in srgb, var(--sapContent_ShadowColor) 16%, transparent)
+	);
+}
+
+// :focus-visible so mouse clicks do not paint the focus ring; keyboard-
+// initiated focus (Tab, arrow-key navigation) still gets the indicator.
+// Default chains through SAP theme tokens; override
+// `--ui5MiscUtilCellGridCell-focusOutline` to mute (set `none`) or customize.
+.ui5MiscUtilCellGridCell:focus-visible {
+	outline: var(
+		--ui5MiscUtilCellGridCell-focusOutline,
+		var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)
+	);
+	outline-offset: -2px;
+}
+
 .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell {
 	// Set the variable the base cell rule resolves, not `border-color`
 	// itself: this selector is a descendant pair and would otherwise
@@ -368,26 +388,6 @@
 		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 35%, transparent),
 		0 2px 4px color-mix(in srgb, var(--sapContent_ShadowColor) 28%, transparent)
 	);
-}
-
-.ui5MiscUtilCellGridCell:hover {
-	box-shadow: var(
-		--ui5MiscUtilCellGridCell-hoverShadow,
-		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
-		0 2px 6px color-mix(in srgb, var(--sapContent_ShadowColor) 16%, transparent)
-	);
-}
-
-// :focus-visible so mouse clicks do not paint the focus ring; keyboard-
-// initiated focus (Tab, arrow-key navigation) still gets the indicator.
-// Default chains through SAP theme tokens; override
-// `--ui5MiscUtilCellGridCell-focusOutline` to mute (set `none`) or customize.
-.ui5MiscUtilCellGridCell:focus-visible {
-	outline: var(
-		--ui5MiscUtilCellGridCell-focusOutline,
-		var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)
-	);
-	outline-offset: -2px;
 }
 
 .ui5MiscUtilCellGridCell--success {
@@ -553,10 +553,6 @@
 	display: none;
 }
 
-// Outer wrapper has no radius of its own; class kept as a selector target for consumers / tests.
-.ui5MiscUtilCellGrid--sharp {
-}
-
 .ui5MiscUtilCellGrid__shell--sharp {
 	border-radius: 0;
 }
@@ -652,6 +648,7 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--endTop {
 @media (prefers-reduced-motion: reduce) {
 	.ui5MiscUtilCellGridCell,
 	.ui5MiscUtilCellGridDropIndicator,
+	.ui5MiscUtilCellGridSwapDestination,
 	.ui5MiscUtilCellGridCell__resizeGrip {
 		transition: none;
 	}
@@ -661,13 +658,29 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--endTop {
 	content: "\e24f";
 }
 
+.ui5MiscUtilCellGridCell__resizeGrip:hover {
+	opacity: 1;
+}
+
+.ui5MiscUtilCellGridCell--resizeAxisX > .ui5MiscUtilCellGridCell__resizeGrip {
+	cursor: ew-resize;
+}
+
+.ui5MiscUtilCellGridCell--resizeAxisY > .ui5MiscUtilCellGridCell__resizeGrip {
+	cursor: ns-resize;
+}
+
 .ui5MiscUtilCellGridCell:hover > .ui5MiscUtilCellGridCell__resizeGrip,
 .ui5MiscUtilCellGridCell:focus-visible > .ui5MiscUtilCellGridCell__resizeGrip {
 	opacity: 0.9;
 }
 
-.ui5MiscUtilCellGridCell__resizeGrip:hover {
-	opacity: 1;
+html[dir="rtl"] .ui5MiscUtilCellGridCell--resizeAxisX > .ui5MiscUtilCellGridCell__resizeGrip {
+	cursor: ew-resize;
+}
+
+html[dir="rtl"] .ui5MiscUtilCellGridCell--resizeAxisY > .ui5MiscUtilCellGridCell__resizeGrip {
+	cursor: ns-resize;
 }
 
 // A touch-primary device has no hover, and a tap does not match
@@ -681,12 +694,19 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--endTop {
 	}
 }
 
-.ui5MiscUtilCellGridCell--resizeAxisX > .ui5MiscUtilCellGridCell__resizeGrip {
-	cursor: ew-resize;
-}
-
-.ui5MiscUtilCellGridCell--resizeAxisY > .ui5MiscUtilCellGridCell__resizeGrip {
-	cursor: ns-resize;
+html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell,
+html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell,
+html[data-sap-ui-animation="off"] .ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
+html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
+html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridDropIndicator,
+html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGridDropIndicator,
+html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridSwapDestination,
+html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGridSwapDestination,
+html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridCell > .ui5MiscUtilCellGridCell__resizeGrip,
+html[data-sap-ui-animation="minimal"]
+	.ui5MiscUtilCellGridCell
+	> .ui5MiscUtilCellGridCell__resizeGrip {
+	transition: none;
 }
 
 // Opt-out markers. A lock on a cell that cannot be picked up (movable=false)
@@ -703,7 +723,7 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--endTop {
 .ui5MiscUtilCellGridCell--immovable::after,
 .ui5MiscUtilCellGridCell--nonDisplaceable::before {
 	position: absolute;
-	top: 0.25rem;
+	inset-block-start: 0.25rem;
 	font-family: "SAP-icons";
 	font-size: var(--sapFontSmallSize);
 	color: var(--sapContent_IconColor);
@@ -722,13 +742,18 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--endTop {
 
 // With both opt-outs the pin stacks under the lock.
 .ui5MiscUtilCellGridCell--immovable.ui5MiscUtilCellGridCell--nonDisplaceable::before {
-	top: 1.5rem;
+	inset-block-start: 1.5rem;
 }
 
 // Keep titles clear of the markers (one icon column, about 1rem wide).
 .ui5MiscUtilCellGridCell--immovable,
 .ui5MiscUtilCellGridCell--nonDisplaceable {
 	padding-inline-end: ~"calc(var(--ui5MiscUtilCellGridCell-padding, 0.5rem) + 1rem)";
+}
+
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--immovable,
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--nonDisplaceable {
+	padding-inline-end: ~"calc(var(--ui5MiscUtilCellGridCell-nestedPadding, 0.25rem) + 1rem)";
 }
 
 @media (forced-colors: active) {

@@ -1,0 +1,139 @@
+import type { MetadataOptions } from "sap/ui/core/Element";
+import {
+	computeElevationLayout,
+	orientSnapshotBoxes,
+	type OrientedStackBox,
+	type StackElevationLayout,
+	type StackSnapshot,
+} from "./StackHelper";
+import StackViewBase from "./StackViewBase";
+import StackElevationViewRenderer from "./StackElevationViewRenderer";
+
+/**
+ * Orthographic 2D side-elevation control and interactive layer stepper for
+ * `stackvis`. Displays vertical stack profile, carrier deck, `maxHeight`
+ * clearance line, and keyboard/pointer-accessible layer bands (`L1`, `L2`, …)
+ * that drive two-way bound `activeLayer`.
+ *
+ * Syncs with `StackIsoView` and `StackLayerView` through shared model bindings
+ * (`items`, `selectedKey`, `activeLayer`, `orientation`).
+ *
+ * @namespace ui5.misc.util.stackvis
+ * @since 0.2.0
+ */
+export default class StackElevationView extends StackViewBase {
+	/**
+	 * Constructs a new StackElevationView. Delegates to `StackViewBase`; use the
+	 * {@link $StackElevationViewSettings} interface for the settings shape.
+	 */
+	constructor(idOrSettings?: string | $StackElevationViewSettings);
+	constructor(id?: string, settings?: $StackElevationViewSettings);
+	constructor(id?: string, settings?: $StackElevationViewSettings) {
+		super(id, settings);
+	}
+
+	static readonly metadata: MetadataOptions = {
+		library: "ui5.misc.util",
+		properties: {
+			/**
+			 * When `true` (default), clicking or activating the currently active layer
+			 * band toggles `activeLayer` back to `0` (All layers). When `false`,
+			 * activating a band always selects that layer.
+			 */
+			allowToggleAll: { type: "boolean", group: "Behavior", defaultValue: true },
+			/**
+			 * Opacity applied to items outside `activeLayer` when `activeLayer > 0`.
+			 * Clamped to `[0.05, 1]`.
+			 */
+			dimmedLayerOpacity: { type: "float", group: "Appearance", defaultValue: 0.3 },
+			/** Logical SVG viewBox width in pixels. */
+			viewBoxWidth: { type: "int", group: "Dimension", defaultValue: 320 },
+			/** Logical SVG viewBox height in pixels. */
+			viewBoxHeight: { type: "int", group: "Dimension", defaultValue: 260 },
+		},
+	};
+
+	static readonly renderer = StackElevationViewRenderer;
+
+	/**
+	 * Computes the 2D elevation layout transform for rendering or subclass overlays.
+	 */
+	public computeLayout(
+		snapshot: StackSnapshot = this.getStackSnapshot(),
+		orientedBoxes?: readonly OrientedStackBox[],
+	): StackElevationLayout {
+		const orientation = this.getOrientation();
+		const oriented = orientedBoxes ?? orientSnapshotBoxes(snapshot, orientation);
+		const vw = Number.isFinite(this.getViewBoxWidth())
+			? Math.max(120, this.getViewBoxWidth())
+			: 320;
+		const vh = Number.isFinite(this.getViewBoxHeight())
+			? Math.max(120, this.getViewBoxHeight())
+			: 260;
+		return computeElevationLayout(
+			snapshot,
+			orientation,
+			oriented,
+			this.getBaseDepth(),
+			this.getShowMaxHeight(),
+			vw,
+			vh,
+		);
+	}
+
+	protected override onLayerBandTap(layer: number, browserEvent?: Event): void {
+		const nextLayer = this.getAllowToggleAll() && this.getActiveLayer() === layer ? 0 : layer;
+		this.activateLayer(nextLayer, browserEvent);
+	}
+
+	public override getFocusInfo(): { preventScroll?: boolean; bandId?: string } {
+		const info = super.getFocusInfo() as { preventScroll?: boolean; bandId?: string };
+		const dom = this.getDomRef();
+		const active = document.activeElement;
+		const bandEl = active instanceof Element ? active.closest("[data-stackvis-band-layer]") : null;
+		if (bandEl && dom?.contains(bandEl) && bandEl.id) {
+			info.bandId = bandEl.id;
+		}
+		return info;
+	}
+
+	public override applyFocusInfo(oFocusInfo: { preventScroll?: boolean; bandId?: string }): this {
+		if (oFocusInfo?.bandId) {
+			const bandEl: Element | null = document.getElementById(oFocusInfo.bandId);
+			if (bandEl instanceof HTMLElement || bandEl instanceof SVGElement) {
+				bandEl.focus();
+				return this;
+			}
+		}
+		return super.applyFocusInfo(oFocusInfo);
+	}
+
+	private _moveBandFocus(oEvent: jQuery.Event, delta: number): boolean {
+		const target = oEvent.target instanceof Element ? oEvent.target : null;
+		const bandEl = target?.closest("[data-stackvis-band-layer]");
+		const dom = this.getDomRef();
+		if (!bandEl || !dom?.contains(bandEl)) return false;
+		const bands = Array.from(dom.querySelectorAll<Element>("[data-stackvis-band-layer]"));
+		const idx = bands.indexOf(bandEl);
+		if (idx < 0 || bands.length === 0) return false;
+		oEvent.preventDefault();
+		(oEvent as unknown as { setMarked?: () => void }).setMarked?.();
+		const next = bands[(idx + delta + bands.length) % bands.length];
+		if (next instanceof HTMLElement || next instanceof SVGElement) {
+			next.focus();
+		}
+		return true;
+	}
+
+	public override onsapup(oEvent: jQuery.Event): void {
+		if (!this._moveBandFocus(oEvent, 1)) {
+			super.onsapup(oEvent);
+		}
+	}
+
+	public override onsapdown(oEvent: jQuery.Event): void {
+		if (!this._moveBandFocus(oEvent, -1)) {
+			super.onsapdown(oEvent);
+		}
+	}
+}

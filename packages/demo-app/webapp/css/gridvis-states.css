@@ -153,6 +153,8 @@
 	--ui5MiscUtilCellGridCell-focusOutline: none;
 	--ui5MiscUtilCellGridCell-restingShadow: none;
 	--ui5MiscUtilCellGridCell-hoverShadow: none;
+	--ui5MiscUtilCellGridCell-nestedRestingShadow: none;
+	--ui5MiscUtilCellGridCell-nestedHoverShadow: none;
 }
 
 /*
@@ -161,7 +163,7 @@
  */
 .ui5MiscUtilCompartmentGridItem--picked {
 	border-color: var(--sapContent_FocusColor);
-	background: var(--sapSelectedColor, var(--sapInformationBackground));
+	background: var(--sapList_SelectionBackgroundColor, var(--sapInformationBackground));
 }
 .demoCellGridThemed {
 	--ui5MiscUtilCellGrid-borderRadius: 1rem;

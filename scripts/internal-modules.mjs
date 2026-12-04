@@ -1,27 +1,78 @@
-// Shared list of internal helper modules excluded from the library's public
+// Auto-derived list of internal helper modules excluded from the library's public
 // TypeScript surface (packages/lib/dist/index.d.ts) and generated API docs.
-// Consumed by scripts/prune-index-dts.mjs and scripts/docs/extract-api.mjs.
+// Any source file under packages/lib/src/ whose leading JSDoc AST node contains both
+// `@file` and `@internal` tags is automatically discovered here — no manual path list.
 
-/** @type {ReadonlySet<string>} */
-export const INTERNAL_DTS_PATHS = new Set([
-	"./resources/ui5/misc/util/gridvis/StateText.d.ts",
-	"./resources/ui5/misc/util/gridvis/TextAlign.d.ts",
-	"./resources/ui5/misc/util/gridvis/basiccellgrid/BasicCellGridHelper.d.ts",
-	"./resources/ui5/misc/util/gridvis/cellgrid/CellGridDropIndicator.d.ts",
-	"./resources/ui5/misc/util/gridvis/cellgrid/CellGridHelper.d.ts",
-	"./resources/ui5/misc/util/gridvis/cellgrid/CellGridResizeController.d.ts",
-	"./resources/ui5/misc/util/gridvis/cellgrid/NestIndex.d.ts",
-	"./resources/ui5/misc/util/gridvis/compartmentgrid/CompartmentGridHelper.d.ts",
-]);
+import { globSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import ts from "typescript";
+
+const LIB_SRC_DIR = resolve(import.meta.dirname, "../packages/lib/src");
 
 /**
- * Source-relative paths under `packages/lib/src/` matching `INTERNAL_DTS_PATHS`
+ * Inspect the leading JSDoc AST node of a TypeScript file using the TypeScript compiler API.
+ *
+ * @param {string} fileName
+ * @param {string} sourceText
+ * @returns {boolean}
+ */
+function hasLeadingInternalFileJsDoc(fileName, sourceText) {
+	const sf = ts.createSourceFile(
+		fileName,
+		sourceText,
+		ts.ScriptTarget.Latest,
+		true,
+		ts.ScriptKind.TS,
+	);
+	const firstStmt = sf.statements[0];
+	if (!firstStmt) {
+		return false;
+	}
+	// TypeScript attaches leading JSDoc nodes to statements via the internal `jsDoc` property.
+	const jsDocs = /** @type {{ jsDoc?: readonly ts.JSDoc[] }} */ (firstStmt).jsDoc;
+	const firstJsDoc = jsDocs?.[0];
+	if (!firstJsDoc?.tags) {
+		return false;
+	}
+	const tagNames = new Set(firstJsDoc.tags.map((t) => t.tagName.text));
+	return tagNames.has("file") && tagNames.has("internal");
+}
+
+/**
+ * Scan `srcDir` for internal modules marked with a leading `@file` + `@internal` JSDoc block.
+ *
+ * @param {string} [srcDir]
+ * @returns {ReadonlySet<string>} Source-relative POSIX paths (e.g. `"gridvis/StateText.ts"`).
+ */
+export function discoverInternalSrcPaths(srcDir = LIB_SRC_DIR) {
+	const found = [];
+	for (const rel of globSync("**/*.ts", { cwd: srcDir })) {
+		const posixRel = rel.replaceAll("\\", "/");
+		if (posixRel.endsWith(".d.ts") || posixRel.endsWith("Renderer.ts")) {
+			continue;
+		}
+		const sourceText = readFileSync(resolve(srcDir, rel), "utf8");
+		if (hasLeadingInternalFileJsDoc(posixRel, sourceText)) {
+			found.push(posixRel);
+		}
+	}
+	found.sort();
+	return new Set(found);
+}
+
+/**
+ * Source-relative paths under `packages/lib/src/` marked with `@file` + `@internal`
  * (e.g. `"gridvis/StateText.ts"`).
  *
  * @type {ReadonlySet<string>}
  */
-export const INTERNAL_SRC_PATHS = new Set(
-	[...INTERNAL_DTS_PATHS].map((p) =>
-		p.replace(/^\.\/resources\/ui5\/misc\/util\//, "").replace(/\.d\.ts$/, ".ts"),
-	),
+export const INTERNAL_SRC_PATHS = discoverInternalSrcPaths();
+
+/**
+ * Matching `.d.ts` reference paths in `packages/lib/dist/index.d.ts`.
+ *
+ * @type {ReadonlySet<string>}
+ */
+export const INTERNAL_DTS_PATHS = new Set(
+	[...INTERNAL_SRC_PATHS].map((p) => `./resources/ui5/misc/util/${p.replace(/\.ts$/, ".d.ts")}`),
 );

@@ -1,3 +1,4 @@
+/** @file Internal CellGrid geometry and placement helper. @internal */
 import type CellGridItem from "./CellGridItem";
 import type Rotation from "./Rotation";
 import type PlacementMode from "./PlacementMode";

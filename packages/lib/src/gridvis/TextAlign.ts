@@ -1,3 +1,4 @@
+/** @file Internal TextAlign-to-CSS mapping helper. @internal */
 const CSS_TEXT_ALIGN: Record<string, string> = {
 	Begin: "start",
 	End: "end",

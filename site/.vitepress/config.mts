@@ -124,6 +124,10 @@ export default defineConfig({
 					],
 				},
 				{
+					text: "stackvis Controls",
+					items: [{ text: "Stackvis (2D/3D Palletization)", link: "/guides/controls/stackvis" }],
+				},
+				{
 					text: "Recipes",
 					items: [
 						{ text: "Recipes Index", link: "/guides/recipes/" },
@@ -139,6 +143,7 @@ export default defineConfig({
 						{ text: "BasicCellGrid", link: "/guides/recipes/gridvis-basiccellgrid" },
 						{ text: "CompartmentGrid", link: "/guides/recipes/gridvis-compartmentgrid" },
 						{ text: "DynamicGrid", link: "/guides/recipes/gridvis-dynamicgrid" },
+						{ text: "Stackvis", link: "/guides/recipes/stackvis" },
 					],
 				},
 				{

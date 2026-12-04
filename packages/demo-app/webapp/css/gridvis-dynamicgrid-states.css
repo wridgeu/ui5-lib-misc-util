@@ -32,10 +32,16 @@
 	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapCriticalBorderColor, #ffb74d);
 }
 
-/* Hover lift on cells */
+/* Hover lift on cells (preserve --selected inset ring) */
 .ui5MiscUtilDynamicGridCell:hover {
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+	box-shadow: 0 2px 8px color-mix(in srgb, var(--sapContent_ShadowColor) 15%, transparent);
 	cursor: pointer;
+}
+
+.ui5MiscUtilDynamicGridCell--selected:hover {
+	box-shadow:
+		inset 0 0 0 2px var(--sapSelectedColor),
+		0 2px 8px color-mix(in srgb, var(--sapContent_ShadowColor) 15%, transparent);
 }
 
 /* Playground selection highlight (consumer modifier on the lib block) */

@@ -1,0 +1,96 @@
+/* Packaging / HU category fill tokens for stackvis demo (used when item state is empty / "None") */
+.ui5MiscUtilStackItem--cat-carton {
+	--ui5MiscUtilStackItem-categoryFill: var(--sapAccentColor1);
+}
+
+.ui5MiscUtilStackItem--cat-klt {
+	--ui5MiscUtilStackItem-categoryFill: var(--sapAccentColor6);
+}
+
+.ui5MiscUtilStackItem--cat-drum {
+	--ui5MiscUtilStackItem-categoryFill: var(--sapNeutralColor);
+}
+
+.ui5MiscUtilStackItem--cat-divider {
+	--ui5MiscUtilStackItem-categoryFill: var(--sapNeutralBorderColor);
+}
+
+.ui5MiscUtilStackItem--cat-bundle {
+	--ui5MiscUtilStackItem-categoryFill: var(--sapAccentColor4);
+}
+
+.demoStackvisShrinkStrap {
+	stroke: var(--sapContent_ContrastTextColor);
+	stroke-opacity: 0.7;
+	stroke-width: 1.4;
+	stroke-dasharray: 3 2;
+	fill: none;
+	pointer-events: none;
+}
+
+/* Demo legend */
+.demoStackvisLegend {
+	gap: 0.5rem;
+}
+
+.demoStackvisLegend__row {
+	gap: 0.75rem 1.25rem;
+}
+
+.demoStackvisLegend__groupLabel {
+	font-weight: 600;
+	color: var(--sapContent_LabelColor);
+	min-width: 7.5rem;
+}
+
+.demoStackvisLegend__item {
+	gap: 0.375rem;
+}
+
+.demoStackvisSwatch {
+	display: inline-block;
+	width: 0.875rem;
+	height: 0.875rem;
+	border-radius: 0.1875rem;
+	box-sizing: border-box;
+	vertical-align: middle;
+	background: var(--ui5MiscUtilStackItem-categoryFill);
+}
+
+.demoStackvisSwatch--success {
+	background: var(--sapPositiveColor);
+}
+
+.demoStackvisSwatch--info {
+	background: var(--ui5MiscUtilStackItem-fill, var(--sapInformativeColor));
+}
+
+.demoStackvisSwatch--warning {
+	background: var(--sapCriticalColor);
+}
+
+.demoStackvisSwatch--error {
+	background: var(--sapNegativeColor);
+}
+
+.demoStackvisSwatch--selected {
+	background: var(--sapGroup_ContentBackground);
+	border: 2px solid var(--sapTextColor);
+}
+
+.demoStackvisSwatch--overhang {
+	background: var(--sapErrorBackground);
+	border: 2px dashed var(--sapNegativeColor);
+}
+
+.demoStackvisSwatch--maxHeight {
+	height: 0;
+	background: transparent;
+	border-block-start: 2px dashed var(--sapNegativeColor);
+	border-radius: 0;
+}
+
+.demoStackvisSwatch--backRow {
+	background: var(--sapNeutralColor);
+	opacity: 0.45;
+}

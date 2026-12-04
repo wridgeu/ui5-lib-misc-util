@@ -132,6 +132,15 @@ Start with [Choosing a `gridvis` control](https://github.com/wridgeu/ui5-lib-mis
 | `CompartmentGrid` | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/compartmentgrid.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/gridvis-compartmentgrid.md) | Multi-compartment handling units (totes, divided bins) with `startCorner` and click/programmatic selection                                                                   |
 | `DynamicGrid`     | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/dynamicgrid.md)     | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/gridvis-dynamicgrid.md)     | Backend-emitted grid topology with Adaptive Track Redistribution via [`GridEngine`](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/architecture/grid-engine.md) |
 
+### `stackvis` Controls
+
+| Control              | API Reference                                                                           | Recipes                                                                                    | Summary                                                                                                        |
+| :------------------- | :-------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| `StackViewBase`      | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md) | Abstract base control for composable 2D/3D stacking views with synced selection, layer focus, and a11y         |
+| `StackIsoView`       | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md) | Isometric 3D stack view with 90° rotation, pallet deck chrome, max-height envelope, and extensible shape hooks |
+| `StackElevationView` | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md) | Orthographic 2D side elevation and keyboard/pointer-accessible layer stepper                                   |
+| `StackLayerView`     | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md) | Orthographic 2D top-down layer slice with dashed lower-layer support underlay                                  |
+
 ## Further Documentation
 
 - [Documentation Hub](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/README.md)

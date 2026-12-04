@@ -1,0 +1,561 @@
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import StackIsoView from "ui5/misc/util/stackvis/StackIsoView";
+import StackElevationView from "ui5/misc/util/stackvis/StackElevationView";
+import StackLayerView from "ui5/misc/util/stackvis/StackLayerView";
+import StackItem from "ui5/misc/util/stackvis/StackItem";
+import StackIsoViewRenderer from "ui5/misc/util/stackvis/StackIsoViewRenderer";
+
+function createSampleModel(): JSONModel {
+	return new JSONModel({
+		selectedKey: "C-202",
+		activeLayer: 2,
+		orientation: "Front",
+		boxes: [
+			{
+				key: "C-101",
+				x: 0,
+				y: 410,
+				z: 0,
+				length: 590,
+				width: 390,
+				height: 400,
+				layer: 1,
+				shape: "Box",
+				category: "carton",
+				title: "C-101",
+				subtitle: "Bottom",
+				state: "success",
+				sequence: 1,
+			},
+			{
+				key: "C-102",
+				x: 610,
+				y: 410,
+				z: 0,
+				length: 590,
+				width: 390,
+				height: 400,
+				layer: 1,
+				shape: "OpenCrate",
+				category: "klt",
+				title: "C-102",
+				subtitle: "Tote",
+				state: "success",
+				sequence: 2,
+			},
+			{
+				key: "C-103",
+				x: 0,
+				y: 0,
+				z: 0,
+				length: 590,
+				width: 390,
+				height: 400,
+				layer: 1,
+				shape: "Cylinder",
+				category: "drum",
+				title: "C-103",
+				subtitle: "Drum",
+				state: "warning",
+				sequence: 3,
+			},
+			{
+				key: "C-104",
+				x: 610,
+				y: 0,
+				z: 0,
+				length: 590,
+				width: 390,
+				height: 400,
+				layer: 1,
+				shape: "Box",
+				category: "carton",
+				title: "C-104",
+				subtitle: "Rear",
+				state: "success",
+				sequence: 4,
+			},
+			{
+				key: "S-1",
+				x: 0,
+				y: 0,
+				z: 400,
+				length: 1200,
+				width: 800,
+				height: 10,
+				layer: 2,
+				shape: "Sheet",
+				category: "divider",
+				title: "Slip Sheet",
+				subtitle: "",
+				state: "none",
+				sequence: 0,
+			},
+			{
+				key: "C-202",
+				x: 610,
+				y: 410,
+				z: 410,
+				length: 590,
+				width: 390,
+				height: 450,
+				layer: 2,
+				shape: "Box",
+				category: "carton",
+				title: "C-202",
+				subtitle: "Active",
+				state: "information",
+				sequence: 5,
+			},
+		],
+	});
+}
+
+function bindItems(control: StackIsoView | StackElevationView | StackLayerView): void {
+	control.bindAggregation("items", {
+		path: "/boxes",
+		template: new StackItem({
+			key: "{key}",
+			x: "{x}",
+			y: "{y}",
+			z: "{z}",
+			length: "{length}",
+			width: "{width}",
+			height: "{height}",
+			layer: "{layer}",
+			shape: "{shape}",
+			category: "{category}",
+			title: "{title}",
+			subtitle: "{subtitle}",
+			state: "{state}",
+			sequence: "{sequence}",
+		}),
+	});
+}
+
+let model: JSONModel;
+let iso: StackIsoView;
+let elev: StackElevationView;
+let layer: StackLayerView;
+
+QUnit.module("stackvis/StackViews", {
+	beforeEach() {
+		model = createSampleModel();
+		iso = new StackIsoView({
+			title: "Pallet 3D",
+			maxHeight: 1600,
+			selectedKey: "{/selectedKey}",
+			activeLayer: "{/activeLayer}",
+			orientation: "{/orientation}",
+		});
+		elev = new StackElevationView({
+			title: "Elevation",
+			maxHeight: 1600,
+			selectedKey: "{/selectedKey}",
+			activeLayer: "{/activeLayer}",
+			orientation: "{/orientation}",
+		});
+		layer = new StackLayerView({
+			title: "Layer Slice",
+			selectedKey: "{/selectedKey}",
+			activeLayer: "{/activeLayer}",
+			orientation: "{/orientation}",
+		});
+		bindItems(iso);
+		bindItems(elev);
+		bindItems(layer);
+		iso.setModel(model);
+		elev.setModel(model);
+		layer.setModel(model);
+		iso.placeAt("qunit-fixture");
+		elev.placeAt("qunit-fixture");
+		layer.placeAt("qunit-fixture");
+	},
+	afterEach() {
+		iso.destroy();
+		elev.destroy();
+		layer.destroy();
+		model.destroy();
+	},
+});
+
+QUnit.test(
+	"all three sibling views render SVG items, categories, states, ARIA, and selection in sync",
+	async (assert) => {
+		await nextUIUpdate();
+
+		const isoDom = iso.getDomRef() as HTMLElement;
+		const elevDom = elev.getDomRef() as HTMLElement;
+		const layerDom = layer.getDomRef() as HTMLElement;
+
+		assert.strictEqual(isoDom.querySelectorAll("[data-stackvis-key]").length, 6);
+		assert.strictEqual(elevDom.querySelectorAll("[data-stackvis-band-layer]").length, 2);
+		assert.strictEqual(layerDom.querySelectorAll("[data-stackvis-key]").length, 2);
+		assert.ok(layerDom.querySelector(".ui5MiscUtilStackLayer__underlay"));
+
+		// Shell region landmark and ARIA roles
+		const shell = isoDom.querySelector(".ui5MiscUtilStackView__shell");
+		assert.strictEqual(shell?.getAttribute("role"), "region");
+		assert.ok(shell?.getAttribute("aria-labelledby")?.includes(`${iso.getId()}-header`));
+
+		const isoSelected = isoDom.querySelector('[data-stackvis-key="C-202"]');
+		assert.ok(isoSelected?.classList.contains("ui5MiscUtilStackItem--selected"));
+		assert.strictEqual(isoSelected?.getAttribute("aria-selected"), "true");
+		assert.strictEqual(
+			isoSelected?.getAttribute("aria-current"),
+			null,
+			"role=option uses aria-selected without redundant aria-current",
+		);
+		assert.strictEqual(
+			isoSelected?.getAttribute("tabindex"),
+			"0",
+			"selected item is initial tab stop",
+		);
+		assert.strictEqual(
+			iso.getFocusDomRef(),
+			isoSelected,
+			"getFocusDomRef returns active roving item",
+		);
+		assert.ok(isoDom.querySelector(".ui5MiscUtilStackItem--cat-klt"));
+
+		// Changing selectedKey via model syncs all 3 controls in place including roving tabindex
+		model.setProperty("/selectedKey", "C-101");
+		const nextSelected = isoDom.querySelector('[data-stackvis-key="C-101"]');
+		assert.ok(nextSelected?.classList.contains("ui5MiscUtilStackItem--selected"));
+		assert.strictEqual(nextSelected?.getAttribute("tabindex"), "0");
+		assert.ok(
+			elevDom
+				.querySelector('[data-stackvis-key="C-101"]')
+				?.classList.contains("ui5MiscUtilStackItem--selected"),
+		);
+	},
+);
+
+QUnit.test(
+	"itemPress preventDefault blocks selection change and toggle-deselect works",
+	async (assert) => {
+		await nextUIUpdate();
+		let prevented = true;
+		iso.attachItemPress((e) => {
+			if (prevented) e.preventDefault();
+		});
+
+		const c101 = iso.getDomRef()!.querySelector('[data-stackvis-key="C-101"]') as Element;
+		iso.ontap({ target: c101, originalEvent: new MouseEvent("click") } as unknown as jQuery.Event);
+		assert.strictEqual(iso.getSelectedKey(), "C-202", "preventDefault preserved C-202");
+
+		prevented = false;
+		iso.ontap({ target: c101, originalEvent: new MouseEvent("click") } as unknown as jQuery.Event);
+		assert.strictEqual(iso.getSelectedKey(), "C-101", "selecting C-101 succeeded");
+
+		// Clicking already-selected item toggles off
+		iso.ontap({ target: c101, originalEvent: new MouseEvent("click") } as unknown as jQuery.Event);
+		assert.strictEqual(iso.getSelectedKey(), "", "re-clicking C-101 toggled selection off");
+	},
+);
+
+QUnit.test(
+	"rotateClockwise updates shared orientation binding across sibling views",
+	async (assert) => {
+		await nextUIUpdate();
+		iso.rotateClockwise();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		await nextUIUpdate();
+		assert.strictEqual(model.getProperty("/orientation"), "Right");
+		assert.strictEqual(elev.getOrientation(), "Right");
+		assert.strictEqual(layer.getOrientation(), "Right");
+	},
+);
+
+QUnit.test(
+	"StackElevationView layer bands support pointer, keyboard Enter, allowToggleAll, and preventDefault",
+	async (assert) => {
+		await nextUIUpdate();
+		let firedLayer = -1;
+		let veto = false;
+		elev.attachLayerSelect((e) => {
+			firedLayer = e.getParameter("layer") ?? -1;
+			if (veto) e.preventDefault();
+		});
+
+		const band1 = elev.getDomRef()!.querySelector('[data-stackvis-band-layer="1"]') as Element;
+		assert.strictEqual(band1.getAttribute("role"), "button");
+		assert.strictEqual(band1.getAttribute("tabindex"), "0");
+		assert.strictEqual(band1.getAttribute("aria-pressed"), "false");
+
+		// Keyboard activation via UI5 onsapenter
+		elev.onsapenter({
+			target: band1,
+			preventDefault() {},
+			originalEvent: new KeyboardEvent("keydown", { key: "Enter" }),
+		} as unknown as jQuery.Event);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		await nextUIUpdate();
+
+		assert.strictEqual(firedLayer, 1);
+		assert.strictEqual(model.getProperty("/activeLayer"), 1);
+		assert.strictEqual(layer.getDomRef()!.querySelectorAll("[data-stackvis-key]").length, 4);
+
+		// Veto prevents toggle
+		veto = true;
+		const band1After = elev.getDomRef()!.querySelector('[data-stackvis-band-layer="1"]') as Element;
+		elev.ontap({
+			target: band1After,
+			originalEvent: new MouseEvent("click"),
+		} as unknown as jQuery.Event);
+		assert.strictEqual(elev.getActiveLayer(), 1, "preventDefault kept layer 1");
+
+		// Unvetoed tap on active band toggles back to 0 (All)
+		veto = false;
+		elev.ontap({
+			target: band1After,
+			originalEvent: new MouseEvent("click"),
+		} as unknown as jQuery.Event);
+		assert.strictEqual(elev.getActiveLayer(), 0, "allowToggleAll toggled back to 0");
+	},
+);
+
+QUnit.test(
+	"UI5 onsapright / onsaphome / onsapend navigate roving focus across items",
+	async (assert) => {
+		await nextUIUpdate();
+		const items = Array.from(iso.getDomRef()!.querySelectorAll("[data-stackvis-key]"));
+		assert.strictEqual(items.length, 6);
+
+		iso.onsaphome({
+			target: items[3],
+			preventDefault() {},
+		} as unknown as jQuery.Event);
+		assert.strictEqual(items[0].getAttribute("tabindex"), "0");
+
+		iso.onsapright({
+			target: items[0],
+			preventDefault() {},
+		} as unknown as jQuery.Event);
+		assert.strictEqual(items[1].getAttribute("tabindex"), "0");
+
+		iso.onsapend({
+			target: items[1],
+			preventDefault() {},
+		} as unknown as jQuery.Event);
+		assert.strictEqual(items[5].getAttribute("tabindex"), "0");
+	},
+);
+
+QUnit.test(
+	"subclassing via Object.create(StackIsoViewRenderer) renders custom overlay and active-layer labels stay visible",
+	async (assert) => {
+		const OverlayRenderer = Object.assign(Object.create(StackIsoViewRenderer), {
+			renderOverlay(rm: {
+				openStart: (tag: string) => {
+					class: (c: string) => { openEnd: () => { close: (tag: string) => void } };
+				};
+			}): void {
+				rm.openStart("g").class("customTestOverlay").openEnd().close("g");
+			},
+		});
+		const OverlayIsoView = StackIsoView.extend("test.stackvis.OverlayIsoView", {
+			renderer: OverlayRenderer,
+		}) as typeof StackIsoView;
+		const custom = new OverlayIsoView({
+			items: [
+				new StackItem({
+					key: "A",
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 400,
+					width: 400,
+					height: 300,
+					title: "A",
+				}),
+			],
+		});
+		custom.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		assert.ok(
+			custom.getDomRef()?.querySelector(".customTestOverlay"),
+			"custom renderOverlay emits SVG DOM",
+		);
+		custom.destroy();
+
+		// Focusing layer 1 dims layer 2 and keeps layer 1 labels visible despite global isTopCovered
+		iso.setActiveLayer(1);
+		await nextUIUpdate();
+		const l1Item = iso.getDomRef()!.querySelector('[data-stackvis-key="C-101"]');
+		assert.ok(
+			l1Item?.querySelector(".ui5MiscUtilStackItem__label"),
+			"focused layer 1 item shows label when upper layer is dimmed",
+		);
+	},
+);
+
+QUnit.test(
+	"edge cases: empty items, keyless item press, selectionEnabled=false, baseStyle=None, sparse layers, and showLabels=Never",
+	async (assert) => {
+		// 1. Keyless item does not deselect an already selected item, and itemPress includes previousSelectedKey
+		iso.setSelectedKey("C-101");
+		const keyless = new StackItem({
+			key: "",
+			x: 0,
+			y: 0,
+			z: 0,
+			length: 200,
+			width: 200,
+			height: 200,
+		});
+		iso.addItem(keyless);
+		await nextUIUpdate();
+
+		let prevKeySeen = "";
+		let nextKeySeen = "";
+		let changedSeen = true;
+		iso.attachEventOnce("itemPress", (ev: { getParameter: (name: string) => unknown }) => {
+			prevKeySeen = ev.getParameter("previousSelectedKey") as string;
+			nextKeySeen = ev.getParameter("nextSelectedKey") as string;
+			changedSeen = ev.getParameter("selectionChanged") as boolean;
+		});
+		iso.ontap({ target: keyless.getDomRef() } as unknown as jQuery.Event);
+		assert.strictEqual(prevKeySeen, "C-101", "previousSelectedKey reported");
+		assert.strictEqual(nextKeySeen, "C-101", "keyless item keeps previousSelectedKey");
+		assert.strictEqual(changedSeen, false, "keyless item does not change selection");
+		assert.strictEqual(iso.getSelectedKey(), "C-101", "selection remains C-101");
+
+		// 2. selectionEnabled=false reports nextSelectedKey="" and uses role="list"/"listitem"
+		iso.setSelectionEnabled(false);
+		await nextUIUpdate();
+		const itemsContainer = iso.getDomRef()!.querySelector(".ui5MiscUtilStackView__items")!;
+		assert.strictEqual(itemsContainer.getAttribute("role"), "list");
+		let nonSelNext = "unset";
+		iso.attachEventOnce("itemPress", (ev: { getParameter: (name: string) => unknown }) => {
+			nonSelNext = ev.getParameter("nextSelectedKey") as string;
+		});
+		iso.ontap({
+			target: iso.getDomRef()!.querySelector('[data-stackvis-key="C-102"]'),
+		} as unknown as jQuery.Event);
+		assert.strictEqual(nonSelNext, "", "selectionEnabled=false reports empty nextSelectedKey");
+
+		// 3. StackLayerView: baseStyle=None, showLabels=Never, and sparse layer underlay (layer 1 & 5)
+		layer.setBaseStyle("None");
+		layer.setShowLabels("Never");
+		layer.destroyItems();
+		layer.addItem(
+			new StackItem({
+				key: "L1",
+				x: 0,
+				y: 0,
+				z: 0,
+				length: 600,
+				width: 400,
+				height: 300,
+				layer: 1,
+			}),
+		);
+		layer.addItem(
+			new StackItem({
+				key: "L5",
+				x: 0,
+				y: 0,
+				z: 300,
+				length: 600,
+				width: 400,
+				height: 300,
+				layer: 5,
+			}),
+		);
+		layer.setActiveLayer(5);
+		await nextUIUpdate();
+		assert.ok(
+			layer.getDomRef()!.querySelector(".ui5MiscUtilStackBase__outline"),
+			"baseStyle=None renders outline rect",
+		);
+		assert.ok(
+			layer.getDomRef()!.querySelector(".ui5MiscUtilStackLayer__underlay"),
+			"sparse layer 5 resolves layer 1 as support underlay",
+		);
+		assert.strictEqual(
+			layer.getDomRef()!.querySelectorAll(".ui5MiscUtilStackLayer__underlayLabel").length,
+			0,
+			"showLabels=Never suppresses underlay labels",
+		);
+
+		// 4. Empty items renders without throwing and clears roving focus
+		elev.destroyItems();
+		await nextUIUpdate();
+		assert.strictEqual(elev.getDomRef()!.querySelectorAll("[data-stackvis-key]").length, 0);
+		assert.strictEqual(
+			elev.getDomRef()!.querySelectorAll(".ui5MiscUtilStackElevation__band").length,
+			0,
+		);
+	},
+);
+
+QUnit.test(
+	"runtime checks: layerChanged, band keyboard navigation, selectionEnabled=false ARIA, and dimmedGroup patching",
+	async (assert) => {
+		// 1. layerSelect reports layerChanged=false when allowToggleAll=false re-activates active layer
+		elev.setAllowToggleAll(false);
+		elev.setActiveLayer(1);
+		await nextUIUpdate();
+		let layerChangedSeen = true;
+		elev.attachEventOnce("layerSelect", (ev: { getParameter: (name: string) => unknown }) => {
+			layerChangedSeen = ev.getParameter("layerChanged") as boolean;
+		});
+		const band1 = elev.getDomRef()!.querySelector('[data-stackvis-band-layer="1"]')!;
+		assert.strictEqual(band1.id, `${elev.getId()}-band-1`, "layer band has stable ID");
+		elev.ontap({ target: band1 } as unknown as jQuery.Event);
+		assert.strictEqual(
+			layerChangedSeen,
+			false,
+			"re-activating active band reports layerChanged=false",
+		);
+
+		// 2. Elevation band Up arrow moves focus and marks event
+		let marked = false;
+		elev.onsapup({
+			target: band1,
+			preventDefault() {},
+			setMarked() {
+				marked = true;
+			},
+		} as unknown as jQuery.Event);
+		assert.strictEqual(marked, true, "band arrow navigation marks the UI5 event");
+
+		// 3. selectionEnabled=false emits role=listitem and toggles aria-current on setSelectedKey
+		iso.setSelectionEnabled(false);
+		iso.setSelectedKey("C-101");
+		await nextUIUpdate();
+		const c101 = iso.getDomRef()!.querySelector('[data-stackvis-key="C-101"]')!;
+		assert.strictEqual(c101.getAttribute("role"), "listitem");
+		assert.strictEqual(c101.getAttribute("aria-current"), "true");
+		iso.setSelectedKey("C-102");
+		assert.strictEqual(c101.getAttribute("aria-current"), null);
+		assert.strictEqual(
+			iso.getDomRef()!.querySelector('[data-stackvis-key="C-102"]')?.getAttribute("aria-current"),
+			"true",
+		);
+
+		// 4. apiVersion 4 dimmedGroup patching preserves all item DOM nodes & IDs when toggling 0 -> 2 -> 0
+		elev.setActiveLayer(0);
+		await nextUIUpdate();
+		const firstItemId = elev.getItems()[0].getId();
+		elev.setActiveLayer(2);
+		await nextUIUpdate();
+		assert.ok(
+			document.getElementById(`${elev.getId()}-dimmed`),
+			"dimmedGroup renders with stable ID",
+		);
+		assert.ok(
+			document.getElementById(firstItemId),
+			"first item keeps its ID after dimmedGroup mounts",
+		);
+		elev.setActiveLayer(0);
+		await nextUIUpdate();
+		assert.strictEqual(document.getElementById(`${elev.getId()}-dimmed`), null);
+		assert.ok(
+			document.getElementById(firstItemId),
+			"first item keeps its ID after dimmedGroup unmounts",
+		);
+	},
+);

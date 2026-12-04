@@ -1,3 +1,4 @@
+/** @file Internal CellGrid nesting index helper. @internal */
 import Log from "sap/base/Log";
 import type CellGridItem from "./CellGridItem";
 import type { NestIndex } from "./CellGridItem";

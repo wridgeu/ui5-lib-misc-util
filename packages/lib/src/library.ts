@@ -117,6 +117,52 @@ export const DebounceMode = {
 } as const;
 
 /**
+ * Runtime enum values for `ui5.misc.util.stackvis.StackOrientation`.
+ *
+ * @since 0.2.0
+ */
+export const StackOrientation = {
+	Front: "Front",
+	Right: "Right",
+	Back: "Back",
+	Left: "Left",
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.stackvis.StackBaseStyle`.
+ *
+ * @since 0.2.0
+ */
+export const StackBaseStyle = {
+	Pallet: "Pallet",
+	Platform: "Platform",
+	None: "None",
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.stackvis.StackLabelMode`.
+ *
+ * @since 0.2.0
+ */
+export const StackLabelMode = {
+	Auto: "Auto",
+	Always: "Always",
+	Never: "Never",
+} as const;
+
+/**
+ * Built-in shape preset constants for `ui5.misc.util.stackvis.StackShape`.
+ *
+ * @since 0.2.0
+ */
+export const StackShape = {
+	Box: "Box",
+	OpenCrate: "OpenCrate",
+	Cylinder: "Cylinder",
+	Sheet: "Sheet",
+} as const;
+
+/**
  * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
  *
  * @namespace ui5.misc.util
@@ -133,6 +179,10 @@ export interface LibraryNamespace {
 	CornerShape: typeof CornerShape;
 	DropAction: typeof DropAction;
 	DebounceMode: typeof DebounceMode;
+	StackOrientation: typeof StackOrientation;
+	StackBaseStyle: typeof StackBaseStyle;
+	StackLabelMode: typeof StackLabelMode;
+	StackShape: typeof StackShape;
 }
 
 /**
@@ -158,6 +208,10 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.CornerShape",
 		"ui5.misc.util.gridvis.DropAction",
 		"ui5.misc.util.scanner.DebounceMode",
+		"ui5.misc.util.stackvis.StackOrientation",
+		"ui5.misc.util.stackvis.StackBaseStyle",
+		"ui5.misc.util.stackvis.StackLabelMode",
+		"ui5.misc.util.stackvis.StackShape",
 	],
 	interfaces: [],
 	controls: [
@@ -166,12 +220,17 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid",
 		"ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid",
 		"ui5.misc.util.scanner.ScannerInput",
+		"ui5.misc.util.stackvis.StackViewBase",
+		"ui5.misc.util.stackvis.StackIsoView",
+		"ui5.misc.util.stackvis.StackElevationView",
+		"ui5.misc.util.stackvis.StackLayerView",
 	],
 	elements: [
 		"ui5.misc.util.gridvis.cellgrid.CellGridItem",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
 		"ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem",
 		"ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem",
+		"ui5.misc.util.stackvis.StackItem",
 	],
 	noLibraryCSS: false,
 }) as LibraryNamespace;
@@ -253,5 +312,25 @@ DataType.registerEnum("ui5.misc.util.gridvis.DropAction", DropAction);
 
 thisLib.DebounceMode = DebounceMode;
 DataType.registerEnum("ui5.misc.util.scanner.DebounceMode", DebounceMode);
+
+thisLib.StackOrientation = StackOrientation;
+DataType.registerEnum("ui5.misc.util.stackvis.StackOrientation", StackOrientation);
+
+thisLib.StackBaseStyle = StackBaseStyle;
+DataType.registerEnum("ui5.misc.util.stackvis.StackBaseStyle", StackBaseStyle);
+
+thisLib.StackLabelMode = StackLabelMode;
+DataType.registerEnum("ui5.misc.util.stackvis.StackLabelMode", StackLabelMode);
+
+thisLib.StackShape = StackShape;
+DataType.createType(
+	"ui5.misc.util.stackvis.StackShape",
+	{
+		isValid(v: string): boolean {
+			return typeof v === "string" && v.trim().length > 0;
+		},
+	},
+	DataType.getType("string"),
+);
 
 export default thisLib;

@@ -1,3 +1,4 @@
+/** @file Internal CellGrid drop-indicator controller. @internal */
 import BaseObject from "sap/ui/base/Object";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type DropAction from "../DropAction";

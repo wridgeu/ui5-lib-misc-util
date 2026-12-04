@@ -812,6 +812,7 @@ async function main() {
 
 	if (withDocs) {
 		const { checkDocsSymbols } = await import("./check-docs-symbols.mjs");
+		const { checkSnippets } = await import("./check-snippets.mjs");
 		const docsRes = checkDocsSymbols({
 			rootDir: result.extracted.rootDir,
 			model: result.extracted.model,
@@ -820,7 +821,8 @@ async function main() {
 			index: result.index,
 			analysis: result.analysis,
 		});
-		errors.push(...docsRes.errors);
+		const snippetsRes = checkSnippets(result.extracted.rootDir);
+		errors.push(...docsRes.errors, ...snippetsRes.errors);
 		docsScanned = docsRes.filesScanned;
 	}
 
