@@ -172,7 +172,7 @@ npm run test:mutation  # Stryker on GridEngine.ts; report in reports/mutation/mu
 npm run typecheck   # TypeScript type checking (including site/ via vue-tsc)
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
-npm run check       # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:since + check:snippets + test:docs-scripts
+npm run check       # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:api (--with-docs) + check:snippets + test:docs-scripts
 ```
 
 ### Build

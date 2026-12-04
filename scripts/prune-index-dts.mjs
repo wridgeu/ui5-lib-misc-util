@@ -6,7 +6,6 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { INTERNAL_DTS_PATHS } from "./internal-modules.mjs";
 
 const DEFAULT_DIST_DIR = resolve(import.meta.dirname, "../packages/lib/dist");
@@ -51,7 +50,7 @@ export function pruneIndexDts(distDir = DEFAULT_DIST_DIR, internalPaths = INTERN
 		keptLines.push(line);
 	}
 
-	const stale = [...internalPaths].filter((p) => !matchedInternal.has(p));
+	const stale = [...internalPaths.difference(matchedInternal)];
 	if (stale.length > 0) {
 		throw new Error(
 			`prune-index-dts: stale INTERNAL_DTS_PATHS entries not found in index.d.ts: ${stale.join(", ")}`,
@@ -81,7 +80,7 @@ export function pruneIndexDts(distDir = DEFAULT_DIST_DIR, internalPaths = INTERN
 	return { prunedCount: matchedInternal.size, keptCount: keptPaths.length };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	try {
 		pruneIndexDts();
 	} catch (err) {

@@ -125,7 +125,6 @@ function hitAtVisibleCenter(node: globalThis.Element): globalThis.Element[] {
  * "visible": the target itself is hit with no block layer above it.
  */
 function probeExposure(domRef: globalThis.Element): "covered" | "clipped" | "visible" {
-	if (typeof document.elementsFromPoint !== "function") return "visible";
 	const lightTarget = toLightDomElement(domRef);
 	for (let node: globalThis.Element | null = domRef; node; node = flatParent(node)) {
 		const probe = toLightDomElement(node);
@@ -457,7 +456,7 @@ export default class FocusHandler extends BaseObject {
 			this._traceCall = false;
 		}
 
-		const element = this._stack[this._stack.length - 1];
+		const element = this._stack.at(-1);
 		this._stack = [];
 		this._timeoutId = null;
 

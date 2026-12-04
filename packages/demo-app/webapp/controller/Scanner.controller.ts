@@ -85,7 +85,7 @@ export default class Scanner extends BaseController {
 		const source = event.getSource() as ScannerInput;
 		const entry: SubmitLogEntry = {
 			timestamp: new Date().toLocaleTimeString(),
-			controlId: source.getId().split("--").pop() ?? source.getId(),
+			controlId: this.getView()?.getLocalId(source.getId()) ?? source.getId(),
 			rawValue: event.getParameter("rawValue") ?? "",
 			value: event.getParameter("value") ?? "",
 		};

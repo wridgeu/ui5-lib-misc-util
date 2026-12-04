@@ -2,35 +2,28 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import {
 	existsSync,
+	globSync,
 	mkdtempSync,
 	mkdirSync,
-	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
 import { pruneIndexDts } from "./prune-index-dts.mjs";
-import { findDrift, restoreSnapshot, snapshotFiles } from "./verify-gen-interfaces.mjs";
+import {
+	checkGenInterfaceIntegrity,
+	findDrift,
+	restoreSnapshot,
+	snapshotFiles,
+} from "./verify-gen-interfaces.mjs";
 import { filterQUnitTests } from "./wdio-qunit-shared.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
-
-/** @param {string} dir @param {string[]} out */
-function collectQUnitFiles(dir, out) {
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const full = resolve(dir, entry.name);
-		if (entry.isDirectory()) {
-			collectQUnitFiles(full, out);
-		} else if (entry.name.endsWith(".qunit.ts") && entry.name !== "testsuite.qunit.ts") {
-			out.push(full);
-		}
-	}
-}
 
 describe("pruneIndexDts", () => {
 	it("prunes internal references and allows clean public declarations", () => {
@@ -127,14 +120,11 @@ describe("QUnit testsuite registration", () => {
 		const { default: suite } = await import("../packages/lib/test/qunit/testsuite.qunit.ts");
 		const registered = Object.keys(suite.tests).toSorted();
 
-		const files = [];
-		collectQUnitFiles(qunitDir, files);
-		const onDisk = files
-			.map((f) =>
-				relative(qunitDir, f)
-					.replaceAll("\\", "/")
-					.replace(/\.qunit\.ts$/, ""),
-			)
+		const onDisk = globSync("**/*.qunit.ts", {
+			cwd: qunitDir,
+			exclude: ["**/testsuite.qunit.ts"],
+		})
+			.map((f) => f.replaceAll(sep, "/").replace(/\.qunit\.ts$/, ""))
 			.toSorted();
 
 		assert.deepEqual(registered, onDisk);
@@ -146,14 +136,11 @@ describe("QUnit testsuite registration", () => {
 			await import("../packages/demo-app/webapp/test-resources/demo/util/app/testsuite.qunit.ts");
 		const registered = Object.keys(suite.tests).toSorted();
 
-		const files = [];
-		collectQUnitFiles(unitDir, files);
-		const onDisk = files
-			.map((f) =>
-				relative(unitDir, f)
-					.replaceAll("\\", "/")
-					.replace(/\.qunit\.ts$/, ""),
-			)
+		const onDisk = globSync("**/*.qunit.ts", {
+			cwd: unitDir,
+			exclude: ["**/testsuite.qunit.ts"],
+		})
+			.map((f) => f.replaceAll(sep, "/").replace(/\.qunit\.ts$/, ""))
 			.toSorted();
 
 		assert.deepEqual(registered, onDisk);
@@ -184,6 +171,40 @@ describe("verify-gen-interfaces snapshot/drift helpers", () => {
 			assert.strictEqual(readFileSync(join(tmp, "A.gen.d.ts"), "utf8"), "original A\n");
 			assert.strictEqual(readFileSync(join(tmp, "B.gen.d.ts"), "utf8"), "original B\n");
 			assert.strictEqual(existsSync(join(tmp, "C.gen.d.ts")), false);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("detects nested JSDoc openers in *.gen.d.ts without flagging string literals or valid {@link} tags", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "verify-gen-integrity-"));
+		try {
+			writeFileSync(
+				join(tmp, "Clean.gen.d.ts"),
+				[
+					"/**",
+					" * Gets the value of property `columns`. See {@link PlacementMode}.",
+					" */",
+					'export interface Clean { readonly literal: "/** not a comment"; getColumns(): number; }',
+				].join("\n"),
+			);
+			assert.deepEqual(checkGenInterfaceIntegrity(["Clean.gen.d.ts"], tmp), []);
+
+			writeFileSync(
+				join(tmp, "Broken.gen.d.ts"),
+				[
+					"/**",
+					" * Outer comment",
+					" * /** Accidental nested JSDoc",
+					" */",
+					"/** /** Same-line nested JSDoc */",
+					"export interface Broken {}",
+				].join("\n"),
+			);
+			const errs = checkGenInterfaceIntegrity(["Broken.gen.d.ts"], tmp);
+			assert.equal(errs.length, 2);
+			assert.match(errs[0], /Broken\.gen\.d\.ts:3: nested `\/\*\*`/);
+			assert.match(errs[1], /Broken\.gen\.d\.ts:5: nested `\/\*\*`/);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

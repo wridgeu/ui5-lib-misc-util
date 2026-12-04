@@ -8,7 +8,7 @@
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 const SEMVER_TAG_RE = /^v(\d+)\.(\d+)\.(\d+)$/;
 
@@ -131,18 +131,19 @@ export function updatePagesTree(options) {
 	return nextManifest;
 }
 
-/** @param {string[]} args @param {string} flag */
-function readFlag(args, flag) {
-	const idx = args.indexOf(flag);
-	return idx !== -1 && args[idx + 1] ? args[idx + 1] : null;
-}
-
 function main() {
-	const args = process.argv.slice(2);
-	const pagesDir = readFlag(args, "--pages-dir");
-	const distDir = readFlag(args, "--dist-dir");
-	const version = readFlag(args, "--version");
-	const basePath = readFlag(args, "--base-path") ?? "/ui5-lib-misc-util";
+	const { values } = parseArgs({
+		options: {
+			"pages-dir": { type: "string" },
+			"dist-dir": { type: "string" },
+			version: { type: "string" },
+			"base-path": { type: "string", default: "/ui5-lib-misc-util" },
+		},
+	});
+	const pagesDir = values["pages-dir"];
+	const distDir = values["dist-dir"];
+	const version = values.version;
+	const basePath = values["base-path"] || "/ui5-lib-misc-util";
 
 	if (!pagesDir || !distDir || !version) {
 		console.error(
@@ -157,6 +158,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	main();
 }

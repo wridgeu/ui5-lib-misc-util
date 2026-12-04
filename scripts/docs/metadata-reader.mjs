@@ -93,32 +93,49 @@ function readStringArrayProp(obj, key) {
 }
 
 /**
- * Parse `Lib.init({ controls, elements, types })` from `packages/lib/src/library.ts`.
+ * Parse `Lib.init({ controls, elements, types })` and `DataType.createType` /
+ * `DataType.registerEnum` calls from `packages/lib/src/library.ts`.
  *
  * @param {ts.SourceFile} sourceFile
  */
 export function readLibraryManifest(sourceFile) {
-	const manifest = { name: "ui5.misc.util", controls: [], elements: [], types: [] };
+	const manifest = {
+		name: "ui5.misc.util",
+		controls: [],
+		elements: [],
+		types: [],
+		registeredDataTypes: [],
+	};
 
 	/** @param {ts.Node} node */
 	function visit(node) {
-		if (
-			ts.isCallExpression(node) &&
-			ts.isPropertyAccessExpression(node.expression) &&
-			node.expression.name.text === "init" &&
-			node.arguments.length > 0 &&
-			ts.isObjectLiteralExpression(node.arguments[0])
-		) {
-			const arg = node.arguments[0];
-			const nameProp = findObjectProperty(arg, "name");
-			if (nameProp) {
-				const nameVal = readLiteralValue(nameProp.initializer);
-				if (typeof nameVal === "string") manifest.name = nameVal;
+		if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+			const callee = node.expression.name.text;
+			if (
+				callee === "init" &&
+				node.arguments.length > 0 &&
+				ts.isObjectLiteralExpression(node.arguments[0])
+			) {
+				const arg = node.arguments[0];
+				const nameProp = findObjectProperty(arg, "name");
+				if (nameProp) {
+					const nameVal = readLiteralValue(nameProp.initializer);
+					if (typeof nameVal === "string") manifest.name = nameVal;
+				}
+				manifest.controls = readStringArrayProp(arg, "controls");
+				manifest.elements = readStringArrayProp(arg, "elements");
+				manifest.types = readStringArrayProp(arg, "types");
+				return;
 			}
-			manifest.controls = readStringArrayProp(arg, "controls");
-			manifest.elements = readStringArrayProp(arg, "elements");
-			manifest.types = readStringArrayProp(arg, "types");
-			return;
+			if (
+				(callee === "createType" || callee === "registerEnum") &&
+				node.arguments.length > 0 &&
+				ts.isIdentifier(node.expression.expression) &&
+				node.expression.expression.text === "DataType"
+			) {
+				const typeName = readLiteralValue(node.arguments[0]);
+				if (typeof typeName === "string") manifest.registeredDataTypes.push(typeName);
+			}
 		}
 		ts.forEachChild(node, visit);
 	}

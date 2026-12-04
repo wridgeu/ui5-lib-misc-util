@@ -95,7 +95,6 @@ function hitAtVisibleCenter(node: globalThis.Element): globalThis.Element[] {
  * off-viewport or clipped (as `Element.isFocusable` walks up).
  */
 function isCoveredByModalLayer(domRef: globalThis.Element): boolean {
-	if (typeof document.elementsFromPoint !== "function") return false;
 	const lightTarget = toLightDomElement(domRef);
 	for (let node: globalThis.Element | null = domRef; node; node = flatParent(node)) {
 		const probe = toLightDomElement(node);

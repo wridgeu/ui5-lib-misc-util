@@ -42,21 +42,19 @@ function getModuleDisplayName(mod: ApiModule, slug: string): string {
 }
 
 function buildApiSidebar(model: ApiModel): DefaultTheme.SidebarItem[] {
-	const groups = new Map<string, DefaultTheme.SidebarItem[]>();
-	for (const mod of model.modules) {
-		const slug = mod.id.replace(/^ui5\/misc\/util\//, "");
-		const label = getModuleDisplayName(mod, slug);
-		const list = groups.get(mod.moduleGroup) ?? [];
-		list.push({ text: label, link: `/api/${slug}` });
-		groups.set(mod.moduleGroup, list);
-	}
+	const grouped = Object.groupBy(model.modules, (mod) => mod.moduleGroup);
 
-	return [...groups.entries()]
+	return Object.entries(grouped)
 		.toSorted(([a], [b]) => a.localeCompare(b))
-		.map(([group, items]) => ({
+		.map(([group, mods]) => ({
 			text: group,
 			collapsed: false,
-			items: items.toSorted((a, b) => (a.text ?? "").localeCompare(b.text ?? "")),
+			items: (mods ?? [])
+				.map((mod) => {
+					const slug = mod.id.replace(/^ui5\/misc\/util\//, "");
+					return { text: getModuleDisplayName(mod, slug), link: `/api/${slug}` };
+				})
+				.toSorted((a, b) => a.text.localeCompare(b.text)),
 		}));
 }
 

@@ -8,7 +8,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import ts from "typescript";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import {
@@ -48,17 +48,17 @@ function toPosix(p) {
 
 /** @param {ts.Node} node */
 function getVisibility(node) {
-	const mods = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
-	if (!mods) return "public";
-	if (mods.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword)) return "private";
-	if (mods.some((m) => m.kind === ts.SyntaxKind.ProtectedKeyword)) return "protected";
+	const flags = ts.getCombinedModifierFlags(/** @type {ts.Declaration} */ (node));
+	if (flags & ts.ModifierFlags.Private) return "private";
+	if (flags & ts.ModifierFlags.Protected) return "protected";
 	return "public";
 }
 
 /** @param {ts.Node} node */
 function isStaticMember(node) {
-	const mods = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
-	return Boolean(mods?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword));
+	return Boolean(
+		ts.getCombinedModifierFlags(/** @type {ts.Declaration} */ (node)) & ts.ModifierFlags.Static,
+	);
 }
 
 /** @param {ts.TypeChecker} checker @param {ts.Signature} sig */
@@ -504,11 +504,13 @@ function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
 }
 
 /**
- * Extract the full normalized API model for `packages/lib`.
+ * Extract the full normalized API model for `packages/lib` alongside the
+ * TypeScript `Program` and public source file list so validation scripts can
+ * reuse the same compilation pass without building a second program.
  *
  * @param {{ rootDir?: string }} [options]
  */
-export function extractApi(options = {}) {
+export function extractApiWithProgram(options = {}) {
 	const rootDir = resolve(options.rootDir ?? DEFAULT_ROOT);
 	const libDir = resolve(rootDir, "packages/lib");
 	const srcDir = resolve(libDir, "src");
@@ -532,7 +534,7 @@ export function extractApi(options = {}) {
 	const librarySf = program.getSourceFile(resolve(srcDir, "library.ts"));
 	const manifest = librarySf
 		? readLibraryManifest(librarySf)
-		: { name: "ui5.misc.util", controls: [], elements: [], types: [] };
+		: { name: "ui5.misc.util", controls: [], elements: [], types: [], registeredDataTypes: [] };
 	const manifestSets = {
 		controls: new Set(manifest.controls),
 		elements: new Set(manifest.elements),
@@ -554,23 +556,35 @@ export function extractApi(options = {}) {
 		.map((sf) => extractModule(checker, program, sf, rootDir, srcDir, manifestSets))
 		.filter(Boolean);
 
-	return {
+	const model = {
 		schemaVersion: 1,
 		library: manifest.name,
 		version: libPkg.version,
 		manifest,
 		modules,
 	};
+
+	return { model, program, publicFiles, rootDir, srcDir };
+}
+
+/**
+ * Extract the full normalized API model for `packages/lib`.
+ *
+ * @param {{ rootDir?: string }} [options]
+ */
+export function extractApi(options = {}) {
+	return extractApiWithProgram(options).model;
 }
 
 function main() {
-	const args = process.argv.slice(2);
-	const checkOnly = args.includes("--check");
-	const outIdx = args.indexOf("--out");
-	const outPath =
-		outIdx !== -1 && args[outIdx + 1]
-			? resolve(DEFAULT_ROOT, args[outIdx + 1])
-			: resolve(DEFAULT_ROOT, "site/.generated/api-model.json");
+	const { values } = parseArgs({
+		options: {
+			check: { type: "boolean", default: false },
+			out: { type: "string" },
+		},
+	});
+	const checkOnly = values.check;
+	const outPath = resolve(DEFAULT_ROOT, values.out || "site/.generated/api-model.json");
 
 	const model = extractApi();
 	const symbolCount = model.modules.reduce((sum, m) => sum + m.symbols.length, 0);
@@ -587,6 +601,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 	main();
 }
