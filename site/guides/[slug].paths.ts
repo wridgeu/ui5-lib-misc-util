@@ -75,23 +75,22 @@ function toPosix(p: string): string {
 }
 
 function rewriteLineLinks(line: string, fileDir: string): string {
+	// Rewrite relative Markdown image paths: files inside `site/public/` map to root-relative
+	// `/...` URLs, while `docs/`-local assets resolve from the virtual `site/guides/<subpath>` dir.
 	const withImages = line.replace(
-		/!\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g,
-		(full, alt: string, target: string, title = "") => {
-			if (
-				/^[a-z][a-z0-9+.-]*:\/\//i.test(target) ||
-				target.startsWith("/") ||
-				target.startsWith("data:")
-			) {
+		/!\[([^\]]*)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
+		(full, alt: string, target: string, title: string | undefined) => {
+			if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) {
 				return full;
 			}
 			const absTarget = resolve(fileDir, target);
 			const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
 			if (!relFromPublic.startsWith("..") && !isAbsolute(relFromPublic)) {
-				return `![${alt}](/${relFromPublic}${title})`;
+				return `![${alt}](/${relFromPublic}${title ?? ""})`;
 			}
-			const virtualDir = resolve(ROOT, "site/guides");
-			return `![${alt}](${toPosix(relative(virtualDir, absTarget))}${title})`;
+			const virtualDir = resolve(ROOT, "site/guides", relative(DOCS_DIR, fileDir));
+			const relFromVirtual = toPosix(relative(virtualDir, absTarget));
+			return `![${alt}](${relFromVirtual}${title ?? ""})`;
 		},
 	);
 	return withImages.replace(

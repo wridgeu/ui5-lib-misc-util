@@ -173,7 +173,8 @@ npm run test:mutation  # Stryker on GridEngine.ts; report in reports/mutation/mu
 npm run typecheck   # TypeScript type checking (including site/ via vue-tsc)
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
-npm run check       # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:api (--with-docs) + check:snippets + test:docs-scripts
+npm run check:xml-controls # validate ui5.misc.util.* XML control attributes against metadata
+npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:xml-controls + check:api (--with-docs) + check:snippets + test:docs-scripts
 ```
 
 ### Build
@@ -191,7 +192,7 @@ npm run build:docs  # extract API model, build static demo bundle, and build Vit
 
 Issues and pull requests are welcome. Anything goes: bug reports, feature ideas, questions about the design, notes from extracting a module into another project, or "is this the right way to use X" kinds of questions. If it's on your mind, open an issue. For larger changes, a quick issue first to sketch the approach avoids wasted work.
 
-Git hooks live in `.githooks/` and are configured automatically via `core.hooksPath` during `npm install` (`pre-commit` runs `lint-staged` + `npm run typecheck`; `commit-msg` enforces [Conventional Commits](https://www.conventionalcommits.org/) via `commitlint`). Before submitting a PR, run `npm run check` to cover formatting, linting, type-checks, generated-interface drift, and links, and `npm test` for the QUnit suite.
+Git hooks live in `.githooks/` and are configured automatically via `core.hooksPath` during `npm install` (`pre-commit` runs `lint-staged` + `npm run typecheck`; `commit-msg` enforces [Conventional Commits](https://www.conventionalcommits.org/) via `commitlint`). Before submitting a PR, run `npm run check` to cover formatting, linting, type-checks, generated-interface drift, XML control attributes, and links, and `npm test` for the QUnit suite.
 
 ## License
 

@@ -144,6 +144,7 @@ export default defineConfig({
 						{ text: "CompartmentGrid", link: "/guides/recipes/gridvis-compartmentgrid" },
 						{ text: "DynamicGrid", link: "/guides/recipes/gridvis-dynamicgrid" },
 						{ text: "Stackvis", link: "/guides/recipes/stackvis" },
+						{ text: "EWM Pick & Pack Showcase", link: "/guides/recipes/ewm-packstation" },
 					],
 				},
 				{

@@ -33,3 +33,9 @@ To run the demo app locally (standalone OpenUI5 or SAPUI5 FLP sandbox), see [`pa
 | Control    | Recipes                                       | API Reference                  |
 | :--------- | :-------------------------------------------- | :----------------------------- |
 | `stackvis` | [Stackvis (2D/3D Palletization)](stackvis.md) | [API](../controls/stackvis.md) |
+
+## End-to-End Showcases
+
+| Showcase                                                 | Walkthrough                                                    | Combines                                                                                                                   |
+| :------------------------------------------------------- | :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| EWM Pick & Pack Workstation (`PK01`, `/ewm-packstation`) | [EWM Pick & Pack Workstation Architecture](ewm-packstation.md) | `CompartmentGrid`, `CellGrid`, `ScannerInput`, `FocusHandler`, `ActionState`, `DialogManager`, `MessageHandler`, `ODataV2` |

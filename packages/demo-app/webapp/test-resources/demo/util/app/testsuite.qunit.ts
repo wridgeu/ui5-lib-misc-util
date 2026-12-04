@@ -55,6 +55,12 @@ export default {
 		packstationRules: {
 			title: "QUnit Tests for demo.util.app.model.packstation",
 		},
+		EwmPackstation: {
+			title: "QUnit Tests for demo.util.app.controller.EwmPackstation",
+		},
+		ewmPackstationRules: {
+			title: "QUnit Tests for demo.util.app.model.ewmPackstation",
+		},
 		Focus: {
 			title: "QUnit Tests for demo.util.app.controller.Focus",
 		},

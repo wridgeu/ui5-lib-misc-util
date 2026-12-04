@@ -11,6 +11,21 @@ export function digitsOnly(raw: string): string {
 	return raw.replace(/\D/g, "");
 }
 
+/** Canonicalizes workstation barcodes (trim + uppercase) before dedupe/routing. */
+export function normalizeBarcode(raw: string): string {
+	return raw.trim().toUpperCase();
+}
+
+/** Formats a decimal weight/measurement with 2 locale-aware fraction digits. */
+export function decimal2(amount: number | string | null | undefined): string {
+	if (amount === null || amount === undefined || amount === "") return "";
+	const numeric = typeof amount === "string" ? Number.parseFloat(amount) : amount;
+	if (!Number.isFinite(numeric)) return "";
+	return NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 }).format(
+		numeric,
+	);
+}
+
 /**
  * View formatter for the GS1 parser's `parsedCodeItems[i].data` field.
  * The parser yields `string | number | Date` on a single binding path,
@@ -157,3 +172,60 @@ export function trayRotation(orientation: string | null | undefined): number {
 	const key = orientation ?? "";
 	return Object.hasOwn(TRAY_ORIENTATIONS, key) ? TRAY_ORIENTATIONS[key] : 0;
 }
+
+const TASK_STATUS_STATES: Record<string, string> = {
+	CONF: "Success",
+	PART: "Warning",
+	EXCP: "Error",
+	OPEN: "Information",
+};
+
+/**
+ * Pure XML formatters for the EWM Pick & Pack Workstation (`EwmPackstation.view.xml`
+ * and `EwmPackstationCompartment.fragment.xml`), keeping multi-branch state/label
+ * logic out of nested XML expression bindings.
+ */
+export const ewmPackstation = {
+	/** Semantic ValueState for a Pick & Pack task status badge. */
+	taskStatusState(status: string | null | undefined): string {
+		const key = status ?? "";
+		return Object.hasOwn(TASK_STATUS_STATES, key) ? TASK_STATUS_STATES[key] : "Information";
+	},
+
+	/** Semantic ValueState for a Pick & Pack task quantity indicator. */
+	taskNumberState(status: string | null | undefined): string {
+		if (status === "CONF") return "Success";
+		if (status === "EXCP") return "Error";
+		return "None";
+	},
+
+	/** Compact status text inside a Source HU `CompartmentGrid` tile. */
+	compartmentStatusText(
+		stockBlocked: boolean | null | undefined,
+		product: string | null | undefined,
+		taskId: string | null | undefined,
+		packedQty: number | null | undefined,
+		targetQty: number | null | undefined,
+		uom: string | null | undefined,
+		blockedText: string | null | undefined,
+		emptyText: string | null | undefined,
+		otherWoText: string | null | undefined,
+	): string {
+		if (stockBlocked) return blockedText ?? "";
+		if (!product) return emptyText ?? "";
+		if (!taskId) return otherWoText ?? "";
+		return `${packedQty ?? 0}/${targetQty ?? 0} ${uom ?? ""}`.trim();
+	},
+
+	/** Semantic ValueState for a Source HU `CompartmentGrid` tile badge. */
+	compartmentStatusState(
+		stockBlocked: boolean | null | undefined,
+		taskStatus: string | null | undefined,
+		taskId: string | null | undefined,
+	): string {
+		if (stockBlocked || taskStatus === "EXCP") return "Error";
+		if (taskStatus === "CONF") return "Success";
+		if (taskId) return "Information";
+		return "None";
+	},
+};
