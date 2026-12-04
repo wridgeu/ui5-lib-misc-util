@@ -27,3 +27,9 @@ To run the demo app locally (standalone OpenUI5 or SAPUI5 FLP sandbox), see [`pa
 | `gridvis/basiccellgrid`   | [BasicCellGrid Recipes](gridvis-basiccellgrid.md)         | [API](../controls/basiccellgrid.md)   |
 | `gridvis/compartmentgrid` | [CompartmentGrid Recipes](gridvis-compartmentgrid.md)     | [API](../controls/compartmentgrid.md) |
 | `gridvis/dynamicgrid`     | [DynamicGrid Recipes](gridvis-dynamicgrid.md)             | [API](../controls/dynamicgrid.md)     |
+
+## End-to-End Showcases
+
+| Showcase                                                 | Walkthrough                                                    | Combines                                                                                                                   |
+| :------------------------------------------------------- | :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| EWM Pick & Pack Workstation (`PK01`, `/ewm-packstation`) | [EWM Pick & Pack Workstation Architecture](ewm-packstation.md) | `CompartmentGrid`, `CellGrid`, `ScannerInput`, `FocusHandler`, `ActionState`, `DialogManager`, `MessageHandler`, `ODataV2` |

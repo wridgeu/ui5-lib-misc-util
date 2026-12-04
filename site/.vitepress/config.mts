@@ -139,6 +139,7 @@ export default defineConfig({
 						{ text: "BasicCellGrid", link: "/guides/recipes/gridvis-basiccellgrid" },
 						{ text: "CompartmentGrid", link: "/guides/recipes/gridvis-compartmentgrid" },
 						{ text: "DynamicGrid", link: "/guides/recipes/gridvis-dynamicgrid" },
+						{ text: "EWM Pick & Pack Showcase", link: "/guides/recipes/ewm-packstation" },
 					],
 				},
 				{
