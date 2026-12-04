@@ -12,12 +12,12 @@
 
 > Part of the [ui5-lib-misc-util](https://github.com/wridgeu/ui5-lib-misc-util#readme) monorepo.
 
-Reusable UI5 utility patterns and spatial grid controls (`gridvis`) for OpenUI5 1.127+ freestyle applications, packaged as a single UI5 library (`ui5.misc.util`).
+Reusable UI5 utility patterns and spatial visualization controls (`gridvis` and `stackvis`) for OpenUI5 1.127+ freestyle applications, packaged as a single UI5 library (`ui5.misc.util`).
 
 Full documentation, per-module API references, working recipes, and architecture deep dives live in the [GitHub Documentation Hub](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/README.md).
 
 > **UI5 compatibility:** Supported package baseline is **OpenUI5 1.127.0**.
-> The `gridvis` controls reference SAP theme CSS custom properties (`var(--sap*)`), which SAP themes ship natively on `:root` starting in 1.127. The library ships theme CSS for both the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) families.
+> The `gridvis` and `stackvis` controls reference SAP theme CSS custom properties (`var(--sap*)`), which SAP themes ship natively on `:root` starting in 1.127. The library ships theme CSS for both the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) families.
 > For OpenUI5 1.120-1.126 consumption options, see [Using the library on OpenUI5 1.120-1.126](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md#using-the-library-on-openui5-1120-1126).
 
 ## Installation
@@ -108,7 +108,7 @@ The [scanner workflow recipe](https://github.com/wridgeu/ui5-lib-misc-util/blob/
 
 ### Utility Modules
 
-Every non-`gridvis` module has zero cross-module imports and can be consumed from the library or [extracted standalone](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md).
+Every utility module below has zero cross-module imports and can be consumed from the library or [extracted standalone](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md).
 
 | Module                | API Reference                                                                                       | Recipes                                                                                                 | Summary                                                                                                                          |
 | :-------------------- | :-------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------- |
@@ -134,12 +134,14 @@ Start with [Choosing a `gridvis` control](https://github.com/wridgeu/ui5-lib-mis
 
 ### `stackvis` Controls
 
-| Control              | API Reference                                                                           | Recipes                                                                                    | Summary                                                                                                        |
-| :------------------- | :-------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
-| `StackViewBase`      | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md) | Abstract base control for composable 2D/3D stacking views with synced selection, layer focus, and a11y         |
-| `StackIsoView`       | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md) | Isometric 3D stack view with 90° rotation, pallet deck chrome, max-height envelope, and extensible shape hooks |
-| `StackElevationView` | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md) | Orthographic 2D side elevation and keyboard/pointer-accessible layer stepper                                   |
-| `StackLayerView`     | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md) | Orthographic 2D top-down layer slice with dashed lower-layer support underlay                                  |
+See the [`stackvis` API Guide](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md), [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md), and [Shared Contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md).
+
+| Control              | Summary                                                                                                        |
+| :------------------- | :------------------------------------------------------------------------------------------------------------- |
+| `StackViewBase`      | Abstract base control for composable 2D/3D stacking views with synced selection, layer focus, and a11y         |
+| `StackIsoView`       | Isometric 3D stack view with 90° rotation, pallet deck chrome, max-height envelope, and extensible shape hooks |
+| `StackElevationView` | Orthographic 2D side elevation and keyboard/pointer-accessible layer stepper                                   |
+| `StackLayerView`     | Orthographic 2D top-down layer slice with dashed lower-layer support underlay                                  |
 
 ## Further Documentation
 

@@ -188,6 +188,10 @@ const StackIsoViewRenderer = extendStackRenderer({
 		rm.close("g");
 	},
 
+	/**
+	 * Extension hook rendered after `renderMaxHeightFront` and before `renderCameraBadge`
+	 * for custom annotations, center-of-gravity markers, or carrier overlays.
+	 */
 	renderOverlay(
 		_rm: RenderManager,
 		_control: StackIsoView,

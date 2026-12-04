@@ -56,6 +56,7 @@
 		"pack:check": "npm pack --dry-run",
 		"test:fuzz": "node --import ./test/fuzz/register.mjs ./test/fuzz/engine-fuzz.mjs",
 		"test:engine": "node --import ./test/fuzz/register.mjs --no-warnings ./test/fuzz/run-engine-qunit.mjs",
+		"test:property": "node --import ./test/fuzz/register.mjs --no-warnings --test test/property/*.property.test.mjs",
 		"test:mutation": "stryker run",
 		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs ./test/fuzz/regen-snapshots.mjs"
 	},

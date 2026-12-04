@@ -177,6 +177,9 @@ const StackElevationViewRenderer = extendStackRenderer({
 		rm.close("g");
 	},
 
+	/**
+	 * Extension hook rendered after `renderItems` for custom height guides or annotations.
+	 */
 	renderOverlay(
 		_rm: RenderManager,
 		_control: StackElevationView,
