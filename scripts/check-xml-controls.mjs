@@ -1,21 +1,29 @@
 #!/usr/bin/env node
 // CI gate: validates XML attributes on `ui5.misc.util.*` controls and elements
 // in `packages/demo-app/webapp/**/*.xml` and non-archived `docs/**/*.md` XML
-// snippets against the control metadata extracted from `packages/lib`.
+// snippets against the control metadata extracted from `packages/lib` and
+// `@sapui5/types` (`$<Name>Settings`).
 //
 // Usage: node scripts/check-xml-controls.mjs
 
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
+import { SaxesParser } from "saxes";
 import ts from "typescript";
 import { extractApiWithProgram } from "./docs/extract-api.mjs";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "..");
 
-// Baseline inherited attributes from `sap.ui.base.ManagedObject` and
-// `sap.ui.core.Element` valid in XML views even when a TypeScript Program
-// (with `.gen.d.ts` settings interfaces) is not passed to the validator.
-const STANDARD_ELEMENT_ATTRS = new Set([
+// UI5 XMLTemplateProcessor-only unprefixed directives that are valid in XMLViews
+// but are NOT properties/aggregations/events in `$ManagedObjectSettings` / `$ControlSettings`.
+const XMLVIEW_ELEMENT_DIRECTIVES = new Set(["binding", "metadataContexts"]);
+const XMLVIEW_CONTROL_DIRECTIVES = new Set([...XMLVIEW_ELEMENT_DIRECTIVES, "class", "stashed"]);
+
+// Fallback inherited attributes used ONLY when `buildControlAttributeMap` is called
+// without a TypeScript `Program` (e.g. unit tests with a synthetic model). When a
+// `Program` is provided, `@sapui5/types` (`$<Name>Settings`) is the single source of truth.
+const FALLBACK_ELEMENT_ATTRS = new Set([
+	...XMLVIEW_ELEMENT_DIRECTIVES,
 	"id",
 	"tooltip",
 	"customData",
@@ -26,7 +34,6 @@ const STANDARD_ELEMENT_ATTRS = new Set([
 	"models",
 	"bindingContexts",
 	"objectBindings",
-	"metadataContexts",
 	"validationSuccess",
 	"validationError",
 	"parseError",
@@ -34,11 +41,9 @@ const STANDARD_ELEMENT_ATTRS = new Set([
 	"modelContextChange",
 ]);
 
-// Additional baseline inherited attributes from `sap.ui.core.Control` (plus
-// `class`, which UI5's XMLTemplateProcessor maps to `addStyleClass`).
-const STANDARD_CONTROL_ATTRS = new Set([
-	...STANDARD_ELEMENT_ATTRS,
-	"class",
+const FALLBACK_CONTROL_ATTRS = new Set([
+	...FALLBACK_ELEMENT_ATTRS,
+	...XMLVIEW_CONTROL_DIRECTIVES,
 	"visible",
 	"busy",
 	"busyIndicatorDelay",
@@ -46,182 +51,36 @@ const STANDARD_CONTROL_ATTRS = new Set([
 	"blocked",
 	"fieldGroupIds",
 	"validateFieldGroup",
-	"ariaLabelledBy",
-	"ariaDescribedBy",
 ]);
 
-const ALLOWED_EXTENSION_NAMESPACES = new Set(["sap.ui.core", "sap.ui.dt"]);
-const ALLOWED_EXTENSION_PREFIX = "http://schemas.sap.com/sapui5/extension/";
+// Standard W3C XML and UI5 XMLView extension / preprocessor attribute namespaces.
+const ALLOWED_ATTR_NAMESPACES = new Set([
+	"http://www.w3.org/2000/xmlns/",
+	"http://www.w3.org/XML/1998/namespace",
+	"http://www.w3.org/2001/XMLSchema-instance",
+	"http://www.w3.org/1999/xlink",
+	"sap.ui.core",
+	"sap.ui.dt",
+	"sap.ui.fl",
+]);
 
-/** @param {string} text @param {number} from @param {number} to */
-function countNewlines(text, from, to) {
-	let count = 0;
-	for (let i = from; i < to; i += 1) {
-		if (text.charCodeAt(i) === 10) count += 1;
-	}
-	return count;
-}
-
-/** @param {string} ch */
-function isWhitespace(ch) {
-	return ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
-}
-
-/** @param {string} ch */
-function isNameChar(ch) {
-	return (
-		(ch >= "a" && ch <= "z") ||
-		(ch >= "A" && ch <= "Z") ||
-		(ch >= "0" && ch <= "9") ||
-		ch === "_" ||
-		ch === "-" ||
-		ch === "." ||
-		ch === ":"
-	);
-}
-
-/** @param {{ text: string, i: number, line: number }} cur @param {string} delimiter */
-function skipUntil(cur, delimiter) {
-	const idx = cur.text.indexOf(delimiter, cur.i);
-	const end = idx === -1 ? cur.text.length : idx + delimiter.length;
-	cur.line += countNewlines(cur.text, cur.i, end);
-	cur.i = end;
-}
-
-/** @param {{ text: string, i: number, line: number }} cur */
-function skipWhitespace(cur) {
-	const len = cur.text.length;
-	while (cur.i < len && isWhitespace(cur.text[cur.i])) {
-		if (cur.text[cur.i] === "\n") cur.line += 1;
-		cur.i += 1;
-	}
-}
-
-/** @param {{ text: string, i: number, line: number }} cur */
-function readName(cur) {
-	const start = cur.i;
-	const len = cur.text.length;
-	while (cur.i < len && isNameChar(cur.text[cur.i])) cur.i += 1;
-	return cur.text.slice(start, cur.i);
-}
-
-/** @param {{ text: string, i: number, line: number }} cur */
-function readQuotedValue(cur) {
-	const quote = cur.text[cur.i];
-	if (quote !== '"' && quote !== "'") return "";
-	cur.i += 1;
-	const start = cur.i;
-	const len = cur.text.length;
-	while (cur.i < len && cur.text[cur.i] !== quote) {
-		if (cur.text[cur.i] === "\n") cur.line += 1;
-		cur.i += 1;
-	}
-	const val = cur.text.slice(start, cur.i);
-	if (cur.i < len) cur.i += 1;
-	return val;
-}
-
-const SPECIAL_OPENERS = [
-	["<!--", "-->"],
-	["<![CDATA[", "]]>"],
-	["<?", "?>"],
-	["<!", ">"],
+const ALLOWED_ATTR_NAMESPACE_PREFIXES = [
+	"http://schemas.sap.com/sapui5/extension/",
+	"http://schemas.sap.com/sapui5/preprocessorextension/",
 ];
 
-/**
- * Skip comments, CDATA sections, processing instructions, declarations, or
- * closing tags starting at `cur.i`. Returns `true` if handled.
- *
- * @param {{ text: string, i: number, line: number }} cur
- * @param {Array<Map<string, string>>} nsStack
- */
-function skipNonOpeningTag(cur, nsStack) {
-	for (const [opener, closer] of SPECIAL_OPENERS) {
-		if (cur.text.startsWith(opener, cur.i)) {
-			cur.i += opener.length;
-			skipUntil(cur, closer);
-			return true;
-		}
-	}
-	if (cur.text.startsWith("</", cur.i)) {
-		cur.i += 2;
-		skipUntil(cur, ">");
-		if (nsStack.length > 1) nsStack.pop();
-		return true;
-	}
-	return false;
-}
+const FENCE_RE = /^(`{3,}|~{3,})(.*)$/;
 
 /**
- * Read attributes until `>` or `/>` for an opening tag.
- *
- * @param {{ text: string, i: number, line: number }} cur
- */
-function readTagAttributes(cur) {
-	/** @type {Array<{ name: string, value: string, line: number }>} */
-	const attributes = [];
-	const len = cur.text.length;
-	let selfClosing = false;
-
-	while (cur.i < len) {
-		skipWhitespace(cur);
-		if (cur.i >= len) break;
-		if (cur.text.startsWith("/>", cur.i)) {
-			selfClosing = true;
-			cur.i += 2;
-			break;
-		}
-		if (cur.text[cur.i] === ">") {
-			cur.i += 1;
-			break;
-		}
-		const attrLine = cur.line;
-		const attrName = readName(cur);
-		if (!attrName) {
-			if (cur.text[cur.i] === "\n") cur.line += 1;
-			cur.i += 1;
-			continue;
-		}
-		skipWhitespace(cur);
-		let attrValue = "";
-		if (cur.text[cur.i] === "=") {
-			cur.i += 1;
-			skipWhitespace(cur);
-			attrValue = readQuotedValue(cur);
-		}
-		attributes.push({ name: attrName, value: attrValue, line: attrLine });
-	}
-
-	return { attributes, selfClosing };
-}
-
-/**
- * Derive a child XML namespace scope from the parent scope and `xmlns*` attributes.
- *
- * @param {Map<string, string> | undefined} parentScope
- * @param {Array<{ name: string, value: string }>} attributes
- */
-function buildNamespaceScope(parentScope, attributes) {
-	const scope = new Map(parentScope);
-	for (const attr of attributes) {
-		if (attr.name === "xmlns") {
-			scope.set("", attr.value);
-		} else if (attr.name.startsWith("xmlns:")) {
-			scope.set(attr.name.slice("xmlns:".length), attr.value);
-		}
-	}
-	return scope;
-}
-
-/**
- * Scan XML text for elements, their namespace bindings, and their attributes
- * with accurate 1-based line numbers. Handles comments, CDATA, processing
- * instructions, multi-line tags, and quoted values containing `>` or `/`.
+ * Parse XML text using W3C XML 1.0 + Namespaces in XML 1.0 compliant `saxes`,
+ * returning elements with resolved namespace URIs and 1-based line numbers.
  *
  * @param {string} xmlText
- * @param {number} [baseLine]
+ * @param {{ baseLine?: number, fragment?: boolean }} [options]
  */
-export function parseXmlElements(xmlText, baseLine = 1) {
+export function parseXmlElements(xmlText, options = {}) {
+	const { baseLine = 1, fragment = false } = options;
+	const lineOffset = baseLine - 1;
 	/**
 	 * @type {Array<{
 	 *   tagName: string,
@@ -229,51 +88,59 @@ export function parseXmlElements(xmlText, baseLine = 1) {
 	 *   localName: string,
 	 *   namespaceUri: string,
 	 *   line: number,
-	 *   attributes: Array<{ name: string, value: string, line: number }>,
-	 *   namespaces: Map<string, string>,
+	 *   attributes: Array<{ name: string, prefix: string, local: string, uri: string, value: string, line: number }>,
 	 * }>}
 	 */
 	const elements = [];
-	/** @type {Array<Map<string, string>>} */
-	const nsStack = [new Map()];
-	const cur = { text: xmlText, i: 0, line: baseLine };
-	const len = xmlText.length;
+	/** @type {Array<{ message: string, line: number }>} */
+	const parseErrors = [];
 
-	while (cur.i < len) {
-		const lt = xmlText.indexOf("<", cur.i);
-		if (lt === -1) break;
-		cur.line += countNewlines(xmlText, cur.i, lt);
-		cur.i = lt;
+	const parser = new SaxesParser({ xmlns: true, position: true, fragment });
+	/** @type {Map<string, number>} */
+	let attrLines = new Map();
+	let openTagLine = baseLine;
 
-		if (skipNonOpeningTag(cur, nsStack)) continue;
+	parser.on("error", (err) => {
+		parseErrors.push({
+			message: err.message,
+			line: parser.line + lineOffset,
+		});
+	});
 
-		const tagLine = cur.line;
-		cur.i += 1; // consume '<'
-		const tagName = readName(cur);
-		if (!tagName) continue;
+	parser.on("opentagstart", () => {
+		attrLines = new Map();
+		// When a newline immediately follows `<TagName`, saxes has already advanced
+		// `parser.line` past that newline by the time `opentagstart` fires.
+		const prevChar = parser.position > 0 ? xmlText[parser.position - 1] : "";
+		openTagLine = (prevChar === "\n" ? parser.line - 1 : parser.line) + lineOffset;
+	});
 
-		const { attributes, selfClosing } = readTagAttributes(cur);
-		const scope = buildNamespaceScope(nsStack.at(-1), attributes);
-		const colonIdx = tagName.indexOf(":");
-		const prefix = colonIdx === -1 ? "" : tagName.slice(0, colonIdx);
-		const localName = colonIdx === -1 ? tagName : tagName.slice(colonIdx + 1);
+	parser.on("attribute", (attr) => {
+		attrLines.set(attr.name, parser.line + lineOffset);
+	});
+
+	parser.on("opentag", (tag) => {
+		const attributes = Object.values(tag.attributes).map((attr) => ({
+			name: attr.name,
+			prefix: attr.prefix,
+			local: attr.local,
+			uri: attr.uri,
+			value: attr.value,
+			line: attrLines.get(attr.name) ?? openTagLine,
+		}));
 
 		elements.push({
-			tagName,
-			prefix,
-			localName,
-			namespaceUri: scope.get(prefix) ?? "",
-			line: tagLine,
+			tagName: tag.name,
+			prefix: tag.prefix,
+			localName: tag.local,
+			namespaceUri: tag.uri,
+			line: openTagLine,
 			attributes,
-			namespaces: scope,
 		});
+	});
 
-		if (!selfClosing) {
-			nsStack.push(scope);
-		}
-	}
-
-	return elements;
+	parser.write(xmlText).close();
+	return { elements, parseErrors };
 }
 
 /**
@@ -281,14 +148,11 @@ export function parseXmlElements(xmlText, baseLine = 1) {
  * generated `$<Name>Settings` interface via the TypeScript `TypeChecker`.
  *
  * @param {ts.Program} program
- * @param {string} sourceFileRel
+ * @param {string} absGenPath
  * @param {string} settingsType
  */
-function readSettingsInterfaceProperties(program, sourceFileRel, settingsType) {
-	const genSuffix = sourceFileRel.replaceAll("\\", "/").replace(/\.ts$/, ".gen.d.ts");
-	const genSf = program
-		.getSourceFiles()
-		.find((sf) => sf.fileName.replaceAll("\\", "/").endsWith(genSuffix));
+function readSettingsInterfaceProperties(program, absGenPath, settingsType) {
+	const genSf = program.getSourceFile(absGenPath);
 	if (!genSf) return [];
 
 	const checker = program.getTypeChecker();
@@ -311,57 +175,112 @@ function readSettingsInterfaceProperties(program, sourceFileRel, settingsType) {
 }
 
 /**
+ * Collect all allowed XML attributes for a single control or element symbol.
+ *
+ * @param {any} sym
+ * @param {any} mod
+ * @param {ts.Program | undefined} program
+ * @param {string} rootDir
+ */
+function collectAllowedControlAttrs(sym, mod, program, rootDir) {
+	const meta = sym.ui5Metadata;
+	const settingsProps =
+		program && meta?.settingsType && mod.sourceFile
+			? readSettingsInterfaceProperties(
+					program,
+					resolve(rootDir, mod.sourceFile).replace(/\.ts$/, ".gen.d.ts"),
+					meta.settingsType,
+				)
+			: [];
+
+	// When `$*Settings` was resolved from `@sapui5/types` + `.gen.d.ts`, use it
+	// as the authoritative source of inherited UI5 metadata and add only the
+	// XMLView-processor-only directives (`binding`, `class`, `stashed`).
+	const baseAttrs =
+		settingsProps.length > 0
+			? sym.kind === "control"
+				? XMLVIEW_CONTROL_DIRECTIVES
+				: XMLVIEW_ELEMENT_DIRECTIVES
+			: sym.kind === "control"
+				? FALLBACK_CONTROL_ATTRS
+				: FALLBACK_ELEMENT_ATTRS;
+
+	const allowedAttrs = new Set([...baseAttrs, ...settingsProps]);
+	for (const group of [meta?.properties, meta?.aggregations, meta?.associations, meta?.events]) {
+		for (const entry of group ?? []) {
+			allowedAttrs.add(entry.name);
+		}
+	}
+	return allowedAttrs;
+}
+
+/**
  * Build a lookup map from control/element FQN (e.g.
  * `ui5.misc.util.gridvis.cellgrid.CellGrid`) to its allowed XML attribute set.
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  * @param {ts.Program} [program]
+ * @param {string} [rootDir]
  */
-export function buildControlAttributeMap(model, program) {
+export function buildControlAttributeMap(model, program, rootDir = DEFAULT_ROOT) {
 	/** @type {Map<string, { kind: "control" | "element", fqn: string, allowedAttrs: Set<string> }>} */
 	const map = new Map();
 
 	for (const mod of model.modules) {
 		for (const sym of mod.symbols) {
 			if (sym.kind !== "control" && sym.kind !== "element") continue;
-
-			const allowedAttrs = new Set(
-				sym.kind === "control" ? STANDARD_CONTROL_ATTRS : STANDARD_ELEMENT_ATTRS,
-			);
-			const meta = sym.ui5Metadata;
-			if (meta) {
-				for (const group of [meta.properties, meta.aggregations, meta.associations, meta.events]) {
-					for (const entry of group ?? []) {
-						allowedAttrs.add(entry.name);
-					}
-				}
-				if (program && meta.settingsType && mod.sourceFile) {
-					for (const name of readSettingsInterfaceProperties(
-						program,
-						mod.sourceFile,
-						meta.settingsType,
-					)) {
-						allowedAttrs.add(name);
-					}
-				}
-			}
-
-			map.set(sym.fqn, { kind: sym.kind, fqn: sym.fqn, allowedAttrs });
+			map.set(sym.fqn, {
+				kind: sym.kind,
+				fqn: sym.fqn,
+				allowedAttrs: collectAllowedControlAttrs(sym, mod, program, rootDir),
+			});
 		}
 	}
 
 	return map;
 }
 
-/** @param {string} attrName @param {Map<string, string>} namespaces */
-function isAllowedPrefixedAttribute(attrName, namespaces) {
-	if (attrName === "xmlns" || attrName.startsWith("xmlns:")) return true;
-	const colonIdx = attrName.indexOf(":");
-	if (colonIdx === -1) return false;
-	const prefix = attrName.slice(0, colonIdx);
-	if (prefix === "xml") return true;
-	const uri = namespaces.get(prefix) ?? "";
-	return ALLOWED_EXTENSION_NAMESPACES.has(uri) || uri.startsWith(ALLOWED_EXTENSION_PREFIX);
+/** @param {{ name: string, prefix: string, uri: string }} attr */
+function isNamespaceDeclaration(attr) {
+	return (
+		attr.name === "xmlns" || attr.prefix === "xmlns" || attr.uri === "http://www.w3.org/2000/xmlns/"
+	);
+}
+
+/** @param {{ uri: string }} attr */
+function isAllowedNamespacedAttribute(attr) {
+	if (ALLOWED_ATTR_NAMESPACES.has(attr.uri)) return true;
+	return ALLOWED_ATTR_NAMESPACE_PREFIXES.some((prefix) => attr.uri.startsWith(prefix));
+}
+
+/**
+ * Validate all non-xmlns attributes on a single control/element tag.
+ *
+ * @param {ReturnType<typeof parseXmlElements>["elements"][number]} el
+ * @param {{ fqn: string, allowedAttrs: Set<string> }} control
+ * @param {string} filePath
+ * @param {string[]} errors
+ */
+function validateElementAttributes(el, control, filePath, errors) {
+	let checked = 0;
+	for (const attr of el.attributes) {
+		if (isNamespaceDeclaration(attr)) continue;
+		checked += 1;
+		if (attr.prefix) {
+			if (!isAllowedNamespacedAttribute(attr)) {
+				errors.push(
+					`${filePath}:${attr.line}: unknown namespaced attribute "${attr.name}" on <${el.tagName}> (${control.fqn})`,
+				);
+			}
+			continue;
+		}
+		if (!control.allowedAttrs.has(attr.name)) {
+			errors.push(
+				`${filePath}:${attr.line}: unknown attribute "${attr.name}" on <${el.tagName}> (${control.fqn})`,
+			);
+		}
+	}
+	return checked;
 }
 
 /**
@@ -369,16 +288,27 @@ function isAllowedPrefixedAttribute(attrName, namespaces) {
  *
  * @param {string} xmlText
  * @param {ReturnType<typeof buildControlAttributeMap>} controlMap
- * @param {{ filePath: string, baseLine?: number, libraryPrefix?: string }} options
+ * @param {{ filePath: string, baseLine?: number, libraryPrefix?: string, strict?: boolean }} options
  */
 export function validateXmlContent(xmlText, controlMap, options) {
-	const { filePath, baseLine = 1, libraryPrefix = "ui5.misc.util" } = options;
+	const { filePath, baseLine = 1, libraryPrefix = "ui5.misc.util", strict = true } = options;
+	const { elements, parseErrors } = parseXmlElements(xmlText, {
+		baseLine,
+		fragment: !strict,
+	});
+
 	/** @type {string[]} */
 	const errors = [];
+	if (strict) {
+		for (const err of parseErrors) {
+			errors.push(`${filePath}:${err.line}: XML parse error: ${err.message}`);
+		}
+	}
+
 	let elementsChecked = 0;
 	let attributesChecked = 0;
 
-	for (const el of parseXmlElements(xmlText, baseLine)) {
+	for (const el of elements) {
 		if (el.namespaceUri !== libraryPrefix && !el.namespaceUri.startsWith(`${libraryPrefix}.`)) {
 			continue;
 		}
@@ -393,32 +323,16 @@ export function validateXmlContent(xmlText, controlMap, options) {
 			errors.push(`${filePath}:${el.line}: unknown control/element <${el.tagName}> (${fqn})`);
 			continue;
 		}
-
-		for (const attr of el.attributes) {
-			if (attr.name === "xmlns" || attr.name.startsWith("xmlns:")) continue;
-			attributesChecked += 1;
-			if (attr.name.includes(":")) {
-				if (!isAllowedPrefixedAttribute(attr.name, el.namespaces)) {
-					errors.push(
-						`${filePath}:${attr.line}: unknown namespaced attribute "${attr.name}" on <${el.tagName}> (${fqn})`,
-					);
-				}
-				continue;
-			}
-			if (!control.allowedAttrs.has(attr.name)) {
-				errors.push(
-					`${filePath}:${attr.line}: unknown attribute "${attr.name}" on <${el.tagName}> (${fqn})`,
-				);
-			}
-		}
+		attributesChecked += validateElementAttributes(el, control, filePath, errors);
 	}
 
 	return { ok: errors.length === 0, errors, elementsChecked, attributesChecked };
 }
 
 /**
- * Extract fenced ` ```xml ` code blocks from a Markdown file with their exact
- * 1-based starting line numbers.
+ * Extract fenced `xml` code blocks from a Markdown file with their exact
+ * 1-based starting line numbers, respecting CommonMark fence markers
+ * (backticks or tildes of length >= 3).
  *
  * @param {string} markdown
  */
@@ -426,33 +340,41 @@ export function extractMarkdownXmlBlocks(markdown) {
 	const lines = markdown.split(/\r?\n/);
 	/** @type {Array<{ content: string, startLine: number }>} */
 	const blocks = [];
-	let inXmlFence = false;
-	let inOtherFence = false;
-	let fenceStartLine = 0;
+	/** @type {{ char: string, len: number, isXml: boolean, startLine: number } | null} */
+	let activeFence = null;
 	/** @type {string[]} */
 	let buf = [];
 
 	for (let idx = 0; idx < lines.length; idx += 1) {
 		const trimmed = lines[idx].trimStart();
-		if (trimmed.startsWith("```")) {
-			if (inXmlFence) {
-				blocks.push({ content: buf.join("\n"), startLine: fenceStartLine });
-				buf = [];
-				inXmlFence = false;
-			} else if (inOtherFence) {
-				inOtherFence = false;
-			} else {
-				const lang = trimmed.slice(3).trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-				if (lang === "xml") {
-					inXmlFence = true;
-					fenceStartLine = idx + 2; // 1-based line number of first line inside fence
-				} else {
-					inOtherFence = true;
+		const match = FENCE_RE.exec(trimmed);
+		if (match) {
+			const [, marker, rest] = match;
+			if (activeFence) {
+				if (
+					marker[0] === activeFence.char &&
+					marker.length >= activeFence.len &&
+					rest.trim() === ""
+				) {
+					if (activeFence.isXml) {
+						blocks.push({ content: buf.join("\n"), startLine: activeFence.startLine });
+					}
+					buf = [];
+					activeFence = null;
+					continue;
 				}
+			} else {
+				const lang = rest.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+				activeFence = {
+					char: marker[0],
+					len: marker.length,
+					isXml: lang === "xml",
+					startLine: idx + 2,
+				};
+				continue;
 			}
-			continue;
 		}
-		if (inXmlFence) buf.push(lines[idx]);
+		if (activeFence?.isXml) buf.push(lines[idx]);
 	}
 
 	return blocks;
@@ -479,7 +401,7 @@ export function checkXmlControls(options = {}) {
 			? { model: options.model, program: options.program }
 			: extractApiWithProgram({ rootDir });
 
-	const controlMap = buildControlAttributeMap(extracted.model, extracted.program);
+	const controlMap = buildControlAttributeMap(extracted.model, extracted.program, rootDir);
 	const libraryPrefix = extracted.model.library || "ui5.misc.util";
 
 	const xmlDir = resolve(options.xmlDir ?? resolve(rootDir, "packages/demo-app/webapp"));
@@ -501,6 +423,7 @@ export function checkXmlControls(options = {}) {
 		const res = validateXmlContent(readFileSync(xmlFile, "utf8"), controlMap, {
 			filePath: relPath,
 			libraryPrefix,
+			strict: true,
 		});
 		errors.push(...res.errors);
 		elementsChecked += res.elementsChecked;
@@ -528,6 +451,7 @@ export function checkXmlControls(options = {}) {
 					filePath: relPath,
 					baseLine: block.startLine,
 					libraryPrefix,
+					strict: false,
 				});
 				errors.push(...res.errors);
 				elementsChecked += res.elementsChecked;
