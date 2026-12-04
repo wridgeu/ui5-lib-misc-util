@@ -716,7 +716,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
      * light dismiss the user has already moved it.
      */
     _restoreFocus: function _restoreFocus() {
-      if (this._needsFocusRestore && this._openerElement && (document.activeElement === null || document.activeElement === document.body) && document.body.contains(this._openerElement)) {
+      if (this._needsFocusRestore && this._openerElement && (document.activeElement === null || document.activeElement === document.body) && this._openerElement.isConnected) {
         this._openerElement.focus();
       }
       this._openerElement = null;

@@ -83,8 +83,8 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "./BaseContr
       const selectedItem = event.getParameter("selectedItem");
       if (!selectedItem) return;
       const key = selectedItem.getKey();
-      const idx = parseInt(key, 10);
-      if (isNaN(idx) || idx < 0 || idx >= GridvisCompartmentGrid.SCENARIOS.length) return;
+      const idx = Number.parseInt(key, 10);
+      if (Number.isNaN(idx) || idx < 0 || idx >= GridvisCompartmentGrid.SCENARIOS.length) return;
       const scenario = GridvisCompartmentGrid.SCENARIOS[idx];
       const playgroundModel = this.getView().getModel("playground");
       playgroundModel.setProperty("/columns", scenario.columns);

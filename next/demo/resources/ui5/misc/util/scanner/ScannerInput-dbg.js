@@ -85,7 +85,6 @@ sap.ui.define(["sap/m/InputBase", "sap/base/Log", "sap/ui/core/Element", "./Scan
    * off-viewport or clipped (as `Element.isFocusable` walks up).
    */
   function isCoveredByModalLayer(domRef) {
-    if (typeof document.elementsFromPoint !== "function") return false;
     const lightTarget = toLightDomElement(domRef);
     for (let node = domRef; node; node = flatParent(node)) {
       const probe = toLightDomElement(node);

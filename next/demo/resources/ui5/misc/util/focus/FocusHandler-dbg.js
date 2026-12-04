@@ -107,7 +107,6 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
    * "visible": the target itself is hit with no block layer above it.
    */
   function probeExposure(domRef) {
-    if (typeof document.elementsFromPoint !== "function") return "visible";
     const lightTarget = toLightDomElement(domRef);
     for (let node = domRef; node; node = flatParent(node)) {
       const probe = toLightDomElement(node);
@@ -420,7 +419,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
         logger.info(`Focus trace:\n${ids.map(id => `\t${id}`).join("\n")}`);
         this._traceCall = false;
       }
-      const element = this._stack[this._stack.length - 1];
+      const element = this._stack.at(-1);
       this._stack = [];
       this._timeoutId = null;
       if (element) {

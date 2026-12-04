@@ -1094,9 +1094,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      * @internal
      */
     getDropAreaRect: function _getDropAreaRect() {
-      const root = this.getDomRef();
-      const shell = root?.querySelector(":scope > .ui5MiscUtilCellGrid__shell");
-      return (shell ?? root).getBoundingClientRect();
+      return (this.getDomRef("shell") ?? this.getDomRef()).getBoundingClientRect();
     },
     /**
      * Moves focus to the root-frame item at `index`, for callers that
@@ -1129,7 +1127,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
      */
     _itemFromEventTarget: function _itemFromEventTarget(target) {
       const cellEl = target?.closest(".ui5MiscUtilCellGridCell");
-      return cellEl ? this.getItems().find(it => it.getDomRef() === cellEl) : undefined;
+      return cellEl ? this._getItemById(cellEl.id) ?? undefined : undefined;
     },
     _getNestParentItem: function _getNestParentItem(item) {
       return this._getNestIndex().parentOf.get(item) ?? null;
@@ -2182,7 +2180,7 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
     },
     /** The element a frame renders into: the root grid, or a container's inner grid. */_frameGridEl: function _frameGridEl(parent) {
       if (!parent) return this._getGridDomRef();
-      return parent.getDomRef()?.querySelector(':scope > [data-cellgrid-grid="inner"]') ?? null;
+      return parent.getDomRef("inner") ?? null;
     },
     /**
      * Maps a client point into `parent`'s coordinate frame, falling back to

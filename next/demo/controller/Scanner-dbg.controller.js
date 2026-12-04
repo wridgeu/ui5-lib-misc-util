@@ -75,7 +75,7 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
       const source = event.getSource();
       const entry = {
         timestamp: new Date().toLocaleTimeString(),
-        controlId: source.getId().split("--").pop() ?? source.getId(),
+        controlId: this.getView()?.getLocalId(source.getId()) ?? source.getId(),
         rawValue: event.getParameter("rawValue") ?? "",
         value: event.getParameter("value") ?? ""
       };
