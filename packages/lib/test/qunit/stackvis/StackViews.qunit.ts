@@ -1,4 +1,5 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import ElementRegistry from "sap/ui/core/ElementRegistry";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import StackIsoView from "ui5/misc/util/stackvis/StackIsoView";
 import StackElevationView from "ui5/misc/util/stackvis/StackElevationView";
@@ -557,6 +558,186 @@ QUnit.test(
 		assert.ok(
 			document.getElementById(firstItemId),
 			"first item keeps its ID after dimmedGroup unmounts",
+		);
+	},
+);
+
+QUnit.test(
+	"200-item stack renders cleanly and setSelectedKey updates DOM in place",
+	async function (assert) {
+		const stressIso = new StackIsoView({ baseLength: 1200, baseWidth: 800, maxHeight: 2000 });
+		for (let i = 0; i < 200; i++) {
+			const layerIdx = Math.floor(i / 25) + 1;
+			const col = i % 5;
+			const row = Math.floor((i % 25) / 5);
+			stressIso.addItem(
+				new StackItem({
+					key: `B-${i}`,
+					x: col * 240,
+					y: row * 160,
+					z: (layerIdx - 1) * 200,
+					length: 230,
+					width: 150,
+					height: 190,
+					layer: layerIdx,
+					title: `B-${i}`,
+				}),
+			);
+		}
+		stressIso.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			const dom = stressIso.getDomRef()!;
+			const renderedItems = dom.querySelectorAll("[data-stackvis-key]");
+			assert.strictEqual(renderedItems.length, 200, "all 200 items rendered in SVG");
+
+			const firstEl = dom.querySelector('[data-stackvis-key="B-0"]')!;
+			const lastEl = dom.querySelector('[data-stackvis-key="B-199"]')!;
+			stressIso.setSelectedKey("B-199");
+			assert.strictEqual(
+				dom.querySelector('[data-stackvis-key="B-199"]'),
+				lastEl,
+				"setSelectedKey preserves existing DOM node without re-render",
+			);
+			assert.strictEqual(lastEl.getAttribute("aria-selected"), "true");
+			assert.strictEqual(firstEl.getAttribute("aria-selected"), "false");
+		} finally {
+			stressIso.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"XSS payloads and pathological numeric inputs produce safe SVG with zero NaN",
+	async function (assert) {
+		const payload = '"><script>window.__stackvisXss=1</script>';
+		const evilKey = "K\"\\'[data-x]";
+		const xssIso = new StackIsoView({
+			baseLength: -100,
+			baseWidth: Number.NaN,
+			baseHeight: -50,
+			maxHeight: Number.POSITIVE_INFINITY,
+			title: payload,
+			subtitle: payload,
+			items: [
+				new StackItem({
+					key: evilKey,
+					x: 1e9,
+					y: -1e9,
+					z: Number.NaN,
+					length: Number.NaN,
+					width: -20,
+					height: 0,
+					layer: -3,
+					title: payload,
+					subtitle: payload,
+					category: "bad\" cat'<>",
+				}),
+			],
+		});
+		const xssElev = new StackElevationView({
+			baseLength: 1200,
+			baseWidth: 800,
+			items: [
+				new StackItem({
+					key: evilKey,
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 400,
+					width: 400,
+					height: 300,
+					layer: 1,
+					title: payload,
+				}),
+			],
+		});
+		const xssLayer = new StackLayerView({
+			baseLength: 1200,
+			baseWidth: 800,
+			items: [
+				new StackItem({
+					key: evilKey,
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 400,
+					width: 400,
+					height: 300,
+					layer: 1,
+					title: payload,
+				}),
+			],
+		});
+		xssIso.placeAt("qunit-fixture");
+		xssElev.placeAt("qunit-fixture");
+		xssLayer.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			for (const view of [xssIso, xssElev, xssLayer]) {
+				const dom = view.getDomRef()!;
+				assert.strictEqual(
+					dom.querySelectorAll("script").length,
+					0,
+					`${view.getMetadata().getName()} renders zero <script> nodes`,
+				);
+				const svg = dom.querySelector("svg")!;
+				const attrs = [svg, ...Array.from(svg.querySelectorAll("*"))].flatMap((el) =>
+					Array.from(el.attributes).map((a) => `${el.tagName}.${a.name}=${a.value}`),
+				);
+				const badAttrs = attrs.filter((entry) => /\b(NaN|Infinity)\b/.test(entry));
+				assert.deepEqual(
+					badAttrs,
+					[],
+					`${view.getMetadata().getName()} emits zero NaN/Infinity SVG attributes`,
+				);
+			}
+			// Special-char key selection still works safely via DOM comparison without selector injection
+			xssIso.setSelectedKey(evilKey);
+			assert.strictEqual(xssIso.getSelectedKey(), evilKey);
+			assert.strictEqual(
+				(window as unknown as { __stackvisXss?: number }).__stackvisXss,
+				undefined,
+				"no injected script executed",
+			);
+		} finally {
+			xssIso.destroy();
+			xssElev.destroy();
+			xssLayer.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"50x create/render/destroy cycle leaks zero UI5 Element registry entries",
+	async function (assert) {
+		const beforeCount = Object.keys(ElementRegistry.all()).length;
+		for (let i = 0; i < 50; i++) {
+			const view = new StackIsoView({
+				items: [
+					new StackItem({
+						key: `L-${i}`,
+						x: 0,
+						y: 0,
+						z: 0,
+						length: 400,
+						width: 400,
+						height: 250,
+						layer: 1,
+					}),
+				],
+			});
+			view.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			view.destroy();
+		}
+		const afterCount = Object.keys(ElementRegistry.all()).length;
+		assert.strictEqual(
+			afterCount,
+			beforeCount,
+			"ElementRegistry has zero leaked controls after 50 create/render/destroy cycles",
 		);
 	},
 );

@@ -386,13 +386,27 @@ export default class ScannerInput extends InputBase {
 	 */
 	setDebounceMs(debounceMs: number): this {
 		let value = debounceMs;
-		if (value < 0) {
+		if (!Number.isFinite(value)) {
+			Log.warning(
+				`ScannerInput: non-finite debounceMs (${value}) clamped to 0.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+			value = 0;
+		} else if (value < 0) {
 			Log.warning(
 				`ScannerInput: negative debounceMs (${value}) clamped to 0.`,
 				undefined,
 				LOG_COMPONENT,
 			);
 			value = 0;
+		} else if (value > 2_147_483_647) {
+			Log.warning(
+				`ScannerInput: debounceMs (${value}) exceeds 32-bit timer limit; clamped to 2147483647.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+			value = 2_147_483_647;
 		}
 		this._resetDebounceState();
 		return this.setProperty("debounceMs", value, true);

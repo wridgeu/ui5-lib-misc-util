@@ -278,17 +278,21 @@
 	min-width: 0;
 	overflow: hidden;
 	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 	display: flex;
 	flex-direction: column;
 	transition: box-shadow 0.15s ease;
 }
 
-.ui5MiscUtilBasicCellGridCell:hover {
-	box-shadow: var(
-		--ui5MiscUtilBasicCellGridCell-hoverShadow,
-		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
-		0 2px 6px color-mix(in srgb, var(--sapContent_ShadowColor) 16%, transparent)
-	);
+@media (hover: hover) {
+	.ui5MiscUtilBasicCellGridCell:hover {
+		box-shadow: var(
+			--ui5MiscUtilBasicCellGridCell-hoverShadow,
+			0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
+			0 2px 6px color-mix(in srgb, var(--sapContent_ShadowColor) 16%, transparent)
+		);
+	}
 }
 
 // :focus-visible so mouse clicks do not paint the focus ring; keyboard-

@@ -2793,6 +2793,7 @@ export default class CellGrid extends Control {
 		// is routed to `onsapspacemodifiers` and handles the toggle / commit
 		// itself; this branch covers the no-modifier commit path.
 		if (this._keyboardResizeState) {
+			event.setMarked?.();
 			this._executeKeyboardResizeCommit(keyboardEvent);
 			return;
 		}
@@ -2804,12 +2805,14 @@ export default class CellGrid extends Control {
 
 		// Space toggles: pick up if idle, drop if dragging
 		if (this._keyboardDragState) {
+			event.setMarked?.();
 			this._executeKeyboardDrop(keyboardEvent);
 			return;
 		}
 
 		const item = this._getTabStopItem();
 		if (!item || !item.getMovable()) return;
+		event.setMarked?.();
 		this._beginKeyboardDrag(item, keyboardEvent);
 	}
 
@@ -2877,12 +2880,14 @@ export default class CellGrid extends Control {
 		if (original?.repeat) return;
 
 		if (this._keyboardResizeState) {
+			event.setMarked?.();
 			this._executeKeyboardResizeCommit(original);
 			return;
 		}
 		const item = this._getTabStopItem();
 		if (!item) return;
 		if (!item.getResizable()) return;
+		event.setMarked?.();
 		this._enterKeyboardResize(item);
 	}
 
@@ -4052,6 +4057,9 @@ export default class CellGrid extends Control {
 		this.removeEventDelegate(this._dropIndicator);
 		this._dropIndicator.destroy();
 		this._nestIndex = null;
+		this._focusedItem = null;
+		this._dndConfigured = false;
+		this._rendererApi = null;
 		super.exit();
 	}
 }
