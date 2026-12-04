@@ -66,28 +66,28 @@ export const DEMO_GROUPS: Record<string, DemoGroupConfig> = {
 		recipe: "/guides/recipes/websocket",
 		guide: "/guides/modules/websocket",
 	},
-	"gridvis/cellgrid": {
+	"spatial/cellgrid": {
 		samples: [{ route: "gridvis-cellgrid", label: "CellGrid Playground" }],
 		recipe: "/guides/recipes/gridvis-cellgrid",
 		guide: "/guides/controls/cellgrid",
 	},
-	"gridvis/basiccellgrid": {
+	"spatial/basiccellgrid": {
 		samples: [{ route: "gridvis-basiccellgrid", label: "BasicCellGrid Playground" }],
 		recipe: "/guides/recipes/gridvis-basiccellgrid",
 		guide: "/guides/controls/basiccellgrid",
 	},
-	"gridvis/compartmentgrid": {
+	"spatial/compartmentgrid": {
 		samples: [{ route: "gridvis-compartmentgrid", label: "CompartmentGrid Playground" }],
 		recipe: "/guides/recipes/gridvis-compartmentgrid",
 		guide: "/guides/controls/compartmentgrid",
 	},
-	"gridvis/dynamicgrid": {
+	"spatial/dynamicgrid": {
 		samples: [{ route: "gridvis-dynamicgrid", label: "DynamicGrid Playground" }],
 		recipe: "/guides/recipes/gridvis-dynamicgrid",
 		guide: "/guides/controls/dynamicgrid",
 	},
-	stackvis: {
-		samples: [{ route: "stackvis", label: "Stackvis (2D/3D Palletization)" }],
+	"spatial/stack": {
+		samples: [{ route: "stackvis", label: "Stack Views (2D/3D Palletization)" }],
 		recipe: "/guides/recipes/stackvis",
 		guide: "/guides/controls/stackvis",
 	},

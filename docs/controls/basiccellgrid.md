@@ -1,18 +1,18 @@
-> [Docs](../README.md) › [Controls](README.md) › `gridvis/basiccellgrid`
+> [Docs](../README.md) › [Controls](README.md) › `spatial/basiccellgrid`
 
-# gridvis/basiccellgrid
+# spatial/basiccellgrid
 
-> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`BasicCellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/basiccellgrid/BasicCellGrid) · [`BasicCellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/basiccellgrid/BasicCellGridItem). For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `BasicCellGridItem.content`, when to prefer BasicCellGrid over CellGrid or CompartmentGrid) see [Recipes: gridvis/basiccellgrid](../recipes/gridvis-basiccellgrid.md).
+> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`BasicCellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGrid) · [`BasicCellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGridItem). For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `BasicCellGridItem.content`, when to prefer BasicCellGrid over CellGrid or CompartmentGrid) see [Recipes: spatial/basiccellgrid](../recipes/gridvis-basiccellgrid.md).
 
-Simplified sibling of `gridvis/cellgrid` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
+Simplified sibling of `spatial/cellgrid` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
 
 It models the same trays, shelves and rack levels as `CellGrid`; see [Vocabulary](./README.md#vocabulary).
 
-> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/compartmentgrid`](./compartmentgrid.md).
+> For compartmentalized-container visualization with no item rearrangement, see [`spatial/compartmentgrid`](./compartmentgrid.md).
 
 ## Outer shell header
 
-`BasicCellGrid` renders as three nested layers; the responsibilities and accessibility contract are identical to `CellGrid` (see the [outer shell header section](cellgrid.md#outer-shell-header) under `gridvis/cellgrid`); only the CSS-class prefix differs:
+`BasicCellGrid` renders as three nested layers; the responsibilities and accessibility contract are identical to `CellGrid` (see the [outer shell header section](cellgrid.md#outer-shell-header) under `spatial/cellgrid`); only the CSS-class prefix differs:
 
 ```text
 .ui5MiscUtilBasicCellGrid              outer layout wrapper (flex column)
@@ -125,7 +125,7 @@ Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` from consumer CSS to
 ```xml
 <mvc:View
   xmlns:mvc="sap.ui.core.mvc"
-  xmlns:basiccellgrid="ui5.misc.util.gridvis.basiccellgrid">
+  xmlns:basiccellgrid="ui5.misc.util.spatial.basiccellgrid">
 
   <basiccellgrid:BasicCellGrid
     columns="4" rows="3"

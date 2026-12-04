@@ -6,7 +6,7 @@ import XMLView from "sap/ui/core/mvc/XMLView";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import ResourceModel from "sap/ui/model/resource/ResourceModel";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
-import { listStackShapes } from "ui5/misc/util/stackvis/StackShapeRegistry";
+import { listStackShapes } from "ui5/misc/util/spatial/stack/StackShapeRegistry";
 
 const EXPECTED_CYCLE = ["Front", "Right", "Back", "Left", "Front"] as const;
 

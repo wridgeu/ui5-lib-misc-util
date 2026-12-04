@@ -3,7 +3,7 @@ import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import MessageType from "sap/ui/core/message/MessageType";
 import type { ODataContextBinding$PatchCompletedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
-import type { CellGrid$DropEvent } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+import type { CellGrid$DropEvent } from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import GridvisCellGridV4 from "demo/util/app/controller/GridvisCellGridV4.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisCellGridV4";

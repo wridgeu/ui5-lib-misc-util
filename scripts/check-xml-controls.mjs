@@ -302,7 +302,7 @@ function collectAllowedControlAttrs(sym, mod, program, rootDir) {
 
 /**
  * Build a lookup map from control/element FQN (e.g.
- * `ui5.misc.util.gridvis.cellgrid.CellGrid`) to its allowed XML attribute set.
+ * `ui5.misc.util.spatial.cellgrid.CellGrid`) to its allowed XML attribute set.
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  * @param {ts.Program} [program]

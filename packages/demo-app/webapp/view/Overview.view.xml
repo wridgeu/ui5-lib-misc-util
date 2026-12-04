@@ -9,7 +9,7 @@
 					<Link text="{i18n>overviewLinkLibReadme}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/packages/lib/README.md" target="_blank" class="sapUiSmallMarginEnd" />
 					<Link text="{i18n>overviewLinkDemoReadme}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/packages/demo-app/README.md" target="_blank" class="sapUiSmallMarginEnd" />
 					<Link text="{i18n>overviewLinkExtraction}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md" target="_blank" class="sapUiSmallMarginEnd" />
-					<Link text="{i18n>overviewLinkChooseGrid}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/README.md#choosing-a-gridvis-control" target="_blank" class="sapUiSmallMarginEnd" />
+					<Link text="{i18n>overviewLinkChooseGrid}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/README.md#choosing-a-2d-grid-control" target="_blank" class="sapUiSmallMarginEnd" />
 				</FlexBox>
 				<List
 					headerText="{i18n>overviewGroupDialogs}"

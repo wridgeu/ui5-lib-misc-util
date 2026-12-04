@@ -42,7 +42,7 @@ function hasLeadingInternalFileJsDoc(fileName, sourceText) {
  * Scan `srcDir` for internal modules marked with a leading `@file` + `@internal` JSDoc block.
  *
  * @param {string} [srcDir]
- * @returns {ReadonlySet<string>} Source-relative POSIX paths (e.g. `"gridvis/StateText.ts"`).
+ * @returns {ReadonlySet<string>} Source-relative POSIX paths (e.g. `"spatial/StateText.ts"`).
  */
 export function discoverInternalSrcPaths(srcDir = LIB_SRC_DIR) {
 	const found = [];
@@ -62,7 +62,7 @@ export function discoverInternalSrcPaths(srcDir = LIB_SRC_DIR) {
 
 /**
  * Source-relative paths under `packages/lib/src/` marked with `@file` + `@internal`
- * (e.g. `"gridvis/StateText.ts"`).
+ * (e.g. `"spatial/StateText.ts"`).
  *
  * @type {ReadonlySet<string>}
  */

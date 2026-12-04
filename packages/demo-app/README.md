@@ -1,6 +1,6 @@
 # `ui5.misc.util` Demo App
 
-Interactive UI5 application consuming [`ui5.misc.util`](../lib/README.md). Each module and `gridvis` control has a live demo view backed by local OData V2/V4 mockservers and a WebSocket mock middleware (no external SAP backend required).
+Interactive UI5 application consuming [`ui5.misc.util`](../lib/README.md). Each module and `spatial` control has a live demo view backed by local OData V2/V4 mockservers and a WebSocket mock middleware (no external SAP backend required).
 
 All consumer recipes and gotchas lifted from this app live in **[`docs/recipes/`](../../docs/recipes/README.md)**.
 
@@ -39,7 +39,7 @@ npm run test:demo  # from repo root; serves on :8082 and runs the QUnit suite vi
 
 The suite lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter. Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running.
 
-- **Scope:** controller and formatter unit logic only (no OPA5, no component launch). Tests requiring rendered `gridvis` controls belong in `packages/lib`.
+- **Scope:** controller and formatter unit logic only (no OPA5, no component launch). Tests requiring rendered `spatial` controls belong in `packages/lib`.
 - **Adding a test:** create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`test/wdio-qunit.conf.ts`](test/wdio-qunit.conf.ts) derives its test list from `testsuite.qunit.ts` automatically).
 
 ## Recipes by Module
@@ -56,8 +56,9 @@ Every demo page has a matching recipe guide in `docs/recipes/` and an API refere
 | `focus`                                     | [Recipes](../../docs/recipes/focus.md)                   | [API](../../docs/modules/focus.md)                 |
 | `actions`                                   | [Recipes](../../docs/recipes/actions.md)                 | [API](../../docs/modules/actions.md)               |
 | `scanner` (& GS1, packstation)              | [Recipes](../../docs/recipes/scanner.md)                 | [API](../../docs/modules/scanner.md)               |
-| `gridvis/cellgrid` (incl. EWM V4 & nesting) | [Recipes](../../docs/recipes/gridvis-cellgrid.md)        | [API](../../docs/controls/cellgrid.md)             |
-| `gridvis/basiccellgrid`                     | [Recipes](../../docs/recipes/gridvis-basiccellgrid.md)   | [API](../../docs/controls/basiccellgrid.md)        |
-| `gridvis/compartmentgrid`                   | [Recipes](../../docs/recipes/gridvis-compartmentgrid.md) | [API](../../docs/controls/compartmentgrid.md)      |
-| `gridvis/dynamicgrid`                       | [Recipes](../../docs/recipes/gridvis-dynamicgrid.md)     | [API](../../docs/controls/dynamicgrid.md)          |
+| `spatial/cellgrid` (incl. EWM V4 & nesting) | [Recipes](../../docs/recipes/gridvis-cellgrid.md)        | [API](../../docs/controls/cellgrid.md)             |
+| `spatial/basiccellgrid`                     | [Recipes](../../docs/recipes/gridvis-basiccellgrid.md)   | [API](../../docs/controls/basiccellgrid.md)        |
+| `spatial/compartmentgrid`                   | [Recipes](../../docs/recipes/gridvis-compartmentgrid.md) | [API](../../docs/controls/compartmentgrid.md)      |
+| `spatial/dynamicgrid`                       | [Recipes](../../docs/recipes/gridvis-dynamicgrid.md)     | [API](../../docs/controls/dynamicgrid.md)          |
+| `spatial/stack` (2D/3D palletization)       | [Recipes](../../docs/recipes/stackvis.md)                | [API](../../docs/controls/stackvis.md)             |
 | EWM Pick & Pack Workstation (`PK01`)        | [Walkthrough](../../docs/recipes/ewm-packstation.md)     | End-to-end showcase                                |

@@ -5,12 +5,12 @@ import {
 	registerStackShape,
 	unregisterStackShape,
 	type StackShapeRenderer,
-} from "ui5/misc/util/stackvis/StackShapeRegistry";
-import type StackViewBase from "ui5/misc/util/stackvis/StackViewBase";
+} from "ui5/misc/util/spatial/stack/StackShapeRegistry";
+import type StackViewBase from "ui5/misc/util/spatial/stack/StackViewBase";
 import type {
 	StackViewBase$ItemPressEvent,
 	StackViewBase$LayerSelectEvent,
-} from "ui5/misc/util/stackvis/StackViewBase";
+} from "ui5/misc/util/spatial/stack/StackViewBase";
 import BaseController from "./BaseController";
 
 interface DemoBox {

@@ -1,12 +1,12 @@
-> [Docs](../README.md) › [Recipes](README.md) › `gridvis/compartmentgrid`
+> [Docs](../README.md) › [Recipes](README.md) › `spatial/compartmentgrid`
 
-# gridvis/compartmentgrid
+# spatial/compartmentgrid
 
 `CompartmentGrid` visualizes a handling unit as a divided grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected compartment toggles it off. The demo has two playgrounds side by side: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for compartment content. See [API reference § Vocabulary](../controls/README.md#vocabulary) for the warehouse names it goes by.
 
 **Demo view:** [`view/GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml) · [`controller/GridvisCompartmentGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts) · [`fragment/CompartmentGridItemMaterialContent.fragment.xml`](../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml)
 
-**Lib reference:** [gridvis/compartmentgrid](../controls/compartmentgrid.md)
+**Lib reference:** [spatial/compartmentgrid](../controls/compartmentgrid.md)
 
 ## Recipe: four-corner fragment layout inside a compartment
 

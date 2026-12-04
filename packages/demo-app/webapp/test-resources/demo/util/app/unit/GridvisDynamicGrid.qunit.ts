@@ -5,7 +5,7 @@ import type Select from "sap/m/Select";
 import type {
 	DynamicGrid$ItemPressEvent,
 	DynamicGrid$PlaceholderPressEvent,
-} from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
+} from "ui5/misc/util/spatial/dynamicgrid/DynamicGrid";
 import GridvisDynamicGrid from "demo/util/app/controller/GridvisDynamicGrid.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisDynamicGrid";

@@ -1,6 +1,6 @@
 # API Reference
 
-Browse `ui5.misc.util` modules and `gridvis` controls in the sidebar, or jump straight to a primary entry point:
+Browse `ui5.misc.util` modules and `spatial` controls in the sidebar, or jump straight to a primary entry point:
 
 ## Utility Modules
 
@@ -15,13 +15,14 @@ Browse `ui5.misc.util` modules and `gridvis` controls in the sidebar, or jump st
 | `scanner`             | [ScannerInput](/api/scanner/ScannerInput) · [parsers](/api/scanner/parsers)                                                                                  | [Recipes](/guides/recipes/scanner)               |
 | `websocket`           | [WebSocketService](/api/websocket/WebSocketService) · [WebSocketActionRouter](/api/websocket/WebSocketActionRouter)                                          | [Recipes](/guides/recipes/websocket)             |
 
-## `gridvis` Controls
+## `spatial` Controls
 
-Start with [Choosing a `gridvis` control](/guides/controls/) and [Shared Contracts](/guides/controls/contracts).
+Start with [Choosing a `spatial` control](/guides/controls/) and [Shared Contracts](/guides/controls/contracts).
 
-| Control                                                         | Item Element                                                                                                    | Recipes                                            |
-| :-------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
-| [CellGrid](/api/gridvis/cellgrid/CellGrid)                      | [CellGridItem](/api/gridvis/cellgrid/CellGridItem)                                                              | [Recipes](/guides/recipes/gridvis-cellgrid)        |
-| [BasicCellGrid](/api/gridvis/basiccellgrid/BasicCellGrid)       | [BasicCellGridItem](/api/gridvis/basiccellgrid/BasicCellGridItem)                                               | [Recipes](/guides/recipes/gridvis-basiccellgrid)   |
-| [CompartmentGrid](/api/gridvis/compartmentgrid/CompartmentGrid) | [CompartmentGridItem](/api/gridvis/compartmentgrid/CompartmentGridItem)                                         | [Recipes](/guides/recipes/gridvis-compartmentgrid) |
-| [DynamicGrid](/api/gridvis/dynamicgrid/DynamicGrid)             | [DynamicGridItem](/api/gridvis/dynamicgrid/DynamicGridItem) · [GridEngine](/api/gridvis/dynamicgrid/GridEngine) | [Recipes](/guides/recipes/gridvis-dynamicgrid)     |
+| Control                                                                                                                                                             | Item Element                                                                                                    | Recipes                                            |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
+| [CellGrid](/api/spatial/cellgrid/CellGrid)                                                                                                                          | [CellGridItem](/api/spatial/cellgrid/CellGridItem)                                                              | [Recipes](/guides/recipes/gridvis-cellgrid)        |
+| [BasicCellGrid](/api/spatial/basiccellgrid/BasicCellGrid)                                                                                                           | [BasicCellGridItem](/api/spatial/basiccellgrid/BasicCellGridItem)                                               | [Recipes](/guides/recipes/gridvis-basiccellgrid)   |
+| [CompartmentGrid](/api/spatial/compartmentgrid/CompartmentGrid)                                                                                                     | [CompartmentGridItem](/api/spatial/compartmentgrid/CompartmentGridItem)                                         | [Recipes](/guides/recipes/gridvis-compartmentgrid) |
+| [DynamicGrid](/api/spatial/dynamicgrid/DynamicGrid)                                                                                                                 | [DynamicGridItem](/api/spatial/dynamicgrid/DynamicGridItem) · [GridEngine](/api/spatial/dynamicgrid/GridEngine) | [Recipes](/guides/recipes/gridvis-dynamicgrid)     |
+| [StackIsoView](/api/spatial/stack/StackIsoView) · [StackElevationView](/api/spatial/stack/StackElevationView) · [StackLayerView](/api/spatial/stack/StackLayerView) | [StackItem](/api/spatial/stack/StackItem)                                                                       | [Recipes](/guides/recipes/stackvis)                |

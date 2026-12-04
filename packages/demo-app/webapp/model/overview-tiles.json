@@ -118,10 +118,10 @@
 			"startHere": false
 		},
 		{
-			"title": "Stackvis (2D/3D Palletization)",
+			"title": "Spatial Stack (2D/3D Palletization)",
 			"description": "Inspect stacked cartons, totes, drums, and slip-sheets across synced Isometric 3D, Top-Down Layer, and Side Elevation views.",
 			"target": "stackvis",
-			"technical": "Composable stackvis family (StackIsoView, StackElevationView, StackLayerView, StackItem) with two-way selection, layer stepping, and OCP shape registry",
+			"technical": "Composable spatial/stack family (StackIsoView, StackElevationView, StackLayerView, StackItem) with two-way selection, layer stepping, and OCP shape registry",
 			"group": "grids",
 			"needsMock": false,
 			"startHere": false

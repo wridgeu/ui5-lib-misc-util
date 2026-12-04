@@ -1,24 +1,24 @@
-> [Docs](../README.md) › Controls (`gridvis` & `stackvis`)
+> [Docs](../README.md) › Controls (`spatial/*`)
 
-# Spatial Controls (`gridvis` & `stackvis`)
+# Spatial Controls (`spatial/*`)
 
-Two control families for warehouse and spatial visualization:
+Two visualization groups under `ui5.misc.util.spatial`:
 
-- **`gridvis`** (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`): 2D discrete and topological grids.
-- **[`stackvis`](stackvis.md)** (`StackIsoView`, `StackElevationView`, `StackLayerView`, `StackItem`): 3D physical-coordinate stacking on load carriers with synced 2D elevation and layer projections.
+- **2D grids** (`spatial/cellgrid`, `spatial/basiccellgrid`, `spatial/compartmentgrid`, `spatial/dynamicgrid`): 2D discrete and topological grids.
+- **[`spatial/stack`](stackvis.md)** (`StackIsoView`, `StackElevationView`, `StackLayerView`, `StackItem`): 3D physical-coordinate stacking on load carriers with synced 2D elevation and layer projections.
 
 The controls own spatial projection, interaction, and visual state; your app or backend owns domain rules (SAP EWM/TM entities, placement solvers, movement blocks, persistence) and maps records into normalized properties.
 
-- **Topological vs. metric scaling:** `gridvis` controls are topological (cell proportions follow CSS `cellWidth`/`cellHeight` tracks or container aspect ratio; `DynamicGrid` intentionally redistributes percentage space on gaps). `stackvis` controls are metric (`1:N` isotropic scale across X, Y, and Z in the caller's linear `unitLabel`).
+- **Topological vs. metric scaling:** The 2D grid controls are topological (cell proportions follow CSS `cellWidth`/`cellHeight` tracks or container aspect ratio; `DynamicGrid` intentionally redistributes percentage space on gaps). The `spatial/stack` controls are metric (`1:N` isotropic scale across X, Y, and Z in the caller's linear `unitLabel`).
 
 ## Business Scenario to Control Mental Model
 
-| Business / Warehouse Scenario                                                   | Spatial Model                                                        | Control                                                                            | Consumer / Backend Owns                                                                           |
-| :------------------------------------------------------------------------------ | :------------------------------------------------------------------- | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| Shelf, tray, or rack-level arrangement (drag, rotate, resize, HU-in-HU nesting) | 2D discrete grid, user-rearrangeable                                 | `CellGrid` (`BasicCellGrid` without rotation, nesting, or resize)                  | HU hierarchy (`parentKey`), movement blocks (`movable`/`displaceable`), persistence               |
-| Pick-to-tote, put-to-tote, put-wall cubbies                                     | 2D fixed subdivided container (`LogPos`)                             | `CompartmentGrid`                                                                  | `HUTYP` to grid/span mapping, `LogPos`, pick/put highlight (`selectedKey`, `state`)               |
-| Storage-bin face, rack topology, floor or bay map                               | 2D backend-emitted topology with gap redistribution                  | `DynamicGrid`                                                                      | Bin coordinates (`gridX`/`gridY`, spans, presence), fill policy, bin status                       |
-| Pallet build inspection, TM Package Builder output, layer-by-layer loading      | 3D physical `(x, y, z)` coordinates + 2D layer/elevation projections | [`stackvis`](stackvis.md) (`StackIsoView`, `StackElevationView`, `StackLayerView`) | 3D placement solver / TM Package Builder coordinates, weight/stability rules, operational `state` |
+| Business / Warehouse Scenario                                                   | Spatial Model                                                        | Control                                                                                 | Consumer / Backend Owns                                                                           |
+| :------------------------------------------------------------------------------ | :------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| Shelf, tray, or rack-level arrangement (drag, rotate, resize, HU-in-HU nesting) | 2D discrete grid, user-rearrangeable                                 | `CellGrid` (`BasicCellGrid` without rotation, nesting, or resize)                       | HU hierarchy (`parentKey`), movement blocks (`movable`/`displaceable`), persistence               |
+| Pick-to-tote, put-to-tote, put-wall cubbies                                     | 2D fixed subdivided container (`LogPos`)                             | `CompartmentGrid`                                                                       | `HUTYP` to grid/span mapping, `LogPos`, pick/put highlight (`selectedKey`, `state`)               |
+| Storage-bin face, rack topology, floor or bay map                               | 2D backend-emitted topology with gap redistribution                  | `DynamicGrid`                                                                           | Bin coordinates (`gridX`/`gridY`, spans, presence), fill policy, bin status                       |
+| Pallet build inspection, TM Package Builder output, layer-by-layer loading      | 3D physical `(x, y, z)` coordinates + 2D layer/elevation projections | [`spatial/stack`](stackvis.md) (`StackIsoView`, `StackElevationView`, `StackLayerView`) | 3D placement solver / TM Package Builder coordinates, weight/stability rules, operational `state` |
 
 ## Controls & Shared Contracts
 
@@ -28,15 +28,15 @@ The controls own spatial projection, interaction, and visual state; your app or 
 | [`BasicCellGrid`](basiccellgrid.md)     | Baseline CSS-Grid + DnD without rotation, nesting, or resize                                          |
 | [`CompartmentGrid`](compartmentgrid.md) | Multi-compartment handling units (totes, divided bins) with `startCorner` & selection                 |
 | [`DynamicGrid`](dynamicgrid.md)         | Adaptive Track Redistribution (ATR) grid driven by [`GridEngine`](../architecture/grid-engine.md)     |
-| [`stackvis`](stackvis.md)               | Synced 3D isometric, 2D side elevation, and 2D top-down layer views for stacked load carriers         |
+| [`spatial/stack`](stackvis.md)          | Synced 3D isometric, 2D side elevation, and 2D top-down layer views for stacked load carriers         |
 | [Shared Contracts](contracts.md)        | Shared enums, placement contract, state styling, validation policy, binding hazards, OData V4 mapping |
 
-## Choosing a gridvis control
+## Choosing a 2D grid control
 
 > [!TIP]
-> **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `gridvis` family is one freestyle option among many.
+> **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `spatial` 2D grid family is one freestyle option among many.
 
-All four `gridvis` controls share the same state-class contract, but differ in layout model, data-model anchor, and interaction (`CellGrid`, `BasicCellGrid`, and `CompartmentGrid` use CSS Grid; `DynamicGrid` positions cells absolutely from `GridEngine`).
+All four 2D grid controls share the same state-class contract, but differ in layout model, data-model anchor, and interaction (`CellGrid`, `BasicCellGrid`, and `CompartmentGrid` use CSS Grid; `DynamicGrid` positions cells absolutely from `GridEngine`).
 
 ### Vocabulary
 
@@ -67,7 +67,7 @@ The members and values that carried the same fixture framing moved with the cont
 | `showDebugGrid`                                                  | `showGrid`                                                            | none                                                          |
 | `items` / `itemPress` / `item` (on `CompartmentGrid`)            | `segments` / `segmentPress` / `segment`                               | Compartments / compartment pressed                            |
 
-CSS class roots, CSS custom properties, `data-*` attributes and message bundle keys follow the control names (`ui5MiscUtilCellGrid*`, `--ui5MiscUtilCellGrid-*`, `data-cellgrid-*`, `CELLGRID_*`, and the same pattern for `BasicCellGrid` and `CompartmentGrid`), as do the module paths `gridvis/cellgrid`, `gridvis/basiccellgrid` and `gridvis/compartmentgrid`.
+CSS class roots, CSS custom properties, `data-*` attributes and message bundle keys follow the control names (`ui5MiscUtilCellGrid*`, `--ui5MiscUtilCellGrid-*`, `data-cellgrid-*`, `CELLGRID_*`, and the same pattern for `BasicCellGrid` and `CompartmentGrid`), as do the module paths `spatial/cellgrid`, `spatial/basiccellgrid` and `spatial/compartmentgrid`.
 
 Two terms are ambiguous in the field and worth pinning down. **Tote** usually means a container with fixed dividers, which is what `CompartmentGrid` renders; in some warehouse speech the same word means a loose box sitting on a tray, which is a `CellGridItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
 
@@ -91,4 +91,4 @@ With [Nesting](./cellgrid.md#nesting-hu-in-hu), a `CellGridItem` is itself a con
 
 Rotation is what forces the choice between the two drag-and-drop siblings. A service carrying an orientation per container cannot be read in a formatter and then ignored, because the rotation changes which physical cell a logical coordinate lands in.
 
-For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/compartmentgrid` § Domain context](./compartmentgrid.md#domain-context).
+For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`spatial/compartmentgrid` § Domain context](./compartmentgrid.md#domain-context).

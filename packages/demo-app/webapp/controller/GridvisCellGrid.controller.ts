@@ -14,12 +14,12 @@ import type {
 	CellGrid$RotateRequestedEvent,
 	CellGrid$ResizeRequestedEvent,
 	CellGrid$ResizeEvent,
-} from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+} from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import type {
 	default as CellGridItem,
 	$CellGridItemSettings,
-} from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
-import type Rotation from "ui5/misc/util/gridvis/cellgrid/Rotation";
+} from "ui5/misc/util/spatial/cellgrid/CellGridItem";
+import type Rotation from "ui5/misc/util/spatial/cellgrid/Rotation";
 import sizingScenarios from "../model/sizingScenarios";
 import BaseController from "./BaseController";
 

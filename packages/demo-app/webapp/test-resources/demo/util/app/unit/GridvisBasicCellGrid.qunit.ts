@@ -1,13 +1,13 @@
 import type { Select$ChangeEvent } from "sap/m/Select";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import BasicCellGrid from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid";
-import BasicCellGridItem from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridItem";
+import BasicCellGrid from "ui5/misc/util/spatial/basiccellgrid/BasicCellGrid";
+import BasicCellGridItem from "ui5/misc/util/spatial/basiccellgrid/BasicCellGridItem";
 import type {
 	BasicCellGrid$DragEndEvent,
 	BasicCellGrid$DragStartEvent,
 	BasicCellGrid$DropEvent,
 	BasicCellGrid$DropRequestedEvent,
-} from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid";
+} from "ui5/misc/util/spatial/basiccellgrid/BasicCellGrid";
 import GridvisBasicCellGrid from "demo/util/app/controller/GridvisBasicCellGrid.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisBasicCellGrid";

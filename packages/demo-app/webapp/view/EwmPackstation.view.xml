@@ -2,8 +2,8 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
-	xmlns:compartmentgrid="ui5.misc.util.gridvis.compartmentgrid"
-	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid"
+	xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid"
+	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid"
 	core:require="{
 		lib: 'ui5/misc/util/library',
 		FloatType: 'sap/ui/model/type/Float',

@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
-const testDir = fileURLToPath(new URL("../qunit/gridvis/dynamicgrid/", import.meta.url));
+const testDir = fileURLToPath(new URL("../qunit/spatial/dynamicgrid/", import.meta.url));
 
 process.argv.push(
 	`${testDir}GridEngine.qunit.ts`,

@@ -1,12 +1,12 @@
-> [Docs](../README.md) › [Recipes](README.md) › `gridvis/dynamicgrid`
+> [Docs](../README.md) › [Recipes](README.md) › `spatial/dynamicgrid`
 
-# gridvis/dynamicgrid
+# spatial/dynamicgrid
 
 `DynamicGrid` renders a row/column-positioned grid where absent cells (`present=false`) yield their space to remaining cells in the same column (vertical pass) and then the same row (horizontal pass). The library calls this Adaptive Track Redistribution; each item's `fillDirection` / `fillScope` control propagation. Designed for backend-emitted shapes: warehouse bins, server racks, parking maps, shelving.
 
 **Demo view:** [`view/GridvisDynamicGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml) · [`controller/GridvisDynamicGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisDynamicGrid.controller.ts)
 
-**Lib reference:** [gridvis/dynamicgrid](../controls/dynamicgrid.md)
+**Lib reference:** [spatial/dynamicgrid](../controls/dynamicgrid.md)
 
 ## Recipe: minimal grid bound to a JSONModel
 

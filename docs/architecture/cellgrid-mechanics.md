@@ -10,7 +10,7 @@ Internal geometry, placement, displacement, nesting, and helper modules behind [
 
 Each CSS-Grid control keeps its coordinate math and collision detection in a pure, DOM-free helper module so it can be unit-tested independently (`CompartmentGridHelper` exports are `@internal`):
 
-### `CellGridHelper` ([`packages/lib/src/gridvis/cellgrid/CellGridHelper.ts`](../../packages/lib/src/gridvis/cellgrid/CellGridHelper.ts))
+### `CellGridHelper` ([`packages/lib/src/spatial/cellgrid/CellGridHelper.ts`](../../packages/lib/src/spatial/cellgrid/CellGridHelper.ts))
 
 | Export                                                                                                       | Purpose                                                                                                                                                                                                                                                                          |
 | :----------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,11 +24,11 @@ Each CSS-Grid control keeps its coordinate math and collision detection in a pur
 | `calculateDragOffset(draggedColumn, draggedRow, grabColumn, grabRow)`                                        | Computes grab-cell offset so dragging a multi-cell item anchors relative to the grabbed cell rather than its top-left corner.                                                                                                                                                    |
 | `findMultiItemDisplacement(options)`                                                                         | Plans `PlacementGeometry[]` (`Omit<DisplacementPlacement, "itemKey" \| "parent" \| "parentKey">`) for `SwapMode: "Multi"`, relocating one or more displaced items when a drop overlaps multiple targets.                                                                         |
 
-### `BasicCellGridHelper` ([`packages/lib/src/gridvis/basiccellgrid/BasicCellGridHelper.ts`](../../packages/lib/src/gridvis/basiccellgrid/BasicCellGridHelper.ts))
+### `BasicCellGridHelper` ([`packages/lib/src/spatial/basiccellgrid/BasicCellGridHelper.ts`](../../packages/lib/src/spatial/basiccellgrid/BasicCellGridHelper.ts))
 
 Exposes the rotation-free subset: `calculatePosition`, `checkCollision`, `calculateDragOffset`, and `findItemAtPhysicalCell`.
 
-### `CompartmentGridHelper` ([`packages/lib/src/gridvis/compartmentgrid/CompartmentGridHelper.ts`](../../packages/lib/src/gridvis/compartmentgrid/CompartmentGridHelper.ts))
+### `CompartmentGridHelper` ([`packages/lib/src/spatial/compartmentgrid/CompartmentGridHelper.ts`](../../packages/lib/src/spatial/compartmentgrid/CompartmentGridHelper.ts))
 
 Internal (`@internal`) helpers for logical-position (`LogPos`) decoding and corner-flipping in divided containers:
 
@@ -63,7 +63,7 @@ When a drag-and-drop gesture targets a cell in `CellGrid`:
    - `"Blocked"`: out of bounds, target is occupied while `swapMode: "None"` (default), collides with a non-`displaceable` item, no valid displacement exists, or vetoed by `dropFilter`.
 2. **Displacement payload (`DisplacementPlacement`):**
    - `CellGridHelper.findMultiItemDisplacement` computes frame-relative `PlacementGeometry` (`{ item, column, row }`).
-   - `CellGrid` stamps `itemKey: string`, `parent: CellGridItem | null` (`null` for the root grid, or the hosting container item for a nested frame), and `parentKey: string` onto each entry to produce [`DisplacementPlacement`](../../packages/lib/src/gridvis/cellgrid/DisplacementPlacement.ts) entries emitted on `dropRequested` and `drop`.
+   - `CellGrid` stamps `itemKey: string`, `parent: CellGridItem | null` (`null` for the root grid, or the hosting container item for a nested frame), and `parentKey: string` onto each entry to produce [`DisplacementPlacement`](../../packages/lib/src/spatial/cellgrid/DisplacementPlacement.ts) entries emitted on `dropRequested` and `drop`.
    - `CellGridDragResult` / `BasicCellGridDragResult` are type-only metadata modules describing the structured drop preview/result contracts.
 
 ---
@@ -76,7 +76,7 @@ When a drag-and-drop gesture targets a cell in `CellGrid`:
 - Child items set `parentKey` to their parent item's `key`, and express `column` / `row` / `columnSpan` / `rowSpan` in the **parent item's** coordinate frame (`innerColumns` × `innerRows`).
 - Collision checks, `NearestFit`, and `DisplacementPlacement` all evaluate **within the target frame**, while cross-frame drops (`Nest` / `Unnest` / cross-frame exchange) carry the destination `parent` on both the dragged item and any displaced item.
 
-For consumer-facing rules and binding examples, see [`CellGrid` API](../controls/cellgrid.md#nesting-hu-in-hu) and [Recipes: `gridvis/cellgrid`](../recipes/gridvis-cellgrid.md#cellgrid--nesting).
+For consumer-facing rules and binding examples, see [`CellGrid` API](../controls/cellgrid.md#nesting-hu-in-hu) and [Recipes: `spatial/cellgrid`](../recipes/gridvis-cellgrid.md#cellgrid--nesting).
 
 ---
 
@@ -86,8 +86,8 @@ For consumer-facing rules and binding examples, see [`CellGrid` API](../controls
 
 | Module                                                                                            | Role                                                                                                                                                                                                                                                                                                                            |
 | :------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`FlipAnimator`](../../packages/lib/src/gridvis/cellgrid/FlipAnimator.ts)                         | `sap/ui/base/Object` event delegate registered via `addEventDelegate`. Runs batched 3-pass FLIP swap animations (`cancel → read → animate`) in `onAfterRendering()` and cancels in-flight animations in `destroy()`.                                                                                                            |
-| [`CellGridDropIndicator`](../../packages/lib/src/gridvis/cellgrid/CellGridDropIndicator.ts)       | `sap/ui/base/Object` event delegate registered via `addEventDelegate`. Owns the primary drop indicator and swap-destination overlays, syncs overlay grid tracks once per gesture session with a `ResizeObserver` invalidator, and clears stale maps in `onBeforeRendering()`.                                                   |
-| [`CellGridResizeController`](../../packages/lib/src/gridvis/cellgrid/CellGridResizeController.ts) | `sap/ui/base/Object` event delegate registered via `addEventDelegate`. Manages pointer and keyboard resize gestures, attaches a single capture-phase delegated `pointerdown` listener on the grid root in `onAfterRendering()`, deduplicates `pointermove` previews, and prunes/cancels stale resizes in `onBeforeRendering()`. |
-| [`NestIndex`](../../packages/lib/src/gridvis/cellgrid/NestIndex.ts)                               | Pure `parentKey` indexing (`buildNestIndex`, `rejectsNest`) with cycle and duplicate-key validation.                                                                                                                                                                                                                            |
-| [`GridDomUtils`](../../packages/lib/src/gridvis/GridDomUtils.ts)                                  | Shared internal DOM/event utilities across `gridvis`: CSS Grid track/inset/RTL geometry (`readGridGeometry`, `toGridX`), zero-re-render `selectedKey` DOM sync (`syncSelectedKeyDom`), and UI5 `MarkedEvent` typing.                                                                                                            |
+| [`FlipAnimator`](../../packages/lib/src/spatial/cellgrid/FlipAnimator.ts)                         | `sap/ui/base/Object` event delegate registered via `addEventDelegate`. Runs batched 3-pass FLIP swap animations (`cancel → read → animate`) in `onAfterRendering()` and cancels in-flight animations in `destroy()`.                                                                                                            |
+| [`CellGridDropIndicator`](../../packages/lib/src/spatial/cellgrid/CellGridDropIndicator.ts)       | `sap/ui/base/Object` event delegate registered via `addEventDelegate`. Owns the primary drop indicator and swap-destination overlays, syncs overlay grid tracks once per gesture session with a `ResizeObserver` invalidator, and clears stale maps in `onBeforeRendering()`.                                                   |
+| [`CellGridResizeController`](../../packages/lib/src/spatial/cellgrid/CellGridResizeController.ts) | `sap/ui/base/Object` event delegate registered via `addEventDelegate`. Manages pointer and keyboard resize gestures, attaches a single capture-phase delegated `pointerdown` listener on the grid root in `onAfterRendering()`, deduplicates `pointermove` previews, and prunes/cancels stale resizes in `onBeforeRendering()`. |
+| [`NestIndex`](../../packages/lib/src/spatial/cellgrid/NestIndex.ts)                               | Pure `parentKey` indexing (`buildNestIndex`, `rejectsNest`) with cycle and duplicate-key validation.                                                                                                                                                                                                                            |
+| [`GridDomUtils`](../../packages/lib/src/spatial/GridDomUtils.ts)                                  | Shared internal DOM/event utilities across `spatial`: CSS Grid track/inset/RTL geometry (`readGridGeometry`, `toGridX`), zero-re-render `selectedKey` DOM sync (`syncSelectedKeyDom`), and UI5 `MarkedEvent` typing.                                                                                                            |

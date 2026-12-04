@@ -1,6 +1,6 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
-import type CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+import type CellGridItem from "ui5/misc/util/spatial/cellgrid/CellGridItem";
 import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type {
 	CellGrid$DropRequestedEvent,
@@ -8,7 +8,7 @@ import type {
 	CellGrid$DragStartEvent,
 	CellGrid$DragEndEvent,
 	CellGrid$PressEvent,
-} from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+} from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import BaseController from "./BaseController";
 import * as formatter from "../model/formatter";
 

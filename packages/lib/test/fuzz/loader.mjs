@@ -5,7 +5,7 @@
 // UI5 AMD runtime:
 //
 //   1. "sap/base/Log"                         -> local Log stub (.mjs)
-//   2. "ui5/misc/util/gridvis/dynamicgrid/X"  -> packages/lib/src/gridvis/dynamicgrid/X.ts
+//   2. "ui5/misc/util/spatial/dynamicgrid/X"  -> packages/lib/src/spatial/dynamicgrid/X.ts
 //   3. "./x" (no extension) from a .ts file    -> "./x.ts"
 //
 // Registered from each runner's `--import ./register.mjs` preload.
@@ -25,7 +25,7 @@ export function resolve(specifier, context, nextResolve) {
 		return { url: logStubUrl, shortCircuit: true };
 	}
 	if (specifier.startsWith(UI5_PREFIX)) {
-		const rel = specifier.slice(UI5_PREFIX.length); // e.g. "gridvis/dynamicgrid/GridEngine"
+		const rel = specifier.slice(UI5_PREFIX.length); // e.g. "spatial/dynamicgrid/GridEngine"
 		const fileUrl = pathToFileURL(resolvePath(srcRoot, `${rel}.ts`)).href;
 		return { url: fileUrl, shortCircuit: true };
 	}

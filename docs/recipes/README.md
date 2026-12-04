@@ -19,20 +19,15 @@ To run the demo app locally (standalone OpenUI5 or SAPUI5 FLP sandbox), see [`pa
 | `actions`             | [Actions Recipes](actions.md)                           | [API](../modules/actions.md)               |
 | `scanner`             | [Scanner & GS1 Recipes](scanner.md)                     | [API](../modules/scanner.md)               |
 
-## `gridvis` Controls
+## `spatial` Controls
 
 | Control                   | Recipes                                                   | API Reference                         |
 | :------------------------ | :-------------------------------------------------------- | :------------------------------------ |
-| `gridvis/cellgrid`        | [CellGrid, EWM V4 & Nesting Recipes](gridvis-cellgrid.md) | [API](../controls/cellgrid.md)        |
-| `gridvis/basiccellgrid`   | [BasicCellGrid Recipes](gridvis-basiccellgrid.md)         | [API](../controls/basiccellgrid.md)   |
-| `gridvis/compartmentgrid` | [CompartmentGrid Recipes](gridvis-compartmentgrid.md)     | [API](../controls/compartmentgrid.md) |
-| `gridvis/dynamicgrid`     | [DynamicGrid Recipes](gridvis-dynamicgrid.md)             | [API](../controls/dynamicgrid.md)     |
-
-## `stackvis` Controls
-
-| Control    | Recipes                                       | API Reference                  |
-| :--------- | :-------------------------------------------- | :----------------------------- |
-| `stackvis` | [Stackvis (2D/3D Palletization)](stackvis.md) | [API](../controls/stackvis.md) |
+| `spatial/cellgrid`        | [CellGrid, EWM V4 & Nesting Recipes](gridvis-cellgrid.md) | [API](../controls/cellgrid.md)        |
+| `spatial/basiccellgrid`   | [BasicCellGrid Recipes](gridvis-basiccellgrid.md)         | [API](../controls/basiccellgrid.md)   |
+| `spatial/compartmentgrid` | [CompartmentGrid Recipes](gridvis-compartmentgrid.md)     | [API](../controls/compartmentgrid.md) |
+| `spatial/dynamicgrid`     | [DynamicGrid Recipes](gridvis-dynamicgrid.md)             | [API](../controls/dynamicgrid.md)     |
+| `spatial/stack`           | [Stack Views (2D/3D Palletization)](stackvis.md)          | [API](../controls/stackvis.md)        |
 
 ## End-to-End Showcases
 

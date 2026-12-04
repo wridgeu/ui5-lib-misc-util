@@ -1,12 +1,12 @@
-> [Docs](../README.md) › [Recipes](README.md) › `gridvis/basiccellgrid`
+> [Docs](../README.md) › [Recipes](README.md) › `spatial/basiccellgrid`
 
-# gridvis/basiccellgrid
+# spatial/basiccellgrid
 
 `BasicCellGrid` is the simpler sibling of `CellGrid`: no rotation, no `NearestFit` placement, no multi-item swap, no rotation-aware content. Drag-and-drop is available but single-item only. Reach for BasicCellGrid when you want CSS Grid + optional DnD without the feature surface (and cost) of CellGrid. For the warehouse names it goes by see [API reference § Vocabulary](../controls/README.md#vocabulary).
 
 **Demo view:** [`view/GridvisBasicCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisBasicCellGrid.view.xml) · [`controller/GridvisBasicCellGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisBasicCellGrid.controller.ts)
 
-**Lib reference:** [gridvis/basiccellgrid](../controls/basiccellgrid.md)
+**Lib reference:** [spatial/basiccellgrid](../controls/basiccellgrid.md)
 
 ## Recipe: state-styled cells, property-driven
 
@@ -18,7 +18,7 @@ See: [`GridvisBasicCellGrid.view.xml`](../../packages/demo-app/webapp/view/Gridv
 
 ## Recipe: outer shell header via properties or aggregation
 
-`BasicCellGrid` exposes the same outer-shell contract as `CellGrid`: property-driven (`title` / `subtitle` / `headerTextAlign`) or aggregation-driven via `header`. See [`gridvis/cellgrid` § Recipe: outer shell header](gridvis-cellgrid.md#recipe-outer-shell-header-via-properties-or-aggregation) for the shape; the only difference is the CSS prefix (`ui5MiscUtilBasicCellGrid__shell--...`).
+`BasicCellGrid` exposes the same outer-shell contract as `CellGrid`: property-driven (`title` / `subtitle` / `headerTextAlign`) or aggregation-driven via `header`. See [`spatial/cellgrid` § Recipe: outer shell header](gridvis-cellgrid.md#recipe-outer-shell-header-via-properties-or-aggregation) for the shape; the only difference is the CSS prefix (`ui5MiscUtilBasicCellGrid__shell--...`).
 
 ## Recipe: arbitrary SAPUI5 content inside `BasicCellGridItem`
 

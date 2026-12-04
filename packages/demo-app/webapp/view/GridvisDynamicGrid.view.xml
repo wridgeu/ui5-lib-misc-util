@@ -4,7 +4,7 @@
 	xmlns:core="sap.ui.core"
 	xmlns:f="sap.f"
 	xmlns:grid="sap.ui.layout.cssgrid"
-	xmlns:gridvis="ui5.misc.util.gridvis.dynamicgrid"
+	xmlns:gridvis="ui5.misc.util.spatial.dynamicgrid"
 	core:require="{ formatMessage: 'sap/base/strings/formatMessage' }">
 	<Page title="{i18n>dynamicGrid.dynamicGridPlayground}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>

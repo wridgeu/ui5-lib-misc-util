@@ -1,8 +1,8 @@
-> [Docs](../README.md) › [Recipes](README.md) › `stackvis`
+> [Docs](../README.md) › [Recipes](README.md) › `spatial/stack`
 
-# Recipes: `stackvis`
+# Recipes: `spatial/stack`
 
-Consumer recipes for the [`stackvis` control family](../controls/stackvis.md). See also the live [Stackvis Playground](../../packages/demo-app/webapp/view/Stackvis.view.xml).
+Consumer recipes for the [`spatial/stack` control family](../controls/stackvis.md). See also the live [Stackvis Playground](../../packages/demo-app/webapp/view/Stackvis.view.xml).
 
 ## 1. Synchronized Isometric 3D + Layer 2D + Side Elevation Views
 
@@ -13,7 +13,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
   xmlns="sap.m"
   xmlns:mvc="sap.ui.core.mvc"
   xmlns:l="sap.ui.layout"
-  xmlns:stackvis="ui5.misc.util.stackvis"
+  xmlns:stackvis="ui5.misc.util.spatial.stack"
   controllerName="my.app.controller.Pallet">
 
   <l:Grid defaultSpan="XL4 L4 M12 S12">
@@ -101,11 +101,11 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
 
 ```ts
 import Controller from "sap/ui/core/mvc/Controller";
-import type StackIsoView from "ui5/misc/util/stackvis/StackIsoView";
+import type StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
 import type {
 	StackViewBase$ItemPressEvent,
 	StackViewBase$LayerSelectEvent,
-} from "ui5/misc/util/stackvis/StackViewBase";
+} from "ui5/misc/util/spatial/stack/StackViewBase";
 
 export default class PalletController extends Controller {
 	private _requireSingleLayer = false;
@@ -190,10 +190,13 @@ const CARRIER_PRESETS = {
 To draw carrier-specific hardware (such as roll-cage mesh posts), subclass `StackIsoView` and extend `StackIsoViewRenderer` via `Object.create`:
 
 ```ts
-import StackIsoView from "ui5/misc/util/stackvis/StackIsoView";
-import StackIsoViewRenderer from "ui5/misc/util/stackvis/StackIsoViewRenderer";
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
 import type RenderManager from "sap/ui/core/RenderManager";
-import type { StackProjectionStrategy, StackSnapshot } from "ui5/misc/util/stackvis/StackHelper";
+import type {
+	StackProjectionStrategy,
+	StackSnapshot,
+} from "ui5/misc/util/spatial/stack/StackHelper";
 
 const RollCageIsoRenderer = Object.assign(Object.create(StackIsoViewRenderer), {
 	renderOverlay(
@@ -234,8 +237,8 @@ import {
 	type IsoShapeContext,
 	type RectShapeContext,
 	type StackShapeRenderer,
-} from "ui5/misc/util/stackvis/StackShapeRegistry";
-import { formatSvgPoints } from "ui5/misc/util/stackvis/StackHelper";
+} from "ui5/misc/util/spatial/stack/StackShapeRegistry";
+import { formatSvgPoints } from "ui5/misc/util/spatial/stack/StackHelper";
 
 const ibcToteRenderer: StackShapeRenderer = {
 	renderDefs(rm, controlId) {

@@ -5,12 +5,12 @@ import type Control from "sap/ui/core/Control";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { ListBase$ItemPressEvent } from "sap/m/ListBase";
-import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
-import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
+import type FillDirection from "ui5/misc/util/spatial/dynamicgrid/FillDirection";
+import type FillScope from "ui5/misc/util/spatial/dynamicgrid/FillScope";
 import type {
 	DynamicGrid$ItemPressEvent,
 	DynamicGrid$PlaceholderPressEvent,
-} from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
+} from "ui5/misc/util/spatial/dynamicgrid/DynamicGrid";
 import BaseController from "./BaseController";
 
 interface PlaygroundItem {

@@ -1,26 +1,26 @@
-> [Docs](../README.md) › [Controls](README.md) › `stackvis`
+> [Docs](../README.md) › [Controls](README.md) › `spatial/stack`
 
-# stackvis
+# spatial/stack
 
-> Narrative guide, isometric geometry walkthrough, and contracts below. Full generated API reference: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/stackvis/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/stackvis/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/stackvis/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/stackvis/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/stackvis/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/stackvis/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/stackvis/StackShapeRegistry). For copy-pasteable examples, see [Recipes: stackvis](../recipes/stackvis.md).
+> Narrative guide, isometric geometry walkthrough, and contracts below. Full generated API reference: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry). For copy-pasteable examples, see [Recipes: spatial/stack](../recipes/stackvis.md).
 
 Composable 2D and 3D SVG control family for palletization, mixed-case stacking, handling-unit (HU) inspection, and multi-layer load planning in SAP EWM and warehouse scenarios.
 
 ## Control Family
 
-| Control              | Module                                      | View           | Primary Use                                                                                                                                        |
-| -------------------- | ------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `StackViewBase`      | `ui5/misc/util/stackvis/StackViewBase`      | Abstract base  | Shared carrier geometry, `items` aggregation, `selectedKey`, `activeLayer`, `orientation`, events, rotation helpers, and `checkPlacement()`.       |
-| `StackIsoView`       | `ui5/misc/util/stackvis/StackIsoView`       | 3D Isometric   | Full-stack spatial overview with 4-way rotation, max-height wireframe envelope, dimmed inactive layers, and occlusion-aware labels.                |
-| `StackElevationView` | `ui5/misc/util/stackvis/StackElevationView` | Side Elevation | Vertical layer profile with interactive `L1` / `L2` / `L3` stepper bands, back-row depth recession, and max-height limit line.                     |
-| `StackLayerView`     | `ui5/misc/util/stackvis/StackLayerView`     | 2D Top-Down    | Single-layer or composite footprint inspection with dashed lower-layer support underlay and `computeLayout().fromSvg()` hit-testing.               |
-| `StackItem`          | `ui5/misc/util/stackvis/StackItem`          | Data Element   | One stacked handling unit with 3D origin `(x, y, z)`, dimensions `(length, width, height)`, `layer`, `shape`, `category`, `state`, and `sequence`. |
+| Control              | Module                                           | View           | Primary Use                                                                                                                                        |
+| -------------------- | ------------------------------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `StackViewBase`      | `ui5/misc/util/spatial/stack/StackViewBase`      | Abstract base  | Shared carrier geometry, `items` aggregation, `selectedKey`, `activeLayer`, `orientation`, events, rotation helpers, and `checkPlacement()`.       |
+| `StackIsoView`       | `ui5/misc/util/spatial/stack/StackIsoView`       | 3D Isometric   | Full-stack spatial overview with 4-way rotation, max-height wireframe envelope, dimmed inactive layers, and occlusion-aware labels.                |
+| `StackElevationView` | `ui5/misc/util/spatial/stack/StackElevationView` | Side Elevation | Vertical layer profile with interactive `L1` / `L2` / `L3` stepper bands, back-row depth recession, and max-height limit line.                     |
+| `StackLayerView`     | `ui5/misc/util/spatial/stack/StackLayerView`     | 2D Top-Down    | Single-layer or composite footprint inspection with dashed lower-layer support underlay and `computeLayout().fromSvg()` hit-testing.               |
+| `StackItem`          | `ui5/misc/util/spatial/stack/StackItem`          | Data Element   | One stacked handling unit with 3D origin `(x, y, z)`, dimensions `(length, width, height)`, `layer`, `shape`, `category`, `state`, and `sequence`. |
 
 ## Quick Example
 
 ```xml
 <sv:StackIsoView
-    xmlns:sv="ui5.misc.util.stackvis"
+    xmlns:sv="ui5.misc.util.spatial.stack"
     baseLength="1200"
     baseWidth="800"
     maxHeight="1450"
@@ -212,7 +212,7 @@ For custom carrier chrome (such as roll-cage side walls or ULD contour frames), 
 
 Built-in `StackShape` values are `Box`, `OpenCrate`, `Cylinder`, and `Sheet`. Register domain-specific handling units (for example IBC totes, kegs, shrink-wrapped bundles, or slip-sheets) in two ways:
 
-- **Global registry:** call `registerStackShape(name, renderer)` from `ui5/misc/util/stackvis/StackShapeRegistry` (clean up with `unregisterStackShape(name)` on Component `exit()` in Fiori Launchpad apps, or `resetStackShapes()` in tests). Inspect active shapes with `listStackShapes()` or `getStackShape(name)`.
+- **Global registry:** call `registerStackShape(name, renderer)` from `ui5/misc/util/spatial/stack/StackShapeRegistry` (clean up with `unregisterStackShape(name)` on Component `exit()` in Fiori Launchpad apps, or `resetStackShapes()` in tests). Inspect active shapes with `listStackShapes()` or `getStackShape(name)`.
 - **Per-view override:** subclass a view and override `resolveShapeRenderer(shape)` without mutating global state.
 
 A `StackShapeRenderer` implements:

@@ -2,8 +2,8 @@
 layout: home
 hero:
   name: ui5.misc.util
-  text: UI5 Utilities & Spatial Grid Controls
-  tagline: Reusable TypeScript utility patterns and EWM-ready gridvis controls for OpenUI5 1.127+.
+  text: UI5 Utilities & Spatial Controls
+  tagline: Reusable TypeScript utility patterns and EWM-ready spatial controls for OpenUI5 1.127+.
   actions:
     - theme: brand
       text: API Reference
@@ -20,7 +20,7 @@ features:
     link: /api/
   - title: Live Interactive Controls
     details: Explore CellGrid, BasicCellGrid, CompartmentGrid, DynamicGrid, ScannerInput, DialogManager, and ActionState right in the browser.
-    link: /api/gridvis/cellgrid/CellGrid?tab=samples
+    link: /api/spatial/cellgrid/CellGrid?tab=samples
   - title: Zero-Coupling Modules
     details: Every utility module has zero cross-module imports and can be consumed via npm or extracted standalone.
     link: /guides/getting-started/extraction-guide
