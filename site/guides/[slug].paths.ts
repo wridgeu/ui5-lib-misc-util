@@ -177,7 +177,9 @@ export default {
 		const files = globSync(
 			MOUNTED_DIRS.map((d) => `${d}/**/*.md`),
 			{ cwd: DOCS_DIR },
-		).map((rel) => resolve(DOCS_DIR, rel));
+		)
+			.toSorted()
+			.map((rel) => resolve(DOCS_DIR, rel));
 
 		return files.map((absFile) => {
 			const rel = toPosix(relative(DOCS_DIR, absFile));

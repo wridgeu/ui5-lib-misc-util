@@ -58,7 +58,9 @@ export function checkSnippets(options = {}) {
 		? globSync("**/*.md", {
 				cwd: docsDir,
 				exclude: ["**/archive/**", "**/node_modules/**"],
-			}).map((rel) => resolve(docsDir, rel))
+			})
+				.toSorted()
+				.map((rel) => resolve(docsDir, rel))
 		: [];
 
 	const errors = [];

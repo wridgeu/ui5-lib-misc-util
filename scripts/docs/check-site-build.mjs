@@ -74,7 +74,7 @@ export function checkSiteBuild(distDir = SITE_DIST) {
 		);
 	}
 
-	const htmlFiles = globSync("**/*.html", { cwd: distDir, exclude: ["demo/**"] });
+	const htmlFiles = globSync("**/*.html", { cwd: distDir, exclude: ["demo/**"] }).toSorted();
 	const errors = [];
 	let htmlFilesChecked = 0;
 	let mermaidRenderedCount = 0;
