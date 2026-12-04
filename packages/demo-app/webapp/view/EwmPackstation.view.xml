@@ -313,14 +313,14 @@
 											<ObjectNumber
 												number="{= ${ws>packedQuantity} + ' / ' + ${ws>targetQuantity} }"
 												unit="{ws>unitOfMeasure}"
-												state="{= ${ws>status} === 'CONF' ? 'Success' : ${ws>status} === 'EXCP' ? 'Error' : 'None' }" />
+												state="{path: 'ws>status', formatter: 'formatter.ewmPackstation.taskNumberState'}" />
 											<ObjectNumber
 												number="{path: 'ws>unitWeight', type: 'FloatType', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}}"
 												unit="{ws>weightUnit}" />
 											<Text text="{= ${ws>footprintX} + '×' + ${ws>footprintY} }" />
 											<ObjectStatus
 												text="{= ${ws>status} === 'CONF' ? ${i18n>ewmPackstation.statusConf} : ${ws>status} === 'PART' ? ${i18n>ewmPackstation.statusPart} : ${ws>status} === 'EXCP' ? ${i18n>ewmPackstation.statusExcp} : ${i18n>ewmPackstation.statusOpen} }"
-												state="{= ${ws>status} === 'CONF' ? 'Success' : ${ws>status} === 'PART' ? 'Warning' : ${ws>status} === 'EXCP' ? 'Error' : 'Information' }" />
+												state="{path: 'ws>status', formatter: 'formatter.ewmPackstation.taskStatusState'}" />
 										</cells>
 									</ColumnListItem>
 								</items>

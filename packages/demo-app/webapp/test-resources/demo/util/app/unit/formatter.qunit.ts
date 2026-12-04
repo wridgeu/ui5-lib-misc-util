@@ -1,6 +1,7 @@
 import NumberFormat from "sap/ui/core/format/NumberFormat";
 import {
 	decimal2,
+	ewmPackstation,
 	gs1FieldValue,
 	huItem,
 	huState,
@@ -54,6 +55,76 @@ QUnit.test(
 		assert.strictEqual(decimal2(undefined), "", "undefined returns empty string");
 		assert.strictEqual(decimal2(""), "", "empty string returns empty string");
 		assert.strictEqual(decimal2(Number.NaN), "", "NaN returns empty string");
+	},
+);
+
+QUnit.module("formatter - ewmPackstation");
+
+QUnit.test(
+	"maps task and compartment status values to semantic states and labels",
+	(assert: Assert) => {
+		assert.strictEqual(ewmPackstation.taskStatusState("CONF"), "Success");
+		assert.strictEqual(ewmPackstation.taskStatusState("PART"), "Warning");
+		assert.strictEqual(ewmPackstation.taskStatusState("EXCP"), "Error");
+		assert.strictEqual(ewmPackstation.taskStatusState("OPEN"), "Information");
+		assert.strictEqual(ewmPackstation.taskStatusState("toString"), "Information");
+
+		assert.strictEqual(ewmPackstation.taskNumberState("CONF"), "Success");
+		assert.strictEqual(ewmPackstation.taskNumberState("EXCP"), "Error");
+		assert.strictEqual(ewmPackstation.taskNumberState("OPEN"), "None");
+
+		assert.strictEqual(
+			ewmPackstation.compartmentStatusText(
+				true,
+				"P1",
+				"WT1",
+				1,
+				3,
+				"EA",
+				"Blocked",
+				"Empty",
+				"Other",
+			),
+			"Blocked",
+		);
+		assert.strictEqual(
+			ewmPackstation.compartmentStatusText(false, "", "", 0, 0, "", "Blocked", "Empty", "Other"),
+			"Empty",
+		);
+		assert.strictEqual(
+			ewmPackstation.compartmentStatusText(
+				false,
+				"P1",
+				"",
+				0,
+				0,
+				"EA",
+				"Blocked",
+				"Empty",
+				"Other",
+			),
+			"Other",
+		);
+		assert.strictEqual(
+			ewmPackstation.compartmentStatusText(
+				false,
+				"P1",
+				"WT1",
+				1,
+				3,
+				"EA",
+				"Blocked",
+				"Empty",
+				"Other",
+			),
+			"1/3 EA",
+		);
+
+		assert.strictEqual(ewmPackstation.compartmentStatusState(true, "OPEN", "WT1"), "Error");
+		assert.strictEqual(ewmPackstation.compartmentStatusState(false, "EXCP", "WT1"), "Error");
+		assert.strictEqual(ewmPackstation.compartmentStatusState(false, "CONF", "WT1"), "Success");
+		assert.strictEqual(ewmPackstation.compartmentStatusState(false, "OPEN", "WT1"), "Information");
+		assert.strictEqual(ewmPackstation.compartmentStatusState(false, "", ""), "None");
 	},
 );
 
