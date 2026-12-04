@@ -2,11 +2,12 @@
 	core:require="{ formatMessage: 'sap/base/strings/formatMessage' }">
 	<Dialog id="createShipHuDialog"
 		title="{i18n>ewmPackstation.createDialogTitle}"
+		class="sapUiContentPadding"
 		initialFocus="createShipHuConfirmBtn"
 		busy="{= ${actions>/running} === 'createShippingHu' }"
 		busyIndicatorDelay="0"
 		escapeHandler=".onEscapeDialog">
-		<VBox class="sapUiSmallMargin">
+		<VBox renderType="Bare">
 			<Text text="{parts: ['i18n>ewmPackstation.createDialogIntro', 'ws>/sourceHu/outboundDeliveryOrder'], formatter: 'formatMessage'}"
 				class="sapUiSmallMarginBottom" />
 			<Label text="{i18n>ewmPackstation.createDialogPkgLabel}" labelFor="createShipHuPkgSelect" />
@@ -22,7 +23,8 @@
 			<Button id="createShipHuConfirmBtn"
 				text="{i18n>ewmPackstation.createDialogConfirm}"
 				type="Emphasized"
-				press=".onConfirmCreateShippingHu" />
+				enabled="{= !${actions>/busy} }"
+				press=".onAction('createShippingHu')" />
 			<Button text="{i18n>ewmPackstation.cancel}"
 				press=".onCloseActiveDialog"
 				enabled="{= !${actions>/busy} }" />

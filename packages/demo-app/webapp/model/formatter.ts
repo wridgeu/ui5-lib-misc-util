@@ -11,6 +11,21 @@ export function digitsOnly(raw: string): string {
 	return raw.replace(/\D/g, "");
 }
 
+/** Canonicalizes workstation barcodes (trim + uppercase) before dedupe/routing. */
+export function normalizeBarcode(raw: string): string {
+	return raw.trim().toUpperCase();
+}
+
+/** Formats a decimal weight/measurement with 2 locale-aware fraction digits. */
+export function decimal2(amount: number | string | null | undefined): string {
+	if (amount === null || amount === undefined || amount === "") return "";
+	const numeric = typeof amount === "string" ? Number.parseFloat(amount) : amount;
+	if (!Number.isFinite(numeric)) return "";
+	return NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 }).format(
+		numeric,
+	);
+}
+
 /**
  * View formatter for the GS1 parser's `parsedCodeItems[i].data` field.
  * The parser yields `string | number | Date` on a single binding path,

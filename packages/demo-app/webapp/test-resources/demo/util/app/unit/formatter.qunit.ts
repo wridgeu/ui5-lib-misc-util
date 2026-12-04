@@ -1,8 +1,10 @@
 import NumberFormat from "sap/ui/core/format/NumberFormat";
 import {
+	decimal2,
 	gs1FieldValue,
 	huItem,
 	huState,
+	normalizeBarcode,
 	quantityWithUnit,
 	trayRotation,
 } from "demo/util/app/model/formatter";
@@ -34,6 +36,26 @@ QUnit.test("a prototype member name is not an orientation", (assert: Assert) => 
 		assert.strictEqual(trayRotation(name), 0, `${name} reads as unrotated`);
 	}
 });
+
+QUnit.module("formatter - normalizeBarcode & decimal2");
+
+QUnit.test("normalizeBarcode trims whitespace and uppercases input", (assert: Assert) => {
+	assert.strictEqual(normalizeBarcode("  hu-tote-1710-01 \t"), "HU-TOTE-1710-01");
+	assert.strictEqual(normalizeBarcode("   "), "");
+});
+
+QUnit.test(
+	"decimal2 formats finite numbers with 2 locale-aware fraction digits",
+	(assert: Assert) => {
+		const fmt = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
+		assert.strictEqual(decimal2(12.5), fmt.format(12.5), "number formatted to 2 decimals");
+		assert.strictEqual(decimal2("3.146"), fmt.format(3.146), "numeric string formatted");
+		assert.strictEqual(decimal2(null), "", "null returns empty string");
+		assert.strictEqual(decimal2(undefined), "", "undefined returns empty string");
+		assert.strictEqual(decimal2(""), "", "empty string returns empty string");
+		assert.strictEqual(decimal2(Number.NaN), "", "NaN returns empty string");
+	},
+);
 
 QUnit.module("formatter - gs1FieldValue");
 

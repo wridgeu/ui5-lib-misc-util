@@ -19,16 +19,11 @@ import {
 
 const sampleTask: PickPackTask = {
 	warehouseTask: "30000101",
-	sourceHu: "HU-TOTE-1710-01",
-	warehouseOrder: "20000101",
-	outboundDeliveryOrder: "80001042",
-	activityType: "PICK",
 	sourceLogPos: 11,
 	product: "MAT-VALVE-25",
 	productDescription: "Brass Ball Valve DN25",
 	ean: "4006381333931",
 	batch: "B2604A",
-	sled: "2028-06-30",
 	targetQuantity: 3,
 	packedQuantity: 1,
 	unitOfMeasure: "EA",
@@ -37,8 +32,6 @@ const sampleTask: PickPackTask = {
 	footprintX: 2,
 	footprintY: 1,
 	status: "PART",
-	exceptionCode: "",
-	exceptionNote: "",
 };
 
 const readyToCloseState: EwmPackstationState = {
@@ -74,14 +67,15 @@ QUnit.test("classifyScan routes Source HU, Shipping HU, and Product EAN", (asser
 	assert.strictEqual(classifyScan("   "), null, "blank scan returns null");
 });
 
-QUnit.test("key path builders escape single quotes", (assert) => {
+QUnit.test("key path builders escape single quotes and URI-encode reserved chars", (assert) => {
 	assert.strictEqual(
 		sourceHuPath("HU-TOTE-1710-01"),
 		"/SourceHandlingUnitSet(Warehouse='1710',HandlingUnitExternalID='HU-TOTE-1710-01')",
 	);
 	assert.strictEqual(
-		shippingHuPath("HU-SHP-1710-001"),
-		"/ShippingHandlingUnitSet(Warehouse='1710',ShippingHU='HU-SHP-1710-001')",
+		shippingHuPath("HU'A#1"),
+		"/ShippingHandlingUnitSet(Warehouse='1710',ShippingHU='HU''A%231')",
+		"doubles single quotes and URI-encodes reserved characters",
 	);
 });
 
@@ -131,9 +125,7 @@ QUnit.test(
 				columnSpan: 1,
 				rowSpan: 1,
 				product: "MAT-VALVE-25",
-				productDescription: "Valve",
 				batch: "B1",
-				sled: "",
 				availableQuantity: 10,
 				unitOfMeasure: "EA",
 				stockBlocked: false,
@@ -143,9 +135,7 @@ QUnit.test(
 				columnSpan: 1,
 				rowSpan: 1,
 				product: "MAT-SEAL-KIT",
-				productDescription: "Seal",
 				batch: "B2",
-				sled: "",
 				availableQuantity: 5,
 				unitOfMeasure: "EA",
 				stockBlocked: false,
@@ -155,9 +145,7 @@ QUnit.test(
 				columnSpan: 1,
 				rowSpan: 1,
 				product: "MAT-FILTER-09",
-				productDescription: "Filter",
 				batch: "B3",
-				sled: "",
 				availableQuantity: 5,
 				unitOfMeasure: "EA",
 				stockBlocked: true,
@@ -187,9 +175,7 @@ QUnit.test(
 
 QUnit.test("computeWeightGauge maps fill ratio to semantic ValueState", (assert) => {
 	const baseHu: ShippingHandlingUnit = {
-		warehouse: "1710",
 		shippingHu: "HU-SHP-1710-001",
-		outboundDeliveryOrder: "80001042",
 		packagingMaterial: "CART-M",
 		packagingMaterialDesc: "Medium Carton",
 		tareWeight: 0.45,
@@ -204,7 +190,6 @@ QUnit.test("computeWeightGauge maps fill ratio to semantic ValueState", (assert)
 		isClosed: false,
 		stagingTask: "",
 		stagingBin: "",
-		lastChangedBy: "OP",
 		etag: "e1",
 		items: [],
 	};
@@ -223,8 +208,6 @@ QUnit.test("computeWeightGauge maps fill ratio to semantic ValueState", (assert)
 			items: [
 				{
 					itemNumber: "0010",
-					warehouseTask: "30000101",
-					sourceHu: "HU-TOTE-1710-01",
 					sourceLogPos: 11,
 					product: "MAT-VALVE-25",
 					productDescription: "Valve",
@@ -240,7 +223,7 @@ QUnit.test("computeWeightGauge maps fill ratio to semantic ValueState", (assert)
 				},
 			],
 		}),
-		{ usedCells: 4, totalCells: 12, percent: 33 },
+		{ usedCells: 4, totalCells: 12 },
 		"computes occupied slots from product footprint",
 	);
 });
@@ -303,6 +286,21 @@ QUnit.test("closeHu enforces weight, label (for Express), and ETag freshness", (
 		ewmPackstationRules.printLabel({ ...readyToCloseState, activeShipHuClosed: true }),
 		"enabled",
 		"printLabel allows label reprint on a closed Shipping HU",
+	);
+	assert.deepEqual(
+		ewmPackstationRules.moveItem({ ...readyToCloseState, activeShipHuClosed: true }),
+		{ disabled: "ewmPackstation.reason.shipHuClosed" },
+		"moveItem is blocked on a closed Shipping HU",
+	);
+	assert.strictEqual(
+		ewmPackstationRules.moveItem(readyToCloseState),
+		"enabled",
+		"moveItem is enabled on an open Shipping HU",
+	);
+	assert.deepEqual(
+		ewmPackstationRules.closeHu({ ...readyToCloseState, activeShipHuClosed: true }),
+		{ disabled: "ewmPackstation.reason.shipHuClosed" },
+		"closed Shipping HU cannot be closed again",
 	);
 });
 

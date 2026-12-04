@@ -166,7 +166,7 @@
 			"title": "EWM Pick & Pack Workstation",
 			"description": "Full Goods-to-Person Pick & Pack station: scan a divided source tote, pick from highlighted compartments into a destination shipping HU, weigh, print label, and close with ETag/412 recovery.",
 			"target": "ewmPackstation",
-			"technical": "End-to-end SAP EWM PK01 workstation combining CompartmentGrid, sap.m.Table, ScannerInput, FocusHandler, ActionState, DialogManager, MessageHandler, and ODataV2ModelPromisifier",
+			"technical": "End-to-end SAP EWM PK01 workstation combining CompartmentGrid, CellGrid, sap.m.Table, ScannerInput, FocusHandler, ActionState, DialogManager, MessageHandler, and ODataV2ModelPromisifier",
 			"group": "input",
 			"needsMock": true,
 			"startHere": false

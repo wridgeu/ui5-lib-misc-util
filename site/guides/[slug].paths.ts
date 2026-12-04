@@ -77,15 +77,15 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 	// Rewrite relative Markdown image paths (e.g. `![alt](assets/foo.png)`) so VitePress
 	// resolves them from `site/guides/` back to the real file under `docs/`.
 	const withImages = line.replace(
-		/!\[([^\]]*)\]\(([^)\s]+)\)/g,
-		(full, alt: string, target: string) => {
-			if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) || target.startsWith("/")) {
+		/!\[([^\]]*)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
+		(full, alt: string, target: string, title: string | undefined) => {
+			if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) {
 				return full;
 			}
 			const absTarget = resolve(fileDir, target);
 			const virtualDir = resolve(ROOT, "site/guides", relative(DOCS_DIR, fileDir));
 			const relFromVirtual = toPosix(relative(virtualDir, absTarget));
-			return `![${alt}](${relFromVirtual})`;
+			return `![${alt}](${relFromVirtual}${title ?? ""})`;
 		},
 	);
 	return withImages.replace(

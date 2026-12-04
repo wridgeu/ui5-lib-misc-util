@@ -16,26 +16,19 @@ const sampleSourceHu: SourceHandlingUnit = {
 	workCenter: "PK01",
 	sourceStorageBin: "PK01-IN-01",
 	stagingBin: "GI-ZONE-01",
-	packagingMaterial: "KLT-6040-DIV6",
-	packagingMaterialDesc: "Divided Tote",
 	columns: 3,
 	rows: 2,
 	warehouseOrder: "20000101",
 	outboundDeliveryOrder: "80001042",
 	customerName: "ACME Industrial GmbH",
-	carrier: "DHL Express",
 	deliveryType: "EXPRESS",
-	route: "DE-SOUTH-01",
-	status: "OPEN",
 	compartments: [
 		{
 			logPos: 11,
 			columnSpan: 1,
 			rowSpan: 1,
 			product: "MAT-VALVE-25",
-			productDescription: "Brass Ball Valve DN25",
 			batch: "B2604A",
-			sled: "2028-06-30",
 			availableQuantity: 12,
 			unitOfMeasure: "EA",
 			stockBlocked: false,
@@ -45,9 +38,7 @@ const sampleSourceHu: SourceHandlingUnit = {
 			columnSpan: 1,
 			rowSpan: 1,
 			product: "MAT-SEAL-KIT",
-			productDescription: "EPDM O-Ring Seal Kit",
 			batch: "B2605C",
-			sled: "2027-11-30",
 			availableQuantity: 20,
 			unitOfMeasure: "EA",
 			stockBlocked: false,
@@ -56,16 +47,11 @@ const sampleSourceHu: SourceHandlingUnit = {
 	tasks: [
 		{
 			warehouseTask: "30000101",
-			sourceHu: "HU-TOTE-1710-01",
-			warehouseOrder: "20000101",
-			outboundDeliveryOrder: "80001042",
-			activityType: "PICK",
 			sourceLogPos: 11,
 			product: "MAT-VALVE-25",
 			productDescription: "Brass Ball Valve DN25",
 			ean: "4006381333931",
 			batch: "B2604A",
-			sled: "2028-06-30",
 			targetQuantity: 3,
 			packedQuantity: 0,
 			unitOfMeasure: "EA",
@@ -74,21 +60,14 @@ const sampleSourceHu: SourceHandlingUnit = {
 			footprintX: 2,
 			footprintY: 1,
 			status: "OPEN",
-			exceptionCode: "",
-			exceptionNote: "",
 		},
 		{
 			warehouseTask: "30000102",
-			sourceHu: "HU-TOTE-1710-01",
-			warehouseOrder: "20000101",
-			outboundDeliveryOrder: "80001042",
-			activityType: "PICK",
 			sourceLogPos: 12,
 			product: "MAT-SEAL-KIT",
 			productDescription: "EPDM O-Ring Seal Kit",
 			ean: "4006381333948",
 			batch: "B2605C",
-			sled: "2027-11-30",
 			targetQuantity: 2,
 			packedQuantity: 0,
 			unitOfMeasure: "EA",
@@ -97,16 +76,12 @@ const sampleSourceHu: SourceHandlingUnit = {
 			footprintX: 1,
 			footprintY: 1,
 			status: "OPEN",
-			exceptionCode: "",
-			exceptionNote: "",
 		},
 	],
 };
 
 const sampleShipHu: ShippingHandlingUnit = {
-	warehouse: "1710",
 	shippingHu: "HU-SHP-1710-001",
-	outboundDeliveryOrder: "80001042",
 	packagingMaterial: "CART-M",
 	packagingMaterialDesc: "Medium Carton",
 	tareWeight: 0.45,
@@ -121,13 +96,10 @@ const sampleShipHu: ShippingHandlingUnit = {
 	isClosed: false,
 	stagingTask: "",
 	stagingBin: "",
-	lastChangedBy: "PACK-OP-01",
 	etag: 'W/"2-O-W-L-1.700"',
 	items: [
 		{
 			itemNumber: "0010",
-			warehouseTask: "30000101",
-			sourceHu: "HU-TOTE-1710-01",
 			sourceLogPos: 11,
 			product: "MAT-VALVE-25",
 			productDescription: "Brass Ball Valve DN25",
@@ -190,6 +162,7 @@ function setup(sandbox: sinon.SinonSandbox) {
 	sandbox.stub(controller, "getView").returns({ setModel: () => undefined } as never);
 	sandbox.stub(controller, "getRouter").returns(router as never);
 	sandbox.stub(controller, "getOwnerComponent").returns({
+		getModel: () => undefined,
 		getMessageHandler: () => ({ handleHttpError, showSuccess, showInfo, showWarning }),
 		getDialogManager: () => ({ open }),
 		getEwmPackstationService: () => ({ read, callFunction }),
@@ -297,6 +270,11 @@ QUnit.test(
 		env.focus.resetHistory();
 		env.controller.onOpenCreateShippingHu();
 		assert.ok(env.open.calledOnce, "opens CreateShippingHu modal");
+		assert.strictEqual(
+			env.internals.wsModel.getProperty("/dialogOpen"),
+			true,
+			"disables background shortcuts while modal is open",
+		);
 
 		env.callFunction.resolves(sampleShipHu);
 		await env.internals.actions.execute("createShippingHu");
@@ -307,6 +285,11 @@ QUnit.test(
 		await new Promise<void>((resolve) => {
 			setTimeout(resolve, 0);
 		});
+		assert.strictEqual(
+			env.internals.wsModel.getProperty("/dialogOpen"),
+			false,
+			"re-enables background shortcuts after modal closes",
+		);
 		assert.ok(env.focus.calledWith("workstationScanInput"), "refocuses scanner after modal closes");
 		env.controller.onExit();
 	},
@@ -345,7 +328,13 @@ QUnit.test(
 			"closeHu execution is blocked while stale",
 		);
 
-		const refreshed: ShippingHandlingUnit = { ...sampleShipHu, etag: 'W/"3-O-W-L-1.700"' };
+		const refreshed: ShippingHandlingUnit = {
+			...sampleShipHu,
+			etag: 'W/"3-O-W-L-0.450"',
+			netWeight: 0,
+			grossWeight: 0.45,
+			items: [],
+		};
 		env.read.onThirdCall().resolves(refreshed);
 		await env.internals.actions.execute("reloadHu");
 		assert.strictEqual(
@@ -354,9 +343,9 @@ QUnit.test(
 			"reload clears stale flag",
 		);
 		assert.strictEqual(
-			env.internals.actions.getModel().getProperty("/closeHu/reason"),
-			"",
-			"closeHu reason cleared after reload",
+			(env.internals.wsModel.getProperty("/activeShipHu/items") as unknown[]).length,
+			0,
+			"reload replaces items cleanly even when server HU was emptied",
 		);
 		env.controller.onExit();
 	},
@@ -423,6 +412,107 @@ QUnit.test(
 		assert.strictEqual(env.callFunction.firstCall.args[0], "/UnpackShippingItem");
 		assert.strictEqual(env.callFunction.firstCall.args[1].urlParameters.ItemNumber, "0010");
 		assert.ok(env.focus.calledWith("workstationScanInput"), "refocuses scanner after unpack");
+		env.controller.onExit();
+	},
+);
+
+QUnit.test(
+	"moveItem executes through ActionState and 400 OData rejection surfaces backend error text",
+	async function (this: sinon.SinonSandbox, assert) {
+		const env = setup(this);
+		env.read.onCall(0).resolves(sampleSourceHu);
+		env.read.onCall(1).resolves([sampleShipHu]);
+		await env.internals.actions.execute("scan", "HU-TOTE-1710-01");
+
+		env.callFunction.rejects({
+			statusCode: "400",
+			responseText: JSON.stringify({
+				error: { message: { value: "Exceeds max weight of HU-SHP-1710-001 (15.000 KG)." } },
+			}),
+		});
+		await env.internals.actions.execute("moveItem", { itemKey: "0010", col: 2, row: 1 });
+
+		assert.strictEqual(env.callFunction.firstCall.args[0], "/MovePackedItem");
+		assert.strictEqual(
+			env.handleHttpError.firstCall.args[1],
+			"Exceeds max weight of HU-SHP-1710-001 (15.000 KG).",
+			"surfaces real OData error text on 400 rejection",
+		);
+		env.controller.onExit();
+	},
+);
+
+QUnit.test(
+	"blocked or same-cell CellGrid drops do not call MovePackedItem",
+	async function (this: sinon.SinonSandbox, assert) {
+		const env = setup(this);
+		env.read.onCall(0).resolves(sampleSourceHu);
+		env.read.onCall(1).resolves([sampleShipHu]);
+		await env.internals.actions.execute("scan", "HU-TOTE-1710-01");
+
+		env.controller.onPackedItemDrop({
+			getParameter: (name: string) =>
+				name === "result"
+					? { success: false }
+					: name === "draggedItem"
+						? { getKey: () => "0010" }
+						: 2,
+		} as never);
+		env.controller.onPackedItemDrop({
+			getParameter: (name: string) => {
+				if (name === "result") return { success: true };
+				if (name === "draggedItem") return { getKey: () => "0010" };
+				if (name === "sourceColumn" || name === "targetColumn") return 1;
+				if (name === "sourceRow" || name === "targetRow") return 1;
+				return undefined;
+			},
+		} as never);
+		assert.ok(env.callFunction.notCalled, "ignores blocked and same-cell drops");
+		env.controller.onExit();
+	},
+);
+
+QUnit.test(
+	"weighHu preserves packed items, clears stale flag, and stale-visit cancels in-flight scan",
+	async function (this: sinon.SinonSandbox, assert) {
+		const env = setup(this);
+		env.read.onCall(0).resolves(sampleSourceHu);
+		env.read.onCall(1).resolves([sampleShipHu]);
+		await env.internals.actions.execute("scan", "HU-TOTE-1710-01");
+
+		// Weigh returns a header without expanded items; existing items must be preserved.
+		env.callFunction.resolves({ ...sampleShipHu, weighed: true, items: [] });
+		await env.internals.actions.execute("weighHu");
+		assert.strictEqual(
+			(env.internals.wsModel.getProperty("/activeShipHu/items") as unknown[]).length,
+			1,
+			"weighHu preserves packed items when header response omits to_Item",
+		);
+
+		// Route leave clears any lingering ActionState message and cancels in-flight responses.
+		env.matchRoute("overview");
+		assert.strictEqual(
+			env.internals.actions.getModel().getProperty("/message"),
+			"",
+			"route leave clears ActionState message",
+		);
+
+		let resolveLateRead: ((v: unknown) => void) | undefined;
+		env.read.onCall(2).returns(
+			new Promise((resolve) => {
+				resolveLateRead = resolve;
+			}),
+		);
+		env.matchRoute("ewmPackstation");
+		const inflight = env.internals.actions.execute("scan", "HU-TOTE-1710-01");
+		env.matchRoute("overview");
+		resolveLateRead?.(sampleSourceHu);
+		await inflight;
+		assert.strictEqual(
+			env.internals.wsModel.getProperty("/sourceHu"),
+			null,
+			"late OData response after route leave does not repopulate workstation",
+		);
 		env.controller.onExit();
 	},
 );

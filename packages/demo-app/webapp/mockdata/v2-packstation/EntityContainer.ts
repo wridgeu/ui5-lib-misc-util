@@ -1,6 +1,8 @@
 // fe-mockserver V2 unbound-action dispatcher for the EWM Pick & Pack Workstation
 // service (`API_EWM_PACKSTATION`).
 
+import { etagOf } from "./ShippingHandlingUnitSet";
+
 type Entry = Record<string, unknown>;
 
 interface ODataRequest {
@@ -61,19 +63,26 @@ function readDecimalParam(odataRequest: ODataRequest, name: string): number {
 	return Number(cleaned);
 }
 
-function envelope(code: string, value: string, forBatch412 = false): object {
-	return {
-		error: {
-			code,
-			message: { lang: "en", value },
-			innererror: {},
-			...(forBatch412 ? { details: [] } : {}),
+function fail(
+	handler: ContainerHandler,
+	status: number,
+	code: string,
+	message: string,
+	forBatch412 = false,
+): never {
+	handler.throwError(
+		message,
+		status,
+		{
+			error: {
+				code,
+				message: { lang: "en", value: message },
+				innererror: {},
+				...(forBatch412 ? { details: [] } : {}),
+			},
 		},
-	};
-}
-
-function etagOf(hu: Entry): string {
-	return `W/"${[hu.Version ?? 1, hu.IsClosed ? "C" : "O", hu.Weighed ? "W" : "U", hu.LabelPrinted ? "L" : "N", hu.GrossWeight ?? "0.000"].join("-")}"`;
+		false,
+	);
 }
 
 function stripWeak(tag: string): string {
@@ -102,25 +111,24 @@ function formatDec(n: number): string {
 	return Math.max(0, n).toFixed(3);
 }
 
-async function findShippingHU(
+function assertOpen(handler: ContainerHandler, hu: Entry): void {
+	if (hu.IsClosed) {
+		fail(handler, 400, "EWM/HU/CLOSED", `Shipping HU ${hu.ShippingHU} is already closed`);
+	}
+}
+
+async function readShippingHU(
 	handler: ContainerHandler,
-	warehouse: string,
-	shippingHU: string,
 	odataRequest: ODataRequest,
-): Promise<Entry> {
+): Promise<{ warehouse: string; shippingHUId: string; hu: Entry }> {
+	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
+	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
 	const set = await handler.base.getEntityInterface("ShippingHandlingUnitSet");
 	const hu = (
-		await set.fetchEntries({ Warehouse: warehouse, ShippingHU: shippingHU }, odataRequest)
+		await set.fetchEntries({ Warehouse: warehouse, ShippingHU: shippingHUId }, odataRequest)
 	)?.[0];
-	if (!hu) {
-		handler.throwError(
-			`Shipping HU ${shippingHU} not found`,
-			404,
-			envelope("EWM/404/HU", `Shipping HU ${shippingHU} not found`),
-			false,
-		);
-	}
-	return hu;
+	if (!hu) fail(handler, 404, "EWM/404/HU", `Shipping HU ${shippingHUId} not found`);
+	return { warehouse, shippingHUId, hu };
 }
 
 async function findTask(
@@ -133,15 +141,24 @@ async function findTask(
 	const task = (
 		await set.fetchEntries({ Warehouse: warehouse, WarehouseTask: taskId }, odataRequest)
 	)?.[0];
-	if (!task) {
-		handler.throwError(
-			`Warehouse task ${taskId} not found`,
-			404,
-			envelope("EWM/404/WT", `Warehouse task ${taskId} not found`),
-			false,
-		);
-	}
+	if (!task) fail(handler, 404, "EWM/404/WT", `Warehouse task ${taskId} not found`);
 	return task;
+}
+
+async function findCompartment(
+	handler: ContainerHandler,
+	warehouse: string,
+	huId: unknown,
+	logPos: unknown,
+	odataRequest: ODataRequest,
+): Promise<Entry | undefined> {
+	const compSet = await handler.base.getEntityInterface("SourceCompartmentSet");
+	return (
+		await compSet.fetchEntries(
+			{ Warehouse: warehouse, HandlingUnitExternalID: huId, LogPos: logPos },
+			odataRequest,
+		)
+	)?.[0];
 }
 
 async function handleCreateShippingHU(
@@ -152,21 +169,14 @@ async function handleCreateShippingHU(
 	const odo = readParam(odataRequest, "OutboundDeliveryOrder") ?? "";
 	const pkgMat = readParam(odataRequest, "PackagingMaterial") ?? "CART-M";
 	const spec = PACKAGING_SPECS[pkgMat];
-	if (!spec) {
-		this.throwError(
-			`Unknown packaging material ${pkgMat}`,
-			400,
-			envelope("EWM/PACK/PKG", `Unknown packaging material ${pkgMat}`),
-			false,
-		);
-	}
+	if (!spec) fail(this, 400, "EWM/PACK/PKG", `Unknown packaging material ${pkgMat}`);
+
 	const huSet = await this.base.getEntityInterface("ShippingHandlingUnitSet");
 	const existing = await huSet.fetchEntries({ Warehouse: warehouse }, odataRequest);
 	const nextSeq = String(existing.length + 1).padStart(3, "0");
-	const shippingHU = `HU-SHP-${warehouse}-${nextSeq}`;
 	const entry: Entry = {
 		Warehouse: warehouse,
-		ShippingHU: shippingHU,
+		ShippingHU: `HU-SHP-${warehouse}-${nextSeq}`,
 		OutboundDeliveryOrder: odo,
 		PackagingMaterial: pkgMat,
 		PackagingMaterialDesc: spec.desc,
@@ -208,60 +218,10 @@ function findFreeSlot(
 ): { col: number; row: number } | null {
 	for (let r = 1; r <= gridRows - spanY + 1; r += 1) {
 		for (let c = 1; c <= gridCols - spanX + 1; c += 1) {
-			if (!collides(items, c, r, spanX, spanY)) {
-				return { col: c, row: r };
-			}
+			if (!collides(items, c, r, spanX, spanY)) return { col: c, row: r };
 		}
 	}
 	return null;
-}
-
-async function upsertShippingItem(
-	handler: ContainerHandler,
-	task: Entry,
-	hu: Entry,
-	qty: number,
-	addedWeight: number,
-	slot: { col: number; row: number } | null,
-	odataRequest: ODataRequest,
-): Promise<void> {
-	const itemSet = await handler.base.getEntityInterface("ShippingHUItemSet");
-	const existingItems = await itemSet.fetchEntries(
-		{ Warehouse: hu.Warehouse, ShippingHU: hu.ShippingHU },
-		odataRequest,
-	);
-	const match = existingItems.find((item) => item.WarehouseTask === task.WarehouseTask);
-	if (match) {
-		match.Quantity = formatDec(Number(match.Quantity) + qty);
-		match.NetWeight = formatDec(Number(match.NetWeight) + addedWeight);
-		return;
-	}
-	const spanX = Math.max(1, Number(task.FootprintX ?? 1));
-	const spanY = Math.max(1, Number(task.FootprintY ?? 1));
-	const target = slot ?? { col: 1, row: 1 };
-	const itemNumber = String((existingItems.length + 1) * 10).padStart(4, "0");
-	await itemSet.addEntry(
-		{
-			Warehouse: hu.Warehouse,
-			ShippingHU: hu.ShippingHU,
-			ItemNumber: itemNumber,
-			WarehouseTask: task.WarehouseTask,
-			SourceHU: task.HandlingUnitExternalID,
-			SourceLogPos: task.SourceLogPos,
-			Product: task.Product,
-			ProductDescription: task.ProductDescription,
-			Batch: task.Batch,
-			Quantity: formatDec(qty),
-			UnitOfMeasure: task.UnitOfMeasure,
-			NetWeight: formatDec(addedWeight),
-			WeightUnit: task.WeightUnit,
-			GridColumn: target.col,
-			GridRow: target.row,
-			ColumnSpan: spanX,
-			RowSpan: spanY,
-		},
-		odataRequest,
-	);
 }
 
 function validatePickPack(
@@ -271,14 +231,7 @@ function validatePickPack(
 	comp: Entry | undefined,
 	qty: number,
 ): { addedWeight: number; nextGross: number } {
-	if (hu.IsClosed) {
-		handler.throwError(
-			`Shipping HU ${hu.ShippingHU} is already closed`,
-			400,
-			envelope("EWM/HU/CLOSED", `Shipping HU ${hu.ShippingHU} is already closed`),
-			false,
-		);
-	}
+	assertOpen(handler, hu);
 	const remaining = Number(task.TargetQuantity) - Number(task.PackedQuantity);
 	if (
 		task.Status === "CONF" ||
@@ -287,35 +240,29 @@ function validatePickPack(
 		qty <= 0 ||
 		qty > remaining
 	) {
-		handler.throwError(
-			`Invalid pick quantity for task ${task.WarehouseTask}`,
+		fail(
+			handler,
 			400,
-			envelope("EWM/WT/QTY", `Invalid pick quantity (${qty}) for task ${task.WarehouseTask}`),
-			false,
+			"EWM/WT/QTY",
+			`Invalid pick quantity (${qty}) for task ${task.WarehouseTask}`,
 		);
 	}
 	if (comp?.StockBlocked) {
-		handler.throwError(
-			`Compartment #${task.SourceLogPos} is blocked in quality inspection`,
+		fail(
+			handler,
 			400,
-			envelope(
-				"EWM/STOCK/BLK",
-				`Compartment #${task.SourceLogPos} is blocked in quality inspection`,
-			),
-			false,
+			"EWM/STOCK/BLK",
+			`Compartment #${task.SourceLogPos} is blocked in quality inspection`,
 		);
 	}
 	const addedWeight = qty * Number(task.UnitWeight);
 	const nextGross = Number(hu.GrossWeight) + addedWeight;
 	if (nextGross > Number(hu.MaxWeight)) {
-		handler.throwError(
-			`Exceeds max weight of ${hu.ShippingHU} (${hu.MaxWeight} ${hu.WeightUnit})`,
+		fail(
+			handler,
 			400,
-			envelope(
-				"EWM/HU/MAXW",
-				`Exceeds max weight of ${hu.ShippingHU} (${hu.MaxWeight} ${hu.WeightUnit}). Create a new Shipping HU.`,
-			),
-			false,
+			"EWM/HU/MAXW",
+			`Exceeds max weight of ${hu.ShippingHU} (${hu.MaxWeight} ${hu.WeightUnit}). Create a new Shipping HU.`,
 		);
 	}
 	return { addedWeight, nextGross };
@@ -325,35 +272,29 @@ async function handleConfirmPickPackTask(
 	this: ContainerHandler,
 	odataRequest: ODataRequest,
 ): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
+	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	const taskId = readParam(odataRequest, "WarehouseTask") ?? "";
-	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
 	const qty = readDecimalParam(odataRequest, "Quantity");
 
 	const task = await findTask(this, warehouse, taskId, odataRequest);
-	const hu = await findShippingHU(this, warehouse, shippingHUId, odataRequest);
-	const compSet = await this.base.getEntityInterface("SourceCompartmentSet");
-	const comp = (
-		await compSet.fetchEntries(
-			{
-				Warehouse: warehouse,
-				HandlingUnitExternalID: task.HandlingUnitExternalID,
-				LogPos: task.SourceLogPos,
-			},
-			odataRequest,
-		)
-	)?.[0];
-
+	const comp = await findCompartment(
+		this,
+		warehouse,
+		task.HandlingUnitExternalID,
+		task.SourceLogPos,
+		odataRequest,
+	);
 	const { addedWeight, nextGross } = validatePickPack(this, task, hu, comp, qty);
+
 	const itemSet = await this.base.getEntityInterface("ShippingHUItemSet");
 	const existingItems = await itemSet.fetchEntries(
 		{ Warehouse: hu.Warehouse, ShippingHU: hu.ShippingHU },
 		odataRequest,
 	);
-	const alreadyPacked = existingItems.some((item) => item.WarehouseTask === task.WarehouseTask);
+	const match = existingItems.find((item) => item.WarehouseTask === task.WarehouseTask);
 	const spanX = Math.max(1, Number(task.FootprintX ?? 1));
 	const spanY = Math.max(1, Number(task.FootprintY ?? 1));
-	const freeSlot = alreadyPacked
+	const freeSlot = match
 		? null
 		: findFreeSlot(
 				existingItems,
@@ -362,24 +303,54 @@ async function handleConfirmPickPackTask(
 				spanX,
 				spanY,
 			);
-	if (!alreadyPacked && !freeSlot) {
-		this.throwError(
-			`No free space in ${shippingHUId} for a ${spanX}x${spanY} item`,
+	if (!match && !freeSlot) {
+		fail(
+			this,
 			400,
-			envelope(
-				"EWM/HU/SPACE",
-				`No free space in ${shippingHUId} for a ${spanX}x${spanY} item. Create a new Shipping HU.`,
-			),
-			false,
+			"EWM/HU/SPACE",
+			`No free space in ${shippingHUId} for a ${spanX}x${spanY} item. Create a new Shipping HU.`,
 		);
 	}
+
 	const nextPacked = Number(task.PackedQuantity) + qty;
 	task.PackedQuantity = formatDec(nextPacked);
 	task.Status = nextPacked >= Number(task.TargetQuantity) ? "CONF" : "PART";
 	if (comp) {
 		comp.AvailableQuantity = formatDec(Number(comp.AvailableQuantity) - qty);
 	}
-	await upsertShippingItem(this, task, hu, qty, addedWeight, freeSlot, odataRequest);
+	if (match) {
+		match.Quantity = formatDec(Number(match.Quantity) + qty);
+		match.NetWeight = formatDec(Number(match.NetWeight) + addedWeight);
+	} else {
+		const target = freeSlot ?? { col: 1, row: 1 };
+		const maxItemNum = existingItems.reduce(
+			(max, it) => Math.max(max, Number(it.ItemNumber) || 0),
+			0,
+		);
+		const itemNumber = String(maxItemNum + 10).padStart(4, "0");
+		await itemSet.addEntry(
+			{
+				Warehouse: hu.Warehouse,
+				ShippingHU: hu.ShippingHU,
+				ItemNumber: itemNumber,
+				WarehouseTask: task.WarehouseTask,
+				SourceHU: task.HandlingUnitExternalID,
+				SourceLogPos: task.SourceLogPos,
+				Product: task.Product,
+				ProductDescription: task.ProductDescription,
+				Batch: task.Batch,
+				Quantity: formatDec(qty),
+				UnitOfMeasure: task.UnitOfMeasure,
+				NetWeight: formatDec(addedWeight),
+				WeightUnit: task.WeightUnit,
+				GridColumn: target.col,
+				GridRow: target.row,
+				ColumnSpan: spanX,
+				RowSpan: spanY,
+			},
+			odataRequest,
+		);
+	}
 	hu.NetWeight = formatDec(Number(hu.NetWeight) + addedWeight);
 	hu.GrossWeight = formatDec(nextGross);
 	hu.Weighed = false;
@@ -397,28 +368,19 @@ async function handleReportPackException(
 	const note = readParam(odataRequest, "Note") ?? "";
 	const task = await findTask(this, warehouse, taskId, odataRequest);
 	if (task.Status === "CONF") {
-		this.throwError(
-			`Task ${taskId} is already confirmed`,
-			400,
-			envelope("EWM/WT/CONF", `Task ${taskId} is already confirmed`),
-			false,
-		);
+		fail(this, 400, "EWM/WT/CONF", `Task ${taskId} is already confirmed`);
 	}
 	task.Status = "EXCP";
 	task.ExceptionCode = code;
 	task.ExceptionNote = note;
 	if (code === "DIFW") {
-		const compSet = await this.base.getEntityInterface("SourceCompartmentSet");
-		const comp = (
-			await compSet.fetchEntries(
-				{
-					Warehouse: warehouse,
-					HandlingUnitExternalID: task.HandlingUnitExternalID,
-					LogPos: task.SourceLogPos,
-				},
-				odataRequest,
-			)
-		)?.[0];
+		const comp = await findCompartment(
+			this,
+			warehouse,
+			task.HandlingUnitExternalID,
+			task.SourceLogPos,
+			odataRequest,
+		);
 		if (comp) comp.StockBlocked = true;
 	}
 	return task;
@@ -428,16 +390,9 @@ async function handleWeighShippingHU(
 	this: ContainerHandler,
 	odataRequest: ODataRequest,
 ): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
-	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
-	const hu = await findShippingHU(this, warehouse, shippingHUId, odataRequest);
+	const { shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	if (hu.IsClosed || Number(hu.NetWeight) <= 0) {
-		this.throwError(
-			`Cannot weigh ${shippingHUId} while empty or closed`,
-			400,
-			envelope("EWM/HU/WEIGH", `Cannot weigh ${shippingHUId} while empty or closed`),
-			false,
-		);
+		fail(this, 400, "EWM/HU/WEIGH", `Cannot weigh ${shippingHUId} while empty or closed`);
 	}
 	hu.Weighed = true;
 	hu.Version = Number(hu.Version ?? 1) + 1;
@@ -448,48 +403,45 @@ async function handlePrintShippingLabel(
 	this: ContainerHandler,
 	odataRequest: ODataRequest,
 ): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
-	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
-	const hu = await findShippingHU(this, warehouse, shippingHUId, odataRequest);
+	const { hu } = await readShippingHU(this, odataRequest);
 	hu.LabelPrinted = true;
 	hu.Version = Number(hu.Version ?? 1) + 1;
 	return stampShippingHU(hu);
+}
+
+function assertIfMatch(
+	handler: ContainerHandler,
+	odataRequest: ODataRequest,
+	hu: Entry,
+	shippingHUId: string,
+): void {
+	const ifMatch = odataRequest.etagReference?.trim();
+	if (!ifMatch) {
+		fail(handler, 428, "EWM/428/001", `If-Match header is required to close ${shippingHUId}`);
+	}
+	if (ifMatch !== "*" && !matchesETag(ifMatch, etagOf(hu))) {
+		fail(
+			handler,
+			412,
+			"EWM/412/001",
+			`Shipping HU ${shippingHUId} was changed by another user`,
+			true,
+		);
+	}
 }
 
 async function handleCloseShippingHU(
 	this: ContainerHandler,
 	odataRequest: ODataRequest,
 ): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
-	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
-	const hu = await findShippingHU(this, warehouse, shippingHUId, odataRequest);
-
-	const ifMatch = odataRequest.etagReference?.trim();
-	if (!ifMatch) {
-		this.throwError(
-			`If-Match header is required to close ${shippingHUId}`,
-			428,
-			envelope("EWM/428/001", `If-Match header is required to close ${shippingHUId}`),
-			false,
-		);
-	}
-	if (ifMatch !== "*" && !matchesETag(ifMatch, etagOf(hu))) {
-		this.throwError(
-			`Shipping HU ${shippingHUId} was changed by another user`,
-			412,
-			envelope("EWM/412/001", `Shipping HU ${shippingHUId} was changed by another user`, true),
-			false,
-		);
-	}
+	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
+	assertIfMatch(this, odataRequest, hu, shippingHUId);
 	if (hu.IsClosed || !hu.Weighed || Number(hu.NetWeight) <= 0) {
-		this.throwError(
-			`Shipping HU ${shippingHUId} must be open, non-empty, and weighed before closing`,
+		fail(
+			this,
 			400,
-			envelope(
-				"EWM/HU/CLOSE",
-				`Shipping HU ${shippingHUId} must be open, non-empty, and weighed before closing`,
-			),
-			false,
+			"EWM/HU/CLOSE",
+			`Shipping HU ${shippingHUId} must be open, non-empty, and weighed before closing`,
 		);
 	}
 	const srcSet = await this.base.getEntityInterface("SourceHandlingUnitSet");
@@ -499,6 +451,14 @@ async function handleCloseShippingHU(
 			odataRequest,
 		)
 	)?.[0];
+	if (srcHu?.DeliveryType === "EXPRESS" && !hu.LabelPrinted) {
+		fail(
+			this,
+			400,
+			"EWM/HU/LABEL",
+			`Shipping label must be printed before closing Express HU ${shippingHUId}`,
+		);
+	}
 	hu.IsClosed = true;
 	hu.StagingBin = String(srcHu?.StagingBin ?? "GI-ZONE-01");
 	hu.StagingTask = `WT-STAG-${String(9000 + Number(hu.Version ?? 1))}`;
@@ -510,9 +470,7 @@ async function handleSimulateExternalHUChange(
 	this: ContainerHandler,
 	odataRequest: ODataRequest,
 ): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
-	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
-	const hu = await findShippingHU(this, warehouse, shippingHUId, odataRequest);
+	const { hu } = await readShippingHU(this, odataRequest);
 	hu.LastChangedBy = hu.LastChangedBy === "RF-OP-07" ? "RF-OP-09" : "RF-OP-07";
 	hu.Version = Number(hu.Version ?? 1) + 1;
 	return stampShippingHU(hu);
@@ -533,41 +491,20 @@ async function handleMovePackedItem(
 	this: ContainerHandler,
 	odataRequest: ODataRequest,
 ): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
-	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
+	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
+	assertOpen(this, hu);
 	const itemNumber = readParam(odataRequest, "ItemNumber") ?? "";
 	const col = Number(readParam(odataRequest, "GridColumn") ?? "1");
 	const row = Number(readParam(odataRequest, "GridRow") ?? "1");
-	const hu = await findShippingHU(this, warehouse, shippingHUId, odataRequest);
-	if (hu.IsClosed) {
-		this.throwError(
-			`Shipping HU ${shippingHUId} is already closed`,
-			400,
-			envelope("EWM/HU/CLOSED", `Shipping HU ${shippingHUId} is already closed`),
-			false,
-		);
-	}
 	const itemSet = await this.base.getEntityInterface("ShippingHUItemSet");
 	const allItems = await itemSet.fetchEntries(
 		{ Warehouse: warehouse, ShippingHU: shippingHUId },
 		odataRequest,
 	);
 	const item = allItems.find((entry) => entry.ItemNumber === itemNumber);
-	if (!item) {
-		this.throwError(
-			`Packed item ${itemNumber} not found`,
-			404,
-			envelope("EWM/404/ITEM", `Packed item ${itemNumber} not found`),
-			false,
-		);
-	}
+	if (!item) fail(this, 404, "EWM/404/ITEM", `Packed item ${itemNumber} not found`);
 	if (!isValidSlot(hu, item, allItems, col, row)) {
-		this.throwError(
-			`Cannot place item ${itemNumber} at (${col}, ${row})`,
-			400,
-			envelope("EWM/HU/SLOT", `Cannot place item ${itemNumber} at (${col}, ${row})`),
-			false,
-		);
+		fail(this, 400, "EWM/HU/SLOT", `Cannot place item ${itemNumber} at (${col}, ${row})`);
 	}
 	item.GridColumn = col;
 	item.GridRow = row;
@@ -578,18 +515,9 @@ async function handleUnpackShippingItem(
 	this: ContainerHandler,
 	odataRequest: ODataRequest,
 ): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
-	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
+	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
+	assertOpen(this, hu);
 	const itemNumber = readParam(odataRequest, "ItemNumber") ?? "";
-	const hu = await findShippingHU(this, warehouse, shippingHUId, odataRequest);
-	if (hu.IsClosed) {
-		this.throwError(
-			`Shipping HU ${shippingHUId} is already closed`,
-			400,
-			envelope("EWM/HU/CLOSED", `Shipping HU ${shippingHUId} is already closed`),
-			false,
-		);
-	}
 	const itemSet = await this.base.getEntityInterface("ShippingHUItemSet");
 	const item = (
 		await itemSet.fetchEntries(
@@ -597,14 +525,8 @@ async function handleUnpackShippingItem(
 			odataRequest,
 		)
 	)?.[0];
-	if (!item) {
-		this.throwError(
-			`Packed item ${itemNumber} not found`,
-			404,
-			envelope("EWM/404/ITEM", `Packed item ${itemNumber} not found`),
-			false,
-		);
-	}
+	if (!item) fail(this, 404, "EWM/404/ITEM", `Packed item ${itemNumber} not found`);
+
 	const qty = Number(item.Quantity ?? 0);
 	const weight = Number(item.NetWeight ?? 0);
 	const taskSet = await this.base.getEntityInterface("PickPackTaskSet");
@@ -617,19 +539,17 @@ async function handleUnpackShippingItem(
 	if (task) {
 		const nextPacked = Math.max(0, Number(task.PackedQuantity) - qty);
 		task.PackedQuantity = formatDec(nextPacked);
-		task.Status = nextPacked <= 0 ? "OPEN" : "PART";
+		if (task.Status !== "EXCP") {
+			task.Status = nextPacked <= 0 ? "OPEN" : "PART";
+		}
 	}
-	const compSet = await this.base.getEntityInterface("SourceCompartmentSet");
-	const comp = (
-		await compSet.fetchEntries(
-			{
-				Warehouse: warehouse,
-				HandlingUnitExternalID: item.SourceHU,
-				LogPos: item.SourceLogPos,
-			},
-			odataRequest,
-		)
-	)?.[0];
+	const comp = await findCompartment(
+		this,
+		warehouse,
+		item.SourceHU,
+		item.SourceLogPos,
+		odataRequest,
+	);
 	if (comp) {
 		comp.AvailableQuantity = formatDec(Number(comp.AvailableQuantity) + qty);
 	}
@@ -669,14 +589,7 @@ export = {
 		odataRequest: ODataRequest,
 	): Promise<Entry | undefined> {
 		const fn = ACTION_HANDLERS[actionDefinition.name];
-		if (fn) {
-			return fn.call(this, odataRequest);
-		}
-		this.throwError(
-			`FunctionImport ${actionDefinition.name} not mocked`,
-			501,
-			envelope("EWM/NOT_IMPLEMENTED", `FunctionImport ${actionDefinition.name} not mocked`),
-			false,
-		);
+		if (fn) return fn.call(this, odataRequest);
+		fail(this, 501, "EWM/NOT_IMPLEMENTED", `FunctionImport ${actionDefinition.name} not mocked`);
 	},
 };

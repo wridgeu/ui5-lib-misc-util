@@ -8,12 +8,15 @@ import { all, disabled, enabled, type Rule } from "ui5/misc/util/actions/ActionS
 
 export const WAREHOUSE = "1710";
 export const WORK_CENTER = "PK01";
+export const DEFAULT_SOURCE_BIN = "PK01-IN-01";
+export const DEFAULT_STAGING_BIN = "GI-ZONE-01";
 
 export type EwmPackAction =
 	| "scan"
 	| "createShippingHu"
 	| "pickOne"
 	| "pickAll"
+	| "moveItem"
 	| "unpackItem"
 	| "reportException"
 	| "weighHu"
@@ -30,9 +33,7 @@ export interface SourceCompartment {
 	columnSpan: number;
 	rowSpan: number;
 	product: string;
-	productDescription: string;
 	batch: string;
-	sled: string;
 	availableQuantity: number;
 	unitOfMeasure: string;
 	stockBlocked: boolean;
@@ -40,16 +41,11 @@ export interface SourceCompartment {
 
 export interface PickPackTask {
 	warehouseTask: string;
-	sourceHu: string;
-	warehouseOrder: string;
-	outboundDeliveryOrder: string;
-	activityType: string;
 	sourceLogPos: number;
 	product: string;
 	productDescription: string;
 	ean: string;
 	batch: string;
-	sled: string;
 	targetQuantity: number;
 	packedQuantity: number;
 	unitOfMeasure: string;
@@ -58,8 +54,6 @@ export interface PickPackTask {
 	footprintX: number;
 	footprintY: number;
 	status: TaskStatus;
-	exceptionCode: string;
-	exceptionNote: string;
 }
 
 export interface SourceHandlingUnit {
@@ -68,25 +62,18 @@ export interface SourceHandlingUnit {
 	workCenter: string;
 	sourceStorageBin: string;
 	stagingBin: string;
-	packagingMaterial: string;
-	packagingMaterialDesc: string;
 	columns: number;
 	rows: number;
 	warehouseOrder: string;
 	outboundDeliveryOrder: string;
 	customerName: string;
-	carrier: string;
 	deliveryType: DeliveryType;
-	route: string;
-	status: string;
 	compartments: SourceCompartment[];
 	tasks: PickPackTask[];
 }
 
 export interface ShippingHUItem {
 	itemNumber: string;
-	warehouseTask: string;
-	sourceHu: string;
 	sourceLogPos: number;
 	product: string;
 	productDescription: string;
@@ -102,9 +89,7 @@ export interface ShippingHUItem {
 }
 
 export interface ShippingHandlingUnit {
-	warehouse: string;
 	shippingHu: string;
-	outboundDeliveryOrder: string;
 	packagingMaterial: string;
 	packagingMaterialDesc: string;
 	tareWeight: number;
@@ -119,23 +104,12 @@ export interface ShippingHandlingUnit {
 	isClosed: boolean;
 	stagingTask: string;
 	stagingBin: string;
-	lastChangedBy: string;
 	etag: string;
 	items: ShippingHUItem[];
 }
 
-export interface CompartmentViewItem {
+export interface CompartmentViewItem extends SourceCompartment {
 	key: string;
-	logPos: number;
-	columnSpan: number;
-	rowSpan: number;
-	product: string;
-	productDescription: string;
-	batch: string;
-	sled: string;
-	availableQuantity: number;
-	unitOfMeasure: string;
-	stockBlocked: boolean;
 	taskId: string;
 	taskStatus: TaskStatus | "";
 	targetQuantity: number;
@@ -188,7 +162,7 @@ export function classifyScan(raw: string): ScanIntent | null {
 // #endregion doc:ewm-packstation-scan-classify
 
 function quoteOData(value: string): string {
-	return `'${value.replace(/'/g, "''")}'`;
+	return `'${encodeURIComponent(value.replace(/'/g, "''"))}'`;
 }
 
 export function sourceHuPath(huId: string): string {
@@ -232,29 +206,21 @@ function parseCompartment(raw: Record<string, unknown>): SourceCompartment {
 		columnSpan: Math.max(1, num(raw.ColumnSpan, 1)),
 		rowSpan: Math.max(1, num(raw.RowSpan, 1)),
 		product: str(raw.Product),
-		productDescription: str(raw.ProductDescription),
 		batch: str(raw.Batch),
-		sled: str(raw.SLED),
 		availableQuantity: num(raw.AvailableQuantity),
 		unitOfMeasure: str(raw.UnitOfMeasure),
 		stockBlocked: Boolean(raw.StockBlocked),
 	};
 }
 
-export function parseTask(data: unknown): PickPackTask {
-	const raw = asRecord(data, "Expected a PickPackTask entity");
+function parseTask(raw: Record<string, unknown>): PickPackTask {
 	return {
 		warehouseTask: str(raw.WarehouseTask),
-		sourceHu: str(raw.HandlingUnitExternalID),
-		warehouseOrder: str(raw.WarehouseOrder),
-		outboundDeliveryOrder: str(raw.OutboundDeliveryOrder),
-		activityType: str(raw.ActivityType, "PICK"),
 		sourceLogPos: num(raw.SourceLogPos),
 		product: str(raw.Product),
 		productDescription: str(raw.ProductDescription),
 		ean: str(raw.EAN),
 		batch: str(raw.Batch),
-		sled: str(raw.SLED),
 		targetQuantity: num(raw.TargetQuantity),
 		packedQuantity: num(raw.PackedQuantity),
 		unitOfMeasure: str(raw.UnitOfMeasure, "EA"),
@@ -263,8 +229,6 @@ export function parseTask(data: unknown): PickPackTask {
 		footprintX: Math.max(1, num(raw.FootprintX, 1)),
 		footprintY: Math.max(1, num(raw.FootprintY, 1)),
 		status: str(raw.Status, "OPEN") as TaskStatus,
-		exceptionCode: str(raw.ExceptionCode),
-		exceptionNote: str(raw.ExceptionNote),
 	};
 }
 
@@ -278,17 +242,12 @@ export function parseSourceHu(data: unknown): SourceHandlingUnit {
 		workCenter: str(raw.WorkCenter, WORK_CENTER),
 		sourceStorageBin: str(raw.SourceStorageBin),
 		stagingBin: str(raw.StagingBin),
-		packagingMaterial: str(raw.PackagingMaterial),
-		packagingMaterialDesc: str(raw.PackagingMaterialDesc),
 		columns: Math.max(1, num(raw.Columns, 1)),
 		rows: Math.max(1, num(raw.Rows, 1)),
 		warehouseOrder: str(raw.WarehouseOrder),
 		outboundDeliveryOrder: str(raw.OutboundDeliveryOrder),
 		customerName: str(raw.CustomerName),
-		carrier: str(raw.Carrier),
 		deliveryType: raw.DeliveryType === "EXPRESS" ? "EXPRESS" : "STANDARD",
-		route: str(raw.Route),
-		status: str(raw.Status, "OPEN"),
 		compartments: unwrapResults(raw.to_Compartment).map(parseCompartment),
 		tasks: unwrapResults(raw.to_Task).map(parseTask),
 	};
@@ -297,8 +256,6 @@ export function parseSourceHu(data: unknown): SourceHandlingUnit {
 function parseShippingItem(raw: Record<string, unknown>): ShippingHUItem {
 	return {
 		itemNumber: str(raw.ItemNumber),
-		warehouseTask: str(raw.WarehouseTask),
-		sourceHu: str(raw.SourceHU),
 		sourceLogPos: num(raw.SourceLogPos),
 		product: str(raw.Product),
 		productDescription: str(raw.ProductDescription),
@@ -322,9 +279,7 @@ export function parseShippingHu(data: unknown): ShippingHandlingUnit {
 		throw new Error("Expected a ShippingHandlingUnit with an ETag");
 	}
 	return {
-		warehouse: str(raw.Warehouse, WAREHOUSE),
 		shippingHu,
-		outboundDeliveryOrder: str(raw.OutboundDeliveryOrder),
 		packagingMaterial: str(raw.PackagingMaterial),
 		packagingMaterialDesc: str(raw.PackagingMaterialDesc),
 		tareWeight: num(raw.TareWeight),
@@ -339,7 +294,6 @@ export function parseShippingHu(data: unknown): ShippingHandlingUnit {
 		isClosed: Boolean(raw.IsClosed),
 		stagingTask: str(raw.StagingTask),
 		stagingBin: str(raw.StagingBin),
-		lastChangedBy: str(raw.LastChangedBy),
 		etag,
 		items: unwrapResults(raw.to_Item).map(parseShippingItem),
 	};
@@ -380,7 +334,6 @@ export function projectCompartments(
 		};
 	});
 }
-// #endregion doc:ewm-packstation-compartment-projection
 
 function deriveCompartmentState(
 	comp: SourceCompartment,
@@ -393,6 +346,7 @@ function deriveCompartmentState(
 	if (task.warehouseTask === selectedTaskId) return "information";
 	return "warning";
 }
+// #endregion doc:ewm-packstation-compartment-projection
 
 export function isTaskOpen(task: PickPackTask | null | undefined): boolean {
 	return Boolean(task && (task.status === "OPEN" || task.status === "PART"));
@@ -422,16 +376,11 @@ export function computeWeightGauge(hu: ShippingHandlingUnit | null): {
 export function computeSpaceGauge(hu: ShippingHandlingUnit | null): {
 	usedCells: number;
 	totalCells: number;
-	percent: number;
 } {
-	if (!hu) return { usedCells: 0, totalCells: 0, percent: 0 };
+	if (!hu) return { usedCells: 0, totalCells: 0 };
 	const totalCells = Math.max(1, hu.gridCols * hu.gridRows);
 	const usedCells = hu.items.reduce((sum, item) => sum + item.columnSpan * item.rowSpan, 0);
-	return {
-		usedCells,
-		totalCells,
-		percent: Math.min(100, Math.round((usedCells / totalCells) * 100)),
-	};
+	return { usedCells, totalCells };
 }
 
 export function derivePackstationState(
@@ -470,10 +419,12 @@ export function packstationErrorKey(error: unknown): string {
 const hasSourceHu: Rule<EwmPackstationState> = (s) =>
 	s.sourceHuLoaded ? enabled() : disabled("ewmPackstation.reason.loadSourceFirst");
 
-const hasOpenShipHu: Rule<EwmPackstationState> = all(
-	hasSourceHu,
-	(s) => (s.activeShipHuExists ? enabled() : disabled("ewmPackstation.reason.createShipHuFirst")),
-	(s) => (s.activeShipHuClosed ? disabled("ewmPackstation.reason.shipHuClosed") : enabled()),
+const hasShipHu: Rule<EwmPackstationState> = all(hasSourceHu, (s) =>
+	s.activeShipHuExists ? enabled() : disabled("ewmPackstation.reason.createShipHuFirst"),
+);
+
+const hasOpenShipHu: Rule<EwmPackstationState> = all(hasShipHu, (s) =>
+	s.activeShipHuClosed ? disabled("ewmPackstation.reason.shipHuClosed") : enabled(),
 );
 
 const hasOpenTask: Rule<EwmPackstationState> = all(hasSourceHu, (s) =>
@@ -491,12 +442,11 @@ export const ewmPackstationRules: Record<EwmPackAction, Rule<EwmPackstationState
 	createShippingHu: hasSourceHu,
 	pickOne: canPickPack,
 	pickAll: canPickPack,
+	moveItem: hasOpenShipHu,
 	unpackItem: hasPackedItems,
 	reportException: hasOpenTask,
 	weighHu: hasPackedItems,
-	printLabel: all(hasSourceHu, (s) =>
-		s.activeShipHuExists ? enabled() : disabled("ewmPackstation.reason.createShipHuFirst"),
-	),
+	printLabel: hasShipHu,
 	closeHu: all(
 		hasPackedItems,
 		(s) => (s.stale ? disabled("ewmPackstation.reason.reloadFirst") : enabled()),

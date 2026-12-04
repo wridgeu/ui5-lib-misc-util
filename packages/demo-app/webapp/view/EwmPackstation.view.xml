@@ -4,19 +4,26 @@
 	xmlns:scanner="ui5.misc.util.scanner"
 	xmlns:compartmentgrid="ui5.misc.util.gridvis.compartmentgrid"
 	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid"
-	core:require="{ lib: 'ui5/misc/util/library', FloatType: 'sap/ui/model/type/Float' }">
+	core:require="{
+		lib: 'ui5/misc/util/library',
+		FloatType: 'sap/ui/model/type/Float',
+		formatMessage: 'sap/base/strings/formatMessage',
+		formatter: 'demo/util/app/model/formatter'
+	}">
 	<Page id="ewmPackstationPage" title="{i18n>ewmPackstation.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<subHeader>
 			<OverflowToolbar>
-				<ObjectStatus title="{i18n>ewmPackstation.wcLabel}" text="PK01" />
+				<ObjectStatus title="{i18n>ewmPackstation.wcLabel}"
+					text="{= ${ws>/sourceHu/workCenter} || ${ws>/workCenter} }" />
 				<ToolbarSeparator />
-				<ObjectStatus title="{i18n>ewmPackstation.whLabel}" text="1710" />
+				<ObjectStatus title="{i18n>ewmPackstation.whLabel}"
+					text="{= ${ws>/sourceHu/warehouse} || ${ws>/warehouse} }" />
 				<ToolbarSeparator />
 				<ObjectStatus title="{i18n>ewmPackstation.sourceBinLabel}"
-					text="{= ${ws>/sourceHu/sourceStorageBin} || 'PK01-IN-01' }" />
+					text="{= ${ws>/sourceHu/sourceStorageBin} || ${ws>/defaultSourceBin} }" />
 				<ToolbarSeparator />
 				<ObjectStatus title="{i18n>ewmPackstation.stagingBinLabel}"
-					text="{= ${ws>/sourceHu/stagingBin} || 'GI-ZONE-01' }" />
+					text="{= ${ws>/sourceHu/stagingBin} || ${ws>/defaultStagingBin} }" />
 				<ToolbarSpacer />
 				<ObjectStatus visible="{= !!${ws>/sourceHu} }"
 					title="{i18n>ewmPackstation.woLabel}" text="{ws>/sourceHu/warehouseOrder}" />
@@ -24,7 +31,7 @@
 				<ObjectStatus visible="{= !!${ws>/sourceHu} }"
 					title="{i18n>ewmPackstation.odoLabel}" text="{ws>/sourceHu/outboundDeliveryOrder}" />
 				<ToolbarSeparator visible="{= !!${ws>/sourceHu} }" />
-				<Text visible="{= !!${ws>/sourceHu} }" text="{ws>/sourceHu/customerName}" />
+				<Text visible="{= !!${ws>/sourceHu} }" text="{ws>/sourceHu/customerName}" wrapping="false" />
 				<ToolbarSeparator visible="{= !!${ws>/sourceHu} }" />
 				<ObjectStatus visible="{= !!${ws>/sourceHu} }"
 					title="{i18n>ewmPackstation.progressLabel}"
@@ -34,15 +41,15 @@
 		</subHeader>
 		<dependents>
 			<core:CommandExecution command="OpenHu" execute=".onOpenCreateShippingHu"
-				enabled="{= ${actions>/createShippingHu/enabled} &amp;&amp; !${actions>/busy} }" />
+				enabled="{= !${ws>/dialogOpen} &amp;&amp; ${actions>/createShippingHu/enabled} &amp;&amp; !${actions>/busy} }" />
 			<core:CommandExecution command="PackItem" execute=".onAction('pickOne')"
-				enabled="{= ${actions>/running} !== 'pickOne' }" />
+				enabled="{= !${ws>/dialogOpen} &amp;&amp; ${actions>/running} !== 'pickOne' }" />
 			<core:CommandExecution command="WeighHu" execute=".onAction('weighHu')"
-				enabled="{= ${actions>/running} !== 'weighHu' }" />
+				enabled="{= !${ws>/dialogOpen} &amp;&amp; ${actions>/running} !== 'weighHu' }" />
 			<core:CommandExecution command="PrintLabel" execute=".onAction('printLabel')"
-				enabled="{= ${actions>/running} !== 'printLabel' }" />
+				enabled="{= !${ws>/dialogOpen} &amp;&amp; ${actions>/running} !== 'printLabel' }" />
 			<core:CommandExecution command="CloseHu" execute=".onAction('closeHu')"
-				enabled="{= ${actions>/running} !== 'closeHu' }" />
+				enabled="{= !${ws>/dialogOpen} &amp;&amp; ${actions>/running} !== 'closeHu' }" />
 		</dependents>
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -58,28 +65,28 @@
 				<HBox alignItems="Center" wrap="Wrap"
 					busy="{= ${actions>/running} === 'scan' }"
 					class="sapUiSmallMarginBottom">
+					<Label text="{i18n>ewmPackstation.scanLabel}" labelFor="workstationScanInput" class="sapUiTinyMarginEnd" />
 					<!-- #region doc:ewm-packstation-scanner -->
 					<scanner:ScannerInput id="workstationScanInput"
-						width="24rem"
+						width="100%"
 						placeholder="{i18n>ewmPackstation.scanPlaceholder}"
+						parser="formatter.normalizeBarcode"
 						clearOnSubmit="true"
 						debounceMs="300"
 						debounceMode="{:= lib.DebounceMode.Dedupe }"
 						submit=".onScan"
-						class="sapUiSmallMarginEnd" />
+						class="sapUiSmallMarginEnd">
+						<scanner:layoutData>
+							<FlexItemData growFactor="1" baseSize="18rem" maxWidth="24rem" />
+						</scanner:layoutData>
+					</scanner:ScannerInput>
 					<!-- #endregion doc:ewm-packstation-scanner -->
-					<Button text="{i18n>ewmPackstation.tryTote1}" press=".onQuickScan" class="sapUiTinyMarginEnd">
-						<customData><core:CustomData key="barcode" value="HU-TOTE-1710-01" /></customData>
-					</Button>
-					<Button text="{i18n>ewmPackstation.tryTote2}" press=".onQuickScan" class="sapUiTinyMarginEnd">
-						<customData><core:CustomData key="barcode" value="HU-TOTE-1710-02" /></customData>
-					</Button>
+					<Button text="{i18n>ewmPackstation.tryTote1}" press=".onQuickScan('HU-TOTE-1710-01')" class="sapUiTinyMarginEnd" />
+					<Button text="{i18n>ewmPackstation.tryTote2}" press=".onQuickScan('HU-TOTE-1710-02')" class="sapUiTinyMarginEnd" />
 					<Button text="{i18n>ewmPackstation.tryActiveEan}" press=".onQuickScanActiveEan"
 						enabled="{= !!${ws>/selectedTask/ean} }"
 						class="sapUiTinyMarginEnd" />
-					<Button text="{i18n>ewmPackstation.tryMissing}" press=".onQuickScan" class="sapUiTinyMarginEnd">
-						<customData><core:CustomData key="barcode" value="HU-TOTE-9999-99" /></customData>
-					</Button>
+					<Button text="{i18n>ewmPackstation.tryMissing}" press=".onQuickScan('HU-TOTE-9999-99')" class="sapUiTinyMarginEnd" />
 					<Button text="{i18n>ewmPackstation.simulateConflict}" press=".onAction('simulateConflict')"
 						enabled="{actions>/simulateConflict/enabled}"
 						tooltip="{actions>/simulateConflict/reason}" />
@@ -97,57 +104,66 @@
 					<Panel>
 						<headerToolbar>
 							<OverflowToolbar>
-								<Title text="{= ${i18n>ewmPackstation.sourcePanelTitle} + ': ' + ${ws>/sourceHu/huId} }" level="H2" titleStyle="H5" />
+								<Title id="sourceHuPanelTitle"
+									text="{parts: ['i18n>ewmPackstation.sourcePanelHeader', 'ws>/sourceHu/huId'], formatter: 'formatMessage'}"
+									level="H2" titleStyle="H5" />
 								<ToolbarSpacer />
 								<ObjectStatus
 									visible="{= !!${ws>/selectedTask} &amp;&amp; (${ws>/selectedTask/status} === 'OPEN' || ${ws>/selectedTask/status} === 'PART') }"
-									text="{= ${i18n>ewmPackstation.activePickLabel} + ' #' + ${ws>/selectedTask/sourceLogPos} + ' · ' + (${ws>/selectedTask/targetQuantity} - ${ws>/selectedTask/packedQuantity}) + ' ' + ${ws>/selectedTask/unitOfMeasure} }"
+									text="{parts: [
+										'i18n>ewmPackstation.activePickFormat',
+										'ws>/selectedTask/sourceLogPos',
+										'ws>/selectedTaskRemaining',
+										'ws>/selectedTask/unitOfMeasure'
+									], formatter: 'formatMessage'}"
 									state="Information" />
 							</OverflowToolbar>
 						</headerToolbar>
-						<VBox class="sapUiTinyMargin" renderType="Bare">
-							<!-- #region doc:ewm-packstation-grid -->
-							<compartmentgrid:CompartmentGrid id="sourceHuCompartmentGrid"
-								class="demoCenterSafe"
-								columns="{ws>/sourceHu/columns}"
-								rows="{ws>/sourceHu/rows}"
-								startCorner="{:= lib.StartCorner.TopLeft }"
-								cornerShape="{:= lib.CornerShape.Rounded }"
-								selectedKey="{ws>/selectedCompartmentKey}"
-								itemPress=".onCompartmentPress"
-								items="{ws>/compartments}"
-								width="100%"
-								height="16rem">
-								<compartmentgrid:CompartmentGridItem
-									key="{ws>key}"
-									logPos="{ws>logPos}"
-									columnSpan="{ws>columnSpan}"
-									rowSpan="{ws>rowSpan}"
-									state="{ws>state}">
-									<compartmentgrid:content>
-										<core:Fragment fragmentName="demo.util.app.fragment.EwmPackstationCompartment" type="XML" />
-									</compartmentgrid:content>
-								</compartmentgrid:CompartmentGridItem>
-							</compartmentgrid:CompartmentGrid>
-							<!-- #endregion doc:ewm-packstation-grid -->
-						</VBox>
+						<!-- #region doc:ewm-packstation-grid -->
+						<compartmentgrid:CompartmentGrid id="sourceHuCompartmentGrid"
+							class="demoCenterSafe"
+							ariaLabelledBy="sourceHuPanelTitle"
+							columns="{ws>/sourceHu/columns}"
+							rows="{ws>/sourceHu/rows}"
+							startCorner="{:= lib.StartCorner.TopLeft }"
+							cornerShape="{:= lib.CornerShape.Rounded }"
+							selectedKey="{ws>/selectedCompartmentKey}"
+							itemPress=".onCompartmentPress"
+							items="{ws>/compartments}"
+							width="100%"
+							height="16rem">
+							<compartmentgrid:CompartmentGridItem
+								key="{ws>key}"
+								logPos="{ws>logPos}"
+								columnSpan="{ws>columnSpan}"
+								rowSpan="{ws>rowSpan}"
+								state="{ws>state}">
+								<compartmentgrid:content>
+									<core:Fragment fragmentName="demo.util.app.fragment.EwmPackstationCompartment" type="XML" />
+								</compartmentgrid:content>
+							</compartmentgrid:CompartmentGridItem>
+						</compartmentgrid:CompartmentGrid>
+						<!-- #endregion doc:ewm-packstation-grid -->
 					</Panel>
 
 					<!-- RIGHT: Shipping HU (CellGrid layout or Summary) -->
-					<Panel busy="{= ${actions>/running} === 'weighHu' || ${actions>/running} === 'printLabel' || ${actions>/running} === 'closeHu' || ${actions>/running} === 'reloadHu' }">
+					<Panel busy="{= ${actions>/running} === 'weighHu' || ${actions>/running} === 'printLabel' || ${actions>/running} === 'closeHu' || ${actions>/running} === 'reloadHu' || ${actions>/running} === 'moveItem' }">
 						<headerToolbar>
 							<OverflowToolbar>
-								<Title text="{i18n>ewmPackstation.destPanelTitle}" level="H2" titleStyle="H5" />
+								<Title id="shippingHuPanelTitle" text="{i18n>ewmPackstation.destPanelTitle}" level="H2" titleStyle="H5" />
 								<Select id="shippingHuSelect"
+									ariaLabelledBy="shippingHuPanelTitle"
 									visible="{= !!${ws>/activeShipHu} }"
 									selectedKey="{ws>/activeShipHuId}"
 									change=".onShippingHuChange"
 									items="{ws>/shippingHus}"
 									autoAdjustWidth="true">
-									<core:Item key="{ws>shippingHu}" text="{= ${ws>shippingHu} + ' (' + ${ws>packagingMaterial} + ')' }" />
+									<core:Item key="{ws>shippingHu}"
+										text="{parts: ['i18n>ewmPackstation.shipHuOption', 'ws>shippingHu', 'ws>packagingMaterial'], formatter: 'formatMessage'}" />
 								</Select>
 								<ToolbarSpacer />
 								<SegmentedButton id="shippingHuViewMode"
+									ariaLabelledBy="shippingHuPanelTitle"
 									visible="{= !!${ws>/activeShipHu} }"
 									selectedKey="{ws>/destViewMode}">
 									<items>
@@ -157,85 +173,105 @@
 								</SegmentedButton>
 							</OverflowToolbar>
 						</headerToolbar>
-						<VBox class="sapUiTinyMargin" renderType="Bare">
-							<VBox visible="{= !${ws>/activeShipHu} }" class="sapUiSmallMargin" renderType="Bare">
-								<Text text="{i18n>ewmPackstation.destEmpty}" class="sapUiSmallMarginBottom" />
-								<Button text="{i18n>ewmPackstation.btnCreateHu}"
-									type="Emphasized"
-									icon="sap-icon://add-product"
-									press="cmd:OpenHu"
-									enabled="{actions>/createShippingHu/enabled}" />
-							</VBox>
+						<VBox visible="{= !${ws>/activeShipHu} }" class="sapUiSmallMargin" renderType="Bare">
+							<Text text="{i18n>ewmPackstation.destEmpty}" class="sapUiSmallMarginBottom" />
+							<Button text="{i18n>ewmPackstation.btnCreateHu}"
+								type="Emphasized"
+								icon="sap-icon://add-product"
+								press="cmd:OpenHu"
+								enabled="{actions>/createShippingHu/enabled}" />
+						</VBox>
 
-							<VBox visible="{= !!${ws>/activeShipHu} }" renderType="Bare">
-								<MessageStrip
-									text="{i18n>ewmPackstation.staleWarning}"
-									type="Warning"
-									showIcon="true"
-									visible="{ws>/stale}"
+						<VBox visible="{= !!${ws>/activeShipHu} }" renderType="Bare">
+							<MessageStrip
+								text="{i18n>ewmPackstation.staleWarning}"
+								type="Warning"
+								showIcon="true"
+								visible="{ws>/stale}"
+								class="sapUiTinyMarginBottom" />
+
+							<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
+								<ProgressIndicator
+									width="13rem"
+									percentValue="{ws>/weightGauge/percent}"
+									displayValue="{parts: [
+										'i18n>ewmPackstation.weightGaugeFormat',
+										{path: 'ws>/activeShipHu/grossWeight', type: 'FloatType', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}},
+										{path: 'ws>/activeShipHu/maxWeight', type: 'FloatType', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}},
+										'ws>/activeShipHu/weightUnit'
+									], formatter: 'formatMessage'}"
+									state="{ws>/weightGauge/state}" />
+								<Text text="{parts: [
+									'i18n>ewmPackstation.slotsFormat',
+									'ws>/spaceGauge/usedCells',
+									'ws>/spaceGauge/totalCells'
+								], formatter: 'formatMessage'}" />
+								<ObjectStatus
+									text="{= ${ws>/activeShipHu/isClosed} ? ${i18n>ewmPackstation.closedBadge} : ${ws>/activeShipHu/weighed} ? ${i18n>ewmPackstation.weighedYes} : ${i18n>ewmPackstation.openBadge} }"
+									state="{= ${ws>/activeShipHu/isClosed} ? 'Success' : ${ws>/activeShipHu/weighed} ? 'Information' : 'None' }" />
+							</HBox>
+
+							<!-- Shipping HU Layout View (CellGrid: product-sized footprints + drag/tap-to-place) -->
+							<!-- #region doc:ewm-packstation-dest-grid -->
+							<cellgrid:CellGrid id="shippingHuCellGrid"
+								class="demoCenterSafe"
+								ariaLabelledBy="shippingHuPanelTitle"
+								visible="{= ${ws>/destViewMode} === 'layout' }"
+								columns="{ws>/activeShipHu/gridCols}"
+								rows="{ws>/activeShipHu/gridRows}"
+								dragDropEnabled="{= !${ws>/activeShipHu/isClosed} }"
+								tapMoveEnabled="{= !${ws>/activeShipHu/isClosed} }"
+								autoUpdate="false"
+								swapMode="{:= lib.SwapMode.None }"
+								cornerShape="{:= lib.CornerShape.Rounded }"
+								drop=".onPackedItemDrop"
+								items="{ws>/activeShipHu/items}"
+								width="100%"
+								height="13.5rem">
+								<cellgrid:CellGridItem
+									key="{ws>itemNumber}"
+									column="{ws>gridColumn}"
+									row="{ws>gridRow}"
+									columnSpan="{ws>columnSpan}"
+									rowSpan="{ws>rowSpan}"
+									title="{ws>product}"
+									subtitle="{parts: [
+										'i18n>ewmPackstation.cellItemSubtitle',
+										'ws>quantity',
+										'ws>unitOfMeasure',
+										{path: 'ws>netWeight', type: 'FloatType', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}},
+										'ws>weightUnit'
+									], formatter: 'formatMessage'}"
+									state="information" />
+							</cellgrid:CellGrid>
+							<!-- #endregion doc:ewm-packstation-dest-grid -->
+
+							<!-- Shipping HU Summary View (Technical & EWM header details) -->
+							<VBox visible="{= ${ws>/destViewMode} === 'summary' }" class="sapUiSmallMargin" renderType="Bare">
+								<ObjectStatus title="{i18n>ewmPackstation.pkgMatLabel}"
+									text="{parts: ['i18n>ewmPackstation.pkgMatValue', 'ws>/activeShipHu/packagingMaterial', 'ws>/activeShipHu/packagingMaterialDesc'], formatter: 'formatMessage'}"
 									class="sapUiTinyMarginBottom" />
-
-								<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
-									<ProgressIndicator
-										width="13rem"
-										percentValue="{ws>/weightGauge/percent}"
-										displayValue="{ws>/weightGaugeText}"
-										state="{ws>/weightGauge/state}" />
-									<Text text="{ws>/spaceGaugeText}" />
-									<ObjectStatus
-										text="{= ${ws>/activeShipHu/isClosed} ? ${i18n>ewmPackstation.closedBadge} : ${ws>/activeShipHu/weighed} ? ${i18n>ewmPackstation.weighedYes} : ${i18n>ewmPackstation.openBadge} }"
-										state="{= ${ws>/activeShipHu/isClosed} ? 'Success' : ${ws>/activeShipHu/weighed} ? 'Information' : 'None' }" />
-								</HBox>
-
-								<!-- Shipping HU Layout View (CellGrid: product-sized footprints + drag-to-place) -->
-								<VBox visible="{= ${ws>/destViewMode} === 'layout' }" renderType="Bare">
-									<!-- #region doc:ewm-packstation-dest-grid -->
-									<cellgrid:CellGrid id="shippingHuCellGrid"
-										class="demoCenterSafe"
-										columns="{ws>/activeShipHu/gridCols}"
-										rows="{ws>/activeShipHu/gridRows}"
-										allowDragAndDrop="{= !${ws>/activeShipHu/isClosed} }"
-										autoUpdate="false"
-										swapMode="{:= lib.SwapMode.None }"
-										cornerShape="{:= lib.CornerShape.Rounded }"
-										drop=".onPackedItemDrop"
-										items="{ws>/activeShipHu/items}"
-										width="100%"
-										height="13.5rem">
-										<cellgrid:CellGridItem
-											key="{ws>itemNumber}"
-											column="{ws>gridColumn}"
-											row="{ws>gridRow}"
-											columnSpan="{ws>columnSpan}"
-											rowSpan="{ws>rowSpan}"
-											title="{ws>product}"
-											subtitle="{= ${ws>quantity} + ' ' + ${ws>unitOfMeasure} + ' · ' + (${ws>netWeight} || 0).toFixed(2) + ' ' + (${ws>weightUnit} || '') }"
-											state="information" />
-									</cellgrid:CellGrid>
-									<!-- #endregion doc:ewm-packstation-dest-grid -->
-								</VBox>
-
-								<!-- Shipping HU Summary View (Technical & EWM header details) -->
-								<VBox visible="{= ${ws>/destViewMode} === 'summary' }" class="sapUiSmallMargin" renderType="Bare">
-									<ObjectStatus title="{i18n>ewmPackstation.pkgMatLabel}"
-										text="{= ${ws>/activeShipHu/packagingMaterial} + ' — ' + ${ws>/activeShipHu/packagingMaterialDesc} }"
-										class="sapUiTinyMarginBottom" />
-									<ObjectStatus title="{i18n>ewmPackstation.weightBreakdownLabel}"
-										text="{= ${i18n>ewmPackstation.tareLabel} + ' ' + (${ws>/activeShipHu/tareWeight} || 0).toFixed(2) + ' · ' + ${i18n>ewmPackstation.netLabel} + ' ' + (${ws>/activeShipHu/netWeight} || 0).toFixed(2) + ' · ' + ${i18n>ewmPackstation.grossLabel} + ' ' + (${ws>/activeShipHu/grossWeight} || 0).toFixed(2) + ' ' + (${ws>/activeShipHu/weightUnit} || '') }"
-										class="sapUiTinyMarginBottom" />
-									<ObjectStatus title="{i18n>ewmPackstation.labelStatusLabel}"
-										text="{= ${ws>/activeShipHu/labelPrinted} ? ${i18n>ewmPackstation.labelYes} : ${i18n>ewmPackstation.labelNo} }"
-										state="{= ${ws>/activeShipHu/labelPrinted} ? 'Success' : 'None' }"
-										class="sapUiTinyMarginBottom" />
-									<ObjectStatus title="{i18n>ewmPackstation.etagLabel}"
-										text="{ws>/activeShipHu/etag}"
-										class="sapUiTinyMarginBottom" />
-									<ObjectStatus
-										visible="{= !!${ws>/activeShipHu/stagingTask} }"
-										title="{i18n>ewmPackstation.stagingTaskLabel}"
-										text="{= ${ws>/activeShipHu/stagingTask} + ' (' + ${ws>/activeShipHu/stagingBin} + ')' }"
-										state="Success" />
-								</VBox>
+								<ObjectStatus title="{i18n>ewmPackstation.weightBreakdownLabel}"
+									text="{parts: [
+										'i18n>ewmPackstation.weightBreakdownValue',
+										{path: 'ws>/activeShipHu/tareWeight', type: 'FloatType', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}},
+										{path: 'ws>/activeShipHu/netWeight', type: 'FloatType', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}},
+										{path: 'ws>/activeShipHu/grossWeight', type: 'FloatType', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}},
+										'ws>/activeShipHu/weightUnit'
+									], formatter: 'formatMessage'}"
+									class="sapUiTinyMarginBottom" />
+								<ObjectStatus title="{i18n>ewmPackstation.labelStatusLabel}"
+									text="{= ${ws>/activeShipHu/labelPrinted} ? ${i18n>ewmPackstation.labelYes} : ${i18n>ewmPackstation.labelNo} }"
+									state="{= ${ws>/activeShipHu/labelPrinted} ? 'Success' : 'None' }"
+									class="sapUiTinyMarginBottom" />
+								<ObjectStatus title="{i18n>ewmPackstation.etagLabel}"
+									text="{ws>/activeShipHu/etag}"
+									class="sapUiTinyMarginBottom" />
+								<ObjectStatus
+									visible="{= !!${ws>/activeShipHu/stagingTask} }"
+									title="{i18n>ewmPackstation.stagingTaskLabel}"
+									text="{parts: ['i18n>ewmPackstation.stagingTaskValue', 'ws>/activeShipHu/stagingTask', 'ws>/activeShipHu/stagingBin'], formatter: 'formatMessage'}"
+									state="Success" />
 							</VBox>
 						</VBox>
 					</Panel>
@@ -249,9 +285,10 @@
 					<items>
 						<IconTabFilter key="tasks"
 							text="{i18n>ewmPackstation.tabTasks}"
-							count="{= String((${ws>/tasks} || []).length) }">
+							count="{= String((${ws>/sourceHu/tasks} || []).length) }">
 							<Table id="pickPackTaskTable"
-								items="{ws>/tasks}"
+								ariaLabelledBy="sourceHuPanelTitle"
+								items="{ws>/sourceHu/tasks}"
 								mode="SingleSelectMaster"
 								selectionChange=".onTaskSelectionChange"
 								busy="{= ${actions>/running} === 'pickOne' || ${actions>/running} === 'pickAll' || ${actions>/running} === 'reportException' }"
@@ -266,10 +303,12 @@
 									<Column hAlign="End" width="6rem"><Text text="{i18n>ewmPackstation.colStatus}" /></Column>
 								</columns>
 								<items>
-									<ColumnListItem type="Active" selected="{= ${ws>warehouseTask} === ${ws>/selectedTaskId} }">
+									<ColumnListItem selected="{= ${ws>warehouseTask} === ${ws>/selectedTaskId} }">
 										<cells>
-											<ObjectIdentifier title="{ws>warehouseTask}" text="{= ${i18n>ewmPackstation.compPosPrefix} + ' #' + ${ws>sourceLogPos} }" />
-											<ObjectIdentifier title="{ws>product}" text="{= ${ws>productDescription} + ' · EAN ' + ${ws>ean} }" />
+											<ObjectIdentifier title="{ws>warehouseTask}"
+												text="{parts: ['i18n>ewmPackstation.taskPosFormat', 'ws>sourceLogPos'], formatter: 'formatMessage'}" />
+											<ObjectIdentifier title="{ws>product}"
+												text="{parts: ['i18n>ewmPackstation.taskProductDescFormat', 'ws>productDescription', 'ws>ean'], formatter: 'formatMessage'}" />
 											<Text text="{ws>batch}" />
 											<ObjectNumber
 												number="{= ${ws>packedQuantity} + ' / ' + ${ws>targetQuantity} }"
@@ -280,7 +319,7 @@
 												unit="{ws>weightUnit}" />
 											<Text text="{= ${ws>footprintX} + '×' + ${ws>footprintY} }" />
 											<ObjectStatus
-												text="{path: 'ws>status', formatter: '.formatTaskStatus'}"
+												text="{= ${ws>status} === 'CONF' ? ${i18n>ewmPackstation.statusConf} : ${ws>status} === 'PART' ? ${i18n>ewmPackstation.statusPart} : ${ws>status} === 'EXCP' ? ${i18n>ewmPackstation.statusExcp} : ${i18n>ewmPackstation.statusOpen} }"
 												state="{= ${ws>status} === 'CONF' ? 'Success' : ${ws>status} === 'PART' ? 'Warning' : ${ws>status} === 'EXCP' ? 'Error' : 'Information' }" />
 										</cells>
 									</ColumnListItem>
@@ -292,22 +331,24 @@
 							text="{i18n>ewmPackstation.tabPacked}"
 							count="{= String((${ws>/activeShipHu/items} || []).length) }">
 							<Table id="packedItemsTable"
+								ariaLabelledBy="shippingHuPanelTitle"
 								items="{ws>/activeShipHu/items}"
 								noDataText="{i18n>ewmPackstation.packedEmpty}">
 								<columns>
 									<Column><Text text="{i18n>ewmPackstation.colPackedProduct}" /></Column>
-									<Column width="6rem"><Text text="{i18n>ewmPackstation.colPackedSource}" /></Column>
-									<Column width="6rem"><Text text="{i18n>ewmPackstation.colPackedSlot}" /></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true" width="6rem"><Text text="{i18n>ewmPackstation.colPackedSource}" /></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true" width="6.5rem"><Text text="{i18n>ewmPackstation.colPackedSlot}" /></Column>
 									<Column hAlign="End" width="6rem"><Text text="{i18n>ewmPackstation.colPackedQty}" /></Column>
-									<Column hAlign="End" width="6rem"><Text text="{i18n>ewmPackstation.colPackedWeight}" /></Column>
+									<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" width="6rem"><Text text="{i18n>ewmPackstation.colPackedWeight}" /></Column>
 									<Column hAlign="End" width="6.5rem"><Text text="{i18n>ewmPackstation.colPackedAction}" /></Column>
 								</columns>
 								<items>
 									<ColumnListItem>
 										<cells>
-											<ObjectIdentifier title="{ws>product}" text="{= ${ws>productDescription} + ' (' + ${ws>batch} + ')' }" />
+											<ObjectIdentifier title="{ws>product}"
+												text="{parts: ['i18n>ewmPackstation.packedProductDescFormat', 'ws>productDescription', 'ws>batch'], formatter: 'formatMessage'}" />
 											<Text text="#{ws>sourceLogPos}" />
-											<Text text="{= '(' + ${ws>gridColumn} + ',' + ${ws>gridRow} + ') ' + ${ws>columnSpan} + '×' + ${ws>rowSpan} }" />
+											<Text text="{parts: ['i18n>ewmPackstation.packedSlotFormat', 'ws>gridColumn', 'ws>gridRow', 'ws>columnSpan', 'ws>rowSpan'], formatter: 'formatMessage'}" />
 											<ObjectNumber number="{ws>quantity}" unit="{ws>unitOfMeasure}" />
 											<ObjectNumber
 												number="{path: 'ws>netWeight', type: 'FloatType', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}}"
@@ -346,7 +387,7 @@
 					busy="{= ${actions>/running} === 'pickAll' }" busyIndicatorDelay="0" />
 				<Button text="{i18n>ewmPackstation.btnException}" icon="sap-icon://alert"
 					press=".onOpenReportException"
-					enabled="{actions>/reportException/enabled}"
+					enabled="{= ${actions>/reportException/enabled} &amp;&amp; !${actions>/busy} }"
 					tooltip="{actions>/reportException/reason}" />
 				<ToolbarSpacer />
 				<Button text="{i18n>ewmPackstation.btnWeigh}" icon="sap-icon://measure"
