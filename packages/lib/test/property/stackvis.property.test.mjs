@@ -370,6 +370,8 @@ describe("StackHelper property-based verification", () => {
 						vw,
 						vh,
 					);
+					assert.equal(layout.sx, layout.scale);
+					assert.equal(layout.sz, layout.scale);
 					assert.ok(Math.abs(layout.toY(0) - layout.baseY) < 1e-9);
 					assert.ok(layout.toX(100) > layout.toX(0));
 					assert.ok(layout.toY(100) < layout.toY(0));

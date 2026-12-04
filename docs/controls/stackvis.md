@@ -79,6 +79,13 @@ Every `StackItem` is placed in the load carrier's physical coordinate system (de
 
 A box covers `[x, x + length] x [y, y + width] x [z, z + height]`. If `layer` is `0` (default), `buildStackSnapshot()` infers sequential 1-based layers by grouping distinct `z` elevations within a `1e-3` tolerance.
 
+### Scale & Real-World Proportions
+
+- **Single linear unit:** pass all dimensions (`baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, and every item's `x`, `y`, `z`, `length`, `width`, `height`) in the same linear unit (e.g. `mm`, `cm`, or `in`) and set `unitLabel` to match.
+- **Isotropic `1:N` scale across all three views:** `StackIsoView`, `StackElevationView`, and `StackLayerView` each compute a single uniform `scale` (SVG viewBox units per world unit) auto-fitted to their `viewBox`. One unit along X, Y, and Z always renders at the same visual length, so boxes are never stretched or squashed.
+- **Inspecting or matching scale:** read `scale` from `StackLayerView#computeLayout().scale`, `StackElevationView#computeLayout().scale`, or `StackIsoView#createProjection(...).scale` (for example to draw a custom scale bar in `renderOverlay`). Because each view auto-fits independently, comparing two differently sized carriers side-by-side at the same visual scale requires matching their `baseLength`/`baseWidth`/`maxHeight` envelope or overriding `createProjection()`.
+- **Why `1:N` instead of 1:1 physical screen centimeters:** web browsers map CSS `1cm` to `96px / 2.54` regardless of actual monitor PPI or OS display scaling, and pallets exceed screen dimensions. True physical 1:1 sizing only applies to calibrated print/PDF layouts.
+
 ### 2. Four-Way Camera Orientation (`orientBox`)
 
 Before projecting to 2D or 3D, all three views rotate every box in the horizontal `XY` plane via `orientSnapshotBoxes()` according to `orientation` (`StackOrientation`: `Front`, `Right`, `Back`, `Left`) and obtain the rotated carrier footprint `(length, width)` via `getOrientedBaseSize()`.

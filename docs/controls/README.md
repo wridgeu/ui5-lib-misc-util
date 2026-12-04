@@ -9,6 +9,8 @@ Two control families for warehouse and spatial visualization:
 
 The controls own spatial projection, interaction, and visual state; your app or backend owns domain rules (SAP EWM/TM entities, placement solvers, movement blocks, persistence) and maps records into normalized properties.
 
+- **Topological vs. metric scaling:** `gridvis` controls are topological (cell proportions follow CSS `cellWidth`/`cellHeight` tracks or container aspect ratio; `DynamicGrid` intentionally redistributes percentage space on gaps). `stackvis` controls are metric (`1:N` isotropic scale across X, Y, and Z in the caller's linear `unitLabel`).
+
 ## Business Scenario to Control Mental Model
 
 | Business / Warehouse Scenario                                                   | Spatial Model                                                        | Control                                                                            | Consumer / Backend Owns                                                                           |
