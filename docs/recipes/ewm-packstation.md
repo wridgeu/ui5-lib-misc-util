@@ -6,6 +6,13 @@
 
 **Dialogs & fragments:** [`fragment/EwmPackstationCompartment.fragment.xml`](../../packages/demo-app/webapp/fragment/EwmPackstationCompartment.fragment.xml) · [`view/dialogs/EwmCreateShippingHu.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmCreateShippingHu.fragment.xml) · [`view/dialogs/EwmReportException.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmReportException.fragment.xml)
 
+> [!NOTE]
+> This showcase runs against the local `sap-fe-mockserver` OData V2 backend (`npm start` → `#/ewm-packstation`) and is therefore not embedded as a static playground on GitHub Pages.
+
+![EWM Pick & Pack Workstation showing Source HU CompartmentGrid, Shipping HU CellGrid layout, and Warehouse Tasks](assets/ewm-packstation-layout.png)
+
+![Packed Contents tab showing slot coordinates, footprints, net weights, and row-level Unpack](assets/ewm-packstation-packed.png)
+
 ## Process model: Goods-to-Person Pick & Pack (`PK01`)
 
 Unlike the focused single-scanner loop in [`Packstation.view.xml`](../../packages/demo-app/webapp/view/Packstation.view.xml) (see [scanner recipe](scanner.md#recipe-scanner-workflow-scan-odata-read-dialog-refocus)), this showcase models an end-to-end **SAP EWM Goods-to-Person (G2P) Pick & Pack Workstation** (`Work Center PK01`, `Warehouse 1710`, inbound bin `PK01-IN-01`, staging bin `GI-ZONE-01`):

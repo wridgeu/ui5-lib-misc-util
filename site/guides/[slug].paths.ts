@@ -74,42 +74,59 @@ function toPosix(p: string): string {
 }
 
 function rewriteLineLinks(line: string, fileDir: string): string {
-	return line.replace(/(?<!!)\[([^\]]+)\]\(([^)\s]+)\)/g, (full, label: string, target: string) => {
-		if (target.startsWith(SITE_API_PREFIX)) {
-			const apiSlug = target.slice(SITE_API_PREFIX.length);
-			return `[${label}](/api/${apiSlug})`;
-		}
-		if (
-			/^[a-z][a-z0-9+.-]*:\/\//i.test(target) ||
-			target.startsWith("#") ||
-			target.startsWith("mailto:")
-		) {
-			return full;
-		}
-		const [rawPath, anchor] = target.split("#");
-		const hash = anchor ? `#${anchor}` : "";
-		const absTarget = resolve(fileDir, rawPath);
-		const relFromDocs = toPosix(relative(DOCS_DIR, absTarget));
+	// Rewrite relative Markdown image paths (e.g. `![alt](assets/foo.png)`) so VitePress
+	// resolves them from `site/guides/` back to the real file under `docs/`.
+	const withImages = line.replace(
+		/!\[([^\]]*)\]\(([^)\s]+)\)/g,
+		(full, alt: string, target: string) => {
+			if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) || target.startsWith("/")) {
+				return full;
+			}
+			const absTarget = resolve(fileDir, target);
+			const virtualDir = resolve(ROOT, "site/guides", relative(DOCS_DIR, fileDir));
+			const relFromVirtual = toPosix(relative(virtualDir, absTarget));
+			return `![${alt}](${relFromVirtual})`;
+		},
+	);
+	return withImages.replace(
+		/(?<!!)\[([^\]]+)\]\(([^)\s]+)\)/g,
+		(full, label: string, target: string) => {
+			if (target.startsWith(SITE_API_PREFIX)) {
+				const apiSlug = target.slice(SITE_API_PREFIX.length);
+				return `[${label}](/api/${apiSlug})`;
+			}
+			if (
+				/^[a-z][a-z0-9+.-]*:\/\//i.test(target) ||
+				target.startsWith("#") ||
+				target.startsWith("mailto:")
+			) {
+				return full;
+			}
+			const [rawPath, anchor] = target.split("#");
+			const hash = anchor ? `#${anchor}` : "";
+			const absTarget = resolve(fileDir, rawPath);
+			const relFromDocs = toPosix(relative(DOCS_DIR, absTarget));
 
-		// Link outside `docs/` (e.g. packages/demo-app/webapp/..., packages/lib/...) -> GitHub blob URL
-		if (relFromDocs.startsWith("..") || relFromDocs.startsWith("archive/")) {
+			// Link outside `docs/` (e.g. packages/demo-app/webapp/..., packages/lib/...) -> GitHub blob URL
+			if (relFromDocs.startsWith("..") || relFromDocs.startsWith("archive/")) {
+				const relFromRoot = toPosix(relative(ROOT, absTarget));
+				return `[${label}](${GITHUB_BLOB}${relFromRoot}${hash})`;
+			}
+			if (relFromDocs === "README.md") {
+				return `[${label}](/guides/getting-started/installation)`;
+			}
+			if (relFromDocs.endsWith("/README.md")) {
+				const folder = relFromDocs.slice(0, -"/README.md".length);
+				return `[${label}](/guides/${folder}/${hash})`;
+			}
+			if (relFromDocs.endsWith(".md")) {
+				const route = relFromDocs.slice(0, -".md".length);
+				return `[${label}](/guides/${route}${hash})`;
+			}
 			const relFromRoot = toPosix(relative(ROOT, absTarget));
 			return `[${label}](${GITHUB_BLOB}${relFromRoot}${hash})`;
-		}
-		if (relFromDocs === "README.md") {
-			return `[${label}](/guides/getting-started/installation)`;
-		}
-		if (relFromDocs.endsWith("/README.md")) {
-			const folder = relFromDocs.slice(0, -"/README.md".length);
-			return `[${label}](/guides/${folder}/${hash})`;
-		}
-		if (relFromDocs.endsWith(".md")) {
-			const route = relFromDocs.slice(0, -".md".length);
-			return `[${label}](/guides/${route}${hash})`;
-		}
-		const relFromRoot = toPosix(relative(ROOT, absTarget));
-		return `[${label}](${GITHUB_BLOB}${relFromRoot}${hash})`;
-	});
+		},
+	);
 }
 
 function expandSnippetInclude(line: string, fileDir: string): string | null {
