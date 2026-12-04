@@ -7,12 +7,21 @@
 // Usage: node scripts/check-xml-controls.mjs
 
 import { existsSync, globSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { relative, resolve, sep } from "node:path";
-import { SaxesParser } from "saxes";
+import { SAXParser, SaxEventType } from "sax-wasm";
 import ts from "typescript";
 import { extractApiWithProgram } from "./docs/extract-api.mjs";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "..");
+const require = createRequire(import.meta.url);
+const SAX_WASM_BUFFER = readFileSync(require.resolve("sax-wasm/lib/sax-wasm.wasm"));
+const sharedParser = new SAXParser(SaxEventType.OpenTag | SaxEventType.CloseTag, {
+	highWaterMark: 64 * 1024,
+});
+if (!(await sharedParser.prepareWasm(SAX_WASM_BUFFER))) {
+	throw new Error("Failed to initialize sax-wasm WebAssembly module");
+}
 
 // UI5 XMLTemplateProcessor-only unprefixed directives that are valid in XMLViews
 // but are NOT properties/aggregations/events in `$ManagedObjectSettings` / `$ControlSettings`.
@@ -71,16 +80,117 @@ const ALLOWED_ATTR_NAMESPACE_PREFIXES = [
 
 const FENCE_RE = /^(`{3,}|~{3,})(.*)$/;
 
+const ROOT_NAMESPACES = new Map([
+	["xml", "http://www.w3.org/XML/1998/namespace"],
+	["xmlns", "http://www.w3.org/2000/xmlns/"],
+]);
+
+/** @param {string} qname */
+function splitQName(qname) {
+	const colonIdx = qname.indexOf(":");
+	return colonIdx === -1
+		? { prefix: "", local: qname }
+		: { prefix: qname.slice(0, colonIdx), local: qname.slice(colonIdx + 1) };
+}
+
 /**
- * Parse XML text using W3C XML 1.0 + Namespaces in XML 1.0 compliant `saxes`,
- * returning elements with resolved namespace URIs and 1-based line numbers.
+ * Build a child XML namespace scope from the parent scope and `xmlns*` attributes.
+ *
+ * @param {Map<string, string> | undefined} parentScope
+ * @param {import("sax-wasm").Attribute[]} attributes
+ */
+function buildNamespaceScope(parentScope, attributes) {
+	const scope = new Map(parentScope);
+	for (const attr of attributes) {
+		const attrName = attr.name.value;
+		if (attrName === "xmlns") {
+			scope.set("", attr.value.value);
+		} else if (attrName.startsWith("xmlns:")) {
+			scope.set(attrName.slice("xmlns:".length), attr.value.value);
+		}
+	}
+	return scope;
+}
+
+/**
+ * Resolve a `sax-wasm` `OpenTag` into an element record and push its scope.
+ *
+ * @param {import("sax-wasm").Tag} tag
+ * @param {number} baseLine
+ * @param {Array<{ name: string, line: number, scope: Map<string, string> }>} stack
+ */
+function recordOpenTag(tag, baseLine, stack) {
+	const scope = buildNamespaceScope(stack.at(-1)?.scope, tag.attributes);
+	const { prefix, local } = splitQName(tag.name);
+	const tagLine = tag.openStart.line + baseLine;
+	const attributes = tag.attributes.map((attr) => {
+		const attrName = attr.name.value;
+		const parts = splitQName(attrName);
+		const uri =
+			attrName === "xmlns"
+				? "http://www.w3.org/2000/xmlns/"
+				: parts.prefix
+					? (scope.get(parts.prefix) ?? "")
+					: "";
+		return {
+			name: attrName,
+			prefix: parts.prefix,
+			local: parts.local,
+			uri,
+			value: attr.value.value,
+			line: attr.name.start.line + baseLine,
+		};
+	});
+
+	stack.push({ name: tag.name, line: tagLine, scope });
+	return {
+		tagName: tag.name,
+		prefix,
+		localName: local,
+		namespaceUri: scope.get(prefix) ?? "",
+		line: tagLine,
+		attributes,
+	};
+}
+
+/**
+ * Validate a `sax-wasm` `CloseTag` against the open-tag stack.
+ *
+ * @param {import("sax-wasm").Tag} tag
+ * @param {number} baseLine
+ * @param {Array<{ name: string, line: number, scope: Map<string, string> }>} stack
+ * @param {Array<{ message: string, line: number }>} parseErrors
+ */
+function recordCloseTag(tag, baseLine, stack, parseErrors) {
+	const top = stack.length > 1 ? stack.pop() : undefined;
+	const isSyntheticClose =
+		!tag.selfClosing &&
+		tag.closeStart.line === tag.closeEnd.line &&
+		tag.closeStart.character === tag.closeEnd.character;
+	if (isSyntheticClose) {
+		parseErrors.push({
+			message: `unclosed tag <${tag.name}>`,
+			line: tag.openStart.line + baseLine,
+		});
+	} else if (!top || top.name !== tag.name) {
+		const closeLine = (tag.closeStart?.line ?? tag.openStart.line) + baseLine;
+		parseErrors.push({
+			message: `mismatched closing tag </${tag.name}>${top ? ` (expected </${top.name}>)` : ""}`,
+			line: closeLine,
+		});
+	}
+}
+
+/**
+ * Parse XML text using `sax-wasm` (the same Rust/WASM XML parser used by
+ * `@ui5/linter`), returning elements with resolved XML namespace URIs and
+ * exact 1-based line numbers for tags and attributes.
  *
  * @param {string} xmlText
- * @param {{ baseLine?: number, fragment?: boolean }} [options]
+ * @param {{ baseLine?: number }} [options]
  */
 export function parseXmlElements(xmlText, options = {}) {
-	const { baseLine = 1, fragment = false } = options;
-	const lineOffset = baseLine - 1;
+	const { baseLine = 1 } = options;
 	/**
 	 * @type {Array<{
 	 *   tagName: string,
@@ -94,52 +204,30 @@ export function parseXmlElements(xmlText, options = {}) {
 	const elements = [];
 	/** @type {Array<{ message: string, line: number }>} */
 	const parseErrors = [];
+	/** @type {Array<{ name: string, line: number, scope: Map<string, string> }>} */
+	const stack = [{ name: "", line: baseLine, scope: ROOT_NAMESPACES }];
 
-	const parser = new SaxesParser({ xmlns: true, position: true, fragment });
-	/** @type {Map<string, number>} */
-	let attrLines = new Map();
-	let openTagLine = baseLine;
+	sharedParser.eventHandler = (event, data) => {
+		if (event === SaxEventType.OpenTag) {
+			elements.push(recordOpenTag(/** @type {import("sax-wasm").Tag} */ (data), baseLine, stack));
+		} else if (event === SaxEventType.CloseTag) {
+			recordCloseTag(/** @type {import("sax-wasm").Tag} */ (data), baseLine, stack, parseErrors);
+		}
+	};
 
-	parser.on("error", (err) => {
-		parseErrors.push({
-			message: err.message,
-			line: parser.line + lineOffset,
-		});
-	});
+	sharedParser.write(Buffer.from(xmlText, "utf8"));
+	sharedParser.end();
 
-	parser.on("opentagstart", () => {
-		attrLines = new Map();
-		// When a newline immediately follows `<TagName`, saxes has already advanced
-		// `parser.line` past that newline by the time `opentagstart` fires.
-		const prevChar = parser.position > 0 ? xmlText[parser.position - 1] : "";
-		openTagLine = (prevChar === "\n" ? parser.line - 1 : parser.line) + lineOffset;
-	});
+	while (stack.length > 1) {
+		const unclosed = stack.pop();
+		if (unclosed) {
+			parseErrors.push({
+				message: `unclosed tag <${unclosed.name}>`,
+				line: unclosed.line,
+			});
+		}
+	}
 
-	parser.on("attribute", (attr) => {
-		attrLines.set(attr.name, parser.line + lineOffset);
-	});
-
-	parser.on("opentag", (tag) => {
-		const attributes = Object.values(tag.attributes).map((attr) => ({
-			name: attr.name,
-			prefix: attr.prefix,
-			local: attr.local,
-			uri: attr.uri,
-			value: attr.value,
-			line: attrLines.get(attr.name) ?? openTagLine,
-		}));
-
-		elements.push({
-			tagName: tag.name,
-			prefix: tag.prefix,
-			localName: tag.local,
-			namespaceUri: tag.uri,
-			line: openTagLine,
-			attributes,
-		});
-	});
-
-	parser.write(xmlText).close();
 	return { elements, parseErrors };
 }
 
@@ -292,10 +380,7 @@ function validateElementAttributes(el, control, filePath, errors) {
  */
 export function validateXmlContent(xmlText, controlMap, options) {
 	const { filePath, baseLine = 1, libraryPrefix = "ui5.misc.util", strict = true } = options;
-	const { elements, parseErrors } = parseXmlElements(xmlText, {
-		baseLine,
-		fragment: !strict,
-	});
+	const { elements, parseErrors } = parseXmlElements(xmlText, { baseLine });
 
 	/** @type {string[]} */
 	const errors = [];
