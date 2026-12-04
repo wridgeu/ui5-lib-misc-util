@@ -17,7 +17,7 @@ npm run start:flp --workspace=packages/demo-app  # FLP sandbox: http://localhost
 - **Standalone** (`npm start`) uses [`ui5.yaml`](ui5.yaml) on OpenUI5 1.140 and bootstraps the demo Component directly via `index.html`. Fast feedback loop, no shell chrome.
 - **FLP sandbox** (`start:flp`) uses [`ui5-flp.yaml`](ui5-flp.yaml) on SAPUI5 1.140 (`sap.ushell`) via [`@sap-ux/preview-middleware`](https://www.npmjs.com/package/@sap-ux/preview-middleware) under the intent `#app-preview`. Validates that npm-bundled dependencies (`gs1-barcode-parser-mod2`, `zod`), OData mock services, and controls compose correctly under the FLP routing model.
 
-Demo view and controller texts live in [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties). The five OData views (`MessagingOData`, `ODataPromisifier`, `Packstation`, `GridvisCellGridV4`, `GridvisCellGridNesting`) are backed by `sap-fe-mockserver` datasets under `webapp/mockdata/{v2,v2-hu,v4,v4-hu}/`, and `WebSocketDemo` is backed by `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/`.
+Demo view and controller texts live in [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties). The six OData views (`MessagingOData`, `ODataPromisifier`, `Packstation`, `EwmPackstation`, `GridvisCellGridV4`, `GridvisCellGridNesting`) are backed by `sap-fe-mockserver` datasets under `webapp/mockdata/{v2,v2-hu,v2-packstation,v4,v4-hu}/`, and `WebSocketDemo` is backed by `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/`.
 
 Pages show the native busy indicator after a 200 ms delay during route transitions ([`App.controller.ts`](webapp/controller/App.controller.ts)), and asynchronous status updates outside user focus are announced to screen readers via `InvisibleMessage` (`BaseController.announce`).
 
@@ -60,3 +60,4 @@ Every demo page has a matching recipe guide in `docs/recipes/` and an API refere
 | `gridvis/basiccellgrid`                     | [Recipes](../../docs/recipes/gridvis-basiccellgrid.md)   | [API](../../docs/controls/basiccellgrid.md)        |
 | `gridvis/compartmentgrid`                   | [Recipes](../../docs/recipes/gridvis-compartmentgrid.md) | [API](../../docs/controls/compartmentgrid.md)      |
 | `gridvis/dynamicgrid`                       | [Recipes](../../docs/recipes/gridvis-dynamicgrid.md)     | [API](../../docs/controls/dynamicgrid.md)          |
+| EWM Pick & Pack Workstation (`PK01`)        | [Walkthrough](../../docs/recipes/ewm-packstation.md)     | End-to-end showcase                                |

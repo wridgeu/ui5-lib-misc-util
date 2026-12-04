@@ -21,6 +21,7 @@ export default class Component extends UIComponent {
 	private messageBoxSequencer!: MessageBoxSequencer;
 	private odataService!: ODataV2ModelPromisifier;
 	private packstationService!: ODataV2ModelPromisifier;
+	private ewmPackstationService!: ODataV2ModelPromisifier;
 	private huTrayService!: ODataV2ModelPromisifier;
 	private odataV4Helper!: ODataV4ModelHelper;
 	private webSocketService!: WebSocketService;
@@ -53,6 +54,9 @@ export default class Component extends UIComponent {
 		// flow shows its own scanner-oriented handleHttpError texts without duplicate boxes.
 		this.packstationService = new ODataV2ModelPromisifier(
 			this.getModel("v2Packstation") as V2ODataModel,
+		);
+		this.ewmPackstationService = new ODataV2ModelPromisifier(
+			this.getModel("v2EwmPackstation") as V2ODataModel,
 		);
 		this.huTrayService = new ODataV2ModelPromisifier(this.getModel("v2hu") as V2ODataModel);
 		this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4") as V4ODataModel);
@@ -113,6 +117,14 @@ export default class Component extends UIComponent {
 		return this.packstationService;
 	}
 
+	/**
+	 * Promisifier over the dedicated `v2EwmPackstation` manifest model (unattached to
+	 * `MessageHandler` so the G2P Pick & Pack workstation handles HTTP errors explicitly).
+	 */
+	public getEwmPackstationService(): ODataV2ModelPromisifier {
+		return this.ewmPackstationService;
+	}
+
 	public getODataV4Helper(): ODataV4ModelHelper {
 		return this.odataV4Helper;
 	}
@@ -131,6 +143,7 @@ export default class Component extends UIComponent {
 		this.messageBoxSequencer.destroy();
 		this.odataService.destroy();
 		this.packstationService.destroy();
+		this.ewmPackstationService.destroy();
 		this.huTrayService.destroy();
 		this.odataV4Helper.destroy();
 		// The router detaches from the service, so it goes first.

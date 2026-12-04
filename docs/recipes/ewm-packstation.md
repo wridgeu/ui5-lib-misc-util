@@ -1,0 +1,80 @@
+> [Docs](../README.md) › [Recipes](README.md) › `ewm-packstation`
+
+# EWM Pick & Pack Workstation Showcase
+
+**Demo view:** [`view/EwmPackstation.view.xml`](../../packages/demo-app/webapp/view/EwmPackstation.view.xml) · [`controller/EwmPackstation.controller.ts`](../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts) · [`model/ewmPackstation.ts`](../../packages/demo-app/webapp/model/ewmPackstation.ts)
+
+**Dialogs & fragments:** [`fragment/EwmPackstationCompartment.fragment.xml`](../../packages/demo-app/webapp/fragment/EwmPackstationCompartment.fragment.xml) · [`view/dialogs/EwmCreateShippingHu.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmCreateShippingHu.fragment.xml) · [`view/dialogs/EwmReportException.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmReportException.fragment.xml)
+
+## Process model: Goods-to-Person Pick & Pack (`PK01`)
+
+Unlike the focused single-scanner loop in [`Packstation.view.xml`](../../packages/demo-app/webapp/view/Packstation.view.xml) (see [scanner recipe](scanner.md#recipe-scanner-workflow-scan-odata-read-dialog-refocus)), this showcase models an end-to-end **SAP EWM Goods-to-Person (G2P) Pick & Pack Workstation** (`Work Center PK01`, `Warehouse 1710`, inbound bin `PK01-IN-01`, staging bin `GI-ZONE-01`):
+
+1. A divided **Source HU** (storage tote, e.g. `HU-TOTE-1710-01`) arrives at `PK01-IN-01` with open **Pick Warehouse Tasks** (`ActivityType = PICK`) for an Outbound Delivery Order (ODO).
+2. The operator scans the Source HU, opens a **Destination Shipping HU** (carton/pallet), and picks & packs directly from the highlighted compartment (`logPos`) into the active Shipping HU.
+3. Heavy orders can exceed a carton's max weight or slot capacity and split cleanly across multiple Shipping HUs. Packed items can be unpacked back to their source compartment (`UnpackShippingItem`). Outbound shortages (`BIDP` — Pick Denial) and damaged stock (`DIFW` — Difference to Warehouse) are recorded via standard SAP EWM exception codes.
+4. Before closing, the operator weighs the Shipping HU (and prints the shipping label for Express deliveries). Closing sends `If-Match` with the HU's ETag and creates a follow-on staging Warehouse Task to `GI-ZONE-01`.
+
+```mermaid
+flowchart LR
+  Scan["Unified ScannerInput<br/>(Source HU / EAN / Shipping HU)"] --> Load["OData V2 Read<br/>SourceHU + Compartments + Tasks"]
+  Load --> Grid["CompartmentGrid &lt;-&gt; Table<br/>(Bidirectional Pick Target Sync)"]
+  Grid --> CreateHU["DialogManager<br/>Create Destination Shipping HU"]
+  CreateHU --> PickPack["ConfirmPickPackTask<br/>(Source Compartment -&gt; Shipping HU)"]
+  PickPack --> Weigh["Weigh HU &amp; Print Label"]
+  Weigh --> Close["CloseShippingHU (If-Match ETag)"]
+  Close -- "200 OK" --> Staged["Staging WT -&gt; GI-ZONE-01"]
+  Close -- "412 Conflict" --> Reload["ActionState blocks Close<br/>until Reload HU fetches fresh ETag"]
+```
+
+## Unified scanner & focus discipline
+
+Operators keep one scanner active at all times instead of switching input fields. `ScannerInput` runs with `clearOnSubmit="true"` and `debounceMode="Dedupe"` to absorb accidental double-scans:
+
+<<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-scanner
+
+A pure prefix classifier routes each scan to the right workflow branch:
+
+<<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-scan-classify
+
+`FocusHandler` returns focus to `workstationScanInput` on route match, on every `DialogManager` modal's `afterClose`, and on `MessageHandler.handleHttpError`'s `onClose` callback.
+
+## Visual packing: `CompartmentGrid` (source) + `CellGrid` (shipping HU)
+
+The divided source tote is rendered with `CompartmentGrid`, projecting each compartment's 2-digit SAP EWM logical position (`logPos`, e.g. `11`–`23`) and semantic state (`information` for active pick target, `warning` for pending pick, `success` for confirmed, `error` for quality-blocked or exception):
+
+<<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-compartment-projection
+
+<<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-grid
+
+On the Shipping HU side, a `SegmentedButton` toggles between **Layout** (`CellGrid`, where packed items occupy footprints derived from product dimensions and can be dragged to reposition via `MovePackedItem`) and **Summary** (packaging material, weight breakdown, label status, ETag, and staging task). Tabular lists (**Warehouse Tasks** and **Packed Contents**) sit cleanly in a lower `IconTabBar`:
+
+<<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-dest-grid
+
+Selecting a compartment selects its task row in the queue table (vetoing empty/other-WO taps via `event.preventDefault()` so the active pick target never drops), and selecting a task row highlights its compartment:
+
+<<< ../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts#doc:ewm-packstation-bidirectional-sync
+
+## Derived action availability & keyboard shortcuts
+
+All shopfloor preconditions live in pure `ActionState` rules (tested as decision tables in [`ewmPackstationRules.qunit.ts`](../../packages/demo-app/webapp/test-resources/demo/util/app/unit/ewmPackstationRules.qunit.ts)) and drive the footer toolbar (`CommandExecution` shortcuts `Shift+F7`, `F8`, `F9`, `Ctrl+P`, `Ctrl+Enter`):
+
+<<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-rules
+
+<<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-footer
+
+## Optimistic concurrency (`If-Match` / 412 recovery)
+
+`CloseShippingHU` sends the Shipping HU's `__metadata.etag` as `If-Match`. If another operator modified the HU (reproducible via **Simulate 412**), the server returns `412 Precondition Failed`, `ActionState` blocks closing with a clear reason, and **Reload HU** appears to fetch the fresh ETag:
+
+<<< ../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts#doc:ewm-packstation-close-etag
+
+## Mapping to SAP Business Accelerator Hub APIs
+
+In SAP S/4HANA EWM, these operations span standard A2X OData V4 services plus a work-center BFF:
+
+| Showcase operation                                             | Standard SAP S/4HANA EWM API / backend object                                                                                                            |
+| :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read WO / Open Pick WTs & confirm pick                         | `API_WAREHOUSE_ORDER_TASK_2` (`WarehouseOrder`, `WarehouseTask`, `ConfirmWarehouseTaskProduct`)                                                          |
+| Create, pack, unpack, close Shipping HU                        | `API_HANDLINGUNIT` / `OP_HANDLINGUNIT_0001` (`HandlingUnit`, `HandlingUnitItem`, `HandlingUnitIsClosed`, `RepackHandlingUnitHeader`, SAP Note `3216941`) |
+| Work-center weighing, label printing, `LogPos` / carton layout | Custom RAP or SEGW work-center service wrapping `/SCWM/CL_WM_PACKING` (`/SCWM/PACK`)                                                                     |

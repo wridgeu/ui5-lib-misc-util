@@ -35,6 +35,10 @@ server:
             metadataPath: ./webapp/mockdata/v2-hu/metadata.xml
             mockdataPath: ./webapp/mockdata/v2-hu
             generateMockData: false
+          - urlPath: /sap/opu/odata/sap/API_EWM_PACKSTATION
+            metadataPath: ./webapp/mockdata/v2-packstation/metadata.xml
+            mockdataPath: ./webapp/mockdata/v2-packstation
+            generateMockData: false
     - name: ui5-middleware-ws-mock
       afterMiddleware: sap-fe-mockserver
       configuration:

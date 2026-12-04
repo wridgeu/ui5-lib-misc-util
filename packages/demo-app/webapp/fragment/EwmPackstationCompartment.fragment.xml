@@ -1,0 +1,23 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!--
+		Compact shopfloor compartment tile: position + progress top, product middle,
+		batch + remaining qty bottom. Keeps each cell calm and scannable at a glance.
+	-->
+	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare" class="sapUiTinyMargin">
+		<VBox renderType="Bare">
+			<HBox justifyContent="SpaceBetween" alignItems="Center" renderType="Bare">
+				<Label text="#{ws>logPos}" design="Bold" />
+				<ObjectStatus
+					text="{= ${ws>stockBlocked} ? ${i18n>ewmPackstation.compBlocked} : !${ws>product} ? ${i18n>ewmPackstation.compEmpty} : !${ws>taskId} ? ${i18n>ewmPackstation.compOtherWo} : ${ws>packedQuantity} + '/' + ${ws>targetQuantity} + ' ' + ${ws>unitOfMeasure} }"
+					state="{= ${ws>stockBlocked} || ${ws>taskStatus} === 'EXCP' ? 'Error' : ${ws>taskStatus} === 'CONF' ? 'Success' : ${ws>taskId} ? 'Information' : 'None' }" />
+			</HBox>
+			<Label text="{ws>product}" design="Bold" visible="{= !!${ws>product} }" />
+		</VBox>
+		<HBox justifyContent="SpaceBetween" alignItems="End" renderType="Bare" visible="{= !!${ws>product} }">
+			<Text text="{ws>batch}" maxLines="1" />
+			<ObjectNumber
+				number="{= ${ws>taskId} ? ${ws>remainingQuantity} : ${ws>availableQuantity} }"
+				unit="{ws>unitOfMeasure}" />
+		</HBox>
+	</FlexBox>
+</core:FragmentDefinition>

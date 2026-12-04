@@ -1,0 +1,31 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
+	core:require="{ formatMessage: 'sap/base/strings/formatMessage' }">
+	<Dialog id="createShipHuDialog"
+		title="{i18n>ewmPackstation.createDialogTitle}"
+		initialFocus="createShipHuConfirmBtn"
+		busy="{= ${actions>/running} === 'createShippingHu' }"
+		busyIndicatorDelay="0"
+		escapeHandler=".onEscapeDialog">
+		<VBox class="sapUiSmallMargin">
+			<Text text="{parts: ['i18n>ewmPackstation.createDialogIntro', 'ws>/sourceHu/outboundDeliveryOrder'], formatter: 'formatMessage'}"
+				class="sapUiSmallMarginBottom" />
+			<Label text="{i18n>ewmPackstation.createDialogPkgLabel}" labelFor="createShipHuPkgSelect" />
+			<Select id="createShipHuPkgSelect" selectedKey="{ws>/dialog/packagingMaterial}" width="100%">
+				<items>
+					<core:Item key="CART-M" text="{i18n>ewmPackstation.pkgCartM}" />
+					<core:Item key="CART-L" text="{i18n>ewmPackstation.pkgCartL}" />
+					<core:Item key="PAL-EU" text="{i18n>ewmPackstation.pkgPalEu}" />
+				</items>
+			</Select>
+		</VBox>
+		<buttons>
+			<Button id="createShipHuConfirmBtn"
+				text="{i18n>ewmPackstation.createDialogConfirm}"
+				type="Emphasized"
+				press=".onConfirmCreateShippingHu" />
+			<Button text="{i18n>ewmPackstation.cancel}"
+				press=".onCloseActiveDialog"
+				enabled="{= !${actions>/busy} }" />
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

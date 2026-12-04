@@ -6,6 +6,7 @@ const SERVICES = [
 	"messageBoxSequencer",
 	"odataService",
 	"packstationService",
+	"ewmPackstationService",
 	"huTrayService",
 	"odataV4Helper",
 	"webSocketActionRouter",
