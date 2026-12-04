@@ -211,9 +211,11 @@ export interface StackElevationLayout {
 	padL: number;
 	/** Right plot margin in SVG pixels. */
 	padR: number;
-	/** Horizontal pixels-per-world-unit scale factor. */
+	/** Uniform pixels-per-world-unit scale factor (isotropic: `sx === sz === scale`). */
+	scale: number;
+	/** Horizontal pixels-per-world-unit scale factor (equal to `scale`). */
 	sx: number;
-	/** Vertical pixels-per-world-unit scale factor. */
+	/** Vertical pixels-per-world-unit scale factor (equal to `scale`). */
 	sz: number;
 	/** SVG Y coordinate of the carrier deck top (`z = 0`). */
 	baseY: number;
@@ -821,6 +823,8 @@ function compareIsoPair(a: OrientedStackBox, b: OrientedStackBox, eps: number): 
 /**
  * Sorts oriented axis-aligned boxes in exact back-to-front painter's order
  * for isometric projection (where +X goes down-right, +Y goes down-left, +Z goes up).
+ * Uses Kahn's topological sort with a `1e-3` tolerance; on cyclic 3D occlusion
+ * graphs (Penrose pinwheels), remaining boxes fall back to centroid depth order.
  *
  * @namespace ui5.misc.util.stackvis
  * @since 0.2.0
@@ -1052,23 +1056,24 @@ export function computeElevationLayout(
 	const maxZ = Math.max(snapshot.totalHeight, showMaxHeight ? snapshot.maxHeight : 0, minZFloor);
 	const drawW = Math.max(40, viewWidth - padL - padR);
 	const drawH = Math.max(40, viewHeight - padT - padB);
-	const sx = drawW / domainX;
-	const sz = drawH / Math.max(1, maxZ * 1.08 + baseDepth);
-	const baseY = padT + drawH - baseDepth * sz;
+	const scale = Math.min(drawW / domainX, drawH / Math.max(1, maxZ * 1.08 + baseDepth));
+	const ox = padL + (drawW - domainX * scale) / 2;
+	const baseY = padT + drawH - baseDepth * scale;
 
 	return {
 		vw: viewWidth,
 		vh: viewHeight,
 		padL,
 		padR,
-		sx,
-		sz,
+		scale,
+		sx: scale,
+		sz: scale,
 		baseY,
 		baseDepth,
 		orientedLength,
 		orientedWidth,
-		toX: (x: number): number => padL + (x - minX) * sx,
-		toY: (z: number): number => baseY - z * sz,
+		toX: (x: number): number => ox + (x - minX) * scale,
+		toY: (z: number): number => baseY - z * scale,
 	};
 }
 

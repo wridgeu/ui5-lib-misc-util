@@ -821,7 +821,7 @@ async function main() {
 			index: result.index,
 			analysis: result.analysis,
 		});
-		const snippetsRes = checkSnippets(result.extracted.rootDir);
+		const snippetsRes = checkSnippets({ rootDir: result.extracted.rootDir });
 		errors.push(...docsRes.errors, ...snippetsRes.errors);
 		docsScanned = docsRes.filesScanned;
 	}

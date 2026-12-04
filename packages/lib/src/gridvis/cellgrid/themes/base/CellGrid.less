@@ -117,6 +117,7 @@
 
 	&.ui5MiscUtilCellGrid--fitWidth {
 		width: var(--ui5MiscUtilCellGrid-width, fit-content);
+		max-width: 100%;
 	}
 
 	&.ui5MiscUtilCellGrid--fitHeight {
@@ -777,10 +778,8 @@ html[data-sap-ui-animation="minimal"]
 }
 
 @media (forced-colors: active) {
-	.ui5MiscUtilCellGridCell--selected {
-		border-color: Highlight;
-		border-style: double;
-		border-width: 3px;
+	.ui5MiscUtilCellGridCell {
+		border-color: CanvasText;
 	}
 
 	.ui5MiscUtilCellGridCell--immovable {
@@ -791,5 +790,17 @@ html[data-sap-ui-animation="minimal"]
 	.ui5MiscUtilCellGridCell--immovable::after,
 	.ui5MiscUtilCellGridCell--nonDisplaceable::before {
 		color: CanvasText;
+	}
+
+	.ui5MiscUtilCellGridCell--tapPicked {
+		border-color: Highlight;
+		border-style: dashed;
+		border-width: 2px;
+	}
+
+	.ui5MiscUtilCellGridCell--selected {
+		border-color: Highlight;
+		border-style: double;
+		border-width: 3px;
 	}
 }

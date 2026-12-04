@@ -43,7 +43,7 @@ Start at the **[Documentation Hub](docs/README.md)**, or jump directly to the la
 
 ## Modules
 
-For the four `gridvis` controls, start with [choosing between them](docs/controls/README.md#choosing-a-gridvis-control).
+For the `gridvis` and `stackvis` controls, start with [Spatial Controls](docs/controls/README.md).
 
 | Module                                                         | Recipes                                            | Description                                                                                                                                                                                                                                                                                                                                                                                                         |
 | :------------------------------------------------------------- | :------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -157,12 +157,14 @@ npm test           # library and demo-app QUnit suites via WDIO
 
 The test runner pins a fixed Chrome-for-Testing version (`CHROME_VERSION` in `scripts/wdio-qunit-shared.ts`), so tests do not depend on the locally installed Chrome. On first run, WDIO downloads the matching browser + driver (~150 MB) into its cache; subsequent runs reuse it. Filter to specific test suites with `UI5_TEST_FILTER` (comma-separated substring match, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
 
-The `DynamicGrid` layout engine (`GridEngine.ts`) also runs under plain Node, without a browser, which makes it cheap to mutation-test:
+Pure math and layout helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`) also run under plain Node without a browser, supporting fast property-based and mutation testing:
 
 ```bash
+npm run test:property  # fast-check property tests for stackvis, gridvis, and scanner helpers
+
 cd packages/lib
 npm run test:engine    # GridEngine QUnit files under Node (no browser)
-npm run test:mutation  # Stryker on GridEngine.ts; report in reports/mutation/mutation.html
+npm run test:mutation  # Stryker on pure math/helper modules; report in reports/mutation/mutation.html
 ```
 
 `test:mutation` takes minutes, so it is a manual check, not part of `npm test` or `npm run check`.
@@ -174,7 +176,7 @@ npm run typecheck   # TypeScript type checking (including site/ via vue-tsc)
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
 npm run check:xml-controls # validate ui5.misc.util.* XML control attributes against metadata
-npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links + check:xml-controls + check:api (--with-docs) + check:snippets + test:docs-scripts
+npm run check              # fmt:check + lint + lint:generics + lint:ui5 + lint:css + typecheck + verify:gen-interfaces + check:links + check:xml-controls + check:api (--with-docs) + test:docs-scripts + test:property
 ```
 
 ### Build

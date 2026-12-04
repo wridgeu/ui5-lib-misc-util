@@ -293,7 +293,13 @@ export default class CellGrid extends Control {
 				group: "Appearance",
 				defaultValue: "Grey",
 			},
-			/** Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270) */
+			/**
+			 * Rotation in degrees (`Rotation.None=0`, `Rotation.Quarter=90`,
+			 * `Rotation.Half=180`, `Rotation.ThreeQuarter=270`). At 90/270 degrees,
+			 * fixed `cellWidth`/`cellHeight` tracks swap to preserve slot aspect ratio
+			 * (flexible tracks stay on their CSS Grid axes); nested container
+			 * `innerColumns`/`innerRows` frames do not rotate.
+			 */
 			rotation: {
 				type: "ui5.misc.util.gridvis.cellgrid.Rotation",
 				group: "Appearance",

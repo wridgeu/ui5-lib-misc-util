@@ -7,13 +7,9 @@ Two control families for warehouse and spatial visualization:
 - **`gridvis`** (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`): 2D discrete and topological grids.
 - **[`stackvis`](stackvis.md)** (`StackIsoView`, `StackElevationView`, `StackLayerView`, `StackItem`): 3D physical-coordinate stacking on load carriers with synced 2D elevation and layer projections.
 
-## Separation of Concerns: Domain Rules vs. Spatial UI
+The controls own spatial projection, interaction, and visual state; your app or backend owns domain rules (SAP EWM/TM entities, placement solvers, movement blocks, persistence) and maps records into normalized properties.
 
-These controls separate **warehouse business rules** from **spatial presentation and interaction**:
-
-- **Backend / consumer owns business rules:** SAP EWM/TM entities (`HU`, `HUTYP`, `LogPos`, `/SCWM/PACKSPEC`), 3D palletization or cartonization solvers, weight/stackability/hazmat/movement-block rules, and persistence.
-- **Controls own spatial UX:** grid or 3D coordinate projection, selection and layer focus, pointer/keyboard interaction, and visual state, overhang, or clearance cues.
-- **Boundary:** the consumer maps domain records into normalized spatial properties; controls render them and fire cancelable intent events (`dropRequested`, `itemPress`, `layerSelect`) without coupling to a specific backend schema.
+- **Topological vs. metric scaling:** `gridvis` controls are topological (cell proportions follow CSS `cellWidth`/`cellHeight` tracks or container aspect ratio; `DynamicGrid` intentionally redistributes percentage space on gaps). `stackvis` controls are metric (`1:N` isotropic scale across X, Y, and Z in the caller's linear `unitLabel`).
 
 ## Business Scenario to Control Mental Model
 
@@ -40,7 +36,7 @@ These controls separate **warehouse business rules** from **spatial presentation
 > [!TIP]
 > **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `gridvis` family is one freestyle option among many.
 
-The `gridvis` family ships four sibling controls that answer related-but-distinct questions. `CellGrid`, `BasicCellGrid` and `CompartmentGrid` share a CSS-Grid foundation; `DynamicGrid` positions cells absolutely from its engine layout. All four follow the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
+All four `gridvis` controls share the same state-class contract, but differ in layout model, data-model anchor, and interaction (`CellGrid`, `BasicCellGrid`, and `CompartmentGrid` use CSS Grid; `DynamicGrid` positions cells absolutely from `GridEngine`).
 
 ### Vocabulary
 

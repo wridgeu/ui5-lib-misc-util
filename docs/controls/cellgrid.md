@@ -77,6 +77,8 @@ The accent variants (`accent="Grey" | "Blue" | "Red" | "White" | "None"`) live o
 
 Each `CellGridItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
 
+On the control itself, `CellGrid.rotation` (0, 90, 180, 270) rotates the whole root grid: physical column/row counts swap at 90/270 degrees, and fixed (non-flexible) `cellWidth`/`cellHeight` tracks swap with them so rectangular fixed slots keep their physical aspect ratio (flexible tracks like the default `1fr` x `5rem` stay on their CSS Grid axes so `1fr` never collapses rows in auto-height containers). Nested container inner frames (`innerColumns` x `innerRows`) do not rotate with control or parent-item rotation. Standard browser zoom is supported for pointer hit-testing and resize; wrapping a grid in CSS `transform: scale()` is not.
+
 Interactive keyboard rotation is gated by `rotateEnabled="true"` on `CellGrid` (default `false`) and `rotatable="true"` on `CellGridItem` (default `true`). When enabled, press <kbd>R</kbd> on a focused item to rotate it 90 degrees clockwise. During keyboard drag-and-drop (<kbd>Space</kbd> → arrow keys → <kbd>Space</kbd>), <kbd>R</kbd> rotates the item tentatively before dropping; the indicator updates to preview the new orientation and the rotation is committed at drop time as part of the drop action.
 
 The drag-time rotation indicator goes through the same drop-resolution path as a non-rotating move, so it observes both `swapMode` and `placementMode`:

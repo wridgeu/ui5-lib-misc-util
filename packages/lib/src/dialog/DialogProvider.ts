@@ -1168,9 +1168,11 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 			this._runHook("onExit", () => controller.onExit());
 		}
 
-		// Reuse keeps the overlay, so unfired once() handlers are detached; destroy mode drops it with them.
+		// Reuse keeps the overlay, so unfired once() and non-persistent deferred handlers are dropped;
+		// destroy mode tears down the overlay along with them.
 		if (this._cacheMode === "reuse") {
 			this._detachPendingOnceHandlers();
+			this._deferredEventHandlers = this._deferredEventHandlers.filter((h) => h.persistent);
 		} else {
 			this._pendingOnceRegistrations = [];
 			this._releaseController();
@@ -1399,6 +1401,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * "dialog closed before event was fired" reason instead of hanging forever.
 	 */
 	public override destroy(): void {
+		if (this._destroyed) return;
 		// First, so an in-flight open() bails at its next await instead of attaching an orphaned overlay.
 		this._destroyed = true;
 		this._resolveCloseSettle?.();

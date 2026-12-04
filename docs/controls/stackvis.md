@@ -16,9 +16,33 @@ Composable 2D and 3D SVG control family for palletization, mixed-case stacking, 
 | `StackLayerView`     | `ui5/misc/util/stackvis/StackLayerView`     | 2D Top-Down    | Single-layer or composite footprint inspection with dashed lower-layer support underlay and `computeLayout().fromSvg()` hit-testing.               |
 | `StackItem`          | `ui5/misc/util/stackvis/StackItem`          | Data Element   | One stacked handling unit with 3D origin `(x, y, z)`, dimensions `(length, width, height)`, `layer`, `shape`, `category`, `state`, and `sequence`. |
 
+## Quick Example
+
+```xml
+<sv:StackIsoView
+    xmlns:sv="ui5.misc.util.stackvis"
+    baseLength="1200"
+    baseWidth="800"
+    maxHeight="1450"
+    selectedKey="{stack>/selectedKey}"
+    activeLayer="{stack>/activeLayer}"
+    orientation="{stack>/orientation}"
+    items="{stack>/boxes}"
+    itemPress=".onItemPress">
+    <sv:StackItem
+        key="{stack>key}"
+        x="{stack>x}" y="{stack>y}" z="{stack>z}"
+        length="{stack>length}" width="{stack>width}" height="{stack>height}"
+        title="{stack>title}" shape="{stack>shape}" state="{stack>state}" />
+</sv:StackIsoView>
+```
+
 ## Multi-View Synchronization & Painter's Order
 
-All three concrete views extend `StackViewBase` and bind to the same `items` collection, `selectedKey`, `activeLayer`, and `orientation` properties in a shared UI5 model. When `selectionEnabled="true"`, `StackViewBase` automatically updates `selectedKey` (and `activeLayer` on `StackElevationView` band taps) unless `oEvent.preventDefault()` is called, so two-way `JSONModel` bindings keep all views in sync without manual controller boilerplate. Calling `setSelectedKey()` updates `.ui5MiscUtilStackItem--selected` and `aria-selected` (or `aria-current="true"` when `selectionEnabled="false"`) in place without triggering a full SVG re-render.
+All three concrete views extend `StackViewBase` and bind to the same `items`, `selectedKey`, `activeLayer`, and `orientation` properties in a shared model:
+
+- **Two-way sync:** when `selectionEnabled="true"`, activating an item updates `selectedKey` (and tapping a `StackElevationView` band updates `activeLayer`) unless `oEvent.preventDefault()` is called.
+- **In-place selection updates:** `setSelectedKey()` toggles `.ui5MiscUtilStackItem--selected` and `aria-selected` (or `aria-current="true"` when `selectionEnabled="false"`) directly on the SVG `<g>` without triggering a full re-render.
 
 ```mermaid
 flowchart LR
@@ -54,6 +78,13 @@ Every `StackItem` is placed in the load carrier's physical coordinate system (de
 - **`+Z` (Height):** runs straight up from the carrier deck (`z >= 0`). The carrier base itself is extruded downward from `z = 0` to `z = -baseHeight` (default `144`).
 
 A box covers `[x, x + length] x [y, y + width] x [z, z + height]`. If `layer` is `0` (default), `buildStackSnapshot()` infers sequential 1-based layers by grouping distinct `z` elevations within a `1e-3` tolerance.
+
+### Scale & Real-World Proportions
+
+- **Single linear unit:** pass all dimensions (`baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, and every item's `x`, `y`, `z`, `length`, `width`, `height`) in the same linear unit (e.g. `mm`, `cm`, or `in`) and set `unitLabel` to match. Collision and painter-order checks use a fixed `1e-3` unit tolerance, so prefer `mm`, `cm`, or `in` over meters when modeling thin items like 1 mm slip-sheets.
+- **Isotropic `1:N` scale across all three views:** `StackIsoView`, `StackElevationView`, and `StackLayerView` each compute a single uniform `scale` (SVG viewBox units per world unit) auto-fitted to their `viewBox`. One unit along X, Y, and Z always renders at the same visual length, so boxes are never stretched or squashed.
+- **Inspecting or matching scale:** read `scale` from `StackLayerView#computeLayout().scale`, `StackElevationView#computeLayout().scale`, or `StackIsoView#createProjection(...).scale` (for example to draw a custom scale bar in `renderOverlay`). Because each view auto-fits independently, comparing two differently sized carriers side-by-side at the same visual scale requires matching their `baseLength`/`baseWidth`/`maxHeight` envelope or overriding `createProjection()` (3D) / `computeLayout()` (2D).
+- **Why `1:N` instead of 1:1 physical screen centimeters:** web browsers map CSS `1cm` to `96px / 2.54` regardless of actual monitor PPI or OS display scaling, and pallets exceed screen dimensions. True physical 1:1 sizing only applies to calibrated print/PDF layouts.
 
 ### 2. Four-Way Camera Orientation (`orientBox`)
 
@@ -119,7 +150,11 @@ SVG has no depth buffer, so `sortBoxesForIso()` runs Kahn's topological sort usi
 2. When they overlap in screen space, box `A` paints before box `B` if separated along `Z` (`A.z + A.height <= B.z + eps`), then `X` (`A.rx + A.rLength <= B.rx + eps`), then `Y` (`A.ry + A.rWidth <= B.ry + eps`).
 3. Ties break by box-center `depthScore = (rx + rLength / 2) + (ry + rWidth / 2) + (z + height / 2)`, with a deterministic cycle-safe fallback for intersecting boxes.
 
-In `showLabels="Auto"` mode, `buildStackSnapshot()` marks `isTopCovered` (`true` when `>= 50%` of a box's top face union area is covered by any higher box with `other.z >= box.z + box.height - 1e-3`), and all three renderers additionally suppress labels that are occluded in 2D screen space or below minimum pixel-size thresholds (when `activeLayer > 0`, `StackIsoView` keeps focused-layer labels visible even if dimmed upper layers sit above them).
+In `showLabels="Auto"` mode:
+
+- `buildStackSnapshot()` sets `isTopCovered = true` when at least 50% of a box's top face union area is covered by non-`Sheet` boxes with `other.z >= box.z + box.height - 1e-3`.
+- All three renderers hide labels below minimum pixel-size thresholds; `StackIsoView` and `StackElevationView` also hide labels occluded in 2D screen space.
+- When `activeLayer > 0`, `StackIsoView` keeps focused-layer labels visible even when dimmed upper layers sit above them.
 
 ## Properties, Events & Methods Summary
 
@@ -152,33 +187,6 @@ In `showLabels="Auto"` mode, `buildStackSnapshot()` marks `isTopCovered` (`true`
 - **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToSvg(clientX, clientY)`, `StackLayerView#clientToCarrier(clientX, clientY)`, and `unorientPoint()` in `StackHelper`.
 
 ## Extensibility: Load Carriers, HU Shapes & Theming
-
-```mermaid
-flowchart TB
-  subgraph C1["1. Custom Load Carriers"]
-    direction TB
-    C1A["Geometry: baseLength, baseWidth,<br/>baseHeight, maxHeight, unitLabel"]
-    C1B["baseStyle: Pallet | Platform | None"]
-    C1C["Custom chrome: extend concrete renderer<br/>renderOverlay(...)"]
-    C1A --> C1B --> C1C
-  end
-
-  subgraph C2["2. Handling Unit Shapes"]
-    direction TB
-    C2A["Built-in StackShape:<br/>Box · OpenCrate · Cylinder · Sheet"]
-    C2B["StackShapeRenderer:<br/>renderDefs? · renderIso · renderElevation · renderTop"]
-    C2C["Scope: registerStackShape('IbcTote', r)<br/>or override resolveShapeRenderer()"]
-    C2A --> C2B --> C2C
-  end
-
-  subgraph C3["3. CSS Token & State Cascade"]
-    direction TB
-    C3A["Fill: --sapNeutralColor -> categoryFill -> state fill<br/>Auto 3D shading: faceLeft (-12%) · faceRight (-24%)"]
-    C3B["Contour: backRow -> overhang -> selected -> focus"]
-    C3C["Inheritable on :root / .ui5MiscUtilStackView<br/>Horizon · Quartz · Dark · HCB · HCW · forced-colors"]
-    C3A --> C3B --> C3C
-  end
-```
 
 ### 1. Custom Load Carriers & Pallets
 
@@ -237,7 +245,7 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
   3. Semantic `state` (`Success`, `Warning`, `Error`, `Information`) or custom state class `.ui5MiscUtilStackItem--<customState>` sets `--ui5MiscUtilStackItem-fill`, taking precedence over category fill.
   4. 3D isometric faces automatically derive left (`-12%`) and right (`-24%`) shading from the resolved fill via `color-mix(in srgb, ...)`.
 - **Contour cascade (lowest to highest):**
-  `--backRow` -> `--overhang` (dashed `--sapNegativeColor`) -> `--error.--overhang` (high-contrast `--_labelColor` dash on red error fill) -> `--selected` (continuous solid contour) -> `:focus-visible` (keyboard focus always wins).
+  `--backRow` -> `--overhang` (dashed `--sapNegativeColor`) -> `--error.--overhang` (high-contrast label-color dash on red error fill) -> `--selected` (continuous solid contour) -> `:focus-visible` (keyboard focus always wins).
 
 > Reserved modifier suffixes on `.ui5MiscUtilStackItem--<suffix>`: `selected`, `dimmed`, `overhang`, `exceedsHeight`, `backRow`, and `cat-*`. See [Controls Contracts: State styling](./contracts.md#state-styling-contract).
 

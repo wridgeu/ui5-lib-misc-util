@@ -90,6 +90,9 @@ const StackLayerViewRenderer = extendStackRenderer({
 		rm.close("g");
 	},
 
+	/**
+	 * Extension hook rendered after `renderItems` for custom floor markings or grid overlays.
+	 */
 	renderOverlay(
 		_rm: RenderManager,
 		_control: StackLayerView,

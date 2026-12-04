@@ -30,10 +30,10 @@ function applyItemClasses(
  * `StackElevationViewRenderer`, and `StackLayerViewRenderer`.
  *
  * Every rendering phase is invoked via `this.*` so subclasses (via
- * `Object.create(ConcreteRenderer)` or `Renderer.extend`) can override any
- * rendering step (`renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
- * `renderSvg`, `renderDefs`, `openItemsContainer`, `openItemGroup`)
- * independently.
+ * `Object.create(ConcreteRenderer)`) can override any rendering step
+ * (`getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`,
+ * `openSvg`, `renderSvg`, `renderDefs`, `formatItemLabel`, `renderMaxHeightPill`,
+ * `openItemsContainer`, `openItemGroup`) independently.
  *
  * @namespace ui5.misc.util.stackvis
  * @since 0.2.0
