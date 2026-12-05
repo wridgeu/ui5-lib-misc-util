@@ -4,14 +4,13 @@
 	core:require="{ formatter: 'demo/util/app/model/formatter' }">
 	<Page id="scannerGs1Page" title="{i18n>scannerGs1.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
-			<FlexBox direction="Row" wrap="Wrap" alignItems="Start" class="sapUiSmallMargin">
-				<VBox class="demoColumnMin sapUiTinyMarginEnd">
-					<Title text="{i18n>scannerGs1.title}" level="H2" titleStyle="H3" class="sapUiTinyMarginBottom" />
+			<FlexBox class="demoColumns sapUiSmallMargin">
+				<VBox>
 					<Text text="{i18n>scannerGs1.goal}" class="sapUiTinyMarginBottom" />
 					<Link text="{i18n>scannerGs1.scannerLink}" press=".onOpenScanner" class="sapUiSmallMarginBottom" />
 					<MessageStrip type="Information" showIcon="true" class="sapUiSmallMarginBottom" text="{i18n>scannerGs1.info}" />
 					<Panel headerText="{i18n>scannerGs1.step1}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scannerGs1.presetsHint}" />
 							<HBox class="sapUiSmallMarginTop" wrap="Wrap">
 								<Button text="{i18n>scannerGs1.presetGtin}" press=".onPresetGtin" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
@@ -19,16 +18,16 @@
 								<Button text="{i18n>scannerGs1.presetPalletNoFnc1}" tooltip="{i18n>scannerGs1.presetPalletNoFnc1Tooltip}" press=".onPresetPalletNoFnc1" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 								<Button text="{i18n>scannerGs1.presetBatchSerial}" press=".onPresetBatchSerial" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 								<Button text="{i18n>scannerGs1.presetAim}" tooltip="{i18n>scannerGs1.presetAimTooltip}" press=".onPresetAimGs1128" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-								<Button text="{i18n>scannerGs1.presetMalformed}" press=".onPresetMalformed" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" type="Reject" />
+								<Button text="{i18n>scannerGs1.presetMalformed}" press=".onPresetMalformed" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 								<Button text="{i18n>scannerGs1.clear}" press=".onClearResult" class="sapUiTinyMarginBottom" />
 							</HBox>
 						</VBox>
 					</Panel>
 					<Panel headerText="{i18n>scannerGs1.step2}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Label text="{i18n>scannerGs1.inputLabel}" labelFor="gs1Scanner" />
 							<scanner:ScannerInput id="gs1Scanner" width="100%" placeholder="{i18n>scannerGs1.placeholder}" submit=".onSubmit"
-								valueState="{result>/valueState}" valueStateText="{result>/valueStateText}"
+								valueState="{result>/valueState}" valueStateText="{i18n>scannerGs1.parserReported} {result>/valueStateText}"
 								clearOnSubmit="{viewState>/clearOnSubmit}" debounceMs="{viewState>/debounceMs}"
 								type="{viewState>/inputType}" editable="{viewState>/editable}" />
 							<Label text="{i18n>scannerGs1.rawLabel}" class="sapUiTinyMarginTop" />
@@ -36,19 +35,18 @@
 						</VBox>
 					</Panel>
 					<Panel headerText="{i18n>scannerGs1.optionsHeader}" expandable="true" expanded="false" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
-							<CheckBox wrapping="true" text="{i18n>scannerGs1.clearOnSubmit}" selected="{viewState>/clearOnSubmit}" />
-							<CheckBox wrapping="true" text="{i18n>scannerGs1.editable}" selected="{viewState>/editable}" />
+						<VBox>
+							<CheckBox wrapping="true" text="{i18n>scannerGs1.clearOnSubmit}" tooltip="{i18n>scannerGs1.clearOnSubmitTooltip}" selected="{viewState>/clearOnSubmit}" />
+							<CheckBox wrapping="true" text="{i18n>scannerGs1.editable}" tooltip="{i18n>scannerGs1.editableTooltip}" selected="{viewState>/editable}" />
 							<Label text="{i18n>scannerGs1.debounce}" labelFor="gs1Debounce" />
-							<StepInput id="gs1Debounce" value="{viewState>/debounceMs}" min="0" max="2000" step="100" />
-							<Text text="{i18n>scannerGs1.submitCount} {viewState>/submitCount}" class="sapUiTinyMarginTop" />
+							<StepInput id="gs1Debounce" value="{viewState>/debounceMs}" min="0" max="2000" step="100" tooltip="{i18n>scannerGs1.debounceTooltip}" />
 							<Label text="{i18n>scannerGs1.parser}" labelFor="gs1Parser" class="sapUiSmallMarginTop" />
-							<Select id="gs1Parser" selectedKey="{viewState>/parser}" change=".onParserChange">
+							<Select id="gs1Parser" selectedKey="{viewState>/parser}" change=".onParserChange" tooltip="{i18n>scannerGs1.parserTooltip}">
 								<core:Item key="none" text="{i18n>scannerGs1.parserNone}" />
 								<core:Item key="stripLeadingZeros" text="{i18n>scannerGs1.parserStrip}" />
 							</Select>
 							<Label text="{i18n>scannerGs1.type}" labelFor="gs1Type" class="sapUiSmallMarginTop" />
-							<Select id="gs1Type" selectedKey="{viewState>/inputType}">
+							<Select id="gs1Type" selectedKey="{viewState>/inputType}" tooltip="{i18n>scannerGs1.typeTooltip}">
 								<core:Item key="Text" text="{i18n>scannerGs1.text}" />
 								<core:Item key="Number" text="{i18n>scannerGs1.number}" />
 								<core:Item key="Tel" text="{i18n>scannerGs1.tel}" />
@@ -57,24 +55,29 @@
 						</VBox>
 					</Panel>
 				</VBox>
-				<VBox class="demoColumnMin sapUiTinyMarginBegin">
+				<VBox>
 					<Panel headerText="{i18n>scannerGs1.step3}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
-							<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+						<VBox>
+							<HBox alignItems="Center" wrap="Wrap">
 								<Label text="{i18n>scannerGs1.parseStatus}" class="sapUiTinyMarginEnd" />
 								<ObjectStatus
 									text="{= ${result>/isValid} ? ${i18n>scannerGs1.statusValid} : (${result>/errorMessage} ? ${i18n>scannerGs1.statusInvalid} : ${i18n>scannerGs1.statusNotParsed}) }"
-									state="{= ${result>/isValid} ? 'Success' : (${result>/errorMessage} ? 'Error' : 'None') }" />
+									state="{= ${result>/isValid} ? 'Success' : (${result>/errorMessage} ? 'Error' : 'None') }"
+									class="sapUiSmallMarginEnd" />
+								<Label text="{i18n>scannerGs1.submitCount}" class="sapUiTinyMarginEnd" />
+								<Text text="{viewState>/submitCount}" />
 							</HBox>
+							<Text text="{i18n>scannerGs1.parsedNote}" class="sapUiTinyMarginTop sapUiSmallMarginBottom" />
+							<MessageStrip type="Warning" showIcon="true" text="{i18n>scannerGs1.noFnc1Warning}" visible="{result>/fnc1Missing}" class="sapUiSmallMarginBottom" />
 							<VBox visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" renderType="Bare">
 								<Label text="{i18n>scannerGs1.parseError}" />
-								<Text text="{result>/errorMessage}" class="sapUiSmallMarginBottom" />
+								<Text text="{i18n>scannerGs1.parserReported} {result>/errorMessage}" class="sapUiSmallMarginBottom" />
 							</VBox>
 							<Label id="parsedAisLabel" text="{i18n>scannerGs1.parsedAis}" />
-							<Table items="{result>/fields}" ariaLabelledBy="parsedAisLabel" autoPopinMode="true" noDataText="{i18n>scannerGs1.noFields}">
+							<Table items="{result>/fields}" ariaLabelledBy="parsedAisLabel" autoPopinMode="true" noDataText="{= ${result>/errorMessage} ? ${i18n>scannerGs1.noFieldsError} : ${i18n>scannerGs1.noFields} }">
 								<columns>
 									<Column width="4rem"><Text text="{i18n>scannerGs1.colAi}" /></Column>
-									<Column><Text text="{i18n>scannerGs1.colTitle}" /></Column>
+									<Column width="9rem"><Text text="{i18n>scannerGs1.colTitle}" /></Column>
 									<Column><Text text="{i18n>scannerGs1.colValue}" /></Column>
 								</columns>
 								<items>
@@ -90,11 +93,9 @@
 						</VBox>
 					</Panel>
 					<Panel headerText="{i18n>scannerGs1.techHeader}" expandable="true" expanded="false" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Label text="{i18n>scannerGs1.techValue}" />
-							<Text text="{result>/value}" class="demoMono sapUiSmallMarginBottom" />
-							<Label text="{i18n>scannerGs1.techRawValue}" />
-							<Text text="{result>/rawValueDisplay}" class="demoMono sapUiSmallMarginBottom" />
+							<Text text="{result>/valueDisplay}" class="demoMono sapUiSmallMarginBottom" />
 							<Label text="{i18n>scannerGs1.techCodeName}" />
 							<Text text="{= ${result>/codeName} || ${i18n>scannerGs1.noCodeName} }" class="sapUiSmallMarginBottom" />
 						</VBox>

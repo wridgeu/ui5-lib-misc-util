@@ -6,187 +6,243 @@
 	<Page id="scannerPage" title="{i18n>scanner.scannerModuleDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<MessageStrip text="{i18n>scanner.introText}" showIcon="true" class="sapUiTinyMarginBottom" />
-				<Text text="{i18n>scanner.introSimulate}" class="sapUiTinyMarginBottom" />
-				<Text text="{i18n>scanner.introNotDecoder}" />
+				<MessageStrip text="{i18n>scanner.introText}" showIcon="true" />
 				<HBox wrap="Wrap" class="sapUiSmallMarginTop">
 					<Link text="{i18n>scanner.seeAlsoGs1}" press=".onOpenGs1" class="sapUiSmallMarginEnd" />
 					<Link text="{i18n>scanner.seeAlsoReadme}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/scanner.md" target="_blank" />
 				</HBox>
 			</VBox>
-			<FlexBox direction="Row" wrap="Wrap" alignItems="Start" class="sapUiSmallMargin">
-				<VBox class="demoColumnMin sapUiTinyMarginEnd">
+			<FlexBox class="demoColumns sapUiSmallMargin">
+				<VBox>
 					<Title text="{i18n>scanner.title}" level="H2" titleStyle="H3" class="sapUiSmallMarginBottom" />
 
 					<Panel headerText="{i18n>scanner.p1Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p1Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p1Label}" labelFor="passThroughInput" wrapping="true" />
-							<scanner:ScannerInput id="passThroughInput" width="100%" placeholder="{i18n>scanner.scanOrTypeThenEnter}" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p1Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="passThroughInput" />
-									<core:CustomData key="sample" value="  A-100  " />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p1Label}" labelFor="passThroughInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="passThroughInput" width="100%" placeholder="{i18n>scanner.scanOrTypeThenEnter}" submit=".onSubmit" ariaDescribedBy="p1Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="passThroughInput" />
+										<core:CustomData key="sample" value="  A-100  " />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p1Hint" text="{i18n>scanner.p1Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p2Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p2Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p2Label}" labelFor="digitsOnlyInput" wrapping="true" />
-							<scanner:ScannerInput id="digitsOnlyInput" width="100%" placeholder="{i18n>scanner.eGAbc123def123}" parser=".onParseDigits" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p2Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="digitsOnlyInput" />
-									<core:CustomData key="sample" value="abc123def" />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p2Label}" labelFor="digitsOnlyInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="digitsOnlyInput" width="100%" placeholder="{i18n>scanner.eGAbc123def123}" parser=".onParseDigits" submit=".onSubmit" ariaDescribedBy="p2Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="digitsOnlyInput" />
+										<core:CustomData key="sample" value="abc123def" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p2Hint" text="{i18n>scanner.p2Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p3Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p3Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p3Label}" labelFor="clearInput" wrapping="true" />
-							<scanner:ScannerInput id="clearInput" width="100%" placeholder="{i18n>scanner.scanSubmitRepeat}" clearOnSubmit="true" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p3Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="clearInput" />
-									<core:CustomData key="sample" value="B-200" />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p3Label}" labelFor="clearInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="clearInput" width="100%" placeholder="{i18n>scanner.scanSubmitRepeat}" clearOnSubmit="true" submit=".onSubmit" ariaDescribedBy="p3Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="clearInput" />
+										<core:CustomData key="sample" value="B-200" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p3Hint" text="{i18n>scanner.p3Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p4Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p4Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p4Label}" labelFor="autoCompleteInput" wrapping="true" />
-							<scanner:ScannerInput id="autoCompleteInput" width="100%" placeholder="{i18n>scanner.browserAutocompleteActive}" autocomplete="true" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p4Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="autoCompleteInput" />
-									<core:CustomData key="sample" value="C-300" />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p4Label}" labelFor="autoCompleteInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="autoCompleteInput" width="100%" placeholder="{i18n>scanner.browserAutocompleteActive}" autocomplete="true" submit=".onSubmit" ariaDescribedBy="p4Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="autoCompleteInput" />
+										<core:CustomData key="sample" value="C-300" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p4Hint" text="{i18n>scanner.p4Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p5Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p5Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p5Label}" labelFor="digitsThenStripInput" wrapping="true" />
-							<scanner:ScannerInput id="digitsThenStripInput" width="100%" placeholder="{i18n>scanner.eGAbc00042xyz42}" parser=".onParseDigitsThenStrip" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p5Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="digitsThenStripInput" />
-									<core:CustomData key="sample" value="abc-00042xyz" />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p5Label}" labelFor="digitsThenStripInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="digitsThenStripInput" width="100%" placeholder="{i18n>scanner.eGAbc00042xyz42}" parser=".onParseDigitsThenStrip" submit=".onSubmit" ariaDescribedBy="p5Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="digitsThenStripInput" />
+										<core:CustomData key="sample" value="abc-00042xyz" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p5Hint" text="{i18n>scanner.p5Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p6Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p6Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p6Label}" labelFor="trimmedInput" wrapping="true" />
-							<app:TrimmedInput id="trimmedInput" width="100%" placeholder="{i18n>scanner.scanWithWhitespace}" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p6Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="trimmedInput" />
-									<core:CustomData key="sample" value="  scan me  " />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p6Label}" labelFor="trimmedInput" />
+							<HBox alignItems="Center">
+								<app:TrimmedInput id="trimmedInput" width="100%" placeholder="{i18n>scanner.scanWithWhitespace}" submit=".onSubmit" ariaDescribedBy="p6Hint">
+									<app:layoutData><FlexItemData growFactor="1" /></app:layoutData>
+								</app:TrimmedInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="trimmedInput" />
+										<core:CustomData key="sample" value="  scan me  " />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p6Hint" text="{i18n>scanner.p6Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
-					<Title text="{i18n>scanner.advanced}" level="H3" titleStyle="H4" class="sapUiSmallMarginBottom" />
+
+					<Title text="{i18n>scanner.advanced}" level="H2" titleStyle="H3" class="sapUiSmallMarginBottom" />
 
 					<Panel headerText="{i18n>scanner.p7Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p7Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p7Label}" labelFor="debounceInput" wrapping="true" />
-							<scanner:ScannerInput id="debounceInput" width="100%" debounceMs="500" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p7Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="debounceInput" />
-									<core:CustomData key="sample" value="D-400" />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p7Label}" labelFor="debounceInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="debounceInput" width="100%" debounceMs="500" submit=".onSubmit" ariaDescribedBy="p7Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="debounceInput" />
+										<core:CustomData key="sample" value="D-400" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p7Hint" text="{i18n>scanner.p7Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p8Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p8Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p8Label}" labelFor="paddedInput" wrapping="true" />
-							<scanner:ScannerInput id="paddedInput" width="100%" parser=".onParsePadded" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p8Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="paddedInput" />
-									<core:CustomData key="sample" value="ab12" />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p8Label}" labelFor="paddedInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="paddedInput" width="100%" parser=".onParsePadded" submit=".onSubmit" ariaDescribedBy="p8Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="paddedInput" />
+										<core:CustomData key="sample" value="ab12" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p8Hint" text="{i18n>scanner.p8Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p9Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p9Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p9Label}" labelFor="numberInput" wrapping="true" />
-							<scanner:ScannerInput id="numberInput" width="100%" type="Number" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p9Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="numberInput" />
-									<core:CustomData key="sample" value="123456" />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p9Label}" labelFor="numberInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="numberInput" width="100%" type="Number" submit=".onSubmit" ariaDescribedBy="p9Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="numberInput" />
+										<core:CustomData key="sample" value="123456" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p9Hint" text="{i18n>scanner.p9Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p10Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p10Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p10Label}" labelFor="failingInput" wrapping="true" />
-							<scanner:ScannerInput id="failingInput" width="100%" parser=".onParseFailing" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p10Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="failingInput" />
-									<core:CustomData key="sample" value="FAIL-123" />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p10Label}" labelFor="failingInput" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="failingInput" width="100%" parser=".onParseFailing" submit=".onSubmit" ariaDescribedBy="p10Hint">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="failingInput" />
+										<core:CustomData key="sample" value="FAIL-123" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p10Hint" text="{i18n>scanner.p10Hint}" class="sapUiTinyMarginTop" />
+							<Label text="{i18n>scanner.p10LabelCancel}" labelFor="failingCancelInput" class="sapUiSmallMarginTop" />
+							<HBox alignItems="Center">
+								<scanner:ScannerInput id="failingCancelInput" width="100%" parser=".onParseFailing" cancelOnParseError="true" submit=".onSubmit" ariaDescribedBy="p10HintCancel">
+									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
+								</scanner:ScannerInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="failingCancelInput" />
+										<core:CustomData key="sample" value="FAIL-123" />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p10HintCancel" text="{i18n>scanner.p10HintCancel}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p11Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p11Prop}" class="demoMono" />
-							<Label text="{i18n>scanner.p11Label}" labelFor="precedenceInput" wrapping="true" />
-							<app:TrimmedInput id="precedenceInput" width="100%" parser=".onParseDigits" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p11Expected}" class="sapUiTinyMarginTop" />
-							<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginTop">
-								<customData>
-									<core:CustomData key="target" value="precedenceInput" />
-									<core:CustomData key="sample" value="  ab12  " />
-								</customData>
-							</Button>
+							<Label text="{i18n>scanner.p11Label}" labelFor="precedenceInput" />
+							<HBox alignItems="Center">
+								<app:TrimmedInput id="precedenceInput" width="100%" parser=".onParseDigits" submit=".onSubmit" ariaDescribedBy="p11Hint">
+									<app:layoutData><FlexItemData growFactor="1" /></app:layoutData>
+								</app:TrimmedInput>
+								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
+									<customData>
+										<core:CustomData key="target" value="precedenceInput" />
+										<core:CustomData key="sample" value="  ab12  " />
+									</customData>
+								</Button>
+							</HBox>
+							<Text id="p11Hint" text="{i18n>scanner.p11Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 
 					<Panel headerText="{i18n>scanner.p12Title}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<Text text="{i18n>scanner.p12Prop}" class="demoMono" />
 							<Label text="{i18n>scanner.p12LabelReadOnly}" labelFor="readOnlyInput" wrapping="true" />
 							<scanner:ScannerInput id="readOnlyInput" width="100%" editable="false" value="LOCKED" submit=".onSubmit" />
@@ -194,14 +250,14 @@
 							<scanner:ScannerInput id="disabledInput" width="100%" enabled="false" value="LOCKED" submit=".onSubmit" />
 							<Label text="{i18n>scanner.p12LabelRequired}" labelFor="requiredInput" required="true" wrapping="true" class="sapUiTinyMarginTop" />
 							<scanner:ScannerInput id="requiredInput" width="100%" required="true" valueState="Warning" valueStateText="{i18n>scanner.p12ValueStateText}" submit=".onSubmit" />
-							<Text text="{i18n>scanner.p12Expected}" class="sapUiTinyMarginTop" />
+							<Text text="{i18n>scanner.p12Hint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 				</VBox>
-				<VBox class="demoColumnMin demoStickyColumn sapUiTinyMarginBegin">
+				<VBox class="demoStickyColumn">
 					<core:InvisibleText id="logLabel" text="{i18n>scanner.logTitle}" />
 					<Panel headerText="{i18n>scanner.logTitle}" class="sapUiSmallMarginBottom">
-						<VBox class="sapUiSmallMargin">
+						<VBox>
 							<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
 								<Button text="{i18n>scanner.clearLog}" press=".onClearLog" class="sapUiSmallMarginEnd" />
 								<Text text="{i18n>scanner.entryCount} {= ${scannerLog>/entries}.length }" />

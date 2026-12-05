@@ -23,6 +23,9 @@ interface ResultState {
 	value: string;
 	rawValue: string;
 	rawValueDisplay: string;
+	valueDisplay: string;
+	/** Set by the no-FNC1 preset: the scan decodes, but the batch swallowed the next AI. */
+	fnc1Missing: boolean;
 	codeName: string;
 	isValid: boolean;
 	errorMessage: string;
@@ -35,6 +38,8 @@ const EMPTY_RESULT: ResultState = {
 	value: "",
 	rawValue: "",
 	rawValueDisplay: "",
+	valueDisplay: "",
+	fnc1Missing: false,
 	codeName: "",
 	isValid: false,
 	errorMessage: "",
@@ -62,7 +67,7 @@ export default class ScannerGs1 extends BaseController {
 		view.setModel(new TypedJSONModel<ResultState>({ ...EMPTY_RESULT }), "result");
 		view.setModel(
 			new JSONModel({
-				clearOnSubmit: false,
+				clearOnSubmit: true,
 				debounceMs: 0,
 				inputType: "Text",
 				editable: true,
@@ -110,6 +115,9 @@ export default class ScannerGs1 extends BaseController {
 		this._runPreset(
 			`00106141411234567897` + `0109521234543213` + `11260101` + `10LOT42` + `17270101`,
 		);
+		// Decoding still succeeds, so say what was lost instead of leaving it to the tooltip.
+		const model = this.getView()!.getModel("result") as TypedJSONModel<ResultState>;
+		model.setProperty("/fnc1Missing", true);
 	}
 
 	public onPresetBatchSerial(): void {
@@ -159,6 +167,7 @@ export default class ScannerGs1 extends BaseController {
 			value,
 			rawValue,
 			rawValueDisplay: rawValue.replaceAll(FNC1, "<GS>"),
+			valueDisplay: value.replaceAll(FNC1, "<GS>"),
 		};
 		try {
 			const parsed = parseBarcode(rawValue);
