@@ -394,7 +394,7 @@ QUnit.test(
 
 		const row1 = (model.getProperty("/items") as Item[]).filter((it) => it.gridY === 1);
 		assert.deepEqual(
-			row1.map((it) => it.gridX).sort(),
+			row1.map((it) => it.gridX).toSorted(),
 			[1, 2, 3, 4],
 			"Columns 5 and 6 of row 1 stay covered by the restored span",
 		);
