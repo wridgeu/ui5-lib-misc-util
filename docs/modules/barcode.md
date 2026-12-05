@@ -8,9 +8,52 @@ See [Barcode Recipes](../recipes/barcode.md) for working demo snippets and the l
 
 ## Architecture
 
-- **`BarcodeEncoder`**: Provider interface (`{ id, supports(symbology), toSVG(request), toCanvas(request) }`). Ships with `BwipJsEncoder` backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`), and lets consumers register custom or symbology-specific encoders.
-- **`BarcodeGenerator`**: Instance-scoped service (with `destroy()` and `isDestroyed()`, no module-level state) that routes requests to the first matching encoder (`resolveEncoder`) and exports SVG (`toSVG`), Base64 data URLs (`toDataURL`), `HTMLCanvasElement` (`toCanvas`), and `Blob` (`toBlob`).
-- **`Barcode`**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, a light quiet-zone default across dark and High Contrast SAP themes (`preserveLightSurface`), an optional built-in `enlargeable` scan dialog with a `sap-icon://zoom-in` badge, and an extensible `BarcodeRenderer`.
+The barcode module separates **headless encoding** from **UI5 rendering** through a small adapter interface (`BarcodeEncoder`). You can use `BarcodeGenerator` on its own for PDFs, print sheets, or canvas exports, or bind `Barcode` in an XMLView to display live SVG barcodes in the UI.
+
+```mermaid
+flowchart TB
+  subgraph App["Consuming UI5 Application"]
+    View["XMLView / Controller"]
+    Headless["Headless Caller (PDF, Print, Export)"]
+    CustomEnc["Custom BarcodeEncoder (App Extension)"]
+  end
+
+  subgraph ControlLayer["UI5 Display Layer"]
+    Barcode["Barcode (sap.ui.core.Control)"]
+    Renderer["BarcodeRenderer (apiVersion: 4 hooks)"]
+    Dialog["Built-in sap.m.Dialog (enlargeable=true)"]
+    Barcode --> Renderer
+    Barcode -. "click / Enter / Space (cancelable press)" .-> Dialog
+  end
+
+  subgraph ServiceLayer["Headless Service & Adapter Layer"]
+    Generator["BarcodeGenerator (instance-scoped, destroyable)"]
+    Interface["BarcodeEncoder interface (id, supports, toSVG, toCanvas)"]
+    Bwip["BwipJsEncoder (default fallback)"]
+    Runtime["bwip-js/browser (optional peer, lazy-loaded)"]
+    Generator -- "resolveEncoder(symbology) in priority order" --> Interface
+    Interface -. "1. prepended extension" .-> CustomEnc
+    Interface -. "2. default fallback" .-> Bwip
+    Bwip -- "sap.ui.require or injected { bwipjs }" --> Runtime
+  end
+
+  View -- "properties, events, optional setGenerator()" --> Barcode
+  Barcode -- "toSVG(request)" --> Generator
+  Headless -- "toSVG / toCanvas / toDataURL / toBlob" --> Generator
+  App -- "registerEncoder(customEnc)" --> Generator
+```
+
+### Key Building Blocks
+
+- **`BarcodeEncoder` (adapter interface)**: Minimal contract (`{ id, supports(symbology), toSVG(request), toCanvas(request) }`). Ships with `BwipJsEncoder` backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`), and lets apps plug in custom or symbology-specific encoders without changing calling code.
+- **`BarcodeGenerator` (headless service)**: Instance-scoped service (with `destroy()` and `isDestroyed()`, no module-level global state) that routes each request to the first matching encoder (`resolveEncoder`) and exposes `toSVG`, `toCanvas`, `toDataURL`, and `toBlob`.
+- **`Barcode` & `BarcodeRenderer` (UI5 display control)**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, SVG XSS sanitization, a light quiet-zone default across dark and High Contrast SAP themes (`preserveLightSurface`), an optional built-in `enlargeable` scan dialog with a `sap-icon://zoom-in` badge, and extensible `BarcodeRenderer` hooks (`writeRootAttributes`, `renderSurface`, `renderStatus`, `renderEnlargeBadge`).
+
+### Extending & Lifecycle Ownership
+
+- **Priority routing**: `generator.registerEncoder(encoder)` prepends by default (`{ prepend: true }`), so a custom encoder intercepts its target symbologies first while everything else falls through to `BwipJsEncoder`. Re-registering an encoder with the same `id` replaces it in place without duplicates. Pass `{ prepend: false }` to register a lower-priority fallback instead.
+- **Sharing a generator with `Barcode`**: By default, `Barcode` lazily creates an internal `BarcodeGenerator` and destroys it in `exit()`. When you inject a shared generator via `barcode.setGenerator(sharedGenerator)` (for example, one owned by a `Component` or `Controller` with custom encoders registered), `Barcode` does **not** destroy it on `exit()`; the caller remains responsible for calling `sharedGenerator.destroy()`.
+- **Customizing markup**: Subclass `Barcode` and extend `BarcodeRenderer` to override `writeRootAttributes`, `renderSurface`, `renderStatus`, or `renderEnlargeBadge` without duplicating the core control lifecycle.
 
 ## Dependency Setup
 
