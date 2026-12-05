@@ -1,6 +1,7 @@
 import MessageToast from "sap/m/MessageToast";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
+import type { InputBase$ChangeEvent } from "sap/m/InputBase";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import type { CompartmentGrid$ItemPressEvent } from "ui5/misc/util/spatial/compartmentgrid/CompartmentGrid";
 import GridvisCompartmentGrid from "demo/util/app/controller/GridvisCompartmentGrid.controller";
@@ -221,3 +222,72 @@ QUnit.test("a vetoed press is logged", function (this: sinon.SinonSandbox, asser
 	);
 	controller.destroy();
 });
+
+/** The newest event-log entry without its timestamp prefix. */
+function lastLogEntry(controller: GridvisCompartmentGrid, model: JSONModel): string {
+	return controller
+		.formatLastEvent(model.getProperty("/eventLog") as string)
+		.replace(/^\[[^\]]*\]\s*/, "");
+}
+
+QUnit.test(
+	"the press log leaves out empty fields and empty parentheses",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: logged "HU-B1 ()" and a dangling "previousSelectedKey=".
+		const { controller, models } = stubController(this);
+		this.stub(MessageToast, "show");
+		const press = (key: string, title: string, previous: string) =>
+			({
+				getParameter: (name: string) =>
+					({
+						key,
+						item: { getState: () => "", getTitle: () => title },
+						selectionChanged: true,
+						previousSelectedKey: previous,
+					})[name],
+				preventDefault: () => {},
+			}) as unknown as CompartmentGrid$ItemPressEvent;
+
+		controller.onItemPress(press("HU-B1", "", ""));
+		assert.strictEqual(
+			lastLogEntry(controller, models.playground),
+			"Item pressed: HU-B1",
+			"EWM item: key only",
+		);
+
+		controller.onItemPress(press("A", "Bin A", "B"));
+		assert.strictEqual(
+			lastLogEntry(controller, models.playground),
+			"Item pressed: Bin A (A), previous selection: B",
+			"Title, key and previous key",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.module("GridvisCompartmentGrid - size inputs");
+
+QUnit.test(
+	"an invalid CSS size is flagged and not written to the model",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = stubController(this);
+		const input = {
+			getBindingPath: () => "/width",
+			setValueState: this.spy(),
+		};
+		const change = (value: string) =>
+			controller.onSizeChange({
+				getSource: () => input,
+				getParameter: () => value,
+			} as unknown as InputBase$ChangeEvent);
+
+		change("foo");
+		assert.strictEqual(models.playground.getProperty("/width"), "30rem", "Model keeps 30rem");
+		assert.ok(input.setValueState.calledWith("Error"), "Input shows an error");
+
+		change("45rem");
+		assert.strictEqual(models.playground.getProperty("/width"), "45rem", "Valid size applied");
+		assert.ok(input.setValueState.lastCall.calledWith("None"), "Error cleared");
+		controller.destroy();
+	},
+);

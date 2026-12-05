@@ -2,7 +2,7 @@
 
 # spatial/compartmentgrid
 
-`CompartmentGrid` visualizes a handling unit as a divided grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected compartment toggles it off. The demo has two playgrounds side by side: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for compartment content. See [API reference § Vocabulary](../controls/README.md#vocabulary) for the warehouse names it goes by.
+`CompartmentGrid` visualizes a handling unit as a divided grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected compartment toggles it off. The demo has two playgrounds, one above the other: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for compartment content. See [API reference § Vocabulary](../controls/README.md#vocabulary) for the warehouse names it goes by.
 
 **Demo view:** [`view/GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml) · [`controller/GridvisCompartmentGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts) · [`fragment/CompartmentGridItemMaterialContent.fragment.xml`](../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml)
 
@@ -10,7 +10,7 @@
 
 ## Recipe: four-corner fragment layout inside a compartment
 
-Use a column `FlexBox` with `justifyContent="SpaceBetween"` and `height="100%"` to pin the identity group (material + description) to the top of the cell and the meta group (batch, SLED, quantity) to the bottom. The meta row is an `HBox` with `alignItems="End"` so the `ObjectNumber` sits on the baseline of the last line in the left meta stack. `renderType="Bare"` on both flex containers prevents UI5 from inserting the `.sapMFlexItem` wrappers that otherwise break the percentage-height chain.
+Use a column `FlexBox` with `justifyContent="SpaceBetween"` and `height="100%"` to pin the identity group (material + description) to the top of the cell and the meta group (batch, SLED, quantity) to the bottom. The meta row is an `HBox` with `alignItems="End"` so the `ObjectNumber` sits on the baseline of the last line in the left meta stack. `renderType="Bare"` on both flex containers prevents UI5 from inserting the `.sapMFlexItem` wrappers that otherwise break the percentage-height chain. On a narrow compartment the meta stack (`FlexItemData minWidth="0"`) truncates while the quantity (`shrinkFactor="0"`) keeps its space.
 
 <<< ../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml#doc:compartmentgrid-four-corner
 

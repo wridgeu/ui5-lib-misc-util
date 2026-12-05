@@ -1,6 +1,9 @@
 import MessageToast from "sap/m/MessageToast";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
+import type Input from "sap/m/Input";
+import type { InputBase$ChangeEvent } from "sap/m/InputBase";
+import DataType from "sap/ui/base/DataType";
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { CompartmentGrid$ItemPressEvent } from "ui5/misc/util/spatial/compartmentgrid/CompartmentGrid";
@@ -409,6 +412,21 @@ export default class GridvisCompartmentGrid extends BaseController {
 		this.logEvent(`Corner shape changed to: ${selectedItem.getKey()}`);
 	}
 
+	/** Writes a valid CSS size to the model; flags anything else instead of letting the grid setter throw. */
+	public onSizeChange(event: InputBase$ChangeEvent): void {
+		const input = event.getSource<Input>();
+		const value = (event.getParameter("value") ?? "").trim();
+		if (DataType.getType("sap.ui.core.CSSSize")?.isValid(value)) {
+			(this.getView()!.getModel("playground") as JSONModel).setProperty(
+				input.getBindingPath("value")!,
+				value,
+			);
+			input.setValueState("None");
+		} else {
+			input.setValueState("Error");
+		}
+	}
+
 	public onThemedToggle(event: CheckBox$SelectEvent): void {
 		const selected = event.getParameter("selected") ?? false;
 		for (const id of ["demo-compartmentgrid-generic", "demo-compartmentgrid-ewm"]) {
@@ -450,9 +468,10 @@ export default class GridvisCompartmentGrid extends BaseController {
 		const label = item?.getTitle() || key;
 		const isToggleOff = key === previousSelectedKey;
 		MessageToast.show(isToggleOff ? `Deselected ${label}` : `Selected ${label}`);
-		this.logEvent(
-			`Item pressed: ${key} (${item?.getTitle()}) selectionChanged=${selectionChanged} previousSelectedKey=${previousSelectedKey ?? ""}`,
-		);
+		const entry = [`Item pressed: ${label === key ? key : `${label} (${key})`}`];
+		if (previousSelectedKey) entry.push(`previous selection: ${previousSelectedKey}`);
+		if (!selectionChanged) entry.push("selection unchanged");
+		this.logEvent(entry.join(", "));
 	}
 	// #endregion doc:compartmentgrid-item-press
 
