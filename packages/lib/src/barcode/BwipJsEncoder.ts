@@ -69,6 +69,15 @@ const CANONICAL_TO_BCID: Readonly<Record<string, string>> = {
 	Aztec: "azteccode",
 };
 
+const TWO_D_BCIDS = new Set([
+	"qrcode",
+	"gs1qrcode",
+	"datamatrix",
+	"gs1datamatrix",
+	"pdf417",
+	"azteccode",
+]);
+
 const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
 	0: "N",
 	90: "R",
@@ -78,10 +87,21 @@ const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
 
 const RAW_BCID_PATTERN = /^[a-z0-9-]+$/;
 
+const RGB_COLOR_PATTERN =
+	/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)$/i;
+
 function normalizeHexColor(color: string | undefined): string | undefined {
 	if (!color) return undefined;
 	const trimmed = color.trim();
 	if (!trimmed) return undefined;
+	const rgbMatch = RGB_COLOR_PATTERN.exec(trimmed);
+	if (rgbMatch) {
+		const channels = [Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3])];
+		if (channels.every((c) => c >= 0 && c <= 255)) {
+			return channels.map((c) => c.toString(16).padStart(2, "0")).join("");
+		}
+		return undefined;
+	}
 	const hex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
 	if (/^[0-9a-fA-F]{3}$/.test(hex)) {
 		return `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`;
@@ -230,7 +250,6 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		}
 
 		const opts: BwipJsRenderOptions = {
-			...request.encoderOptions,
 			bcid,
 			text: request.value,
 			scale: request.scale ?? 2,
@@ -238,7 +257,7 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 			rotate: ROTATION_TO_BWIP[request.rotation ?? 0] ?? "N",
 		};
 
-		if (request.showText !== false) {
+		if (request.showText !== false && !TWO_D_BCIDS.has(bcid)) {
 			opts.includetext = true;
 			opts.textxalign = "center";
 		}
@@ -253,6 +272,9 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		const backgroundcolor = normalizeHexColor(request.backgroundColor);
 		if (backgroundcolor) {
 			opts.backgroundcolor = backgroundcolor;
+		}
+		if (request.encoderOptions) {
+			Object.assign(opts, request.encoderOptions, { bcid, text: request.value });
 		}
 		return opts;
 	}

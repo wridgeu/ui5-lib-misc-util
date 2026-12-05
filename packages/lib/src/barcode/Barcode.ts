@@ -1,6 +1,10 @@
 import Log from "sap/base/Log";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import Button from "sap/m/Button";
+import Dialog from "sap/m/Dialog";
+import VBox from "sap/m/VBox";
 import Control from "sap/ui/core/Control";
+import Icon from "sap/ui/core/Icon";
 import Lib from "sap/ui/core/Lib";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import type jQuery from "sap/ui/thirdparty/jquery";
@@ -27,6 +31,13 @@ function parseSvgElement(svgMarkup: string): SVGSVGElement | null {
 	const root = doc.documentElement;
 	if (!root || root.tagName.toLowerCase() !== "svg") return null;
 	const svg = document.importNode(root, true) as unknown as SVGSVGElement;
+	if (!svg.hasAttribute("viewBox")) {
+		const w = Number.parseFloat(svg.getAttribute("width") ?? "");
+		const h = Number.parseFloat(svg.getAttribute("height") ?? "");
+		if (Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0) {
+			svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+		}
+	}
 	svg.setAttribute("aria-hidden", "true");
 	svg.setAttribute("focusable", "false");
 	svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
@@ -138,6 +149,26 @@ export default class Barcode extends Control {
 			backgroundColor: { type: "sap.ui.core.CSSColor", group: "Appearance", defaultValue: "" },
 			/** Accessible label (`aria-label`). Falls back to a localized `"<symbology>: <value>"`. */
 			alt: { type: "string", group: "Accessibility", defaultValue: "" },
+			/**
+			 * When `true`, displays a native `sap-icon://zoom-in` button that
+			 * opens an enlarged high-contrast scan dialog for the barcode.
+			 */
+			enlargeable: { type: "boolean", group: "Behavior", defaultValue: false },
+		},
+		aggregations: {
+			_enlargeIcon: {
+				type: "sap.ui.core.Icon",
+				multiple: false,
+				visibility: "hidden",
+			},
+		},
+		associations: {
+			/** Controls or IDs that label this barcode (`aria-labelledby`). */
+			ariaLabelledBy: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "ariaLabelledBy",
+			},
 		},
 		events: {
 			/** Fired after a barcode SVG is successfully generated and mounted. */
@@ -145,6 +176,7 @@ export default class Barcode extends Control {
 				parameters: {
 					symbology: { type: "string" },
 					value: { type: "string" },
+					encoderId: { type: "string" },
 				},
 			},
 			/** Fired when encoding a non-empty `value` fails or the encoder cannot load. */
@@ -177,17 +209,111 @@ export default class Barcode extends Control {
 	private _lastSvg: string | null = null;
 	private _lastErrorMessage = "";
 	private _renderEpoch = 0;
+	private _enlargeDialog: Dialog | null = null;
+
+	public override attachEvent(eventId: string, ...rest: unknown[]): this {
+		const hadPress = eventId === "press" ? this.hasListeners("press") : false;
+		Control.prototype.attachEvent.apply(this, [eventId, ...rest] as never);
+		if (eventId === "press" && !hadPress && this.hasListeners("press")) {
+			this.invalidate();
+		}
+		return this;
+	}
+
+	public override detachEvent(eventId: string, ...rest: unknown[]): this {
+		const hadPress = eventId === "press" ? this.hasListeners("press") : false;
+		Control.prototype.detachEvent.apply(this, [eventId, ...rest] as never);
+		if (eventId === "press" && hadPress && !this.hasListeners("press")) {
+			this.invalidate();
+		}
+		return this;
+	}
 
 	public override exit(): void {
 		this._renderEpoch++;
 		this._lastSvg = null;
 		this._renderedKey = "";
 		this._lastErrorMessage = "";
+		this._enlargeDialog?.destroy();
+		this._enlargeDialog = null;
 		if (this._ownsGenerator && this._generator) {
 			this._generator.destroy();
 		}
 		this._generator = null;
 		this._ownsGenerator = false;
+	}
+
+	/**
+	 * Opens the enlarged high-contrast scan dialog for the current barcode.
+	 * No-op when `value` is empty.
+	 */
+	public openEnlargeDialog(): void {
+		const value = this.getValue().trim();
+		if (!value) return;
+
+		this._enlargeDialog?.destroy();
+		const enlarged = new Barcode({
+			value,
+			symbology: this.getSymbology(),
+			width: "100%",
+			height: "14rem",
+			showText: this.getShowText(),
+			scale: Math.max(3, this.getScale()),
+			quietZone: this.getQuietZone(),
+			rotation: this.getRotation(),
+			errorCorrectionLevel: this.getErrorCorrectionLevel(),
+			preserveLightSurface: true,
+			alt: this._getAccessibleLabel(),
+		}).setGenerator(this.getGenerator());
+
+		this._enlargeDialog = new Dialog({
+			title: getBundleText("BARCODE_ENLARGE_TITLE", `${this.getSymbology()} Barcode`, [
+				this.getSymbology(),
+			]),
+			contentWidth: "28rem",
+			content: [
+				new VBox({
+					width: "100%",
+					alignItems: "Center",
+					items: [enlarged],
+				}).addStyleClass("sapUiSmallMargin"),
+			],
+			endButton: new Button({
+				text: getBundleText("BARCODE_CLOSE", "Close"),
+				press: () => {
+					this._enlargeDialog?.close();
+				},
+			}),
+			afterClose: () => {
+				this._enlargeDialog?.destroy();
+				this._enlargeDialog = null;
+			},
+		});
+		this._enlargeDialog.open();
+	}
+
+	/** @internal */
+	public _getEnlargeIcon(): Icon | null {
+		if (!this.getEnlargeable()) return null;
+		let icon = this.getAggregation("_enlargeIcon") as Icon | null;
+		if (!icon) {
+			icon = new Icon(`${this.getId()}-enlargeIcon`, {
+				src: "sap-icon://zoom-in",
+				decorative: true,
+			});
+			this.setAggregation("_enlargeIcon", icon, true);
+		}
+		return icon;
+	}
+
+	/** @internal */
+	public _isInteractive(): boolean {
+		return this.hasListeners("press") || this.getEnlargeable();
+	}
+
+	/** @internal */
+	public _getEnlargeTooltip(): string {
+		return getBundleText("BARCODE_ENLARGE_TOOLTIP", "Enlarge barcode");
 	}
 
 	/**
@@ -201,6 +327,7 @@ export default class Barcode extends Control {
 		if (this._ownsGenerator && this._generator) {
 			this._generator.destroy();
 		}
+		this._renderEpoch++;
 		this._generator = generator;
 		this._ownsGenerator = false;
 		this._renderedKey = "";
@@ -315,29 +442,40 @@ export default class Barcode extends Control {
 	}
 
 	public onclick(): void {
-		if (this.hasListeners("press")) {
-			this.firePress();
-		}
+		this._activate();
 	}
 
 	public onsapenter(event: jQuery.Event): void {
-		if (this.hasListeners("press")) {
+		if (this._isInteractive()) {
 			event.preventDefault();
-			this.firePress();
+			this._activate();
 		}
 	}
 
 	public onsapspace(event: jQuery.Event): void {
-		if (this.hasListeners("press")) {
+		if (this._isInteractive()) {
 			event.preventDefault();
+			this._activate();
+		}
+	}
+
+	private _activate(): void {
+		if (this.getEnlargeable() && this._visualState === "Ready") {
+			this.openEnlargeDialog();
+		}
+		if (this.hasListeners("press")) {
 			this.firePress();
 		}
 	}
 
 	private _buildRequest(): BarcodeRenderRequest {
 		const light = this.getPreserveLightSurface();
-		const fg = this.getForegroundColor().trim() || (light ? DEFAULT_LIGHT_FG : undefined);
-		const bg = this.getBackgroundColor().trim() || (light ? DEFAULT_LIGHT_BG : undefined);
+		const explicitFg = this.getForegroundColor().trim();
+		const explicitBg = this.getBackgroundColor().trim();
+		const root = this.getDomRef();
+		const themeFg = !light && !explicitFg && root ? window.getComputedStyle(root).color : undefined;
+		const fg = explicitFg || (light ? DEFAULT_LIGHT_FG : themeFg);
+		const bg = explicitBg || (light ? DEFAULT_LIGHT_BG : undefined);
 		return {
 			value: this.getValue().trim(),
 			symbology: this.getSymbology() as BarcodeSymbology,
@@ -355,16 +493,18 @@ export default class Barcode extends Control {
 		const request = this._buildRequest();
 		const key = buildRequestKey(request);
 		const epoch = ++this._renderEpoch;
+		const generator = this.getGenerator();
+		const encoderId = generator.resolveEncoder(request.symbology)?.id ?? "";
 
 		try {
-			const svg = await this.getGenerator().toSVG(request);
+			const svg = await generator.toSVG(request);
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
 			this._renderedKey = key;
 			this._lastSvg = svg;
 			this._lastErrorMessage = "";
 			this._applyDomState("Ready");
 			this._mountSvg(svg);
-			this.fireRendered({ symbology: request.symbology, value: request.value });
+			this.fireRendered({ symbology: request.symbology, value: request.value, encoderId });
 		} catch (err) {
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
 			const code = extractErrorCode(err);

@@ -202,3 +202,28 @@ QUnit.test(
 		assert.strictEqual(pressed, 1, "click fires press event");
 	},
 );
+
+QUnit.test(
+	"enlargeable makes the entire barcode clickable with a zoom-in badge",
+	async (assert) => {
+		control = new Barcode({
+			value: "HU-ZOOM-01",
+			symbology: "Code128",
+			enlargeable: true,
+		});
+		const renderedPromise = waitForEvent(control, "rendered");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const params = await renderedPromise;
+
+		assert.strictEqual(params.encoderId, "bwip-js", "rendered event reports encoderId");
+		const dom = control.getDomRef();
+		assert.strictEqual(dom?.getAttribute("role"), "button", "enlargeable barcode has role=button");
+		assert.strictEqual(dom?.getAttribute("tabindex"), "0", "enlargeable barcode is focusable");
+		assert.strictEqual(dom?.getAttribute("title"), "Enlarge barcode", "exposes localized tooltip");
+		assert.ok(
+			control.getDomRef("enlargeBadge"),
+			"renders native sap-icon://zoom-in affordance badge",
+		);
+	},
+);

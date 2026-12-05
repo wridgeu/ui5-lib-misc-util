@@ -2,19 +2,19 @@
 
 # Barcode (`ui5.misc.util.barcode`)
 
-Headless barcode generation (`BarcodeGenerator`, `BarcodeEncoder`, `BwipJsEncoder`) and an atomic UI5 display control (`Barcode`) for 1D, GS1, and 2D logistics symbologies (Code 128, GS1-128 / EAN-128, QR, DataMatrix, GS1 DataMatrix, EAN-13, SSCC-18, Code 39, ITF-14, PDF417, Aztec).
+Headless barcode generation (`BarcodeGenerator`, `BarcodeEncoder`, `BwipJsEncoder`) and an atomic UI5 display control (`Barcode`) for 1D, GS1, and 2D logistics symbologies.
 
-See [Barcode Recipes](../recipes/barcode.md) for consumer patterns and the interactive demo.
+See [Barcode Recipes](../recipes/barcode.md) for working demo snippets and the live playground.
 
 ## Architecture
 
-- **`BarcodeEncoder`**: Minimal provider adapter (`{ id, supports(symbology), toSVG(request), toCanvas(request) }`). Ships with `BwipJsEncoder` backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`), while allowing consumers to plug in alternative or symbology-specific encoders.
-- **`BarcodeGenerator`**: Instance-scoped service (no module-level mutable singleton) that routes requests to the first matching encoder and exports crisp SVG (`toSVG`), Base64 data URLs (`toDataURL`), `HTMLCanvasElement` (`toCanvas`), and `Blob` (`toBlob`).
-- **`Barcode`**: Native `sap.ui.core.Control` that composes inside `FlexBox`, `Table`, `Dialog`, and forms, with explicit `Empty`, `Loading`, `Ready`, and `Error` states and a scannability-first light quiet-zone surface across dark and High Contrast SAP themes.
+- **`BarcodeEncoder`**: Provider interface (`{ id, supports(symbology), toSVG(request), toCanvas(request) }`). Ships with `BwipJsEncoder` backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`), and lets consumers register custom or symbology-specific encoders.
+- **`BarcodeGenerator`**: Instance-scoped service (with `destroy()` and `isDestroyed()`, no module-level state) that routes requests to the first matching encoder (`resolveEncoder`) and exports SVG (`toSVG`), Base64 data URLs (`toDataURL`), `HTMLCanvasElement` (`toCanvas`), and `Blob` (`toBlob`).
+- **`Barcode`**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, a light quiet-zone default across dark and High Contrast SAP themes (`preserveLightSurface`), an optional built-in `enlargeable` scan dialog with a `sap-icon://zoom-in` badge, and an extensible `BarcodeRenderer`.
 
 ## Dependency Setup
 
-`bwip-js` (`^4.0.0`) is declared as an **optional peer dependency** of `ui5-lib-misc-util` so consumers that do not use `barcode` pay zero bundle cost. Apps that use `BwipJsEncoder` or `Barcode` with the default encoder install `bwip-js` alongside `ui5-tooling-modules` (see [Installation](../getting-started/installation.md#optional-peer-dependency-for-barcode)), or inject a `BwipJsRuntime` directly via `new BwipJsEncoder({ bwipjs })`.
+`bwip-js` (`^4.0.0`) is an **optional peer dependency** of `ui5-lib-misc-util`. Apps that do not use `barcode` pay zero bundle cost. Apps using `BwipJsEncoder` or `Barcode` with the default encoder install `bwip-js` and `ui5-tooling-modules` (see [Installation](../getting-started/installation.md#optional-peer-dependency-for-barcode)), or pass a `bwip-js/browser` runtime to `new BwipJsEncoder({ bwipjs })`.
 
 ## Control Usage (XMLView)
 
@@ -31,9 +31,9 @@ See [Barcode Recipes](../recipes/barcode.md) for consumer patterns and the inter
 		height="8rem"
 		showText="true"
 		preserveLightSurface="true"
+		enlargeable="true"
 		rendered=".onBarcodeRendered"
 		error=".onBarcodeError"
-		press=".onBarcodePress"
 	/>
 </mvc:View>
 ```
@@ -74,14 +74,14 @@ Registered as `ui5.misc.util.barcode.BarcodeSymbology` (runtime constants expose
 | `PDF417`         | 2D stacked | `pdf417`         |
 | `Aztec`          | 2D         | `azteccode`      |
 
-Custom-registered encoders can advertise additional symbology strings, and `BwipJsEncoder` also forwards raw lowercase `bwip-js` `bcid` identifiers unless `allowRawBcid: false` is configured.
+Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also forwards raw lowercase `bwip-js` `bcid` identifiers unless `allowRawBcid: false` is set.
 
 ## Visual States & Theming
 
-- **`Empty`**: Blank or whitespace-only `value` (such as an unbound OData model before data arrives). Renders either a dashed placeholder (`emptyBehavior="Placeholder"`, default) or collapses (`emptyBehavior="Collapse"`), logs at `debug`, and does not fire `error`.
-- **`Loading`**: Preserves `width` / `height` while an async or lazy-loaded encoder finishes; stale completions are discarded via an internal render epoch.
-- **`Ready`**: Mounts the parsed inline `<svg>` with `role="img"` (or `role="button"` + `tabindex="0"` when a `press` listener is attached). With `preserveLightSurface="true"` (default), dark bars paint on a white quiet-zone surface even under `sap_horizon_dark` and High Contrast Black.
-- **`Error`**: Non-empty invalid input renders a styled error frame, logs via `sap/base/Log.error`, and fires `error` with `{ code, message, symbology, value }`.
+- **`Empty`**: Blank `value` (such as an unbound OData model). Renders a dashed placeholder (`emptyBehavior="Placeholder"`, default) or hides (`emptyBehavior="Collapse"`), logs at `debug`, and does not fire `error`.
+- **`Loading`**: Preserves `width` and `height` while async encoding runs; stale completions are discarded via an internal render epoch.
+- **`Ready`**: Mounts the parsed inline `<svg>` with `role="img"`, or `role="button"` + `tabindex="0"` when `enlargeable="true"` or a `press` listener is attached. `preserveLightSurface="true"` (default) paints dark bars on a white surface even in dark and High Contrast Black themes.
+- **`Error`**: Non-empty invalid input renders an error frame, logs via `sap/base/Log.error`, and fires `error` with `{ code, message, symbology, value }`.
 
 ## CSS Custom Properties
 

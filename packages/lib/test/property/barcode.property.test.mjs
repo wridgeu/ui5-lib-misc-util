@@ -1,0 +1,323 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import * as fc from "fast-check";
+import BarcodeError from "../../src/barcode/BarcodeError.ts";
+import BarcodeGenerator from "../../src/barcode/BarcodeGenerator.ts";
+import BwipJsEncoder from "../../src/barcode/BwipJsEncoder.ts";
+
+const CANONICAL_PRESETS = [
+	"QR",
+	"GS1_QR",
+	"DataMatrix",
+	"GS1_DataMatrix",
+	"GS1_128",
+	"SSCC18",
+	"Code128",
+	"Code39",
+	"EAN13",
+	"EAN8",
+	"UPCA",
+	"ITF14",
+	"PDF417",
+	"Aztec",
+];
+
+const ROTATION_MAP = { 0: "N", 90: "R", 180: "I", 270: "L" };
+
+const arbNonEmptyString = fc.string({ minLength: 1, maxLength: 40 }).filter((s) => s.trim() !== "");
+const arbRawBcid = fc
+	.array(fc.constantFrom(..."abcdefghijklmnopqrstuvwxyz0123456789-"), {
+		minLength: 1,
+		maxLength: 16,
+	})
+	.map((chars) => chars.join(""));
+
+function createMockRuntime(onOptions) {
+	return {
+		toSVG(opts) {
+			onOptions?.(opts);
+			return `<svg viewBox="0 0 10 10">${opts.text}</svg>`;
+		},
+		toCanvas(canvas, opts) {
+			onOptions?.(opts);
+			return canvas;
+		},
+	};
+}
+
+describe("barcode/BwipJsEncoder property-based verification", () => {
+	it("resolves canonical presets regardless of surrounding whitespace and respects allowRawBcid", () => {
+		const permissive = new BwipJsEncoder({ allowRawBcid: true });
+		const strict = new BwipJsEncoder({ allowRawBcid: false });
+
+		fc.assert(
+			fc.property(
+				fc.constantFrom(...CANONICAL_PRESETS),
+				fc.constantFrom("", " ", "  ", "\t"),
+				fc.constantFrom("", " ", "\n"),
+				(preset, lead, trail) => {
+					const padded = `${lead}${preset}${trail}`;
+					assert.ok(permissive.supports(padded));
+					assert.ok(strict.supports(padded));
+					assert.equal(permissive.resolveBcid(padded), strict.resolveBcid(padded));
+				},
+			),
+		);
+
+		fc.assert(
+			fc.property(arbRawBcid, (rawBcid) => {
+				assert.equal(permissive.resolveBcid(rawBcid), rawBcid);
+				assert.equal(permissive.supports(rawBcid), true);
+				assert.equal(strict.supports(rawBcid), false);
+			}),
+		);
+
+		assert.equal(permissive.resolveBcid("   "), undefined);
+		assert.equal(permissive.supports("Invalid Uppercase!"), false);
+	});
+
+	it("normalizes hex and rgb colors, pins bcid/text over encoderOptions, and maps rotations bijectively", async () => {
+		await fc.assert(
+			fc.asyncProperty(
+				fc.constantFrom(...CANONICAL_PRESETS),
+				arbNonEmptyString,
+				fc.constantFrom(0, 90, 180, 270),
+				fc.integer({ min: 0, max: 255 }),
+				fc.integer({ min: 0, max: 255 }),
+				fc.integer({ min: 0, max: 255 }),
+				fc.boolean(),
+				async (symbology, value, rotation, r, g, b, showText) => {
+					let captured = null;
+					const encoder = new BwipJsEncoder({
+						bwipjs: createMockRuntime((opts) => {
+							captured = opts;
+						}),
+					});
+
+					await encoder.toSVG({
+						value,
+						symbology,
+						rotation,
+						showText,
+						foregroundColor: `rgb(${r}, ${g}, ${b})`,
+						backgroundColor: "#abc",
+						errorCorrectionLevel: "Q",
+						encoderOptions: {
+							bcid: "hijacked",
+							text: "hijacked",
+							textxalign: "left",
+						},
+					});
+
+					assert.ok(captured);
+					assert.equal(captured.bcid, encoder.resolveBcid(symbology));
+					assert.equal(captured.text, value);
+					assert.equal(captured.rotate, ROTATION_MAP[rotation]);
+					assert.equal(captured.textxalign, "left");
+					assert.equal(captured.eclevel, "Q");
+					const expectedHex = [r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("");
+					assert.equal(captured.barcolor, expectedHex);
+					assert.equal(captured.textcolor, expectedHex);
+					assert.equal(captured.backgroundcolor, "aabbcc");
+					const is2D = ["QR", "GS1_QR", "DataMatrix", "GS1_DataMatrix", "PDF417", "Aztec"].includes(
+						symbology,
+					);
+					assert.equal(Boolean(captured.includetext), showText && !is2D);
+				},
+			),
+			{ numRuns: 50 },
+		);
+	});
+
+	it("ignores invalid colors, preserves option defaults, and maps runtime errors to typed BarcodeError codes", async () => {
+		let captured = null;
+		const encoder = new BwipJsEncoder({
+			bwipjs: createMockRuntime((opts) => {
+				captured = opts;
+			}),
+		});
+		await encoder.toSVG({
+			value: "123",
+			symbology: "Code128",
+			foregroundColor: "rgb(300, 0, 0)",
+			backgroundColor: "not-a-color",
+		});
+		assert.equal(captured.scale, 2);
+		assert.equal(captured.padding, 10);
+		assert.equal(captured.rotate, "N");
+		assert.equal(captured.includetext, true);
+		assert.equal(captured.textxalign, "center");
+		assert.equal("eclevel" in captured, false);
+		assert.equal("barcolor" in captured, false);
+		assert.equal("backgroundcolor" in captured, false);
+
+		await encoder.toSVG({
+			value: "123",
+			symbology: "Code128",
+			scale: 3,
+			quietZone: 0,
+			showText: false,
+			foregroundColor: "#112233",
+			backgroundColor: "ffffff",
+		});
+		assert.equal(captured.scale, 3);
+		assert.equal(captured.padding, 0);
+		assert.equal("includetext" in captured, false);
+		assert.equal(captured.barcolor, "112233");
+		assert.equal(captured.backgroundcolor, "ffffff");
+
+		const strictEncoder = new BwipJsEncoder({
+			bwipjs: createMockRuntime(),
+			allowRawBcid: false,
+		});
+		await assert.rejects(
+			() => strictEncoder.toSVG({ value: "123", symbology: "unknown-id" }),
+			(err) =>
+				err instanceof BarcodeError &&
+				err.name === "BarcodeError" &&
+				err.code === "UNSUPPORTED_SYMBOLOGY" &&
+				err.symbology === "unknown-id" &&
+				err.message.includes("unknown-id"),
+		);
+
+		const cause = new Error("bwip-js: unknown encoder 'foo'");
+		const throwingUnknown = new BwipJsEncoder({
+			bwipjs: {
+				toSVG() {
+					throw cause;
+				},
+				toCanvas() {
+					throw new Error("bad checksum");
+				},
+			},
+		});
+		await assert.rejects(
+			() => throwingUnknown.toSVG({ value: "123", symbology: "foo" }),
+			(err) =>
+				err instanceof BarcodeError &&
+				err.code === "UNSUPPORTED_SYMBOLOGY" &&
+				err.symbology === "foo" &&
+				err.cause === cause,
+		);
+		await assert.rejects(
+			() => throwingUnknown.toCanvas({ value: "123", symbology: "foo" }, {}),
+			(err) =>
+				err instanceof BarcodeError &&
+				err.code === "ENCODING_FAILED" &&
+				err.message.includes("bad checksum"),
+		);
+	});
+});
+
+describe("barcode/BarcodeGenerator property-based verification", () => {
+	it("preserves UTF-8 SVG round-trips for toDataURL and toBlob across arbitrary Unicode payloads", async () => {
+		const echoEncoder = {
+			id: "echo",
+			supports: () => true,
+			async toSVG(req) {
+				return `<svg>${req.value}</svg>`;
+			},
+			async toCanvas(_req, canvas) {
+				return canvas;
+			},
+		};
+		const gen = new BarcodeGenerator({ encoders: [echoEncoder] });
+
+		try {
+			await fc.assert(
+				fc.asyncProperty(arbNonEmptyString, async (value) => {
+					const expectedSvg = `<svg>${value}</svg>`;
+					const dataUrl = await gen.toDataURL(
+						{ value, symbology: "QR" },
+						{ mimeType: "image/svg+xml" },
+					);
+					assert.ok(dataUrl.startsWith("data:image/svg+xml;base64,"));
+					const decoded = Buffer.from(
+						dataUrl.slice("data:image/svg+xml;base64,".length),
+						"base64",
+					).toString("utf8");
+					assert.equal(decoded, expectedSvg);
+
+					const blob = await gen.toBlob({ value, symbology: "QR" }, { mimeType: "image/svg+xml" });
+					assert.equal(await blob.text(), expectedSvg);
+				}),
+				{ numRuns: 40 },
+			);
+		} finally {
+			gen.destroy();
+		}
+	});
+
+	it("enforces priority routing, duplicate-id replacement, validation guards, and destroy invariants", async () => {
+		const fallback = {
+			id: "fallback",
+			supports: () => true,
+			async toSVG() {
+				return "<svg data-enc='fallback'/>";
+			},
+			async toCanvas(_r, c) {
+				return c;
+			},
+		};
+		const override = {
+			id: "override",
+			supports: (s) => s === "QR",
+			async toSVG() {
+				return "<svg data-enc='override'/>";
+			},
+			async toCanvas(_r, c) {
+				return c;
+			},
+		};
+		const gen = new BarcodeGenerator({ encoders: [fallback] });
+
+		gen.registerEncoder(override);
+		assert.equal(gen.resolveEncoder("QR")?.id, "override");
+		assert.equal(gen.resolveEncoder("Code128")?.id, "fallback");
+
+		// Re-registering same id with prepend:false moves it behind fallback without duplicating
+		gen.registerEncoder(override, { prepend: false });
+		assert.equal(gen.getEncoders().length, 2);
+		assert.equal(gen.resolveEncoder("QR")?.id, "fallback");
+
+		// Invalid scale / quietZone / empty value guards
+		await fc.assert(
+			fc.asyncProperty(
+				fc.oneof(fc.double({ max: 0, noNaN: false }), fc.constant(Number.POSITIVE_INFINITY)),
+				async (badScale) => {
+					await assert.rejects(
+						() => gen.toSVG({ value: "OK", symbology: "QR", scale: badScale }),
+						(err) => err instanceof BarcodeError && err.code === "ENCODING_FAILED",
+					);
+				},
+			),
+			{ numRuns: 20 },
+		);
+
+		await fc.assert(
+			fc.asyncProperty(
+				fc.oneof(fc.integer({ min: -100, max: -1 }), fc.constant(Number.NaN)),
+				async (badQuiet) => {
+					await assert.rejects(
+						() => gen.toSVG({ value: "OK", symbology: "QR", quietZone: badQuiet }),
+						(err) => err instanceof BarcodeError && err.code === "ENCODING_FAILED",
+					);
+				},
+			),
+			{ numRuns: 20 },
+		);
+
+		assert.equal(gen.unregisterEncoder("override"), true);
+		assert.equal(gen.unregisterEncoder("override"), false);
+
+		gen.destroy();
+		gen.destroy();
+		assert.equal(gen.isDestroyed(), true);
+		assert.equal(gen.supports("QR"), false);
+		assert.equal(gen.resolveEncoder("QR"), undefined);
+		assert.throws(
+			() => gen.registerEncoder(override),
+			(err) => err instanceof BarcodeError && err.code === "GENERATOR_DESTROYED",
+		);
+	});
+});

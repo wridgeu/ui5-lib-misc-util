@@ -170,26 +170,26 @@ A `sap.ui.core.Control` designed to sit naturally inside `FlexBox`, `HBox`, `VBo
 #### Metadata (Proposed)
 
 - **Properties**
-  - `value: string` (default `""`) — Value to encode; fully data-bindable.
-  - `symbology: ui5.misc.util.barcode.BarcodeSymbology` (default `"Code128"`) — Canonical symbology ID.
-  - `width: sap.ui.core.CSSSize` (default `"auto"`) — Outer container width.
-  - `height: sap.ui.core.CSSSize` (default `"auto"`) — Outer container height.
-  - `showText: boolean` (default `true`) — Display human-readable text below 1D barcodes.
-  - `quietZone: int` (default `10`) — Quiet-zone padding (in module units / px) around the symbol.
-  - `rotation: ui5.misc.util.barcode.BarcodeRotation` (default `0`) — `0 | 90 | 180 | 270`.
-  - `errorCorrectionLevel: string` (default `""`) — Optional 2D EC level (`"L" | "M" | "Q" | "H"`).
-  - `emptyBehavior: ui5.misc.util.barcode.BarcodeEmptyBehavior` (default `"Placeholder"`) — Controls visual rendering when `value` is empty/unbound (`"Placeholder" | "Collapse"`).
-  - `preserveLightSurface: boolean` (default `true`) — Guarantees dark bars on a light quiet-zone surface even in `sap_horizon_dark` / High Contrast Black so optical and laser scanners can read the screen reliably.
-  - `foregroundColor: sap.ui.core.CSSColor` (default `""`) — Optional explicit bar color override.
-  - `backgroundColor: sap.ui.core.CSSColor` (default `""`) — Optional explicit background override.
-  - `alt: string` (default `""`) — Accessible label (`aria-label`); falls back to `"<symbology>: <value>"`.
+  - `value: string` (default `""`): Value to encode; fully data-bindable.
+  - `symbology: ui5.misc.util.barcode.BarcodeSymbology` (default `"Code128"`): Canonical symbology ID.
+  - `width: sap.ui.core.CSSSize` (default `"auto"`): Outer container width.
+  - `height: sap.ui.core.CSSSize` (default `"auto"`): Outer container height.
+  - `showText: boolean` (default `true`): Display human-readable text below 1D barcodes.
+  - `quietZone: int` (default `10`): Quiet-zone padding (in module units / px) around the symbol.
+  - `rotation: ui5.misc.util.barcode.BarcodeRotation` (default `0`): `0 | 90 | 180 | 270`.
+  - `errorCorrectionLevel: string` (default `""`): Optional 2D EC level (`"L" | "M" | "Q" | "H"`).
+  - `emptyBehavior: ui5.misc.util.barcode.BarcodeEmptyBehavior` (default `"Placeholder"`): Controls visual rendering when `value` is empty/unbound (`"Placeholder" | "Collapse"`).
+  - `preserveLightSurface: boolean` (default `true`): Guarantees dark bars on a light quiet-zone surface even in `sap_horizon_dark` / High Contrast Black so optical and laser scanners can read the screen reliably.
+  - `foregroundColor: sap.ui.core.CSSColor` (default `""`): Optional explicit bar color override.
+  - `backgroundColor: sap.ui.core.CSSColor` (default `""`): Optional explicit background override.
+  - `alt: string` (default `""`): Accessible label (`aria-label`); falls back to `"<symbology>: <value>"`.
 - **Events**
-  - `rendered` — Fired after successful barcode generation (`{ symbology, value, width, height }`).
-  - `error` — Fired when a non-empty `value` fails encoding or the encoder fails to load (`{ code, message, symbology, value }`).
-  - `press` — Optional interaction event (e.g., to open a fullscreen scan dialog).
+  - `rendered`: Fired after successful barcode generation (`{ symbology, value, width, height }`).
+  - `error`: Fired when a non-empty `value` fails encoding or the encoder fails to load (`{ code, message, symbology, value }`).
+  - `press`: Optional interaction event (e.g., to open a fullscreen scan dialog).
 - **Programmatic helpers on the control**
-  - `setGenerator(generator: BarcodeGenerator)` / `getGenerator()` — Injects a component-scoped generator with custom encoders.
-  - `exportDataURL(mimeType?)` / `exportBlob(mimeType?)` / `exportSVG()` — Convenience delegates to the control's active generator using the control's current properties.
+  - `setGenerator(generator: BarcodeGenerator)` / `getGenerator()`: Injects a component-scoped generator with custom encoders.
+  - `exportDataURL(mimeType?)` / `exportBlob(mimeType?)` / `exportSVG()`: Convenience delegates to the control's active generator using the control's current properties.
 
 #### Explicit 4-State Rendering Contract
 
@@ -225,13 +225,13 @@ Once Phase 1 (`BarcodeGenerator` + `Barcode`) is proven, a higher-level composit
 
 ## Resolved Research Spikes
 
-### Spike 1: Dependency & UI5 Bundling Strategy (`bwip-js`) — Resolved
+### Spike 1: Dependency & UI5 Bundling Strategy (`bwip-js`): Resolved
 
 - `bwip-js` (`^4.0.0`) is declared as an **optional `peerDependency`** in `packages/lib/package.json` (`peerDependenciesMeta: { "bwip-js": { "optional": true } }`) so consumers that do not use `barcode` are not forced to install it.
 - `BwipJsEncoder` loads `"bwip-js/browser"` **lazily** via async `sap.ui.require(["bwip-js/browser"], ...)` on the first encode call (or accepts an injected `BwipJsRuntime` via constructor options).
 - `packages/lib` stays free of `bwip-js` in `library-preload.js`. `packages/lib/ui5.yaml` enables `ui5-tooling-modules-middleware` for local library serving/QUnit testing, and consumer apps using `barcode` install `bwip-js` alongside `ui5-tooling-modules` (already used by `packages/demo-app`). Both `docs/getting-started/installation.md` and `docs/getting-started/extraction-guide.md` document this setup.
 
-### Spike 2: GS1 AI Ergonomics & `scanner` Overlap — Resolved
+### Spike 2: GS1 AI Ergonomics & `scanner` Overlap: Resolved
 
 - `packages/lib/src/scanner/` deliberately ships zero GS1 parsing code (GS1 parsing lives only in `packages/demo-app` via `gs1-barcode-parser-mod2`), so there is no library-level duplication with `scanner`.
 - `bwip-js` natively accepts parenthesized GS1 Application Identifier strings (e.g., `(00)123456789012345675(10)LOT42`) on `GS1_128`, `GS1_DataMatrix`, and `GS1_QR` with automatic FNC1 insertion. No custom GS1 parser/formatter wrapper is added to the library.

@@ -4,6 +4,7 @@ import { CSSSize } from "sap/ui/core/library";
 import BarcodeRotation from "ui5/misc/util/barcode/BarcodeRotation";
 import BarcodeEmptyBehavior from "ui5/misc/util/barcode/BarcodeEmptyBehavior";
 import { CSSColor } from "sap/ui/core/library";
+import Control from "sap/ui/core/Control";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
 import { $ControlSettings } from "sap/ui/core/Control";
 
@@ -87,6 +88,17 @@ declare module "./Barcode" {
          * Accessible label (`aria-label`). Falls back to a localized `"<symbology>: <value>"`.
          */
         alt?: string | PropertyBindingInfo;
+
+        /**
+         * When `true`, displays a native `sap-icon://zoom-in` button that
+        opens an enlarged high-contrast scan dialog for the barcode.
+         */
+        enlargeable?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Controls or IDs that label this barcode (`aria-labelledby`).
+         */
+        ariaLabelledBy?: Control | string | (Control | string)[];
 
         /**
          * Fired after a barcode SVG is successfully generated and mounted.
@@ -464,6 +476,71 @@ declare module "./Barcode" {
          */
         setAlt(alt: string): this;
 
+        // property: enlargeable
+
+        /**
+         * Gets current value of property "enlargeable".
+         *
+         * When `true`, displays a native `sap-icon://zoom-in` button that
+        opens an enlarged high-contrast scan dialog for the barcode.
+         *
+         * Default value is: false
+         * @returns Value of property "enlargeable"
+         */
+        getEnlargeable(): boolean;
+
+        /**
+         * Sets a new value for property "enlargeable".
+         *
+         * When `true`, displays a native `sap-icon://zoom-in` button that
+        opens an enlarged high-contrast scan dialog for the barcode.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: false
+         * @param [enlargeable=false] New value for property "enlargeable"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setEnlargeable(enlargeable: boolean): this;
+
+        // association: ariaLabelledBy
+
+        /**
+         * Returns array of IDs of the elements which are the current targets of the association "ariaLabelledBy".
+         *
+         * Controls or IDs that label this barcode (`aria-labelledby`).
+         */
+        getAriaLabelledBy(): string[];
+
+        /**
+         * Adds some ariaLabelledBy into the association "ariaLabelledBy".
+         *
+         * Controls or IDs that label this barcode (`aria-labelledby`).
+         *
+         * @param ariaLabelledBy The ariaLabelledBy to add; if empty, nothing is inserted
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        addAriaLabelledBy(ariaLabelledBy: string | Control): this;
+
+        /**
+         * Removes an ariaLabelledBy from the association named ariaLabelledBy.
+         *
+         * Controls or IDs that label this barcode (`aria-labelledby`).
+         *
+         * @param ariaLabelledBy The ariaLabelledBy to be removed or its index or ID
+         * @returns The removed ariaLabelledBy or "null"
+         */
+        removeAriaLabelledBy(ariaLabelledBy: number | string | Control): string;
+
+        /**
+         * Removes all the controls in the association named ariaLabelledBy.
+         *
+         * Controls or IDs that label this barcode (`aria-labelledby`).
+         *
+         * @returns An array of the removed elements (might be empty)
+         */
+        removeAllAriaLabelledBy(): string[];
+
         // event: rendered
 
         /**
@@ -518,6 +595,7 @@ declare module "./Barcode" {
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.symbology]
          * @param [mParameters.value]
+         * @param [mParameters.encoderId]
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -648,6 +726,7 @@ declare module "./Barcode" {
     export interface Barcode$RenderedEventParameters {
         symbology?: string;
         value?: string;
+        encoderId?: string;
     }
 
     /**

@@ -11,6 +11,7 @@
 // ============================================================================
 
 .ui5MiscUtilBarcode {
+	position: relative;
 	display: inline-flex;
 	flex-direction: column;
 	align-items: center;
@@ -34,6 +35,14 @@
 
 .ui5MiscUtilBarcode--interactive {
 	cursor: pointer;
+	transition:
+		border-color 0.15s ease,
+		box-shadow 0.15s ease;
+
+	&:hover {
+		border-color: var(--sapField_Hover_BorderColor, var(--sapHighlightColor));
+		box-shadow: var(--sapContent_Shadow0);
+	}
 
 	&:focus-visible {
 		outline: var(--sapContent_FocusWidth, 0.125rem) var(--sapContent_FocusStyle, solid)
@@ -100,4 +109,34 @@
 
 .ui5MiscUtilBarcode--ready .ui5MiscUtilBarcodeStatus {
 	display: none;
+}
+
+.ui5MiscUtilBarcodeEnlarge {
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: var(--sapElement_BorderCornerRadius);
+	background: fade(#fff, 90%);
+	color: var(--sapContent_IconColor, #0070f2);
+	font-size: 0.875rem;
+	pointer-events: none;
+	opacity: 0.78;
+	transition: opacity 0.15s ease;
+}
+
+.ui5MiscUtilBarcode--empty .ui5MiscUtilBarcodeEnlarge,
+.ui5MiscUtilBarcode--loading .ui5MiscUtilBarcodeEnlarge,
+.ui5MiscUtilBarcode--error .ui5MiscUtilBarcodeEnlarge {
+	display: none;
+}
+
+.ui5MiscUtilBarcode--interactive:hover .ui5MiscUtilBarcodeEnlarge,
+.ui5MiscUtilBarcode--interactive:focus-visible .ui5MiscUtilBarcodeEnlarge {
+	opacity: 1;
 }

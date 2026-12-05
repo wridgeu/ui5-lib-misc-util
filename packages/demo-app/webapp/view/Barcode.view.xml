@@ -35,17 +35,18 @@
 								change=".onSymbologyChange"
 								width="100%"
 							>
-								<core:Item key="Code128" text="Code 128" />
-								<core:Item key="GS1_128" text="GS1-128 (EAN-128)" />
-								<core:Item key="QR" text="QR Code" />
-								<core:Item key="DataMatrix" text="DataMatrix" />
-								<core:Item key="GS1_DataMatrix" text="GS1 DataMatrix" />
-								<core:Item key="EAN13" text="EAN-13" />
-								<core:Item key="SSCC18" text="SSCC-18" />
-								<core:Item key="Code39" text="Code 39" />
-								<core:Item key="ITF14" text="ITF-14" />
-								<core:Item key="PDF417" text="PDF417" />
-								<core:Item key="Aztec" text="Aztec" />
+								<core:Item key="Code128" text="Code 128 (bwip-js)" />
+								<core:Item key="GS1_128" text="GS1-128 / EAN-128 (bwip-js)" />
+								<core:Item key="QR" text="QR Code (bwip-js)" />
+								<core:Item key="DataMatrix" text="DataMatrix (bwip-js)" />
+								<core:Item key="GS1_DataMatrix" text="GS1 DataMatrix (bwip-js)" />
+								<core:Item key="EAN13" text="EAN-13 (bwip-js)" />
+								<core:Item key="SSCC18" text="SSCC-18 (bwip-js)" />
+								<core:Item key="Code39" text="Code 39 (custom demo-code39)" />
+								<core:Item key="DemoBinTag" text="DemoBinTag (custom demo-code39)" />
+								<core:Item key="ITF14" text="ITF-14 (bwip-js)" />
+								<core:Item key="PDF417" text="PDF417 (bwip-js)" />
+								<core:Item key="Aztec" text="Aztec (bwip-js)" />
 							</Select>
 
 							<Label text="{i18n>barcode.valueLabel}" labelFor="barcodeValueInput" class="sapUiSmallMarginTop" />
@@ -69,10 +70,10 @@
 										<core:CustomData key="value" value="(00)123456789012345675(10)LOT42" />
 									</customData>
 								</Button>
-								<Button text="{i18n>barcode.sampleQr}" press=".onApplySample" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+								<Button text="{i18n>barcode.sampleBinTag}" press=".onApplySample" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
 									<customData>
-										<core:CustomData key="symbology" value="QR" />
-										<core:CustomData key="value" value="BIN-A01-02-03" />
+										<core:CustomData key="symbology" value="DemoBinTag" />
+										<core:CustomData key="value" value="A01-02-03" />
 									</customData>
 								</Button>
 								<Button text="{i18n>barcode.sampleClear}" press=".onClearValue" class="sapUiTinyMarginBottom" />
@@ -118,9 +119,9 @@
 								rotation="{view>/rotation}"
 								emptyBehavior="{view>/emptyBehavior}"
 								preserveLightSurface="{view>/preserveLightSurface}"
+								enlargeable="true"
 								rendered=".onBarcodeRendered"
 								error=".onBarcodeError"
-								press=".onBarcodePress"
 							/>
 							<ObjectStatus
 								text="{view>/statusText}"
@@ -147,6 +148,38 @@
 					</Panel>
 				</VBox>
 			</FlexBox>
+
+			<Panel
+				headerText="{i18n>barcode.routingPanel}"
+				class="sapUiSmallMargin"
+			>
+				<VBox>
+					<Text text="{i18n>barcode.routingIntro}" class="sapUiSmallMarginBottom" />
+					<FlexBox wrap="Wrap" alignItems="Stretch" items="{view>/showcaseItems}">
+						<VBox
+							width="14.5rem"
+							alignItems="Center"
+							class="sapUiSmallMarginEnd sapUiSmallMarginBottom"
+						>
+							<Title text="{view>label}" level="H3" titleStyle="H6" class="sapUiTinyMarginBottom" />
+							<barcode:Barcode
+								value="{view>value}"
+								symbology="{view>symbology}"
+								width="13.5rem"
+								height="6.5rem"
+								showText="true"
+								preserveLightSurface="{view>/preserveLightSurface}"
+								rendered=".onShowcaseRendered"
+							/>
+							<ObjectStatus
+								text="{view>encoderLabel}"
+								state="{view>encoderState}"
+								class="sapUiTinyMarginTop"
+							/>
+						</VBox>
+					</FlexBox>
+				</VBox>
+			</Panel>
 		</content>
 	</Page>
 </mvc:View>

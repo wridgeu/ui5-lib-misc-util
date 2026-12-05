@@ -118,8 +118,16 @@ export default class BarcodeGenerator {
 
 	/** Returns `true` if any registered encoder supports `symbology`. */
 	public supports(symbology: BarcodeSymbology): boolean {
-		if (this._destroyed) return false;
-		return this._encoders.some((encoder) => encoder.supports(symbology));
+		return this.resolveEncoder(symbology) !== undefined;
+	}
+
+	/**
+	 * Returns the first registered `BarcodeEncoder` that handles `symbology`,
+	 * or `undefined` if none matches (or the generator is destroyed).
+	 */
+	public resolveEncoder(symbology: BarcodeSymbology): BarcodeEncoder | undefined {
+		if (this._destroyed) return undefined;
+		return this._encoders.find((candidate) => candidate.supports(symbology));
 	}
 
 	/** Generates crisp vector SVG markup for `request`. */
@@ -203,7 +211,24 @@ export default class BarcodeGenerator {
 				request.symbology,
 			);
 		}
-		const encoder = this._encoders.find((candidate) => candidate.supports(request.symbology));
+		if (request.scale !== undefined && (!Number.isFinite(request.scale) || request.scale <= 0)) {
+			throw new BarcodeError(
+				"ENCODING_FAILED",
+				`Barcode scale must be a positive finite number (received ${String(request.scale)}).`,
+				request.symbology,
+			);
+		}
+		if (
+			request.quietZone !== undefined &&
+			(!Number.isFinite(request.quietZone) || request.quietZone < 0)
+		) {
+			throw new BarcodeError(
+				"ENCODING_FAILED",
+				`Barcode quietZone must be a non-negative finite number (received ${String(request.quietZone)}).`,
+				request.symbology,
+			);
+		}
+		const encoder = this.resolveEncoder(request.symbology);
 		if (!encoder) {
 			const err = new BarcodeError(
 				"UNSUPPORTED_SYMBOLOGY",

@@ -12,7 +12,10 @@
 		"src/spatial/dynamicgrid/GridEngine.ts",
 		"src/spatial/cellgrid/CellGridHelper.ts",
 		"src/spatial/basiccellgrid/BasicCellGridHelper.ts",
-		"src/scanner/parsers.ts"
+		"src/scanner/parsers.ts",
+		"src/barcode/BarcodeGenerator.ts",
+		"src/barcode/BwipJsEncoder.ts",
+		"src/barcode/BarcodeError.ts"
 	],
 	"ignorePatterns": ["dist"]
 }
