@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 date: 2026-12-05
 note: Replaces the fixed `baseStyle` enum with a carrier registry; motivated by the roll cage demo (branch feat/stackvis-overflow-and-rollcage).
 ---
@@ -107,7 +107,6 @@ interface StackCarrierGeometry {
 	width: number; // oriented width (y)
 	deckHeight: number; // effective deck thickness (0 when !hasDeck)
 	maxHeight: number;
-	showMaxHeight: boolean; // lets a carrier skip a top edge the max-height guide already draws
 }
 
 interface IsoCarrierContext extends StackCarrierGeometry {
@@ -196,8 +195,19 @@ Bug-first per CLAUDE.md §3: the clipping test is written and failing before the
 - **E2E**: each demo carrier scenario renders carrier groups in all three views; existing overflow-menu test stays.
 - `npm run test:mutation` covers `StackHelper`; the fit change is in `StackHelper`, so run it.
 
-## Open questions
+## Decisions
 
-1. **Fallback for unknown carriers**: `Pallet` (the default value, proposed) or `None` (the most neutral drawing)?
-2. **`carrierFrontOpacity` as a property** (proposed, matches `dimmedLayerOpacity`) or a CSS custom property only?
-3. **Max-height guide vs. a carrier top edge**: proposed is no new API; carriers read `ctx.showMaxHeight` and skip their top edge when the guide already draws it.
+1. **Unknown carrier names fall back to `Pallet`**, the property default, with a warning.
+2. **`carrierFrontOpacity` is a control property.** It is bindable, so a playground or app setting can drive it, and it matches `dimmedLayerOpacity`. The front group's `opacity` remains overridable from CSS.
+3. **Carriers always draw their full hardware; the max-height guide draws on top.** The cage top is physical hardware; the guide is a loading rule with its own exceeded state. A carrier that changed shape when the guide is toggled would misrepresent the hardware, and the two heights often differ in practice (mesh box walls sit below the allowed load height; a roll cage's load limit is often below its top rail). Because the guide renders after the carrier front, a coinciding dashed guide reads as "this rail is also the limit", and its exceeded colour stays visible. No API is added for this, and the carrier context has no `showMaxHeight` field. Verify the coinciding case visually during implementation.
+
+## Deferred: flat ASRS carriers (tablar, Eurobox)
+
+Shuttle-based automated storage and retrieval systems move flat trays (tablars) and Euroboxes (600 × 400, half-size 400 × 300). They hold one level: even when an automotive tray physically stacks parts, the system never distinguishes levels. What matters is **sections**, compartments separated by dividers.
+
+The stack views are layer-centric (`layer`, layer bands, `activeLayer`), so this is not really stacking. `CompartmentGrid` / `CellGrid` already cover the top-down, pick/pack view of such trays. A demo carrier could still show that the 3D views handle a flat, sectioned carrier:
+
+- A `Tray` carrier with low walls (`getWallHeight` small) that draws divider walls from its own configuration.
+- Open question: are sections purely visual (carrier geometry), or data that placement validation should respect (an item must fit inside one section)? The second would make it a model concept, not a carrier concept.
+
+Revisit after the carrier registry ships.
