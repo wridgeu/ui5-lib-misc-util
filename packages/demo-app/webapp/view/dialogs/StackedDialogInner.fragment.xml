@@ -5,6 +5,9 @@
 				<Text text="{i18n>stackedDialogInner.innerDialogPressEscapeTo}" />
 			</VBox>
 		</content>
+		<beginButton>
+			<Button text="{i18n>dialog.closeLatestButton}" press=".onCloseLatest" />
+		</beginButton>
 		<endButton>
 			<Button text="{i18n>stackedDialogInner.close}" press=".onClose" />
 		</endButton>

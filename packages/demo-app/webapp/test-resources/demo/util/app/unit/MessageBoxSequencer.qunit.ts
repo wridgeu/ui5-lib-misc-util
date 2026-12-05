@@ -157,7 +157,53 @@ QUnit.test(
 		controller.onQueueSingle();
 		const plain = handleMessage.secondCall.args[1] as Record<string, unknown>;
 		assert.notOk("icon" in plain, "NONE is omitted");
-		assert.notOk("title" in plain, "blank title is omitted");
+		// Regression: a blank title rendered an empty header bar.
+		assert.strictEqual(plain.title, "sequencerTitle.NONE", "blank title falls back to the type");
+
+		model.setProperty("/boxIcon", "ERROR");
+		controller.onQueueSingle();
+		const error = handleMessage.thirdCall.args[1] as Record<string, unknown>;
+		assert.strictEqual(error.title, "sequencerTitle.ERROR", "the type title follows the icon");
+		assert.notOk("actions" in error, "only a question gets extra actions");
+		controller.destroy();
+	},
+);
+
+QUnit.test("a question offers OK and Cancel", function (this: sinon.SinonSandbox, assert: Assert) {
+	// Regression: QUESTION showed only OK, so there was nothing to decide.
+	const { controller, handleMessage } = stubController(this, {
+		messageTemplate: "M",
+		messageCount: 1,
+		boxIcon: "QUESTION",
+		boxTitle: "",
+	});
+
+	controller.onQueueSingle();
+	const options = handleMessage.firstCall.args[1] as Record<string, unknown>;
+
+	assert.deepEqual(options.actions, ["OK", "CANCEL"]);
+	assert.strictEqual(options.emphasizedAction, "OK");
+	controller.destroy();
+});
+
+QUnit.test(
+	"entries dropped by clear() are not logged as closed",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: every dropped message logged "Closed (action null)".
+		const clock = fakeClock();
+		const { controller, model, handleMessage, clear, setDepth } = stubController(this, {});
+		controller.onQueueThenClear();
+		const waiting = handleMessage.getCalls().slice(1);
+		clear.callsFake(() =>
+			waiting.forEach((call) => (call.args[1] as { onClose(a: null): void }).onClose(null)),
+		);
+		setDepth(4);
+
+		clock.tick(2000);
+
+		const log = String(model.getProperty("/eventLog"));
+		assert.notOk(log.includes("Closed (action null)"), "no close line per dropped entry");
+		assert.ok(log.includes("clear() dropped 4 waiting messages"), "one summary line");
 		controller.destroy();
 	},
 );
@@ -236,7 +282,11 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const clock = fakeClock();
 		const { controller, handleMessage } = stubController(this, {});
-		const privateSeq = { handleMessage: this.stub(), destroy: this.stub() };
+		const privateSeq = {
+			handleMessage: this.stub(),
+			destroy: this.stub(),
+			getQueueDepth: () => 2,
+		};
 		(controller as unknown as { createPrivateSequencer(): unknown }).createPrivateSequencer = () =>
 			privateSeq;
 

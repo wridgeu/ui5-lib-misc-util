@@ -125,7 +125,7 @@ QUnit.test(
 		fire("SAVE");
 
 		assert.strictEqual(model.getProperty("/lastEvent"), "SAVE (reuse)");
-		assert.ok(log().includes("SAVE event received (reuse mode)"));
+		assert.ok(log().includes("dialog.log.eventReceived"));
 		assert.deepEqual(
 			announce.firstCall.args,
 			["SAVE (reuse)", InvisibleMessageMode.Polite],
@@ -209,6 +209,44 @@ QUnit.test(
 );
 
 QUnit.test(
+	"Reopen Without Data reopens the kept dialog in its mode and passes no data",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { provider } = richProvider(this);
+		(provider as { getCacheMode(): string }).getCacheMode = () => "reuse";
+		const { controller, model, open, log } = setup(this, [provider, provider]);
+		model.setProperty("/cacheMode", "reuse");
+		controller.onOpenDialog();
+		model.setProperty("/cacheMode", "destroy");
+
+		controller.onProviderReopen();
+
+		const props = open.secondCall.args[0];
+		assert.strictEqual(
+			props.id,
+			"sampleDlg-reuse",
+			"the kept dialog's id, not the selected mode's",
+		);
+		assert.strictEqual(props.cacheMode, "reuse");
+		assert.strictEqual(props.data, undefined, "no data, so updateData() is kept");
+		assert.notOk(log().includes("dialog.log.noProvider"));
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"Reopen Without Data without a live handle only logs",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, open, log } = setup(this);
+
+		controller.onProviderReopen();
+
+		assert.strictEqual(open.callCount, 0, "nothing opens");
+		assert.ok(log().includes("dialog.log.noProvider"));
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"destroy and a destroy-mode afterClose drop the handle",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const first = richProvider(this);
@@ -256,15 +294,24 @@ QUnit.test(
 );
 
 QUnit.test(
-	"CLOSE_LATEST calls closeLatest and logs a throw",
+	"the inner dialog's CLOSE_LATEST calls closeLatest and logs a throw",
 	function (this: sinon.SinonSandbox, assert: Assert) {
+		// The button sits in the inner dialog: in the outer one the modal inner dialog blocked it.
 		const outer = fakeProvider();
-		const { controller, closeLatest, log } = setup(this, [outer.provider]);
+		const inner = fakeProvider();
+		const second = fakeProvider();
+		const { controller, closeLatest, log } = setup(this, [
+			outer.provider,
+			inner.provider,
+			second.provider,
+		]);
 		controller.onOpenStackedDialogs();
 
-		outer.fire("CLOSE_LATEST");
+		outer.fire("OPEN_INNER");
+		inner.fire("CLOSE_LATEST");
 		closeLatest.throws(new Error("dead provider"));
-		outer.fire("CLOSE_LATEST");
+		outer.fire("OPEN_INNER");
+		second.fire("CLOSE_LATEST");
 
 		assert.strictEqual(closeLatest.callCount, 2);
 		assert.ok(log().includes("dialog.log.closeLatestDone"));
@@ -357,7 +404,7 @@ QUnit.test(
 		fire("CANCEL");
 
 		assert.strictEqual(model.getProperty("/lastEvent"), "CANCEL (destroy)");
-		assert.ok(log().includes("CANCEL event received (destroy mode)"));
+		assert.ok(log().includes("dialog.log.eventReceived"));
 
 		controller.onDeclinePress({
 			getSource: () => ({ getParent: () => ({ close: () => undefined }) }),

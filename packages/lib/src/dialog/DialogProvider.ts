@@ -50,7 +50,10 @@ interface BaseDialogOpenProperties {
 	 * via the dependent chain and scopes the dialog ID.
 	 */
 	owner: View;
-	/** Data passed to `onData()`. A `sap.ui.model.Context` or `sap.ui.base.Object` may be passed directly. */
+	/**
+	 * Data passed to `onData()`. A `sap.ui.model.Context` or `sap.ui.base.Object` may be passed directly.
+	 * On a reuse-mode reopen, omitting it (or passing `undefined`) keeps the current data; `null` clears it.
+	 */
 	data?: object | Context | BaseObject | null;
 	/**
 	 * Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it).
@@ -399,7 +402,8 @@ export interface DialogHandle {
 
 	/**
 	 * Replaces the data passed to `onData()` on the next open. Primarily
-	 * used in reuse mode to update context between opens.
+	 * used in reuse mode to update context between opens; reopen through
+	 * `DialogManager.open()` without `data`, or that call's `data` replaces it.
 	 */
 	updateData(data: object | Context | BaseObject | null): void;
 
