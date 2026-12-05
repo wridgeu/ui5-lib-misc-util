@@ -54,6 +54,7 @@
 								id="barcodeValueInput"
 								value="{view>/value}"
 								valueLiveUpdate="true"
+								liveChange=".onValueLiveChange"
 								placeholder="{i18n>barcode.valuePlaceholder}"
 							/>
 
@@ -170,6 +171,7 @@
 								showText="true"
 								preserveLightSurface="{view>/preserveLightSurface}"
 								rendered=".onShowcaseRendered"
+								error=".onShowcaseError"
 							/>
 							<ObjectStatus
 								text="{view>encoderLabel}"

@@ -78,6 +78,8 @@ const TWO_D_BCIDS = new Set([
 	"azteccode",
 ]);
 
+const QR_BCIDS = new Set(["qrcode", "gs1qrcode"]);
+
 const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
 	0: "N",
 	90: "R",
@@ -88,7 +90,7 @@ const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
 const RAW_BCID_PATTERN = /^[a-z0-9-]+$/;
 
 const RGB_COLOR_PATTERN =
-	/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)$/i;
+	/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i;
 
 function normalizeHexColor(color: string | undefined): string | undefined {
 	if (!color) return undefined;
@@ -143,7 +145,7 @@ function loadBwipJsViaUI5(): Promise<BwipJsRuntime> {
 function mapEncodingError(err: unknown, symbology: BarcodeSymbology): BarcodeError {
 	if (err instanceof BarcodeError) return err;
 	const message = err instanceof Error ? err.message : String(err);
-	const isUnknown = /unknown encoder|unknown bcid|not a function/i.test(message);
+	const isUnknown = /unknown encoder|unknown bcid/i.test(message);
 	return new BarcodeError(
 		isUnknown ? "UNSUPPORTED_SYMBOLOGY" : "ENCODING_FAILED",
 		message,
@@ -179,10 +181,12 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 	 * returns `undefined` when unsupported.
 	 */
 	public resolveBcid(symbology: BarcodeSymbology): string | undefined {
+		if (typeof symbology !== "string") return undefined;
 		const trimmed = symbology.trim();
 		if (!trimmed) return undefined;
-		const mapped = CANONICAL_TO_BCID[trimmed];
-		if (mapped) return mapped;
+		if (Object.hasOwn(CANONICAL_TO_BCID, trimmed)) {
+			return CANONICAL_TO_BCID[trimmed];
+		}
 		if (this._allowRawBcid && RAW_BCID_PATTERN.test(trimmed)) {
 			return trimmed;
 		}
@@ -194,8 +198,8 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 	}
 
 	public async toSVG(request: BarcodeRenderRequest): Promise<string> {
-		const runtime = await this._getRuntime(request.symbology);
 		const opts = this._buildOptions(request);
+		const runtime = await this._getRuntime(request.symbology);
 		try {
 			return runtime.toSVG(opts);
 		} catch (err) {
@@ -207,9 +211,9 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		request: BarcodeRenderRequest,
 		canvas?: HTMLCanvasElement,
 	): Promise<HTMLCanvasElement> {
+		const opts = this._buildOptions(request);
 		const runtime = await this._getRuntime(request.symbology);
 		const target = canvas ?? document.createElement("canvas");
-		const opts = this._buildOptions(request);
 		try {
 			return runtime.toCanvas(target, opts) as HTMLCanvasElement;
 		} catch (err) {
@@ -227,16 +231,20 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 				},
 				(err: unknown) => {
 					this._loadPromise = null;
-					throw new BarcodeError(
-						"ENCODER_LOAD_FAILED",
-						`Failed to load 'bwip-js/browser'. Install 'bwip-js' and configure ui5-tooling-modules, or inject a BwipJsRuntime into BwipJsEncoder.`,
-						symbology,
-						err,
-					);
+					throw err;
 				},
 			);
 		}
-		return this._loadPromise;
+		try {
+			return await this._loadPromise;
+		} catch (err) {
+			throw new BarcodeError(
+				"ENCODER_LOAD_FAILED",
+				`Failed to load 'bwip-js/browser'. Install 'bwip-js' and configure ui5-tooling-modules, or inject a BwipJsRuntime into BwipJsEncoder.`,
+				symbology,
+				err,
+			);
+		}
 	}
 
 	private _buildOptions(request: BarcodeRenderRequest): BwipJsRenderOptions {
@@ -249,12 +257,14 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 			);
 		}
 
+		const rotKey = request.rotation ?? 0;
+		const rotate = Object.hasOwn(ROTATION_TO_BWIP, rotKey) ? ROTATION_TO_BWIP[rotKey] : "N";
 		const opts: BwipJsRenderOptions = {
 			bcid,
 			text: request.value,
 			scale: request.scale ?? 2,
 			padding: request.quietZone ?? 10,
-			rotate: ROTATION_TO_BWIP[request.rotation ?? 0] ?? "N",
+			rotate,
 		};
 
 		if (request.showText !== false) {
@@ -267,7 +277,7 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 				opts.includetext = true;
 			}
 		}
-		if (request.errorCorrectionLevel) {
+		if (request.errorCorrectionLevel && QR_BCIDS.has(bcid)) {
 			opts.eclevel = request.errorCorrectionLevel;
 		}
 		const barcolor = normalizeHexColor(request.foregroundColor);

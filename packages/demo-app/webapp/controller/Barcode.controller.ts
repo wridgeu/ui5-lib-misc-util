@@ -159,6 +159,15 @@ export default class BarcodeController extends BaseController {
 		this._viewModel.setProperty("/dataUrl", "");
 	}
 
+	public onValueLiveChange(): void {
+		this._viewModel.setProperty("/dataUrl", "");
+		const value = (this._viewModel.getProperty("/value") as string).trim();
+		if (!value) {
+			this._viewModel.setProperty("/statusText", "");
+			this._viewModel.setProperty("/statusState", ValueState.None);
+		}
+	}
+
 	public onClearValue(): void {
 		this._viewModel.setProperty("/value", "");
 		this._viewModel.setProperty("/dataUrl", "");
@@ -184,6 +193,18 @@ export default class BarcodeController extends BaseController {
 			`${path}/encoderState`,
 			encoderId === "demo-code39" ? ValueState.Information : ValueState.Success,
 		);
+	}
+
+	public onShowcaseError(event: Barcode$ErrorEvent): void {
+		const src = event.getSource() as Barcode;
+		const ctx = src.getBindingContext("view");
+		if (!ctx) return;
+		const path = ctx.getPath();
+		this._viewModel.setProperty(
+			`${path}/encoderLabel`,
+			event.getParameter("message") ?? "Encoding failed",
+		);
+		this._viewModel.setProperty(`${path}/encoderState`, ValueState.Error);
 	}
 
 	public onBarcodeError(event: Barcode$ErrorEvent): void {
@@ -213,19 +234,33 @@ export default class BarcodeController extends BaseController {
 	public async onDownloadSvg(): Promise<void> {
 		const value = this._viewModel.getProperty("/value") as string;
 		const symbology = this._viewModel.getProperty("/symbology") as BarcodeSymbology;
+		let url: string | null = null;
 		try {
 			const blob = await this._generator.toBlob(
-				{ value, symbology, foregroundColor: "#000000", backgroundColor: "#ffffff" },
+				{
+					value,
+					symbology,
+					showText: this._viewModel.getProperty("/showText") as boolean,
+					rotation: this._viewModel.getProperty("/rotation") as BarcodeRotation,
+					foregroundColor: "#000000",
+					backgroundColor: "#ffffff",
+				},
 				{ mimeType: "image/svg+xml" },
 			);
-			const url = URL.createObjectURL(blob);
+			url = URL.createObjectURL(blob);
 			const link = document.createElement("a");
 			link.href = url;
 			link.download = `${symbology.toLowerCase()}.svg`;
 			link.click();
-			URL.revokeObjectURL(url);
 		} catch (err) {
 			MessageToast.show(err instanceof Error ? err.message : String(err));
+		} finally {
+			if (url) {
+				const revokeTarget = url;
+				window.setTimeout(() => {
+					URL.revokeObjectURL(revokeTarget);
+				}, 1000);
+			}
 		}
 	}
 }

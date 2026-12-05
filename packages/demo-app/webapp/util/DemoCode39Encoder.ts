@@ -63,7 +63,8 @@ function escapeXml(text: string): string {
 		.replace(/&/g, "&amp;")
 		.replace(/</g, "&lt;")
 		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
 }
 
 function encodeCode39Bars(
@@ -71,7 +72,17 @@ function encodeCode39Bars(
 	symbology: BarcodeSymbology,
 	narrowWidth: number,
 ): { bars: BarSegment[]; totalWidth: number; normalized: string } {
-	const normalized = rawValue.trim().toUpperCase();
+	const normalized = typeof rawValue === "string" ? rawValue.trim().toUpperCase() : "";
+	if (!normalized) {
+		throw new BarcodeError("EMPTY_VALUE", "Barcode value must be non-empty.", symbology);
+	}
+	if (normalized.includes("*")) {
+		throw new BarcodeError(
+			"ENCODING_FAILED",
+			"Code 39 data payload must not contain start/stop character '*'.",
+			symbology,
+		);
+	}
 	const wideWidth = narrowWidth * 3;
 	const framed = `*${normalized}*`;
 	const bars: BarSegment[] = [];
@@ -79,14 +90,14 @@ function encodeCode39Bars(
 
 	for (let i = 0; i < framed.length; i++) {
 		const ch = framed[i];
-		const pattern = CODE39_PATTERNS[ch];
-		if (!pattern) {
+		if (!Object.hasOwn(CODE39_PATTERNS, ch)) {
 			throw new BarcodeError(
 				"ENCODING_FAILED",
 				`Unsupported Code 39 character '${ch}' in '${rawValue}'.`,
 				symbology,
 			);
 		}
+		const pattern = CODE39_PATTERNS[ch];
 		for (let j = 0; j < pattern.length; j++) {
 			const w = pattern[j] === "w" ? wideWidth : narrowWidth;
 			if (j % 2 === 0) {
@@ -118,15 +129,18 @@ export default class DemoCode39Encoder implements BarcodeEncoder {
 	public readonly id = "demo-code39";
 
 	public supports(symbology: BarcodeSymbology): boolean {
+		if (typeof symbology !== "string") return false;
 		const key = symbology.trim();
 		return key === "Code39" || key === "DemoBinTag";
 	}
 
 	public async toSVG(request: BarcodeRenderRequest): Promise<string> {
-		const scale = Math.max(1, Math.round(request.scale ?? 2));
-		const pad = Math.max(0, Math.round(request.quietZone ?? 10));
-		const fg = request.foregroundColor || "#000000";
-		const bg = request.backgroundColor || "#ffffff";
+		const rawScale = request.scale ?? 2;
+		const rawPad = request.quietZone ?? 10;
+		const scale = Number.isFinite(rawScale) ? Math.max(1, Math.round(rawScale)) : 2;
+		const pad = Number.isFinite(rawPad) ? Math.max(0, Math.round(rawPad)) : 10;
+		const fg = escapeXml(request.foregroundColor || "#000000");
+		const bg = escapeXml(request.backgroundColor || "#ffffff");
 		const isBinTag = request.symbology.trim() === "DemoBinTag";
 		const { bars, totalWidth, normalized } = encodeCode39Bars(
 			request.value,
@@ -162,8 +176,10 @@ export default class DemoCode39Encoder implements BarcodeEncoder {
 		request: BarcodeRenderRequest,
 		canvas?: HTMLCanvasElement,
 	): Promise<HTMLCanvasElement> {
-		const scale = Math.max(1, Math.round(request.scale ?? 2));
-		const pad = Math.max(0, Math.round(request.quietZone ?? 10));
+		const rawScale = request.scale ?? 2;
+		const rawPad = request.quietZone ?? 10;
+		const scale = Number.isFinite(rawScale) ? Math.max(1, Math.round(rawScale)) : 2;
+		const pad = Number.isFinite(rawPad) ? Math.max(0, Math.round(rawPad)) : 10;
 		const fg = request.foregroundColor || "#000000";
 		const bg = request.backgroundColor || "#ffffff";
 		const isBinTag = request.symbology.trim() === "DemoBinTag";

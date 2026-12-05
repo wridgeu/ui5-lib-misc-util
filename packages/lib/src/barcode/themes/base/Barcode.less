@@ -122,12 +122,17 @@
 	width: 1.5rem;
 	height: 1.5rem;
 	border-radius: var(--sapElement_BorderCornerRadius);
-	background: fade(#fff, 90%);
-	color: var(--sapContent_IconColor, #0070f2);
+	background: var(--sapGroup_ContentBackground);
+	color: var(--sapContent_IconColor);
 	font-size: 0.875rem;
 	pointer-events: none;
-	opacity: 0.78;
+	opacity: 0.85;
 	transition: opacity 0.15s ease;
+}
+
+.ui5MiscUtilBarcode--lightSurface .ui5MiscUtilBarcodeEnlarge {
+	background: fade(#fff, 92%);
+	color: #1d2d3e;
 }
 
 .ui5MiscUtilBarcode--empty .ui5MiscUtilBarcodeEnlarge,

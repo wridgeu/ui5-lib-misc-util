@@ -47,6 +47,7 @@ function svgToBase64DataURL(svg: string): string {
 function canvasToBlob(
 	canvas: HTMLCanvasElement,
 	mimeType: "image/png" | "image/webp",
+	symbology: BarcodeSymbology,
 	quality?: number,
 ): Promise<Blob> {
 	return new Promise((resolve, reject) => {
@@ -55,13 +56,31 @@ function canvasToBlob(
 				if (blob) {
 					resolve(blob);
 				} else {
-					reject(new Error(`Canvas failed to export '${mimeType}' blob.`));
+					reject(
+						new BarcodeError(
+							"ENCODING_FAILED",
+							`Canvas failed to export '${mimeType}' blob.`,
+							symbology,
+						),
+					);
 				}
 			},
 			mimeType,
 			quality,
 		);
 	});
+}
+
+function deduplicateEncoders(encoders: readonly BarcodeEncoder[]): BarcodeEncoder[] {
+	const seen = new Set<string>();
+	const result: BarcodeEncoder[] = [];
+	for (const encoder of encoders) {
+		if (!seen.has(encoder.id)) {
+			seen.add(encoder.id);
+			result.push(encoder);
+		}
+	}
+	return result;
 }
 
 /**
@@ -83,7 +102,9 @@ export default class BarcodeGenerator {
 	private _destroyed = false;
 
 	public constructor(options?: BarcodeGeneratorOptions) {
-		this._encoders = options?.encoders ? [...options.encoders] : [new BwipJsEncoder()];
+		this._encoders = options?.encoders
+			? deduplicateEncoders(options.encoders)
+			: [new BwipJsEncoder()];
 	}
 
 	/**
@@ -133,7 +154,9 @@ export default class BarcodeGenerator {
 	/** Generates crisp vector SVG markup for `request`. */
 	public async toSVG(request: BarcodeRenderRequest): Promise<string> {
 		const encoder = this._resolveEncoder(request);
-		return encoder.toSVG(request);
+		const svg = await encoder.toSVG(request);
+		this._assertNotDestroyed(request.symbology);
+		return svg;
 	}
 
 	/** Renders `request` onto `canvas` (or a newly created canvas when omitted). */
@@ -142,7 +165,9 @@ export default class BarcodeGenerator {
 		canvas?: HTMLCanvasElement,
 	): Promise<HTMLCanvasElement> {
 		const encoder = this._resolveEncoder(request);
-		return encoder.toCanvas(request, canvas);
+		const rendered = await encoder.toCanvas(request, canvas);
+		this._assertNotDestroyed(request.symbology);
+		return rendered;
 	}
 
 	/**
@@ -176,7 +201,7 @@ export default class BarcodeGenerator {
 			return new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
 		}
 		const canvas = await this.toCanvas(request);
-		return canvasToBlob(canvas, mimeType, options?.quality);
+		return canvasToBlob(canvas, mimeType, request.symbology, options?.quality);
 	}
 
 	/** Returns `true` after `destroy()` has been called. */
@@ -203,7 +228,7 @@ export default class BarcodeGenerator {
 
 	private _resolveEncoder(request: BarcodeRenderRequest): BarcodeEncoder {
 		this._assertNotDestroyed(request.symbology);
-		if (!request.value || !request.value.trim()) {
+		if (typeof request.value !== "string" || !request.value.trim()) {
 			Log.debug("Skipped barcode generation for empty value.", undefined, LOG_COMPONENT);
 			throw new BarcodeError(
 				"EMPTY_VALUE",

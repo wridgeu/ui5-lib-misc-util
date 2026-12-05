@@ -63,7 +63,7 @@ note: <one-line> # optional, including post-shipping retrospective
 
 npm workspaces monorepo:
 
-- `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). Modules under `packages/lib/src/<module>/` (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`, `spatial/cellgrid`, `spatial/basiccellgrid`, `spatial/dynamicgrid`, `spatial/compartmentgrid`, `spatial/stack`) are independent and individually extractable.
+- `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). Modules under `packages/lib/src/<module>/` (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`, `barcode`, `spatial/cellgrid`, `spatial/basiccellgrid`, `spatial/dynamicgrid`, `spatial/compartmentgrid`, `spatial/stack`) are independent and individually extractable.
 - `packages/demo-app`: UI5 app consuming the built library; manual harness for every module.
 - `site`: VitePress documentation site (`npm run dev:docs` / `npm run build:docs`, typechecked via `vue-tsc`).
 

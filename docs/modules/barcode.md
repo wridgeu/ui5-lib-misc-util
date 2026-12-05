@@ -95,7 +95,7 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 - **`foregroundColor` / `backgroundColor` vs. `preserveLightSurface`**: Explicit color properties always take precedence over `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars inherit the control's computed theme text color over the container background.
 - **`emptyBehavior` vs. `value`**: Applies only while `value` is blank (`Empty` state). When `emptyBehavior="Collapse"`, the empty control hides with `display: none` and `aria-hidden="true"` regardless of `width` and `height`.
-- **`errorCorrectionLevel` vs. `symbology`**: Applies only to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`); ignored by 1D symbologies and `DataMatrix`.
+- **`errorCorrectionLevel` vs. `symbology`**: Applies only to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
 - **`enlargeable` vs. `press` vs. `tooltip`**: `enlargeable="true"` makes the control interactive (`role="button"`, `tabindex="0"`) and defaults `title` to `"Enlarge barcode"` when `tooltip` is unset. `press` fires first and can call `event.preventDefault()` to suppress the built-in dialog. `enlargeable` is inactive in `Empty`, `Loading`, and `Error` states.
 - **`scale` and `quietZone`**: `scale` must be `> 0` and `quietZone` must be `>= 0`; invalid values enter `Error` state and fire `error` with `code: "ENCODING_FAILED"`.
 

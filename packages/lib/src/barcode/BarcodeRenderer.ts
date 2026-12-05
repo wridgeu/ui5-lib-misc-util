@@ -1,19 +1,9 @@
 import LabelEnablement from "sap/ui/core/LabelEnablement";
+import Renderer from "sap/ui/core/Renderer";
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Barcode from "./Barcode";
 
-/**
- * Renderer for `ui5.misc.util.barcode.Barcode`.
- *
- * Each rendering phase (`writeRootAttributes`, `renderSurface`, `renderStatus`,
- * `renderEnlargeBadge`) is invoked via `this.*` so subclasses of `Barcode` can
- * extend this renderer via `Renderer.extend` and override individual phases
- * cleanly.
- *
- * @namespace ui5.misc.util.barcode
- * @since 0.2.0
- */
-const BarcodeRenderer = {
+const rendererDef = {
 	apiVersion: 4,
 
 	render(rm: RenderManager, control: Barcode): void {
@@ -42,20 +32,20 @@ const BarcodeRenderer = {
 		if (control.getEnlargeable()) {
 			rm.class("ui5MiscUtilBarcode--enlargeable");
 		}
-		if (control.getPreserveLightSurface()) {
+		if (control.getPreserveLightSurface() && !control.getBackgroundColor().trim()) {
 			rm.class("ui5MiscUtilBarcode--lightSurface");
-		}
-		if (interactive) {
-			rm.class("ui5MiscUtilBarcode--interactive");
-			rm.attr("role", "button");
-			rm.attr("tabindex", "0");
-		} else {
-			rm.attr("role", "img");
 		}
 		if (collapsed) {
 			rm.class("ui5MiscUtilBarcode--collapsed");
 			rm.attr("aria-hidden", "true");
 		} else {
+			if (interactive) {
+				rm.class("ui5MiscUtilBarcode--interactive");
+				rm.attr("role", "button");
+				rm.attr("tabindex", "0");
+			} else {
+				rm.attr("role", "img");
+			}
 			rm.attr("aria-label", control._getAccessibleLabel());
 			const labelledBy = [
 				...LabelEnablement.getReferencingLabels(control),
@@ -68,7 +58,7 @@ const BarcodeRenderer = {
 
 		const tooltip =
 			control.getTooltip_AsString() ||
-			(control.getEnlargeable() ? control._getEnlargeTooltip() : "");
+			(control.getEnlargeable() && state === "Ready" ? control._getEnlargeTooltip() : "");
 		if (tooltip) rm.attr("title", tooltip);
 
 		const width = control.getWidth();
@@ -102,5 +92,17 @@ const BarcodeRenderer = {
 		rm.close("span");
 	},
 };
+
+/**
+ * Renderer for `ui5.misc.util.barcode.Barcode`.
+ *
+ * Created with `Renderer.extend` so subclasses can call `BarcodeRenderer.extend(...)`
+ * and override `writeRootAttributes`, `renderSurface`, `renderStatus`, or
+ * `renderEnlargeBadge` independently.
+ *
+ * @namespace ui5.misc.util.barcode
+ * @since 0.2.0
+ */
+const BarcodeRenderer = Renderer.extend("ui5.misc.util.barcode.BarcodeRenderer", rendererDef);
 
 export default BarcodeRenderer;

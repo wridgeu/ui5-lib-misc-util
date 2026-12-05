@@ -74,6 +74,9 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 
 		assert.equal(permissive.resolveBcid("   "), undefined);
 		assert.equal(permissive.supports("Invalid Uppercase!"), false);
+		assert.equal(strict.resolveBcid("constructor"), undefined);
+		assert.equal(permissive.resolveBcid("toString"), undefined);
+		assert.equal(strict.supports("__proto__"), false);
 	});
 
 	it("normalizes hex and rgb colors, pins bcid/text over encoderOptions, and maps rotations bijectively", async () => {
@@ -114,7 +117,11 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 					assert.equal(captured.text, value);
 					assert.equal(captured.rotate, ROTATION_MAP[rotation]);
 					assert.equal(captured.textxalign, "left");
-					assert.equal(captured.eclevel, "Q");
+					if (symbology === "QR" || symbology === "GS1_QR") {
+						assert.equal(captured.eclevel, "Q");
+					} else {
+						assert.equal("eclevel" in captured, false);
+					}
 					const expectedHex = [r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("");
 					assert.equal(captured.barcolor, expectedHex);
 					assert.equal(captured.textcolor, expectedHex);

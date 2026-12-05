@@ -59,8 +59,8 @@ declare module "./Barcode" {
 
         /**
          * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
-        Applies to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`);
-        ignored by 1D symbologies and `DataMatrix`. Unrecognized values are ignored.
+        Applies to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
+        Unrecognized values are ignored.
          */
         errorCorrectionLevel?: string | PropertyBindingInfo;
 
@@ -103,7 +103,7 @@ declare module "./Barcode" {
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
         opens an enlarged high-contrast scan dialog, and a native
         `sap-icon://zoom-in` badge is shown in the top-right corner.
-        Has no effect in `Empty`, `Loading`, or `Error` states. When a `press`
+        Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
         listener is also attached, calling `event.preventDefault()` in `press`
         cancels opening the built-in dialog.
          */
@@ -344,8 +344,8 @@ declare module "./Barcode" {
          * Gets current value of property "errorCorrectionLevel".
          *
          * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
-        Applies to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`);
-        ignored by 1D symbologies and `DataMatrix`. Unrecognized values are ignored.
+        Applies to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
+        Unrecognized values are ignored.
          *
          * Default value is: ""
          * @returns Value of property "errorCorrectionLevel"
@@ -356,8 +356,8 @@ declare module "./Barcode" {
          * Sets a new value for property "errorCorrectionLevel".
          *
          * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
-        Applies to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`);
-        ignored by 1D symbologies and `DataMatrix`. Unrecognized values are ignored.
+        Applies to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
+        Unrecognized values are ignored.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -520,7 +520,7 @@ declare module "./Barcode" {
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
         opens an enlarged high-contrast scan dialog, and a native
         `sap-icon://zoom-in` badge is shown in the top-right corner.
-        Has no effect in `Empty`, `Loading`, or `Error` states. When a `press`
+        Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
         listener is also attached, calling `event.preventDefault()` in `press`
         cancels opening the built-in dialog.
          *
@@ -535,7 +535,7 @@ declare module "./Barcode" {
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
         opens an enlarged high-contrast scan dialog, and a native
         `sap-icon://zoom-in` badge is shown in the top-right corner.
-        Has no effect in `Empty`, `Loading`, or `Error` states. When a `press`
+        Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
         listener is also attached, calling `event.preventDefault()` in `press`
         cancels opening the built-in dialog.
          *

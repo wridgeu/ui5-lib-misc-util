@@ -6,6 +6,7 @@ import VBox from "sap/m/VBox";
 import Control from "sap/ui/core/Control";
 import Icon from "sap/ui/core/Icon";
 import Lib from "sap/ui/core/Lib";
+import type Renderer from "sap/ui/core/Renderer";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import type jQuery from "sap/ui/thirdparty/jquery";
 import type {
@@ -21,16 +22,59 @@ import type BarcodeSymbology from "./BarcodeSymbology";
 const LOG_COMPONENT = "ui5.misc.util.barcode.Barcode";
 const DEFAULT_LIGHT_FG = "#000000";
 const DEFAULT_LIGHT_BG = "#ffffff";
+const SVG_NS = "http://www.w3.org/2000/svg";
 const VALID_EC_LEVELS = new Set<string>(["L", "M", "Q", "H"]);
+const FORBIDDEN_SVG_TAGS = new Set([
+	"script",
+	"foreignobject",
+	"iframe",
+	"object",
+	"embed",
+	"style",
+	"animate",
+	"animatemotion",
+	"animatetransform",
+	"set",
+	"use",
+	"image",
+]);
 
 type BarcodeVisualState = "Empty" | "Loading" | "Ready" | "Error";
+
+function sanitizeSvgTree(node: globalThis.Element): void {
+	for (const attr of Array.from(node.attributes)) {
+		const name = attr.name.toLowerCase();
+		const value = attr.value.trim().toLowerCase();
+		if (
+			name.startsWith("on") ||
+			((name === "href" || name === "xlink:href") &&
+				(value.startsWith("javascript:") || value.startsWith("data:")))
+		) {
+			node.removeAttribute(attr.name);
+		}
+	}
+	for (const child of Array.from(node.children)) {
+		if (FORBIDDEN_SVG_TAGS.has(child.localName.toLowerCase())) {
+			child.remove();
+		} else {
+			sanitizeSvgTree(child);
+		}
+	}
+}
 
 function parseSvgElement(svgMarkup: string): SVGSVGElement | null {
 	const doc = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
 	if (doc.querySelector("parsererror")) return null;
 	const root = doc.documentElement;
-	if (!root || root.tagName.toLowerCase() !== "svg") return null;
+	if (
+		!root ||
+		root.localName.toLowerCase() !== "svg" ||
+		(root.namespaceURI !== null && root.namespaceURI !== SVG_NS)
+	) {
+		return null;
+	}
 	const svg = document.importNode(root, true) as unknown as SVGSVGElement;
+	sanitizeSvgTree(svg);
 	if (!svg.hasAttribute("viewBox")) {
 		const w = Number.parseFloat(svg.getAttribute("width") ?? "");
 		const h = Number.parseFloat(svg.getAttribute("height") ?? "");
@@ -60,8 +104,9 @@ function parseErrorCorrectionLevel(raw: string): BarcodeErrorCorrectionLevel | u
 	return VALID_EC_LEVELS.has(upper) ? (upper as BarcodeErrorCorrectionLevel) : undefined;
 }
 
-function buildRequestKey(request: BarcodeRenderRequest): string {
+function buildRequestKey(request: BarcodeRenderRequest, encoderId: string): string {
 	return JSON.stringify([
+		encoderId,
 		request.value,
 		request.symbology,
 		request.showText,
@@ -83,8 +128,8 @@ function extractErrorCode(err: unknown): BarcodeErrorCode {
  *
  * Renders scannable 1D, GS1, and 2D barcodes (QR, DataMatrix, GS1-128, Code 128,
  * EAN-13, SSCC-18, PDF417, Aztec, and custom-registered symbologies) as crisp
- * inline SVG inside a responsive container suitable for `FlexBox`, `Table`,
- * `Dialog`, and forms.
+ * sanitized inline SVG inside a responsive container suitable for `FlexBox`,
+ * `Table`, `Dialog`, and forms.
  *
  * By default (`preserveLightSurface: true`), the control paints dark bars on a
  * light quiet-zone surface even in dark and High Contrast themes so optical and
@@ -96,6 +141,7 @@ function extractErrorCode(err: unknown): BarcodeErrorCode {
 export default class Barcode extends Control {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
+		interfaces: ["sap.ui.core.ILabelable"],
 		properties: {
 			/**
 			 * Text payload to encode. Empty or whitespace-only values place the
@@ -129,8 +175,8 @@ export default class Barcode extends Control {
 			},
 			/**
 			 * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
-			 * Applies to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`);
-			 * ignored by 1D symbologies and `DataMatrix`. Unrecognized values are ignored.
+			 * Applies to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
+			 * Unrecognized values are ignored.
 			 */
 			errorCorrectionLevel: { type: "string", group: "Data", defaultValue: "" },
 			/**
@@ -171,7 +217,7 @@ export default class Barcode extends Control {
 			 * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
 			 * opens an enlarged high-contrast scan dialog, and a native
 			 * `sap-icon://zoom-in` badge is shown in the top-right corner.
-			 * Has no effect in `Empty`, `Loading`, or `Error` states. When a `press`
+			 * Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
 			 * listener is also attached, calling `event.preventDefault()` in `press`
 			 * cancels opening the built-in dialog.
 			 */
@@ -221,7 +267,7 @@ export default class Barcode extends Control {
 		},
 	};
 
-	static readonly renderer = BarcodeRenderer;
+	static readonly renderer: Partial<typeof Renderer> = BarcodeRenderer;
 
 	// The following three lines were generated and should remain as-is to make TypeScript aware of the constructor signatures
 	constructor(idOrSettings?: string | $BarcodeSettings);
@@ -234,24 +280,30 @@ export default class Barcode extends Control {
 	private _ownsGenerator = false;
 	private _visualState: BarcodeVisualState = "Empty";
 	private _renderedKey = "";
+	private _failedKey = "";
 	private _lastSvg: string | null = null;
 	private _lastErrorMessage = "";
 	private _renderEpoch = 0;
 	private _enlargeDialog: Dialog | null = null;
 
+	/** Implements `sap.ui.core.ILabelable`: root element is a `<div>`, not a form input. */
+	public hasLabelableHTMLElement(): boolean {
+		return false;
+	}
+
 	public override attachEvent(eventId: string, ...rest: unknown[]): this {
-		const hadPress = eventId === "press" ? this.hasListeners("press") : false;
+		const wasInteractive = eventId === "press" ? this._isInteractive() : false;
 		Control.prototype.attachEvent.apply(this, [eventId, ...rest] as never);
-		if (eventId === "press" && !hadPress && this.hasListeners("press")) {
+		if (eventId === "press" && !wasInteractive && this._isInteractive()) {
 			this.invalidate();
 		}
 		return this;
 	}
 
 	public override detachEvent(eventId: string, ...rest: unknown[]): this {
-		const hadPress = eventId === "press" ? this.hasListeners("press") : false;
+		const wasInteractive = eventId === "press" ? this._isInteractive() : false;
 		Control.prototype.detachEvent.apply(this, [eventId, ...rest] as never);
-		if (eventId === "press" && hadPress && !this.hasListeners("press")) {
+		if (eventId === "press" && wasInteractive && !this._isInteractive()) {
 			this.invalidate();
 		}
 		return this;
@@ -261,6 +313,7 @@ export default class Barcode extends Control {
 		this._renderEpoch++;
 		this._lastSvg = null;
 		this._renderedKey = "";
+		this._failedKey = "";
 		this._lastErrorMessage = "";
 		this._enlargeDialog?.destroy();
 		this._enlargeDialog = null;
@@ -273,11 +326,11 @@ export default class Barcode extends Control {
 
 	/**
 	 * Opens the enlarged high-contrast scan dialog for the current barcode.
-	 * No-op when `value` is empty or the control is in the `Error` state.
+	 * No-op when destroyed, when `value` is empty, or when the control is not in `Ready` state.
 	 */
 	public openEnlargeDialog(): void {
 		const value = this.getValue().trim();
-		if (!value || this._visualState === "Error") return;
+		if (this.isDestroyed() || !value || this._visualState !== "Ready") return;
 
 		this._enlargeDialog?.destroy();
 		const enlarged = new Barcode({
@@ -294,7 +347,7 @@ export default class Barcode extends Control {
 			alt: this._getAccessibleLabel(),
 		}).setGenerator(this.getGenerator());
 
-		this._enlargeDialog = new Dialog({
+		const dialog = new Dialog({
 			title: getBundleText("BARCODE_ENLARGE_TITLE", `${this.getSymbology()} Barcode`, [
 				this.getSymbology(),
 			]),
@@ -304,20 +357,25 @@ export default class Barcode extends Control {
 					width: "100%",
 					alignItems: "Center",
 					items: [enlarged],
-				}).addStyleClass("sapUiSmallMargin"),
+				}),
 			],
 			endButton: new Button({
 				text: getBundleText("BARCODE_CLOSE", "Close"),
 				press: () => {
-					this._enlargeDialog?.close();
+					dialog.close();
 				},
 			}),
 			afterClose: () => {
-				this._enlargeDialog?.destroy();
-				this._enlargeDialog = null;
+				if (this._enlargeDialog === dialog) {
+					this._enlargeDialog = null;
+				}
+				dialog.destroy();
 			},
-		});
-		this._enlargeDialog.open();
+		}).addStyleClass("sapUiContentPadding");
+
+		this._enlargeDialog = dialog;
+		this.addDependent(dialog);
+		dialog.open();
 	}
 
 	/** @internal */
@@ -336,7 +394,10 @@ export default class Barcode extends Control {
 
 	/** @internal */
 	public _isInteractive(): boolean {
-		return this.hasListeners("press") || this.getEnlargeable();
+		const collapsed = this._visualState === "Empty" && this.getEmptyBehavior() === "Collapse";
+		if (collapsed) return false;
+		if (this.hasListeners("press")) return true;
+		return this.getEnlargeable() && this._visualState === "Ready";
 	}
 
 	/** @internal */
@@ -352,6 +413,8 @@ export default class Barcode extends Control {
 	 */
 	public setGenerator(generator: BarcodeGenerator | null): this {
 		if (this._generator === generator) return this;
+		this._enlargeDialog?.destroy();
+		this._enlargeDialog = null;
 		if (this._ownsGenerator && this._generator) {
 			this._generator.destroy();
 		}
@@ -359,6 +422,7 @@ export default class Barcode extends Control {
 		this._generator = generator;
 		this._ownsGenerator = false;
 		this._renderedKey = "";
+		this._failedKey = "";
 		this._lastSvg = null;
 		this.invalidate();
 		return this;
@@ -369,7 +433,7 @@ export default class Barcode extends Control {
 	 * if none was injected via `setGenerator()`.
 	 */
 	public getGenerator(): BarcodeGenerator {
-		if (!this._generator || this._generator.isDestroyed()) {
+		if (!this._generator || (this._ownsGenerator && this._generator.isDestroyed())) {
 			this._generator = new BarcodeGenerator();
 			this._ownsGenerator = true;
 		}
@@ -398,6 +462,9 @@ export default class Barcode extends Control {
 
 	/** @internal */
 	public _getAccessibleLabel(): string {
+		if (this._visualState === "Error") {
+			return this._getStatusText();
+		}
 		const alt = this.getAlt().trim();
 		if (alt) return alt;
 		const value = this.getValue().trim();
@@ -433,6 +500,7 @@ export default class Barcode extends Control {
 			this._renderEpoch++;
 			this._visualState = "Empty";
 			this._renderedKey = "";
+			this._failedKey = "";
 			this._lastSvg = null;
 			this._lastErrorMessage = "";
 			Log.debug("Barcode value is empty; rendering Empty state.", undefined, LOG_COMPONENT);
@@ -440,9 +508,14 @@ export default class Barcode extends Control {
 		}
 
 		const request = this._buildRequest();
-		const key = buildRequestKey(request);
+		const encoderId = this._resolveCurrentEncoderId(request.symbology);
+		const key = buildRequestKey(request, encoderId);
 		if (key === this._renderedKey && this._lastSvg) {
+			this._renderEpoch++;
 			this._visualState = "Ready";
+		} else if (key === this._failedKey) {
+			this._renderEpoch++;
+			this._visualState = "Error";
 		} else {
 			this._visualState = "Loading";
 			this._lastErrorMessage = "";
@@ -450,7 +523,7 @@ export default class Barcode extends Control {
 	}
 
 	public override onAfterRendering(): void {
-		if (this._visualState === "Empty") {
+		if (this._visualState === "Empty" || this._visualState === "Error") {
 			this._clearSurface();
 			return;
 		}
@@ -464,6 +537,7 @@ export default class Barcode extends Control {
 	public onThemeChanged(): void {
 		if (!this.getPreserveLightSurface()) {
 			this._renderedKey = "";
+			this._failedKey = "";
 			this._lastSvg = null;
 			this.invalidate();
 		}
@@ -494,6 +568,11 @@ export default class Barcode extends Control {
 		}
 	}
 
+	private _resolveCurrentEncoderId(symbology: BarcodeSymbology): string {
+		if (!this._generator || this._generator.isDestroyed()) return "";
+		return this._generator.resolveEncoder(symbology)?.id ?? "";
+	}
+
 	private _buildRequest(): BarcodeRenderRequest {
 		const light = this.getPreserveLightSurface();
 		const explicitFg = this.getForegroundColor().trim();
@@ -517,12 +596,14 @@ export default class Barcode extends Control {
 
 	private async _generateAndMount(): Promise<void> {
 		const request = this._buildRequest();
-		const key = buildRequestKey(request);
 		const epoch = ++this._renderEpoch;
-		const generator = this.getGenerator();
-		const encoderId = generator.resolveEncoder(request.symbology)?.id ?? "";
+		let encoderId = "";
+		let rendered = false;
 
 		try {
+			const generator = this.getGenerator();
+			encoderId = generator.resolveEncoder(request.symbology)?.id ?? "";
+			const key = buildRequestKey(request, encoderId);
 			const svg = await generator.toSVG(request);
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
 			const parsed = parseSvgElement(svg);
@@ -534,6 +615,7 @@ export default class Barcode extends Control {
 				);
 			}
 			this._renderedKey = key;
+			this._failedKey = "";
 			this._lastSvg = svg;
 			this._lastErrorMessage = "";
 			this._applyDomState("Ready");
@@ -541,12 +623,13 @@ export default class Barcode extends Control {
 			if (surface) {
 				surface.replaceChildren(parsed);
 			}
-			this.fireRendered({ symbology: request.symbology, value: request.value, encoderId });
+			rendered = true;
 		} catch (err) {
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
 			const code = extractErrorCode(err);
 			const message = err instanceof Error ? err.message : String(err);
 			this._renderedKey = "";
+			this._failedKey = buildRequestKey(request, encoderId);
 			this._lastSvg = null;
 			this._lastErrorMessage = message;
 			this._clearSurface();
@@ -558,6 +641,10 @@ export default class Barcode extends Control {
 				symbology: request.symbology,
 				value: request.value,
 			});
+		}
+
+		if (rendered) {
+			this.fireRendered({ symbology: request.symbology, value: request.value, encoderId });
 		}
 	}
 
@@ -572,6 +659,24 @@ export default class Barcode extends Control {
 				"ui5MiscUtilBarcode--error",
 			);
 			root.classList.add(`ui5MiscUtilBarcode--${next.toLowerCase()}`);
+
+			const interactive = this._isInteractive();
+			root.classList.toggle("ui5MiscUtilBarcode--interactive", interactive);
+			if (interactive) {
+				root.setAttribute("role", "button");
+				root.setAttribute("tabindex", "0");
+			} else {
+				root.setAttribute("role", "img");
+				root.removeAttribute("tabindex");
+			}
+			const tooltip =
+				this.getTooltip_AsString() ||
+				(this.getEnlargeable() && next === "Ready" ? this._getEnlargeTooltip() : "");
+			if (tooltip) {
+				root.setAttribute("title", tooltip);
+			} else {
+				root.removeAttribute("title");
+			}
 			root.setAttribute("aria-label", this._getAccessibleLabel());
 		}
 		const statusEl = this.getDomRef("status");

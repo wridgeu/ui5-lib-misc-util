@@ -9,12 +9,26 @@ function waitForEvent(
 	control: Barcode,
 	eventName: "rendered" | "error",
 ): Promise<Record<string, unknown>> {
-	return new Promise((resolve) => {
-		const handler = (ev: { getParameters: () => Record<string, unknown> }) => {
-			control.detachEvent(eventName, handler);
+	const opposite = eventName === "rendered" ? "error" : "rendered";
+	return new Promise((resolve, reject) => {
+		const cleanup = () => {
+			control.detachEvent(eventName, onTarget);
+			control.detachEvent(opposite, onOpposite);
+		};
+		const onTarget = (ev: { getParameters: () => Record<string, unknown> }) => {
+			cleanup();
 			resolve(ev.getParameters());
 		};
-		control.attachEvent(eventName, handler);
+		const onOpposite = (ev: { getParameters: () => Record<string, unknown> }) => {
+			cleanup();
+			reject(
+				new Error(
+					`Expected '${eventName}' event but received '${opposite}': ${JSON.stringify(ev.getParameters())}`,
+				),
+			);
+		};
+		control.attachEvent(eventName, onTarget);
+		control.attachEvent(opposite, onOpposite);
 	});
 }
 
@@ -281,4 +295,74 @@ QUnit.test("press preventDefault() cancels the built-in enlarge dialog", async (
 
 	(control.getDomRef() as HTMLElement | null)?.click();
 	assert.strictEqual(openCalled, false, "preventDefault() in press skipped openEnlargeDialog()");
+});
+
+QUnit.test(
+	"sanitizes unsafe scripts and event attributes from custom-encoder SVG",
+	async (assert) => {
+		const xssEncoder: BarcodeEncoder = {
+			id: "xss-test",
+			supports: () => true,
+			async toSVG(): Promise<string> {
+				return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><rect width="10" height="10" onclick="alert(2)"/></svg>';
+			},
+			async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+				return c ?? document.createElement("canvas");
+			},
+		};
+		const gen = new BarcodeGenerator({ encoders: [xssEncoder] });
+		try {
+			control = new Barcode({ value: "SAFE", symbology: "Code128" }).setGenerator(gen);
+			const renderedPromise = waitForEvent(control, "rendered");
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			await renderedPromise;
+
+			const svg = control.getDomRef()?.querySelector("svg");
+			assert.ok(svg, "mounted sanitized SVG");
+			assert.strictEqual(svg?.querySelector("script"), null, "stripped <script> element");
+			assert.strictEqual(svg?.getAttribute("onload"), null, "stripped onload attribute");
+			assert.strictEqual(
+				svg?.querySelector("rect")?.getAttribute("onclick"),
+				null,
+				"stripped onclick attribute on child",
+			);
+		} finally {
+			control?.destroy();
+			control = null;
+			gen.destroy();
+		}
+	},
+);
+
+QUnit.test("caches failed key to avoid re-encoding on unrelated re-renders", async (assert) => {
+	let calls = 0;
+	const failingEncoder: BarcodeEncoder = {
+		id: "fail-once",
+		supports: () => true,
+		async toSVG(): Promise<string> {
+			calls++;
+			throw new Error("boom");
+		},
+		async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+			return c ?? document.createElement("canvas");
+		},
+	};
+	const gen = new BarcodeGenerator({ encoders: [failingEncoder] });
+	try {
+		control = new Barcode({ value: "BAD", symbology: "Code128" }).setGenerator(gen);
+		const errorPromise = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await errorPromise;
+		assert.strictEqual(calls, 1, "encoded once on initial render");
+
+		control.setWidth("12rem");
+		await nextUIUpdate();
+		assert.strictEqual(calls, 1, "unrelated property update does not re-trigger failing encode");
+	} finally {
+		control?.destroy();
+		control = null;
+		gen.destroy();
+	}
 });
