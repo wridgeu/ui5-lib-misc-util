@@ -1161,7 +1161,9 @@ QUnit.test(
 				"warns on unroutable frame when onError is unset",
 			);
 
+			assert.strictEqual(router.isDestroyed(), false, "isDestroyed() is false initially");
 			router.destroy();
+			assert.strictEqual(router.isDestroyed(), true, "isDestroyed() is true after destroy()");
 			router.registerAction("AFTER", sinon.spy());
 			router.sendAction("AFTER", { ok: true });
 			assert.ok(

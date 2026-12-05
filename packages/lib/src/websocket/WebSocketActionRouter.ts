@@ -422,6 +422,16 @@ export default class WebSocketActionRouter extends BaseObject {
 	}
 
 	/**
+	 * Returns whether {@link destroy} has been called on this router.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
 	 * Detaches the internal `message` listener from the composed service (when
 	 * it has not already been destroyed), clears the action registry, and tears
 	 * down the BaseObject. Does not close or destroy the underlying

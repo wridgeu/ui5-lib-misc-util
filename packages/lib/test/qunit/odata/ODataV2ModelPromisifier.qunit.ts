@@ -183,6 +183,7 @@ QUnit.test("destroy removes the registered deferred group", (assert: Assert) => 
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	assert.strictEqual(promisifier.isDestroyed(), false, "isDestroyed() is false initially");
 	assert.deepEqual(
 		groups,
 		["existingGroup", "OUT_OF_ORDER_BATCHING"],
@@ -191,6 +192,7 @@ QUnit.test("destroy removes the registered deferred group", (assert: Assert) => 
 
 	promisifier.destroy();
 
+	assert.strictEqual(promisifier.isDestroyed(), true, "isDestroyed() is true after destroy()");
 	assert.deepEqual(groups, ["existingGroup"], "destroy filtered the OOOB group out");
 });
 

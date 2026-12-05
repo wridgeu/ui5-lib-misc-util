@@ -425,6 +425,14 @@ export interface DialogHandle {
 	 */
 	updateData(data: object | Context | BaseObject | null): void;
 
+	/**
+	 * Returns whether {@link destroy} has been called on this dialog handle.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	isDestroyed(): boolean;
+
 	/** Destroys the overlay control, releases its controller, and drops all handlers. */
 	destroy(): void;
 }
@@ -1391,6 +1399,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * from the start of `destroy()` (unlike `ManagedObject#isDestroyed`).
 	 *
 	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
 	 */
 	public isDestroyed(): boolean {
 		return this._destroyed;

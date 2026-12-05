@@ -736,6 +736,16 @@ class ODataV4ModelHelper extends BaseObject {
 	}
 
 	/**
+	 * Returns whether {@link destroy} has been called on this helper.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
 	 * Idempotent. Rejects in-flight helper calls. Does not cancel queued or sent requests: an invoke parked on
 	 * an application group is still sent by any later `model.submitBatch` of that group. Never destroys the model.
 	 * Each call's binding is destroyed by that call once UI5 settles.

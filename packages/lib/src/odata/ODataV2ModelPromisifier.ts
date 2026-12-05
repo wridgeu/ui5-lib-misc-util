@@ -494,6 +494,16 @@ class ODataV2ModelPromisifier extends BaseObject {
 	}
 
 	/**
+	 * Returns whether {@link destroy} has been called on this promisifier.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
 	 * Aborts any in-flight requests, removes the out-of-order batching group
 	 * from the wrapped model's deferred-groups list once no sibling promisifier
 	 * shares the same model, and tears down the base object. Idempotent.

@@ -190,7 +190,9 @@ QUnit.test(
 	"open() throws after destroy() so a stale Promise continuation cannot load a fragment against a torn-down component",
 	(assert: Assert) => {
 		const manager = new DialogManager(makeMockComponent());
+		assert.strictEqual(manager.isDestroyed(), false, "isDestroyed() is false initially");
 		manager.destroy();
+		assert.strictEqual(manager.isDestroyed(), true, "isDestroyed() is true after destroy()");
 
 		assert.throws(
 			() =>

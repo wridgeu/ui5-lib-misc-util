@@ -330,6 +330,16 @@ export default class DialogManager extends BaseObject {
 	}
 
 	/**
+	 * Returns whether {@link destroy} has been called on this manager.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
 	 * Closes all managed dialogs and releases resources.
 	 */
 	public override destroy(): void {
