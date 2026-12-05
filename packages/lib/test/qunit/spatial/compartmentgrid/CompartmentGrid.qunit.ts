@@ -579,6 +579,30 @@ QUnit.test("selected item has --selected class and aria-current=true", async (as
 });
 
 QUnit.test(
+	"a selected state-coloured item carries a marker beyond its colour",
+	async (assert: Assert) => {
+		// Regression: on a success/warning item the state colours replace the
+		// selected background and border, leaving a 2px ring that looks like focus.
+		const t = new CompartmentGrid({
+			selectedKey: "A",
+			items: [
+				new CompartmentGridItem({ key: "A", logPos: 11, state: "success" }),
+				new CompartmentGridItem({ key: "B", logPos: 12, state: "success" }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const marker = (key: string) =>
+			window.getComputedStyle(
+				dom.querySelector(`[data-compartmentgrid-key="${key}"]`) as HTMLElement,
+				"::after",
+			).content;
+		assert.notStrictEqual(marker("A"), "none", "Selected item shows the marker");
+		assert.strictEqual(marker("B"), "none", "Unselected item has none");
+		t.destroy();
+	},
+);
+
+QUnit.test(
 	"item without a key is not selected while selectedKey is empty",
 	async (assert: Assert) => {
 		const seg = new CompartmentGridItem({ logPos: 11 });
