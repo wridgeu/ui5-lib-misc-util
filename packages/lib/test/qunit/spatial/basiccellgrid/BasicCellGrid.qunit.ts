@@ -3101,11 +3101,14 @@ QUnit.test("setColumns to the same value does not cancel keyboard drag", async (
 // ============================================================
 // In RTL, CSS Grid places column 1 at the physical right edge.
 QUnit.module("BasicCellGrid - pixel mapping under RTL", {
-	beforeEach() {
-		Localization.setRTL(true);
+	beforeEach(this: sinon.SinonSandbox) {
+		// Stub getRTL + set dir="rtl" on the fixture instead of Localization.setRTL,
+		// which triggers an asynchronous library-RTL.css / library.css swap.
+		this.stub(Localization, "getRTL").returns(true);
+		document.getElementById("qunit-fixture")!.dir = "rtl";
 	},
 	afterEach() {
-		Localization.setRTL(false);
+		document.getElementById("qunit-fixture")!.removeAttribute("dir");
 	},
 });
 
