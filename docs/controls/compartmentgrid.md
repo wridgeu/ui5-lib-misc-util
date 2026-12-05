@@ -229,23 +229,23 @@ properties so consumers can tune spacing or radius without overriding individual
 rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
 described in the [CellGrid theming overrides](cellgrid.md#theming-overrides) section.
 
-| Custom property                                     | Default                                                                                   |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilCompartmentGrid-padding`              | `0.25rem`                                                                                 |
-| `--ui5MiscUtilCompartmentGrid-borderWidth`          | `1px`                                                                                     |
-| `--ui5MiscUtilCompartmentGrid-gap`                  | `0.5rem`                                                                                  |
-| `--ui5MiscUtilCompartmentGrid-headerGap`            | `0.5rem`                                                                                  |
-| `--ui5MiscUtilCompartmentGrid-headerPadding`        | `0`                                                                                       |
-| `--ui5MiscUtilCompartmentGrid-headerAlign`          | `start` (RTL-safe; also accepts `center`, `end`, `left`, `right`)                         |
-| `--ui5MiscUtilCompartmentGrid-borderRadius`         | `var(--sapElement_BorderCornerRadius)`                                                    |
-| `--ui5MiscUtilCompartmentGrid-titleFontSize`        | `var(--sapFontHeader6Size)`                                                               |
-| `--ui5MiscUtilCompartmentGrid-subtitleFontSize`     | `var(--sapFontSmallSize)`                                                                 |
-| `--ui5MiscUtilCompartmentGridItem-padding`          | `0.25rem`                                                                                 |
-| `--ui5MiscUtilCompartmentGridItem-borderRadius`     | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
-| `--ui5MiscUtilCompartmentGridItem-minHeight`        | `3rem`                                                                                    |
-| `--ui5MiscUtilCompartmentGridItem-titleFontSize`    | `var(--sapFontHeader6Size)`                                                               |
-| `--ui5MiscUtilCompartmentGridItem-subtitleFontSize` | `var(--sapFontSmallSize)`                                                                 |
-| `--ui5MiscUtilCompartmentGridItem-focusOutline`     | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
+| Custom property                                     | Default                                                                                                                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilCompartmentGrid-padding`              | `0.25rem`                                                                                                                                                                                                     |
+| `--ui5MiscUtilCompartmentGrid-borderWidth`          | `1px`                                                                                                                                                                                                         |
+| `--ui5MiscUtilCompartmentGrid-gap`                  | `0.5rem`                                                                                                                                                                                                      |
+| `--ui5MiscUtilCompartmentGrid-headerGap`            | `0.5rem`                                                                                                                                                                                                      |
+| `--ui5MiscUtilCompartmentGrid-headerPadding`        | `0`                                                                                                                                                                                                           |
+| `--ui5MiscUtilCompartmentGrid-headerAlign`          | Written inline from `headerTextAlign` (default `start`), so an ancestor override has no effect; set the property instead. Applies to the `title` / `subtitle` header only, never to the `header` aggregation. |
+| `--ui5MiscUtilCompartmentGrid-borderRadius`         | `var(--sapElement_BorderCornerRadius)`                                                                                                                                                                        |
+| `--ui5MiscUtilCompartmentGrid-titleFontSize`        | `var(--sapFontHeader6Size)`                                                                                                                                                                                   |
+| `--ui5MiscUtilCompartmentGrid-subtitleFontSize`     | `var(--sapFontSmallSize)`                                                                                                                                                                                     |
+| `--ui5MiscUtilCompartmentGridItem-padding`          | `0.25rem`                                                                                                                                                                                                     |
+| `--ui5MiscUtilCompartmentGridItem-borderRadius`     | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)`                                                                                                                     |
+| `--ui5MiscUtilCompartmentGridItem-minHeight`        | `3rem`                                                                                                                                                                                                        |
+| `--ui5MiscUtilCompartmentGridItem-titleFontSize`    | `var(--sapFontHeader6Size)`                                                                                                                                                                                   |
+| `--ui5MiscUtilCompartmentGridItem-subtitleFontSize` | `var(--sapFontSmallSize)`                                                                                                                                                                                     |
+| `--ui5MiscUtilCompartmentGridItem-focusOutline`     | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                                                                                                      |
 
 Names follow `--ui5MiscUtilCompartmentGrid-*` for shell-level rules and `--ui5MiscUtilCompartmentGridItem-*` for per-compartment rules. Set `--ui5MiscUtilCompartmentGridItem-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
 

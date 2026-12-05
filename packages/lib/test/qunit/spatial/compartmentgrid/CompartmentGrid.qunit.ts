@@ -1254,6 +1254,39 @@ QUnit.test(
 );
 
 QUnit.test(
+	"an inherited --ui5MiscUtilCompartmentGrid-headerAlign does not align the header aggregation",
+	async (assert: Assert) => {
+		// Regression: the header div's text-align read the var, so an ancestor
+		// override centred consumer controls the docs say align themselves.
+		const t = new CompartmentGrid({ title: "HU-001" });
+		t.addAggregation("header", new Text({ text: "Custom" }));
+		const dom = await placeAndRender(t);
+		dom.style.setProperty("--ui5MiscUtilCompartmentGrid-headerAlign", "center");
+		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
+		assert.notStrictEqual(
+			window.getComputedStyle(header).textAlign,
+			"center",
+			"Custom header ignores the inherited alignment variable",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"headerTextAlign Center centres the property-driven title and subtitle",
+	async (assert: Assert) => {
+		const t = new CompartmentGrid({ title: "HU-001", subtitle: "Sub" });
+		t.setProperty("headerTextAlign", "Center");
+		const dom = await placeAndRender(t);
+		for (const cls of ["__title", "__subtitle"]) {
+			const el = dom.querySelector(`.ui5MiscUtilCompartmentGrid${cls}`) as HTMLElement;
+			assert.strictEqual(window.getComputedStyle(el).textAlign, "center", `${cls} centred`);
+		}
+		t.destroy();
+	},
+);
+
+QUnit.test(
 	"aria-labelledby still points to header id when aggregation is used",
 	async (assert: Assert) => {
 		const child = new Text({ text: "Custom" });

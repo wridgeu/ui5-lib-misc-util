@@ -8,7 +8,7 @@
 //   --ui5MiscUtilCompartmentGrid-borderWidth       Shell border width (default: 1px)
 //   --ui5MiscUtilCompartmentGrid-padding          Shell inner padding (default: 0.25rem)
 //   --ui5MiscUtilCompartmentGrid-gap              Gap between item tiles (default: 0.5rem)
-//   --ui5MiscUtilCompartmentGrid-headerAlign       Header text alignment (default: start)
+//   --ui5MiscUtilCompartmentGrid-headerAlign       Title/subtitle alignment, written inline from headerTextAlign (default: start)
 //   --ui5MiscUtilCompartmentGrid-headerGap         Gap between the external header and the shell (default: 0.5rem)
 //   --ui5MiscUtilCompartmentGrid-headerPadding     Padding inside the header block above the shell (default: 0)
 //   --ui5MiscUtilCompartmentGrid-titleFontSize     Header title font size (default: var(--sapFontHeader6Size))
@@ -54,12 +54,17 @@
 
 .ui5MiscUtilCompartmentGrid__header {
 	// Header block above the shell; property-driven headers write the
-	// `--ui5MiscUtilCompartmentGrid-headerAlign` inline via the renderer so the
-	// text-align rule below picks the right value per instance.
+	// `--ui5MiscUtilCompartmentGrid-headerAlign` inline via the renderer.
 	padding: var(--ui5MiscUtilCompartmentGrid-headerPadding, 0);
 	display: flex;
 	flex-direction: column;
 	gap: 0.125rem;
+}
+
+// Only the property-driven spans read the alignment; `header` aggregation
+// controls manage their own alignment and must not inherit an ancestor's value.
+.ui5MiscUtilCompartmentGrid__title,
+.ui5MiscUtilCompartmentGrid__subtitle {
 	text-align: var(--ui5MiscUtilCompartmentGrid-headerAlign, start);
 }
 
