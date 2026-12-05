@@ -3385,6 +3385,64 @@ QUnit.test(
 );
 
 QUnit.test(
+	"regression: a spanning item grabbed off-anchor and dropped on (1,1) clamps to (1,1)",
+	async (assert: Assert) => {
+		const big = new BasicCellGridItem({
+			key: "big",
+			column: 2,
+			row: 2,
+			columnSpan: 2,
+			rowSpan: 2,
+		});
+		const t = new BasicCellGrid({
+			columns: 4,
+			rows: 4,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [big],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const payloads: BasicCellGrid$DropEventParameters[] = [];
+		t.attachDrop((e) => payloads.push(e.getParameters()));
+
+		const internals = t as unknown as {
+			_readGridGeometry(): unknown;
+			_onDrop(e: unknown): void;
+		};
+		const geom = internals._readGridGeometry();
+		const session = {
+			getComplexData(key: string) {
+				if (key === "basicCellGridDragged") return big;
+				if (key === "basicCellGridGeometry") return geom;
+				if (key === "basicCellGridStartPos") return { column: 3, row: 3 };
+				return undefined;
+			},
+		};
+		const gridRect = (t.getDomRef("grid") as HTMLElement).getBoundingClientRect();
+		internals._onDrop({
+			getParameter(name: string) {
+				if (name === "dragSession") return session;
+				if (name === "browserEvent") {
+					return { clientX: gridRect.left + 30, clientY: gridRect.top + 30 };
+				}
+				return undefined;
+			},
+		});
+
+		assert.strictEqual(payloads.length, 1, "drop event fired");
+		assert.strictEqual(payloads[0].targetColumn, 1, "clamped column to 1");
+		assert.strictEqual(payloads[0].targetRow, 1, "clamped row to 1");
+		assert.strictEqual(payloads[0].action, "Move", "drop resolved as Move");
+		assert.strictEqual(`${big.getColumn()},${big.getRow()}`, "1,1", "item moved to (1,1)");
+		t.destroy();
+	},
+);
+
+QUnit.test(
 	"columns and rows clamp non-positive values to 1 and never emit repeat(0, ...)",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const warnStub = this.stub(Log, "warning");

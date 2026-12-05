@@ -897,9 +897,11 @@ export default class BasicCellGrid extends Control {
 					)
 				: { offsetColumn: 0, offsetRow: 0 };
 
+		// An off-anchor grab near the top/start edge would otherwise aim the
+		// anchor at column or row 0; clamp to the first track.
 		return {
-			targetCol: dropPos.column + offset.offsetColumn,
-			targetRow: dropPos.row + offset.offsetRow,
+			targetCol: Math.max(1, dropPos.column + offset.offsetColumn),
+			targetRow: Math.max(1, dropPos.row + offset.offsetRow),
 		};
 	}
 
