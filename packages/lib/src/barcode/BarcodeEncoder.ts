@@ -28,7 +28,7 @@ export interface BarcodeRenderRequest {
 	readonly value: string;
 	/** Canonical symbology preset (e.g. `"GS1_128"`, `"QR"`) or custom encoder ID. */
 	readonly symbology: BarcodeSymbology;
-	/** Render human-readable text below 1D symbologies (default `true`). */
+	/** Render human-readable text below the barcode (default `true`). */
 	readonly showText?: boolean;
 	/** Module scaling factor (default `2`). */
 	readonly scale?: number;

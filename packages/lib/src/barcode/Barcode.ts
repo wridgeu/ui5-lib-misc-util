@@ -115,7 +115,7 @@ export default class Barcode extends Control {
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "auto" },
 			/** Outer height of the barcode container. */
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "auto" },
-			/** Render human-readable text below 1D symbologies. */
+			/** Render human-readable text below the barcode (1D and 2D symbologies). */
 			showText: { type: "boolean", group: "Appearance", defaultValue: true },
 			/** Module scaling factor forwarded to the active encoder. */
 			scale: { type: "int", group: "Appearance", defaultValue: 2 },
@@ -150,8 +150,9 @@ export default class Barcode extends Control {
 			/** Accessible label (`aria-label`). Falls back to a localized `"<symbology>: <value>"`. */
 			alt: { type: "string", group: "Accessibility", defaultValue: "" },
 			/**
-			 * When `true`, displays a native `sap-icon://zoom-in` button that
-			 * opens an enlarged high-contrast scan dialog for the barcode.
+			 * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
+			 * opens an enlarged high-contrast scan dialog, and a native
+			 * `sap-icon://zoom-in` badge is shown in the top-right corner.
 			 */
 			enlargeable: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
@@ -245,11 +246,11 @@ export default class Barcode extends Control {
 
 	/**
 	 * Opens the enlarged high-contrast scan dialog for the current barcode.
-	 * No-op when `value` is empty.
+	 * No-op when `value` is empty or the control is in the `Error` state.
 	 */
 	public openEnlargeDialog(): void {
 		const value = this.getValue().trim();
-		if (!value) return;
+		if (!value || this._visualState === "Error") return;
 
 		this._enlargeDialog?.destroy();
 		const enlarged = new Barcode({
@@ -499,11 +500,22 @@ export default class Barcode extends Control {
 		try {
 			const svg = await generator.toSVG(request);
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
+			const parsed = parseSvgElement(svg);
+			if (!parsed) {
+				throw new BarcodeError(
+					"ENCODING_FAILED",
+					`Encoder '${encoderId || "unknown"}' returned invalid SVG markup.`,
+					request.symbology,
+				);
+			}
 			this._renderedKey = key;
 			this._lastSvg = svg;
 			this._lastErrorMessage = "";
 			this._applyDomState("Ready");
-			this._mountSvg(svg);
+			const surface = this.getDomRef("surface");
+			if (surface) {
+				surface.replaceChildren(parsed);
+			}
 			this.fireRendered({ symbology: request.symbology, value: request.value, encoderId });
 		} catch (err) {
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;

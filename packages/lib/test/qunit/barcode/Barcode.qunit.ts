@@ -227,3 +227,36 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test(
+	"transitions to Error state when a custom encoder returns malformed SVG",
+	async (assert) => {
+		const brokenEncoder: BarcodeEncoder = {
+			id: "broken-svg",
+			supports: () => true,
+			async toSVG(): Promise<string> {
+				return "<div>not an svg</div>";
+			},
+			async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+				return c ?? document.createElement("canvas");
+			},
+		};
+		const gen = new BarcodeGenerator({ encoders: [brokenEncoder] });
+		try {
+			control = new Barcode({ value: "ABC", symbology: "Code128" }).setGenerator(gen);
+			const errorPromise = waitForEvent(control, "error");
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const params = await errorPromise;
+			assert.strictEqual(params.code, "ENCODING_FAILED", "malformed SVG fires ENCODING_FAILED");
+			assert.ok(
+				control.getDomRef()?.classList.contains("ui5MiscUtilBarcode--error"),
+				"control enters Error state on malformed SVG",
+			);
+		} finally {
+			control?.destroy();
+			control = null;
+			gen.destroy();
+		}
+	},
+);

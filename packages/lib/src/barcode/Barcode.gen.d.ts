@@ -38,7 +38,7 @@ declare module "./Barcode" {
         height?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Render human-readable text below 1D symbologies.
+         * Render human-readable text below the barcode (1D and 2D symbologies).
          */
         showText?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -90,8 +90,9 @@ declare module "./Barcode" {
         alt?: string | PropertyBindingInfo;
 
         /**
-         * When `true`, displays a native `sap-icon://zoom-in` button that
-        opens an enlarged high-contrast scan dialog for the barcode.
+         * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
+        opens an enlarged high-contrast scan dialog, and a native
+        `sap-icon://zoom-in` badge is shown in the top-right corner.
          */
         enlargeable?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -227,7 +228,7 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "showText".
          *
-         * Render human-readable text below 1D symbologies.
+         * Render human-readable text below the barcode (1D and 2D symbologies).
          *
          * Default value is: true
          * @returns Value of property "showText"
@@ -237,7 +238,7 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "showText".
          *
-         * Render human-readable text below 1D symbologies.
+         * Render human-readable text below the barcode (1D and 2D symbologies).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -481,8 +482,9 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "enlargeable".
          *
-         * When `true`, displays a native `sap-icon://zoom-in` button that
-        opens an enlarged high-contrast scan dialog for the barcode.
+         * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
+        opens an enlarged high-contrast scan dialog, and a native
+        `sap-icon://zoom-in` badge is shown in the top-right corner.
          *
          * Default value is: false
          * @returns Value of property "enlargeable"
@@ -492,8 +494,9 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "enlargeable".
          *
-         * When `true`, displays a native `sap-icon://zoom-in` button that
-        opens an enlarged high-contrast scan dialog for the barcode.
+         * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
+        opens an enlarged high-contrast scan dialog, and a native
+        `sap-icon://zoom-in` badge is shown in the top-right corner.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

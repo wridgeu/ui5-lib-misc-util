@@ -5,9 +5,10 @@ import type Barcode from "./Barcode";
 /**
  * Renderer for `ui5.misc.util.barcode.Barcode`.
  *
- * Each rendering phase (`writeRootAttributes`, `renderSurface`, `renderStatus`)
- * is invoked via `this.*` so subclasses of `Barcode` can extend this renderer
- * via `Renderer.extend` and override individual phases cleanly.
+ * Each rendering phase (`writeRootAttributes`, `renderSurface`, `renderStatus`,
+ * `renderEnlargeBadge`) is invoked via `this.*` so subclasses of `Barcode` can
+ * extend this renderer via `Renderer.extend` and override individual phases
+ * cleanly.
  *
  * @namespace ui5.misc.util.barcode
  * @since 0.2.0
