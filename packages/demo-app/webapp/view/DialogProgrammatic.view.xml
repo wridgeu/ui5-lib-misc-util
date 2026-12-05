@@ -1,6 +1,6 @@
 <mvc:View controllerName="demo.util.app.controller.DialogProgrammatic"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
-	<Page id="dialogProgrammaticPage" title="{i18n>dlgprog.page.title}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="dialogProgrammaticPage" title="{i18n>dlgprog.page.title}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Title text="{i18n>dlgprog.page.heading}" level="H2" titleStyle="H3" />

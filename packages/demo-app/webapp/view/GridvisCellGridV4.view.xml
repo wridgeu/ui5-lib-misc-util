@@ -6,7 +6,7 @@ xmlns:core="sap.ui.core"
 	<Page id="cellGridV4Page"
 		title="{i18n>cellGridV4.cellGridBoundToODataV4}"
 		titleLevel="H1"
-		showNavButton="true"
+		showNavButton="{= !${app>/inShell} }"
 		navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">

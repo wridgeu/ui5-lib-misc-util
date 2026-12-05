@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.Actions"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
-	<Page id="actionsPage" title="{i18n>actions.title}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="actionsPage" title="{i18n>actions.title}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<!-- #region doc:actions-commands -->
 		<dependents>
 			<!-- Buttons (press="cmd:...") and shortcuts (manifest sap.ui5/commands) share one entry point. -->

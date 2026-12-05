@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.Messaging"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
-	<Page id="messagingPage" title="{i18n>messaging.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="messagingPage" title="{i18n>messaging.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<headerContent>
 			<Button id="messagesButton" icon="sap-icon://message-popup" tooltip="{i18n>messaging.popoverToggle}" press=".onOpenMessagePopover">
 				<customData>

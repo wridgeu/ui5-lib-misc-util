@@ -3,7 +3,7 @@
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
 	xmlns:app="demo.util.app.control">
-	<Page id="scannerPage" title="{i18n>scanner.scannerModuleDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="scannerPage" title="{i18n>scanner.scannerModuleDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<MessageStrip text="{i18n>scanner.introText}" showIcon="true" class="sapUiTinyMarginBottom" />

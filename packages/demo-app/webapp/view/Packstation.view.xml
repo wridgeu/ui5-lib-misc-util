@@ -3,7 +3,7 @@
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
 	core:require="{ formatter: 'demo/util/app/model/formatter' }">
-	<Page id="packstationPage" title="{i18n>packstation.title}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="packstationPage" title="{i18n>packstation.title}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<MessageStrip text="{i18n>packstation.intro}" showIcon="true" class="sapUiSmallMarginBottom" />

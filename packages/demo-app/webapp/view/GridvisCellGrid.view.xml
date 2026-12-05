@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
-	<Page id="cellGridPage" title="{i18n>cellGrid.cellGridDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="cellGridPage" title="{i18n>cellGrid.cellGridDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<!-- Intro + quick tries sit above the grid; the grid comes before the Playground so it is the first tab stop on phones too. -->
