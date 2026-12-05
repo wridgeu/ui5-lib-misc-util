@@ -56,7 +56,7 @@ export default class StackIsoView extends StackViewBase {
 		},
 	};
 
-	static readonly renderer: object = StackIsoViewRenderer;
+	static readonly renderer: Partial<typeof StackIsoViewRenderer> = StackIsoViewRenderer;
 
 	/**
 	 * Extension hook returning the 3D-to-2D projection strategy for rendering.

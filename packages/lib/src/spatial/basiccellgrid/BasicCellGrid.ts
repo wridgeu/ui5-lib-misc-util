@@ -416,7 +416,7 @@ export default class BasicCellGrid extends Control {
 		},
 	};
 
-	static readonly renderer: object = BasicCellGridRenderer;
+	static readonly renderer: Partial<typeof BasicCellGridRenderer> = BasicCellGridRenderer;
 
 	private _focusedItemIndex!: number;
 	private _rendererApi: BasicCellGridRendererApi | null = null;

@@ -54,7 +54,7 @@ export default class StackElevationView extends StackViewBase {
 		},
 	};
 
-	static readonly renderer: object = StackElevationViewRenderer;
+	static readonly renderer: Partial<typeof StackElevationViewRenderer> = StackElevationViewRenderer;
 
 	/**
 	 * Computes the 2D elevation layout transform for rendering or subclass overlays.

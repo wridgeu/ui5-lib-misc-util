@@ -143,7 +143,7 @@ export default class DynamicGrid extends Control {
 		},
 	};
 
-	static readonly renderer: object = DynamicGridRenderer;
+	static readonly renderer: Partial<typeof DynamicGridRenderer> = DynamicGridRenderer;
 
 	private _focusedCellKey: string = "";
 	private _lastLayoutCache: EngineRect[] = [];

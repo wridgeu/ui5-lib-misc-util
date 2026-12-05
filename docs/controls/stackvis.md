@@ -205,7 +205,9 @@ In `showLabels="Auto"` mode:
 | Roll Cage / Wire Container          |        `800` |       `720` |        `160` |      `1800` | `Platform` + `renderOverlay` | `"mm"`      |
 | Air-Freight ULD (LD3) / Floor Stack |       `1534` |      `1562` |          `0` |      `1626` | `None` + `renderOverlay`     | `"mm"`      |
 
-For custom carrier chrome (such as roll-cage side walls or ULD contour frames), subclass the concrete view and declare `apiVersion: 4` plus the hooks you override as its renderer (`static renderer = { apiVersion: 4, renderOverlay(...) { ... } }` in TypeScript, `renderer: { apiVersion: 4, renderOverlay(...) { ... } }` in `StackIsoView.extend(...)`). UI5 derives that object from the parent's renderer via `Renderer.extend`; see [Recipes: stackvis](../recipes/stackvis.md) for both variants. Note the per-view `renderOverlay` signatures:
+For custom carrier chrome (such as roll-cage side walls or ULD contour frames), subclass the concrete view and declare a partial `renderer` object containing `apiVersion: 4` and the hooks you override. UI5 derives that object from the parent's renderer via `Renderer.extend`. See [Recipes: stackvis](../recipes/stackvis.md#3-custom-load-carriers--carrier-overlays-renderoverlay) for copy-pasteable TypeScript and JavaScript examples.
+
+Per-view `renderOverlay` signatures:
 
 - `StackIsoViewRenderer`: `renderOverlay(rm, control, snapshot, proj, scale, vw, vh)`
 - `StackElevationViewRenderer`: `renderOverlay(rm, control, snapshot, layout)`
