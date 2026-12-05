@@ -207,7 +207,8 @@ function cellA11yState(
  * holding cells, debug overlay, and indicator overlay.
  *
  * Extension points (all invoked via `this.*`, individually overridable when
- * subclassing via `Object.create(CellGridRenderer)`):
+ * a control subclass declares a partial `static renderer = { apiVersion: 4, ... }`;
+ * UI5 derives it from `CellGridRenderer` via `Renderer.extend`):
  * `renderOuter`, `renderHeader`, `renderShell`, `renderGrid`,
  * `renderDebugGrid`, `renderItemCell`, `renderContainerBody`,
  * `renderInnerFrame`, `renderItemContent`, `renderTitleSubtitle`,

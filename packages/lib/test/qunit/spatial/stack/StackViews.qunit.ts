@@ -6,6 +6,7 @@ import StackElevationView from "ui5/misc/util/spatial/stack/StackElevationView";
 import StackLayerView from "ui5/misc/util/spatial/stack/StackLayerView";
 import StackItem from "ui5/misc/util/spatial/stack/StackItem";
 import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
+import type RenderManager from "sap/ui/core/RenderManager";
 
 function createSampleModel(): JSONModel {
 	return new JSONModel({
@@ -345,20 +346,25 @@ QUnit.test(
 );
 
 QUnit.test(
-	"subclassing via Object.create(StackIsoViewRenderer) renders custom overlay and active-layer labels stay visible",
+	"subclass with a partial renderer object inherits StackIsoViewRenderer, renders custom overlay, and active-layer labels stay visible",
 	async (assert) => {
-		const OverlayRenderer = Object.assign(Object.create(StackIsoViewRenderer), {
-			renderOverlay(rm: {
-				openStart: (tag: string) => {
-					class: (c: string) => { openEnd: () => { close: (tag: string) => void } };
-				};
-			}): void {
-				rm.openStart("g").class("customTestOverlay").openEnd().close("g");
-			},
-		});
+		const assertSpy = sinon.spy(console, "assert");
 		const OverlayIsoView = StackIsoView.extend("test.stackvis.OverlayIsoView", {
-			renderer: OverlayRenderer,
+			renderer: {
+				apiVersion: 4,
+				renderOverlay(rm: RenderManager): void {
+					rm.openStart("g").class("customTestOverlay").openEnd().close("g");
+				},
+			},
 		}) as typeof StackIsoView;
+		const ReusedRendererIsoView = StackIsoView.extend("test.stackvis.ReusedRendererIsoView", {
+			renderer: StackIsoViewRenderer,
+		}) as typeof StackIsoView;
+		assertSpy.restore();
+		assert.ok(
+			assertSpy.neverCalledWith(false),
+			"Renderer.extend accepts both a partial plain renderer object and direct reuse of StackIsoViewRenderer without assertion failures",
+		);
 		const custom = new OverlayIsoView({
 			items: [
 				new StackItem({
@@ -374,8 +380,29 @@ QUnit.test(
 				}),
 			],
 		});
+		const customRenderer = custom.getRenderer() as unknown as Record<string, unknown>;
+		assert.strictEqual(
+			Object.getPrototypeOf(customRenderer),
+			StackIsoViewRenderer,
+			"UI5 derives the subclass renderer from StackIsoViewRenderer",
+		);
+		assert.ok(
+			Object.hasOwn(customRenderer, "apiVersion") && customRenderer.apiVersion === 4,
+			"subclass renderer declares apiVersion: 4 as an own property for UI5 semantic rendering",
+		);
+		const reused = new ReusedRendererIsoView();
+		assert.strictEqual(
+			reused.getRenderer() as unknown,
+			StackIsoViewRenderer,
+			"subclass reusing StackIsoViewRenderer directly keeps the parent renderer instance",
+		);
+		reused.destroy();
 		custom.placeAt("qunit-fixture");
 		await nextUIUpdate();
+		assert.ok(
+			custom.getDomRef()?.querySelector(".ui5MiscUtilStackItem__backing"),
+			"inherited hooks still render the items",
+		);
 		assert.ok(
 			custom.getDomRef()?.querySelector(".customTestOverlay"),
 			"custom renderOverlay emits SVG DOM and empty shape falls back to Box without ValidateException",

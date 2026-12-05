@@ -187,7 +187,81 @@ const CARRIER_PRESETS = {
 } as const;
 ```
 
-To draw carrier-specific hardware (such as roll-cage mesh posts), subclass `StackIsoView` and extend `StackIsoViewRenderer` via `Object.create`:
+To draw carrier-specific hardware (such as roll-cage mesh posts), subclass `StackIsoView` and declare a plain `renderer` object containing `apiVersion: 4` and only the hooks you override. UI5 derives that object from `StackIsoViewRenderer` via `Renderer.extend`, so every other hook (`render`, `renderBase`, `renderItems`, ...) is inherited automatically.
+
+> [!IMPORTANT]
+> Always include `apiVersion: 4` on a subclass renderer object. UI5's `RenderManager.getApiVersion` checks `apiVersion` as an own property and does not inherit it across prototype chains; omitting it falls back to `apiVersion: 1` rendering. Do not construct the renderer with `Object.create(StackIsoViewRenderer)` — `Renderer.extend` expects a plain object and logs a `console.assert` failure otherwise.
+
+#### TypeScript
+
+Add the `@namespace` JSDoc tag so `ui5-tooling-transpile` transforms the class into a `StackIsoView.extend(...)` call:
+
+```ts
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import type RenderManager from "sap/ui/core/RenderManager";
+import type {
+	StackProjectionStrategy,
+	StackSnapshot,
+} from "ui5/misc/util/spatial/stack/StackHelper";
+
+/**
+ * @namespace my.app.control
+ */
+export default class RollCageIsoView extends StackIsoView {
+	static renderer = {
+		apiVersion: 4,
+		renderOverlay(
+			rm: RenderManager,
+			control: StackIsoView,
+			snapshot: StackSnapshot,
+			proj: StackProjectionStrategy,
+		): void {
+			const h = control.getMaxHeight() || snapshot.totalHeight;
+			const postBottom = proj.project(0, 0, 0);
+			const postTop = proj.project(0, 0, h);
+			rm.openStart("line")
+				.class("ui5MiscUtilStackBase__outline")
+				.attr("x1", postBottom.x.toFixed(1))
+				.attr("y1", postBottom.y.toFixed(1))
+				.attr("x2", postTop.x.toFixed(1))
+				.attr("y2", postTop.y.toFixed(1))
+				.openEnd()
+				.close("line");
+		},
+	};
+}
+```
+
+#### JavaScript
+
+```js
+sap.ui.define(["ui5/misc/util/spatial/stack/StackIsoView"], (StackIsoView) => {
+	"use strict";
+
+	return StackIsoView.extend("my.app.control.RollCageIsoView", {
+		renderer: {
+			apiVersion: 4,
+			renderOverlay(rm, control, snapshot, proj) {
+				const h = control.getMaxHeight() || snapshot.totalHeight;
+				const postBottom = proj.project(0, 0, 0);
+				const postTop = proj.project(0, 0, h);
+				rm.openStart("line")
+					.class("ui5MiscUtilStackBase__outline")
+					.attr("x1", postBottom.x.toFixed(1))
+					.attr("y1", postBottom.y.toFixed(1))
+					.attr("x2", postTop.x.toFixed(1))
+					.attr("y2", postTop.y.toFixed(1))
+					.openEnd()
+					.close("line");
+			},
+		},
+	});
+});
+```
+
+#### Calling base or sibling renderer hooks
+
+Inside an override, `this` is the derived renderer, so calls on `this` dispatch to your own overrides as well as inherited hooks. To extend a default hook rather than replace it, call the parent method on the imported renderer module with `.call(this, ...)`. In TypeScript, annotate `this` with `typeof StackIsoViewRenderer` to type-check inherited hooks:
 
 ```ts
 import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
@@ -198,31 +272,56 @@ import type {
 	StackSnapshot,
 } from "ui5/misc/util/spatial/stack/StackHelper";
 
-const RollCageIsoRenderer = Object.assign(Object.create(StackIsoViewRenderer), {
-	renderOverlay(
-		rm: RenderManager,
-		control: StackIsoView,
-		snapshot: StackSnapshot,
-		proj: StackProjectionStrategy,
-	): void {
-		const h = control.getMaxHeight() || snapshot.totalHeight;
-		const postBottom = proj.project(0, 0, 0);
-		const postTop = proj.project(0, 0, h);
-		rm.openStart("line")
-			.class("ui5MiscUtilStackBase__outline")
-			.attr("x1", postBottom.x.toFixed(1))
-			.attr("y1", postBottom.y.toFixed(1))
-			.attr("x2", postTop.x.toFixed(1))
-			.attr("y2", postTop.y.toFixed(1))
-			.openEnd()
-			.close("line");
-	},
-});
-
-export default class RollCageIsoView extends StackIsoView {
-	static readonly metadata = {};
-	static renderer = RollCageIsoRenderer;
+/**
+ * @namespace my.app.control
+ */
+export default class ExtendedIsoView extends StackIsoView {
+	static renderer = {
+		apiVersion: 4,
+		renderOverlay(
+			this: typeof StackIsoViewRenderer,
+			rm: RenderManager,
+			control: StackIsoView,
+			snapshot: StackSnapshot,
+			proj: StackProjectionStrategy,
+			scale: number,
+			vw: number,
+			vh: number,
+		): void {
+			StackIsoViewRenderer.renderOverlay.call(this, rm, control, snapshot, proj, scale, vw, vh);
+			// Additional overlay drawing or calls to sibling hooks via `this.*`
+		},
+	};
 }
+```
+
+#### Subclassing without renderer overrides
+
+Always declare `renderer` on a control subclass. If you only override control methods (such as `createProjection` or `resolveShapeRenderer`) and do not customize rendering, reuse the parent renderer directly so UI5 does not look for a missing `<Subclass>Renderer` module:
+
+```ts
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
+
+/**
+ * @namespace my.app.control
+ */
+export default class CustomProjectionIsoView extends StackIsoView {
+	static readonly renderer = StackIsoViewRenderer;
+}
+```
+
+```js
+sap.ui.define(
+	["ui5/misc/util/spatial/stack/StackIsoView", "ui5/misc/util/spatial/stack/StackIsoViewRenderer"],
+	(StackIsoView, StackIsoViewRenderer) => {
+		"use strict";
+
+		return StackIsoView.extend("my.app.control.CustomProjectionIsoView", {
+			renderer: StackIsoViewRenderer,
+		});
+	},
+);
 ```
 
 ## 4. Custom Handling Unit Shape (`registerStackShape` + `<defs>`)

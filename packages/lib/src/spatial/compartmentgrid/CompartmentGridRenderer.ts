@@ -56,7 +56,8 @@ function warnIfSpanClamped(
  * (item cells as `role=listitem` plus `aria-hidden` empty placeholders).
  *
  * Extension points (all invoked via `this.*`, individually overridable when
- * subclassing via `Object.create(CompartmentGridRenderer)`):
+ * a control subclass declares a partial `static renderer = { apiVersion: 4, ... }`;
+ * UI5 derives it from `CompartmentGridRenderer` via `Renderer.extend`):
  * `renderOuter`, `renderHeader`, `renderShell`, `renderGrid`,
  * `renderItemCell`, `renderItemContent`, `renderA11yState`, `renderEmptyCell`.
  *

@@ -89,7 +89,8 @@ function clampItemRect(
  * holding cells and the indicator overlay.
  *
  * Extension points (all invoked via `this.*`, individually overridable when
- * subclassing via `Object.create(BasicCellGridRenderer)`):
+ * a control subclass declares a partial `static renderer = { apiVersion: 4, ... }`;
+ * UI5 derives it from `BasicCellGridRenderer` via `Renderer.extend`):
  * `renderOuter`, `renderHeader`, `renderShell`, `renderGrid`,
  * `renderDebugGrid`, `renderItemCell`, `renderItemContent`,
  * `renderA11yTexts`, `renderIndicatorOverlay`.

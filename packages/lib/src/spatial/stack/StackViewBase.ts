@@ -22,6 +22,7 @@ import { getStackShape, type StackShapeRenderer } from "./StackShapeRegistry";
 import type StackItem from "./StackItem";
 import type StackOrientation from "./StackOrientation";
 import type StackShape from "./StackShape";
+import type StackViewBaseRenderer from "./StackViewBaseRenderer";
 
 /**
  * Abstract base control for `spatial/stack` views (`StackIsoView`,
@@ -224,7 +225,7 @@ export default abstract class StackViewBase extends Control {
 		},
 	};
 
-	static renderer: object | null = null;
+	static renderer: Partial<typeof StackViewBaseRenderer> | null = null;
 
 	public override setProperty(
 		sPropertyName: string,
