@@ -260,3 +260,25 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("press preventDefault() cancels the built-in enlarge dialog", async (assert) => {
+	let openCalled = false;
+	control = new Barcode({
+		value: "HU-CANCEL-01",
+		symbology: "Code128",
+		enlargeable: true,
+		press: (ev) => {
+			ev.preventDefault();
+		},
+	});
+	control.openEnlargeDialog = () => {
+		openCalled = true;
+	};
+	const renderedPromise = waitForEvent(control, "rendered");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	await renderedPromise;
+
+	(control.getDomRef() as HTMLElement | null)?.click();
+	assert.strictEqual(openCalled, false, "preventDefault() in press skipped openEnlargeDialog()");
+});

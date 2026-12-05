@@ -43,12 +43,12 @@ declare module "./Barcode" {
         showText?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Module scaling factor forwarded to the active encoder.
+         * Module scaling factor forwarded to the active encoder. Must be a positive finite number (`> 0`).
          */
         scale?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Quiet-zone padding around the barcode symbol.
+         * Quiet-zone padding around the barcode symbol. Must be a non-negative finite number (`>= 0`).
          */
         quietZone?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -58,34 +58,44 @@ declare module "./Barcode" {
         rotation?: BarcodeRotation | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional error correction level for 2D symbologies (`"L"`, `"M"`, `"Q"`, `"H"`).
+         * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
+        Applies to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`);
+        ignored by 1D symbologies and `DataMatrix`. Unrecognized values are ignored.
          */
         errorCorrectionLevel?: string | PropertyBindingInfo;
 
         /**
-         * Visual behavior when `value` is empty: `"Placeholder"` shows a
-        subtle placeholder frame; `"Collapse"` hides the control.
+         * Visual behavior when `value` is empty or whitespace-only: `"Placeholder"`
+        shows a dashed placeholder frame; `"Collapse"` hides the control (`display: none`,
+        `aria-hidden="true"`). Ignored once a non-empty `value` is set.
          */
         emptyBehavior?: BarcodeEmptyBehavior | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Guarantees high-contrast dark bars on a light quiet-zone surface
+         * Guarantees dark bars (`#000000`) on a light quiet-zone surface (`#ffffff`)
         across dark and High Contrast themes for physical scannability.
+        Explicit `foregroundColor` or `backgroundColor` values take precedence over
+        this default; when `false` and no explicit colors are set, bars inherit the
+        control's computed theme text color over the theme container background.
          */
         preserveLightSurface?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional explicit bar foreground color override (hex, e.g. `"#000000"`).
+         * Optional explicit bar foreground color override (hex or `rgb(...)`).
+        Takes precedence over `preserveLightSurface`.
          */
         foregroundColor?: CSSColor | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional explicit quiet-zone background color override (hex, e.g. `"#ffffff"`).
+         * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+        Takes precedence over `preserveLightSurface`.
          */
         backgroundColor?: CSSColor | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Accessible label (`aria-label`). Falls back to a localized `"<symbology>: <value>"`.
+         * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
+        When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
+        `aria-labelledby` is also emitted and takes precedence in screen readers.
          */
         alt?: string | PropertyBindingInfo;
 
@@ -93,6 +103,9 @@ declare module "./Barcode" {
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
         opens an enlarged high-contrast scan dialog, and a native
         `sap-icon://zoom-in` badge is shown in the top-right corner.
+        Has no effect in `Empty`, `Loading`, or `Error` states. When a `press`
+        listener is also attached, calling `event.preventDefault()` in `press`
+        cancels opening the built-in dialog.
          */
         enlargeable?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -112,7 +125,9 @@ declare module "./Barcode" {
         error?: (event: Barcode$ErrorEvent) => void;
 
         /**
-         * Optional activation event (click, Enter, or Space) when a listener is attached.
+         * Fired when the user activates the barcode via click, Enter, or Space.
+        Supports `event.preventDefault()` to cancel opening the built-in
+        enlarge dialog when `enlargeable="true"`.
          */
         press?: (event: Barcode$PressEvent) => void;
     }
@@ -253,7 +268,7 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "scale".
          *
-         * Module scaling factor forwarded to the active encoder.
+         * Module scaling factor forwarded to the active encoder. Must be a positive finite number (`> 0`).
          *
          * Default value is: 2
          * @returns Value of property "scale"
@@ -263,7 +278,7 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "scale".
          *
-         * Module scaling factor forwarded to the active encoder.
+         * Module scaling factor forwarded to the active encoder. Must be a positive finite number (`> 0`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -278,7 +293,7 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "quietZone".
          *
-         * Quiet-zone padding around the barcode symbol.
+         * Quiet-zone padding around the barcode symbol. Must be a non-negative finite number (`>= 0`).
          *
          * Default value is: 10
          * @returns Value of property "quietZone"
@@ -288,7 +303,7 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "quietZone".
          *
-         * Quiet-zone padding around the barcode symbol.
+         * Quiet-zone padding around the barcode symbol. Must be a non-negative finite number (`>= 0`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -328,7 +343,9 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "errorCorrectionLevel".
          *
-         * Optional error correction level for 2D symbologies (`"L"`, `"M"`, `"Q"`, `"H"`).
+         * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
+        Applies to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`);
+        ignored by 1D symbologies and `DataMatrix`. Unrecognized values are ignored.
          *
          * Default value is: ""
          * @returns Value of property "errorCorrectionLevel"
@@ -338,7 +355,9 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "errorCorrectionLevel".
          *
-         * Optional error correction level for 2D symbologies (`"L"`, `"M"`, `"Q"`, `"H"`).
+         * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
+        Applies to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`);
+        ignored by 1D symbologies and `DataMatrix`. Unrecognized values are ignored.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -353,8 +372,9 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "emptyBehavior".
          *
-         * Visual behavior when `value` is empty: `"Placeholder"` shows a
-        subtle placeholder frame; `"Collapse"` hides the control.
+         * Visual behavior when `value` is empty or whitespace-only: `"Placeholder"`
+        shows a dashed placeholder frame; `"Collapse"` hides the control (`display: none`,
+        `aria-hidden="true"`). Ignored once a non-empty `value` is set.
          *
          * Default value is: "Placeholder"
          * @returns Value of property "emptyBehavior"
@@ -364,8 +384,9 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "emptyBehavior".
          *
-         * Visual behavior when `value` is empty: `"Placeholder"` shows a
-        subtle placeholder frame; `"Collapse"` hides the control.
+         * Visual behavior when `value` is empty or whitespace-only: `"Placeholder"`
+        shows a dashed placeholder frame; `"Collapse"` hides the control (`display: none`,
+        `aria-hidden="true"`). Ignored once a non-empty `value` is set.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -380,8 +401,11 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "preserveLightSurface".
          *
-         * Guarantees high-contrast dark bars on a light quiet-zone surface
+         * Guarantees dark bars (`#000000`) on a light quiet-zone surface (`#ffffff`)
         across dark and High Contrast themes for physical scannability.
+        Explicit `foregroundColor` or `backgroundColor` values take precedence over
+        this default; when `false` and no explicit colors are set, bars inherit the
+        control's computed theme text color over the theme container background.
          *
          * Default value is: true
          * @returns Value of property "preserveLightSurface"
@@ -391,8 +415,11 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "preserveLightSurface".
          *
-         * Guarantees high-contrast dark bars on a light quiet-zone surface
+         * Guarantees dark bars (`#000000`) on a light quiet-zone surface (`#ffffff`)
         across dark and High Contrast themes for physical scannability.
+        Explicit `foregroundColor` or `backgroundColor` values take precedence over
+        this default; when `false` and no explicit colors are set, bars inherit the
+        control's computed theme text color over the theme container background.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -407,7 +434,8 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "foregroundColor".
          *
-         * Optional explicit bar foreground color override (hex, e.g. `"#000000"`).
+         * Optional explicit bar foreground color override (hex or `rgb(...)`).
+        Takes precedence over `preserveLightSurface`.
          *
          * Default value is: ""
          * @returns Value of property "foregroundColor"
@@ -417,7 +445,8 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "foregroundColor".
          *
-         * Optional explicit bar foreground color override (hex, e.g. `"#000000"`).
+         * Optional explicit bar foreground color override (hex or `rgb(...)`).
+        Takes precedence over `preserveLightSurface`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -432,7 +461,8 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "backgroundColor".
          *
-         * Optional explicit quiet-zone background color override (hex, e.g. `"#ffffff"`).
+         * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+        Takes precedence over `preserveLightSurface`.
          *
          * Default value is: ""
          * @returns Value of property "backgroundColor"
@@ -442,7 +472,8 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "backgroundColor".
          *
-         * Optional explicit quiet-zone background color override (hex, e.g. `"#ffffff"`).
+         * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+        Takes precedence over `preserveLightSurface`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -457,7 +488,9 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "alt".
          *
-         * Accessible label (`aria-label`). Falls back to a localized `"<symbology>: <value>"`.
+         * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
+        When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
+        `aria-labelledby` is also emitted and takes precedence in screen readers.
          *
          * Default value is: ""
          * @returns Value of property "alt"
@@ -467,7 +500,9 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "alt".
          *
-         * Accessible label (`aria-label`). Falls back to a localized `"<symbology>: <value>"`.
+         * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
+        When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
+        `aria-labelledby` is also emitted and takes precedence in screen readers.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -485,6 +520,9 @@ declare module "./Barcode" {
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
         opens an enlarged high-contrast scan dialog, and a native
         `sap-icon://zoom-in` badge is shown in the top-right corner.
+        Has no effect in `Empty`, `Loading`, or `Error` states. When a `press`
+        listener is also attached, calling `event.preventDefault()` in `press`
+        cancels opening the built-in dialog.
          *
          * Default value is: false
          * @returns Value of property "enlargeable"
@@ -497,6 +535,9 @@ declare module "./Barcode" {
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
         opens an enlarged high-contrast scan dialog, and a native
         `sap-icon://zoom-in` badge is shown in the top-right corner.
+        Has no effect in `Empty`, `Loading`, or `Error` states. When a `press`
+        listener is also attached, calling `event.preventDefault()` in `press`
+        cancels opening the built-in dialog.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -670,7 +711,9 @@ declare module "./Barcode" {
         /**
          * Attaches event handler "fn" to the "press" event of this "Barcode".
          *
-         * Optional activation event (click, Enter, or Space) when a listener is attached.
+         * Fired when the user activates the barcode via click, Enter, or Space.
+        Supports `event.preventDefault()` to cancel opening the built-in
+        enlarge dialog when `enlargeable="true"`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "Barcode" itself.
@@ -685,7 +728,9 @@ declare module "./Barcode" {
         /**
          * Attaches event handler "fn" to the "press" event of this "Barcode".
          *
-         * Optional activation event (click, Enter, or Space) when a listener is attached.
+         * Fired when the user activates the barcode via click, Enter, or Space.
+        Supports `event.preventDefault()` to cancel opening the built-in
+        enlarge dialog when `enlargeable="true"`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "Barcode" itself.
@@ -701,7 +746,9 @@ declare module "./Barcode" {
         /**
          * Detaches event handler "fn" from the "press" event of this "Barcode".
          *
-         * Optional activation event (click, Enter, or Space) when a listener is attached.
+         * Fired when the user activates the barcode via click, Enter, or Space.
+        Supports `event.preventDefault()` to cancel opening the built-in
+        enlarge dialog when `enlargeable="true"`.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -714,12 +761,17 @@ declare module "./Barcode" {
         /**
          * Fires event "press" to attached listeners.
          *
-         * Optional activation event (click, Enter, or Space) when a listener is attached.
+         * Fired when the user activates the barcode via click, Enter, or Space.
+        Supports `event.preventDefault()` to cancel opening the built-in
+        enlarge dialog when `enlargeable="true"`.
+         *
+         * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
+         * The return value of this method indicates whether the default action should be executed.
          *
          * @param parameters Parameters to pass along with the event
-         * @returns Reference to "this" in order to allow method chaining
+         * @returns Whether or not to prevent the default action
          */
-        firePress(parameters?: Barcode$PressEventParameters): this;
+        firePress(parameters?: Barcode$PressEventParameters): boolean;
     }
 
     /**
@@ -745,7 +797,9 @@ declare module "./Barcode" {
 
     /**
      * Interface describing the parameters of Barcode's 'press' event.
-     * Optional activation event (click, Enter, or Space) when a listener is attached.
+     * Fired when the user activates the barcode via click, Enter, or Space.
+    Supports `event.preventDefault()` to cancel opening the built-in
+    enlarge dialog when `enlargeable="true"`.
      */
     // eslint-disable-next-line
     export interface Barcode$PressEventParameters {
@@ -765,7 +819,9 @@ declare module "./Barcode" {
 
     /**
      * Type describing the Barcode's 'press' event.
-     * Optional activation event (click, Enter, or Space) when a listener is attached.
+     * Fired when the user activates the barcode via click, Enter, or Space.
+    Supports `event.preventDefault()` to cancel opening the built-in
+    enlarge dialog when `enlargeable="true"`.
      */
     export type Barcode$PressEvent = Event<Barcode$PressEventParameters>;
 }

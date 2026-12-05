@@ -140,7 +140,11 @@ npm install bwip-js
 npm install -D ui5-tooling-modules
 ```
 
-Add `ui5-tooling-modules-middleware` and `ui5-tooling-modules-task` to your app's `ui5.yaml` (see `packages/demo-app/ui5.yaml`). For production `ui5 build` bundles, import `"bwip-js/browser"` in your app (e.g., `new BwipJsEncoder({ bwipjs })` passed to `BarcodeGenerator` and `Barcode.setGenerator(...)`) so `ui5-tooling-modules-task` detects and packages `bwip-js/browser` into your app's `dist/resources/`.
+Add `ui5-tooling-modules-middleware` and `ui5-tooling-modules-task` to your app's `ui5.yaml` (see `packages/demo-app/ui5.yaml`). Three production packaging patterns are supported:
+
+1. **Explicit injection (recommended for standalone and FLP):** Import `"bwip-js/browser"` in your Component or controller, pass `new BwipJsEncoder({ bwipjs })` into `BarcodeGenerator`, and attach it with `Barcode.setGenerator(...)`. `ui5-tooling-modules-task` detects the import automatically and packages it into your Component's `thirdparty/` namespace (`addToNamespace: true`), avoiding cross-app collisions in SAP Fiori Launchpad.
+2. **XML-only apps (`entryPoints`):** If your app only declares `<barcode:Barcode />` in XMLViews without importing `"bwip-js/browser"` in TS/JS, add `entryPoints: ["bwip-js/browser"]` to `ui5-tooling-modules-task` in your app's `ui5.yaml` (with `addToNamespace: false` or `prependPathMappings: true`) so `sap.ui.require(["bwip-js/browser"])` resolves in the built bundle.
+3. **Centrally hosted runtime (`providedDependencies`):** For FLP landscapes hosting `bwip-js` once centrally, list `providedDependencies: ["bwip-js"]` in `ui5-tooling-modules-task` and map `"bwip-js"` via `sap.ui.loader.config({ paths: { "bwip-js": "/shared/bwip-js" } })`.
 
 ## TypeScript
 

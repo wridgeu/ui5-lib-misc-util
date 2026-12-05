@@ -83,6 +83,22 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 - **`Ready`**: Mounts the parsed inline `<svg>` with `role="img"`, or `role="button"` + `tabindex="0"` when `enlargeable="true"` or a `press` listener is attached. `preserveLightSurface="true"` (default) paints dark bars on a white surface even in dark and High Contrast Black themes.
 - **`Error`**: Non-empty invalid input renders an error frame, logs via `sap/base/Log.error`, and fires `error` with `{ code, message, symbology, value }`.
 
+## Events
+
+| Event      | Cancelable               | Parameters                            | When fired                                                                                                                |
+| ---------- | ------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `rendered` | No                       | `{ symbology, value, encoderId }`     | After SVG generation succeeds and the SVG mounts into the DOM                                                             |
+| `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG                   |
+| `press`    | Yes (`preventDefault()`) | `{}`                                  | On click, Enter, or Space; calling `event.preventDefault()` cancels the built-in enlarge dialog when `enlargeable="true"` |
+
+## Property Interactions
+
+- **`foregroundColor` / `backgroundColor` vs. `preserveLightSurface`**: Explicit color properties always take precedence over `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars inherit the control's computed theme text color over the container background.
+- **`emptyBehavior` vs. `value`**: Applies only while `value` is blank (`Empty` state). When `emptyBehavior="Collapse"`, the empty control hides with `display: none` and `aria-hidden="true"` regardless of `width` and `height`.
+- **`errorCorrectionLevel` vs. `symbology`**: Applies only to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`); ignored by 1D symbologies and `DataMatrix`.
+- **`enlargeable` vs. `press` vs. `tooltip`**: `enlargeable="true"` makes the control interactive (`role="button"`, `tabindex="0"`) and defaults `title` to `"Enlarge barcode"` when `tooltip` is unset. `press` fires first and can call `event.preventDefault()` to suppress the built-in dialog. `enlargeable` is inactive in `Empty`, `Loading`, and `Error` states.
+- **`scale` and `quietZone`**: `scale` must be `> 0` and `quietZone` must be `>= 0`; invalid values enter `Error` state and fire `error` with `code: "ENCODING_FAILED"`.
+
 ## CSS Custom Properties
 
 - `--ui5MiscUtilBarcode-padding` (default `0.5rem`)

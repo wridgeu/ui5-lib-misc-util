@@ -117,9 +117,9 @@ export default class Barcode extends Control {
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "auto" },
 			/** Render human-readable text below the barcode (1D and 2D symbologies). */
 			showText: { type: "boolean", group: "Appearance", defaultValue: true },
-			/** Module scaling factor forwarded to the active encoder. */
+			/** Module scaling factor forwarded to the active encoder. Must be a positive finite number (`> 0`). */
 			scale: { type: "int", group: "Appearance", defaultValue: 2 },
-			/** Quiet-zone padding around the barcode symbol. */
+			/** Quiet-zone padding around the barcode symbol. Must be a non-negative finite number (`>= 0`). */
 			quietZone: { type: "int", group: "Appearance", defaultValue: 10 },
 			/** Clockwise rotation angle in degrees (`0`, `90`, `180`, `270`). */
 			rotation: {
@@ -127,11 +127,16 @@ export default class Barcode extends Control {
 				group: "Appearance",
 				defaultValue: 0,
 			},
-			/** Optional error correction level for 2D symbologies (`"L"`, `"M"`, `"Q"`, `"H"`). */
+			/**
+			 * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
+			 * Applies to 2D symbologies that support error correction (`QR`, `GS1_QR`, `PDF417`, `Aztec`);
+			 * ignored by 1D symbologies and `DataMatrix`. Unrecognized values are ignored.
+			 */
 			errorCorrectionLevel: { type: "string", group: "Data", defaultValue: "" },
 			/**
-			 * Visual behavior when `value` is empty: `"Placeholder"` shows a
-			 * subtle placeholder frame; `"Collapse"` hides the control.
+			 * Visual behavior when `value` is empty or whitespace-only: `"Placeholder"`
+			 * shows a dashed placeholder frame; `"Collapse"` hides the control (`display: none`,
+			 * `aria-hidden="true"`). Ignored once a non-empty `value` is set.
 			 */
 			emptyBehavior: {
 				type: "ui5.misc.util.barcode.BarcodeEmptyBehavior",
@@ -139,20 +144,36 @@ export default class Barcode extends Control {
 				defaultValue: "Placeholder",
 			},
 			/**
-			 * Guarantees high-contrast dark bars on a light quiet-zone surface
+			 * Guarantees dark bars (`#000000`) on a light quiet-zone surface (`#ffffff`)
 			 * across dark and High Contrast themes for physical scannability.
+			 * Explicit `foregroundColor` or `backgroundColor` values take precedence over
+			 * this default; when `false` and no explicit colors are set, bars inherit the
+			 * control's computed theme text color over the theme container background.
 			 */
 			preserveLightSurface: { type: "boolean", group: "Appearance", defaultValue: true },
-			/** Optional explicit bar foreground color override (hex, e.g. `"#000000"`). */
+			/**
+			 * Optional explicit bar foreground color override (hex or `rgb(...)`).
+			 * Takes precedence over `preserveLightSurface`.
+			 */
 			foregroundColor: { type: "sap.ui.core.CSSColor", group: "Appearance", defaultValue: "" },
-			/** Optional explicit quiet-zone background color override (hex, e.g. `"#ffffff"`). */
+			/**
+			 * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+			 * Takes precedence over `preserveLightSurface`.
+			 */
 			backgroundColor: { type: "sap.ui.core.CSSColor", group: "Appearance", defaultValue: "" },
-			/** Accessible label (`aria-label`). Falls back to a localized `"<symbology>: <value>"`. */
+			/**
+			 * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
+			 * When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
+			 * `aria-labelledby` is also emitted and takes precedence in screen readers.
+			 */
 			alt: { type: "string", group: "Accessibility", defaultValue: "" },
 			/**
 			 * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
 			 * opens an enlarged high-contrast scan dialog, and a native
 			 * `sap-icon://zoom-in` badge is shown in the top-right corner.
+			 * Has no effect in `Empty`, `Loading`, or `Error` states. When a `press`
+			 * listener is also attached, calling `event.preventDefault()` in `press`
+			 * cancels opening the built-in dialog.
 			 */
 			enlargeable: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
@@ -189,8 +210,14 @@ export default class Barcode extends Control {
 					value: { type: "string" },
 				},
 			},
-			/** Optional activation event (click, Enter, or Space) when a listener is attached. */
-			press: {},
+			/**
+			 * Fired when the user activates the barcode via click, Enter, or Space.
+			 * Supports `event.preventDefault()` to cancel opening the built-in
+			 * enlarge dialog when `enlargeable="true"`.
+			 */
+			press: {
+				allowPreventDefault: true,
+			},
 		},
 	};
 
@@ -461,11 +488,9 @@ export default class Barcode extends Control {
 	}
 
 	private _activate(): void {
-		if (this.getEnlargeable() && this._visualState === "Ready") {
+		const proceed = this.hasListeners("press") ? this.firePress() : true;
+		if (proceed && this.getEnlargeable() && this._visualState === "Ready") {
 			this.openEnlargeDialog();
-		}
-		if (this.hasListeners("press")) {
-			this.firePress();
 		}
 	}
 
