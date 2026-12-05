@@ -98,7 +98,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
 ```
 
 > [!TIP]
-> Each view scales its SVG to the container width, so labels shrink with it (about 6 px in a 390 px phone column at the default `viewBoxWidth`). For narrow containers, bind a smaller `viewBoxWidth` (and `viewBoxHeight`): the stack is laid out in fewer viewBox units while label font sizes stay fixed, so text renders larger relative to the boxes.
+> Each view scales its SVG to the container width, so labels shrink on narrow screens (about 6 px in a 390 px phone column at the default `viewBoxWidth`). For narrow containers, bind a smaller `viewBoxWidth` and `viewBoxHeight`. That lays out the stack in fewer viewBox units while keeping label font sizes fixed, so text renders larger relative to the boxes.
 
 ## 2. Event Handling, Cancelable Guards & Rotation
 
@@ -210,21 +210,21 @@ Then use it in XML like a built-in: `<stack:StackIsoView carrier="RollCage" ... 
 
 [`StackCarriers.ts`](../../packages/demo-app/webapp/util/StackCarriers.ts) has two more examples to copy, each covering a different kind of geometry. Pick them in the demo's _Scenario_ menu:
 
-- **`MeshBox`** (mesh pallet box): walls of a fixed height on pallet feet. Its wall top is the load limit, so the dashed max-height guide sits on the top rail.
-- **`UldContour`** (air-freight LD3 / IATA AKE): a deckless shell on a 1562 mm floor whose 445 mm overhang slopes up from the base rail. Asymmetric geometry is described once in the carrier frame (the same frame as item `x`/`y`) and mapped with `ctx.orient(x, y)`; faces are split into back and front by which way they face the camera. The demo loads it the way contour building works: the lower tier stays on the floor, the upper tier reaches over the slope, and a carton too long for the floor is flagged. The library does not check items against carrier geometry, so the demo runs its own `fitsUldContour` and sets the `error` state on misfits. A 1 m crate in the same load shows an item occupying two layers (see [Layers](../controls/stackvis.md#layers)).
+- **`MeshBox`** (mesh pallet box): Fixed-height walls on pallet feet. The wall top marks the load limit, so the dashed max-height guide sits on the top rail.
+- **`UldContour`** (air-freight LD3 / IATA AKE): A deckless shell on a 1562 mm floor with a 445 mm overhang sloping up from the base rail. Define asymmetric geometry once in the carrier frame (the same frame as item `x` and `y`) and map it with `ctx.orient(x, y)`. Split faces into back and front based on which way they face the camera. In the demo, the lower tier stays on the floor, the upper tier extends over the slope, and oversized floor cartons are flagged. Because the library does not check items against carrier geometry, the demo runs `fitsUldContour` and sets the `error` state on misfits. A 1 m crate in the same load spans two layers (see [Layers](../controls/stackvis.md#layers)).
 
-Style carriers in app CSS (the demo uses [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css)); the front part's `opacity` can also be overridden there. For a single control instance, override `resolveCarrierRenderer(name)` in a view subclass instead of registering globally.
+Style carriers in app CSS (the demo uses [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css)), where you can also override front `opacity`. For a single view instance, override `resolveCarrierRenderer(name)` in a view subclass instead of registering globally.
 
 ### Subclassing a view renderer
 
-To change how a view draws something other than the carrier (annotations, the max-height guide, center-of-gravity markers), subclass the view and declare a plain `renderer` object containing `apiVersion: 4` and only the hooks you override. UI5 derives that object from the parent renderer via `Renderer.extend`, so every other hook is inherited.
+To customize view elements other than the carrier (such as annotations, the max-height guide, or center-of-gravity markers), subclass the view. Declare a plain `renderer` object with `apiVersion: 4` and only the hooks you override. UI5 derives it from the parent renderer via `Renderer.extend`, inheriting all other hooks.
 
 > [!IMPORTANT]
-> Always include `apiVersion: 4` on a subclass renderer object. UI5's `RenderManager.getApiVersion` checks `apiVersion` as an own property and does not inherit it across prototype chains; omitting it falls back to `apiVersion: 1` rendering. Do not construct the renderer with `Object.create(StackIsoViewRenderer)`, because `Renderer.extend` expects a plain object and logs a `console.assert` failure otherwise.
+> Always include `apiVersion: 4` on a subclass renderer object. `RenderManager.getApiVersion` checks `apiVersion` as an own property and does not inherit it across prototype chains. Omitting it falls back to `apiVersion: 1`. Do not create the renderer with `Object.create(StackIsoViewRenderer)`, because `Renderer.extend` expects a plain object and logs a `console.assert` failure.
 
 #### Calling base or sibling renderer hooks
 
-Inside an override, `this` is the derived renderer, so calls on `this` dispatch to your own overrides as well as inherited hooks. To extend a default hook rather than replace it, call the parent method on the imported renderer module with `.call(this, ...)`. In TypeScript, annotate `this` with `typeof StackIsoViewRenderer` to type-check inherited hooks:
+Inside an override, `this` refers to the derived renderer, so `this.*` calls reach both your overrides and inherited hooks. To extend a default hook instead of replacing it, call the parent method on the imported renderer module with `.call(this, ...)`. In TypeScript, type `this` as `typeof StackIsoViewRenderer` to type-check inherited hooks:
 
 ```ts
 import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
@@ -260,7 +260,7 @@ export default class ExtendedIsoView extends StackIsoView {
 
 #### Subclassing without renderer overrides
 
-Always declare `renderer` on a control subclass. If you only override control methods (such as `createProjection` or `resolveShapeRenderer`) and do not customize rendering, reuse the parent renderer directly so UI5 does not look for a missing `<Subclass>Renderer` module:
+Always declare `renderer` on a control subclass. If you override only control methods (such as `createProjection` or `resolveShapeRenderer`) without customizing rendering, reuse the parent renderer directly. Otherwise, UI5 looks for a missing `<Subclass>Renderer` module:
 
 ```ts
 import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
@@ -289,7 +289,7 @@ sap.ui.define(
 
 ## 4. Custom Handling Unit Shape (`registerStackShape` + `<defs>`)
 
-Register a custom Handling Unit shape using `computeIsoBoxCorners()` (which returns `{ top, left, right }` face polygons) and `controlId`-scoped `<defs>`. Use `rm.openStart(...).openEnd().close(...)` for SVG elements, include `.ui5MiscUtilStackItem__backing` to prevent background bleed-through, and unregister in Component `exit()` for multi-app Fiori Launchpad safety:
+Register a custom Handling Unit shape using `computeIsoBoxCorners()` (which returns `{ top, left, right }` face polygons) and `controlId`-scoped `<defs>`. Render SVG elements with `rm.openStart(...).openEnd().close(...)`, and include `.ui5MiscUtilStackItem__backing` to prevent background bleed-through. Unregister the shape in `Component#exit()` for multi-app Fiori Launchpad safety:
 
 ```ts
 import {
@@ -492,14 +492,14 @@ Map domain categories using `--ui5MiscUtilStackItem-categoryFill` and theme carr
 
 ## 7. Pointer Hit-Testing in `StackLayerView`
 
-For pointer/click events across any `orientation`, use `StackLayerView#clientToCarrier(clientX, clientY)` to convert browser client coordinates directly into world carrier `(x, y)` coordinates (accounting for CSS scaling, letterboxing, and inverse orientation rotation) suitable for `checkPlacement(...)`:
+For pointer or click events at any `orientation`, call `StackLayerView#clientToCarrier(clientX, clientY)`. It converts browser client coordinates directly into world carrier `(x, y)` coordinates for `checkPlacement(...)`, accounting for CSS scaling, letterboxing, and inverse orientation rotation:
 
 ```ts
 const worldPoint = layerView.clientToCarrier(event.clientX, event.clientY);
 // worldPoint.x, worldPoint.y in carrier units (e.g. mm), or null if unrendered
 ```
 
-If you need lower-level SVG viewBox coordinates or **oriented** `(rx, ry)` coordinates (equal to world `(x, y)` only when `orientation === "Front"`), use `clientToSvg(clientX, clientY)` and `computeLayout().fromSvg(svgX, svgY)`:
+If you need lower-level SVG viewBox coordinates or **oriented** `(rx, ry)` coordinates, call `clientToSvg(clientX, clientY)` and `computeLayout().fromSvg(svgX, svgY)`. Oriented coordinates equal world `(x, y)` only when `orientation === "Front"`:
 
 ```ts
 const svgPoint = layerView.clientToSvg(event.clientX, event.clientY);

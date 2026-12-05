@@ -2,19 +2,19 @@
 
 # spatial/compartmentgrid
 
-`CompartmentGrid` visualizes a handling unit as a divided grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places compartments by their logical position (`logPos`), and tracks a single selected compartment with two-way binding support. For sibling-control comparison, see [the spatial control chooser](./README.md#choosing-a-2d-grid-control).
+`CompartmentGrid` visualizes a handling unit as a divided grid of compartments, where each compartment represents a sub-HU. It renders the top-level HU identity in a native header, places compartments by logical position (`logPos`), and tracks one selected compartment with two-way binding. For a comparison of sibling controls, see [the spatial control chooser](./README.md#choosing-a-2d-grid-control).
 
 API: [`CompartmentGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGrid) · [`CompartmentGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGridItem) · [`StartCorner`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/StartCorner) · Recipes: [spatial/compartmentgrid](../recipes/gridvis-compartmentgrid.md)
 
-In warehouse terms it models a tote, divided bin or put-wall cubby; see [Vocabulary](./README.md#vocabulary).
+In warehouse terms, it models a tote, divided bin, or put-wall cubby. See [Vocabulary](./README.md#vocabulary).
 
 > For item-level arrangement with drag-and-drop, see [`spatial/cellgrid`](./cellgrid.md) or [`spatial/basiccellgrid`](./basiccellgrid.md). For backend-emitted grid shapes with gap redistribution, see [`spatial/dynamicgrid`](./dynamicgrid.md).
 
 ## When to use it
 
-- **Pick-to-tote and put-to-tote.** The picker sees the tote, its compartments, the material occupying each compartment, and a highlight on the current pick or put target driven by an EWM pick signal.
-- **Supervisor dashboards.** Static occupancy overviews for compartmentalized containers (dividers, tote trays) showing fill state across multiple HUs at a glance.
-- **Packing screens.** Consolidation flows where picked items are placed into shipping containers and each compartment tracks a quantity or material.
+- **Pick-to-tote and put-to-tote.** The picker sees the tote, its compartments, and the material in each compartment. An EWM pick signal highlights the current pick or put target.
+- **Supervisor dashboards.** Static occupancy overviews for compartmentalized containers (dividers, tote trays) show fill state across multiple HUs at a glance.
+- **Packing screens.** Consolidation flows place picked items into shipping containers, and each compartment tracks a quantity or material.
 
 Use `CellGrid` or `BasicCellGrid` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
 
@@ -22,11 +22,11 @@ Use `CellGrid` or `BasicCellGrid` instead when items are individually addressabl
 
 ## Domain context
 
-A **handling unit** (HU) is a logical container for goods that can nest: a pallet HU contains carton HUs, which contain item HUs. Each HU carries an identifier (`huident`) and a physical type (`hutyp`). A **tote** is a compartmentalized HU, often a plastic bin with plastic dividers. Common configurations are 1, 2, 3, or 4 compartments; larger subdivisions are valid when the physical bin supports them.
+A **handling unit** (HU) is a logical container for goods that can nest: a pallet HU contains carton HUs, which contain item HUs. Each HU carries an identifier (`huident`) and a physical type (`hutyp`). A **tote** is a compartmentalized HU, often a plastic bin with dividers. Common configurations have 1, 2, 3, or 4 compartments. Larger subdivisions are valid when the physical bin supports them.
 
-**Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate identifying where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both in the range 1 to 9. For example, `LogPos = 23` means row 2, column 3. `CompartmentGrid` accepts `logPos` per compartment and derives the grid position from it.
+**Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate that identifies where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both from 1 to 9. For example, `LogPos = 23` means row 2, column 3. `CompartmentGrid` reads `logPos` per compartment and derives the grid position from it.
 
-**Warehouse flows.** Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve divided totes. The control is flow-agnostic; consumers model the operational state via `state` on each compartment and `selectedKey` on the tote.
+**Warehouse flows.** Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three flows can use divided totes. The control is flow-agnostic. Consumers model operational state with `state` on each compartment and `selectedKey` on the tote.
 
 **EWM term to property mapping:**
 
@@ -148,11 +148,11 @@ this.setModel(
 
 The CompartmentGrid header has three customization layers:
 
-1. **String properties (default).** Set `title` (typically bound to the HU identifier) and/or `subtitle` to get a rendered header with the default layout. The renderer emits a `__header` div containing a `__title` span when `title` is set and a `__subtitle` span when `subtitle` is set. The header element is suppressed only when both `title` and `subtitle` are empty (and the `header` aggregation is empty).
+1. **String properties (default).** Set `title` (typically bound to the HU identifier), `subtitle`, or both for the default header layout. The renderer emits a `__header` div with a `__title` span when `title` is set and a `__subtitle` span when `subtitle` is set. It suppresses the header element only when `title`, `subtitle`, and the `header` aggregation are all empty.
 
-2. **`headerTextAlign` property (alignment-only tweak).** When the property-based path is active, set `headerTextAlign` (a `sap.ui.core.TextAlign` value: `"Begin"`, `"Center"`, `"End"`, `"Left"`, `"Right"`, `"Initial"`) to control the text alignment. The value is applied inline as a `--ui5MiscUtilCompartmentGrid-headerAlign` CSS custom property. The default is `"Begin"` (RTL-safe start alignment). This property has no effect when the `header` aggregation is filled.
+2. **`headerTextAlign` property (alignment-only tweak).** When using the property path, set `headerTextAlign` (`sap.ui.core.TextAlign`: `"Begin"`, `"Center"`, `"End"`, `"Left"`, `"Right"`, `"Initial"`) to align text. The renderer applies this value inline as `--ui5MiscUtilCompartmentGrid-headerAlign`. The default is `"Begin"` (RTL-safe start alignment). This property has no effect when the `header` aggregation is populated.
 
-3. **`header` aggregation (full content override).** When one or more controls are added to the `header` aggregation, the renderer skips the property-based path entirely and renders those controls inside the `__header` div. Use this for richer header content: a status badge alongside the title, an icon, a custom layout, and so on. The consumer's controls manage their own alignment.
+3. **`header` aggregation (full content override).** When you add controls to the `header` aggregation, the renderer skips the property path and renders those controls inside `__header`. Use this for richer headers such as a status badge beside the title, an icon, or a custom layout. Your controls manage their own alignment.
 
 ```xml
 <compartmentgrid:CompartmentGrid columns="2" rows="2" items="{compartmentgrid>/items}">
@@ -168,19 +168,19 @@ This three-layer pattern matches the precedent used by `CompartmentGridItem` (st
 
 ## `StartCorner` ordering
 
-`startCorner` (`ui5.misc.util.spatial.compartmentgrid.StartCorner`: `"TopLeft"`, `"TopRight"`, `"BottomLeft"`, `"BottomRight"`) controls only the visual ordering of compartments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space. See the generated [`StartCorner` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/StartCorner) for all enum values.
+`startCorner` (`ui5.misc.util.spatial.compartmentgrid.StartCorner`: `"TopLeft"`, `"TopRight"`, `"BottomLeft"`, `"BottomRight"`) controls only the visual ordering of compartments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay unchanged regardless of the active corner. Only the CSS `grid-column` and `grid-row` placement values remap, so bindings and event payloads always stay in logical space. See the generated [`StartCorner` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/StartCorner) for all enum values.
 
 ## Selection and events
 
 `selectedKey` is the single source of truth for the selection state.
 
-- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) updates the matching compartment in place (suppressing rerendering) with the `ui5MiscUtilCompartmentGridItem--selected` class and `aria-current="true"`.
-- Selection styling uses an inset `box-shadow` (and a thicker double border under `forced-colors: active`) rather than `outline`, so selection stays visually distinct from the `:focus-visible` focus outline. A small `--sapSelectedColor` dot in the top-end corner (`::after`) also marks the selected compartment, so selection does not rely on color alone when a `state` colors the compartment.
+- Two-way bindable. Setting it programmatically (for example, when EWM publishes a pick-target HU identifier) updates the matching compartment in place without rerendering. It applies `ui5MiscUtilCompartmentGridItem--selected` and `aria-current="true"`.
+- Selection styling uses an inset `box-shadow` (and a thicker double border under `forced-colors: active`) instead of `outline`, keeping selection distinct from the `:focus-visible` ring. A small `--sapSelectedColor` dot in the top-end corner (`::after`) also marks the selected compartment, so selection does not rely on color alone when `state` colors the compartment.
 - Clicking, tapping, or activating a compartment via keyboard fires `itemPress` with payload `{ item: CompartmentGridItem, key: string, previousSelectedKey: string, nextSelectedKey: string, selected: boolean, selectionChanged: boolean }`.
-- The default action of `itemPress` assigns `nextSelectedKey` to `selectedKey` (when `selectionEnabled` is `true`, the default). Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
-- Set `selectionEnabled="false"` for display-only or press-only grids: activating a compartment still fires `itemPress` (with `selected: false`, `nextSelectedKey: ""`, and `selectionChanged: false`), but `selectedKey` is not mutated and items render with default cursor instead of pointer cursor. Programmatic `setSelectedKey()` still works.
-- Pressing the already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selected: false`, `nextSelectedKey: ""`, `selectionChanged: true`, and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
-- Setting `selectedKey` to a value that no current compartment matches is silent: the stored value is kept and no compartment receives the selected class or `aria-current`. This supports late-binding scenarios where the target key is known before the compartment data arrives.
+- The default action of `itemPress` assigns `nextSelectedKey` to `selectedKey` when `selectionEnabled` is `true` (the default). Call `event.preventDefault()` inside the handler to veto the assignment and keep `selectedKey` unchanged.
+- Set `selectionEnabled="false"` for display-only or press-only grids. Activating a compartment still fires `itemPress` (with `selected: false`, `nextSelectedKey: ""`, and `selectionChanged: false`), but `selectedKey` does not change and items use the default cursor. Programmatic `setSelectedKey()` still works.
+- Pressing the already-selected compartment clears selection and resets `selectedKey` to `""`. The event fires with `selected: false`, `nextSelectedKey: ""`, `selectionChanged: true`, and `key === previousSelectedKey`. After the default action runs, `selectedKey` holds the cleared value.
+- Setting `selectedKey` to a value that matches no current compartment is silent. The control keeps the stored value without applying the selected class or `aria-current`. This supports late-binding flows where the target key arrives before the compartment data.
 - Empty placeholder cells are not focusable and do not fire `itemPress`.
 
 ## Keyboard and ARIA
@@ -198,7 +198,7 @@ Key behaviour:
 | <kbd>End</kbd>                      | Moves focus to the last compartment in visual reading order.                                                                          |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Activates the focused compartment: fires `itemPress` and, if not default-prevented, updates `selectedKey`.                            |
 
-Arrow navigation is span-aware: from a spanning compartment, <kbd>ArrowRight</kbd> targets the compartment whose leftmost visual column exceeds the current compartment's rightmost visual column and whose row range overlaps. When no neighbour exists in a direction, focus does not move.
+Arrow navigation is span-aware. From a spanning compartment, <kbd>ArrowRight</kbd> targets the compartment whose leftmost visual column is past the current compartment's rightmost column and whose row range overlaps. When no neighbour exists in that direction, focus stays put.
 
 ARIA roles:
 
@@ -210,17 +210,17 @@ ARIA roles:
 | Compartment cell  | `listitem` | `aria-posinset` and `aria-setsize`; `aria-current="true"` on the currently selected compartment.                                                                                                                                                                      |
 | Empty placeholder | none       | `aria-hidden="true"`; skipped by screen readers and not counted toward `posinset` / `setsize`.                                                                                                                                                                        |
 
-Aggregation-content contract for the `header` slot: at least one child must contribute to the accessible name (visible text, `tooltip`, `alt`) so the region's `aria-labelledby` resolves to a non-empty string. A header filled with decorative-only icons produces an unnamed region landmark, which screen readers typically drop from the landmarks list.
+Aggregation-content contract for the `header` slot: at least one child must contribute to the accessible name (visible text, `tooltip`, or `alt`) so the region's `aria-labelledby` resolves to a non-empty string. A header with only decorative icons produces an unnamed region landmark, which screen readers typically drop.
 
-Screen-reader announcement of `state`: the compartment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilCompartmentGridItem__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
+Screen-reader announcement of `state`: the renderer appends the compartment's state string as a visually hidden span in the cell body (`.ui5MiscUtilCompartmentGridItem__a11yText`). Screen readers announce `listitem` content reliably, whereas `aria-label` on `listitem` is inconsistent across NVDA and JAWS.
 
-Implementation note: `CompartmentGrid` owns its roving tabindex, as every `spatial` control does: exactly one item carries `tabindex="0"` (the last focused one, else the first), the stop follows focus, the root carries `tabindex="-1"`, and `focus()` lands on the stop. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the control, consistent with `CellGrid` and `BasicCellGrid`.
+Implementation note: `CompartmentGrid` owns its roving tabindex, matching every `spatial` control. Exactly one item carries `tabindex="0"` (the last focused item, or the first initially). The stop follows focus, the root carries `tabindex="-1"`, and `focus()` lands on the stop. Arrow-key, Home, End, Enter, and Space handlers live directly on the control, consistent with `CellGrid` and `BasicCellGrid`.
 
 <a id="compartmentgrid-state-styling"></a>
 
 ## State styling
 
-`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the compartment cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.
+`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the compartment cell after trimming whitespace. Built-in defaults cover the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively. Any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS. Invalid tokens log a warning and omit the modifier class. See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.
 
 ## Theming overrides
 
@@ -247,15 +247,15 @@ described in the [CellGrid theming overrides](cellgrid.md#theming-overrides) sec
 | `--ui5MiscUtilCompartmentGridItem-subtitleFontSize` | `var(--sapFontSmallSize)`                                                                                                                                                                                     |
 | `--ui5MiscUtilCompartmentGridItem-focusOutline`     | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                                                                                                      |
 
-Names follow `--ui5MiscUtilCompartmentGrid-*` for shell-level rules and `--ui5MiscUtilCompartmentGridItem-*` for per-compartment rules. Set `--ui5MiscUtilCompartmentGridItem-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
+Names follow `--ui5MiscUtilCompartmentGrid-*` for shell-level rules and `--ui5MiscUtilCompartmentGridItem-*` for per-compartment rules. Set `--ui5MiscUtilCompartmentGridItem-focusOutline` to `none` in consumer CSS to disable the focus indicator without changing focus behavior.
 
 Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: Recipe: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
 
 ## Binding against OData V4 (EWM)
 
-`CompartmentGrid` maps to `OP_HANDLINGUNIT_0001` differently from the other `spatial` grid controls: the container represents the top-level `HandlingUnit`, and each `CompartmentGridItem` represents one nested-HU row from `_HandlingUnitItem` (rows where `HandlingUnitTypeOfContent` is "2"). Material rows ("1") belong inside the nested HU's own representation and are not rendered as compartments.
+`CompartmentGrid` maps to `OP_HANDLINGUNIT_0001` differently from the other `spatial` grid controls. The container represents the top-level `HandlingUnit`, and each `CompartmentGridItem` represents one nested-HU row from `_HandlingUnitItem` where `HandlingUnitTypeOfContent` is "2". Material rows ("1") belong inside the nested HU's representation and do not render as compartments.
 
-`CompartmentGrid` is read-only. All bindings are one-way except `selectedKey`, which is two-way and tracks client-side selection state only; no OData write occurs on any user gesture.
+`CompartmentGrid` is read-only. All bindings are one-way except `selectedKey`, which is two-way and tracks client-side selection state only. No OData write occurs on any user gesture.
 
 | `CompartmentGrid` / `CompartmentGridItem` property | EWM source                                                                                                                                   |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

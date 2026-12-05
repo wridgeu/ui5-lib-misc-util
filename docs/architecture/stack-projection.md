@@ -8,7 +8,7 @@ Internal math and rendering mechanics for [`spatial/stack`](../controls/stackvis
 
 ## 1. World Coordinate Frame
 
-Every `StackItem` is placed in the load carrier's physical coordinate system (default unit `mm`, configurable via `unitLabel`):
+Every `StackItem` uses the load carrier's physical coordinate system (default unit `mm`, configurable via `unitLabel`):
 
 - **Origin `(0, 0, 0)`:** back-left corner on top of the load carrier deck (`z = 0`).
 - **`+X` (Length):** left-to-right across the carrier (`0 .. baseLength`, default `1200`).
@@ -19,18 +19,18 @@ A box covers `[x, x + length] x [y, y + width] x [z, z + height]`. When `layer` 
 
 ### Scale & Real-World Proportions
 
-| Concern                          | Behavior                                                                                                                                                                                                                                                                                                                                         |
-| :------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Single linear unit**           | Pass all dimensions (`baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, and item `x`, `y`, `z`, `length`, `width`, `height`) in the same unit (`mm`, `cm`, or `in`) and set `unitLabel` to match. Collision and painter-order checks use a fixed `1e-3` tolerance, so prefer `mm`/`cm`/`in` over meters for thin items like 1 mm slip-sheets. |
-| **Isotropic `1:N` scale**        | All three views compute a single uniform `scale` (SVG viewBox units per world unit) auto-fitted to their `viewBox`. One unit along X, Y, and Z always renders at the same visual length.                                                                                                                                                         |
-| **Inspecting or matching scale** | Read `scale` from `StackLayerView#computeLayout().scale`, `StackElevationView#computeLayout().scale`, or `StackIsoView#createProjection(...).scale`. To compare differently sized carriers at the same visual scale, match their `baseLength`/`baseWidth`/`maxHeight` envelope or override `createProjection()` / `computeLayout()`.             |
-| **Why `1:N` instead of 1:1 cm**  | Browsers map CSS `1cm` to `96px / 2.54` regardless of monitor PPI or OS scaling, and pallets exceed screen size. True 1:1 sizing applies only to calibrated print/PDF layouts.                                                                                                                                                                   |
+| Concern                          | Behavior                                                                                                                                                                                                                                                                                                                                              |
+| :------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Single linear unit**           | Pass all carrier and item dimensions (`baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, `x`, `y`, `z`, `length`, `width`, `height`) in one unit (`mm`, `cm`, or `in`). Set `unitLabel` to match. Collision and painter-order checks use a fixed `1e-3` tolerance, so prefer `mm`, `cm`, or `in` over meters for thin items like 1 mm slip-sheets. |
+| **Isotropic `1:N` scale**        | All three views compute a single uniform `scale` (SVG viewBox units per world unit) auto-fitted to their `viewBox`. One unit along X, Y, and Z always renders at the same visual length.                                                                                                                                                              |
+| **Inspecting or matching scale** | Read `scale` from `StackLayerView#computeLayout().scale`, `StackElevationView#computeLayout().scale`, or `StackIsoView#createProjection(...).scale`. To compare differently sized carriers at the same visual scale, match their `baseLength`/`baseWidth`/`maxHeight` envelope or override `createProjection()` / `computeLayout()`.                  |
+| **Why `1:N` instead of 1:1 cm**  | Browsers map CSS `1cm` to `96px / 2.54` regardless of monitor PPI or OS scaling, and pallets exceed screen size. True 1:1 sizing applies only to calibrated print/PDF layouts.                                                                                                                                                                        |
 
 ## 2. Four-Way Camera Orientation (`orientBox`)
 
-Before projecting to 2D or 3D, all three views rotate every box in the horizontal `XY` plane via `orientSnapshotBoxes()` according to `orientation` (`StackOrientation`: `Front`, `Right`, `Back`, `Left`) and obtain the rotated carrier footprint `(length, width)` via `getOrientedBaseSize()`.
+Before projecting to 2D or 3D, all three views rotate every box in the horizontal `XY` plane with `orientSnapshotBoxes()` using `orientation` (`StackOrientation`: `Front`, `Right`, `Back`, `Left`). They also obtain the rotated carrier footprint `(length, width)` via `getOrientedBaseSize()`.
 
-Rotating `orientation` clockwise (`Front -> Right -> Back -> Left`) moves the viewer counter-clockwise around the fixed world carrier (`+Y -> +X -> -Y -> -X`), rotating the carrier and boxes 90° clockwise in the screen `XY` plane so the viewed edge always faces the bottom (`+Y'`) camera:
+Rotating `orientation` clockwise (`Front -> Right -> Back -> Left`) moves the viewer counter-clockwise around the fixed world carrier (`+Y -> +X -> -Y -> -X`). This rotates the carrier and boxes 90° clockwise in the screen `XY` plane so the viewed edge always faces the bottom (`+Y'`) camera:
 
 | `orientation`      | Viewer Looks From | `rx`                      | `ry`                      | `(rLength, rWidth)` | Oriented Carrier `(L', W')` |
 | ------------------ | ----------------- | ------------------------- | ------------------------- | ------------------- | --------------------------- |
@@ -39,9 +39,9 @@ Rotating `orientation` clockwise (`Front -> Right -> Back -> Left`) moves the vi
 | `Back` (`180°`)    | `-Y` edge         | `baseLength - x - length` | `baseWidth - y - width`   | `(length, width)`   | `(baseLength, baseWidth)`   |
 | `Left` (`270° CW`) | `-X` edge         | `y`                       | `baseLength - x - length` | `(width, length)`   | `(baseWidth, baseLength)`   |
 
-Call `view.rotateClockwise()` or `view.rotateCounterClockwise()` on any `StackViewBase` subclass (returns `this` for chaining and updates `orientation` directly), or use `rotateOrientationClockwise()` / `rotateOrientationCounterClockwise()` in `StackHelper`.
+Call `view.rotateClockwise()` or `view.rotateCounterClockwise()` on any `StackViewBase` subclass to update `orientation` directly and chain calls. You can also call `rotateOrientationClockwise()` or `rotateOrientationCounterClockwise()` in `StackHelper`.
 
-Both 3D and 2D views render orientation cues automatically: `StackIsoView` draws a bottom-left camera badge (`StackIsoViewRenderer#renderCameraBadge`), and `StackLayerView` draws orientation-aware opposite/near edge labels and oriented `L×W` dimensions in fixed top/bottom margins so overhanging items never cover them (`StackLayerViewRenderer#renderBase`).
+Both 3D and 2D views render orientation cues automatically. `StackIsoView` draws a bottom-left camera badge (`StackIsoViewRenderer#renderCameraBadge`). `StackLayerView` draws opposite/near edge labels and oriented `L×W` dimensions in fixed top/bottom margins so overhanging items never cover them (`StackLayerViewRenderer#renderBase`).
 
 ## 3. True 30-Degree Isometric Projection (`createIsometricProjection`)
 
@@ -54,7 +54,7 @@ rawY(x, y, z) = (x + y) * 0.5 - z
 
 To auto-frame the entire stack inside `viewBoxWidth x viewBoxHeight` without clipping overhangs or the max-height envelope:
 
-1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`, where `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight ? maxHeight : 0, carrierWallHeight, minZFloor)`) plus the 8 corners of every oriented box.
+1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`) and the 8 corners of every oriented box. Here, `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight ? maxHeight : 0, carrierWallHeight, minZFloor)`.
 2. Compute the bounding box `[minX..maxX]`, `[minY..maxY]` in raw projected space.
 3. Fit uniformly with symmetric `padding` (`28` in `StackIsoView`, default `30`):
 
@@ -91,14 +91,14 @@ SVG has no depth buffer, so `sortBoxesForIso()` runs Kahn's topological sort usi
 
 1. Check whether two boxes can overlap along the `(1, 1, 1)` isometric viewing ray (`tMin < tMax - eps`). Non-overlapping boxes produce no precedence edge.
 2. When they overlap in screen space, box `A` paints before box `B` if separated along `Z` (`A.z + A.height <= B.z + eps`), then `X` (`A.rx + A.rLength <= B.rx + eps`), then `Y` (`A.ry + A.rWidth <= B.ry + eps`).
-3. Boxes ready at the same time are emitted by box-center `depthScore = (rx + rLength / 2) + (ry + rWidth / 2) + (z + height / 2)`.
-4. If an occlusion cycle (a Penrose pinwheel) stalls Kahn's sort, remaining boxes are appended in `depthScore` order so every box still paints (at the cost of one wrong overlap in the cycle). Intersecting 3D boxes receive no precedence edge (`compareIsoPair` returns `0`) and fall back to `depthScore`.
+3. Sort ready boxes by box-center `depthScore = (rx + rLength / 2) + (ry + rWidth / 2) + (z + height / 2)`.
+4. If an occlusion cycle (a Penrose pinwheel) stalls Kahn's sort, append remaining boxes in `depthScore` order. Every box still paints, at the cost of one wrong overlap in the cycle. Intersecting 3D boxes receive no precedence edge (`compareIsoPair` returns `0`) and fall back to `depthScore`.
 
 > [!TIP] Interactive visual walkthrough
 > Explore **Penrose occlusion cycles**, why **centroid depth** alone fails on unequal box sizes, and how Kahn's sort + fallback behaves in the [interactive Isometric Painter's Algorithm explainer](../../site/public/interactive/iso-painter-explainer.html).
 
 In `showLabels="Auto"` mode:
 
-- `buildStackSnapshot()` sets `isTopCovered = true` when at least 50% of a box's top face union area is covered by non-`Sheet` boxes with `other.z >= box.z + box.height - 1e-3`.
-- All three renderers hide labels below minimum pixel-size thresholds; `StackIsoView` and `StackElevationView` also hide labels occluded in 2D screen space.
+- `buildStackSnapshot()` sets `isTopCovered = true` when non-`Sheet` boxes with `other.z >= box.z + box.height - 1e-3` cover at least 50% of a box's top-face union area.
+- All three renderers hide labels below minimum pixel-size thresholds. `StackIsoView` and `StackElevationView` also hide labels occluded in 2D screen space.
 - When `activeLayer > 0`, `StackIsoView` keeps focused-layer labels visible even when dimmed upper layers sit above them.

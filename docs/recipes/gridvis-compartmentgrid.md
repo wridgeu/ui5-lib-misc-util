@@ -2,7 +2,7 @@
 
 # spatial/compartmentgrid
 
-`CompartmentGrid` visualizes a handling unit as a divided grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected compartment toggles it off. The demo has two playgrounds, one above the other: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for compartment content. See [API reference § Vocabulary](../controls/README.md#vocabulary) for the warehouse names it goes by.
+`CompartmentGrid` renders a handling unit as a divided grid of compartments. Each `CompartmentGridItem` is placed by its `logPos`, a 2-digit SAP EWM coordinate where the tens digit is the row and the ones digit is the column. `selectedKey` tracks selection, and pressing an already-selected compartment toggles it off. The demo includes two playgrounds: a property-bound generic grid and an EWM grid with a custom header and a four-corner content fragment. See [API reference § Vocabulary](../controls/README.md#vocabulary) for warehouse terminology.
 
 **Demo:** [`GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml) · [`GridvisCompartmentGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts) · [`CompartmentGridItemMaterialContent.fragment.xml`](../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml)
 
@@ -10,7 +10,7 @@
 
 ## Recipe: four-corner fragment layout inside a compartment
 
-Use a column `FlexBox` with `justifyContent="SpaceBetween"` and `height="100%"` to pin the identity group (material + description) to the top of the cell and the meta group (batch, SLED, quantity) to the bottom. The meta row is an `HBox` with `alignItems="End"` so the `ObjectNumber` sits on the baseline of the last line in the left meta stack. `renderType="Bare"` on both flex containers prevents UI5 from inserting the `.sapMFlexItem` wrappers that otherwise break the percentage-height chain. On a narrow compartment the meta stack (`FlexItemData minWidth="0"`) truncates while the quantity (`shrinkFactor="0"`) keeps its space.
+Use a column `FlexBox` with `justifyContent="SpaceBetween"` and `height="100%"` to pin the identity group (material and description) to the top and the metadata group (batch, SLED, quantity) to the bottom. Place the metadata row in an `HBox` with `alignItems="End"` so `ObjectNumber` aligns with the bottom baseline of the left stack. Set `renderType="Bare"` on both flex containers so UI5 does not insert `.sapMFlexItem` wrappers that break percentage heights. On narrow compartments, the metadata stack (`FlexItemData minWidth="0"`) truncates while the quantity (`shrinkFactor="0"`) keeps its space.
 
 <<< ../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml#doc:compartmentgrid-four-corner
 
@@ -18,7 +18,7 @@ See: [`CompartmentGridItemMaterialContent.fragment.xml`](../../packages/demo-app
 
 ## Recipe: header aggregation override
 
-Setting `title` / `subtitle` on `CompartmentGrid` gets you the default property-based header. When you need richer header content (a status badge alongside the title, an icon, a custom layout), fill the `header` aggregation and the renderer skips the property-based path entirely. The consumer's controls manage their own alignment.
+Set `title` and `subtitle` on `CompartmentGrid` for the default property-based header. For richer header content (such as a status badge, icons, or custom layout), fill the `header` aggregation instead. When `header` is non-empty, the renderer skips the property-based header, and your controls manage their own alignment.
 
 ```xml
 <compartmentgrid:CompartmentGrid id="demo-compartmentgrid-ewm"
@@ -35,7 +35,7 @@ Setting `title` / `subtitle` on `CompartmentGrid` gets you the default property-
 </compartmentgrid:CompartmentGrid>
 ```
 
-See: [`GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml). The demo grid also binds `cornerShape`, `height`, `width`, `startCorner`, `selectedKey` and `itemPress`, and its item binds `state` and fills `content`; they are trimmed here.
+See: [`GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml). For brevity, this snippet omits `CompartmentGrid` properties (`cornerShape`, `height`, `width`, `startCorner`, `selectedKey`, `itemPress`) and `CompartmentGridItem` properties (`state`, `content`).
 
 ## Recipe: toggle-off selection feedback
 
@@ -47,8 +47,8 @@ See: [`GridvisCompartmentGrid.controller.ts`](../../packages/demo-app/webapp/con
 
 ## Known gotchas
 
-- **Responsive sizing prefers `renderType="Bare"` on wrapping FlexBoxes.** A default-renderType FlexBox wrapper around a `CompartmentGrid` injects a `.sapMFlexItem` div sized to content, which breaks the `max-width: 100%` chain and the CompartmentGrid stops shrinking with the viewport. `Bare` skips the wrapper and the chain holds.
-- Pressing an already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. `selectionChanged` is `true`; the handler sees `key === previousSelectedKey`.
-- Setting `selectedKey` to a value that no current compartment matches is silent: the stored value is kept and no compartment receives the selected class. This supports late-binding scenarios where the target key is known before the compartment data arrives.
-- `CompartmentGrid`'s `header` aggregation is sized for identity content (titles, status badges, icons). For toolbars (action buttons, search inputs, multi-control layouts), wrap the CompartmentGrid in `sap.m.Panel` and use its `headerToolbar` aggregation.
-- `columns` and `rows` are clamped to `1..9`: values below 1 clamp to 1 and values above 9 clamp to 9, each with a console warning. `logPos` outside the 11..99 range (or with a 0 in the ones place) is rejected, not clamped: the compartment is not placed.
+- **Use `renderType="Bare"` on wrapping `FlexBox` containers.** A default `FlexBox` injects a `.sapMFlexItem` div sized to content, which breaks `max-width: 100%` and stops `CompartmentGrid` from shrinking with the viewport. Setting `renderType="Bare"` omits that wrapper and keeps responsive sizing intact.
+- **Pressing an already-selected compartment toggles selection off.** `selectedKey` resets to `""`, `selectionChanged` is `true`, and the handler receives `key === previousSelectedKey`.
+- **Setting `selectedKey` to an unmatched value is silent.** The control keeps the stored value and selects no compartment. This supports late binding when the target key is known before compartment data arrives.
+- **Keep `header` focused on identity content.** Use it for titles, status badges, and icons. For toolbars (action buttons, search inputs, or multi-control layouts), wrap `CompartmentGrid` in `sap.m.Panel` and use `headerToolbar`.
+- **`columns` and `rows` clamp to `1..9`, while invalid `logPos` values are rejected.** Values below 1 clamp to 1 and values above 9 clamp to 9 with a console warning. A `logPos` outside `11..99` (or ending in `0`) is rejected and the compartment is not placed.

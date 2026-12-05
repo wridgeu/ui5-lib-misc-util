@@ -1,6 +1,6 @@
 # Documentation
 
-Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), also published as an interactive UI5 SDK-style site at **[wridgeu.github.io/ui5-lib-misc-util](https://wridgeu.github.io/ui5-lib-misc-util/)**, organized by reader task:
+Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), organized by reader task. You can also browse the interactive UI5 SDK site at **[wridgeu.github.io/ui5-lib-misc-util](https://wridgeu.github.io/ui5-lib-misc-util/)**:
 
 - **Evaluating or installing:** [Getting Started](#getting-started)
 - **Fixing an error:** [Troubleshooting](getting-started/troubleshooting.md)
@@ -35,7 +35,7 @@ Working snippets lifted from [`packages/demo-app`](../packages/demo-app/README.m
 
 ## Utility Modules (API Reference)
 
-Each utility module below has zero cross-module imports and can be consumed from the library or [extracted standalone](getting-started/extraction-guide.md).
+Each utility module below has zero cross-module imports. You can consume it from the library or [extract it standalone](getting-started/extraction-guide.md).
 
 | Module                | API Reference                           | Recipes                                     | Summary                                                                                                                            |
 | :-------------------- | :-------------------------------------- | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- |

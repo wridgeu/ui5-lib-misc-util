@@ -12,29 +12,29 @@ Unlike CSS Grid (which sizes row and column tracks globally across the entire gr
 
 Fixed-track grids use CSS Grid directly ([`CellGrid`](../controls/cellgrid.md), [`BasicCellGrid`](../controls/basiccellgrid.md), [`CompartmentGrid`](../controls/compartmentgrid.md)). ATR requires per-track redistribution on both axes from a flat coordinate list, which native CSS layout modes do not support:
 
-| CSS feature                                 | Limitation                                                                                                                                                                                                                                                                                                                                                    |
-| :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **CSS Grid / Subgrid**                      | Tracks are global across the container. Mixing `4 × 25%` in Row 1 with `3 × 33.33%` in Row 2 requires subdividing to the LCM of all active row/column counts (still needs JS, and `lcm(1..12) = 27,720` exceeds browser track limits). Subgrid inherits the parent's global tracks.                                                                           |
-| **Nested Flexbox**                          | DOM nesting locks the layout to one primary axis (row-only or column-only). It cannot mix `fillDirection: "Row"` and `"Column"` in one grid, span across the perpendicular axis (`spanY > 1` in rows-first or `spanX > 1` in columns-first), isolate `"None"` barriers without splitting into separate flex containers, or group flat `(gridX, gridY)` items. |
-| **`flex-grow` + `:has()`**                  | Cannot compute `fillScope: "Neighbors"` splits: edge gap (100% to one neighbour) vs. interior gap (50/50), a cell flanked by two gaps, `spanX`-weighted neighbours, or the `spanY > 1` fallback to `"All"`.                                                                                                                                                   |
-| **CSS Grid Level 3 (Masonry / Grid Lanes)** | Waterfall-packs along one axis only; does not stretch remaining cells to fill a fixed `100% × 100%` box on both axes, and has no barriers or `Neighbors` scope (also behind flags / not cross-browser baseline).                                                                                                                                              |
-| **CSS Anchor Positioning**                  | Positions or stretches an item between named anchors; does not proportionally redistribute space across barrier-bounded segments or run a two-phase pass with rigid spans.                                                                                                                                                                                    |
-| **CSS Layout API (Houdini)**                | Still JS, and unimplemented in Gecko and WebKit.                                                                                                                                                                                                                                                                                                              |
+| CSS feature                                 | Limitation                                                                                                                                                                                                                        |
+| :------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **CSS Grid / Subgrid**                      | Global tracks across the container; mixing `4 × 25%` in Row 1 with `3 × 33.33%` in Row 2 requires LCM track subdivision (`lcm(1..12) = 27,720` exceeds browser limits and still needs JS); Subgrid inherits parent global tracks. |
+| **Nested Flexbox**                          | DOM nesting locks layout to one primary axis; cannot mix `fillDirection: "Row"` and `"Column"`, group flat `(gridX, gridY)` items, span across the perpendicular axis (`spanY > 1` or `spanX > 1`), or isolate `"None"` barriers. |
+| **`flex-grow` + `:has()`**                  | Cannot compute `fillScope: "Neighbors"` splits (edge 100% vs. interior 50/50), a cell flanked by two gaps, `spanX`-weighted neighbours, or the `spanY > 1` fallback to `"All"`.                                                   |
+| **CSS Grid Level 3 (Masonry / Grid Lanes)** | Single-axis waterfall packing only; does not stretch cells to fill `100% × 100%` on both axes; no barriers or `Neighbors` scope; behind browser flags, not cross-browser baseline.                                                |
+| **CSS Anchor Positioning**                  | Positions or stretches between named anchors only; no proportional redistribution across barrier-bounded segments or two-phase pass with rigid spans.                                                                             |
+| **CSS Layout API (Houdini)**                | Still requires JS; unimplemented in Gecko and WebKit.                                                                                                                                                                             |
 
-Pre-computing rects in JS also avoids DOM readbacks for two renderer/control needs:
+Pre-computing rects in JS also avoids DOM readbacks for two renderer and control needs:
 
-- **Placeholders:** `redistributed: false` tells [`DynamicGridRenderer`](../../packages/lib/src/spatial/dynamicgrid/DynamicGridRenderer.ts) which absent cells were blocked by barriers or rigid spans when `showPlaceholders="true"`.
+- **Placeholders:** `redistributed: false` tells [`DynamicGridRenderer`](../../packages/lib/src/spatial/dynamicgrid/DynamicGridRenderer.ts) which absent cells remain blocked by barriers or rigid spans when `showPlaceholders="true"`.
 - **Keyboard navigation:** `data-grid-layout-x/y` and `data-grid-span-x/y` expose post-ATR geometry for arrow-key movement without `getBoundingClientRect()`.
 
 ---
 
 ## Design Guarantees
 
-- **Deterministic & DOM-free:** no DOM reads, no randomness, no wall-clock access, and explicit numeric sorting inside every phase. Runs identically in browsers and plain Node.js.
-- **Bounded memory (`MAX_GRID_CELLS = 10_000`):** grids with non-integer/non-positive dimensions or `maxCols * maxRows > 10_000` bail safely with unplaced rects (`layout: null`) and a `Log.warning` to prevent unbounded allocation on untrusted backend data.
-- **Flat bitmask indexing:** per-cell state lives in a single `Uint8Array` of length `maxCols * maxRows` indexed via `(row - 1) * maxCols + (col - 1)` (zero dynamic-key object lookups).
-- **1:1 input-order output:** `calculateLayout(items, maxCols, maxRows)` returns an `EngineRect[]` in the exact order of `items`, where each `rect.item` is reference-equal to the input item.
-- **In-place span normalization:** Phase 0 writes floored and clamped `spanX` / `spanY` values back onto every input `EngineItem` with a valid `(gridX, gridY)` position (including items subsequently rejected for overlap). `DynamicGridItem.toEngineItem()` passes fresh copies; direct callers should pass cloneable objects if mutating inputs is undesirable.
+- **Deterministic & DOM-free:** No DOM reads, no randomness, no wall-clock access, and explicit numeric sorting inside every phase. Runs identically in browsers and plain Node.js.
+- **Bounded memory (`MAX_GRID_CELLS = 10_000`):** Grids with non-integer dimensions, non-positive dimensions, or `maxCols * maxRows > 10_000` bail safely with `layout: null` and a `Log.warning`. This prevents unbounded allocation on untrusted backend data.
+- **Flat bitmask indexing:** Per-cell state lives in a single `Uint8Array` of length `maxCols * maxRows`. It indexes via `(row - 1) * maxCols + (col - 1)` with zero dynamic-key object lookups.
+- **1:1 input-order output:** `calculateLayout(items, maxCols, maxRows)` returns an `EngineRect[]` in the exact order of `items`. Each `rect.item` is reference-equal to the input item.
+- **In-place span normalization:** Phase 0 writes floored and clamped `spanX` / `spanY` values back onto every input `EngineItem` with a valid `(gridX, gridY)` position. This includes items later rejected for overlap. `DynamicGridItem.toEngineItem()` passes fresh copies. Direct callers should pass clones when input mutation is undesirable.
 
 ---
 
@@ -44,21 +44,21 @@ Pre-computing rects in JS also avoids DOM readbacks for two renderer/control nee
 
 Only `gridX` and `gridY` (1-based) are required. Phase 0 applies defaults for omitted fields:
 
-| Field            | Default      | Meaning                                                                                                                                                      |
-| :--------------- | :----------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gridX`, `gridY` | _(required)_ | 1-based column and row origin. Out-of-range or non-integer values drop the item with a warning.                                                              |
-| `spanX`, `spanY` | `1`          | Footprint in grid units (`>= 1`). Floored and clamped to the remaining grid tracks; values `< 1` (including `0`) or `NaN` clamp to `1` with a `Log.warning`. |
-| `present`        | `true`       | `true` = visible cell; `false` = absent cell (gap).                                                                                                          |
-| `fillDirection`  | `"Row"`      | Redistribution axis for absent cells: `"Row"`, `"Column"`, or `"None"`.                                                                                      |
-| `fillScope`      | `"All"`      | Row-fill reach: `"All"` or `"Neighbors"`. Ignored by column fill.                                                                                            |
-| `ref`            | `undefined`  | Opaque passthrough used by `DynamicGridRenderer` to round-trip back to `DynamicGridItem`.                                                                    |
-| `label`          | `undefined`  | Diagnostic label used only in log output.                                                                                                                    |
+| Field            | Default      | Meaning                                                                                                                                                                   |
+| :--------------- | :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `gridX`, `gridY` | _(required)_ | 1-based column and row origin. Out-of-range or non-integer values drop the item with a warning.                                                                           |
+| `spanX`, `spanY` | `1`          | Footprint in grid units (`>= 1`). Phase 0 floors and clamps values to the remaining grid tracks. Values `< 1` (including `0`) or `NaN` clamp to `1` with a `Log.warning`. |
+| `present`        | `true`       | `true` = visible cell. `false` = absent cell (gap).                                                                                                                       |
+| `fillDirection`  | `"Row"`      | Redistribution axis for absent cells: `"Row"`, `"Column"`, or `"None"`.                                                                                                   |
+| `fillScope`      | `"All"`      | Row-fill reach: `"All"` or `"Neighbors"`. Ignored by column fill.                                                                                                         |
+| `ref`            | `undefined`  | Opaque passthrough used by `DynamicGridRenderer` to round-trip back to `DynamicGridItem`.                                                                                 |
+| `label`          | `undefined`  | Diagnostic label used only in log output.                                                                                                                                 |
 
 ### Output (`EngineRect`)
 
-- `item`: reference-equal to the input `EngineItem`.
-- `layout`: `{ left, top, width, height }` in percentages `[0, 100]`, or `null` for invalid items, absent items, and present items that could not be placed.
-- `redistributed`: meaningful only for absent items; `true` iff every grid cell in the absent item's footprint was absorbed by neighbouring present cells (no unabsorbed flag set).
+- `item`: Reference-equal to the input `EngineItem`.
+- `layout`: `{ left, top, width, height }` in percentages `[0, 100]`, or `null` for invalid items, absent items, and unplaced present items.
+- `redistributed`: Meaningful only for absent items. Evaluates to `true` iff every grid cell in the absent item's footprint was absorbed by neighbouring present cells (no unabsorbed flag set).
 
 ### Per-Cell Bitmask (`ctx.flags`)
 
@@ -73,7 +73,7 @@ Only `gridX` and `gridY` (1-based) are required. Phase 0 applies defaults for om
 | `6` | `FLAG_UNABSORBED_ROW`  | Row-fill gap no positioned cell overlapped                          |
 | `7` | `FLAG_NEIGHBORS_SCOPE` | Explicit unoccupied `"Row"` gap with `fillScope: "Neighbors"`       |
 
-Floating-point boundary comparisons snap near-integer track edges using `TRACK_SNAP_EPSILON = 1e-9` before `floor`/`ceil` so chained float divisions never drift onto an adjacent track.
+Floating-point boundary comparisons snap near-integer track edges using `TRACK_SNAP_EPSILON = 1e-9` before `floor`/`ceil`. This prevents chained float divisions from drifting onto an adjacent track.
 
 ---
 
@@ -133,7 +133,7 @@ EngineRect[]  (1:1 in input order; `redistributed` checks
 
 ### A. Row fill: horizontal redistribution
 
-When a cell is absent with `fillDirection: "Row"`, its horizontal space is distributed to the remaining cells in the same row. Each row redistributes independently:
+When a cell is absent with `fillDirection: "Row"`, the remaining cells in the same row receive its horizontal space. Each row redistributes independently:
 
 ```text
 Input (4x2):                      Output:
@@ -148,7 +148,7 @@ C2: { present: false, fillDirection: "Row" }
 
 ### B. Column fill: vertical redistribution
 
-When a cell is absent with `fillDirection: "Column"`, its vertical space is distributed to the remaining single-column cells in the same column:
+When a cell is absent with `fillDirection: "Column"`, the remaining single-column cells in the same column receive its vertical space:
 
 ```text
 Input (3x4):              Output:
@@ -191,7 +191,7 @@ Required items for column C:
 
 ### D. `None` fill: placeholder (no redistribution)
 
-`fillDirection: "None"` preserves the absent cell's space as a visible gap (rendered as an interactive placeholder when `showPlaceholders="true"`):
+`fillDirection: "None"` preserves the absent cell's space as a visible gap. When `showPlaceholders="true"`, the renderer shows it as an interactive placeholder:
 
 ```text
 +----+----+----+              +----+----+----+
@@ -216,7 +216,7 @@ D1's space goes only to E1 (right segment).
 
 ### F. `Neighbors` scope: adjacent-only redistribution
 
-`fillScope: "Neighbors"` sends a row gap's space only to its immediate left/right neighbours rather than every cell in the row. **Scope is row-wide:** a single `"Neighbors"` row gap switches every gap in that row (including explicit `"All"` gaps) to neighbours distribution, unless a `spanY > 1` cell sits in or crosses the row (in which case the row falls back to `"All"`):
+`fillScope: "Neighbors"` sends a row gap's space only to its immediate left and right neighbours instead of every cell in the row. **Scope is row-wide:** a single `"Neighbors"` row gap switches every gap in that row (including explicit `"All"` gaps) to neighbours distribution. If a `spanY > 1` cell sits in or crosses the row, the row falls back to `"All"`:
 
 ```text
 +----+----+----+----+----+        +----+------+------+----+
@@ -246,15 +246,15 @@ A spanning cell is **rigid** in the redistribution axis perpendicular to its spa
 - **Phase 1 (vertical)** keeps `spanX > 1` cells at their natural `top` / `height`.
 - **Phase 2 (horizontal)** keeps `spanY > 1` cells at their natural `left` / `width`.
 
-A spanning cell's rect is reused by the perpendicular pass; stretching it would leak geometry into the other pass and overlap neighbouring tracks. Phase 1 (vertical) always runs before Phase 2 (horizontal) and locks vertically moved cells out of Phase 2; keeping spanning cells rigid in the perpendicular pass prevents cross-track overlaps.
+The perpendicular pass reuses each spanning cell's rect. Stretching it would leak geometry into that pass and overlap neighbouring tracks. Phase 1 (vertical) always runs before Phase 2 (horizontal) and locks vertically moved cells out of Phase 2. Keeping spanning cells rigid in the perpendicular pass prevents cross-track overlaps.
 
-A row or column containing only a spanning cell and gap items renders the spanning cell at its natural rect and flags the gaps unabsorbed (shown as placeholders if `showPlaceholders="true"`). Column-direction (Phase 1) gaps ignore `fillScope` entirely.
+If a row or column contains only a spanning cell and gap items, the engine renders the spanning cell at its natural rect. It flags those gaps as unabsorbed, and `showPlaceholders="true"` renders them as placeholders. Column-direction (Phase 1) gaps ignore `fillScope` entirely.
 
 ---
 
 ## Verification & Testing
 
-Because `GridEngine.ts` has no DOM dependency, its test suites run directly under Node.js (without launching a browser) as well as inside the browser QUnit suite:
+Because `GridEngine.ts` has no DOM dependency, its test suites run directly under Node.js (without launching a browser) and inside the browser QUnit suite:
 
 | Suite / Command            | File                                                                                                                 | What it verifies                                                                                                               |
 | :------------------------- | :------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |

@@ -51,7 +51,7 @@ Notes:
 
 - Use the UI5 project name `ui5.misc.util` here, not the npm package name `ui5-lib-misc-util`.
 - `includeDependency` is a build concern. `ui5 serve` can resolve the installed UI5 dependency without it.
-- The packaged build manifest exists so the distributable can be reused as a build result in dist-based setups instead of always rebuilding from source.
+- The packaged build manifest lets dist-based setups reuse the prebuilt distributable instead of rebuilding from source.
 
 If you deploy the built app to a plain static server while bootstrapping UI5 from CDN, also map the library namespace to the copied `resources/` folder:
 
@@ -94,13 +94,13 @@ server:
 
 Notes:
 
-- No `framework.libraries` entry is required for `ui5.misc.util`; this is a custom UI5 dependency, not a framework library.
+- No `framework.libraries` entry is required for `ui5.misc.util`. This is a custom UI5 dependency, not a framework library.
 - Keep using the `manifest.json` dependency shown above.
 - If your app build should include the library resources in its own `dist/`, keep `builder.settings.includeDependency: [ui5.misc.util]` in addition to the transpile setup.
 
 ### 3. Static middleware escape hatch
 
-Use this when you want explicit runtime serving from the dependency's distributable and do not want the dependency to participate in your app's UI5 dependency resolution.
+Use this mode to serve the prebuilt distributable directly at runtime without adding it to UI5 dependency resolution.
 
 ```bash
 npm install -D ui5-middleware-servestatic
@@ -119,19 +119,19 @@ server:
 Notes:
 
 - This is mainly a dev-server/runtime option.
-- If you need the library resources inside the app build output as well, prefer mode 1 with `includeDependency`, or copy the resources explicitly as part of your deployment process.
+- If you also need the library resources in the app build output, use mode 1 with `includeDependency` or copy them during deployment.
 
 ### Using the library on OpenUI5 1.120-1.126
 
-Pre-1.127, the SAP theme tokens are not declared on `:root` by default, so the `var(--sap*)` references in the library defaults fall back to `initial` (transparent backgrounds, missing borders). Three options:
+On OpenUI5 1.120-1.126, themes do not declare SAP tokens on `:root` by default. As a result, `var(--sap*)` defaults fall back to `initial` (transparent backgrounds and missing borders). Choose one of three options:
 
-1. **Upgrade to OpenUI5/SAPUI5 1.127+.** Cleanest path; nothing else to configure.
-2. **Opt into CSS variables via the bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to the `<script id="sap-ui-bootstrap">` tag in `index.html`. The flag instructs the theme loader to additionally load `css_variables.css`, which declares the `--sap*` properties. There is no `manifest.json` equivalent: the flag is consumed before any component is instantiated. The flag was removed in 1.127; it only exists on 1.120-1.126.
-3. **Ship literal-color override CSS for the state classes** (not `var(--sap*)`). Declare via `manifest.json > sap.ui5.resources.css`. Because the defaults fall back to transparent on pre-1.127, the override replaces them entirely.
+1. **Upgrade to OpenUI5/SAPUI5 1.127+.** This is the cleanest path and requires no extra configuration.
+2. **Opt into CSS variables via the bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to `<script id="sap-ui-bootstrap">` in `index.html`. That flag tells the theme loader to load `css_variables.css`, which declares the `--sap*` properties. No `manifest.json` equivalent exists because UI5 reads this flag before instantiating any component. OpenUI5 1.127 removed this flag, so it applies only to 1.120-1.126.
+3. **Ship literal-color override CSS for the state classes** (not `var(--sap*)`). Declare the stylesheet in `manifest.json` under `sap.ui5.resources.css`. Because the defaults fall back to transparent on 1.120-1.126, your override replaces them completely.
 
 ### Optional peer dependency for `barcode`
 
-The `ui5.misc.util.barcode` module declares `bwip-js` (`^4.0.0`) as an optional peer dependency and lazy-loads `"bwip-js/browser"` via `sap.ui.require` on first encode, so apps that do not use `barcode` pay zero bundle cost.
+The `ui5.misc.util.barcode` module declares `bwip-js` (`^4.0.0`) as an optional peer dependency. It lazy-loads `"bwip-js/browser"` via `sap.ui.require` on first encode, so apps that do not use `barcode` pay zero bundle cost.
 
 To use `Barcode` or `BwipJsEncoder` in your app:
 
@@ -140,11 +140,11 @@ npm install bwip-js
 npm install -D ui5-tooling-modules
 ```
 
-Add `ui5-tooling-modules-middleware` and `ui5-tooling-modules-task` to your app's `ui5.yaml` (see `packages/demo-app/ui5.yaml`). Three production packaging patterns are supported:
+Add `ui5-tooling-modules-middleware` and `ui5-tooling-modules-task` to your app's `ui5.yaml` (see `packages/demo-app/ui5.yaml`). The module supports three production packaging patterns:
 
-1. **Explicit injection (recommended for standalone and FLP):** Import `"bwip-js/browser"` in your Component or controller, pass `new BwipJsEncoder({ bwipjs })` into `BarcodeGenerator`, and attach it with `Barcode.setGenerator(...)`. `ui5-tooling-modules-task` detects the import automatically and packages it into your Component's `thirdparty/` namespace (`addToNamespace: true`), avoiding cross-app collisions in SAP Fiori Launchpad.
-2. **XML-only apps (`entryPoints`):** If your app only declares `<barcode:Barcode />` in XMLViews without importing `"bwip-js/browser"` in TS/JS, add `entryPoints: ["bwip-js/browser"]` and `addToNamespace: false` (optionally with `prependPathMappings: true` for FLP) to `ui5-tooling-modules-task` in your app's `ui5.yaml` so `sap.ui.require(["bwip-js/browser"])` resolves in the built bundle.
-3. **Centrally hosted runtime (`providedDependencies`):** For FLP landscapes hosting `bwip-js` once centrally, list `providedDependencies: ["bwip-js"]` in `ui5-tooling-modules-task` and map `"bwip-js"` via `sap.ui.loader.config({ paths: { "bwip-js": "/shared/bwip-js" } })`.
+1. **Explicit injection (recommended for standalone and FLP):** Import `"bwip-js/browser"` in your Component or controller, pass `new BwipJsEncoder({ bwipjs })` into `BarcodeGenerator`, and attach it with `Barcode.setGenerator(...)`. `ui5-tooling-modules-task` detects the import and packages it into your Component's `thirdparty/` namespace (`addToNamespace: true`), which avoids cross-app collisions in SAP Fiori Launchpad.
+2. **XML-only apps (`entryPoints`):** Use this pattern if your app declares `<barcode:Barcode />` in XMLViews without importing `"bwip-js/browser"` in TS or JS. Add `entryPoints: ["bwip-js/browser"]` and `addToNamespace: false` (plus `prependPathMappings: true` for FLP if needed) to `ui5-tooling-modules-task` in `ui5.yaml`. This ensures `sap.ui.require(["bwip-js/browser"])` resolves in the built bundle.
+3. **Centrally hosted runtime (`providedDependencies`):** For FLP landscapes that host `bwip-js` centrally, list `providedDependencies: ["bwip-js"]` in `ui5-tooling-modules-task`. Map `"bwip-js"` via `sap.ui.loader.config({ paths: { "bwip-js": "/shared/bwip-js" } })`.
 
 ## TypeScript
 

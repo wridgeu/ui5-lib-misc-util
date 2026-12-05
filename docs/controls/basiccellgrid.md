@@ -6,13 +6,13 @@ Simplified sibling of `spatial/cellgrid` for consumers who want CSS-Grid + drag-
 
 API: [`BasicCellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGrid) · [`BasicCellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGridItem) · Recipes: [spatial/basiccellgrid](../recipes/gridvis-basiccellgrid.md)
 
-It models the same trays, shelves and rack levels as `CellGrid`; see [Vocabulary](./README.md#vocabulary).
+It models the same trays, shelves, and rack levels as `CellGrid`. See [Vocabulary](./README.md#vocabulary).
 
 > For compartmentalized-container visualization with no item rearrangement, see [`spatial/compartmentgrid`](./compartmentgrid.md).
 
 ## Outer shell header
 
-`BasicCellGrid` renders as three nested layers; the responsibilities and accessibility contract are identical to `CellGrid` (see the [outer shell header section](cellgrid.md#outer-shell-header) under `spatial/cellgrid`); only the CSS-class prefix differs:
+`BasicCellGrid` renders as three nested layers. Its responsibilities and accessibility contract match `CellGrid` (see the [outer shell header section](cellgrid.md#outer-shell-header) under `spatial/cellgrid`). Only the CSS class prefix differs:
 
 ```text
 .ui5MiscUtilBasicCellGrid              outer layout wrapper (flex column)
@@ -21,13 +21,13 @@ It models the same trays, shelves and rack levels as `CellGrid`; see [Vocabulary
     .ui5MiscUtilBasicCellGrid__grid    CSS Grid with cells, role=list
 ```
 
-Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or aggregation-driven via `header`. Accent variants live on the shell (`.ui5MiscUtilBasicCellGrid__shell--accent-{variant}`, variant lowercased, e.g. `--accent-blue`). For HU-level status indicators, drop an `sap.m.ObjectStatus` into the `header` aggregation rather than reaching for a dedicated property. The same aggregation-child accessibility contract applies: at least one child must contribute to the accessible name or the `role=region` landmark ends up unnamed.
+You can configure the header in two ways: set `title`, `subtitle`, and `headerTextAlign`, or populate the `header` aggregation. Accent variants apply to the shell as `.ui5MiscUtilBasicCellGrid__shell--accent-{variant}`, with the variant in lowercase (for example, `--accent-blue`). For HU-level status indicators, place an `sap.m.ObjectStatus` inside the `header` aggregation instead of looking for a dedicated property. The same accessibility contract applies to aggregation children: at least one child must contribute to the accessible name, or the `role=region` landmark remains unnamed.
 
 ## Event & interaction contracts
 
-`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` and `drop` is a [`DropAction`](./contracts.md#dropaction). When `action === "Swap"`, both `dropRequested` and `drop` also carry `swapColumn` and `swapRow` with the displaced item's resolved destination coordinates. `result` on `drop` is a `{ success: boolean; reason: string }` object (`BasicCellGridDragResult`). `DragInfo` and `DropInfo` use the control id as `groupName`, so items cannot be dropped onto another `BasicCellGrid`; a consumer `DropInfo` without a `groupName` still accepts them.
+`dragStart` and `dropRequested` are cancelable. Call `preventDefault()` to block a drag from starting or to veto a specific drop target. The `action` parameter on `dropRequested` and `drop` is a [`DropAction`](./contracts.md#dropaction). When `action === "Swap"`, both `dropRequested` and `drop` also include `swapColumn` and `swapRow` for the displaced item's destination. The `result` parameter on `drop` is a `{ success: boolean; reason: string }` object (`BasicCellGridDragResult`). `DragInfo` and `DropInfo` use the control ID as `groupName`, so users cannot drop items onto another `BasicCellGrid`. A consumer `DropInfo` without a `groupName` still accepts them.
 
-Keyboard drag: <kbd>Space</kbd> picks the focused item up, arrow keys move the indicator, <kbd>Space</kbd> drops, and <kbd>Escape</kbd> cancels and refocuses the item without closing an enclosing `sap.m.Dialog`. Moving focus out of the grid cancels the drag and leaves focus where it went. A blocked mouse drop fires `dropRequested` with `action: "Blocked"`; a blocked keyboard drop only announces the blocked target and keeps the drag active. A completed keyboard drop fires `dropRequested` → `drop` → `dragEnd` (matching pointer drops), and screen-reader drag announcements label items using `title || key`.
+Keyboard drag uses <kbd>Space</kbd> to pick up the focused item and arrow keys to move the indicator. Press <kbd>Space</kbd> to drop, or press <kbd>Escape</kbd> to cancel and refocus the item without closing an enclosing `sap.m.Dialog`. Moving focus out of the grid cancels the drag and leaves focus at the new target. A blocked mouse drop fires `dropRequested` with `action: "Blocked"`. A blocked keyboard drop announces the blocked target and keeps the drag active. A completed keyboard drop fires `dropRequested` → `drop` → `dragEnd`, matching pointer drops. Screen-reader drag announcements label items with `title || key`.
 
 ### Keyboard shortcuts
 
@@ -40,16 +40,16 @@ Keyboard drag: <kbd>Space</kbd> picks the focused item up, arrow keys move the i
 | <kbd>Space</kbd>                                                                         | Picks up the focused movable item to start a keyboard drag (when `dragDropEnabled="true"`), commits the drop when dragging, or activates the focused item (fires `press`) when `dragDropEnabled="false"`. |
 | <kbd>Escape</kbd>                                                                        | Cancels an active keyboard drag and returns focus to the item without closing an enclosing dialog.                                                                                                        |
 
-**`press` payload contract.** When the click lands on an item, including on a control nested in its `content`, `column` and `row` report the item's logical anchor (`item.getColumn()` / `item.getRow()`) regardless of where inside a spanning footprint the click occurred. This matches `sap.m.List#itemPress` semantics: consumers think in terms of which item was activated, not which sub-cell of it was struck. For empty-cell hits, `item` is `undefined` and `column` / `row` are the pixel-mapped logical coordinates of the clicked cell. A tap that fires `press` is marked (`setMarked`), so an enclosing interactive container (e.g. a `ListItem` or an outer `BasicCellGrid`) does not fire its own press. `CellGrid` exposes the same contract.
+**`press` payload contract.** When a click lands on an item (including on a control inside its `content`), `column` and `row` report the item's logical anchor (`item.getColumn()` and `item.getRow()`). This holds regardless of which sub-cell of a spanning footprint the user clicked. It matches `sap.m.List#itemPress`, where consumers care which item was activated rather than which sub-cell was struck. For empty-cell clicks, `item` is `undefined`, and `column` and `row` report the logical coordinates of the clicked cell. A tap that fires `press` is marked (`setMarked`), so an enclosing interactive container (such as a `ListItem` or an outer `BasicCellGrid`) does not fire its own press. `CellGrid` exposes the same contract.
 
-`BasicCellGridItem` exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template. `BasicCellGridItem` has no `rotation` property (use `CellGrid` / `CellGridItem` if rotation is required).
+`BasicCellGridItem` exposes a default aggregation `content: sap.ui.core.Control[]`. When populated, its children replace the built-in `title` and `subtitle` template. `BasicCellGridItem` has no `rotation` property. Use `CellGrid` and `CellGridItem` when you need rotation.
 
 > [!NOTE]
 > `BasicCellGrid` auto-commits position changes on drop while `autoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
 
 ## State styling
 
-`BasicCellGridItem.state` writes `ui5MiscUtilBasicCellGridCell--{state}` on the cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract.
+`BasicCellGridItem.state` writes `ui5MiscUtilBasicCellGridCell--{state}` on the cell after trimming whitespace. Built-in defaults cover the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively. Any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS. Invalid tokens log a warning and omit the modifier class. See the [State styling contract](./contracts.md#state-styling-contract) for the full contract.
 
 CSS custom property namespaces: `--ui5MiscUtilBasicCellGrid-*` (container) and `--ui5MiscUtilBasicCellGridCell-*` (cells). These are separate from `CellGrid`'s `--ui5MiscUtilCellGrid-*` namespace.
 
@@ -65,7 +65,7 @@ The `accent` property switches the container between five visual styles, identic
 | `"White"` | Theme-responsive neutral surface (`var(--sapGroup_ContentBackground)`).       |
 | `"None"`  | Truly invisible: no background, no border. Consumers add their own if needed. |
 
-Same brand-coded vs. theme-responsive distinction as `CellGrid`: the three coloured variants are fixed industrial hues; `White` tracks the active UI5 theme.
+The same brand-coded versus theme-responsive distinction applies as in `CellGrid`. The three coloured variants use fixed industrial hues, while `White` tracks the active UI5 theme.
 
 Three customization paths:
 
@@ -89,9 +89,9 @@ XML usage forms.
 ## Theming overrides
 
 The shell and cells use SAP theme tokens by default and expose CSS custom
-properties for spacing and radius adjustments. Declare overrides via
-`manifest.json > sap.ui5.resources.css` as described in the
-[CellGrid theming overrides](cellgrid.md#theming-overrides) section; the injection
+properties for spacing and radius adjustments. Declare overrides in
+`manifest.json > sap.ui5.resources.css` as described in
+[CellGrid theming overrides](cellgrid.md#theming-overrides). The injection
 contract is identical.
 
 | Custom property                                        | Default                                                                                   |
@@ -118,7 +118,7 @@ contract is identical.
 | `--ui5MiscUtilBasicCellGridCell-immovableMarker`       | `"\e153"` (SAP-icons lock); `none` hides it                                               |
 | `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker` | `"\e0a0"` (SAP-icons pin); `none` hides it                                                |
 
-Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: Recipe: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
+Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` in consumer CSS to disable the focus indicator. To mute the cell drop-shadow, set **both** `-restingShadow` and `-hoverShadow` to `none`. Each rule sets `box-shadow` directly, so muting only one leaves an asymmetric shadow artifact on hover. Library CSS loads first, so consumer overrides win by cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: Recipe: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
 
 ## Usage example
 
@@ -150,5 +150,5 @@ Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` from consumer CSS to
 
 `BasicCellGrid` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `CellGrid` (see [§ CellGrid / Binding against OData V4 (EWM)](cellgrid.md#binding-against-odata-v4-ewm)). The mapping carries over with two deltas:
 
-- `BasicCellGridItem` has no `rotation` property; rotation fields are not bound.
-- `BasicCellGrid` auto-commits position changes on drop while `autoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set it to `false`, or gate via `dropRequested` `preventDefault`, for server-confirmed flows.
+- `BasicCellGridItem` has no `rotation` property, so do not bind rotation fields.
+- `BasicCellGrid` auto-commits position changes on drop while `autoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set `autoUpdate` to `false`, or veto in `dropRequested` with `preventDefault()`, for server-confirmed flows.

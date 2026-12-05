@@ -28,7 +28,7 @@ Set `enlargeable="true"` so clicking anywhere on the barcode (or pressing Enter/
 ```
 
 > [!TIP] Adding an explicit zoom button
-> Because `Barcode` does not overlay an opinionated icon onto its quiet zone, you can place a `sap.m.Button` (`icon="sap-icon://zoom-in"`) in a Panel `headerToolbar` or beside the barcode and call `this.byId("liveBarcode").openEnlargeDialog()` whenever you want a visible trigger.
+> `Barcode` does not place an icon onto its quiet zone. To add a visible trigger, place a `sap.m.Button` (`icon="sap-icon://zoom-in"`) in a Panel `headerToolbar` or beside the barcode. Then call `this.byId("liveBarcode").openEnlargeDialog()` from the press handler.
 
 ## Headless PNG Base64 Export
 
@@ -56,7 +56,7 @@ public async onGenerateDataUrl(): Promise<void> {
 
 ## Multi-Encoder Routing with a Custom Encoder
 
-Combine a custom `BarcodeEncoder` (see [`DemoCode39Encoder.ts`](../../packages/demo-app/webapp/util/DemoCode39Encoder.ts)) with the shipped `BwipJsEncoder`. Encoders are evaluated in order, so `Code39` and custom `DemoBinTag` route to `DemoCode39Encoder` while `GS1_128`, `QR`, and `DataMatrix` fall through to `BwipJsEncoder`:
+Combine a custom `BarcodeEncoder` (see [`DemoCode39Encoder.ts`](../../packages/demo-app/webapp/util/DemoCode39Encoder.ts)) with the shipped `BwipJsEncoder`. `BarcodeGenerator` evaluates encoders in order. `Code39` and custom `DemoBinTag` route to `DemoCode39Encoder`, while `GS1_128`, `QR`, and `DataMatrix` fall through to `BwipJsEncoder`:
 
 ```ts
 this._generator = new BarcodeGenerator({
@@ -67,5 +67,5 @@ this._generator = new BarcodeGenerator({
 ## Consumer Tips
 
 - **GS1-128 & SSCC-18**: Pass parenthesized Application Identifiers such as `(00)123456789012345675(10)LOT42` for `GS1_128` or `(00)006141411234567890` for `SSCC18`. `bwip-js` inserts FNC1 separators automatically.
-- **Dark mode**: Keep `preserveLightSurface="true"` (default) when barcodes are scanned off a screen in `sap_horizon_dark` or High Contrast Black.
+- **Dark mode**: Keep `preserveLightSurface="true"` (default) when users scan barcodes from a screen in `sap_horizon_dark` or High Contrast Black.
 - **Unbound OData views**: Use `emptyBehavior="Placeholder"` (default) to show a clear placeholder, or `emptyBehavior="Collapse"` to hide the control until data loads.

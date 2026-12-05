@@ -2,7 +2,7 @@
 
 # actions
 
-`ActionState` computes button availability from the screen's state and runs every trigger through one entry point, `execute()`. The demo is a packing station: open a handling unit (HU), pack items, weigh crates, close the HU, print a label. Its buttons follow the packaging type, the delivery type and whether the station has a printer, and nothing in the controller sets `enabled`. The full pattern (diagrams, anti-patterns) is in [Derived Action State](../patterns/derived-action-state.md). New to the terms (state, rule, availability, step, `execute()`)? Start with its [Glossary](../patterns/derived-action-state.md#glossary).
+`ActionState` computes button availability from the screen state and runs every trigger through one entry point, `execute()`. The demo simulates a packing station: open a handling unit (HU), pack items, weigh crates, close the HU, and print a label. Button states depend on the packaging type, the delivery type, and printer availability. Nothing in the controller sets `enabled` directly. See [Derived Action State](../patterns/derived-action-state.md) for the full pattern, diagrams, and anti-patterns. If you are new to the terms (state, rule, availability, step, `execute()`), start with the [Glossary](../patterns/derived-action-state.md#glossary).
 
 **Demo view:** [`view/Actions.view.xml`](../../packages/demo-app/webapp/view/Actions.view.xml) · [`controller/Actions.controller.ts`](../../packages/demo-app/webapp/controller/Actions.controller.ts) · [`model/packingActions.ts`](../../packages/demo-app/webapp/model/packingActions.ts)
 
@@ -10,7 +10,7 @@
 
 ## Recipe: rules and state updates in a file without UI5 controls
 
-Keep the state type, the step table, the rules and the state updates in one module that imports nothing from UI5 except the library. The controller wires it up, and a unit test checks it as decision tables. `inStep(action, reason)` turns the step table into a rule: enabled when the current step accepts the action, otherwise disabled with `reason`.
+Keep the state type, step table, rules, and state updates in one module. That module imports nothing from UI5 except this library. The controller wires it up, and unit tests verify it as decision tables. `inStep(action, reason)` turns the step table into a rule. It enables the action when the current step accepts it, and otherwise disables the action with `reason`.
 
 <<< ../../packages/demo-app/webapp/model/packingActions.ts#doc:actions-machine
 
@@ -34,7 +34,7 @@ See: [`Actions.controller.ts`](../../packages/demo-app/webapp/controller/Actions
 
 ## Recipe: bind enabled, visible, busy and the reason
 
-`/messageType` gives the strip its colour: `Warning` for a disabled reason, `Error` for a failed handler, or whatever `setMessage(text, type)` passed (the demo reports the printed label as `Success`).
+`/messageType` sets the strip color: `Warning` for a disabled reason, `Error` for a failed handler, or the type passed to `setMessage(text, type)`. For example, the demo reports a printed label as `Success`.
 
 <<< ../../packages/demo-app/webapp/view/Actions.view.xml#doc:actions-message-strip
 
@@ -44,7 +44,7 @@ See: [`Actions.view.xml`](../../packages/demo-app/webapp/view/Actions.view.xml).
 
 ## Recipe: buttons and shortcuts through one `CommandExecution`
 
-`CommandExecution` maps a command to an event, and the manifest gives each command a shortcut. A button with `press="cmd:CloseHu"` fires the same command, so a button and its key share one wiring, and hovering an enabled button shows its key ("Ctrl+Enter", after the reason when there is one). The `CommandExecution` stays enabled while the action is disabled, so a blocked shortcut reaches `execute()` and shows the reason. Only Print label binds `visible`: a hidden action's shortcut must not exist, so Ctrl+P falls through to the browser on a station without a printer. Close HU and Print label disable their `CommandExecution` while their own action runs, the keyboard counterpart of `busy` on their buttons: `busy` blocks only presses on the button itself, so without it a second Ctrl+P would queue and print a second label. A disabled `CommandExecution` still swallows its key, so the browser's print dialog stays closed.
+`CommandExecution` maps a command to an event, and the manifest assigns a shortcut to each command. A button with `press="cmd:CloseHu"` fires the same command, so the button and its shortcut share one wiring. Hovering over an enabled button shows its shortcut ("Ctrl+Enter", after any reason text). The `CommandExecution` stays enabled while the action is disabled, so a blocked shortcut still reaches `execute()` and shows the reason. Only Print label binds `visible`: a hidden action must not register a shortcut, so Ctrl+P falls through to the browser when no printer is available. Close HU and Print label disable their `CommandExecution` while their own action runs — the keyboard counterpart of `busy` on their buttons: `busy` blocks only clicks on the button itself, so without disabling the command, a second Ctrl+P would queue and print another label. A disabled `CommandExecution` still swallows its key, so the browser print dialog stays closed.
 
 ```json
 "commands": {
@@ -62,9 +62,9 @@ See: [`manifest.json` `sap.ui5/commands`](../../packages/demo-app/webapp/manifes
 
 ## Known gotchas
 
-- **Close HU never goes grey.** It is listed in `explainWhenDisabled`, so it stays pressable, and a press writes the missing precondition to the MessageStrip. That is intended for finalizing actions. The Availability panel shows the reason before you press.
-- **A second Pack item press while one runs is queued.** It is decided on the state the first one left. A second "Pack item" on the last open item reports "All items are packed. Start a new delivery." instead of packing an item that does not exist.
-- **Busy is only on Close HU and Print label.** It blocks taps on that button, and keys while the button has focus; a shortcut pressed elsewhere still queues. Pack item queues on purpose. A repeated Close HU (a second tap queued behind Pack item, or Ctrl+Enter twice) is decided on the closed step and reports "Open an HU first." (or, once every item is packed, "All items are packed. Start a new delivery."): the rule stops the repeat, not busy ([why](../patterns/derived-action-state.md#quick-start)).
-- **Controls that change state outside `execute()` go read-only, not disabled, while an action runs.** A Select or CheckBox that is disabled while focused drops focus out of the view, and the view's `CommandExecution` shortcuts stop with it. The Scenario controls bind `editable` instead. A focused button that is disabled (New delivery while busy, Open HU once an HU is open) is not affected: UI5 1.140 moves focus to a neighboring control in the view.
-- **Unticking the printer hides Print label**; temporary conditions disable with a reason instead.
+- **Close HU never goes grey.** It is listed in `explainWhenDisabled`, so it stays pressable. Pressing it writes the missing precondition to the MessageStrip. This behavior is intended for finalizing actions. The Availability panel also shows the reason before you press.
+- **A second Pack item press while one runs is queued.** The queued press evaluates against the state left by the first run. A second "Pack item" on the last open item reports "All items are packed. Start a new delivery." instead of packing a missing item.
+- **Busy is only on Close HU and Print label.** `busy` blocks taps on that button and key presses while the button has focus. A shortcut pressed elsewhere still queues. Pack item queues on purpose. A repeated Close HU (a second tap queued behind Pack item, or Ctrl+Enter twice) evaluates on the closed step. It reports "Open an HU first." (or "All items are packed. Start a new delivery." once every item is packed). The rule stops the repeat, not `busy` ([why](../patterns/derived-action-state.md#quick-start)).
+- **Controls that change state outside `execute()` go read-only, not disabled, while an action runs.** Disabling a focused Select or CheckBox drops focus out of the view, which stops the view's `CommandExecution` shortcuts. The Scenario controls bind `editable` instead. Disabling a focused button (New delivery while busy, or Open HU once an HU is open) does not break shortcuts. UI5 1.140 moves focus to a neighboring control in the view.
+- **Unticking the printer hides Print label.** Temporary conditions disable an action with a reason instead.
 - **Every reason is an i18n key** under `actions.reason.*`.

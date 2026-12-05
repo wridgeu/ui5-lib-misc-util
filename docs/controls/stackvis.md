@@ -41,8 +41,8 @@ API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spat
 
 All three concrete views extend `StackViewBase` and bind to the same `items`, `selectedKey`, `activeLayer`, and `orientation` properties in a shared model:
 
-- **Two-way sync:** when `selectionEnabled="true"`, activating an item updates `selectedKey` (and tapping a `StackElevationView` band updates `activeLayer`) unless `oEvent.preventDefault()` is called.
-- **In-place selection updates:** `setSelectedKey()` toggles `.ui5MiscUtilStackItem--selected` and `aria-selected` (or `aria-current="true"` when `selectionEnabled="false"`) directly on the SVG `<g>` without triggering a full re-render.
+- **Two-way sync:** Activating an item updates `selectedKey` when `selectionEnabled="true"`, and tapping a `StackElevationView` band updates `activeLayer` independently; both updates can be cancelled via `oEvent.preventDefault()`.
+- **In-place selection updates:** `setSelectedKey()` toggles `.ui5MiscUtilStackItem--selected` and `aria-selected` (or `aria-current="true"` when `selectionEnabled="false"`) directly on the SVG `<g>` without a full re-render.
 
 ```mermaid
 flowchart LR
@@ -73,9 +73,9 @@ Every `StackItem` is placed in the load carrier's physical coordinate system (si
 - **Origin `(0, 0, 0)`:** back-left corner on top of the carrier deck (`z = 0`).
 - **Axes:** `+X` runs left-to-right (`0 .. baseLength`), `+Y` runs back-to-front (`0 .. baseWidth`), and `+Z` runs straight up (`z >= 0`).
 - **4-Way Orientation:** `orientation` (`Front`, `Right`, `Back`, `Left`) rotates the camera in 90° steps via `view.rotateClockwise()` / `view.rotateCounterClockwise()` without mutating model data.
-- **Isotropic `1:N` Scale & Painter's Order:** All three views auto-fit uniformly to their `viewBox`, and `StackIsoView` sorts overlapping boxes with Kahn's topological sort (`sortBoxesForIso()`).
+- **Isotropic `1:N` Scale & Painter's Order:** All three views auto-fit uniformly to their `viewBox`. `StackIsoView` sorts overlapping boxes with Kahn's topological sort (`sortBoxesForIso()`).
 
-For the full orientation transform table, 30° projection equations, worked numerical example, and occlusion-aware label rules, see [Architecture: `spatial/stack` Projection & Painter's Order](../architecture/stack-projection.md) or try the [interactive Isometric Painter's Algorithm explainer](../../site/public/interactive/iso-painter-explainer.html).
+For the full orientation transform table, 30° projection equations, worked numerical example, and occlusion-aware label rules, see [Architecture: `spatial/stack` Projection & Painter's Order](../architecture/stack-projection.md). You can also try the [interactive Isometric Painter's Algorithm explainer](../../site/public/interactive/iso-painter-explainer.html).
 
 ## Properties, Events & Methods Summary
 
@@ -158,30 +158,30 @@ The demo app registers three worked examples (`RollCage`, `MeshBox`, `UldContour
 
 ### 2. Custom Handling Unit Shapes
 
-Built-in `StackShape` values are `Box`, `OpenCrate`, `Cylinder`, and `Sheet`. Register domain-specific handling units (for example IBC totes, kegs, shrink-wrapped bundles, or slip-sheets) in two ways:
+Built-in `StackShape` values are `Box`, `OpenCrate`, `Cylinder`, and `Sheet`. Register domain-specific handling units (such as IBC totes, kegs, shrink-wrapped bundles, or slip-sheets) in two ways:
 
-- **Global registry:** call `registerStackShape(name, renderer)` from `ui5/misc/util/spatial/stack/StackShapeRegistry` (clean up with `unregisterStackShape(name)` on Component `exit()` in Fiori Launchpad apps, or `resetStackShapes()` in tests). Inspect active shapes with `listStackShapes()` or `getStackShape(name)`.
-- **Per-view override:** subclass a view and override `resolveShapeRenderer(shape)` without mutating global state.
+- **Global registry:** Call `registerStackShape(name, renderer)` from `ui5/misc/util/spatial/stack/StackShapeRegistry`. Clean up with `unregisterStackShape(name)` in `Component#exit()` for Fiori Launchpad apps, or call `resetStackShapes()` in tests. Inspect active shapes with `listStackShapes()` or `getStackShape(name)`.
+- **Per-view override:** Subclass a view and override `resolveShapeRenderer(shape)` without changing global state.
 
 A `StackShapeRenderer` implements:
 
-- `renderDefs?(rm, controlId)`: optional `<defs>` gradients/patterns scoped with `${controlId}-...` IDs (deduplicated once per SVG).
-- `renderIso(rm, isoCtx)`: draws the 3D shape using `IsoShapeContext` (`controlId`, `oriented`, `projection`, `scale`, `item`, `isSelected`, `isDimmed`, `orientation`) and `computeIsoBoxCorners(isoCtx)` which returns `{ top, left, right }`.
-- `renderElevation(rm, rectCtx)`: draws the side elevation using `RectShapeContext` (`controlId`, `x`, `y`, `width`, `height`, `oriented`, `item`, `isSelected`, `isDimmed`, `isBackRow`, `isUnderlay`, `orientation`).
-- `renderTop(rm, rectCtx)`: draws the 2D top-down footprint (check `rectCtx.isUnderlay` to emit `.ui5MiscUtilStackItem__underlayFace` for lower-layer ghosts).
+- `renderDefs?(rm, controlId)`: Optional `<defs>` gradients or patterns scoped with `${controlId}-...` IDs (deduplicated once per SVG).
+- `renderIso(rm, isoCtx)`: Draws the 3D shape using `IsoShapeContext` (`controlId`, `oriented`, `projection`, `scale`, `item`, `isSelected`, `isDimmed`, `orientation`) and `computeIsoBoxCorners(isoCtx)`, which returns `{ top, left, right }`.
+- `renderElevation(rm, rectCtx)`: Draws the side elevation using `RectShapeContext` (`controlId`, `x`, `y`, `width`, `height`, `oriented`, `item`, `isSelected`, `isDimmed`, `isBackRow`, `isUnderlay`, `orientation`).
+- `renderTop(rm, rectCtx)`: Draws the 2D top-down footprint. Check `rectCtx.isUnderlay` to emit `.ui5MiscUtilStackItem__underlayFace` for lower-layer ghosts.
 
-Use `rm.openStart(...).openEnd().close(...)` for SVG elements (not `voidStart`/`voidEnd`) and apply the standard classes (`.ui5MiscUtilStackItem__backing`, `__faceTop`, `__faceLeft`, `__faceRight`, `__detailLine`) so custom shapes inherit semantic fills, 3D `color-mix()` shading, overhang dashes, selection contours, and High-Contrast / `forced-colors` rules automatically.
+Use `rm.openStart(...).openEnd().close(...)` for SVG elements instead of `voidStart`/`voidEnd`. Apply the standard classes (`.ui5MiscUtilStackItem__backing`, `__faceTop`, `__faceLeft`, `__faceRight`, `__detailLine`) so custom shapes inherit semantic fills, 3D `color-mix()` shading, overhang dashes, selection contours, and High-Contrast / `forced-colors` rules.
 
 ### 3. Renderer Subclass Hooks
 
-All concrete renderers are `apiVersion: 4` and call every hook through `this.*`, so a view subclass's partial `renderer` object (derived by UI5 via `Renderer.extend`; include `apiVersion: 4` as an own property to keep semantic rendering) can override any of them:
+All concrete renderers use `apiVersion: 4` and call every hook through `this.*`. A view subclass can override any hook in its partial `renderer` object (derived via `Renderer.extend`). Include `apiVersion: 4` as an own property to keep semantic rendering:
 
 - **`StackViewBaseRenderer`:** `render`, `getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`, `renderSvg`, `renderDefs`, `renderCarrierPart`, `openItemsContainer`, `openItemGroup`, `formatItemLabel`, `renderMaxHeightPill`.
 - **`StackIsoViewRenderer`:** `getRootClass`, `renderSvg`, `renderBase`, `renderMaxHeightBack`, `renderMaxHeightFront`, `renderItems`, `renderItem`, `renderItemLabel`, `renderCarrierFront`, `renderCameraBadge`, `renderOverlay`.
 - **`StackElevationViewRenderer`:** `getRootClass`, `renderSvg`, `renderLayerBands`, `renderBase`, `renderMaxHeightLine`, `renderItems`, `renderItem`, `renderItemLabel`, `renderCarrierFront`, `renderOverlay`.
 - **`StackLayerViewRenderer`:** `getRootClass`, `renderSvg`, `renderBase`, `renderUnderlay`, `renderItems`, `renderItem`, `renderItemLabel`, `renderCarrierFront`, `renderOverlay`.
 
-`renderBase(rm, control, carrier, ctx)` and `renderCarrierFront(rm, control, carrier, ctx)` receive the resolved carrier and its view context; prefer a registered carrier over overriding them.
+`renderBase(rm, control, carrier, ctx)` and `renderCarrierFront(rm, control, carrier, ctx)` receive the resolved carrier and its view context. Register a custom carrier rather than overriding these hooks.
 
 Per-view `renderOverlay` signatures:
 
@@ -197,8 +197,8 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
 
 - **Fill cascade (lowest to highest):**
   1. Default fallback: `var(--sapNeutralColor)`.
-  2. Consumer-defined category rule: define `.ui5MiscUtilStackItem--cat-<token>` setting `--ui5MiscUtilStackItem-categoryFill` (tokens are trimmed and validated against `[A-Za-z0-9_-]+`, case-sensitive).
-  3. Semantic `state` (`Success`, `Warning`, `Error`, `Information`) or custom state class `.ui5MiscUtilStackItem--<customState>` sets `--ui5MiscUtilStackItem-fill`, taking precedence over category fill.
+  2. Consumer-defined category rule: define `.ui5MiscUtilStackItem--cat-<token>` to set `--ui5MiscUtilStackItem-categoryFill`. Tokens are trimmed and validated case-sensitively against `[A-Za-z0-9_-]+`.
+  3. Semantic `state` (`Success`, `Warning`, `Error`, `Information`) or custom state class `.ui5MiscUtilStackItem--<customState>` sets `--ui5MiscUtilStackItem-fill` and overrides category fill.
   4. 3D isometric faces automatically derive left (`-12%`) and right (`-24%`) shading from the resolved fill via `color-mix(in srgb, ...)`.
 - **Contour cascade (lowest to highest):**
   `--backRow` -> `--continued` (tinted dashed contour) -> `--overhang` (dashed `--sapNegativeColor`) -> `--error.--overhang` (high-contrast label-color dash on red error fill) -> `--selected` (continuous solid contour) -> `:focus-visible` (keyboard focus always wins).
@@ -251,6 +251,6 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
 
 ### Accessibility, RTL & High-Contrast Support
 
-- **Keyboard & ARIA:** Items use a roving `tabindex` (`Tab` enters/exits the items container; `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`, `Home`, and `End` move focus between items; `Enter`/`Space` activates). When `selectionEnabled="true"`, items use `role="option"` and `aria-selected`; when `selectionEnabled="false"`, items use `role="listitem"` and `aria-current="true"`. Elevation layer bands use `role="button"`, `aria-pressed`, and `ArrowUp`/`ArrowDown`/`Home`/`End` navigation.
-- **RTL:** The SVG coordinate space stays physically LTR (`direction: ltr`) so carrier geometry and viewBox labels never clip, while headers, annotations, and `<text>` use `unicode-bidi: plaintext` and logical alignment.
+- **Keyboard & ARIA:** Items use a roving `tabindex`. `Tab` enters or exits the items container, arrow keys plus `Home` and `End` move focus between items, and `Enter` or `Space` activates. When `selectionEnabled="true"`, items use `role="option"` and `aria-selected`. When `selectionEnabled="false"`, items use `role="listitem"` and `aria-current="true"`. Elevation layer bands use `role="button"`, `aria-pressed`, and `ArrowUp`/`ArrowDown`/`Home`/`End` navigation.
+- **RTL:** The SVG coordinate space stays physically LTR (`direction: ltr`) so carrier geometry and viewBox labels never clip. Headers, annotations, and `<text>` use `unicode-bidi: plaintext` and logical alignment.
 - **Themes & Motion:** Full parity across `sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`, `sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`, `@media (forced-colors: active)`, `@media (prefers-reduced-motion: reduce)`, and `html[data-sap-ui-animation="off"|"minimal"]`.

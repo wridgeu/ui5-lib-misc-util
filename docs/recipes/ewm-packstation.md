@@ -9,7 +9,7 @@
 **Lib references:** [`CompartmentGrid`](../controls/compartmentgrid.md) · [`CellGrid`](../controls/cellgrid.md) · [`ScannerInput`](../modules/scanner.md) · [`FocusHandler`](../modules/focus.md) · [`ActionState`](../modules/actions.md) · [`DialogManager`](../modules/dialog.md) · [`MessageHandler`](../modules/messaging.md) · [`OData`](../modules/odata.md)
 
 > [!NOTE]
-> This showcase runs against the local `sap-fe-mockserver` OData V2 backend (`npm start` → `#/ewm-packstation`) and is therefore not embedded as a static playground on GitHub Pages.
+> This showcase runs against the local `sap-fe-mockserver` OData V2 backend (`npm start` → `#/ewm-packstation`). It is not embedded as a static playground on GitHub Pages.
 
 ![EWM Pick & Pack Workstation showing subHeader context bar, Source HU CompartmentGrid, Shipping HU CellGrid layout, collapsed Warehouse Tasks & Packed Contents panel, and split icon footer](assets/ewm-packstation-layout.png)
 
@@ -17,11 +17,11 @@
 
 ## Process model: Goods-to-Person Pick & Pack (`PK01`)
 
-Unlike the focused single-scanner loop in [`Packstation.view.xml`](../../packages/demo-app/webapp/view/Packstation.view.xml) (see [scanner recipe](scanner.md#recipe-scanner-workflow-scan-odata-read-dialog-refocus)), this showcase models an end-to-end **SAP EWM Goods-to-Person (G2P) Pick & Pack Workstation** (`Work Center PK01`, `Warehouse 1710`, inbound bin `PK01-IN-01`, staging bin `GI-ZONE-01`):
+Unlike the single-scanner loop in [`Packstation.view.xml`](../../packages/demo-app/webapp/view/Packstation.view.xml) (see [scanner recipe](scanner.md#recipe-scanner-workflow-scan-odata-read-dialog-refocus)), this showcase models an end-to-end **SAP EWM Goods-to-Person (G2P) Pick & Pack Workstation**. It runs at `Work Center PK01` in `Warehouse 1710`, with inbound bin `PK01-IN-01` and staging bin `GI-ZONE-01`:
 
-1. A divided **Source HU** (storage tote, e.g. `HU-TOTE-1710-01`) arrives at `PK01-IN-01` with open **Pick Warehouse Tasks** (`ActivityType = PICK`) for an Outbound Delivery Order (ODO).
-2. The operator scans the Source HU, opens a **Shipping HU** (carton or pallet), and picks and packs directly from the highlighted compartment (`logPos`) into the active Shipping HU.
-3. Heavy orders can exceed a carton's max weight or slot capacity and split across multiple Shipping HUs. Packed items can be unpacked back to their source compartment (`UnpackShippingItem`). Outbound shortages (`BIDP`, Pick Denial) and damaged stock (`DIFW`, Difference to Warehouse) are recorded with standard SAP EWM exception codes.
+1. A divided **Source HU** (storage tote, e.g., `HU-TOTE-1710-01`) arrives at `PK01-IN-01`. It carries open **Pick Warehouse Tasks** (`ActivityType = PICK`) for an Outbound Delivery Order (ODO).
+2. The operator scans the Source HU and opens a **Shipping HU** (carton or pallet). The operator picks items from the highlighted compartment (`logPos`) and packs them into the active Shipping HU.
+3. Heavy orders can exceed a carton's max weight or slot capacity and split across multiple Shipping HUs. Operators can unpack items back to the source compartment (`UnpackShippingItem`). They record outbound shortages (`BIDP`, Pick Denial) and damaged stock (`DIFW`, Difference to Warehouse) with standard SAP EWM exception codes.
 4. Before closing, the operator weighs the Shipping HU (and prints the shipping label for Express deliveries). Closing sends `If-Match` with the HU's ETag and creates a follow-on staging Warehouse Task to `GI-ZONE-01`.
 
 ```mermaid
@@ -46,39 +46,39 @@ A pure prefix classifier routes each scan to the right workflow branch:
 
 <<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-scan-classify
 
-`FocusHandler` returns focus to `workstationScanInput` on route match, on every `DialogManager` modal's `afterClose`, and on `MessageHandler` `onClose` callbacks (`showWarning` and `handleHttpError`).
+`FocusHandler` returns focus to `workstationScanInput` on route match and on every `DialogManager` modal `afterClose` event. It also restores focus in `MessageHandler` `onClose` callbacks (`showWarning` and `handleHttpError`).
 
 ## Visual packing: `CompartmentGrid` (source) + `CellGrid` (shipping HU)
 
-The divided source tote is rendered with `CompartmentGrid`, projecting each compartment's 2-digit SAP EWM logical position (`logPos`, e.g. `11` to `23`) and semantic state (`information` for active pick target, `warning` for pending pick, `success` for confirmed, `error` for quality-blocked or exception):
+`CompartmentGrid` renders the divided source tote. It projects each compartment's 2-digit SAP EWM logical position (`logPos`, e.g., `11` to `23`) and semantic state (`information` for active pick target, `warning` for pending pick, `success` for confirmed, and `error` for quality-blocked or exception):
 
 <<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-compartment-projection
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-grid
 
-On the Shipping HU side, a `SegmentedButton` toggles between **Layout** (`CellGrid`, where packed items occupy footprints derived from product dimensions and can be dragged or tap-moved via `MovePackedItem`) and **Summary** (packaging material, weight breakdown, label status, ETag, and staging task). A pinned `subHeader` `OverflowToolbar` keeps work center, bins, WO/ODO, Express/Standard delivery type, customer, and progress visible at the top, while **Warehouse Tasks** and **Packed Contents** sit inside a collapsed-by-default expandable `Panel` (`workstationDetailsPanel`) with live counts in its header so the two grids fit without scrolling until opened:
+On the Shipping HU side, a `SegmentedButton` toggles between **Layout** and **Summary**. **Layout** renders a `CellGrid` where packed items occupy footprints derived from product dimensions. Operators can drag or tap-move items via `MovePackedItem`. **Summary** shows packaging material, weight breakdown, label status, ETag, and staging task. A pinned `subHeader` `OverflowToolbar` keeps work center, bins, WO/ODO, delivery type, customer, and progress visible at the top. **Warehouse Tasks** and **Packed Contents** sit inside a collapsed-by-default expandable `Panel` (`workstationDetailsPanel`) with live counts in its header. Keeping the panel collapsed lets both grids fit on screen without scrolling until opened:
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-dest-grid
 
-Selecting a compartment selects its task row in the queue table (vetoing empty/other-WO taps via `event.preventDefault()` so the active pick target never drops), and selecting a task row highlights its compartment:
+Selecting a compartment selects its task row in the queue table. Empty or other-WO taps are vetoed via `event.preventDefault()` so the active pick target never drops. Selecting a task row highlights its compartment:
 
 <<< ../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts#doc:ewm-packstation-bidirectional-sync
 
 ## Derived action availability & keyboard shortcuts
 
-All shopfloor preconditions live in pure `ActionState` rules (tested as decision tables in [`ewmPackstationRules.qunit.ts`](../../packages/demo-app/webapp/test-resources/demo/util/app/unit/ewmPackstationRules.qunit.ts)) and drive the footer toolbar (`CommandExecution` shortcuts `Shift+F7`, `F8`, `F9`, `Ctrl+P`, `Ctrl+Enter`):
+All shopfloor preconditions live in pure `ActionState` rules, tested as decision tables in [`ewmPackstationRules.qunit.ts`](../../packages/demo-app/webapp/test-resources/demo/util/app/unit/ewmPackstationRules.qunit.ts). These rules drive the footer toolbar and its `CommandExecution` shortcuts (`Shift+F7`, `F8`, `F9`, `Ctrl+P`, `Ctrl+Enter`):
 
 <<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-rules
 
-The page uses both of `ActionState`'s ways of handling an unavailable action on purpose. **Create Shipping HU**, **Report Exception** and **Print Label** are plainly disabled: the operator can see from the screen what enables them. **Pack 1 Unit**, **Pack Remaining**, **Weigh HU** and **Close & Stage HU** are listed in `explainWhenDisabled`, so they stay pressable and a press shows the blocking reason (for example "Weigh the Shipping HU before closing.") in the message strip under the scanner. Use `explainWhenDisabled` for actions whose precondition is not visible on screen, typically finalizing steps.
+The page uses both of `ActionState`'s unavailable-action modes on purpose. **Create Shipping HU**, **Report Exception**, and **Print Label** are plainly disabled because the operator can see what enables them. **Pack 1 Unit**, **Pack Remaining**, **Weigh HU**, and **Close & Stage HU** are listed in `explainWhenDisabled`, so they stay pressable. Pressing one shows the blocking reason (for example, "Weigh the Shipping HU before closing.") in the message strip under the scanner. Use `explainWhenDisabled` for actions whose precondition is not visible on screen, typically finalizing steps.
 
-The footer splits picking/packing actions on the left from Shipping HU completion (**Weigh HU**, **Print Label**, **Reload HU**, **Close & Stage HU**) on the right with a `ToolbarSpacer`, using icons for quick shopfloor scanning. `OverflowToolbarLayoutData` keeps **Close & Stage HU** out of the overflow menu on phones (`NeverOverflow`), and **Close & Stage HU** carries `Emphasized` while an open Shipping HU is active:
+A `ToolbarSpacer` splits picking and packing actions on the left from Shipping HU completion (**Weigh HU**, **Print Label**, **Reload HU**, **Close & Stage HU**) on the right. Icons speed up shopfloor scanning. `OverflowToolbarLayoutData` (`NeverOverflow`) keeps **Close & Stage HU** out of the overflow menu on phones. **Close & Stage HU** uses the `Emphasized` type while an open Shipping HU is active:
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-footer
 
 ## Optimistic concurrency (`If-Match` / 412 recovery)
 
-`CloseShippingHU` sends the Shipping HU's `__metadata.etag` as `If-Match`. If another operator modified the HU (reproducible via **Simulate 412**), the server returns `412 Precondition Failed`, `ActionState` blocks closing with a clear reason, and **Reload HU** appears to fetch the fresh ETag:
+`CloseShippingHU` sends the Shipping HU's `__metadata.etag` as `If-Match`. If another operator modified the HU (reproducible via **Simulate 412**), the server returns `412 Precondition Failed`. `ActionState` then blocks closing with a clear reason, and **Reload HU** appears so the operator can fetch the fresh ETag:
 
 <<< ../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts#doc:ewm-packstation-close-etag
 

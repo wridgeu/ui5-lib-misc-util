@@ -2,7 +2,7 @@
 
 # dialog
 
-`DialogManager` is a component-scoped overlay-lifecycle helper: you configure fragment dialogs once (by fragment name and optional controller name) and open them by key, or pass inline `content` ([content mode](#content-mode)), with a fluent `.on(event, handler)` API for close-event wiring. The demo exercises both cache modes (`destroy` and `reuse`) and a stacked-dialog flow where Escape closes the inner dialog before the outer.
+`DialogManager` is a component-scoped helper for overlay lifecycles. Configure fragment dialogs once by fragment name and optional controller name, then open them by key. You can also pass inline `content` ([content mode](#content-mode)) and wire close events with a fluent `.on(event, handler)` API. The demo exercises both cache modes (`destroy` and `reuse`). It also shows a stacked-dialog flow where Escape closes the inner dialog before the outer one.
 
 **Demo view:** [`view/Dialog.view.xml`](../../packages/demo-app/webapp/view/Dialog.view.xml) · [`controller/Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.controller.ts)
 
@@ -18,7 +18,7 @@ See: [`Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.c
 
 ## Recipe: open a dialog with data and fluent event handlers
 
-Pass runtime state through `data`, receive close events through `.on(eventName, handler)`. The `cacheMode` on the per-open props picks `destroy` (fresh dialog each open; state starts clean) or `reuse` (dialog instance is cached; state persists across opens). A reuse reopen that passes no `data` keeps the current data, so a `provider.updateData()` call in between reaches `onData`; the demo's Reopen Without Data button takes that path.
+Pass runtime state through `data`, and receive close events through `.on(eventName, handler)`. Set `cacheMode` on the per-open props to `destroy` or `reuse`. `destroy` creates a fresh dialog with clean state on each open. `reuse` caches the dialog instance so state persists across opens. A reuse reopen without `data` keeps the current data, so an earlier `provider.updateData()` call still reaches `onData`. The demo's Reopen Without Data button uses that path.
 
 <<< ../../packages/demo-app/webapp/controller/Dialog.controller.ts#doc:dialog-open
 
@@ -26,7 +26,7 @@ See: [`Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.c
 
 ## Recipe: stack dialogs and close LIFO on Escape
 
-Opening a second dialog while the first is open stacks them. UI5 closes them LIFO on Escape (inner first, then outer). The demo opens an outer dialog, hooks its `OPEN_INNER` event with `.onPersistent()`, and opens the inner from that hook, so the inner dialog can be reopened as often as needed while the outer dialog is open. The inner dialog's `closeLatest()` button fires `CLOSE_LATEST`, which the page answers with `DialogManager.closeLatest()`; the button sits in the inner dialog because the modal inner dialog blocks the outer one's footer.
+Opening a second dialog while the first is open stacks them. UI5 closes them in LIFO order on Escape (inner first, then outer). The demo opens an outer dialog and hooks its `OPEN_INNER` event with `.onPersistent()`. That hook opens the inner dialog, so users can reopen it repeatedly while the outer dialog stays open. The inner dialog's `closeLatest()` button fires `CLOSE_LATEST`, which the page handles with `DialogManager.closeLatest()`. The button sits in the inner dialog because a modal inner dialog blocks the outer dialog's footer.
 
 <<< ../../packages/demo-app/webapp/controller/Dialog.controller.ts#doc:dialog-stacked
 
@@ -34,7 +34,7 @@ See: [`Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.c
 
 ## Recipe: fragment-owned controller subclassing `AbstractDialogController`
 
-When a fragment declares its own `controllerName`, that controller must subclass `AbstractDialogController` from the library. The base enforces the lifecycle hooks DialogManager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides `getRootControl()` / `fragmentById()` / `fireDialogEvent()` helpers. Fragments without a declared controller run against the owner view's controller.
+When a fragment declares its own `controllerName`, subclass `AbstractDialogController` from the library. This base class enforces the lifecycle hooks that `DialogManager` invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`). It also provides `getRootControl()`, `fragmentById()`, and `fireDialogEvent()` helpers. Fragments without a declared controller run against the owner view's controller.
 
 The [dispatcher recipe in odata](./odata.md) opens a fragment whose controller looks like this:
 
@@ -44,15 +44,15 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](../
 
 ## Content mode
 
-When a fragment file plus an `AbstractDialogController` is overkill, pass `content` to `DialogManager.open()` instead of `fragmentName`: a string or a factory returning the controls, which the library wraps in a `sap.m.Dialog` shell (`sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`). API reference: [dialog § Content mode](../modules/dialog.md#content-mode).
+When a fragment file and an `AbstractDialogController` are unnecessary, pass `content` to `DialogManager.open()` instead of `fragmentName`. Pass a string or a factory returning controls. The library wraps them in a `sap.m.Dialog` shell, or a `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`. See the API reference: [dialog § Content mode](../modules/dialog.md#content-mode).
 
 **Demo view:** [`view/DialogProgrammatic.view.xml`](../../packages/demo-app/webapp/view/DialogProgrammatic.view.xml) · [`controller/DialogProgrammatic.controller.ts`](../../packages/demo-app/webapp/controller/DialogProgrammatic.controller.ts)
 
-The demo binds its strings as `{i18n>dlgprog.*}` keys; the snippets below show the literal text instead.
+The demo binds its strings as `{i18n>dlgprog.*}` keys. The snippets below show literal text instead.
 
 ### Recipe: trivial confirm with shell buttons
 
-`beginButton` and `endButton` accept a shorthand object; the press handler receives the press event and a `close` helper that calls `provider.close()`, so the caller never needs to capture the provider reference. `sap.m.Dialog` focuses the begin button by default; for a destructive action, `configure` moves the initial focus to Cancel.
+`beginButton` and `endButton` accept a shorthand object. The press handler receives the press event and a `close` helper that calls `provider.close()`. Because of this helper, the caller never needs to capture the provider reference. `sap.m.Dialog` focuses the begin button by default. For a destructive action, use `configure` to move initial focus to Cancel.
 
 ```ts
 this.getOwnerComponent()
@@ -115,7 +115,7 @@ See: [`DialogProgrammatic.controller.ts` `onReuseOpen`](../../packages/demo-app/
 
 ### Recipe: anchored popover via `dockingControl`
 
-`overlayType: "Popover"` swaps the shell to `sap.m.Popover` and requires `dockingControl`, typically the trigger button. Give it a `title`: the popover's `role="dialog"` takes its accessible name from the header title, and without one screen readers announce an unnamed dialog above an empty header bar.
+`overlayType: "Popover"` swaps the shell to `sap.m.Popover` and requires `dockingControl`, typically the trigger button. Always set a `title`. The popover's `role="dialog"` takes its accessible name from the header title. Without a title, screen readers announce an unnamed dialog above an empty header bar.
 
 ```ts
 public onPopoverOpen(event: Button$PressEvent): void {
@@ -137,9 +137,9 @@ See: [`DialogProgrammatic.controller.ts` `onPopoverOpen`](../../packages/demo-ap
 
 ### Recipe: async (Promise) content awaited before the dialog opens
 
-`open()` awaits the content Promise, so nothing appears until it resolves and the dialog arrives complete: no placeholder swap, no busy state inside the overlay to dismiss. The dead time between click and dialog is the caller's to cover: this demo makes the trigger busy and clears it from `once("afterOpen")`, which settles either way (it rejects when a failed open destroys the provider). The button carries `busyIndicatorDelay="0"` in the view; with `sap.ui.core.Control`'s 1s default, the 800 ms load would finish before the busy state ever rendered.
+`open()` awaits the content Promise, so nothing appears until it resolves. The dialog opens complete, with no placeholder swap or internal busy state to dismiss. The caller handles the wait between the click and the dialog opening. This demo sets the trigger button busy and clears it in `finally` on `once("afterOpen")`, which rejects when a failed open destroys the provider. Set `busyIndicatorDelay="0"` on the button in the view. With the 1 s default on `sap.ui.core.Control`, an 800 ms load finishes before the busy indicator renders.
 
-A rejection shows no dialog at all: `open()` rejects, `DialogManager` logs it and destroys the provider. Catch inside the factory to render a fallback instead.
+A rejected Promise shows no dialog. `open()` rejects, and `DialogManager` logs the error and destroys the provider. Catch errors inside the factory if you want to render a fallback instead.
 
 ```ts
 const button = event.getSource();
@@ -222,7 +222,7 @@ See: [`DialogProgrammatic.controller.ts` `onStateOpen`](../../packages/demo-app/
 
 ### Recipe: complex form (multi-field) with required-field validation
 
-The factory builds the `SimpleForm` on the first open and reuse mode keeps it; `onData` resets the values and `valueState` on every open; Submit calls `close()` only when both required fields are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`. One catch: `SimpleForm` loads its layout (`sap/ui/layout/form/ResponsiveGridLayout`) lazily, and when the dialog opens before that load finishes there are no inputs yet, so the focus falls back to Submit. The demo imports the layout module eagerly (`import "sap/ui/layout/form/ResponsiveGridLayout";`) to rule that race out.
+The factory builds the `SimpleForm` on the first open, and `reuse` mode keeps it. `onData` resets the values and `valueState` on every open. Submit calls `close()` only when both required fields have values. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`. Note one catch: `SimpleForm` loads `sap/ui/layout/form/ResponsiveGridLayout` lazily. If the dialog opens before that layout loads, no inputs exist yet and focus falls back to Submit. Import the layout module eagerly (`import "sap/ui/layout/form/ResponsiveGridLayout";`) to prevent that race.
 
 ```ts
 this.getOwnerComponent()
@@ -292,7 +292,7 @@ See: [`DialogProgrammatic.controller.ts` `onComplexFormOpen`](../../packages/dem
 
 ### Recipe: supply a model through `configure` instead of the content factory
 
-`configure(overlay)` runs after the overlay is added as a dependent but before it opens, so a model set there propagates to content controls whose bindings are still pending. The content factory itself does not need a `setModel` call.
+`configure(overlay)` runs after the overlay is added as a dependent and before it opens. A model set in `configure` propagates to content controls whose bindings are still pending. The content factory does not need a `setModel` call.
 
 ```ts
 const model = new JSONModel({ label: "Widget A", stock: 42 });
@@ -317,7 +317,7 @@ See: [`DialogProgrammatic.controller.ts` `onInheritedModelOpen`](../../packages/
 
 ### Recipe: an XML fragment as content-mode content
 
-The content factory receives a `scope`. `scope.createId` scopes the fragment's control IDs to the owner view, and `scope.controller` wires the fragment's XML handler expressions (`liveChange=".onXmlContentLiveChange"`) back to the view's controller without a closure. `Fragment.load` returns a Promise, which the provider awaits before building the shell, exactly like a top-level fragment load.
+The content factory receives a `scope` object. `scope.createId` scopes fragment control IDs to the owner view. `scope.controller` wires fragment XML handlers (`liveChange=".onXmlContentLiveChange"`) back to the view's controller without a closure. `Fragment.load` returns a Promise that the provider awaits before building the shell, matching a top-level fragment load.
 
 ```ts
 this.getOwnerComponent()
@@ -358,13 +358,13 @@ this.getOwnerComponent()
 	});
 ```
 
-Note that `scope.controller` is `undefined` when the owner view has no controller; pass an explicit controller to `Fragment.load` if the fragment's handlers must resolve in that case.
+Note that `scope.controller` is `undefined` when the owner view has no controller. Pass an explicit controller to `Fragment.load` if fragment handlers must resolve in that case.
 
 See: [`DialogProgrammatic.controller.ts` `onXmlFragmentOpen`](../../packages/demo-app/webapp/controller/DialogProgrammatic.controller.ts) and [`XmlContentForm.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/XmlContentForm.fragment.xml).
 
 ### Recipe: `openPopover` sugar for an anchored popover
 
-`openPopover(dockingControl, content, options?)` is shorthand for `open({ overlayType: "Popover", dockingControl, ... })`. It walks the docking control's parent chain for the owner view and derives the id from the control's local id (`localId--popover`), so neither has to be passed.
+`openPopover(dockingControl, content, options?)` is shorthand for `open({ overlayType: "Popover", dockingControl, ... })`. It walks the docking control's parent chain to find the owner view. It also derives the id from the control's local id (`localId--popover`), so you do not need to pass either.
 
 ```ts
 this.getOwnerComponent()
@@ -379,17 +379,17 @@ Pass `options.owner` when the control is not yet attached to a view, and `option
 
 ## Known gotchas
 
-- **Spacing is nobody's default.** Bare `sap.m.Dialog` / `Popover` shells have zero padding. Fragments solve this with `<VBox class="sapUiSmallMargin">`, while content mode applies `sapUiContentPadding` to the shell. Avoid doubling margins on top of it; for edge-to-edge controls (`List`, `Table`, `IconTabBar`), call `overlay.addStyleClass("sapUiNoContentPadding")` in `configure`. (`sapUiResponsivePadding--content` is not used because `sap.m.Popover` ignores it.)
-- Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open props is relative to that base, not to the view.
-- `cacheMode: "reuse"` keeps state across opens (inputs, scroll, validation markers) by design. `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Switch to `"destroy"` when recreate-everything semantics fit better than per-field reset discipline.
-- Three handler methods cover three lifetimes: `.on()` is single-fire, detached on close. `.once()` is single-fire, returns `Promise<Event>` and rejects on close-without-fire (terminates chaining), including when `DialogManager.destroy()` tears the provider down during component/view exit, so guard `this.getView()` inside rejection handlers before updating view state. `.onPersistent()` survives reuse-mode close cycles and also keeps firing within a single open when an event fires more than once (the stacked-dialog demo's `OPEN_INNER`); in destroy mode the close ends it.
-- `.once()` has no built-in timeout. If a dialog never closes and never fires the awaited event the promise stays pending; layer `Promise.race` with a timer when your UX needs a deadline. The library declines to pick a default because the right value is dialog-specific (seconds for confirm, minutes for a worklist).
-- Re-registering the same event on the same open layers handlers; the library does not dedupe.
-- In `cacheMode: "destroy"`, a second `open()` call against the same dialog `id` while the first open is still in flight (user double-clicks during a slow `Fragment.load`) silently returns the in-flight provider without starting a new load. Disable the trigger until the dialog actually opens, or debounce the click handler if the trigger can fire repeatedly.
-- `onClose` on the demo's `AbstractDialogController` subclasses is a UI5-conventional button-press handler bound in the fragment XML, not a lifecycle hook. The manager invokes exactly five hooks: `onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`. Close-path teardown belongs in `onExit`.
-- For initial focus, prefer the `initialFocus` association (on `<Dialog>` in a fragment, or `setInitialFocus` in `configure` in content mode) or the auto-fallback to the first focusable element. Do not use `onAfterRendering` for focus calls: it runs synchronously after `dialog.open()` and before UI5's own focus assignment, so the focus you set there gets overwritten. When the target depends on data, wire `provider.on("afterOpen", ...)` instead.
-- `DialogManager.open()` after the manager is destroyed throws an `Error`. This protects against late-arriving callbacks (delayed promise resolutions, queued events) that try to open a dialog after `Component.exit()` has already torn the manager down. Guard with an `_destroyed` flag on the controller if your code path can race the exit hook.
+- **Spacing is nobody's default.** Bare `sap.m.Dialog` and `Popover` shells have zero padding. Fragments solve this with `<VBox class="sapUiSmallMargin">`, while content mode applies `sapUiContentPadding` to the shell. Avoid doubling margins on top of it. For edge-to-edge controls (`List`, `Table`, `IconTabBar`), call `overlay.addStyleClass("sapUiNoContentPadding")` in `configure`. (`sapUiResponsivePadding--content` is not used because `sap.m.Popover` ignores it.)
+- **Fragment paths are relative to `fragmentBasePath`.** Configure `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). Set `fragmentName` on per-open props relative to that base, not to the view.
+- **`cacheMode: "reuse"` keeps state across opens.** Inputs, scroll positions, and validation markers persist by design. `onInit()` runs only on the first open. `onData(data)` runs on every open and serves as the explicit reset point. Switch to `"destroy"` when recreating controls is simpler than resetting every field.
+- **Three handler methods cover three lifetimes.** `.on()` fires once and detaches on close. `.once()` fires once, returns `Promise<Event>`, and rejects if the dialog closes without firing (which ends chaining). It also rejects when `DialogManager.destroy()` tears down the provider during component or view exit, so guard `this.getView()` in rejection handlers before updating view state. `.onPersistent()` survives reuse-mode close cycles and fires repeatedly within a single open (such as `OPEN_INNER` in the stacked-dialog demo). In destroy mode, closing the dialog ends it.
+- **`.once()` has no built-in timeout.** If a dialog never closes and never fires the awaited event, the promise stays pending. Combine `Promise.race` with a timer when your UX requires a deadline. The library omits a default because timeouts depend on the dialog (seconds for confirm, minutes for a worklist).
+- **Re-registering the same event on the same open layers handlers.** The library does not deduplicate handlers.
+- **In-flight `destroy` opens return the active provider.** If `open()` is called again for the same dialog `id` during a slow `Fragment.load`, it returns the in-flight provider without starting a new load. Disable the trigger until the dialog opens, or debounce the click handler.
+- **`onClose` is not a lifecycle hook.** In the demo's `AbstractDialogController` subclasses, `onClose` is a button-press handler bound in fragment XML. The manager invokes exactly five hooks: `onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, and `onExit`. Put close-path teardown in `onExit`.
+- **Set initial focus via `initialFocus` or `afterOpen`.** Prefer the `initialFocus` association (on `<Dialog>` in a fragment, or `setInitialFocus` in `configure`) or the default first-focusable fallback. Do not set focus in `onAfterRendering`. It runs synchronously after `dialog.open()` and before UI5 assigns focus, so UI5 overwrites your focus. When the target depends on data, use `provider.on("afterOpen", ...)` instead.
+- **Calling `DialogManager.open()` after destruction throws an `Error`.** This guards against late callbacks (delayed promises or queued events) that fire after `Component.exit()` destroys the manager. Guard with a `_destroyed` flag on the controller if a code path can race the exit hook.
 - **`dependentTarget` controls model propagation and overlay lifetime:**
-  - `"owner"` _(default)_: attaches to the owner view and inherits its models (`i18n`, OData/JSON).
-  - `"control"`: requires `dockingControl` and inherits its models, but destroying that control (for example via a list refresh) destroys the overlay silently and leaves a dead provider registered (see [API reference § Content mode](../modules/dialog.md#content-mode)). If `dockingControl` is omitted, it behaves like `"none"`.
-  - `"none"`: skips `addDependent()` entirely; you must call `setModel()` explicitly on the dialog for every model it binds (including `i18n`).
+  - `"owner"` _(default)_: Attaches to the owner view and inherits its models (`i18n`, OData/JSON).
+  - `"control"`: Requires `dockingControl` and inherits its models. Destroying that control (for example, via a list refresh) silently destroys the overlay and leaves a dead provider registered (see [API reference § Content mode](../modules/dialog.md#content-mode)). If `dockingControl` is omitted, it behaves like `"none"`.
+  - `"none"`: Skips `addDependent()` entirely. Call `setModel()` explicitly on the dialog for every model it binds (including `i18n`).

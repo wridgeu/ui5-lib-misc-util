@@ -8,7 +8,7 @@ API: [`Barcode`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/Ba
 
 ## Architecture
 
-The barcode module separates **headless encoding** from **UI5 rendering** through the `BarcodeEncoder` adapter interface. Use `BarcodeGenerator` on its own for PDFs, print sheets, or canvas exports, or bind `Barcode` in an XMLView for live SVG rendering in the UI.
+The barcode module separates **headless encoding** from **UI5 rendering** through the `BarcodeEncoder` adapter interface. Use `BarcodeGenerator` alone for PDFs, print sheets, or canvas exports. Bind `Barcode` in an XMLView for live SVG rendering in the UI.
 
 ```mermaid
 flowchart TB
@@ -38,9 +38,9 @@ flowchart TB
 
 ### Key Building Blocks
 
-- **`BarcodeEncoder` (adapter interface)**: Minimal contract (`{ id, supports(symbology), toSVG(request), toCanvas(request, canvas?) }`). Ships with `BwipJsEncoder` backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`, or pre-injected via `new BwipJsEncoder({ bwipjs })`), and lets apps plug in custom or symbology-specific encoders without changing calling code.
-- **`BarcodeGenerator` (headless service)**: Instance-scoped service (with `destroy()` and `isDestroyed()`, no module-level global state) that owns the ordered encoder list, routes each request to the first matching encoder (`resolveEncoder`), and exposes `toSVG`, `toCanvas`, `toDataURL`, and `toBlob`.
-- **`Barcode` & `BarcodeRenderer` (UI5 display control)**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, SVG XSS sanitization, `exportSVG()` / `exportDataURL()` / `exportBlob()` helpers, a light quiet-zone default across dark and High Contrast SAP themes (`preserveLightSurface`), an `enlargeable` scan dialog (also callable via `openEnlargeDialog()` in `Ready` state, embedding a nested `Barcode` that shares the active generator), and extensible `BarcodeRenderer` hooks (`writeRootAttributes`, `renderSurface`, `renderStatus`).
+- **`BarcodeEncoder` (adapter interface)**: Minimal contract (`{ id, supports(symbology), toSVG(request), toCanvas(request, canvas?) }`). It ships with `BwipJsEncoder`, backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`, or pre-injected via `new BwipJsEncoder({ bwipjs })`). Apps can plug in custom or symbology-specific encoders without changing calling code.
+- **`BarcodeGenerator` (headless service)**: Instance-scoped service with `destroy()` and `isDestroyed()` and no module-level global state. It owns the ordered list of encoders, routes each request to the first matching encoder (`resolveEncoder`), and exposes `toSVG`, `toCanvas`, `toDataURL`, and `toBlob`.
+- **`Barcode` & `BarcodeRenderer` (UI5 display control)**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, SVG XSS sanitization, and `exportSVG()` / `exportDataURL()` / `exportBlob()` helpers. It defaults to a light quiet zone across dark and High Contrast SAP themes (`preserveLightSurface`). It supports an `enlargeable` scan dialog (also callable via `openEnlargeDialog()` in `Ready` state) that embeds a nested `Barcode` sharing the active generator. Subclasses can also extend `BarcodeRenderer` hooks (`writeRootAttributes`, `renderSurface`, `renderStatus`).
 
 ### Extending & Lifecycle Ownership
 
@@ -64,13 +64,13 @@ flowchart TB
   Bwip -.->|"implements"| Iface
 ```
 
-- **Priority routing**: `generator.registerEncoder(encoder)` prepends by default (`{ prepend: true }`), so a custom encoder intercepts its target symbologies first while everything else falls through to `BwipJsEncoder`. Re-registering an encoder with the same `id` removes the existing entry (avoiding duplicates) and inserts the new one at the front (`prepend: true`, default) or back (`prepend: false`). Pass `new BarcodeGenerator({ encoders: [...] })` to control the exact initial list (for example, to inject a pre-loaded `new BwipJsEncoder({ bwipjs })` or omit `BwipJsEncoder` entirely).
-- **Sharing a generator with `Barcode`**: By default, `Barcode` lazily creates an internal `BarcodeGenerator` and destroys it in `exit()`. Because there is no global registry, registering an encoder on a standalone generator only affects `Barcode` if you inject it via `barcode.setGenerator(sharedGenerator)` (or register directly on `barcode.getGenerator()`). When injected via `setGenerator()`, `Barcode` does **not** destroy the generator in `exit()`; the caller remains responsible for calling `sharedGenerator.destroy()`.
+- **Priority routing**: `generator.registerEncoder(encoder)` prepends by default (`{ prepend: true }`). A custom encoder intercepts its target symbologies first, while other symbologies fall through to `BwipJsEncoder`. Re-registering an encoder with the same `id` removes the existing entry to avoid duplicates. It then inserts the new entry at the front (`prepend: true`, default) or back (`prepend: false`). Pass `new BarcodeGenerator({ encoders: [...] })` to control the exact initial list (for example, to inject a pre-loaded `new BwipJsEncoder({ bwipjs })` or omit `BwipJsEncoder`).
+- **Sharing a generator with `Barcode`**: By default, `Barcode` lazily creates an internal `BarcodeGenerator` and destroys it in `exit()`. Because there is no global registry, a standalone generator affects `Barcode` only if you inject it with `barcode.setGenerator(sharedGenerator)` (or register directly on `barcode.getGenerator()`). When injected via `setGenerator()`, `Barcode` does **not** destroy the generator in `exit()`. The caller remains responsible for calling `sharedGenerator.destroy()`.
 - **Customizing markup**: Subclass `Barcode` and extend `BarcodeRenderer` to override `writeRootAttributes`, `renderSurface`, or `renderStatus` without duplicating the core control lifecycle.
 
 ## Dependency Setup
 
-`bwip-js` (`^4.0.0`) is an **optional peer dependency** of `ui5-lib-misc-util`. Apps that do not use `barcode` pay zero bundle cost. Apps using `BwipJsEncoder` or `Barcode` with the default encoder install `bwip-js` and `ui5-tooling-modules` (see [Installation](../getting-started/installation.md#optional-peer-dependency-for-barcode)), or pass a `bwip-js/browser` runtime to `new BwipJsEncoder({ bwipjs })`.
+`bwip-js` (`^4.0.0`) is an **optional peer dependency** of `ui5-lib-misc-util`. Apps that do not use `barcode` pay zero bundle cost. If your app uses `BwipJsEncoder` or `Barcode` with the default encoder, install `bwip-js` and `ui5-tooling-modules` (see [Installation](../getting-started/installation.md#optional-peer-dependency-for-barcode)). Alternatively, pass a `bwip-js/browser` runtime to `new BwipJsEncoder({ bwipjs })`.
 
 ## Control Usage (XMLView)
 
@@ -135,28 +135,28 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 ## Visual States & Theming
 
 - **`Empty`**: Blank `value` (such as an unbound OData model). Renders a dashed placeholder (`emptyBehavior="Placeholder"`, default) or hides (`emptyBehavior="Collapse"`), logs at `debug`, and does not fire `error`.
-- **`Loading`**: Preserves `width` and `height` while async encoding runs; stale completions are discarded via an internal render epoch.
-- **`Ready`**: Mounts the parsed inline `<svg>` with `role="img"`, or `role="button"` + `tabindex="0"` when `enlargeable="true"` or a `press` listener is attached. `preserveLightSurface="true"` (default) paints dark bars on a white surface even in dark and High Contrast Black themes.
+- **`Loading`**: Preserves `width` and `height` while async encoding runs. Stale completions are discarded via an internal render epoch.
+- **`Ready`**: Mounts the parsed inline `<svg>` with `role="img"`, or `role="button"` and `tabindex="0"` when `enlargeable="true"` or a `press` listener is attached. `preserveLightSurface="true"` (default) paints dark bars on a white surface even in dark and High Contrast Black themes.
 - **`Error`**: Non-empty invalid input renders an error frame, logs via `sap/base/Log.error`, and fires `error` with `{ code, message, symbology, value }`.
 
 ## Events
 
-| Event      | Cancelable               | Parameters                            | When fired                                                                                                                |
-| ---------- | ------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `rendered` | No                       | `{ symbology, value, encoderId }`     | After SVG generation succeeds and the SVG mounts into the DOM                                                             |
-| `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG                   |
-| `press`    | Yes (`preventDefault()`) | `{}`                                  | On click, Enter, or Space; calling `event.preventDefault()` cancels the built-in enlarge dialog when `enlargeable="true"` |
+| Event      | Cancelable               | Parameters                            | When fired                                                                                                                 |
+| ---------- | ------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `rendered` | No                       | `{ symbology, value, encoderId }`     | After SVG generation succeeds and the SVG mounts into the DOM                                                              |
+| `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG                    |
+| `press`    | Yes (`preventDefault()`) | `{}`                                  | On click, Enter, or Space. Calling `event.preventDefault()` cancels the built-in enlarge dialog when `enlargeable="true"`. |
 
 ## Property Interactions
 
-- **`foregroundColor` / `backgroundColor` vs. `preserveLightSurface`**: Explicit color properties always take precedence over `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars inherit the control's computed theme text color over the container background.
+- **`foregroundColor` / `backgroundColor` vs. `preserveLightSurface`**: Explicit color properties always override `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars inherit the control's computed theme text color over the container background.
 - **`emptyBehavior` vs. `value`**: Applies only while `value` is blank (`Empty` state). When `emptyBehavior="Collapse"`, the empty control hides with `display: none` and `aria-hidden="true"` regardless of `width` and `height`.
-- **`errorCorrectionLevel` vs. `symbology`**: Applies only to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
+- **`errorCorrectionLevel` vs. `symbology`**: Applies only to QR symbologies (`QR`, `GS1_QR`). Other symbologies ignore this property.
 - **`enlargeable` vs. `press` vs. `tooltip`**: `enlargeable="true"` makes the control interactive (`role="button"`, `tabindex="0"`) and defaults `title` to `"Enlarge barcode"` when `tooltip` is unset. `press` fires first and can call `event.preventDefault()` to suppress the built-in dialog. `enlargeable` is inactive in `Empty`, `Loading`, and `Error` states.
-- **`scale` and `quietZone`**: `scale` must be `> 0` and `quietZone` must be `>= 0`; invalid values enter `Error` state and fire `error` with `code: "ENCODING_FAILED"`.
+- **`scale` and `quietZone`**: `scale` must be `> 0` and `quietZone` must be `>= 0`. Invalid values enter `Error` state and fire `error` with `code: "ENCODING_FAILED"`.
 
 > [!TIP] Visualizing the enlarge action
-> `enlargeable="true"` intentionally does not overlay an icon on the barcode's quiet zone so it never interferes with scanning or forces a corner position. When you want a visible affordance, place a standard `sap.m.Button` (`icon="sap-icon://zoom-in"`) in your card/panel header toolbar or beside the barcode and call `barcode.openEnlargeDialog()` from its `press` handler.
+> `enlargeable="true"` intentionally omits an overlay icon on the barcode's quiet zone so it never interferes with scanning or forces a corner position. For a visible affordance, place a standard `sap.m.Button` (`icon="sap-icon://zoom-in"`) in your card or panel header toolbar or beside the barcode. Call `barcode.openEnlargeDialog()` from its `press` handler.
 
 ## CSS Custom Properties
 

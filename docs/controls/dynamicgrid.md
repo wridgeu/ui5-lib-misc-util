@@ -2,7 +2,7 @@
 
 # spatial/dynamicgrid
 
-Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
+Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and columns at once, `DynamicGrid` redistributes vertical space per column and horizontal space per row. A missing cell in one column grows only the remaining cells in that column, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules during redistribution.
 
 API: [`DynamicGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGrid) · [`DynamicGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGridItem) · [`GridEngine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/GridEngine) · Recipes: [spatial/dynamicgrid](../recipes/gridvis-dynamicgrid.md)
 
@@ -21,7 +21,7 @@ The pattern is: the backend emits the grid shape (`maxCols`, `maxRows`, a list o
 
 ## Data flow
 
-The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `present`) are the source of truth, not the rendered DOM position. Backends that own the layout topology emit it verbatim, and consumers bind the `items` aggregation to a `JSONModel`. Cell redistribution is computed in-memory by the engine before rendering; the DOM never drives layout.
+The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `present`) are the source of truth, not the rendered DOM position. Backends emit the layout topology verbatim, and consumers bind the `items` aggregation to a `JSONModel`. The engine computes cell redistribution in memory before rendering. The DOM never drives layout.
 
 ## Quick-start
 
@@ -46,11 +46,11 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 ```
 
 > [!NOTE]
-> `DynamicGrid` defaults to `width="100%"` and `height="100%"` with `position: absolute` cells. Inside an auto-height parent (`VBox`, `Panel`), set an explicit `height` (e.g. `height="20rem"`) or give the parent a definite height, otherwise the grid collapses to `0px`.
+> `DynamicGrid` defaults to `width="100%"` and `height="100%"` with `position: absolute` cells. Inside an auto-height parent (`VBox`, `Panel`), set an explicit `height` (for example, `height="20rem"`) or give the parent a definite height. Otherwise, the grid collapses to `0px`.
 
 ## Engine overview: Adaptive Track Redistribution (ATR)
 
-`GridEngine` (`ui5/misc/util/spatial/dynamicgrid/GridEngine`) is a pure, deterministic layout engine that runs in three phases before rendering, backed by a flat `Uint8Array` cell bitmask (`(row - 1) * maxCols + (col - 1)`) with zero dynamic-key object lookups:
+`GridEngine` (`ui5/misc/util/spatial/dynamicgrid/GridEngine`) is a pure, deterministic layout engine that runs in three phases before rendering. It uses a flat `Uint8Array` cell bitmask (`(row - 1) * maxCols + (col - 1)`) with zero dynamic-key object lookups:
 
 ```text
 EngineItem[]
@@ -71,11 +71,11 @@ EngineItem[]
 EngineRect[]  (1:1 in input order; layout in [0, 100]% or null)
 ```
 
-- **Phase 0: Validation & safety guards.** Grids with non-integer/non-positive dimensions or `maxCols * maxRows > MAX_GRID_CELLS` (`10_000`) bail safely with unplaced rects and a `Log.warning` to prevent unbounded memory allocation on untrusted inputs. Items whose `gridX` / `gridY` are not integers in `[1, maxCols]` / `[1, maxRows]` are rejected, as are present items overlapping an already-claimed cell and absent items overlapping a prior absent item. Spans `< 1` (including `0`) or `NaN` clamp to `1` with a `Log.warning`, and fractional or overflowing spans are floored and clamped to the remaining tracks; unknown runtime `fillDirection` / `fillScope` values fall back to `"Row"` / `"All"` with a warning.
-- **Phase 1: Vertical redistribution, per-column.** For each column, absent `"Column"` cells yield their row height to remaining single-column cells of the same column. `"None"` / `"Row"` gaps and rigid `spanX > 1` cells act as spacers that isolate vertical segments.
-- **Phase 2: Horizontal redistribution, per-row.** For each row, absent `"Row"` cells yield their column width to remaining cells of the same row. `"None"` gaps, Phase-1-covered columns, unabsorbed column gaps, and `spanY > 1` anchors act as barriers. `fillScope` decides the reach: `"All"` redistributes proportionally across each barrier-bounded segment, `"Neighbors"` only to immediate left/right neighbours. The scope applies per row: one `"Neighbors"` gap switches every gap in its row to neighbours distribution unless a `spanY > 1` cell sits in or crosses the row.
+- **Phase 0: Validation & safety guards.** Grids with non-integer or non-positive dimensions, or with `maxCols * maxRows > MAX_GRID_CELLS` (`10_000`), return unplaced rects and log a `Log.warning`. This prevents unbounded memory allocation on untrusted inputs. The engine rejects items whose `gridX` or `gridY` is not an integer in `[1, maxCols]` / `[1, maxRows]` (non-integers and out-of-range coordinates are rejected), present items that overlap a claimed cell, and absent items that overlap a prior absent item. Spans `< 1` (including `0`) or `NaN` clamp to `1` with a `Log.warning`. Fractional or overflowing spans floor and clamp to the remaining tracks. Unknown runtime `fillDirection` or `fillScope` values fall back to `"Row"` and `"All"` with a warning.
+- **Phase 1: Vertical redistribution, per-column.** For each column, absent `"Column"` cells yield their row height to remaining single-column cells in the same column. `"None"` and `"Row"` gaps, plus rigid `spanX > 1` cells, act as spacers that isolate vertical segments.
+- **Phase 2: Horizontal redistribution, per-row.** For each row, absent `"Row"` cells yield their column width to remaining cells in the same row. `"None"` gaps, Phase-1-covered columns, unabsorbed column gaps, and `spanY > 1` anchors act as barriers. `fillScope` controls the reach: `"All"` redistributes proportionally across each barrier-bounded segment, while `"Neighbors"` distributes only to immediate left and right neighbours. The scope applies per row: one `"Neighbors"` gap switches every gap in that row to neighbours distribution unless a `spanY > 1` cell sits in or crosses the row.
 
-For the full technical specification ([why not native CSS](../architecture/grid-engine.md#why-not-native-css), visual layout examples A-H, bitmask flags, spanning rigidity, and fuzz/mutation testing), see [`GridEngine` Architecture](../architecture/grid-engine.md) and [`GridEngine.ts`](../../packages/lib/src/spatial/dynamicgrid/GridEngine.ts). These suites pin the engine's behaviour: the snapshot fixture at [`test/qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts) records expected layouts for representative inputs, [`GridEngine.behavior.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.behavior.qunit.ts) covers individual rules, [`GridEngine.validation.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.validation.qunit.ts) covers input guards and bounds, and [`GridEngine.fuzz.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.fuzz.qunit.ts) checks layout invariants on random grids.
+For the full technical specification ([why not native CSS](../architecture/grid-engine.md#why-not-native-css), visual layout examples A-H, bitmask flags, spanning rigidity, and fuzz/mutation testing), see [`GridEngine` Architecture](../architecture/grid-engine.md) and [`GridEngine.ts`](../../packages/lib/src/spatial/dynamicgrid/GridEngine.ts). Four test suites pin the engine's behaviour: [`test/qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts) records expected layouts, [`GridEngine.behavior.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.behavior.qunit.ts) tests individual rules, [`GridEngine.validation.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.validation.qunit.ts) tests input guards and bounds, and [`GridEngine.fuzz.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.fuzz.qunit.ts) checks layout invariants on random grids.
 
 ## Selection highlight (`selectedKey`)
 
@@ -83,7 +83,7 @@ For the full technical specification ([why not native CSS](../architecture/grid-
 
 ## Styling contract
 
-`DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.
+`DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell after trimming whitespace. Built-in defaults cover the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively. Any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS. Invalid tokens log a warning and omit the modifier class. See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.
 
 For an example of consumer-defined states (`default`, `active`, `occupied`, `full`, `blocked`), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../../packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css).
 
@@ -101,7 +101,7 @@ Set any of these on the `DynamicGrid` root (or a parent) to theme the control wi
 | `--ui5MiscUtilDynamicGridPlaceholder-background`  | hatched gradient (see source)                                                            |
 | `--ui5MiscUtilDynamicGridPlaceholder-borderColor` | `var(--sapField_BorderColor)`                                                            |
 
-`-focusOutline` is shared by `.ui5MiscUtilDynamicGridCell` and `.ui5MiscUtilDynamicGridPlaceholder`. Set it to `none` to disable the visual ring on both at once; focus behavior is unchanged. For per-rule overrides, write a more specific consumer selector. Inter-cell spacing comes from the control's `gap` property (defaults to `3` px; negative values clamp to `0` with a `Log.warning`; no CSS variable because the renderer bakes `gap` into the per-cell `calc()` insets).
+`-focusOutline` is shared by `.ui5MiscUtilDynamicGridCell` and `.ui5MiscUtilDynamicGridPlaceholder`. Set it to `none` to disable the focus ring on both without changing focus behavior. For per-rule overrides, write a more specific consumer selector. Inter-cell spacing comes from the `gap` property (default `3` px; negative values clamp to `0` with a `Log.warning`). There is no CSS variable for `gap` because the renderer bakes it into per-cell `calc()` insets.
 
 Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: Recipe: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
 
@@ -114,11 +114,11 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 | <kbd>Home</kbd> / <kbd>End</kbd>                                                         | Moves focus to the first or last cell overlapping the focused cell's row(s).                                                                                                                                            |
 | <kbd>Enter</kbd> / <kbd>Space</kbd>                                                      | Activates the focused item cell (fires `itemPress`) or placeholder cell (fires `placeholderPress`). Modifier combinations (<kbd>Shift</kbd>, <kbd>Ctrl</kbd>, <kbd>Alt</kbd>) also activate and forward `browserEvent`. |
 
-- The root element carries `role="list"`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute on both the root and item cells.
-- Item cells and placeholders are `role="listitem"` with `aria-posinset` / `aria-setsize` across the list (no grid positional attributes such as `aria-colindex`). Keyboard navigation reads positions from `data-grid-layout-x` / `data-grid-layout-y` (when ATR shifts the cell origin), `data-grid-key` / `data-grid-placeholder-key`, and `data-grid-span-x` / `data-grid-span-y` (reflecting ATR-redistributed spans). Placeholders expose "Empty position, column {x}, row {y}" via a visually-hidden span (without a duplicate `aria-label`).
-- Placeholders are keyboard-reachable: the control's own arrow-key handlers traverse cells **and** placeholders spatially (mirroring horizontal arrows under RTL to match visual layout), and the control owns the roving tabindex (one `tabindex="0"` cell that follows focus).
-- Item cells omit `aria-label` on `role="listitem"` for screen-reader compatibility (NVDA #10324): `title`, `subtitle`, or custom `content` are read as listitem content, and a non-empty `state` always renders as visually-hidden text (`<itemId>-a11yState`) appended last so AT reads `"<content>, state"`.
-- The focused cell's key is recorded on `focusin` (click, <kbd>Tab</kbd>, `focus()` or arrow keys), and `onAfterRendering` keeps that cell as the only `tabindex="0"` stop; the grid root always carries `tabindex="-1"`. Focus itself is restored across re-rendering by UI5's `getFocusInfo` / `applyFocusInfo` hooks (placeholders via their `data-grid-placeholder-key`).
+- The root element carries `role="list"`. The `ariaLabelledBy` association emits `aria-labelledby`, and `tooltip` emits the `title` attribute on both the root and item cells.
+- Item cells and placeholders use `role="listitem"` with `aria-posinset` and `aria-setsize` (no grid attributes such as `aria-colindex`). Keyboard navigation reads positions from `data-grid-layout-x`/`data-grid-layout-y` (when ATR shifts the origin), `data-grid-key`/`data-grid-placeholder-key`, and `data-grid-span-x`/`data-grid-span-y` (reflecting ATR-redistributed spans). Placeholders announce "Empty position, column {x}, row {y}" via a visually hidden span without a duplicate `aria-label`.
+- Placeholders are keyboard-reachable. Arrow-key handlers traverse cells **and** placeholders spatially (mirroring horizontal arrows under RTL), and the control owns the roving tabindex with one `tabindex="0"` cell following focus.
+- Item cells omit `aria-label` on `role="listitem"` for screen-reader compatibility (NVDA #10324). Screen readers announce `title`, `subtitle`, or custom `content` as listitem content. A non-empty `state` renders as visually hidden text (`<itemId>-a11yState`) appended last so AT reads `"<content>, state"`.
+- The control records the focused cell's key on `focusin` (click, <kbd>Tab</kbd>, `focus()`, or arrow keys). `onAfterRendering` keeps that cell as the only `tabindex="0"` stop, while the grid root always carries `tabindex="-1"`. UI5's `getFocusInfo` and `applyFocusInfo` hooks restore focus across re-renders (using `data-grid-placeholder-key` for placeholders).
 
 ## Future improvements
 
@@ -129,7 +129,7 @@ Not yet scheduled:
 
 ## Possible mapping if you wire your own V4 source
 
-`DynamicGrid` is read-only at the control level: no drag, no resize, no write-back path. All `DynamicGridItem` properties bind one-way. The control is layout-only and storage-agnostic; the table below sketches one mapping (storage-bin scenarios, e.g. via `OP_WAREHOUSESTORAGEBIN_0001`) for orientation. Other shapes work equally well.
+`DynamicGrid` is read-only at the control level with no drag, resize, or write-back path. All `DynamicGridItem` properties bind one-way. The control is layout-only and storage-agnostic. The table below shows one possible mapping (storage-bin scenarios via `OP_WAREHOUSESTORAGEBIN_0001`), though other shapes work equally well.
 
 | `DynamicGridItem` property | Possible source                                                                                                                                                                                                                                                       |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -140,4 +140,4 @@ Not yet scheduled:
 | `subtitle`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
 | `state`                    | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four built-in ValueState names, matched case-insensitively, plus consumer states).                                                                          |
 
-The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the `spatial`-family level is provided by the `CellGrid` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
+The demo app does not include a V4 storage-bin mockserver. The `CellGrid` HU demo already covers V4 integration for the `spatial` family. Because `DynamicGrid` is one-way only, a separate V4 demo would only re-test shared UI5 binding plumbing.

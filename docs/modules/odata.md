@@ -61,31 +61,31 @@ const orderResult = await this.getOwnerComponent()
 	});
 ```
 
-`read`, `create`, `update`, `callFunction`, `callFunctionWithContext`, and `submitChanges` take an optional `parse` in their parameter bag, and their result type is inferred from it. A [Standard Schema](../getting-started/boundaries-and-scope.md#schema-validation-at-boundaries) is validated (asynchronous ones are awaited) and rejects with `SchemaValidationError`, whose `issues` array carries the validator's findings. A function's return value is used as is (async function parsers are awaited and unwrapped via `Awaited`), and whatever it throws becomes the rejection. `SchemaValidationError` is module-scoped per the library's extractability design (`odata` and `websocket` each define their own class so modules stay free of cross-module imports). The library takes no validator dependency. It types `parse` against [`@standard-schema/spec`](https://www.npmjs.com/package/@standard-schema/spec), a types-only package that loads nothing at runtime, so any conformant validator works. See the generated [`ODataV2ModelPromisifier` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) for all method signatures and options.
+`read`, `create`, `update`, `callFunction`, `callFunctionWithContext`, and `submitChanges` accept an optional `parse` in their parameter bag, and infer their result type from it. A [Standard Schema](../getting-started/boundaries-and-scope.md#schema-validation-at-boundaries) validates the response (awaiting async schemas) and rejects with `SchemaValidationError`, whose `issues` array holds the findings. A function parser's return value is used directly (async parsers are awaited and unwrapped via `Awaited`), and any thrown value becomes the rejection. `SchemaValidationError` is module-scoped per the library's extractability design (`odata` and `websocket` each define their own class so modules have no cross-module imports). The library takes no validator dependency. It types `parse` against [`@standard-schema/spec`](https://www.npmjs.com/package/@standard-schema/spec), a types-only package with zero runtime cost, so any conformant validator works. See the generated [`ODataV2ModelPromisifier` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) for all method signatures and options.
 
-Rejections are `Error` instances carrying the `V2ODataError` fields (`message`, `statusCode`, `statusText`, `responseText`, `headers`); V2 delivers `statusCode` as a string inside a `$batch` and as a number otherwise, so compare with `Number(statusCode)`. Every call waits for `metadataLoaded(true)` and rejects if `$metadata` fails to load. A function name must start with `/`; without it both function calls reject before any request, naming the missing slash, as they do when no function import in `$metadata` matches the name and HTTP method.
+Rejections are `Error` instances carrying `V2ODataError` fields (`message`, `statusCode`, `statusText`, `responseText`, `headers`). V2 delivers `statusCode` as a string inside a `$batch` and as a number otherwise, so compare with `Number(statusCode)`. Every call waits for `metadataLoaded(true)` and rejects if `$metadata` fails to load. A function name must start with `/`. Without a leading slash, both function calls reject before sending a request, naming the missing slash. They also reject when no function import in `$metadata` matches the name and HTTP method.
 
-A `groupId` of `ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING` puts a function call on a deferred group the constructor registers on the model, and the helper submits that group right after queuing the call, so the call runs immediately and outside the default batch order. Auto-submission applies **only** to `callFunction` and `callFunctionWithContext`; passing `GROUP_ID_OUT_OF_ORDER_BATCHING` to `read`, `create`, `update`, or `remove` queues them on that deferred group without auto-submitting. Multiple `ODataV2ModelPromisifier` instances sharing the same `ODataModel` are reference-counted per model, so `destroy()` only removes `GROUP_ID_OUT_OF_ORDER_BATCHING` once the last sibling sharing that model is destroyed.
+Passing `groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING` puts a function call on a deferred group registered by the constructor. The helper submits that group right after queuing the call, so it runs immediately outside the default batch order. Auto-submission applies **only** to `callFunction` and `callFunctionWithContext`. Passing `GROUP_ID_OUT_OF_ORDER_BATCHING` to `read`, `create`, `update`, or `remove` queues them on that deferred group without auto-submitting. Multiple `ODataV2ModelPromisifier` instances sharing the same `ODataModel` are reference-counted per model. `destroy()` removes `GROUP_ID_OUT_OF_ORDER_BATCHING` only when the last sibling sharing that model is destroyed.
 
 Deferred batches and raw HTTP metadata:
 
 - **Flushing custom deferred groups:** Call `submitChanges(groupId)` (or pass `{ groupId, parse, includeResponse }`). Register custom groups without overwriting existing ones: `model.setDeferredGroups([...model.getDeferredGroups(), "myGroup"])`.
-- **Avoid deadlocks:** Never `await` a V2 call queued on a deferred `groupId` before calling `submitChanges(groupId)`; the queued promise settles only after the batch is submitted.
-- **Handling partial `$batch` failures:** OData V2 returns HTTP `202 Accepted` for the `$batch` envelope even when sub-requests fail, so `submitChanges` resolves with `{ __batchResponses }` while each failed sub-request's own promise rejects. Collect and settle queued promises with `Promise.allSettled` instead of discarding them with `void`.
+- **Avoid deadlocks:** Never `await` a V2 call queued on a deferred `groupId` before calling `submitChanges(groupId)`. The queued promise settles only after the batch is submitted.
+- **Handling partial `$batch` failures:** OData V2 returns HTTP `202 Accepted` for the `$batch` envelope even when sub-requests fail. `submitChanges` resolves with `{ __batchResponses }`, while each failed sub-request's own promise rejects. Collect and settle queued promises with `Promise.allSettled` instead of discarding them with `void`.
 - **Raw HTTP response metadata (`includeResponse: true`):** Pass `includeResponse: true` on any V2 method (`read`, `create`, `update`, `remove`, `callFunction`, `callFunctionWithContext`, `submitChanges`) to resolve with `{ data, response }` (where `response` carries `headers`, `ETag`, `sap-message`, `statusCode`).
 
 Option interactions to watch on V2 calls:
 
-- **`eTag` vs `headers["If-Match"]`:** `update`, `remove`, `callFunction`, and `callFunctionWithContext` send `eTag` as the `If-Match` header via UI5; do not set both `eTag` and `headers["If-Match"]` on the same call.
-- **`filters` / `sorters` vs `urlParameters`:** on `read`, UI5 translates `filters` and `sorters` into `$filter` and `$orderby` query parameters; avoid duplicating those keys in `urlParameters`.
+- **`eTag` vs `headers["If-Match"]`:** `update`, `remove`, `callFunction`, and `callFunctionWithContext` send `eTag` as the `If-Match` header via UI5. Do not set both `eTag` and `headers["If-Match"]` on the same call.
+- **`filters` / `sorters` vs `urlParameters`:** On `read`, UI5 translates `filters` and `sorters` into `$filter` and `$orderby` query parameters. Avoid duplicating those keys in `urlParameters`.
 
-Its tests run a real V2 `ODataModel` against the published V2 `$metadata` of [Northwind](https://services.odata.org/V2/Northwind/Northwind.svc/$metadata) and [OData.svc](https://services.odata.org/V2/OData/OData.svc/$metadata), kept unchanged in [`test/qunit/odata/fixtures`](../../packages/lib/test/qunit/odata/fixtures), so key building and function-import lookup run through UI5's own metadata handling.
+Its tests run a real V2 `ODataModel` against the published V2 `$metadata` of [Northwind](https://services.odata.org/V2/Northwind/Northwind.svc/$metadata) and [OData.svc](https://services.odata.org/V2/OData/OData.svc/$metadata), kept unchanged in [`test/qunit/odata/fixtures`](../../packages/lib/test/qunit/odata/fixtures). Key building and function-import lookup therefore run through UI5's own metadata handling.
 
 ## `ODataV4ModelHelper`
 
 > Consumer recipes (read with a composite key, list with a filter, bound actions, Lock/Unlock, batch with `AggregateError`): [Recipes: odata](../recipes/odata.md#recipe-v4-read-with-a-composite-key-and-parse).
 
-Promise-first helper around a `sap.ui.model.odata.v4.ODataModel` for freestyle controllers. The V4 model has no model-level read (`ODataModel#getObject` throws), so every read goes through a binding, and a binding must be destroyed or it lives as long as the model. It must also not be destroyed before its request settles, because that cancels the read. The helper does this for you: each data call creates its own binding, awaits UI5, reads plain data, destroys the binding in `finally` once UI5 has settled, and passes the result through an optional `parse` step.
+Promise-first helper around a `sap.ui.model.odata.v4.ODataModel` for freestyle controllers. The V4 model has no model-level read (`ODataModel#getObject` throws), so every read goes through a binding. A binding must be destroyed or it lives as long as the model, yet destroying it before its request settles cancels the read. The helper handles this lifecycle: each data call creates a binding, awaits UI5, reads plain data, destroys the binding in `finally`, and runs an optional `parse` step.
 
 The helper wraps the model by composition and never destroys it. It is component-scoped, like `ODataV2ModelPromisifier`:
 
@@ -100,17 +100,17 @@ this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4") as V4ODataModel)
 this.odataV4Helper.destroy();
 ```
 
-`parameters` on the reads (`requestObject`, `requestList`) are the binding parameters (`$select`, `$expand`, `$orderby`, `$filter`, `$$operationMode`, custom query options); `$$groupId` is not supported. On `invoke`, `parameters` are the operation parameters. See the generated [`ODataV4ModelHelper` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper) for all method signatures, option interfaces, and exported types (`EntityTarget`, `EntityKey`, `SchemaValidationError`, `Parser`, `ParserOutput`). Import `StandardSchemaV1` from `@standard-schema/spec`.
+`parameters` on reads (`requestObject`, `requestList`) are binding parameters (`$select`, `$expand`, `$orderby`, `$filter`, `$$operationMode`, custom query options). `$$groupId` is not supported. On `invoke`, `parameters` are the operation parameters. See the generated [`ODataV4ModelHelper` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper) for all method signatures, option interfaces, and exported types (`EntityTarget`, `EntityKey`, `SchemaValidationError`, `Parser`, `ParserOutput`). Import `StandardSchemaV1` from `@standard-schema/spec`.
 
-An `EntityTarget` gives the entity set and its complete key, in OData JSON format (`Edm.Int64`, `Edm.Decimal` and `Edm.Guid` as strings). The helper builds the key predicate with `ODataModel#requestKeyPredicate`, which reads the key types from `$metadata` and formats and encodes each value, so keys are never quoted by hand. An incomplete key rejects with `ODataV4ModelHelper.<method>: incomplete key for <entitySet>`.
+An `EntityTarget` specifies the entity set and its complete key in OData JSON format (`Edm.Int64`, `Edm.Decimal`, and `Edm.Guid` as strings). The helper builds the key predicate with `ODataModel#requestKeyPredicate`, which reads key types from `$metadata` and formats and encodes each value. You never quote keys by hand. An incomplete key rejects with `ODataV4ModelHelper.<method>: incomplete key for <entitySet>`.
 
 ### Reading `$metadata` for operation names
 
-Before every call the helper looks the operation up in the loaded `$metadata` (`ODataMetaModel#requestData` / `#requestObject`; the metadata is cached, so only the first call fetches it).
+Before every call, the helper looks up the operation in the loaded `$metadata` (`ODataMetaModel#requestData` / `#requestObject`). Because the metadata is cached, only the first call fetches it.
 
-- **Bound** operations (`IsBound="true"`) take the `Name` of the `<Action>` or `<Function>`, plain (`"ConfirmWarehouseTaskProduct"`) or namespace-qualified (the `Namespace` of the `<Schema>`, then `.`, then the `Name`). A plain name is matched against the operations whose binding parameter, the first `<Parameter>`, has the entity's type; exactly one must match, else the call rejects and names the candidates. The other `<Parameter>`s go into `parameters`.
-- **The qualified name is the escape hatch.** It skips the search by name entirely, so pass it when the plain name is ambiguous, when the search does not find the operation, or when the operation comes from a referenced service (`requestData` lists only the documents loaded so far, while a qualified name is loaded on demand).
-- Either way, the overload must be bound to exactly the entity's type. That is the rule UI5 applies itself (`ODataMetaModel`, unchanged from 1.71 to 1.152): an operation bound to a base type does not match a derived type, so relaxing the check would only defer the failure to UI5.
+- **Bound** operations (`IsBound="true"`) take the `Name` of the `<Action>` or `<Function>`, plain (`"ConfirmWarehouseTaskProduct"`) or namespace-qualified (`<Namespace>.<Name>`). A plain name matches operations whose first `<Parameter>` (the binding parameter) has the entity's type. Exactly one must match, or the call rejects and names the candidates. Remaining `<Parameter>` entries go into `parameters`.
+- **The qualified name is the escape hatch.** It skips the search by name entirely. Pass it when a plain name is ambiguous, when the search does not find the operation, or when the operation comes from a referenced service (`requestData` lists only loaded documents, while a qualified name loads on demand).
+- Either way, the overload must bind to the exact entity type. UI5 enforces this rule in `ODataMetaModel` (unchanged from 1.71 to 1.152): an operation bound to a base type does not match a derived type, so relaxing the check would only defer the failure to UI5.
 - A plain name, once resolved, is cached per helper instance by entity type and name, so the search runs once. Failed lookups are not cached.
 - **Unbound** operations take the `Name` of the `<ActionImport>` or `<FunctionImport>` in the `<EntityContainer>`, not the qualified name of the action it points to.
 - A qualified name uses the full `Namespace`, not the schema's `Alias`.
@@ -142,14 +142,14 @@ const task = await helper.invoke(NS + ".ConfirmWarehouseTaskProduct", {
 
 `<ReturnType>` is an entity, so the result is the task object itself (see [result shapes](#result-shapes)).
 
-The helper rejects before any request: an unbound name with `.`, an empty name or one containing `/` or `(`, a name with no match (or several) for the entity's type, a qualified name without an overload bound to that type, and an unknown import.
+The helper rejects before sending a request for an unbound name with `.`, an empty name, or a name containing `/` or `(`. It also rejects for a name with zero or multiple matches for the entity type, a qualified name without an overload bound to that type, or an unknown import.
 
 ### OData versions and the reference services
 
-The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it does not depend on the protocol version. Its tests run a real V4 `ODataModel` against the published `$metadata` of the OData.org reference services [TripPin](https://services.odata.org/TripPinRESTierService/$metadata), [Northwind](https://services.odata.org/V4/Northwind/Northwind.svc/$metadata) and [OData.svc](https://services.odata.org/V4/OData/OData.svc/$metadata), kept unchanged in [`test/qunit/odata/fixtures`](../../packages/lib/test/qunit/odata/fixtures). They cover bound and unbound actions and functions, primitive, entity, collection and missing return types, an operation reached through a navigation path, and typed and composite keys.
+The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it does not depend on the protocol version. Its tests run a real V4 `ODataModel` against the published `$metadata` of [TripPin](https://services.odata.org/TripPinRESTierService/$metadata), [Northwind](https://services.odata.org/V4/Northwind/Northwind.svc/$metadata), and [OData.svc](https://services.odata.org/V4/OData/OData.svc/$metadata), kept unchanged in [`test/qunit/odata/fixtures`](../../packages/lib/test/qunit/odata/fixtures). The tests cover bound and unbound actions and functions, primitive, entity, collection, and missing return types, navigation-path operations, and typed and composite keys.
 
 - **OData 4.0:** supported on the 1.127 baseline.
-- **OData 4.01:** UI5 loads 4.01 `$metadata` only from 1.142 on, with `odataVersion: "4.01"` on the model; 1.127 rejects it ("Unsupported OData version"). The helper always sends qualified operation names. OData 4.01 lets a service _additionally_ accept unqualified names through `Core.DefaultNamespace` ([URL Conventions §4.5](https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html)), so qualified names work against every 4.0 and 4.01 service.
+- **OData 4.01:** UI5 loads 4.01 `$metadata` only from 1.142 onward with `odataVersion: "4.01"` on the model. OpenUI5 1.127 rejects it ("Unsupported OData version"). The helper always sends qualified operation names. OData 4.01 lets a service _additionally_ accept unqualified names through `Core.DefaultNamespace` ([URL Conventions §4.5](https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html)), so qualified names work against every 4.0 and 4.01 service.
 
 ### Path rules
 
@@ -157,7 +157,7 @@ The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it do
 - Bound with an `EntityTarget`: `/Set(key)/Namespace.Name(...)`, an absolute binding.
 - Bound with a V4 `Context`: `Namespace.Name(...)`, relative to that Context.
 - Unbound: `/ImportName(...)`.
-- The entity key and the operation parameters are kept apart: the key goes into `entity`, the operation parameters into `parameters`. `undefined` parameter values are skipped; `null` is sent.
+- Keep the entity key and operation parameters separate: put the key in `entity` and operation parameters in `parameters`. `undefined` parameter values are skipped; `null` is sent.
 - Each call gets a fresh binding, so parallel invokes of the same operation do not collide.
 
 ### `EntityTarget` vs `Context`
@@ -165,12 +165,12 @@ The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it do
 `entity` is either an `EntityTarget` or a V4 `Context` that has already been read.
 
 - An **`EntityTarget`** binds absolutely. There is no extra GET, and no `If-Match` header is sent.
-- A **`Context`** binds relatively. UI5 sends its ETag as `If-Match`, and an action that returns the same entity may yield a return value context, which the helper reads the result from. Pass one when the backend requires ETags (for example a RAP service answering 428 Precondition Required). UI5 may patch that Context in place with the action result. The helper never destroys it.
-- On `invoke()`, pass `ignoreETag: true` on a bound action targeting a `Context` with an `@odata.etag` to send `If-Match: *` instead of the entity's ETag, and `onStrictHandlingFailed: (messages) => Promise<boolean>` for SAP RAP `Prefer: handling=strict` 412 warning-confirmation flows. Use `getModel()` to access the wrapped V4 `ODataModel` directly.
+- A **`Context`** binds relatively. UI5 sends its ETag as `If-Match`, and an action returning the same entity may yield a return value context that the helper reads the result from. Pass a `Context` when the backend requires ETags (for example, a RAP service answering 428 Precondition Required). UI5 may patch that `Context` in place with the action result. The helper never destroys it.
+- On `invoke()`, pass `ignoreETag: true` on a bound action targeting a `Context` with an `@odata.etag` to send `If-Match: *` instead of the entity's ETag. Pass `onStrictHandlingFailed: (messages) => Promise<boolean>` for SAP RAP `Prefer: handling=strict` 412 warning-confirmation flows. Use `getModel()` to access the wrapped V4 `ODataModel` directly.
 
 ### Result shapes
 
-`requestObject` and `requestList` resolve with clones of the entity data. For `invoke`, UI5 wraps primitive, enum (`EnumType`), and collection results in `{ value }`; the helper reads the operation's `<ReturnType>` from `$metadata` and unwraps them:
+`requestObject` and `requestList` resolve with clones of the entity data. For `invoke`, UI5 wraps primitive, enum (`EnumType`), and collection results in `{ value }`. The helper reads the operation's `<ReturnType>` from `$metadata` and unwraps them:
 
 | Operation return type          | Result                                           |
 | ------------------------------ | ------------------------------------------------ |
@@ -183,7 +183,7 @@ The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it do
 
 ### Parse contract
 
-`parse` works exactly as on `ODataV2ModelPromisifier` (see above and [Validation and typing at boundaries](../getting-started/boundaries-and-scope.md)): a Standard Schema is validated and rejects with `SchemaValidationError`, a function's return value is used and its throw becomes the rejection, and without `parse` the result is `unknown` (`unknown[]` for `requestList`). Both helpers take `Parser`, `ParserOutput` and `SchemaValidationError` from the module's shared `odata/Parse` file and re-export them, so one `instanceof` check covers both, and a V4-only app never loads the V2 promisifier.
+`parse` works the same way as on `ODataV2ModelPromisifier` (see above and [Validation and typing at boundaries](../getting-started/boundaries-and-scope.md)). A Standard Schema is validated and rejects with `SchemaValidationError`. A function's return value is used and its throw becomes the rejection. Without `parse`, the result is `unknown` (`unknown[]` for `requestList`). Both helpers re-export `Parser`, `ParserOutput`, and `SchemaValidationError` from `odata/Parse`, so one `instanceof` check covers both and a V4-only app never loads the V2 promisifier.
 
 ### Batch pattern
 
@@ -212,9 +212,9 @@ try {
 }
 ```
 
-- `submitBatch` waits until every helper `invoke` still pending in that group has enqueued its request, so it is safe to call right after starting the invokes, even before `$metadata` has loaded. It then calls `model.submitBatch` and resolves when all those calls succeed.
-- It rejects with the UI5 error if the whole `$batch` fails, or with an `AggregateError` of the failed calls. `submitBatch` attaches handlers to those calls' promises, so after it rejects, leaving them unawaited raises no unhandled rejection. Each call's own promise still rejects with the same error object.
-- Only calls still pending when `submitBatch` is called are in the `AggregateError`. A call that already failed before (for example with an incomplete key) is not; if your code does other work between starting calls and submitting, handle each call's own promise too. A call that a previous submit left unsettled is aggregated again.
+- `submitBatch` waits until every pending helper `invoke` in that group has enqueued its request. You can call it right after starting the invokes, even before `$metadata` loads. It then calls `model.submitBatch` and resolves when all those calls succeed.
+- `submitBatch` rejects with the UI5 error if the whole `$batch` fails, or with an `AggregateError` of the failed calls. It attaches handlers to those calls' promises, so leaving them unawaited after it rejects raises no unhandled rejection. Each call's own promise still rejects with the same error object.
+- Only calls still pending when `submitBatch` runs are included in the `AggregateError`. A call that already failed earlier (for example, with an incomplete key) is not included. If your code does other work between starting calls and submitting, handle each call's own promise too. A call left unsettled by a previous submit is aggregated again.
 - An `invoke` without `groupId` runs on the parent Context's group (for a `Context` `entity`) or the model's group. The helper records that effective group, so `submitBatch` of that group covers the call.
 - Do not `await` a call on an application group before submitting the group: it settles only after the submit, so the code deadlocks.
 - Reads are not batched. They take no `groupId` and use the model's default group.
@@ -222,7 +222,7 @@ try {
 
 ### Which errors are already in Messaging
 
-The helper passes UI5 errors through unchanged; there is no V2-style error envelope. The V4 model reports backend errors to `sap.ui.core.Messaging` itself, before the caller's promise rejects.
+The helper passes UI5 errors through unchanged. There is no V2-style error envelope. The V4 model reports backend errors to `sap.ui.core.Messaging` itself before the caller's promise rejects.
 
 | Rejection                                                                                                          | In Messaging?                |
 | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
@@ -240,14 +240,14 @@ With [`MessageHandler.attachToModel`](messaging.md#attaching-to-a-messageprocess
 
 ### `destroy()`
 
-`destroy()` rejects every in-flight helper call with an error whose message includes `destroyed`, and rejects calls made afterwards immediately. It does not cancel queued or sent requests: UI5 has no public API for that, and an invoke parked on an application group is still sent by any later `model.submitBatch` of that group. So do not read the rejection as "did not run", and do not retry a non-idempotent action because of it. Each call's binding is destroyed by that call once UI5 settles. This only matters when the model outlives the helper; in the component case both go in the same teardown.
+`destroy()` rejects every in-flight helper call with an error whose message includes `destroyed`, and rejects later calls immediately. It does not cancel queued or sent requests because UI5 has no public API for that. An invoke parked on an application group is still sent by any later `model.submitBatch` of that group. Do not treat the rejection as "did not run", and do not retry a non-idempotent action because of it. Each call destroys its own binding once UI5 settles. This matters only when the model outlives the helper. In a component, both share the same teardown.
 
 ### Ceilings
 
-- `@odata.nextLink` is not followed. A `requestList` with the default `length` that the server pages rejects with `server-driven paging truncated …` instead of resolving a short result; pass `start` and `length` to page explicitly.
+- `@odata.nextLink` is not followed. A `requestList` with the default `length` that the server pages rejects with `server-driven paging truncated …` instead of returning a short result. Pass `start` and `length` to page explicitly.
 - The default `length` is `Infinity`, not the model's size limit of 100. `length` must be `> 0`: UI5 would silently turn `0` into the size limit.
-- `filters` and `sorters` need `operationMode: Server` on the model or `$$operationMode` in `parameters`; otherwise UI5 throws `Unsupported operation mode`. When combined with `$filter`/`$orderby` in `parameters`, UI5 merges them; `$top` and `$skip` are disallowed in `parameters` by UI5 (use `start` and `length` instead).
-- Reads use the model's default group. On a model whose default group is an application group, they wait for someone else's submit; use a `$auto` or `$direct` model for helper reads.
+- `filters` and `sorters` require `operationMode: Server` on the model or `$$operationMode` in `parameters`. Otherwise, UI5 throws `Unsupported operation mode`. When combined with `$filter` or `$orderby` in `parameters`, UI5 merges them. UI5 disallows `$top` and `$skip` in `parameters` (use `start` and `length` instead).
+- Reads use the model's default group. On a model whose default group is an application group, reads wait for an external submit. Use a `$auto` or `$direct` model for helper reads.
 - UI5 silently drops operation parameters the operation does not declare. Check the request body in the network tab.
 - With `autoExpandSelect`, pass an explicit `$select`.
 - An invoke on an application group that is never submitted keeps its binding (and its queued request) until the model is destroyed.
@@ -262,7 +262,7 @@ With [`MessageHandler.attachToModel`](messaging.md#attaching-to-a-messageprocess
 
 ## `ODataErrorParser`
 
-Stateless helper module (`ui5/misc/util/odata/ODataErrorParser`) that parses SAP Gateway V2 (`error.innererror.errordetails` JSON/XML) and V4 (`error.details`, `@SAP__common.numericSeverity`) error envelopes, `AggregateError` rejections from `ODataV4ModelHelper#submitBatch`, and plain `Error` objects into structured `ODataErrorMessage[]` entries or joined text:
+Stateless helper module (`ui5/misc/util/odata/ODataErrorParser`) for normalizing OData errors into structured `ODataErrorMessage[]` entries or joined text. It parses SAP Gateway V2 (`error.innererror.errordetails` JSON/XML) and V4 (`error.details`, `@SAP__common.numericSeverity`) error envelopes, `AggregateError` rejections from `ODataV4ModelHelper#submitBatch`, and plain `Error` objects:
 
 ```ts
 import {
@@ -280,5 +280,5 @@ const text = extractODataErrorText(error);
 
 Top-level vs. detail extraction rules:
 
-- **V2 JSON (`error.innererror.errordetails`) and V2 XML (`<errordetail>`):** when one or more detail entries exist, they replace the generic top-level `error.message`; when details are absent or empty, the top-level message is returned.
-- **V4 (`error.details`):** the top-level `error.message` is kept alongside `error.details` and deduplicated by `(message, target)` (merging metadata onto the kept entry).
+- **V2 JSON (`error.innererror.errordetails`) and V2 XML (`<errordetail>`):** When one or more detail entries exist, they replace the generic top-level `error.message`. When details are absent or empty, the top-level message is returned.
+- **V4 (`error.details`):** The top-level `error.message` is kept alongside `error.details` and deduplicated by `(message, target)` (merging metadata onto the kept entry).
