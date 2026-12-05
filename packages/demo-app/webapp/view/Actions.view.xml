@@ -17,7 +17,6 @@
 		<!-- #endregion doc:actions-commands -->
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Text text="{i18n>actions.subtitle}" class="sapUiSmallMarginBottom" />
 				<MessageStrip text="{i18n>actions.intro}" showIcon="true" class="sapUiSmallMarginBottom" />
 				<VBox class="sapUiSmallMarginBottom">
 					<Text text="{i18n>actions.step1}" />
@@ -35,11 +34,32 @@
 					class="sapUiSmallMarginBottom" />
 				<!-- #endregion doc:actions-message-strip -->
 
+				<Panel headerText="{i18n>actions.availability}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<ObjectStatus title="{i18n>actions.openHu}"
+							text="{= ${actions>/openHu/reason} || ${i18n>actions.available} }"
+							state="{= ${actions>/openHu/reason} ? 'Warning' : 'Success' }" stateAnnouncementText="" />
+						<ObjectStatus title="{i18n>actions.packItem}"
+							text="{= ${actions>/packItem/reason} || ${i18n>actions.available} }"
+							state="{= ${actions>/packItem/reason} ? 'Warning' : 'Success' }" stateAnnouncementText="" />
+						<ObjectStatus title="{i18n>actions.weighHu}"
+							text="{= ${actions>/weighHu/reason} || ${i18n>actions.available} }"
+							state="{= ${actions>/weighHu/reason} ? 'Warning' : 'Success' }" stateAnnouncementText="" />
+						<ObjectStatus title="{i18n>actions.closeHu}"
+							text="{= ${actions>/closeHu/reason} || ${i18n>actions.available} }"
+							state="{= ${actions>/closeHu/reason} ? 'Warning' : 'Success' }" stateAnnouncementText="" />
+						<ObjectStatus title="{i18n>actions.printLabel}"
+							text="{= !${actions>/printLabel/visible} ? ${i18n>actions.hidden} : ${actions>/printLabel/reason} || ${i18n>actions.available} }"
+							state="{= !${actions>/printLabel/visible} ? 'None' : ${actions>/printLabel/reason} ? 'Warning' : 'Success' }"
+							stateAnnouncementText="" />
+					</VBox>
+				</Panel>
+
 				<Panel headerText="{i18n>actions.scenario}" class="sapUiSmallMarginBottom">
 					<HBox wrap="Wrap" alignItems="End" class="sapUiSmallMargin">
 						<VBox class="sapUiMediumMarginEnd">
 							<Label text="{i18n>actions.packagingType}" labelFor="packagingTypeSelect" />
-							<Select id="packagingTypeSelect" selectedKey="{packing>/packagingType}" change=".onScenarioChange" enabled="{= !${actions>/busy} }">
+							<Select id="packagingTypeSelect" selectedKey="{packing>/packagingType}" change=".onScenarioChange" editable="{= !${actions>/busy} }">
 								<items>
 									<core:Item key="BOX" text="{i18n>actions.box}" />
 									<core:Item key="CRATE" text="{i18n>actions.crate}" />
@@ -48,7 +68,7 @@
 						</VBox>
 						<VBox class="sapUiMediumMarginEnd">
 							<Label text="{i18n>actions.deliveryType}" labelFor="deliveryTypeSelect" />
-							<Select id="deliveryTypeSelect" selectedKey="{packing>/deliveryType}" change=".onScenarioChange" enabled="{= !${actions>/busy} }">
+							<Select id="deliveryTypeSelect" selectedKey="{packing>/deliveryType}" change=".onScenarioChange" editable="{= !${actions>/busy} }">
 								<items>
 									<core:Item key="STANDARD" text="{i18n>actions.standard}" />
 									<core:Item key="EXPRESS" text="{i18n>actions.express}" />
@@ -59,13 +79,13 @@
 							text="{i18n>actions.stationHasPrinter}"
 							selected="{packing>/stationHasPrinter}"
 							select=".onScenarioChange"
-							enabled="{= !${actions>/busy} }"
+							editable="{= !${actions>/busy} }"
 							wrapping="true"
 							class="sapUiMediumMarginEnd" />
 						<CheckBox
 							text="{i18n>actions.simulateFailure}"
 							selected="{demo>/simulateFailure}"
-							enabled="{= !${actions>/busy} }"
+							editable="{= !${actions>/busy} }"
 							wrapping="true"
 							class="sapUiMediumMarginEnd" />
 						<Button text="{i18n>actions.newDelivery}" press=".onNewDelivery" enabled="{= !${actions>/busy} }" />
@@ -74,7 +94,8 @@
 
 				<Panel headerText="{i18n>actions.state}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<ObjectStatus title="{i18n>actions.step}" text="{packing>/step}" />
+						<ObjectStatus title="{i18n>actions.step}"
+							text="{= ${packing>/step} === 'noHu' ? ${i18n>actions.stepNoHu} : ${packing>/step} === 'packing' ? ${i18n>actions.stepPacking} : ${i18n>actions.stepClosed} }" />
 						<ObjectStatus title="{i18n>actions.itemsOpen}" text="{packing>/itemsOpen}" />
 						<ObjectStatus title="{i18n>actions.itemsPacked}" text="{packing>/itemsPacked}" />
 						<ObjectStatus
@@ -84,26 +105,6 @@
 							title="{i18n>actions.busy}"
 							text="{= ${actions>/busy} ? ${i18n>actions.yes} : ${i18n>actions.no} }"
 							state="{= ${actions>/busy} ? 'Information' : 'None' }" />
-					</VBox>
-				</Panel>
-
-				<Panel headerText="{i18n>actions.availability}" class="sapUiSmallMarginBottom">
-					<VBox class="sapUiSmallMargin">
-						<ObjectStatus title="{i18n>actions.openHu}"
-							text="{= ${actions>/openHu/reason} || ${i18n>actions.available} }"
-							state="{= ${actions>/openHu/reason} ? 'Warning' : 'Success' }" />
-						<ObjectStatus title="{i18n>actions.packItem}"
-							text="{= ${actions>/packItem/reason} || ${i18n>actions.available} }"
-							state="{= ${actions>/packItem/reason} ? 'Warning' : 'Success' }" />
-						<ObjectStatus title="{i18n>actions.weighHu}"
-							text="{= ${actions>/weighHu/reason} || ${i18n>actions.available} }"
-							state="{= ${actions>/weighHu/reason} ? 'Warning' : 'Success' }" />
-						<ObjectStatus title="{i18n>actions.closeHu}"
-							text="{= ${actions>/closeHu/reason} || ${i18n>actions.available} }"
-							state="{= ${actions>/closeHu/reason} ? 'Warning' : 'Success' }" />
-						<ObjectStatus title="{i18n>actions.printLabel}"
-							text="{= !${actions>/printLabel/visible} ? ${i18n>actions.hidden} : ${actions>/printLabel/reason} || ${i18n>actions.available} }"
-							state="{= !${actions>/printLabel/visible} ? 'None' : ${actions>/printLabel/reason} ? 'Warning' : 'Success' }" />
 					</VBox>
 				</Panel>
 			</VBox>
@@ -123,7 +124,9 @@
 					enabled="{actions>/printLabel/enabled}" visible="{actions>/printLabel/visible}"
 					tooltip="{actions>/printLabel/reason}"
 					busy="{= ${actions>/running} === 'printLabel' }" busyIndicatorDelay="0" />
-				<Button text="{i18n>actions.closeHu}" type="Emphasized" press="cmd:CloseHu"
+				<!-- Emphasized only while an HU is open: elsewhere Close HU can only explain. -->
+				<Button text="{i18n>actions.closeHu}" press="cmd:CloseHu"
+					type="{= ${packing>/step} === 'packing' ? 'Emphasized' : 'Default' }"
 					enabled="{actions>/closeHu/enabled}" tooltip="{actions>/closeHu/reason}"
 					busy="{= ${actions>/running} === 'closeHu' }" busyIndicatorDelay="0" />
 				<!-- #endregion doc:actions-footer-buttons -->

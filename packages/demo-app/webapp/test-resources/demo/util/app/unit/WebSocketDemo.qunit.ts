@@ -9,8 +9,10 @@ type WebSocketDemoInternals = {
 	wsService: {
 		isPCP(): boolean;
 		isConnected(): boolean;
+		isConnecting(): boolean;
 		close: sinon.SinonStub;
 		setupConnection: sinon.SinonStub;
+		reconnect: sinon.SinonStub;
 		send: sinon.SinonStub;
 	};
 	wsRouter: { sendAction: sinon.SinonStub };
@@ -39,8 +41,10 @@ function stubController(
 	internals.wsService = {
 		isPCP: () => false,
 		isConnected: () => false,
+		isConnecting: () => false,
 		close: sandbox.stub(),
 		setupConnection: sandbox.stub(),
+		reconnect: sandbox.stub(),
 		send: sandbox.stub(),
 	};
 	internals.announce = sandbox.stub();
@@ -70,24 +74,19 @@ QUnit.module("WebSocketDemo - connect");
 for (const [name, url] of [
 	["onConnect", "/ws/notifications"],
 	["onConnectFailing", "/ws/notifications-broken"],
-	["onReconnect", "/ws/notifications"],
 ] as const) {
 	QUnit.test(
-		`${name} closes the service first so the retry budget starts fresh`,
+		`${name} without a bound socket connects without a spurious manual close`,
 		function (this: sinon.SinonSandbox, assert: Assert) {
-			// Regression: setupConnection without close() left the retry strategy
-			// exhausted, so a reconnect made one attempt and never retried.
+			// Regression: an unconditional close() logged and announced "Disconnected (manual)"
+			// before the first connect. setupConnection() itself resets an exhausted retry budget.
 			const { controller, internals, model } = stubController(this, {
 				retryExhausted: true,
 				retryState: "exhausted",
 			});
 			controller[name]();
 
-			assert.ok(internals.wsService.close.calledOnce, "close() called");
-			assert.ok(
-				internals.wsService.close.calledBefore(internals.wsService.setupConnection),
-				"close() precedes setupConnection",
-			);
+			assert.ok(internals.wsService.close.notCalled, "no close()");
 			assert.strictEqual(internals.wsService.setupConnection.lastCall.args[0], url, "URL");
 			assert.strictEqual(model.getProperty("/retryExhausted"), false, "exhausted flag reset");
 			assert.strictEqual(model.getProperty("/retryState"), "idle", "retry state reset");
@@ -95,6 +94,71 @@ for (const [name, url] of [
 		},
 	);
 }
+
+QUnit.test(
+	"connecting while a socket is still opening closes it first to switch endpoints",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals } = stubController(this, {});
+		internals.wsService.isConnecting = () => true;
+
+		controller.onConnectFailing();
+
+		assert.ok(internals.wsService.close.calledOnce, "close() called");
+		assert.ok(
+			internals.wsService.close.calledBefore(internals.wsService.setupConnection),
+			"close() precedes setupConnection",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"Reconnect uses the service's reconnect() and resets the retry row",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, {
+			retryExhausted: true,
+			retryState: "exhausted",
+		});
+
+		controller.onReconnect();
+
+		assert.ok(internals.wsService.reconnect.calledOnce, "reconnect() called");
+		assert.ok(internals.wsService.setupConnection.notCalled, "no manual setupConnection");
+		assert.ok(internals.wsService.close.notCalled, "no manual close");
+		assert.strictEqual(model.getProperty("/retryState"), "idle", "retry state reset");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"Disconnect logs the user action before the close it causes",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the newest-first log showed "close()" above "close (manual)".
+		const { controller, internals, model } = stubController(this, {});
+		internals.wsService.close.callsFake(() =>
+			internals._handleClose({ getParameter: () => undefined }),
+		);
+
+		controller.onDisconnect();
+
+		const [newest, older] = (model.getProperty("/eventLog") as string).split("\n");
+		assert.ok(newest.endsWith("close (manual)"), "the effect is newest");
+		assert.ok(older.endsWith("close()"), "the action comes before it");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a manual close shows a neutral status",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, {});
+
+		internals._handleClose({ getParameter: () => undefined });
+
+		assert.strictEqual(model.getProperty("/statusState"), "None", "not Information blue");
+		controller.destroy();
+	},
+);
 
 QUnit.module("WebSocketDemo - status");
 
@@ -383,7 +447,7 @@ QUnit.test(
 		assert.strictEqual(model.getProperty("/retryStatus"), "idle");
 
 		controller.onDisconnect();
-		assert.strictEqual(internals.wsService.close.callCount, 2, "connect and disconnect each close");
+		assert.strictEqual(internals.wsService.close.callCount, 1, "only disconnect closes");
 		controller.destroy();
 	},
 );
