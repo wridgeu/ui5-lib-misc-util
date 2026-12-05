@@ -122,7 +122,13 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 					const is2D = ["QR", "GS1_QR", "DataMatrix", "GS1_DataMatrix", "PDF417", "Aztec"].includes(
 						symbology,
 					);
-					assert.equal(Boolean(captured.includetext), showText && !is2D);
+					if (showText && is2D) {
+						assert.equal(captured.alttext, value);
+						assert.equal(captured.textyalign, "below");
+						assert.equal(captured.textyoffset, -2);
+					} else {
+						assert.equal(Boolean(captured.includetext), showText && !is2D);
+					}
 				},
 			),
 			{ numRuns: 50 },

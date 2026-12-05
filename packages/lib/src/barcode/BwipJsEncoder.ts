@@ -257,9 +257,15 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 			rotate: ROTATION_TO_BWIP[request.rotation ?? 0] ?? "N",
 		};
 
-		if (request.showText !== false && !TWO_D_BCIDS.has(bcid)) {
-			opts.includetext = true;
+		if (request.showText !== false) {
 			opts.textxalign = "center";
+			if (TWO_D_BCIDS.has(bcid)) {
+				opts.alttext = request.value;
+				opts.textyalign = "below";
+				opts.textyoffset = -2;
+			} else {
+				opts.includetext = true;
+			}
 		}
 		if (request.errorCorrectionLevel) {
 			opts.eclevel = request.errorCorrectionLevel;
