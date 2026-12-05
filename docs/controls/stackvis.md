@@ -101,6 +101,8 @@ Rotating `orientation` clockwise (`Front -> Right -> Back -> Left`) moves the vi
 
 Call `view.rotateClockwise()` or `view.rotateCounterClockwise()` on any `StackViewBase` subclass (returns `this` for chaining and updates `orientation` directly), or use `rotateOrientationClockwise()` / `rotateOrientationCounterClockwise()` in `StackHelper`.
 
+Both 3D and 2D views render orientation cues automatically: `StackIsoView` draws a bottom-left camera badge (`StackIsoViewRenderer#renderCameraBadge`), and `StackLayerView` draws orientation-aware opposite/near edge labels and oriented `L×W` dimensions in fixed top/bottom margins so overhanging items never cover them (`StackLayerViewRenderer#renderBase`).
+
 ### 3. True 30-Degree Isometric Projection (`createIsometricProjection`)
 
 `StackIsoView` projects any oriented 3D point `(x, y, z)` using true 30-degree axonometric projection (`cos(30°) = sqrt(3)/2 ≈ 0.8660254`, `sin(30°) = 0.5`). Because SVG screen coordinates grow downward (`+Y` down), `+X` projects down-right at `+30°`, `+Y` projects down-left at `+150°`, and `+Z` projects straight up (`-z`):

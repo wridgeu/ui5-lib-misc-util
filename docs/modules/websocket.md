@@ -51,10 +51,10 @@ Abnormal closes automatically schedule exponential-backoff reconnects via `WebSo
 
 ## Heartbeat / stall detection
 
-A network drop without a TCP `close` (radio out of range, NAT translation expiring, sleeping handheld device) leaves the socket in OPEN state forever; the retry path never fires because no close event arrives. The heartbeat is the opt-in cure: setting `heartbeatInterval` arms an inbound-message-driven watchdog and a periodic probe event, while setting `heartbeatTimeout > 0` with `heartbeatInterval: 0` (or omitted) arms a **server-push-only watchdog** without firing `heartbeatProbe`. Default 0 disables it.
+A network drop without a TCP `close` (radio out of range, NAT translation expiring, sleeping handheld device) leaves the socket in OPEN state forever; the retry path never fires because no close event arrives. The heartbeat is the opt-in cure: setting `heartbeatInterval` arms an inbound-message-driven watchdog and a periodic probe event, while setting `heartbeatTimeout > 0` without `heartbeatInterval` arms a server-push-only watchdog. Default 0 disables it.
 
 - `heartbeatInterval` (ms): probe cadence.
-- `heartbeatTimeout` (ms): watchdog deadline, separate from the probe interval. Useful when network latency is variable, or set `heartbeatTimeout > 0` with `heartbeatInterval: 0` (or omitted) to arm a server-push-only watchdog without firing `heartbeatProbe`. Defaults to `2 * heartbeatInterval`. Counted from the last inbound frame, not from the probe, so when probing it must exceed `heartbeatInterval` plus the probe round-trip time.
+- `heartbeatTimeout` (ms): watchdog deadline, separate from the probe interval. Defaults to `2 * heartbeatInterval`. Counted from the last inbound frame, not from the probe, so when probing it must exceed `heartbeatInterval` plus the probe round-trip time.
 - `heartbeatProbe` event: fires every `heartbeatInterval` while a socket is OPEN. The library sends nothing on its own; the listener decides the payload (a PCP `ping` action, a `{ "op": "ping" }` JSON envelope, or whatever the peer expects).
 
 When no inbound frame arrives within `heartbeatTimeout`, the service immediately detaches from the stalled socket, requests `socket.close()` best-effort, fires `close({ code: undefined, reason: "watchdog" })`, and schedules a reconnect right away without waiting for a blackholed TCP connection to time out in `CLOSING`. The watchdog re-arms automatically against each new socket.

@@ -9,7 +9,7 @@
 > [!NOTE]
 > This showcase runs against the local `sap-fe-mockserver` OData V2 backend (`npm start` → `#/ewm-packstation`) and is therefore not embedded as a static playground on GitHub Pages.
 
-![EWM Pick & Pack Workstation showing Source HU CompartmentGrid, Shipping HU CellGrid layout, and Warehouse Tasks](assets/ewm-packstation-layout.png)
+![EWM Pick & Pack Workstation showing subHeader context bar, Source HU CompartmentGrid, Shipping HU CellGrid layout, collapsed Warehouse Tasks & Packed Contents panel, and split icon footer](assets/ewm-packstation-layout.png)
 
 ![Packed Contents tab showing slot coordinates, footprints, net weights, and row-level Unpack](assets/ewm-packstation-packed.png)
 
@@ -54,7 +54,7 @@ The divided source tote is rendered with `CompartmentGrid`, projecting each comp
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-grid
 
-On the Shipping HU side, a `SegmentedButton` toggles between **Layout** (`CellGrid`, where packed items occupy footprints derived from product dimensions and can be dragged or tap-moved via `MovePackedItem`) and **Summary** (packaging material, weight breakdown, label status, ETag, and staging task). **Warehouse Tasks** and **Packed Contents** sit in a lower `IconTabBar`:
+On the Shipping HU side, a `SegmentedButton` toggles between **Layout** (`CellGrid`, where packed items occupy footprints derived from product dimensions and can be dragged or tap-moved via `MovePackedItem`) and **Summary** (packaging material, weight breakdown, label status, ETag, and staging task). A pinned `subHeader` `OverflowToolbar` keeps work center, bins, WO/ODO, Express/Standard delivery type, customer, and progress visible at the top, while **Warehouse Tasks** and **Packed Contents** sit inside a collapsed-by-default expandable `Panel` (`workstationDetailsPanel`) with live counts in its header so the two grids fit without scrolling until opened:
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-dest-grid
 
@@ -70,7 +70,7 @@ All shopfloor preconditions live in pure `ActionState` rules (tested as decision
 
 The page uses both of `ActionState`'s ways of handling an unavailable action on purpose. **Create Shipping HU**, **Report Exception** and **Print Label** are plainly disabled: the operator can see from the screen what enables them. **Pack 1 Unit**, **Pack Remaining**, **Weigh HU** and **Close & Stage HU** are listed in `explainWhenDisabled`, so they stay pressable and a press shows the blocking reason (for example "Weigh the Shipping HU before closing.") in the message strip under the scanner. Use `explainWhenDisabled` for actions whose precondition is not visible on screen, typically finalizing steps.
 
-The footer is right-aligned and text-only. `OverflowToolbarLayoutData` keeps **Close & Stage HU** out of the overflow menu on phones, and emphasis moves to whichever action is the next step:
+The footer splits picking/packing actions on the left from Shipping HU completion (**Weigh HU**, **Print Label**, **Reload HU**, **Close & Stage HU**) on the right with a `ToolbarSpacer`, using icons for quick shopfloor scanning. `OverflowToolbarLayoutData` keeps **Close & Stage HU** out of the overflow menu on phones (`NeverOverflow`), and **Close & Stage HU** carries `Emphasized` while an open Shipping HU is active:
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-footer
 
