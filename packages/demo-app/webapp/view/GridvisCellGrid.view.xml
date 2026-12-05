@@ -43,12 +43,11 @@
 						text="{= '(' + ${i18n>cellGrid.keyLabel} + ': ' + ${playground>/selectedItemKey} + ')' }"
 						class="sapUiTinyMarginEnd" />
 					<HBox alignItems="Center" class="sapUiTinyMarginEnd" visible="{= !!${playground>/selectedItemKey} }">
-						<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
+						<Text text="{i18n>grid.atCoordsPrefix} ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
 						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutGridCoordinates}" press=".onInfoPress($event, 'coordInfoPopover')" class="sapUiNoMarginBegin" />
 					</HBox>
 					<Button
 						text="{i18n>cellGrid.rotate}"
-						icon="sap-icon://redo"
 						enabled="{= !!${playground>/selectedItemKey} }"
 						tooltip="{i18n>cellGrid.rotateTooltip}"
 						press=".onRotateSelected">

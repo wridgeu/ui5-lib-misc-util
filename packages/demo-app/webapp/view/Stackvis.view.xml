@@ -30,7 +30,6 @@
 					<Button
 						id="stackvisRotateBtn"
 						text="{i18n>stackvis.rotateClockwise}"
-						icon="sap-icon://synchronize"
 						press=".onRotateClockwise">
 						<layoutData>
 							<OverflowToolbarLayoutData priority="NeverOverflow" />
@@ -98,7 +97,7 @@
 							id="stackIsoView"
 							visible="{= ${stack>/primaryMode} === 'iso' }"
 							title="{i18n>stackvis.isoTitle}"
-							subtitle="{= ${stack>/activeLayer} > 0 ? 'Layer ' + ${stack>/activeLayer} + ' (' + ${stack>/orientation} + ')' : 'All Layers (' + ${stack>/orientation} + ')' }"
+							subtitle="{= ${stack>/activeLayer} > 0 ? ${i18n>stackvis.layerPrefix} + ' ' + ${stack>/activeLayer} + ' (' + ${stack>/orientation} + ')' : ${i18n>stackvis.allLayersPrefix} + ' (' + ${stack>/orientation} + ')' }"
 							baseLength="{stack>/baseLength}"
 							baseWidth="{stack>/baseWidth}"
 							maxHeight="{stack>/maxHeight}"
@@ -133,7 +132,7 @@
 							id="stackLayerView"
 							visible="{= ${stack>/primaryMode} === 'layer' }"
 							title="{i18n>stackvis.layerTitle}"
-							subtitle="{= ${stack>/activeLayer} > 1 &amp;&amp; ${stack>/showUnderlay} ? 'Layer ' + ${stack>/activeLayer} + ' (dashed = L' + (${stack>/activeLayer} - 1) + ' support)' : (${stack>/activeLayer} > 0 ? 'Layer ' + ${stack>/activeLayer} : 'Composite Top-Down (All Layers)') }"
+							subtitle="{= ${stack>/activeLayer} > 1 &amp;&amp; ${stack>/showUnderlay} ? ${i18n>stackvis.layerPrefix} + ' ' + ${stack>/activeLayer} + ' (' + ${i18n>stackvis.underlaySupportPrefix} + ' L' + (${stack>/activeLayer} - 1) + ')' : (${stack>/activeLayer} > 0 ? ${i18n>stackvis.layerPrefix} + ' ' + ${stack>/activeLayer} : ${i18n>stackvis.compositeAllLayers}) }"
 							baseLength="{stack>/baseLength}"
 							baseWidth="{stack>/baseWidth}"
 							maxHeight="{stack>/maxHeight}"
@@ -296,7 +295,7 @@
 							class="sapUiMediumMarginEnd" />
 						<ObjectStatus
 							title="{i18n>stackvis.activeLayerLabel}"
-							text="{= ${stack>/activeLayer} > 0 ? 'Layer ' + ${stack>/activeLayer} : ${i18n>stackvis.all} }"
+							text="{= ${stack>/activeLayer} > 0 ? ${i18n>stackvis.layerPrefix} + ' ' + ${stack>/activeLayer} : ${i18n>stackvis.all} }"
 							class="sapUiMediumMarginEnd" />
 						<ObjectStatus
 							title="{i18n>stackvis.orientationLabel}"

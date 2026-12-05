@@ -159,8 +159,8 @@
 													text="{playground>direction}"
 													state="{= ${playground>direction} === 'recv' ? 'Success' : 'Information' }" />
 											</HBox>
-											<Text text="data: {playground>data}" class="sapUiTinyMarginTop" />
-											<Text text="pcpFields: {playground>pcpFields}" class="sapUiTinyMarginTop" />
+											<Text text="{i18n>websocket.dataPrefix} {playground>data}" class="sapUiTinyMarginTop" />
+											<Text text="{i18n>websocket.pcpFieldsPrefix} {playground>pcpFields}" class="sapUiTinyMarginTop" />
 										</VBox>
 									</CustomListItem>
 								</List>
@@ -253,7 +253,7 @@
 											text="{= ${playground>direction} + ' · ' + ${playground>mode} }"
 											state="{= ${playground>direction} === 'recv' ? 'Success' : 'Information' }" />
 									</HBox>
-									<Text text="data: {playground>summary}" class="sapUiTinyMarginTop" />
+									<Text text="{i18n>websocket.dataPrefix} {playground>summary}" class="sapUiTinyMarginTop" />
 									<Text
 										text="{
 											parts: [

@@ -172,7 +172,7 @@
 						state="None"
 						class="sapUiTinyMarginEnd" />
 					<HBox alignItems="Center" visible="{= !!${playground>/selectedItemKey} }" class="sapUiTinyMarginEnd">
-						<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
+						<Text text="{i18n>grid.atCoordsPrefix} ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
 						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutGridCoordinates}" press=".onCoordInfoPress" class="sapUiNoMarginBegin" />
 					</HBox>
 					<ToolbarSpacer />

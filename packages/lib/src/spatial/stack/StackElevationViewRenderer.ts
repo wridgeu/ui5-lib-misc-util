@@ -238,11 +238,18 @@ const StackElevationViewRenderer = extendStackRenderer({
 			const h = Math.max(4, rawH - inset * 2);
 			const pillCy = pillCenters[i];
 			const isActive = activeLayer === layer.layer;
-			const bandAria = control.getLibraryText(
-				"STACKVIS_A11Y_LAYER_BAND",
-				[layer.layer, layer.itemCount],
-				`Layer ${layer.layer}, ${layer.itemCount} items`,
-			);
+			const bandAria =
+				layer.itemCount === 1
+					? control.getLibraryText(
+							"STACKVIS_A11Y_LAYER_BAND_SINGULAR",
+							[layer.layer],
+							`Layer ${layer.layer}, 1 item`,
+						)
+					: control.getLibraryText(
+							"STACKVIS_A11Y_LAYER_BAND",
+							[layer.layer, layer.itemCount],
+							`Layer ${layer.layer}, ${layer.itemCount} items`,
+						);
 
 			rm.openStart("g", `${control.getId()}-band-${layer.layer}`)
 				.class("ui5MiscUtilStackElevation__band")
