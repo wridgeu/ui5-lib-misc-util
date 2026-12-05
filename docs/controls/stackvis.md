@@ -2,9 +2,9 @@
 
 # spatial/stack
 
-> Narrative guide, isometric geometry walkthrough, and contracts below. Full generated API reference: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry). For copy-pasteable examples, see [Recipes: spatial/stack](../recipes/stackvis.md).
-
 Composable 2D and 3D SVG control family for palletization, mixed-case stacking, handling-unit (HU) inspection, and multi-layer load planning in SAP EWM and warehouse scenarios.
+
+API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry) · Recipes: [spatial/stack](../recipes/stackvis.md)
 
 ## Control Family
 

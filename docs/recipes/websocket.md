@@ -2,9 +2,11 @@
 
 # websocket
 
-`WebSocketService` is the transport-only Layer 1 (open, send, close, retry, lifecycle events). `WebSocketActionRouter` is the opt-in Layer 2 facade that composes a service and adds action dispatch on top. The demo exercises both against a local mock server provided by [`ui5-middleware-ws-mock`](https://github.com/wridgeu/ui5-middleware-ws-mock), a standalone UI5 custom middleware that mounts WebSocket routes alongside `sap-fe-mockserver`. The middleware is transport-only beyond the wire layer: it loads one handler module per `mountPath`, negotiates optional SAP PCP v1.0 (`v10.pcp.sap.com`) framing, delivers decoded `{ fields, body }` frames in PCP mode (or raw strings in plain mode) to `onMessage`, and offers a mode-narrowed `ctx.send()` (accepting `EncodeOptions` directly in PCP mode). Handler modules under `wsmock/wsdata/` implement the demo's named-action dispatch map on top of `onMessage`.
+`WebSocketService` is Layer 1, the transport (open, send, close, retry, lifecycle events). `WebSocketActionRouter` is Layer 2, opt-in action dispatch on top of a service. The demo runs both against a local [mock server](#mock-server).
 
-> Demo view: [`webapp/view/WebSocketDemo.view.xml`](../../packages/demo-app/webapp/view/WebSocketDemo.view.xml). The view exposes both layers in a single page: raw-transport panel on top (foundational API), divider, action-router panel below (opt-in convenience). A Connect to Dropping Endpoint button drives the retry strategy to exhaustion in a few seconds; a Reconnect button calls `reconnect()` after exhaustion. A retry-status row shows `idle`, `stopped` (closed, no retry pending), the scheduled attempt, or `exhausted`.
+**Demo view:** [`view/WebSocketDemo.view.xml`](../../packages/demo-app/webapp/view/WebSocketDemo.view.xml) · [`controller/WebSocketDemo.controller.ts`](../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts)
+
+The view exposes both layers in a single page: raw-transport panel on top (foundational API), divider, action-router panel below (opt-in convenience). A Connect to Dropping Endpoint button drives the retry strategy to exhaustion in a few seconds; a Reconnect button calls `reconnect()` after exhaustion. A retry-status row shows `idle`, `stopped` (closed, no retry pending), the scheduled attempt, or `exhausted`.
 
 **Lib reference:** [websocket](../modules/websocket.md). The demo view does not exercise heartbeat / stall detection; see [API reference § Heartbeat / stall detection](../modules/websocket.md#heartbeat--stall-detection).
 
@@ -92,6 +94,10 @@ The demo's `notifications` handler exposes two server-initiated disconnect actio
 - **TERMINATE** hard-kills the socket; the client observes 1006. `WebSocketService` schedules a reconnect.
 
 A manual `Disconnect` button on the client calls `close()`, which fires `close` with no code and bypasses retry.
+
+## Mock server
+
+The mock server is [`ui5-middleware-ws-mock`](https://github.com/wridgeu/ui5-middleware-ws-mock), a standalone UI5 custom middleware that mounts WebSocket routes alongside `sap-fe-mockserver`. The middleware is transport-only beyond the wire layer: it loads one handler module per `mountPath`, negotiates optional SAP PCP v1.0 (`v10.pcp.sap.com`) framing, delivers decoded `{ fields, body }` frames in PCP mode (or raw strings in plain mode) to `onMessage`, and offers a mode-narrowed `ctx.send()` (accepting `EncodeOptions` directly in PCP mode). Handler modules under `wsmock/wsdata/` implement the demo's named-action dispatch map on top of `onMessage`.
 
 ## Notes
 

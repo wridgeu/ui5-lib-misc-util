@@ -253,11 +253,6 @@ function setActiveTab(tabId: string): void {
 	window.history.replaceState(window.history.state, "", url.toString());
 }
 
-function openSamplesTab(): void {
-	setActiveTab("samples");
-	tablistRef.value?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
-
 onMounted(() => {
 	activeTab.value = resolveUrlTab();
 });
@@ -323,14 +318,6 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					extends {{ defaultSymbol.extends.join(", ") }}
 				</span>
 				<a :href="sourceUrl" target="_blank" rel="noreferrer" class="sdk-badge">View source</a>
-				<button
-					v-if="hasLiveSample && activeTab !== 'samples'"
-					type="button"
-					class="sdk-badge sdk-badge--action sdk-clickable"
-					@click="openSamplesTab"
-				>
-					Live Playground
-				</button>
 			</div>
 			<p v-if="defaultSymbol?.deprecatedHtml" class="sdk-deprecated-note">
 				<strong>Deprecated:</strong> <span v-html="defaultSymbol.deprecatedHtml" />
@@ -385,11 +372,10 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					<li v-for="(itemHtml, idx) in defaultSymbol.seeHtml" :key="idx" v-html="itemHtml" />
 				</ul>
 			</div>
-			<p v-if="resolvedGuideHref">
-				Module &amp; API guide: <a :href="resolvedGuideHref">Open Guide</a>
-			</p>
-			<p v-if="resolvedRecipeHref">
-				Consumer recipes and gotchas: <a :href="resolvedRecipeHref">Open Recipes Guide</a>
+			<p v-if="resolvedGuideHref || resolvedRecipeHref">
+				<a v-if="resolvedGuideHref" :href="resolvedGuideHref">Guide</a>
+				<template v-if="resolvedGuideHref && resolvedRecipeHref"> · </template>
+				<a v-if="resolvedRecipeHref" :href="resolvedRecipeHref">Recipes</a>
 			</p>
 		</section>
 
@@ -838,7 +824,7 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				:requires-backend="demoRequiresBackend"
 			/>
 			<p v-if="resolvedRecipeHref" class="sdk-mt-md">
-				Full recipes &amp; code walkthroughs: <a :href="resolvedRecipeHref">Open Recipes Guide</a>
+				<a :href="resolvedRecipeHref">Recipes</a>
 			</p>
 		</section>
 	</div>

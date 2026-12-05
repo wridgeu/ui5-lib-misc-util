@@ -2,9 +2,9 @@
 
 # websocket
 
-> Narrative guide below. Full generated API reference: [`WebSocketService`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketService) · [`WebSocketActionRouter`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketActionRouter). For consumer recipes (component-scoped lifecycle, PCP opt-in, raw transport vs action router, retry-strategy events, server-initiated disconnect scenarios, failing-endpoint simulator, and the sibling UI5 custom middleware that mocks the server end for local development) see [Recipes: websocket](../recipes/websocket.md).
-
 Two-layer API: a transport-only `WebSocketService` and an opt-in `WebSocketActionRouter` that composes it.
+
+API: [`WebSocketService`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketService) · [`WebSocketActionRouter`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketActionRouter) · Recipes: [websocket](../recipes/websocket.md)
 
 ```ts
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";

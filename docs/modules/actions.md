@@ -2,9 +2,9 @@
 
 # actions
 
-> Narrative guide below. Full generated API reference: [`ActionState`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ActionState) · [`StateMachine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/StateMachine). The pattern behind it (diagrams, where scenario variance goes, anti-patterns, a quick start) is in [Derived Action State](../patterns/derived-action-state.md). For consumer recipes see [Recipes: actions](../recipes/actions.md).
-
 Computes button availability from the app's state instead of storing it. Each action has one pure rule that maps the state to an availability: `"enabled"`, `{ disabled: reasonKey }` or `"hidden"`. `ActionState` runs every rule after each state change and writes the results into one OneWay JSONModel, the view model, so nothing else writes availability. Every trigger (button press, keyboard shortcut, scanner submit) calls `execute(id)`, described under Methods. Like `FocusHandler`, it is controller-scoped.
+
+API: [`ActionState`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ActionState) · [`StateMachine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/StateMachine) · Recipes: [actions](../recipes/actions.md) · Pattern: [Derived Action State](../patterns/derived-action-state.md)
 
 New to the terms (state, rule, availability, step)? See the [Glossary](../patterns/derived-action-state.md#glossary).
 

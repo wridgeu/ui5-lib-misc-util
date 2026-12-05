@@ -138,9 +138,6 @@ interface Frame {
  * swapping, recursive nesting (pointer and keyboard), pointer/keyboard resize,
  * in-place `selectedKey` highlighting, and click-to-cell mapping.
  *
- * Prominently used in EWM scenarios for visualizing handling units on storage
- * trays and shelves.
- *
  * ## Drag stability contract
  *
  * Grid configuration must be stable during an active drag. Changing
@@ -172,11 +169,12 @@ interface Frame {
  * @since 0.1.0
  *
  * @example
- * // XML view usage
- * // <grid:CellGrid columns="5" rows="3" cellHeight="4rem" rotation="0">
- * //   <grid:CellGridItem key="HU1" column="1" row="1" columnSpan="2" rowSpan="1"
- * //     title="HU-001" state="occupied" />
- * // </grid:CellGrid>
+ * ```xml
+ * <grid:CellGrid xmlns:grid="ui5.misc.util.spatial.cellgrid" columns="5" rows="3" cellHeight="4rem" rotation="0">
+ *   <grid:CellGridItem key="HU1" column="1" row="1" columnSpan="2" rowSpan="1"
+ *     title="HU-001" state="occupied" />
+ * </grid:CellGrid>
+ * ```
  */
 export default class CellGrid extends Control {
 	/**

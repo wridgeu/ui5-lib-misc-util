@@ -15,7 +15,7 @@ Browse `ui5.misc.util` modules and `spatial` controls in the sidebar, or jump st
 | `scanner`             | [ScannerInput](/api/scanner/ScannerInput) · [parsers](/api/scanner/parsers)                                                                                  | [Recipes](/guides/recipes/scanner)               |
 | `websocket`           | [WebSocketService](/api/websocket/WebSocketService) · [WebSocketActionRouter](/api/websocket/WebSocketActionRouter)                                          | [Recipes](/guides/recipes/websocket)             |
 
-## `spatial` Controls
+## Spatial Controls
 
 Start with [Choosing a `spatial` control](/guides/controls/) and [Shared Contracts](/guides/controls/contracts).
 
