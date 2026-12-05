@@ -408,10 +408,11 @@
 					<h1>Isometric Painter's Algorithm Explainer</h1>
 					<p>
 						Interactive companion to <code>StackHelper.sortBoxesForIso()</code> in
-						<code>ui5.misc.util.spatial.stack</code> — explore Penrose occlusion cycles, why
-						centroid depth fails on unequal boxes, and how Kahn's topological sort guarantees a full
-						permutation.
+						<code>ui5.misc.util.spatial.stack</code>: explore Penrose occlusion cycles, why centroid
+						depth fails on unequal boxes, and how the centroid fallback after Kahn's topological
+						sort keeps every box (at the cost of one wrong overlap on a cycle).
 					</p>
+					<p><a href="../guides/controls/stackvis">Back to the stack views documentation</a></p>
 				</div>
 				<button id="theme-toggle" class="btn" type="button" aria-label="Toggle color theme">
 					☀ / ☾ Theme
@@ -436,6 +437,7 @@
 					data-tab="centroid"
 					role="tab"
 					aria-selected="false"
+					tabindex="-1"
 					aria-controls="tab-centroid"
 					type="button"
 				>
@@ -447,10 +449,11 @@
 					data-tab="kahn"
 					role="tab"
 					aria-selected="false"
+					tabindex="-1"
 					aria-controls="tab-kahn"
 					type="button"
 				>
-					3. Kahn's Sort &amp; Full Permutation
+					3. Kahn's Sort &amp; Centroid Fallback
 				</button>
 			</div>
 
@@ -467,9 +470,16 @@
 					<div class="card stage-wrap">
 						<div class="stage-header">
 							<span class="stage-title">Isometric View (3 Non-Colliding Boxes)</span>
-							<span id="p-status" class="badge badge-err">✗ 1 overlap broken</span>
+							<span id="p-status" class="badge badge-err">✗ 1 occlusion violated</span>
 						</div>
-						<svg id="p-iso" class="canvas" viewBox="0 0 420 290" height="280"></svg>
+						<svg
+							id="p-iso"
+							class="canvas"
+							viewBox="0 0 420 290"
+							height="280"
+							role="img"
+							aria-label="Isometric view of the three Penrose boxes in the selected paint order"
+						></svg>
 						<div class="controls-row">
 							<button id="p-animate" class="btn btn-accent" type="button">
 								▶ Paint Step-by-Step
@@ -511,7 +521,7 @@
 								</tr>
 								<tr>
 									<td>
-										<span class="swatch" style="background: var(--c3)"></span><strong>B-3</strong>
+										<span class="swatch" style="background: var(--c3)"></span><strong>B-2</strong>
 									</td>
 									<td class="mono">[0, 400]</td>
 									<td class="mono">[600, 800]</td>
@@ -520,6 +530,11 @@
 								</tr>
 							</tbody>
 						</table>
+						<p class="muted">
+							All three boxes have depthScore 1200, so centroid depth cannot break this tie either;
+							<code>sortBoxesForIso()</code> keeps their input order and accepts one wrong overlap
+							(tab 3).
+						</p>
 					</div>
 
 					<div class="card stage-wrap">
@@ -528,13 +543,20 @@
 						</div>
 						<div class="order-grid" id="p-orders"></div>
 						<button id="p-true3d" class="btn btn-accent" style="width: 100%" type="button">
-							✦ Show True 3D (Split Boxes into Unit Cubes)
+							✦ What a Splitting Renderer Would Draw (the Library Does Not Split)
 						</button>
 
 						<div class="section-label" style="margin-top: 4px">
 							Occlusion Graph (Arrow = must paint before)
 						</div>
-						<svg id="p-graph" class="canvas" viewBox="0 0 280 138" height="135"></svg>
+						<svg
+							id="p-graph"
+							class="canvas"
+							viewBox="0 0 280 138"
+							height="135"
+							role="img"
+							aria-label="Occlusion graph: B-0 before B-1, B-1 before B-2, B-2 before B-0"
+						></svg>
 
 						<div id="p-explain" class="callout err"></div>
 					</div>
@@ -554,13 +576,11 @@
 							</button>
 							<button id="c-mode-exact" class="btn" type="button">compareIsoPair (Exact)</button>
 						</div>
-						<span id="c-status" class="badge badge-err">✗ Backwards! A painted over B</span>
+						<span id="c-status" class="badge badge-err">✗ Wrong order: A painted over B</span>
 					</div>
 
 					<div class="slider-group">
-						<label for="c-len"
-							>Box A Length (rLength) <span class="muted">(flips above 300)</span>:</label
-						>
+						<label for="c-len">Box A length <span class="muted">(flips above 300)</span>:</label>
 						<input id="c-len" type="range" min="100" max="1000" step="20" value="840" />
 						<span id="c-len-val" class="mono" style="min-width: 48px; text-align: right">840</span>
 					</div>
@@ -572,7 +592,14 @@
 							<span class="stage-title">Isometric Result</span>
 							<span id="c-order-badge" class="mono muted">Draw: B → A</span>
 						</div>
-						<svg id="c-iso" class="canvas" viewBox="0 0 420 265" height="260"></svg>
+						<svg
+							id="c-iso"
+							class="canvas"
+							viewBox="0 0 420 265"
+							height="260"
+							role="img"
+							aria-label="Isometric result of painting Box A and Box B in the chosen order"
+						></svg>
 					</div>
 
 					<div class="card stage-wrap">
@@ -580,7 +607,14 @@
 							<span class="stage-title">Top-Down View + Equal-Depth Contours</span>
 							<span class="mono muted">dashed: x + y = const</span>
 						</div>
-						<svg id="c-top" class="canvas" viewBox="0 0 300 200" height="190"></svg>
+						<svg
+							id="c-top"
+							class="canvas"
+							viewBox="0 0 300 110"
+							height="110"
+							role="img"
+							aria-label="Top-down plan of Box A and Box B with equal-depth contour lines"
+						></svg>
 						<table class="score-table">
 							<thead>
 								<tr>
@@ -615,14 +649,10 @@
 								Acyclic Stack (4 boxes)
 							</button>
 						</div>
-						<button
-							id="k-fallback-toggle"
-							class="btn active"
-							type="button"
-							title="Toggle the centroid-depth fallback pass"
-						>
-							Fallback: ON (sortBoxesForIso)
-						</button>
+						<label class="controls-row" style="gap: 6px">
+							<input id="k-fallback-toggle" type="checkbox" checked />
+							Centroid fallback (library behavior)
+						</label>
 					</div>
 
 					<div class="controls-row">
@@ -634,6 +664,7 @@
 							0 / 5 emitted
 						</span>
 					</div>
+					<div id="k-explain" class="callout" aria-live="polite"></div>
 				</div>
 
 				<div class="grid-2">
@@ -642,7 +673,14 @@
 							<span class="stage-title">Painted Output Preview</span>
 							<span id="k-phase-badge" class="badge badge-info">Ready</span>
 						</div>
-						<svg id="k-iso" class="canvas" viewBox="0 0 420 260" height="250"></svg>
+						<svg
+							id="k-iso"
+							class="canvas"
+							viewBox="0 0 420 260"
+							height="250"
+							role="img"
+							aria-label="Painted output preview of the boxes emitted so far"
+						></svg>
 						<div>
 							<div class="section-label">result[] (Back → Front draw order)</div>
 							<div id="k-result" class="pill-list"></div>
@@ -653,10 +691,23 @@
 						<div class="stage-header">
 							<span class="stage-title">Dependency Graph &amp; inDegree</span>
 						</div>
-						<svg id="k-graph" class="canvas" viewBox="0 0 300 205" height="200"></svg>
+						<svg
+							id="k-graph"
+							class="canvas"
+							viewBox="0 0 300 205"
+							height="200"
+							role="img"
+							aria-label="Dependency graph with each box's remaining inDegree"
+						></svg>
 						<div class="legend-row">
-							<span>● Green badge: <code>inDegree = 0</code> (ready)</span>
-							<span>● Red badge: <code>inDegree &gt; 0</code> (waiting)</span>
+							<span
+								><span style="color: var(--success)">●</span> Green badge:
+								<code>inDegree = 0</code> (ready)</span
+							>
+							<span
+								><span style="color: var(--danger)">●</span> Red badge:
+								<code>inDegree &gt; 0</code> (waiting)</span
+							>
 						</div>
 						<div>
 							<div class="section-label">ready[] queue (sorted by depthScore)</div>
@@ -664,8 +715,6 @@
 						</div>
 					</div>
 				</div>
-
-				<div id="k-explain" class="callout"></div>
 			</section>
 		</main>
 
@@ -773,30 +822,32 @@
 						}),
 					);
 
-					if (opts.showLabel !== false && label) {
-						const cx = (p001.x + p111.x) / 2;
-						const cy = (p001.y + p111.y) / 2;
-						g.appendChild(
-							el(
-								"text",
-								{
-									x: cx.toFixed(1),
-									y: (cy + 4).toFixed(1),
-									"text-anchor": "middle",
-									"font-size": opts.fontSize ?? "12",
-									"font-weight": "800",
-									fill: "#ffffff",
-									stroke: "rgba(0,0,0,0.6)",
-									"stroke-width": "3",
-									"paint-order": "stroke",
-								},
-								label,
-							),
-						);
-					}
+					if (opts.showLabel !== false && label) drawIsoLabel(g, proj, b, opts.fontSize);
 
 					parent.appendChild(g);
 					return g;
+				}
+
+				function drawIsoLabel(parent, proj, b, fontSize = "12") {
+					const p001 = proj(b.rx, b.ry, b.z + b.h);
+					const p111 = proj(b.rx + b.rl, b.ry + b.rw, b.z + b.h);
+					parent.appendChild(
+						el(
+							"text",
+							{
+								x: ((p001.x + p111.x) / 2).toFixed(1),
+								y: ((p001.y + p111.y) / 2 + 4).toFixed(1),
+								"text-anchor": "middle",
+								"font-size": fontSize,
+								"font-weight": "800",
+								fill: "#ffffff",
+								stroke: "rgba(0,0,0,0.6)",
+								"stroke-width": "3",
+								"paint-order": "stroke",
+							},
+							b.label,
+						),
+					);
 				}
 
 				// Exact compareIsoPair from StackHelper.ts
@@ -828,6 +879,7 @@
 						const isActive = b.dataset.tab === tabId;
 						b.classList.toggle("active", isActive);
 						b.setAttribute("aria-selected", String(isActive));
+						b.tabIndex = isActive ? 0 : -1;
 					});
 					document.querySelectorAll(".panel").forEach((p) => {
 						p.classList.toggle("active", p.id === "tab-" + tabId);
@@ -836,14 +888,16 @@
 				tabBtns.forEach((btn, idx) => {
 					btn.addEventListener("click", () => activateTab(btn.dataset.tab));
 					btn.addEventListener("keydown", (e) => {
-						if (e.key === "ArrowRight") {
-							const next = tabBtns[(idx + 1) % tabBtns.length];
-							next.focus();
-							activateTab(next.dataset.tab);
-						} else if (e.key === "ArrowLeft") {
-							const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
-							prev.focus();
-							activateTab(prev.dataset.tab);
+						const target = {
+							ArrowRight: tabBtns[(idx + 1) % tabBtns.length],
+							ArrowLeft: tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length],
+							Home: tabBtns[0],
+							End: tabBtns[tabBtns.length - 1],
+						}[e.key];
+						if (target) {
+							e.preventDefault();
+							target.focus();
+							activateTab(target.dataset.tab);
 						}
 					});
 				});
@@ -886,9 +940,9 @@
 							{ rx: 200, ry: 800, z: 0, rl: 200, rw: 200, h: 200 },
 						],
 					},
-					"B-3": {
-						id: "B-3",
-						label: "B-3",
+					"B-2": {
+						id: "B-2",
+						label: "B-2",
 						color: "var(--c3)",
 						rx: 0,
 						ry: 600,
@@ -909,34 +963,34 @@
 					{
 						from: "B-0",
 						to: "B-1",
-						pt: [200, 900, 140],
+						pt: [200, 900, 10],
 						reason: "B-0.xMax (200) ≤ B-1.xMin (200)",
 					},
 					{
 						from: "B-1",
-						to: "B-3",
+						to: "B-2",
 						pt: [300, 700, 200],
-						reason: "B-1.zMax (200) ≤ B-3.zMin (200)",
+						reason: "B-1.zMax (200) ≤ B-2.zMin (200)",
 					},
 					{
-						from: "B-3",
+						from: "B-2",
 						to: "B-0",
 						pt: [100, 800, 300],
-						reason: "B-3.yMax (800) ≤ B-0.yMin (800)",
+						reason: "B-2.yMax (800) ≤ B-0.yMin (800)",
 					},
 				];
 
 				const ALL_PERMS = [
-					["B-0", "B-1", "B-3"],
-					["B-1", "B-3", "B-0"],
-					["B-3", "B-0", "B-1"],
-					["B-0", "B-3", "B-1"],
-					["B-1", "B-0", "B-3"],
-					["B-3", "B-1", "B-0"],
+					["B-0", "B-1", "B-2"],
+					["B-1", "B-2", "B-0"],
+					["B-2", "B-0", "B-1"],
+					["B-0", "B-2", "B-1"],
+					["B-1", "B-0", "B-2"],
+					["B-2", "B-1", "B-0"],
 				];
 
 				const pState = {
-					order: ["B-0", "B-1", "B-3"],
+					order: ["B-0", "B-1", "B-2"],
 					true3d: false,
 					explode: 0,
 					visibleCount: 3,
@@ -946,7 +1000,9 @@
 				function getViolations(order) {
 					const pos = {};
 					order.forEach((id, i) => (pos[id] = i));
-					return PENROSE_EDGES.filter((e) => pos[e.from] > pos[e.to]);
+					return PENROSE_EDGES.filter(
+						(e) => e.from in pos && e.to in pos && pos[e.from] > pos[e.to],
+					);
 				}
 
 				function stopPenroseAnim() {
@@ -1027,7 +1083,8 @@
 					}
 					svg.appendChild(gridG);
 
-					const violations = pState.true3d ? [] : getViolations(pState.order);
+					const painted = pState.order.slice(0, pState.visibleCount);
+					const violations = pState.true3d ? [] : getViolations(painted);
 
 					if (pState.true3d) {
 						const allCubes = [];
@@ -1098,7 +1155,7 @@
 							);
 						});
 
-						if (pState.explode < 15 && pState.visibleCount === 3) {
+						if (pState.explode < 15) {
 							violations.forEach((v) => {
 								const p = proj(v.pt[0], v.pt[1], v.pt[2]);
 								svg.appendChild(
@@ -1137,28 +1194,33 @@
 					const statusEl = document.getElementById("p-status");
 					const explainEl = document.getElementById("p-explain");
 					if (pState.true3d) {
-						statusEl.className = "badge badge-ok";
-						statusEl.textContent = "✓ Pixel-exact (6 split cubes)";
-						explainEl.className = "callout ok";
-						explainEl.innerHTML =
-							"<strong>Splitting breaks the cycle:</strong> Slicing each bar into two 200×200×200 unit cubes turns the 3-box cycle into an acyclic 6-cube scene. Whole-box SVG Painter's order cannot achieve this without splitting polygons.";
-					} else if (pState.explode >= 15) {
 						statusEl.className = "badge badge-info";
-						statusEl.textContent = "Zero 3D collisions";
+						statusEl.textContent = "Splitting renderer (6 cubes)";
 						explainEl.className = "callout";
 						explainEl.innerHTML =
-							"<strong>Physically valid 3D stack:</strong> Sliding the boxes apart proves they never intersect in 3D space — every pair is cleanly separated along X, Y, or Z.";
+							"<strong>What a splitting renderer would draw:</strong> slicing each bar into two 200×200×200 unit cubes turns the 3-box cycle into an acyclic 6-cube scene. <code>sortBoxesForIso()</code> does not split boxes; it paints whole boxes and accepts one wrong overlap on a cycle (tab 3).";
 					} else {
-						statusEl.className = "badge badge-err";
-						statusEl.textContent = `✗ ${violations.length} overlap${violations.length > 1 ? "s" : ""} broken`;
-						explainEl.className = "callout err";
+						const n = violations.length;
+						statusEl.className = n > 0 ? "badge badge-err" : "badge badge-ok";
+						statusEl.textContent =
+							n > 0
+								? `✗ ${n} occlusion${n > 1 ? "s" : ""} violated`
+								: "✓ No occlusion violated yet";
+						explainEl.className = n > 0 ? "callout err" : "callout";
 						const msgs = violations
 							.map(
 								(v) =>
 									`<strong>${v.from}</strong> is painted <em>after</em> <strong>${v.to}</strong> even though <code>${v.reason}</code>`,
 							)
 							.join("; ");
-						explainEl.innerHTML = `<strong>Order ${pState.order.join(" → ")} fails:</strong> ${msgs}. Every one of the 6 whole-box permutations violates at least one overlap!`;
+						explainEl.innerHTML =
+							n > 0
+								? `<strong>Order ${pState.order.join(" → ")} fails:</strong> ${msgs}. No whole-box order of these three is correct.`
+								: `Painting ${painted.join(" → ")}.`;
+						if (pState.explode >= 15) {
+							explainEl.innerHTML +=
+								" <strong>Exploded view:</strong> sliding the boxes apart shows they never intersect in 3D; every pair is separated along X, Y, or Z. The order verdict applies to the assembled stack.";
+						}
 					}
 
 					renderPenroseGraph(violations);
@@ -1191,7 +1253,7 @@
 					const coords = {
 						"B-0": { x: 68, y: 104 },
 						"B-1": { x: 212, y: 104 },
-						"B-3": { x: 140, y: 31 },
+						"B-2": { x: 140, y: 31 },
 					};
 
 					const brokenSet = new Set(violations.map((v) => `${v.from}->${v.to}`));
@@ -1365,7 +1427,7 @@
 						padT = 22,
 						sc = 0.245;
 					const tx = (x) => padL + x * sc;
-					const ty = (y) => padT + y * sc * 2.2;
+					const ty = (y) => padT + y * sc;
 
 					for (let d = 200; d <= 1000; d += 200) {
 						const x1 = Math.max(0, d - 260),
@@ -1391,7 +1453,7 @@
 								x: tx(b.rx),
 								y: ty(b.ry),
 								width: b.rl * sc,
-								height: b.rw * sc * 2.2,
+								height: b.rw * sc,
 								fill: `color-mix(in srgb, ${b.color} 26%, transparent)`,
 								stroke: b.color,
 								"stroke-width": 2,
@@ -1446,7 +1508,7 @@
 							"text",
 							{
 								x: 288,
-								y: 188,
+								y: 104,
 								"text-anchor": "end",
 								"font-size": "10.5",
 								"font-weight": "700",
@@ -1479,12 +1541,12 @@
 						ex.innerHTML =
 							cState.mode === "exact"
 								? `<strong>compareIsoPair() gets it right at any length:</strong> It checks the separating axis where A and B actually meet (<code>A.yMax 100 ≤ B.yMin 100</code>), ignoring A's faraway centroid (${scoreA}).`
-								: `<strong>Happens to work at length ${cState.lenA}:</strong> Right now <code>depthScore(A) = ${scoreA} ≤ depthScore(B) = ${scoreB}</code>. Drag Box A Length past <strong>300</strong> to watch centroid-only sorting flip backwards!`;
+								: `<strong>Happens to work at length ${cState.lenA}:</strong> Right now <code>depthScore(A) = ${scoreA} ≤ depthScore(B) = ${scoreB}</code>. Drag Box A length past <strong>300</strong> to watch centroid-only sorting flip.`;
 					} else {
 						st.className = "badge badge-err";
-						st.textContent = "✗ Backwards! A painted over B";
+						st.textContent = "✗ Wrong order: A painted over B";
 						ex.className = "callout err";
-						ex.innerHTML = `<strong>Centroid depth trap:</strong> Box A's long tail pulls its centroid to <code>X=${cState.lenA / 2}</code>, giving <code>depthScore(A)=${scoreA} &gt; depthScore(B)=${scoreB}</code>. Centroid-only sorting paints B first and stomps A on top — even though B sits strictly in front of A in Y!`;
+						ex.innerHTML = `<strong>Centroid depth trap:</strong> Box A's long tail pulls its centroid to <code>X=${cState.lenA / 2}</code>, giving <code>depthScore(A)=${scoreA} &gt; depthScore(B)=${scoreB}</code>. Centroid-only sorting paints B first and draws A over B, even though B sits strictly in front of A in Y.`;
 					}
 				}
 
@@ -1516,8 +1578,8 @@
 								id: "Back",
 								label: "Back",
 								color: "var(--c4)",
-								rx: 0,
-								ry: 600,
+								rx: -200,
+								ry: 800,
 								z: 0,
 								rl: 200,
 								rw: 200,
@@ -1546,8 +1608,8 @@
 								h: 200,
 							},
 							{
-								id: "B-3",
-								label: "B-3",
+								id: "B-2",
+								label: "B-2",
 								color: "var(--c3)",
 								rx: 0,
 								ry: 600,
@@ -1570,7 +1632,7 @@
 						],
 						graphPos: {
 							Back: { x: 40, y: 102 },
-							"B-3": { x: 146, y: 36 },
+							"B-2": { x: 146, y: 36 },
 							"B-0": { x: 112, y: 164 },
 							"B-1": { x: 186, y: 164 },
 							Front: { x: 260, y: 102 },
@@ -1601,8 +1663,8 @@
 								h: 200,
 							},
 							{
-								id: "B-3",
-								label: "B-3",
+								id: "B-2",
+								label: "B-2",
 								color: "var(--c3)",
 								rx: 0,
 								ry: 600,
@@ -1613,7 +1675,7 @@
 							},
 						],
 						graphPos: {
-							"B-3": { x: 150, y: 42 },
+							"B-2": { x: 150, y: 42 },
 							"B-0": { x: 82, y: 156 },
 							"B-1": { x: 218, y: 156 },
 						},
@@ -1731,9 +1793,38 @@
 					kState.phase = ready.length > 0 ? "kahn" : "stalled";
 					kState.message =
 						ready.length > 0
-							? `Initialized Kahn's sort: ${ready.map((i) => boxes[i].id).join(", ")} start with inDegree = 0 and enter ready[]. Click "Next Step" to emit them.`
-							: "Kahn's sort stalled immediately! Every box has inDegree = 1 because of the Penrose cycle — ready[] starts empty.";
+							? ready.length === 1
+								? `Initialized Kahn's sort: ${boxes[ready[0]].id} starts with inDegree = 0 and enters ready[]. Click "Next Step" to emit it.`
+								: `Initialized Kahn's sort: ${ready.map((i) => boxes[i].id).join(", ")} start with inDegree = 0 and enter ready[]. Click "Next Step" to emit them.`
+							: "Kahn's sort stalls immediately: every box has inDegree = 1 because of the Penrose cycle, so ready[] starts empty. The remaining boxes are appended by depthScore and the graph is no longer used.";
 					renderKahn();
+				}
+
+				function describeStall() {
+					const n = kState.boxes.length;
+					const left = [];
+					for (let i = 0; i < n; i++) if (!kState.visited[i]) left.push(i);
+					const reaches = (from, to) => {
+						const seen = new Set();
+						const stack = [...kState.adj[from]];
+						while (stack.length) {
+							const v = stack.pop();
+							if (v === to) return true;
+							if (kState.visited[v] || seen.has(v)) continue;
+							seen.add(v);
+							stack.push(...kState.adj[v]);
+						}
+						return false;
+					};
+					const ids = (list) => {
+						const names = list.map((i) => kState.boxes[i].id);
+						return names.length > 1
+							? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+							: names[0];
+					};
+					const inCycle = left.filter((i) => reaches(i, i));
+					const waiting = left.filter((i) => !inCycle.includes(i));
+					return `${ids(inCycle)} form a cycle${waiting.length ? `; ${ids(waiting)} ${waiting.length > 1 ? "wait" : "waits"} on them` : ""}.`;
 				}
 
 				function stepKahn() {
@@ -1756,11 +1847,10 @@
 
 						if (kState.result.length === n) {
 							kState.phase = "done";
-							kState.message = `Emitted ${kState.boxes[curr].id}. All ${n}/${n} boxes emitted cleanly by Kahn's topological sort — no cycle found!`;
+							kState.message = `Emitted ${kState.boxes[curr].id}. All ${n}/${n} boxes emitted by Kahn's topological sort; no cycle.`;
 						} else if (kState.ready.length === 0) {
 							kState.phase = "stalled";
-							const stuck = kState.boxes.filter((_, i) => !kState.visited[i]).map((b) => b.id);
-							kState.message = `Emitted ${kState.boxes[curr].id}, but ready[] is now EMPTY! The Penrose cycle keeps ${stuck.join(", ")} trapped at inDegree > 0, so Kahn's loop stops early.`;
+							kState.message = `Emitted ${kState.boxes[curr].id}, but ready[] is now empty. ${describeStall()} Kahn stops here: the remaining boxes are appended by depthScore and the graph (with its inDegree badges) is no longer used.`;
 						} else {
 							kState.phase = "kahn";
 							kState.message = `Emitted ${kState.boxes[curr].id} via Kahn's sort${unlocked.length ? ` (unlocked ${unlocked.join(", ")})` : ""}.`;
@@ -1772,7 +1862,7 @@
 					if (!kState.useFallback) {
 						kState.phase = "done";
 						const dropped = kState.boxes.filter((_, i) => !kState.visited[i]).map((b) => b.id);
-						kState.message = `Naive Kahn stopped early and DROPPED ${dropped.length} box(es) (${dropped.join(", ")}) — they vanish from the SVG! Turn Fallback ON to see sortBoxesForIso() rescue them.`;
+						kState.message = `Plain Kahn stopped early and dropped ${dropped.length} box(es) (${dropped.join(", ")}): they are missing from the SVG. Turn on the centroid fallback to see sortBoxesForIso() keep them.`;
 						renderKahn();
 						return;
 					}
@@ -1786,10 +1876,10 @@
 
 					if (kState.result.length === n) {
 						kState.phase = "done";
-						kState.message = `Fallback rescued ${kState.boxes[pick].id} (depthScore ${kState.scores[pick]}). Done! Output is an exact ${n}/${n} permutation — zero boxes dropped or duplicated.`;
+						kState.message = `Fallback appended ${kState.boxes[pick].id} (depthScore ${kState.scores[pick]}). All ${n}/${n} boxes are painted, none dropped or duplicated. A cycle has no correct whole-box order (tab 1), so at least one overlap is still drawn wrong; the fallback only makes sure no box is lost.`;
 					} else {
 						kState.phase = "fallback";
-						kState.message = `Fallback rescued ${kState.boxes[pick].id} (lowest remaining depthScore = ${kState.scores[pick]}). ${n - kState.result.length} remaining.`;
+						kState.message = `Fallback appended ${kState.boxes[pick].id} (lowest remaining depthScore = ${kState.scores[pick]}). ${n - kState.result.length} remaining.`;
 					}
 					renderKahn();
 				}
@@ -1817,8 +1907,10 @@
 						drawIsoBox(svg, proj, b, {
 							stroke: item.via === "fallback" ? "var(--warning)" : "rgba(0,0,0,0.45)",
 							strokeWidth: item.via === "fallback" ? 2.2 : 1.25,
+							showLabel: false,
 						});
 					});
+					kState.result.forEach((item) => drawIsoLabel(svg, proj, kState.boxes[item.idx]));
 
 					const gSvg = document.getElementById("k-graph");
 					gSvg.innerHTML = "";
@@ -1945,14 +2037,15 @@
 					const explain = document.getElementById("k-explain");
 
 					if (kState.phase === "done" && kState.result.length === n) {
+						const usedFallback = kState.result.some((r) => r.via === "fallback");
 						permBadge.className = "badge badge-ok";
-						permBadge.textContent = `✓ ${n} / ${n} full permutation`;
-						phaseBadge.className = "badge badge-ok";
-						phaseBadge.textContent = "Complete";
-						explain.className = "callout ok";
+						permBadge.textContent = `✓ ${n} / ${n} painted`;
+						phaseBadge.className = usedFallback ? "badge badge-warn" : "badge badge-ok";
+						phaseBadge.textContent = usedFallback ? "Complete (Cycle Drawn Wrong)" : "Complete";
+						explain.className = usedFallback ? "callout warn" : "callout ok";
 					} else if (kState.phase === "done" && kState.result.length < n) {
 						permBadge.className = "badge badge-err";
-						permBadge.textContent = `✗ ${kState.result.length} / ${n} (${n - kState.result.length} dropped!)`;
+						permBadge.textContent = `✗ ${kState.result.length} / ${n} (${n - kState.result.length} dropped)`;
 						phaseBadge.className = "badge badge-err";
 						phaseBadge.textContent = "Broken (Incomplete)";
 						explain.className = "callout err";
@@ -1960,7 +2053,7 @@
 						permBadge.className = "badge badge-warn";
 						permBadge.textContent = `${kState.result.length} / ${n} emitted`;
 						phaseBadge.className = "badge badge-warn";
-						phaseBadge.textContent = "Kahn Stalled (Cycle!)";
+						phaseBadge.textContent = "Kahn Stalled (Cycle)";
 						explain.className = "callout warn";
 					} else if (kState.phase === "fallback") {
 						permBadge.className = "badge badge-warn";
@@ -1987,12 +2080,8 @@
 					});
 				});
 
-				document.getElementById("k-fallback-toggle").addEventListener("click", (e) => {
-					kState.useFallback = !kState.useFallback;
-					e.target.classList.toggle("active", kState.useFallback);
-					e.target.textContent = kState.useFallback
-						? "Fallback: ON (sortBoxesForIso)"
-						: "Fallback: OFF (Naive Kahn)";
+				document.getElementById("k-fallback-toggle").addEventListener("change", (e) => {
+					kState.useFallback = e.target.checked;
 					initKahn();
 				});
 

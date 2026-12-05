@@ -148,10 +148,11 @@ SVG has no depth buffer, so `sortBoxesForIso()` runs Kahn's topological sort usi
 
 1. First check whether two boxes can overlap along the `(1, 1, 1)` isometric viewing ray (`tMin < tMax - eps`). Non-overlapping boxes produce no precedence edge.
 2. When they overlap in screen space, box `A` paints before box `B` if separated along `Z` (`A.z + A.height <= B.z + eps`), then `X` (`A.rx + A.rLength <= B.rx + eps`), then `Y` (`A.ry + A.rWidth <= B.ry + eps`).
-3. Ties break by box-center `depthScore = (rx + rLength / 2) + (ry + rWidth / 2) + (z + height / 2)`, with a deterministic cycle-safe fallback for intersecting boxes.
+3. Boxes ready at the same time are emitted by box-center `depthScore = (rx + rLength / 2) + (ry + rWidth / 2) + (z + height / 2)`.
+4. An occlusion cycle (a Penrose pinwheel, where no whole-box order is correct) stalls Kahn's sort. The remaining boxes are then appended in `depthScore` order, so every box is still painted, but at least one overlap in the cycle is drawn wrong. Boxes that intersect in 3D get no precedence edge (`compareIsoPair` returns `0`), so their relative order comes from the `depthScore` sort of the ready queue.
 
 > [!TIP] Interactive visual walkthrough
-> Want to see **Penrose occlusion cycles**, why **centroid depth** alone fails on unequal box sizes, and how **Kahn's topological sort** guarantees a full permutation without dropping boxes? [Open the interactive Isometric Painter's Algorithm explainer](../../site/public/interactive/iso-painter-explainer.html).
+> Want to see **Penrose occlusion cycles**, why **centroid depth** alone fails on unequal box sizes, and how the **centroid fallback** after Kahn's topological sort keeps every box (at the cost of one wrong overlap on a cycle)? [Open the interactive Isometric Painter's Algorithm explainer](https://wridgeu.github.io/ui5-lib-misc-util/interactive/iso-painter-explainer.html).
 
 In `showLabels="Auto"` mode:
 
