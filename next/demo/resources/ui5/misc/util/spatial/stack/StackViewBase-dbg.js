@@ -1,12 +1,15 @@
-sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/core/Element", "sap/ui/core/InvisibleMessage", "sap/ui/core/library", "sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Lib", "../StateText", "./StackHelper", "./StackShapeRegistry"], function (Control, ControlBehavior, UI5Element, InvisibleMessage, sap_ui_core_library, Localization, Log, Lib, ___StateText, ___StackHelper, ___StackShapeRegistry) {
+sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/core/Element", "sap/ui/core/InvisibleMessage", "sap/ui/core/library", "sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Lib", "../StateText", "./StackHelper", "./StackCarrierRegistry", "./StackShapeRegistry"], function (Control, ControlBehavior, UI5Element, InvisibleMessage, sap_ui_core_library, Localization, Log, Lib, ___StateText, ___StackHelper, ___StackCarrierRegistry, ___StackShapeRegistry) {
   "use strict";
 
   const InvisibleMessageMode = sap_ui_core_library["InvisibleMessageMode"];
   const getStateText = ___StateText["getStateText"];
   const buildStackSnapshot = ___StackHelper["buildStackSnapshot"];
   const checkStackPlacement = ___StackHelper["checkStackPlacement"];
+  const getOrientedBaseSize = ___StackHelper["getOrientedBaseSize"];
+  const orientPoint = ___StackHelper["orientPoint"];
   const rotateOrientationClockwise = ___StackHelper["rotateOrientationClockwise"];
   const rotateOrientationCounterClockwise = ___StackHelper["rotateOrientationCounterClockwise"];
+  const getStackCarrier = ___StackCarrierRegistry["getStackCarrier"];
   const getStackShape = ___StackShapeRegistry["getStackShape"];
   /**
    * Abstract base control for `spatial/stack` views (`StackIsoView`,
@@ -18,8 +21,8 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
    * and cached snapshot calculation with deduplicated `sap/base/Log` warnings.
    *
    * Subclasses can extend `StackViewBase` directly and override protected hooks
-   * such as {@link resolveShapeRenderer}, {@link onLayerBandTap}, and
-   * {@link activateItem}.
+   * such as {@link resolveShapeRenderer}, {@link resolveCarrierRenderer},
+   * {@link onLayerBandTap}, and {@link activateItem}.
    *
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
@@ -100,19 +103,30 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
           defaultValue: 0
         },
         /**
-         * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
-         * When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
-         * `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
+         * Load carrier drawn beneath and around the items: a built-in (`"Pallet"`,
+         * `"Platform"`, `"None"`) or any carrier registered via `registerStackCarrier`.
+         * Unknown names log a warning and fall back to `"Pallet"`. In `StackLayerView`,
+         * `"Pallet"` and `"Platform"` render identically (filled top-down deck).
          */
-        baseStyle: {
-          type: "ui5.misc.util.spatial.stack.StackBaseStyle",
+        carrier: {
+          type: "ui5.misc.util.spatial.stack.StackCarrier",
           group: "Appearance",
           defaultValue: "Pallet"
         },
         /**
+         * Opacity of the carrier's front part (near walls drawn over the items),
+         * clamped to `[0, 1]`. Only carriers with a front part (e.g. walled carriers)
+         * are affected.
+         */
+        carrierFrontOpacity: {
+          type: "float",
+          group: "Appearance",
+          defaultValue: 0.35
+        },
+        /**
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-         * Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
-         * treat deck thickness as `0` (rendered as an outline/line).
+         * Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+         * Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
          */
         baseHeight: {
           type: "float",
@@ -154,10 +168,17 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
         /**
          * Focused 1-based layer number (`0` = all layers). Two-way bindable across
          * `StackIsoView`, `StackElevationView`, and `StackLayerView`:
-         * - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
-         *   (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
-         * - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
-         *   or shows all layers when `0`.
+         * - `StackIsoView` / `StackElevationView`: dims items that do not occupy the active layer,
+         *   using `dimmedLayerOpacity` (`StackElevationView` bands also drive `activeLayer`,
+         *   governed by `allowToggleAll`).
+         * - `StackLayerView`: slices to the items occupying the active layer (with lower-layer
+         *   `showUnderlay` when `> 1`), or shows all layers when `0`.
+         *
+         * An item occupies its seat layer (`StackItem` `layer`) and every higher layer whose
+         * seat level lies inside its height, so a tall item standing beside two tiers stays in
+         * focus for both. In a layer above its seat it is drawn as taken space
+         * (`ui5MiscUtilStackItem--continued`: faded, dashed faces), not as a placement in that
+         * layer, and layer band item counts include only seated items.
          * Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
          */
         activeLayer: {
@@ -414,6 +435,44 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       return getStackShape(shape);
     },
     /**
+     * Resolves a `StackCarrierRenderer` by name. Subclasses can override this hook
+     * for instance-scoped carrier customization without mutating the global registry.
+     */
+    resolveCarrierRenderer: function _resolveCarrierRenderer(carrier) {
+      return getStackCarrier(carrier);
+    },
+    /**
+     * Returns the oriented carrier geometry shared by all carrier render contexts.
+     *
+     * @internal
+     */
+    getCarrierGeometry: function _getCarrierGeometry(snapshot = this.getStackSnapshot(), carrier) {
+      const {
+        orientedLength,
+        orientedWidth
+      } = getOrientedBaseSize(snapshot.baseLength, snapshot.baseWidth, this.getOrientation());
+      return {
+        controlId: this.getId(),
+        control: this,
+        orientation: this.getOrientation(),
+        baseLength: snapshot.baseLength,
+        baseWidth: snapshot.baseWidth,
+        length: orientedLength,
+        width: orientedWidth,
+        deckHeight: this.getBaseDepth(carrier),
+        maxHeight: snapshot.maxHeight,
+        orient: (x, y) => orientPoint(x, y, snapshot.baseLength, snapshot.baseWidth, this.getOrientation())
+      };
+    },
+    /**
+     * Returns the carrier's non-negative wall height in world units (`0` when the
+     * carrier has no walls). Views include it in auto-fit.
+     */
+    getCarrierWallHeight: function _getCarrierWallHeight(snapshot = this.getStackSnapshot(), carrier = this.resolveCarrierRenderer(this.getCarrier())) {
+      const raw = carrier.getWallHeight?.(this.getCarrierGeometry(snapshot, carrier)) ?? 0;
+      return Number.isFinite(raw) && raw > 0 ? raw : 0;
+    },
+    /**
      * Returns the localized view badge text (e.g. `"View: Front"`).
      *
      * @internal
@@ -439,14 +498,20 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       return this.getLibraryText(`STACKVIS_ORIENTATION_${orientation.toUpperCase()}`, undefined, orientation);
     },
     /**
-     * Returns the effective non-negative base thickness in world units (`0` when `baseStyle === "None"`).
+     * Returns the effective non-negative base thickness in world units (`0` for
+     * deckless carriers).
      *
      * @internal
      */
-    getBaseDepth: function _getBaseDepth() {
-      if (this.getBaseStyle() === "None") return 0;
+    getBaseDepth: function _getBaseDepth(carrier = this.resolveCarrierRenderer(this.getCarrier())) {
+      if (carrier.hasDeck === false) return 0;
       const raw = this.getBaseHeight();
       return Number.isFinite(raw) && raw > 0 ? raw : 0;
+    },
+    buildLayerAriaText: function _buildLayerAriaText(layers) {
+      const first = layers[0];
+      const last = layers[layers.length - 1];
+      return first === last ? this.getLibraryText("STACKVIS_A11Y_LAYER", [first], `Layer ${first}`) : this.getLibraryText("STACKVIS_A11Y_LAYER_SPAN", [first, last], `Layers ${first} to ${last}`);
     },
     /**
      * Builds a localized screen-reader description for one normalized item.
@@ -457,7 +522,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       const heading = box.title || box.key;
       if (heading) parts.push(heading);
       if (box.subtitle) parts.push(box.subtitle);
-      parts.push(this.getLibraryText("STACKVIS_A11Y_LAYER", [box.layer], `Layer ${box.layer}`), `${Math.round(box.length)}x${Math.round(box.width)}x${Math.round(box.height)} ${unit}`);
+      parts.push(this.buildLayerAriaText(box.layers), `${Math.round(box.length)}x${Math.round(box.width)}x${Math.round(box.height)} ${unit}`);
       if (box.sequence > 0 && this.getShowSequence()) {
         parts.push(this.getLibraryText("STACKVIS_A11Y_SEQUENCE", [box.sequence], `Step ${box.sequence}`));
       }

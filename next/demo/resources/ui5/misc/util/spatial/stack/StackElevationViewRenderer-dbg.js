@@ -1,6 +1,7 @@
 sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHelper, ___StackViewBaseRenderer) {
   "use strict";
 
+  const isInLayer = ___StackHelper["isInLayer"];
   const orientSnapshotBoxes = ___StackHelper["orientSnapshotBoxes"];
   const extendStackRenderer = ___StackViewBaseRenderer["extendStackRenderer"];
   /**
@@ -32,13 +33,13 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
   /**
    * Renderer for `StackElevationView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
    * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
-   * `renderDefs`, `openItemsContainer`, and `openItemGroup` from
-   * `StackViewBaseRenderer`.
+   * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+   * from `StackViewBaseRenderer`.
    *
    * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
    * `renderShell`, `renderSvg`, `renderDefs`, `renderLayerBands`, `renderBase`,
-   * `renderItems`, `renderItem`, `renderItemLabel`, `renderMaxHeightLine`,
-   * `renderOverlay`.
+   * `renderItems`, `renderItem`, `renderItemLabel`, `renderCarrierFront`,
+   * `renderMaxHeightLine`, `renderOverlay`.
    *
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
@@ -52,12 +53,21 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
       const snapshot = control.getStackSnapshot();
       const orientation = control.getOrientation();
       const oriented = orientSnapshotBoxes(snapshot, orientation);
-      const layout = control.computeLayout(snapshot, oriented);
+      const carrier = control.resolveCarrierRenderer(control.getCarrier());
+      const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
+      const wallHeight = control.getCarrierWallHeight(snapshot, carrier);
+      const layout = control.computeLayout(snapshot, oriented, carrierGeo.deckHeight, wallHeight);
+      const carrierCtx = {
+        ...carrierGeo,
+        wallHeight,
+        layout
+      };
       this.openSvg(rm, control, layout.vw, layout.vh);
-      const shapeMap = this.renderDefs(rm, control, snapshot);
+      const shapeMap = this.renderDefs(rm, control, snapshot, carrier);
       this.renderLayerBands(rm, control, snapshot.layers, layout);
-      this.renderBase(rm, control, layout);
+      this.renderBase(rm, control, carrier, carrierCtx);
       this.renderItems(rm, control, oriented, layout, shapeMap);
+      this.renderCarrierFront(rm, control, carrier, carrierCtx);
       if (control.getShowMaxHeight() && snapshot.maxHeight > 0) {
         this.renderMaxHeightLine(rm, control, snapshot, oriented, layout);
       }
@@ -85,7 +95,7 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
           width: Math.max(2, rawW - gap * 2),
           y: rawY + gap,
           height: Math.max(2, rawH - gap * 2),
-          isDimmed: activeLayer > 0 && ob.box.layer !== activeLayer,
+          isDimmed: !isInLayer(ob.box, activeLayer),
           isBackRow: isHiddenBehindNearerBox(ob, sorted)
         };
       });
@@ -117,7 +127,8 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
       rm.close("g");
     },
     /**
-     * Extension hook rendered after `renderItems` for custom height guides or annotations.
+     * Extension hook rendered after `renderCarrierFront` and `renderMaxHeightLine`
+     * for custom height guides or annotations.
      */
     renderOverlay(_rm, _control, _snapshot, _layout) {
       // Extension point for subclasses.
@@ -180,41 +191,34 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
       }
       rm.close("g");
     },
-    renderBase(rm, control, layout) {
-      const style = control.getBaseStyle();
+    /**
+     * Renders the carrier's back part (deck, rear wall) behind the items, plus the
+     * orientation and length annotation beneath it.
+     */
+    renderBase(rm, control, carrier, ctx) {
+      this.renderCarrierPart(rm, control, "back", () => carrier.renderElevation(rm, ctx));
+      const {
+        layout
+      } = ctx;
       const unit = control.getUnitLabel() || "mm";
       const x = layout.toX(0);
       const y = layout.baseY;
       const width = layout.orientedLength * layout.sx;
       const height = layout.baseDepth * layout.sz;
       rm.openStart("g").class("ui5MiscUtilStackBase").attr("aria-hidden", "true").openEnd();
-      if (style !== "None" && height > 0) {
-        const h = Math.max(8, height);
-        if (style === "Pallet" && h >= 10) {
-          const topH = Math.max(3, h * 0.28);
-          const botH = Math.max(2.5, h * 0.22);
-          const blockY = y + topH;
-          const blockH = Math.max(2, h - topH - botH);
-
-          // Top deck board
-          rm.openStart("rect").class("ui5MiscUtilStackBase__top").attr("x", x.toFixed(1)).attr("y", y.toFixed(1)).attr("width", width.toFixed(1)).attr("height", topH.toFixed(1)).attr("rx", "1.5").openEnd().close("rect");
-
-          // Left, center, and right stringer blocks
-          for (const [bStart, bEnd] of [[0, 0.14], [0.42, 0.58], [0.86, 1]]) {
-            rm.openStart("rect").class("ui5MiscUtilStackBase__front").attr("x", (x + width * bStart).toFixed(1)).attr("y", blockY.toFixed(1)).attr("width", (width * (bEnd - bStart)).toFixed(1)).attr("height", blockH.toFixed(1)).openEnd().close("rect");
-          }
-
-          // Bottom deck board
-          rm.openStart("rect").class("ui5MiscUtilStackBase__front").attr("x", x.toFixed(1)).attr("y", (y + h - botH).toFixed(1)).attr("width", width.toFixed(1)).attr("height", botH.toFixed(1)).attr("rx", "1.5").openEnd().close("rect");
-        } else {
-          rm.openStart("rect").class("ui5MiscUtilStackBase__front").attr("x", x.toFixed(1)).attr("y", y.toFixed(1)).attr("width", width.toFixed(1)).attr("height", h.toFixed(1)).attr("rx", "2").openEnd().close("rect");
-        }
-      } else {
-        rm.openStart("line").class("ui5MiscUtilStackBase__outline").attr("x1", x.toFixed(1)).attr("y1", y.toFixed(1)).attr("x2", (x + width).toFixed(1)).attr("y2", y.toFixed(1)).openEnd().close("line");
-      }
       const orientText = control.getOrientationText();
       rm.openStart("text").class("ui5MiscUtilStackView__annotation").attr("x", (x + width / 2).toFixed(1)).attr("y", (y + Math.max(8, height) + 14).toFixed(1)).attr("text-anchor", "middle").openEnd().text(`${orientText} (${Math.round(layout.orientedLength)} ${unit})`).close("text");
       rm.close("g");
+    },
+    /**
+     * Renders the carrier's front part (near wall) over the items. Skipped when
+     * the carrier has no `renderElevationFront`.
+     */
+    renderCarrierFront(rm, control, carrier, ctx) {
+      const front = carrier.renderElevationFront;
+      if (front) {
+        this.renderCarrierPart(rm, control, "front", () => front.call(carrier, rm, ctx));
+      }
     },
     renderMaxHeightLine(rm, control, snapshot, oriented, layout) {
       const unit = control.getUnitLabel() || "mm";

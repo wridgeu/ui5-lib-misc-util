@@ -3,6 +3,7 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
 
   const formatSvgPoints = ___StackHelper["formatSvgPoints"];
   const getOrientedBaseSize = ___StackHelper["getOrientedBaseSize"];
+  const isInLayer = ___StackHelper["isInLayer"];
   const isPointInPolygon = ___StackHelper["isPointInPolygon"];
   const orientSnapshotBoxes = ___StackHelper["orientSnapshotBoxes"];
   const sortBoxesForIso = ___StackHelper["sortBoxesForIso"];
@@ -60,7 +61,7 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
     for (let j = itemIndex + 1; j < sorted.length; j++) {
       // Ignore translucent Sheet items and dimmed layers when checking label occlusion.
       if (sorted[j].box.shape === "Sheet") continue;
-      if (activeLayer > 0 && sorted[j].box.layer !== activeLayer) continue;
+      if (!isInLayer(sorted[j].box, activeLayer)) continue;
       const faces = faceCache[j] ??= boxFacePolygons(sorted[j], proj);
       for (const probe of probes) {
         if (faces.some(poly => isPointInPolygon(probe, poly))) {
@@ -74,13 +75,13 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
   /**
    * Renderer for `StackIsoView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
    * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
-   * `renderDefs`, `openItemsContainer`, and `openItemGroup` from
-   * `StackViewBaseRenderer`.
+   * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+   * from `StackViewBaseRenderer`.
    *
    * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
    * `renderShell`, `renderSvg`, `renderDefs`, `renderBase`,
    * `renderMaxHeightBack`, `renderItems`, `renderItem`, `renderItemLabel`,
-   * `renderMaxHeightFront`, `renderOverlay`, `renderCameraBadge`.
+   * `renderCarrierFront`, `renderMaxHeightFront`, `renderOverlay`, `renderCameraBadge`.
    *
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
@@ -99,9 +100,12 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
       } = getOrientedBaseSize(snapshot.baseLength, snapshot.baseWidth, orientation);
       const vw = safeDimension(control.getViewBoxWidth(), 440, 120);
       const vh = safeDimension(control.getViewBoxHeight(), 300, 120);
-      const baseDepth = control.getBaseDepth();
+      const carrier = control.resolveCarrierRenderer(control.getCarrier());
+      const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
+      const baseDepth = carrierGeo.deckHeight;
       const minZFloor = Math.max(1, Math.min(200, Math.max(orientedLength, orientedWidth) * 0.25));
-      const maxVisualZ = Math.max(snapshot.totalHeight, control.getShowMaxHeight() ? snapshot.maxHeight : 0, minZFloor);
+      const wallHeight = control.getCarrierWallHeight(snapshot, carrier);
+      const maxVisualZ = Math.max(snapshot.totalHeight, control.getShowMaxHeight() ? snapshot.maxHeight : 0, wallHeight, minZFloor);
       const orientedBoxes = orientSnapshotBoxes(snapshot, orientation);
       const sorted = sortBoxesForIso(orientedBoxes);
       const {
@@ -109,13 +113,24 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
         scale
       } = control.createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, vw, vh, orientedBoxes);
       this.openSvg(rm, control, vw, vh);
-      const shapeMap = this.renderDefs(rm, control, snapshot);
-      this.renderBase(rm, control, orientedLength, orientedWidth, baseDepth, strategy);
+      const shapeMap = this.renderDefs(rm, control, snapshot, carrier);
+      const L = orientedLength;
+      const D = orientedWidth;
+      const carrierCtx = {
+        ...carrierGeo,
+        wallHeight,
+        projection: strategy,
+        scale,
+        farOutline: [[0, D], [0, 0], [L, 0]],
+        nearOutline: [[L, 0], [L, D], [0, D]]
+      };
+      this.renderBase(rm, control, carrier, carrierCtx);
       const showMax = control.getShowMaxHeight() && snapshot.maxHeight > 0;
       if (showMax) {
         this.renderMaxHeightBack(rm, control, snapshot, orientedLength, orientedWidth, strategy);
       }
       this.renderItems(rm, control, sorted, strategy, scale, shapeMap);
+      this.renderCarrierFront(rm, control, carrier, carrierCtx);
       if (showMax) {
         this.renderMaxHeightFront(rm, control, snapshot, orientedLength, orientedWidth, strategy, vw, sorted);
       }
@@ -134,7 +149,7 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
       for (let i = 0; i < sorted.length; i++) {
         const ob = sorted[i];
         const isSelected = selectedKey !== "" && ob.box.key === selectedKey;
-        const isDimmed = activeLayer > 0 && ob.box.layer !== activeLayer;
+        const isDimmed = !isInLayer(ob.box, activeLayer);
         const eligibleAutoLabel = isAutoLabels && !isDimmed && (activeLayer > 0 || !ob.box.isTopCovered) && Math.min(ob.rLength, ob.rWidth) * scale >= 20;
         const isLabelOccluded = eligibleAutoLabel && isLabelOccludedInIso(proj.project(ob.rx + ob.rLength / 2, ob.ry + ob.rWidth / 2, ob.box.z + ob.box.height), i, sorted, faceCache, proj, activeLayer);
         this.renderItem(rm, control, ob, proj, scale, isSelected, isDimmed, dimmedOpacity, isLabelOccluded, shapeMap, i + 1, sorted.length);
@@ -148,32 +163,21 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
     renderOverlay(_rm, _control, _snapshot, _proj, _scale, _vw, _vh) {
       // Extension point for subclasses.
     },
-    renderBase(rm, control, W, D, baseDepth, proj) {
-      const style = control.getBaseStyle();
-      const topPts = [proj.project(0, 0, 0), proj.project(W, 0, 0), proj.project(W, D, 0), proj.project(0, D, 0)];
-      rm.openStart("g").class("ui5MiscUtilStackBase").attr("aria-hidden", "true").openEnd();
-      if (style === "None" || baseDepth <= 0) {
-        rm.openStart("polygon").class("ui5MiscUtilStackBase__outline").attr("points", formatSvgPoints(topPts)).openEnd().close("polygon");
-        rm.close("g");
-        return;
+    /**
+     * Renders the carrier's back part (deck, far walls) behind the items.
+     */
+    renderBase(rm, control, carrier, ctx) {
+      this.renderCarrierPart(rm, control, "back", () => carrier.renderIso(rm, ctx));
+    },
+    /**
+     * Renders the carrier's front part (near walls) over the items. Skipped when
+     * the carrier has no `renderIsoFront`.
+     */
+    renderCarrierFront(rm, control, carrier, ctx) {
+      const front = carrier.renderIsoFront;
+      if (front) {
+        this.renderCarrierPart(rm, control, "front", () => front.call(carrier, rm, ctx));
       }
-      const frontFace = [proj.project(0, D, 0), proj.project(W, D, 0), proj.project(W, D, -baseDepth), proj.project(0, D, -baseDepth)];
-      const rightFace = [proj.project(W, 0, 0), proj.project(W, D, 0), proj.project(W, D, -baseDepth), proj.project(W, 0, -baseDepth)];
-      rm.openStart("polygon").class("ui5MiscUtilStackBase__front").attr("points", formatSvgPoints(frontFace)).openEnd().close("polygon");
-      rm.openStart("polygon").class("ui5MiscUtilStackBase__side").attr("points", formatSvgPoints(rightFace)).openEnd().close("polygon");
-      if (style === "Pallet") {
-        const deckT = baseDepth * 0.26;
-        const cutoutZ0 = -baseDepth + deckT * 0.7;
-        const cutoutZ1 = -deckT;
-        for (const [s0, s1] of [[0.14, 0.42], [0.58, 0.86]]) {
-          const fCut = [proj.project(W * s0, D, cutoutZ1), proj.project(W * s1, D, cutoutZ1), proj.project(W * s1, D, cutoutZ0), proj.project(W * s0, D, cutoutZ0)];
-          rm.openStart("polygon").class("ui5MiscUtilStackBase__cutout").attr("points", formatSvgPoints(fCut)).openEnd().close("polygon");
-          const rCut = [proj.project(W, D * s0, cutoutZ1), proj.project(W, D * s1, cutoutZ1), proj.project(W, D * s1, cutoutZ0), proj.project(W, D * s0, cutoutZ0)];
-          rm.openStart("polygon").class("ui5MiscUtilStackBase__cutout").attr("points", formatSvgPoints(rCut)).openEnd().close("polygon");
-        }
-      }
-      rm.openStart("polygon").class("ui5MiscUtilStackBase__top").attr("points", formatSvgPoints(topPts)).openEnd().close("polygon");
-      rm.close("g");
     },
     /**
      * Renders the rear vertical post and rear top edges of the `maxHeight` envelope

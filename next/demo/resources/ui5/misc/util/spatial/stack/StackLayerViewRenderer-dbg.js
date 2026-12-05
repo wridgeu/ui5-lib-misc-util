@@ -1,6 +1,7 @@
 sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHelper, ___StackViewBaseRenderer) {
   "use strict";
 
+  const isInLayer = ___StackHelper["isInLayer"];
   const orientSnapshotBoxes = ___StackHelper["orientSnapshotBoxes"];
   const extendStackRenderer = ___StackViewBaseRenderer["extendStackRenderer"];
   const OPPOSITE_ORIENTATION = {
@@ -13,12 +14,12 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
   /**
    * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
    * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
-   * `renderDefs`, `openItemsContainer`, and `openItemGroup` from
-   * `StackViewBaseRenderer`.
+   * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+   * from `StackViewBaseRenderer`.
    *
    * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
    * `renderShell`, `renderSvg`, `renderDefs`, `renderBase`, `renderUnderlay`,
-   * `renderItems`, `renderItem`, `renderItemLabel`, `renderOverlay`.
+   * `renderItems`, `renderItem`, `renderItemLabel`, `renderCarrierFront`, `renderOverlay`.
    *
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
@@ -35,17 +36,23 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
       const allOriented = orientSnapshotBoxes(snapshot, orientation);
       const layout = control.computeLayout(snapshot, allOriented);
       this.openSvg(rm, control, layout.vw, layout.vh);
-      const shapeMap = this.renderDefs(rm, control, snapshot);
-      this.renderBase(rm, control, layout);
-      const visibleBoxes = (activeLayer > 0 ? allOriented.filter(ob => ob.box.layer === activeLayer) : allOriented).toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
+      const carrier = control.resolveCarrierRenderer(control.getCarrier());
+      const shapeMap = this.renderDefs(rm, control, snapshot, carrier);
+      const carrierCtx = {
+        ...control.getCarrierGeometry(snapshot, carrier),
+        layout
+      };
+      this.renderBase(rm, control, carrier, carrierCtx);
+      const visibleBoxes = allOriented.filter(ob => isInLayer(ob.box, activeLayer)).toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
       if (activeLayer > 1 && control.getShowUnderlay()) {
         const supportLayer = snapshot.layers.findLast(l => l.layer < activeLayer)?.layer ?? 0;
         if (supportLayer > 0) {
-          const underlayBoxes = allOriented.filter(ob => ob.box.layer === supportLayer);
+          const underlayBoxes = allOriented.filter(ob => isInLayer(ob.box, supportLayer) && !isInLayer(ob.box, activeLayer));
           this.renderUnderlay(rm, control, underlayBoxes, layout, shapeMap, visibleBoxes);
         }
       }
       this.renderItems(rm, control, visibleBoxes, layout, shapeMap);
+      this.renderCarrierFront(rm, control, carrier, carrierCtx);
       this.renderOverlay(rm, control, snapshot, layout);
       rm.close("svg");
     },
@@ -61,17 +68,32 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
       rm.close("g");
     },
     /**
-     * Extension hook rendered after `renderItems` for custom floor markings or grid overlays.
+     * Renders the carrier's front part (wall rim) over the items. Skipped when the
+     * carrier has no `renderTopFront`.
+     */
+    renderCarrierFront(rm, control, carrier, ctx) {
+      const front = carrier.renderTopFront;
+      if (front) {
+        this.renderCarrierPart(rm, control, "front", () => front.call(carrier, rm, ctx));
+      }
+    },
+    /**
+     * Extension hook rendered after `renderCarrierFront` for custom floor markings or grid overlays.
      */
     renderOverlay(_rm, _control, _snapshot, _layout) {
       // Extension point for subclasses.
     },
-    renderBase(rm, control, layout) {
+    /**
+     * Renders the carrier's back part (floor outline) behind the items, plus the
+     * Back/Front edge labels.
+     */
+    renderBase(rm, control, carrier, ctx) {
+      this.renderCarrierPart(rm, control, "back", () => carrier.renderTop(rm, ctx));
+      const {
+        layout
+      } = ctx;
       const unit = control.getUnitLabel() || "mm";
       const x = layout.ox;
-      const y = layout.oy;
-      const width = layout.orientedLength * layout.scale;
-      const height = layout.orientedWidth * layout.scale;
       // The viewed edge faces the bottom of the slice; the opposite edge faces the top
       const orientation = control.getOrientation();
       const nearText = control.getOrientationText(orientation);
@@ -81,7 +103,6 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
       const frontLabel = control.getLibraryText("STACKVIS_EDGE_NEAR", [nearText, dimL, dimW, unit], `${nearText} (${dimL}x${dimW} ${unit})`);
       const labelX = Math.max(8, Math.min(layout.vw - 118, x));
       rm.openStart("g").class("ui5MiscUtilStackBase").attr("aria-hidden", "true").openEnd();
-      rm.openStart("rect").class(control.getBaseStyle() === "None" ? "ui5MiscUtilStackBase__outline" : "ui5MiscUtilStackBase__top").attr("x", x.toFixed(1)).attr("y", y.toFixed(1)).attr("width", width.toFixed(1)).attr("height", height.toFixed(1)).attr("rx", "4").openEnd().close("rect");
 
       // Anchor Back/Front labels in fixed top/bottom margins so overhanging items never overlap them
       rm.openStart("text").class("ui5MiscUtilStackView__annotation").attr("x", labelX.toFixed(1)).attr("y", "14").openEnd().text(backLabel).close("text");

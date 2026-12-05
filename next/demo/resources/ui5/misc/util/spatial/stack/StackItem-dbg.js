@@ -59,9 +59,10 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
           defaultValue: 100
         },
         /**
-         * Optional 1-based layer number for stepping and grouping.
+         * Optional 1-based seat layer: the layer the item stands in.
          * When `0` (default), the view automatically infers layers by grouping
-         * items with matching `z` elevations.
+         * items with matching `z` elevations. A taller item also occupies the
+         * layers above its seat that its height reaches into (see `activeLayer`).
          */
         layer: {
           type: "int",
@@ -109,7 +110,7 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
          * `"error"`, `"warning"`, `"success"`, `"information"` (case-insensitive),
          * `"none"` / `""`, or any safe custom CSS token. Reserved modifier suffixes
          * that must not be used as custom states: `"selected"`, `"dimmed"`,
-         * `"overhang"`, `"exceedsHeight"`, `"backRow"`, and `"cat-*"`.
+         * `"continued"`, `"overhang"`, `"exceedsHeight"`, `"backRow"`, and `"cat-*"`.
          *
          * See `docs/controls/contracts.md#state-styling-contract`.
          */

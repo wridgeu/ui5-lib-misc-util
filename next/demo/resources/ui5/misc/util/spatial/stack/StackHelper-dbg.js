@@ -253,6 +253,7 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       width: it.width,
       height: it.height,
       layer: resolveLayerIndex(it.layer, z, autoZLevels),
+      layers: [],
       shape: it.shape.trim() || "Box",
       category: normalizeCategoryToken(it.category, onWarning),
       title: it.title,
@@ -346,33 +347,58 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       box.isTopCovered = unionRectArea(overlaps) >= area * 0.5;
     }
   }
+
+  /** Lowest item z per seat layer: where each layer starts. */
+  function collectSeatLevels(boxes) {
+    const seats = new Map();
+    for (const box of boxes) seats.set(box.layer, Math.min(seats.get(box.layer) ?? box.z, box.z));
+    return seats;
+  }
+  function assignOccupiedLayers(boxes, seats) {
+    for (const box of boxes) {
+      const top = box.z + box.height - LAYER_Z_TOLERANCE;
+      box.layers = Array.from(seats).filter(([l, z]) => l === box.layer || l > box.layer && z > box.z + LAYER_Z_TOLERANCE && z < top).map(([l]) => l).toSorted((a, b) => seats.get(a) - seats.get(b) || a - b);
+    }
+  }
+
+  /** Adds one box's share of each layer it occupies: from the layer's seat to the next one it crosses. */
+  function addLayerSegments(layerMap, box, seats) {
+    box.layers.forEach((layer, i) => {
+      const isTopSegment = i === box.layers.length - 1;
+      const minZ = layer === box.layer ? box.z : seats.get(layer);
+      const maxZ = Math.max(minZ, isTopSegment ? box.z + box.height : seats.get(box.layers[i + 1]));
+      const exceedsMaxHeight = isTopSegment && box.exceedsMaxHeight;
+      const existing = layerMap.get(layer);
+      if (!existing) {
+        layerMap.set(layer, {
+          layer,
+          minZ,
+          maxZ,
+          itemCount: layer === box.layer ? 1 : 0,
+          hasOverhang: box.overhang,
+          exceedsMaxHeight
+        });
+        return;
+      }
+      existing.minZ = Math.min(existing.minZ, minZ);
+      existing.maxZ = Math.max(existing.maxZ, maxZ);
+      if (layer === box.layer) existing.itemCount += 1;
+      existing.hasOverhang ||= box.overhang;
+      existing.exceedsMaxHeight ||= exceedsMaxHeight;
+    });
+  }
   function aggregateLayers(boxes) {
+    const seats = collectSeatLevels(boxes);
+    assignOccupiedLayers(boxes, seats);
     const layerMap = new Map();
     let totalHeight = 0;
     let hasOverhang = false;
     let exceedsMaxHeight = false;
     for (const box of boxes) {
-      const top = box.z + box.height;
-      totalHeight = Math.max(totalHeight, top);
+      totalHeight = Math.max(totalHeight, box.z + box.height);
       hasOverhang ||= box.overhang;
       exceedsMaxHeight ||= box.exceedsMaxHeight;
-      const existing = layerMap.get(box.layer);
-      if (existing) {
-        existing.minZ = Math.min(existing.minZ, box.z);
-        existing.maxZ = Math.max(existing.maxZ, top);
-        existing.itemCount += 1;
-        existing.hasOverhang ||= box.overhang;
-        existing.exceedsMaxHeight ||= box.exceedsMaxHeight;
-      } else {
-        layerMap.set(box.layer, {
-          layer: box.layer,
-          minZ: box.z,
-          maxZ: top,
-          itemCount: 1,
-          hasOverhang: box.overhang,
-          exceedsMaxHeight: box.exceedsMaxHeight
-        });
-      }
+      addLayerSegments(layerMap, box, seats);
     }
     return {
       layers: Array.from(layerMap.values()).toSorted((a, b) => a.layer - b.layer),
@@ -380,6 +406,17 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       hasOverhang,
       exceedsMaxHeight
     };
+  }
+
+  /**
+   * Whether a normalized item is in focus for `activeLayer`: always when `activeLayer <= 0`
+   * (all layers), otherwise when the item occupies that layer (see `NormalizedStackBox.layers`).
+   *
+   * @namespace ui5.misc.util.spatial.stack
+   * @since 0.2.0
+   */
+  function isInLayer(box, activeLayer) {
+    return activeLayer <= 0 || box.layers.includes(activeLayer);
   }
   function filterValidVisibleItems(items, onWarning) {
     const valid = [];
@@ -524,6 +561,40 @@ sap.ui.define(["sap/base/Log"], function (Log) {
         return {
           x: rx,
           y: ry
+        };
+    }
+  }
+
+  /**
+   * Inverse of `unorientPoint`: maps a carrier-frame point (`x` along `baseLength`,
+   * `y` along `baseWidth`, the same frame as item `x`/`y`) into oriented coordinates
+   * for `orientation`. Use it for carrier geometry that is not symmetric (e.g. a
+   * ULD's sloped side).
+   *
+   * @namespace ui5.misc.util.spatial.stack
+   * @since 0.2.0
+   */
+  function orientPoint(x, y, baseLength, baseWidth, orientation) {
+    switch (orientation) {
+      case "Right":
+        return {
+          x: baseWidth - y,
+          y: x
+        };
+      case "Back":
+        return {
+          x: baseLength - x,
+          y: baseWidth - y
+        };
+      case "Left":
+        return {
+          x: y,
+          y: baseLength - x
+        };
+      default:
+        return {
+          x,
+          y
         };
     }
   }
@@ -722,11 +793,13 @@ sap.ui.define(["sap/base/Log"], function (Log) {
 
   /**
    * Computes the 2D side-elevation layout transform for `StackElevationView`.
+   * The vertical fit covers the load, `maxHeight` (when shown), and the carrier's
+   * `wallHeight`.
    *
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
    */
-  function computeElevationLayout(snapshot, orientation, orientedBoxes, baseDepth, showMaxHeight, viewWidth, viewHeight) {
+  function computeElevationLayout(snapshot, orientation, orientedBoxes, baseDepth, showMaxHeight, viewWidth, viewHeight, wallHeight = 0) {
     const {
       orientedLength,
       orientedWidth
@@ -743,7 +816,7 @@ sap.ui.define(["sap/base/Log"], function (Log) {
     }
     const domainX = Math.max(1, maxX - minX);
     const minZFloor = Math.max(1, Math.min(200, orientedLength * 0.25));
-    const maxZ = Math.max(snapshot.totalHeight, showMaxHeight ? snapshot.maxHeight : 0, minZFloor);
+    const maxZ = Math.max(snapshot.totalHeight, showMaxHeight ? snapshot.maxHeight : 0, wallHeight, minZFloor);
     const drawW = Math.max(40, viewWidth - padL - padR);
     const drawH = Math.max(40, viewHeight - padT - padB);
     const scale = Math.min(drawW / domainX, drawH / Math.max(1, maxZ * 1.08 + baseDepth));
@@ -784,10 +857,12 @@ sap.ui.define(["sap/base/Log"], function (Log) {
   __exports.checkBoxCollision = checkBoxCollision;
   __exports.isPointInPolygon = isPointInPolygon;
   __exports.checkStackPlacement = checkStackPlacement;
+  __exports.isInLayer = isInLayer;
   __exports.buildStackSnapshot = buildStackSnapshot;
   __exports.getOrientedBaseSize = getOrientedBaseSize;
   __exports.orientBox = orientBox;
   __exports.unorientPoint = unorientPoint;
+  __exports.orientPoint = orientPoint;
   __exports.orientSnapshotBoxes = orientSnapshotBoxes;
   __exports.sortBoxesForIso = sortBoxesForIso;
   __exports.createIsometricProjection = createIsometricProjection;

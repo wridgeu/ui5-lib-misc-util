@@ -1,13 +1,22 @@
-sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/StackShapeRegistry", "./BaseController"], function (JSONModel, __ui5_misc_util_spatial_stack_StackShapeRegistry, __BaseController) {
+sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackShapeRegistry", "ui5/misc/util/spatial/stack/StackCarrierRegistry", "../util/StackCarriers", "./BaseController"], function (JSONModel, __ui5_misc_util_library, __ui5_misc_util_spatial_stack_StackShapeRegistry, __ui5_misc_util_spatial_stack_StackCarrierRegistry, ___util_StackCarriers, __BaseController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
+  const BuiltInCarrier = __ui5_misc_util_library["StackCarrier"];
+  const StackLabelMode = __ui5_misc_util_library["StackLabelMode"];
+  const StackOrientation = __ui5_misc_util_library["StackOrientation"];
+  const BuiltInShape = __ui5_misc_util_library["StackShape"];
   const computeIsoBoxCorners = __ui5_misc_util_spatial_stack_StackShapeRegistry["computeIsoBoxCorners"];
   const getStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["getStackShape"];
   const registerStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["registerStackShape"];
   const unregisterStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["unregisterStackShape"];
+  const registerStackCarrier = __ui5_misc_util_spatial_stack_StackCarrierRegistry["registerStackCarrier"];
+  const unregisterStackCarrier = __ui5_misc_util_spatial_stack_StackCarrierRegistry["unregisterStackCarrier"];
+  const DEMO_CARRIERS = ___util_StackCarriers["DEMO_CARRIERS"];
+  const DemoCarrier = ___util_StackCarriers["DemoCarrier"];
+  const fitsUldContour = ___util_StackCarriers["fitsUldContour"];
   const BaseController = _interopRequireDefault(__BaseController);
   const CUSTOM_SHAPE_NAME = "ShrinkBundle";
 
@@ -25,7 +34,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
    */
   const ShrinkBundleRenderer = {
     renderIso(rm, ctx) {
-      getStackShape("Box").renderIso(rm, ctx);
+      getStackShape(BuiltInShape.Box).renderIso(rm, ctx);
       const {
         top
       } = computeIsoBoxCorners(ctx);
@@ -33,16 +42,95 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
       rm.openStart("line").class("demoStackvisShrinkStrap").attr("x1", top[1].x.toFixed(1)).attr("y1", top[1].y.toFixed(1)).attr("x2", top[3].x.toFixed(1)).attr("y2", top[3].y.toFixed(1)).openEnd().close("line");
     },
     renderElevation(rm, ctx) {
-      getStackShape("Box").renderElevation(rm, ctx);
+      getStackShape(BuiltInShape.Box).renderElevation(rm, ctx);
       renderSideStraps(rm, ctx);
     },
     renderTop(rm, ctx) {
-      getStackShape("Box").renderTop(rm, ctx);
+      getStackShape(BuiltInShape.Box).renderTop(rm, ctx);
       if (!ctx.isUnderlay) {
         renderSideStraps(rm, ctx);
       }
     }
   };
+  const EURO_PALLET = {
+    baseLength: 1200,
+    baseWidth: 800,
+    carrier: BuiltInCarrier.Pallet
+  };
+
+  /** Carton on a carrier; geometry and labels only, the rest is shared. */
+  function carton(box, subtitle, state, sequence) {
+    return {
+      ...box,
+      shape: BuiltInShape.Box,
+      category: "carton",
+      title: box.key,
+      subtitle,
+      state,
+      sequence
+    };
+  }
+
+  /** Retail case on a 2 x 2 grid of the 800 x 720 roll cage deck. */
+  function rollCageCase(key, [col, row, layer], subtitle, state, sequence) {
+    const geometry = {
+      x: col * 405,
+      y: row * 365,
+      z: (layer - 1) * 420
+    };
+    return carton({
+      key,
+      ...geometry,
+      length: 395,
+      width: 355,
+      height: 400,
+      layer
+    }, subtitle, state, sequence);
+  }
+
+  /** 600 x 400 case on a 2 x 2 grid of the 1240 x 835 mesh box. */
+  function meshBoxCase(key, [col, row, layer], seq) {
+    const geometry = {
+      x: col * 620,
+      y: row * 415,
+      z: (layer - 1) * 350
+    };
+    return carton({
+      key,
+      ...geometry,
+      length: 600,
+      width: 400,
+      height: 350,
+      layer
+    }, "Spare Parts", layer === 2 ? "information" : "success", seq);
+  }
+
+  /** Air-cargo carton in ULD row `row` (500 mm deep); tiers are 500 mm high. */
+  function uldCarton(key, [x, row, layer], sequence, {
+    length = 500,
+    height = 500,
+    subtitle = "Air Cargo"
+  } = {}) {
+    return carton({
+      key,
+      x,
+      y: row * 510,
+      z: (layer - 1) * 500,
+      length,
+      width: 500,
+      height,
+      layer
+    }, subtitle, layer === 2 ? "warning" : "success", sequence);
+  }
+
+  /** Flags items that leave the ULD contour; the library renders the error state. */
+  function markContourMisfits(boxes) {
+    return boxes.map(b => fitsUldContour(b) ? b : {
+      ...b,
+      state: "error",
+      subtitle: "Outside contour"
+    });
+  }
   const SCENARIOS = {
     euro: {
       maxHeight: 1600,
@@ -343,6 +431,57 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         state: "error",
         sequence: 4
       }]
+    },
+    rollCage: {
+      // Load limit sits below the 1800 mm cage top.
+      maxHeight: 1600,
+      defaultSelectedKey: "R-201",
+      carrier: {
+        baseLength: 800,
+        baseWidth: 720,
+        carrier: DemoCarrier.RollCage
+      },
+      boxes: [rollCageCase("R-101", [0, 0, 1], "Dairy", "success", 1), rollCageCase("R-102", [1, 0, 1], "Dairy", "success", 2), rollCageCase("R-103", [0, 1, 1], "Beverages", "success", 3), rollCageCase("R-104", [1, 1, 1], "Beverages", "success", 4), rollCageCase("R-201", [0, 0, 2], "Bakery", "information", 5), rollCageCase("R-202", [1, 0, 2], "Bakery", "information", 6), rollCageCase("R-203", [0, 1, 2], "Produce", "success", 7), rollCageCase("R-301", [1, 1, 3], "Frozen", "warning", 8)]
+    },
+    meshBox: {
+      // The mesh wall top is the load limit, so the guide coincides with it.
+      maxHeight: 800,
+      defaultSelectedKey: "M-201",
+      carrier: {
+        baseLength: 1240,
+        baseWidth: 835,
+        carrier: DemoCarrier.MeshBox
+      },
+      boxes: [meshBoxCase("M-101", [0, 0, 1], 1), meshBoxCase("M-102", [1, 0, 1], 2), meshBoxCase("M-103", [0, 1, 1], 3), meshBoxCase("M-104", [1, 1, 1], 4), meshBoxCase("M-201", [0, 0, 2], 5), meshBoxCase("M-202", [1, 0, 2], 6), meshBoxCase("M-203", [0, 1, 2], 7)]
+    },
+    uld: {
+      maxHeight: 1626,
+      defaultSelectedKey: "U-203",
+      carrier: {
+        baseLength: 2007,
+        baseWidth: 1534,
+        carrier: DemoCarrier.UldContour
+      },
+      boxes: markContourMisfits([
+      // Tier 1 stays on the 1562 mm floor, short of the base rail and slope.
+      uldCarton("U-101", [0, 0, 1], 1), uldCarton("U-102", [520, 0, 1], 2), uldCarton("U-103", [1040, 0, 1], 3), uldCarton("U-104", [0, 1, 1], 4), uldCarton("U-105", [520, 1, 1], 5), uldCarton("U-106", [1040, 1, 1], 6),
+      // A 1 m crate stands in tier 1 and continues into tier 2.
+      uldCarton("U-107", [0, 2, 1], 7, {
+        height: 1000,
+        subtitle: "Crate"
+      }), uldCarton("U-108", [520, 2, 1], 8),
+      // Too long for the floor: its outer end runs into the slope, so it is flagged.
+      uldCarton("U-109", [1040, 2, 1], 9, {
+        length: 800
+      }),
+      // Tier 2 starts at 500 mm, above the slope, so it may reach over it to the wall.
+      uldCarton("U-201", [0, 0, 2], 10), uldCarton("U-202", [520, 0, 2], 11), uldCarton("U-203", [1040, 0, 2], 12, {
+        length: 960,
+        subtitle: "Over slope"
+      }), uldCarton("U-204", [520, 1, 2], 13), uldCarton("U-205", [1040, 1, 2], 14, {
+        length: 960,
+        subtitle: "Over slope"
+      }), uldCarton("U-206", [520, 2, 2], 15)])
     }
   };
 
@@ -352,22 +491,23 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
   const Stackvis = BaseController.extend("demo.util.app.controller.Stackvis", {
     onInit: function _onInit() {
       registerStackShape(CUSTOM_SHAPE_NAME, ShrinkBundleRenderer);
+      for (const [name, renderer] of Object.entries(DEMO_CARRIERS)) {
+        registerStackCarrier(name, renderer);
+      }
       this.stackModel = new JSONModel({
         primaryMode: "iso",
         scenario: "euro",
         colorMode: "state",
-        baseLength: 1200,
-        baseWidth: 800,
+        ...EURO_PALLET,
         maxHeight: SCENARIOS.euro.maxHeight,
-        baseStyle: "Pallet",
-        showLabels: "Auto",
+        showLabels: StackLabelMode.Auto,
         showUnderlay: true,
         showSequence: true,
         showMaxHeight: true,
         showOverhang: true,
         selectedKey: SCENARIOS.euro.defaultSelectedKey,
         activeLayer: 0,
-        orientation: "Front",
+        orientation: StackOrientation.Front,
         lastEvent: "Ready",
         boxes: SCENARIOS.euro.boxes
       });
@@ -375,6 +515,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
     },
     onExit: function _onExit() {
       unregisterStackShape(CUSTOM_SHAPE_NAME);
+      for (const name of Object.keys(DEMO_CARRIERS)) {
+        unregisterStackCarrier(name);
+      }
     },
     onPrimaryModeChange: function _onPrimaryModeChange() {
       const mode = String(this.stackModel.getProperty("/primaryMode") || "iso");
@@ -390,7 +533,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
     onRotateClockwise: function _onRotateClockwise() {
       const view = this.byId("stackIsoView");
       view?.rotateClockwise();
-      const next = String(this.stackModel.getProperty("/orientation") || "Front");
+      const next = String(this.stackModel.getProperty("/orientation") || StackOrientation.Front);
       this.stackModel.setProperty("/lastEvent", `orientation -> ${next}`);
     },
     onShowAllLayers: function _onShowAllLayers() {
@@ -400,6 +543,10 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
     onScenarioChange: function _onScenarioChange() {
       const key = String(this.stackModel.getProperty("/scenario") || "euro");
       const preset = SCENARIOS[key] ?? SCENARIOS.euro;
+      const carrier = preset.carrier ?? EURO_PALLET;
+      this.stackModel.setProperty("/baseLength", carrier.baseLength);
+      this.stackModel.setProperty("/baseWidth", carrier.baseWidth);
+      this.stackModel.setProperty("/carrier", carrier.carrier);
       this.stackModel.setProperty("/maxHeight", preset.maxHeight);
       this.stackModel.setProperty("/boxes", preset.boxes);
       this.stackModel.setProperty("/activeLayer", 0);

@@ -1,0 +1,333 @@
+sap.ui.define(["ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackHelper", "ui5/misc/util/spatial/stack/StackCarrierRegistry"], function (__ui5_misc_util_library, __ui5_misc_util_spatial_stack_StackHelper, __ui5_misc_util_spatial_stack_StackCarrierRegistry) {
+  "use strict";
+
+  /**
+   * Demo-app load carriers registered through `registerStackCarrier`. Nothing here
+   * ships with the library: each carrier is a consumer-side extension showing one
+   * kind of geometry, ready to copy into an app.
+   */
+  // #region doc:stackvis-rollcage
+  const StackCarrier = __ui5_misc_util_library["StackCarrier"];
+  const formatSvgPoints = __ui5_misc_util_spatial_stack_StackHelper["formatSvgPoints"];
+  const getStackCarrier = __ui5_misc_util_spatial_stack_StackCarrierRegistry["getStackCarrier"];
+  function polyline(rm, cls, pts, closed = false) {
+    rm.openStart(closed ? "polygon" : "polyline").class(cls).attr("points", formatSvgPoints(pts)).openEnd().close(closed ? "polygon" : "polyline");
+  }
+  function rimRect(rm, ctx, cls) {
+    const {
+      layout
+    } = ctx;
+    polyline(rm, cls, [layout.toSvg(0, 0), layout.toSvg(layout.orientedLength, 0), layout.toSvg(layout.orientedLength, layout.orientedWidth), layout.toSvg(0, layout.orientedWidth)], true);
+  }
+
+  /** Cage height above the deck; fixed hardware, independent of `maxHeight`. */
+  const ROLL_CAGE_HEIGHT = 1800;
+  const ROLL_CAGE_RAILS = [0.25, 0.5, 0.75, 1];
+
+  /** Posts at `posts`, horizontal mesh rails along the wall run `wall`. */
+  function renderCageIso(rm, ctx, posts, wall) {
+    const p = ctx.projection;
+    const h = ctx.wallHeight;
+    for (const [x, y] of posts) {
+      polyline(rm, "demoCarrier__post", [p.project(x, y, 0), p.project(x, y, h)]);
+    }
+    for (const ratio of ROLL_CAGE_RAILS) {
+      polyline(rm, "demoCarrier__rail", wall.map(([x, y]) => p.project(x, y, h * ratio)));
+    }
+  }
+  function renderCageElevation(rm, ctx) {
+    const {
+      layout,
+      wallHeight: h,
+      length
+    } = ctx;
+    for (const x of [0, length]) {
+      polyline(rm, "demoCarrier__post", [{
+        x: layout.toX(x),
+        y: layout.toY(0)
+      }, {
+        x: layout.toX(x),
+        y: layout.toY(h)
+      }]);
+    }
+    for (const ratio of ROLL_CAGE_RAILS) {
+      const y = layout.toY(h * ratio);
+      polyline(rm, "demoCarrier__rail", [{
+        x: layout.toX(0),
+        y
+      }, {
+        x: layout.toX(length),
+        y
+      }]);
+    }
+  }
+
+  /**
+   * Roll cage (wire container): a platform deck, four corner posts, and mesh rails.
+   * Far walls render behind the load, near walls over it.
+   */
+  const RollCageCarrier = {
+    getWallHeight: () => ROLL_CAGE_HEIGHT,
+    renderIso(rm, ctx) {
+      getStackCarrier(StackCarrier.Platform).renderIso(rm, ctx);
+      renderCageIso(rm, ctx, [ctx.farOutline[1]], ctx.farOutline);
+    },
+    renderIsoFront(rm, ctx) {
+      renderCageIso(rm, ctx, ctx.nearOutline, ctx.nearOutline);
+    },
+    renderElevation(rm, ctx) {
+      getStackCarrier(StackCarrier.Platform).renderElevation(rm, ctx);
+      renderCageElevation(rm, ctx);
+    },
+    renderElevationFront: renderCageElevation,
+    renderTop: (rm, ctx) => getStackCarrier(StackCarrier.Platform).renderTop(rm, ctx),
+    renderTopFront: (rm, ctx) => rimRect(rm, ctx, "demoCarrier__rim")
+  };
+  // #endregion doc:stackvis-rollcage
+
+  /** Mesh pallet box wall height above the deck. */
+  const MESH_BOX_HEIGHT = 800;
+  const MESH_COLUMNS = 8;
+  const MESH_ROWS = 4;
+
+  /** One mesh wall from corner `a` to corner `b`: a translucent panel plus a grid. */
+  function renderMeshWall(rm, toSvg, a, b, h) {
+    const at = (t, z) => toSvg(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z);
+    polyline(rm, "demoCarrier__panel", [at(0, 0), at(1, 0), at(1, h), at(0, h)], true);
+    for (let i = 1; i < MESH_COLUMNS; i++) {
+      polyline(rm, "demoCarrier__mesh", [at(i / MESH_COLUMNS, 0), at(i / MESH_COLUMNS, h)]);
+    }
+    for (let j = 1; j <= MESH_ROWS; j++) {
+      const z = h * j / MESH_ROWS;
+      polyline(rm, j === MESH_ROWS ? "demoCarrier__rail" : "demoCarrier__mesh", [at(0, z), at(1, z)]);
+    }
+  }
+  function renderMeshWalls(rm, ctx, run) {
+    const toSvg = (x, y, z) => ctx.projection.project(x, y, z);
+    for (let i = 0; i < run.length - 1; i++) {
+      renderMeshWall(rm, toSvg, run[i], run[i + 1], ctx.wallHeight);
+    }
+  }
+  function renderMeshElevation(rm, ctx) {
+    const toSvg = (x, _y, z) => ({
+      x: ctx.layout.toX(x),
+      y: ctx.layout.toY(z)
+    });
+    renderMeshWall(rm, toSvg, [0, 0], [ctx.length, 0], ctx.wallHeight);
+  }
+
+  /**
+   * Mesh pallet box (Gitterbox): pallet feet and four mesh walls of a fixed
+   * height. Its wall top is the load limit, so it coincides with `maxHeight`.
+   */
+  const MeshBoxCarrier = {
+    getWallHeight: () => MESH_BOX_HEIGHT,
+    renderIso(rm, ctx) {
+      getStackCarrier(StackCarrier.Pallet).renderIso(rm, ctx);
+      renderMeshWalls(rm, ctx, ctx.farOutline);
+    },
+    renderIsoFront: (rm, ctx) => renderMeshWalls(rm, ctx, ctx.nearOutline),
+    renderElevation(rm, ctx) {
+      getStackCarrier(StackCarrier.Pallet).renderElevation(rm, ctx);
+      renderMeshElevation(rm, ctx);
+    },
+    renderElevationFront: renderMeshElevation,
+    renderTop: (rm, ctx) => getStackCarrier(StackCarrier.Pallet).renderTop(rm, ctx),
+    renderTopFront: (rm, ctx) => rimRect(rm, ctx, "demoCarrier__rim")
+  };
+
+  /**
+   * LD3 (IATA AKE) air-freight container in its own carrier frame (x along `baseLength`).
+   * Reference envelope: 2007 x 1534 x 1626 mm on a 1562 mm floor; the 445 mm overhang is
+   * the sloped side. Slope heights (about 150 mm at the base rail, 500 mm where it meets
+   * the side wall) are measured from a manufacturer drawing, not a published figure: check
+   * your airline's ULD data before relying on them.
+   */
+  const ULD = {
+    length: 2007,
+    width: 1534,
+    floor: 1562,
+    slopeFrom: 150,
+    slopeTo: 500,
+    height: 1626
+  };
+  /** Scales the LD3 contour to the active carrier's `baseLength` / `baseWidth` (exact at 2007x1534). */
+  function resolveUldProfile(ctx) {
+    const floor = ctx.baseLength * ULD.floor / ULD.length;
+    return {
+      ...ULD,
+      length: ctx.baseLength,
+      width: ctx.baseWidth,
+      floor
+    };
+  }
+
+  /** A flat shell face: carrier-frame corners plus its outward normal. */
+
+  /** Shell faces: the side profile is the floor, base rail, slope, outer wall, and roof. */
+  function uldFaces(uld) {
+    const {
+      length: L,
+      width: W,
+      floor: F,
+      slopeFrom: s0,
+      slopeTo: s1,
+      height: H
+    } = uld;
+    const profile = y => [[0, y, 0], [F, y, 0], [F, y, s0], [L, y, s1], [L, y, H], [0, y, H]];
+    const across = (x0, z0, x1, z1) => [[x0, 0, z0], [x0, W, z0], [x1, W, z1], [x1, 0, z1]];
+    return [{
+      pts: profile(0),
+      normal: [0, -1, 0]
+    }, {
+      pts: profile(W),
+      normal: [0, 1, 0]
+    }, {
+      pts: across(0, 0, 0, H),
+      normal: [-1, 0, 0]
+    }, {
+      pts: across(F, 0, F, s0),
+      normal: [1, 0, 0]
+    }, {
+      pts: across(F, s0, L, s1),
+      normal: [s1 - s0, 0, -(L - F)]
+    }, {
+      pts: across(L, s1, L, H),
+      normal: [1, 0, 0]
+    }, {
+      pts: across(0, H, L, H),
+      normal: [0, 0, 1]
+    }];
+  }
+
+  /** Lowest z a load may occupy at carrier `x`: 0 over the floor, then the rail and slope. */
+  function contourFloorAt(x) {
+    const {
+      length: L,
+      floor: F,
+      slopeFrom: s0,
+      slopeTo: s1
+    } = ULD;
+    if (x <= F) return 0;
+    return s0 + (x - F) * (s1 - s0) / (L - F);
+  }
+
+  /**
+   * Whether a box (carrier frame) stays inside the LD3 contour: within the envelope, and
+   * above the slope at its outer edge. The library does not check carrier geometry, so
+   * the demo runs this and marks misfits with the `error` state.
+   */
+  function fitsUldContour(item) {
+    if (item.x < 0 || item.z < 0) return false;
+    const outerX = item.x + item.length;
+    if (outerX > ULD.length || item.z + item.height > ULD.height) return false;
+    return item.z >= contourFloorAt(outerX);
+  }
+
+  /** Rotates a carrier-frame direction into the oriented frame. */
+  function orientDir(ctx, nx, ny) {
+    const o = ctx.orient(0, 0);
+    const d = ctx.orient(nx, ny);
+    return {
+      x: d.x - o.x,
+      y: d.y - o.y
+    };
+  }
+
+  /** Iso camera looks from +x, +y, +z: a face is visible when its normal points that way. */
+  function renderUldIso(rm, ctx, facingCamera) {
+    for (const face of uldFaces(resolveUldProfile(ctx))) {
+      const d = orientDir(ctx, face.normal[0], face.normal[1]);
+      if (d.x + d.y + face.normal[2] > 0 !== facingCamera) continue;
+      const pts = face.pts.map(([x, y, z]) => {
+        const o = ctx.orient(x, y);
+        return ctx.projection.project(o.x, o.y, z);
+      });
+      polyline(rm, "demoCarrier__shell", pts, true);
+    }
+  }
+
+  /**
+   * When the slope faces the viewer side-on, paints the area outside it with the view
+   * background, so layer bands (drawn first, across the full envelope) don't suggest
+   * usable space there. Items drawn later still show if they intrude.
+   */
+  function renderUldOutsideMask(rm, ctx, uld) {
+    if (Math.abs(orientDir(ctx, 1, 0).x) < 0.5) return;
+    const {
+      length: L,
+      floor: F,
+      slopeFrom: s0,
+      slopeTo: s1
+    } = uld;
+    const pts = [[F, 0], [L, 0], [L, s1], [F, s0]].map(([x, z]) => ({
+      x: ctx.layout.toX(ctx.orient(x, 0).x),
+      y: ctx.layout.toY(z)
+    }));
+    polyline(rm, "demoCarrier__mask", pts, true);
+  }
+
+  /** Elevation looks from +y: near faces point to +y in the oriented frame. */
+  function renderUldElevation(rm, ctx, near) {
+    const uld = resolveUldProfile(ctx);
+    if (!near) renderUldOutsideMask(rm, ctx, uld);
+    for (const face of uldFaces(uld)) {
+      if (orientDir(ctx, face.normal[0], face.normal[1]).y > 0 !== near) continue;
+      const pts = face.pts.map(([x, y, z]) => ({
+        x: ctx.layout.toX(ctx.orient(x, y).x),
+        y: ctx.layout.toY(z)
+      }));
+      polyline(rm, "demoCarrier__shell", pts, true);
+    }
+  }
+  function renderUldFloor(rm, ctx) {
+    const uld = resolveUldProfile(ctx);
+    const pts = [[0, 0], [uld.floor, 0], [uld.floor, uld.width], [0, uld.width]].map(([x, y]) => {
+      const o = ctx.orient(x, y);
+      return ctx.layout.toSvg(o.x, o.y);
+    });
+    polyline(rm, "ui5MiscUtilStackBase__top", pts, true);
+  }
+
+  /**
+   * Air-freight ULD (LD3) contour: deckless, with a sloped side. The shell is not
+   * symmetric, so geometry is described once in the carrier frame and mapped with
+   * `ctx.orient`; faces are split into back and front by which way they face.
+   * Use with `baseLength` 2007 and `baseWidth` 1534.
+   */
+  const UldContourCarrier = {
+    hasDeck: false,
+    getWallHeight: () => ULD.height,
+    renderIso: (rm, ctx) => renderUldIso(rm, ctx, false),
+    renderIsoFront: (rm, ctx) => renderUldIso(rm, ctx, true),
+    renderElevation: (rm, ctx) => renderUldElevation(rm, ctx, false),
+    renderElevationFront: (rm, ctx) => renderUldElevation(rm, ctx, true),
+    renderTop: renderUldFloor,
+    renderTopFront: (rm, ctx) => rimRect(rm, ctx, "demoCarrier__rim")
+  };
+
+  /** Typed demo carrier names shared between `DEMO_CARRIERS` and scenarios. */
+  const DemoCarrier = {
+    RollCage: "RollCage",
+    MeshBox: "MeshBox",
+    UldContour: "UldContour"
+  };
+
+  /** Demo carrier names, in Carrier select order. */
+  const DEMO_CARRIERS = {
+    [DemoCarrier.RollCage]: RollCageCarrier,
+    [DemoCarrier.MeshBox]: MeshBoxCarrier,
+    [DemoCarrier.UldContour]: UldContourCarrier
+  };
+  var __exports = {
+    __esModule: true
+  };
+  __exports.RollCageCarrier = RollCageCarrier;
+  __exports.MeshBoxCarrier = MeshBoxCarrier;
+  __exports.fitsUldContour = fitsUldContour;
+  __exports.UldContourCarrier = UldContourCarrier;
+  __exports.DemoCarrier = DemoCarrier;
+  __exports.DEMO_CARRIERS = DEMO_CARRIERS;
+  return __exports;
+});
+//# sourceMappingURL=StackCarriers-dbg.js.map

@@ -13,7 +13,7 @@
 		navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<OverflowToolbar class="sapUiSmallMarginBottom">
+				<OverflowToolbar id="stackvisToolbar" class="sapUiSmallMarginBottom">
 					<SegmentedButton
 						id="stackvisModeSeg"
 						width="9rem"
@@ -51,11 +51,14 @@
 						selectedKey="{stack>/scenario}"
 						change=".onScenarioChange">
 						<layoutData>
-							<OverflowToolbarLayoutData group="1" />
+							<OverflowToolbarLayoutData group="1" closeOverflowOnInteraction="false" />
 						</layoutData>
 						<core:Item key="euro" text="{i18n>stackvis.scenarioEuro}" />
 						<core:Item key="mixed" text="{i18n>stackvis.scenarioMixed}" />
 						<core:Item key="alerts" text="{i18n>stackvis.scenarioAlerts}" />
+						<core:Item key="rollCage" text="{i18n>stackvis.scenarioRollCage}" />
+						<core:Item key="meshBox" text="{i18n>stackvis.scenarioMeshBox}" />
+						<core:Item key="uld" text="{i18n>stackvis.scenarioUld}" />
 					</Select>
 					<Label text="{i18n>stackvis.colorModeLabel}" labelFor="stackvisColorModeSelect">
 						<layoutData>
@@ -67,25 +70,28 @@
 						selectedKey="{stack>/colorMode}"
 						change=".onColorModeChange">
 						<layoutData>
-							<OverflowToolbarLayoutData group="2" />
+							<OverflowToolbarLayoutData group="2" closeOverflowOnInteraction="false" />
 						</layoutData>
 						<core:Item key="state" text="{i18n>stackvis.colorState}" />
 						<core:Item key="category" text="{i18n>stackvis.colorCategory}" />
 					</Select>
-					<Label text="{i18n>stackvis.baseStyleLabel}" labelFor="stackvisBaseStyleSelect">
+					<Label text="{i18n>stackvis.carrierLabel}" labelFor="stackvisCarrierSelect">
 						<layoutData>
 							<OverflowToolbarLayoutData group="3" />
 						</layoutData>
 					</Label>
 					<Select
-						id="stackvisBaseStyleSelect"
-						selectedKey="{stack>/baseStyle}">
+						id="stackvisCarrierSelect"
+						selectedKey="{stack>/carrier}">
 						<layoutData>
-							<OverflowToolbarLayoutData group="3" />
+							<OverflowToolbarLayoutData group="3" closeOverflowOnInteraction="false" />
 						</layoutData>
 						<core:Item key="Pallet" text="{i18n>stackvis.basePallet}" />
 						<core:Item key="Platform" text="{i18n>stackvis.basePlatform}" />
 						<core:Item key="None" text="{i18n>stackvis.baseNone}" />
+						<core:Item key="RollCage" text="{i18n>stackvis.carrierRollCage}" />
+						<core:Item key="MeshBox" text="{i18n>stackvis.carrierMeshBox}" />
+						<core:Item key="UldContour" text="{i18n>stackvis.carrierUld}" />
 					</Select>
 					<Label text="{i18n>stackvis.labelsLabel}" labelFor="stackvisLabelsSelect">
 						<layoutData>
@@ -96,7 +102,7 @@
 						id="stackvisLabelsSelect"
 						selectedKey="{stack>/showLabels}">
 						<layoutData>
-							<OverflowToolbarLayoutData group="4" />
+							<OverflowToolbarLayoutData group="4" closeOverflowOnInteraction="false" />
 						</layoutData>
 						<core:Item key="Auto" text="{i18n>stackvis.labelsAuto}" />
 						<core:Item key="Always" text="{i18n>stackvis.labelsAlways}" />
@@ -106,10 +112,26 @@
 					<CheckBox
 						text="{i18n>stackvis.optUnderlay}"
 						selected="{stack>/showUnderlay}"
-						visible="{= ${stack>/primaryMode} === 'layer' &amp;&amp; ${stack>/activeLayer} > 1 }" />
-					<CheckBox text="{i18n>stackvis.optSequence}" selected="{stack>/showSequence}" />
-					<CheckBox text="{i18n>stackvis.optMaxHeight}" selected="{stack>/showMaxHeight}" />
-					<CheckBox text="{i18n>stackvis.optOverhang}" selected="{stack>/showOverhang}" />
+						visible="{= ${stack>/primaryMode} === 'layer' &amp;&amp; ${stack>/activeLayer} > 1 }">
+						<layoutData>
+							<OverflowToolbarLayoutData closeOverflowOnInteraction="false" />
+						</layoutData>
+					</CheckBox>
+					<CheckBox text="{i18n>stackvis.optSequence}" selected="{stack>/showSequence}">
+						<layoutData>
+							<OverflowToolbarLayoutData closeOverflowOnInteraction="false" />
+						</layoutData>
+					</CheckBox>
+					<CheckBox text="{i18n>stackvis.optMaxHeight}" selected="{stack>/showMaxHeight}">
+						<layoutData>
+							<OverflowToolbarLayoutData closeOverflowOnInteraction="false" />
+						</layoutData>
+					</CheckBox>
+					<CheckBox text="{i18n>stackvis.optOverhang}" selected="{stack>/showOverhang}">
+						<layoutData>
+							<OverflowToolbarLayoutData closeOverflowOnInteraction="false" />
+						</layoutData>
+					</CheckBox>
 				</OverflowToolbar>
 
 				<l:Grid defaultSpan="XL6 L6 M12 S12" hSpacing="1" vSpacing="1">
@@ -125,7 +147,7 @@
 							baseLength="{stack>/baseLength}"
 							baseWidth="{stack>/baseWidth}"
 							maxHeight="{stack>/maxHeight}"
-							baseStyle="{stack>/baseStyle}"
+							carrier="{stack>/carrier}"
 							selectedKey="{stack>/selectedKey}"
 							activeLayer="{stack>/activeLayer}"
 							orientation="{stack>/orientation}"
@@ -160,7 +182,7 @@
 							baseLength="{stack>/baseLength}"
 							baseWidth="{stack>/baseWidth}"
 							maxHeight="{stack>/maxHeight}"
-							baseStyle="{stack>/baseStyle}"
+							carrier="{stack>/carrier}"
 							selectedKey="{stack>/selectedKey}"
 							activeLayer="{stack>/activeLayer}"
 							orientation="{stack>/orientation}"
@@ -201,7 +223,7 @@
 							baseLength="{stack>/baseLength}"
 							baseWidth="{stack>/baseWidth}"
 							maxHeight="{stack>/maxHeight}"
-							baseStyle="{stack>/baseStyle}"
+							carrier="{stack>/carrier}"
 							selectedKey="{stack>/selectedKey}"
 							activeLayer="{stack>/activeLayer}"
 							orientation="{stack>/orientation}"
@@ -317,6 +339,10 @@
 							<HBox alignItems="Center" class="demoStackvisLegend__item">
 								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--backRow' aria-hidden='true'&gt;&lt;/span&gt;" />
 								<Text text="{i18n>stackvis.legendBackRow}" />
+							</HBox>
+							<HBox alignItems="Center" class="demoStackvisLegend__item">
+								<core:HTML content="&lt;span class='demoStackvisSwatch demoStackvisSwatch--continued' aria-hidden='true'&gt;&lt;/span&gt;" />
+								<Text text="{i18n>stackvis.legendContinued}" />
 							</HBox>
 						</HBox>
 					</VBox>

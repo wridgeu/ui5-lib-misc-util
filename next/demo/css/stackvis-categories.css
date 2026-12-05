@@ -28,6 +28,54 @@
 	pointer-events: none;
 }
 
+/* Demo carriers (util/StackCarriers.ts). The library wraps each part in a click-through,
+   aria-hidden group and applies carrierFrontOpacity to the front part. */
+.ui5MiscUtilStackCarrier {
+	--demoCarrier-color: var(--sapContent_ForegroundBorderColor);
+}
+
+.demoCarrier__post,
+.demoCarrier__rail,
+.demoCarrier__mesh,
+.demoCarrier__rim,
+.demoCarrier__shell {
+	fill: none;
+	stroke: var(--demoCarrier-color);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.demoCarrier__post {
+	stroke-width: 2.5;
+}
+
+.demoCarrier__rail,
+.demoCarrier__rim {
+	stroke-width: 1.6;
+}
+
+.demoCarrier__mesh {
+	stroke-width: 0.8;
+	stroke-opacity: 0.7;
+}
+
+.demoCarrier__panel {
+	fill: var(--demoCarrier-color);
+	fill-opacity: 0.08;
+	stroke: none;
+}
+
+.demoCarrier__shell {
+	fill: var(--demoCarrier-color);
+	fill-opacity: 0.06;
+	stroke-width: 1.4;
+}
+
+.demoCarrier__mask {
+	fill: var(--ui5MiscUtilStackView-background, var(--sapGroup_ContentBackground));
+	stroke: none;
+}
+
 /* Demo legend */
 .demoStackvisLegend {
 	gap: 0.5rem;
@@ -100,4 +148,19 @@
 .demoStackvisSwatch--backRow {
 	background: var(--sapNeutralColor);
 	opacity: 0.45;
+}
+
+.demoStackvisSwatch--continued {
+	background: color-mix(in srgb, var(--sapPositiveColor) 25%, var(--sapGroup_ContentBackground));
+	border: 1.5px dashed var(--sapPositiveColor);
+}
+
+@media (forced-colors: active) {
+	.ui5MiscUtilStackCarrier {
+		--demoCarrier-color: CanvasText;
+	}
+
+	.demoCarrier__mask {
+		fill: Canvas;
+	}
 }

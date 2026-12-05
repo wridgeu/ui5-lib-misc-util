@@ -64,12 +64,13 @@ sap.ui.define(["./StackHelper", "./StackViewBase", "./StackElevationViewRenderer
     /**
      * Computes the 2D elevation layout transform for rendering or subclass overlays.
      */
-    computeLayout: function _computeLayout(snapshot = this.getStackSnapshot(), orientedBoxes) {
+    computeLayout: function _computeLayout(snapshot = this.getStackSnapshot(), orientedBoxes, baseDepth, wallHeight) {
       const orientation = this.getOrientation();
       const oriented = orientedBoxes ?? orientSnapshotBoxes(snapshot, orientation);
       const vw = Number.isFinite(this.getViewBoxWidth()) ? Math.max(120, this.getViewBoxWidth()) : 320;
       const vh = Number.isFinite(this.getViewBoxHeight()) ? Math.max(120, this.getViewBoxHeight()) : 260;
-      return computeElevationLayout(snapshot, orientation, oriented, this.getBaseDepth(), this.getShowMaxHeight(), vw, vh);
+      const carrier = baseDepth === undefined || wallHeight === undefined ? this.resolveCarrierRenderer(this.getCarrier()) : undefined;
+      return computeElevationLayout(snapshot, orientation, oriented, baseDepth ?? this.getBaseDepth(carrier), this.getShowMaxHeight(), vw, vh, wallHeight ?? this.getCarrierWallHeight(snapshot, carrier));
     },
     /** Handles layer band activation, toggling back to `0` (all) when `allowToggleAll` is enabled. */onLayerBandTap: function _onLayerBandTap(layer, browserEvent) {
       const nextLayer = this.getAllowToggleAll() && this.getActiveLayer() === layer ? 0 : layer;

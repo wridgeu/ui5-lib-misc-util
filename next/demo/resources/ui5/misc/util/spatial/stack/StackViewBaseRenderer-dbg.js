@@ -10,6 +10,8 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
     if (box.category) rm.class(`ui5MiscUtilStackItem--cat-${box.category}`);
     if (isSelected) rm.class("ui5MiscUtilStackItem--selected");
     if (isDimmed) rm.class("ui5MiscUtilStackItem--dimmed");
+    // In a focused layer above its seat, the item is space already taken, not work for this layer.
+    if (!isDimmed && box.layer < control.getActiveLayer()) rm.class("ui5MiscUtilStackItem--continued");
     if (box.overhang && control.getShowOverhang()) rm.class("ui5MiscUtilStackItem--overhang");
     if (box.exceedsMaxHeight && control.getShowMaxHeight()) {
       rm.class("ui5MiscUtilStackItem--exceedsHeight");
@@ -24,8 +26,8 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
    * partial `static renderer = { apiVersion: 4, ... }`, which UI5 derives from
    * the concrete renderer via `Renderer.extend`) can override any rendering step
    * (`getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`,
-   * `openSvg`, `renderSvg`, `renderDefs`, `formatItemLabel`, `renderMaxHeightPill`,
-   * `openItemsContainer`, `openItemGroup`) independently.
+   * `openSvg`, `renderSvg`, `renderDefs`, `renderCarrierPart`, `formatItemLabel`,
+   * `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
    *
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
@@ -133,9 +135,10 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
     },
     /**
      * Resolves every distinct shape in `snapshot` once, emits `<defs>` deduplicated
-     * by shape renderer instance, and returns the per-render shape map.
+     * by shape renderer instance (plus the active carrier's `renderDefs`), and
+     * returns the per-render shape map.
      */
-    renderDefs(rm, control, snapshot) {
+    renderDefs(rm, control, snapshot, carrier = control.resolveCarrierRenderer(control.getCarrier())) {
       const shapeMap = new Map();
       const defsRenderers = new Set();
       for (const box of snapshot.boxes) {
@@ -146,15 +149,32 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
           defsRenderers.add(renderer);
         }
       }
-      if (defsRenderers.size > 0) {
+      if (defsRenderers.size > 0 || carrier.renderDefs) {
         rm.openStart("defs").openEnd();
         const controlId = control.getId();
+        carrier.renderDefs?.(rm, controlId);
         for (const renderer of defsRenderers) {
           renderer.renderDefs(rm, controlId);
         }
         rm.close("defs");
       }
       return shapeMap;
+    },
+    /**
+     * Runs one carrier part inside an `aria-hidden`, click-through `<g>`
+     * (`ui5MiscUtilStackCarrier--back|front`, `data-carrier="{name}"`). The front
+     * group carries the clamped `carrierFrontOpacity`.
+     */
+    renderCarrierPart(rm, control, part, draw) {
+      rm.openStart("g").class("ui5MiscUtilStackCarrier").class(`ui5MiscUtilStackCarrier--${part}`).attr("data-carrier", control.getCarrier().trim() || "Pallet").attr("aria-hidden", "true");
+      if (part === "front") {
+        const raw = control.getCarrierFrontOpacity();
+        const opacity = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0.35;
+        rm.attr("opacity", String(opacity));
+      }
+      rm.openEnd();
+      draw();
+      rm.close("g");
     },
     /**
      * Formats the primary item label with optional `#sequence` prefix.
@@ -185,7 +205,7 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
     },
     /**
      * Opens the interactive `<g>` wrapper for one visible `StackItem`, applying
-     * state, category, selection, dimming, overhang, max-height, and ARIA
+     * state, category, selection, dimming, continued, overhang, max-height, and ARIA
      * attributes (`aria-labelledby` pointing to `<title>`).
      */
     openItemGroup(rm, control, box, isSelected, isDimmed, posInSet, setSize, itemOpacity, onBeforeOpenEnd) {
