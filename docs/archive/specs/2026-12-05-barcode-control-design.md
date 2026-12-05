@@ -1,8 +1,8 @@
 ---
-status: draft
+status: implemented
 date: 2026-12-05
 issue: 220
-note: Initial architecture and design draft following brainstorm; dependency bundling and GS1 AI ergonomics remain open research spikes before implementation.
+note: Phase 1 implemented under packages/lib/src/barcode/ with optional bwip-js peer dependency, BwipJsEncoder, BarcodeGenerator (SVG/DataURL/Canvas/Blob), atomic Barcode control, demo playground, QUnit suites, and SDK docs.
 ---
 
 # Barcode Generation & Display (`ui5.misc.util.barcode`): Design
@@ -223,28 +223,18 @@ Once Phase 1 (`BarcodeGenerator` + `Barcode`) is proven, a higher-level composit
 
 ---
 
-## Open Research Spikes (Before Implementation)
+## Resolved Research Spikes
 
-Two areas require targeted investigation before finalizing this spec to `status: approved`:
+### Spike 1: Dependency & UI5 Bundling Strategy (`bwip-js`) — Resolved
 
-### Spike 1: Dependency & UI5 Bundling Strategy (`bwip-js`)
+- `bwip-js` (`^4.0.0`) is declared as an **optional `peerDependency`** in `packages/lib/package.json` (`peerDependenciesMeta: { "bwip-js": { "optional": true } }`) so consumers that do not use `barcode` are not forced to install it.
+- `BwipJsEncoder` loads `"bwip-js/browser"` **lazily** via async `sap.ui.require(["bwip-js/browser"], ...)` on the first encode call (or accepts an injected `BwipJsRuntime` via constructor options).
+- `packages/lib` stays free of `bwip-js` in `library-preload.js`. `packages/lib/ui5.yaml` enables `ui5-tooling-modules-middleware` for local library serving/QUnit testing, and consumer apps using `barcode` install `bwip-js` alongside `ui5-tooling-modules` (already used by `packages/demo-app`). Both `docs/getting-started/installation.md` and `docs/getting-started/extraction-guide.md` document this setup.
 
-`packages/lib` currently has zero runtime npm dependencies and ships as a single `library-preload.js` built with `@ui5/cli` + `ui5-tooling-transpile`. Full `bwip-js` is ~1.1 MB minified.
+### Spike 2: GS1 AI Ergonomics & `scanner` Overlap — Resolved
 
-Questions to answer:
-
-1. **Peer dependency vs. lazy-loaded library resource:** Can `bwip-js` be declared as a peer dependency (resolved via `ui5-tooling-modules` in consumer apps) and/or shipped as a lazy-loaded resource excluded from `library-preload.js` via `ui5.yaml` / `manifest.json`, with zero manual `<script>` hacks?
-2. **Custom builder & consumption impact:** How does each option behave across all supported consumption modes in `docs/getting-started/installation.md` (npm + UI5 CLI, standalone, FLP, `demo-app`, VitePress demo pages)?
-3. **Extraction guide impact:** What concrete steps belong in `docs/getting-started/extraction-guide.md` for consumers extracting only `packages/lib/src/barcode/`?
-
-### Spike 2: GS1 AI Ergonomics & `scanner` Overlap
-
-`bwip-js` natively supports parenthesized GS1 Application Identifier notation (e.g. `(00)123456789012345675(10)LOT42` with automatic FNC1 insertion). Meanwhile, `ui5.misc.util.scanner` and its demo showcase already deal with GS1 barcode strings.
-
-Questions to answer:
-
-1. Should `Barcode` / `BarcodeGenerator` expose a first-class GS1 helper or mode (e.g., accepting parenthesized AI strings or a typed AI map `{ "00": "...", "10": "..." }`), or rely on canonical GS1 symbologies (`GS1_128`, `GS1_DataMatrix`, `GS1_QR`) with documented AI formatting?
-2. Is there any GS1 parsing/formatting duplication with `scanner` (or the `demo-app` GS1 scanner demo) that should be reconciled, while strictly honoring the library's zero-cross-module-imports rule for individual extractability?
+- `packages/lib/src/scanner/` deliberately ships zero GS1 parsing code (GS1 parsing lives only in `packages/demo-app` via `gs1-barcode-parser-mod2`), so there is no library-level duplication with `scanner`.
+- `bwip-js` natively accepts parenthesized GS1 Application Identifier strings (e.g., `(00)123456789012345675(10)LOT42`) on `GS1_128`, `GS1_DataMatrix`, and `GS1_QR` with automatic FNC1 insertion. No custom GS1 parser/formatter wrapper is added to the library.
 
 ---
 

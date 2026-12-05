@@ -1,0 +1,259 @@
+import type { BarcodeEncoder, BarcodeRenderRequest } from "./BarcodeEncoder";
+import BarcodeError from "./BarcodeError";
+import type BarcodeSymbology from "./BarcodeSymbology";
+
+/**
+ * Minimal render options shape accepted by `bwip-js/browser`.
+ *
+ * @namespace ui5.misc.util.barcode
+ * @since 0.2.0
+ */
+export interface BwipJsRenderOptions {
+	bcid: string;
+	text: string;
+	[key: string]: unknown;
+}
+
+/**
+ * Minimal runtime surface of `bwip-js/browser` consumed by `BwipJsEncoder`.
+ *
+ * Structurally compatible with `import bwipjs from "bwip-js/browser"`.
+ *
+ * @namespace ui5.misc.util.barcode
+ * @since 0.2.0
+ */
+export interface BwipJsRuntime {
+	toSVG(options: BwipJsRenderOptions): string;
+	toCanvas(
+		canvas: HTMLCanvasElement,
+		options: BwipJsRenderOptions,
+	): HTMLCanvasElement | OffscreenCanvas;
+}
+
+/**
+ * Configuration options for `BwipJsEncoder`.
+ *
+ * @namespace ui5.misc.util.barcode
+ * @since 0.2.0
+ */
+export interface BwipJsEncoderOptions {
+	/**
+	 * Optional pre-loaded `bwip-js` browser runtime (for dependency injection,
+	 * unit tests, or apps that do not use `ui5-tooling-modules`). When omitted,
+	 * `BwipJsEncoder` lazily loads `"bwip-js/browser"` via `sap.ui.require` on
+	 * the first encode call.
+	 */
+	readonly bwipjs?: BwipJsRuntime;
+	/**
+	 * When `true` (default), unrecognized symbology strings are forwarded as raw
+	 * `bwip-js` `bcid` values after checking the canonical mapping table.
+	 * Set to `false` to restrict this encoder strictly to the canonical presets.
+	 */
+	readonly allowRawBcid?: boolean;
+}
+
+const CANONICAL_TO_BCID: Readonly<Record<string, string>> = {
+	QR: "qrcode",
+	GS1_QR: "gs1qrcode",
+	DataMatrix: "datamatrix",
+	GS1_DataMatrix: "gs1datamatrix",
+	GS1_128: "gs1-128",
+	SSCC18: "sscc18",
+	Code128: "code128",
+	Code39: "code39",
+	EAN13: "ean13",
+	EAN8: "ean8",
+	UPCA: "upca",
+	ITF14: "itf14",
+	PDF417: "pdf417",
+	Aztec: "azteccode",
+};
+
+const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
+	0: "N",
+	90: "R",
+	180: "I",
+	270: "L",
+};
+
+const RAW_BCID_PATTERN = /^[a-z0-9-]+$/;
+
+function normalizeHexColor(color: string | undefined): string | undefined {
+	if (!color) return undefined;
+	const trimmed = color.trim();
+	if (!trimmed) return undefined;
+	const hex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
+	if (/^[0-9a-fA-F]{3}$/.test(hex)) {
+		return `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`;
+	}
+	if (/^[0-9a-fA-F]{6}$/.test(hex) || /^[0-9a-fA-F]{8}$/.test(hex)) {
+		return hex;
+	}
+	return undefined;
+}
+
+function loadBwipJsViaUI5(): Promise<BwipJsRuntime> {
+	return new Promise((resolve, reject) => {
+		sap.ui.require(
+			["bwip-js/browser"],
+			(mod: unknown) => {
+				const candidate =
+					mod && typeof (mod as BwipJsRuntime).toSVG === "function"
+						? (mod as BwipJsRuntime)
+						: (mod as { default?: BwipJsRuntime } | undefined)?.default;
+				if (
+					!candidate ||
+					typeof candidate.toSVG !== "function" ||
+					typeof candidate.toCanvas !== "function"
+				) {
+					reject(
+						new Error("Loaded 'bwip-js/browser' module does not expose toSVG() and toCanvas()."),
+					);
+					return;
+				}
+				resolve(candidate);
+			},
+			(err: unknown) => {
+				reject(err instanceof Error ? err : new Error(String(err)));
+			},
+		);
+	});
+}
+
+function mapEncodingError(err: unknown, symbology: BarcodeSymbology): BarcodeError {
+	if (err instanceof BarcodeError) return err;
+	const message = err instanceof Error ? err.message : String(err);
+	const isUnknown = /unknown encoder|unknown bcid|not a function/i.test(message);
+	return new BarcodeError(
+		isUnknown ? "UNSUPPORTED_SYMBOLOGY" : "ENCODING_FAILED",
+		message,
+		symbology,
+		err,
+	);
+}
+
+/**
+ * Default `BarcodeEncoder` backed by `bwip-js/browser`.
+ *
+ * Maps canonical `ui5.misc.util.barcode` symbologies and options onto `bwip-js`
+ * and loads `"bwip-js/browser"` lazily via `sap.ui.require` on first use so
+ * `library-preload.js` stays free of the `bwip-js` payload for consumers that
+ * do not use barcodes.
+ *
+ * @namespace ui5.misc.util.barcode
+ * @since 0.2.0
+ */
+export default class BwipJsEncoder implements BarcodeEncoder {
+	public readonly id = "bwip-js";
+	private readonly _allowRawBcid: boolean;
+	private _runtime: BwipJsRuntime | null;
+	private _loadPromise: Promise<BwipJsRuntime> | null = null;
+
+	public constructor(options?: BwipJsEncoderOptions) {
+		this._runtime = options?.bwipjs ?? null;
+		this._allowRawBcid = options?.allowRawBcid ?? true;
+	}
+
+	/**
+	 * Resolves a canonical `BarcodeSymbology` to its `bwip-js` `bcid`, or
+	 * returns `undefined` when unsupported.
+	 */
+	public resolveBcid(symbology: BarcodeSymbology): string | undefined {
+		const trimmed = symbology.trim();
+		if (!trimmed) return undefined;
+		const mapped = CANONICAL_TO_BCID[trimmed];
+		if (mapped) return mapped;
+		if (this._allowRawBcid && RAW_BCID_PATTERN.test(trimmed)) {
+			return trimmed;
+		}
+		return undefined;
+	}
+
+	public supports(symbology: BarcodeSymbology): boolean {
+		return this.resolveBcid(symbology) !== undefined;
+	}
+
+	public async toSVG(request: BarcodeRenderRequest): Promise<string> {
+		const runtime = await this._getRuntime(request.symbology);
+		const opts = this._buildOptions(request);
+		try {
+			return runtime.toSVG(opts);
+		} catch (err) {
+			throw mapEncodingError(err, request.symbology);
+		}
+	}
+
+	public async toCanvas(
+		request: BarcodeRenderRequest,
+		canvas?: HTMLCanvasElement,
+	): Promise<HTMLCanvasElement> {
+		const runtime = await this._getRuntime(request.symbology);
+		const target = canvas ?? document.createElement("canvas");
+		const opts = this._buildOptions(request);
+		try {
+			return runtime.toCanvas(target, opts) as HTMLCanvasElement;
+		} catch (err) {
+			throw mapEncodingError(err, request.symbology);
+		}
+	}
+
+	private async _getRuntime(symbology: BarcodeSymbology): Promise<BwipJsRuntime> {
+		if (this._runtime) return this._runtime;
+		if (!this._loadPromise) {
+			this._loadPromise = loadBwipJsViaUI5().then(
+				(loaded) => {
+					this._runtime = loaded;
+					return loaded;
+				},
+				(err: unknown) => {
+					this._loadPromise = null;
+					throw new BarcodeError(
+						"ENCODER_LOAD_FAILED",
+						`Failed to load 'bwip-js/browser'. Install 'bwip-js' and configure ui5-tooling-modules, or inject a BwipJsRuntime into BwipJsEncoder.`,
+						symbology,
+						err,
+					);
+				},
+			);
+		}
+		return this._loadPromise;
+	}
+
+	private _buildOptions(request: BarcodeRenderRequest): BwipJsRenderOptions {
+		const bcid = this.resolveBcid(request.symbology);
+		if (!bcid) {
+			throw new BarcodeError(
+				"UNSUPPORTED_SYMBOLOGY",
+				`Symbology '${request.symbology}' is not supported by BwipJsEncoder.`,
+				request.symbology,
+			);
+		}
+
+		const opts: BwipJsRenderOptions = {
+			...request.encoderOptions,
+			bcid,
+			text: request.value,
+			scale: request.scale ?? 2,
+			padding: request.quietZone ?? 10,
+			rotate: ROTATION_TO_BWIP[request.rotation ?? 0] ?? "N",
+		};
+
+		if (request.showText !== false) {
+			opts.includetext = true;
+			opts.textxalign = "center";
+		}
+		if (request.errorCorrectionLevel) {
+			opts.eclevel = request.errorCorrectionLevel;
+		}
+		const barcolor = normalizeHexColor(request.foregroundColor);
+		if (barcolor) {
+			opts.barcolor = barcolor;
+			opts.textcolor = barcolor;
+		}
+		const backgroundcolor = normalizeHexColor(request.backgroundColor);
+		if (backgroundcolor) {
+			opts.backgroundcolor = backgroundcolor;
+		}
+		return opts;
+	}
+}

@@ -1,0 +1,204 @@
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import Barcode from "ui5/misc/util/barcode/Barcode";
+import type { BarcodeEncoder, BarcodeRenderRequest } from "ui5/misc/util/barcode/BarcodeEncoder";
+import BarcodeGenerator from "ui5/misc/util/barcode/BarcodeGenerator";
+import type BarcodeSymbology from "ui5/misc/util/barcode/BarcodeSymbology";
+
+function waitForEvent(
+	control: Barcode,
+	eventName: "rendered" | "error",
+): Promise<Record<string, unknown>> {
+	return new Promise((resolve) => {
+		const handler = (ev: { getParameters: () => Record<string, unknown> }) => {
+			control.detachEvent(eventName, handler);
+			resolve(ev.getParameters());
+		};
+		control.attachEvent(eventName, handler);
+	});
+}
+
+let control: Barcode | null = null;
+
+QUnit.module("ui5.misc.util.barcode.Barcode", {
+	afterEach() {
+		control?.destroy();
+		control = null;
+	},
+});
+
+QUnit.test("renders Empty state for blank values without firing error", async (assert) => {
+	let errorCount = 0;
+	control = new Barcode({
+		value: "",
+		symbology: "Code128",
+		error: () => {
+			errorCount++;
+		},
+	});
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const dom = control.getDomRef();
+	assert.ok(dom?.classList.contains("ui5MiscUtilBarcode--empty"), "renders Empty modifier class");
+	assert.strictEqual(
+		dom?.classList.contains("ui5MiscUtilBarcode--collapsed"),
+		false,
+		"default emptyBehavior is Placeholder",
+	);
+	assert.strictEqual(errorCount, 0, "does not fire error event when value is empty");
+
+	control.setEmptyBehavior("Collapse");
+	await nextUIUpdate();
+	assert.ok(
+		control.getDomRef()?.classList.contains("ui5MiscUtilBarcode--collapsed"),
+		"Collapse emptyBehavior hides the empty control",
+	);
+});
+
+QUnit.test("renders crisp SVG and fires rendered event for valid bound values", async (assert) => {
+	const model = new JSONModel({ hu: "HU-000184920", symbology: "Code128" });
+	control = new Barcode({
+		value: "{/hu}",
+		symbology: "{/symbology}",
+		width: "16rem",
+		height: "6rem",
+	});
+	control.setModel(model);
+
+	const renderedPromise = waitForEvent(control, "rendered");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const params = await renderedPromise;
+	assert.strictEqual(params.symbology, "Code128", "rendered event carries symbology");
+	assert.strictEqual(params.value, "HU-000184920", "rendered event carries value");
+
+	const dom = control.getDomRef();
+	assert.ok(dom?.classList.contains("ui5MiscUtilBarcode--ready"), "control enters Ready state");
+	assert.ok(
+		dom?.classList.contains("ui5MiscUtilBarcode--lightSurface"),
+		"preserveLightSurface defaults to true",
+	);
+	assert.strictEqual(dom?.getAttribute("role"), "img", "non-interactive barcode has role=img");
+	assert.ok(dom?.getAttribute("aria-label")?.includes("HU-000184920"), "aria-label includes value");
+
+	const svg = dom?.querySelector("svg.ui5MiscUtilBarcodeSvg");
+	assert.ok(svg, "mounted parsed SVG inside surface");
+	assert.strictEqual(svg?.getAttribute("aria-hidden"), "true", "inner SVG is aria-hidden");
+
+	// Export convenience methods work directly from the control
+	const pngDataUrl = await control.exportDataURL();
+	assert.ok(pngDataUrl.startsWith("data:image/png;base64,"), "exportDataURL produces PNG Base64");
+});
+
+QUnit.test(
+	"transitions to Error state and fires error event on invalid payload",
+	async (assert) => {
+		control = new Barcode({
+			value: "NOT-A-VALID-EAN13",
+			symbology: "EAN13",
+		});
+
+		const errorPromise = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const params = await errorPromise;
+		assert.strictEqual(params.code, "ENCODING_FAILED", "error event carries ENCODING_FAILED code");
+		assert.strictEqual(params.symbology, "EAN13", "error event carries symbology");
+
+		const dom = control.getDomRef();
+		assert.ok(dom?.classList.contains("ui5MiscUtilBarcode--error"), "control enters Error state");
+		assert.strictEqual(dom?.querySelector("svg"), null, "surface is cleared on error");
+	},
+);
+
+QUnit.test(
+	"discards stale async renders when value updates rapidly and preserves injected generator on exit",
+	async (assert) => {
+		const pendingResolvers: Array<(svg: string) => void> = [];
+		const slowEncoder: BarcodeEncoder = {
+			id: "slow-test",
+			supports: (s: BarcodeSymbology) => s === "Code128",
+			toSVG(request: BarcodeRenderRequest): Promise<string> {
+				if (request.value === "FIRST") {
+					return new Promise((resolve) => {
+						pendingResolvers.push(resolve);
+					});
+				}
+				return Promise.resolve(`<svg viewBox="0 0 10 10" data-v="${request.value}"></svg>`);
+			},
+			async toCanvas(
+				_r: BarcodeRenderRequest,
+				canvas?: HTMLCanvasElement,
+			): Promise<HTMLCanvasElement> {
+				return canvas ?? document.createElement("canvas");
+			},
+		};
+
+		const injected = new BarcodeGenerator({ encoders: [slowEncoder] });
+		control = new Barcode({ value: "FIRST", symbology: "Code128" });
+		control.setGenerator(injected);
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const secondRendered = waitForEvent(control, "rendered");
+		control.setValue("SECOND");
+		await nextUIUpdate();
+		await secondRendered;
+
+		// Resolve the stale FIRST request after SECOND has already mounted
+		pendingResolvers[0]?.('<svg viewBox="0 0 10 10" data-v="FIRST"></svg>');
+		await Promise.resolve();
+
+		const svg = control.getDomRef()?.querySelector("svg");
+		assert.strictEqual(
+			svg?.getAttribute("data-v"),
+			"SECOND",
+			"stale async completion was discarded",
+		);
+
+		control.destroy();
+		control = null;
+		assert.strictEqual(
+			injected.isDestroyed(),
+			false,
+			"caller-injected generator is NOT destroyed by control.exit()",
+		);
+		injected.destroy();
+	},
+);
+
+QUnit.test(
+	"fires press event on click and exposes button semantics when press listener is attached",
+	async (assert) => {
+		let pressed = 0;
+		control = new Barcode({
+			value: "SCAN-ME",
+			symbology: "QR",
+			press: () => {
+				pressed++;
+			},
+		});
+		const renderedPromise = waitForEvent(control, "rendered");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await renderedPromise;
+
+		const dom = control.getDomRef();
+		assert.strictEqual(
+			dom?.getAttribute("role"),
+			"button",
+			"interactive barcode exposes role=button",
+		);
+		assert.strictEqual(
+			dom?.getAttribute("tabindex"),
+			"0",
+			"interactive barcode is keyboard focusable",
+		);
+
+		(dom as HTMLElement | null)?.click();
+		assert.strictEqual(pressed, 1, "click fires press event");
+	},
+);

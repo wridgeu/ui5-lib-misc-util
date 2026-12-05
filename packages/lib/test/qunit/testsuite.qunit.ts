@@ -32,6 +32,12 @@ export default {
 		"actions/StateMachine": {
 			title: "QUnit Tests for ui5.misc.util.actions.StateMachine",
 		},
+		"barcode/BarcodeGenerator": {
+			title: "QUnit Tests for ui5.misc.util.barcode.BarcodeGenerator",
+		},
+		"barcode/Barcode": {
+			title: "QUnit Tests for ui5.misc.util.barcode.Barcode",
+		},
 		"dialog/AbstractDialogController": {
 			title: "QUnit Tests for ui5.misc.util.dialog.AbstractDialogController",
 		},

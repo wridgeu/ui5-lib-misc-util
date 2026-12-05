@@ -163,6 +163,15 @@
 			"startHere": false
 		},
 		{
+			"title": "Barcode Generator & Control",
+			"description": "Generate and display 1D, GS1-128, QR and DataMatrix barcodes or export them as PNG and SVG.",
+			"target": "barcode",
+			"technical": "Barcode control and headless BarcodeGenerator (SVG, Base64 PNG, Canvas, Blob) backed by pluggable encoders",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
 			"title": "Warehouse Order Scan & Confirm",
 			"description": "Scan an order, review it, complete it, and recover when someone else changed it first.",
 			"target": "packstation",

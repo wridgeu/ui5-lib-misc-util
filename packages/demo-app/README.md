@@ -56,6 +56,7 @@ Every demo page has a matching recipe guide in `docs/recipes/` and an API refere
 | `focus`                                     | [Recipes](../../docs/recipes/focus.md)                   | [API](../../docs/modules/focus.md)                 |
 | `actions`                                   | [Recipes](../../docs/recipes/actions.md)                 | [API](../../docs/modules/actions.md)               |
 | `scanner` (& GS1, packstation)              | [Recipes](../../docs/recipes/scanner.md)                 | [API](../../docs/modules/scanner.md)               |
+| `barcode`                                   | [Recipes](../../docs/recipes/barcode.md)                 | [API](../../docs/modules/barcode.md)               |
 | `spatial/cellgrid` (incl. EWM V4 & nesting) | [Recipes](../../docs/recipes/gridvis-cellgrid.md)        | [API](../../docs/controls/cellgrid.md)             |
 | `spatial/basiccellgrid`                     | [Recipes](../../docs/recipes/gridvis-basiccellgrid.md)   | [API](../../docs/controls/basiccellgrid.md)        |
 | `spatial/compartmentgrid`                   | [Recipes](../../docs/recipes/gridvis-compartmentgrid.md) | [API](../../docs/controls/compartmentgrid.md)      |

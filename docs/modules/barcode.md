@@ -1,0 +1,93 @@
+> [Docs](../README.md) › Modules › Barcode
+
+# Barcode (`ui5.misc.util.barcode`)
+
+Headless barcode generation (`BarcodeGenerator`, `BarcodeEncoder`, `BwipJsEncoder`) and an atomic UI5 display control (`Barcode`) for 1D, GS1, and 2D logistics symbologies (Code 128, GS1-128 / EAN-128, QR, DataMatrix, GS1 DataMatrix, EAN-13, SSCC-18, Code 39, ITF-14, PDF417, Aztec).
+
+See [Barcode Recipes](../recipes/barcode.md) for consumer patterns and the interactive demo.
+
+## Architecture
+
+- **`BarcodeEncoder`**: Minimal provider adapter (`{ id, supports(symbology), toSVG(request), toCanvas(request) }`). Ships with `BwipJsEncoder` backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`), while allowing consumers to plug in alternative or symbology-specific encoders.
+- **`BarcodeGenerator`**: Instance-scoped service (no module-level mutable singleton) that routes requests to the first matching encoder and exports crisp SVG (`toSVG`), Base64 data URLs (`toDataURL`), `HTMLCanvasElement` (`toCanvas`), and `Blob` (`toBlob`).
+- **`Barcode`**: Native `sap.ui.core.Control` that composes inside `FlexBox`, `Table`, `Dialog`, and forms, with explicit `Empty`, `Loading`, `Ready`, and `Error` states and a scannability-first light quiet-zone surface across dark and High Contrast SAP themes.
+
+## Dependency Setup
+
+`bwip-js` (`^4.0.0`) is declared as an **optional peer dependency** of `ui5-lib-misc-util` so consumers that do not use `barcode` pay zero bundle cost. Apps that use `BwipJsEncoder` or `Barcode` with the default encoder install `bwip-js` alongside `ui5-tooling-modules` (see [Installation](../getting-started/installation.md#optional-peer-dependency-for-barcode)), or inject a `BwipJsRuntime` directly via `new BwipJsEncoder({ bwipjs })`.
+
+## Control Usage (XMLView)
+
+```xml
+<mvc:View
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:barcode="ui5.misc.util.barcode"
+>
+	<barcode:Barcode
+		value="{/handlingUnit}"
+		symbology="GS1_128"
+		width="18rem"
+		height="8rem"
+		showText="true"
+		preserveLightSurface="true"
+		rendered=".onBarcodeRendered"
+		error=".onBarcodeError"
+		press=".onBarcodePress"
+	/>
+</mvc:View>
+```
+
+## Headless Generator Usage
+
+```ts
+import BarcodeGenerator from "ui5/misc/util/barcode/BarcodeGenerator";
+
+const generator = new BarcodeGenerator();
+const pngDataUrl = await generator.toDataURL({
+	value: "(00)123456789012345675(10)LOT42",
+	symbology: "GS1_128",
+	showText: true,
+	foregroundColor: "#000000",
+	backgroundColor: "#ffffff",
+});
+```
+
+## Canonical Symbologies
+
+Registered as `ui5.misc.util.barcode.BarcodeSymbology` (runtime constants exposed on `ui5/misc/util/library` as `BarcodeSymbology`):
+
+| Preset           | Family     | `bwip-js` `bcid` |
+| ---------------- | ---------- | ---------------- |
+| `QR`             | 2D         | `qrcode`         |
+| `GS1_QR`         | 2D / GS1   | `gs1qrcode`      |
+| `DataMatrix`     | 2D         | `datamatrix`     |
+| `GS1_DataMatrix` | 2D / GS1   | `gs1datamatrix`  |
+| `GS1_128`        | 1D / GS1   | `gs1-128`        |
+| `SSCC18`         | 1D / GS1   | `sscc18`         |
+| `Code128`        | 1D         | `code128`        |
+| `Code39`         | 1D         | `code39`         |
+| `EAN13`          | 1D         | `ean13`          |
+| `EAN8`           | 1D         | `ean8`           |
+| `UPCA`           | 1D         | `upca`           |
+| `ITF14`          | 1D         | `itf14`          |
+| `PDF417`         | 2D stacked | `pdf417`         |
+| `Aztec`          | 2D         | `azteccode`      |
+
+Custom-registered encoders can advertise additional symbology strings, and `BwipJsEncoder` also forwards raw lowercase `bwip-js` `bcid` identifiers unless `allowRawBcid: false` is configured.
+
+## Visual States & Theming
+
+- **`Empty`**: Blank or whitespace-only `value` (such as an unbound OData model before data arrives). Renders either a dashed placeholder (`emptyBehavior="Placeholder"`, default) or collapses (`emptyBehavior="Collapse"`), logs at `debug`, and does not fire `error`.
+- **`Loading`**: Preserves `width` / `height` while an async or lazy-loaded encoder finishes; stale completions are discarded via an internal render epoch.
+- **`Ready`**: Mounts the parsed inline `<svg>` with `role="img"` (or `role="button"` + `tabindex="0"` when a `press` listener is attached). With `preserveLightSurface="true"` (default), dark bars paint on a white quiet-zone surface even under `sap_horizon_dark` and High Contrast Black.
+- **`Error`**: Non-empty invalid input renders a styled error frame, logs via `sap/base/Log.error`, and fires `error` with `{ code, message, symbology, value }`.
+
+## CSS Custom Properties
+
+- `--ui5MiscUtilBarcode-padding` (default `0.5rem`)
+- `--ui5MiscUtilBarcode-borderRadius` (default `var(--sapElement_BorderCornerRadius)`)
+- `--ui5MiscUtilBarcode-borderColor` (default `var(--sapField_BorderColor)`)
+- `--ui5MiscUtilBarcode-surfaceBg` (default `#fff`)
+- `--ui5MiscUtilBarcode-minWidth` (default `8rem`)
+- `--ui5MiscUtilBarcode-minHeight` (default `3.5rem`)

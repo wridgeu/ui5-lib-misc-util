@@ -129,6 +129,19 @@ Pre-1.127, the SAP theme tokens are not declared on `:root` by default, so the `
 2. **Opt into CSS variables via the bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to the `<script id="sap-ui-bootstrap">` tag in `index.html`. The flag instructs the theme loader to additionally load `css_variables.css`, which declares the `--sap*` properties. There is no `manifest.json` equivalent: the flag is consumed before any component is instantiated. The flag was removed in 1.127; it only exists on 1.120-1.126.
 3. **Ship literal-color override CSS for the state classes** (not `var(--sap*)`). Declare via `manifest.json > sap.ui5.resources.css`. Because the defaults fall back to transparent on pre-1.127, the override replaces them entirely.
 
+### Optional peer dependency for `barcode`
+
+The `ui5.misc.util.barcode` module declares `bwip-js` (`^4.0.0`) as an optional peer dependency and lazy-loads `"bwip-js/browser"` via `sap.ui.require` on first encode, so apps that do not use `barcode` pay zero bundle cost.
+
+To use `Barcode` or `BwipJsEncoder` in your app:
+
+```bash
+npm install bwip-js
+npm install -D ui5-tooling-modules
+```
+
+Add `ui5-tooling-modules-middleware` and `ui5-tooling-modules-task` to your app's `ui5.yaml` (see `packages/demo-app/ui5.yaml`). For production `ui5 build` bundles, import `"bwip-js/browser"` in your app (e.g., `new BwipJsEncoder({ bwipjs })` passed to `BarcodeGenerator` and `Barcode.setGenerator(...)`) so `ui5-tooling-modules-task` detects and packages `bwip-js/browser` into your app's `dist/resources/`.
+
 ## TypeScript
 
 Add the package to your `tsconfig.json` types:

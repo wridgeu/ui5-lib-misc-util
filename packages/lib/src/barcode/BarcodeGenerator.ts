@@ -1,0 +1,218 @@
+import Log from "sap/base/Log";
+import type { BarcodeEncoder, BarcodeExportOptions, BarcodeRenderRequest } from "./BarcodeEncoder";
+import BarcodeError from "./BarcodeError";
+import type BarcodeSymbology from "./BarcodeSymbology";
+import BwipJsEncoder from "./BwipJsEncoder";
+
+const LOG_COMPONENT = "ui5.misc.util.barcode.BarcodeGenerator";
+
+/**
+ * Construction options for `BarcodeGenerator`.
+ *
+ * @namespace ui5.misc.util.barcode
+ * @since 0.2.0
+ */
+export interface BarcodeGeneratorOptions {
+	/**
+	 * Explicit encoder list evaluated in order. When omitted, the generator
+	 * starts with a single default `BwipJsEncoder` instance.
+	 */
+	readonly encoders?: readonly BarcodeEncoder[];
+}
+
+/**
+ * Registration options for `BarcodeGenerator.registerEncoder()`.
+ *
+ * @namespace ui5.misc.util.barcode
+ * @since 0.2.0
+ */
+export interface RegisterEncoderOptions {
+	/**
+	 * When `true` (default), insert the encoder at the front of the routing
+	 * list so it takes precedence over previously registered encoders (such as
+	 * the default `BwipJsEncoder`).
+	 */
+	readonly prepend?: boolean;
+}
+
+function svgToBase64DataURL(svg: string): string {
+	const bytes = new TextEncoder().encode(svg);
+	let binary = "";
+	for (const byte of bytes) {
+		binary += String.fromCharCode(byte);
+	}
+	return `data:image/svg+xml;base64,${globalThis.btoa(binary)}`;
+}
+
+function canvasToBlob(
+	canvas: HTMLCanvasElement,
+	mimeType: "image/png" | "image/webp",
+	quality?: number,
+): Promise<Blob> {
+	return new Promise((resolve, reject) => {
+		canvas.toBlob(
+			(blob) => {
+				if (blob) {
+					resolve(blob);
+				} else {
+					reject(new Error(`Canvas failed to export '${mimeType}' blob.`));
+				}
+			},
+			mimeType,
+			quality,
+		);
+	});
+}
+
+/**
+ * Headless, instance-scoped barcode generator and output-adapter service.
+ *
+ * Routes each render request to the first registered `BarcodeEncoder` that
+ * supports the requested symbology, and converts the result into SVG markup,
+ * a Base64 data URL, an `HTMLCanvasElement`, or a `Blob`.
+ *
+ * Instantiate in `Component.init()` (and call `destroy()` in `Component.exit()`)
+ * when sharing custom encoders across views, or let `Barcode` manage its own
+ * default instance. No mutable state is stored at module scope.
+ *
+ * @namespace ui5.misc.util.barcode
+ * @since 0.2.0
+ */
+export default class BarcodeGenerator {
+	private _encoders: BarcodeEncoder[];
+	private _destroyed = false;
+
+	public constructor(options?: BarcodeGeneratorOptions) {
+		this._encoders = options?.encoders ? [...options.encoders] : [new BwipJsEncoder()];
+	}
+
+	/**
+	 * Registers a `BarcodeEncoder`. Replaces any existing encoder with the same
+	 * `id`. By default (`prepend: true`), the new encoder takes priority over
+	 * earlier encoders so custom symbology renderers override the default.
+	 */
+	public registerEncoder(encoder: BarcodeEncoder, options?: RegisterEncoderOptions): void {
+		this._assertNotDestroyed("");
+		this._encoders = this._encoders.filter((existing) => existing.id !== encoder.id);
+		if (options?.prepend ?? true) {
+			this._encoders.unshift(encoder);
+		} else {
+			this._encoders.push(encoder);
+		}
+	}
+
+	/**
+	 * Removes the encoder with the given `id`. Returns `true` if one was removed.
+	 */
+	public unregisterEncoder(id: string): boolean {
+		this._assertNotDestroyed("");
+		const before = this._encoders.length;
+		this._encoders = this._encoders.filter((existing) => existing.id !== id);
+		return this._encoders.length < before;
+	}
+
+	/** Returns a shallow snapshot of the registered encoders in priority order. */
+	public getEncoders(): readonly BarcodeEncoder[] {
+		return [...this._encoders];
+	}
+
+	/** Returns `true` if any registered encoder supports `symbology`. */
+	public supports(symbology: BarcodeSymbology): boolean {
+		if (this._destroyed) return false;
+		return this._encoders.some((encoder) => encoder.supports(symbology));
+	}
+
+	/** Generates crisp vector SVG markup for `request`. */
+	public async toSVG(request: BarcodeRenderRequest): Promise<string> {
+		const encoder = this._resolveEncoder(request);
+		return encoder.toSVG(request);
+	}
+
+	/** Renders `request` onto `canvas` (or a newly created canvas when omitted). */
+	public async toCanvas(
+		request: BarcodeRenderRequest,
+		canvas?: HTMLCanvasElement,
+	): Promise<HTMLCanvasElement> {
+		const encoder = this._resolveEncoder(request);
+		return encoder.toCanvas(request, canvas);
+	}
+
+	/**
+	 * Generates a Base64 data URL (`data:image/png;base64,...` by default, or
+	 * `data:image/webp;base64,...` / `data:image/svg+xml;base64,...`).
+	 */
+	public async toDataURL(
+		request: BarcodeRenderRequest,
+		options?: BarcodeExportOptions,
+	): Promise<string> {
+		const mimeType = options?.mimeType ?? "image/png";
+		if (mimeType === "image/svg+xml") {
+			const svg = await this.toSVG(request);
+			return svgToBase64DataURL(svg);
+		}
+		const canvas = await this.toCanvas(request);
+		return canvas.toDataURL(mimeType, options?.quality);
+	}
+
+	/**
+	 * Generates a `Blob` (`image/png` by default, or `image/webp` /
+	 * `image/svg+xml`) suitable for file downloads or clipboard writes.
+	 */
+	public async toBlob(
+		request: BarcodeRenderRequest,
+		options?: BarcodeExportOptions,
+	): Promise<Blob> {
+		const mimeType = options?.mimeType ?? "image/png";
+		if (mimeType === "image/svg+xml") {
+			const svg = await this.toSVG(request);
+			return new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+		}
+		const canvas = await this.toCanvas(request);
+		return canvasToBlob(canvas, mimeType, options?.quality);
+	}
+
+	/** Returns `true` after `destroy()` has been called. */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/** Releases registered encoder references and marks this instance destroyed. */
+	public destroy(): void {
+		if (this._destroyed) return;
+		this._destroyed = true;
+		this._encoders = [];
+	}
+
+	private _assertNotDestroyed(symbology: BarcodeSymbology): void {
+		if (this._destroyed) {
+			throw new BarcodeError(
+				"GENERATOR_DESTROYED",
+				"BarcodeGenerator has been destroyed.",
+				symbology,
+			);
+		}
+	}
+
+	private _resolveEncoder(request: BarcodeRenderRequest): BarcodeEncoder {
+		this._assertNotDestroyed(request.symbology);
+		if (!request.value || !request.value.trim()) {
+			Log.debug("Skipped barcode generation for empty value.", undefined, LOG_COMPONENT);
+			throw new BarcodeError(
+				"EMPTY_VALUE",
+				"Barcode value must be a non-empty string.",
+				request.symbology,
+			);
+		}
+		const encoder = this._encoders.find((candidate) => candidate.supports(request.symbology));
+		if (!encoder) {
+			const err = new BarcodeError(
+				"UNSUPPORTED_SYMBOLOGY",
+				`No registered BarcodeEncoder supports symbology '${request.symbology}'.`,
+				request.symbology,
+			);
+			Log.error(err.message, undefined, LOG_COMPONENT);
+			throw err;
+		}
+		return encoder;
+	}
+}

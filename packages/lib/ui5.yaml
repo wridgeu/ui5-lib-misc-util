@@ -30,3 +30,5 @@ server:
         generateTsInterfacesJsDoc: verbose
         transformTypeScript:
           allowDeclareFields: true
+    - name: ui5-tooling-modules-middleware
+      afterMiddleware: ui5-tooling-transpile-middleware
