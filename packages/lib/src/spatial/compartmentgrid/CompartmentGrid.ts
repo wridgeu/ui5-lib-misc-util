@@ -3,6 +3,11 @@ import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
 import { syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
+import {
+	findSpatialNeighbor,
+	type SpatialCandidate,
+	type SpatialDirection,
+} from "../SpatialNavigation";
 import CompartmentGridRenderer from "./CompartmentGridRenderer";
 import type CompartmentGridItem from "./CompartmentGridItem";
 import {
@@ -513,80 +518,37 @@ export default class CompartmentGrid extends Control {
 		return { col: visualCol, row: visualRow, columnSpan, rowSpan };
 	}
 
-	private _navigateSpatial(direction: "up" | "down" | "left" | "right"): void {
+	private _navigateSpatial(direction: SpatialDirection): void {
 		const current = this._findFocusedItem();
 		if (!current) return;
 		const currentRect = this._visualRect(current);
 		if (!currentRect) return;
 
-		const candidates = this.getItems()
-			.filter((s) => s !== current)
-			.map((s) => ({ item: s, rect: this._visualRect(s) }))
-			.filter(
-				(
-					c,
-				): c is {
-					item: CompartmentGridItem;
-					rect: NonNullable<ReturnType<CompartmentGrid["_visualRect"]>>;
-				} => c.rect !== null,
-			);
-
-		const rowOverlap = (a: { row: number; rowSpan: number }, b: { row: number; rowSpan: number }) =>
-			a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan;
-		const colOverlap = (
-			a: { col: number; columnSpan: number },
-			b: { col: number; columnSpan: number },
-		) => a.col < b.col + b.columnSpan && b.col < a.col + a.columnSpan;
-
-		let filtered: typeof candidates;
-		if (direction === "right") {
-			filtered = candidates.filter(
-				(c) =>
-					c.rect.col >= currentRect.col + currentRect.columnSpan && rowOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) =>
-					a.rect.col - b.rect.col ||
-					a.rect.row - b.rect.row ||
-					a.item.getLogPos() - b.item.getLogPos(),
-			);
-		} else if (direction === "left") {
-			filtered = candidates.filter(
-				(c) => c.rect.col + c.rect.columnSpan <= currentRect.col && rowOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) =>
-					b.rect.col + b.rect.columnSpan - (a.rect.col + a.rect.columnSpan) ||
-					a.rect.row - b.rect.row ||
-					a.item.getLogPos() - b.item.getLogPos(),
-			);
-		} else if (direction === "down") {
-			filtered = candidates.filter(
-				(c) =>
-					c.rect.row >= currentRect.row + currentRect.rowSpan && colOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) =>
-					a.rect.row - b.rect.row ||
-					a.rect.col - b.rect.col ||
-					a.item.getLogPos() - b.item.getLogPos(),
-			);
-		} else {
-			// up
-			filtered = candidates.filter(
-				(c) => c.rect.row + c.rect.rowSpan <= currentRect.row && colOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) =>
-					b.rect.row + b.rect.rowSpan - (a.rect.row + a.rect.rowSpan) ||
-					a.rect.col - b.rect.col ||
-					a.item.getLogPos() - b.item.getLogPos(),
-			);
+		const candidates: SpatialCandidate<CompartmentGridItem>[] = [];
+		for (const item of this.getItems()) {
+			if (item === current) continue;
+			const rect = this._visualRect(item);
+			if (rect) {
+				candidates.push({
+					target: item,
+					rect: { x: rect.col, y: rect.row, spanX: rect.columnSpan, spanY: rect.rowSpan },
+				});
+			}
 		}
 
-		const target = filtered[0];
+		const target = findSpatialNeighbor(
+			{
+				x: currentRect.col,
+				y: currentRect.row,
+				spanX: currentRect.columnSpan,
+				spanY: currentRect.rowSpan,
+			},
+			candidates,
+			direction,
+			{ tieBreak: (a, b) => a.getLogPos() - b.getLogPos() },
+		);
 		if (!target) return;
-		const dom = target.item.getDomRef() as HTMLElement | null;
+		const dom = target.getDomRef() as HTMLElement | null;
 		dom?.focus();
 	}
 
