@@ -1,0 +1,284 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import * as fc from "fast-check";
+import { calculateLayout } from "../../src/spatial/dynamicgrid/GridEngine.ts";
+import {
+	calculatePosition as cellCalculatePosition,
+	checkCollision as cellCheckCollision,
+	findNearestFreePosition,
+	mapPhysicalToLogical,
+	rotateCoordinates,
+} from "../../src/spatial/cellgrid/CellGridHelper.ts";
+import {
+	calculatePosition as basicCalculatePosition,
+	checkCollision as basicCheckCollision,
+} from "../../src/spatial/basiccellgrid/BasicCellGridHelper.ts";
+
+const ROTATIONS = [0, 90, 180, 270];
+const arbRotation = fc.constantFrom(...ROTATIONS);
+
+function makeFakeItem(id, col, row, colSpan, rowSpan) {
+	return {
+		getId: () => id,
+		getKey: () => id,
+		getColumn: () => col,
+		getRow: () => row,
+		getColumnSpan: () => colSpan,
+		getRowSpan: () => rowSpan,
+		getEffectiveSpans: () => ({ columnSpan: colSpan, rowSpan: rowSpan }),
+		getVisible: () => true,
+	};
+}
+
+describe("GridEngine property-based verification", () => {
+	it("produces bounded, non-overlapping rects and conserves 100% area on full grids", () => {
+		const arbGridCase = fc
+			.record({
+				cols: fc.integer({ min: 1, max: 5 }),
+				rows: fc.integer({ min: 1, max: 5 }),
+				fillDirection: fc.constantFrom("Row", "Column", "None"),
+				fillScope: fc.constantFrom("All", "Neighbors"),
+				absentMask: fc.array(fc.boolean(), { minLength: 25, maxLength: 25 }),
+			})
+			.map(({ cols, rows, fillDirection, fillScope, absentMask }) => {
+				const items = [];
+				let idx = 0;
+				for (let y = 1; y <= rows; y++) {
+					for (let x = 1; x <= cols; x++) {
+						items.push({
+							gridX: x,
+							gridY: y,
+							spanX: 1,
+							spanY: 1,
+							present: !absentMask[idx++],
+							fillDirection,
+							fillScope,
+						});
+					}
+				}
+				return { cols, rows, items };
+			});
+
+		fc.assert(
+			fc.property(arbGridCase, ({ cols, rows, items }) => {
+				const rects = calculateLayout(items, cols, rows);
+				assert.equal(rects.length, items.length);
+
+				const placed = rects.filter((r) => r.layout !== null).map((r) => r.layout);
+				let totalArea = 0;
+				for (const r of placed) {
+					assert.ok(Number.isFinite(r.left) && Number.isFinite(r.top));
+					assert.ok(Number.isFinite(r.width) && Number.isFinite(r.height));
+					assert.ok(r.left >= -1e-6 && r.top >= -1e-6);
+					assert.ok(r.width > 0 && r.height > 0);
+					assert.ok(r.left + r.width <= 100 + 1e-4);
+					assert.ok(r.top + r.height <= 100 + 1e-4);
+					totalArea += r.width * r.height;
+				}
+				// Pairwise non-overlap
+				for (let i = 0; i < placed.length; i++) {
+					for (let j = i + 1; j < placed.length; j++) {
+						const a = placed[i];
+						const b = placed[j];
+						const ox = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+						const oy = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+						assert.ok(ox <= 1e-4 || oy <= 1e-4, `Overlapping rects: ${JSON.stringify([a, b])}`);
+					}
+				}
+				// Area never exceeds 100 x 100
+				assert.ok(totalArea <= 10000 + 1e-2);
+			}),
+			{ numRuns: 200 },
+		);
+	});
+
+	it("conserves 100% area on full grids across all sizes", () => {
+		fc.assert(
+			fc.property(fc.integer({ min: 1, max: 6 }), fc.integer({ min: 1, max: 6 }), (cols, rows) => {
+				const items = [];
+				for (let y = 1; y <= rows; y++) {
+					for (let x = 1; x <= cols; x++) {
+						items.push({ gridX: x, gridY: y, spanX: 1, spanY: 1, present: true });
+					}
+				}
+				const rects = calculateLayout(items, cols, rows);
+				const totalArea = rects.reduce(
+					(sum, r) => sum + (r.layout ? r.layout.width * r.layout.height : 0),
+					0,
+				);
+				assert.ok(Math.abs(totalArea - 10000) < 1e-2);
+			}),
+		);
+	});
+});
+
+describe("CellGridHelper & BasicCellGridHelper property-based verification", () => {
+	it("rotateCoordinates and mapPhysicalToLogical are exact inverses for all 4 rotations and positions", () => {
+		fc.assert(
+			fc.property(
+				fc.integer({ min: 2, max: 12 }),
+				fc.integer({ min: 2, max: 12 }),
+				arbRotation,
+				fc.integer({ min: 1, max: 3 }),
+				fc.integer({ min: 1, max: 3 }),
+				fc.integer({ min: 1, max: 12 }),
+				fc.integer({ min: 1, max: 12 }),
+				(maxCols, maxRows, rotation, rawSpanX, rawSpanY, rawCol, rawRow) => {
+					const colSpan = Math.min(rawSpanX, maxCols);
+					const rowSpan = Math.min(rawSpanY, maxRows);
+					const col = ((rawCol - 1) % (maxCols - colSpan + 1)) + 1;
+					const row = ((rawRow - 1) % (maxRows - rowSpan + 1)) + 1;
+
+					const phys = rotateCoordinates(col, row, colSpan, rowSpan, maxCols, maxRows, rotation);
+					const back = mapPhysicalToLogical(
+						phys.column,
+						phys.row,
+						maxCols,
+						maxRows,
+						rotation,
+						colSpan,
+						rowSpan,
+					);
+					assert.deepEqual(back, { column: col, row });
+				},
+			),
+		);
+	});
+
+	it("findNearestFreePosition returns a Manhattan-optimal, in-bounds, collision-free slot (or null when full)", () => {
+		fc.assert(
+			fc.property(
+				fc.integer({ min: 3, max: 7 }),
+				fc.integer({ min: 3, max: 7 }),
+				fc.integer({ min: 1, max: 2 }),
+				fc.integer({ min: 1, max: 2 }),
+				fc.array(
+					fc.record({
+						col: fc.integer({ min: 1, max: 7 }),
+						row: fc.integer({ min: 1, max: 7 }),
+					}),
+					{ maxLength: 14 },
+				),
+				fc.integer({ min: 1, max: 7 }),
+				fc.integer({ min: 1, max: 7 }),
+				(maxCols, maxRows, colSpan, rowSpan, rawItems, prefCol, prefRow) => {
+					const items = [];
+					for (let i = 0; i < rawItems.length; i++) {
+						const c = ((rawItems[i].col - 1) % maxCols) + 1;
+						const r = ((rawItems[i].row - 1) % maxRows) + 1;
+						if (cellCheckCollision(c, r, 1, 1, maxCols, maxRows, items).fits) {
+							items.push(makeFakeItem(`I-${i}`, c, r, 1, 1));
+						}
+					}
+					const targetCol = ((prefCol - 1) % (maxCols - colSpan + 1)) + 1;
+					const targetRow = ((prefRow - 1) % (maxRows - rowSpan + 1)) + 1;
+					const free = findNearestFreePosition({
+						columnSpan: colSpan,
+						rowSpan,
+						sourceCol: targetCol,
+						sourceRow: targetRow,
+						maxColumns: maxCols,
+						maxRows,
+						existingItems: items,
+						excludeIds: [],
+					});
+
+					// Exhaustive oracle over all valid positions
+					let bestDist = Infinity;
+					for (let c = 1; c <= maxCols - colSpan + 1; c++) {
+						for (let r = 1; r <= maxRows - rowSpan + 1; r++) {
+							if (cellCheckCollision(c, r, colSpan, rowSpan, maxCols, maxRows, items).fits) {
+								const d = Math.abs(c - targetCol) + Math.abs(r - targetRow);
+								if (d < bestDist) bestDist = d;
+							}
+						}
+					}
+
+					if (bestDist === Infinity) {
+						assert.equal(free, null);
+					} else {
+						assert.notEqual(free, null);
+						assert.equal(
+							cellCheckCollision(free.column, free.row, colSpan, rowSpan, maxCols, maxRows, items)
+								.fits,
+							true,
+						);
+						assert.equal(
+							Math.abs(free.column - targetCol) + Math.abs(free.row - targetRow),
+							bestDist,
+						);
+					}
+				},
+			),
+			{ numRuns: 150 },
+		);
+	});
+
+	it("calculatePosition always clamps to valid 1-based track bounds for arbitrary coordinates", () => {
+		const arbTracks = fc.array(fc.integer({ min: 10, max: 200 }), { minLength: 1, maxLength: 8 });
+		fc.assert(
+			fc.property(
+				arbTracks,
+				arbTracks,
+				fc.integer({ min: 0, max: 24 }),
+				fc.integer({ min: 0, max: 24 }),
+				fc.double({ min: -1e5, max: 1e5, noNaN: true }),
+				fc.double({ min: -1e5, max: 1e5, noNaN: true }),
+				arbRotation,
+				(colTracks, rowTracks, colGap, rowGap, x, y, rotation) => {
+					const basic = basicCalculatePosition(colTracks, rowTracks, colGap, rowGap, x, y);
+					assert.ok(basic.column >= 1 && basic.column <= colTracks.length);
+					assert.ok(basic.row >= 1 && basic.row <= rowTracks.length);
+
+					const cols = rotation === 90 || rotation === 270 ? rowTracks.length : colTracks.length;
+					const rows = rotation === 90 || rotation === 270 ? colTracks.length : rowTracks.length;
+					const cell = cellCalculatePosition(
+						rotation,
+						colTracks,
+						rowTracks,
+						colGap,
+						rowGap,
+						x,
+						y,
+						rows,
+						cols,
+					);
+					assert.ok(cell.column >= 1 && cell.column <= cols);
+					assert.ok(cell.row >= 1 && cell.row <= rows);
+				},
+			),
+		);
+	});
+
+	it("BasicCellGridHelper.checkCollision is symmetric for arbitrary multi-cell footprints", () => {
+		fc.assert(
+			fc.property(
+				fc.integer({ min: 3, max: 8 }),
+				fc.integer({ min: 3, max: 8 }),
+				fc.integer({ min: 1, max: 3 }),
+				fc.integer({ min: 1, max: 3 }),
+				fc.integer({ min: 1, max: 3 }),
+				fc.integer({ min: 1, max: 3 }),
+				fc.integer({ min: 1, max: 8 }),
+				fc.integer({ min: 1, max: 8 }),
+				fc.integer({ min: 1, max: 8 }),
+				fc.integer({ min: 1, max: 8 }),
+				(maxCols, maxRows, s1c, s1r, s2c, s2r, rawC1, rawR1, rawC2, rawR2) => {
+					const cs1 = Math.min(s1c, maxCols);
+					const rs1 = Math.min(s1r, maxRows);
+					const cs2 = Math.min(s2c, maxCols);
+					const rs2 = Math.min(s2r, maxRows);
+					const c1 = ((rawC1 - 1) % (maxCols - cs1 + 1)) + 1;
+					const r1 = ((rawR1 - 1) % (maxRows - rs1 + 1)) + 1;
+					const c2 = ((rawC2 - 1) % (maxCols - cs2 + 1)) + 1;
+					const r2 = ((rawR2 - 1) % (maxRows - rs2 + 1)) + 1;
+					const itemA = makeFakeItem("A", c1, r1, cs1, rs1);
+					const itemB = makeFakeItem("B", c2, r2, cs2, rs2);
+					const ab = basicCheckCollision(c2, r2, cs2, rs2, maxCols, maxRows, [itemA]);
+					const ba = basicCheckCollision(c1, r1, cs1, rs1, maxCols, maxRows, [itemB]);
+					assert.equal(ab.fits, ba.fits);
+				},
+			),
+		);
+	});
+});

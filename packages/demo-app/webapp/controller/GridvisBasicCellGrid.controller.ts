@@ -10,11 +10,11 @@ import type {
 	BasicCellGrid$DragEndEvent,
 	BasicCellGrid$DropRequestedEvent,
 	BasicCellGrid$DropEvent,
-} from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid";
+} from "ui5/misc/util/spatial/basiccellgrid/BasicCellGrid";
 import type {
 	default as BasicCellGridItem,
 	$BasicCellGridItemSettings,
-} from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridItem";
+} from "ui5/misc/util/spatial/basiccellgrid/BasicCellGridItem";
 import sizingScenarios from "../model/sizingScenarios";
 import BaseController from "./BaseController";
 

@@ -1,14 +1,14 @@
-> [Docs](../README.md) › [Controls](README.md) › `gridvis/compartmentgrid`
+> [Docs](../README.md) › [Controls](README.md) › `spatial/compartmentgrid`
 
-# gridvis/compartmentgrid
+# spatial/compartmentgrid
 
-> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, enums): [`CompartmentGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/compartmentgrid/CompartmentGrid) · [`CompartmentGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/compartmentgrid/CompartmentGridItem) · [`StartCorner`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/compartmentgrid/StartCorner). For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [Recipes: gridvis/compartmentgrid](../recipes/gridvis-compartmentgrid.md).
+> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, enums): [`CompartmentGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGrid) · [`CompartmentGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGridItem) · [`StartCorner`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/StartCorner). For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [Recipes: spatial/compartmentgrid](../recipes/gridvis-compartmentgrid.md).
 
-`CompartmentGrid` visualizes a handling unit as a divided grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places compartments by their logical position (`logPos`), and tracks a single selected compartment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](./README.md#choosing-a-gridvis-control).
+`CompartmentGrid` visualizes a handling unit as a divided grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places compartments by their logical position (`logPos`), and tracks a single selected compartment with two-way binding support. For sibling-control comparison, see [the spatial control chooser](./README.md#choosing-a-2d-grid-control).
 
 In warehouse terms it models a tote, divided bin or put-wall cubby; see [Vocabulary](./README.md#vocabulary).
 
-> For item-level arrangement with drag-and-drop, see [`gridvis/cellgrid`](./cellgrid.md) or [`gridvis/basiccellgrid`](./basiccellgrid.md). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](./dynamicgrid.md).
+> For item-level arrangement with drag-and-drop, see [`spatial/cellgrid`](./cellgrid.md) or [`spatial/basiccellgrid`](./basiccellgrid.md). For backend-emitted grid shapes with gap redistribution, see [`spatial/dynamicgrid`](./dynamicgrid.md).
 
 ## When to use it
 
@@ -106,7 +106,7 @@ Minimal 2x2 tote with 4 compartments, bound to a plain JSON model:
 <mvc:View
   xmlns="sap.m"
   xmlns:mvc="sap.ui.core.mvc"
-  xmlns:compartmentgrid="ui5.misc.util.gridvis.compartmentgrid">
+  xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid">
 
   <compartmentgrid:CompartmentGrid
     title="{compartmentgrid>/huident}"
@@ -168,7 +168,7 @@ This three-layer pattern matches the precedent used by `CompartmentGridItem` (st
 
 ## `StartCorner` ordering
 
-`startCorner` (`ui5.misc.util.gridvis.compartmentgrid.StartCorner`: `"TopLeft"`, `"TopRight"`, `"BottomLeft"`, `"BottomRight"`) controls only the visual ordering of compartments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space. See the generated [`StartCorner` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/compartmentgrid/StartCorner) for all enum values.
+`startCorner` (`ui5.misc.util.spatial.compartmentgrid.StartCorner`: `"TopLeft"`, `"TopRight"`, `"BottomLeft"`, `"BottomRight"`) controls only the visual ordering of compartments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space. See the generated [`StartCorner` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/StartCorner) for all enum values.
 
 ## Selection and events
 
@@ -214,7 +214,7 @@ Aggregation-content contract for the `header` slot: at least one child must cont
 
 Screen-reader announcement of `state`: the compartment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilCompartmentGridItem__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
 
-Implementation note: `CompartmentGrid` owns its roving tabindex, as every gridvis control does: exactly one item carries `tabindex="0"` (the last focused one, else the first), the stop follows focus, the root carries `tabindex="-1"`, and `focus()` lands on the stop. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the control, consistent with `CellGrid` and `BasicCellGrid`.
+Implementation note: `CompartmentGrid` owns its roving tabindex, as every `spatial` control does: exactly one item carries `tabindex="0"` (the last focused one, else the first), the stop follows focus, the root carries `tabindex="-1"`, and `focus()` lands on the stop. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the control, consistent with `CellGrid` and `BasicCellGrid`.
 
 <a id="compartmentgrid-state-styling"></a>
 
@@ -253,7 +253,7 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 
 ## Binding against OData V4 (EWM)
 
-`CompartmentGrid` maps to `OP_HANDLINGUNIT_0001` differently from the other gridvis controls: the container represents the top-level `HandlingUnit`, and each `CompartmentGridItem` represents one nested-HU row from `_HandlingUnitItem` (rows where `HandlingUnitTypeOfContent` is "2"). Material rows ("1") belong inside the nested HU's own representation and are not rendered as compartments.
+`CompartmentGrid` maps to `OP_HANDLINGUNIT_0001` differently from the other `spatial` grid controls: the container represents the top-level `HandlingUnit`, and each `CompartmentGridItem` represents one nested-HU row from `_HandlingUnitItem` (rows where `HandlingUnitTypeOfContent` is "2"). Material rows ("1") belong inside the nested HU's own representation and are not rendered as compartments.
 
 `CompartmentGrid` is read-only. All bindings are one-way except `selectedKey`, which is two-way and tracks client-side selection state only; no OData write occurs on any user gesture.
 

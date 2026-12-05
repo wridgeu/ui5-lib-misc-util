@@ -113,7 +113,7 @@ export default defineConfig({
 					],
 				},
 				{
-					text: "gridvis Controls",
+					text: "Spatial Controls",
 					items: [
 						{ text: "Choosing a Control", link: "/guides/controls/" },
 						{ text: "Shared Contracts", link: "/guides/controls/contracts" },
@@ -121,11 +121,8 @@ export default defineConfig({
 						{ text: "BasicCellGrid", link: "/guides/controls/basiccellgrid" },
 						{ text: "CompartmentGrid", link: "/guides/controls/compartmentgrid" },
 						{ text: "DynamicGrid", link: "/guides/controls/dynamicgrid" },
+						{ text: "Stack Views (2D/3D Palletization)", link: "/guides/controls/stackvis" },
 					],
-				},
-				{
-					text: "stackvis Controls",
-					items: [{ text: "Stackvis (2D/3D Palletization)", link: "/guides/controls/stackvis" }],
 				},
 				{
 					text: "Recipes",
@@ -143,7 +140,7 @@ export default defineConfig({
 						{ text: "BasicCellGrid", link: "/guides/recipes/gridvis-basiccellgrid" },
 						{ text: "CompartmentGrid", link: "/guides/recipes/gridvis-compartmentgrid" },
 						{ text: "DynamicGrid", link: "/guides/recipes/gridvis-dynamicgrid" },
-						{ text: "Stackvis", link: "/guides/recipes/stackvis" },
+						{ text: "Stack Views", link: "/guides/recipes/stackvis" },
 						{ text: "EWM Pick & Pack Showcase", link: "/guides/recipes/ewm-packstation" },
 					],
 				},

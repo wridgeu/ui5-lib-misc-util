@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisCellGrid"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">
+	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
 	<Page id="cellGridPage" title="{i18n>cellGrid.cellGridDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -43,12 +43,11 @@
 						text="{= '(' + ${i18n>cellGrid.keyLabel} + ': ' + ${playground>/selectedItemKey} + ')' }"
 						class="sapUiTinyMarginEnd" />
 					<HBox alignItems="Center" class="sapUiTinyMarginEnd" visible="{= !!${playground>/selectedItemKey} }">
-						<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
+						<Text text="{i18n>grid.atCoordsPrefix} ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
 						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutGridCoordinates}" press=".onInfoPress($event, 'coordInfoPopover')" class="sapUiNoMarginBegin" />
 					</HBox>
 					<Button
 						text="{i18n>cellGrid.rotate}"
-						icon="sap-icon://redo"
 						enabled="{= !!${playground>/selectedItemKey} }"
 						tooltip="{i18n>cellGrid.rotateTooltip}"
 						press=".onRotateSelected">
@@ -230,7 +229,7 @@
 										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 										writeToDom="true" />
 								</customData>
-								<Title text="{i18n>basicCellGrid.dashboard}" level="H6" />
+								<Title text="{i18n>basicCellGrid.dashboard}" level="H5" titleStyle="H6" />
 								<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
 							</VBox>
 						</cellgrid:CellGridItem>
@@ -242,7 +241,7 @@
 										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 										writeToDom="true" />
 								</customData>
-								<Title text="{i18n>basicCellGrid.zoneA}" level="H6" />
+								<Title text="{i18n>basicCellGrid.zoneA}" level="H5" titleStyle="H6" />
 								<Button text="{i18n>basicCellGrid.inspect}" press=".onItemAction('action-1')" type="Transparent" />
 							</VBox>
 						</cellgrid:CellGridItem>
@@ -263,7 +262,7 @@
 										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 										writeToDom="true" />
 								</customData>
-								<Title text="{i18n>basicCellGrid.zoneB}" level="H6" />
+								<Title text="{i18n>basicCellGrid.zoneB}" level="H5" titleStyle="H6" />
 								<Button text="{i18n>basicCellGrid.details}" press=".onItemAction('action-2')" type="Transparent" />
 							</VBox>
 						</cellgrid:CellGridItem>

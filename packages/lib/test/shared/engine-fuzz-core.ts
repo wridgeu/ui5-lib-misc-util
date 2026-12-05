@@ -3,9 +3,9 @@ import {
 	type EngineItem,
 	type EngineLayout,
 	type EngineRect,
-} from "ui5/misc/util/gridvis/dynamicgrid/GridEngine";
-import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
-import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
+} from "ui5/misc/util/spatial/dynamicgrid/GridEngine";
+import type FillDirection from "ui5/misc/util/spatial/dynamicgrid/FillDirection";
+import type FillScope from "ui5/misc/util/spatial/dynamicgrid/FillScope";
 
 /**
  * Classic mulberry32 seeded PRNG. Returns a function producing deterministic

@@ -72,7 +72,7 @@ describe("check-api", () => {
 					" * Valid generic {@link PublicService<string>} and FQN member {@link ui5.misc.util.sample.Sample.PublicService#run}.",
 					" * Valid module {@link module:ui5/misc/util/sample/Sample}.",
 					" * Broken link {@link DoesNotExist} and internal links {@link SecretHelper} {@link SecretMap}.",
-					" * Bad module links {@link module:ui5/misc/util/gridvis/StateText} {@link module:ui5/misc/util/nope/Missing}.",
+					" * Bad module links {@link module:ui5/misc/util/spatial/StateText} {@link module:ui5/misc/util/nope/Missing}.",
 					" * @example",
 					" * // {@link IgnoredInsideExampleTag} must not fail",
 					" * @since 0.1.0",
@@ -213,9 +213,9 @@ describe("check-docs-symbols", () => {
 			writeFileSync(
 				join(tmp, "docs/modules/sample.md"),
 				[
-					"Import ui5/misc/util/does/NotExist. Also `ui5/misc/util/gridvis/StateText`.",
+					"Import ui5/misc/util/does/NotExist. Also `ui5/misc/util/spatial/StateText`.",
 					"Use `MessageDisplayMode.BOX`, `CellGrid.bogus`, `CellGrid.nonExistent / 2`, and `new RetryStrategy()`.",
-					"Valid: `ScannerInput#setValueState`, `CellGrid.ts`, `CellGrid.svg`, `packages/lib/src/gridvis/CellGrid.ts`.",
+					"Valid: `ScannerInput#setValueState`, `CellGrid.ts`, `CellGrid.svg`, `packages/lib/src/spatial/CellGrid.ts`.",
 					"````ts",
 					"```",
 					"`CellGrid.ignoredInsideFence()`",
@@ -225,7 +225,7 @@ describe("check-docs-symbols", () => {
 			);
 			writeFileSync(
 				join(tmp, "docs/architecture/internal.md"),
-				"Internal helper `ui5/misc/util/gridvis/StateText` and `RetryStrategy` are allowed here.\n",
+				"Internal helper `ui5/misc/util/spatial/StateText` and `RetryStrategy` are allowed here.\n",
 				"utf8",
 			);
 
@@ -234,7 +234,7 @@ describe("check-docs-symbols", () => {
 			assert.ok(res.errors.some((e) => e.includes("ui5/misc/util/does/NotExist")));
 			assert.ok(
 				res.errors.some(
-					(e) => e.includes("ui5/misc/util/gridvis/StateText") && e.includes("sample.md"),
+					(e) => e.includes("ui5/misc/util/spatial/StateText") && e.includes("sample.md"),
 				),
 			);
 			assert.ok(!res.errors.some((e) => e.includes("architecture/internal.md")));

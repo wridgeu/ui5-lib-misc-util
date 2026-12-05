@@ -2,7 +2,7 @@ import MessageToast from "sap/m/MessageToast";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
 import type JSONModel from "sap/ui/model/json/JSONModel";
-import type { CompartmentGrid$ItemPressEvent } from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGrid";
+import type { CompartmentGrid$ItemPressEvent } from "ui5/misc/util/spatial/compartmentgrid/CompartmentGrid";
 import GridvisCompartmentGrid from "demo/util/app/controller/GridvisCompartmentGrid.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisCompartmentGrid";

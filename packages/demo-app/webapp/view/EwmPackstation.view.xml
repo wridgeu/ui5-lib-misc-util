@@ -2,8 +2,8 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
-	xmlns:compartmentgrid="ui5.misc.util.gridvis.compartmentgrid"
-	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid"
+	xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid"
+	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid"
 	core:require="{
 		lib: 'ui5/misc/util/library',
 		FloatType: 'sap/ui/model/type/Float',
@@ -273,6 +273,7 @@
 				<IconTabBar id="workstationTabBar"
 					visible="{= !!${ws>/sourceHu} }"
 					expandable="false"
+					headerMode="Inline"
 					headerBackgroundDesign="Transparent">
 					<items>
 						<IconTabFilter key="tasks"
@@ -282,6 +283,7 @@
 								ariaLabelledBy="sourceHuPanelTitle"
 								items="{ws>/sourceHu/tasks}"
 								mode="SingleSelectMaster"
+								autoPopinMode="true"
 								selectionChange=".onTaskSelectionChange"
 								busy="{= ${actions>/running} === 'pickOne' || ${actions>/running} === 'pickAll' || ${actions>/running} === 'reportException' }"
 								noDataText="{i18n>ewmPackstation.sourceEmpty}">
@@ -398,7 +400,9 @@
 					enabled="{actions>/reloadHu/enabled}"
 					tooltip="{actions>/reloadHu/reason}"
 					busy="{= ${actions>/running} === 'reloadHu' }" busyIndicatorDelay="0" />
-				<Button text="{i18n>ewmPackstation.btnCloseHu}" type="Emphasized" icon="sap-icon://accept"
+				<Button text="{i18n>ewmPackstation.btnCloseHu}"
+					type="{= ${ws>/activeShipHu} ? 'Emphasized' : 'Default' }"
+					icon="sap-icon://accept"
 					press="cmd:CloseHu"
 					enabled="{actions>/closeHu/enabled}"
 					tooltip="{= ${actions>/closeHu/reason} || ${i18n>ewmPackstation.tipCloseHu} }"

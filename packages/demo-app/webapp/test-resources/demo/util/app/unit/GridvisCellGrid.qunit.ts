@@ -1,8 +1,8 @@
 import MessageToast from "sap/m/MessageToast";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { Select$ChangeEvent } from "sap/m/Select";
-import CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
-import CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+import CellGrid from "ui5/misc/util/spatial/cellgrid/CellGrid";
+import CellGridItem from "ui5/misc/util/spatial/cellgrid/CellGridItem";
 import type {
 	CellGrid$DragEndEvent,
 	CellGrid$DragStartEvent,
@@ -11,7 +11,7 @@ import type {
 	CellGrid$PressEvent,
 	CellGrid$ResizeEvent,
 	CellGrid$RotateRequestedEvent,
-} from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+} from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import GridvisCellGrid from "demo/util/app/controller/GridvisCellGrid.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisCellGrid";

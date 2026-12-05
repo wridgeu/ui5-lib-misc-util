@@ -4,7 +4,7 @@ import "sap/ui/core/library"; // library dependency
 import "sap/m/library"; // library dependency
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.compartmentgrid.StartCorner`.
+ * Runtime enum values for `ui5.misc.util.spatial.compartmentgrid.StartCorner`.
  *
  * @since 0.1.0
  */
@@ -16,7 +16,7 @@ export const StartCorner = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.Rotation`.
+ * Runtime enum values for `ui5.misc.util.spatial.cellgrid.Rotation`.
  *
  * @since 0.1.0
  */
@@ -28,7 +28,7 @@ export const Rotation = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.PlacementMode`.
+ * Runtime enum values for `ui5.misc.util.spatial.cellgrid.PlacementMode`.
  *
  * @since 0.1.0
  */
@@ -38,7 +38,7 @@ export const PlacementMode = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.SwapMode`.
+ * Runtime enum values for `ui5.misc.util.spatial.cellgrid.SwapMode`.
  *
  * @since 0.1.0
  */
@@ -49,7 +49,7 @@ export const SwapMode = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.dynamicgrid.FillDirection`.
+ * Runtime enum values for `ui5.misc.util.spatial.dynamicgrid.FillDirection`.
  *
  * @since 0.1.0
  */
@@ -60,7 +60,7 @@ export const FillDirection = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.dynamicgrid.FillScope`.
+ * Runtime enum values for `ui5.misc.util.spatial.dynamicgrid.FillScope`.
  *
  * @since 0.1.0
  */
@@ -70,7 +70,7 @@ export const FillScope = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.Accent`.
+ * Runtime enum values for `ui5.misc.util.spatial.Accent`.
  *
  * @since 0.1.0
  */
@@ -83,7 +83,7 @@ export const Accent = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.CornerShape`.
+ * Runtime enum values for `ui5.misc.util.spatial.CornerShape`.
  *
  * @since 0.1.0
  */
@@ -93,7 +93,7 @@ export const CornerShape = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.gridvis.DropAction`.
+ * Runtime enum values for `ui5.misc.util.spatial.DropAction`.
  *
  * @since 0.1.0
  */
@@ -117,7 +117,7 @@ export const DebounceMode = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.stackvis.StackOrientation`.
+ * Runtime enum values for `ui5.misc.util.spatial.stack.StackOrientation`.
  *
  * @since 0.2.0
  */
@@ -129,7 +129,7 @@ export const StackOrientation = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.stackvis.StackBaseStyle`.
+ * Runtime enum values for `ui5.misc.util.spatial.stack.StackBaseStyle`.
  *
  * @since 0.2.0
  */
@@ -140,7 +140,7 @@ export const StackBaseStyle = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.stackvis.StackLabelMode`.
+ * Runtime enum values for `ui5.misc.util.spatial.stack.StackLabelMode`.
  *
  * @since 0.2.0
  */
@@ -151,7 +151,7 @@ export const StackLabelMode = {
 } as const;
 
 /**
- * Built-in shape preset constants for `ui5.misc.util.stackvis.StackShape`.
+ * Built-in shape preset constants for `ui5.misc.util.spatial.stack.StackShape`.
  *
  * @since 0.2.0
  */
@@ -197,40 +197,40 @@ const thisLib = Lib.init({
 	version: "${version}",
 	dependencies: ["sap.ui.core", "sap.m"],
 	types: [
-		"ui5.misc.util.gridvis.CSSGridTrack",
-		"ui5.misc.util.gridvis.cellgrid.Rotation",
-		"ui5.misc.util.gridvis.cellgrid.PlacementMode",
-		"ui5.misc.util.gridvis.cellgrid.SwapMode",
-		"ui5.misc.util.gridvis.dynamicgrid.FillDirection",
-		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
-		"ui5.misc.util.gridvis.compartmentgrid.StartCorner",
-		"ui5.misc.util.gridvis.Accent",
-		"ui5.misc.util.gridvis.CornerShape",
-		"ui5.misc.util.gridvis.DropAction",
+		"ui5.misc.util.spatial.CSSGridTrack",
+		"ui5.misc.util.spatial.cellgrid.Rotation",
+		"ui5.misc.util.spatial.cellgrid.PlacementMode",
+		"ui5.misc.util.spatial.cellgrid.SwapMode",
+		"ui5.misc.util.spatial.dynamicgrid.FillDirection",
+		"ui5.misc.util.spatial.dynamicgrid.FillScope",
+		"ui5.misc.util.spatial.compartmentgrid.StartCorner",
+		"ui5.misc.util.spatial.Accent",
+		"ui5.misc.util.spatial.CornerShape",
+		"ui5.misc.util.spatial.DropAction",
 		"ui5.misc.util.scanner.DebounceMode",
-		"ui5.misc.util.stackvis.StackOrientation",
-		"ui5.misc.util.stackvis.StackBaseStyle",
-		"ui5.misc.util.stackvis.StackLabelMode",
-		"ui5.misc.util.stackvis.StackShape",
+		"ui5.misc.util.spatial.stack.StackOrientation",
+		"ui5.misc.util.spatial.stack.StackBaseStyle",
+		"ui5.misc.util.spatial.stack.StackLabelMode",
+		"ui5.misc.util.spatial.stack.StackShape",
 	],
 	interfaces: [],
 	controls: [
-		"ui5.misc.util.gridvis.cellgrid.CellGrid",
-		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
-		"ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid",
-		"ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid",
+		"ui5.misc.util.spatial.cellgrid.CellGrid",
+		"ui5.misc.util.spatial.dynamicgrid.DynamicGrid",
+		"ui5.misc.util.spatial.basiccellgrid.BasicCellGrid",
+		"ui5.misc.util.spatial.compartmentgrid.CompartmentGrid",
 		"ui5.misc.util.scanner.ScannerInput",
-		"ui5.misc.util.stackvis.StackViewBase",
-		"ui5.misc.util.stackvis.StackIsoView",
-		"ui5.misc.util.stackvis.StackElevationView",
-		"ui5.misc.util.stackvis.StackLayerView",
+		"ui5.misc.util.spatial.stack.StackViewBase",
+		"ui5.misc.util.spatial.stack.StackIsoView",
+		"ui5.misc.util.spatial.stack.StackElevationView",
+		"ui5.misc.util.spatial.stack.StackLayerView",
 	],
 	elements: [
-		"ui5.misc.util.gridvis.cellgrid.CellGridItem",
-		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
-		"ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem",
-		"ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem",
-		"ui5.misc.util.stackvis.StackItem",
+		"ui5.misc.util.spatial.cellgrid.CellGridItem",
+		"ui5.misc.util.spatial.dynamicgrid.DynamicGridItem",
+		"ui5.misc.util.spatial.basiccellgrid.BasicCellGridItem",
+		"ui5.misc.util.spatial.compartmentgrid.CompartmentGridItem",
+		"ui5.misc.util.spatial.stack.StackItem",
 	],
 	noLibraryCSS: false,
 }) as LibraryNamespace;
@@ -251,7 +251,7 @@ function hasBalancedParens(value: string): boolean {
 }
 
 DataType.createType(
-	"ui5.misc.util.gridvis.CSSGridTrack",
+	"ui5.misc.util.spatial.CSSGridTrack",
 	{
 		isValid(v: string): boolean {
 			if (typeof v !== "string") return false;
@@ -276,11 +276,11 @@ DataType.createType(
 );
 
 thisLib.StartCorner = StartCorner;
-DataType.registerEnum("ui5.misc.util.gridvis.compartmentgrid.StartCorner", StartCorner);
+DataType.registerEnum("ui5.misc.util.spatial.compartmentgrid.StartCorner", StartCorner);
 
 thisLib.Rotation = Rotation;
 DataType.createType(
-	"ui5.misc.util.gridvis.cellgrid.Rotation",
+	"ui5.misc.util.spatial.cellgrid.Rotation",
 	{
 		isValid(v: number): boolean {
 			return v === 0 || v === 90 || v === 180 || v === 270;
@@ -290,41 +290,41 @@ DataType.createType(
 );
 
 thisLib.PlacementMode = PlacementMode;
-DataType.registerEnum("ui5.misc.util.gridvis.cellgrid.PlacementMode", PlacementMode);
+DataType.registerEnum("ui5.misc.util.spatial.cellgrid.PlacementMode", PlacementMode);
 
 thisLib.SwapMode = SwapMode;
-DataType.registerEnum("ui5.misc.util.gridvis.cellgrid.SwapMode", SwapMode);
+DataType.registerEnum("ui5.misc.util.spatial.cellgrid.SwapMode", SwapMode);
 
 thisLib.FillDirection = FillDirection;
-DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillDirection", FillDirection);
+DataType.registerEnum("ui5.misc.util.spatial.dynamicgrid.FillDirection", FillDirection);
 
 thisLib.FillScope = FillScope;
-DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillScope", FillScope);
+DataType.registerEnum("ui5.misc.util.spatial.dynamicgrid.FillScope", FillScope);
 
 thisLib.Accent = Accent;
-DataType.registerEnum("ui5.misc.util.gridvis.Accent", Accent);
+DataType.registerEnum("ui5.misc.util.spatial.Accent", Accent);
 
 thisLib.CornerShape = CornerShape;
-DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
+DataType.registerEnum("ui5.misc.util.spatial.CornerShape", CornerShape);
 
 thisLib.DropAction = DropAction;
-DataType.registerEnum("ui5.misc.util.gridvis.DropAction", DropAction);
+DataType.registerEnum("ui5.misc.util.spatial.DropAction", DropAction);
 
 thisLib.DebounceMode = DebounceMode;
 DataType.registerEnum("ui5.misc.util.scanner.DebounceMode", DebounceMode);
 
 thisLib.StackOrientation = StackOrientation;
-DataType.registerEnum("ui5.misc.util.stackvis.StackOrientation", StackOrientation);
+DataType.registerEnum("ui5.misc.util.spatial.stack.StackOrientation", StackOrientation);
 
 thisLib.StackBaseStyle = StackBaseStyle;
-DataType.registerEnum("ui5.misc.util.stackvis.StackBaseStyle", StackBaseStyle);
+DataType.registerEnum("ui5.misc.util.spatial.stack.StackBaseStyle", StackBaseStyle);
 
 thisLib.StackLabelMode = StackLabelMode;
-DataType.registerEnum("ui5.misc.util.stackvis.StackLabelMode", StackLabelMode);
+DataType.registerEnum("ui5.misc.util.spatial.stack.StackLabelMode", StackLabelMode);
 
 thisLib.StackShape = StackShape;
 DataType.createType(
-	"ui5.misc.util.stackvis.StackShape",
+	"ui5.misc.util.spatial.stack.StackShape",
 	{
 		isValid(v: string): boolean {
 			return typeof v === "string";

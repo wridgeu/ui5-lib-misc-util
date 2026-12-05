@@ -52,7 +52,7 @@ describe("extractApi", () => {
 
 	it("extracts UI5 control metadata and separates generated accessors from custom methods", () => {
 		const mod = model.modules.find(
-			(m) => m.id === "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid",
+			(m) => m.id === "ui5/misc/util/spatial/basiccellgrid/BasicCellGrid",
 		);
 		assert.ok(mod, "BasicCellGrid module should be present");
 		const ctrl = mod.symbols.find((s) => s.isDefault);
@@ -76,7 +76,7 @@ describe("extractApi", () => {
 			"`@internal` methods must be excluded",
 		);
 
-		const cgMod = model.modules.find((m) => m.id === "ui5/misc/util/gridvis/cellgrid/CellGrid");
+		const cgMod = model.modules.find((m) => m.id === "ui5/misc/util/spatial/cellgrid/CellGrid");
 		const cg = cgMod?.symbols.find((s) => s.isDefault);
 		assert.ok(
 			cg?.members.methods.some((m) => m.name === "checkPlacement"),
@@ -104,7 +104,7 @@ describe("extractApi", () => {
 	});
 
 	it("extracts string-literal UI5 enums and numeric Rotation enum", () => {
-		const accentMod = model.modules.find((m) => m.id === "ui5/misc/util/gridvis/Accent");
+		const accentMod = model.modules.find((m) => m.id === "ui5/misc/util/spatial/Accent");
 		assert.ok(accentMod);
 		const accent = accentMod.symbols.find((s) => s.isDefault);
 		assert.equal(accent?.kind, "enum");
@@ -114,7 +114,7 @@ describe("extractApi", () => {
 			["Grey", "Blue", "Red", "White", "None"],
 		);
 
-		const rotMod = model.modules.find((m) => m.id === "ui5/misc/util/gridvis/cellgrid/Rotation");
+		const rotMod = model.modules.find((m) => m.id === "ui5/misc/util/spatial/cellgrid/Rotation");
 		assert.ok(rotMod);
 		const rot = rotMod.symbols.find((s) => s.isDefault);
 		assert.equal(rot?.kind, "enum");
@@ -475,7 +475,7 @@ describe("demoRoutes registry drift check", () => {
 	});
 
 	it("covers every public moduleGroup extracted from packages/lib", () => {
-		const NON_DEMO_GROUPS = new Set(["library", "gridvis"]);
+		const NON_DEMO_GROUPS = new Set(["library", "spatial"]);
 		const model = extractApi();
 		const groups = new Set(model.modules.map((m) => m.moduleGroup));
 		for (const group of groups) {

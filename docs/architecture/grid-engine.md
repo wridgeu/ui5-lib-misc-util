@@ -2,7 +2,7 @@
 
 # `GridEngine`: Adaptive Track Redistribution (ATR)
 
-`GridEngine` ([`packages/lib/src/gridvis/dynamicgrid/GridEngine.ts`](../../packages/lib/src/gridvis/dynamicgrid/GridEngine.ts)) is the deterministic layout engine behind [`DynamicGrid`](../controls/dynamicgrid.md).
+`GridEngine` ([`packages/lib/src/spatial/dynamicgrid/GridEngine.ts`](../../packages/lib/src/spatial/dynamicgrid/GridEngine.ts)) is the deterministic layout engine behind [`DynamicGrid`](../controls/dynamicgrid.md).
 
 Unlike CSS Grid (which sizes row and column tracks globally across the entire grid), `GridEngine` redistributes vertical space **per column** and horizontal space **per row**. Removing a cell in one column grows only the remaining cells in that column without distorting neighbouring columns.
 
@@ -23,7 +23,7 @@ Fixed-track grids use CSS Grid directly ([`CellGrid`](../controls/cellgrid.md), 
 
 Pre-computing rects in JS also avoids DOM readbacks for two renderer/control needs:
 
-- **Placeholders:** `redistributed: false` tells [`DynamicGridRenderer`](../../packages/lib/src/gridvis/dynamicgrid/DynamicGridRenderer.ts) which absent cells were blocked by barriers or rigid spans when `showPlaceholders="true"`.
+- **Placeholders:** `redistributed: false` tells [`DynamicGridRenderer`](../../packages/lib/src/spatial/dynamicgrid/DynamicGridRenderer.ts) which absent cells were blocked by barriers or rigid spans when `showPlaceholders="true"`.
 - **Keyboard navigation:** `data-grid-layout-x/y` and `data-grid-span-x/y` expose post-ATR geometry for arrow-key movement without `getBoundingClientRect()`.
 
 ---
@@ -258,10 +258,10 @@ Because `GridEngine.ts` has no DOM dependency, its test suites run directly unde
 
 | Suite / Command            | File                                                                                                                 | What it verifies                                                                                                               |
 | :------------------------- | :------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| Snapshot goldens           | [`engine-snapshots.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts)              | Curated regression grid inputs and exact expected rects (`npm run test:regen-snapshots -w packages/lib`)                       |
-| Behavioral rules           | [`GridEngine.behavior.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.behavior.qunit.ts)     | Individual ATR rules, barriers, `Neighbors` vs `All`, spanning rigidity                                                        |
-| Validation & bounds        | [`GridEngine.validation.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.validation.qunit.ts) | `MAX_GRID_CELLS`, overlaps, non-integer/out-of-range inputs, invalid enum fallbacks                                            |
-| Property / fuzz invariants | [`GridEngine.fuzz.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.fuzz.qunit.ts)             | Non-overlap, bounds `[0, 100]`, determinism, and coverage invariants on randomized grids (`npm run test:fuzz -w packages/lib`) |
+| Snapshot goldens           | [`engine-snapshots.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts)              | Curated regression grid inputs and exact expected rects (`npm run test:regen-snapshots -w packages/lib`)                       |
+| Behavioral rules           | [`GridEngine.behavior.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.behavior.qunit.ts)     | Individual ATR rules, barriers, `Neighbors` vs `All`, spanning rigidity                                                        |
+| Validation & bounds        | [`GridEngine.validation.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.validation.qunit.ts) | `MAX_GRID_CELLS`, overlaps, non-integer/out-of-range inputs, invalid enum fallbacks                                            |
+| Property / fuzz invariants | [`GridEngine.fuzz.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.fuzz.qunit.ts)             | Non-overlap, bounds `[0, 100]`, determinism, and coverage invariants on randomized grids (`npm run test:fuzz -w packages/lib`) |
 | Mutation testing           | [`stryker.config.json`](../../packages/lib/stryker.config.json)                                                      | Stryker mutation score on `GridEngine.ts` (`npm run test:mutation -w packages/lib`, manual check)                              |
 
 Run the fast Node-side engine suite from `packages/lib`:

@@ -6,11 +6,11 @@ Architectural conventions used across `packages/lib` (`ui5.misc.util`).
 
 ---
 
-## 1. Module Independence vs. `gridvis` Family
+## 1. Module Independence vs. `spatial` Family
 
-- **Non-`gridvis` utility modules** (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`) have **zero cross-module imports**. Any one can be lifted out standalone ([Extraction Guide](../getting-started/extraction-guide.md)).
+- **Non-`spatial` utility modules** (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`) have **zero cross-module imports**. Any one can be lifted out standalone ([Extraction Guide](../getting-started/extraction-guide.md)).
   - Within `odata`, `ODataV2ModelPromisifier` and `ODataV4ModelHelper` share `Parser`, `ParserOutput`, `SchemaValidationError`, and `runParser` through [`odata/Parse.ts`](../../packages/lib/src/odata/Parse.ts) so V4 never loads V2 and the module exposes a single `SchemaValidationError` class.
-- **`gridvis/*` controls** share eight family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `StateText.ts`, `TextAlign.ts`), the shared `library.ts` type registrations, and the library-root theme entry points.
+- **`spatial/*` controls** (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) share family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `StateText.ts`, `TextAlign.ts`), the shared `library.ts` type registrations, and the library-root theme entry points.
 
 ---
 
@@ -25,35 +25,36 @@ SAPUI5 caches AMD module factories for the entire page lifetime; in an FLP launc
 
 ## 3. UI5 String Enums vs. Numeric Types
 
-UI5 control metadata references enums by fully qualified dotted string (e.g. `"ui5.misc.util.gridvis.cellgrid.PlacementMode"`). Because `@ui5/ts-interface-generator` derives an import path from each property's FQN (`import PlacementMode from "ui5/misc/util/.../PlacementMode"`), every enum has its own module file:
+UI5 control metadata references enums by fully qualified dotted string (e.g. `"ui5.misc.util.spatial.cellgrid.PlacementMode"`). Because `@ui5/ts-interface-generator` derives an import path from each property's FQN (`import PlacementMode from "ui5/misc/util/.../PlacementMode"`), every enum has its own module file:
 
-- **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`):
+- **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`, `StackOrientation`, `StackBaseStyle`, `StackLabelMode`):
   - The per-enum `.ts` file exports a **type-only string-literal union** (`type PlacementMode = "Strict" | "NearestFit"`), never a runtime TypeScript `enum`.
   - [`library.ts`](../../packages/lib/src/library.ts) defines the runtime plain object, attaches it to `thisLib.<Enum>` (so XML `core:require` resolves it via the library namespace), calls `DataType.registerEnum("...", obj)`, and lists the FQN in `Lib.init({ types: [...] })`.
   - Never `import` a string-enum file at runtime: UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).
 - **Numeric enum (`Rotation`)**:
-  - Registered via `DataType.createType("ui5.misc.util.gridvis.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`, with a TS `enum` imported type-only and `thisLib.Rotation = Rotation` attached to the library namespace.
-- **String subtype (`CSSGridTrack`)**:
-  - Registered via `DataType.createType("ui5.misc.util.gridvis.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`), replacing `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
+  - Registered via `DataType.createType("ui5.misc.util.spatial.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`, with a TS `enum` imported type-only and `thisLib.Rotation = Rotation` attached to the library namespace.
+- **String subtypes (`CSSGridTrack`, `StackShape`)**:
+  - `CSSGridTrack` is registered via `DataType.createType("ui5.misc.util.spatial.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`), replacing `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
+  - `StackShape` is registered via `DataType.createType("ui5.misc.util.spatial.stack.StackShape", { isValid: ..., parseValue: ... }, DataType.getType("string"))` so `StackItem.shape` accepts both built-in presets (`thisLib.StackShape`: `Box`, `OpenCrate`, `Cylinder`, `Sheet`) and custom consumer-registered shape names.
 
 ---
 
 ## 4. Control Authoring & `.gen.d.ts` Interfaces
 
-All five UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`, `ScannerInput`) and their item elements are authored in strict TypeScript. Their getter/setter/event overloads are generated by `@ui5/ts-interface-generator` into sibling `*.gen.d.ts` files:
+All UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`, `StackViewBase`, `StackIsoView`, `StackElevationView`, `StackLayerView`, `ScannerInput`) and their item elements are authored in strict TypeScript. Their getter/setter/event overloads are generated by `@ui5/ts-interface-generator` into sibling `*.gen.d.ts` files:
 
 - Regenerate with `npm run generate-interfaces -w packages/lib`.
 - Drift is checked in CI via `npm run verify:gen-interfaces -w packages/lib` (part of `npm run check`).
-- Three upstream tooling patches are applied via `patch-package` (nested namespace type resolution and event parameter JSDoc propagation in `@ui5/ts-interface-generator`, plus `compilerOptions.stripInternal` forwarding in `ui5-tooling-transpile+3.13.1`; note that `ui5.misc.util.gridvis.CSSGridTrack` has since replaced `sap.ui.layout.cssgrid.CSSGridTrack` in our controls); see [`patches/README.md`](../../patches/README.md).
+- Three upstream tooling patches are applied via `patch-package` (nested namespace type resolution and event parameter JSDoc propagation in `@ui5/ts-interface-generator`, plus `compilerOptions.stripInternal` forwarding in `ui5-tooling-transpile+3.13.1`; note that `ui5.misc.util.spatial.CSSGridTrack` has since replaced `sap.ui.layout.cssgrid.CSSGridTrack` in our controls); see [`patches/README.md`](../../patches/README.md).
 
 ---
 
 ## 5. Theme CSS & OpenUI5 1.127 Baseline
 
-- `gridvis` controls style their defaults using SAP theme CSS custom properties (`var(--sap*)`).
+- `spatial` controls style their defaults using SAP theme CSS custom properties (`var(--sap*)`).
 - OpenUI5 1.127 ships these variables natively on `:root` for both the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) theme families without any bootstrap flag (`data-sap-ui-xx-css-variables` was removed in 1.127).
-- Each control ships LESS sources under `src/gridvis/<control>/themes/base/` (and per-control dark/HCB/HCW overrides under `themes/sap_horizon_{dark,hcb,hcw}/`), aggregated by the library-root entry points under `src/themes/{base,sap_horizon*,sap_fiori_3*}/library.source.less`.
-- All four `gridvis` controls share a single `state` CSS-class suffix contract documented in [`controls/contracts.md`](../controls/contracts.md#state-styling-contract).
+- Each control ships LESS sources under `src/spatial/<control>/themes/base/` (and per-control dark/HCB/HCW overrides under `themes/sap_horizon_{dark,hcb,hcw}/`), aggregated by the library-root entry points under `src/themes/{base,sap_horizon*,sap_fiori_3*}/library.source.less`.
+- All `spatial` controls share a single `state` CSS-class suffix contract documented in [`controls/contracts.md`](../controls/contracts.md#state-styling-contract).
 
 ---
 

@@ -152,7 +152,7 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analys
 	if (BARE_FILENAME_RE.test(trimmed) || PATH_LIKE_RE.test(trimmed)) return;
 
 	// Skip dot-qualified UI5 framework FQNs (`sap.ui.core.TextAlign`) and
-	// `sap/base/Log` logger component names (`ui5.misc.util.gridvis.StateText`).
+	// `sap/base/Log` logger component names (`ui5.misc.util.spatial.StateText`).
 	const isDottedFqn = /^(?:sap|ui5\.misc\.util)\./.test(trimmed);
 	if (!allowInternal && !isDottedFqn) {
 		for (const idMatch of trimmed.matchAll(IDENTIFIER_RE)) {
@@ -220,7 +220,7 @@ function checkDocInventory(model, rootDir, errors) {
 		...new Set(
 			model.modules
 				.map((m) => m.moduleGroup)
-				.filter((g) => g !== "library" && g !== "gridvis" && !g.startsWith("gridvis/")),
+				.filter((g) => g !== "library" && g !== "spatial" && !g.startsWith("spatial/")),
 		),
 	];
 

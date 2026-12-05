@@ -1,12 +1,12 @@
-> [Docs](../README.md) › [Controls](README.md) › `gridvis/dynamicgrid`
+> [Docs](../README.md) › [Controls](README.md) › `spatial/dynamicgrid`
 
-# gridvis/dynamicgrid
+# spatial/dynamicgrid
 
-> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`DynamicGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/dynamicgrid/DynamicGrid) · [`DynamicGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/dynamicgrid/DynamicGridItem) · [`GridEngine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/dynamicgrid/GridEngine). For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [Recipes: gridvis/dynamicgrid](../recipes/gridvis-dynamicgrid.md).
+> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`DynamicGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGrid) · [`DynamicGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGridItem) · [`GridEngine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/GridEngine). For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [Recipes: spatial/dynamicgrid](../recipes/gridvis-dynamicgrid.md).
 
 Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
 
-> For containers with inherent subdivision (totes, dividers), see [`gridvis/compartmentgrid`](./compartmentgrid.md).
+> For containers with inherent subdivision (totes, dividers), see [`spatial/compartmentgrid`](./compartmentgrid.md).
 
 ## When to use it
 
@@ -29,19 +29,19 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 <mvc:View
   xmlns="sap.m"
   xmlns:mvc="sap.ui.core.mvc"
-  xmlns:gridvis="ui5.misc.util.gridvis.dynamicgrid">
-  <gridvis:DynamicGrid
+  xmlns:dynamicgrid="ui5.misc.util.spatial.dynamicgrid">
+  <dynamicgrid:DynamicGrid
     height="20rem"
     maxCols="3" maxRows="2"
     itemPress=".onItemPress"
     items="{/items}">
-    <gridvis:DynamicGridItem
+    <dynamicgrid:DynamicGridItem
       gridX="{gridX}" gridY="{gridY}"
       spanX="{spanX}" spanY="{spanY}"
       present="{present}"
       title="{title}" subtitle="{subtitle}"
       state="{state}" />
-  </gridvis:DynamicGrid>
+  </dynamicgrid:DynamicGrid>
 </mvc:View>
 ```
 
@@ -50,7 +50,7 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 
 ## Engine overview: Adaptive Track Redistribution (ATR)
 
-`GridEngine` (`ui5/misc/util/gridvis/dynamicgrid/GridEngine`) is a pure, deterministic layout engine that runs in three phases before rendering, backed by a flat `Uint8Array` cell bitmask (`(row - 1) * maxCols + (col - 1)`) with zero dynamic-key object lookups:
+`GridEngine` (`ui5/misc/util/spatial/dynamicgrid/GridEngine`) is a pure, deterministic layout engine that runs in three phases before rendering, backed by a flat `Uint8Array` cell bitmask (`(row - 1) * maxCols + (col - 1)`) with zero dynamic-key object lookups:
 
 ```text
 EngineItem[]
@@ -75,7 +75,7 @@ EngineRect[]  (1:1 in input order; layout in [0, 100]% or null)
 - **Phase 1: Vertical redistribution, per-column.** For each column, absent `"Column"` cells yield their row height to remaining single-column cells of the same column. `"None"` / `"Row"` gaps and rigid `spanX > 1` cells act as spacers that isolate vertical segments.
 - **Phase 2: Horizontal redistribution, per-row.** For each row, absent `"Row"` cells yield their column width to remaining cells of the same row. `"None"` gaps, Phase-1-covered columns, unabsorbed column gaps, and `spanY > 1` anchors act as barriers. `fillScope` decides the reach: `"All"` redistributes proportionally across each barrier-bounded segment, `"Neighbors"` only to immediate left/right neighbours. The scope applies per row: one `"Neighbors"` gap switches every gap in its row to neighbours distribution unless a `spanY > 1` cell sits in or crosses the row.
 
-For the full technical specification ([why not native CSS](../architecture/grid-engine.md#why-not-native-css), visual layout examples A-H, bitmask flags, spanning rigidity, and fuzz/mutation testing), see [`GridEngine` Architecture](../architecture/grid-engine.md) and [`GridEngine.ts`](../../packages/lib/src/gridvis/dynamicgrid/GridEngine.ts). These suites pin the engine's behaviour: the snapshot fixture at [`test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts) records expected layouts for representative inputs, [`GridEngine.behavior.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.behavior.qunit.ts) covers individual rules, [`GridEngine.validation.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.validation.qunit.ts) covers input guards and bounds, and [`GridEngine.fuzz.qunit.ts`](../../packages/lib/test/qunit/gridvis/dynamicgrid/GridEngine.fuzz.qunit.ts) checks layout invariants on random grids.
+For the full technical specification ([why not native CSS](../architecture/grid-engine.md#why-not-native-css), visual layout examples A-H, bitmask flags, spanning rigidity, and fuzz/mutation testing), see [`GridEngine` Architecture](../architecture/grid-engine.md) and [`GridEngine.ts`](../../packages/lib/src/spatial/dynamicgrid/GridEngine.ts). These suites pin the engine's behaviour: the snapshot fixture at [`test/qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts) records expected layouts for representative inputs, [`GridEngine.behavior.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.behavior.qunit.ts) covers individual rules, [`GridEngine.validation.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.validation.qunit.ts) covers input guards and bounds, and [`GridEngine.fuzz.qunit.ts`](../../packages/lib/test/qunit/spatial/dynamicgrid/GridEngine.fuzz.qunit.ts) checks layout invariants on random grids.
 
 ## Selection highlight (`selectedKey`)
 
@@ -85,7 +85,7 @@ For the full technical specification ([why not native CSS](../architecture/grid-
 
 `DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell (trimmed). Defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively; any other trimmed token matching `[A-Za-z0-9_-]+` is consumer-defined and emitted verbatim for consumer CSS (invalid tokens log a warning and omit the modifier class). See the [State styling contract](./contracts.md#state-styling-contract) for the full contract and override recipe.
 
-For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../../packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css).
+For an example of consumer-defined states (`default`, `active`, `occupied`, `full`, `blocked`), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../../packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css).
 
 ## CSS custom properties
 
@@ -140,4 +140,4 @@ Not yet scheduled:
 | `subtitle`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
 | `state`                    | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four built-in ValueState names, matched case-insensitively, plus consumer states).                                                                          |
 
-The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `CellGrid` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
+The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the `spatial`-family level is provided by the `CellGrid` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.

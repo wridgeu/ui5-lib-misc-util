@@ -18,21 +18,21 @@ const SYNTHETIC_MODEL = {
 	version: "0.0.0",
 	manifest: {
 		name: "ui5.misc.util",
-		controls: ["ui5.misc.util.gridvis.cellgrid.CellGrid"],
-		elements: ["ui5.misc.util.gridvis.cellgrid.CellGridItem"],
+		controls: ["ui5.misc.util.spatial.cellgrid.CellGrid"],
+		elements: ["ui5.misc.util.spatial.cellgrid.CellGridItem"],
 		types: [],
 		registeredDataTypes: [],
 	},
 	modules: [
 		{
-			id: "ui5/misc/util/gridvis/cellgrid/CellGrid",
-			fqn: "ui5.misc.util.gridvis.cellgrid.CellGrid",
-			moduleGroup: "gridvis/cellgrid",
-			sourceFile: "packages/lib/src/gridvis/cellgrid/CellGrid.ts",
+			id: "ui5/misc/util/spatial/cellgrid/CellGrid",
+			fqn: "ui5.misc.util.spatial.cellgrid.CellGrid",
+			moduleGroup: "spatial/cellgrid",
+			sourceFile: "packages/lib/src/spatial/cellgrid/CellGrid.ts",
 			symbols: [
 				{
 					name: "CellGrid",
-					fqn: "ui5.misc.util.gridvis.cellgrid.CellGrid",
+					fqn: "ui5.misc.util.spatial.cellgrid.CellGrid",
 					kind: "control",
 					ui5Metadata: {
 						properties: [{ name: "columns" }, { name: "rows" }, { name: "dragDropEnabled" }],
@@ -44,14 +44,14 @@ const SYNTHETIC_MODEL = {
 			],
 		},
 		{
-			id: "ui5/misc/util/gridvis/cellgrid/CellGridItem",
-			fqn: "ui5.misc.util.gridvis.cellgrid.CellGridItem",
-			moduleGroup: "gridvis/cellgrid",
-			sourceFile: "packages/lib/src/gridvis/cellgrid/CellGridItem.ts",
+			id: "ui5/misc/util/spatial/cellgrid/CellGridItem",
+			fqn: "ui5.misc.util.spatial.cellgrid.CellGridItem",
+			moduleGroup: "spatial/cellgrid",
+			sourceFile: "packages/lib/src/spatial/cellgrid/CellGridItem.ts",
 			symbols: [
 				{
 					name: "CellGridItem",
-					fqn: "ui5.misc.util.gridvis.cellgrid.CellGridItem",
+					fqn: "ui5.misc.util.spatial.cellgrid.CellGridItem",
 					kind: "element",
 					ui5Metadata: {
 						properties: [{ name: "key" }, { name: "column" }, { name: "row" }],
@@ -79,7 +79,7 @@ describe("check-xml-controls", () => {
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"
 	xmlns:template="http://schemas.sap.com/sapui5/extension/sap.ui.core.template/1"
-	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">
+	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
 	<cellgrid:CellGrid
 		id="grid1"
 		class="sapUiSmallMargin"
@@ -129,7 +129,7 @@ describe("check-xml-controls", () => {
 	xmlns:mvc="sap.ui.core.mvc"
 	xmlns:html="http://www.w3.org/1999/xhtml"
 	xmlns:svg="http://www.w3.org/2000/svg"
-	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">
+	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
 	<html:div class="wrapper" data-custom="1" aria-label="Grid container">
 		<cellgrid:CellGrid columns="2" rows="2">
 			<cellgrid:CellGridItem key="k1" column="1" row="1">
@@ -151,7 +151,7 @@ describe("check-xml-controls", () => {
 
 	it("rejects unknown or misspelled attributes with accurate line numbers", () => {
 		const xml = [
-			'<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">',
+			'<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">',
 			"  <cellgrid:CellGrid",
 			'    columns="4"',
 			'    allowDragAndDrop="true"',
@@ -177,10 +177,10 @@ describe("check-xml-controls", () => {
 	it("handles comments, default namespaces, unknown control tags, and bogus prefixed attributes", () => {
 		const xml = [
 			'<mvc:View xmlns:mvc="sap.ui.core.mvc">',
-			'  <!-- <CellGrid xmlns="ui5.misc.util.gridvis.cellgrid" allowDragAndDrop="true" /> -->',
-			'  <CellGrid xmlns="ui5.misc.util.gridvis.cellgrid" columns="2" />',
-			'  <cg:DoesNotExist xmlns:cg="ui5.misc.util.gridvis.cellgrid" />',
-			'  <cg:CellGrid xmlns:cg="ui5.misc.util.gridvis.cellgrid" cg:bogus="1" />',
+			'  <!-- <CellGrid xmlns="ui5.misc.util.spatial.cellgrid" allowDragAndDrop="true" /> -->',
+			'  <CellGrid xmlns="ui5.misc.util.spatial.cellgrid" columns="2" />',
+			'  <cg:DoesNotExist xmlns:cg="ui5.misc.util.spatial.cellgrid" />',
+			'  <cg:CellGrid xmlns:cg="ui5.misc.util.spatial.cellgrid" cg:bogus="1" />',
 			"</mvc:View>",
 		].join("\n");
 
@@ -196,7 +196,7 @@ describe("check-xml-controls", () => {
 
 	it("reports malformed XML syntax errors in strict mode", () => {
 		const broken =
-			'<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns:cg="ui5.misc.util.gridvis.cellgrid"><cg:CellGrid columns="2"></mvc:View>';
+			'<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns:cg="ui5.misc.util.spatial.cellgrid"><cg:CellGrid columns="2"></mvc:View>';
 		const res = validateXmlContent(broken, controlMap, {
 			filePath: "Broken.view.xml",
 			strict: true,
@@ -206,7 +206,7 @@ describe("check-xml-controls", () => {
 	});
 
 	it("parses multi-line attributes containing '>' and '/' inside quotes without breaking tags", () => {
-		const xml = `<cg:CellGrid xmlns:cg="ui5.misc.util.gridvis.cellgrid"
+		const xml = `<cg:CellGrid xmlns:cg="ui5.misc.util.spatial.cellgrid"
 			visible="{= \${/a} > 0 &amp;&amp; \${/b} >= 1 }"
 			columns="3" />`;
 		const { elements, parseErrors } = parseXmlElements(xml);
@@ -228,7 +228,7 @@ describe("check-xml-controls", () => {
 
 			writeFileSync(
 				join(xmlDir, "Ok.view.xml"),
-				'<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns:cg="ui5.misc.util.gridvis.cellgrid"><cg:CellGrid columns="2" /></mvc:View>\n',
+				'<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns:cg="ui5.misc.util.spatial.cellgrid"><cg:CellGrid columns="2" /></mvc:View>\n',
 			);
 			writeFileSync(
 				join(docsDir, "cellgrid.md"),
@@ -237,12 +237,12 @@ describe("check-xml-controls", () => {
 					"",
 					"````markdown",
 					"```xml",
-					'<cg:CellGrid xmlns:cg="ui5.misc.util.gridvis.cellgrid" ignoredInsideMdFence="1" />',
+					'<cg:CellGrid xmlns:cg="ui5.misc.util.spatial.cellgrid" ignoredInsideMdFence="1" />',
 					"```",
 					"````",
 					"",
 					"~~~xml",
-					'<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns:cg="ui5.misc.util.gridvis.cellgrid">',
+					'<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns:cg="ui5.misc.util.spatial.cellgrid">',
 					'  <cg:CellGrid badAttr="1" />',
 					"</mvc:View>",
 					"~~~",
@@ -277,7 +277,7 @@ describe("check-xml-controls", () => {
 		assert.ok(scanner?.allowedAttrs.has("binding"));
 
 		// CompartmentGridItem is an Element without ariaLabelledBy or class
-		const item = realMap.get("ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem");
+		const item = realMap.get("ui5.misc.util.spatial.compartmentgrid.CompartmentGridItem");
 		assert.equal(item?.allowedAttrs.has("ariaLabelledBy"), false);
 		assert.equal(item?.allowedAttrs.has("class"), false);
 		assert.equal(item?.allowedAttrs.has("binding"), true);

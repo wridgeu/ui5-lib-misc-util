@@ -1,14 +1,14 @@
-> [Docs](../README.md) › [Controls](README.md) › `gridvis/cellgrid`
+> [Docs](../README.md) › [Controls](README.md) › `spatial/cellgrid`
 
-# gridvis/cellgrid
+# spatial/cellgrid
 
-> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`CellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/cellgrid/CellGrid) · [`CellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/cellgrid/CellGridItem). For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [Recipes: gridvis/cellgrid](../recipes/gridvis-cellgrid.md).
+> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`CellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/CellGrid) · [`CellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/CellGridItem). For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [Recipes: spatial/cellgrid](../recipes/gridvis-cellgrid.md).
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping. Pointer paths honor RTL: empty-cell press, mouse drag-and-drop and grip resize map column 1 to the right edge, and a grip resize grows toward the left.
 
 In warehouse terms it models a tray, shelf board (German _Tablar_), rack level or pallet footprint; see [Vocabulary](./README.md#vocabulary) for the full mapping.
 
-> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/compartmentgrid`](./compartmentgrid.md). For rotation math, `NearestFit` / displacement planning, and helper APIs, see [`CellGrid` Mechanics & Helpers](../architecture/cellgrid-mechanics.md).
+> For compartmentalized-container visualization with no item rearrangement, see [`spatial/compartmentgrid`](./compartmentgrid.md). For rotation math, `NearestFit` / displacement planning, and helper APIs, see [`CellGrid` Mechanics & Helpers](../architecture/cellgrid-mechanics.md).
 
 ```xml
 <cellgrid:CellGrid
@@ -212,7 +212,7 @@ The default is `NearestFit`, which shifts items to a nearby valid slot when the 
 <cellgrid:CellGrid placementMode="NearestFit"> ... </cellgrid:CellGrid>
 ```
 
-The runtime enum is registered on the library namespace alongside `SwapMode` (`"None"`, `"Single"`, `"Multi"`) and `Rotation` (`None: 0`, `Quarter: 90`, `Half: 180`, `ThreeQuarter: 270`). TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/cellgrid/PlacementMode"` (and likewise for `SwapMode` / `Rotation`) for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
+The runtime enum is registered on the library namespace alongside `SwapMode` (`"None"`, `"Single"`, `"Multi"`) and `Rotation` (`None: 0`, `Quarter: 90`, `Half: 180`, `ThreeQuarter: 270`). TypeScript consumers can `import type PlacementMode from "ui5/misc/util/spatial/cellgrid/PlacementMode"` (and likewise for `SwapMode` / `Rotation`) for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
 
 **Axis-biased swap displacement.** Under `NearestFit`, the displaced item prefers the slot along the dominant drag axis toward the vacated source. A drag down pushes the displaced item up within the same column; a drag right pushes it left within the same row. If that slot is blocked, the algorithm falls back to the nearest slot by Manhattan distance (no axis preference). Exactly-diagonal drags (`|deltaCol| === |deltaRow|`) have no dominant axis; the bias is suppressed and the fallback applies directly.
 
@@ -285,14 +285,15 @@ Nesting is named by key, not by control reference. `key` and `parentKey` are pla
 
 **How a parent key resolves.** The owning `CellGrid` indexes its items by `key` and resolves every `parentKey` against that index:
 
-| `parentKey`                          | Frame                   | Diagnostic               |
-| ------------------------------------ | ----------------------- | ------------------------ |
-| empty                                | root                    | none                     |
-| matches a sibling item's `key`       | that item's inner frame | none                     |
-| matches nothing                      | root                    | none                     |
-| equals the owning grid's `key`       | root                    | none                     |
-| resolves to the item itself          | root                    | warning naming the key   |
-| resolves to a descendant of the item | root                    | warning naming both keys |
+| `parentKey`                              | Frame                   | Diagnostic               |
+| ---------------------------------------- | ----------------------- | ------------------------ |
+| empty                                    | root                    | none                     |
+| matches a container sibling item's `key` | that item's inner frame | none                     |
+| matches an atomic sibling item's `key`   | root                    | warning naming both keys |
+| matches nothing                          | root                    | none                     |
+| equals the owning grid's `key`           | root                    | none                     |
+| resolves to the item itself              | root                    | warning naming the key   |
+| resolves to a descendant of the item     | root                    | warning naming both keys |
 
 "Matches nothing means root" is the primary path against a real service, not a fallback: a root-level row in a service whose parent column is always populated names the frame it sits on rather than a sibling. Treating that as an error would reject every correctly modelled root item.
 
@@ -521,8 +522,8 @@ rule at the same specificity wins by source order:
 | `--ui5MiscUtilCellGridCell-hoverShadow`           | Two-layer `color-mix` drop-shadow stack on hover (see source)                                                                                 |
 | `--ui5MiscUtilCellGridCell-immovableOpacity`      | `0.7` (`1` under forced colors)                                                                                                               |
 | `--ui5MiscUtilCellGridCell-immovableCursor`       | `default`                                                                                                                                     |
-| `--ui5MiscUtilCellGridCell-immovableMarker`       | `"e153"` (SAP-icons lock); `none` hides it                                                                                                    |
-| `--ui5MiscUtilCellGridCell-nonDisplaceableMarker` | `"e0a0"` (SAP-icons pin); `none` hides it                                                                                                     |
+| `--ui5MiscUtilCellGridCell-immovableMarker`       | `"\e153"` (SAP-icons lock); `none` hides it                                                                                                   |
+| `--ui5MiscUtilCellGridCell-nonDisplaceableMarker` | `"\e0a0"` (SAP-icons pin); `none` hides it                                                                                                    |
 | `--ui5MiscUtilCellGridCell-innerBackground`       | Faint `color-mix` tint behind a container's inner grid (see source)                                                                           |
 | `--ui5MiscUtilCellGridCell-nestedRestingShadow`   | Resting shadow for cells inside a container's inner grid; stronger than the root-cell stack (see source)                                      |
 | `--ui5MiscUtilCellGridCell-nestedHoverShadow`     | Hover shadow for cells inside a container's inner grid (see source)                                                                           |
@@ -532,7 +533,7 @@ Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` from consumer CSS to disa
 
 ## Binding against OData V4 (EWM)
 
-`CellGrid` is the canonical V4 binding target in the gridvis family. The demo binds against an `OP_HANDLINGUNIT_0001`-shaped mockserver so property names match the real SAP S/4HANA Cloud EWM service and the binding can be repointed at a live endpoint without renaming.
+`CellGrid` is the canonical V4 binding target in the `spatial` family. The demo binds against an `OP_HANDLINGUNIT_0001`-shaped mockserver so property names match the real SAP S/4HANA Cloud EWM service and the binding can be repointed at a live endpoint without renaming.
 
 **Shape.** The control (or its enclosing panel) binds to a single `HandlingUnit` key `(HandlingUnitExternalID, Warehouse)`. The `items` aggregation binds to the `_HandlingUnitItem` navigation with `_NestedHandlingUnit` expanded so lock flags and weight fields are inline on each item context.
 
@@ -550,4 +551,4 @@ Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` from consumer CSS to disa
 
 **Write-back.** With `autoUpdate="true"` (default), drop and resize commits invoke `setColumn` / `setRow` / `setColumnSpan` / `setRowSpan` on the item, and TwoWay binding propagates the value to the V4 model as a queued PATCH. Submit through an `updateGroupId` aligned with your transaction boundaries. For server-confirmed flows, set `autoUpdate="false"` and write through `drop` / `resize` after a `requestSideEffects` round-trip.
 
-For the working V4 demo (view XML, controller, formatters, drop log) see [Recipes: gridvis/cellgrid (EWM V4)](../recipes/gridvis-cellgrid.md#gridviscellgrid-ewm-v4).
+For the working V4 demo (view XML, controller, formatters, drop log) see [Recipes: spatial/cellgrid (EWM V4)](../recipes/gridvis-cellgrid.md#spatialcellgrid-ewm-v4).

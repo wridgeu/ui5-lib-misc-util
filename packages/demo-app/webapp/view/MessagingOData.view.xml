@@ -19,8 +19,8 @@
 				</Panel>
 				<Panel headerText="{i18n>messagingOData.v2Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiResponsiveMargin">
-						<Table items="{v2>/WarehouseOrderSet}">
-							<headerToolbar><OverflowToolbar><Title text="{i18n>messagingOData.tableCaption}" wrapping="true" /></OverflowToolbar></headerToolbar>
+						<Table items="{v2>/WarehouseOrderSet}" noDataText="{i18n>messagingOData.noOrders}">
+							<headerToolbar><OverflowToolbar><Title text="{i18n>messagingOData.tableCaption}" level="H2" wrapping="true" /></OverflowToolbar></headerToolbar>
 							<columns>
 								<Column><Text text="{i18n>messagingOData.colWarehouseOrder}" /></Column>
 								<Column><Text text="{i18n>messagingOData.colStatus}" /></Column>
@@ -86,8 +86,8 @@
 
 				<Panel headerText="{i18n>messagingOData.v4Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiResponsiveMargin">
-						<Table items="{v4>/WarehouseOrder}">
-							<headerToolbar><OverflowToolbar><Title text="{i18n>messagingOData.tableCaption}" wrapping="true" /></OverflowToolbar></headerToolbar>
+						<Table items="{v4>/WarehouseOrder}" noDataText="{i18n>messagingOData.noOrders}">
+							<headerToolbar><OverflowToolbar><Title text="{i18n>messagingOData.tableCaption}" level="H2" wrapping="true" /></OverflowToolbar></headerToolbar>
 							<columns>
 								<Column><Text text="{i18n>messagingOData.colWarehouseOrder}" /></Column>
 								<Column><Text text="{i18n>messagingOData.colStatus}" /></Column>
@@ -116,7 +116,7 @@
 							<VBox class="sapUiResponsiveMargin">
 								<HBox alignItems="Start" wrap="Wrap">
 									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
-										<Button text="{i18n>messagingOData.happyRead}" press=".onV4HappyRead" type="Emphasized" />
+										<Button text="{i18n>messagingOData.happyRead}" press=".onV4HappyRead" />
 										<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiTinyMarginTop" />
 									</VBox>
 									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">

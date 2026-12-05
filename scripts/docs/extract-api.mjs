@@ -458,7 +458,7 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 function deriveModuleGroup(modNoExt) {
 	const parts = modNoExt.split("/");
 	if (parts.length <= 1) return "library";
-	return parts[0] === "gridvis" && parts.length > 2 ? `gridvis/${parts[1]}` : parts[0];
+	return parts[0] === "spatial" && parts.length > 2 ? `spatial/${parts[1]}` : parts[0];
 }
 
 /**

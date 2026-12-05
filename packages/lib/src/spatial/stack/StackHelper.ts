@@ -1,0 +1,1088 @@
+import Log from "sap/base/Log";
+import type StackOrientation from "./StackOrientation";
+import type StackShape from "./StackShape";
+import type StackItem from "./StackItem";
+
+const LOG_COMPONENT = "ui5.misc.util.spatial.stack.StackHelper";
+const LAYER_Z_TOLERANCE = 1e-3;
+const SAFE_CATEGORY_TOKEN_RE = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * Raw 3D item geometry passed into `StackHelper` functions.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackBoxInput {
+	key: string;
+	x: number;
+	y: number;
+	z: number;
+	length: number;
+	width: number;
+	height: number;
+	layer: number;
+	shape: StackShape;
+	category: string;
+	title: string;
+	subtitle: string;
+	state: string;
+	sequence: number;
+	visible: boolean;
+	/** Optional passthrough reference to the owning `StackItem` element. */
+	ref?: StackItem;
+}
+
+/**
+ * Normalized, validated 3D item with resolved layer index and structural diagnostics.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface NormalizedStackBox {
+	key: string;
+	x: number;
+	y: number;
+	z: number;
+	length: number;
+	width: number;
+	height: number;
+	/** Resolved 1-based layer number. */
+	layer: number;
+	shape: StackShape;
+	/** Validated safe CSS token for packaging category, or `""`. */
+	category: string;
+	title: string;
+	subtitle: string;
+	state: string;
+	sequence: number;
+	/** `true` when the item footprint extends beyond `[0, baseLength] x [0, baseWidth]`. */
+	overhang: boolean;
+	/** `true` when `maxHeight > 0` and `z + height > maxHeight`. */
+	exceedsMaxHeight: boolean;
+	/** `true` when upper visible items cover at least 50% of this item's top face (exact 2D union area). */
+	isTopCovered: boolean;
+	/** Optional passthrough reference to the owning `StackItem` element. */
+	ref?: StackItem;
+}
+
+/**
+ * Pair of visible items whose 3D bounding volumes intersect.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackCollision {
+	keyA: string;
+	keyB: string;
+}
+
+/**
+ * Read-only placement evaluation returned by `checkStackPlacement` and
+ * `StackViewBase#checkPlacement`.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackPlacementCheck {
+	/** `true` when dimensions are positive and there is no overhang, height violation, or 3D collision. */
+	fits: boolean;
+	/** `true` when the candidate footprint extends beyond `[0, baseLength] x [0, baseWidth]`. */
+	overhang: boolean;
+	/** `true` when `maxHeight > 0` and `z + height > maxHeight`. */
+	exceedsMaxHeight: boolean;
+	/** Keys of existing visible items whose 3D volumes intersect the candidate box. */
+	collidingKeys: string[];
+}
+
+/**
+ * Aggregated layer band metadata for elevation steppers and layer selectors.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackLayerSummary {
+	layer: number;
+	minZ: number;
+	maxZ: number;
+	itemCount: number;
+	hasOverhang: boolean;
+	exceedsMaxHeight: boolean;
+}
+
+/**
+ * Complete normalized snapshot of a stack carrier and its visible items.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackSnapshot {
+	baseLength: number;
+	baseWidth: number;
+	maxHeight: number;
+	totalHeight: number;
+	exceedsMaxHeight: boolean;
+	hasOverhang: boolean;
+	hasCollisions: boolean;
+	collisions: StackCollision[];
+	boxes: NormalizedStackBox[];
+	layers: StackLayerSummary[];
+}
+
+/**
+ * Box coordinates transformed into a rotated viewing frame.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface OrientedStackBox {
+	box: NormalizedStackBox;
+	/** Rotated X coordinate in `[0 .. orientedLength]` (may exceed on overhang). */
+	rx: number;
+	/** Rotated Y coordinate in `[0 .. orientedWidth]` (may exceed on overhang). */
+	ry: number;
+	rLength: number;
+	rWidth: number;
+}
+
+/**
+ * 2D screen point produced by a projection strategy.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface Point2D {
+	x: number;
+	y: number;
+}
+
+/**
+ * Strategy interface for projecting 3D stack coordinates into 2D SVG space.
+ * Implement this interface to plug in custom axonometric or dimetric projections
+ * without modifying the core renderer.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackProjectionStrategy {
+	/** Projects oriented 3D coordinates `(x, y, z)` into 2D SVG viewBox coordinates. */
+	project(x: number, y: number, z: number): Point2D;
+}
+
+/**
+ * Computed 2D layout transform for `StackLayerView` and custom subclasses.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackLayerLayout {
+	/** SVG viewBox width in pixels. */
+	vw: number;
+	/** SVG viewBox height in pixels. */
+	vh: number;
+	/** Carrier origin X in SVG viewBox coordinates. */
+	ox: number;
+	/** Carrier origin Y in SVG viewBox coordinates. */
+	oy: number;
+	/** Uniform pixels-per-world-unit scale factor. */
+	scale: number;
+	/** Carrier length along the oriented X axis. */
+	orientedLength: number;
+	/** Carrier width along the oriented Y axis. */
+	orientedWidth: number;
+	/** Maps oriented carrier coordinates `(rx, ry)` into SVG viewBox coordinates. */
+	toSvg(x: number, y: number): Point2D;
+	/** Inverse of `toSvg`: maps SVG viewBox coordinates back into oriented carrier units. */
+	fromSvg(sx: number, sy: number): Point2D;
+}
+
+/**
+ * Computed 2D layout transform for `StackElevationView` and custom subclasses.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackElevationLayout {
+	/** SVG viewBox width in pixels. */
+	vw: number;
+	/** SVG viewBox height in pixels. */
+	vh: number;
+	/** Left plot margin in SVG pixels (reserves space for layer stepper pills). */
+	padL: number;
+	/** Right plot margin in SVG pixels. */
+	padR: number;
+	/** Uniform pixels-per-world-unit scale factor (isotropic: `sx === sz === scale`). */
+	scale: number;
+	/** Horizontal pixels-per-world-unit scale factor (equal to `scale`). */
+	sx: number;
+	/** Vertical pixels-per-world-unit scale factor (equal to `scale`). */
+	sz: number;
+	/** SVG Y coordinate of the carrier deck top (`z = 0`). */
+	baseY: number;
+	/** Carrier deck thickness in world units (`0` when `baseStyle === "None"`). */
+	baseDepth: number;
+	/** Carrier length along the oriented viewing face. */
+	orientedLength: number;
+	/** Carrier depth perpendicular to the oriented viewing face. */
+	orientedWidth: number;
+	/** Maps an oriented horizontal coordinate `rx` into SVG X. */
+	toX(x: number): number;
+	/** Maps a vertical elevation `z` into SVG Y (grows upward from `baseY`). */
+	toY(z: number): number;
+}
+
+const ORIENTATION_ORDER: readonly StackOrientation[] = ["Front", "Right", "Back", "Left"];
+
+function defaultWarn(message: string): void {
+	Log.warning(message, undefined, LOG_COMPONENT);
+}
+
+/**
+ * Returns the next orientation 90° clockwise (`Front -> Right -> Back -> Left -> Front`).
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function rotateOrientationClockwise(current: StackOrientation): StackOrientation {
+	const idx = ORIENTATION_ORDER.indexOf(current);
+	return ORIENTATION_ORDER[((idx < 0 ? 0 : idx) + 1) % 4];
+}
+
+/**
+ * Returns the next orientation 90° counter-clockwise (`Front -> Left -> Back -> Right -> Front`).
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function rotateOrientationCounterClockwise(current: StackOrientation): StackOrientation {
+	const idx = ORIENTATION_ORDER.indexOf(current);
+	return ORIENTATION_ORDER[((idx < 0 ? 0 : idx) + 3) % 4];
+}
+
+/**
+ * Validates a packaging/HU category token for safe CSS class emission.
+ * Returns `""` (with a `Log.warning`) when invalid characters are present.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function normalizeCategoryToken(
+	category: string,
+	onWarning: (message: string) => void = defaultWarn,
+): string {
+	const trimmed = category.trim();
+	if (!trimmed) return "";
+	if (!SAFE_CATEGORY_TOKEN_RE.test(trimmed)) {
+		onWarning(
+			`Ignoring invalid stackvis category CSS token "${category}"; only [A-Za-z0-9_-] characters are allowed.`,
+		);
+		return "";
+	}
+	return trimmed;
+}
+
+/**
+ * Computes whether two 3D axis-aligned boxes overlap in volume (positive intersection on all 3 axes).
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function checkBoxCollision(
+	a: Pick<NormalizedStackBox, "x" | "y" | "z" | "length" | "width" | "height">,
+	b: Pick<NormalizedStackBox, "x" | "y" | "z" | "length" | "width" | "height">,
+	epsilon = 1e-3,
+): boolean {
+	const ox = Math.min(a.x + a.length, b.x + b.length) - Math.max(a.x, b.x);
+	const oy = Math.min(a.y + a.width, b.y + b.width) - Math.max(a.y, b.y);
+	const oz = Math.min(a.z + a.height, b.z + b.height) - Math.max(a.z, b.z);
+	return ox > epsilon && oy > epsilon && oz > epsilon;
+}
+
+/**
+ * Tests whether a 2D point lies inside a simple polygon (ray-casting).
+ * Used to suppress isometric labels that are visually covered by boxes in front.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function isPointInPolygon(pt: Point2D, poly: readonly Point2D[]): boolean {
+	let inside = false;
+	for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+		const xi = poly[i].x;
+		const yi = poly[i].y;
+		const xj = poly[j].x;
+		const yj = poly[j].y;
+		const intersect = yi > pt.y !== yj > pt.y && pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi) + xi;
+		if (intersect) inside = !inside;
+	}
+	return inside;
+}
+
+interface Rect2D {
+	x0: number;
+	x1: number;
+	y0: number;
+	y1: number;
+}
+
+function unionRectArea(rects: readonly Rect2D[]): number {
+	if (rects.length === 0) return 0;
+	if (rects.length === 1) {
+		return Math.max(0, rects[0].x1 - rects[0].x0) * Math.max(0, rects[0].y1 - rects[0].y0);
+	}
+	const xs = Array.from(new Set(rects.flatMap((r) => [r.x0, r.x1]))).toSorted((a, b) => a - b);
+	let total = 0;
+
+	for (let i = 0; i < xs.length - 1; i++) {
+		const dx = xs[i + 1] - xs[i];
+		const midX = (xs[i] + xs[i + 1]) / 2;
+		const intervals: [number, number][] = [];
+		for (const r of rects) {
+			if (r.x0 <= midX && r.x1 >= midX) {
+				intervals.push([r.y0, r.y1]);
+			}
+		}
+		if (intervals.length === 0) continue;
+		intervals.sort((a, b) => a[0] - b[0]);
+		let [curStart, curEnd] = intervals[0];
+		let ySpan = 0;
+		for (let j = 1; j < intervals.length; j++) {
+			const [s, e] = intervals[j];
+			if (s <= curEnd) {
+				curEnd = Math.max(curEnd, e);
+			} else {
+				ySpan += curEnd - curStart;
+				curStart = s;
+				curEnd = e;
+			}
+		}
+		ySpan += curEnd - curStart;
+		total += dx * ySpan;
+	}
+	return total;
+}
+
+function positiveFinite(value: number): number {
+	return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function isOverhanging(
+	x: number,
+	y: number,
+	length: number,
+	width: number,
+	baseLength: number,
+	baseWidth: number,
+): boolean {
+	return (
+		x < -LAYER_Z_TOLERANCE ||
+		y < -LAYER_Z_TOLERANCE ||
+		x + length > baseLength + LAYER_Z_TOLERANCE ||
+		y + width > baseWidth + LAYER_Z_TOLERANCE
+	);
+}
+
+function collectAutoZLevels(validItems: readonly StackBoxInput[]): number[] {
+	const rawZs = validItems
+		.filter((it) => !(Number.isFinite(it.layer) && it.layer >= 1))
+		.map((it) => (Number.isFinite(it.z) ? Math.max(0, it.z) : 0))
+		.toSorted((a, b) => a - b);
+
+	const levels: number[] = [];
+	for (const z of rawZs) {
+		if (levels.length === 0 || Math.abs(levels[levels.length - 1] - z) > LAYER_Z_TOLERANCE) {
+			levels.push(z);
+		}
+	}
+	return levels;
+}
+
+function resolveLayerIndex(
+	explicitLayer: number,
+	z: number,
+	autoZLevels: readonly number[],
+): number {
+	if (Number.isFinite(explicitLayer) && explicitLayer >= 1) return Math.floor(explicitLayer);
+	const idx = autoZLevels.findIndex((lv) => Math.abs(lv - z) <= LAYER_Z_TOLERANCE);
+	return idx >= 0 ? idx + 1 : 1;
+}
+
+function sanitizeCoord(
+	value: number,
+	axis: string,
+	key: string,
+	onWarning: (msg: string) => void,
+): number {
+	if (Number.isFinite(value)) return value;
+	onWarning(`StackView: non-finite ${axis} coordinate on item '${key}'; defaulting to 0.`);
+	return 0;
+}
+
+function normalizeBoxInput(
+	it: StackBoxInput,
+	autoZLevels: readonly number[],
+	baseLength: number,
+	baseWidth: number,
+	maxHeight: number,
+	onWarning: (msg: string) => void,
+): NormalizedStackBox {
+	const x = sanitizeCoord(it.x, "x", it.key, onWarning);
+	const y = sanitizeCoord(it.y, "y", it.key, onWarning);
+	let z = sanitizeCoord(it.z, "z", it.key, onWarning);
+	if (z < 0) {
+		onWarning(`StackView: clamping negative z (${z}) on item '${it.key}' to 0.`);
+		z = 0;
+	}
+	if (!Number.isFinite(it.layer) || it.layer < 0) {
+		onWarning(`StackView: invalid layer (${it.layer}) on item '${it.key}'; auto-inferring layer.`);
+	}
+	if (!Number.isFinite(it.sequence) || it.sequence < 0) {
+		onWarning(`StackView: invalid sequence (${it.sequence}) on item '${it.key}'; omitting badge.`);
+	}
+
+	const overhang = isOverhanging(x, y, it.length, it.width, baseLength, baseWidth);
+	const exceedsMaxHeight = maxHeight > 0 && z + it.height > maxHeight + LAYER_Z_TOLERANCE;
+
+	if (overhang) {
+		onWarning(`StackView: item '${it.key}' overhangs carrier bounds (${baseLength}x${baseWidth}).`);
+	}
+	if (exceedsMaxHeight) {
+		onWarning(
+			`StackView: item '${it.key}' top (${Math.round(z + it.height)}) exceeds maxHeight (${Math.round(maxHeight)}).`,
+		);
+	}
+
+	return {
+		key: it.key,
+		x,
+		y,
+		z,
+		length: it.length,
+		width: it.width,
+		height: it.height,
+		layer: resolveLayerIndex(it.layer, z, autoZLevels),
+		shape: it.shape.trim() || "Box",
+		category: normalizeCategoryToken(it.category, onWarning),
+		title: it.title,
+		subtitle: it.subtitle,
+		state: it.state,
+		sequence: Math.floor(positiveFinite(it.sequence)),
+		overhang,
+		exceedsMaxHeight,
+		isTopCovered: false,
+		ref: it.ref,
+	};
+}
+
+function collect3DCollisions(
+	boxes: readonly NormalizedStackBox[],
+	onWarning: (msg: string) => void,
+): StackCollision[] {
+	const collisions: StackCollision[] = [];
+	for (let i = 1; i < boxes.length; i++) {
+		let overlapCount = 0;
+		for (let j = 0; j < i; j++) {
+			if (checkBoxCollision(boxes[i], boxes[j])) {
+				overlapCount++;
+				collisions.push({ keyA: boxes[j].key, keyB: boxes[i].key });
+			}
+		}
+		if (overlapCount > 0) {
+			onWarning(
+				`StackView: item '${boxes[i].key}' overlaps ${overlapCount} prior item(s) in 3D space.`,
+			);
+		}
+	}
+	return collisions;
+}
+
+function hasValidPlacementDims(
+	x: number,
+	y: number,
+	z: number,
+	length: number,
+	width: number,
+	height: number,
+): boolean {
+	return (
+		Number.isFinite(x) &&
+		Number.isFinite(y) &&
+		Number.isFinite(z) &&
+		z >= -LAYER_Z_TOLERANCE &&
+		positiveFinite(length) > 0 &&
+		positiveFinite(width) > 0 &&
+		positiveFinite(height) > 0
+	);
+}
+
+/**
+ * Evaluates whether a candidate 3D box fits on the carrier without overhang,
+ * max-height violation, or 3D collision against existing snapshot items.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function checkStackPlacement(
+	snapshot: StackSnapshot,
+	x: number,
+	y: number,
+	z: number,
+	length: number,
+	width: number,
+	height: number,
+	excludeKey?: string,
+): StackPlacementCheck {
+	if (!hasValidPlacementDims(x, y, z, length, width, height)) {
+		return { fits: false, overhang: true, exceedsMaxHeight: true, collidingKeys: [] };
+	}
+	const candidate = { x, y, z: Math.max(0, z), length, width, height };
+	const overhang = isOverhanging(x, y, length, width, snapshot.baseLength, snapshot.baseWidth);
+	const exceedsMaxHeight =
+		snapshot.maxHeight > 0 && candidate.z + height > snapshot.maxHeight + LAYER_Z_TOLERANCE;
+	const collidingKeys = snapshot.boxes
+		.filter((box) => box.key !== excludeKey && checkBoxCollision(candidate, box))
+		.map((box) => box.key);
+	return {
+		fits: !overhang && !exceedsMaxHeight && collidingKeys.length === 0,
+		overhang,
+		exceedsMaxHeight,
+		collidingKeys,
+	};
+}
+
+function markTopCoverage(boxes: NormalizedStackBox[]): void {
+	for (const box of boxes) {
+		const area = box.length * box.width;
+		if (area <= 0) continue;
+		const topZ = box.z + box.height;
+		const overlaps: Rect2D[] = [];
+		for (const other of boxes) {
+			if (other === box || other.shape === "Sheet" || other.z < topZ - LAYER_Z_TOLERANCE) continue;
+			const x0 = Math.max(box.x, other.x);
+			const x1 = Math.min(box.x + box.length, other.x + other.length);
+			const y0 = Math.max(box.y, other.y);
+			const y1 = Math.min(box.y + box.width, other.y + other.width);
+			if (x1 > x0 && y1 > y0) {
+				overlaps.push({ x0, x1, y0, y1 });
+			}
+		}
+		box.isTopCovered = unionRectArea(overlaps) >= area * 0.5;
+	}
+}
+
+function aggregateLayers(boxes: readonly NormalizedStackBox[]): {
+	layers: StackLayerSummary[];
+	totalHeight: number;
+	hasOverhang: boolean;
+	exceedsMaxHeight: boolean;
+} {
+	const layerMap = new Map<number, StackLayerSummary>();
+	let totalHeight = 0;
+	let hasOverhang = false;
+	let exceedsMaxHeight = false;
+
+	for (const box of boxes) {
+		const top = box.z + box.height;
+		totalHeight = Math.max(totalHeight, top);
+		hasOverhang ||= box.overhang;
+		exceedsMaxHeight ||= box.exceedsMaxHeight;
+
+		const existing = layerMap.get(box.layer);
+		if (existing) {
+			existing.minZ = Math.min(existing.minZ, box.z);
+			existing.maxZ = Math.max(existing.maxZ, top);
+			existing.itemCount += 1;
+			existing.hasOverhang ||= box.overhang;
+			existing.exceedsMaxHeight ||= box.exceedsMaxHeight;
+		} else {
+			layerMap.set(box.layer, {
+				layer: box.layer,
+				minZ: box.z,
+				maxZ: top,
+				itemCount: 1,
+				hasOverhang: box.overhang,
+				exceedsMaxHeight: box.exceedsMaxHeight,
+			});
+		}
+	}
+
+	return {
+		layers: Array.from(layerMap.values()).toSorted((a, b) => a.layer - b.layer),
+		totalHeight,
+		hasOverhang,
+		exceedsMaxHeight,
+	};
+}
+
+function filterValidVisibleItems(
+	items: readonly StackBoxInput[],
+	onWarning: (msg: string) => void,
+): StackBoxInput[] {
+	const valid: StackBoxInput[] = [];
+	const seenKeys = new Set<string>();
+	for (const it of items) {
+		if (!it.visible) continue;
+		if (
+			positiveFinite(it.length) === 0 ||
+			positiveFinite(it.width) === 0 ||
+			positiveFinite(it.height) === 0
+		) {
+			onWarning(
+				`StackView: skipping item '${it.key}' with non-positive dimensions (${it.length}x${it.width}x${it.height}).`,
+			);
+			continue;
+		}
+		if (it.key && seenKeys.has(it.key)) {
+			onWarning(
+				`StackView: duplicate StackItem key '${it.key}' detected; keep keys unique within a view.`,
+			);
+		} else if (it.key) {
+			seenKeys.add(it.key);
+		}
+		valid.push(it);
+	}
+	return valid;
+}
+
+/**
+ * Normalizes raw stack items, infers layers where `layer <= 0`, and computes
+ * overhang, max-height, 3D collision warnings, top-coverage, and per-layer summaries.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function buildStackSnapshot(
+	items: readonly StackBoxInput[],
+	baseLength: number,
+	baseWidth: number,
+	maxHeight: number,
+	onWarning: (message: string) => void = defaultWarn,
+): StackSnapshot {
+	const safeBaseLength = positiveFinite(baseLength) || 1200;
+	const safeBaseWidth = positiveFinite(baseWidth) || 800;
+	const safeMaxHeight = positiveFinite(maxHeight);
+
+	if (positiveFinite(baseLength) === 0 || positiveFinite(baseWidth) === 0) {
+		onWarning(
+			`StackView: invalid carrier dimensions (${baseLength}x${baseWidth}); falling back to ${safeBaseLength}x${safeBaseWidth}.`,
+		);
+	}
+	if (!Number.isFinite(maxHeight) || maxHeight < 0) {
+		onWarning(`StackView: invalid maxHeight (${maxHeight}); treating as 0 (no limit).`);
+	}
+
+	const validItems = filterValidVisibleItems(items, onWarning);
+	const autoZLevels = collectAutoZLevels(validItems);
+	const boxes = validItems.map((it) =>
+		normalizeBoxInput(it, autoZLevels, safeBaseLength, safeBaseWidth, safeMaxHeight, onWarning),
+	);
+
+	const collisions = collect3DCollisions(boxes, onWarning);
+	markTopCoverage(boxes);
+	const summary = aggregateLayers(boxes);
+
+	return {
+		baseLength: safeBaseLength,
+		baseWidth: safeBaseWidth,
+		maxHeight: safeMaxHeight,
+		...summary,
+		hasCollisions: collisions.length > 0,
+		collisions,
+		boxes,
+	};
+}
+
+/**
+ * Returns the oriented carrier dimensions `(orientedLength, orientedWidth)` for a given viewing side.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function getOrientedBaseSize(
+	baseLength: number,
+	baseWidth: number,
+	orientation: StackOrientation,
+): { orientedLength: number; orientedWidth: number } {
+	if (orientation === "Right" || orientation === "Left") {
+		return { orientedLength: baseWidth, orientedWidth: baseLength };
+	}
+	return { orientedLength: baseLength, orientedWidth: baseWidth };
+}
+
+/**
+ * Transforms a normalized box into the rotated viewing frame for `orientation`.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function orientBox(
+	box: NormalizedStackBox,
+	baseLength: number,
+	baseWidth: number,
+	orientation: StackOrientation,
+): OrientedStackBox {
+	if (orientation === "Right") {
+		return {
+			box,
+			rx: baseWidth - (box.y + box.width),
+			ry: box.x,
+			rLength: box.width,
+			rWidth: box.length,
+		};
+	}
+	if (orientation === "Back") {
+		return {
+			box,
+			rx: baseLength - (box.x + box.length),
+			ry: baseWidth - (box.y + box.width),
+			rLength: box.length,
+			rWidth: box.width,
+		};
+	}
+	if (orientation === "Left") {
+		return {
+			box,
+			rx: box.y,
+			ry: baseLength - (box.x + box.length),
+			rLength: box.width,
+			rWidth: box.length,
+		};
+	}
+	return {
+		box,
+		rx: box.x,
+		ry: box.y,
+		rLength: box.length,
+		rWidth: box.width,
+	};
+}
+
+/**
+ * Inverse of `orientBox` for a 2D point: converts oriented carrier coordinates `(rx, ry)`
+ * back into world carrier coordinates `(x, y)` for the given `orientation`.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function unorientPoint(
+	rx: number,
+	ry: number,
+	baseLength: number,
+	baseWidth: number,
+	orientation: StackOrientation,
+): Point2D {
+	switch (orientation) {
+		case "Right":
+			return { x: ry, y: baseWidth - rx };
+		case "Back":
+			return { x: baseLength - rx, y: baseWidth - ry };
+		case "Left":
+			return { x: baseLength - ry, y: rx };
+		default:
+			return { x: rx, y: ry };
+	}
+}
+
+/**
+ * Orients every box in a snapshot into the viewer's coordinate frame.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function orientSnapshotBoxes(
+	snapshot: StackSnapshot,
+	orientation: StackOrientation,
+): OrientedStackBox[] {
+	return snapshot.boxes.map((b) =>
+		orientBox(b, snapshot.baseLength, snapshot.baseWidth, orientation),
+	);
+}
+
+function compareIsoPair(a: OrientedStackBox, b: OrientedStackBox, eps: number): -1 | 0 | 1 {
+	const tMin = Math.max(
+		b.rx - (a.rx + a.rLength),
+		b.ry - (a.ry + a.rWidth),
+		b.box.z - (a.box.z + a.box.height),
+	);
+	const tMax = Math.min(
+		b.rx + b.rLength - a.rx,
+		b.ry + b.rWidth - a.ry,
+		b.box.z + b.box.height - a.box.z,
+	);
+	if (tMin >= tMax - eps) return 0;
+
+	if (a.box.z + a.box.height <= b.box.z + eps) return -1;
+	if (b.box.z + b.box.height <= a.box.z + eps) return 1;
+	if (a.rx + a.rLength <= b.rx + eps) return -1;
+	if (b.rx + b.rLength <= a.rx + eps) return 1;
+	if (a.ry + a.rWidth <= b.ry + eps) return -1;
+	if (b.ry + b.rWidth <= a.ry + eps) return 1;
+	return 0;
+}
+
+/**
+ * Sorts oriented axis-aligned boxes in exact back-to-front painter's order
+ * for isometric projection (where +X goes down-right, +Y goes down-left, +Z goes up).
+ * Uses Kahn's topological sort with a `1e-3` tolerance; on cyclic 3D occlusion
+ * graphs (Penrose pinwheels), remaining boxes fall back to centroid depth order.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function sortBoxesForIso(oriented: readonly OrientedStackBox[]): OrientedStackBox[] {
+	const n = oriented.length;
+	if (n <= 1) return [...oriented];
+
+	const eps = 1e-3;
+	const inDegree = new Int32Array(n);
+	const adj: number[][] = Array.from({ length: n }, () => []);
+
+	for (let i = 0; i < n; i++) {
+		for (let j = i + 1; j < n; j++) {
+			const cmp = compareIsoPair(oriented[i], oriented[j], eps);
+			if (cmp < 0) {
+				adj[i].push(j);
+				inDegree[j]++;
+			} else if (cmp > 0) {
+				adj[j].push(i);
+				inDegree[i]++;
+			}
+		}
+	}
+
+	const depthScores = oriented.map(
+		(o) => o.rx + o.rLength / 2 + (o.ry + o.rWidth / 2) + (o.box.z + o.box.height / 2),
+	);
+
+	const ready: number[] = [];
+	for (let i = 0; i < n; i++) {
+		if (inDegree[i] === 0) ready.push(i);
+	}
+	ready.sort((a, b) => depthScores[a] - depthScores[b]);
+
+	const result: OrientedStackBox[] = [];
+	const visited = new Uint8Array(n);
+
+	while (ready.length > 0) {
+		const curr = ready.shift()!;
+		visited[curr] = 1;
+		result.push(oriented[curr]);
+		let pushed = false;
+		for (const next of adj[curr]) {
+			inDegree[next]--;
+			if (inDegree[next] === 0) {
+				ready.push(next);
+				pushed = true;
+			}
+		}
+		if (pushed) {
+			ready.sort((a, b) => depthScores[a] - depthScores[b]);
+		}
+	}
+
+	if (result.length < n) {
+		const remaining = Array.from({ length: n }, (_, i) => i)
+			.filter((i) => !visited[i])
+			.toSorted((a, b) => depthScores[a] - depthScores[b]);
+		for (const idx of remaining) {
+			result.push(oriented[idx]);
+		}
+	}
+
+	return result;
+}
+
+/**
+ * Default isometric projection strategy fitting the oriented carrier, stack
+ * height, and any overhanging items inside an SVG viewBox.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function createIsometricProjection(
+	orientedLength: number,
+	orientedWidth: number,
+	maxVisualZ: number,
+	baseDepth: number,
+	viewWidth: number,
+	viewHeight: number,
+	padding = 30,
+	orientedBoxes: readonly OrientedStackBox[] = [],
+): { strategy: StackProjectionStrategy; scale: number } {
+	const cos30 = 0.8660254;
+	const sin30 = 0.5;
+
+	const rawProject = (x: number, y: number, z: number): Point2D => ({
+		x: (x - y) * cos30,
+		y: (x + y) * sin30 - z,
+	});
+
+	let minPx = Infinity;
+	let maxPx = -Infinity;
+	let minPy = Infinity;
+	let maxPy = -Infinity;
+
+	const includePoint = (x: number, y: number, z: number): void => {
+		const p = rawProject(x, y, z);
+		if (p.x < minPx) minPx = p.x;
+		if (p.x > maxPx) maxPx = p.x;
+		if (p.y < minPy) minPy = p.y;
+		if (p.y > maxPy) maxPy = p.y;
+	};
+
+	for (const x of [0, orientedLength]) {
+		for (const y of [0, orientedWidth]) {
+			includePoint(x, y, -baseDepth);
+			includePoint(x, y, maxVisualZ);
+		}
+	}
+
+	for (const ob of orientedBoxes) {
+		for (const x of [ob.rx, ob.rx + ob.rLength]) {
+			for (const y of [ob.ry, ob.ry + ob.rWidth]) {
+				includePoint(x, y, ob.box.z);
+				includePoint(x, y, ob.box.z + ob.box.height);
+			}
+		}
+	}
+
+	const spanX = Math.max(1, maxPx - minPx);
+	const spanY = Math.max(1, maxPy - minPy);
+	const availW = Math.max(40, viewWidth - padding * 2);
+	const availH = Math.max(40, viewHeight - padding * 2);
+	const scale = Math.min(availW / spanX, availH / spanY);
+
+	const offsetX = (viewWidth - spanX * scale) / 2 - minPx * scale;
+	const offsetY = (viewHeight - spanY * scale) / 2 - minPy * scale + 4;
+
+	const strategy: StackProjectionStrategy = {
+		project(x: number, y: number, z: number): Point2D {
+			const p = rawProject(x, y, z);
+			return {
+				x: offsetX + p.x * scale,
+				y: offsetY + p.y * scale,
+			};
+		},
+	};
+
+	return { strategy, scale };
+}
+
+/**
+ * Computes the 2D top-down layout transform for `StackLayerView` and subclasses.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function computeLayerLayout(
+	snapshot: StackSnapshot,
+	orientation: StackOrientation,
+	orientedBoxes: readonly OrientedStackBox[],
+	viewWidth: number,
+	viewHeight: number,
+	padX = 24,
+	padY = 26,
+): StackLayerLayout {
+	const { orientedLength, orientedWidth } = getOrientedBaseSize(
+		snapshot.baseLength,
+		snapshot.baseWidth,
+		orientation,
+	);
+	let minX = 0;
+	let minY = 0;
+	let maxX = orientedLength;
+	let maxY = orientedWidth;
+	for (const ob of orientedBoxes) {
+		minX = Math.min(minX, ob.rx);
+		minY = Math.min(minY, ob.ry);
+		maxX = Math.max(maxX, ob.rx + ob.rLength);
+		maxY = Math.max(maxY, ob.ry + ob.rWidth);
+	}
+	const domainW = Math.max(1, maxX - minX);
+	const domainH = Math.max(1, maxY - minY);
+	const scale = Math.min(
+		Math.max(40, viewWidth - padX * 2) / domainW,
+		Math.max(40, viewHeight - padY * 2) / domainH,
+	);
+	const ox = (viewWidth - domainW * scale) / 2 - minX * scale;
+	const oy = (viewHeight - domainH * scale) / 2 - minY * scale;
+
+	return {
+		vw: viewWidth,
+		vh: viewHeight,
+		ox,
+		oy,
+		scale,
+		orientedLength,
+		orientedWidth,
+		toSvg: (x: number, y: number): Point2D => ({ x: ox + x * scale, y: oy + y * scale }),
+		fromSvg: (sx: number, sy: number): Point2D => ({ x: (sx - ox) / scale, y: (sy - oy) / scale }),
+	};
+}
+
+/**
+ * Computes the 2D side-elevation layout transform for `StackElevationView`.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function computeElevationLayout(
+	snapshot: StackSnapshot,
+	orientation: StackOrientation,
+	orientedBoxes: readonly OrientedStackBox[],
+	baseDepth: number,
+	showMaxHeight: boolean,
+	viewWidth: number,
+	viewHeight: number,
+): StackElevationLayout {
+	const { orientedLength, orientedWidth } = getOrientedBaseSize(
+		snapshot.baseLength,
+		snapshot.baseWidth,
+		orientation,
+	);
+	const padL = 38;
+	const padR = 14;
+	const padT = 24;
+	const padB = 34;
+
+	let minX = 0;
+	let maxX = orientedLength;
+	for (const ob of orientedBoxes) {
+		minX = Math.min(minX, ob.rx);
+		maxX = Math.max(maxX, ob.rx + ob.rLength);
+	}
+	const domainX = Math.max(1, maxX - minX);
+	const minZFloor = Math.max(1, Math.min(200, orientedLength * 0.25));
+	const maxZ = Math.max(snapshot.totalHeight, showMaxHeight ? snapshot.maxHeight : 0, minZFloor);
+	const drawW = Math.max(40, viewWidth - padL - padR);
+	const drawH = Math.max(40, viewHeight - padT - padB);
+	const scale = Math.min(drawW / domainX, drawH / Math.max(1, maxZ * 1.08 + baseDepth));
+	const ox = padL + (drawW - domainX * scale) / 2;
+	const baseY = padT + drawH - baseDepth * scale;
+
+	return {
+		vw: viewWidth,
+		vh: viewHeight,
+		padL,
+		padR,
+		scale,
+		sx: scale,
+		sz: scale,
+		baseY,
+		baseDepth,
+		orientedLength,
+		orientedWidth,
+		toX: (x: number): number => ox + (x - minX) * scale,
+		toY: (z: number): number => baseY - z * scale,
+	};
+}
+
+/**
+ * Formats an array of 2D points as an SVG `points` attribute string.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function formatSvgPoints(points: readonly Point2D[]): string {
+	return points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+}

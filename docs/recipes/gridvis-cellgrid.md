@@ -1,12 +1,12 @@
-> [Docs](../README.md) › [Recipes](README.md) › `gridvis/cellgrid`
+> [Docs](../README.md) › [Recipes](README.md) › `spatial/cellgrid`
 
-# gridvis/cellgrid
+# spatial/cellgrid
 
 `CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (None / Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content. For the warehouse names it goes by (tray, shelf board, rack level) see [API reference § Vocabulary](../controls/README.md#vocabulary).
 
 **Demo view:** [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml) · [`controller/GridvisCellGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGrid.controller.ts)
 
-**Lib reference:** [gridvis/cellgrid](../controls/cellgrid.md)
+**Lib reference:** [spatial/cellgrid](../controls/cellgrid.md)
 
 ## Recipe: standard bound `CellGrid`
 
@@ -63,7 +63,7 @@ See: [`GridvisCellGrid.controller.ts`](../../packages/demo-app/webapp/controller
 
 ## Recipe: mute focus and hover
 
-Warehouse and handheld scenarios often want the compartment / cell selection state to be the only "active" signal, with no browser focus ring or sticky `:hover` shadow competing for attention. Each gridvis control exposes per-state CSS variables; setting them to `none` from consumer CSS stops the indicator from painting. Library CSS loads first, so consumer rules win on cascade order alone, no `!important` needed. Behavior (focus moves, selection updates) is unchanged; only the visual is suppressed.
+Warehouse and handheld scenarios often want the compartment / cell selection state to be the only "active" signal, with no browser focus ring or sticky `:hover` shadow competing for attention. Each `spatial` grid control exposes per-state CSS variables; setting them to `none` from consumer CSS stops the indicator from painting. Library CSS loads first, so consumer rules win on cascade order alone, no `!important` needed. Behavior (focus moves, selection updates) is unchanged; only the visual is suppressed.
 
 Both CellGrid instances bind a `CustomData` with `writeToDom` to the toggle, so the rule follows the model with no controller code:
 
@@ -78,6 +78,8 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 	--ui5MiscUtilCellGridCell-focusOutline: none;
 	--ui5MiscUtilCellGridCell-restingShadow: none;
 	--ui5MiscUtilCellGridCell-hoverShadow: none;
+	--ui5MiscUtilCellGridCell-nestedRestingShadow: none;
+	--ui5MiscUtilCellGridCell-nestedHoverShadow: none;
 }
 ```
 
@@ -85,7 +87,7 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 
 The mute is input-source-agnostic. While the attribute is set, keyboard Tab and arrow-key navigation also stop showing the focus ring; only use this when the deployment context (handheld, kiosk) justifies dropping the keyboard a11y indicator. Combi-device sticky-hover (where a touch tap leaves a stale mouse cursor on the cell and the `:hover` shadow keeps painting) is the canonical hover-side use case.
 
-The same per-control variable pattern applies to `CompartmentGrid`, `BasicCellGrid`, and `DynamicGrid`. Each gridvis section in the API reference documents the relevant variable name(s). `CompartmentGrid` and `DynamicGrid` only ship a focus variable (no hover styles).
+The same per-control variable pattern applies to `CompartmentGrid`, `BasicCellGrid`, and `DynamicGrid`. Each `spatial` control guide documents the relevant variable name(s). `CompartmentGrid` and `DynamicGrid` only ship a focus variable (no hover styles).
 
 Demo view: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml) (**Behaviour** panel, "Mute focus / hover" CheckBox).
 
@@ -93,7 +95,7 @@ Demo view: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/Grid
 
 Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the "Resize" checkbox in the **Behaviour** panel to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown (**Quick start** panel) to load a layout that exercises the corner cases (pinned-neighbour blocking, item rotation, per-item opt-out).
 
-Cross-reference: [API reference § gridvis/cellgrid > Resize](../controls/cellgrid.md#resize).
+Cross-reference: [API reference § spatial/cellgrid > Resize](../controls/cellgrid.md#resize).
 
 The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `CellGridItem.resizable` (default `true`) and is independent of `movable`: an item that cannot be picked up can still be resized. The Resize layout preset combines all three: a primary drag target, a pinned neighbour that blocks growth, an item rotated 90, and an opt-out item.
 
@@ -149,13 +151,13 @@ Outside resize mode <kbd>R</kbd> rotates only without <kbd>Ctrl</kbd> / <kbd>Cmd
 
 ---
 
-## gridvis/cellgrid (EWM V4)
+## spatial/cellgrid (EWM V4)
 
 CellGrid bound to an OData V4 EWM handling-unit service. The demo models the pattern where one parent HU is the grid container and its `_HandlingUnitItem` navigation provides the cell items. Items are a heterogeneous mix: nested-HU lines (`HandlingUnitTypeOfContent="2"`) that expand a `_NestedHandlingUnit` sub-entity, and material lines (`HandlingUnitTypeOfContent="1"`) that carry stock data directly. A single `CellGridItem` template handles both shapes through composite bindings and formatters; no second item template is needed.
 
 **Demo view:** [`view/GridvisCellGridV4.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGridV4.view.xml) · [`controller/GridvisCellGridV4.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGridV4.controller.ts)
 
-**Lib reference:** [gridvis/cellgrid](../controls/cellgrid.md)
+**Lib reference:** [spatial/cellgrid](../controls/cellgrid.md)
 
 ## Recipe: panel context binding and item aggregation
 
@@ -235,7 +237,7 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
 </Panel>
 ```
 
-Lifted from [`view/GridvisCellGridV4.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGridV4.view.xml) (the `cornerShape`, swap, placement and resize option bindings, the `press` / `dragStart` / `dragEnd` / `rotateRequested` / `resize` handlers and the `subtitle` binding are omitted for brevity, see file).
+Lifted from [`view/GridvisCellGridV4.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGridV4.view.xml) (the `cornerShape`, `rotateEnabled`, swap, placement and resize option bindings, the `press` / `dragStart` / `dragEnd` / `rotateRequested` / `resize` handlers and the `subtitle` binding are omitted for brevity, see file).
 
 ## `targetType: 'any'` on composite binding parts over `Edm.Boolean` and `Edm.Decimal`
 

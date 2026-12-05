@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc"
 	xmlns="sap.m"
 xmlns:core="sap.ui.core"
-	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">
+	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
 	<Page id="cellGridV4Page"
 		title="{i18n>cellGridV4.cellGridBoundToODataV4}"
 		titleLevel="H1"

@@ -7,7 +7,7 @@
 				<VBox binding="{intro>/}">
 					<core:Fragment fragmentName="demo.util.app.fragment.PageIntro" type="XML" />
 				</VBox>
-				<Title text="{i18n>dialog.dialogManagerDemo}" level="H3" />
+				<Title text="{i18n>dialog.dialogManagerDemo}" level="H2" />
 				<Link text="{i18n>dialog.relatedProgrammatic}" press=".onOpenProgrammatic" class="sapUiSmallMarginBottom" />
 
 				<HBox class="demoColumns sapUiSmallMarginBottom">
@@ -40,7 +40,7 @@
 						<Panel headerText="{i18n>dialog.panel.stacked}" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMargin">
 								<Text text="{i18n>dialog.opensTwoDialogsOnTop}" class="sapUiSmallMarginBottom" />
-								<Button text="{i18n>dialog.openStackedDialogs}" press=".onOpenStackedDialogs" type="Emphasized" />
+								<Button text="{i18n>dialog.openStackedDialogs}" press=".onOpenStackedDialogs" />
 							</VBox>
 						</Panel>
 

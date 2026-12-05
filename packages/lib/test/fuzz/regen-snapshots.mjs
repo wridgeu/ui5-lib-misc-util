@@ -17,15 +17,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
-import { calculateLayout } from "ui5/misc/util/gridvis/dynamicgrid/GridEngine";
-import fixtures from "../qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts";
+import { calculateLayout } from "ui5/misc/util/spatial/dynamicgrid/GridEngine";
+import fixtures from "../qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesPath = resolve(
 	here,
 	"..",
 	"qunit",
-	"gridvis",
+	"spatial",
 	"dynamicgrid",
 	"fixtures",
 	"engine-snapshots.ts",

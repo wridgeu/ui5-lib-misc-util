@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisCompartmentGrid"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	xmlns:compartmentgrid="ui5.misc.util.gridvis.compartmentgrid"
+	xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid"
 	core:require="{ lib: 'ui5/misc/util/library' }">
 	<Page id="compartmentgrid-page" title="{i18n>compartmentgrid.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>

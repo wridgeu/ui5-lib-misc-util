@@ -48,59 +48,59 @@ export default {
 		"focus/FocusHandler": {
 			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
 		},
-		"gridvis/StateText": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.StateText and TextAlign",
+		"spatial/StateText": {
+			title: "QUnit Tests for ui5.misc.util.spatial.StateText and TextAlign",
 		},
-		"gridvis/basiccellgrid/BasicCellGrid": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid",
+		"spatial/basiccellgrid/BasicCellGrid": {
+			title: "QUnit Tests for ui5.misc.util.spatial.basiccellgrid.BasicCellGrid",
 		},
-		"gridvis/basiccellgrid/BasicCellGridHelper": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.basiccellgrid.BasicCellGridHelper",
+		"spatial/basiccellgrid/BasicCellGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.spatial.basiccellgrid.BasicCellGridHelper",
 		},
-		"gridvis/basiccellgrid/BasicCellGridItem": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem",
+		"spatial/basiccellgrid/BasicCellGridItem": {
+			title: "QUnit Tests for ui5.misc.util.spatial.basiccellgrid.BasicCellGridItem",
 		},
-		"gridvis/dynamicgrid/DynamicGrid": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
+		"spatial/dynamicgrid/DynamicGrid": {
+			title: "QUnit Tests for ui5.misc.util.spatial.dynamicgrid.DynamicGrid",
 		},
-		"gridvis/dynamicgrid/DynamicGridItem": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
+		"spatial/dynamicgrid/DynamicGridItem": {
+			title: "QUnit Tests for ui5.misc.util.spatial.dynamicgrid.DynamicGridItem",
 		},
-		"gridvis/dynamicgrid/GridEngine": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine",
+		"spatial/dynamicgrid/GridEngine": {
+			title: "QUnit Tests for ui5.misc.util.spatial.dynamicgrid.GridEngine",
 		},
-		"gridvis/dynamicgrid/GridEngine.behavior": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine rule coverage",
+		"spatial/dynamicgrid/GridEngine.behavior": {
+			title: "QUnit Tests for ui5.misc.util.spatial.dynamicgrid.GridEngine rule coverage",
 		},
-		"gridvis/dynamicgrid/GridEngine.fuzz": {
-			title: "QUnit Fuzz Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine",
+		"spatial/dynamicgrid/GridEngine.fuzz": {
+			title: "QUnit Fuzz Tests for ui5.misc.util.spatial.dynamicgrid.GridEngine",
 		},
-		"gridvis/dynamicgrid/GridEngine.validation": {
-			title: "QUnit Validation Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine",
+		"spatial/dynamicgrid/GridEngine.validation": {
+			title: "QUnit Validation Tests for ui5.misc.util.spatial.dynamicgrid.GridEngine",
 		},
-		"gridvis/library": {
-			title: "QUnit Tests for ui5.misc.util.gridvis library registration",
+		"spatial/library": {
+			title: "QUnit Tests for ui5.misc.util.spatial library registration",
 		},
-		"gridvis/cellgrid/CellGrid": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.cellgrid.CellGrid",
+		"spatial/cellgrid/CellGrid": {
+			title: "QUnit Tests for ui5.misc.util.spatial.cellgrid.CellGrid",
 		},
-		"gridvis/cellgrid/CellGridHelper": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.cellgrid.CellGridHelper",
+		"spatial/cellgrid/CellGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.spatial.cellgrid.CellGridHelper",
 		},
-		"gridvis/cellgrid/CellGridItem": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.cellgrid.CellGridItem",
+		"spatial/cellgrid/CellGridItem": {
+			title: "QUnit Tests for ui5.misc.util.spatial.cellgrid.CellGridItem",
 		},
-		"gridvis/cellgrid/CellGridV4Binding": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.cellgrid V4 binding round-trip",
+		"spatial/cellgrid/CellGridV4Binding": {
+			title: "QUnit Tests for ui5.misc.util.spatial.cellgrid V4 binding round-trip",
 		},
-		"gridvis/compartmentgrid/CompartmentGrid": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid",
+		"spatial/compartmentgrid/CompartmentGrid": {
+			title: "QUnit Tests for ui5.misc.util.spatial.compartmentgrid.CompartmentGrid",
 		},
-		"gridvis/compartmentgrid/CompartmentGridHelper": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.compartmentgrid.CompartmentGridHelper",
+		"spatial/compartmentgrid/CompartmentGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.spatial.compartmentgrid.CompartmentGridHelper",
 		},
-		"gridvis/compartmentgrid/CompartmentGridItem": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem",
+		"spatial/compartmentgrid/CompartmentGridItem": {
+			title: "QUnit Tests for ui5.misc.util.spatial.compartmentgrid.CompartmentGridItem",
 		},
 		"messageBoxSequencer/MessageBoxSequencer": {
 			title: "QUnit Tests for ui5.misc.util.messageBoxSequencer.MessageBoxSequencer",
@@ -129,14 +129,14 @@ export default {
 		"scanner/parsers": {
 			title: "QUnit Tests for ui5.misc.util.scanner.parsers",
 		},
-		"stackvis/StackHelper": {
-			title: "QUnit Tests for ui5.misc.util.stackvis.StackHelper",
+		"spatial/stack/StackHelper": {
+			title: "QUnit Tests for ui5.misc.util.spatial.stack.StackHelper",
 		},
-		"stackvis/StackShapeRegistry": {
-			title: "QUnit Tests for ui5.misc.util.stackvis.StackShapeRegistry",
+		"spatial/stack/StackShapeRegistry": {
+			title: "QUnit Tests for ui5.misc.util.spatial.stack.StackShapeRegistry",
 		},
-		"stackvis/StackViews": {
-			title: "QUnit Tests for ui5.misc.util.stackvis views",
+		"spatial/stack/StackViews": {
+			title: "QUnit Tests for ui5.misc.util.spatial.stack views",
 		},
 		"websocket/RetryStrategy": {
 			title: "QUnit Tests for ui5.misc.util.websocket.RetryStrategy",

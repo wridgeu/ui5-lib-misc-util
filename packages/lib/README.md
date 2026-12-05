@@ -12,12 +12,12 @@
 
 > Part of the [ui5-lib-misc-util](https://github.com/wridgeu/ui5-lib-misc-util#readme) monorepo.
 
-Reusable UI5 utility patterns and spatial visualization controls (`gridvis` and `stackvis`) for OpenUI5 1.127+ freestyle applications, packaged as a single UI5 library (`ui5.misc.util`).
+Reusable UI5 utility patterns and spatial visualization controls (`spatial/*`) for OpenUI5 1.127+ freestyle applications, packaged as a single UI5 library (`ui5.misc.util`).
 
 Full documentation, per-module API references, working recipes, and architecture deep dives live in the [GitHub Documentation Hub](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/README.md).
 
 > **UI5 compatibility:** Supported package baseline is **OpenUI5 1.127.0**.
-> The `gridvis` and `stackvis` controls reference SAP theme CSS custom properties (`var(--sap*)`), which SAP themes ship natively on `:root` starting in 1.127. The library ships theme CSS for both the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) families.
+> The `spatial` controls reference SAP theme CSS custom properties (`var(--sap*)`), which SAP themes ship natively on `:root` starting in 1.127. The library ships theme CSS for both the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) families.
 > For OpenUI5 1.120-1.126 consumption options, see [Using the library on OpenUI5 1.120-1.126](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md#using-the-library-on-openui5-1120-1126).
 
 ## Installation
@@ -121,9 +121,9 @@ Every utility module below has zero cross-module imports and can be consumed fro
 | `actions`             | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/actions.md)               | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/actions.md)               | Derived action availability (`ActionState`) and optional process `StateMachine`                                                  |
 | `scanner`             | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/scanner.md)               | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) + composable parser utilities                                                        |
 
-### `gridvis` Controls
+### `spatial` Controls
 
-Start with [Choosing a `gridvis` control](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/README.md) and [Shared Contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md).
+Start with [Choosing a `spatial` control](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/README.md) and [Shared Contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md).
 
 | Control           | API Reference                                                                                  | Recipes                                                                                                   | Summary                                                                                                                                                                      |
 | :---------------- | :--------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -132,9 +132,9 @@ Start with [Choosing a `gridvis` control](https://github.com/wridgeu/ui5-lib-mis
 | `CompartmentGrid` | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/compartmentgrid.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/gridvis-compartmentgrid.md) | Multi-compartment handling units (totes, divided bins) with `startCorner` and click/programmatic selection                                                                   |
 | `DynamicGrid`     | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/dynamicgrid.md)     | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/gridvis-dynamicgrid.md)     | Backend-emitted grid topology with Adaptive Track Redistribution via [`GridEngine`](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/architecture/grid-engine.md) |
 
-### `stackvis` Controls
+#### `spatial/stack` (2D/3D Palletization)
 
-See the [`stackvis` API Guide](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md), [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md), and [Shared Contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md).
+See the [`spatial/stack` API Guide](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md), [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md), and [Shared Contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md).
 
 | Control              | Summary                                                                                                        |
 | :------------------- | :------------------------------------------------------------------------------------------------------------- |

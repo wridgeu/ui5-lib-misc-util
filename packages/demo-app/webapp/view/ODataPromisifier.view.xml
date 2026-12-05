@@ -60,7 +60,7 @@
 						<Text text="{i18n>odataPromisifier.v4Explainer}" wrapping="true" class="sapUiSmallMarginBottom" />
 						<Title text="{i18n>odataPromisifier.group.read}" level="H3" />
 						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
-							<Button text="{i18n>odataPromisifier.v4Read}" press=".onV4Read" type="Emphasized" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.v4Read}" press=".onV4Read" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
 							<Button text="{i18n>odataPromisifier.v4ListTasks}" press=".onV4ListTasks" class="sapUiTinyMarginBottom" />
 						</HBox>
 						<Title text="{i18n>odataPromisifier.group.operations}" level="H3" class="sapUiSmallMarginTop" />

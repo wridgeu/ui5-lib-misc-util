@@ -1,14 +1,14 @@
 import History from "sap/ui/core/routing/History";
 import type Router from "sap/ui/core/routing/Router";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+import CellGridItem from "ui5/misc/util/spatial/cellgrid/CellGridItem";
 import type {
 	CellGrid$DragEndEvent,
 	CellGrid$DragStartEvent,
 	CellGrid$DropEvent,
 	CellGrid$DropRequestedEvent,
 	CellGrid$PressEvent,
-} from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+} from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import GridvisCellGridNesting from "demo/util/app/controller/GridvisCellGridNesting.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisCellGridNesting";

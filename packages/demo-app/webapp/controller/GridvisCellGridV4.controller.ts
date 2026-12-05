@@ -12,9 +12,9 @@ import type {
 	CellGrid$PressEvent,
 	CellGrid$ResizeEvent,
 	CellGrid$RotateRequestedEvent,
-} from "ui5/misc/util/gridvis/cellgrid/CellGrid";
-import type CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
-import type CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+} from "ui5/misc/util/spatial/cellgrid/CellGrid";
+import type CellGrid from "ui5/misc/util/spatial/cellgrid/CellGrid";
+import type CellGridItem from "ui5/misc/util/spatial/cellgrid/CellGridItem";
 import BaseController from "./BaseController";
 import * as formatter from "../model/formatter";
 

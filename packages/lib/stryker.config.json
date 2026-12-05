@@ -8,10 +8,10 @@
 	"plugins": ["@stryker-mutator/*", "./test/mutation/ignore-logging.mjs"],
 	"ignorers": ["logging"],
 	"mutate": [
-		"src/stackvis/StackHelper.ts",
-		"src/gridvis/dynamicgrid/GridEngine.ts",
-		"src/gridvis/cellgrid/CellGridHelper.ts",
-		"src/gridvis/basiccellgrid/BasicCellGridHelper.ts",
+		"src/spatial/stack/StackHelper.ts",
+		"src/spatial/dynamicgrid/GridEngine.ts",
+		"src/spatial/cellgrid/CellGridHelper.ts",
+		"src/spatial/basiccellgrid/BasicCellGridHelper.ts",
 		"src/scanner/parsers.ts"
 	],
 	"ignorePatterns": ["dist"]
