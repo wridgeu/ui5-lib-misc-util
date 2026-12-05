@@ -9,7 +9,6 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/ui/core/Renderer"], function 
       rm.openEnd();
       this.renderSurface(rm, control);
       this.renderStatus(rm, control);
-      this.renderEnlargeBadge(rm, control);
       rm.close("div");
     },
     /**
@@ -22,9 +21,6 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/ui/core/Renderer"], function 
       const interactive = control._isInteractive();
       rm.class("ui5MiscUtilBarcode");
       rm.class(`ui5MiscUtilBarcode--${state.toLowerCase()}`);
-      if (control.getEnlargeable()) {
-        rm.class("ui5MiscUtilBarcode--enlargeable");
-      }
       if (control.getPreserveLightSurface() && !control.getBackgroundColor().trim()) {
         rm.class("ui5MiscUtilBarcode--lightSurface");
       }
@@ -62,14 +58,6 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/ui/core/Renderer"], function 
       rm.openStart("span", `${control.getId()}-status`).class("ui5MiscUtilBarcodeStatus").openEnd();
       rm.text(control._getStatusText());
       rm.close("span");
-    },
-    /** Renders the native `sap-icon://zoom-in` affordance badge when `enlargeable` is enabled. */
-    renderEnlargeBadge(rm, control) {
-      const icon = control._getEnlargeIcon();
-      if (!icon) return;
-      rm.openStart("span", `${control.getId()}-enlargeBadge`).class("ui5MiscUtilBarcodeEnlarge").attr("aria-hidden", "true").openEnd();
-      rm.renderControl(icon);
-      rm.close("span");
     }
   };
 
@@ -77,8 +65,7 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "sap/ui/core/Renderer"], function 
    * Renderer for `ui5.misc.util.barcode.Barcode`.
    *
    * Created with `Renderer.extend` so subclasses can call `BarcodeRenderer.extend(...)`
-   * and override `writeRootAttributes`, `renderSurface`, `renderStatus`, or
-   * `renderEnlargeBadge` independently.
+   * and override `writeRootAttributes`, `renderSurface`, or `renderStatus` independently.
    *
    * @namespace ui5.misc.util.barcode
    * @since 0.2.0

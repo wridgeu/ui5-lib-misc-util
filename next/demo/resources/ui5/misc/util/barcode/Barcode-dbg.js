@@ -1,4 +1,4 @@
-sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/VBox", "sap/ui/core/Control", "sap/ui/core/Icon", "sap/ui/core/Lib", "./BarcodeError", "./BarcodeGenerator", "./BarcodeRenderer"], function (Log, Button, Dialog, VBox, Control, Icon, Lib, __BarcodeError, __BarcodeGenerator, __BarcodeRenderer) {
+sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/VBox", "sap/ui/core/Control", "sap/ui/core/Lib", "./BarcodeError", "./BarcodeGenerator", "./BarcodeRenderer"], function (Log, Button, Dialog, VBox, Control, Lib, __BarcodeError, __BarcodeGenerator, __BarcodeRenderer) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -207,8 +207,9 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/VBox", "sa
         },
         /**
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
-         * opens an enlarged high-contrast scan dialog, and a native
-         * `sap-icon://zoom-in` badge is shown in the top-right corner.
+         * opens an enlarged high-contrast scan dialog, with pointer/hover/focus
+         * styling and a localized tooltip. No icon badge is overlaid on the
+         * barcode quiet zone so consumers control their own chrome.
          * Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
          * listener is also attached, calling `event.preventDefault()` in `press`
          * cancels opening the built-in dialog.
@@ -217,13 +218,6 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/VBox", "sa
           type: "boolean",
           group: "Behavior",
           defaultValue: false
-        }
-      },
-      aggregations: {
-        _enlargeIcon: {
-          type: "sap.ui.core.Icon",
-          multiple: false,
-          visibility: "hidden"
         }
       },
       associations: {
@@ -347,7 +341,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/VBox", "sa
         contentWidth: "28rem",
         content: [new VBox({
           width: "100%",
-          alignItems: "Center",
+          alignItems: "Stretch",
           items: [enlarged]
         })],
         endButton: new Button({
@@ -366,18 +360,6 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/VBox", "sa
       this._enlargeDialog = dialog;
       this.addDependent(dialog);
       dialog.open();
-    },
-    /** @internal */_getEnlargeIcon: function _getEnlargeIcon() {
-      if (!this.getEnlargeable()) return null;
-      let icon = this.getAggregation("_enlargeIcon");
-      if (!icon) {
-        icon = new Icon(`${this.getId()}-enlargeIcon`, {
-          src: "sap-icon://zoom-in",
-          decorative: true
-        });
-        this.setAggregation("_enlargeIcon", icon, true);
-      }
-      return icon;
     },
     /** @internal */_isInteractive: function _isInteractive() {
       const collapsed = this._visualState === "Empty" && this.getEmptyBehavior() === "Collapse";

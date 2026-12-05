@@ -169,6 +169,7 @@
 								width="13.5rem"
 								height="6.5rem"
 								showText="true"
+								enlargeable="true"
 								preserveLightSurface="{view>/preserveLightSurface}"
 								rendered=".onShowcaseRendered"
 								error=".onShowcaseError"
