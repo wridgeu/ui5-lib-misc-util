@@ -1,3 +1,4 @@
+import encodeXML from "sap/base/security/encodeXML";
 import type { BarcodeEncoder, BarcodeRenderRequest } from "ui5/misc/util/barcode/BarcodeEncoder";
 import BarcodeError from "ui5/misc/util/barcode/BarcodeError";
 import type BarcodeSymbology from "ui5/misc/util/barcode/BarcodeSymbology";
@@ -56,15 +57,6 @@ const CODE39_PATTERNS: Readonly<Record<string, string>> = {
 interface BarSegment {
 	readonly x: number;
 	readonly width: number;
-}
-
-function escapeXml(text: string): string {
-	return text
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
 }
 
 function encodeCode39Bars(
@@ -139,8 +131,8 @@ export default class DemoCode39Encoder implements BarcodeEncoder {
 		const rawPad = request.quietZone ?? 10;
 		const scale = Number.isFinite(rawScale) ? Math.max(1, Math.round(rawScale)) : 2;
 		const pad = Number.isFinite(rawPad) ? Math.max(0, Math.round(rawPad)) : 10;
-		const fg = escapeXml(request.foregroundColor || "#000000");
-		const bg = escapeXml(request.backgroundColor || "#ffffff");
+		const fg = encodeXML(request.foregroundColor || "#000000");
+		const bg = encodeXML(request.backgroundColor || "#ffffff");
 		const isBinTag = request.symbology.trim() === "DemoBinTag";
 		const { bars, totalWidth, normalized } = encodeCode39Bars(
 			request.value,
@@ -167,7 +159,7 @@ export default class DemoCode39Encoder implements BarcodeEncoder {
 		const label =
 			request.showText === false
 				? ""
-				: `<text x="${width / 2}" y="${barTop + barHeight + 13}" text-anchor="middle" font-family="monospace" font-size="11" fill="${fg}">${escapeXml(normalized)}</text>`;
+				: `<text x="${width / 2}" y="${barTop + barHeight + 13}" text-anchor="middle" font-family="monospace" font-size="11" fill="${fg}">${encodeXML(normalized)}</text>`;
 
 		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${bg}"/>${header}${rects}${label}</svg>`;
 	}
