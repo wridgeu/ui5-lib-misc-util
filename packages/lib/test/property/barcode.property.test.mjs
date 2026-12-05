@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
+import bwipjsNode from "bwip-js/node";
 import BarcodeError from "../../src/barcode/BarcodeError.ts";
 import BarcodeGenerator from "../../src/barcode/BarcodeGenerator.ts";
 import BwipJsEncoder from "../../src/barcode/BwipJsEncoder.ts";
@@ -332,6 +333,102 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 		assert.throws(
 			() => gen.registerEncoder(override),
 			(err) => err instanceof BarcodeError && err.code === "GENERATOR_DESTROYED",
+		);
+	});
+});
+
+function parseSvgViewBox(svg) {
+	const match = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+	assert.ok(match, `expected valid SVG viewBox in: ${svg.slice(0, 120)}`);
+	return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+const arbPrintableAscii = fc
+	.array(fc.integer({ min: 33, max: 126 }), { minLength: 1, maxLength: 28 })
+	.map((codes) => String.fromCharCode(...codes));
+
+describe("BwipJsEncoder + BarcodeGenerator real bwip-js property tests", () => {
+	const realGenerator = new BarcodeGenerator({
+		encoders: [new BwipJsEncoder({ bwipjs: bwipjsNode })],
+	});
+
+	it("encodes arbitrary printable ASCII payloads across 1D/2D symbologies, rotations, and showText into valid SVG", async () => {
+		await fc.assert(
+			fc.asyncProperty(
+				fc.constantFrom("Code128", "QR", "DataMatrix", "PDF417", "Aztec"),
+				arbPrintableAscii,
+				fc.constantFrom(0, 90, 180, 270),
+				fc.boolean(),
+				async (symbology, value, rotation, showText) => {
+					const svg = await realGenerator.toSVG({
+						value,
+						symbology,
+						rotation,
+						showText,
+					});
+					assert.ok(svg.startsWith("<svg "), "output starts with <svg");
+					assert.ok(svg.includes("</svg>"), "output ends with </svg>");
+					assert.ok(svg.includes("<path "), "output contains vector path geometry");
+					const { width, height } = parseSvgViewBox(svg);
+					assert.ok(Number.isFinite(width) && width > 0, "positive SVG width");
+					assert.ok(Number.isFinite(height) && height > 0, "positive SVG height");
+				},
+			),
+			{ numRuns: 40 },
+		);
+	});
+
+	it("reserves vertical space below the matrix when showText is true for all 6 2D symbologies", async () => {
+		const samples = [
+			["QR", "HU-1000042"],
+			["DataMatrix", "MAT-4711-BATCH-01"],
+			["PDF417", "DELIVERY-8000012345"],
+			["Aztec", "BIN-01-02-03"],
+			["GS1_QR", "(01)04012345678901(10)ABC123"],
+			["GS1_DataMatrix", "(01)04012345678901(10)ABC123"],
+		];
+
+		for (const [symbology, value] of samples) {
+			const withoutText = await realGenerator.toSVG({ value, symbology, showText: false });
+			const withText = await realGenerator.toSVG({ value, symbology, showText: true });
+			const boxWithout = parseSvgViewBox(withoutText);
+			const boxWith = parseSvgViewBox(withText);
+			assert.ok(
+				boxWith.height > boxWithout.height,
+				`${symbology}: expected showText=true height (${boxWith.height}) > showText=false height (${boxWithout.height})`,
+			);
+			assert.ok(
+				withText.length > withoutText.length,
+				`${symbology}: expected showText=true SVG to include rendered text paths`,
+			);
+		}
+	});
+
+	it("propagates real bwip-js encoding errors as BarcodeError(ENCODING_FAILED) with cause", async () => {
+		const arbBadEan13 = fc.oneof(
+			fc
+				.array(fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"), { minLength: 1, maxLength: 12 })
+				.map((c) => c.join("")),
+			fc
+				.array(fc.constantFrom(..."0123456789"), { minLength: 1, maxLength: 11 })
+				.map((c) => c.join("")),
+			fc
+				.array(fc.constantFrom(..."0123456789"), { minLength: 14, maxLength: 20 })
+				.map((c) => c.join("")),
+		);
+
+		await fc.assert(
+			fc.asyncProperty(arbBadEan13, async (badValue) => {
+				await assert.rejects(
+					() => realGenerator.toSVG({ value: badValue, symbology: "EAN13" }),
+					(err) =>
+						err instanceof BarcodeError &&
+						err.code === "ENCODING_FAILED" &&
+						err.symbology === "EAN13" &&
+						err.cause !== undefined,
+				);
+			}),
+			{ numRuns: 25 },
 		);
 	});
 });
