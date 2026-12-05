@@ -1,0 +1,187 @@
+<mvc:View
+	controllerName="demo.util.app.controller.Barcode"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:barcode="ui5.misc.util.barcode"
+>
+	<Page
+		id="barcodePage"
+		title="{i18n>barcode.pageTitle}"
+		titleLevel="H1"
+		showNavButton="{= !${app>/inShell} }"
+		navButtonPress=".onNavBack"
+	>
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<MessageStrip text="{i18n>barcode.introText}" showIcon="true" />
+				<HBox wrap="Wrap" class="sapUiSmallMarginTop">
+					<Link
+						text="{i18n>barcode.seeAlsoDocs}"
+						href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/barcode.md"
+						target="_blank"
+					/>
+				</HBox>
+			</VBox>
+
+			<FlexBox class="demoColumns sapUiSmallMargin">
+				<VBox>
+					<Panel headerText="{i18n>barcode.configPanel}" class="sapUiSmallMarginBottom">
+						<VBox>
+							<Label text="{i18n>barcode.symbologyLabel}" labelFor="symbologySelect" />
+							<Select
+								id="symbologySelect"
+								selectedKey="{view>/symbology}"
+								change=".onSymbologyChange"
+								width="100%"
+							>
+								<core:Item key="Code128" text="Code 128 (bwip-js)" />
+								<core:Item key="GS1_128" text="GS1-128 / EAN-128 (bwip-js)" />
+								<core:Item key="QR" text="QR Code (bwip-js)" />
+								<core:Item key="DataMatrix" text="DataMatrix (bwip-js)" />
+								<core:Item key="GS1_DataMatrix" text="GS1 DataMatrix (bwip-js)" />
+								<core:Item key="EAN13" text="EAN-13 (bwip-js)" />
+								<core:Item key="SSCC18" text="SSCC-18 (bwip-js)" />
+								<core:Item key="Code39" text="Code 39 (custom demo-code39)" />
+								<core:Item key="DemoBinTag" text="DemoBinTag (custom demo-code39)" />
+								<core:Item key="ITF14" text="ITF-14 (bwip-js)" />
+								<core:Item key="PDF417" text="PDF417 (bwip-js)" />
+								<core:Item key="Aztec" text="Aztec (bwip-js)" />
+							</Select>
+
+							<Label text="{i18n>barcode.valueLabel}" labelFor="barcodeValueInput" class="sapUiSmallMarginTop" />
+							<Input
+								id="barcodeValueInput"
+								value="{view>/value}"
+								valueLiveUpdate="true"
+								liveChange=".onValueLiveChange"
+								placeholder="{i18n>barcode.valuePlaceholder}"
+							/>
+
+							<HBox wrap="Wrap" class="sapUiSmallMarginTop">
+								<Button text="{i18n>barcode.sampleHu}" press=".onApplySample" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+									<customData>
+										<core:CustomData key="symbology" value="Code128" />
+										<core:CustomData key="value" value="HU-000184920" />
+									</customData>
+								</Button>
+								<Button text="{i18n>barcode.sampleGs1}" press=".onApplySample" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+									<customData>
+										<core:CustomData key="symbology" value="GS1_128" />
+										<core:CustomData key="value" value="(00)123456789012345675(10)LOT42" />
+									</customData>
+								</Button>
+								<Button text="{i18n>barcode.sampleBinTag}" press=".onApplySample" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+									<customData>
+										<core:CustomData key="symbology" value="DemoBinTag" />
+										<core:CustomData key="value" value="A01-02-03" />
+									</customData>
+								</Button>
+								<Button text="{i18n>barcode.sampleClear}" press=".onClearValue" class="sapUiTinyMarginBottom" />
+							</HBox>
+
+							<HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginTop">
+								<CheckBox text="{i18n>barcode.showTextLabel}" selected="{view>/showText}" class="sapUiSmallMarginEnd" />
+								<CheckBox text="{i18n>barcode.lightSurfaceLabel}" selected="{view>/preserveLightSurface}" class="sapUiSmallMarginEnd" />
+							</HBox>
+
+							<HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginTop">
+								<VBox class="sapUiSmallMarginEnd">
+									<Label text="{i18n>barcode.rotationLabel}" labelFor="rotationSelect" />
+									<Select id="rotationSelect" selectedKey="{view>/rotationKey}" change=".onRotationChange">
+										<core:Item key="0" text="0°" />
+										<core:Item key="90" text="90°" />
+										<core:Item key="180" text="180°" />
+										<core:Item key="270" text="270°" />
+									</Select>
+								</VBox>
+								<VBox>
+									<Label text="{i18n>barcode.emptyBehaviorLabel}" labelFor="emptyBehaviorSelect" />
+									<Select id="emptyBehaviorSelect" selectedKey="{view>/emptyBehavior}">
+										<core:Item key="Placeholder" text="Placeholder" />
+										<core:Item key="Collapse" text="Collapse" />
+									</Select>
+								</VBox>
+							</HBox>
+						</VBox>
+					</Panel>
+				</VBox>
+
+				<VBox>
+					<Panel headerText="{i18n>barcode.controlPanel}" class="sapUiSmallMarginBottom">
+						<VBox alignItems="Center" class="sapUiSmallMargin">
+							<barcode:Barcode
+								id="liveBarcode"
+								value="{view>/value}"
+								symbology="{view>/symbology}"
+								width="18rem"
+								height="9rem"
+								showText="{view>/showText}"
+								rotation="{view>/rotation}"
+								emptyBehavior="{view>/emptyBehavior}"
+								preserveLightSurface="{view>/preserveLightSurface}"
+								enlargeable="true"
+								rendered=".onBarcodeRendered"
+								error=".onBarcodeError"
+							/>
+							<ObjectStatus
+								text="{view>/statusText}"
+								state="{view>/statusState}"
+								class="sapUiSmallMarginTop"
+							/>
+						</VBox>
+					</Panel>
+
+					<Panel headerText="{i18n>barcode.headlessPanel}">
+						<VBox>
+							<HBox wrap="Wrap" class="sapUiSmallMarginBottom">
+								<Button text="{i18n>barcode.exportPngBtn}" press=".onGenerateDataUrl" class="sapUiTinyMarginEnd" />
+								<Button text="{i18n>barcode.downloadSvgBtn}" press=".onDownloadSvg" />
+							</HBox>
+							<Image
+								id="headlessPreviewImage"
+								src="{view>/dataUrl}"
+								alt="{i18n>barcode.headlessPreviewAlt}"
+								visible="{= Boolean(${view>/dataUrl}) }"
+								width="14rem"
+							/>
+						</VBox>
+					</Panel>
+				</VBox>
+			</FlexBox>
+
+			<Panel
+				headerText="{i18n>barcode.routingPanel}"
+				class="sapUiSmallMargin"
+			>
+				<VBox>
+					<Text text="{i18n>barcode.routingIntro}" class="sapUiSmallMarginBottom" />
+					<FlexBox wrap="Wrap" alignItems="Stretch" items="{view>/showcaseItems}">
+						<VBox
+							width="14.5rem"
+							alignItems="Center"
+							class="sapUiSmallMarginEnd sapUiSmallMarginBottom"
+						>
+							<Title text="{view>label}" level="H3" titleStyle="H6" class="sapUiTinyMarginBottom" />
+							<barcode:Barcode
+								value="{view>value}"
+								symbology="{view>symbology}"
+								width="13.5rem"
+								height="6.5rem"
+								showText="true"
+								preserveLightSurface="{view>/preserveLightSurface}"
+								rendered=".onShowcaseRendered"
+								error=".onShowcaseError"
+							/>
+							<ObjectStatus
+								text="{view>encoderLabel}"
+								state="{view>encoderState}"
+								class="sapUiTinyMarginTop"
+							/>
+						</VBox>
+					</FlexBox>
+				</VBox>
+			</Panel>
+		</content>
+	</Page>
+</mvc:View>

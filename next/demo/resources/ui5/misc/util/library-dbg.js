@@ -163,6 +163,75 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
   };
 
   /**
+   * Built-in symbology preset constants for `ui5.misc.util.barcode.BarcodeSymbology`.
+   *
+   * @since 0.2.0
+   */
+  const BarcodeSymbology = {
+    QR: "QR",
+    GS1_QR: "GS1_QR",
+    DataMatrix: "DataMatrix",
+    GS1_DataMatrix: "GS1_DataMatrix",
+    GS1_128: "GS1_128",
+    SSCC18: "SSCC18",
+    Code128: "Code128",
+    Code39: "Code39",
+    EAN13: "EAN13",
+    EAN8: "EAN8",
+    UPCA: "UPCA",
+    ITF14: "ITF14",
+    PDF417: "PDF417",
+    Aztec: "Aztec"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.barcode.BarcodeEmptyBehavior`.
+   *
+   * @since 0.2.0
+   */
+  const BarcodeEmptyBehavior = {
+    Placeholder: "Placeholder",
+    Collapse: "Collapse"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.barcode.BarcodeRotation`.
+   *
+   * @since 0.2.0
+   */
+  const BarcodeRotation = {
+    None: 0,
+    Quarter: 90,
+    Half: 180,
+    ThreeQuarter: 270
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCode`.
+   *
+   * @since 0.2.0
+   */
+  const BarcodeErrorCode = {
+    EMPTY_VALUE: "EMPTY_VALUE",
+    UNSUPPORTED_SYMBOLOGY: "UNSUPPORTED_SYMBOLOGY",
+    ENCODING_FAILED: "ENCODING_FAILED",
+    ENCODER_LOAD_FAILED: "ENCODER_LOAD_FAILED",
+    GENERATOR_DESTROYED: "GENERATOR_DESTROYED"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCorrectionLevel`.
+   *
+   * @since 0.2.0
+   */
+  const BarcodeErrorCorrectionLevel = {
+    L: "L",
+    M: "M",
+    Q: "Q",
+    H: "H"
+  };
+
+  /**
    * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
    *
    * @namespace ui5.misc.util
@@ -180,9 +249,9 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
     name: "ui5.misc.util",
     version: "0.1.0",
     dependencies: ["sap.ui.core", "sap.m"],
-    types: ["ui5.misc.util.spatial.CSSGridTrack", "ui5.misc.util.spatial.cellgrid.Rotation", "ui5.misc.util.spatial.cellgrid.PlacementMode", "ui5.misc.util.spatial.cellgrid.SwapMode", "ui5.misc.util.spatial.dynamicgrid.FillDirection", "ui5.misc.util.spatial.dynamicgrid.FillScope", "ui5.misc.util.spatial.compartmentgrid.StartCorner", "ui5.misc.util.spatial.Accent", "ui5.misc.util.spatial.CornerShape", "ui5.misc.util.spatial.DropAction", "ui5.misc.util.scanner.DebounceMode", "ui5.misc.util.spatial.stack.StackOrientation", "ui5.misc.util.spatial.stack.StackBaseStyle", "ui5.misc.util.spatial.stack.StackLabelMode", "ui5.misc.util.spatial.stack.StackShape"],
+    types: ["ui5.misc.util.spatial.CSSGridTrack", "ui5.misc.util.spatial.cellgrid.Rotation", "ui5.misc.util.spatial.cellgrid.PlacementMode", "ui5.misc.util.spatial.cellgrid.SwapMode", "ui5.misc.util.spatial.dynamicgrid.FillDirection", "ui5.misc.util.spatial.dynamicgrid.FillScope", "ui5.misc.util.spatial.compartmentgrid.StartCorner", "ui5.misc.util.spatial.Accent", "ui5.misc.util.spatial.CornerShape", "ui5.misc.util.spatial.DropAction", "ui5.misc.util.scanner.DebounceMode", "ui5.misc.util.spatial.stack.StackOrientation", "ui5.misc.util.spatial.stack.StackBaseStyle", "ui5.misc.util.spatial.stack.StackLabelMode", "ui5.misc.util.spatial.stack.StackShape", "ui5.misc.util.barcode.BarcodeSymbology", "ui5.misc.util.barcode.BarcodeEmptyBehavior", "ui5.misc.util.barcode.BarcodeRotation", "ui5.misc.util.barcode.BarcodeErrorCode", "ui5.misc.util.barcode.BarcodeErrorCorrectionLevel"],
     interfaces: [],
-    controls: ["ui5.misc.util.spatial.cellgrid.CellGrid", "ui5.misc.util.spatial.dynamicgrid.DynamicGrid", "ui5.misc.util.spatial.basiccellgrid.BasicCellGrid", "ui5.misc.util.spatial.compartmentgrid.CompartmentGrid", "ui5.misc.util.scanner.ScannerInput", "ui5.misc.util.spatial.stack.StackViewBase", "ui5.misc.util.spatial.stack.StackIsoView", "ui5.misc.util.spatial.stack.StackElevationView", "ui5.misc.util.spatial.stack.StackLayerView"],
+    controls: ["ui5.misc.util.spatial.cellgrid.CellGrid", "ui5.misc.util.spatial.dynamicgrid.DynamicGrid", "ui5.misc.util.spatial.basiccellgrid.BasicCellGrid", "ui5.misc.util.spatial.compartmentgrid.CompartmentGrid", "ui5.misc.util.scanner.ScannerInput", "ui5.misc.util.spatial.stack.StackViewBase", "ui5.misc.util.spatial.stack.StackIsoView", "ui5.misc.util.spatial.stack.StackElevationView", "ui5.misc.util.spatial.stack.StackLayerView", "ui5.misc.util.barcode.Barcode"],
     elements: ["ui5.misc.util.spatial.cellgrid.CellGridItem", "ui5.misc.util.spatial.dynamicgrid.DynamicGridItem", "ui5.misc.util.spatial.basiccellgrid.BasicCellGridItem", "ui5.misc.util.spatial.compartmentgrid.CompartmentGridItem", "ui5.misc.util.spatial.stack.StackItem"],
     noLibraryCSS: false
   });
@@ -251,6 +320,36 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
     },
     parseValue(v) {
       return typeof v === "string" ? v.trim() || "Box" : "Box";
+    }
+  }, DataType.getType("string"));
+  thisLib.BarcodeSymbology = BarcodeSymbology;
+  DataType.createType("ui5.misc.util.barcode.BarcodeSymbology", {
+    isValid(v) {
+      return typeof v === "string" && v.trim().length > 0;
+    },
+    parseValue(v) {
+      return typeof v === "string" ? v.trim() || "Code128" : "Code128";
+    }
+  }, DataType.getType("string"));
+  thisLib.BarcodeEmptyBehavior = BarcodeEmptyBehavior;
+  DataType.registerEnum("ui5.misc.util.barcode.BarcodeEmptyBehavior", BarcodeEmptyBehavior);
+  thisLib.BarcodeRotation = BarcodeRotation;
+  DataType.createType("ui5.misc.util.barcode.BarcodeRotation", {
+    isValid(v) {
+      return v === 0 || v === 90 || v === 180 || v === 270;
+    }
+  }, DataType.getType("int"));
+  thisLib.BarcodeErrorCode = BarcodeErrorCode;
+  DataType.registerEnum("ui5.misc.util.barcode.BarcodeErrorCode", BarcodeErrorCode);
+  thisLib.BarcodeErrorCorrectionLevel = BarcodeErrorCorrectionLevel;
+  DataType.createType("ui5.misc.util.barcode.BarcodeErrorCorrectionLevel", {
+    isValid(v) {
+      if (typeof v !== "string") return false;
+      const upper = v.trim().toUpperCase();
+      return upper === "" || upper === "L" || upper === "M" || upper === "Q" || upper === "H";
+    },
+    parseValue(v) {
+      return typeof v === "string" ? v.trim().toUpperCase() : "";
     }
   }, DataType.getType("string"));
   return thisLib;
