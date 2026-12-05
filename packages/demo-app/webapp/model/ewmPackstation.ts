@@ -364,13 +364,13 @@ export function findOpenTaskByScan(
 
 export function computeWeightGauge(hu: ShippingHandlingUnit | null): {
 	percent: number;
-	state: "Success" | "Warning" | "Error" | "None";
+	state: "Warning" | "Error" | "None";
 } {
 	if (!hu || hu.maxWeight <= 0) return { percent: 0, state: "None" };
 	const percent = Math.min(100, Math.round((hu.grossWeight / hu.maxWeight) * 100));
 	if (percent >= 95) return { percent, state: "Error" };
 	if (percent >= 80) return { percent, state: "Warning" };
-	return { percent, state: "Success" };
+	return { percent, state: "None" };
 }
 
 export function computeSpaceGauge(hu: ShippingHandlingUnit | null): {

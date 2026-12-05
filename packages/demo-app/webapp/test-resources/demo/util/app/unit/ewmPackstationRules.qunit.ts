@@ -193,7 +193,7 @@ QUnit.test("computeWeightGauge maps fill ratio to semantic ValueState", (assert)
 		etag: "e1",
 		items: [],
 	};
-	assert.deepEqual(computeWeightGauge(baseHu), { percent: 36, state: "Success" });
+	assert.deepEqual(computeWeightGauge(baseHu), { percent: 36, state: "None" });
 	assert.deepEqual(computeWeightGauge({ ...baseHu, grossWeight: 12.5 }), {
 		percent: 83,
 		state: "Warning",

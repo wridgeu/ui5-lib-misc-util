@@ -71,7 +71,7 @@ interface WorkstationViewData {
 	shippingHus: ShippingHandlingUnit[];
 	activeShipHuId: string;
 	activeShipHu: ShippingHandlingUnit | null;
-	weightGauge: { percent: number; state: "Success" | "Warning" | "Error" | "None" };
+	weightGauge: { percent: number; state: "Warning" | "Error" | "None" };
 	spaceGauge: { usedCells: number; totalCells: number };
 	destViewMode: "layout" | "summary";
 	dialogOpen: boolean;
@@ -599,7 +599,9 @@ export default class EwmPackstation extends BaseController {
 				await this.refreshWorkstation(epoch);
 				if (this.isStaleVisit(epoch)) return;
 				this.activeDialog?.close();
-				this.warnAndRefocus(this.text("ewmPackstation.msgException", code, task.warehouseTask));
+				this.messages.showSuccess(
+					this.text("ewmPackstation.msgException", code, task.warehouseTask),
+				);
 			},
 			{ refocus: false },
 		);
