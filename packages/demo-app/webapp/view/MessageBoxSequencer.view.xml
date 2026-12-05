@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.MessageBoxSequencer"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
-	<Page id="sequencerPage" title="{i18n>messageBoxSequencer.messageBoxSequencerDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="sequencerPage" title="{i18n>messageBoxSequencer.messageBoxSequencerDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Title text="{i18n>messageBoxSequencer.sequentialMessageBoxDisplay}" level="H2" titleStyle="H3" class="sapUiSmallMarginBottom" />

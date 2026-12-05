@@ -9,7 +9,7 @@
 		id="stackvisPage"
 		title="{i18n>stackvis.pageTitle}"
 		titleLevel="H1"
-		showNavButton="true"
+		showNavButton="{= !${app>/inShell} }"
 		navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">

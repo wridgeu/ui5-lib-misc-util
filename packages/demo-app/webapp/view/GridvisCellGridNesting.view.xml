@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisCellGridNesting"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
-	<Page id="cellGridNestingPage" title="{i18n>cellGridNesting.cellGridNesting}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="cellGridNestingPage" title="{i18n>cellGridNesting.cellGridNesting}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Panel headerText="{i18n>nesting.startHereTitle}" accessibleRole="Region" class="sapUiSmallMarginBottom">

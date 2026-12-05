@@ -1,7 +1,7 @@
 {
 	"items": [
 		{
-			"title": "Dialog",
+			"title": "DialogManager",
 			"description": "Open dialogs from code and see how results come back when you close them.",
 			"target": "dialog",
 			"technical": "DialogManager with deferred events",
@@ -10,7 +10,7 @@
 			"startHere": true
 		},
 		{
-			"title": "Dialog (programmatic)",
+			"title": "DialogManager (Programmatic)",
 			"description": "Build a dialog entirely in code, with no fragment file.",
 			"target": "dialogProgrammatic",
 			"technical": "DialogManager content mode without fragment files",
@@ -19,16 +19,16 @@
 			"startHere": false
 		},
 		{
-			"title": "Messaging",
+			"title": "MessageHandler",
 			"description": "Trigger messages and switch between the ways they are shown.",
 			"target": "messaging",
 			"technical": "MessageHandler display modes, deduplication and confirmations",
 			"group": "dialogs",
 			"needsMock": false,
-			"startHere": true
+			"startHere": false
 		},
 		{
-			"title": "Messaging + OData",
+			"title": "MessageHandler with OData",
 			"description": "Send requests to a sample service and see its errors turn into messages.",
 			"target": "messagingOData",
 			"technical": "MessageHandler.attachToModel against V2 and V4 EWM services",
@@ -37,7 +37,7 @@
 			"startHere": false
 		},
 		{
-			"title": "OData Promisifier",
+			"title": "ODataV2ModelPromisifier and ODataV4ModelHelper",
 			"description": "Read, create, update and delete sample data using promise-style calls.",
 			"target": "odataPromisifier",
 			"technical": "ODataV2ModelPromisifier and ODataV4ModelHelper exercised end-to-end",
@@ -46,7 +46,7 @@
 			"startHere": false
 		},
 		{
-			"title": "MessageBox Sequencer",
+			"title": "MessageBoxSequencer",
 			"description": "Fire several message boxes at once and watch them appear one after another.",
 			"target": "messageBoxSequencer",
 			"technical": "Sequential FIFO MessageBox display",
@@ -55,7 +55,7 @@
 			"startHere": false
 		},
 		{
-			"title": "WebSocket",
+			"title": "WebSocketService",
 			"description": "Connect to a sample socket, receive notifications and test a failed connection.",
 			"target": "websocketDemo",
 			"technical": "Layered WebSocket: transport (Layer 1) + action router (Layer 2)",
@@ -73,7 +73,7 @@
 			"startHere": false
 		},
 		{
-			"title": "CellGrid (nesting)",
+			"title": "CellGrid (Nesting)",
 			"description": "Move items into and out of grids placed inside other grids.",
 			"target": "gridvisCellGridNesting",
 			"technical": "Pack and unpack handling units across nested inner grids, with backend gating",
@@ -82,8 +82,8 @@
 			"startHere": false
 		},
 		{
-			"title": "CellGrid (OData V4 / EWM)",
-			"description": "Drag sub-HUs and material lines on a tray backed by OData V4, with changes PATCHed back.",
+			"title": "CellGrid (OData V4)",
+			"description": "Drag handling units and material lines on a tray and save changes to OData V4.",
 			"target": "gridvisCellGridV4",
 			"technical": "V4-bound top HU with nested sub-HU and material lines, two-way drag-drop write-back",
 			"group": "grids",
@@ -118,8 +118,8 @@
 			"startHere": false
 		},
 		{
-			"title": "Spatial Stack (2D/3D Palletization)",
-			"description": "Inspect stacked cartons, totes, drums, and slip-sheets across synced Isometric 3D, Top-Down Layer, and Side Elevation views.",
+			"title": "Stack Views",
+			"description": "View a pallet load in synced 3D, top-down and side views.",
 			"target": "stackvis",
 			"technical": "Composable spatial/stack family (StackIsoView, StackElevationView, StackLayerView, StackItem) with two-way selection, layer stepping, and OCP shape registry",
 			"group": "grids",
@@ -127,7 +127,7 @@
 			"startHere": false
 		},
 		{
-			"title": "Focus Handler",
+			"title": "FocusHandler",
 			"description": "Move keyboard focus to chosen fields, one after another or forced.",
 			"target": "focus",
 			"technical": "Queued and forced focus management",
@@ -136,8 +136,8 @@
 			"startHere": false
 		},
 		{
-			"title": "Action availability",
-			"description": "Pack items into boxes and crates and watch the buttons follow the current state and say why they are not available.",
+			"title": "ActionState",
+			"description": "See buttons enable, disable and explain why as you pack.",
 			"target": "actions",
 			"technical": "ActionState: state, rules, derived view model, execute()",
 			"group": "input",
@@ -151,10 +151,10 @@
 			"technical": "Scanner-driven input with pluggable parser, autocomplete toggle, clear-on-submit",
 			"group": "input",
 			"needsMock": false,
-			"startHere": true
+			"startHere": false
 		},
 		{
-			"title": "ScannerInput + GS1 parser",
+			"title": "ScannerInput with GS1 Parser",
 			"description": "Scan a barcode and see its parts split into pallet, batch and use-by date.",
 			"target": "scannerGs1",
 			"technical": "ScannerInput wired into a community GS1 parser; structured pallet / batch / use-by output",
@@ -167,16 +167,16 @@
 			"description": "Scan an order, review it, complete it, and recover when someone else changed it first.",
 			"target": "packstation",
 			"technical": "Focused scan-to-confirm workflow (ScannerInput, ODataV2ModelPromisifier, ActionState, DialogManager, MessageHandler, FocusHandler) with ETag/412 conflict recovery",
-			"group": "input",
+			"group": "scenarios",
 			"needsMock": true,
 			"startHere": false
 		},
 		{
 			"title": "EWM Pick & Pack Workstation",
-			"description": "Goods-to-Person Pick & Pack station: scan a divided source tote, pick from highlighted compartments into a Shipping HU, weigh, print label, and close with ETag/412 recovery.",
+			"description": "Pick from a source tote into a shipping box, weigh, print and close.",
 			"target": "ewmPackstation",
 			"technical": "End-to-end SAP EWM PK01 workstation combining CompartmentGrid, CellGrid, sap.m.Table, ScannerInput, FocusHandler, ActionState, DialogManager, MessageHandler, and ODataV2ModelPromisifier",
-			"group": "input",
+			"group": "scenarios",
 			"needsMock": true,
 			"startHere": false
 		}

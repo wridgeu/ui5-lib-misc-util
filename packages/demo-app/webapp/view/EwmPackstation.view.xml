@@ -10,7 +10,7 @@
 		formatMessage: 'sap/base/strings/formatMessage',
 		formatter: 'demo/util/app/model/formatter'
 	}">
-	<Page id="ewmPackstationPage" title="{i18n>ewmPackstation.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="ewmPackstationPage" title="{i18n>ewmPackstation.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<subHeader>
 			<OverflowToolbar>
 				<ObjectStatus title="{i18n>ewmPackstation.wcLabel}"

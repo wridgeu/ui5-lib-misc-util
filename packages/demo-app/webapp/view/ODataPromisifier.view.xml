@@ -1,6 +1,6 @@
 <mvc:View controllerName="demo.util.app.controller.ODataPromisifier"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-	<Page title="{i18n>odataPromisifier.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page title="{i18n>odataPromisifier.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<MessageStrip text="{i18n>odataPromisifier.startHere}" type="Information" showIcon="true" class="sapUiSmallMarginBottom" />

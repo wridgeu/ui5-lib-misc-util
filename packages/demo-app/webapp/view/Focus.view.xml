@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:wc="@ui5/webcomponents/dist">
-	<Page id="focusPage" title="{i18n>focus.focusHandlerDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="focusPage" title="{i18n>focus.focusHandlerDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Text text="{i18n>focus.subtitle}" class="sapUiSmallMarginBottom" />
@@ -38,8 +38,6 @@
 				</HBox>
 				<Toolbar>
 					<CheckBox wrapping="true" text="{i18n>focus.hideButtonFocus}" selected="{playground>/hideButtonFocus}" />
-					<ToolbarSpacer />
-					<Button id="clearLogBtn" text="{i18n>focus.clearLog}" press=".onClearLog" />
 				</Toolbar>
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 

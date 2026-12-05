@@ -155,10 +155,6 @@ export default class Focus extends BaseController {
 		this.logEvent(this.text("focus.logQueueClear"));
 	}
 
-	public onClearLog(): void {
-		this.playground().setProperty("/eventLog", "");
-	}
-
 	/** Input 4 is not rendered when `set()` runs; the render delegate focuses it once the binding flips. */
 	public onCreateInput4(event: Button$PressEvent): void {
 		const withDelay = String(event.getSource().data("withDelay")) === "true";

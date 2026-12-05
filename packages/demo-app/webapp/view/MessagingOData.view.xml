@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	core:require="{ DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset', Integer: 'sap/ui/model/type/Integer', BadgeCustomData: 'sap/m/BadgeCustomData' }">
-	<Page title="{i18n>messagingOData.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page title="{i18n>messagingOData.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Panel headerText="{i18n>messagingOData.introTitle}" expandable="true" expanded="true" accessibleRole="Region" class="sapUiSmallMarginBottom">

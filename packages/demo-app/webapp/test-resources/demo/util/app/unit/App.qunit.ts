@@ -1,11 +1,12 @@
 import App from "demo/util/app/controller/App.controller";
+import type JSONModel from "sap/ui/model/json/JSONModel";
 
 const CONTROLLER_NAME = "demo.util.app.controller.App";
 
 type Handler = (...args: unknown[]) => void;
 
 /** A router that records handlers by event, so a test can fire them and check the detach. */
-function fakeRouter() {
+function fakeRouter(sandbox: sinon.SinonSandbox) {
 	const handlers = new Map<string, { fn: Handler; listener: unknown }>();
 	const detached: string[] = [];
 	const bind = (event: string) => (fn: Handler, listener: unknown) => {
@@ -26,6 +27,9 @@ function fakeRouter() {
 			detachBeforeRouteMatched: unbind("beforeRouteMatched"),
 			attachBypassed: bind("bypassed"),
 			detachBypassed: unbind("bypassed"),
+			attachRouteMatched: bind("routeMatched"),
+			detachRouteMatched: unbind("routeMatched"),
+			navTo: sandbox.spy(),
 			getTargets: () => ({
 				attachDisplay: bind("display"),
 				detachDisplay: unbind("display"),
@@ -34,18 +38,42 @@ function fakeRouter() {
 	};
 }
 
-function setup(sandbox: sinon.SinonSandbox, pages: unknown[] = []) {
+/** `shellService` stands in for the launchpad's ShellUIService; omitted, getService rejects as standalone does. */
+function setup(
+	sandbox: sinon.SinonSandbox,
+	{ pages = [] as unknown[], density = "", shellService = undefined as unknown } = {},
+) {
 	const controller = new App(CONTROLLER_NAME);
-	const { router, handlers, detached } = fakeRouter();
+	const { router, handlers, detached } = fakeRouter(sandbox);
 	const app = {
 		setBusy: sandbox.spy(),
 		setBusyIndicatorDelay: sandbox.spy(),
 		getPages: () => pages,
 	};
+	const models: Record<string, JSONModel> = {};
+	const view = {
+		addStyleClass: sandbox.spy(),
+		setModel: (model: JSONModel, name: string) => {
+			models[name] = model;
+		},
+	};
+	const service = shellService
+		? Promise.resolve(shellService)
+		: Promise.reject(new Error("not in the launchpad"));
 	sandbox.stub(controller, "getRouter").returns(router as never);
 	sandbox.stub(controller, "byId").returns(app as never);
-	const fire = (event: string) => handlers.get(event)?.fn.call(handlers.get(event)?.listener);
-	return { controller, app, handlers, detached, fire };
+	sandbox.stub(controller, "getView").returns(view as never);
+	sandbox.stub(controller, "getOwnerComponent").returns({
+		getContentDensityClass: () => density,
+		getService: () => service,
+	} as never);
+	const fire = (event: string, parameters: Record<string, unknown> = {}) =>
+		handlers.get(event)?.fn.call(handlers.get(event)?.listener, {
+			getParameter: (name: string) => parameters[name],
+		});
+	// Lets the getService promise settle.
+	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+	return { controller, app, router, view, models, handlers, detached, fire, settle };
 }
 
 QUnit.module("App - busy indicator");
@@ -65,7 +93,7 @@ QUnit.test(
 QUnit.test(
 	"onInit skips initial busy state when a page is already rendered",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, app } = setup(this, [{}]);
+		const { controller, app } = setup(this, { pages: [{}] });
 
 		controller.onInit();
 
@@ -96,16 +124,77 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, handlers, detached } = setup(this);
 		controller.onInit();
-		assert.strictEqual(handlers.size, 3, "three handlers attached");
+		assert.strictEqual(handlers.size, 4, "four handlers attached");
 
 		controller.onExit();
 
 		assert.strictEqual(handlers.size, 0, "none left behind");
 		assert.deepEqual(
 			detached.toSorted(),
-			["beforeRouteMatched", "bypassed", "display"],
+			["beforeRouteMatched", "bypassed", "display", "routeMatched"],
 			"each one detached with the same function and listener",
 		);
+	},
+);
+
+QUnit.module("App - unknown hash");
+
+QUnit.test(
+	"an unknown hash is replaced by the overview's",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, router, fire } = setup(this);
+		controller.onInit();
+
+		fire("bypassed");
+
+		assert.ok(
+			router.navTo.calledOnceWithExactly("overview", {}, undefined, true),
+			"navigates to the overview without a new history entry",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.module("App - launchpad shell");
+
+QUnit.test(
+	"standalone: the pages keep their own back button",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models, settle } = setup(this);
+		controller.onInit();
+		await settle();
+
+		assert.strictEqual(models.app.getProperty("/inShell"), false, "app>/inShell stays false");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"in the launchpad the shell back button runs onNavBack on every page but the overview",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const shellService = { setBackNavigation: this.spy() };
+		const { controller, models, fire, settle } = setup(this, { shellService });
+		const onNavBack = this.stub(controller, "onNavBack");
+		controller.onInit();
+		fire("routeMatched", { name: "dialog" });
+		await settle();
+
+		assert.strictEqual(
+			models.app.getProperty("/inShell"),
+			true,
+			"app>/inShell hides page back buttons",
+		);
+		const callback = shellService.setBackNavigation.lastCall.args[0] as () => void;
+		callback();
+		assert.ok(onNavBack.calledOnce, "shell back on a sub-page runs onNavBack");
+
+		fire("routeMatched", { name: "overview" });
+		assert.strictEqual(
+			shellService.setBackNavigation.lastCall.args[0],
+			undefined,
+			"overview restores the shell's default back",
+		);
+		controller.destroy();
 	},
 );
 
@@ -114,17 +203,12 @@ QUnit.module("App - content density");
 QUnit.test(
 	"onInit applies owner component content density class to the root view when non-empty",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller } = setup(this);
-		const addStyleClass = this.spy();
-		this.stub(controller, "getOwnerComponent").returns({
-			getContentDensityClass: () => "sapUiSizeCompact",
-		} as never);
-		this.stub(controller, "getView").returns({ addStyleClass } as never);
+		const { controller, view } = setup(this, { density: "sapUiSizeCompact" });
 
 		controller.onInit();
 
 		assert.ok(
-			addStyleClass.calledOnceWithExactly("sapUiSizeCompact"),
+			view.addStyleClass.calledOnceWithExactly("sapUiSizeCompact"),
 			"density class applied to root view instead of document.body",
 		);
 		controller.destroy();
@@ -134,16 +218,11 @@ QUnit.test(
 QUnit.test(
 	"onInit skips addStyleClass when FLP already supplies density (empty string)",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller } = setup(this);
-		const addStyleClass = this.spy();
-		this.stub(controller, "getOwnerComponent").returns({
-			getContentDensityClass: () => "",
-		} as never);
-		this.stub(controller, "getView").returns({ addStyleClass } as never);
+		const { controller, view } = setup(this);
 
 		controller.onInit();
 
-		assert.ok(addStyleClass.notCalled, "no class added when FLP already sets density");
+		assert.ok(view.addStyleClass.notCalled, "no class added when FLP already sets density");
 		controller.destroy();
 	},
 );

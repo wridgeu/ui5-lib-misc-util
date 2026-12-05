@@ -431,10 +431,6 @@ export default class GridvisBasicCellGrid extends BaseController {
 		}
 	}
 
-	public onClearLog(): void {
-		(this.getView()!.getModel("playground") as JSONModel).setProperty("/eventLog", "");
-	}
-
 	public onLayoutPresetChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
