@@ -68,6 +68,10 @@ All shopfloor preconditions live in pure `ActionState` rules (tested as decision
 
 <<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-rules
 
+The page uses both of `ActionState`'s ways of handling an unavailable action on purpose. **Create Shipping HU**, **Report Exception** and **Print Label** are plainly disabled: the operator can see from the screen what enables them. **Pack 1 Unit**, **Pack Remaining**, **Weigh HU** and **Close & Stage HU** are listed in `explainWhenDisabled`, so they stay pressable and a press shows the blocking reason (for example "Weigh the Shipping HU before closing.") in the message strip under the scanner. Use `explainWhenDisabled` for actions whose precondition is not visible on screen, typically finalizing steps.
+
+The footer is right-aligned and text-only. `OverflowToolbarLayoutData` keeps **Close & Stage HU** out of the overflow menu on phones, and emphasis moves to whichever action is the next step:
+
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-footer
 
 ## Optimistic concurrency (`If-Match` / 412 recovery)

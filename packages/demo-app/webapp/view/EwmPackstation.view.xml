@@ -11,34 +11,6 @@
 		formatter: 'demo/util/app/model/formatter'
 	}">
 	<Page id="ewmPackstationPage" title="{i18n>ewmPackstation.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
-		<subHeader>
-			<OverflowToolbar>
-				<ObjectStatus title="{i18n>ewmPackstation.wcLabel}"
-					text="{= ${ws>/sourceHu/workCenter} || ${ws>/workCenter} }" />
-				<ToolbarSeparator />
-				<ObjectStatus title="{i18n>ewmPackstation.whLabel}"
-					text="{= ${ws>/sourceHu/warehouse} || ${ws>/warehouse} }" />
-				<ToolbarSeparator />
-				<ObjectStatus title="{i18n>ewmPackstation.sourceBinLabel}"
-					text="{= ${ws>/sourceHu/sourceStorageBin} || ${ws>/defaultSourceBin} }" />
-				<ToolbarSeparator />
-				<ObjectStatus title="{i18n>ewmPackstation.stagingBinLabel}"
-					text="{= ${ws>/sourceHu/stagingBin} || ${ws>/defaultStagingBin} }" />
-				<ToolbarSpacer />
-				<ObjectStatus visible="{= !!${ws>/sourceHu} }"
-					title="{i18n>ewmPackstation.woLabel}" text="{ws>/sourceHu/warehouseOrder}" />
-				<ToolbarSeparator visible="{= !!${ws>/sourceHu} }" />
-				<ObjectStatus visible="{= !!${ws>/sourceHu} }"
-					title="{i18n>ewmPackstation.odoLabel}" text="{ws>/sourceHu/outboundDeliveryOrder}" />
-				<ToolbarSeparator visible="{= !!${ws>/sourceHu} }" />
-				<Text visible="{= !!${ws>/sourceHu} }" text="{ws>/sourceHu/customerName}" wrapping="false" />
-				<ToolbarSeparator visible="{= !!${ws>/sourceHu} }" />
-				<ObjectStatus visible="{= !!${ws>/sourceHu} }"
-					title="{i18n>ewmPackstation.progressLabel}"
-					text="{ws>/deliveryProgressText}"
-					state="{= ${ws>/deliveryComplete} ? 'Success' : 'None' }" />
-			</OverflowToolbar>
-		</subHeader>
 		<dependents>
 			<core:CommandExecution command="OpenHu" execute=".onOpenCreateShippingHu"
 				enabled="{= !${ws>/dialogOpen} &amp;&amp; ${actions>/createShippingHu/enabled} &amp;&amp; !${actions>/busy} }" />
@@ -53,12 +25,31 @@
 		</dependents>
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<MessageStrip
-					text="{actions>/message}"
-					visible="{= !!${actions>/message} }"
-					type="{actions>/messageType}"
-					showIcon="true"
-					class="sapUiTinyMarginBottom" />
+				<!-- Plain wrapping rows instead of a subHeader: ObjectStatus cannot move into an OverflowToolbar's overflow menu. -->
+				<HBox wrap="Wrap" justifyContent="SpaceBetween" class="sapUiSmallMarginBottom">
+					<HBox wrap="Wrap">
+						<ObjectStatus title="{i18n>ewmPackstation.wcLabel}"
+							text="{= ${ws>/sourceHu/workCenter} || ${ws>/workCenter} }" class="sapUiSmallMarginEnd" />
+						<ObjectStatus title="{i18n>ewmPackstation.whLabel}"
+							text="{= ${ws>/sourceHu/warehouse} || ${ws>/warehouse} }" class="sapUiSmallMarginEnd" />
+						<ObjectStatus title="{i18n>ewmPackstation.sourceBinLabel}"
+							text="{= ${ws>/sourceHu/sourceStorageBin} || ${ws>/defaultSourceBin} }" class="sapUiSmallMarginEnd" />
+						<ObjectStatus title="{i18n>ewmPackstation.stagingBinLabel}"
+							text="{= ${ws>/sourceHu/stagingBin} || ${ws>/defaultStagingBin} }" class="sapUiSmallMarginEnd" />
+					</HBox>
+					<HBox wrap="Wrap" visible="{= !!${ws>/sourceHu} }">
+						<ObjectStatus title="{i18n>ewmPackstation.woLabel}" text="{ws>/sourceHu/warehouseOrder}" class="sapUiSmallMarginEnd" />
+						<ObjectStatus title="{i18n>ewmPackstation.odoLabel}" text="{ws>/sourceHu/outboundDeliveryOrder}" class="sapUiSmallMarginEnd" />
+						<ObjectStatus title="{i18n>ewmPackstation.deliveryLabel}"
+							text="{= ${ws>/sourceHu/deliveryType} === 'EXPRESS' ? ${i18n>ewmPackstation.deliveryExpress} : ${i18n>ewmPackstation.deliveryStandard} }"
+							state="{= ${ws>/sourceHu/deliveryType} === 'EXPRESS' ? 'Warning' : 'None' }"
+							class="sapUiSmallMarginEnd" />
+						<ObjectStatus title="{i18n>ewmPackstation.customerLabel}" text="{ws>/sourceHu/customerName}" class="sapUiSmallMarginEnd" />
+						<ObjectStatus title="{i18n>ewmPackstation.progressLabel}"
+							text="{ws>/deliveryProgressText}"
+							state="{= ${ws>/deliveryComplete} ? 'Success' : 'None' }" />
+					</HBox>
+				</HBox>
 
 				<HBox alignItems="Center" wrap="Wrap"
 					busy="{= ${actions>/running} === 'scan' }"
@@ -79,16 +70,27 @@
 						</scanner:layoutData>
 					</scanner:ScannerInput>
 					<!-- #endregion doc:ewm-packstation-scanner -->
-					<Button text="{i18n>ewmPackstation.tryTote1}" press=".onQuickScan('HU-TOTE-1710-01')" class="sapUiTinyMarginEnd" />
-					<Button text="{i18n>ewmPackstation.tryTote2}" press=".onQuickScan('HU-TOTE-1710-02')" class="sapUiTinyMarginEnd" />
-					<Button text="{i18n>ewmPackstation.tryActiveEan}" press=".onQuickScanActiveEan"
-						enabled="{= !!${ws>/selectedTask/ean} }"
-						class="sapUiTinyMarginEnd" />
-					<Button text="{i18n>ewmPackstation.tryMissing}" press=".onQuickScan('HU-TOTE-9999-99')" class="sapUiTinyMarginEnd" />
-					<Button text="{i18n>ewmPackstation.simulateConflict}" press=".onAction('simulateConflict')"
+				</HBox>
+
+				<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+					<Label text="{i18n>ewmPackstation.demoLabel}" showColon="true" class="sapUiTinyMarginEnd" />
+					<Button type="Transparent" text="{i18n>ewmPackstation.tryTote1}" press=".onQuickScan('HU-TOTE-1710-01')" />
+					<Button type="Transparent" text="{i18n>ewmPackstation.tryTote2}" press=".onQuickScan('HU-TOTE-1710-02')" />
+					<Button type="Transparent" text="{i18n>ewmPackstation.tryActiveEan}" press=".onQuickScanActiveEan"
+						enabled="{= ${ws>/selectedTask/status} === 'OPEN' || ${ws>/selectedTask/status} === 'PART' }" />
+					<Button type="Transparent" text="{i18n>ewmPackstation.tryMissing}" press=".onQuickScan('HU-TOTE-9999-99')" />
+					<Button type="Transparent" text="{i18n>ewmPackstation.simulateConflict}" press=".onAction('simulateConflict')"
 						enabled="{actions>/simulateConflict/enabled}"
 						tooltip="{actions>/simulateConflict/reason}" />
 				</HBox>
+
+				<!-- Below the scan row so explained presses never move the scanner; hidden while contextEmpty already says what to do. -->
+				<MessageStrip
+					text="{actions>/message}"
+					visible="{= !!${actions>/message} &amp;&amp; !!${ws>/sourceHu} }"
+					type="{actions>/messageType}"
+					showIcon="true"
+					class="sapUiSmallMarginBottom" />
 
 				<MessageStrip
 					text="{i18n>ewmPackstation.contextEmpty}"
@@ -168,14 +170,18 @@
 								</SegmentedButton>
 							</OverflowToolbar>
 						</headerToolbar>
-						<VBox visible="{= !${ws>/activeShipHu} }" class="sapUiSmallMargin" renderType="Bare">
-							<Text text="{i18n>ewmPackstation.destEmpty}" class="sapUiSmallMarginBottom" />
-							<Button text="{i18n>ewmPackstation.btnCreateHu}"
-								type="Emphasized"
-								icon="sap-icon://add-product"
-								press="cmd:OpenHu"
-								enabled="{actions>/createShippingHu/enabled}" />
-						</VBox>
+						<IllustratedMessage visible="{= !${ws>/activeShipHu} }"
+							illustrationType="sapIllus-NoEntries"
+							illustrationSize="Spot"
+							title="{i18n>ewmPackstation.destEmptyTitle}"
+							description="{i18n>ewmPackstation.destEmpty}">
+							<additionalContent>
+								<Button text="{i18n>ewmPackstation.btnCreateHu}"
+									icon="sap-icon://add-product"
+									press="cmd:OpenHu"
+									enabled="{actions>/createShippingHu/enabled}" />
+							</additionalContent>
+						</IllustratedMessage>
 
 						<VBox visible="{= !!${ws>/activeShipHu} }" renderType="Bare">
 							<MessageStrip
@@ -185,8 +191,9 @@
 								visible="{ws>/stale}"
 								class="sapUiTinyMarginBottom" />
 
-							<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
 								<ProgressIndicator
+									class="sapUiSmallMarginEnd"
 									width="13rem"
 									percentValue="{ws>/weightGauge/percent}"
 									displayValue="{parts: [
@@ -200,8 +207,8 @@
 									'i18n>ewmPackstation.slotsFormat',
 									'ws>/spaceGauge/usedCells',
 									'ws>/spaceGauge/totalCells'
-								], formatter: 'formatMessage'}" />
-								<ObjectStatus
+								], formatter: 'formatMessage'}" class="sapUiSmallMarginEnd" />
+								<ObjectStatus title="{i18n>ewmPackstation.huStatusLabel}"
 									text="{= ${ws>/activeShipHu/isClosed} ? ${i18n>ewmPackstation.closedBadge} : ${ws>/activeShipHu/weighed} ? ${i18n>ewmPackstation.weighedYes} : ${i18n>ewmPackstation.openBadge} }"
 									state="{= ${ws>/activeShipHu/isClosed} ? 'Success' : ${ws>/activeShipHu/weighed} ? 'Information' : 'None' }" />
 							</HBox>
@@ -292,7 +299,7 @@
 									<Column><Text text="{i18n>ewmPackstation.colProduct}" /></Column>
 									<Column minScreenWidth="Desktop" demandPopin="true" width="8rem"><Text text="{i18n>ewmPackstation.colBatch}" /></Column>
 									<Column hAlign="End" width="6.5rem"><Text text="{i18n>ewmPackstation.colQty}" /></Column>
-									<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" width="5.5rem"><Text text="{i18n>ewmPackstation.colWeight}" /></Column>
+									<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" width="7rem"><Text text="{i18n>ewmPackstation.colWeight}" /></Column>
 									<Column hAlign="End" minScreenWidth="Desktop" demandPopin="true" width="5rem"><Text text="{i18n>ewmPackstation.colFootprint}" /></Column>
 									<Column hAlign="End" width="6rem"><Text text="{i18n>ewmPackstation.colStatus}" /></Column>
 								</columns>
@@ -331,9 +338,9 @@
 								<columns>
 									<Column><Text text="{i18n>ewmPackstation.colPackedProduct}" /></Column>
 									<Column minScreenWidth="Tablet" demandPopin="true" width="6rem"><Text text="{i18n>ewmPackstation.colPackedSource}" /></Column>
-									<Column minScreenWidth="Tablet" demandPopin="true" width="6.5rem"><Text text="{i18n>ewmPackstation.colPackedSlot}" /></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true" width="10rem"><Text text="{i18n>ewmPackstation.colPackedSlot}" /></Column>
 									<Column hAlign="End" width="6rem"><Text text="{i18n>ewmPackstation.colPackedQty}" /></Column>
-									<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" width="6rem"><Text text="{i18n>ewmPackstation.colPackedWeight}" /></Column>
+									<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" width="7rem"><Text text="{i18n>ewmPackstation.colPackedWeight}" /></Column>
 									<Column hAlign="End" width="6.5rem"><Text text="{i18n>ewmPackstation.colPackedAction}" /></Column>
 								</columns>
 								<items>
@@ -365,48 +372,59 @@
 		<footer>
 			<!-- #region doc:ewm-packstation-footer -->
 			<OverflowToolbar>
-				<Button text="{i18n>ewmPackstation.btnCreateHu}" icon="sap-icon://add-product"
+				<ToolbarSpacer />
+				<!-- Emphasis follows the next step: Create while no open Shipping HU exists, Close & Stage once one does. -->
+				<Button text="{i18n>ewmPackstation.btnCreateHu}"
+					type="{= ${ws>/sourceHu} &amp;&amp; !(${ws>/activeShipHu} &amp;&amp; !${ws>/activeShipHu/isClosed}) ? 'Emphasized' : 'Default' }"
 					press="cmd:OpenHu"
 					enabled="{actions>/createShippingHu/enabled}"
-					tooltip="{= ${actions>/createShippingHu/reason} || ${i18n>ewmPackstation.tipCreateHu} }" />
-				<Button text="{i18n>ewmPackstation.btnPickOne}" icon="sap-icon://shipping-status"
+					tooltip="{= ${actions>/createShippingHu/reason} || ${i18n>ewmPackstation.tipCreateHu} }">
+					<layoutData><OverflowToolbarLayoutData priority="High" /></layoutData>
+				</Button>
+				<Button text="{i18n>ewmPackstation.btnPickOne}"
 					press="cmd:PackItem"
 					enabled="{actions>/pickOne/enabled}"
 					tooltip="{= ${actions>/pickOne/reason} || ${i18n>ewmPackstation.tipPickOne} }"
-					busy="{= ${actions>/running} === 'pickOne' }" busyIndicatorDelay="0" />
+					busy="{= ${actions>/running} === 'pickOne' }" busyIndicatorDelay="0">
+					<layoutData><OverflowToolbarLayoutData priority="High" /></layoutData>
+				</Button>
 				<Button text="{i18n>ewmPackstation.btnPickAll}"
 					press=".onAction('pickAll')"
 					enabled="{actions>/pickAll/enabled}"
-					tooltip="{actions>/pickAll/reason}"
+					tooltip="{= ${actions>/pickAll/reason} || ${i18n>ewmPackstation.tipPickAll} }"
 					busy="{= ${actions>/running} === 'pickAll' }" busyIndicatorDelay="0" />
-				<Button text="{i18n>ewmPackstation.btnException}" icon="sap-icon://alert"
+				<Button text="{i18n>ewmPackstation.btnException}"
 					press=".onOpenReportException"
 					enabled="{= ${actions>/reportException/enabled} &amp;&amp; !${actions>/busy} }"
-					tooltip="{actions>/reportException/reason}" />
-				<ToolbarSpacer />
-				<Button text="{i18n>ewmPackstation.btnWeigh}" icon="sap-icon://measure"
+					tooltip="{actions>/reportException/reason}">
+					<layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
+				</Button>
+				<Button text="{i18n>ewmPackstation.btnWeigh}"
 					press="cmd:WeighHu"
 					enabled="{actions>/weighHu/enabled}"
 					tooltip="{= ${actions>/weighHu/reason} || ${i18n>ewmPackstation.tipWeigh} }"
 					busy="{= ${actions>/running} === 'weighHu' }" busyIndicatorDelay="0" />
-				<Button text="{i18n>ewmPackstation.btnPrintLabel}" icon="sap-icon://print"
+				<Button text="{i18n>ewmPackstation.btnPrintLabel}"
 					press="cmd:PrintLabel"
 					enabled="{actions>/printLabel/enabled}"
 					tooltip="{= ${actions>/printLabel/reason} || ${i18n>ewmPackstation.tipPrintLabel} }"
 					busy="{= ${actions>/running} === 'printLabel' }" busyIndicatorDelay="0" />
-				<Button text="{i18n>ewmPackstation.btnReloadHu}" icon="sap-icon://refresh"
+				<Button text="{i18n>ewmPackstation.btnReloadHu}"
 					press=".onAction('reloadHu')"
 					visible="{ws>/stale}"
 					enabled="{actions>/reloadHu/enabled}"
 					tooltip="{actions>/reloadHu/reason}"
-					busy="{= ${actions>/running} === 'reloadHu' }" busyIndicatorDelay="0" />
+					busy="{= ${actions>/running} === 'reloadHu' }" busyIndicatorDelay="0">
+					<layoutData><OverflowToolbarLayoutData priority="High" /></layoutData>
+				</Button>
 				<Button text="{i18n>ewmPackstation.btnCloseHu}"
-					type="{= ${ws>/activeShipHu} ? 'Emphasized' : 'Default' }"
-					icon="sap-icon://accept"
+					type="{= ${ws>/activeShipHu} &amp;&amp; !${ws>/activeShipHu/isClosed} ? 'Emphasized' : 'Default' }"
 					press="cmd:CloseHu"
 					enabled="{actions>/closeHu/enabled}"
 					tooltip="{= ${actions>/closeHu/reason} || ${i18n>ewmPackstation.tipCloseHu} }"
-					busy="{= ${actions>/running} === 'closeHu' }" busyIndicatorDelay="0" />
+					busy="{= ${actions>/running} === 'closeHu' }" busyIndicatorDelay="0">
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+				</Button>
 			</OverflowToolbar>
 			<!-- #endregion doc:ewm-packstation-footer -->
 		</footer>
