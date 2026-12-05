@@ -1,7 +1,9 @@
-import Event from "sap/ui/base/Event";
 import BarcodeSymbology from "ui5/misc/util/barcode/BarcodeSymbology";
+import BarcodeErrorCode from "ui5/misc/util/barcode/BarcodeErrorCode";
+import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import BarcodeRotation from "ui5/misc/util/barcode/BarcodeRotation";
+import BarcodeErrorCorrectionLevel from "ui5/misc/util/barcode/BarcodeErrorCorrectionLevel";
 import BarcodeEmptyBehavior from "ui5/misc/util/barcode/BarcodeEmptyBehavior";
 import { CSSColor } from "sap/ui/core/library";
 import Control from "sap/ui/core/Control";
@@ -58,11 +60,10 @@ declare module "./Barcode" {
         rotation?: BarcodeRotation | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
+         * Optional error correction level (`""`, `"L"`, `"M"`, `"Q"`, `"H"`).
         Applies to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
-        Unrecognized values are ignored.
          */
-        errorCorrectionLevel?: string | PropertyBindingInfo;
+        errorCorrectionLevel?: BarcodeErrorCorrectionLevel | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Visual behavior when `value` is empty or whitespace-only: `"Placeholder"`
@@ -343,21 +344,19 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "errorCorrectionLevel".
          *
-         * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
+         * Optional error correction level (`""`, `"L"`, `"M"`, `"Q"`, `"H"`).
         Applies to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
-        Unrecognized values are ignored.
          *
          * Default value is: ""
          * @returns Value of property "errorCorrectionLevel"
          */
-        getErrorCorrectionLevel(): string;
+        getErrorCorrectionLevel(): BarcodeErrorCorrectionLevel;
 
         /**
          * Sets a new value for property "errorCorrectionLevel".
          *
-         * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
+         * Optional error correction level (`""`, `"L"`, `"M"`, `"Q"`, `"H"`).
         Applies to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
-        Unrecognized values are ignored.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -365,7 +364,7 @@ declare module "./Barcode" {
          * @param [errorCorrectionLevel=""] New value for property "errorCorrectionLevel"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setErrorCorrectionLevel(errorCorrectionLevel: string): this;
+        setErrorCorrectionLevel(errorCorrectionLevel: BarcodeErrorCorrectionLevel): this;
 
         // property: emptyBehavior
 
@@ -779,7 +778,7 @@ declare module "./Barcode" {
      * Fired after a barcode SVG is successfully generated and mounted.
      */
     export interface Barcode$RenderedEventParameters {
-        symbology?: string;
+        symbology?: BarcodeSymbology;
         value?: string;
         encoderId?: string;
     }
@@ -789,9 +788,9 @@ declare module "./Barcode" {
      * Fired when encoding a non-empty `value` fails or the encoder cannot load.
      */
     export interface Barcode$ErrorEventParameters {
-        code?: string;
+        code?: BarcodeErrorCode;
         message?: string;
-        symbology?: string;
+        symbology?: BarcodeSymbology;
         value?: string;
     }
 

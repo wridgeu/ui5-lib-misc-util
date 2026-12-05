@@ -1,18 +1,7 @@
+import type BarcodeErrorCode from "./BarcodeErrorCode";
 import type BarcodeSymbology from "./BarcodeSymbology";
 
-/**
- * Machine-readable error codes emitted by `BarcodeGenerator`, `BarcodeEncoder`
- * implementations, and the `Barcode` control's `error` event.
- *
- * @namespace ui5.misc.util.barcode
- * @since 0.2.0
- */
-export type BarcodeErrorCode =
-	| "EMPTY_VALUE"
-	| "UNSUPPORTED_SYMBOLOGY"
-	| "ENCODING_FAILED"
-	| "ENCODER_LOAD_FAILED"
-	| "GENERATOR_DESTROYED";
+export type { BarcodeErrorCode };
 
 /**
  * Typed error thrown by `BarcodeGenerator` and `BarcodeEncoder` implementations

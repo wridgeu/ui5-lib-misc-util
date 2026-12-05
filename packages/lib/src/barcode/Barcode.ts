@@ -181,11 +181,14 @@ export default class Barcode extends Control {
 				defaultValue: 0,
 			},
 			/**
-			 * Optional error correction level (`"L"`, `"M"`, `"Q"`, `"H"`, case-insensitive).
+			 * Optional error correction level (`""`, `"L"`, `"M"`, `"Q"`, `"H"`).
 			 * Applies to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
-			 * Unrecognized values are ignored.
 			 */
-			errorCorrectionLevel: { type: "string", group: "Data", defaultValue: "" },
+			errorCorrectionLevel: {
+				type: "ui5.misc.util.barcode.BarcodeErrorCorrectionLevel",
+				group: "Data",
+				defaultValue: "",
+			},
 			/**
 			 * Visual behavior when `value` is empty or whitespace-only: `"Placeholder"`
 			 * shows a dashed placeholder frame; `"Collapse"` hides the control (`display: none`,
@@ -249,7 +252,7 @@ export default class Barcode extends Control {
 			/** Fired after a barcode SVG is successfully generated and mounted. */
 			rendered: {
 				parameters: {
-					symbology: { type: "string" },
+					symbology: { type: "ui5.misc.util.barcode.BarcodeSymbology" },
 					value: { type: "string" },
 					encoderId: { type: "string" },
 				},
@@ -257,9 +260,9 @@ export default class Barcode extends Control {
 			/** Fired when encoding a non-empty `value` fails or the encoder cannot load. */
 			error: {
 				parameters: {
-					code: { type: "string" },
+					code: { type: "ui5.misc.util.barcode.BarcodeErrorCode" },
 					message: { type: "string" },
-					symbology: { type: "string" },
+					symbology: { type: "ui5.misc.util.barcode.BarcodeSymbology" },
 					value: { type: "string" },
 				},
 			},

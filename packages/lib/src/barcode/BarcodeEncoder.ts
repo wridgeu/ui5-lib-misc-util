@@ -1,13 +1,8 @@
+import type BarcodeErrorCorrectionLevel from "./BarcodeErrorCorrectionLevel";
 import type BarcodeRotation from "./BarcodeRotation";
 import type BarcodeSymbology from "./BarcodeSymbology";
 
-/**
- * Error correction levels for 2D symbologies that support them (such as QR).
- *
- * @namespace ui5.misc.util.barcode
- * @since 0.2.0
- */
-export type BarcodeErrorCorrectionLevel = "L" | "M" | "Q" | "H";
+export type { BarcodeErrorCorrectionLevel };
 
 /**
  * Supported MIME types for raster and vector barcode exports.
@@ -35,7 +30,7 @@ export interface BarcodeRenderRequest {
 	/** Quiet-zone padding around the symbol in encoder units (default `10`). */
 	readonly quietZone?: number;
 	/** Clockwise rotation in degrees (`0`, `90`, `180`, `270`; default `0`). */
-	readonly rotation?: BarcodeRotation | 0 | 90 | 180 | 270;
+	readonly rotation?: BarcodeRotation;
 	/** Optional error correction level for 2D symbologies such as QR. */
 	readonly errorCorrectionLevel?: BarcodeErrorCorrectionLevel;
 	/** Bar / module foreground color (hex string, e.g. `"#000000"`). */

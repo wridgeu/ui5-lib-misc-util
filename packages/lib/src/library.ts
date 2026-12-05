@@ -207,6 +207,31 @@ export const BarcodeRotation = {
 } as const;
 
 /**
+ * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCode`.
+ *
+ * @since 0.2.0
+ */
+export const BarcodeErrorCode = {
+	EMPTY_VALUE: "EMPTY_VALUE",
+	UNSUPPORTED_SYMBOLOGY: "UNSUPPORTED_SYMBOLOGY",
+	ENCODING_FAILED: "ENCODING_FAILED",
+	ENCODER_LOAD_FAILED: "ENCODER_LOAD_FAILED",
+	GENERATOR_DESTROYED: "GENERATOR_DESTROYED",
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCorrectionLevel`.
+ *
+ * @since 0.2.0
+ */
+export const BarcodeErrorCorrectionLevel = {
+	L: "L",
+	M: "M",
+	Q: "Q",
+	H: "H",
+} as const;
+
+/**
  * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
  *
  * @namespace ui5.misc.util
@@ -230,6 +255,8 @@ export interface LibraryNamespace {
 	BarcodeSymbology: typeof BarcodeSymbology;
 	BarcodeEmptyBehavior: typeof BarcodeEmptyBehavior;
 	BarcodeRotation: typeof BarcodeRotation;
+	BarcodeErrorCode: typeof BarcodeErrorCode;
+	BarcodeErrorCorrectionLevel: typeof BarcodeErrorCorrectionLevel;
 }
 
 /**
@@ -262,6 +289,8 @@ const thisLib = Lib.init({
 		"ui5.misc.util.barcode.BarcodeSymbology",
 		"ui5.misc.util.barcode.BarcodeEmptyBehavior",
 		"ui5.misc.util.barcode.BarcodeRotation",
+		"ui5.misc.util.barcode.BarcodeErrorCode",
+		"ui5.misc.util.barcode.BarcodeErrorCorrectionLevel",
 	],
 	interfaces: [],
 	controls: [
@@ -413,6 +442,25 @@ DataType.createType(
 		},
 	},
 	DataType.getType("int"),
+);
+
+thisLib.BarcodeErrorCode = BarcodeErrorCode;
+DataType.registerEnum("ui5.misc.util.barcode.BarcodeErrorCode", BarcodeErrorCode);
+
+thisLib.BarcodeErrorCorrectionLevel = BarcodeErrorCorrectionLevel;
+DataType.createType(
+	"ui5.misc.util.barcode.BarcodeErrorCorrectionLevel",
+	{
+		isValid(v: string): boolean {
+			if (typeof v !== "string") return false;
+			const upper = v.trim().toUpperCase();
+			return upper === "" || upper === "L" || upper === "M" || upper === "Q" || upper === "H";
+		},
+		parseValue(v: string): string {
+			return typeof v === "string" ? v.trim().toUpperCase() : "";
+		},
+	},
+	DataType.getType("string"),
 );
 
 export default thisLib;
