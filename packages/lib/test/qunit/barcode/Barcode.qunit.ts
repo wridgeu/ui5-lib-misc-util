@@ -1,0 +1,383 @@
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import Barcode from "ui5/misc/util/barcode/Barcode";
+import type { BarcodeEncoder, BarcodeRenderRequest } from "ui5/misc/util/barcode/BarcodeEncoder";
+import BarcodeGenerator from "ui5/misc/util/barcode/BarcodeGenerator";
+import type BarcodeSymbology from "ui5/misc/util/barcode/BarcodeSymbology";
+
+function waitForEvent(
+	control: Barcode,
+	eventName: "rendered" | "error",
+): Promise<Record<string, unknown>> {
+	const opposite = eventName === "rendered" ? "error" : "rendered";
+	return new Promise((resolve, reject) => {
+		const cleanup = () => {
+			control.detachEvent(eventName, onTarget);
+			control.detachEvent(opposite, onOpposite);
+		};
+		const onTarget = (ev: { getParameters: () => Record<string, unknown> }) => {
+			cleanup();
+			resolve(ev.getParameters());
+		};
+		const onOpposite = (ev: { getParameters: () => Record<string, unknown> }) => {
+			cleanup();
+			reject(
+				new Error(
+					`Expected '${eventName}' event but received '${opposite}': ${JSON.stringify(ev.getParameters())}`,
+				),
+			);
+		};
+		control.attachEvent(eventName, onTarget);
+		control.attachEvent(opposite, onOpposite);
+	});
+}
+
+let control: Barcode | null = null;
+
+QUnit.module("ui5.misc.util.barcode.Barcode", {
+	afterEach() {
+		control?.destroy();
+		control = null;
+	},
+});
+
+QUnit.test("renders Empty state for blank values without firing error", async (assert) => {
+	let errorCount = 0;
+	control = new Barcode({
+		value: "",
+		symbology: "Code128",
+		error: () => {
+			errorCount++;
+		},
+	});
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const dom = control.getDomRef();
+	assert.ok(dom?.classList.contains("ui5MiscUtilBarcode--empty"), "renders Empty modifier class");
+	assert.strictEqual(
+		dom?.classList.contains("ui5MiscUtilBarcode--collapsed"),
+		false,
+		"default emptyBehavior is Placeholder",
+	);
+	assert.strictEqual(errorCount, 0, "does not fire error event when value is empty");
+
+	control.setEmptyBehavior("Collapse");
+	await nextUIUpdate();
+	assert.ok(
+		control.getDomRef()?.classList.contains("ui5MiscUtilBarcode--collapsed"),
+		"Collapse emptyBehavior hides the empty control",
+	);
+});
+
+QUnit.test("renders crisp SVG and fires rendered event for valid bound values", async (assert) => {
+	const model = new JSONModel({ hu: "HU-000184920", symbology: "Code128" });
+	control = new Barcode({
+		value: "{/hu}",
+		symbology: "{/symbology}",
+		width: "16rem",
+		height: "6rem",
+	});
+	control.setModel(model);
+
+	const renderedPromise = waitForEvent(control, "rendered");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const params = await renderedPromise;
+	assert.strictEqual(params.symbology, "Code128", "rendered event carries symbology");
+	assert.strictEqual(params.value, "HU-000184920", "rendered event carries value");
+
+	const dom = control.getDomRef();
+	assert.ok(dom?.classList.contains("ui5MiscUtilBarcode--ready"), "control enters Ready state");
+	assert.ok(
+		dom?.classList.contains("ui5MiscUtilBarcode--lightSurface"),
+		"preserveLightSurface defaults to true",
+	);
+	assert.strictEqual(dom?.getAttribute("role"), "img", "non-interactive barcode has role=img");
+	assert.ok(dom?.getAttribute("aria-label")?.includes("HU-000184920"), "aria-label includes value");
+
+	const svg = dom?.querySelector("svg.ui5MiscUtilBarcodeSvg");
+	assert.ok(svg, "mounted parsed SVG inside surface");
+	assert.strictEqual(svg?.getAttribute("aria-hidden"), "true", "inner SVG is aria-hidden");
+
+	// Export convenience methods work directly from the control
+	const pngDataUrl = await control.exportDataURL();
+	assert.ok(pngDataUrl.startsWith("data:image/png;base64,"), "exportDataURL produces PNG Base64");
+});
+
+QUnit.test(
+	"transitions to Error state and fires error event on invalid payload",
+	async (assert) => {
+		control = new Barcode({
+			value: "NOT-A-VALID-EAN13",
+			symbology: "EAN13",
+		});
+
+		const errorPromise = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const params = await errorPromise;
+		assert.strictEqual(params.code, "ENCODING_FAILED", "error event carries ENCODING_FAILED code");
+		assert.strictEqual(params.symbology, "EAN13", "error event carries symbology");
+
+		const dom = control.getDomRef();
+		assert.ok(dom?.classList.contains("ui5MiscUtilBarcode--error"), "control enters Error state");
+		assert.strictEqual(dom?.querySelector("svg"), null, "surface is cleared on error");
+	},
+);
+
+QUnit.test(
+	"discards stale async renders when value updates rapidly and preserves injected generator on exit",
+	async (assert) => {
+		const pendingResolvers: Array<(svg: string) => void> = [];
+		const slowEncoder: BarcodeEncoder = {
+			id: "slow-test",
+			supports: (s: BarcodeSymbology) => s === "Code128",
+			toSVG(request: BarcodeRenderRequest): Promise<string> {
+				if (request.value === "FIRST") {
+					return new Promise((resolve) => {
+						pendingResolvers.push(resolve);
+					});
+				}
+				return Promise.resolve(`<svg viewBox="0 0 10 10" data-v="${request.value}"></svg>`);
+			},
+			async toCanvas(
+				_r: BarcodeRenderRequest,
+				canvas?: HTMLCanvasElement,
+			): Promise<HTMLCanvasElement> {
+				return canvas ?? document.createElement("canvas");
+			},
+		};
+
+		const injected = new BarcodeGenerator({ encoders: [slowEncoder] });
+		control = new Barcode({ value: "FIRST", symbology: "Code128" });
+		control.setGenerator(injected);
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const secondRendered = waitForEvent(control, "rendered");
+		control.setValue("SECOND");
+		await nextUIUpdate();
+		await secondRendered;
+
+		// Resolve the stale FIRST request after SECOND has already mounted
+		assert.strictEqual(pendingResolvers.length, 1, "first async render was queued");
+		pendingResolvers[0]('<svg viewBox="0 0 10 10" data-v="FIRST"></svg>');
+		await Promise.resolve();
+
+		const svg = control.getDomRef()?.querySelector("svg");
+		assert.strictEqual(
+			svg?.getAttribute("data-v"),
+			"SECOND",
+			"stale async completion was discarded",
+		);
+
+		control.destroy();
+		control = null;
+		assert.strictEqual(
+			injected.isDestroyed(),
+			false,
+			"caller-injected generator is NOT destroyed by control.exit()",
+		);
+		injected.destroy();
+	},
+);
+
+QUnit.test(
+	"fires press event on click and exposes button semantics when press listener is attached",
+	async (assert) => {
+		let pressed = 0;
+		control = new Barcode({
+			value: "SCAN-ME",
+			symbology: "QR",
+			press: () => {
+				pressed++;
+			},
+		});
+		const renderedPromise = waitForEvent(control, "rendered");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await renderedPromise;
+
+		const dom = control.getDomRef();
+		assert.strictEqual(
+			dom?.getAttribute("role"),
+			"button",
+			"interactive barcode exposes role=button",
+		);
+		assert.strictEqual(
+			dom?.getAttribute("tabindex"),
+			"0",
+			"interactive barcode is keyboard focusable",
+		);
+
+		(dom as HTMLElement | null)?.click();
+		assert.strictEqual(pressed, 1, "click fires press event");
+	},
+);
+
+QUnit.test(
+	"enlargeable makes the entire barcode clickable with a zoom-in badge",
+	async (assert) => {
+		control = new Barcode({
+			value: "HU-ZOOM-01",
+			symbology: "Code128",
+			enlargeable: true,
+		});
+		const renderedPromise = waitForEvent(control, "rendered");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const params = await renderedPromise;
+
+		assert.strictEqual(params.encoderId, "bwip-js", "rendered event reports encoderId");
+		const dom = control.getDomRef();
+		assert.strictEqual(dom?.getAttribute("role"), "button", "enlargeable barcode has role=button");
+		assert.strictEqual(dom?.getAttribute("tabindex"), "0", "enlargeable barcode is focusable");
+		assert.strictEqual(dom?.getAttribute("title"), "Enlarge barcode", "exposes localized tooltip");
+		assert.ok(
+			control.getDomRef("enlargeBadge"),
+			"renders native sap-icon://zoom-in affordance badge",
+		);
+	},
+);
+
+QUnit.test(
+	"transitions to Error state when a custom encoder returns malformed SVG",
+	async (assert) => {
+		const brokenEncoder: BarcodeEncoder = {
+			id: "broken-svg",
+			supports: () => true,
+			async toSVG(): Promise<string> {
+				return "<div>not an svg</div>";
+			},
+			async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+				return c ?? document.createElement("canvas");
+			},
+		};
+		const gen = new BarcodeGenerator({ encoders: [brokenEncoder] });
+		try {
+			control = new Barcode({ value: "ABC", symbology: "Code128" }).setGenerator(gen);
+			const errorPromise = waitForEvent(control, "error");
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const params = await errorPromise;
+			assert.strictEqual(params.code, "ENCODING_FAILED", "malformed SVG fires ENCODING_FAILED");
+			assert.ok(
+				control.getDomRef()?.classList.contains("ui5MiscUtilBarcode--error"),
+				"control enters Error state on malformed SVG",
+			);
+		} finally {
+			control?.destroy();
+			control = null;
+			gen.destroy();
+		}
+	},
+);
+
+QUnit.test("press preventDefault() cancels the built-in enlarge dialog", async (assert) => {
+	let shouldPrevent = true;
+	control = new Barcode({
+		value: "HU-CANCEL-01",
+		symbology: "Code128",
+		enlargeable: true,
+		press: (ev) => {
+			if (shouldPrevent) {
+				ev.preventDefault();
+			}
+		},
+	});
+	const renderedPromise = waitForEvent(control, "rendered");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	await renderedPromise;
+
+	(control.getDomRef() as HTMLElement | null)?.click();
+	await nextUIUpdate();
+	assert.strictEqual(
+		document.querySelector(".sapMDialog"),
+		null,
+		"preventDefault() in press prevented the real sap.m.Dialog from opening",
+	);
+
+	shouldPrevent = false;
+	(control.getDomRef() as HTMLElement | null)?.click();
+	await nextUIUpdate();
+	const dialogDom = document.querySelector(".sapMDialog");
+	assert.ok(dialogDom, "allowing press opens the real sap.m.Dialog");
+	assert.ok(
+		dialogDom?.querySelector(".ui5MiscUtilBarcode"),
+		"enlarge dialog renders an enlarged Barcode control inside",
+	);
+});
+
+QUnit.test(
+	"sanitizes unsafe scripts and event attributes from custom-encoder SVG",
+	async (assert) => {
+		const xssEncoder: BarcodeEncoder = {
+			id: "xss-test",
+			supports: () => true,
+			async toSVG(): Promise<string> {
+				return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><rect width="10" height="10" onclick="alert(2)"/></svg>';
+			},
+			async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+				return c ?? document.createElement("canvas");
+			},
+		};
+		const gen = new BarcodeGenerator({ encoders: [xssEncoder] });
+		try {
+			control = new Barcode({ value: "SAFE", symbology: "Code128" }).setGenerator(gen);
+			const renderedPromise = waitForEvent(control, "rendered");
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			await renderedPromise;
+
+			const svg = control.getDomRef()?.querySelector("svg");
+			assert.ok(svg, "mounted sanitized SVG");
+			assert.strictEqual(svg?.querySelector("script"), null, "stripped <script> element");
+			assert.strictEqual(svg?.getAttribute("onload"), null, "stripped onload attribute");
+			assert.strictEqual(
+				svg?.querySelector("rect")?.getAttribute("onclick"),
+				null,
+				"stripped onclick attribute on child",
+			);
+		} finally {
+			control?.destroy();
+			control = null;
+			gen.destroy();
+		}
+	},
+);
+
+QUnit.test("caches failed key to avoid re-encoding on unrelated re-renders", async (assert) => {
+	let calls = 0;
+	const failingEncoder: BarcodeEncoder = {
+		id: "fail-once",
+		supports: () => true,
+		async toSVG(): Promise<string> {
+			calls++;
+			throw new Error("boom");
+		},
+		async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+			return c ?? document.createElement("canvas");
+		},
+	};
+	const gen = new BarcodeGenerator({ encoders: [failingEncoder] });
+	try {
+		control = new Barcode({ value: "BAD", symbology: "Code128" }).setGenerator(gen);
+		const errorPromise = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await errorPromise;
+		assert.strictEqual(calls, 1, "encoded once on initial render");
+
+		control.setWidth("12rem");
+		await nextUIUpdate();
+		assert.strictEqual(calls, 1, "unrelated property update does not re-trigger failing encode");
+	} finally {
+		control?.destroy();
+		control = null;
+		gen.destroy();
+	}
+});

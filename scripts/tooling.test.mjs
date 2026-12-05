@@ -416,3 +416,47 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 		assert.strictEqual(updated.EWMHghstLvlHandlingUnitUUID, "tray-1");
 	});
 });
+
+describe("GitHub Actions workflow hygiene", () => {
+	it("enforces SHA-pinned actions, safe expressions, and env-passed event data", () => {
+		const files = globSync(".github/workflows/*.yml", { cwd: ROOT });
+		assert.ok(files.length > 0, "expected at least one workflow file");
+
+		for (const rel of files) {
+			const content = readFileSync(resolve(ROOT, rel), "utf8");
+			const lines = content.split(/\r?\n/);
+
+			// 1. Guard against falsy-branch ternary traps (`cond && 0 || fallback`
+			//    or `cond && false || fallback` or `cond && '' || fallback`).
+			assert.doesNotMatch(
+				content,
+				/\$\{\{[^}]*&&\s*(?:0|false|''|"")\s*\|\|[^}]*\}\}/,
+				`${rel}: falsy value in \`&& <falsy> ||\` GitHub Actions expression always falls through`,
+			);
+
+			// 2. Every remote `uses:` action must be pinned to a 40-char commit SHA.
+			for (const [idx, line] of lines.entries()) {
+				const usesMatch = line.match(/^\s*(?:-\s*)?uses:\s*([^\s#]+)/);
+				if (!usesMatch) continue;
+				const ref = usesMatch[1];
+				if (ref.startsWith("./")) continue;
+				assert.match(
+					ref,
+					/@[0-9a-f]{40}$/,
+					`${rel}:${idx + 1}: action "${ref}" must be pinned to a 40-char commit SHA`,
+				);
+			}
+
+			// 3. Avoid interpolating `${{ github.event.* }}` directly in single-line `run:`.
+			for (const [idx, line] of lines.entries()) {
+				if (/^\s*run:\s/.test(line)) {
+					assert.doesNotMatch(
+						line,
+						/\$\{\{\s*github\.event\./,
+						`${rel}:${idx + 1}: pass github.event.* via env: instead of interpolating in run:`,
+					);
+				}
+			}
+		}
+	});
+});

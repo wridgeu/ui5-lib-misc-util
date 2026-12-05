@@ -67,6 +67,9 @@ export default {
 		Scanner: {
 			title: "QUnit Tests for demo.util.app.controller.Scanner",
 		},
+		Barcode: {
+			title: "QUnit Tests for demo.util.app.controller.Barcode",
+		},
 		GridvisCompartmentGrid: {
 			title: "QUnit Tests for demo.util.app.controller.GridvisCompartmentGrid",
 		},

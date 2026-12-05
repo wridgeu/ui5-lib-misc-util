@@ -1,0 +1,165 @@
+> [Docs](../README.md) › Modules › Barcode
+
+# Barcode (`ui5.misc.util.barcode`)
+
+Headless barcode generation (`BarcodeGenerator`, `BarcodeEncoder`, `BwipJsEncoder`) and an atomic UI5 display control (`Barcode`) for 1D, GS1, and 2D logistics symbologies.
+
+See [Barcode Recipes](../recipes/barcode.md) for working demo snippets and the live playground.
+
+## Architecture
+
+The barcode module separates **headless encoding** from **UI5 rendering** through the `BarcodeEncoder` adapter interface. Use `BarcodeGenerator` on its own for PDFs, print sheets, or canvas exports, or bind `Barcode` in an XMLView for live SVG rendering in the UI.
+
+```mermaid
+flowchart TB
+  View["XMLView / Controller"]
+  Headless["Headless Caller<br/>(PDF, Print, Export)"]
+
+  subgraph Display["UI5 Display Layer"]
+    Barcode["Barcode<br/>(sap.ui.core.Control)"]
+    Renderer["BarcodeRenderer<br/>(apiVersion: 4)"]
+    Dialog["sap.m.Dialog<br/>(nested Barcode)"]
+    Barcode -->|"static renderer"| Renderer
+    Barcode -.->|"openEnlargeDialog() or click<br/>when Ready & enlargeable"| Dialog
+  end
+
+  subgraph Core["Headless Service Layer"]
+    Generator["BarcodeGenerator<br/>(instance-scoped)"]
+    Adapter["BarcodeEncoder<br/>(BwipJsEncoder or custom)"]
+    Runtime["bwip-js/browser<br/>(optional peer)"]
+    Generator -->|"resolveEncoder() -> encode"| Adapter
+    Adapter -.->|"lazy sap.ui.require<br/>or injected { bwipjs }"| Runtime
+  end
+
+  View -->|"properties, events,<br/>setGenerator(), export*()"| Barcode
+  Barcode -->|"resolveEncoder / toSVG /<br/>toDataURL / toBlob"| Generator
+  Headless -->|"toSVG / toCanvas /<br/>toDataURL / toBlob"| Generator
+```
+
+### Key Building Blocks
+
+- **`BarcodeEncoder` (adapter interface)**: Minimal contract (`{ id, supports(symbology), toSVG(request), toCanvas(request, canvas?) }`). Ships with `BwipJsEncoder` backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`, or pre-injected via `new BwipJsEncoder({ bwipjs })`), and lets apps plug in custom or symbology-specific encoders without changing calling code.
+- **`BarcodeGenerator` (headless service)**: Instance-scoped service (with `destroy()` and `isDestroyed()`, no module-level global state) that owns the ordered encoder list, routes each request to the first matching encoder (`resolveEncoder`), and exposes `toSVG`, `toCanvas`, `toDataURL`, and `toBlob`.
+- **`Barcode` & `BarcodeRenderer` (UI5 display control)**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, SVG XSS sanitization, `exportSVG()` / `exportDataURL()` / `exportBlob()` helpers, a light quiet-zone default across dark and High Contrast SAP themes (`preserveLightSurface`), an `enlargeable` scan dialog (also callable via `openEnlargeDialog()` in `Ready` state, embedding a nested `Barcode` that shares the active generator), and extensible `BarcodeRenderer` hooks (`writeRootAttributes`, `renderSurface`, `renderStatus`, `renderEnlargeBadge`).
+
+### Extending & Lifecycle Ownership
+
+```mermaid
+flowchart TB
+  App["App / Component"]
+  Ctrl["Barcode Control"]
+  Gen["BarcodeGenerator<br/>(ordered encoders list)"]
+  Check{"CustomEncoder<br/>supports(symbology)?"}
+  Custom["CustomEncoder<br/>(app extension)"]
+  Bwip["BwipJsEncoder<br/>(default encoder)"]
+  Iface["BarcodeEncoder<br/>interface"]
+
+  App -->|"new BarcodeGenerator({ encoders })<br/>or registerEncoder(customEnc)"| Gen
+  App -.->|"barcode.setGenerator(gen)<br/>(caller owns destroy())"| Ctrl
+  Ctrl -->|"encode request"| Gen
+  Gen -->|"1. check prepended"| Check
+  Check -->|"Yes"| Custom
+  Check -->|"No (fall through)"| Bwip
+  Custom -.->|"implements"| Iface
+  Bwip -.->|"implements"| Iface
+```
+
+- **Priority routing**: `generator.registerEncoder(encoder)` prepends by default (`{ prepend: true }`), so a custom encoder intercepts its target symbologies first while everything else falls through to `BwipJsEncoder`. Re-registering an encoder with the same `id` removes the existing entry (avoiding duplicates) and inserts the new one at the front (`prepend: true`, default) or back (`prepend: false`). Pass `new BarcodeGenerator({ encoders: [...] })` to control the exact initial list (for example, to inject a pre-loaded `new BwipJsEncoder({ bwipjs })` or omit `BwipJsEncoder` entirely).
+- **Sharing a generator with `Barcode`**: By default, `Barcode` lazily creates an internal `BarcodeGenerator` and destroys it in `exit()`. Because there is no global registry, registering an encoder on a standalone generator only affects `Barcode` if you inject it via `barcode.setGenerator(sharedGenerator)` (or register directly on `barcode.getGenerator()`). When injected via `setGenerator()`, `Barcode` does **not** destroy the generator in `exit()`; the caller remains responsible for calling `sharedGenerator.destroy()`.
+- **Customizing markup**: Subclass `Barcode` and extend `BarcodeRenderer` to override `writeRootAttributes`, `renderSurface`, `renderStatus`, or `renderEnlargeBadge` without duplicating the core control lifecycle.
+
+## Dependency Setup
+
+`bwip-js` (`^4.0.0`) is an **optional peer dependency** of `ui5-lib-misc-util`. Apps that do not use `barcode` pay zero bundle cost. Apps using `BwipJsEncoder` or `Barcode` with the default encoder install `bwip-js` and `ui5-tooling-modules` (see [Installation](../getting-started/installation.md#optional-peer-dependency-for-barcode)), or pass a `bwip-js/browser` runtime to `new BwipJsEncoder({ bwipjs })`.
+
+## Control Usage (XMLView)
+
+```xml
+<mvc:View
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:barcode="ui5.misc.util.barcode"
+>
+	<barcode:Barcode
+		value="{/handlingUnit}"
+		symbology="GS1_128"
+		width="18rem"
+		height="8rem"
+		showText="true"
+		preserveLightSurface="true"
+		enlargeable="true"
+		rendered=".onBarcodeRendered"
+		error=".onBarcodeError"
+	/>
+</mvc:View>
+```
+
+## Headless Generator Usage
+
+```ts
+import BarcodeGenerator from "ui5/misc/util/barcode/BarcodeGenerator";
+
+const generator = new BarcodeGenerator();
+const pngDataUrl = await generator.toDataURL({
+	value: "(00)123456789012345675(10)LOT42",
+	symbology: "GS1_128",
+	showText: true,
+	foregroundColor: "#000000",
+	backgroundColor: "#ffffff",
+});
+```
+
+## Canonical Symbologies
+
+Registered as `ui5.misc.util.barcode.BarcodeSymbology` (runtime constants exposed on `ui5/misc/util/library` as `BarcodeSymbology`):
+
+| Preset           | Family     | `bwip-js` `bcid` |
+| ---------------- | ---------- | ---------------- |
+| `QR`             | 2D         | `qrcode`         |
+| `GS1_QR`         | 2D / GS1   | `gs1qrcode`      |
+| `DataMatrix`     | 2D         | `datamatrix`     |
+| `GS1_DataMatrix` | 2D / GS1   | `gs1datamatrix`  |
+| `GS1_128`        | 1D / GS1   | `gs1-128`        |
+| `SSCC18`         | 1D / GS1   | `sscc18`         |
+| `Code128`        | 1D         | `code128`        |
+| `Code39`         | 1D         | `code39`         |
+| `EAN13`          | 1D         | `ean13`          |
+| `EAN8`           | 1D         | `ean8`           |
+| `UPCA`           | 1D         | `upca`           |
+| `ITF14`          | 1D         | `itf14`          |
+| `PDF417`         | 2D stacked | `pdf417`         |
+| `Aztec`          | 2D         | `azteccode`      |
+
+Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also forwards raw lowercase `bwip-js` `bcid` identifiers unless `allowRawBcid: false` is set.
+
+## Visual States & Theming
+
+- **`Empty`**: Blank `value` (such as an unbound OData model). Renders a dashed placeholder (`emptyBehavior="Placeholder"`, default) or hides (`emptyBehavior="Collapse"`), logs at `debug`, and does not fire `error`.
+- **`Loading`**: Preserves `width` and `height` while async encoding runs; stale completions are discarded via an internal render epoch.
+- **`Ready`**: Mounts the parsed inline `<svg>` with `role="img"`, or `role="button"` + `tabindex="0"` when `enlargeable="true"` or a `press` listener is attached. `preserveLightSurface="true"` (default) paints dark bars on a white surface even in dark and High Contrast Black themes.
+- **`Error`**: Non-empty invalid input renders an error frame, logs via `sap/base/Log.error`, and fires `error` with `{ code, message, symbology, value }`.
+
+## Events
+
+| Event      | Cancelable               | Parameters                            | When fired                                                                                                                |
+| ---------- | ------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `rendered` | No                       | `{ symbology, value, encoderId }`     | After SVG generation succeeds and the SVG mounts into the DOM                                                             |
+| `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG                   |
+| `press`    | Yes (`preventDefault()`) | `{}`                                  | On click, Enter, or Space; calling `event.preventDefault()` cancels the built-in enlarge dialog when `enlargeable="true"` |
+
+## Property Interactions
+
+- **`foregroundColor` / `backgroundColor` vs. `preserveLightSurface`**: Explicit color properties always take precedence over `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars inherit the control's computed theme text color over the container background.
+- **`emptyBehavior` vs. `value`**: Applies only while `value` is blank (`Empty` state). When `emptyBehavior="Collapse"`, the empty control hides with `display: none` and `aria-hidden="true"` regardless of `width` and `height`.
+- **`errorCorrectionLevel` vs. `symbology`**: Applies only to QR symbologies (`QR`, `GS1_QR`); ignored by other symbologies.
+- **`enlargeable` vs. `press` vs. `tooltip`**: `enlargeable="true"` makes the control interactive (`role="button"`, `tabindex="0"`) and defaults `title` to `"Enlarge barcode"` when `tooltip` is unset. `press` fires first and can call `event.preventDefault()` to suppress the built-in dialog. `enlargeable` is inactive in `Empty`, `Loading`, and `Error` states.
+- **`scale` and `quietZone`**: `scale` must be `> 0` and `quietZone` must be `>= 0`; invalid values enter `Error` state and fire `error` with `code: "ENCODING_FAILED"`.
+
+## CSS Custom Properties
+
+- `--ui5MiscUtilBarcode-padding` (default `0.5rem`)
+- `--ui5MiscUtilBarcode-borderRadius` (default `var(--sapElement_BorderCornerRadius)`)
+- `--ui5MiscUtilBarcode-borderColor` (default `var(--sapField_BorderColor)`)
+- `--ui5MiscUtilBarcode-surfaceBg` (default `#fff`)
+- `--ui5MiscUtilBarcode-minWidth` (default `8rem`)
+- `--ui5MiscUtilBarcode-minHeight` (default `3.5rem`)

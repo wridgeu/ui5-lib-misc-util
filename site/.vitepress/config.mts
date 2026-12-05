@@ -117,6 +117,7 @@ export default defineConfig({
 					items: [
 						{ text: "Recipes Index", link: "/guides/recipes/" },
 						{ text: "Actions", link: "/guides/recipes/actions" },
+						{ text: "Barcode", link: "/guides/recipes/barcode" },
 						{ text: "Dialog", link: "/guides/recipes/dialog" },
 						{ text: "Focus", link: "/guides/recipes/focus" },
 						{ text: "MessageBox Sequencer", link: "/guides/recipes/message-box-sequencer" },
@@ -150,6 +151,7 @@ export default defineConfig({
 					text: "Modules",
 					items: [
 						{ text: "Actions", link: "/guides/modules/actions" },
+						{ text: "Barcode", link: "/guides/modules/barcode" },
 						{ text: "Dialog", link: "/guides/modules/dialog" },
 						{ text: "Focus", link: "/guides/modules/focus" },
 						{ text: "MessageBox Sequencer", link: "/guides/modules/message-box-sequencer" },

@@ -163,6 +163,75 @@ export const StackShape = {
 } as const;
 
 /**
+ * Built-in symbology preset constants for `ui5.misc.util.barcode.BarcodeSymbology`.
+ *
+ * @since 0.2.0
+ */
+export const BarcodeSymbology = {
+	QR: "QR",
+	GS1_QR: "GS1_QR",
+	DataMatrix: "DataMatrix",
+	GS1_DataMatrix: "GS1_DataMatrix",
+	GS1_128: "GS1_128",
+	SSCC18: "SSCC18",
+	Code128: "Code128",
+	Code39: "Code39",
+	EAN13: "EAN13",
+	EAN8: "EAN8",
+	UPCA: "UPCA",
+	ITF14: "ITF14",
+	PDF417: "PDF417",
+	Aztec: "Aztec",
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.barcode.BarcodeEmptyBehavior`.
+ *
+ * @since 0.2.0
+ */
+export const BarcodeEmptyBehavior = {
+	Placeholder: "Placeholder",
+	Collapse: "Collapse",
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.barcode.BarcodeRotation`.
+ *
+ * @since 0.2.0
+ */
+export const BarcodeRotation = {
+	None: 0,
+	Quarter: 90,
+	Half: 180,
+	ThreeQuarter: 270,
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCode`.
+ *
+ * @since 0.2.0
+ */
+export const BarcodeErrorCode = {
+	EMPTY_VALUE: "EMPTY_VALUE",
+	UNSUPPORTED_SYMBOLOGY: "UNSUPPORTED_SYMBOLOGY",
+	ENCODING_FAILED: "ENCODING_FAILED",
+	ENCODER_LOAD_FAILED: "ENCODER_LOAD_FAILED",
+	GENERATOR_DESTROYED: "GENERATOR_DESTROYED",
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCorrectionLevel`.
+ *
+ * @since 0.2.0
+ */
+export const BarcodeErrorCorrectionLevel = {
+	L: "L",
+	M: "M",
+	Q: "Q",
+	H: "H",
+} as const;
+
+/**
  * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
  *
  * @namespace ui5.misc.util
@@ -183,6 +252,11 @@ export interface LibraryNamespace {
 	StackBaseStyle: typeof StackBaseStyle;
 	StackLabelMode: typeof StackLabelMode;
 	StackShape: typeof StackShape;
+	BarcodeSymbology: typeof BarcodeSymbology;
+	BarcodeEmptyBehavior: typeof BarcodeEmptyBehavior;
+	BarcodeRotation: typeof BarcodeRotation;
+	BarcodeErrorCode: typeof BarcodeErrorCode;
+	BarcodeErrorCorrectionLevel: typeof BarcodeErrorCorrectionLevel;
 }
 
 /**
@@ -212,6 +286,11 @@ const thisLib = Lib.init({
 		"ui5.misc.util.spatial.stack.StackBaseStyle",
 		"ui5.misc.util.spatial.stack.StackLabelMode",
 		"ui5.misc.util.spatial.stack.StackShape",
+		"ui5.misc.util.barcode.BarcodeSymbology",
+		"ui5.misc.util.barcode.BarcodeEmptyBehavior",
+		"ui5.misc.util.barcode.BarcodeRotation",
+		"ui5.misc.util.barcode.BarcodeErrorCode",
+		"ui5.misc.util.barcode.BarcodeErrorCorrectionLevel",
 	],
 	interfaces: [],
 	controls: [
@@ -224,6 +303,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.spatial.stack.StackIsoView",
 		"ui5.misc.util.spatial.stack.StackElevationView",
 		"ui5.misc.util.spatial.stack.StackLayerView",
+		"ui5.misc.util.barcode.Barcode",
 	],
 	elements: [
 		"ui5.misc.util.spatial.cellgrid.CellGridItem",
@@ -331,6 +411,53 @@ DataType.createType(
 		},
 		parseValue(v: string): string {
 			return typeof v === "string" ? v.trim() || "Box" : "Box";
+		},
+	},
+	DataType.getType("string"),
+);
+
+thisLib.BarcodeSymbology = BarcodeSymbology;
+DataType.createType(
+	"ui5.misc.util.barcode.BarcodeSymbology",
+	{
+		isValid(v: string): boolean {
+			return typeof v === "string" && v.trim().length > 0;
+		},
+		parseValue(v: string): string {
+			return typeof v === "string" ? v.trim() || "Code128" : "Code128";
+		},
+	},
+	DataType.getType("string"),
+);
+
+thisLib.BarcodeEmptyBehavior = BarcodeEmptyBehavior;
+DataType.registerEnum("ui5.misc.util.barcode.BarcodeEmptyBehavior", BarcodeEmptyBehavior);
+
+thisLib.BarcodeRotation = BarcodeRotation;
+DataType.createType(
+	"ui5.misc.util.barcode.BarcodeRotation",
+	{
+		isValid(v: number): boolean {
+			return v === 0 || v === 90 || v === 180 || v === 270;
+		},
+	},
+	DataType.getType("int"),
+);
+
+thisLib.BarcodeErrorCode = BarcodeErrorCode;
+DataType.registerEnum("ui5.misc.util.barcode.BarcodeErrorCode", BarcodeErrorCode);
+
+thisLib.BarcodeErrorCorrectionLevel = BarcodeErrorCorrectionLevel;
+DataType.createType(
+	"ui5.misc.util.barcode.BarcodeErrorCorrectionLevel",
+	{
+		isValid(v: string): boolean {
+			if (typeof v !== "string") return false;
+			const upper = v.trim().toUpperCase();
+			return upper === "" || upper === "L" || upper === "M" || upper === "Q" || upper === "H";
+		},
+		parseValue(v: string): string {
+			return typeof v === "string" ? v.trim().toUpperCase() : "";
 		},
 	},
 	DataType.getType("string"),

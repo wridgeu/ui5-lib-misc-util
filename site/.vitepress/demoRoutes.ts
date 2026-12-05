@@ -23,6 +23,11 @@ export const DEMO_GROUPS: Record<string, DemoGroupConfig> = {
 		recipe: "/guides/recipes/actions",
 		guide: "/guides/modules/actions",
 	},
+	barcode: {
+		samples: [{ route: "barcode", label: "Barcode Control & Generator" }],
+		recipe: "/guides/recipes/barcode",
+		guide: "/guides/modules/barcode",
+	},
 	dialog: {
 		samples: [
 			{ route: "dialog", label: "DialogManager & Fragments" },

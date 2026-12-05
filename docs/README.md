@@ -47,6 +47,7 @@ Each utility module below has zero cross-module imports and can be consumed from
 | `focus`               | [API](modules/focus.md)                 | [Recipes](recipes/focus.md)                 | Controller-scoped focus queueing, post-render deferral, and explicit delay                                                         |
 | `actions`             | [API](modules/actions.md)               | [Recipes](recipes/actions.md)               | Derived action availability (`ActionState`) and optional process `StateMachine`                                                    |
 | `scanner`             | [API](modules/scanner.md)               | [Recipes](recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) and composable parser utilities                                                        |
+| `barcode`             | [API](modules/barcode.md)               | [Recipes](recipes/barcode.md)               | Headless `BarcodeGenerator` (SVG, Base64 PNG, Canvas, Blob), pluggable `BarcodeEncoder` / `BwipJsEncoder`, and `Barcode` control   |
 
 ---
 

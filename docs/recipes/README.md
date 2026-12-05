@@ -18,6 +18,7 @@ To run the demo app locally (standalone OpenUI5 or SAPUI5 FLP sandbox), see [`pa
 | `focus`               | [Focus Recipes](focus.md)                               | [API](../modules/focus.md)                 |
 | `actions`             | [Actions Recipes](actions.md)                           | [API](../modules/actions.md)               |
 | `scanner`             | [Scanner & GS1 Recipes](scanner.md)                     | [API](../modules/scanner.md)               |
+| `barcode`             | [Barcode Recipes](barcode.md)                           | [API](../modules/barcode.md)               |
 
 ## `spatial` Controls
 

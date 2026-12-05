@@ -303,6 +303,11 @@
 					"target": "scannerGs1"
 				},
 				{
+					"name": "barcode",
+					"pattern": "barcode",
+					"target": "barcode"
+				},
+				{
 					"name": "packstation",
 					"pattern": "packstation",
 					"target": "packstation"
@@ -408,6 +413,11 @@
 					"name": "ScannerGs1",
 					"level": 2,
 					"title": "{i18n>scannerGs1.pageTitle}"
+				},
+				"barcode": {
+					"name": "Barcode",
+					"level": 2,
+					"title": "{i18n>barcode.pageTitle}"
 				},
 				"packstation": {
 					"name": "Packstation",

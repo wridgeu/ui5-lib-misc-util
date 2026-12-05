@@ -17,6 +17,7 @@
 	},
 	"dependencies": {
 		"@ui5/webcomponents": "^2.29.0",
+		"bwip-js": "^4.11.4",
 		"gs1-barcode-parser-mod2": "^1.0.6",
 		"ui5-lib-misc-util": "*",
 		"zod": "^4.6.7"
