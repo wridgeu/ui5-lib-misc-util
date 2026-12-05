@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 468" width="940" height="468" role="img" aria-labelledby="isoTitle isoDesc">
-  <title id="isoTitle">Stackvis 3D Coordinate System, 30-Degree Isometric Projection, and 4-Way Orientation</title>
+  <title id="isoTitle">Spatial Stack 3D Coordinate System, 30-Degree Isometric Projection, and 4-Way Orientation</title>
   <desc id="isoDesc">Code-generated diagram using StackHelper showing the pallet coordinate axes (+X length, +Y width, +Z height), true 30-degree isometric projection equations, worked carton C-101 with labeled top, left, and right faces and corners t0..t3 and b1..b3, and the four uniform-scale camera orientations Front, Right, Back, and Left.</desc>
   <defs>
     <style>
@@ -9,6 +9,7 @@
       .subtitle { font: 600 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
       .label { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }
       .labelLight { font: 600 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #ffffff; }
+      .labelLightSmall { font: 600 8.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #ffffff; }
       .labelX { font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #b45309; }
       .labelY { font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0369a1; }
       .labelZ { font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #15803d; }
@@ -89,7 +90,7 @@
   <text x="215.3" y="184.4" text-anchor="middle" class="label">C-101</text>
   <text x="215.3" y="197.4" text-anchor="middle" class="smallDark">faceTop</text>
   <text x="192.8" y="231.9" text-anchor="middle" class="labelLight">faceLeft</text>
-  <text x="249.2" y="238.6" text-anchor="middle" class="labelLight">faceRight</text>
+  <text x="249.2" y="238.6" text-anchor="middle" class="labelLightSmall">faceRight</text>
 
   <!-- Corner dots & labels (t0..t3, b1..b3) -->
   <circle cx="203.8" cy="155.8" r="3" fill="#0f172a"/>
@@ -104,9 +105,9 @@
   <circle cx="271.7" cy="248.2" r="2.8" fill="#0f172a"/>
   <text x="280.7" y="253.2" class="mono">b1</text>
   <circle cx="226.8" cy="274.1" r="2.8" fill="#0f172a"/>
-  <text x="226.8" y="290.1" text-anchor="middle" class="mono">b2</text>
+  <text x="226.8" y="300.5" text-anchor="middle" class="mono">b2</text>
   <circle cx="158.8" cy="234.9" r="2.8" fill="#0f172a"/>
-  <text x="140.8" y="238.9" class="mono">b3</text>
+  <text x="151.0" y="258.0" text-anchor="end" class="mono">b3</text>
 
   <!-- Worked box dimension callout -->
   <text x="34" y="374" class="small">Worked carton C-101: origin (0, 410, 0), size 590 × 390 × 400 mm on 1200 × 800 mm Euro pallet</text>

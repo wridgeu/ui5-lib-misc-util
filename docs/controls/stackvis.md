@@ -150,6 +150,9 @@ SVG has no depth buffer, so `sortBoxesForIso()` runs Kahn's topological sort usi
 2. When they overlap in screen space, box `A` paints before box `B` if separated along `Z` (`A.z + A.height <= B.z + eps`), then `X` (`A.rx + A.rLength <= B.rx + eps`), then `Y` (`A.ry + A.rWidth <= B.ry + eps`).
 3. Ties break by box-center `depthScore = (rx + rLength / 2) + (ry + rWidth / 2) + (z + height / 2)`, with a deterministic cycle-safe fallback for intersecting boxes.
 
+> [!TIP] Interactive visual walkthrough
+> Want to see **Penrose occlusion cycles**, why **centroid depth** alone fails on unequal box sizes, and how **Kahn's topological sort** guarantees a full permutation without dropping boxes? [Open the interactive Isometric Painter's Algorithm explainer](../../site/public/interactive/iso-painter-explainer.html).
+
 In `showLabels="Auto"` mode:
 
 - `buildStackSnapshot()` sets `isTopCovered = true` when at least 50% of a box's top face union area is covered by non-`Sheet` boxes with `other.z >= box.z + box.height - 1e-3`.

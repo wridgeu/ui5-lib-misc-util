@@ -110,6 +110,10 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 			const [rawPath, anchor] = target.split("#");
 			const hash = anchor ? `#${anchor}` : "";
 			const absTarget = resolve(fileDir, rawPath);
+			const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
+			if (!relFromPublic.startsWith("..") && !isAbsolute(relFromPublic)) {
+				return `[${label}](/${relFromPublic}${hash}){target="_blank"}`;
+			}
 			const relFromDocs = toPosix(relative(DOCS_DIR, absTarget));
 
 			// Link outside `docs/` (e.g. packages/demo-app/webapp/..., packages/lib/...) -> GitHub blob URL
