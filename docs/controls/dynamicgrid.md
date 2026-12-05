@@ -2,9 +2,9 @@
 
 # spatial/dynamicgrid
 
-> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`DynamicGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGrid) · [`DynamicGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGridItem) · [`GridEngine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/GridEngine). For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [Recipes: spatial/dynamicgrid](../recipes/gridvis-dynamicgrid.md).
-
 Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
+
+API: [`DynamicGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGrid) · [`DynamicGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGridItem) · [`GridEngine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/GridEngine) · Recipes: [spatial/dynamicgrid](../recipes/gridvis-dynamicgrid.md)
 
 > For containers with inherent subdivision (totes, dividers), see [`spatial/compartmentgrid`](./compartmentgrid.md).
 

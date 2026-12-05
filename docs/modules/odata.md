@@ -2,9 +2,9 @@
 
 # odata
 
-> Narrative guide below. Full generated API reference: [`ODataV2ModelPromisifier`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) · [`ODataV4ModelHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper) · [`ODataErrorParser`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataErrorParser) · [`Parse`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/Parse). For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, V4 reads with a composite key, a V4 list with a filter, V4 bound actions with key and parameters, a V4 batch with `AggregateError`, dispatcher-into-DialogManager, V2 `bindableResponseHeaders`, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [Recipes: odata](../recipes/odata.md).
-
 `ODataV2ModelPromisifier` is a Promise-based wrapper for the OData V2 model's callback-based API. For OData V4 models, use [`ODataV4ModelHelper`](#odatav4modelhelper) from the same module. To refresh bindings from WebSocket push events, see [websocket § Bridging push events to OData bindings](websocket.md#bridging-push-events-to-odata-bindings).
+
+API: [`ODataV2ModelPromisifier`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) · [`ODataV4ModelHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper) · [`ODataErrorParser`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataErrorParser) · [`Parse`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/Parse) · Recipes: [odata](../recipes/odata.md)
 
 ```ts
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";

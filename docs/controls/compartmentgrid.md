@@ -2,9 +2,9 @@
 
 # spatial/compartmentgrid
 
-> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, enums): [`CompartmentGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGrid) · [`CompartmentGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGridItem) · [`StartCorner`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/StartCorner). For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [Recipes: spatial/compartmentgrid](../recipes/gridvis-compartmentgrid.md).
-
 `CompartmentGrid` visualizes a handling unit as a divided grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places compartments by their logical position (`logPos`), and tracks a single selected compartment with two-way binding support. For sibling-control comparison, see [the spatial control chooser](./README.md#choosing-a-2d-grid-control).
+
+API: [`CompartmentGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGrid) · [`CompartmentGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGridItem) · [`StartCorner`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/StartCorner) · Recipes: [spatial/compartmentgrid](../recipes/gridvis-compartmentgrid.md)
 
 In warehouse terms it models a tote, divided bin or put-wall cubby; see [Vocabulary](./README.md#vocabulary).
 

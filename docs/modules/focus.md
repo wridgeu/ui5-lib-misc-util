@@ -2,13 +2,13 @@
 
 # focus
 
-> Narrative guide below. Full generated API reference: [`FocusHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/focus/FocusHandler). For consumer recipes (controller-scoped lifecycle, queued `set()` with last-wins semantics, `force()` preemption, observing focus via `onfocusin`) see [Recipes: focus](../recipes/focus.md).
-
 Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target a control:
 
 - **Async fragment loading:** the fragment has been instantiated and attached to the view (so `byId()` resolves the control), but its DOM is not rendered yet when `focus()` is called.
 - **Cached view navigation:** the target's DOM was discarded and re-instantiated, so a cached reference points at detached DOM.
 - **Dialog content:** content renders after the dialog attaches to its parent.
+
+API: [`FocusHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/focus/FocusHandler) · Recipes: [focus](../recipes/focus.md)
 
 `FocusHandler` resolves the UI5 `Element` synchronously when `set()` is called (only DOM rendering is deferred; if the control instance does not exist yet, `set()` logs a warning and returns immediately). Calls to `set()` are queued until the end of the current event-loop tick (or `options.delay` ms); the last call wins, including across ticks when a later `set()` supersedes a pending delayed `set()`.
 

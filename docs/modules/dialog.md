@@ -2,9 +2,9 @@
 
 # dialog
 
-> Narrative guide below. Full generated API reference: [`DialogManager`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogManager) · [`DialogProvider`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogProvider) · [`AbstractDialogController`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/AbstractDialogController). For consumer recipes (declaring dialogs by key, fluent `.on()` event wiring, stacked-dialog LIFO close, fragment-owned controllers, content-mode overlays) see [Recipes: dialog](../recipes/dialog.md).
-
 Overlay lifecycle management for fragment-based and inline-content (content mode) overlays. Handles dynamic loading of fragments and controllers, deferred event attachment, overlay type detection (Dialog, Popover, ResponsivePopover), dependency ownership, and caching.
+
+API: [`DialogManager`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogManager) · [`DialogProvider`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogProvider) · [`AbstractDialogController`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/AbstractDialogController) · Recipes: [dialog](../recipes/dialog.md)
 
 > [!NOTE]
 > **Credit:** The `DialogManager` / `DialogProvider` / `AbstractDialogController` pattern is based on the dialog management approach presented by the UI5 Team at SAP during [UI5ers Live](https://youtu.be/bTzFt96yYzk?t=560). This implementation adapts and extends the original with promise-based lifecycle, explicit cache modes, dependency target selection, and a focus-restoration fix for popovers.
