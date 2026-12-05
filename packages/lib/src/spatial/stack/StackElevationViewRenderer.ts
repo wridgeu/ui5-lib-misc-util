@@ -30,8 +30,26 @@ export interface ElevationRectItem {
 	height: number;
 	/** `true` when the item belongs to a non-active layer while `activeLayer > 0`. */
 	isDimmed: boolean;
-	/** `true` when the item sits in the rear depth half along the viewing axis. */
+	/** `true` when a nearer item overlaps this item's elevation silhouette (it recedes). */
 	isBackRow: boolean;
+}
+
+/** `true` when another box closer to the viewer overlaps `ob` in the elevation (X/Z) projection. */
+function isHiddenBehindNearerBox(
+	ob: OrientedStackBox,
+	oriented: readonly OrientedStackBox[],
+): boolean {
+	const eps = 1e-6;
+	const front = ob.ry + ob.rWidth;
+	return oriented.some(
+		(other) =>
+			other !== ob &&
+			other.ry + other.rWidth > front + eps &&
+			other.rx < ob.rx + ob.rLength - eps &&
+			ob.rx < other.rx + other.rLength - eps &&
+			other.box.z < ob.box.z + ob.box.height - eps &&
+			ob.box.z < other.box.z + other.box.height - eps,
+	);
 }
 
 function isElevationLabelOccluded(
@@ -134,7 +152,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 					y: rawY + gap,
 					height: Math.max(2, rawH - gap * 2),
 					isDimmed: activeLayer > 0 && ob.box.layer !== activeLayer,
-					isBackRow: ob.ry + ob.rWidth <= layout.orientedWidth * 0.55,
+					isBackRow: isHiddenBehindNearerBox(ob, sorted),
 				};
 			});
 

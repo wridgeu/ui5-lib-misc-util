@@ -66,7 +66,7 @@ export interface RectShapeContext {
 	isDimmed: boolean;
 	/** `true` when rendering a lower-layer support silhouette in `StackLayerView`. */
 	isUnderlay?: boolean;
-	/** `true` when the item sits in the rear depth half in `StackElevationView`. */
+	/** `true` when a nearer item overlaps this item in `StackElevationView` (it recedes). */
 	isBackRow?: boolean;
 }
 

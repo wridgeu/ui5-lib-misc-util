@@ -5,9 +5,17 @@ import {
 	type StackLayerLayout,
 	type StackSnapshot,
 } from "./StackHelper";
+import type StackOrientation from "./StackOrientation";
 import type { StackShapeRenderer } from "./StackShapeRegistry";
 import { extendStackRenderer } from "./StackViewBaseRenderer";
 import type StackLayerView from "./StackLayerView";
+
+const OPPOSITE_ORIENTATION: Record<StackOrientation, StackOrientation> = {
+	Front: "Back",
+	Right: "Left",
+	Back: "Front",
+	Left: "Right",
+};
 
 /**
  * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
@@ -110,11 +118,16 @@ const StackLayerViewRenderer = extendStackRenderer(
 			const y = layout.oy;
 			const width = layout.orientedLength * layout.scale;
 			const height = layout.orientedWidth * layout.scale;
-			const backLabel = control.getLibraryText("STACKVIS_EDGE_BACK", undefined, "Back");
+			// The viewed edge faces the bottom of the slice; the opposite edge faces the top
+			const orientation = control.getOrientation();
+			const nearText = control.getOrientationText(orientation);
+			const backLabel = control.getOrientationText(OPPOSITE_ORIENTATION[orientation]);
+			const dimL = Math.round(layout.orientedLength);
+			const dimW = Math.round(layout.orientedWidth);
 			const frontLabel = control.getLibraryText(
-				"STACKVIS_EDGE_FRONT",
-				[Math.round(layout.orientedLength), Math.round(layout.orientedWidth), unit],
-				`Front (${Math.round(layout.orientedLength)}x${Math.round(layout.orientedWidth)} ${unit})`,
+				"STACKVIS_EDGE_NEAR",
+				[nearText, dimL, dimW, unit],
+				`${nearText} (${dimL}x${dimW} ${unit})`,
 			);
 			const labelX = Math.max(8, Math.min(layout.vw - 118, x));
 

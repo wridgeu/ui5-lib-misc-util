@@ -590,6 +590,68 @@ QUnit.test(
 );
 
 QUnit.test(
+	"StackLayerView names both edges after the orientation (near edge bottom, opposite edge top)",
+	async (assert) => {
+		const edgeTexts = (): string[] =>
+			Array.from(
+				layer
+					.getDomRef()!
+					.querySelectorAll(".ui5MiscUtilStackBase .ui5MiscUtilStackView__annotation"),
+			).map((el) => el.textContent ?? "");
+		await nextUIUpdate();
+		assert.deepEqual(edgeTexts(), ["Back", "Front (1200x800 mm)"], "Front view");
+
+		const expected: Record<string, string[]> = {
+			Right: ["Left", "Right (800x1200 mm)"],
+			Back: ["Front", "Back (1200x800 mm)"],
+			Left: ["Right", "Left (800x1200 mm)"],
+		};
+		for (const [orientation, texts] of Object.entries(expected)) {
+			model.setProperty("/orientation", orientation);
+			await nextUIUpdate();
+			assert.deepEqual(edgeTexts(), texts, `${orientation} view`);
+		}
+	},
+);
+
+QUnit.test(
+	"StackElevationView recedes only items hidden behind a nearer item, not a fixed depth half",
+	async (assert) => {
+		model.setProperty("/activeLayer", 0);
+		await nextUIUpdate();
+		const backRowKeys = (): string[] =>
+			Array.from(elev.getDomRef()!.querySelectorAll(".ui5MiscUtilStackItem--backRow"))
+				.map((el) => el.getAttribute("data-stackvis-key") ?? "")
+				.toSorted();
+		assert.deepEqual(
+			backRowKeys(),
+			["C-103", "C-104"],
+			"rear cartons hidden by C-101/C-102 recede; nothing else does",
+		);
+
+		// Single row at y=0 (nothing in front): no item is occluded, so none recedes
+		model.setProperty(
+			"/boxes",
+			[0, 400, 800].map((x, i) => ({
+				key: `R-${i}`,
+				x,
+				y: 0,
+				z: 0,
+				length: 400,
+				width: 400,
+				height: 300,
+				layer: 1,
+				shape: "Box",
+				title: `R-${i}`,
+				sequence: 0,
+			})),
+		);
+		await nextUIUpdate();
+		assert.deepEqual(backRowKeys(), [], "unoccluded rear-row items render at full opacity");
+	},
+);
+
+QUnit.test(
 	"200-item stack renders cleanly and setSelectedKey updates DOM in place",
 	async function (assert) {
 		const stressIso = new StackIsoView({ baseLength: 1200, baseWidth: 800, maxHeight: 2000 });
