@@ -33,18 +33,16 @@
 		"test:docs-scripts": "node --test scripts/*.test.mjs scripts/docs/*.test.mjs",
 		"test:property": "npm run test:property --workspace=packages/lib",
 		"check": "concurrently --kill-others-on-fail --group npm:fmt:check npm:lint npm:lint:generics npm:lint:ui5 npm:lint:css npm:typecheck npm:check:links npm:check:xml-controls \"npm run check:api -- --with-docs\" npm:test:docs-scripts npm:test:property && npm run verify:gen-interfaces --workspace=packages/lib",
-		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json && tsc --noEmit -p tsconfig.wdio.json && npm run typecheck --workspace=site",
+		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json && npm run typecheck --workspace=site",
 		"build": "npm run build --workspace=packages/lib",
 		"start": "npm start --workspace=packages/demo-app",
 		"start:flp": "npm run start:flp --workspace=packages/demo-app",
 		"start:lib": "npm start --workspace=packages/lib",
 		"start:lib-test": "npm run start:test --workspace=packages/lib",
-		"wdio:qunit": "wdio run packages/lib/test/wdio-qunit.conf.ts",
-		"wdio:qunit:demo": "wdio run packages/demo-app/test/wdio-qunit.conf.ts",
 		"test": "npm run test:qunit && npm run test:demo",
-		"test:qunit": "node ./scripts/run-with-server.mjs --ready-url http://localhost:8083 --server-script start:lib-test --test-script wdio:qunit",
+		"test:qunit": "playwright test --config scripts/playwright/playwright.config.mjs --project=lib",
 		"start:demo-test": "npm run start:test --workspace=packages/demo-app",
-		"test:demo": "node ./scripts/run-with-server.mjs --ready-url http://localhost:8082 --server-script start:demo-test --test-script wdio:qunit:demo",
+		"test:demo": "playwright test --config scripts/playwright/playwright.config.mjs --project=demo",
 		"commitlint": "commitlint --last",
 		"postinstall": "patch-package",
 		"prepare": "git config core.hooksPath .githooks || true"
@@ -52,12 +50,9 @@
 	"devDependencies": {
 		"@commitlint/cli": "^21.2.3",
 		"@commitlint/config-conventional": "^21.2.3",
+		"@playwright/test": "^1.65.2",
 		"@typescript/native": "npm:typescript@~7.0.2",
 		"@ui5/linter": "^1.23.7",
-		"@wdio/cli": "^9.0.0",
-		"@wdio/local-runner": "^9.0.0",
-		"@wdio/mocha-framework": "^9.0.0",
-		"@wdio/spec-reporter": "^9.0.0",
 		"concurrently": "^10.1.0",
 		"fast-check": "^4.11.0",
 		"lint-staged": "^16.2.7",
@@ -69,13 +64,7 @@
 		"rimraf": "^6.0.0",
 		"sax-wasm": "^3.1.4",
 		"stylelint": "^18.2.0",
-		"typescript": "npm:@typescript/typescript6@^6.0.2",
-		"wdio-qunit-service": "^2.0.0"
-	},
-	"overrides": {
-		"@wdio/utils": {
-			"@puppeteer/browsers": "^3.2.4"
-		}
+		"typescript": "npm:@typescript/typescript6@^6.0.2"
 	},
 	"lint-staged": {
 		"{packages,scripts,site}/**/!(*.gen.d).{ts,mts,js,mjs,vue}": [

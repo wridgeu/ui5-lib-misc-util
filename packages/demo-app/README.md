@@ -34,13 +34,13 @@ The VitePress documentation site embeds this demo app directly instead of mainta
 ## Tests
 
 ```bash
-npm run test:demo  # from repo root; serves on :8082 and runs the QUnit suite via WDIO
+npm run test:demo  # from repo root; serves on :8082 and runs the QUnit suite via Playwright
 ```
 
 The suite lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter. Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running.
 
 - **Scope:** controller and formatter unit logic only (no OPA5, no component launch). Tests requiring rendered `spatial` controls belong in `packages/lib`.
-- **Adding a test:** create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`test/wdio-qunit.conf.ts`](test/wdio-qunit.conf.ts) derives its test list from `testsuite.qunit.ts` automatically).
+- **Adding a test:** create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`scripts/playwright/demo.spec.mjs`](../../scripts/playwright/demo.spec.mjs) derives its test list from `testsuite.qunit.ts` automatically).
 
 ## Recipes by Module
 

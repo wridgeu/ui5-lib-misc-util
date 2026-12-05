@@ -40,7 +40,7 @@ No changes.
 
 - `ui5lint --fix` changed nothing. `ui5lint "test/**"` in lib also reports 0, and `prefer-test-starter` does not fire.
 - Phase 0 detection: no legacy unit-test files, no OPA, launcher `none`, no FLP sandbox test page, 0 bootstrap overrides in either package. The demo app has no tests.
-- The lib suite already uses Test Starter in the library layout: `testsuite.qunit.html` loads `createSuite.js`, and tests run on the framework `Test.qunit.html`. All 28 suite entries resolve to real modules. The skill's app-layout templates (local `Test.qunit.html`, `unit/unitTests` delegate) were not applied; they would break the per-module URLs in [wdio-qunit.conf.ts](../../../packages/lib/test/wdio-qunit.conf.ts).
+- The lib suite already uses Test Starter in the library layout: `testsuite.qunit.html` loads `createSuite.js`, and tests run on the framework `Test.qunit.html`. All 28 suite entries resolve to real modules. The skill's app-layout templates (local `Test.qunit.html`, `unit/unitTests` delegate) were not applied; they would break the per-module URLs in `packages/lib/test/wdio-qunit.conf.ts`.
 
 ### Phase 2: foundation
 
@@ -95,7 +95,7 @@ After the Phase 2 commit, 9 lib `*.gen.d.ts` files lost their generator boilerpl
 ## Next Steps
 
 - **Demo-app runtime:** `npm test` only runs the lib QUnit suite, so the Manifest v2 routing was never loaded. Open the demo app and navigate to all 15 targets.
-- **Test runner gap:** the `tests` array in [wdio-qunit.conf.ts](../../../packages/lib/test/wdio-qunit.conf.ts) lacks `gridvis/dynamicgrid/GridEngine.validation` and `gridvis/library`, which are listed in [testsuite.qunit.ts](../../../packages/lib/test/qunit/testsuite.qunit.ts). `npm test` skips them.
+- **Test runner gap:** the `tests` array in `packages/lib/test/wdio-qunit.conf.ts` lacks `gridvis/dynamicgrid/GridEngine.validation` and `gridvis/library`, which are listed in [testsuite.qunit.ts](../../../packages/lib/test/qunit/testsuite.qunit.ts). `npm test` skips them.
 - **Async guard:** with Manifest v2, ui5lint no longer reports a missing `IAsyncContentCreation` on the demo Component. Only review catches its removal.
 - **FLP sandbox CSP:** `npm run start:flp` ([ui5-flp.yaml](../../../packages/demo-app/ui5-flp.yaml)) serves `@sap-ux/preview-middleware`'s `sandbox.ejs`, which contains an inline `<script>`. It is dev-only and untracked. Address it only if the sandbox must run under `script-src 'self'` (`flp.enhancedHomePage: true` or a patch-package patch).
 - **Lib baseline:** raise to 1.136+ to clear the 2 deferred manifest issues.

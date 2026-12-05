@@ -5,5 +5,5 @@
 		"types": ["@openui5/types", "@types/qunit", "@types/sinon"]
 	},
 	"include": ["webapp/**/*.ts", "../lib/src/**/*.ts", "wsmock/wsdata/**/*.ts"],
-	"exclude": ["webapp/mockdata/**", "test/wdio*.conf.ts"]
+	"exclude": ["webapp/mockdata/**"]
 }

@@ -77,9 +77,9 @@ npm start                  # demo app dev server
 npm run start:lib          # library dev server (also QUnit test runner)
 npm run build              # @ui5/cli build of packages/lib
 npm test                   # both suites: test:qunit then test:demo
-npm run test:qunit         # spins up start:lib-test, waits on :8083, runs WDIO/QUnit for the library
+npm run test:qunit         # spins up start:lib-test on :8083, runs Playwright/QUnit for the library
 npm run test:demo          # spins up the demo app on :8082, runs its controller/formatter QUnit
-npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, wdio configs, plus vue-tsc for site
+npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, plus vue-tsc for site
 npm run lint               # oxlint
 npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only
 npm run lint:ui5           # ui5lint per-workspace
@@ -90,9 +90,9 @@ npm run check:xml-controls # validates ui5.misc.util.* XML control/element attri
 npm run check              # fmt:check + lint + lint:generics + lint:ui5 + lint:css + typecheck + verify:gen-interfaces + check:links + check:xml-controls + check:api (--with-docs) + test:docs-scripts + test:property (run before claiming done)
 ```
 
-**Single QUnit test:** set `UI5_TEST_FILTER` (comma-separated, case-insensitive substring match against test names, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit` or `UI5_TEST_FILTER=formatter npm run test:demo`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. The `npm test` server lifecycle is managed by `scripts/run-with-server.mjs`; don't start it separately.
+**Single QUnit test:** set `UI5_TEST_FILTER` (comma-separated, case-insensitive substring match against test names, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit` or `UI5_TEST_FILTER=formatter npm run test:demo`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. The `npm test` server lifecycle is managed by Playwright's `webServer` in `scripts/playwright/playwright.config.mjs`; don't start it separately (unless pointing at an existing server via `UI5_TEST_BASE_URL` / `DEMO_TEST_BASE_URL`).
 
-**Demo-app tests.** `packages/demo-app/webapp/test-resources/demo/util/app/` holds a Test Starter suite; its runner is `packages/demo-app/test/wdio-qunit.conf.ts` and its server is `start:test` on :8082 (the library runner owns :8083, leaving :8080 free for `npm start`). Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html`. The path is not cosmetic: the Test Starter rejects any suite whose resource name does not begin with `test-resources/`, and an application project serves `webapp/` at the root, so the folder has to spell the namespace out. Scope is controller and formatter logic only - no OPA5, no component launch. Anything needing a rendered `spatial` control belongs in the library suite, which owns those controls. A demo-app bug fix ships with a test here; browser-only verification is the exception, and the commit says so.
+**Demo-app tests.** `packages/demo-app/webapp/test-resources/demo/util/app/` holds a Test Starter suite; its runner is the `demo` project in `scripts/playwright/playwright.config.mjs` and its server is `start:test` on :8082 (the library runner owns :8083, leaving :8080 free for `npm start`). Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html`. The path is not cosmetic: the Test Starter rejects any suite whose resource name does not begin with `test-resources/`, and an application project serves `webapp/` at the root, so the folder has to spell the namespace out. Scope is controller and formatter logic only - no OPA5, no component launch. Anything needing a rendered `spatial` control belongs in the library suite, which owns those controls. A demo-app bug fix ships with a test here; browser-only verification is the exception, and the commit says so.
 
 ## Architectural conventions
 
@@ -155,6 +155,5 @@ Snippets in `docs/recipes/` must trace to a real file in `packages/demo-app/weba
 - Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via native git hooks (`.githooks/`, configured via `core.hooksPath` in `prepare`); commitlint enforces conventional commits.
 - Lint rules live in `.oxlintrc.json` (JSONC; every rule that is off or relaxed carries the reason inline). `complexity` caps every function at 15 and is enforced everywhere with no exemptions; the whole repo was brought under the cap when the rule went in. The `overrides` at the bottom relax other rules for `packages/lib/test/**` and `scripts/**` only. Split the function rather than adding a `complexity` entry there, and prefer fixing a finding over adding an exemption.
 - `patch-package` runs on `postinstall`; patches in `patches/`. Investigate before regenerating.
-- `overrides` in the root `package.json` lifts `@wdio/utils`' `@puppeteer/browsers` to 3.x. The 2.x line unpacks Chrome for Testing with `extract-zip`, which a Node streams regression (nodejs/node#62557, Node 24.16+ and 26.1+) makes exit silently mid-archive; wdio then fails every run with "Failed to create Chrome process". Drop the override on the move to WebdriverIO 10, currently blocked by `wdio-qunit-service`'s `^9` peer range. A Chrome install already broken that way is not repaired by the override: delete its `%TEMP%/chrome/win64-<version>` folder once.
 - `docs/superpowers/` and `.superpowers/` are gitignored: local-only, never commit.
-- Developed on Windows; `scripts/run-with-server.mjs` is platform-aware. Use Unix shell syntax in Bash commands (forward slashes, `/dev/null`).
+- Developed on Windows; Playwright's `webServer` manages cross-platform test server teardown. Use Unix shell syntax in Bash commands (forward slashes, `/dev/null`).

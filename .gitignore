@@ -17,6 +17,10 @@ docs/superpowers/
 .stryker-tmp/
 packages/lib/reports/
 
+# Playwright test artifacts
+test-results/
+playwright-report/
+
 # VitePress documentation site generated/build output
 site/.generated/
 site/.vitepress/cache/

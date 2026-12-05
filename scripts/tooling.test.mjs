@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	globSync,
@@ -9,12 +9,16 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
 import { discoverInternalSrcPaths } from "./internal-modules.mjs";
+import {
+	filterQUnitTests,
+	formatQUnitFailure,
+	resolveSelectedProjects,
+} from "./playwright/qunit-shared.mjs";
 import { pruneIndexDts } from "./prune-index-dts.mjs";
 import {
 	checkGenInterfaceIntegrity,
@@ -22,7 +26,6 @@ import {
 	restoreSnapshot,
 	snapshotFiles,
 } from "./verify-gen-interfaces.mjs";
-import { filterQUnitTests } from "./wdio-qunit-shared.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -299,46 +302,7 @@ describe("check-md-links", () => {
 	});
 });
 
-describe("run-with-server", () => {
-	it("rejects unsafe script names containing shell metacharacters", () => {
-		const res = spawnSync(
-			process.execPath,
-			[resolve(ROOT, "scripts/run-with-server.mjs"), "--server-script", "start;rm -rf /"],
-			{ cwd: ROOT, encoding: "utf8" },
-		);
-		assert.strictEqual(res.status, 1);
-		assert.match(res.stderr, /invalid --server-script/);
-	});
-
-	it("exits non-zero when --ready-url is already in use", async () => {
-		const server = createServer((_req, res) => {
-			res.writeHead(200, { Connection: "close" });
-			res.end("ok");
-		});
-		await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
-		const addr = server.address();
-		const port = typeof addr === "object" && addr ? addr.port : 0;
-		try {
-			const child = spawn(
-				process.execPath,
-				[resolve(ROOT, "scripts/run-with-server.mjs"), "--ready-url", `http://127.0.0.1:${port}`],
-				{ cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
-			);
-			let stderr = "";
-			child.stderr.on("data", (chunk) => {
-				stderr += chunk.toString();
-			});
-			const code = await new Promise((resolveClose) => child.once("close", resolveClose));
-			assert.strictEqual(code, 1);
-			assert.match(stderr, /is already in use/);
-		} finally {
-			server.closeAllConnections();
-			await new Promise((resolveClose) => server.close(resolveClose));
-		}
-	});
-});
-
-describe("filterQUnitTests", () => {
+describe("playwright QUnit helpers", () => {
 	it("filters case-insensitively by comma-separated tokens and throws on empty match", () => {
 		const all = ["odata/ODataErrorParser", "scanner/ScannerInput", "focus/FocusHandler"];
 		assert.deepEqual(filterQUnitTests(all, undefined), all);
@@ -348,6 +312,50 @@ describe("filterQUnitTests", () => {
 			"focus/FocusHandler",
 		]);
 		assert.throws(() => filterQUnitTests(all, "does-not-exist"), /matched no QUnit tests/);
+	});
+
+	it("resolves selected Playwright projects from CLI flags and defaults to all suites", () => {
+		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test"]), ["lib", "demo"]);
+		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test", "--project=lib"]), [
+			"lib",
+		]);
+		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test", "--project", "demo"]), [
+			"demo",
+		]);
+		assert.deepEqual(
+			resolveSelectedProjects(["node", "playwright", "test", "--project=lib", "--project=lib"]),
+			["lib"],
+		);
+	});
+
+	it("formats QUnit failures with module, assertion diff, and page errors", () => {
+		const msg = formatQUnitFailure(
+			"scanner/ScannerInput",
+			{
+				total: 5,
+				failed: 1,
+				failures: [
+					{
+						module: "ScannerInput",
+						name: "parses code",
+						assertions: [
+							{
+								message: "parsed value",
+								expected: '"ABC"',
+								actual: '"XYZ"',
+								source: "at ScannerInput.qunit.ts:42",
+							},
+						],
+					},
+				],
+			},
+			["Uncaught ReferenceError: boom"],
+		);
+		assert.match(msg, /QUnit suite "scanner\/ScannerInput" failed \(1\/5 assertions\)/);
+		assert.match(msg, /ScannerInput > parses code/);
+		assert.match(msg, /expected: "ABC"/);
+		assert.match(msg, /actual:\s+"XYZ"/);
+		assert.match(msg, /Uncaught ReferenceError: boom/);
 	});
 });
 
