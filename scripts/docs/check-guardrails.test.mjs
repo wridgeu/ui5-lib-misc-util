@@ -12,6 +12,7 @@ import {
 	checkLibraryManifestParity,
 } from "./check-api.mjs";
 import { checkDocsSymbols } from "./check-docs-symbols.mjs";
+import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
 const extracted = extractApiWithProgram();
@@ -252,6 +253,25 @@ describe("check-docs-symbols", () => {
 					(e) => e.includes("docs/README.md") && e.includes("missing public control `CellGrid`"),
 				),
 			);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("check-site-build", () => {
+	it("flags new-tab links that skip the site base", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "site-build-test-"));
+		try {
+			mkdirSync(join(tmp, "guides"), { recursive: true });
+			writeFileSync(
+				join(tmp, "guides/page.html"),
+				'<a href="/interactive/x.html" target="_blank"></a><a href="/next/interactive/y.html" target="_blank"></a>',
+				"utf8",
+			);
+			const res = checkSiteBuild(tmp, "/next/");
+			assert.ok(res.errors.some((e) => e.includes("/interactive/x.html")));
+			assert.ok(!res.errors.some((e) => e.includes("/next/interactive/y.html")));
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, posix, relative, resolve, sep } from "node:path";
 import { getGuideDemoConfig } from "../.vitepress/demoRoutes";
+import { SITE_BASE } from "../.vitepress/markdown";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const DOCS_DIR = resolve(ROOT, "docs");
@@ -112,7 +113,8 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 			const absTarget = resolve(fileDir, rawPath);
 			const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
 			if (!relFromPublic.startsWith("..") && !isAbsolute(relFromPublic)) {
-				return `[${label}](/${relFromPublic}${hash}){target="_blank"}`;
+				// New-tab links bypass the router, which would otherwise prepend the base.
+				return `[${label}](${SITE_BASE}${relFromPublic}${hash}){target="_blank"}`;
 			}
 			const relFromDocs = toPosix(relative(DOCS_DIR, absTarget));
 

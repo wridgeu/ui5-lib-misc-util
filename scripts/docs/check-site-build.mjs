@@ -2,6 +2,8 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
+// Same normalization as `normalizeBase` in site/.vitepress/markdown.ts.
+const SITE_BASE = `/${process.env.DOCS_BASE?.trim() ?? ""}/`.replace(/\/+/g, "/");
 
 function checkDemoBundle(distDir, errors) {
 	const demoIndex = join(distDir, "demo/index.html");
@@ -31,7 +33,7 @@ const LEAKED_VUE_TOKENS = [
 	"&lt;script setup&gt;",
 ];
 
-function checkHtmlFile(rel, html, errors) {
+function checkHtmlFile(rel, html, errors, base) {
 	if (/class="[^"]*\blanguage-mermaid\b/.test(html)) {
 		errors.push(`${rel}: contains unrendered Mermaid code block (language-mermaid)`);
 	}
@@ -55,6 +57,13 @@ function checkHtmlFile(rel, html, errors) {
 		);
 	}
 
+	// The router adds the base on click, but not for new-tab links, so these must carry it already.
+	for (const [, href] of html.matchAll(/href="(\/[^"]*)"[^>]*target="_blank"/g)) {
+		if (!href.startsWith(base)) {
+			errors.push(`${rel}: new-tab link ${href} is missing the site base ${base}`);
+		}
+	}
+
 	const isApiPage = rel.startsWith("api/") && rel !== "api/index.html";
 	if (isApiPage && (!html.includes("sdk-code-block") || !html.includes('class="copy"'))) {
 		errors.push(`${rel}: API page missing rendered VitePress code block / copy button`);
@@ -67,7 +76,7 @@ function checkHtmlFile(rel, html, errors) {
 	};
 }
 
-export function checkSiteBuild(distDir = SITE_DIST) {
+export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 	if (!existsSync(distDir)) {
 		throw new Error(
 			`Missing built docs directory: ${distDir}. Run "npm run build --workspace=site" first.`,
@@ -88,6 +97,7 @@ export function checkSiteBuild(distDir = SITE_DIST) {
 			rel,
 			readFileSync(join(distDir, relPath), "utf8"),
 			errors,
+			base,
 		);
 		mermaidRenderedCount += mermaidCount;
 		if (isApiPage) apiPagesChecked++;
