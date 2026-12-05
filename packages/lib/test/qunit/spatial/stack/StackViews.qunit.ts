@@ -652,6 +652,91 @@ QUnit.test(
 );
 
 QUnit.test(
+	"StackLayerView skips underlay labels that active-layer items would cover",
+	async (assert) => {
+		const item = (
+			key: string,
+			x: number,
+			y: number,
+			z: number,
+			l: number,
+			w: number,
+			layerNo: number,
+		) =>
+			new StackItem({ key, x, y, z, length: l, width: w, height: 100, layer: layerNo, title: key });
+		const slice = new StackLayerView({
+			baseLength: 1200,
+			baseWidth: 800,
+			activeLayer: 2,
+			items: [
+				item("SHEET", 0, 0, 0, 1200, 800, 1),
+				item("OPEN", 0, 0, 0, 600, 400, 1),
+				item("BND", 0, 0, 100, 600, 400, 2),
+				item("BOX", 600, 400, 100, 600, 400, 2),
+			],
+		});
+		slice.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		try {
+			const dom = slice.getDomRef()!;
+			const labels = Array.from(dom.querySelectorAll(".ui5MiscUtilStackLayer__underlayLabel"));
+			assert.deepEqual(
+				labels.map((l) => l.textContent),
+				[],
+				"SHEET label (centered on the BND/BOX corner) and OPEN label (under BND) are skipped",
+			);
+
+			// Shrink BND and drop BOX: both underlay labels are uncovered again
+			slice.removeItem(slice.getItems()[3])?.destroy();
+			slice.getItems()[2].setLength(200).setWidth(150);
+			await nextUIUpdate();
+			assert.deepEqual(
+				Array.from(dom.querySelectorAll(".ui5MiscUtilStackLayer__underlayLabel")).map(
+					(l) => l.textContent,
+				),
+				["SHEET (L1)", "OPEN (L1)"],
+				"uncovered underlay labels render",
+			);
+		} finally {
+			slice.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"StackIsoView max-height pill moves off an item that rises through the envelope corner",
+	async (assert) => {
+		const box = (key: string, x: number, z: number, length: number, height: number): StackItem =>
+			new StackItem({ key, x, y: 0, z, length, width: 400, height, layer: 1, title: key });
+		const alertsIso = new StackIsoView({
+			baseLength: 1200,
+			baseWidth: 800,
+			maxHeight: 1200,
+			items: [
+				box("B-101", 0, 0, 600, 450),
+				box("B-102", 650, 0, 650, 450),
+				box("B-201", 0, 450, 600, 450),
+				box("B-301", 0, 900, 600, 480),
+			],
+		});
+		alertsIso.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		try {
+			const dom = alertsIso.getDomRef()!;
+			const pill = dom.querySelector(".ui5MiscUtilStackMaxHeight__pill")!.getBoundingClientRect();
+			for (const item of Array.from(dom.querySelectorAll("[data-stackvis-key]"))) {
+				const r = item.getBoundingClientRect();
+				const overlaps =
+					pill.left < r.right && r.left < pill.right && pill.top < r.bottom && r.top < pill.bottom;
+				assert.notOk(overlaps, `pill does not cover ${item.getAttribute("data-stackvis-key")}`);
+			}
+		} finally {
+			alertsIso.destroy();
+		}
+	},
+);
+
+QUnit.test(
 	"200-item stack renders cleanly and setSelectedKey updates DOM in place",
 	async function (assert) {
 		const stressIso = new StackIsoView({ baseLength: 1200, baseWidth: 800, maxHeight: 2000 });
