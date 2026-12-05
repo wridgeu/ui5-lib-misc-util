@@ -133,4 +133,45 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(layerView.locator("svg")).toBeVisible();
 		await expect(elevationView.locator("svg")).toBeVisible();
 	});
+	test("Stackvis: roll cage scenario draws the consumer-side RollCageIsoView overlay", async ({
+		ui5,
+	}) => {
+		await ui5.open("stackvis");
+		const isoView = ui5.byId("stackIsoView");
+		const cage = isoView.locator(".demoStackvisRollCage");
+		await expect(cage).toHaveCount(0);
+
+		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioRollCage"));
+		// Far walls render before the items (hidden by the load), near walls after them.
+		const svgChildren = isoView.locator("svg > g");
+		const classes = await svgChildren.evaluateAll((gs) => gs.map((g) => g.getAttribute("class")));
+		const back = classes.findIndex((c) => c?.includes("demoStackvisRollCage--back"));
+		const items = classes.findIndex((c) => c?.includes("ui5MiscUtilStackView__items"));
+		const front = classes.findIndex((c) => c?.includes("demoStackvisRollCage--front"));
+		expect(back).toBeGreaterThanOrEqual(0);
+		expect(back).toBeLessThan(items);
+		expect(front).toBeGreaterThan(items);
+		// 1 far post + 3 near posts, 4 rail levels per half
+		await expect(isoView.locator(".demoStackvisRollCage__post")).toHaveCount(4);
+		await expect(isoView.locator(".demoStackvisRollCage__rail")).toHaveCount(8);
+
+		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioEuro"));
+		await expect(cage).toHaveCount(0);
+	});
+
+	test("Stackvis: overflow menu stays open while changing options", async ({ page, ui5 }) => {
+		await page.setViewportSize({ width: 600, height: 900 });
+		await ui5.open("stackvis");
+
+		await ui5.byId("stackvisToolbar-overflowButton").click();
+		const popover = page.locator(".sapMOTAPopover");
+		await expect(popover).toBeVisible();
+
+		await ui5.selectOption("stackvisColorModeSelect", t("stackvis.colorCategory"));
+		await expect(popover).toBeVisible();
+
+		await popover.getByText(t("stackvis.optSequence"), { exact: true }).click();
+		await ui5.waitForUI5();
+		await expect(popover).toBeVisible();
+	});
 });

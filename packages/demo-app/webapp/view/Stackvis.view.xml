@@ -4,7 +4,8 @@
 	xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:l="sap.ui.layout"
-	xmlns:stack="ui5.misc.util.spatial.stack">
+	xmlns:stack="ui5.misc.util.spatial.stack"
+	xmlns:app="demo.util.app.control">
 	<Page
 		id="stackvisPage"
 		title="{i18n>stackvis.pageTitle}"
@@ -13,7 +14,7 @@
 		navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<OverflowToolbar class="sapUiSmallMarginBottom">
+				<OverflowToolbar id="stackvisToolbar" class="sapUiSmallMarginBottom">
 					<SegmentedButton
 						id="stackvisModeSeg"
 						width="9rem"
@@ -51,11 +52,12 @@
 						selectedKey="{stack>/scenario}"
 						change=".onScenarioChange">
 						<layoutData>
-							<OverflowToolbarLayoutData group="1" />
+							<OverflowToolbarLayoutData group="1" closeOverflowOnInteraction="false" />
 						</layoutData>
 						<core:Item key="euro" text="{i18n>stackvis.scenarioEuro}" />
 						<core:Item key="mixed" text="{i18n>stackvis.scenarioMixed}" />
 						<core:Item key="alerts" text="{i18n>stackvis.scenarioAlerts}" />
+						<core:Item key="rollCage" text="{i18n>stackvis.scenarioRollCage}" />
 					</Select>
 					<Label text="{i18n>stackvis.colorModeLabel}" labelFor="stackvisColorModeSelect">
 						<layoutData>
@@ -67,7 +69,7 @@
 						selectedKey="{stack>/colorMode}"
 						change=".onColorModeChange">
 						<layoutData>
-							<OverflowToolbarLayoutData group="2" />
+							<OverflowToolbarLayoutData group="2" closeOverflowOnInteraction="false" />
 						</layoutData>
 						<core:Item key="state" text="{i18n>stackvis.colorState}" />
 						<core:Item key="category" text="{i18n>stackvis.colorCategory}" />
@@ -81,7 +83,7 @@
 						id="stackvisBaseStyleSelect"
 						selectedKey="{stack>/baseStyle}">
 						<layoutData>
-							<OverflowToolbarLayoutData group="3" />
+							<OverflowToolbarLayoutData group="3" closeOverflowOnInteraction="false" />
 						</layoutData>
 						<core:Item key="Pallet" text="{i18n>stackvis.basePallet}" />
 						<core:Item key="Platform" text="{i18n>stackvis.basePlatform}" />
@@ -96,7 +98,7 @@
 						id="stackvisLabelsSelect"
 						selectedKey="{stack>/showLabels}">
 						<layoutData>
-							<OverflowToolbarLayoutData group="4" />
+							<OverflowToolbarLayoutData group="4" closeOverflowOnInteraction="false" />
 						</layoutData>
 						<core:Item key="Auto" text="{i18n>stackvis.labelsAuto}" />
 						<core:Item key="Always" text="{i18n>stackvis.labelsAlways}" />
@@ -106,10 +108,26 @@
 					<CheckBox
 						text="{i18n>stackvis.optUnderlay}"
 						selected="{stack>/showUnderlay}"
-						visible="{= ${stack>/primaryMode} === 'layer' &amp;&amp; ${stack>/activeLayer} > 1 }" />
-					<CheckBox text="{i18n>stackvis.optSequence}" selected="{stack>/showSequence}" />
-					<CheckBox text="{i18n>stackvis.optMaxHeight}" selected="{stack>/showMaxHeight}" />
-					<CheckBox text="{i18n>stackvis.optOverhang}" selected="{stack>/showOverhang}" />
+						visible="{= ${stack>/primaryMode} === 'layer' &amp;&amp; ${stack>/activeLayer} > 1 }">
+						<layoutData>
+							<OverflowToolbarLayoutData closeOverflowOnInteraction="false" />
+						</layoutData>
+					</CheckBox>
+					<CheckBox text="{i18n>stackvis.optSequence}" selected="{stack>/showSequence}">
+						<layoutData>
+							<OverflowToolbarLayoutData closeOverflowOnInteraction="false" />
+						</layoutData>
+					</CheckBox>
+					<CheckBox text="{i18n>stackvis.optMaxHeight}" selected="{stack>/showMaxHeight}">
+						<layoutData>
+							<OverflowToolbarLayoutData closeOverflowOnInteraction="false" />
+						</layoutData>
+					</CheckBox>
+					<CheckBox text="{i18n>stackvis.optOverhang}" selected="{stack>/showOverhang}">
+						<layoutData>
+							<OverflowToolbarLayoutData closeOverflowOnInteraction="false" />
+						</layoutData>
+					</CheckBox>
 				</OverflowToolbar>
 
 				<l:Grid defaultSpan="XL6 L6 M12 S12" hSpacing="1" vSpacing="1">
@@ -117,8 +135,9 @@
 						<layoutData>
 							<l:GridData span="XL7 L7 M12 S12" />
 						</layoutData>
-						<stack:StackIsoView
+						<app:RollCageIsoView
 							id="stackIsoView"
+							showCage="{= ${stack>/scenario} === 'rollCage' }"
 							visible="{= ${stack>/primaryMode} === 'iso' }"
 							title="{i18n>stackvis.isoTitle}"
 							subtitle="{= ${stack>/activeLayer} > 0 ? ${i18n>stackvis.layerPrefix} + ' ' + ${stack>/activeLayer} : ${i18n>stackvis.allLayersPrefix} }"
@@ -150,7 +169,7 @@
 								subtitle="{stack>subtitle}"
 								state="{= ${stack>/colorMode} === 'category' ? '' : ${stack>state} }"
 								sequence="{stack>sequence}" />
-						</stack:StackIsoView>
+						</app:RollCageIsoView>
 
 						<stack:StackLayerView
 							id="stackLayerView"

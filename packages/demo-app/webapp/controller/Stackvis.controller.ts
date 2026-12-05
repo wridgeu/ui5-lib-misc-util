@@ -86,9 +86,45 @@ const ShrinkBundleRenderer: StackShapeRenderer = {
 	},
 };
 
+interface Carrier {
+	baseLength: number;
+	baseWidth: number;
+	baseStyle: string;
+}
+
+const EURO_PALLET: Carrier = { baseLength: 1200, baseWidth: 800, baseStyle: "Pallet" };
+
+/** Retail case on a 2 x 2 grid of the 800 x 720 roll cage deck. */
+function rollCageCase(
+	key: string,
+	col: number,
+	row: number,
+	layer: number,
+	subtitle: string,
+	state: string,
+	sequence: number,
+): DemoBox {
+	return {
+		key,
+		x: col * 405,
+		y: row * 365,
+		z: (layer - 1) * 420,
+		length: 395,
+		width: 355,
+		height: 400,
+		layer,
+		shape: "Box",
+		category: "carton",
+		title: key,
+		subtitle,
+		state,
+		sequence,
+	};
+}
+
 const SCENARIOS: Record<
 	string,
-	{ maxHeight: number; defaultSelectedKey: string; boxes: DemoBox[] }
+	{ maxHeight: number; defaultSelectedKey: string; boxes: DemoBox[]; carrier?: Carrier }
 > = {
 	euro: {
 		maxHeight: 1600,
@@ -412,6 +448,21 @@ const SCENARIOS: Record<
 			},
 		],
 	},
+	rollCage: {
+		maxHeight: 1800,
+		defaultSelectedKey: "R-201",
+		carrier: { baseLength: 800, baseWidth: 720, baseStyle: "Platform" },
+		boxes: [
+			rollCageCase("R-101", 0, 0, 1, "Dairy", "success", 1),
+			rollCageCase("R-102", 1, 0, 1, "Dairy", "success", 2),
+			rollCageCase("R-103", 0, 1, 1, "Beverages", "success", 3),
+			rollCageCase("R-104", 1, 1, 1, "Beverages", "success", 4),
+			rollCageCase("R-201", 0, 0, 2, "Bakery", "information", 5),
+			rollCageCase("R-202", 1, 0, 2, "Bakery", "information", 6),
+			rollCageCase("R-203", 0, 1, 2, "Produce", "success", 7),
+			rollCageCase("R-301", 1, 1, 3, "Frozen", "warning", 8),
+		],
+	},
 };
 
 /**
@@ -426,10 +477,8 @@ export default class Stackvis extends BaseController {
 			primaryMode: "iso",
 			scenario: "euro",
 			colorMode: "state",
-			baseLength: 1200,
-			baseWidth: 800,
+			...EURO_PALLET,
 			maxHeight: SCENARIOS.euro.maxHeight,
-			baseStyle: "Pallet",
 			showLabels: "Auto",
 			showUnderlay: true,
 			showSequence: true,
@@ -475,6 +524,10 @@ export default class Stackvis extends BaseController {
 	public onScenarioChange(): void {
 		const key = String(this.stackModel.getProperty("/scenario") || "euro");
 		const preset = SCENARIOS[key] ?? SCENARIOS.euro;
+		const carrier = preset.carrier ?? EURO_PALLET;
+		this.stackModel.setProperty("/baseLength", carrier.baseLength);
+		this.stackModel.setProperty("/baseWidth", carrier.baseWidth);
+		this.stackModel.setProperty("/baseStyle", carrier.baseStyle);
 		this.stackModel.setProperty("/maxHeight", preset.maxHeight);
 		this.stackModel.setProperty("/boxes", preset.boxes);
 		this.stackModel.setProperty("/activeLayer", 0);

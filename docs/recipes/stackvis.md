@@ -199,69 +199,112 @@ To draw carrier-specific hardware (such as roll-cage mesh posts), subclass `Stac
 
 #### TypeScript
 
-Add the `@namespace` JSDoc tag so `ui5-tooling-transpile` transforms the class into a `StackIsoView.extend(...)` call:
+The demo app ships a complete roll cage as a consumer-side extension: [`RollCageIsoView.ts`](../../packages/demo-app/webapp/control/RollCageIsoView.ts). Pick **Roll Cage** in the demo's _Scenario_ menu to see it live. A walled carrier needs two passes, because the load sits inside it:
 
-```ts
-import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
-import type RenderManager from "sap/ui/core/RenderManager";
-import type {
-	StackProjectionStrategy,
-	StackSnapshot,
-} from "ui5/misc/util/spatial/stack/StackHelper";
+- **Far walls in `renderBase`**, after calling the parent hook. They render before the items, so the load covers them. The iso camera is fixed: in the oriented frame, corner `(0, 0)` is the far corner and `(W, D)` the near one, so the far walls are `x = 0` and `y = 0`.
+- **Near walls in `renderOverlay`**. They render after the items, so keep them translucent. `renderOverlay` receives the unrotated base size, so derive the oriented one with `getOrientedBaseSize`.
 
-/**
- * @namespace my.app.control
- */
-export default class RollCageIsoView extends StackIsoView {
-	static renderer = {
-		apiVersion: 4,
-		renderOverlay(
-			rm: RenderManager,
-			control: StackIsoView,
-			snapshot: StackSnapshot,
-			proj: StackProjectionStrategy,
-		): void {
-			const h = control.getMaxHeight() || snapshot.totalHeight;
-			const postBottom = proj.project(0, 0, 0);
-			const postTop = proj.project(0, 0, h);
-			rm.openStart("line")
-				.class("ui5MiscUtilStackBase__outline")
-				.attr("x1", postBottom.x.toFixed(1))
-				.attr("y1", postBottom.y.toFixed(1))
-				.attr("x2", postTop.x.toFixed(1))
-				.attr("y2", postTop.y.toFixed(1))
-				.openEnd()
-				.close("line");
-		},
-	};
-}
-```
+The `@namespace` JSDoc tag lets `ui5-tooling-transpile` turn the class into a `StackIsoView.extend(...)` call:
+
+<<< ../../packages/demo-app/webapp/control/RollCageIsoView.ts#doc:stackvis-rollcage
+
+Style it in app CSS. Give the overlay `pointer-events: none` so items stay clickable, and expose the colour and near-wall opacity as custom properties so each app or theme can tune them. The demo does both in [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css). The view uses the control like any library control, through a namespace that points at the control folder: `xmlns:app="demo.util.app.control"`, then `<app:RollCageIsoView ...>` in place of `<stack:StackIsoView ...>`. See [`Stackvis.view.xml`](../../packages/demo-app/webapp/view/Stackvis.view.xml).
+
+> [!WARNING]
+> The iso view sizes its drawing to the load height, plus `maxHeight` only while `showMaxHeight` is `true`. Carrier hardware drawn in renderer hooks is not part of that fit, so a cage taller than the load is clipped when `showMaxHeight="false"`.
 
 #### JavaScript
 
-```js
-sap.ui.define(["ui5/misc/util/spatial/stack/StackIsoView"], (StackIsoView) => {
-	"use strict";
+The same control without the TypeScript transpile step:
 
-	return StackIsoView.extend("my.app.control.RollCageIsoView", {
-		renderer: {
-			apiVersion: 4,
-			renderOverlay(rm, control, snapshot, proj) {
-				const h = control.getMaxHeight() || snapshot.totalHeight;
-				const postBottom = proj.project(0, 0, 0);
-				const postTop = proj.project(0, 0, h);
-				rm.openStart("line")
-					.class("ui5MiscUtilStackBase__outline")
-					.attr("x1", postBottom.x.toFixed(1))
-					.attr("y1", postBottom.y.toFixed(1))
-					.attr("x2", postTop.x.toFixed(1))
-					.attr("y2", postTop.y.toFixed(1))
+```js
+sap.ui.define(
+	[
+		"ui5/misc/util/spatial/stack/StackIsoView",
+		"ui5/misc/util/spatial/stack/StackIsoViewRenderer",
+		"ui5/misc/util/spatial/stack/StackHelper",
+	],
+	(StackIsoView, StackIsoViewRenderer, StackHelper) => {
+		"use strict";
+
+		const RAIL_RATIOS = [0.25, 0.5, 0.75, 1];
+
+		function renderCage(rm, part, w, d, h, proj) {
+			const posts =
+				part === "back"
+					? [[0, 0]]
+					: [
+							[w, 0],
+							[w, d],
+							[0, d],
+						];
+			const wall =
+				part === "back"
+					? [
+							[0, d],
+							[0, 0],
+							[w, 0],
+						]
+					: [
+							[w, 0],
+							[w, d],
+							[0, d],
+						];
+			const points = (pts) => pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+			rm.openStart("g")
+				.class("myRollCage")
+				.class(`myRollCage--${part}`)
+				.attr("aria-hidden", "true")
+				.openEnd();
+			for (const [x, y] of posts) {
+				rm.openStart("polyline")
+					.class("myRollCage__post")
+					.attr("points", points([proj.project(x, y, 0), proj.project(x, y, h)]))
 					.openEnd()
-					.close("line");
+					.close("polyline");
+			}
+			for (const ratio of RAIL_RATIOS) {
+				rm.openStart("polyline")
+					.class("myRollCage__rail")
+					.attr("points", points(wall.map(([x, y]) => proj.project(x, y, h * ratio))))
+					.openEnd()
+					.close("polyline");
+			}
+			rm.close("g");
+		}
+
+		return StackIsoView.extend("my.app.control.RollCageIsoView", {
+			metadata: {
+				properties: {
+					showCage: { type: "boolean", defaultValue: true },
+				},
 			},
-		},
-	});
-});
+			renderer: {
+				apiVersion: 4,
+				renderBase(rm, control, w, d, baseDepth, proj) {
+					StackIsoViewRenderer.renderBase.call(this, rm, control, w, d, baseDepth, proj);
+					const h = control.getMaxHeight();
+					if (control.getProperty("showCage") && h > 0) {
+						renderCage(rm, "back", w, d, h, proj);
+					}
+				},
+				renderOverlay(rm, control, snapshot, proj) {
+					const h = control.getMaxHeight();
+					if (!control.getProperty("showCage") || h <= 0) {
+						return;
+					}
+					const { orientedLength, orientedWidth } = StackHelper.getOrientedBaseSize(
+						snapshot.baseLength,
+						snapshot.baseWidth,
+						control.getOrientation(),
+					);
+					renderCage(rm, "front", orientedLength, orientedWidth, h, proj);
+				},
+			},
+		});
+	},
+);
 ```
 
 #### Calling base or sibling renderer hooks

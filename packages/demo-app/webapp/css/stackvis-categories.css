@@ -28,6 +28,29 @@
 	pointer-events: none;
 }
 
+/* RollCageIsoView: far walls sit behind the load, near walls draw over it.
+   Tune the cage per app or theme through the two custom properties. */
+.demoStackvisRollCage {
+	--demoStackvisRollCage-color: var(--sapContent_ForegroundBorderColor);
+	--demoStackvisRollCage-frontOpacity: 0.35;
+	pointer-events: none;
+	fill: none;
+	stroke: var(--demoStackvisRollCage-color);
+	stroke-linecap: round;
+}
+
+.demoStackvisRollCage--front {
+	opacity: var(--demoStackvisRollCage-frontOpacity);
+}
+
+.demoStackvisRollCage__post {
+	stroke-width: 2.5;
+}
+
+.demoStackvisRollCage__rail {
+	stroke-width: 1.2;
+}
+
 /* Demo legend */
 .demoStackvisLegend {
 	gap: 0.5rem;
