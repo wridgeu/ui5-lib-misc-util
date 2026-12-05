@@ -171,8 +171,8 @@ export default class WebSocketDemo extends BaseController {
 		const code = event.getParameter("code");
 		model.setProperty("/connected", false);
 		model.setProperty("/statusText", `Disconnected (${code ?? "manual"})`);
-		// A manual close (no code) is user intent: Information, not Warning.
-		model.setProperty("/statusState", code === undefined ? "Information" : "Warning");
+		// A manual close (no code) is user intent: neutral, not Warning.
+		model.setProperty("/statusState", code === undefined ? "None" : "Warning");
 		// retryScheduled follows an abnormal close and overwrites this; if it
 		// never does, the retry row must not claim "idle".
 		if (code !== undefined && model.getProperty("/retryState") !== "exhausted") {
@@ -227,33 +227,40 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	public onConnect(): void {
-		this._connect(URL_NORMAL, "setupConnection");
+		this._connect(URL_NORMAL);
 	}
 
 	public onConnectFailing(): void {
-		this._connect(URL_FAILING, "setupConnection");
+		this._connect(URL_FAILING);
 	}
 
+	/** reconnect() reopens the last URL and mode with a fresh retry budget. */
 	public onReconnect(): void {
-		this._connect(this.currentUrl, "reconnect");
+		this.logEvent("reconnect()");
+		this._resetRetryRow();
+		this.wsService.reconnect();
 	}
 
 	/**
-	 * close() is the documented reset for the retry strategy: without it an
-	 * exhausted strategy swallows every later retry, so the new attempt would
-	 * be the only one.
+	 * setupConnection() resets an exhausted retry budget itself. Only a socket
+	 * that is still bound (open or opening) must be closed to switch endpoints.
 	 */
-	private _connect(url: string, logPrefix: string): void {
+	private _connect(url: string): void {
 		this.currentUrl = url;
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const usePcp = model.getProperty("/usePcp") as boolean;
-		this.wsService.close();
+		this.logEvent(`setupConnection ${url} usePCP=${usePcp}`);
+		if (this.wsService.isConnected() || this.wsService.isConnecting()) this.wsService.close();
+		this._resetRetryRow();
+		this.wsService.setupConnection(url, usePcp);
+	}
+
+	private _resetRetryRow(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
 		model.setProperty("/retryExhausted", false);
 		model.setProperty("/retrying", false);
 		model.setProperty("/retryState", "idle");
 		model.setProperty("/retryStatus", "idle");
-		this.wsService.setupConnection(url, usePcp);
-		this.logEvent(`${logPrefix} ${url} usePCP=${usePcp}`);
 	}
 
 	/** Advanced: setupConnection while a socket is bound; the library warns and keeps the socket. */
@@ -285,8 +292,8 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	public onDisconnect(): void {
-		this.wsService.close();
 		this.logEvent("close()");
+		this.wsService.close();
 	}
 
 	// ---- Layer-2 (router) actions ----
