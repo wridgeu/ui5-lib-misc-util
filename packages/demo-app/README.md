@@ -35,6 +35,7 @@ The VitePress documentation site embeds this demo app directly instead of mainta
 
 ```bash
 npm run test:demo  # from repo root; serves on :8082 and runs the QUnit suite via Playwright
+npm run test:e2e   # from repo root; serves on :8082 and runs Playwright E2E specs against the live app & mockservers
 ```
 
 The suite lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter. Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running.

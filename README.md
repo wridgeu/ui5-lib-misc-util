@@ -153,7 +153,7 @@ npm run dev:docs   # extract API model and start VitePress docs site
 ### Tests
 
 ```bash
-npm test           # library and demo-app QUnit suites via Playwright
+npm test           # library QUnit, demo-app QUnit, and demo-app E2E suites via Playwright
 ```
 
 Browser tests run in Playwright's pinned headless Chromium (`npx playwright install chromium` once on a fresh machine). Filter to specific test suites with `UI5_TEST_FILTER` (comma-separated substring match, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).

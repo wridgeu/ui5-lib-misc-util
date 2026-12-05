@@ -315,7 +315,11 @@ describe("playwright QUnit helpers", () => {
 	});
 
 	it("resolves selected Playwright projects from CLI flags and defaults to all suites", () => {
-		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test"]), ["lib", "demo"]);
+		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test"]), [
+			"lib",
+			"demo",
+			"e2e",
+		]);
 		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test", "--project=lib"]), [
 			"lib",
 		]);

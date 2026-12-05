@@ -1,0 +1,129 @@
+import { expect, t, test } from "./ui5-fixtures.mjs";
+
+test.describe("Spatial custom controls end-to-end", () => {
+	test("CellGrid: select tile, reject blocked rotation, rotate free tile 90°, and switch preset", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("gridvis-cellgrid");
+
+		const grid = ui5.byId("demoCellGrid");
+		const cells = grid.getByRole("listitem");
+		await expect(cells.first()).toBeVisible();
+
+		const selectedBar = page.getByRole("toolbar", { name: t("basicCellGrid.selected") });
+		const rotateBtn = selectedBar.getByRole("button", { name: t("cellGrid.rotate"), exact: true });
+		await expect(rotateBtn).toBeDisabled();
+
+		// Item 1 (2x1) has no room to rotate in place -> stays at 0° with alert feedback.
+		await cells.first().click();
+		await ui5.waitForUI5();
+		await expect(rotateBtn).toBeEnabled();
+		await expect(selectedBar).toContainText("0°");
+
+		await rotateBtn.click();
+		await ui5.waitForUI5();
+		await expect(page.getByRole("alert")).toContainText("Item 1");
+
+		// Item 4 (1x1) rotates cleanly from 0° to 90°.
+		await cells.filter({ hasText: "Item 4" }).click();
+		await ui5.waitForUI5();
+		await rotateBtn.click();
+		await ui5.waitForUI5();
+		await expect(selectedBar).toContainText("90°");
+
+		// Switch to Custom Content preset and verify custom-content tiles render.
+		await page.getByRole("button", { name: t("cellGrid.tryContent"), exact: true }).click();
+		await ui5.waitForUI5();
+		await expect(ui5.byId("demoCellGridCustom").getByRole("listitem").first()).toBeVisible();
+	});
+
+	test("CellGrid OData V4: renders live HandlingUnit items from mockserver", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("gridvis-cellgrid-v4");
+
+		const cells = page.locator(".ui5MiscUtilCellGridCell:visible");
+		await expect(cells.first()).toBeVisible();
+		expect(await cells.count()).toBeGreaterThan(0);
+	});
+
+	test("CellGrid Nesting: renders live OData V2 trays and nested boxes", async ({ ui5 }) => {
+		await ui5.open("gridvis-cellgrid-nesting");
+
+		const cells = ui5.byId("nestingCellGrid").getByRole("listitem");
+		await expect(cells.first()).toBeVisible();
+		expect(await cells.count()).toBeGreaterThan(0);
+	});
+
+	test("BasicCellGrid: renders tiles and updates selection toolbar on click", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("gridvis-basiccellgrid");
+
+		const cells = ui5.byId("demoBasicCellGrid").getByRole("listitem");
+		await expect(cells.first()).toBeVisible();
+		const hint = page.getByText(t("basicCellGrid.selectedHint"), { exact: true });
+		await expect(hint).toBeVisible();
+
+		await cells.first().click();
+		await ui5.waitForUI5();
+		await expect(hint).toBeHidden();
+	});
+
+	test("CompartmentGrid: renders compartments, selects on click, and switches scenario", async ({
+		ui5,
+	}) => {
+		await ui5.open("gridvis-compartmentgrid");
+
+		const grid = ui5.byId("demo-compartmentgrid-generic");
+		const items = grid.getByRole("listitem");
+		await expect(items.first()).toBeVisible();
+		await items.first().click();
+		await ui5.waitForUI5();
+		await expect(items.first()).toHaveAttribute("aria-current", "true");
+
+		await ui5.selectOption("compartmentGridScenarioSelect", t("compartmentgrid.scenario.plain3x3"));
+		await expect(items).toHaveCount(9);
+	});
+
+	test("DynamicGrid: renders cells, opens cell editor on click, and toggles present switch", async ({
+		ui5,
+	}) => {
+		await ui5.open("gridvis-dynamicgrid");
+
+		const cells = ui5.byId("mainGrid").getByRole("listitem");
+		await expect(cells.first()).toBeVisible();
+
+		await cells.first().click();
+		await ui5.waitForUI5();
+
+		const presentSwitch = ui5.byId("presentSwitch");
+		await expect(presentSwitch).toBeVisible();
+		await presentSwitch.click();
+		await ui5.waitForUI5();
+	});
+
+	test("Stackvis: renders isometric & elevation SVGs, rotates orientation, and switches view mode", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("stackvis");
+
+		const svgs = page.locator(".ui5MiscUtilStackView__svg:visible");
+		await expect(svgs).toHaveCount(2);
+
+		await ui5.byId("stackvisRotateBtn").click();
+		await ui5.waitForUI5();
+		await expect(svgs).toHaveCount(2);
+
+		await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
+		await ui5.waitForUI5();
+		await expect(svgs).toHaveCount(2);
+
+		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioMixed"));
+		await expect(svgs).toHaveCount(2);
+	});
+});

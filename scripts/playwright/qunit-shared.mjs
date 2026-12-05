@@ -19,6 +19,12 @@ export const SUITES = {
 		testSuite: "test-resources/demo/util/app/testsuite.qunit",
 		testMatch: "demo.spec.mjs",
 	},
+	e2e: {
+		baseUrlEnv: "DEMO_TEST_BASE_URL",
+		defaultBaseUrl: "http://localhost:8082",
+		serverCommand: "npm run start:demo-test",
+		testMatch: "e2e/**/*.spec.mjs",
+	},
 };
 
 /**

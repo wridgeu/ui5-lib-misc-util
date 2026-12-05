@@ -5,15 +5,22 @@ import { SUITES, resolveSelectedProjects } from "./qunit-shared.mjs";
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const selectedProjects = resolveSelectedProjects();
 
-const webServer = selectedProjects
-	.filter((name) => !process.env[SUITES[name].baseUrlEnv])
-	.map((name) => ({
-		command: SUITES[name].serverCommand,
-		url: SUITES[name].defaultBaseUrl,
+const seenServerUrls = new Set();
+const webServer = [];
+for (const name of selectedProjects) {
+	const suite = SUITES[name];
+	if (process.env[suite.baseUrlEnv] || seenServerUrls.has(suite.defaultBaseUrl)) {
+		continue;
+	}
+	seenServerUrls.add(suite.defaultBaseUrl);
+	webServer.push({
+		command: suite.serverCommand,
+		url: suite.defaultBaseUrl,
 		cwd: REPO_ROOT,
 		reuseExistingServer: false,
 		timeout: 60_000,
-	}));
+	});
+}
 
 export default defineConfig({
 	testDir: ".",
@@ -26,6 +33,7 @@ export default defineConfig({
 		browserName: "chromium",
 		headless: true,
 		ignoreHTTPSErrors: true,
+		viewport: { width: 1280, height: 900 },
 	},
 	projects: Object.entries(SUITES).map(([name, suite]) => ({
 		name,

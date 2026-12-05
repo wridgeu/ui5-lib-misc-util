@@ -76,9 +76,10 @@ npm install                # all workspaces; runs patch-package + git core.hooks
 npm start                  # demo app dev server
 npm run start:lib          # library dev server (also QUnit test runner)
 npm run build              # @ui5/cli build of packages/lib
-npm test                   # both suites: test:qunit then test:demo
+npm test                   # all browser suites: test:qunit, test:demo, and test:e2e
 npm run test:qunit         # spins up start:lib-test on :8083, runs Playwright/QUnit for the library
 npm run test:demo          # spins up the demo app on :8082, runs its controller/formatter QUnit
+npm run test:e2e           # spins up the demo app on :8082, runs Playwright E2E specs against the live app & mockservers
 npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, plus vue-tsc for site
 npm run lint               # oxlint
 npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only

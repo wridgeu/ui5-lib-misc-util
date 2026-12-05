@@ -39,10 +39,11 @@
 		"start:flp": "npm run start:flp --workspace=packages/demo-app",
 		"start:lib": "npm start --workspace=packages/lib",
 		"start:lib-test": "npm run start:test --workspace=packages/lib",
-		"test": "npm run test:qunit && npm run test:demo",
+		"test": "npm run test:qunit && npm run test:demo && npm run test:e2e",
 		"test:qunit": "playwright test --config scripts/playwright/playwright.config.mjs --project=lib",
 		"start:demo-test": "npm run start:test --workspace=packages/demo-app",
 		"test:demo": "playwright test --config scripts/playwright/playwright.config.mjs --project=demo",
+		"test:e2e": "playwright test --config scripts/playwright/playwright.config.mjs --project=e2e",
 		"commitlint": "commitlint --last",
 		"postinstall": "patch-package",
 		"prepare": "git config core.hooksPath .githooks || true"
