@@ -1035,11 +1035,11 @@ QUnit.test(
 // (`_navigateSpatial("right")`), and ArrowRight toward the lower-column-index
 // item (`_navigateSpatial("left")`). Vertical arrows are not flipped.
 QUnit.module("CompartmentGrid - keyboard arrows under RTL", {
-	beforeEach() {
-		Localization.setRTL(true);
-	},
-	afterEach() {
-		Localization.setRTL(false);
+	beforeEach(this: sinon.SinonSandbox) {
+		// Stub getRTL instead of calling Localization.setRTL, which triggers an
+		// asynchronous library-RTL.css / library.css stylesheet swap that can race
+		// with subsequent getComputedStyle assertions.
+		this.stub(Localization, "getRTL").returns(true);
 	},
 });
 
