@@ -26,7 +26,7 @@ jobs:
     steps:
       - name: Checkout for PR diff
         if: github.event_name == 'pull_request'
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -76,19 +76,19 @@ jobs:
       group: ci-${{ github.ref }}-${{ matrix.lane }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Quoted '0' because numeric 0 is falsy in GitHub Actions `a && b || c` expressions.
           fetch-depth: ${{ matrix.lane == 'static' && '0' || '1' }}
           persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
 
       - name: Cache UI5 framework resources
-        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ui5
           key: ui5-${{ hashFiles('packages/*/ui5*.yaml') }}
@@ -104,7 +104,7 @@ jobs:
       - name: Cache Playwright browsers
         if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e'
         id: playwright-cache
-        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           # Keyed on the installed @playwright/test version so unrelated lockfile
