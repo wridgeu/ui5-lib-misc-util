@@ -2877,8 +2877,8 @@ QUnit.test("consumer-defined state is announced verbatim", async (assert: Assert
 
 QUnit.test(
 	"headerTextAlign emits logical start/end, independent of RTL",
-	async (assert: Assert) => {
-		Localization.setRTL(true);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Localization, "getRTL").returns(true);
 		const t = new BasicCellGrid({
 			title: "T",
 			headerTextAlign: TextAlign.Begin,
@@ -2893,7 +2893,6 @@ QUnit.test(
 			"Begin maps to logical start so the browser resolves RTL",
 		);
 		t.destroy();
-		Localization.setRTL(false);
 	},
 );
 
