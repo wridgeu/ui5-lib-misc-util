@@ -6,6 +6,7 @@ Project-specific behavioral guidelines. Merge with the harness system prompt; do
 
 - State assumptions explicitly. If multiple interpretations exist, surface them; don't pick silently.
 - If a simpler approach exists, say so. Push back when warranted.
+- Verify real-world domain assumptions (standards, datasheets, real logistics/aviation equipment) before building demos or specs; do not invent domain artifacts to fit a prompt.
 - Every changed line must trace to the user's request. Don't "improve" adjacent code, comments, or formatting; match existing style even if you'd do it differently.
 - When your changes orphan imports/vars/functions, remove them. Don't delete pre-existing dead code unless asked.
 
@@ -29,6 +30,7 @@ Write the failing test first. If you can't reproduce the bug in a test, you don'
 
 - No scoring or confidence ranking. A finding is real or it isn't.
 - Verify each finding against the actual code and CLAUDE.md / UI5 API docs / existing patterns. Discard anything that doesn't survive that check.
+- For CSS/theming changes on SVG or custom controls, check all 5 visual modes: light (`sap_horizon`), dark (`sap_horizon_dark`), `sap_horizon_hcb`, `sap_horizon_hcw`, and `@media (forced-colors: active)` (including selector specificity and backing fills).
 - Report surviving findings in the current conversation. Do not post to GitHub unless explicitly asked.
 
 ## 5. UI5 framework lookups
@@ -153,6 +155,8 @@ Sync rules:
   - _Unrendered Mermaid blocks, leaked Vue tags, broken API pages, or missing static demo assets_: indicates a VitePress renderer/build regression.
 
 Snippets in `docs/recipes/` must trace to a real file in `packages/demo-app/webapp/`, trimmed only for focus (drop imports, class boilerplate, tangential `logEvent`/console; keep `try/catch` and any field that changes runtime behavior). Don't invent snippets.
+
+- **Writing style (Pragmatic ASD-STE100):** Apply ASD-STE100 structure rules where they improve clarity (procedural ≤20 words, descriptive ≤25 words, active voice, front-loaded conditions, bold `Known gotchas` lead-ins, one term/unit per concept, no contractions) while keeping UI5/library identifiers as Technical Names. Do **not** flatten dogmatically: preserve rule-to-rationale colons (`:`), symmetric A-vs-B contrasts (`;` / `while`), compact telegraphic table cells, and cohesive 3-verb flows. After prose rewrites, audit the `git diff` for pronoun antecedent bugs, causal inversions, and dropped qualifiers (`integers`, `rejects`, timing boundaries, `and/or`, base types, or parent vs. child property scope).
 
 ## Toolchain
 
