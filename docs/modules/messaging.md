@@ -128,7 +128,7 @@ handler.attachToModel(this.getModel() as ODataModel, {
 });
 ```
 
-Batches of 2+ surviving messages dispatch through `showMessageView` (unless `displayMode` is `MessageDisplayMode.Popover`, which skips the modal dialog so messages stay in the `MessageModel` for a bound `MessagePopover`), which opens a single `sap.m.Dialog` containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
+Batches of 2+ surviving messages dispatch through `showMessageView` (unless `displayMode` is `MessageDisplayMode.Popover`, which skips the modal dialog so messages stay in the `MessageModel` for a bound `MessagePopover`), which opens a single `sap.m.Dialog` (full screen on a phone) containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
 
 ```ts
 handler.showMessageView(someMessages, {
