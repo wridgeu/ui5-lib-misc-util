@@ -9,10 +9,19 @@
 	overflow: auto;
 }
 
+/*
+ * Size the sticky column against the page's scroll container, not the viewport: 100vh overshoots
+ * by the page header (and the shell bar in FLP) and clips the column's bottom. The section is
+ * absolutely positioned by sap.m.Page, so size containment does not change its layout.
+ */
+.sapMPageEnableScrolling:has(.demoStickyColumn) {
+	container-type: size;
+}
+
 .demoStickyColumn {
 	position: sticky;
 	inset-block-start: 0;
-	max-block-size: 100vh;
+	max-block-size: 100cqb;
 	overflow: auto;
 }
 
@@ -36,6 +45,10 @@
 	.sapMFlexBox.demoColumns--sidebar {
 		grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
 	}
+}
+
+.demoMaxWidth {
+	max-inline-size: 60rem;
 }
 
 .demoColumnMin {
