@@ -196,6 +196,11 @@ QUnit.test(
 			modeSeg.fireSelectionChange({ item: modeSeg.getItems()[1] });
 			await flushBindingAndRender();
 			assert.strictEqual(model.getProperty("/activeLayer"), 2, "Top 2D auto-focuses layer 2");
+			assert.strictEqual(
+				model.getProperty("/lastEvent"),
+				"activeLayer -> 2",
+				"Last Event reports the automatic layer focus",
+			);
 			assertSvgVisualInvariants(assert, rootDom, "euro:Top2D:Front");
 
 			// Rotate once in Top 2D mode and verify visual invariants

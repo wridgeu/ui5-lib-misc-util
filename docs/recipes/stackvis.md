@@ -95,6 +95,9 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
 </mvc:View>
 ```
 
+> [!TIP]
+> Each view scales its SVG to the container width, so labels shrink with it (about 6 px in a 390 px phone column at the default `viewBoxWidth`). For narrow containers, bind a smaller `viewBoxWidth` (and `viewBoxHeight`): the stack is laid out in fewer viewBox units while label font sizes stay fixed, so text renders larger relative to the boxes.
+
 ## 2. Event Handling, Cancelable Guards & Rotation
 
 `itemPress` and `layerSelect` update bound two-way properties automatically unless canceled with `oEvent.preventDefault()`. `rotateClockwise()` and `rotateCounterClockwise()` update `orientation` in place and return `this`:
