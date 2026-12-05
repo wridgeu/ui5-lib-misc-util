@@ -31,12 +31,14 @@ declare module "./BasicCellGridItem" {
         row?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of columns this item spans. Must be >= 1.
+         * Number of columns this item spans. Must be >= 1; clamped visually at
+        render time with a `sap/base/Log` warning if it extends past explicit tracks.
          */
         columnSpan?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of rows this item spans. Must be >= 1.
+         * Number of rows this item spans. Must be >= 1; clamped visually at
+        render time with a `sap/base/Log` warning if it extends past explicit tracks.
          */
         rowSpan?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -203,7 +205,8 @@ declare module "./BasicCellGridItem" {
         /**
          * Gets current value of property "columnSpan".
          *
-         * Number of columns this item spans. Must be >= 1.
+         * Number of columns this item spans. Must be >= 1; clamped visually at
+        render time with a `sap/base/Log` warning if it extends past explicit tracks.
          *
          * Default value is: 1
          * @returns Value of property "columnSpan"
@@ -213,7 +216,8 @@ declare module "./BasicCellGridItem" {
         /**
          * Sets a new value for property "columnSpan".
          *
-         * Number of columns this item spans. Must be >= 1.
+         * Number of columns this item spans. Must be >= 1; clamped visually at
+        render time with a `sap/base/Log` warning if it extends past explicit tracks.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -228,7 +232,8 @@ declare module "./BasicCellGridItem" {
         /**
          * Gets current value of property "rowSpan".
          *
-         * Number of rows this item spans. Must be >= 1.
+         * Number of rows this item spans. Must be >= 1; clamped visually at
+        render time with a `sap/base/Log` warning if it extends past explicit tracks.
          *
          * Default value is: 1
          * @returns Value of property "rowSpan"
@@ -238,7 +243,8 @@ declare module "./BasicCellGridItem" {
         /**
          * Sets a new value for property "rowSpan".
          *
-         * Number of rows this item spans. Must be >= 1.
+         * Number of rows this item spans. Must be >= 1; clamped visually at
+        render time with a `sap/base/Log` warning if it extends past explicit tracks.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

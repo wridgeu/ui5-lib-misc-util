@@ -98,11 +98,14 @@ export default class CompartmentGrid extends Control {
 			 */
 			rows: { type: "int", group: "Dimension", defaultValue: 2 },
 			/**
-			 * Key of the currently selected item. Two-way bindable. Activating
-			 * the already-selected item toggles selection off (`""`). An
-			 * unmatched key is retained as-is without highlighting any item.
-			 * Updates the DOM (`--selected` class and `aria-current`) in place
-			 * without re-rendering the grid.
+			 * Key of the currently selected item (matches `CompartmentGridItem.key`).
+			 * Two-way bindable. User activation updates this property when
+			 * `selectionEnabled` is `true` (and the activated item has a non-empty `key`;
+			 * keyless items leave `selectedKey` unchanged). Activating the already-selected
+			 * item toggles selection off (`""`). An unmatched key is retained as-is
+			 * without highlighting any item. Programmatic `setSelectedKey()` still works
+			 * when `selectionEnabled` is `false`. Updates the DOM (`--selected` class and
+			 * `aria-current`) in place without re-rendering the grid.
 			 */
 			selectedKey: { type: "string", group: "Data", defaultValue: "" },
 			/**
@@ -114,7 +117,12 @@ export default class CompartmentGrid extends Control {
 			 * Programmatic `setSelectedKey()` still works. Default `true`.
 			 */
 			selectionEnabled: { type: "boolean", group: "Behavior", defaultValue: true },
-			/** Which visual corner maps to LogPos 1,1. */
+			/**
+			 * Which visual corner maps to LogPos `11` (row 1, column 1).
+			 * Item `columnSpan` and `rowSpan` grow away from `startCorner` (toward
+			 * higher logical rows/columns), and keyboard Tab/Home/End reading order
+			 * follows the resulting top-to-bottom, left-to-right visual positions.
+			 */
 			startCorner: {
 				type: "ui5.misc.util.spatial.compartmentgrid.StartCorner",
 				group: "Appearance",
@@ -176,7 +184,8 @@ export default class CompartmentGrid extends Control {
 		events: {
 			/**
 			 * Fired when a compartment item is activated via click or keyboard.
-			 * Call `preventDefault()` to keep `selectedKey` unchanged.
+			 * Call `preventDefault()` synchronously inside the handler to keep
+			 * `selectedKey` unchanged.
 			 */
 			itemPress: {
 				allowPreventDefault: true,
@@ -188,8 +197,10 @@ export default class CompartmentGrid extends Control {
 					/** `selectedKey` value prior to this activation. */
 					previousSelectedKey: { type: "string" },
 					/**
-					 * Resulting `selectedKey` if not prevented, or `""` when toggling
-					 * off or when `selectionEnabled` is `false`.
+					 * Resulting `selectedKey` if not prevented: `""` when toggling off or
+					 * when `selectionEnabled` is `false`, `previousSelectedKey` unchanged
+					 * when `selectionEnabled` is `true` and the pressed item is keyless
+					 * (`key=""`), or `key` when selecting a different keyed item.
 					 */
 					nextSelectedKey: { type: "string" },
 					/**
@@ -401,14 +412,8 @@ export default class CompartmentGrid extends Control {
 	 * `startCorner` is applied). Used for Tab / Home / End focus targeting.
 	 */
 	private _itemsInReadingOrder(): CompartmentGridItem[] {
-		const columns = this.getColumns();
-		const rows = this.getRows();
-
 		const withVisual = this.getItems()
 			.map((item) => {
-				const coords = parseLogPos(item.getLogPos());
-				if (!coords) return null;
-				if (coords.row > rows || coords.col > columns) return null;
 				const rect = this._visualRect(item);
 				if (!rect) return null;
 				return { item, visualRow: rect.row, visualCol: rect.col };
@@ -581,9 +586,8 @@ export default class CompartmentGrid extends Control {
 
 		const target = filtered[0];
 		if (!target) return;
-		const ordered = this._itemsInReadingOrder();
-		const targetIndex = ordered.indexOf(target.item);
-		if (targetIndex >= 0) this._focusItem(targetIndex);
+		const dom = target.item.getDomRef() as HTMLElement | null;
+		dom?.focus();
 	}
 
 	onsapright(event: jQuery.Event): void {

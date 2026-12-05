@@ -13,9 +13,17 @@ import DialogProvider, {
 
 /** Optional overrides for DialogManager path resolution. */
 export interface DialogManagerOptions {
-	/** Path prefix for fragment resolution relative to component namespace (default: "view/dialogs") */
+	/**
+	 * Path prefix for fragment resolution relative to component namespace
+	 * (default: `"view/dialogs"`). Bypassed when `absoluteModuleNames: true`
+	 * and unused in content mode.
+	 */
 	fragmentBasePath?: string;
-	/** Path prefix for controller resolution relative to component namespace (default: "controller/dialogs") */
+	/**
+	 * Path prefix for controller resolution relative to component namespace
+	 * (default: `"controller/dialogs"`). Bypassed when
+	 * `absoluteModuleNames: true` and unused in content mode.
+	 */
 	controllerBasePath?: string;
 }
 
@@ -249,8 +257,10 @@ export default class DialogManager extends BaseObject {
 	/**
 	 * Sugar for opening a `sap.m.Popover` in content mode. Derives the owner
 	 * view by walking `dockingControl`'s parent chain; pass `options.owner` to
-	 * override. Auto-generates a stable `id` from the docking control when
-	 * `options.id` is omitted.
+	 * override. Auto-generates a stable `id` (`<localId>--popover`) from the
+	 * docking control when `options.id` is omitted. Pass an explicit
+	 * `options.id` if opening two different popovers on the same
+	 * `dockingControl`, otherwise their auto-generated IDs collide.
 	 *
 	 * @throws {Error} When `owner` cannot be derived and is not provided.
 	 * @throws {Error} When the manager has been destroyed.

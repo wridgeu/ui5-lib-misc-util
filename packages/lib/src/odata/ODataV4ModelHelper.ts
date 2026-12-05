@@ -67,11 +67,20 @@ export interface RequestListOptions {
 	 * Binding parameters (`$select`, `$expand`, `$orderby`, `$filter`,
 	 * `$$operationMode`, custom query options). `$$groupId` is not supported,
 	 * and `$top`/`$skip` are disallowed by UI5 (use `start`/`length` instead).
+	 * When combined with `filters` / `sorters`, UI5 AND-combines `filters` with
+	 * `parameters.$filter` and appends `parameters.$orderby` after `sorters`.
 	 */
 	parameters?: BindListParameters;
-	/** Needs `operationMode: Server` on the model or `$$operationMode` in `parameters`; UI5 throws otherwise. */
+	/**
+	 * Needs `operationMode: Server` on the model or `$$operationMode` in
+	 * `parameters`; UI5 throws otherwise. Combined with `parameters.$filter`
+	 * via logical AND by UI5.
+	 */
 	filters?: Filter | Filter[];
-	/** Same operation-mode requirement as `filters`. */
+	/**
+	 * Same operation-mode requirement as `filters`. Combined with
+	 * `parameters.$orderby` (UI5 applies `sorters` before `parameters.$orderby`).
+	 */
 	sorters?: Sorter | Sorter[];
 	/** Index of the first row. Default 0. */
 	start?: number;
@@ -98,10 +107,13 @@ export interface RequestListOptions {
 export interface InvokeOptions {
 	/**
 	 * Binding parameter of a bound operation; omit for an unbound one.
-	 * - `EntityTarget`: absolute path, no `If-Match`, no return value context.
-	 * - V4 `Context` (already read): relative binding, sends its ETag, may yield
-	 *   a return value context. The helper never destroys it; UI5 may patch it
-	 *   with the result when the action returns the same entity.
+	 * - `EntityTarget`: absolute path, no `If-Match` ({@link ignoreETag} is a
+	 *   no-op), no return value context; uses `groupId` or the model's group.
+	 * - V4 `Context` (already read): relative binding, sends its ETag unless
+	 *   {@link ignoreETag} is `true`, inherits the Context's group when
+	 *   {@link groupId} is omitted, and may yield a return value context. The
+	 *   helper never destroys it; UI5 may patch it with the result when the
+	 *   action returns the same entity.
 	 */
 	entity?: EntityTarget | Context;
 	/** Operation parameters, kept apart from the entity key. `undefined` values are skipped; `null` is sent. */
@@ -116,19 +128,21 @@ export interface InvokeOptions {
 	groupId?: string;
 	/**
 	 * Passed as `bIgnoreETag` to UI5's `ODataContextBinding#invoke`. When `true`,
-	 * UI5 sends `If-Match: *` for bound actions to actively ignore the entity's
-	 * ETag (ignored by UI5 if there is no ETag on a read context).
+	 * UI5 sends `If-Match: *` for bound actions on a V4 `Context` to actively
+	 * ignore the entity's ETag (no-op for unbound operations, `EntityTarget`
+	 * bindings, or read contexts without an ETag).
 	 *
 	 * @since 0.1.0
 	 */
 	ignoreETag?: boolean;
 	/**
 	 * Passed as `fnOnStrictHandlingFailed` to UI5's `ODataContextBinding#invoke`.
-	 * Enables SAP RAP `Prefer: handling=strict` for actions: when the backend
-	 * responds with HTTP 412 and `Preference-applied: handling=strict`, UI5
-	 * invokes this callback with the extracted {@link Message} items. Resolve
-	 * `true` to repeat the action without strict handling, or `false` to reject
-	 * with a canceled error (`err.canceled === true`).
+	 * Enables SAP RAP `Prefer: handling=strict` for **actions** (does not apply
+	 * to functions): when the backend responds with HTTP 412 and
+	 * `Preference-applied: handling=strict`, UI5 invokes this callback with the
+	 * extracted {@link Message} items. Resolve `true` to repeat the action
+	 * without strict handling, or `false` to reject with a canceled error
+	 * (`err.canceled === true`).
 	 *
 	 * On an application group, UI5 re-queues a confirmed retry onto the same
 	 * group; when submitted via {@link ODataV4ModelHelper#submitBatch}, the

@@ -63,11 +63,14 @@ declare module "./CompartmentGrid" {
         rows?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Key of the currently selected item. Two-way bindable. Activating
-        the already-selected item toggles selection off (`""`). An
-        unmatched key is retained as-is without highlighting any item.
-        Updates the DOM (`--selected` class and `aria-current`) in place
-        without re-rendering the grid.
+         * Key of the currently selected item (matches `CompartmentGridItem.key`).
+        Two-way bindable. User activation updates this property when
+        `selectionEnabled` is `true` (and the activated item has a non-empty `key`;
+        keyless items leave `selectedKey` unchanged). Activating the already-selected
+        item toggles selection off (`""`). An unmatched key is retained as-is
+        without highlighting any item. Programmatic `setSelectedKey()` still works
+        when `selectionEnabled` is `false`. Updates the DOM (`--selected` class and
+        `aria-current`) in place without re-rendering the grid.
          */
         selectedKey?: string | PropertyBindingInfo;
 
@@ -82,7 +85,10 @@ declare module "./CompartmentGrid" {
         selectionEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Which visual corner maps to LogPos 1,1.
+         * Which visual corner maps to LogPos `11` (row 1, column 1).
+        Item `columnSpan` and `rowSpan` grow away from `startCorner` (toward
+        higher logical rows/columns), and keyboard Tab/Home/End reading order
+        follows the resulting top-to-bottom, left-to-right visual positions.
          */
         startCorner?: StartCorner | PropertyBindingInfo | `{${string}}`;
 
@@ -132,7 +138,8 @@ declare module "./CompartmentGrid" {
 
         /**
          * Fired when a compartment item is activated via click or keyboard.
-        Call `preventDefault()` to keep `selectedKey` unchanged.
+        Call `preventDefault()` synchronously inside the handler to keep
+        `selectedKey` unchanged.
          */
         itemPress?: (event: CompartmentGrid$ItemPressEvent) => void;
     }
@@ -326,11 +333,14 @@ declare module "./CompartmentGrid" {
         /**
          * Gets current value of property "selectedKey".
          *
-         * Key of the currently selected item. Two-way bindable. Activating
-        the already-selected item toggles selection off (`""`). An
-        unmatched key is retained as-is without highlighting any item.
-        Updates the DOM (`--selected` class and `aria-current`) in place
-        without re-rendering the grid.
+         * Key of the currently selected item (matches `CompartmentGridItem.key`).
+        Two-way bindable. User activation updates this property when
+        `selectionEnabled` is `true` (and the activated item has a non-empty `key`;
+        keyless items leave `selectedKey` unchanged). Activating the already-selected
+        item toggles selection off (`""`). An unmatched key is retained as-is
+        without highlighting any item. Programmatic `setSelectedKey()` still works
+        when `selectionEnabled` is `false`. Updates the DOM (`--selected` class and
+        `aria-current`) in place without re-rendering the grid.
          *
          * Default value is: ""
          * @returns Value of property "selectedKey"
@@ -340,11 +350,14 @@ declare module "./CompartmentGrid" {
         /**
          * Sets a new value for property "selectedKey".
          *
-         * Key of the currently selected item. Two-way bindable. Activating
-        the already-selected item toggles selection off (`""`). An
-        unmatched key is retained as-is without highlighting any item.
-        Updates the DOM (`--selected` class and `aria-current`) in place
-        without re-rendering the grid.
+         * Key of the currently selected item (matches `CompartmentGridItem.key`).
+        Two-way bindable. User activation updates this property when
+        `selectionEnabled` is `true` (and the activated item has a non-empty `key`;
+        keyless items leave `selectedKey` unchanged). Activating the already-selected
+        item toggles selection off (`""`). An unmatched key is retained as-is
+        without highlighting any item. Programmatic `setSelectedKey()` still works
+        when `selectionEnabled` is `false`. Updates the DOM (`--selected` class and
+        `aria-current`) in place without re-rendering the grid.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -394,7 +407,10 @@ declare module "./CompartmentGrid" {
         /**
          * Gets current value of property "startCorner".
          *
-         * Which visual corner maps to LogPos 1,1.
+         * Which visual corner maps to LogPos `11` (row 1, column 1).
+        Item `columnSpan` and `rowSpan` grow away from `startCorner` (toward
+        higher logical rows/columns), and keyboard Tab/Home/End reading order
+        follows the resulting top-to-bottom, left-to-right visual positions.
          *
          * Default value is: "TopLeft"
          * @returns Value of property "startCorner"
@@ -404,7 +420,10 @@ declare module "./CompartmentGrid" {
         /**
          * Sets a new value for property "startCorner".
          *
-         * Which visual corner maps to LogPos 1,1.
+         * Which visual corner maps to LogPos `11` (row 1, column 1).
+        Item `columnSpan` and `rowSpan` grow away from `startCorner` (toward
+        higher logical rows/columns), and keyboard Tab/Home/End reading order
+        follows the resulting top-to-bottom, left-to-right visual positions.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -772,7 +791,8 @@ declare module "./CompartmentGrid" {
          * Attaches event handler "fn" to the "itemPress" event of this "CompartmentGrid".
          *
          * Fired when a compartment item is activated via click or keyboard.
-        Call `preventDefault()` to keep `selectedKey` unchanged.
+        Call `preventDefault()` synchronously inside the handler to keep
+        `selectedKey` unchanged.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CompartmentGrid" itself.
@@ -788,7 +808,8 @@ declare module "./CompartmentGrid" {
          * Attaches event handler "fn" to the "itemPress" event of this "CompartmentGrid".
          *
          * Fired when a compartment item is activated via click or keyboard.
-        Call `preventDefault()` to keep `selectedKey` unchanged.
+        Call `preventDefault()` synchronously inside the handler to keep
+        `selectedKey` unchanged.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CompartmentGrid" itself.
@@ -805,7 +826,8 @@ declare module "./CompartmentGrid" {
          * Detaches event handler "fn" from the "itemPress" event of this "CompartmentGrid".
          *
          * Fired when a compartment item is activated via click or keyboard.
-        Call `preventDefault()` to keep `selectedKey` unchanged.
+        Call `preventDefault()` synchronously inside the handler to keep
+        `selectedKey` unchanged.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -819,7 +841,8 @@ declare module "./CompartmentGrid" {
          * Fires event "itemPress" to attached listeners.
          *
          * Fired when a compartment item is activated via click or keyboard.
-        Call `preventDefault()` to keep `selectedKey` unchanged.
+        Call `preventDefault()` synchronously inside the handler to keep
+        `selectedKey` unchanged.
          *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
          * The return value of this method indicates whether the default action should be executed.
@@ -828,8 +851,10 @@ declare module "./CompartmentGrid" {
          * @param [mParameters.item] The activated compartment item.
          * @param [mParameters.key] Key of the activated compartment item.
          * @param [mParameters.previousSelectedKey] `selectedKey` value prior to this activation.
-         * @param [mParameters.nextSelectedKey] Resulting `selectedKey` if not prevented, or `""` when toggling
-        off or when `selectionEnabled` is `false`.
+         * @param [mParameters.nextSelectedKey] Resulting `selectedKey` if not prevented: `""` when toggling off or
+        when `selectionEnabled` is `false`, `previousSelectedKey` unchanged
+        when `selectionEnabled` is `true` and the pressed item is keyless
+        (`key=""`), or `key` when selecting a different keyed item.
          * @param [mParameters.selected] Whether this activation selects the pressed item (`true` when
         `selectionEnabled` is `true`, the item has a non-empty `key`, and
         it was not already selected; `false` on toggle-off, keyless items,
@@ -847,7 +872,8 @@ declare module "./CompartmentGrid" {
     /**
      * Interface describing the parameters of CompartmentGrid's 'itemPress' event.
      * Fired when a compartment item is activated via click or keyboard.
-    Call `preventDefault()` to keep `selectedKey` unchanged.
+    Call `preventDefault()` synchronously inside the handler to keep
+    `selectedKey` unchanged.
      */
     export interface CompartmentGrid$ItemPressEventParameters {
 
@@ -867,8 +893,10 @@ declare module "./CompartmentGrid" {
         previousSelectedKey?: string;
 
         /**
-         * Resulting `selectedKey` if not prevented, or `""` when toggling
-        off or when `selectionEnabled` is `false`.
+         * Resulting `selectedKey` if not prevented: `""` when toggling off or
+        when `selectionEnabled` is `false`, `previousSelectedKey` unchanged
+        when `selectionEnabled` is `true` and the pressed item is keyless
+        (`key=""`), or `key` when selecting a different keyed item.
          */
         nextSelectedKey?: string;
 
@@ -892,7 +920,8 @@ declare module "./CompartmentGrid" {
     /**
      * Type describing the CompartmentGrid's 'itemPress' event.
      * Fired when a compartment item is activated via click or keyboard.
-    Call `preventDefault()` to keep `selectedKey` unchanged.
+    Call `preventDefault()` synchronously inside the handler to keep
+    `selectedKey` unchanged.
      */
     export type CompartmentGrid$ItemPressEvent = Event<CompartmentGrid$ItemPressEventParameters>;
 }

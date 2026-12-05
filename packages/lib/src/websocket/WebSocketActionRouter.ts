@@ -173,7 +173,8 @@ export interface WebSocketActionRouterOptions {
 	actionHeader?: string;
 	/**
 	 * How inbound PCP bodies are decoded before reaching handlers. Defaults to
-	 * `"auto"`. See {@link PcpBodyDecoding}.
+	 * `"auto"`. Ignored in plain (non-PCP) mode, where frames are always parsed
+	 * as `{ action, data }` JSON envelopes. See {@link PcpBodyDecoding}.
 	 *
 	 * @since 0.1.0
 	 */
@@ -189,6 +190,10 @@ export interface WebSocketActionRouterOptions {
 	 * Optional callback invoked when a frame cannot be routed (missing action
 	 * header or malformed plain envelope), fails schema validation, or a
 	 * handler throws.
+	 *
+	 * Providing `onError` suppresses the default `logger.warning` for
+	 * unroutable frames; parser failures and handler throws still log via
+	 * `logger.error` in addition to invoking `onError`.
 	 *
 	 * @since 0.1.0
 	 */
@@ -377,6 +382,8 @@ export default class WebSocketActionRouter extends BaseObject {
 	 *   takes precedence). `data === undefined` (or non-JSON-serializable
 	 *   values whose `JSON.stringify` returns `undefined`) sends an empty body.
 	 * - Plain mode: emits the `{ action, data }` JSON envelope as the body.
+	 *   Passing `pcpFields` on a plain WebSocket logs a warning and ignores
+	 *   them (the payload is still sent).
 	 *
 	 * On a plain (non-PCP) socket, `data === undefined` results in
 	 * `JSON.stringify({ action })` (the `data` key is dropped entirely),
@@ -385,6 +392,7 @@ export default class WebSocketActionRouter extends BaseObject {
 	 *
 	 * `JSON.stringify` failures (e.g. circular payloads) are caught and
 	 * logged. The frame is dropped and `false` is returned rather than throwing.
+	 * Calls after {@link destroy} log a warning and return `false`.
 	 *
 	 * @returns `true` if the frame was sent on an open socket, `false` otherwise.
 	 */
@@ -416,7 +424,8 @@ export default class WebSocketActionRouter extends BaseObject {
 	/**
 	 * Detaches the internal `message` listener from the composed service (when
 	 * it has not already been destroyed), clears the action registry, and tears
-	 * down the BaseObject. Idempotent.
+	 * down the BaseObject. Does not close or destroy the underlying
+	 * {@link WebSocketService}. Idempotent.
 	 */
 	override destroy(): void {
 		if (this._destroyed) return;

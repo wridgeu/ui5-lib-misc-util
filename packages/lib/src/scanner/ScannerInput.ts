@@ -89,8 +89,16 @@ function hitAtVisibleCenter(node: globalThis.Element): globalThis.Element[] {
 	return document.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
 }
 
+function isBlocker(el: globalThis.Element, domRef: globalThis.Element): boolean {
+	return (
+		el.classList.contains("sapUiBLy") ||
+		(el.classList.contains("sapUiBlockLayer") &&
+			Boolean(el.parentElement && composedContains(el.parentElement, domRef)))
+	);
+}
+
 /**
- * True when a modal block layer (`.sapUiBLy`: open modal popup or global `BusyIndicator`)
+ * True when a modal or control block layer (`.sapUiBLy` / `.sapUiBlockLayer`)
  * is stacked above the input, or above its nearest hit ancestor when the input is
  * off-viewport or clipped (as `Element.isFocusable` walks up).
  */
@@ -103,7 +111,7 @@ function isCoveredByModalLayer(domRef: globalThis.Element): boolean {
 		if (!hit.some((el) => probe.contains(el))) continue;
 		// As `Element.isFocusable`: the topmost hit element on the target's ancestor chain.
 		const targetIdx = hit.findIndex((el) => el.contains(lightTarget));
-		const blockerIdx = hit.findIndex((el) => el.classList.contains("sapUiBLy"));
+		const blockerIdx = hit.findIndex((el) => isBlocker(el, domRef));
 		return blockerIdx !== -1 && blockerIdx <= targetIdx;
 	}
 	return false;
@@ -170,7 +178,9 @@ export default class ScannerInput extends InputBase {
 			 * `Email`, `Tel`, `Url`) impose DOM-level filtering that can
 			 * reject valid barcode content before the `parser` callback
 			 * ever runs. Use the `parser` callback for normalization
-			 * instead of narrowing the input type.
+			 * instead of narrowing the input type, and use `inputMode` to
+			 * control the virtual keyboard (e.g. `inputMode="none"` or
+			 * `"numeric"`) while keeping `type="Text"`.
 			 */
 			type: { type: "sap.m.InputType", group: "Data", defaultValue: "Text" },
 
@@ -196,11 +206,17 @@ export default class ScannerInput extends InputBase {
 			 * this also unconditionally overwrites any `setValue(...)` call
 			 * made inside a `submit` listener.
 			 *
+			 * Skipped when `submit` is suppressed by `cancelOnParseError: true`
+			 * or by a `parserError` listener calling `event.preventDefault()`.
+			 *
 			 * With `debounceMs > 0` and `debounceMode="Trailing"`, the clear
 			 * runs together with the trailing submit so the field stays
-			 * populated across coalesced repeats. Under `Leading` and
-			 * `Dedupe`, the clear runs immediately on commit and also clears
-			 * suppressed repeats so subsequent HID scans never concatenate.
+			 * populated across coalesced repeats — unless the input's value
+			 * changed during the debounce window (e.g. the user started typing
+			 * or scanning a new value), in which case clearing is skipped to
+			 * avoid wiping the newer input. Under `Leading` and `Dedupe`, the
+			 * clear runs immediately on commit and also clears suppressed
+			 * repeats so subsequent HID scans never concatenate.
 			 */
 			clearOnSubmit: { type: "boolean", group: "Behavior", defaultValue: false },
 
@@ -267,12 +283,18 @@ export default class ScannerInput extends InputBase {
 			 * Debounce window in milliseconds. `0` (default) disables debouncing
 			 * so every Enter fires immediately. When `> 0`, the suppression
 			 * strategy is controlled by `debounceMode`.
+			 *
+			 * Non-finite or negative numbers are clamped to `0` with a warning,
+			 * values above the 32-bit timer limit (`2147483647`) are clamped to
+			 * `2147483647` with a warning, and updating `debounceMs` resets any
+			 * armed debounce timer or suppression window.
 			 */
 			debounceMs: { type: "int", group: "Behavior", defaultValue: 0 },
 
 			/**
 			 * Controls how `debounceMs > 0` suppresses rapid Enter gestures
-			 * (ignored when `debounceMs <= 0`):
+			 * (ignored when `debounceMs <= 0`). Updating `debounceMode` resets
+			 * any armed debounce timer or suppression window.
 			 *
 			 * - `Leading` (default): the first Enter submits (and clears)
 			 *   immediately, then all subsequent Enters are ignored for
@@ -281,9 +303,10 @@ export default class ScannerInput extends InputBase {
 			 *   into a single trailing `submit` (last value wins) and
 			 *   `clearOnSubmit` runs with the trailing submit.
 			 * - `Dedupe`: every Enter submits (and clears) immediately unless the
-			 *   incoming `rawValue` matches either the previous `rawValue` or the
-			 *   previous committed parsed value within `debounceMs` (use for
-			 *   accidental double-scans of the same barcode).
+			 *   incoming `rawValue` (checked *before* `parser` runs) matches
+			 *   either the previous `rawValue` or the previous committed parsed
+			 *   value within `debounceMs` (use for accidental double-scans of
+			 *   the same barcode).
 			 */
 			debounceMode: {
 				type: "ui5.misc.util.scanner.DebounceMode",

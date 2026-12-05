@@ -122,6 +122,10 @@ export const HTTPMethod = {
 /**
  * Parameters for OData read operations.
  *
+ * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+ * `parse` or `includeResponse: true` inline to select the typed/envelope
+ * {@link ODataV2ModelPromisifier#read} overloads.
+ *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
  */
@@ -131,14 +135,22 @@ export interface ReadOptions {
 	 * `$filter` or `$orderby` here when also passing `filters` / `sorters`.
 	 */
 	urlParameters?: Record<string, string>;
-	/** OData filters applied to the read (translated into `$filter` by UI5). */
+	/**
+	 * OData filters applied to the read (translated into `$filter` by UI5).
+	 * Avoid also setting `$filter` in `urlParameters`.
+	 */
 	filters?: Filter[];
-	/** OData sorters applied to the read (translated into `$orderby` by UI5). */
+	/**
+	 * OData sorters applied to the read (translated into `$orderby` by UI5).
+	 * Avoid also setting `$orderby` in `urlParameters`.
+	 */
 	sorters?: Sorter[];
 	/** Custom HTTP headers applied to the request */
 	headers?: Record<string, string>;
 	/**
-	 * Batch group ID for deferred request grouping. Note: `GROUP_ID_OUT_OF_ORDER_BATCHING`
+	 * Batch group ID for deferred request grouping. Do not `await` a call on a
+	 * deferred group before calling {@link ODataV2ModelPromisifier#submitChanges}.
+	 * Note: {@link ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING}
 	 * only auto-submits for `callFunction` / `callFunctionWithContext`; on `read`
 	 * it queues on that deferred group without auto-submitting.
 	 */
@@ -147,9 +159,9 @@ export interface ReadOptions {
 	context?: Context;
 	/** When true, aggregated messages are updated for the entity. */
 	updateAggregatedMessages?: boolean;
-	/** Optional parser or Standard Schema applied to the response payload. */
+	/** Optional parser or Standard Schema applied to the response payload (accepted inline via method overloads; `undefined` here pins the raw overload). */
 	parse?: undefined;
-	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`). */
+	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`) (accepted inline via method overloads; `false` here pins the raw overload). */
 	includeResponse?: false;
 }
 
@@ -158,6 +170,10 @@ export interface ReadOptions {
  * `If-Match` semantics on a resource that does not yet exist. For
  * optimistic-concurrency writes use {@link UpdateOptions} /
  * {@link RemoveOptions}.
+ *
+ * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+ * `parse` or `includeResponse: true` inline to select the typed/envelope
+ * {@link ODataV2ModelPromisifier#create} overloads.
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
@@ -168,9 +184,17 @@ export interface CreateOptions {
 	/**
 	 * Batch group ID for deferred request grouping. Do not `await` a call on a
 	 * deferred group before calling {@link ODataV2ModelPromisifier#submitChanges}.
+	 * Note: {@link ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING}
+	 * only auto-submits for `callFunction` / `callFunctionWithContext`; on
+	 * `create`/`update`/`remove` it queues on that deferred group without
+	 * auto-submitting.
 	 */
 	groupId?: string;
-	/** Custom HTTP headers applied to the request */
+	/**
+	 * Custom HTTP headers applied to the request. On {@link UpdateOptions} /
+	 * {@link RemoveOptions}, avoid setting `headers["If-Match"]` when also
+	 * passing `eTag`.
+	 */
 	headers?: Record<string, string>;
 	/** When true, the model is refreshed after the request completes */
 	refreshAfterChange?: boolean;
@@ -178,9 +202,9 @@ export interface CreateOptions {
 	changeSetId?: string;
 	/** Binding context for relative path resolution */
 	context?: Context;
-	/** Optional parser or Standard Schema applied to the response payload. */
+	/** Optional parser or Standard Schema applied to the response payload (accepted inline via method overloads; `undefined` here pins the raw overload). */
 	parse?: undefined;
-	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`). */
+	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`) (accepted inline via method overloads; `false` here pins the raw overload). */
 	includeResponse?: false;
 }
 
@@ -189,6 +213,10 @@ export interface CreateOptions {
  * sends it as `If-Match`, and the server rejects with 412 Precondition Failed
  * if the entity changed since it was read. Avoid setting both `eTag` and
  * `headers["If-Match"]` simultaneously.
+ *
+ * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+ * `parse` or `includeResponse: true` inline to select the typed/envelope
+ * {@link ODataV2ModelPromisifier#update} overloads.
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
@@ -200,6 +228,9 @@ export interface UpdateOptions extends CreateOptions {
 
 /**
  * Parameters for `remove`. Same shape as {@link UpdateOptions} without `parse`.
+ * `includeResponse?: false` pins the raw overload; pass `includeResponse: true`
+ * inline to select the {@link V2ResponseResult} overload on
+ * {@link ODataV2ModelPromisifier#remove}.
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
@@ -208,6 +239,11 @@ export type RemoveOptions = Omit<UpdateOptions, "parse">;
 
 /**
  * Parameters for OData function import calls.
+ *
+ * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+ * `parse` or `includeResponse: true` inline to select the typed/envelope
+ * {@link ODataV2ModelPromisifier#callFunction} /
+ * {@link ODataV2ModelPromisifier#callFunctionWithContext} overloads.
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
@@ -220,10 +256,14 @@ export interface FunctionOptions {
 	/**
 	 * Batch group ID for deferred request grouping. Passing
 	 * {@link ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING} auto-submits
-	 * the call immediately.
+	 * the call immediately. For any other deferred group, do not `await` the call
+	 * before calling {@link ODataV2ModelPromisifier#submitChanges}.
 	 */
 	groupId?: string;
-	/** Custom HTTP headers applied to the request */
+	/**
+	 * Custom HTTP headers applied to the request. Avoid setting
+	 * `headers["If-Match"]` when also passing `eTag`.
+	 */
 	headers?: Record<string, string>;
 	/** ETag for optimistic concurrency control. Sent as `If-Match` (do not also set `headers["If-Match"]`). */
 	eTag?: string;
@@ -231,14 +271,18 @@ export interface FunctionOptions {
 	refreshAfterChange?: boolean;
 	/** Change set ID for grouping changes within a deferred group */
 	changeSetId?: string;
-	/** Optional parser or Standard Schema applied to the response payload. */
+	/** Optional parser or Standard Schema applied to the response payload (accepted inline via method overloads; `undefined` here pins the raw overload). */
 	parse?: undefined;
-	/** When `true`, resolves with {@link V2ResponseResult} (or `{ result, context, response }`). */
+	/** When `true`, resolves with {@link V2ResponseResult} (or `{ result, context, response }`) (accepted inline via method overloads; `false` here pins the raw overload). */
 	includeResponse?: false;
 }
 
 /**
  * Parameters for {@link ODataV2ModelPromisifier#submitChanges}.
+ *
+ * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+ * `parse` or `includeResponse: true` inline to select the typed/envelope
+ * {@link ODataV2ModelPromisifier#submitChanges} overloads.
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
@@ -251,9 +295,9 @@ export interface SubmitChangesOptions {
 	 * `model.setDeferredGroups([...model.getDeferredGroups(), "myGroup"])`.
 	 */
 	groupId?: string;
-	/** Optional parser or Standard Schema applied to the batch response payload. */
+	/** Optional parser or Standard Schema applied to the batch response payload (accepted inline via method overloads; `undefined` here pins the raw overload). */
 	parse?: undefined;
-	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`). */
+	/** When `true`, resolves with {@link V2ResponseResult} (`{ data, response }`) (accepted inline via method overloads; `false` here pins the raw overload). */
 	includeResponse?: false;
 }
 
@@ -327,6 +371,11 @@ function noHandle(caller: string, functionName: string): Error {
  *
  * V2-specific helper. For OData V4 models use `ODataV4ModelHelper` from the
  * same module.
+ *
+ * Wraps the model by composition and never destroys it. Component-scoped:
+ * create in `Component.init()` and call {@link destroy} in `Component.exit()`
+ * (or `onExit()` if controller-scoped) so in-flight requests are aborted and
+ * the out-of-order deferred group is cleaned up.
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0

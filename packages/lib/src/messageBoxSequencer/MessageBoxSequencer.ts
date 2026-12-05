@@ -16,7 +16,8 @@ const logger = Log.getLogger("ui5.misc.util.messageBoxSequencer.MessageBoxSequen
  * - `id` is omitted because the sequencer assigns its own instance-scoped ID
  *   (passing `id` at runtime logs a warning and is overridden).
  * - `onClose` may return a `Promise<void>` in addition to `void`; rejections
- *   are caught and logged via `Log.error`.
+ *   are caught and logged via `Log.error`. The returned promise is not awaited
+ *   by `handleMessage()` or queue draining.
  *
  * @namespace ui5.misc.util.messageBoxSequencer
  * @since 0.1.0
@@ -54,6 +55,9 @@ interface QueuedMessage {
  * to `true`, so a route change closes the active box and fires `afterClose`,
  * which pops the next queued message unless you call {@link clear} first.
  *
+ * Lifecycle: call {@link destroy} in `onExit()` (or `Component.exit()`) to
+ * close any active dialog and settle pending promises.
+ *
  * @namespace ui5.misc.util.messageBoxSequencer
  * @since 0.1.0
  */
@@ -86,6 +90,8 @@ export default class MessageBoxSequencer extends BaseObject {
 	 *   sequencer immediately continues draining the next queued message.
 	 * - Caller-supplied `options.id` (e.g. from untyped JS) is overridden with
 	 *   the sequencer's scoped ID and logs a warning.
+	 * - An async `options.onClose` promise is not awaited by `handleMessage()`
+	 *   or queue draining (rejections are caught and logged via `Log.error`).
 	 *
 	 * @param message - The message text to display
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)

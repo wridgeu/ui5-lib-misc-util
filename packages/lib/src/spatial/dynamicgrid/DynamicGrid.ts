@@ -40,9 +40,17 @@ export default class DynamicGrid extends Control {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
-			/** Maximum number of columns in the grid coordinate space. */
+			/**
+			 * Maximum number of columns in the grid coordinate space. Must be a
+			 * positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+			 * invalid or oversized grids skip layout with a `sap/base/Log` warning.
+			 */
 			maxCols: { type: "int", group: "Data", defaultValue: 5 },
-			/** Maximum number of rows in the grid coordinate space. */
+			/**
+			 * Maximum number of rows in the grid coordinate space. Must be a
+			 * positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+			 * invalid or oversized grids skip layout with a `sap/base/Log` warning.
+			 */
 			maxRows: { type: "int", group: "Data", defaultValue: 5 },
 			/**
 			 * Per-cell inset in pixels (clamped to `>= 0` with a console warning).
@@ -117,7 +125,10 @@ export default class DynamicGrid extends Control {
 		},
 		defaultAggregation: "items",
 		events: {
-			/** Fired when a `DynamicGridItem` cell is activated via click or keyboard. */
+			/**
+			 * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+			 * Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
+			 */
 			itemPress: {
 				parameters: {
 					/** The activated grid item. */

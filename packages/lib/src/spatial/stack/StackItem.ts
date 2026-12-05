@@ -28,17 +28,17 @@ export default class StackItem extends Element {
 		properties: {
 			/** Stable unique identifier (e.g. HU number). Matched against `selectedKey`. */
 			key: { type: "string", group: "Data", defaultValue: "" },
-			/** Left-edge offset along the carrier length (X axis). */
+			/** Left-edge offset along the carrier length (X axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`. */
 			x: { type: "float", group: "Dimension", defaultValue: 0 },
-			/** Back-edge offset along the carrier width (Y axis). */
+			/** Back-edge offset along the carrier width (Y axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`. */
 			y: { type: "float", group: "Dimension", defaultValue: 0 },
-			/** Bottom-face elevation above the carrier deck (Z axis). */
+			/** Bottom-face elevation above the carrier deck (Z axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`. Negative values clamp to `0`. */
 			z: { type: "float", group: "Dimension", defaultValue: 0 },
-			/** Item extent along the X axis. */
+			/** Item extent along the X axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning. */
 			length: { type: "float", group: "Dimension", defaultValue: 100 },
-			/** Item extent along the Y axis. */
+			/** Item extent along the Y axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning. */
 			width: { type: "float", group: "Dimension", defaultValue: 100 },
-			/** Item extent along the Z axis. */
+			/** Item extent along the Z axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning. */
 			height: { type: "float", group: "Dimension", defaultValue: 100 },
 			/**
 			 * Optional 1-based layer number for stepping and grouping.
@@ -63,7 +63,12 @@ export default class StackItem extends Element {
 			category: { type: "string", group: "Appearance", defaultValue: "" },
 			/** Primary display label (defaults to `key` when empty). */
 			title: { type: "string", group: "Data", defaultValue: "" },
-			/** Secondary display label (e.g. dimensions or material). */
+			/**
+			 * Secondary display label (e.g. dimensions or material). Always included in the
+			 * accessible description and tooltip across all views, and visually rendered on
+			 * canvas only in `StackLayerView` (when `showLabels="Always"` or item height is
+			 * `>= 42` SVG px).
+			 */
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * Semantic state following the shared library state contract:
@@ -76,8 +81,10 @@ export default class StackItem extends Element {
 			 */
 			state: { type: "string", group: "Appearance", defaultValue: "" },
 			/**
-			 * Optional 1-based build/packing sequence order. Values `> 0` render a
-			 * `#N` badge when `showSequence="true"` on the parent view.
+			 * Optional 1-based build/packing sequence order. Values `> 0` render a `#N` prefix
+			 * as part of the item label (and `"Step N"` in ARIA) when `showSequence="true"` on
+			 * the parent view; visual prefixes are hidden when `showLabels="Never"` or
+			 * suppressed by `showLabels="Auto"`.
 			 */
 			sequence: { type: "int", group: "Data", defaultValue: 0 },
 			/** When `false`, the item is omitted from layout, diagnostics, and rendering. */

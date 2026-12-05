@@ -15,13 +15,13 @@ declare module "./StackIsoView" {
         dimmedLayerOpacity?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Logical SVG viewBox width in pixels. Controls aspect ratio; the SVG
-        scales to fit the container width.
+         * Logical SVG viewBox width in pixels (clamped to a minimum of `120`).
+        Controls aspect ratio; the SVG scales to fit the container width.
          */
         viewBoxWidth?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Logical SVG viewBox height in pixels.
+         * Logical SVG viewBox height in pixels (clamped to a minimum of `120`).
          */
         viewBoxHeight?: number | PropertyBindingInfo | `{${string}}`;
     }
@@ -60,8 +60,8 @@ declare module "./StackIsoView" {
         /**
          * Gets current value of property "viewBoxWidth".
          *
-         * Logical SVG viewBox width in pixels. Controls aspect ratio; the SVG
-        scales to fit the container width.
+         * Logical SVG viewBox width in pixels (clamped to a minimum of `120`).
+        Controls aspect ratio; the SVG scales to fit the container width.
          *
          * Default value is: 440
          * @returns Value of property "viewBoxWidth"
@@ -71,8 +71,8 @@ declare module "./StackIsoView" {
         /**
          * Sets a new value for property "viewBoxWidth".
          *
-         * Logical SVG viewBox width in pixels. Controls aspect ratio; the SVG
-        scales to fit the container width.
+         * Logical SVG viewBox width in pixels (clamped to a minimum of `120`).
+        Controls aspect ratio; the SVG scales to fit the container width.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -87,7 +87,7 @@ declare module "./StackIsoView" {
         /**
          * Gets current value of property "viewBoxHeight".
          *
-         * Logical SVG viewBox height in pixels.
+         * Logical SVG viewBox height in pixels (clamped to a minimum of `120`).
          *
          * Default value is: 300
          * @returns Value of property "viewBoxHeight"
@@ -97,7 +97,7 @@ declare module "./StackIsoView" {
         /**
          * Sets a new value for property "viewBoxHeight".
          *
-         * Logical SVG viewBox height in pixels.
+         * Logical SVG viewBox height in pixels (clamped to a minimum of `120`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

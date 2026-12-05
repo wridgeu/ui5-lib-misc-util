@@ -22,12 +22,12 @@ declare module "./StackElevationView" {
         dimmedLayerOpacity?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Logical SVG viewBox width in pixels.
+         * Logical SVG viewBox width in pixels (clamped to a minimum of `120`).
          */
         viewBoxWidth?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Logical SVG viewBox height in pixels.
+         * Logical SVG viewBox height in pixels (clamped to a minimum of `120`).
          */
         viewBoxHeight?: number | PropertyBindingInfo | `{${string}}`;
     }
@@ -95,7 +95,7 @@ declare module "./StackElevationView" {
         /**
          * Gets current value of property "viewBoxWidth".
          *
-         * Logical SVG viewBox width in pixels.
+         * Logical SVG viewBox width in pixels (clamped to a minimum of `120`).
          *
          * Default value is: 320
          * @returns Value of property "viewBoxWidth"
@@ -105,7 +105,7 @@ declare module "./StackElevationView" {
         /**
          * Sets a new value for property "viewBoxWidth".
          *
-         * Logical SVG viewBox width in pixels.
+         * Logical SVG viewBox width in pixels (clamped to a minimum of `120`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -120,7 +120,7 @@ declare module "./StackElevationView" {
         /**
          * Gets current value of property "viewBoxHeight".
          *
-         * Logical SVG viewBox height in pixels.
+         * Logical SVG viewBox height in pixels (clamped to a minimum of `120`).
          *
          * Default value is: 260
          * @returns Value of property "viewBoxHeight"
@@ -130,7 +130,7 @@ declare module "./StackElevationView" {
         /**
          * Sets a new value for property "viewBoxHeight".
          *
-         * Logical SVG viewBox height in pixels.
+         * Logical SVG viewBox height in pixels (clamped to a minimum of `120`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

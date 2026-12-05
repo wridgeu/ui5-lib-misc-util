@@ -53,9 +53,11 @@ export interface WebSocketServiceOptions extends RetryStrategyOptions {
 	heartbeatInterval?: number;
 	/**
 	 * Watchdog deadline in ms before declaring the connection stalled. When
-	 * 0/unset, defaults to `2 * heartbeatInterval`. Counted from the last
+	 * 0/unset, defaults to `2 * heartbeatInterval` (note: passing `0` does not
+	 * disable the watchdog when `heartbeatInterval > 0`). Counted from the last
 	 * inbound frame, not from the probe, so when `heartbeatInterval > 0` it
-	 * should exceed `heartbeatInterval` plus the probe's round-trip time. When
+	 * should exceed `heartbeatInterval` plus the probe's round-trip time;
+	 * passing `0 < heartbeatTimeout <= heartbeatInterval` logs a warning. When
 	 * `heartbeatInterval` is 0 and `heartbeatTimeout > 0`, arms a server-push-only
 	 * watchdog without firing `heartbeatProbe`.
 	 */
@@ -64,7 +66,9 @@ export interface WebSocketServiceOptions extends RetryStrategyOptions {
 	 * When `true`, listens to `window` `"online"` events and immediately resets
 	 * retry backoff (including exhausted state) and reconnects if the socket is
 	 * currently disconnected and was not manually closed via {@link WebSocketService.close}.
-	 * Default: `false`.
+	 * Resume is also skipped when `maxAttempts` is `0`, after a normal server
+	 * close (code `1000`), or while a `beforeReconnect` hook is already in
+	 * flight. Default: `false`.
 	 *
 	 * @since 0.1.0
 	 */
@@ -73,7 +77,9 @@ export interface WebSocketServiceOptions extends RetryStrategyOptions {
 	 * When `true`, listens to `document` `"visibilitychange"` events and
 	 * immediately resets retry backoff and reconnects when the page becomes
 	 * visible again while disconnected (and not manually closed). Useful for
-	 * rugged warehouse tablets / handheld scanners waking from sleep.
+	 * rugged warehouse tablets / handheld scanners waking from sleep. Resume is
+	 * also skipped when `maxAttempts` is `0`, after a normal server close
+	 * (code `1000`), or while a `beforeReconnect` hook is already in flight.
 	 * Default: `false`.
 	 *
 	 * @since 0.1.0
@@ -81,12 +87,14 @@ export interface WebSocketServiceOptions extends RetryStrategyOptions {
 	reconnectOnVisible?: boolean;
 	/**
 	 * Optional hook invoked before each automatic reconnect attempt (scheduled
-	 * retry or network/visibility resume). Use this to refresh an expired SAP
-	 * ICM/SSO session or CSRF token before reconnecting to `/sap/bc/apc/sap/...`.
+	 * retry or network/visibility resume). Does not run for manual
+	 * {@link WebSocketService.setupConnection} or {@link WebSocketService.reconnect}
+	 * calls. Use this to refresh an expired SAP ICM/SSO session or CSRF token
+	 * before reconnecting to `/sap/bc/apc/sap/...`.
 	 *
 	 * Resolve `false` or throw/reject to abort this attempt and schedule the
-	 * next retry. Resolve `true` or `undefined` to proceed with opening the
-	 * socket.
+	 * next retry (consuming a retry attempt toward `maxAttempts`). Resolve
+	 * `true` or `undefined` to proceed with opening the socket.
 	 *
 	 * @since 0.1.0
 	 */
@@ -267,6 +275,10 @@ export type WebSocketService$HeartbeatProbeEvent = Event<
  * `heartbeatTimeout`, the watchdog detaches immediately, requests
  * `socket.close()` best-effort, fires
  * `close({ code: undefined, reason: "watchdog" })`, and schedules a reconnect.
+ *
+ * Lifecycle: call {@link destroy} in `Component.exit()` / `onExit()` to close
+ * the socket, cancel pending timers, and remove global `online` /
+ * `visibilitychange` listeners.
  *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0

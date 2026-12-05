@@ -38,9 +38,15 @@ export default class BasicCellGridItem extends UI5Element {
 			column: { type: "int", group: "Appearance", defaultValue: 1 },
 			/** 1-based row position in the grid. */
 			row: { type: "int", group: "Appearance", defaultValue: 1 },
-			/** Number of columns this item spans. Must be >= 1. */
+			/**
+			 * Number of columns this item spans. Must be >= 1; clamped visually at
+			 * render time with a `sap/base/Log` warning if it extends past explicit tracks.
+			 */
 			columnSpan: { type: "int", group: "Appearance", defaultValue: 1 },
-			/** Number of rows this item spans. Must be >= 1. */
+			/**
+			 * Number of rows this item spans. Must be >= 1; clamped visually at
+			 * render time with a `sap/base/Log` warning if it extends past explicit tracks.
+			 */
 			rowSpan: { type: "int", group: "Appearance", defaultValue: 1 },
 			/** Primary label rendered in the cell when no `content` aggregation is supplied. */
 			title: { type: "string", group: "Appearance", defaultValue: "" },

@@ -14,12 +14,16 @@ declare module "./DynamicGrid" {
     interface $DynamicGridSettings extends $ControlSettings {
 
         /**
-         * Maximum number of columns in the grid coordinate space.
+         * Maximum number of columns in the grid coordinate space. Must be a
+        positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+        invalid or oversized grids skip layout with a `sap/base/Log` warning.
          */
         maxCols?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Maximum number of rows in the grid coordinate space.
+         * Maximum number of rows in the grid coordinate space. Must be a
+        positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+        invalid or oversized grids skip layout with a `sap/base/Log` warning.
          */
         maxRows?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -95,6 +99,7 @@ declare module "./DynamicGrid" {
 
         /**
          * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+        Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
          */
         itemPress?: (event: DynamicGrid$ItemPressEvent) => void;
 
@@ -112,7 +117,9 @@ declare module "./DynamicGrid" {
         /**
          * Gets current value of property "maxCols".
          *
-         * Maximum number of columns in the grid coordinate space.
+         * Maximum number of columns in the grid coordinate space. Must be a
+        positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+        invalid or oversized grids skip layout with a `sap/base/Log` warning.
          *
          * Default value is: 5
          * @returns Value of property "maxCols"
@@ -122,7 +129,9 @@ declare module "./DynamicGrid" {
         /**
          * Sets a new value for property "maxCols".
          *
-         * Maximum number of columns in the grid coordinate space.
+         * Maximum number of columns in the grid coordinate space. Must be a
+        positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+        invalid or oversized grids skip layout with a `sap/base/Log` warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -137,7 +146,9 @@ declare module "./DynamicGrid" {
         /**
          * Gets current value of property "maxRows".
          *
-         * Maximum number of rows in the grid coordinate space.
+         * Maximum number of rows in the grid coordinate space. Must be a
+        positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+        invalid or oversized grids skip layout with a `sap/base/Log` warning.
          *
          * Default value is: 5
          * @returns Value of property "maxRows"
@@ -147,7 +158,9 @@ declare module "./DynamicGrid" {
         /**
          * Sets a new value for property "maxRows".
          *
-         * Maximum number of rows in the grid coordinate space.
+         * Maximum number of rows in the grid coordinate space. Must be a
+        positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+        invalid or oversized grids skip layout with a `sap/base/Log` warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -490,6 +503,7 @@ declare module "./DynamicGrid" {
          * Attaches event handler "fn" to the "itemPress" event of this "DynamicGrid".
          *
          * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+        Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "DynamicGrid" itself.
@@ -505,6 +519,7 @@ declare module "./DynamicGrid" {
          * Attaches event handler "fn" to the "itemPress" event of this "DynamicGrid".
          *
          * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+        Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "DynamicGrid" itself.
@@ -521,6 +536,7 @@ declare module "./DynamicGrid" {
          * Detaches event handler "fn" from the "itemPress" event of this "DynamicGrid".
          *
          * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+        Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -534,6 +550,7 @@ declare module "./DynamicGrid" {
          * Fires event "itemPress" to attached listeners.
          *
          * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+        Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.item] The activated grid item.
@@ -611,6 +628,7 @@ declare module "./DynamicGrid" {
     /**
      * Interface describing the parameters of DynamicGrid's 'itemPress' event.
      * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+    Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
      */
     export interface DynamicGrid$ItemPressEventParameters {
 
@@ -651,6 +669,7 @@ declare module "./DynamicGrid" {
     /**
      * Type describing the DynamicGrid's 'itemPress' event.
      * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+    Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
      */
     export type DynamicGrid$ItemPressEvent = Event<DynamicGrid$ItemPressEventParameters>;
 

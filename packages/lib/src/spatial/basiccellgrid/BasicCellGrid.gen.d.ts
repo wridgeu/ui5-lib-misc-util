@@ -43,7 +43,8 @@ declare module "./BasicCellGrid" {
         height?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of columns in the grid.
+         * Number of columns in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag.
          */
         columns?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -66,7 +67,8 @@ declare module "./BasicCellGrid" {
         headerTextAlign?: TextAlign | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of rows in the grid.
+         * Number of rows in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag.
          */
         rows?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -111,9 +113,12 @@ declare module "./BasicCellGrid" {
         accent?: Accent | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether drag-and-drop is enabled. Flipping this to `false`
-        mid-drag aborts a running mouse drag without firing `dragEnd`;
-        keyboard drags are cancelled and do fire it.
+         * Master switch for drag-and-drop. When `true`, enables pointer and keyboard
+        drag-and-drop (pressing `Space` on a focused movable cell switches from
+        firing `press` to keyboard drag pickup) and activates `dropSwapEnabled`,
+        `dropFilter`, `autoUpdate`, and per-item `BasicCellGridItem.movable` /
+        `displaceable`. Flipping this to `false` mid-drag aborts a running mouse
+        drag without firing `dragEnd`; keyboard drags are cancelled and do fire it.
          */
         dragDropEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -138,7 +143,12 @@ declare module "./BasicCellGrid" {
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether dropping onto an occupied cell swaps positions (requires `dragDropEnabled`).
+         * Whether dropping onto an occupied cell swaps positions (requires
+        `dragDropEnabled="true"`). Swapping is limited to a single colliding
+        occupant: hitting multiple occupants or an occupant with
+        `displaceable="false"` resolves to `"Blocked"`. For multi-span items,
+        if the displaced occupant does not fit at the dragged item's exact
+        anchor, the grid searches shifted anchors within the vacated footprint.
          */
         dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -206,10 +216,11 @@ declare module "./BasicCellGrid" {
 
         /**
          * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+        pickup via Space). Call `preventDefault()` synchronously inside the
+        handler to block the drag from starting at all. Useful for per-item
+        or per-condition gating (e.g. read-only items, locked model state)
+        where letting the user begin a drag and then rejecting at drop time
+        would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -237,7 +248,12 @@ declare module "./BasicCellGrid" {
         dropRequested?: (event: BasicCellGrid$DropRequestedEvent) => void;
 
         /**
-         * Fired after a drop operation has been evaluated and committed (or rejected).
+         * Fired after a drop operation has been evaluated and committed (or
+        rejected). The `result` payload reports `success: true` for committed
+        `"Move"` and `"Swap"` actions and `success: false` for `"Blocked"`
+        actions and consumer `dropRequested.preventDefault()` denials. When
+        `autoUpdate` is `false`, `result.success` is still `true` for allowed
+        drops while the consumer is responsible for writing the new positions.
          */
         drop?: (event: BasicCellGrid$DropEvent) => void;
     }
@@ -340,7 +356,8 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "columns".
          *
-         * Number of columns in the grid.
+         * Number of columns in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag.
          *
          * Default value is: 1
          * @returns Value of property "columns"
@@ -350,7 +367,8 @@ declare module "./BasicCellGrid" {
         /**
          * Sets a new value for property "columns".
          *
-         * Number of columns in the grid.
+         * Number of columns in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -431,7 +449,8 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "rows".
          *
-         * Number of rows in the grid.
+         * Number of rows in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag.
          *
          * Default value is: 1
          * @returns Value of property "rows"
@@ -441,7 +460,8 @@ declare module "./BasicCellGrid" {
         /**
          * Sets a new value for property "rows".
          *
-         * Number of rows in the grid.
+         * Number of rows in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -626,9 +646,12 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "dragDropEnabled".
          *
-         * Whether drag-and-drop is enabled. Flipping this to `false`
-        mid-drag aborts a running mouse drag without firing `dragEnd`;
-        keyboard drags are cancelled and do fire it.
+         * Master switch for drag-and-drop. When `true`, enables pointer and keyboard
+        drag-and-drop (pressing `Space` on a focused movable cell switches from
+        firing `press` to keyboard drag pickup) and activates `dropSwapEnabled`,
+        `dropFilter`, `autoUpdate`, and per-item `BasicCellGridItem.movable` /
+        `displaceable`. Flipping this to `false` mid-drag aborts a running mouse
+        drag without firing `dragEnd`; keyboard drags are cancelled and do fire it.
          *
          * Default value is: false
          * @returns Value of property "dragDropEnabled"
@@ -638,9 +661,12 @@ declare module "./BasicCellGrid" {
         /**
          * Sets a new value for property "dragDropEnabled".
          *
-         * Whether drag-and-drop is enabled. Flipping this to `false`
-        mid-drag aborts a running mouse drag without firing `dragEnd`;
-        keyboard drags are cancelled and do fire it.
+         * Master switch for drag-and-drop. When `true`, enables pointer and keyboard
+        drag-and-drop (pressing `Space` on a focused movable cell switches from
+        firing `press` to keyboard drag pickup) and activates `dropSwapEnabled`,
+        `dropFilter`, `autoUpdate`, and per-item `BasicCellGridItem.movable` /
+        `displaceable`. Flipping this to `false` mid-drag aborts a running mouse
+        drag without firing `dragEnd`; keyboard drags are cancelled and do fire it.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -708,7 +734,12 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "dropSwapEnabled".
          *
-         * Whether dropping onto an occupied cell swaps positions (requires `dragDropEnabled`).
+         * Whether dropping onto an occupied cell swaps positions (requires
+        `dragDropEnabled="true"`). Swapping is limited to a single colliding
+        occupant: hitting multiple occupants or an occupant with
+        `displaceable="false"` resolves to `"Blocked"`. For multi-span items,
+        if the displaced occupant does not fit at the dragged item's exact
+        anchor, the grid searches shifted anchors within the vacated footprint.
          *
          * Default value is: false
          * @returns Value of property "dropSwapEnabled"
@@ -718,7 +749,12 @@ declare module "./BasicCellGrid" {
         /**
          * Sets a new value for property "dropSwapEnabled".
          *
-         * Whether dropping onto an occupied cell swaps positions (requires `dragDropEnabled`).
+         * Whether dropping onto an occupied cell swaps positions (requires
+        `dragDropEnabled="true"`). Swapping is limited to a single colliding
+        occupant: hitting multiple occupants or an occupant with
+        `displaceable="false"` resolves to `"Blocked"`. For multi-span items,
+        if the displaced occupant does not fit at the dragged item's exact
+        anchor, the grid searches shifted anchors within the vacated footprint.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -1186,10 +1222,11 @@ declare module "./BasicCellGrid" {
          * Attaches event handler "fn" to the "dragStart" event of this "BasicCellGrid".
          *
          * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+        pickup via Space). Call `preventDefault()` synchronously inside the
+        handler to block the drag from starting at all. Useful for per-item
+        or per-condition gating (e.g. read-only items, locked model state)
+        where letting the user begin a drag and then rejecting at drop time
+        would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1209,10 +1246,11 @@ declare module "./BasicCellGrid" {
          * Attaches event handler "fn" to the "dragStart" event of this "BasicCellGrid".
          *
          * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+        pickup via Space). Call `preventDefault()` synchronously inside the
+        handler to block the drag from starting at all. Useful for per-item
+        or per-condition gating (e.g. read-only items, locked model state)
+        where letting the user begin a drag and then rejecting at drop time
+        would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1233,10 +1271,11 @@ declare module "./BasicCellGrid" {
          * Detaches event handler "fn" from the "dragStart" event of this "BasicCellGrid".
          *
          * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+        pickup via Space). Call `preventDefault()` synchronously inside the
+        handler to block the drag from starting at all. Useful for per-item
+        or per-condition gating (e.g. read-only items, locked model state)
+        where letting the user begin a drag and then rejecting at drop time
+        would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1254,10 +1293,11 @@ declare module "./BasicCellGrid" {
          * Fires event "dragStart" to attached listeners.
          *
          * Fired when a drag operation begins (mouse drag-start or keyboard
-        pickup via Space). Call `preventDefault()` to block the drag from
-        starting at all. Useful for per-item or per-condition gating
-        (e.g. read-only items, locked model state) where letting the user
-        begin a drag and then rejecting at drop time would feel late.
+        pickup via Space). Call `preventDefault()` synchronously inside the
+        handler to block the drag from starting at all. Useful for per-item
+        or per-condition gating (e.g. read-only items, locked model state)
+        where letting the user begin a drag and then rejecting at drop time
+        would feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1450,7 +1490,12 @@ declare module "./BasicCellGrid" {
         /**
          * Attaches event handler "fn" to the "drop" event of this "BasicCellGrid".
          *
-         * Fired after a drop operation has been evaluated and committed (or rejected).
+         * Fired after a drop operation has been evaluated and committed (or
+        rejected). The `result` payload reports `success: true` for committed
+        `"Move"` and `"Swap"` actions and `success: false` for `"Blocked"`
+        actions and consumer `dropRequested.preventDefault()` denials. When
+        `autoUpdate` is `false`, `result.success` is still `true` for allowed
+        drops while the consumer is responsible for writing the new positions.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "BasicCellGrid" itself.
@@ -1465,7 +1510,12 @@ declare module "./BasicCellGrid" {
         /**
          * Attaches event handler "fn" to the "drop" event of this "BasicCellGrid".
          *
-         * Fired after a drop operation has been evaluated and committed (or rejected).
+         * Fired after a drop operation has been evaluated and committed (or
+        rejected). The `result` payload reports `success: true` for committed
+        `"Move"` and `"Swap"` actions and `success: false` for `"Blocked"`
+        actions and consumer `dropRequested.preventDefault()` denials. When
+        `autoUpdate` is `false`, `result.success` is still `true` for allowed
+        drops while the consumer is responsible for writing the new positions.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "BasicCellGrid" itself.
@@ -1481,7 +1531,12 @@ declare module "./BasicCellGrid" {
         /**
          * Detaches event handler "fn" from the "drop" event of this "BasicCellGrid".
          *
-         * Fired after a drop operation has been evaluated and committed (or rejected).
+         * Fired after a drop operation has been evaluated and committed (or
+        rejected). The `result` payload reports `success: true` for committed
+        `"Move"` and `"Swap"` actions and `success: false` for `"Blocked"`
+        actions and consumer `dropRequested.preventDefault()` denials. When
+        `autoUpdate` is `false`, `result.success` is still `true` for allowed
+        drops while the consumer is responsible for writing the new positions.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -1494,7 +1549,12 @@ declare module "./BasicCellGrid" {
         /**
          * Fires event "drop" to attached listeners.
          *
-         * Fired after a drop operation has been evaluated and committed (or rejected).
+         * Fired after a drop operation has been evaluated and committed (or
+        rejected). The `result` payload reports `success: true` for committed
+        `"Move"` and `"Swap"` actions and `success: false` for `"Blocked"`
+        actions and consumer `dropRequested.preventDefault()` denials. When
+        `autoUpdate` is `false`, `result.success` is still `true` for allowed
+        drops while the consumer is responsible for writing the new positions.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.draggedItem] The item that was dragged.
@@ -1552,10 +1612,11 @@ declare module "./BasicCellGrid" {
     /**
      * Interface describing the parameters of BasicCellGrid's 'dragStart' event.
      * Fired when a drag operation begins (mouse drag-start or keyboard
-    pickup via Space). Call `preventDefault()` to block the drag from
-    starting at all. Useful for per-item or per-condition gating
-    (e.g. read-only items, locked model state) where letting the user
-    begin a drag and then rejecting at drop time would feel late.
+    pickup via Space). Call `preventDefault()` synchronously inside the
+    handler to block the drag from starting at all. Useful for per-item
+    or per-condition gating (e.g. read-only items, locked model state)
+    where letting the user begin a drag and then rejecting at drop time
+    would feel late.
     
     Not fired for items whose `movable` property is `false`. Prefer that
     bindable property for per-item gating over filtering in this handler;
@@ -1665,7 +1726,12 @@ declare module "./BasicCellGrid" {
 
     /**
      * Interface describing the parameters of BasicCellGrid's 'drop' event.
-     * Fired after a drop operation has been evaluated and committed (or rejected).
+     * Fired after a drop operation has been evaluated and committed (or
+    rejected). The `result` payload reports `success: true` for committed
+    `"Move"` and `"Swap"` actions and `success: false` for `"Blocked"`
+    actions and consumer `dropRequested.preventDefault()` denials. When
+    `autoUpdate` is `false`, `result.success` is still `true` for allowed
+    drops while the consumer is responsible for writing the new positions.
      */
     export interface BasicCellGrid$DropEventParameters {
 
@@ -1741,10 +1807,11 @@ declare module "./BasicCellGrid" {
     /**
      * Type describing the BasicCellGrid's 'dragStart' event.
      * Fired when a drag operation begins (mouse drag-start or keyboard
-    pickup via Space). Call `preventDefault()` to block the drag from
-    starting at all. Useful for per-item or per-condition gating
-    (e.g. read-only items, locked model state) where letting the user
-    begin a drag and then rejecting at drop time would feel late.
+    pickup via Space). Call `preventDefault()` synchronously inside the
+    handler to block the drag from starting at all. Useful for per-item
+    or per-condition gating (e.g. read-only items, locked model state)
+    where letting the user begin a drag and then rejecting at drop time
+    would feel late.
     
     Not fired for items whose `movable` property is `false`. Prefer that
     bindable property for per-item gating over filtering in this handler;
@@ -1775,7 +1842,12 @@ declare module "./BasicCellGrid" {
 
     /**
      * Type describing the BasicCellGrid's 'drop' event.
-     * Fired after a drop operation has been evaluated and committed (or rejected).
+     * Fired after a drop operation has been evaluated and committed (or
+    rejected). The `result` payload reports `success: true` for committed
+    `"Move"` and `"Swap"` actions and `success: false` for `"Blocked"`
+    actions and consumer `dropRequested.preventDefault()` denials. When
+    `autoUpdate` is `false`, `result.success` is still `true` for allowed
+    drops while the consumer is responsible for writing the new positions.
      */
     export type BasicCellGrid$DropEvent = Event<BasicCellGrid$DropEventParameters>;
 }

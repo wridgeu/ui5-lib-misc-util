@@ -915,3 +915,36 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test("buildItemAriaLabel gates Step N on showSequence", function (assert) {
+	const view = new StackIsoView({
+		showSequence: true,
+		items: [
+			new StackItem({
+				key: "S-1",
+				title: "Box 1",
+				x: 0,
+				y: 0,
+				z: 0,
+				length: 400,
+				width: 400,
+				height: 250,
+				sequence: 3,
+			}),
+		],
+	});
+	try {
+		const box = view.getStackSnapshot().boxes[0];
+		assert.ok(
+			view.buildItemAriaLabel(box).includes("Step 3"),
+			"includes Step N when showSequence is true",
+		);
+		view.setShowSequence(false);
+		assert.notOk(
+			view.buildItemAriaLabel(box).includes("Step 3"),
+			"omits Step N when showSequence is false",
+		);
+	} finally {
+		view.destroy();
+	}
+});

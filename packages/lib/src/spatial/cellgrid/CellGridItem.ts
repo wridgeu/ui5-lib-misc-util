@@ -49,6 +49,8 @@ export default class CellGridItem extends Element {
 			 * Domain key identifying this item within its grid. One value,
 			 * several jobs:
 			 *
+			 * - Selection matching: matched against `CellGrid.selectedKey` for
+			 *   in-place highlight styling.
 			 * - Nesting anchor: other items' `parentKey`
 			 *   names it, and drop events report it as `targetParentKey` /
 			 *   `sourceParentKey` for this item's inner frame.
@@ -63,17 +65,47 @@ export default class CellGridItem extends Element {
 			 * logged and the first item wins.
 			 */
 			key: { type: "string", group: "Data", defaultValue: "" },
-			/** 1-based column position in the grid */
+			/**
+			 * 1-based column position in the item's coordinate frame (the root grid,
+			 * or the parent container's `innerColumns` x `innerRows` frame when
+			 * `parentKey` resolves to a container). Clamped visually at render time
+			 * with a `sap/base/Log` warning if placed past explicit tracks.
+			 */
 			column: { type: "int", group: "Data", defaultValue: 1 },
-			/** 1-based row position in the grid */
+			/**
+			 * 1-based row position in the item's coordinate frame (the root grid,
+			 * or the parent container's `innerColumns` x `innerRows` frame when
+			 * `parentKey` resolves to a container). Clamped visually at render time
+			 * with a `sap/base/Log` warning if placed past explicit tracks.
+			 */
 			row: { type: "int", group: "Data", defaultValue: 1 },
-			/** Number of columns this item spans */
+			/**
+			 * Number of columns this item spans in its frame (root grid or container
+			 * `innerColumns` x `innerRows` via `parentKey`). Swaps with `rowSpan`
+			 * when `rotation` is `90` or `270`, and is clamped visually at render
+			 * time with a `sap/base/Log` warning if it extends past explicit tracks.
+			 */
 			columnSpan: { type: "int", group: "Data", defaultValue: 1 },
-			/** Number of rows this item spans */
+			/**
+			 * Number of rows this item spans in its frame (root grid or container
+			 * `innerColumns` x `innerRows` via `parentKey`). Swaps with `columnSpan`
+			 * when `rotation` is `90` or `270`, and is clamped visually at render
+			 * time with a `sap/base/Log` warning if it extends past explicit tracks.
+			 */
 			rowSpan: { type: "int", group: "Data", defaultValue: 1 },
-			/** Display title rendered in the cell */
+			/**
+			 * Display title rendered in the cell. On atomic items, overridden when
+			 * the `content` aggregation is non-empty; on container items
+			 * (`innerColumns > 1 || innerRows > 1`), always rendered in the container
+			 * header (`content` is ignored on containers).
+			 */
 			title: { type: "string", group: "Data", defaultValue: "" },
-			/** Display subtitle rendered below the title */
+			/**
+			 * Display subtitle rendered below the title. On atomic items, overridden
+			 * when the `content` aggregation is non-empty; on container items
+			 * (`innerColumns > 1 || innerRows > 1`), always rendered in the container
+			 * header (`content` is ignored on containers).
+			 */
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * State string written as the CSS class suffix
@@ -105,7 +137,8 @@ export default class CellGridItem extends Element {
 			},
 			/**
 			 * Drag side of drag-and-drop. When `false`, the item cannot be picked
-			 * up by mouse or keyboard and `dragStart` never fires for it. It can
+			 * up by mouse, keyboard, or two-tap move (`tapMoveEnabled`) and
+			 * `dragStart` never fires for it. It can
 			 * still be displaced by another item's drop unless `displaceable` is
 			 * `false` too, and it can still be resized unless `resizable` is
 			 * `false`. `R` still rotates it, but only in place: `NearestFit` does

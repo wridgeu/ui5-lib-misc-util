@@ -54,7 +54,9 @@ declare module "./CellGrid" {
         height?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of columns in the grid
+         * Number of columns in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag or resize gesture and discards
+        pending FLIP captures.
          */
         columns?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -77,7 +79,9 @@ declare module "./CellGrid" {
         headerTextAlign?: TextAlign | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of rows in the grid
+         * Number of rows in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag or resize gesture and discards
+        pending FLIP captures.
          */
         rows?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -105,18 +109,26 @@ declare module "./CellGrid" {
         CSS (`.myClass .ui5MiscUtilCellGrid__grid { grid-template-columns: ... }`) or
         pass an already-`minmax()`-wrapped value; the renderer skips its
         wrap when `minmax` or `fit-content` is already present.
+        
+        Interacts with `width` smart-sizing (fixed units auto-size the container
+        via `fit-content`; flexible units like `"1fr"` stretch to the parent and
+        collapse to `0` inside an auto-sized parent unless `width` or an ancestor
+        width is constrained). At `rotation` `90` / `270`, fixed `cellWidth` and
+        `cellHeight` tracks swap to preserve slot aspect ratio.
          */
         cellWidth?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
-        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
-        `cellWidth`.
+        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping, `height` smart-sizing,
+        auto-sized parent `"1fr"` collapse caveat, and `rotation` `90` / `270`
+        fixed-track swap semantics as `cellWidth`.
          */
         cellHeight?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Gap between grid cells (CSS size)
+         * Gap between grid cells (CSS size). Changing this cancels any active
+        keyboard drag or resize gesture and discards pending FLIP captures.
          */
         gap?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
@@ -135,9 +147,13 @@ declare module "./CellGrid" {
         rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether drag-and-drop is enabled. Flipping this to `false`
-        mid-drag aborts a running mouse drag without firing `dragEnd`;
-        keyboard drags are cancelled and do fire it.
+         * Master switch for drag-and-drop. When `true`, enables pointer and keyboard
+        drag-and-drop (pressing `Space` on a focused movable cell switches from
+        firing `press` to keyboard drag pickup) and activates `tapMoveEnabled`,
+        `swapMode`, `showSwapDestination`, `dropFilter`, `autoUpdate`, and per-item
+        `CellGridItem.movable` / `displaceable`. Flipping this to `false` mid-drag
+        aborts a running mouse drag without firing `dragEnd`; keyboard drags are
+        cancelled and do fire it.
          */
         dragDropEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -162,8 +178,10 @@ declare module "./CellGrid" {
         - `NearestFit` (default): if the target is blocked, searches for the nearest
           valid position by Manhattan distance. Swap moves the displaced item there;
           rotation repositions the rotating item itself (other items stay put),
-          capped to a small radius to prevent surprising jumps. An item with
-          `movable=false` is never repositioned; its rotation is blocked instead.
+          capped to a small radius to prevent surprising jumps. Candidate positions
+          are also vetted by `dropFilter`, and committed position/rotation writes
+          follow `autoUpdate`. An item with `movable=false` is never repositioned;
+          its rotation is blocked instead.
         
         When `swapMode` is `"None"`, `placementMode` applies only to
         rotation. Cross-frame exchanges (`"Nest"` / `"Unnest"`) always use
@@ -173,8 +191,9 @@ declare module "./CellGrid" {
 
         /**
          * Whether to show a preview indicator at the position where the
-        displaced item will land during a swap. Only effective when
-        `swapMode` is not `"None"`.
+        displaced item will land during a swap. Requires `dragDropEnabled="true"`
+        and `swapMode !== "None"`; applies to pointer and keyboard drags only
+        (not two-tap `tapMoveEnabled`).
         
         The indicator text is resolved from the displaced `CellGridItem`'s
         properties using the fallback chain:
@@ -231,8 +250,11 @@ declare module "./CellGrid" {
         Called during drag indicator movement and before drop execution.
         Effective during drag-and-drop (`dragDropEnabled="true"`) and
         during `NearestFit` keyboard rotation shifts
-        (`rotateEnabled="true"`); does not apply to resize gestures. Can
-        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
+        (`rotateEnabled="true"`); does not apply to resize gestures. Skipped
+        on targets that are already structurally `"Blocked"` (out of bounds,
+        collision without an allowable swap, non-displaceable occupant, or
+        nesting cycle). Can be bound declaratively in XML views
+        (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -261,8 +283,9 @@ declare module "./CellGrid" {
          * Master switch for user-driven resize. When `false`, the corner grip is
         not rendered, the keyboard resize mode (Shift+Space) cannot be entered,
         and the per-item `resizable` flag has no effect. Symmetric with
-        `dragDropEnabled`. Resize never swaps or displaces neighboring items;
-        colliding footprints are blocked.
+        `dragDropEnabled`. Resize never swaps or displaces neighboring items
+        and does not invoke `dropFilter`; colliding footprints are blocked.
+        Committed span writes follow `autoUpdate`.
         
         Effective resize requires this flag and the per-item `resizable` flag.
          */
@@ -314,22 +337,27 @@ declare module "./CellGrid" {
         /**
          * Fired when a grid cell is clicked, tapped, or activated from the
         keyboard (Enter, and Space when `dragDropEnabled` is `false`).
-        When the click lands on an item (including spanning or rotated
-        items), `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
-        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
-        omitted (the parameter is `undefined`) and `column` / `row` are
-        the pixel-mapped logical coordinates of the clicked cell.
+        When the click lands on an item (including spanning, rotated, or
+        nested items), `column` and `row` report that item's logical anchor
+        (`item.getColumn()` / `item.getRow()`) in its own frame, matching
+        `sap.m.List#itemPress` semantics. Clicking a nested container's
+        empty inner space reports the container item itself; clicking a
+        nested child reports the child item. For root-frame empty-cell hits,
+        `item` is omitted (the parameter is `undefined`) and `column` / `row`
+        are the pixel-mapped logical coordinates of the clicked cell.
+        Suppressed on movable items while `tapMoveEnabled` is active (taps
+        start or complete a two-tap move instead).
          */
         press?: (event: CellGrid$PressEvent) => void;
 
         /**
          * Fired when a drag operation begins (mouse drag-start, keyboard
         pickup via Space, or tap-move first tap when `tapMoveEnabled` is
-        `true`). Call `preventDefault()` to block the drag from starting at
-        all. Useful for per-item or per-condition gating (e.g. read-only
-        items, locked model state) where letting the user begin a drag and
-        then rejecting at drop time would feel late.
+        `true`). Call `preventDefault()` synchronously inside the handler to
+        block the drag from starting at all. Useful for per-item or
+        per-condition gating (e.g. read-only items, locked model state) where
+        letting the user begin a drag and then rejecting at drop time would
+        feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -375,7 +403,8 @@ declare module "./CellGrid" {
         focused item when `rotateEnabled` is `true` and `item.getRotatable()`
         is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
-        handler to deny the rotation.
+        handler to deny the rotation. Any `NearestFit` shift candidate is
+        vetted by `dropFilter` before this event fires.
         
         When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
@@ -529,7 +558,9 @@ declare module "./CellGrid" {
         /**
          * Gets current value of property "columns".
          *
-         * Number of columns in the grid
+         * Number of columns in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag or resize gesture and discards
+        pending FLIP captures.
          *
          * Default value is: 1
          * @returns Value of property "columns"
@@ -539,7 +570,9 @@ declare module "./CellGrid" {
         /**
          * Sets a new value for property "columns".
          *
-         * Number of columns in the grid
+         * Number of columns in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag or resize gesture and discards
+        pending FLIP captures.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -620,7 +653,9 @@ declare module "./CellGrid" {
         /**
          * Gets current value of property "rows".
          *
-         * Number of rows in the grid
+         * Number of rows in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag or resize gesture and discards
+        pending FLIP captures.
          *
          * Default value is: 1
          * @returns Value of property "rows"
@@ -630,7 +665,9 @@ declare module "./CellGrid" {
         /**
          * Sets a new value for property "rows".
          *
-         * Number of rows in the grid
+         * Number of rows in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+        Changing this cancels any active keyboard drag or resize gesture and discards
+        pending FLIP captures.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -711,6 +748,12 @@ declare module "./CellGrid" {
         CSS (`.myClass .ui5MiscUtilCellGrid__grid { grid-template-columns: ... }`) or
         pass an already-`minmax()`-wrapped value; the renderer skips its
         wrap when `minmax` or `fit-content` is already present.
+        
+        Interacts with `width` smart-sizing (fixed units auto-size the container
+        via `fit-content`; flexible units like `"1fr"` stretch to the parent and
+        collapse to `0` inside an auto-sized parent unless `width` or an ancestor
+        width is constrained). At `rotation` `90` / `270`, fixed `cellWidth` and
+        `cellHeight` tracks swap to preserve slot aspect ratio.
          *
          * Default value is: "1fr"
          * @returns Value of property "cellWidth"
@@ -730,6 +773,12 @@ declare module "./CellGrid" {
         CSS (`.myClass .ui5MiscUtilCellGrid__grid { grid-template-columns: ... }`) or
         pass an already-`minmax()`-wrapped value; the renderer skips its
         wrap when `minmax` or `fit-content` is already present.
+        
+        Interacts with `width` smart-sizing (fixed units auto-size the container
+        via `fit-content`; flexible units like `"1fr"` stretch to the parent and
+        collapse to `0` inside an auto-sized parent unless `width` or an ancestor
+        width is constrained). At `rotation` `90` / `270`, fixed `cellWidth` and
+        `cellHeight` tracks swap to preserve slot aspect ratio.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -745,8 +794,9 @@ declare module "./CellGrid" {
          * Gets current value of property "cellHeight".
          *
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
-        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
-        `cellWidth`.
+        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping, `height` smart-sizing,
+        auto-sized parent `"1fr"` collapse caveat, and `rotation` `90` / `270`
+        fixed-track swap semantics as `cellWidth`.
          *
          * Default value is: "5rem"
          * @returns Value of property "cellHeight"
@@ -757,8 +807,9 @@ declare module "./CellGrid" {
          * Sets a new value for property "cellHeight".
          *
          * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
-        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
-        `cellWidth`.
+        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping, `height` smart-sizing,
+        auto-sized parent `"1fr"` collapse caveat, and `rotation` `90` / `270`
+        fixed-track swap semantics as `cellWidth`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -773,7 +824,8 @@ declare module "./CellGrid" {
         /**
          * Gets current value of property "gap".
          *
-         * Gap between grid cells (CSS size)
+         * Gap between grid cells (CSS size). Changing this cancels any active
+        keyboard drag or resize gesture and discards pending FLIP captures.
          *
          * Default value is: "0.25rem"
          * @returns Value of property "gap"
@@ -783,7 +835,8 @@ declare module "./CellGrid" {
         /**
          * Sets a new value for property "gap".
          *
-         * Gap between grid cells (CSS size)
+         * Gap between grid cells (CSS size). Changing this cancels any active
+        keyboard drag or resize gesture and discards pending FLIP captures.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -856,9 +909,13 @@ declare module "./CellGrid" {
         /**
          * Gets current value of property "dragDropEnabled".
          *
-         * Whether drag-and-drop is enabled. Flipping this to `false`
-        mid-drag aborts a running mouse drag without firing `dragEnd`;
-        keyboard drags are cancelled and do fire it.
+         * Master switch for drag-and-drop. When `true`, enables pointer and keyboard
+        drag-and-drop (pressing `Space` on a focused movable cell switches from
+        firing `press` to keyboard drag pickup) and activates `tapMoveEnabled`,
+        `swapMode`, `showSwapDestination`, `dropFilter`, `autoUpdate`, and per-item
+        `CellGridItem.movable` / `displaceable`. Flipping this to `false` mid-drag
+        aborts a running mouse drag without firing `dragEnd`; keyboard drags are
+        cancelled and do fire it.
          *
          * Default value is: false
          * @returns Value of property "dragDropEnabled"
@@ -868,9 +925,13 @@ declare module "./CellGrid" {
         /**
          * Sets a new value for property "dragDropEnabled".
          *
-         * Whether drag-and-drop is enabled. Flipping this to `false`
-        mid-drag aborts a running mouse drag without firing `dragEnd`;
-        keyboard drags are cancelled and do fire it.
+         * Master switch for drag-and-drop. When `true`, enables pointer and keyboard
+        drag-and-drop (pressing `Space` on a focused movable cell switches from
+        firing `press` to keyboard drag pickup) and activates `tapMoveEnabled`,
+        `swapMode`, `showSwapDestination`, `dropFilter`, `autoUpdate`, and per-item
+        `CellGridItem.movable` / `displaceable`. Flipping this to `false` mid-drag
+        aborts a running mouse drag without firing `dragEnd`; keyboard drags are
+        cancelled and do fire it.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -935,8 +996,10 @@ declare module "./CellGrid" {
         - `NearestFit` (default): if the target is blocked, searches for the nearest
           valid position by Manhattan distance. Swap moves the displaced item there;
           rotation repositions the rotating item itself (other items stay put),
-          capped to a small radius to prevent surprising jumps. An item with
-          `movable=false` is never repositioned; its rotation is blocked instead.
+          capped to a small radius to prevent surprising jumps. Candidate positions
+          are also vetted by `dropFilter`, and committed position/rotation writes
+          follow `autoUpdate`. An item with `movable=false` is never repositioned;
+          its rotation is blocked instead.
         
         When `swapMode` is `"None"`, `placementMode` applies only to
         rotation. Cross-frame exchanges (`"Nest"` / `"Unnest"`) always use
@@ -955,8 +1018,10 @@ declare module "./CellGrid" {
         - `NearestFit` (default): if the target is blocked, searches for the nearest
           valid position by Manhattan distance. Swap moves the displaced item there;
           rotation repositions the rotating item itself (other items stay put),
-          capped to a small radius to prevent surprising jumps. An item with
-          `movable=false` is never repositioned; its rotation is blocked instead.
+          capped to a small radius to prevent surprising jumps. Candidate positions
+          are also vetted by `dropFilter`, and committed position/rotation writes
+          follow `autoUpdate`. An item with `movable=false` is never repositioned;
+          its rotation is blocked instead.
         
         When `swapMode` is `"None"`, `placementMode` applies only to
         rotation. Cross-frame exchanges (`"Nest"` / `"Unnest"`) always use
@@ -976,8 +1041,9 @@ declare module "./CellGrid" {
          * Gets current value of property "showSwapDestination".
          *
          * Whether to show a preview indicator at the position where the
-        displaced item will land during a swap. Only effective when
-        `swapMode` is not `"None"`.
+        displaced item will land during a swap. Requires `dragDropEnabled="true"`
+        and `swapMode !== "None"`; applies to pointer and keyboard drags only
+        (not two-tap `tapMoveEnabled`).
         
         The indicator text is resolved from the displaced `CellGridItem`'s
         properties using the fallback chain:
@@ -992,8 +1058,9 @@ declare module "./CellGrid" {
          * Sets a new value for property "showSwapDestination".
          *
          * Whether to show a preview indicator at the position where the
-        displaced item will land during a swap. Only effective when
-        `swapMode` is not `"None"`.
+        displaced item will land during a swap. Requires `dragDropEnabled="true"`
+        and `swapMode !== "None"`; applies to pointer and keyboard drags only
+        (not two-tap `tapMoveEnabled`).
         
         The indicator text is resolved from the displaced `CellGridItem`'s
         properties using the fallback chain:
@@ -1164,8 +1231,11 @@ declare module "./CellGrid" {
         Called during drag indicator movement and before drop execution.
         Effective during drag-and-drop (`dragDropEnabled="true"`) and
         during `NearestFit` keyboard rotation shifts
-        (`rotateEnabled="true"`); does not apply to resize gestures. Can
-        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
+        (`rotateEnabled="true"`); does not apply to resize gestures. Skipped
+        on targets that are already structurally `"Blocked"` (out of bounds,
+        collision without an allowable swap, non-displaceable occupant, or
+        nesting cycle). Can be bound declaratively in XML views
+        (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -1199,8 +1269,11 @@ declare module "./CellGrid" {
         Called during drag indicator movement and before drop execution.
         Effective during drag-and-drop (`dragDropEnabled="true"`) and
         during `NearestFit` keyboard rotation shifts
-        (`rotateEnabled="true"`); does not apply to resize gestures. Can
-        be bound declaratively in XML views (`dropFilter=".onDropFilter"`).
+        (`rotateEnabled="true"`); does not apply to resize gestures. Skipped
+        on targets that are already structurally `"Blocked"` (out of bounds,
+        collision without an allowable swap, non-displaceable occupant, or
+        nesting cycle). Can be bound declaratively in XML views
+        (`dropFilter=".onDropFilter"`).
         
         Signature (`CellGridDropFilter`):
         `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
@@ -1238,8 +1311,9 @@ declare module "./CellGrid" {
          * Master switch for user-driven resize. When `false`, the corner grip is
         not rendered, the keyboard resize mode (Shift+Space) cannot be entered,
         and the per-item `resizable` flag has no effect. Symmetric with
-        `dragDropEnabled`. Resize never swaps or displaces neighboring items;
-        colliding footprints are blocked.
+        `dragDropEnabled`. Resize never swaps or displaces neighboring items
+        and does not invoke `dropFilter`; colliding footprints are blocked.
+        Committed span writes follow `autoUpdate`.
         
         Effective resize requires this flag and the per-item `resizable` flag.
          *
@@ -1254,8 +1328,9 @@ declare module "./CellGrid" {
          * Master switch for user-driven resize. When `false`, the corner grip is
         not rendered, the keyboard resize mode (Shift+Space) cannot be entered,
         and the per-item `resizable` flag has no effect. Symmetric with
-        `dragDropEnabled`. Resize never swaps or displaces neighboring items;
-        colliding footprints are blocked.
+        `dragDropEnabled`. Resize never swaps or displaces neighboring items
+        and does not invoke `dropFilter`; colliding footprints are blocked.
+        Committed span writes follow `autoUpdate`.
         
         Effective resize requires this flag and the per-item `resizable` flag.
          *
@@ -1614,12 +1689,16 @@ declare module "./CellGrid" {
          *
          * Fired when a grid cell is clicked, tapped, or activated from the
         keyboard (Enter, and Space when `dragDropEnabled` is `false`).
-        When the click lands on an item (including spanning or rotated
-        items), `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
-        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
-        omitted (the parameter is `undefined`) and `column` / `row` are
-        the pixel-mapped logical coordinates of the clicked cell.
+        When the click lands on an item (including spanning, rotated, or
+        nested items), `column` and `row` report that item's logical anchor
+        (`item.getColumn()` / `item.getRow()`) in its own frame, matching
+        `sap.m.List#itemPress` semantics. Clicking a nested container's
+        empty inner space reports the container item itself; clicking a
+        nested child reports the child item. For root-frame empty-cell hits,
+        `item` is omitted (the parameter is `undefined`) and `column` / `row`
+        are the pixel-mapped logical coordinates of the clicked cell.
+        Suppressed on movable items while `tapMoveEnabled` is active (taps
+        start or complete a two-tap move instead).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1636,12 +1715,16 @@ declare module "./CellGrid" {
          *
          * Fired when a grid cell is clicked, tapped, or activated from the
         keyboard (Enter, and Space when `dragDropEnabled` is `false`).
-        When the click lands on an item (including spanning or rotated
-        items), `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
-        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
-        omitted (the parameter is `undefined`) and `column` / `row` are
-        the pixel-mapped logical coordinates of the clicked cell.
+        When the click lands on an item (including spanning, rotated, or
+        nested items), `column` and `row` report that item's logical anchor
+        (`item.getColumn()` / `item.getRow()`) in its own frame, matching
+        `sap.m.List#itemPress` semantics. Clicking a nested container's
+        empty inner space reports the container item itself; clicking a
+        nested child reports the child item. For root-frame empty-cell hits,
+        `item` is omitted (the parameter is `undefined`) and `column` / `row`
+        are the pixel-mapped logical coordinates of the clicked cell.
+        Suppressed on movable items while `tapMoveEnabled` is active (taps
+        start or complete a two-tap move instead).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1659,12 +1742,16 @@ declare module "./CellGrid" {
          *
          * Fired when a grid cell is clicked, tapped, or activated from the
         keyboard (Enter, and Space when `dragDropEnabled` is `false`).
-        When the click lands on an item (including spanning or rotated
-        items), `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
-        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
-        omitted (the parameter is `undefined`) and `column` / `row` are
-        the pixel-mapped logical coordinates of the clicked cell.
+        When the click lands on an item (including spanning, rotated, or
+        nested items), `column` and `row` report that item's logical anchor
+        (`item.getColumn()` / `item.getRow()`) in its own frame, matching
+        `sap.m.List#itemPress` semantics. Clicking a nested container's
+        empty inner space reports the container item itself; clicking a
+        nested child reports the child item. For root-frame empty-cell hits,
+        `item` is omitted (the parameter is `undefined`) and `column` / `row`
+        are the pixel-mapped logical coordinates of the clicked cell.
+        Suppressed on movable items while `tapMoveEnabled` is active (taps
+        start or complete a two-tap move instead).
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -1679,12 +1766,16 @@ declare module "./CellGrid" {
          *
          * Fired when a grid cell is clicked, tapped, or activated from the
         keyboard (Enter, and Space when `dragDropEnabled` is `false`).
-        When the click lands on an item (including spanning or rotated
-        items), `column` and `row` report the item's logical anchor
-        (`item.getColumn()` / `item.getRow()`), matching
-        `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
-        omitted (the parameter is `undefined`) and `column` / `row` are
-        the pixel-mapped logical coordinates of the clicked cell.
+        When the click lands on an item (including spanning, rotated, or
+        nested items), `column` and `row` report that item's logical anchor
+        (`item.getColumn()` / `item.getRow()`) in its own frame, matching
+        `sap.m.List#itemPress` semantics. Clicking a nested container's
+        empty inner space reports the container item itself; clicking a
+        nested child reports the child item. For root-frame empty-cell hits,
+        `item` is omitted (the parameter is `undefined`) and `column` / `row`
+        are the pixel-mapped logical coordinates of the clicked cell.
+        Suppressed on movable items while `tapMoveEnabled` is active (taps
+        start or complete a two-tap move instead).
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.column] 1-based logical column. Equals `item.getColumn()` when an item was hit.
@@ -1703,10 +1794,11 @@ declare module "./CellGrid" {
          *
          * Fired when a drag operation begins (mouse drag-start, keyboard
         pickup via Space, or tap-move first tap when `tapMoveEnabled` is
-        `true`). Call `preventDefault()` to block the drag from starting at
-        all. Useful for per-item or per-condition gating (e.g. read-only
-        items, locked model state) where letting the user begin a drag and
-        then rejecting at drop time would feel late.
+        `true`). Call `preventDefault()` synchronously inside the handler to
+        block the drag from starting at all. Useful for per-item or
+        per-condition gating (e.g. read-only items, locked model state) where
+        letting the user begin a drag and then rejecting at drop time would
+        feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1728,10 +1820,11 @@ declare module "./CellGrid" {
          *
          * Fired when a drag operation begins (mouse drag-start, keyboard
         pickup via Space, or tap-move first tap when `tapMoveEnabled` is
-        `true`). Call `preventDefault()` to block the drag from starting at
-        all. Useful for per-item or per-condition gating (e.g. read-only
-        items, locked model state) where letting the user begin a drag and
-        then rejecting at drop time would feel late.
+        `true`). Call `preventDefault()` synchronously inside the handler to
+        block the drag from starting at all. Useful for per-item or
+        per-condition gating (e.g. read-only items, locked model state) where
+        letting the user begin a drag and then rejecting at drop time would
+        feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1754,10 +1847,11 @@ declare module "./CellGrid" {
          *
          * Fired when a drag operation begins (mouse drag-start, keyboard
         pickup via Space, or tap-move first tap when `tapMoveEnabled` is
-        `true`). Call `preventDefault()` to block the drag from starting at
-        all. Useful for per-item or per-condition gating (e.g. read-only
-        items, locked model state) where letting the user begin a drag and
-        then rejecting at drop time would feel late.
+        `true`). Call `preventDefault()` synchronously inside the handler to
+        block the drag from starting at all. Useful for per-item or
+        per-condition gating (e.g. read-only items, locked model state) where
+        letting the user begin a drag and then rejecting at drop time would
+        feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -1777,10 +1871,11 @@ declare module "./CellGrid" {
          *
          * Fired when a drag operation begins (mouse drag-start, keyboard
         pickup via Space, or tap-move first tap when `tapMoveEnabled` is
-        `true`). Call `preventDefault()` to block the drag from starting at
-        all. Useful for per-item or per-condition gating (e.g. read-only
-        items, locked model state) where letting the user begin a drag and
-        then rejecting at drop time would feel late.
+        `true`). Call `preventDefault()` synchronously inside the handler to
+        block the drag from starting at all. Useful for per-item or
+        per-condition gating (e.g. read-only items, locked model state) where
+        letting the user begin a drag and then rejecting at drop time would
+        feel late.
         
         Not fired for items whose `movable` property is `false`. Prefer that
         bindable property for per-item gating over filtering in this handler;
@@ -2125,7 +2220,8 @@ declare module "./CellGrid" {
         focused item when `rotateEnabled` is `true` and `item.getRotatable()`
         is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
-        handler to deny the rotation.
+        handler to deny the rotation. Any `NearestFit` shift candidate is
+        vetted by `dropFilter` before this event fires.
         
         When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
@@ -2150,7 +2246,8 @@ declare module "./CellGrid" {
         focused item when `rotateEnabled` is `true` and `item.getRotatable()`
         is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
-        handler to deny the rotation.
+        handler to deny the rotation. Any `NearestFit` shift candidate is
+        vetted by `dropFilter` before this event fires.
         
         When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
@@ -2176,7 +2273,8 @@ declare module "./CellGrid" {
         focused item when `rotateEnabled` is `true` and `item.getRotatable()`
         is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
-        handler to deny the rotation.
+        handler to deny the rotation. Any `NearestFit` shift candidate is
+        vetted by `dropFilter` before this event fires.
         
         When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
@@ -2199,7 +2297,8 @@ declare module "./CellGrid" {
         focused item when `rotateEnabled` is `true` and `item.getRotatable()`
         is `true`; rotation is keyboard-only and not available during an
         HTML5 mouse drag). Call `preventDefault()` synchronously inside the
-        handler to deny the rotation.
+        handler to deny the rotation. Any `NearestFit` shift candidate is
+        vetted by `dropFilter` before this event fires.
         
         When not prevented and `autoUpdate` is `true`, the control
         applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
@@ -2495,12 +2594,16 @@ declare module "./CellGrid" {
      * Interface describing the parameters of CellGrid's 'press' event.
      * Fired when a grid cell is clicked, tapped, or activated from the
     keyboard (Enter, and Space when `dragDropEnabled` is `false`).
-    When the click lands on an item (including spanning or rotated
-    items), `column` and `row` report the item's logical anchor
-    (`item.getColumn()` / `item.getRow()`), matching
-    `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
-    omitted (the parameter is `undefined`) and `column` / `row` are
-    the pixel-mapped logical coordinates of the clicked cell.
+    When the click lands on an item (including spanning, rotated, or
+    nested items), `column` and `row` report that item's logical anchor
+    (`item.getColumn()` / `item.getRow()`) in its own frame, matching
+    `sap.m.List#itemPress` semantics. Clicking a nested container's
+    empty inner space reports the container item itself; clicking a
+    nested child reports the child item. For root-frame empty-cell hits,
+    `item` is omitted (the parameter is `undefined`) and `column` / `row`
+    are the pixel-mapped logical coordinates of the clicked cell.
+    Suppressed on movable items while `tapMoveEnabled` is active (taps
+    start or complete a two-tap move instead).
      */
     export interface CellGrid$PressEventParameters {
 
@@ -2529,10 +2632,11 @@ declare module "./CellGrid" {
      * Interface describing the parameters of CellGrid's 'dragStart' event.
      * Fired when a drag operation begins (mouse drag-start, keyboard
     pickup via Space, or tap-move first tap when `tapMoveEnabled` is
-    `true`). Call `preventDefault()` to block the drag from starting at
-    all. Useful for per-item or per-condition gating (e.g. read-only
-    items, locked model state) where letting the user begin a drag and
-    then rejecting at drop time would feel late.
+    `true`). Call `preventDefault()` synchronously inside the handler to
+    block the drag from starting at all. Useful for per-item or
+    per-condition gating (e.g. read-only items, locked model state) where
+    letting the user begin a drag and then rejecting at drop time would
+    feel late.
     
     Not fired for items whose `movable` property is `false`. Prefer that
     bindable property for per-item gating over filtering in this handler;
@@ -2796,7 +2900,8 @@ declare module "./CellGrid" {
     focused item when `rotateEnabled` is `true` and `item.getRotatable()`
     is `true`; rotation is keyboard-only and not available during an
     HTML5 mouse drag). Call `preventDefault()` synchronously inside the
-    handler to deny the rotation.
+    handler to deny the rotation. Any `NearestFit` shift candidate is
+    vetted by `dropFilter` before this event fires.
     
     When not prevented and `autoUpdate` is `true`, the control
     applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`
@@ -2996,12 +3101,16 @@ declare module "./CellGrid" {
      * Type describing the CellGrid's 'press' event.
      * Fired when a grid cell is clicked, tapped, or activated from the
     keyboard (Enter, and Space when `dragDropEnabled` is `false`).
-    When the click lands on an item (including spanning or rotated
-    items), `column` and `row` report the item's logical anchor
-    (`item.getColumn()` / `item.getRow()`), matching
-    `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
-    omitted (the parameter is `undefined`) and `column` / `row` are
-    the pixel-mapped logical coordinates of the clicked cell.
+    When the click lands on an item (including spanning, rotated, or
+    nested items), `column` and `row` report that item's logical anchor
+    (`item.getColumn()` / `item.getRow()`) in its own frame, matching
+    `sap.m.List#itemPress` semantics. Clicking a nested container's
+    empty inner space reports the container item itself; clicking a
+    nested child reports the child item. For root-frame empty-cell hits,
+    `item` is omitted (the parameter is `undefined`) and `column` / `row`
+    are the pixel-mapped logical coordinates of the clicked cell.
+    Suppressed on movable items while `tapMoveEnabled` is active (taps
+    start or complete a two-tap move instead).
      */
     export type CellGrid$PressEvent = Event<CellGrid$PressEventParameters>;
 
@@ -3009,10 +3118,11 @@ declare module "./CellGrid" {
      * Type describing the CellGrid's 'dragStart' event.
      * Fired when a drag operation begins (mouse drag-start, keyboard
     pickup via Space, or tap-move first tap when `tapMoveEnabled` is
-    `true`). Call `preventDefault()` to block the drag from starting at
-    all. Useful for per-item or per-condition gating (e.g. read-only
-    items, locked model state) where letting the user begin a drag and
-    then rejecting at drop time would feel late.
+    `true`). Call `preventDefault()` synchronously inside the handler to
+    block the drag from starting at all. Useful for per-item or
+    per-condition gating (e.g. read-only items, locked model state) where
+    letting the user begin a drag and then rejecting at drop time would
+    feel late.
     
     Not fired for items whose `movable` property is `false`. Prefer that
     bindable property for per-item gating over filtering in this handler;
@@ -3062,7 +3172,8 @@ declare module "./CellGrid" {
     focused item when `rotateEnabled` is `true` and `item.getRotatable()`
     is `true`; rotation is keyboard-only and not available during an
     HTML5 mouse drag). Call `preventDefault()` synchronously inside the
-    handler to deny the rotation.
+    handler to deny the rotation. Any `NearestFit` shift candidate is
+    vetted by `dropFilter` before this event fires.
     
     When not prevented and `autoUpdate` is `true`, the control
     applies `newRotation` (and `newColumn` / `newRow` if `NearestFit`

@@ -15,32 +15,32 @@ declare module "./StackItem" {
         key?: string | PropertyBindingInfo;
 
         /**
-         * Left-edge offset along the carrier length (X axis).
+         * Left-edge offset along the carrier length (X axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`.
          */
         x?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Back-edge offset along the carrier width (Y axis).
+         * Back-edge offset along the carrier width (Y axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`.
          */
         y?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Bottom-face elevation above the carrier deck (Z axis).
+         * Bottom-face elevation above the carrier deck (Z axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`. Negative values clamp to `0`.
          */
         z?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Item extent along the X axis.
+         * Item extent along the X axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          */
         length?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Item extent along the Y axis.
+         * Item extent along the Y axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          */
         width?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Item extent along the Z axis.
+         * Item extent along the Z axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          */
         height?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -70,7 +70,10 @@ declare module "./StackItem" {
         title?: string | PropertyBindingInfo;
 
         /**
-         * Secondary display label (e.g. dimensions or material).
+         * Secondary display label (e.g. dimensions or material). Always included in the
+        accessible description and tooltip across all views, and visually rendered on
+        canvas only in `StackLayerView` (when `showLabels="Always"` or item height is
+        `>= 42` SVG px).
          */
         subtitle?: string | PropertyBindingInfo;
 
@@ -86,8 +89,10 @@ declare module "./StackItem" {
         state?: string | PropertyBindingInfo;
 
         /**
-         * Optional 1-based build/packing sequence order. Values `> 0` render a
-        `#N` badge when `showSequence="true"` on the parent view.
+         * Optional 1-based build/packing sequence order. Values `> 0` render a `#N` prefix
+        as part of the item label (and `"Step N"` in ARIA) when `showSequence="true"` on
+        the parent view; visual prefixes are hidden when `showLabels="Never"` or
+        suppressed by `showLabels="Auto"`.
          */
         sequence?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -129,7 +134,7 @@ declare module "./StackItem" {
         /**
          * Gets current value of property "x".
          *
-         * Left-edge offset along the carrier length (X axis).
+         * Left-edge offset along the carrier length (X axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`.
          *
          * Default value is: 0
          * @returns Value of property "x"
@@ -139,7 +144,7 @@ declare module "./StackItem" {
         /**
          * Sets a new value for property "x".
          *
-         * Left-edge offset along the carrier length (X axis).
+         * Left-edge offset along the carrier length (X axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -154,7 +159,7 @@ declare module "./StackItem" {
         /**
          * Gets current value of property "y".
          *
-         * Back-edge offset along the carrier width (Y axis).
+         * Back-edge offset along the carrier width (Y axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`.
          *
          * Default value is: 0
          * @returns Value of property "y"
@@ -164,7 +169,7 @@ declare module "./StackItem" {
         /**
          * Sets a new value for property "y".
          *
-         * Back-edge offset along the carrier width (Y axis).
+         * Back-edge offset along the carrier width (Y axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -179,7 +184,7 @@ declare module "./StackItem" {
         /**
          * Gets current value of property "z".
          *
-         * Bottom-face elevation above the carrier deck (Z axis).
+         * Bottom-face elevation above the carrier deck (Z axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`. Negative values clamp to `0`.
          *
          * Default value is: 0
          * @returns Value of property "z"
@@ -189,7 +194,7 @@ declare module "./StackItem" {
         /**
          * Sets a new value for property "z".
          *
-         * Bottom-face elevation above the carrier deck (Z axis).
+         * Bottom-face elevation above the carrier deck (Z axis), in the same units as `baseLength`/`baseWidth`/`baseHeight`. Negative values clamp to `0`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -204,7 +209,7 @@ declare module "./StackItem" {
         /**
          * Gets current value of property "length".
          *
-         * Item extent along the X axis.
+         * Item extent along the X axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          *
          * Default value is: 100
          * @returns Value of property "length"
@@ -214,7 +219,7 @@ declare module "./StackItem" {
         /**
          * Sets a new value for property "length".
          *
-         * Item extent along the X axis.
+         * Item extent along the X axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -229,7 +234,7 @@ declare module "./StackItem" {
         /**
          * Gets current value of property "width".
          *
-         * Item extent along the Y axis.
+         * Item extent along the Y axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          *
          * Default value is: 100
          * @returns Value of property "width"
@@ -239,7 +244,7 @@ declare module "./StackItem" {
         /**
          * Sets a new value for property "width".
          *
-         * Item extent along the Y axis.
+         * Item extent along the Y axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -254,7 +259,7 @@ declare module "./StackItem" {
         /**
          * Gets current value of property "height".
          *
-         * Item extent along the Z axis.
+         * Item extent along the Z axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          *
          * Default value is: 100
          * @returns Value of property "height"
@@ -264,7 +269,7 @@ declare module "./StackItem" {
         /**
          * Sets a new value for property "height".
          *
-         * Item extent along the Z axis.
+         * Item extent along the Z axis, in the same units as `baseLength`/`baseWidth`/`baseHeight`. Non-positive or non-finite values skip the item with a `sap/base/Log` warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -389,7 +394,10 @@ declare module "./StackItem" {
         /**
          * Gets current value of property "subtitle".
          *
-         * Secondary display label (e.g. dimensions or material).
+         * Secondary display label (e.g. dimensions or material). Always included in the
+        accessible description and tooltip across all views, and visually rendered on
+        canvas only in `StackLayerView` (when `showLabels="Always"` or item height is
+        `>= 42` SVG px).
          *
          * Default value is: ""
          * @returns Value of property "subtitle"
@@ -399,7 +407,10 @@ declare module "./StackItem" {
         /**
          * Sets a new value for property "subtitle".
          *
-         * Secondary display label (e.g. dimensions or material).
+         * Secondary display label (e.g. dimensions or material). Always included in the
+        accessible description and tooltip across all views, and visually rendered on
+        canvas only in `StackLayerView` (when `showLabels="Always"` or item height is
+        `>= 42` SVG px).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -451,8 +462,10 @@ declare module "./StackItem" {
         /**
          * Gets current value of property "sequence".
          *
-         * Optional 1-based build/packing sequence order. Values `> 0` render a
-        `#N` badge when `showSequence="true"` on the parent view.
+         * Optional 1-based build/packing sequence order. Values `> 0` render a `#N` prefix
+        as part of the item label (and `"Step N"` in ARIA) when `showSequence="true"` on
+        the parent view; visual prefixes are hidden when `showLabels="Never"` or
+        suppressed by `showLabels="Auto"`.
          *
          * Default value is: 0
          * @returns Value of property "sequence"
@@ -462,8 +475,10 @@ declare module "./StackItem" {
         /**
          * Sets a new value for property "sequence".
          *
-         * Optional 1-based build/packing sequence order. Values `> 0` render a
-        `#N` badge when `showSequence="true"` on the parent view.
+         * Optional 1-based build/packing sequence order. Values `> 0` render a `#N` prefix
+        as part of the item label (and `"Step N"` in ARIA) when `showSequence="true"` on
+        the parent view; visual prefixes are hidden when `showLabels="Never"` or
+        suppressed by `showLabels="Auto"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

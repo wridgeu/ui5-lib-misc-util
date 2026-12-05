@@ -18,10 +18,6 @@ function safeDimension(raw: number, fallback: number, min: number): number {
 	return Number.isFinite(raw) ? Math.max(min, raw) : fallback;
 }
 
-/**
- * Computes the 3 visible face polygons of an oriented box for 2D screen-space
- * label occlusion testing.
- */
 /** Screen-space bounding rectangle of the 8 projected corners of an oriented box. */
 function projectedBounds(
 	ob: OrientedStackBox,
@@ -46,6 +42,10 @@ function projectedBounds(
 	};
 }
 
+/**
+ * Computes the 3 visible face polygons of an oriented box for 2D screen-space
+ * label occlusion testing.
+ */
 function boxFacePolygons(
 	ob: OrientedStackBox,
 	proj: StackProjectionStrategy,

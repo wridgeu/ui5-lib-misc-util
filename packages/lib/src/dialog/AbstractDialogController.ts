@@ -61,8 +61,9 @@ export default abstract class AbstractDialogController extends Controller {
 	 */
 	public override onInit(): void {}
 	/**
-	 * Invoked once by `DialogProvider.open()` after `onData()` resolves, before
-	 * the overlay is opened.
+	 * Invoked **once** on first open by `DialogProvider.open()` after `onData()`
+	 * resolves, before the overlay is opened. Not invoked again on subsequent
+	 * reopens in `cacheMode: "reuse"`.
 	 */
 	public override onBeforeRendering(): void {}
 	/**
@@ -202,6 +203,7 @@ export default abstract class AbstractDialogController extends Controller {
 	 * Resolves the i18n resource bundle from the owner component.
 	 *
 	 * @returns The resource bundle
+	 * @throws {Error} When no `"i18n"` model exists on `ownerComponent`
 	 */
 	protected async getResourceBundle(): Promise<ResourceBundle> {
 		const i18nModel = this.ownerComponent.getModel("i18n") as ResourceModel | undefined;
