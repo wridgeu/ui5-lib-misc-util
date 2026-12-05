@@ -876,7 +876,7 @@ export default class CellGrid extends Control {
 		},
 	};
 
-	static readonly renderer = CellGridRenderer;
+	static readonly renderer: object = CellGridRenderer;
 
 	private _dndConfigured!: boolean;
 	/**

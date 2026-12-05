@@ -54,7 +54,7 @@ export default class StackLayerView extends StackViewBase {
 		},
 	};
 
-	static readonly renderer = StackLayerViewRenderer;
+	static readonly renderer: object = StackLayerViewRenderer;
 
 	/**
 	 * Computes the 2D top-down layout transform (`toSvg` / `fromSvg`) for rendering

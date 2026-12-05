@@ -205,7 +205,7 @@ In `showLabels="Auto"` mode:
 | Roll Cage / Wire Container          |        `800` |       `720` |        `160` |      `1800` | `Platform` + `renderOverlay` | `"mm"`      |
 | Air-Freight ULD (LD3) / Floor Stack |       `1534` |      `1562` |          `0` |      `1626` | `None` + `renderOverlay`     | `"mm"`      |
 
-For custom carrier chrome (such as roll-cage side walls or ULD contour frames), subclass the concrete view and extend its concrete renderer (e.g. `Object.assign(Object.create(StackIsoViewRenderer), { renderOverlay(...) { ... } })`). Note the per-view `renderOverlay` signatures:
+For custom carrier chrome (such as roll-cage side walls or ULD contour frames), subclass the concrete view and declare `apiVersion: 4` plus the hooks you override as its renderer (`static renderer = { apiVersion: 4, renderOverlay(...) { ... } }` in TypeScript, `renderer: { apiVersion: 4, renderOverlay(...) { ... } }` in `StackIsoView.extend(...)`). UI5 derives that object from the parent's renderer via `Renderer.extend`; see [Recipes: stackvis](../recipes/stackvis.md) for both variants. Note the per-view `renderOverlay` signatures:
 
 - `StackIsoViewRenderer`: `renderOverlay(rm, control, snapshot, proj, scale, vw, vh)`
 - `StackElevationViewRenderer`: `renderOverlay(rm, control, snapshot, layout)`
@@ -229,7 +229,7 @@ Use `rm.openStart(...).openEnd().close(...)` for SVG elements (not `voidStart`/`
 
 ### 3. Renderer Subclass Hooks
 
-All concrete renderers are `apiVersion: 4` safe and can be extended via `Object.create(ConcreteRenderer)`:
+All concrete renderers are `apiVersion: 4` and call every hook through `this.*`, so a view subclass's partial `renderer` object (derived by UI5 via `Renderer.extend`; include `apiVersion: 4` as an own property to keep semantic rendering) can override any of them:
 
 - **`StackViewBaseRenderer`:** `render`, `getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`, `renderSvg`, `renderDefs`, `openItemsContainer`, `openItemGroup`, `formatItemLabel`, `renderMaxHeightPill`.
 - **`StackIsoViewRenderer`:** `getRootClass`, `renderSvg`, `renderBase`, `renderMaxHeightBack`, `renderMaxHeightFront`, `renderItems`, `renderItem`, `renderItemLabel`, `renderCameraBadge`, `renderOverlay`.

@@ -63,7 +63,9 @@ function writeLayoutCoordAttrs(
  *
  * Each extension-point method (`renderGridOpen`, `renderPlaceholders`,
  * `renderPlaceholder`, `renderItems`, `renderItem`, `renderItemContent`) is
- * individually overridable by consumers subclassing the renderer.
+ * individually overridable when a control subclass declares a partial
+ * `static renderer = { apiVersion: 4, ... }` (UI5 derives it from
+ * `DynamicGridRenderer` via `Renderer.extend`).
  *
  * @namespace ui5.misc.util.spatial.dynamicgrid
  * @since 0.1.0

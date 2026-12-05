@@ -213,7 +213,7 @@ export default class CompartmentGrid extends Control {
 		},
 	};
 
-	static readonly renderer = CompartmentGridRenderer;
+	static readonly renderer: object = CompartmentGridRenderer;
 
 	// The last focused item keeps the roving tab stop across renders.
 	private _focusedItem: CompartmentGridItem | null = null;

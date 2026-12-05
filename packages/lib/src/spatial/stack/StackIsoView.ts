@@ -20,7 +20,9 @@ import StackIsoViewRenderer from "./StackIsoViewRenderer";
  *   `resolveShapeRenderer` on a subclass.
  * - Override {@link createProjection} in a subclass to plug in a custom
  *   `StackProjectionStrategy` (e.g. dimetric or cabinet projection).
- * - Override `StackIsoViewRenderer` hooks via `Object.create(StackIsoViewRenderer)`.
+ * - Override `StackIsoViewRenderer` hooks by declaring a partial
+ *   `static renderer = { apiVersion: 4, renderOverlay() { ... } }` on a
+ *   subclass; UI5 derives it from `StackIsoViewRenderer` via `Renderer.extend`.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.2.0
@@ -54,7 +56,7 @@ export default class StackIsoView extends StackViewBase {
 		},
 	};
 
-	static readonly renderer = StackIsoViewRenderer;
+	static readonly renderer: object = StackIsoViewRenderer;
 
 	/**
 	 * Extension hook returning the 3D-to-2D projection strategy for rendering.

@@ -1,3 +1,4 @@
+import Renderer from "sap/ui/core/Renderer";
 import type RenderManager from "sap/ui/core/RenderManager";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
 import { normalizeBuiltInState } from "../StateText";
@@ -29,8 +30,9 @@ function applyItemClasses(
  * Base renderer prototype inherited by `StackIsoViewRenderer`,
  * `StackElevationViewRenderer`, and `StackLayerViewRenderer`.
  *
- * Every rendering phase is invoked via `this.*` so subclasses (via
- * `Object.create(ConcreteRenderer)`) can override any rendering step
+ * Every rendering phase is invoked via `this.*` so control subclasses (via a
+ * partial `static renderer = { apiVersion: 4, ... }`, which UI5 derives from
+ * the concrete renderer via `Renderer.extend`) can override any rendering step
  * (`getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`,
  * `openSvg`, `renderSvg`, `renderDefs`, `formatItemLabel`, `renderMaxHeightPill`,
  * `openItemsContainer`, `openItemGroup`) independently.
@@ -307,18 +309,21 @@ const StackViewBaseRenderer = {
 };
 
 /**
- * Creates a renderer inheriting from `StackViewBaseRenderer` via prototype chain
- * with full TypeScript typing for `this.*` dispatch across inherited and own hooks.
+ * Creates a renderer inheriting from `StackViewBaseRenderer` via UI5's
+ * `Renderer.extend` with full TypeScript typing for `this.*` dispatch across
+ * inherited and own hooks.
  *
  * @internal
  */
 export function extendStackRenderer<T extends Record<string, unknown>>(
+	name: string,
 	methods: T & ThisType<typeof StackViewBaseRenderer & T>,
 ): typeof StackViewBaseRenderer & T {
-	return Object.assign(
-		Object.create(StackViewBaseRenderer) as typeof StackViewBaseRenderer,
+	return Renderer.extend.call(
+		StackViewBaseRenderer,
+		name,
 		methods,
-	);
+	) as typeof StackViewBaseRenderer & T;
 }
 
 export default StackViewBaseRenderer;
