@@ -2,9 +2,11 @@
 
 # EWM Pick & Pack Workstation Showcase
 
-**Demo view:** [`view/EwmPackstation.view.xml`](../../packages/demo-app/webapp/view/EwmPackstation.view.xml) · [`controller/EwmPackstation.controller.ts`](../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts) · [`model/ewmPackstation.ts`](../../packages/demo-app/webapp/model/ewmPackstation.ts)
+**Demo:** [`EwmPackstation.view.xml`](../../packages/demo-app/webapp/view/EwmPackstation.view.xml) · [`EwmPackstation.controller.ts`](../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts) · [`ewmPackstation.ts`](../../packages/demo-app/webapp/model/ewmPackstation.ts)
 
-**Dialogs & fragments:** [`fragment/EwmPackstationCompartment.fragment.xml`](../../packages/demo-app/webapp/fragment/EwmPackstationCompartment.fragment.xml) · [`view/dialogs/EwmCreateShippingHu.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmCreateShippingHu.fragment.xml) · [`view/dialogs/EwmReportException.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmReportException.fragment.xml)
+**Fragments:** [`EwmPackstationCompartment.fragment.xml`](../../packages/demo-app/webapp/fragment/EwmPackstationCompartment.fragment.xml) · [`EwmCreateShippingHu.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmCreateShippingHu.fragment.xml) · [`EwmReportException.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmReportException.fragment.xml)
+
+**Lib references:** [`CompartmentGrid`](../controls/compartmentgrid.md) · [`CellGrid`](../controls/cellgrid.md) · [`ScannerInput`](../modules/scanner.md) · [`FocusHandler`](../modules/focus.md) · [`ActionState`](../modules/actions.md) · [`DialogManager`](../modules/dialog.md) · [`MessageHandler`](../modules/messaging.md) · [`OData`](../modules/odata.md)
 
 > [!NOTE]
 > This showcase runs against the local `sap-fe-mockserver` OData V2 backend (`npm start` → `#/ewm-packstation`) and is therefore not embedded as a static playground on GitHub Pages.
@@ -48,7 +50,7 @@ A pure prefix classifier routes each scan to the right workflow branch:
 
 ## Visual packing: `CompartmentGrid` (source) + `CellGrid` (shipping HU)
 
-The divided source tote is rendered with `CompartmentGrid`, projecting each compartment's 2-digit SAP EWM logical position (`logPos`, e.g. `11`–`23`) and semantic state (`information` for active pick target, `warning` for pending pick, `success` for confirmed, `error` for quality-blocked or exception):
+The divided source tote is rendered with `CompartmentGrid`, projecting each compartment's 2-digit SAP EWM logical position (`logPos`, e.g. `11` to `23`) and semantic state (`information` for active pick target, `warning` for pending pick, `success` for confirmed, `error` for quality-blocked or exception):
 
 <<< ../../packages/demo-app/webapp/model/ewmPackstation.ts#doc:ewm-packstation-compartment-projection
 

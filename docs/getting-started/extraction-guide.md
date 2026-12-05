@@ -6,19 +6,17 @@
 
 This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for standalone use, and the API compatibility notes that apply when targeting OpenUI5 versions older than the library's 1.127 baseline.
 
-## Table of Contents
-
-- [Extraction paths](#extraction-paths)
-  - [1. Native ES module](#1-native-es-module)
-  - [2. TypeScript consumption](#2-typescript-consumption)
-  - [3. UI5 library extraction](#3-ui5-library-extraction)
-  - [4. Manual integration](#4-manual-integration)
-- [API Compatibility Reference](#api-compatibility-reference)
-- [Internal API Dependencies](#internal-api-dependencies)
-
 ## Extraction paths
 
-Each non-`spatial` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`, `barcode`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. Inside `odata`, both helpers import `Parser`, `ParserOutput`, `SchemaValidationError` and `runParser` from `odata/Parse.ts`; to extract only one helper, copy `Parse.ts` along with it. `odata/ODataErrorParser.ts` is standalone (it imports `sap/ui/util/XMLHelper`, with no `Parse.ts` or `@standard-schema/spec` dependency). `odata` helpers and `websocket` import their Standard Schema types from the types-only npm package `@standard-schema/spec`, so the target project needs it as a dependency. `scanner` ships a UI5 control (`ScannerInput`) and `barcode` ships both a headless generator (`BarcodeGenerator`, `BwipJsEncoder`) and a UI5 control (`Barcode`, plus `Barcode.less`, `BARCODE_*` i18n keys, and the optional `bwip-js` peer dependency); the others ship helper classes and orchestration code only.
+Each non-`spatial` module has **zero imports of other modules** in this library, so extracting it means copying one directory:
+
+| Module                                                           | Ships                                                               | Extra Files / Dependencies                                                                                                                             |
+| :--------------------------------------------------------------- | :------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `actions`, `dialog`, `focus`, `messageBoxSequencer`, `messaging` | Helper / orchestration classes                                      | None                                                                                                                                                   |
+| `odata`                                                          | `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, `ODataErrorParser` | Both helpers import `odata/Parse.ts` + `@standard-schema/spec` (types-only). `ODataErrorParser.ts` is fully standalone (`sap/ui/util/XMLHelper` only). |
+| `websocket`                                                      | `WebSocketService`, `WebSocketActionRouter`                         | `@standard-schema/spec` (types-only)                                                                                                                   |
+| `scanner`                                                        | `ScannerInput` control + parsers                                    | Control renderer (`ScannerInputRenderer`)                                                                                                              |
+| `barcode`                                                        | `BarcodeGenerator`, `BwipJsEncoder`, `Barcode` control              | `Barcode.less`, `BARCODE_*` i18n keys, optional `bwip-js` peer dependency                                                                              |
 
 The `spatial/*` sub-modules are a **family**, not independent units. Ten files at the family level are shared:
 

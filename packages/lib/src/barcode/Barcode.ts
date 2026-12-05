@@ -4,7 +4,6 @@ import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import VBox from "sap/m/VBox";
 import Control from "sap/ui/core/Control";
-import Icon from "sap/ui/core/Icon";
 import Lib from "sap/ui/core/Lib";
 import type Renderer from "sap/ui/core/Renderer";
 import type { MetadataOptions } from "sap/ui/core/Element";
@@ -225,20 +224,14 @@ export default class Barcode extends Control {
 			alt: { type: "string", group: "Accessibility", defaultValue: "" },
 			/**
 			 * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
-			 * opens an enlarged high-contrast scan dialog, and a native
-			 * `sap-icon://zoom-in` badge is shown in the top-right corner.
+			 * opens an enlarged high-contrast scan dialog, with pointer/hover/focus
+			 * styling and a localized tooltip. No icon badge is overlaid on the
+			 * barcode quiet zone so consumers control their own chrome.
 			 * Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
 			 * listener is also attached, calling `event.preventDefault()` in `press`
 			 * cancels opening the built-in dialog.
 			 */
 			enlargeable: { type: "boolean", group: "Behavior", defaultValue: false },
-		},
-		aggregations: {
-			_enlargeIcon: {
-				type: "sap.ui.core.Icon",
-				multiple: false,
-				visibility: "hidden",
-			},
 		},
 		associations: {
 			/** Controls or IDs that label this barcode (`aria-labelledby`). */
@@ -365,7 +358,7 @@ export default class Barcode extends Control {
 			content: [
 				new VBox({
 					width: "100%",
-					alignItems: "Center",
+					alignItems: "Stretch",
 					items: [enlarged],
 				}),
 			],
@@ -386,20 +379,6 @@ export default class Barcode extends Control {
 		this._enlargeDialog = dialog;
 		this.addDependent(dialog);
 		dialog.open();
-	}
-
-	/** @internal */
-	public _getEnlargeIcon(): Icon | null {
-		if (!this.getEnlargeable()) return null;
-		let icon = this.getAggregation("_enlargeIcon") as Icon | null;
-		if (!icon) {
-			icon = new Icon(`${this.getId()}-enlargeIcon`, {
-				src: "sap-icon://zoom-in",
-				decorative: true,
-			});
-			this.setAggregation("_enlargeIcon", icon, true);
-		}
-		return icon;
 	}
 
 	/** @internal */

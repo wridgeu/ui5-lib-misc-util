@@ -4,16 +4,6 @@
 
 A companion to [Derived Action State](derived-action-state.md). It compares `ActionState` with general-purpose state libraries (MobX, Redux Toolkit, Zustand, Jotai, Valtio, signals, XState, TanStack Query) and with what UI5 already ships (JSONModel, expression binding, the OData V2 and V4 models, `Messaging`, busy handling). It answers three questions: what each tool solves, when to reach for it in a UI5 app, and how it combines with `ActionState`.
 
-## Contents
-
-- [The short answer](#the-short-answer)
-- [What the problem needs](#what-the-problem-needs)
-- [Comparison sheet: state libraries](#comparison-sheet-state-libraries)
-- [What UI5 already gives you](#what-ui5-already-gives-you)
-- [When to reach for what](#when-to-reach-for-what)
-- [Combining them with ActionState](#combining-them-with-actionstate)
-- [Sources](#sources)
-
 ## The short answer
 
 - **Nothing in the list owns the whole problem.** State libraries derive values well, but none of them explains why an action is unavailable, and only XState (by modelling states), Redux Toolkit (a thunk `condition` that skips the call) and TanStack Query (by opt-in queuing) do anything about a second press while the first runs. UI5 derives values in bindings and the OData models know what the server allows, but no UI5 API checks or serializes a trigger: `sap.m.Button` fires `press` on every tap while it is enabled, and a busy control still takes clicks until its `busyIndicatorDelay` (1000 ms by default) has passed.
