@@ -516,3 +516,26 @@ QUnit.test(
 		env.controller.onExit();
 	},
 );
+
+QUnit.test(
+	"reporting an exception confirms with a success toast, not a warning MessageBox",
+	async function (this: sinon.SinonSandbox, assert) {
+		const env = setup(this);
+		env.read.onCall(0).resolves(sampleSourceHu);
+		env.read.onCall(1).resolves([sampleShipHu]);
+		await env.internals.actions.execute("scan", "HU-TOTE-1710-01");
+
+		env.callFunction.resolves({});
+		env.read.onCall(2).resolves(sampleSourceHu);
+		env.read.onCall(3).resolves([sampleShipHu]);
+		await env.internals.actions.execute("reportException");
+
+		assert.strictEqual(env.callFunction.firstCall.args[0], "/ReportPackException");
+		assert.ok(
+			env.showSuccess.calledWith("ewmPackstation.msgException|BIDP|30000101"),
+			"confirms the exception as a success toast",
+		);
+		assert.ok(env.showWarning.notCalled, "does not open a warning MessageBox");
+		env.controller.onExit();
+	},
+);
