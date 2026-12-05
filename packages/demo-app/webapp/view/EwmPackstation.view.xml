@@ -283,12 +283,27 @@
 					</Panel>
 				</HBox>
 
-				<IconTabBar id="workstationTabBar"
+				<Panel id="workstationDetailsPanel"
 					visible="{= !!${ws>/sourceHu} }"
 					expandable="true"
-					expanded="false"
-					headerMode="Inline"
-					headerBackgroundDesign="Transparent">
+					expanded="false">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title text="{i18n>ewmPackstation.detailsPanelTitle}" level="H2" titleStyle="H5" />
+							<ToolbarSpacer />
+							<ObjectStatus
+								title="{i18n>ewmPackstation.tabTasks}"
+								text="{= String((${ws>/sourceHu/tasks} || []).length) }"
+								class="sapUiSmallMarginEnd" />
+							<ObjectStatus
+								title="{i18n>ewmPackstation.tabPacked}"
+								text="{= String((${ws>/activeShipHu/items} || []).length) }" />
+						</OverflowToolbar>
+					</headerToolbar>
+					<IconTabBar id="workstationTabBar"
+						expandable="false"
+						headerMode="Inline"
+						headerBackgroundDesign="Transparent">
 					<items>
 						<IconTabFilter key="tasks"
 							text="{i18n>ewmPackstation.tabTasks}"
@@ -374,6 +389,7 @@
 						</IconTabFilter>
 					</items>
 				</IconTabBar>
+				</Panel>
 			</VBox>
 		</content>
 		<footer>
