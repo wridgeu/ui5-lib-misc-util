@@ -2,7 +2,9 @@
 
 # Recipes: `spatial/stack`
 
-Consumer recipes for the [`spatial/stack` control family](../controls/stackvis.md). See also the live [Spatial Stack Playground](../../packages/demo-app/webapp/view/Stackvis.view.xml).
+Consumer recipes for the [`spatial/stack` control family](../controls/stackvis.md).
+
+**Demo:** [`Stackvis.view.xml`](../../packages/demo-app/webapp/view/Stackvis.view.xml) · [`Stackvis.controller.ts`](../../packages/demo-app/webapp/controller/Stackvis.controller.ts)
 
 ## 1. Synchronized Isometric 3D + Layer 2D + Side Elevation Views
 
@@ -193,7 +195,7 @@ const CARRIER_PRESETS = {
 To draw carrier-specific hardware (such as roll-cage mesh posts), subclass `StackIsoView` and declare a plain `renderer` object containing `apiVersion: 4` and only the hooks you override. UI5 derives that object from `StackIsoViewRenderer` via `Renderer.extend`, so every other hook (`render`, `renderBase`, `renderItems`, ...) is inherited automatically.
 
 > [!IMPORTANT]
-> Always include `apiVersion: 4` on a subclass renderer object. UI5's `RenderManager.getApiVersion` checks `apiVersion` as an own property and does not inherit it across prototype chains; omitting it falls back to `apiVersion: 1` rendering. Do not construct the renderer with `Object.create(StackIsoViewRenderer)` — `Renderer.extend` expects a plain object and logs a `console.assert` failure otherwise.
+> Always include `apiVersion: 4` on a subclass renderer object. UI5's `RenderManager.getApiVersion` checks `apiVersion` as an own property and does not inherit it across prototype chains; omitting it falls back to `apiVersion: 1` rendering. Do not construct the renderer with `Object.create(StackIsoViewRenderer)`, because `Renderer.extend` expects a plain object and logs a `console.assert` failure otherwise.
 
 #### TypeScript
 

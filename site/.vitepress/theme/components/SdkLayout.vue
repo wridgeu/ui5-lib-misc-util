@@ -59,11 +59,27 @@ function isTableOverflowing(table: HTMLTableElement): boolean {
 	);
 }
 
+const IMAGE_MIN_SCALE = 0.5;
+const IMAGE_MAX_SCALE = 6;
+const IMAGE_ZOOM_STEP = 1.25;
+
 const route = useRoute();
 const fullscreenSvg = shallowRef<SVGSVGElement | null>(null);
 const fullscreenTable = shallowRef<{ table: HTMLTableElement; title: string } | null>(null);
+const fullscreenImage = shallowRef<{
+	src: string;
+	alt: string;
+	fallbackWidth: number;
+	fallbackHeight: number;
+} | null>(null);
+const imageScale = ref(1);
+const imagePan = ref({ x: 0, y: 0 });
+const imageBaseSize = ref<{ width: number; height: number } | null>(null);
+const imageDragging = ref(false);
 const modalCanvasRef = ref<HTMLElement | null>(null);
 const tableModalBodyRef = ref<HTMLElement | null>(null);
+const imageCanvasRef = ref<HTMLElement | null>(null);
+const imageModalImgRef = ref<HTMLImageElement | null>(null);
 const modalCardRef = ref<HTMLElement | null>(null);
 const modalCloseRef = ref<HTMLButtonElement | null>(null);
 
@@ -73,6 +89,15 @@ let tableResizeObserver: ResizeObserver | null = null;
 let docMutationObserver: MutationObserver | null = null;
 let pendingTableSync = false;
 let injectedToolbars: HTMLElement[] = [];
+let injectedImageToolbars: HTMLElement[] = [];
+let boundImages: Array<{ img: HTMLImageElement; onClick: () => void }> = [];
+let imageDragState: {
+	pointerId: number;
+	startX: number;
+	startY: number;
+	panX: number;
+	panY: number;
+} | null = null;
 let previouslyFocused: HTMLElement | null = null;
 let previousBodyOverflow = "";
 let scrollLocked = false;
@@ -96,11 +121,121 @@ function destroyModalZoom(): void {
 	modalZoom = null;
 }
 
+function isAnyFullscreenOpen(): boolean {
+	return Boolean(fullscreenSvg.value || fullscreenTable.value || fullscreenImage.value);
+}
+
+function resetImageTransform(): void {
+	imageScale.value = 1;
+	imagePan.value = { x: 0, y: 0 };
+	imageDragging.value = false;
+	imageDragState = null;
+}
+
+function updateImageBaseSize(): void {
+	const canvas = imageCanvasRef.value;
+	const img = imageModalImgRef.value;
+	const entry = fullscreenImage.value;
+	if (!canvas || !img || !entry) return;
+	const natW = img.naturalWidth || entry.fallbackWidth;
+	const natH = img.naturalHeight || entry.fallbackHeight;
+	if (!natW || !natH) return;
+	const pad = 48;
+	const availW = Math.max(120, canvas.clientWidth - pad);
+	const availH = Math.max(120, canvas.clientHeight - pad);
+	const ratio = Math.min(availW / natW, availH / natH);
+	imageBaseSize.value = {
+		width: Math.round(natW * ratio),
+		height: Math.round(natH * ratio),
+	};
+}
+
+function zoomImageTo(nextScale: number, anchor?: { x: number; y: number }): void {
+	const clamped = Math.min(IMAGE_MAX_SCALE, Math.max(IMAGE_MIN_SCALE, nextScale));
+	const prev = imageScale.value;
+	if (Math.abs(clamped - prev) < 1e-4) return;
+	if (clamped <= 1) {
+		imageScale.value = clamped;
+		imagePan.value = { x: 0, y: 0 };
+		imageDragging.value = false;
+		imageDragState = null;
+		return;
+	}
+	const ratio = clamped / prev;
+	if (anchor && imageCanvasRef.value) {
+		const rect = imageCanvasRef.value.getBoundingClientRect();
+		const cx = anchor.x - (rect.left + rect.width / 2);
+		const cy = anchor.y - (rect.top + rect.height / 2);
+		imagePan.value = {
+			x: cx - (cx - imagePan.value.x) * ratio,
+			y: cy - (cy - imagePan.value.y) * ratio,
+		};
+	} else {
+		imagePan.value = {
+			x: imagePan.value.x * ratio,
+			y: imagePan.value.y * ratio,
+		};
+	}
+	imageScale.value = clamped;
+}
+
+function zoomImageBy(factor: number, anchor?: { x: number; y: number }): void {
+	zoomImageTo(imageScale.value * factor, anchor);
+}
+
+function onImageModalWheel(e: WheelEvent): void {
+	const factor = e.deltaY < 0 ? IMAGE_ZOOM_STEP : 1 / IMAGE_ZOOM_STEP;
+	zoomImageBy(factor, { x: e.clientX, y: e.clientY });
+}
+
+function onImageModalDblClick(e: MouseEvent): void {
+	if (imageScale.value > 1.05) {
+		resetImageTransform();
+	} else {
+		zoomImageTo(2.5, { x: e.clientX, y: e.clientY });
+	}
+}
+
+function onImagePointerDown(e: PointerEvent): void {
+	if (e.button !== 0 || imageScale.value <= 1) return;
+	const target = e.currentTarget as HTMLElement | null;
+	target?.setPointerCapture(e.pointerId);
+	imageDragging.value = true;
+	imageDragState = {
+		pointerId: e.pointerId,
+		startX: e.clientX,
+		startY: e.clientY,
+		panX: imagePan.value.x,
+		panY: imagePan.value.y,
+	};
+}
+
+function onImagePointerMove(e: PointerEvent): void {
+	if (!imageDragState || imageDragState.pointerId !== e.pointerId || imageScale.value <= 1) return;
+	imagePan.value = {
+		x: imageDragState.panX + (e.clientX - imageDragState.startX),
+		y: imageDragState.panY + (e.clientY - imageDragState.startY),
+	};
+}
+
+function onImagePointerUp(e: PointerEvent): void {
+	if (!imageDragState || imageDragState.pointerId !== e.pointerId) return;
+	const target = e.currentTarget as HTMLElement | null;
+	if (target?.hasPointerCapture(e.pointerId)) {
+		target.releasePointerCapture(e.pointerId);
+	}
+	imageDragging.value = false;
+	imageDragState = null;
+}
+
 function closeFullscreen(options?: { restoreFocus?: boolean }): void {
-	if (!fullscreenSvg.value && !fullscreenTable.value) return;
+	if (!isAnyFullscreenOpen()) return;
 	destroyModalZoom();
 	fullscreenSvg.value = null;
 	fullscreenTable.value = null;
+	fullscreenImage.value = null;
+	imageBaseSize.value = null;
+	resetImageTransform();
 	unlockScroll();
 	const target = previouslyFocused;
 	previouslyFocused = null;
@@ -112,6 +247,7 @@ function closeFullscreen(options?: { restoreFocus?: boolean }): void {
 function openFullscreen(svgEl: SVGSVGElement): void {
 	lockScroll();
 	fullscreenTable.value = null;
+	fullscreenImage.value = null;
 	const clone = svgEl.cloneNode(true) as SVGSVGElement;
 	const w = clone.getAttribute("width");
 	const hAttr = clone.getAttribute("height");
@@ -134,12 +270,30 @@ function openTableFullscreen(tableEl: HTMLTableElement, title: string): void {
 	lockScroll();
 	destroyModalZoom();
 	fullscreenSvg.value = null;
+	fullscreenImage.value = null;
 	const clone = tableEl.cloneNode(true) as HTMLTableElement;
 	clone.removeAttribute("id");
 	for (const withId of clone.querySelectorAll("[id]")) {
 		withId.removeAttribute("id");
 	}
 	fullscreenTable.value = { table: clone, title };
+}
+
+function openImageFullscreen(imgEl: HTMLImageElement): void {
+	const src = imgEl.currentSrc || imgEl.getAttribute("src");
+	if (!src) return;
+	lockScroll();
+	destroyModalZoom();
+	fullscreenSvg.value = null;
+	fullscreenTable.value = null;
+	imageBaseSize.value = null;
+	resetImageTransform();
+	fullscreenImage.value = {
+		src,
+		alt: imgEl.getAttribute("alt")?.trim() || "Image",
+		fallbackWidth: imgEl.naturalWidth || imgEl.clientWidth,
+		fallbackHeight: imgEl.naturalHeight || imgEl.clientHeight,
+	};
 }
 
 function onTableModalBodyClick(e: MouseEvent): void {
@@ -151,17 +305,50 @@ function onTableModalBodyClick(e: MouseEvent): void {
 }
 
 function onHashChange(): void {
-	if (fullscreenTable.value || fullscreenSvg.value) {
+	if (isAnyFullscreenOpen()) {
 		closeFullscreen({ restoreFocus: false });
 	}
 }
 
+function onWindowResize(): void {
+	if (fullscreenImage.value) {
+		updateImageBaseSize();
+	}
+}
+
+const IMAGE_PAN_KEYS: Readonly<Record<string, readonly [number, number]>> = {
+	ArrowLeft: [40, 0],
+	ArrowRight: [-40, 0],
+	ArrowUp: [0, 40],
+	ArrowDown: [0, -40],
+};
+
+function handleImageKeyDown(e: KeyboardEvent): void {
+	if (e.ctrlKey || e.metaKey || e.altKey) return;
+	if (e.key === "+" || e.key === "=") {
+		e.preventDefault();
+		zoomImageBy(IMAGE_ZOOM_STEP);
+	} else if (e.key === "-" || e.key === "_") {
+		e.preventDefault();
+		zoomImageBy(1 / IMAGE_ZOOM_STEP);
+	} else if (e.key === "0") {
+		e.preventDefault();
+		resetImageTransform();
+	} else if (imageScale.value > 1 && Object.hasOwn(IMAGE_PAN_KEYS, e.key)) {
+		const [dx, dy] = IMAGE_PAN_KEYS[e.key];
+		e.preventDefault();
+		imagePan.value = { x: imagePan.value.x + dx, y: imagePan.value.y + dy };
+	}
+}
+
 function onKeyDown(e: KeyboardEvent): void {
-	if (!fullscreenSvg.value && !fullscreenTable.value) return;
+	if (!isAnyFullscreenOpen()) return;
 	if (e.key === "Escape") {
 		closeFullscreen();
 	} else if (e.key === "Tab") {
 		trapModalTab(e, modalCardRef.value);
+	} else if (fullscreenImage.value) {
+		handleImageKeyDown(e);
 	}
 }
 
@@ -183,12 +370,28 @@ function cleanupExpandableTables(): void {
 	injectedToolbars = [];
 }
 
+function cleanupExpandableImages(): void {
+	for (const bar of injectedImageToolbars) {
+		bar.remove();
+	}
+	injectedImageToolbars = [];
+	for (const { img, onClick } of boundImages) {
+		img.removeEventListener("click", onClick);
+		img.classList.remove("sdk-zoomable-image");
+	}
+	boundImages = [];
+}
+
 function isToolbarMutation(records: MutationRecord[]): boolean {
 	return records.every((record) => {
 		const nodes = [...record.addedNodes, ...record.removedNodes];
 		return (
 			nodes.length > 0 &&
-			nodes.every((n) => n instanceof HTMLElement && n.classList.contains("sdk-table-toolbar"))
+			nodes.every(
+				(n) =>
+					n instanceof HTMLElement &&
+					(n.classList.contains("sdk-table-toolbar") || n.classList.contains("sdk-image-toolbar")),
+			)
 		);
 	});
 }
@@ -242,9 +445,64 @@ function attachExpandableTables(): void {
 			void nextTick(() => {
 				pendingTableSync = false;
 				attachExpandableTables();
+				attachExpandableImages();
 			});
 		});
 		docMutationObserver.observe(docRoot, { childList: true, subtree: true });
+	}
+}
+
+function isZoomableDocImage(img: HTMLImageElement): boolean {
+	return (
+		!img.closest(".sdk-mermaid-modal") && !img.closest("a") && !img.classList.contains("no-zoom")
+	);
+}
+
+function createImageToolbar(label: string, onClick: () => void): HTMLElement {
+	const toolbar = document.createElement("div");
+	toolbar.className = "sdk-image-toolbar";
+	const btn = document.createElement("button");
+	btn.type = "button";
+	btn.className = "sdk-table-expand";
+	btn.setAttribute("aria-label", label);
+	btn.title = "Expand and zoom image";
+	btn.innerHTML = `${EXPAND_ICON}<span>Expand image</span>`;
+	btn.addEventListener("click", onClick);
+	toolbar.append(btn);
+	return toolbar;
+}
+
+function attachExpandableImages(): void {
+	if (!inBrowser) return;
+	cleanupExpandableImages();
+
+	for (const img of document.querySelectorAll<HTMLImageElement>(".vp-doc img")) {
+		if (!isZoomableDocImage(img)) continue;
+		const parentEl = img.parentElement;
+		const isStandaloneParagraph =
+			parentEl?.tagName === "P" &&
+			parentEl.children.length === 1 &&
+			parentEl.textContent?.trim() === "";
+		const anchor: Element = isStandaloneParagraph ? parentEl : img;
+		const container = anchor.parentNode;
+		if (!container) continue;
+
+		const onClick = (): void => openImageFullscreen(img);
+		img.classList.add("sdk-zoomable-image");
+		img.addEventListener("click", onClick);
+		boundImages.push({ img, onClick });
+
+		// Avoid inserting a block <div> toolbar inside inline/phrasing containers like <p> with text or <span>.
+		const isPhrasingParent =
+			parentEl !== null &&
+			/^(P|SPAN|EM|STRONG|SMALL|LABEL|TD|TH|LI)$/i.test(parentEl.tagName) &&
+			!isStandaloneParagraph;
+		if (isPhrasingParent) continue;
+
+		const alt = img.getAttribute("alt")?.trim();
+		const toolbar = createImageToolbar(alt ? `Expand image: ${alt}` : "Expand image", onClick);
+		container.insertBefore(toolbar, anchor);
+		injectedImageToolbars.push(toolbar);
 	}
 }
 
@@ -271,6 +529,7 @@ function attachMermaidZoom(): void {
 function attachEnhancements(): void {
 	attachMermaidZoom();
 	attachExpandableTables();
+	attachExpandableImages();
 }
 
 watch(fullscreenSvg, (svgClone) => {
@@ -293,6 +552,14 @@ watch(fullscreenTable, (entry) => {
 	});
 });
 
+watch(fullscreenImage, (entry) => {
+	if (!entry) return;
+	void nextTick(() => {
+		updateImageBaseSize();
+		modalCloseRef.value?.focus();
+	});
+});
+
 watch(
 	() => route.path,
 	() => {
@@ -307,14 +574,17 @@ onContentUpdated(() => {
 onMounted(() => {
 	window.addEventListener("keydown", onKeyDown);
 	window.addEventListener("hashchange", onHashChange);
+	window.addEventListener("resize", onWindowResize);
 });
 
 onUnmounted(() => {
 	window.removeEventListener("keydown", onKeyDown);
 	window.removeEventListener("hashchange", onHashChange);
+	window.removeEventListener("resize", onWindowResize);
 	destroyModalZoom();
 	destroyZooms();
 	cleanupExpandableTables();
+	cleanupExpandableImages();
 	unlockScroll();
 });
 </script>
@@ -390,6 +660,96 @@ onUnmounted(() => {
 					tabindex="0"
 					@click="onTableModalBodyClick"
 				/>
+			</div>
+		</div>
+	</Teleport>
+
+	<Teleport v-if="inBrowser && fullscreenImage" to="body">
+		<div
+			class="sdk-mermaid-modal"
+			role="dialog"
+			aria-modal="true"
+			:aria-label="fullscreenImage.alt"
+			@click.self="closeFullscreen()"
+		>
+			<div ref="modalCardRef" class="sdk-image-modal-card">
+				<div class="sdk-table-modal-header">
+					<strong class="sdk-table-modal-title">{{ fullscreenImage.alt }}</strong>
+					<div class="sdk-image-modal-controls">
+						<button
+							type="button"
+							class="sdk-sample-btn"
+							aria-label="Zoom out"
+							title="Zoom out (-)"
+							:disabled="imageScale <= IMAGE_MIN_SCALE + 0.001"
+							@click="zoomImageBy(1 / IMAGE_ZOOM_STEP)"
+						>
+							−
+						</button>
+						<button
+							type="button"
+							class="sdk-sample-btn sdk-image-zoom-reset"
+							:aria-label="`Reset zoom (${Math.round(imageScale * 100)}%)`"
+							title="Reset zoom (0)"
+							@click="resetImageTransform()"
+						>
+							{{ Math.round(imageScale * 100) }}%
+						</button>
+						<button
+							type="button"
+							class="sdk-sample-btn"
+							aria-label="Zoom in"
+							title="Zoom in (+)"
+							:disabled="imageScale >= IMAGE_MAX_SCALE - 0.001"
+							@click="zoomImageBy(IMAGE_ZOOM_STEP)"
+						>
+							+
+						</button>
+						<button
+							ref="modalCloseRef"
+							type="button"
+							class="sdk-table-modal-close"
+							aria-label="Close expanded image"
+							title="Close (Esc)"
+							@click="closeFullscreen()"
+						>
+							✕
+						</button>
+					</div>
+				</div>
+				<div
+					ref="imageCanvasRef"
+					class="sdk-image-modal-canvas"
+					:class="{
+						'sdk-image-modal-canvas--pannable': imageScale > 1,
+						'sdk-image-modal-canvas--dragging': imageDragging,
+					}"
+					@wheel.prevent="onImageModalWheel"
+					@dblclick="onImageModalDblClick"
+					@pointerdown="onImagePointerDown"
+					@pointermove="onImagePointerMove"
+					@pointerup="onImagePointerUp"
+					@pointercancel="onImagePointerUp"
+				>
+					<img
+						ref="imageModalImgRef"
+						:src="fullscreenImage.src"
+						:alt="fullscreenImage.alt"
+						class="sdk-image-modal-img"
+						:class="{ 'sdk-image-modal-img--sized': Boolean(imageBaseSize) }"
+						draggable="false"
+						:style="
+							imageBaseSize
+								? {
+										width: `${imageBaseSize.width * imageScale}px`,
+										height: `${imageBaseSize.height * imageScale}px`,
+										transform: `translate(${imagePan.x}px, ${imagePan.y}px)`,
+									}
+								: undefined
+						"
+						@load="updateImageBaseSize"
+					/>
+				</div>
 			</div>
 		</div>
 	</Teleport>

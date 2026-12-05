@@ -8,6 +8,8 @@ API: [`ActionState`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/action
 
 New to the terms (state, rule, availability, step)? See the [Glossary](../patterns/derived-action-state.md#glossary).
 
+## Quick start
+
 ```ts
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
@@ -82,7 +84,9 @@ export default class Packing extends Controller {
 	enabled="{actions>/close/enabled}" tooltip="{actions>/close/reason}" />
 ```
 
-**View model** (bind OneWay; `actions>/pack/enabled`). Each action id holds an `ActionStatus`:
+## View model
+
+Bind OneWay (for example `actions>/pack/enabled`). Each action id holds an `ActionStatus`:
 
 | Path            | Value                                                                                                                                                                                      |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -94,22 +98,28 @@ export default class Packing extends Controller {
 | `/message`      | The last disabled reason, handler error or `setMessage()` text. Clears when a handler starts; a disabled reason also clears on a `setState` that changes a value (`Object.is`).            |
 | `/messageType`  | For `MessageStrip type`: `Warning` for a disabled reason, `Error` for a failure, the `setMessage()` type, `Information` while `/message` is empty (`MessageStrip` does not support `None`) |
 
-`busy`, `running`, `message` and `messageType` are reserved: an action with one of these ids—as well as an empty action id (`""`) or an action id containing `"/"`—throws in the constructor, and so does a rule without a handler (TypeScript reports that at compile time, JavaScript apps get it in `onInit` instead of on the first press).
+`busy`, `running`, `message` and `messageType` are reserved. Passing one of these ids, an empty action id (`""`), an action id containing `"/"`, or a rule without a handler throws in the constructor (TypeScript reports a missing handler at compile time; JavaScript apps get it in `onInit` instead of on the first press).
 
-**Methods**
+## Methods
 
-- `setState(patch)` merges the patch (shallow) and always re-evaluates every rule, even when no top-level property changed (`Object.is`). Mutating a nested object in place keeps the same reference, so a stale disabled reason in `/message` is not cleared; pass a new object reference when nested fields change. `getState()` and `getAvailability(id)` read (`getAvailability` throws on an unknown id).
-- `execute(id, arg?)` is the single entry point: it queues behind earlier calls, checks the rule again, and passes `arg` to that call's handler. It never rejects; it resolves with `"executed"`, `"blocked"`, `"failed"`, or `"dropped"`. A disabled action (`"blocked"`), a failing handler (`"failed"`, logged as a warning) and a programming error (unknown id, throwing rule; logged) all end up in `/message`. Set `clearQueueOnError: true` to drop already-queued calls behind a failing action (resolving `"dropped"` and preserving its error `/message`), or `dropWhileBusy: true` to resolve further calls with `"dropped"` right away while another action is running or queued (`/message` stays unchanged). Note that `dropWhileBusy: true` makes `clearQueueOnError: true` a no-op (logged as a warning in the constructor) and also drops un-awaited `execute()` calls triggered from inside a running handler.
-- A failed handler's `/message` text is the error's `message`, or the library's "The action failed." when it has none (`reject()` without a reason). The optional `getErrorText(error, id)` setting overrides it: return a text, `""` to write nothing (the error is already in `Messaging`), or `undefined` to keep the default. A `getErrorText` that throws is logged and the default is used. `getErrorText` runs only for handler failures, not for internal programming errors outside handlers (unknown action id or throwing rule), which write the library's generic `ACTIONS_FAILED` message directly. For OData errors see [Data sources](../patterns/derived-action-state.md#data-sources-json-odata-rest).
-- A rule that throws is logged and its action shows as disabled, so the other actions and `/busy` keep updating.
-- `setMessage(text, type)` writes a message to `/message` and its type to `/messageType` (`""` clears it), e.g. `"Success"` for a confirmation. It is cleared automatically when the next queued action starts running its handler.
-- `refresh()` rebuilds the view model without a state change (after an async i18n bundle loads).
-- `isDestroyed()` returns `true` after `destroy()` has been called.
-- `destroy()` destroys the model; a later `execute` resolves `"dropped"` at once without writing `/message`.
-- `getModel()` returns the view model; `getText` is the synchronous i18n lookup for reason keys, or pass `i18n` (`ResourceModel | ResourceBundle | Promise<ResourceBundle>`) to load and refresh automatically without manual bundle caching. `getText` takes precedence over `i18n` when both are provided, and async `i18n` resolution refreshes action reasons without re-translating an already-shown `/message`. A `getText` that throws is logged and the key is shown. A press on a hidden action shows the library's "This action is not available here."; the `hiddenReason` setting names an app key instead.
+| Method                               | Behavior                                                                                                                                                                                                      |
+| :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `setState(patch)`                    | Shallow-merges `patch` and re-evaluates every rule, even if no top-level property changed (`Object.is`). Pass a new object reference when nested fields change so stale disabled reasons in `/message` clear. |
+| `getState()` / `getAvailability(id)` | Reads current state or evaluated availability (`getAvailability` throws on an unknown id).                                                                                                                    |
+| `execute(id, arg?)`                  | Single entry point for triggers. Queues behind earlier calls, re-checks the rule, passes `arg` to the handler, and never rejects. Resolves with `"executed"`, `"blocked"`, `"failed"`, or `"dropped"`.        |
+| `setMessage(text, type)`             | Writes `/message` and `/messageType` (`""` clears it, e.g. `"Success"` for a confirmation). Clears automatically when the next queued handler starts.                                                         |
+| `getModel()` / `refresh()`           | Returns the OneWay `JSONModel`; `refresh()` rebuilds it without a state change (for example after an async i18n bundle loads).                                                                                |
+| `destroy()` / `isDestroyed()`        | Destroys the model; later `execute()` calls resolve `"dropped"` immediately without writing `/message`.                                                                                                       |
 
-**Requirements.** TypeScript 5.4 or later for the typings (`NoInfer`). The example expects `ui5.misc.util` in the manifest's library dependencies and an `i18n` model with the keys it uses. With `"ui5.misc.util": { "lazy": true }`, `await Lib.load({ name: "ui5.misc.util" })` before creating an `ActionState`, or the first default text loads the library's message bundle synchronously.
+### Queueing, errors & i18n options
 
-**Reasons and tooltips.** A tooltip on a disabled button reaches mouse users only; keyboard and screen-reader users cannot focus it. Where the user needs the reason, list the action in `explainWhenDisabled` so a press writes it to `/message`.
+- **Queueing (`clearQueueOnError`, `dropWhileBusy`):** Set `clearQueueOnError: true` to drop already-queued calls behind a failing action (resolving `"dropped"` and preserving its error `/message`). Set `dropWhileBusy: true` to immediately resolve new calls as `"dropped"` without changing `/message` while another action is running or queued (makes `clearQueueOnError: true` a no-op, logged as a warning in the constructor, and also drops un-awaited `execute()` calls from inside a running handler).
+- **Error text (`getErrorText`):** A failed handler writes `error.message` (or `"The action failed."`) to `/message`. Override with `getErrorText(error, id)`: return a string, `""` to write nothing (when `Messaging` already owns the error), or `undefined` to keep the default. Throwing inside `getErrorText` falls back to the default. Programming errors (unknown id, throwing rule) bypass `getErrorText` and write `ACTIONS_FAILED`. For OData errors, see [Data sources](../patterns/derived-action-state.md#data-sources-json-odata-rest).
+- **Throwing rules:** Logged and treated as disabled so other actions and `/busy` keep updating.
+- **Translations (`getText`, `i18n`, `hiddenReason`):** Pass `i18n` (`ResourceModel | ResourceBundle | Promise<ResourceBundle>`) to auto-refresh action reasons when async bundles resolve (without re-translating an already-shown `/message`), or `getText` for synchronous lookup (`getText` wins if both are passed; throws fall back to the key). Pressing a hidden action shows `"This action is not available here."` unless `hiddenReason` overrides the key.
 
-**Design notes.** Hide only for session settings (station, role, profile). Use `explainWhenDisabled` for finalizing actions. One action runs at a time per instance, so every handler must settle, see [Limits](../patterns/derived-action-state.md#limits). Availability is advisory; the server must check every request again. Rules are pure functions, so test them as tables.
+## Requirements & design notes
+
+- **Requirements:** TypeScript 5.4+ for `NoInfer` typings, `ui5.misc.util` in manifest library dependencies, and an `i18n` model with your reason keys. With `"lazy": true`, call `await Lib.load({ name: "ui5.misc.util" })` before constructing `ActionState`.
+- **Reasons and tooltips:** Tooltips on disabled buttons reach mouse users only; keyboard and screen-reader users cannot focus them. List finalizing actions in `explainWhenDisabled` so a press writes the reason to `/message`.
+- **Design notes:** Hide actions only for session settings (station, role, profile). One action runs at a time per instance, so every handler must settle (see [Limits](../patterns/derived-action-state.md#limits)). Availability is advisory; the server must still validate every request. Rules are pure functions, so test them as tables.

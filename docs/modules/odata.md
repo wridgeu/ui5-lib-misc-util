@@ -6,6 +6,8 @@
 
 API: [`ODataV2ModelPromisifier`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) · [`ODataV4ModelHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper) · [`ODataErrorParser`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataErrorParser) · [`Parse`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/Parse) · Recipes: [odata](../recipes/odata.md)
 
+## `ODataV2ModelPromisifier`
+
 ```ts
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import { z } from "zod";
@@ -63,9 +65,14 @@ const orderResult = await this.getOwnerComponent()
 
 Rejections are `Error` instances carrying the `V2ODataError` fields (`message`, `statusCode`, `statusText`, `responseText`, `headers`); V2 delivers `statusCode` as a string inside a `$batch` and as a number otherwise, so compare with `Number(statusCode)`. Every call waits for `metadataLoaded(true)` and rejects if `$metadata` fails to load. A function name must start with `/`; without it both function calls reject before any request, naming the missing slash, as they do when no function import in `$metadata` matches the name and HTTP method.
 
-A `groupId` of `ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING` puts a function call on a deferred group the constructor registers on the model, and the helper submits that group right after queuing the call, so the call runs immediately and outside the default batch order. Auto-submission applies **only** to `callFunction` and `callFunctionWithContext`—passing `GROUP_ID_OUT_OF_ORDER_BATCHING` to `read`, `create`, `update`, or `remove` queues them on that deferred group without auto-submitting. Multiple `ODataV2ModelPromisifier` instances sharing the same `ODataModel` are reference-counted per model, so `destroy()` only removes `GROUP_ID_OUT_OF_ORDER_BATCHING` once the last sibling sharing that model is destroyed.
+A `groupId` of `ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING` puts a function call on a deferred group the constructor registers on the model, and the helper submits that group right after queuing the call, so the call runs immediately and outside the default batch order. Auto-submission applies **only** to `callFunction` and `callFunctionWithContext`; passing `GROUP_ID_OUT_OF_ORDER_BATCHING` to `read`, `create`, `update`, or `remove` queues them on that deferred group without auto-submitting. Multiple `ODataV2ModelPromisifier` instances sharing the same `ODataModel` are reference-counted per model, so `destroy()` only removes `GROUP_ID_OUT_OF_ORDER_BATCHING` once the last sibling sharing that model is destroyed.
 
-To flush deferred writes or changesets queued with a custom `groupId` / `changeSetId`, call `submitChanges(groupId)` (or pass an options object with `groupId`, `parse`, and/or `includeResponse`). Register custom deferred groups on the model without overwriting existing ones (`model.setDeferredGroups([...model.getDeferredGroups(), "myGroup"])`). Do not `await` a V2 call queued on a deferred `groupId` before calling `submitChanges(groupId)`: the queued promise settles only after the batch is submitted, so awaiting it first deadlocks. Because OData V2 returns HTTP `202 Accepted` for the `$batch` envelope even when a sub-request fails, `submitChanges` resolves with `{ __batchResponses }` while each failed sub-request's own promise rejects; collect and settle the queued promises (`Promise.allSettled`) instead of discarding them with `void`. Pass `includeResponse: true` on `read`, `create`, `update`, `remove`, `callFunction`, `callFunctionWithContext`, or `submitChanges` to also receive the raw V2 HTTP response metadata (`response.headers`, `ETag`, `sap-message`, `statusCode`) without changing the default return shape for other callers.
+Deferred batches and raw HTTP metadata:
+
+- **Flushing custom deferred groups:** Call `submitChanges(groupId)` (or pass `{ groupId, parse, includeResponse }`). Register custom groups without overwriting existing ones: `model.setDeferredGroups([...model.getDeferredGroups(), "myGroup"])`.
+- **Avoid deadlocks:** Never `await` a V2 call queued on a deferred `groupId` before calling `submitChanges(groupId)`; the queued promise settles only after the batch is submitted.
+- **Handling partial `$batch` failures:** OData V2 returns HTTP `202 Accepted` for the `$batch` envelope even when sub-requests fail, so `submitChanges` resolves with `{ __batchResponses }` while each failed sub-request's own promise rejects. Collect and settle queued promises with `Promise.allSettled` instead of discarding them with `void`.
+- **Raw HTTP response metadata (`includeResponse: true`):** Pass `includeResponse: true` on any V2 method (`read`, `create`, `update`, `remove`, `callFunction`, `callFunctionWithContext`, `submitChanges`) to resolve with `{ data, response }` (where `response` carries `headers`, `ETag`, `sap-message`, `statusCode`).
 
 Option interactions to watch on V2 calls:
 

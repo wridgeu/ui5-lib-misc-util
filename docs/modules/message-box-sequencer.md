@@ -6,6 +6,8 @@ Ensures `MessageBox` dialogs are shown one at a time in FIFO order. Tracking is 
 
 API: [`MessageBoxSequencer`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/messageBoxSequencer/MessageBoxSequencer) · Recipes: [messageBoxSequencer](../recipes/message-box-sequencer.md)
 
+## Quick start
+
 ```ts
 import MessageBox from "sap/m/MessageBox";
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
@@ -22,7 +24,9 @@ this.messageBoxSequencer.handleMessage("Third message", { icon: MessageBox.Icon.
 this.messageBoxSequencer.destroy();
 ```
 
-`handleMessage()` returns a `Promise<string | null>` resolving with the chosen `MessageBox` action (or `null` on dismiss, `clear()`, `destroy()`, synchronous `MessageBox.show()` throw, or post-`destroy()` calls). An optional `onClose(action)` in `MessageBoxSequencerOptions` receives the same value — except for calls made after `destroy()`, which resolve to `null` immediately without invoking `options.onClose`.
+## Behavior & edge cases
+
+`handleMessage()` returns a `Promise<string | null>` resolving with the chosen `MessageBox` action (or `null` on dismiss, `clear()`, `destroy()`, synchronous `MessageBox.show()` throw, or post-`destroy()` calls). An optional `onClose(action)` in `MessageBoxSequencerOptions` receives the same value, except for calls made after `destroy()`, which resolve to `null` immediately without invoking `options.onClose`.
 
 - **`options.id`:** Omitted from `MessageBoxSequencerOptions` because the sequencer assigns its own instance-scoped ID; passing `id` at runtime (e.g. from untyped JS) logs a warning and is overridden.
 - **`closeOnNavigation`:** `sap.m.MessageBox` defaults `closeOnNavigation` to `true`, so a route change closes the active box and fires `afterClose`, which pops the next queued box unless you call `clear()` first.

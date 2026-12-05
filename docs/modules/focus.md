@@ -117,7 +117,12 @@ flowchart TD
   Render --> Blocked
 ```
 
-`force()` runs the same blocker check synchronously (skipping both the `setTimeout` flush and render deferral; it warns and returns `false` if blocked or not focusable, and returns `true` when focus was applied). Blocker checks walk the rendered DOM (through Shadow DOM hosts and slots), not `getParent()`, and treat a `busy`/`blocked` control as blocking only when the section UI5 blocks wraps the target. So controls inside a dependent `Dialog`/`Popover` in `#sap-ui-static` stay focusable while the owning `View`/`Panel` is `busy`, a `Page` with `contentOnlyBusy` keeps its header, subheader and footer focusable, a list's header toolbar stays focusable while its items load, and a busy `ComponentContainer` blocks the controls of its component. A target scrolled out of view inside an unblocked scroll container is scrolled in and focused; a target in a dialog covered by a second modal is skipped. Parking an `onAfterRendering` delegate on a non-invalidating blocker would leave it dormant until an unrelated future re-render (such as a binding updating `valueState` or `placeholder`), hijacking focus from whatever the user is doing; logging a warning and skipping avoids that.
+Key blocker behaviors:
+
+- **Synchronous `force()`:** Runs the same blocker check immediately without `setTimeout` or render deferral. Returns `true` when focus was applied; logs a warning and returns `false` if blocked or not focusable.
+- **Rendered-DOM walk (not `getParent()`):** Walks through Shadow DOM hosts and slots and only treats a `busy` / `blocked` control as blocking when its blocked section wraps the target. Dependent `Dialog`/`Popover` controls in `#sap-ui-static`, `Page` headers/footers under `contentOnlyBusy`, and list header toolbars stay focusable, while a busy `ComponentContainer` blocks its component's controls.
+- **Scroll & stacked modals:** An unblocked target scrolled out of view is scrolled in and focused; a target in a dialog covered by a second modal is skipped.
+- **Why blocked targets are skipped (not deferred):** Parking an `onAfterRendering` delegate on a non-invalidating blocker would leave it dormant until an unrelated re-render (such as a binding updating `valueState` or `placeholder`), hijacking focus later.
 
 > [!TIP]
 > **Refocusing reliably across all OpenUI5 versions:** call `focusHandler.set(...)` when the blocker clears:

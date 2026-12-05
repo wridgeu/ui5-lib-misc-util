@@ -13,7 +13,6 @@ const rendererDef = {
 
 		this.renderSurface(rm, control);
 		this.renderStatus(rm, control);
-		this.renderEnlargeBadge(rm, control);
 
 		rm.close("div");
 	},
@@ -29,9 +28,6 @@ const rendererDef = {
 
 		rm.class("ui5MiscUtilBarcode");
 		rm.class(`ui5MiscUtilBarcode--${state.toLowerCase()}`);
-		if (control.getEnlargeable()) {
-			rm.class("ui5MiscUtilBarcode--enlargeable");
-		}
 		if (control.getPreserveLightSurface() && !control.getBackgroundColor().trim()) {
 			rm.class("ui5MiscUtilBarcode--lightSurface");
 		}
@@ -79,26 +75,13 @@ const rendererDef = {
 		rm.text(control._getStatusText());
 		rm.close("span");
 	},
-
-	/** Renders the native `sap-icon://zoom-in` affordance badge when `enlargeable` is enabled. */
-	renderEnlargeBadge(rm: RenderManager, control: Barcode): void {
-		const icon = control._getEnlargeIcon();
-		if (!icon) return;
-		rm.openStart("span", `${control.getId()}-enlargeBadge`)
-			.class("ui5MiscUtilBarcodeEnlarge")
-			.attr("aria-hidden", "true")
-			.openEnd();
-		rm.renderControl(icon);
-		rm.close("span");
-	},
 };
 
 /**
  * Renderer for `ui5.misc.util.barcode.Barcode`.
  *
  * Created with `Renderer.extend` so subclasses can call `BarcodeRenderer.extend(...)`
- * and override `writeRootAttributes`, `renderSurface`, `renderStatus`, or
- * `renderEnlargeBadge` independently.
+ * and override `writeRootAttributes`, `renderSurface`, or `renderStatus` independently.
  *
  * @namespace ui5.misc.util.barcode
  * @since 0.2.0

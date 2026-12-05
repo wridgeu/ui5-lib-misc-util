@@ -61,6 +61,7 @@ function buildApiSidebar(model: ApiModel): DefaultTheme.SidebarItem[] {
 const ARCHITECTURE_ITEMS = [
 	{ text: "GridEngine (ATR)", link: "/guides/architecture/grid-engine" },
 	{ text: "CellGrid Mechanics", link: "/guides/architecture/cellgrid-mechanics" },
+	{ text: "Stack Projection & Painter's Order", link: "/guides/architecture/stack-projection" },
 	{ text: "Messaging Pipeline", link: "/guides/architecture/messaging-pipeline" },
 	{ text: "UI5 Library Conventions", link: "/guides/architecture/ui5-library-conventions" },
 ];
@@ -92,7 +93,7 @@ export default defineConfig({
 		nav: [
 			{ text: "Getting Started", link: "/guides/getting-started/installation" },
 			{ text: "API Reference", link: "/api/" },
-			{ text: "Recipes", link: "/guides/recipes/" },
+			{ text: "Recipes & Playgrounds", link: "/guides/recipes/" },
 			{
 				text: "Architecture & Patterns",
 				items: [
@@ -113,9 +114,9 @@ export default defineConfig({
 			// Recipes get their own sidebar so their labels do not repeat the module/control guide labels.
 			"/guides/recipes/": [
 				{
-					text: "Recipes",
+					text: "Recipes & Playgrounds",
 					items: [
-						{ text: "Recipes Index", link: "/guides/recipes/" },
+						{ text: "Overview", link: "/guides/recipes/" },
 						{ text: "Actions", link: "/guides/recipes/actions" },
 						{ text: "Barcode", link: "/guides/recipes/barcode" },
 						{ text: "Dialog", link: "/guides/recipes/dialog" },

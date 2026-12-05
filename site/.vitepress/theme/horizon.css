@@ -270,7 +270,7 @@
 }
 
 .sdk-sample-pill:hover,
-.sdk-sample-btn:hover {
+.sdk-sample-btn:not(:disabled):hover {
 	color: var(--vp-c-text-1);
 	border-color: var(--vp-c-brand-1);
 	background: var(--vp-c-bg-mute);
@@ -497,10 +497,97 @@
 	height: auto;
 }
 
-.sdk-table-toolbar {
+.sdk-table-toolbar,
+.sdk-image-toolbar {
 	display: flex;
 	justify-content: flex-end;
 	margin: 0.75rem 0 -0.5rem;
+}
+
+.sdk-image-toolbar {
+	margin: 1rem 0 0.35rem;
+}
+
+.sdk-zoomable-image {
+	cursor: zoom-in;
+	border-radius: 6px;
+	transition:
+		box-shadow 0.15s,
+		opacity 0.15s;
+}
+
+.sdk-zoomable-image:hover {
+	box-shadow: 0 0 0 2px var(--vp-c-brand-1);
+}
+
+.sdk-image-modal-card {
+	position: relative;
+	width: min(94vw, 1440px);
+	height: 88vh;
+	height: 88dvh;
+	border: 1px solid var(--vp-c-border);
+	border-radius: 10px;
+	background: var(--vp-c-bg-soft);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.sdk-image-modal-controls {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	flex-shrink: 0;
+}
+
+.sdk-image-modal-controls .sdk-sample-btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.sdk-image-zoom-reset {
+	min-width: 3.4rem;
+	justify-content: center;
+	font-variant-numeric: tabular-nums;
+}
+
+.sdk-image-modal-canvas {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	padding: 1.5rem;
+	user-select: none;
+	touch-action: none;
+	background: var(--vp-c-bg-soft);
+}
+
+.sdk-image-modal-canvas--pannable {
+	cursor: grab;
+}
+
+.sdk-image-modal-canvas--dragging {
+	cursor: grabbing;
+}
+
+.sdk-image-modal-img {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+	flex-shrink: 0;
+	border-radius: 6px;
+	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.14);
+	background: var(--vp-c-bg);
+}
+
+.sdk-image-modal-img--sized {
+	max-width: none;
+	max-height: none;
 }
 
 .sdk-table-toolbar[hidden] {

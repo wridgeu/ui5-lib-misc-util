@@ -35,7 +35,16 @@ Set `inputMode="none"` on Zebra/Honeywell handhelds and rugged tablets using HID
 
 ### Busy guard
 
-`ScannerInput` suppresses `submit` (and Enter-triggered `change` via `onsapenter`, plus pending `Trailing` debounce commits) whenever it is disabled or not editable, sits inside an `inert` subtree (including through a Web Component slot), a modal block layer (`.sapUiBLy`: an open modal popup or the global `BusyIndicator`) covers it, or a UI5 control whose rendered DOM wraps it is `busy` or `blocked` over the section that contains it. The check walks the rendered DOM, not `getParent()`, so a `ScannerInput` inside a dependent `Dialog`/`Popover` rendered in `#sap-ui-static` still submits when the owning `View`/`Panel` is `busy`, one in a `Page` subheader still submits under `contentOnlyBusy`, one in a list's header toolbar still submits while the items load, and one inside a busy `ComponentContainer` does not. Because UI5's `busyIndicatorDelay` defaults to 1000 ms, the DOM block layer is not mounted immediately on `setBusy(true)`; guarding at the control level lets consumers put `busy` on the enclosing `Panel` or `Page` with UI5's standard delay instead of forcing `busyIndicatorDelay="0"`. A suppressed <kbd>Enter</kbd> still cancels an older armed `Trailing` commit, so a superseded scan never submits once the guard lifts.
+`ScannerInput` suppresses `submit` (plus Enter-triggered `change` via `onsapenter` and pending `Trailing` commits) whenever any of these apply:
+
+- **Control state:** `enabled="false"` or `editable="false"`.
+- **DOM / modal blockers:** inside an `inert` subtree (including through a Web Component slot), covered by a modal block layer (`.sapUiBLy`, such as an open modal popup or global `BusyIndicator`), or wrapped by a UI5 control that is `busy` / `blocked` over the section containing the input.
+
+Key details:
+
+- **Rendered-DOM walk:** The check walks the rendered DOM rather than `getParent()`. A `ScannerInput` in a dependent `Dialog`/`Popover` (`#sap-ui-static`), a `Page` subheader under `contentOnlyBusy`, or a list header toolbar while items load still submits; one inside a busy `ComponentContainer` does not.
+- **Standard busy delay:** Because UI5's `busyIndicatorDelay` defaults to `1000 ms`, the DOM block layer is not mounted immediately on `setBusy(true)`. Guarding at the control level lets you keep UI5's default delay on enclosing panels/pages instead of forcing `busyIndicatorDelay="0"`.
+- **Superseded scans:** A suppressed <kbd>Enter</kbd> still cancels an older armed `Trailing` commit so a stale scan never submits after the guard lifts.
 
 ### Debounce modes
 

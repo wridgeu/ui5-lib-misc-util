@@ -6,23 +6,6 @@ A UI5 pattern for screens whose buttons are enabled, disabled, shown or hidden d
 
 The library ships this as the [`actions`](../modules/actions.md) module (`ActionState`, `StateMachine`). The code is small enough to copy instead: see [Use it without the library](#use-it-without-the-library).
 
-## Contents
-
-- [The problem](#the-problem)
-- [How the parts connect](#how-the-parts-connect)
-- [Glossary](#glossary)
-- [How it fits a UI5 app](#how-it-fits-a-ui5-app)
-- [Hidden, disabled, or pressable with a reason](#hidden-disabled-or-pressable-with-a-reason)
-- [Process steps](#process-steps)
-- [Where scenario variance goes](#where-scenario-variance-goes)
-- [Data sources: JSON, OData, REST](#data-sources-json-odata-rest)
-- [Quick start](#quick-start)
-- [Testing](#testing)
-- [Anti-patterns](#anti-patterns)
-- [Limits](#limits)
-- [Related patterns](#related-patterns)
-- [Use it without the library](#use-it-without-the-library)
-
 ## The problem
 
 The common approach is a "button model": an extra JSONModel with `/buttons/<name>/enabled` that every button binds to. Controller code sets those flags after each request, often as one hand-written snapshot per situation (no handling unit (HU) open, HU open, HU closed). It works for a while, then:
@@ -504,7 +487,7 @@ From [`unit/packingActions.qunit.ts`](../../packages/demo-app/webapp/test-resour
 - **The server is the authority.** Client state can be stale (another user, a background job). Treat a rejected request as a normal path: let the handler throw, map the text once with `getErrorText`, and refresh the data.
 - **One action runs at a time** per `ActionState`. Separate concurrent areas get separate instances. A trigger that has to reach the running handler (cancel a request, stop a scale read) must not go through `execute()`: it would wait in the queue behind that handler and run only after it settled. Call it directly instead.
 - **Cancel.** Create an `AbortController` in the handler and keep it on the controller (`this.abort = new AbortController()`), pass `AbortSignal.any([this.abort.signal, AbortSignal.timeout(ms)])` as the fetch `signal`, and call `this.abort.abort()` from the Cancel button's `press`; bind its `enabled` to `{= ${actions>/running} === '<id>' }`. The handler then rejects with an `AbortError` and `execute` resolves `"failed"`. Return `""` from `getErrorText` when `error.name === "AbortError"`, or the cancel shows as an error in `/message`.
-- **Every handler must settle.** A handler that never settles blocks every action of the instance. Inside a handler, never await another `execute()` (it queues behind the running one, or resolves `"dropped"` immediately when `dropWhileBusy: true`), a deferred batch group that only a later Save submits, or a dialog whose buttons call `execute`. Call the other logic directly, submit in the same handler, or—when `dropWhileBusy` is `false`—fire it without awaiting (with `dropWhileBusy: true`, an un-awaited `execute()` from inside a running handler is dropped immediately as `"dropped"`, so call the helper logic directly instead). Put a timeout on calls that can hang, such as a socket acknowledgement or a fetch without an abort signal.
+- **Every handler must settle.** A handler that never settles blocks every action of the instance. Inside a handler, never await another `execute()` (it queues behind the running one, or resolves `"dropped"` immediately when `dropWhileBusy: true`), a deferred batch group that only a later Save submits, or a dialog whose buttons call `execute`. Instead, call the other logic directly, submit in the same handler, or fire `execute()` without awaiting when `dropWhileBusy` is `false` (when `dropWhileBusy: true`, an un-awaited `execute()` from inside a running handler is dropped immediately as `"dropped"`, so call the helper logic directly). Put a timeout on calls that can hang, such as a socket acknowledgement or a fetch without an abort signal.
 - **Only `execute()` is serialized.** State that changes outside it while a handler runs (a scenario control, a push message, a timer) can invalidate what the handler checked. Disable such inputs while `/busy` is true, as the demo does, route them through `execute()`, or model the in-flight work as a step of its own (`confirming`).
 
 ## Related patterns

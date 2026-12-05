@@ -4,7 +4,7 @@
 
 Two demo views cover the OData surface. `MessagingOData` exercises `MessageHandler.attachToModel` against V2 and V4 models backed by the fe-mockserver EWM service, plus a custom response header lifted into Messaging, Layer C synthesis, a dispatcher routing into a `DialogManager`-owned fragment, and `ControlMessageProcessor` client-side validation. `ODataPromisifier` exercises the V2 promise-wrapper (`ODataV2ModelPromisifier`) and the V4 helper (`ODataV4ModelHelper`) against the same mock.
 
-**Demo views:** [`view/MessagingOData.view.xml`](../../packages/demo-app/webapp/view/MessagingOData.view.xml) · [`controller/MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts) · [`view/ODataPromisifier.view.xml`](../../packages/demo-app/webapp/view/ODataPromisifier.view.xml) · [`controller/ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts)
+**Demo:** [`MessagingOData.view.xml`](../../packages/demo-app/webapp/view/MessagingOData.view.xml) · [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts) · [`ODataPromisifier.view.xml`](../../packages/demo-app/webapp/view/ODataPromisifier.view.xml) · [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts)
 
 **Lib reference:** [odata](../modules/odata.md) · [`ODataV4ModelHelper`](../modules/odata.md#odatav4modelhelper)
 

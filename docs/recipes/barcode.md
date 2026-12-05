@@ -2,11 +2,13 @@
 
 # Barcode Recipes
 
-Demo view: [`packages/demo-app/webapp/view/Barcode.view.xml`](../../packages/demo-app/webapp/view/Barcode.view.xml) · Controller: [`packages/demo-app/webapp/controller/Barcode.controller.ts`](../../packages/demo-app/webapp/controller/Barcode.controller.ts) · API reference: [Barcode](../modules/barcode.md)
+**Demo:** [`Barcode.view.xml`](../../packages/demo-app/webapp/view/Barcode.view.xml) · [`Barcode.controller.ts`](../../packages/demo-app/webapp/controller/Barcode.controller.ts)
+
+**Lib reference:** [barcode](../modules/barcode.md)
 
 ## Data-Bound Control with Built-In Enlarge Dialog
 
-Set `enlargeable="true"` so clicking anywhere on the barcode (or pressing Enter/Space) opens a high-contrast scan dialog, with a native `sap-icon://zoom-in` badge in the corner:
+Set `enlargeable="true"` so clicking anywhere on the barcode (or pressing Enter/Space) opens a high-contrast scan dialog:
 
 ```xml
 <barcode:Barcode
@@ -24,6 +26,9 @@ Set `enlargeable="true"` so clicking anywhere on the barcode (or pressing Enter/
 	error=".onBarcodeError"
 />
 ```
+
+> [!TIP] Adding an explicit zoom button
+> Because `Barcode` does not overlay an opinionated icon onto its quiet zone, you can place a `sap.m.Button` (`icon="sap-icon://zoom-in"`) in a Panel `headerToolbar` or beside the barcode and call `this.byId("liveBarcode").openEnlargeDialog()` whenever you want a visible trigger.
 
 ## Headless PNG Base64 Export
 

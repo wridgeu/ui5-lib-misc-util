@@ -102,8 +102,9 @@ declare module "./Barcode" {
 
         /**
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
-        opens an enlarged high-contrast scan dialog, and a native
-        `sap-icon://zoom-in` badge is shown in the top-right corner.
+        opens an enlarged high-contrast scan dialog, with pointer/hover/focus
+        styling and a localized tooltip. No icon badge is overlaid on the
+        barcode quiet zone so consumers control their own chrome.
         Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
         listener is also attached, calling `event.preventDefault()` in `press`
         cancels opening the built-in dialog.
@@ -517,8 +518,9 @@ declare module "./Barcode" {
          * Gets current value of property "enlargeable".
          *
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
-        opens an enlarged high-contrast scan dialog, and a native
-        `sap-icon://zoom-in` badge is shown in the top-right corner.
+        opens an enlarged high-contrast scan dialog, with pointer/hover/focus
+        styling and a localized tooltip. No icon badge is overlaid on the
+        barcode quiet zone so consumers control their own chrome.
         Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
         listener is also attached, calling `event.preventDefault()` in `press`
         cancels opening the built-in dialog.
@@ -532,8 +534,9 @@ declare module "./Barcode" {
          * Sets a new value for property "enlargeable".
          *
          * When `true`, clicking anywhere on the barcode (or pressing Enter/Space)
-        opens an enlarged high-contrast scan dialog, and a native
-        `sap-icon://zoom-in` badge is shown in the top-right corner.
+        opens an enlarged high-contrast scan dialog, with pointer/hover/focus
+        styling and a localized tooltip. No icon badge is overlaid on the
+        barcode quiet zone so consumers control their own chrome.
         Inactive in `Empty`, `Loading`, and `Error` states. When a `press`
         listener is also attached, calling `event.preventDefault()` in `press`
         cancels opening the built-in dialog.

@@ -91,7 +91,7 @@ handler.confirm({
 });
 ```
 
-`confirm()` returns a `Promise<number>` resolving with the index of the chosen action, or `-1` when dismissed or destroyed (`onClose` is optional and receives the same index — except for calls made after `destroy()`, which resolve to `-1` immediately without invoking `onClose`). `MessageBox` stacks boxes, and each call is tracked on its own: every box delivers its own click when the user answers it, so one shared `onClose` passed to several `confirm()` calls receives exactly one result per call. `destroy()` closes every box still on screen and settles each one: with the action the user had already pressed while it was closing, else `-1`. The consumer callback never runs a second time.
+`confirm()` returns a `Promise<number>` resolving with the index of the chosen action, or `-1` when dismissed or destroyed. `onClose` is optional and receives the same index, except for calls made after `destroy()`, which resolve to `-1` immediately without invoking `onClose`. `MessageBox` stacks boxes, and each call is tracked on its own: every box delivers its own click when the user answers it, so one shared `onClose` passed to several `confirm()` calls receives exactly one result per call. `destroy()` closes every box still on screen and settles each one: with the action the user had already pressed while it was closing, else `-1`. The consumer callback never runs a second time.
 
 ## Display surfaces: bound popover vs. imperative dialog
 
@@ -140,7 +140,7 @@ handler.showMessageView(someMessages, {
 });
 ```
 
-`onClose(closedByUser, replaced)` runs once per dialog. Pressing the dialog's Close button reports `(true)`; any other dismissal (e.g. Escape) reports `(false)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`—unless the user already pressed Close (`closedByUser === true`) before `destroy()` lands during the close animation, in which case `onClose(true)` is reported.
+`onClose(closedByUser, replaced)` runs once per dialog. Pressing the dialog's Close button reports `(true)`; any other dismissal (e.g. Escape) reports `(false)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`. If the user already pressed Close (`closedByUser === true`) before `destroy()` lands during the close animation, `onClose(true)` is reported instead.
 
 Calling `attachToModel` twice with the same processor replaces the prior subscription (detach + re-attach with the new options). Different processors keep independent subscriptions. `detachFromModel(processor)` removes one subscription (no-op when not attached); all subscriptions are detached in `destroy()`.
 
@@ -148,11 +148,12 @@ In scan loops with `dedupe: true`, call `handler.clearModelMessages(model)` (or 
 
 ## V2 vs V4 message pipelines
 
-`attachToModel` routes whatever the model's internal message parser produces.
+`attachToModel` routes whatever the model's built-in message parser produces. Neither V2 (`ODataModel#setMessageParser` is internal) nor V4 exposes a public parser-replacement hook:
 
-V2 exposes non-standard response headers through the public `bindableResponseHeaders` model setting: listed headers land at the entity's `__metadata/headers`, from where app code can turn them into messages (Layer C below). `ODataModel#setMessageParser` exists at runtime but is not public API in 1.127 or 1.140 (no `@public` tag, absent from `@openui5/types`), and constructing an `ODataMessageParser` needs the model's internal `ODataMetadata` instance, so a parser subclass is not a supported extension point.
+- **OData V2:** List non-standard response headers in `bindableResponseHeaders` so UI5 stores them at `__metadata/headers`, then lift them into `Messaging` at Layer C.
+- **OData V4:** `sap-messages` headers and `@Common.Messages` are parsed natively; for non-standard headers or envelopes, lift them via a side-channel `fetch()` or thin wrapper at Layer C.
 
-V4 has no equivalent. The model handles `sap-messages` headers and `@Common.Messages` annotations natively, behind private internals. For non-standard custom messages in V4, the practical paths are: a side-channel `fetch()` after the binding resolves (see the demo's Layer C handler below), a `fetch` interceptor at the global level, or a thin model wrapper.
+For the full V2 vs V4 comparison and three-layer pipeline diagram, see [Architecture: Messaging V2/V4 Pipeline](../architecture/messaging-pipeline.md).
 
 ## HTTP error categorization
 
@@ -262,20 +263,13 @@ Fiori Elements apps get much of the above automatically (MessagePopover in edit 
 
 ### Layers A / B / C: where to customize, and how each feeds the pipeline
 
-`attachToModel` operates at **Layer B**: it filters and transforms messages that have already been parsed into `sap.ui.core.message.Message` instances and added to UI5's MessageModel. Two other layers compose with it.
-
-**Layer A: UI5's own `ODataMessageParser`.** The model's built-in parser turns `sap-message` headers and error bodies into `Message` instances, the default dispatch path puts them in the MessageModel, `messageChange` fires on the model, and `attachToModel`'s `filter` / `transform` / `dispatcher` then decide how to display them. Neither V2 nor V4 offers a public hook to replace the parser (see [V2 vs V4 message pipelines](#v2-vs-v4-message-pipelines)), so backend shapes it does not understand (non-standard headers, custom severity encoding) are handled at Layer C.
-
-**Layer C: runtime message synthesis.** When the transport itself hides the error from UI5 (e.g. HTTP 200 with an embedded error envelope such as `{status: "ERROR", errorMessage: "..."}`, a non-standard response header, or a non-OData response shape the parser cannot read), the parser does not report it. Detect the condition in a per-request success callback or a thin service wrapper, then synthesize a `Message` manually and push it into `Messaging`. The critical field is `processor`: set it to the attached model so `Messaging.updateMessages` has a processor to fire `messageChange` on.
+`attachToModel` runs at **Layer B** (observing `messageChange` on messages parsed by UI5 at **Layer A**). When a backend hides errors in an HTTP 200 envelope or non-standard header (**Layer C**), synthesize a `Message` with `processor` set to the attached model and push it via `Messaging.updateMessages([], [msg])`:
 
 ```ts
 import Message from "sap/ui/core/message/Message";
 import Messaging from "sap/ui/core/Messaging";
 import MessageType from "sap/ui/core/message/MessageType";
 
-// Wrap the V2 read in a service helper that inspects the payload and
-// synthesizes a Message when the backend hides errors in a 200 response.
-// Pairs nicely with `ODataV2ModelPromisifier` from this library.
 odataModel.read("/Orders", {
 	success: (data) => {
 		if (data?.status === "ERROR") {
@@ -285,22 +279,13 @@ odataModel.read("/Orders", {
 					new Message({
 						message: data.errorMessage,
 						type: MessageType.Error,
-						processor: odataModel, // matches the attached model
+						processor: odataModel, // matches the attached model so attachToModel picks it up
 					}),
 				],
 			);
-			// messageChange fires on odataModel; attachToModel picks it up.
 		}
 	},
 });
 ```
 
-**How the layers compose.**
-
-| Layer | Where it runs                            | Produces                                                | Reaches `attachToModel`?                                           |
-| ----- | ---------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------ |
-| A     | Inside UI5's `ODataMessageParser`        | `Message` with `processor = model`                      | Yes                                                                |
-| B     | Inside this library's `_onMessageChange` | Filtered / transformed / dispatched `Message` instances | it _is_ the subscriber                                             |
-| C     | App code on any response                 | `Message` with `processor = model`                      | Yes, if pushed via `Messaging.updateMessages` with `processor` set |
-
-**Call-site display stays separate from the pipeline.** `handler.show*()`, `handler.addMessage()`, and `handler.handleHttpError()` display or persist messages at the call site and do not fire `messageChange`: messages they persist go through `Messaging.addMessages` (which never fires the event) and carry `processor: handler`, not an attached model, so they cannot re-enter an `attachToModel` subscription. This is deliberate. If they did trigger `attachToModel`, every `handler.showError("foo")` call would double-dispatch. Pick the entry point to match intent: call-site methods for app-controlled messages, `attachToModel` for anything that arrives through a model (Layer A or C).
+Call-site methods (`show*()`, `addMessage()`, `handleHttpError()`) tag messages with `processor: handler` via `Messaging.addMessages`, so they never re-enter `attachToModel`. See [Architecture: Messaging V2/V4 Pipeline](../architecture/messaging-pipeline.md#odata-v2-vs-v4-three-layer-pipeline) for the full pipeline diagram and teardown semantics.

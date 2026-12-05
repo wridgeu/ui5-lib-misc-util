@@ -71,12 +71,13 @@ Start with [**Choosing a spatial control**](controls/README.md) for the comparis
 
 Technical documentation for contributors, maintainers, and integrators extending or extracting internals.
 
-| Document                                                             | What it covers                                                                                                                        |
-| :------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| [`GridEngine` (ATR Layout Engine)](architecture/grid-engine.md)      | 3-phase Adaptive Track Redistribution pipeline, visual examples A-H, `Uint8Array` bitmask, spanning rigidity, fuzz & mutation testing |
-| [`CellGrid` Mechanics & Helpers](architecture/cellgrid-mechanics.md) | Coordinate rotation math, `NearestFit` & `DisplacementPlacement`, recursive nesting frames, helper module exports                     |
-| [Messaging V2/V4 Pipeline](architecture/messaging-pipeline.md)       | OData V2 vs V4 `MessageProcessor` layers (A/B/C), HTTP categorization, model attachment, teardown                                     |
-| [UI5 Library Conventions](architecture/ui5-library-conventions.md)   | String enums vs numeric `Rotation`, `.gen.d.ts` interface generation, Horizon theme CSS & `--sap*` tokens, lifecycles                 |
+| Document                                                                         | What it covers                                                                                                                        |
+| :------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| [`GridEngine` (ATR Layout Engine)](architecture/grid-engine.md)                  | 3-phase Adaptive Track Redistribution pipeline, visual examples A-H, `Uint8Array` bitmask, spanning rigidity, fuzz & mutation testing |
+| [`CellGrid` Mechanics & Helpers](architecture/cellgrid-mechanics.md)             | Coordinate rotation math, `NearestFit` & `DisplacementPlacement`, recursive nesting frames, helper module exports                     |
+| [`spatial/stack` Projection & Painter's Order](architecture/stack-projection.md) | World coordinates, 4-way orientation math, 30° isometric projection, Kahn's topological painter's order, occlusion-aware labels       |
+| [Messaging V2/V4 Pipeline](architecture/messaging-pipeline.md)                   | OData V2 vs V4 `MessageProcessor` layers (A/B/C), HTTP categorization, model attachment, teardown                                     |
+| [UI5 Library Conventions](architecture/ui5-library-conventions.md)               | String enums vs numeric `Rotation`, `.gen.d.ts` interface generation, Horizon theme CSS & `--sap*` tokens, lifecycles                 |
 
 ---
 

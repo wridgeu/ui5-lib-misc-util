@@ -1,3 +1,4 @@
+import Element from "sap/ui/core/Element";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import Barcode from "ui5/misc/util/barcode/Barcode";
@@ -218,30 +219,23 @@ QUnit.test(
 	},
 );
 
-QUnit.test(
-	"enlargeable makes the entire barcode clickable with a zoom-in badge",
-	async (assert) => {
-		control = new Barcode({
-			value: "HU-ZOOM-01",
-			symbology: "Code128",
-			enlargeable: true,
-		});
-		const renderedPromise = waitForEvent(control, "rendered");
-		control.placeAt("qunit-fixture");
-		await nextUIUpdate();
-		const params = await renderedPromise;
+QUnit.test("enlargeable makes the barcode interactive with a localized tooltip", async (assert) => {
+	control = new Barcode({
+		value: "HU-ZOOM-01",
+		symbology: "Code128",
+		enlargeable: true,
+	});
+	const renderedPromise = waitForEvent(control, "rendered");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const params = await renderedPromise;
 
-		assert.strictEqual(params.encoderId, "bwip-js", "rendered event reports encoderId");
-		const dom = control.getDomRef();
-		assert.strictEqual(dom?.getAttribute("role"), "button", "enlargeable barcode has role=button");
-		assert.strictEqual(dom?.getAttribute("tabindex"), "0", "enlargeable barcode is focusable");
-		assert.strictEqual(dom?.getAttribute("title"), "Enlarge barcode", "exposes localized tooltip");
-		assert.ok(
-			control.getDomRef("enlargeBadge"),
-			"renders native sap-icon://zoom-in affordance badge",
-		);
-	},
-);
+	assert.strictEqual(params.encoderId, "bwip-js", "rendered event reports encoderId");
+	const dom = control.getDomRef();
+	assert.strictEqual(dom?.getAttribute("role"), "button", "enlargeable barcode has role=button");
+	assert.strictEqual(dom?.getAttribute("tabindex"), "0", "enlargeable barcode is focusable");
+	assert.strictEqual(dom?.getAttribute("title"), "Enlarge barcode", "exposes localized tooltip");
+});
 
 QUnit.test(
 	"transitions to Error state when a custom encoder returns malformed SVG",
@@ -306,9 +300,25 @@ QUnit.test("press preventDefault() cancels the built-in enlarge dialog", async (
 	await nextUIUpdate();
 	const dialogDom = document.querySelector(".sapMDialog");
 	assert.ok(dialogDom, "allowing press opens the real sap.m.Dialog");
+	const enlargedDom = dialogDom?.querySelector<HTMLElement>(".ui5MiscUtilBarcode");
+	assert.ok(enlargedDom, "enlarge dialog renders an enlarged Barcode control inside");
+	const enlargedControl = enlargedDom ? (Element.closestTo(enlargedDom) as Barcode | null) : null;
+	if (enlargedControl && enlargedControl._getVisualState() !== "Ready") {
+		await waitForEvent(enlargedControl, "rendered");
+		await nextUIUpdate();
+	}
 	assert.ok(
-		dialogDom?.querySelector(".ui5MiscUtilBarcode"),
-		"enlarge dialog renders an enlarged Barcode control inside",
+		enlargedDom?.classList.contains("ui5MiscUtilBarcode--ready"),
+		"enlarged Barcode finishes rendering in Ready state",
+	);
+	assert.ok(
+		(enlargedDom?.getBoundingClientRect().width ?? 0) > 300,
+		"enlarged Barcode stretches across the dialog instead of collapsing to a narrow strip",
+	);
+	const enlargedSvg = enlargedDom?.querySelector<SVGSVGElement>("svg.ui5MiscUtilBarcodeSvg");
+	assert.ok(
+		(enlargedSvg?.getBoundingClientRect().width ?? 0) > 200,
+		"enlarged Barcode SVG fills the dialog surface",
 	);
 });
 
