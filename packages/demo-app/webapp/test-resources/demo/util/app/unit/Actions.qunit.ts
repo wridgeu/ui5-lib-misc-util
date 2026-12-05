@@ -253,3 +253,25 @@ QUnit.test(
 		controller.onExit();
 	},
 );
+
+QUnit.test(
+	"a scenario change and a new delivery clear a stale error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the simulated backend error stayed on screen after the scenario changed.
+		const { controller, internals } = setup(this);
+		const model = internals.actions.getModel();
+		const actions = (
+			controller as unknown as { actions: { setMessage(text: string, type: string): void } }
+		).actions;
+		await bundleLoaded();
+
+		actions.setMessage("Simulated backend error", "Error");
+		controller.onScenarioChange();
+		assert.strictEqual(model.getProperty("/message"), "", "scenario change clears it");
+
+		actions.setMessage("Simulated backend error", "Error");
+		controller.onNewDelivery();
+		assert.strictEqual(model.getProperty("/message"), "", "new delivery clears it");
+		controller.onExit();
+	},
+);

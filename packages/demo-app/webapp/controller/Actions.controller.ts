@@ -78,10 +78,13 @@ export default class Actions extends BaseController {
 
 	/**
 	 * The scenario controls write the `packing` model two-way; pass the new state on. They bypass
-	 * `execute()`, so the view disables them while an action runs (`actions>/busy`).
+	 * `execute()`, so the view makes them read-only while an action runs (`actions>/busy`):
+	 * read-only keeps focus, disabled would drop it out of the view. A new scenario makes an
+	 * old message stale, so it is cleared.
 	 */
 	public onScenarioChange(): void {
 		this.sync();
+		this.actions.setMessage("", "Information");
 	}
 
 	public onNewDelivery(): void {
@@ -93,6 +96,7 @@ export default class Actions extends BaseController {
 			stationHasPrinter,
 		});
 		this.sync();
+		this.actions.setMessage("", "Information");
 	}
 
 	// #region doc:actions-run

@@ -141,6 +141,26 @@ QUnit.test("nothing left to pack blocks pack and open", (assert) => {
 	);
 });
 
+QUnit.test("a complete delivery points weigh and close at the packed delivery", (assert) => {
+	// Regression: after the last HU closed, Weigh HU and Close HU said "Open an HU first."
+	// while Open HU was blocked, a dead end.
+	const complete: PackingState = { ...packing, step: "closed", itemsOpen: 0 };
+	const crate: PackingState = { ...packing, packagingType: "CRATE", itemsOpen: 0 };
+	for (const action of ["weighHu", "closeHu"] as const) {
+		assert.deepEqual(
+			packingRules[action]({ ...complete, packagingType: "CRATE" }),
+			{ disabled: "actions.reason.deliveryPacked" },
+			`${action}: closed and fully packed`,
+		);
+	}
+	assert.strictEqual(packingRules.weighHu(crate), "enabled", "the last open crate still weighs");
+	assert.strictEqual(
+		packingRules.closeHu({ ...crate, weighed: true }),
+		"enabled",
+		"the last open crate still closes",
+	);
+});
+
 QUnit.module("packingActions: state updates");
 
 QUnit.test("updates advance the step and keep the counts consistent", (assert) => {
