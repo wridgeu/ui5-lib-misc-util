@@ -49,7 +49,6 @@
 						<Panel id="gridPanel" height="{/gridHeight}">
 							<dynamicgrid:DynamicGrid id="mainGrid" width="100%" height="100%"
 								ariaLabelledBy="mainGridLabel"
-								tooltip="{i18n>dynamicgrid.gridTooltip}"
 								gap="{/gap}"
 								placeholderClass="{= ${/placeholderAccent} ? 'demoPlaceholderAccent' : '' }"
 								maxCols="{/columns}" maxRows="{/rows}"
@@ -68,16 +67,15 @@
 					</VBox>
 
 					<!-- Cell editor -->
-					<Panel expandable="true" expanded="true" headerText="{i18n>dynamicGrid.selectedCellS}"
+					<Panel headerText="{i18n>dynamicGrid.selectedCellS}"
 						visible="{= ${/selectedKeys}.length &gt; 0 }"
 						class="sapUiTinyMarginBegin">
 						<layoutData>
 							<FlexItemData growFactor="1" baseSize="18rem" minWidth="0" />
 						</layoutData>
 						<VBox class="sapUiSmallMargin">
-							<Text text="{= ${i18n>dynamicgrid.selectedPrefix} + ' ' + ${/selectedLabels}.join(', ') }" />
+							<Text text="{= ${/selectedLabels}.join(', ') }" />
 							<Text text="{i18n>dynamicgrid.absentNote}" visible="{= !${/editor/present} }" />
-							<Text text="{i18n>dynamicgrid.selectionHint}" class="sapUiTinyMarginTop" />
 							<HBox alignItems="Center" class="sapUiSmallMarginTop">
 								<Switch id="presentSwitch" state="{/editor/present}" change=".onPresentChange" />
 								<Label text="{i18n>dynamicGrid.present}" labelFor="presentSwitch" class="sapUiTinyMarginBegin" />
@@ -145,9 +143,34 @@
 				     loads the focused preset. Grouped by category; the loaded
 				     preset is the selected card. Each card carries a
 				     `data-critical` attribute (CustomData) so CSS can highlight
-				     the critical-pattern presets. -->
+				     the common-pattern presets. -->
 				<Panel expandable="true" expanded="true" headerText="{i18n>dynamicgrid.presetsHeader}"
 					class="sapUiSmallMarginTop">
+					<!-- Legend: explains the thumbnail color coding -->
+					<HBox alignItems="Center" class="demoPresetLegend sapUiTinyMarginBottom"
+						wrap="Wrap">
+						<Text text="{i18n>dynamicGrid.legend}" class="demoPresetLegend__heading sapUiTinyMarginEnd" />
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--present&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicGrid.present}" class="demoPresetLegend__label" />
+						</HBox>
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--row&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicGrid.rowFillHorizontal}" class="demoPresetLegend__label" />
+						</HBox>
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--col&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicGrid.columnFillVertical}" class="demoPresetLegend__label" />
+						</HBox>
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--none&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicGrid.nonePlaceholder}" class="demoPresetLegend__label" />
+						</HBox>
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetLegend__swatch--critical&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicgrid.legend.critical}" class="demoPresetLegend__label" />
+						</HBox>
+					</HBox>
 					<f:GridList id="presetBar" mode="SingleSelectMaster"
 						items="{ path: '/presets', sorter: { path: 'category', group: '.categoryGroup' } }"
 						ariaLabelledBy="presetBarLabel"
@@ -173,32 +196,6 @@
 						</CustomListItem>
 					</f:GridList>
 					<core:InvisibleText id="presetBarLabel" text="{i18n>dynamicGrid.layoutPresets}" />
-
-					<!-- Legend: explains the thumbnail color coding -->
-					<HBox alignItems="Center" class="demoPresetLegend"
-						wrap="Wrap">
-						<Text text="{i18n>dynamicGrid.legend}" class="demoPresetLegend__heading sapUiTinyMarginEnd" />
-						<HBox alignItems="Center" class="demoPresetLegend__entry">
-							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--present&quot;&gt;&lt;/span&gt;" />
-							<Text text="{i18n>dynamicGrid.present}" class="demoPresetLegend__label" />
-						</HBox>
-						<HBox alignItems="Center" class="demoPresetLegend__entry">
-							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--row&quot;&gt;&lt;/span&gt;" />
-							<Text text="{i18n>dynamicGrid.rowFillHorizontal}" class="demoPresetLegend__label" />
-						</HBox>
-						<HBox alignItems="Center" class="demoPresetLegend__entry">
-							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--col&quot;&gt;&lt;/span&gt;" />
-							<Text text="{i18n>dynamicGrid.columnFillVertical}" class="demoPresetLegend__label" />
-						</HBox>
-						<HBox alignItems="Center" class="demoPresetLegend__entry">
-							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--none&quot;&gt;&lt;/span&gt;" />
-							<Text text="{i18n>dynamicGrid.nonePlaceholder}" class="demoPresetLegend__label" />
-						</HBox>
-						<HBox alignItems="Center" class="demoPresetLegend__entry">
-							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetLegend__swatch--critical&quot;&gt;&lt;/span&gt;" />
-							<Text text="{i18n>dynamicgrid.legend.critical}" class="demoPresetLegend__label" />
-						</HBox>
-					</HBox>
 				</Panel>
 
 				<!-- Advanced: library properties the playground does not need by default. -->
@@ -213,7 +210,6 @@
 							<HBox alignItems="Center" class="sapUiSmallMarginEnd">
 								<Label text="{i18n>dynamicgrid.heightLabel}" labelFor="heightSelect" class="sapUiTinyMarginEnd" />
 								<Select id="heightSelect" selectedKey="{/gridHeight}">
-									<core:Item key="200px" text="200px" />
 									<core:Item key="400px" text="400px" />
 									<core:Item key="600px" text="600px" />
 								</Select>
