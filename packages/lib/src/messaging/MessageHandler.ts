@@ -6,6 +6,7 @@ import MessageBox from "sap/m/MessageBox";
 import MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
 import MessageView from "sap/m/MessageView";
+import Device from "sap/ui/Device";
 import ManagedObject from "sap/ui/base/ManagedObject";
 import Element from "sap/ui/core/Element";
 import Lib from "sap/ui/core/Lib";
@@ -1470,6 +1471,7 @@ export default class MessageHandler extends MessageProcessor {
 			contentHeight: "400px",
 			contentWidth: "480px",
 			verticalScrolling: false,
+			stretch: Device.system.phone,
 			// Free the slot when closing starts, so a showMessageView during the animation does not report a replace.
 			beforeClose: () => {
 				if (this._activeMessageViewDialog === dialog) {

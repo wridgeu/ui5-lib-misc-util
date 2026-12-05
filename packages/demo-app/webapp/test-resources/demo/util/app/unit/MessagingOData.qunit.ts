@@ -2,6 +2,9 @@ import MessagePopover from "sap/m/MessagePopover";
 import Message from "sap/ui/core/message/Message";
 import Messaging from "sap/ui/core/Messaging";
 import type MessageProcessor from "sap/ui/core/message/MessageProcessor";
+import ControlMessageProcessor from "sap/ui/core/message/ControlMessageProcessor";
+import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
+import V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import MessagingOData from "demo/util/app/controller/MessagingOData.controller";
 
@@ -104,6 +107,66 @@ QUnit.test(
 	},
 );
 
+/** A component whose MessageHandler only records `clearModelMessages`. */
+function stubHandler(sandbox: sinon.SinonSandbox, controller: MessagingOData): sinon.SinonStub {
+	const clearModelMessages = sandbox.stub();
+	sandbox
+		.stub(controller, "getOwnerComponent")
+		.returns({ getMessageHandler: () => ({ clearModelMessages }) } as never);
+	return clearModelMessages;
+}
+
+QUnit.module("MessagingOData - repeated presses");
+
+QUnit.test(
+	"each error scenario clears its model's messages before it runs",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: dedupe skipped a message while an identical one was still
+		// live, so pressing a failing scenario a second time showed no dialog.
+		const controller = new MessagingOData(CONTROLLER_NAME);
+		const order: string[] = [];
+		const binding = {
+			requestObject: () => Promise.reject(new Error("404")),
+			destroy: () => undefined,
+		};
+		const models = {
+			v2: { read: () => order.push("v2 request") },
+			v4: { bindContext: () => (order.push("v4 request"), binding) },
+		};
+		this.stub(controller, "getView").returns({
+			getModel: (name: "v2" | "v4") => models[name],
+		} as never);
+		const clear = stubHandler(this, controller);
+		clear.callsFake((model: unknown) => order.push(model === models.v2 ? "v2 clear" : "v4 clear"));
+
+		controller.onV2NotFound();
+		controller.onV2NotFound();
+		await controller.onV4NotFound();
+
+		assert.deepEqual(order, [
+			"v2 clear",
+			"v2 request",
+			"v2 clear",
+			"v2 request",
+			"v4 clear",
+			"v4 request",
+		]);
+		controller.destroy();
+	},
+);
+
+QUnit.module("MessagingOData - message popover groups");
+
+QUnit.test("a message is grouped by the kind of its processor", (assert: Assert) => {
+	const group = (processor: unknown) =>
+		MessagingOData.messageGroup(processor, "V2", "V4", "Validation", "Other");
+	// Prototype-only instances: a real model would request its $metadata.
+	assert.strictEqual(group(Object.create(V2ODataModel.prototype)), "V2");
+	assert.strictEqual(group(Object.create(V4ODataModel.prototype)), "V4");
+	assert.strictEqual(group(Object.create(ControlMessageProcessor.prototype)), "Validation");
+	assert.strictEqual(group(undefined), "Other", "formatters run with undefined");
+});
+
 QUnit.module("MessagingOData - custom response header");
 
 const CUSTOM_HEADER_PATH =
@@ -120,6 +183,7 @@ function headerModel(sandbox: sinon.SinonSandbox, header: string | undefined) {
 function pressCustomHeader(sandbox: sinon.SinonSandbox, v2: object): sinon.SinonStub {
 	const controller = new MessagingOData(CONTROLLER_NAME);
 	sandbox.stub(controller, "getView").returns({ getModel: () => v2 } as never);
+	stubHandler(sandbox, controller);
 	const update = sandbox.stub(Messaging, "updateMessages");
 	controller.onV2CustomHeader();
 	controller.destroy();
@@ -239,6 +303,7 @@ for (const handlerName of ["onV4BatchErrors", "onV4Dispatcher"] as const) {
 			};
 			const model = { bindContext: () => binding };
 			this.stub(controller, "getView").returns({ getModel: () => model } as never);
+			stubHandler(this, controller);
 
 			const pending = controller[handlerName]();
 			await new Promise((resolve) => setTimeout(resolve));

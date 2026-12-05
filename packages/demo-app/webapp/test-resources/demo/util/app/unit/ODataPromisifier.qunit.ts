@@ -61,7 +61,56 @@ QUnit.test(
 
 		await controller.onV2ConfirmLocked();
 
-		assert.strictEqual(model.getProperty("/payload"), "HTTP request failed", "Message");
+		assert.strictEqual(model.getProperty("/payload"), "HTTP request failed\n\nHTTP 500", "Message");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a V2 rejection keeps the HTTP status and the response body in the pane",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the pane kept only `err.message` ("HTTP request failed"),
+		// dropping why the backend refused the call.
+		const { controller, internals, model } = setUp(this);
+		internals._odata = {
+			callFunction: this.stub().rejects({
+				message: "HTTP request failed",
+				statusCode: 400,
+				statusText: "Bad Request",
+				responseText: '{"error":{"code":"EWM/LOCK/001"}}',
+			}),
+		};
+
+		await controller.onV2ConfirmLocked();
+
+		assert.strictEqual(
+			model.getProperty("/payload"),
+			[
+				"HTTP request failed",
+				"HTTP 400 Bad Request",
+				JSON.stringify({ error: { code: "EWM/LOCK/001" } }, null, 2),
+			].join("\n\n"),
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the pane and the dialog name the call by the pressed button's text",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: they used code-style labels such as
+		// "V4 requestObject (parse failure)", which match no button.
+		const { controller, internals, model, showError } = setUp(this);
+		internals._odataV4 = { requestObject: this.stub().rejects(new Error("schema mismatch")) };
+
+		await controller.onV4ParseFailure();
+
+		assert.strictEqual(model.getProperty("/operation"), "V4: odataPromisifier.v4ParseFailure");
+		assert.strictEqual(
+			showError.firstCall.args[0],
+			"odataPromisifier.callFailed|V4: odataPromisifier.v4ParseFailure|schema mismatch",
+			"the dialog carries the reason",
+		);
 		controller.destroy();
 	},
 );
@@ -279,8 +328,14 @@ QUnit.test(
 		assert.deepEqual(
 			announce.getCalls().map((call) => call.args),
 			[
-				["odataPromisifier.announce.resolved|V4 requestObject", InvisibleMessageMode.Polite],
-				["odataPromisifier.announce.rejected|V4 requestObject", InvisibleMessageMode.Polite],
+				[
+					"odataPromisifier.announce.resolved|V4: odataPromisifier.v4Read",
+					InvisibleMessageMode.Polite,
+				],
+				[
+					"odataPromisifier.announce.rejected|V4: odataPromisifier.v4Read",
+					InvisibleMessageMode.Polite,
+				],
 			],
 			"one polite announcement per call, keyed by outcome",
 		);

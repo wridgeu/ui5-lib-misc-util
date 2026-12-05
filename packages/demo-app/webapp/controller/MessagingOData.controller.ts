@@ -2,8 +2,10 @@ import type { Button$PressEvent } from "sap/m/Button";
 import MessageItem from "sap/m/MessageItem";
 import MessagePopover from "sap/m/MessagePopover";
 import Messaging from "sap/ui/core/Messaging";
+import ControlMessageProcessor from "sap/ui/core/message/ControlMessageProcessor";
 import Message from "sap/ui/core/message/Message";
 import MessageType from "sap/ui/core/message/MessageType";
+import type MessageProcessor from "sap/ui/core/message/MessageProcessor";
 import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
@@ -85,14 +87,13 @@ interface IDispatchedEntry {
  *   transient: re-pressing a button regenerates it, so per-item dismiss would
  *   only hide state that is about to be replaced. The popover is a read-only
  *   trace of the last scenario's messages.
- * - A single "Clear messages" button (`onClearMessages`, calling
- *   `Messaging.removeAllMessages()`) is the one supported way to reset the
- *   popover. It lives next to the scenario buttons in each panel.
- * - The custom-header and Layer C handlers push `persistent: false`
- *   Messages. A model only flushes messages its own parser propagated, so
- *   these synthesized entries stay in the MessageModel until "Clear
- *   messages": repeated presses add rows, and `attachToModel`'s dedupe skips
- *   re-displaying an entry while an identical one is still there.
+ * - One "Clear messages" button in the page footer, next to the Messages
+ *   button (`onClearMessages`, calling `Messaging.removeAllMessages()`),
+ *   resets the popover for V2, V4 and validation alike.
+ * - Each error scenario first calls `clearModelMessages(model)`: without it,
+ *   `attachToModel`'s dedupe skips re-displaying a message while an
+ *   identical one is still live, so a second press showed nothing, and a
+ *   repeated V4 PATCH piled up copies of the same messages.
  *
  * @namespace demo.util.app.controller
  */
@@ -157,7 +158,7 @@ export default class MessagingOData extends BaseController {
 					error: reject,
 				});
 			});
-			handler.showSuccess(bundle.getText("messagingOData.readSuccessV2", ["1000001"]) ?? "");
+			handler.showSuccess(bundle.getText("messagingOData.readSuccess", ["1000001"]) ?? "");
 		} catch (err) {
 			handler.showError(bundle.getText("messagingOData.readFailed") ?? "", { error: err });
 		}
@@ -170,7 +171,7 @@ export default class MessagingOData extends BaseController {
 		const binding = v4.bindContext(HAPPY_READ_KEY_V4);
 		try {
 			await binding.requestObject();
-			handler.showSuccess(bundle.getText("messagingOData.readSuccessV4", ["1000001"]) ?? "");
+			handler.showSuccess(bundle.getText("messagingOData.readSuccess", ["1000001"]) ?? "");
 		} catch (err) {
 			handler.showError(bundle.getText("messagingOData.readFailed") ?? "", { error: err });
 		} finally {
@@ -182,13 +183,20 @@ export default class MessagingOData extends BaseController {
 	// Error scenarios (V2)
 	// ---------------------------------------------------------------------------
 
+	/** The view's `name` model with its messages cleared, so a repeated press displays again. */
+	private _freshModel(name: "v2" | "v4"): MessageProcessor {
+		const model = this.getView()!.getModel(name) as unknown as MessageProcessor;
+		this.getOwnerComponent().getMessageHandler().clearModelMessages(model);
+		return model;
+	}
+
 	/**
 	 * Reads a non-existent key. The handler turns this into a 404 with an SAP
 	 * error envelope; `attachToModel` routes the parsed error through the
 	 * MessageHandler pipeline.
 	 */
 	public onV2NotFound(): void {
-		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
+		const v2 = this._freshModel("v2") as V2ODataModel;
 		v2.read(NOT_FOUND_KEY_V2, {});
 	}
 
@@ -199,7 +207,7 @@ export default class MessagingOData extends BaseController {
 	 * MessageModel.
 	 */
 	public onV2BatchErrors(): void {
-		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
+		const v2 = this._freshModel("v2") as V2ODataModel;
 		v2.update(BATCH_TASK_KEY_V2, { WarehouseOrder: "1000091", WarehouseTaskStatus: "CONF" }, {});
 	}
 
@@ -221,7 +229,7 @@ export default class MessagingOData extends BaseController {
 	 */
 	// #region doc:odata-v2-layer-c
 	public onV2LayerC(): void {
-		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
+		const v2 = this._freshModel("v2") as V2ODataModel;
 		v2.read(LAYER_C_KEY_V2, {
 			success: (_oData: unknown, response: { body: string }) => {
 				try {
@@ -259,7 +267,7 @@ export default class MessagingOData extends BaseController {
 	 */
 	// #region doc:odata-v2-custom-header
 	public onV2CustomHeader(): void {
-		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
+		const v2 = this._freshModel("v2") as V2ODataModel;
 		v2.read(CUSTOM_HEADER_KEY_V2, {
 			success: () => {
 				const raw = v2.getProperty(
@@ -277,7 +285,7 @@ export default class MessagingOData extends BaseController {
 	// ---------------------------------------------------------------------------
 
 	public async onV4NotFound(): Promise<void> {
-		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
+		const v4 = this._freshModel("v4") as V4ODataModel;
 		const binding = v4.bindContext(NOT_FOUND_KEY_V4);
 		try {
 			await binding.requestObject();
@@ -290,7 +298,7 @@ export default class MessagingOData extends BaseController {
 	}
 
 	public async onV4BatchErrors(): Promise<void> {
-		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
+		const v4 = this._freshModel("v4") as V4ODataModel;
 		const binding = v4.bindContext(BATCH_TASK_KEY_V4);
 		try {
 			// V4 ODataContextBinding.getBoundContext() returns the context
@@ -320,7 +328,7 @@ export default class MessagingOData extends BaseController {
 	 */
 	// #region doc:odata-v4-layer-c
 	public async onV4LayerC(): Promise<void> {
-		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
+		const v4 = this._freshModel("v4") as V4ODataModel;
 		const handler = this.getOwnerComponent().getMessageHandler();
 		try {
 			const url = v4.getServiceUrl() + LAYER_C_URL_V4;
@@ -420,13 +428,41 @@ export default class MessagingOData extends BaseController {
 	// Popovers + nav
 	// ---------------------------------------------------------------------------
 
-	/** One popover for both panels: both list every message in `message>/`. */
+	/** Popover group of a message: the protocol of its model, else validation or other. */
+	public static messageGroup(
+		processor: unknown,
+		v2: string,
+		v4: string,
+		validation: string,
+		other: string,
+	): string {
+		if (processor instanceof V2ODataModel) return v2;
+		if (processor instanceof V4ODataModel) return v4;
+		return processor instanceof ControlMessageProcessor ? validation : other;
+	}
+
+	/** One popover for the page: it lists every message in `message>/`, grouped by source. */
 	public onOpenMessagePopover(event: Button$PressEvent): void {
 		if (!this._messagePopover) {
 			this._messagePopover = new MessagePopover({
+				groupItems: true,
 				items: {
 					path: "message>/",
-					template: new MessageItem({ type: "{message>type}", title: "{message>message}" }),
+					template: new MessageItem({
+						type: "{message>type}",
+						title: "{message>message}",
+						subtitle: "{message>code}",
+						groupName: {
+							parts: [
+								"message>processor",
+								"i18n>messagingOData.groupV2",
+								"i18n>messagingOData.groupV4",
+								"i18n>messagingOData.groupValidation",
+								"i18n>messagingOData.groupOther",
+							],
+							formatter: MessagingOData.messageGroup,
+						},
+					}),
 				},
 			});
 			this.getView()!.addDependent(this._messagePopover);
