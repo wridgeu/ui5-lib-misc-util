@@ -80,7 +80,9 @@ export default class DialogManager extends BaseObject {
 	/**
 	 * Opens a dialog/popover from a fragment or inline content. If a provider is
 	 * already cached for the same ID, that provider is returned; when its
-	 * `cacheMode` is "reuse" it is first re-opened with updated data. In
+	 * `cacheMode` is "reuse" it is re-opened, with `data` replaced when the call
+	 * passes one (omit `data`, or pass `undefined`, to keep the data the
+	 * previous open or {@link DialogHandle#updateData} set). In
 	 * `cacheMode: "destroy"`, if the cached provider is mid-close animation
 	 * (`isClosing()`), it is destroyed and replaced with a fresh provider built
 	 * from the new `props`. Otherwise, a call that hits a cached provider applies
@@ -128,7 +130,8 @@ export default class DialogManager extends BaseObject {
 		// A consumer may destroy() a cached provider directly; replace it below.
 		if (cached && !cached.isDestroyed()) {
 			if (cached.getCacheMode() === "reuse") {
-				cached.updateData(props.data ?? null);
+				// Without data, keep what the last open or DialogHandle.updateData() set.
+				if (props.data !== undefined) cached.updateData(props.data);
 				cached.open().catch((error: unknown) => {
 					Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
 						`Failed to re-open dialog "${dialogId}" in reuse mode`,
