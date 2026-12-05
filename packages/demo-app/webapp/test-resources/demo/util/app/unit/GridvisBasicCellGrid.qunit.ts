@@ -258,7 +258,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"a scenario change logs and summarises the properties it set",
+	"a scenario change logs the properties it set",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, playground } = stubController(this, {});
 
@@ -267,13 +267,56 @@ QUnit.test(
 		} as unknown as Select$ChangeEvent);
 
 		assert.ok(
-			(playground.getProperty("/scenarioSummary") as string).includes('cellWidth="8rem"'),
-			"Summary names the patched cell width",
+			(playground.getProperty("/eventLog") as string).includes(
+				'Scenario pegboard set: columns=4, rows=3, cellWidth="8rem"',
+			),
+			"Logged with the patched values",
 		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a span that overlaps or leaves the grid is refused with an error on the steppers",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: any span was applied, stacking Item 1 under its neighbors.
+		const item = new BasicCellGridItem({ key: "a", column: 1, row: 1 });
+		const neighbor = new BasicCellGridItem({ key: "b", column: 2, row: 1 });
+		const grid = new BasicCellGrid({ columns: 3, rows: 2, items: [item, neighbor] });
+		const { controller, playground } = stubController(
+			this,
+			{ activePreset: "default", selectedItemKey: "a", selectedItemRowSpan: 1 },
+			{ demoBasicCellGrid: grid },
+		);
+		const span = (columnSpan: number, rowSpan = 1) => {
+			playground.setData(
+				{ selectedItemColumnSpan: columnSpan, selectedItemRowSpan: rowSpan },
+				true,
+			);
+			controller.onSelectedItemSpanChange();
+			return [item.getColumnSpan(), playground.getProperty("/spanValueState")];
+		};
+
+		assert.deepEqual(span(2), [1, "Error"], "Overlap refused");
 		assert.ok(
-			(playground.getProperty("/eventLog") as string).includes("Scenario pegboard set:"),
-			"Logged",
+			(playground.getProperty("/spanValueStateText") as string).includes("overlaps b"),
+			"Error names the neighbor",
 		);
+		assert.deepEqual(span(1, 3), [1, "Error"], "Off the grid refused");
+		assert.deepEqual(span(1, 2), [1, "None"], "A free span applies and clears the error");
+		assert.strictEqual(item.getRowSpan(), 2, "Row span applied");
+
+		span(2);
+		controller.onDeselectItem();
+		assert.deepEqual(
+			[
+				playground.getProperty("/selectedItemColumnSpan"),
+				playground.getProperty("/spanValueState"),
+			],
+			[1, "None"],
+			"Deselect resets the steppers and their error",
+		);
+		grid.destroy();
 		controller.destroy();
 	},
 );

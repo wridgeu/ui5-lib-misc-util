@@ -261,6 +261,7 @@ const LAYOUTS = {
 	resize: { columns: 6, rows: 4, items: [] },
 	multiSwap: { columns: 5, rows: 3, items: [] },
 	default: { columns: 4, rows: 3, items: [] },
+	content: { columns: 4, rows: 2, items: [] },
 };
 
 function presetController(
@@ -299,6 +300,92 @@ QUnit.test(
 			event({ selectedItem: { getKey: () => "multiSwap" } }) as Select$ChangeEvent,
 		);
 		assert.strictEqual(playground.getProperty("/swapMode"), "Multi", "Multi-swap");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"leaving the Resize preset drops its cell size and resizing",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: Resize -> Default kept 6rem cells and Resize on.
+		const { controller, playground } = presetController(this);
+		const pick = (key: string) =>
+			controller.onLayoutPresetChange(
+				event({ selectedItem: { getKey: () => key } }) as Select$ChangeEvent,
+			);
+
+		pick("resize");
+		pick("default");
+		assert.deepEqual(
+			[
+				playground.getProperty("/cellWidth"),
+				playground.getProperty("/cellHeight"),
+				playground.getProperty("/resizeEnabled"),
+			],
+			["1fr", "5rem", false],
+			"Default sizes, Resize off",
+		);
+
+		pick("resize");
+		pick("content");
+		assert.strictEqual(playground.getProperty("/resizeEnabled"), false, "Content: Resize off");
+		assert.strictEqual(playground.getProperty("/cellWidth"), "8rem", "Content keeps its cells");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"clearing the selection resets the disabled span steppers",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the disabled steppers kept showing the last item's spans.
+		const { controller, playground } = presetController(this, {
+			selectedItemKey: "a",
+			selectedItemColumnSpan: 2,
+			selectedItemRowSpan: 3,
+		});
+		const spans = () => [
+			playground.getProperty("/selectedItemKey"),
+			playground.getProperty("/selectedItemColumnSpan"),
+			playground.getProperty("/selectedItemRowSpan"),
+		];
+
+		controller.onDeselectItem();
+		assert.deepEqual(spans(), ["", 1, 1], "Deselect");
+
+		playground.setData({ selectedItemKey: "a", selectedItemColumnSpan: 2 }, true);
+		controller.onLayoutPresetChange(
+			event({ selectedItem: { getKey: () => "default" } }) as Select$ChangeEvent,
+		);
+		assert.deepEqual(spans(), ["", 1, 1], "Layout change");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"an R the grid refused is shown; a granted or resize-mode R is not",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// The grid only announces a refused R to screen readers.
+		const { controller, playground } = stubController(this, {});
+		echoBundle(controller);
+		const toast = this.stub(MessageToast, "show");
+		const key = (stopped: boolean) =>
+			controller.onGridKeyDown({
+				key: "r",
+				isPropagationStopped: () => stopped,
+			} as unknown as jQuery.Event);
+
+		key(true);
+		assert.strictEqual(toast.callCount, 1, "Refused R shown");
+		assert.ok(logOf(playground).includes("cellGrid.toastRotateKeyBlocked"), "and logged");
+
+		controller.onRotateRequested(
+			event({ item: { getKey: () => "a", getTitle: () => "A" } }) as CellGrid$RotateRequestedEvent,
+		);
+		key(true);
+		assert.strictEqual(toast.callCount, 1, "Granted R: no toast");
+
+		key(false);
+		assert.strictEqual(toast.callCount, 1, "Resize mode swallows R: no toast");
 		controller.destroy();
 	},
 );
@@ -520,6 +607,7 @@ QUnit.test(
 		);
 		assert.strictEqual(data.getProperty("/items/0/column"), 1, "drop alone moves nothing");
 		assert.strictEqual(playground.getProperty("/hasPendingMove"), true, "move remembered");
+		assert.ok(logOf(playground).includes("(pending: press Apply Last Move)"), "log says pending");
 
 		controller.onApplyLastMove();
 		assert.strictEqual(data.getProperty("/items/0/column"), 3, "column written");
@@ -562,7 +650,10 @@ QUnit.test(
 				models[name] = model;
 			},
 		} as never);
-		this.stub(controller, "byId").returns({ getItems: () => [] } as never);
+		this.stub(controller, "byId").returns({
+			getItems: () => [],
+			addEventDelegate: () => undefined,
+		} as never);
 		this.stub(
 			controller as unknown as { getResourceBundle(): Promise<unknown> },
 			"getResourceBundle",

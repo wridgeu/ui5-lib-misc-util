@@ -89,11 +89,11 @@ The mute is input-source-agnostic. While the attribute is set, keyboard Tab and 
 
 The same per-control variable pattern applies to `CompartmentGrid`, `BasicCellGrid`, and `DynamicGrid`. Each `spatial` control guide documents the relevant variable name(s). `CompartmentGrid` and `DynamicGrid` only ship a focus variable (no hover styles).
 
-Demo view: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml) (**Behaviour** panel, "Mute focus / hover" CheckBox).
+Demo view: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml) (**Behavior** panel, "Mute focus / hover" CheckBox).
 
 ## Resize
 
-Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the "Resize" checkbox in the **Behaviour** panel to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown (**Quick start** panel) to load a layout that exercises the corner cases (pinned-neighbour blocking, item rotation, per-item opt-out).
+Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the "Resize" checkbox in the **Behavior** panel to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown (**Quick Start** panel) to load a layout that exercises the corner cases (pinned-neighbour blocking, item rotation, per-item opt-out).
 
 Cross-reference: [API reference § spatial/cellgrid > Resize](../controls/cellgrid.md#resize).
 
@@ -165,25 +165,31 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
 
 ```xml
 <Panel
-    headerText="Top HU HU-T-1710-001: sub-handling units"
     class="sapUiSmallMarginBottom"
     binding="{
         path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')',
         events: { patchCompleted: '.onPatchCompleted' }
     }">
+    <headerToolbar>
+        <Toolbar>
+            <Title id="huGridTitle" text="Top HU HU-T-1710-001: sub-handling units" level="H2" />
+            <ToolbarSpacer />
+            <Button text="Reset Layout" icon="sap-icon://reset" press=".onResetLayout" />
+        </Toolbar>
+    </headerToolbar>
+    <!-- Fixed 9rem tracks (minmax opts out of shrinking) scroll sideways on a phone. -->
+    <ScrollContainer horizontal="true" vertical="false" width="100%">
     <cellgrid:CellGrid
         id="huGrid"
-        width="100%"
+        ariaLabelledBy="huGridTitle"
         columns="4"
         rows="2"
-        cellWidth="9rem"
+        cellWidth="minmax(9rem, 9rem)"
         cellHeight="6.5rem"
         gap="0.4rem"
         accent="{viewState>/options/accent}"
         dragDropEnabled="true"
         autoUpdate="true"
-        title="Tray layout"
-        subtitle="Sub-HUs and material lines packed in HU-T-1710-001"
         items="{
             path: 'v4hu>_HandlingUnitItem',
             parameters: {
@@ -234,6 +240,7 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
                 }" />
         </cellgrid:items>
     </cellgrid:CellGrid>
+    </ScrollContainer>
 </Panel>
 ```
 
@@ -305,27 +312,38 @@ public onHuDrop(event: CellGrid$DropEvent): void {
             ? `Swap with ${displacedPlacements.map((p) => name(p.item)).join(", ")}`
             : "Plain move";
     const label = `PATCH ${dragged} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}`;
-    this._pendingPatches.push({ label, detail });
+    this._queuePatch({
+        label,
+        detail,
+        summary: this._text("v4SummaryMove", [dragged, targetColumn ?? "", targetRow ?? ""]),
+    });
 }
 
 /** Panel binding `patchCompleted`: the back end answered the queued PATCHes. */
 public onPatchCompleted(event: ODataContextBinding$PatchCompletedEvent): void {
     const success = event.getParameter("success") === true;
     const pending = this._pendingPatches;
-    this._pendingPatches = [];
+    // Any other PATCH on the panel binding fires this too; only a queued drop is ours to report.
     if (!pending.length) return;
+    this._pendingPatches = [];
     for (const entry of pending) {
         this._log({ ...entry, status: success ? "OK" : "ERR" });
     }
-    const label = pending.at(-1)?.label ?? "PATCH";
-    const text = success ? `${label} committed.` : `${label} failed.`;
+    const summary = pending.map((p) => p.summary).join("; ");
+    let text = this._text("v4StripSaved", [summary]);
+    if (!success) {
+        // The failed values stay in the binding as pending changes; drop
+        // them so the grid shows what the service still holds.
+        void (event.getSource() as ODataContextBinding).resetChanges().catch(() => undefined);
+        text = this._text("v4StripFailed", [this._latestError()]);
+    }
     this._setStrip(text, success ? MessageType.Success : MessageType.Error);
     // The answer arrives after the drop gesture; the strip is no live region.
     this.announce(text, success ? InvisibleMessageMode.Polite : InvisibleMessageMode.Assertive);
 }
 ```
 
-Lifted from [`controller/GridvisCellGridV4.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGridV4.controller.ts) (MessageStrip wiring trimmed).
+Lifted from [`controller/GridvisCellGridV4.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGridV4.controller.ts) (MessageStrip wiring, `_queuePatch`, `_text` and `_latestError`, which reads the newest error from `sap/ui/core/Messaging`, trimmed).
 
 ## Recipe: EWM-status CSS for non-ValueState states
 
@@ -403,7 +421,7 @@ The remaining mapping (`HandlingUnitTypeOfContent`, `HandlingUnitNestedExternalI
 
 ## Wrapping and sizing
 
-`width="100%"` lets the grid fill its container while each cell track sizes to `cellWidth="9rem"` with `gap="0.4rem"`. For fixed-scale warehouse rack layouts, set an explicit `width` (such as `38rem` for four `9rem` cells plus gaps); for fluid columns that stretch with the viewport, combine `width="100%"` with a relative `cellWidth` such as `1fr` or `minmax(7rem, 1fr)`.
+The grid carries no `width`, so it sizes to its tracks with `gap="0.4rem"`. A plain `cellWidth="9rem"` would be wrapped in `minmax(0, 9rem)` and shrink on a phone until the tile names clip; `minmax(9rem, 9rem)` opts out of that wrap, and the surrounding `ScrollContainer` scrolls the fixed tracks sideways instead. For fluid columns that stretch with the viewport instead, set `width="100%"` with a relative `cellWidth` such as `1fr` or `minmax(7rem, 1fr)`. The grid takes its accessible name from the panel title through `ariaLabelledBy`, since it renders no `title` of its own.
 
 `cellHeight="6.5rem"` fits two lines of text (HU ID or material number, weight or quantity). Shorter cells clip the subtitle; taller cells add whitespace.
 
@@ -429,8 +447,8 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 	columns="{v2hu>SizeX}"
 	rows="{v2hu>SizeY}"
 	rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: '.formatter.trayRotation' }"
-	cellWidth="11.5rem"
-	cellHeight="7.5rem"
+	cellWidth="7.5rem"
+	cellHeight="11.5rem"
 	gap="0.25rem"
 	dragDropEnabled="true"
 	swapMode="Single"
@@ -489,6 +507,8 @@ public onDrop(event: CellGrid$DropEvent): void {
 	const sourceParentKey = event.getParameter("sourceParentKey")!;
 
 	if (!result?.success || !draggedItem) return;
+	// Nothing moved, so there is nothing to write.
+	if (GridvisCellGridNesting.isNoOpDrop(event)) return;
 
 	// One write per moved unit, displaced ones included. Read keys now: the
 	// closing refresh recreates the item clones `displacedPlacements` points at.
