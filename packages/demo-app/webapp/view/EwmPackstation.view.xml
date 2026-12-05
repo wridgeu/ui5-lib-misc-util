@@ -172,7 +172,7 @@
 						</headerToolbar>
 						<IllustratedMessage visible="{= !${ws>/activeShipHu} }"
 							illustrationType="sapIllus-NoEntries"
-							illustrationSize="Spot"
+							illustrationSize="Small"
 							title="{i18n>ewmPackstation.destEmptyTitle}"
 							description="{i18n>ewmPackstation.destEmpty}">
 							<additionalContent>
