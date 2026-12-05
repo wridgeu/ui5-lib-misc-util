@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisBasicCellGrid"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	xmlns:basiccellgrid="ui5.misc.util.gridvis.basiccellgrid">
+	xmlns:basiccellgrid="ui5.misc.util.spatial.basiccellgrid">
 	<Page id="basicCellGridPage" title="{i18n>basicCellGrid.basicCellGridDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -172,7 +172,7 @@
 						state="None"
 						class="sapUiTinyMarginEnd" />
 					<HBox alignItems="Center" visible="{= !!${playground>/selectedItemKey} }" class="sapUiTinyMarginEnd">
-						<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
+						<Text text="{i18n>grid.atCoordsPrefix} ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
 						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutGridCoordinates}" press=".onCoordInfoPress" class="sapUiNoMarginBegin" />
 					</HBox>
 					<ToolbarSpacer />
@@ -273,6 +273,7 @@
 					<!-- #endregion doc:basiccellgrid-bound -->
 
 					<basiccellgrid:BasicCellGrid id="demoBasicCellGridCustom" key="basic-demo-content"
+						ariaLabelledBy="demoBasicCellGridLabel"
 						visible="{= ${playground>/activePreset} === 'content'}"
 						columns="{playground>/columns}" rows="{playground>/rows}"
 						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
@@ -304,13 +305,13 @@
 						<!-- #region doc:basiccellgrid-content -->
 						<basiccellgrid:BasicCellGridItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
 							<VBox>
-								<Title text="{i18n>basicCellGrid.dashboard}" level="H6" />
+								<Title text="{i18n>basicCellGrid.dashboard}" level="H5" titleStyle="H6" />
 								<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
 							</VBox>
 						</basiccellgrid:BasicCellGridItem>
 						<basiccellgrid:BasicCellGridItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1">
 							<VBox>
-								<Title text="{i18n>basicCellGrid.zoneA}" level="H6" />
+								<Title text="{i18n>basicCellGrid.zoneA}" level="H5" titleStyle="H6" />
 								<Button text="{i18n>basicCellGrid.inspect}" press=".onItemAction('action-1')" type="Transparent" />
 							</VBox>
 						</basiccellgrid:BasicCellGridItem>
@@ -322,7 +323,7 @@
 						</basiccellgrid:BasicCellGridItem>
 						<basiccellgrid:BasicCellGridItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
 							<VBox>
-								<Title text="{i18n>basicCellGrid.zoneB}" level="H6" />
+								<Title text="{i18n>basicCellGrid.zoneB}" level="H5" titleStyle="H6" />
 								<Button text="{i18n>basicCellGrid.details}" press=".onItemAction('action-2')" type="Transparent" />
 							</VBox>
 						</basiccellgrid:BasicCellGridItem>

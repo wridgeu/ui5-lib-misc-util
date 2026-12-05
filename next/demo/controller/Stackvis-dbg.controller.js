@@ -1,13 +1,13 @@
-sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/stackvis/StackShapeRegistry", "./BaseController"], function (JSONModel, __ui5_misc_util_stackvis_StackShapeRegistry, __BaseController) {
+sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/StackShapeRegistry", "./BaseController"], function (JSONModel, __ui5_misc_util_spatial_stack_StackShapeRegistry, __BaseController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
-  const computeIsoBoxCorners = __ui5_misc_util_stackvis_StackShapeRegistry["computeIsoBoxCorners"];
-  const getStackShape = __ui5_misc_util_stackvis_StackShapeRegistry["getStackShape"];
-  const registerStackShape = __ui5_misc_util_stackvis_StackShapeRegistry["registerStackShape"];
-  const unregisterStackShape = __ui5_misc_util_stackvis_StackShapeRegistry["unregisterStackShape"];
+  const computeIsoBoxCorners = __ui5_misc_util_spatial_stack_StackShapeRegistry["computeIsoBoxCorners"];
+  const getStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["getStackShape"];
+  const registerStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["registerStackShape"];
+  const unregisterStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["unregisterStackShape"];
   const BaseController = _interopRequireDefault(__BaseController);
   const CUSTOM_SHAPE_NAME = "ShrinkBundle";
 

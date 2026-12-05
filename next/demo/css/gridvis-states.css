@@ -139,7 +139,7 @@
  * Demo-only mute toggle: the CellGrid instances carry
  * `data-mute-focus-hover="true"` (bound CustomData) while the "Mute focus /
  * hover" CheckBox is selected. Demonstrates the consumer-side override
- * pattern documented on the gridvis controls. The mute is
+ * pattern documented on the spatial controls. The mute is
  * input-source-agnostic: keyboard focus is also hidden while it applies.
  * Real-app consumers usually scope this on a top-level container (route,
  * app shell) rather than per control.
@@ -158,7 +158,7 @@
 }
 
 /*
- * Classes bound by the gridvis demo pages. The --ui5MiscUtil* variables are
+ * Classes bound by the spatial demo pages. The --ui5MiscUtil* variables are
  * the documented overrides read by the library's own styles.
  */
 .ui5MiscUtilCompartmentGridItem--picked {

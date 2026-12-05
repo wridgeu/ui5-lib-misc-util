@@ -13,7 +13,7 @@
 		<HBox justifyContent="SpaceBetween" alignItems="End" renderType="Bare">
 			<VBox renderType="Bare">
 				<Text text="{ewm>batch}" maxLines="1" />
-				<Text text="SLED {ewm>sled}" maxLines="1" />
+				<Text text="{i18n>ewmPackstation.sledPrefix} {ewm>sled}" maxLines="1" />
 			</VBox>
 			<ObjectNumber number="{ewm>quantity}" unit="{ewm>uom}" />
 		</HBox>

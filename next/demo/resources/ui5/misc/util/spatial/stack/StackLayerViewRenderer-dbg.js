@@ -1,0 +1,146 @@
+sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHelper, ___StackViewBaseRenderer) {
+  "use strict";
+
+  const orientSnapshotBoxes = ___StackHelper["orientSnapshotBoxes"];
+  const extendStackRenderer = ___StackViewBaseRenderer["extendStackRenderer"];
+  /**
+   * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
+   * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
+   * `renderDefs`, `openItemsContainer`, and `openItemGroup` from
+   * `StackViewBaseRenderer`.
+   *
+   * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
+   * `renderShell`, `renderSvg`, `renderDefs`, `renderBase`, `renderUnderlay`,
+   * `renderItems`, `renderItem`, `renderItemLabel`, `renderOverlay`.
+   *
+   * @namespace ui5.misc.util.spatial.stack
+   * @since 0.2.0
+   */
+  const StackLayerViewRenderer = extendStackRenderer({
+    apiVersion: 4,
+    getRootClass() {
+      return "ui5MiscUtilStackLayerView";
+    },
+    renderSvg(rm, control) {
+      const snapshot = control.getStackSnapshot();
+      const orientation = control.getOrientation();
+      const activeLayer = control.getActiveLayer();
+      const allOriented = orientSnapshotBoxes(snapshot, orientation);
+      const layout = control.computeLayout(snapshot, allOriented);
+      this.openSvg(rm, control, layout.vw, layout.vh);
+      const shapeMap = this.renderDefs(rm, control, snapshot);
+      this.renderBase(rm, control, layout);
+      if (activeLayer > 1 && control.getShowUnderlay()) {
+        const supportLayer = snapshot.layers.findLast(l => l.layer < activeLayer)?.layer ?? 0;
+        if (supportLayer > 0) {
+          const underlayBoxes = allOriented.filter(ob => ob.box.layer === supportLayer);
+          this.renderUnderlay(rm, control, underlayBoxes, layout, shapeMap);
+        }
+      }
+      const visibleBoxes = (activeLayer > 0 ? allOriented.filter(ob => ob.box.layer === activeLayer) : allOriented).toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
+      this.renderItems(rm, control, visibleBoxes, layout, shapeMap);
+      this.renderOverlay(rm, control, snapshot, layout);
+      rm.close("svg");
+    },
+    renderItems(rm, control, visibleBoxes, layout, shapeMap) {
+      this.openItemsContainer(rm, control);
+      const selectedKey = control.getSelectedKey();
+      for (let i = 0; i < visibleBoxes.length; i++) {
+        const ob = visibleBoxes[i];
+        const isSelected = selectedKey !== "" && ob.box.key === selectedKey;
+        const pt = layout.toSvg(ob.rx, ob.ry);
+        this.renderItem(rm, control, ob, pt.x, pt.y, Math.max(2, ob.rLength * layout.scale), Math.max(2, ob.rWidth * layout.scale), isSelected, shapeMap, i + 1, visibleBoxes.length);
+      }
+      rm.close("g");
+    },
+    /**
+     * Extension hook rendered after `renderItems` for custom floor markings or grid overlays.
+     */
+    renderOverlay(_rm, _control, _snapshot, _layout) {
+      // Extension point for subclasses.
+    },
+    renderBase(rm, control, layout) {
+      const unit = control.getUnitLabel() || "mm";
+      const x = layout.ox;
+      const y = layout.oy;
+      const width = layout.orientedLength * layout.scale;
+      const height = layout.orientedWidth * layout.scale;
+      const backLabel = control.getLibraryText("STACKVIS_EDGE_BACK", undefined, "Back");
+      const frontLabel = control.getLibraryText("STACKVIS_EDGE_FRONT", [Math.round(layout.orientedLength), Math.round(layout.orientedWidth), unit], `Front (${Math.round(layout.orientedLength)}x${Math.round(layout.orientedWidth)} ${unit})`);
+      const labelX = Math.max(8, Math.min(layout.vw - 118, x));
+      rm.openStart("g").class("ui5MiscUtilStackBase").attr("aria-hidden", "true").openEnd();
+      rm.openStart("rect").class(control.getBaseStyle() === "None" ? "ui5MiscUtilStackBase__outline" : "ui5MiscUtilStackBase__top").attr("x", x.toFixed(1)).attr("y", y.toFixed(1)).attr("width", width.toFixed(1)).attr("height", height.toFixed(1)).attr("rx", "4").openEnd().close("rect");
+
+      // Anchor Back/Front labels in fixed top/bottom margins so overhanging items never overlap them
+      rm.openStart("text").class("ui5MiscUtilStackView__annotation").attr("x", labelX.toFixed(1)).attr("y", "14").openEnd().text(backLabel).close("text");
+      rm.openStart("text").class("ui5MiscUtilStackView__annotation").attr("x", labelX.toFixed(1)).attr("y", String(layout.vh - 6)).openEnd().text(frontLabel).close("text");
+      rm.close("g");
+    },
+    renderUnderlay(rm, control, underlayBoxes, layout, shapeMap) {
+      rm.openStart("g").class("ui5MiscUtilStackLayer__underlay").attr("aria-hidden", "true").openEnd();
+      for (const ob of underlayBoxes) {
+        const pt = layout.toSvg(ob.rx, ob.ry);
+        const w = Math.max(2, ob.rLength * layout.scale);
+        const h = Math.max(2, ob.rWidth * layout.scale);
+        const shapeRenderer = shapeMap.get(ob.box.shape) ?? control.resolveShapeRenderer(ob.box.shape);
+        shapeRenderer.renderTop(rm, {
+          controlId: control.getId(),
+          orientation: control.getOrientation(),
+          oriented: ob,
+          item: ob.box.ref,
+          x: pt.x,
+          y: pt.y,
+          width: w,
+          height: h,
+          isSelected: false,
+          isDimmed: true,
+          isUnderlay: true
+        });
+        if (control.getShowLabels() !== "Never" && w >= 48 && h >= 24) {
+          rm.openStart("text").class("ui5MiscUtilStackLayer__underlayLabel").attr("x", (pt.x + w / 2).toFixed(1)).attr("y", (pt.y + h / 2 + 3.5).toFixed(1)).attr("text-anchor", "middle").openEnd().text(`${ob.box.title || ob.box.key} (L${ob.box.layer})`).close("text");
+        }
+      }
+      rm.close("g");
+    },
+    renderItem(rm, control, ob, x, y, width, height, isSelected, shapeMap, posInSet, setSize) {
+      this.openItemGroup(rm, control, ob.box, isSelected, false, posInSet, setSize);
+      const shapeRenderer = shapeMap.get(ob.box.shape) ?? control.resolveShapeRenderer(ob.box.shape);
+      shapeRenderer.renderTop(rm, {
+        controlId: control.getId(),
+        orientation: control.getOrientation(),
+        oriented: ob,
+        item: ob.box.ref,
+        x,
+        y,
+        width,
+        height,
+        isSelected,
+        isDimmed: false
+      });
+      this.renderItemLabel(rm, control, ob, x, y, width, height);
+      rm.close("g");
+    },
+    renderItemLabel(rm, control, ob, x, y, width, height) {
+      const mode = control.getShowLabels();
+      if (mode === "Never") return;
+      if (mode === "Auto" && (width < 32 || height < 20)) return;
+      const primary = this.formatItemLabel(control, ob.box);
+      const subtitle = ob.box.subtitle;
+      const showSub = Boolean(subtitle) && (mode === "Always" || height >= 42);
+      const cx = x + width / 2;
+      const cy = y + height / 2;
+      if (primary) {
+        rm.openStart("text").class("ui5MiscUtilStackItem__label").attr("x", cx.toFixed(1)).attr("y", (showSub ? cy - 3 : cy + 3.5).toFixed(1)).attr("text-anchor", "middle").attr("aria-hidden", "true");
+        if (ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+        rm.openEnd().text(primary).close("text");
+      }
+      if (showSub) {
+        rm.openStart("text").class("ui5MiscUtilStackItem__sublabel").attr("x", cx.toFixed(1)).attr("y", (cy + 11).toFixed(1)).attr("text-anchor", "middle").attr("aria-hidden", "true");
+        if (ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+        rm.openEnd().text(subtitle).close("text");
+      }
+    }
+  });
+  return StackLayerViewRenderer;
+});
+//# sourceMappingURL=StackLayerViewRenderer-dbg.js.map

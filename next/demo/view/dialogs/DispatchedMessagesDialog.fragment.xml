@@ -9,8 +9,8 @@
 					infoState="{dispatched>severity}"/>
 			</List>
 		</content>
-		<beginButton>
+		<endButton>
 			<Button text="{i18n>messagingOData.dispatchedDialogClose}" press=".onClose"/>
-		</beginButton>
+		</endButton>
 	</Dialog>
 </core:FragmentDefinition>
