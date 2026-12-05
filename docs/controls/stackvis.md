@@ -102,14 +102,18 @@ For the full orientation transform table, 30° projection equations, worked nume
 
 ### Layers
 
-An item's `layer` is its seat: the layer it stands in (inferred from `z` when `0`). An item taller than its tier also **occupies** every higher layer whose seat level lies inside its height, so a 1 m crate beside two 500 mm tiers belongs to both:
+The `layer` property sets the base layer where an item stands. When `layer` is `0`, the control calculates the base layer from `z`.
 
-- Focusing a layer keeps every item that occupies it in focus: the iso and elevation views don't dim it, and the top-down slice includes it. Otherwise a focused upper layer would show free space where the crate stands.
-- In a layer above its seat, the item carries `ui5MiscUtilStackItem--continued` (faded faces, dashed outline): it is space already taken, not something to place in that layer. The lower-layer underlay does not repeat it.
-- Layer bands stop at the next layer's seat, so they never overlap, and band item counts (`Layer 2, 3 items`) count only seated items.
-- The item's ARIA label names the span (`Layers 1 to 2`).
+A tall item also occupies each higher layer whose start height is inside the item height. For example, a 1000 mm crate beside two 500 mm layers occupies Layer 1 and Layer 2.
 
-`NormalizedStackBox.layers` holds the occupied layers; `isInLayer(box, activeLayer)` from `StackHelper` applies the same rule in custom renderers.
+- When you focus a layer, the views keep every item that occupies that layer in focus. `StackIsoView` and `StackElevationView` do not dim the item. `StackLayerView` includes the item in the slice so occupied space does not look empty.
+- In each layer above its base layer, the item gets the `ui5MiscUtilStackItem--continued` class. This class shows faded faces and a dashed outline. It marks space that is already occupied, not a new placement for that layer.
+- The underlay for the lower layer does not repeat the item.
+- Each layer band stops at the start height of the next layer. Layer bands do not overlap.
+- The item count for a layer (`Layer 2, 3 items`) includes only items that stand in that layer.
+- The ARIA label for the item shows the layer range (`Layers 1 to 2`).
+
+`NormalizedStackBox.layers` contains all layers that the item occupies. Use `isInLayer(box, activeLayer)` from `StackHelper` to apply the same rule in custom renderers.
 
 ### Events & Public Methods
 
@@ -134,21 +138,21 @@ The carrier is drawn beneath and, for walled carriers, around the load. Dimensio
 | KLT Pick Tray / Dolly      | `Platform` |        `600` |       `400` |         `30` |       `500` | `"mm"`      |
 | Floor Stack                | `None`     |       `1200` |      `1000` |          `0` |      `1800` | `"mm"`      |
 
-The library ships only these three primitives. Register any other carrier (roll cage, mesh pallet box, air-freight ULD, stillage) from consumer code:
+The library ships only these three built-in carriers. Register custom carriers (such as a roll cage, mesh pallet box, air-freight ULD, or stillage) in your application:
 
-- **Global registry:** `registerStackCarrier(name, renderer)` from `ui5/misc/util/spatial/stack/StackCarrierRegistry`; clean up with `unregisterStackCarrier(name)` in Component `exit()`, or `resetStackCarriers()` in tests. Inspect with `listStackCarriers()` / `getStackCarrier(name)`.
-- **Per-view override:** subclass a view and override `resolveCarrierRenderer(carrier)`.
+- **Global registry:** Call `registerStackCarrier(name, renderer)` from `ui5/misc/util/spatial/stack/StackCarrierRegistry`. Remove the registration with `unregisterStackCarrier(name)` in `Component#exit()`, or call `resetStackCarriers()` in tests. Use `listStackCarriers()` and `getStackCarrier(name)` to inspect active carriers.
+- **Per-view override:** Subclass a view and override `resolveCarrierRenderer(carrier)`.
 
-A `StackCarrierRenderer` implements:
+A `StackCarrierRenderer` implements these methods:
 
-- `renderIso(rm, ctx)` / `renderIsoFront?(rm, ctx)`: `IsoCarrierContext` adds `projection`, `scale`, `wallHeight`, and the camera-correct `farOutline` / `nearOutline` corner runs.
-- `renderElevation(rm, ctx)` / `renderElevationFront?(rm, ctx)`: `ElevationCarrierContext` adds `layout` and `wallHeight`.
-- `renderTop(rm, ctx)` / `renderTopFront?(rm, ctx)`: `TopCarrierContext` adds `layout`.
-- `getWallHeight?(geometry)`: hardware height above the deck, included in auto-fit. `hasDeck?: boolean` (set `false` for deckless carriers). `renderDefs?(rm, controlId)` for patterns.
+- `renderIso(rm, ctx)` and optional `renderIsoFront?(rm, ctx)`: `IsoCarrierContext` adds `projection`, `scale`, `wallHeight`, `farOutline`, and `nearOutline`.
+- `renderElevation(rm, ctx)` and optional `renderElevationFront?(rm, ctx)`: `ElevationCarrierContext` adds `layout` and `wallHeight`.
+- `renderTop(rm, ctx)` and optional `renderTopFront?(rm, ctx)`: `TopCarrierContext` adds `layout`.
+- `getWallHeight?(geometry)`: Return the hardware height above the deck so auto-fit includes the carrier. Set `hasDeck: false` for deckless carriers. Use `renderDefs?(rm, controlId)` for SVG patterns or gradients.
 
 All contexts share `StackCarrierGeometry`: `controlId`, `control`, `orientation`, unoriented `baseLength` / `baseWidth`, oriented `length` / `width`, `deckHeight`, `maxHeight`, and `orient(x, y)` for asymmetric geometry.
 
-Render order per view: carrier back, then the items, then the carrier front, then the max-height guide and overlays. Each part is wrapped in `<g class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--back|front" data-carrier="{name}" aria-hidden="true">`, which is click-through; the front group gets `opacity` from `carrierFrontOpacity`.
+Each view renders in a fixed order: carrier back, items, carrier front, max-height guide, and overlays. The view wraps each carrier part in a click-through `<g class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--back|front" data-carrier="{name}" aria-hidden="true">` group. The front group uses the control's `carrierFrontOpacity` property.
 
 The demo app registers three worked examples (`RollCage`, `MeshBox`, `UldContour`). See [Recipes: stackvis](../recipes/stackvis.md#3-custom-load-carriers-registerstackcarrier).
 

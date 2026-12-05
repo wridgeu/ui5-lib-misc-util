@@ -176,7 +176,7 @@ const CARRIER_PRESETS = {
 } as const;
 ```
 
-The library ships three carriers: `Pallet`, `Platform`, and `None`. Anything else (roll cages, mesh boxes, ULDs, stillages) is a consumer-side `StackCarrierRenderer` registered by name, the same way custom handling-unit shapes work. A carrier implements one back method per view, drawn behind the items, and an optional front method, drawn over them:
+The library ships three built-in carriers: `Pallet`, `Platform`, and `None`. Register custom carriers (such as a roll cage, mesh box, ULD, or stillage) as a `StackCarrierRenderer`, using the same pattern as custom handling-unit shapes. Each carrier implements one required back method per view (drawn behind the items) and one optional front method (drawn over the items):
 
 | View                 | Back (required)   | Front (optional)       |
 | -------------------- | ----------------- | ---------------------- |
@@ -184,9 +184,9 @@ The library ships three carriers: `Pallet`, `Platform`, and `None`. Anything els
 | `StackElevationView` | `renderElevation` | `renderElevationFront` |
 | `StackLayerView`     | `renderTop`       | `renderTopFront`       |
 
-The library wraps each part in an `aria-hidden`, click-through group and applies the control's `carrierFrontOpacity` to the front part, so the load stays readable and clickable. Report the hardware height with `getWallHeight` so auto-fit never clips the carrier, and set `hasDeck: false` for deckless carriers.
+The library wraps each carrier part in an `aria-hidden`, click-through group. It applies `carrierFrontOpacity` to the front group so items stay readable and clickable. Return the carrier height from `getWallHeight` so auto-fit does not clip tall walls. Set `hasDeck: false` for deckless carriers.
 
-Every context is already oriented. In the iso context, `farOutline` and `nearOutline` list the corners of the two far walls and the two near walls for the current camera, so a symmetric carrier just draws along them. The demo app's roll cage builds on the `Platform` deck and adds posts and mesh rails:
+Every context uses already-oriented dimensions. In `StackIsoView`, `farOutline` and `nearOutline` list the far-wall and near-wall corners for the active camera, so symmetric carriers draw directly along them. The demo roll cage builds on the `Platform` deck and adds corner posts and mesh rails:
 
 <<< ../../packages/demo-app/webapp/util/StackCarriers.ts#doc:stackvis-rollcage
 
