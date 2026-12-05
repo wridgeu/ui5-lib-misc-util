@@ -19,8 +19,6 @@ import {
  * renders an outer shell whose header is driven by `title` / `subtitle`
  * or the `header` aggregation.
  *
- * Prominently used in EWM pick-to-tote and put-to-tote scenarios.
- *
  * Overlapping items: when two items occupy any of the same cells,
  * both are still placed on the grid and the later one in aggregation
  * order paints on top (DOM order). A `Log.warning` is emitted naming

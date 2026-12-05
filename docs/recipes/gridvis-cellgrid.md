@@ -93,11 +93,11 @@ Demo view: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/Grid
 
 ## Resize
 
-Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the "Resize" checkbox in the **Behavior** panel to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown (**Quick Start** panel) to load a layout that exercises the corner cases (pinned-neighbour blocking, item rotation, per-item opt-out).
+Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the "Resize" checkbox in the **Behavior** panel to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown (**Quick Start** panel) to load a layout that exercises the corner cases (pinned-neighbor blocking, item rotation, per-item opt-out).
 
 Cross-reference: [API reference § spatial/cellgrid > Resize](../controls/cellgrid.md#resize).
 
-The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `CellGridItem.resizable` (default `true`) and is independent of `movable`: an item that cannot be picked up can still be resized. The Resize layout preset combines all three: a primary drag target, a pinned neighbour that blocks growth, an item rotated 90, and an opt-out item.
+The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `CellGridItem.resizable` (default `true`) and is independent of `movable`: an item that cannot be picked up can still be resized. The Resize layout preset combines all three: a primary drag target, a pinned neighbor that blocks growth, an item rotated 90, and an opt-out item.
 
 ```xml
 <cellgrid:CellGrid id="demoCellGrid"
@@ -122,7 +122,7 @@ Plain TwoWay bindings map an undefined model value to the property defaults (`tr
 
 The selected-item controls below the toolbar include a `Resizable` checkbox so any item can be flipped between resizable and not-resizable at runtime to confirm the gating cascade. Movable=false + Resizable=true still produces a grip.
 
-Resize never displaces neighbours. An attempt to grow into another item, pinned or not, or off the grid paints the indicator red and no event fires.
+Resize never displaces neighbors. An attempt to grow into another item, pinned or not, or off the grid paints the indicator red and no event fires.
 
 Pointer gestures and keyboard arrows both name the visual axis: visually-right grows the rightmost-visible span, whichever logical span that happens to be. Item rotation 90 / 270 is supported transparently, so on a rotated item Right grows `rowSpan`, because that is the span the cell renders as its width.
 
