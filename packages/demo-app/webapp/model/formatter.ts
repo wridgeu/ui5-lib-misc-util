@@ -1,5 +1,6 @@
 import DateFormat from "sap/ui/core/format/DateFormat";
 import NumberFormat from "sap/ui/core/format/NumberFormat";
+import type Message from "sap/ui/core/message/Message";
 
 // UTC: false reads local fields, matching the GS1 symbol's local-time
 // semantics. toISOString() would convert to UTC and shift the displayed
@@ -229,3 +230,24 @@ export const ewmPackstation = {
 		return "None";
 	},
 };
+
+/** Message types by descending severity, with the Fiori message button type and icon for each. */
+const MESSAGE_SEVERITY = [
+	["Error", "Negative", "sap-icon://error"],
+	["Warning", "Critical", "sap-icon://alert"],
+	["Success", "Success", "sap-icon://sys-enter-2"],
+] as const;
+
+function highestSeverity(messages: Message[] | null | undefined) {
+	return MESSAGE_SEVERITY.find(([type]) => messages?.some((m) => m.getType() === type));
+}
+
+/** Fiori message button: the most severe message picks the button type. */
+export function messageButtonType(messages: Message[] | null | undefined): string {
+	return highestSeverity(messages)?.[1] ?? "Neutral";
+}
+
+/** Fiori message button: the most severe message picks the icon. */
+export function messageButtonIcon(messages: Message[] | null | undefined): string {
+	return highestSeverity(messages)?.[2] ?? "sap-icon://information";
+}

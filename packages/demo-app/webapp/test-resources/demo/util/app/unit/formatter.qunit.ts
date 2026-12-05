@@ -1,10 +1,13 @@
 import NumberFormat from "sap/ui/core/format/NumberFormat";
+import Message from "sap/ui/core/message/Message";
 import {
 	decimal2,
 	ewmPackstation,
 	gs1FieldValue,
 	huItem,
 	huState,
+	messageButtonIcon,
+	messageButtonType,
 	normalizeBarcode,
 	quantityWithUnit,
 	trayRotation,
@@ -220,4 +223,18 @@ QUnit.test("title, subtitle and movable branch on HandlingUnitTypeOfContent", (a
 	assert.strictEqual(huItem.movable("2", false), true, "unblocked nested HU is movable");
 	assert.strictEqual(huItem.movable("1", true), true, "material items stay movable");
 	assert.strictEqual(huItem.movable(undefined, undefined), true, "undefined inputs stay movable");
+});
+
+QUnit.module("formatter - message button");
+
+QUnit.test("the most severe message picks the button type and icon", (assert: Assert) => {
+	type Type = "Error" | "Warning" | "Success" | "Information";
+	const of = (...types: Type[]) => types.map((type) => new Message({ type, message: type }));
+	assert.strictEqual(messageButtonType(of("Information", "Error", "Warning")), "Negative");
+	assert.strictEqual(messageButtonIcon(of("Information", "Error", "Warning")), "sap-icon://error");
+	assert.strictEqual(messageButtonType(of("Success", "Warning")), "Critical");
+	assert.strictEqual(messageButtonType(of("Information", "Success")), "Success");
+	assert.strictEqual(messageButtonType(of("Information")), "Neutral");
+	assert.strictEqual(messageButtonIcon(of("Information")), "sap-icon://information");
+	assert.strictEqual(messageButtonType(undefined), "Neutral", "formatters run with undefined");
 });

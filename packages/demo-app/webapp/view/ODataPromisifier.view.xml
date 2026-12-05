@@ -1,93 +1,111 @@
 <mvc:View controllerName="demo.util.app.controller.ODataPromisifier"
-	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	core:require="{ formatMessage: 'sap/base/strings/formatMessage' }">
 	<Page title="{i18n>odataPromisifier.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<MessageStrip text="{i18n>odataPromisifier.startHere}" type="Information" showIcon="true" class="sapUiSmallMarginBottom" />
 				<Text text="{i18n>odataPromisifier.legend}" class="sapUiSmallMarginBottom" />
-				<Panel headerText="{i18n>odataPromisifier.lastCall}" accessibleRole="Region" class="demoStickyColumn sapUiSmallMarginBottom">
-					<VBox class="sapUiSmallMargin">
-						<Text text="{i18n>odataPromisifier.noCall}" visible="{= !${result>/operation}}" />
-						<VBox visible="{= !!${result>/operation}}">
-							<Text text="{result>/operation}" />
-							<ObjectStatus text="{result>/status}"
-								state="{= ${result>/status} === 'rejected' ? 'Error' : 'Success'}"
-								icon="{= ${result>/status} === 'rejected' ? 'sap-icon://error' : 'sap-icon://sys-enter-2'}" />
-							<Text text="{result>/elapsedMs} {i18n>odataPromisifier.elapsedMs}" />
-							<Text text="{result>/payload}" wrapping="true" class="demoMono demoScrollBox sapUiTinyMarginTopBottom" />
-							<Button text="{i18n>odataPromisifier.copy}" icon="sap-icon://copy" press=".onCopyResult" />
+				<!-- Bare: the pane must be a direct grid item, or sticky has no room to move. -->
+				<HBox class="demoColumns demoColumns--sidebar" renderType="Bare">
+					<Panel headerText="{i18n>odataPromisifier.lastCall}" accessibleRole="Region" class="demoStickyColumn sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Text text="{i18n>odataPromisifier.noCall}" visible="{= !${result>/operation}}" />
+							<VBox visible="{= !!${result>/operation}}">
+								<Text text="{result>/operation}" />
+								<ObjectStatus text="{= ${result>/status} === 'rejected' ? ${i18n>odataPromisifier.status.rejected} : ${i18n>odataPromisifier.status.resolved} }"
+									state="{= ${result>/status} === 'rejected' ? 'Error' : 'Success'}"
+									stateAnnouncementText=""
+									icon="{= ${result>/status} === 'rejected' ? 'sap-icon://error' : 'sap-icon://sys-enter-2'}" />
+								<Text text="{parts: ['i18n>odataPromisifier.elapsedMs', 'result>/elapsedMs'], formatter: 'formatMessage'}" />
+								<Text text="{result>/payload}" wrapping="true" class="demoMono demoScrollBox sapUiTinyMarginTopBottom" />
+								<Button text="{i18n>odataPromisifier.copy}" icon="sap-icon://copy" press=".onCopyResult" />
+							</VBox>
+							<Text text="{i18n>odataPromisifier.twoLayers}" class="sapUiSmallMarginTop" />
 						</VBox>
-						<Text text="{i18n>odataPromisifier.twoLayers}" class="sapUiSmallMarginTop" />
-					</VBox>
-				</Panel>
-				<Panel headerText="{i18n>odataPromisifier.v2Header}" class="sapUiSmallMarginBottom">
-					<VBox class="sapUiSmallMargin">
-						<Text text="{i18n>odataPromisifier.v2Explainer}" wrapping="true" class="sapUiSmallMarginBottom" />
-						<Title text="{i18n>odataPromisifier.group.read}" level="H3" />
-						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
-							<Button text="{i18n>odataPromisifier.read}" press=".onV2Read" type="Emphasized" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.readExpand}" press=".onV2ReadExpand" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.readFiltered}" press=".onV2ReadFiltered" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.readCreated}" press=".onV2ReadCreated" class="sapUiTinyMarginBottom" />
-						</HBox>
-						<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
-							<Text text="{i18n>odataPromisifier.snippet.v2Read}" class="demoMono demoScrollBox" />
+					</Panel>
+					<VBox>
+						<Panel headerText="{i18n>odataPromisifier.v2Header}" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<Text text="{i18n>odataPromisifier.v2Explainer}" wrapping="true" class="sapUiSmallMarginBottom" />
+								<Title text="{i18n>odataPromisifier.group.read}" level="H3" />
+								<HBox wrap="Wrap" class="sapUiTinyMarginTop">
+									<Button text="{i18n>odataPromisifier.read}" press=".onV2Read" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.readExpand}" press=".onV2ReadExpand" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.readFiltered}" press=".onV2ReadFiltered" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.readCreated}" press=".onV2ReadCreated" class="sapUiTinyMarginBottom" />
+								</HBox>
+								<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
+									<Text text="{i18n>odataPromisifier.snippet.v2Read}" class="demoMono demoScrollBox" />
+								</Panel>
+								<Title text="{i18n>odataPromisifier.group.write}" level="H3" class="sapUiSmallMarginTop" />
+								<HBox wrap="Wrap" class="sapUiTinyMarginTop">
+									<Button text="{i18n>odataPromisifier.create}" press=".onV2Create" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.update}" press=".onV2Update" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.updateIfMatch}" press=".onV2UpdateIfMatch" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.remove}" press=".onV2Remove" type="Reject" class="sapUiTinyMarginBottom" />
+								</HBox>
+								<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
+									<Text text="{i18n>odataPromisifier.snippet.v2Write}" class="demoMono demoScrollBox" />
+								</Panel>
+								<Title text="{i18n>odataPromisifier.group.operations}" level="H3" class="sapUiSmallMarginTop" />
+								<HBox wrap="Wrap" class="sapUiTinyMarginTop">
+									<Button text="{i18n>odataPromisifier.lock}" press=".onV2Lock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.unlock}" press=".onV2Unlock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.confirm}" press=".onV2Confirm" class="sapUiTinyMarginBottom" />
+								</HBox>
+								<Title text="{i18n>odataPromisifier.group.failures}" level="H3" class="sapUiSmallMarginTop" />
+								<HBox wrap="Wrap" class="sapUiTinyMarginTop">
+									<Button text="{i18n>odataPromisifier.confirmLocked}" press=".onV2ConfirmLocked" class="sapUiTinyMarginBottom" />
+								</HBox>
+								<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
+									<Text text="{i18n>odataPromisifier.snippet.v2Operations}" class="demoMono demoScrollBox" />
+								</Panel>
+							</VBox>
 						</Panel>
-						<Title text="{i18n>odataPromisifier.group.write}" level="H3" class="sapUiSmallMarginTop" />
-						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
-							<Button text="{i18n>odataPromisifier.create}" press=".onV2Create" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.update}" press=".onV2Update" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.updateIfMatch}" press=".onV2UpdateIfMatch" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.remove}" press=".onV2Remove" type="Reject" class="sapUiTinyMarginBottom" />
-						</HBox>
-						<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
-							<Text text="{i18n>odataPromisifier.snippet.v2Write}" class="demoMono demoScrollBox" />
+						<Panel headerText="{i18n>odataPromisifier.v4Header}" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<Text text="{i18n>odataPromisifier.v4Explainer}" wrapping="true" class="sapUiSmallMarginBottom" />
+								<Title text="{i18n>odataPromisifier.group.read}" level="H3" />
+								<HBox wrap="Wrap" class="sapUiTinyMarginTop">
+									<Button text="{i18n>odataPromisifier.v4Read}" press=".onV4Read" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.v4ListTasks}" press=".onV4ListTasks" class="sapUiTinyMarginBottom" />
+								</HBox>
+								<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
+									<Text text="{i18n>odataPromisifier.snippet.v4Read}" class="demoMono demoScrollBox" />
+								</Panel>
+								<Title text="{i18n>odataPromisifier.group.operations}" level="H3" class="sapUiSmallMarginTop" />
+								<HBox wrap="Wrap" class="sapUiTinyMarginTop">
+									<Button text="{i18n>odataPromisifier.v4Lock}" press=".onV4Lock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.v4Unlock}" press=".onV4Unlock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.v4Confirm}" press=".onV4Confirm" class="sapUiTinyMarginBottom" />
+								</HBox>
+								<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
+									<Text text="{i18n>odataPromisifier.snippet.v4Operations}" class="demoMono demoScrollBox" />
+								</Panel>
+								<Title text="{i18n>odataPromisifier.group.failures}" level="H3" class="sapUiSmallMarginTop" />
+								<HBox wrap="Wrap" class="sapUiTinyMarginTop">
+									<Button text="{i18n>odataPromisifier.v4ReadMissing}" press=".onV4ReadMissing" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.v4ParseFailure}" press=".onV4ParseFailure" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.v4ReadIncompleteKey}" press=".onV4ReadIncompleteKey" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.v4InvokeUnknown}" press=".onV4InvokeUnknown" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>odataPromisifier.v4ConfirmBatch}" press=".onV4ConfirmBatch" class="sapUiTinyMarginBottom" />
+								</HBox>
+								<Text text="{i18n>odataPromisifier.batchNote}" class="sapUiTinyMarginBottom" />
+								<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
+									<Text text="{i18n>odataPromisifier.snippet.v4Failures}" class="demoMono demoScrollBox" />
+								</Panel>
+							</VBox>
 						</Panel>
-						<Title text="{i18n>odataPromisifier.group.operations}" level="H3" class="sapUiSmallMarginTop" />
-						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
-							<Button text="{i18n>odataPromisifier.lock}" press=".onV2Lock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.unlock}" press=".onV2Unlock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.confirm}" press=".onV2Confirm" class="sapUiTinyMarginBottom" />
-						</HBox>
-						<Title text="{i18n>odataPromisifier.group.failures}" level="H3" class="sapUiSmallMarginTop" />
-						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
-							<Button text="{i18n>odataPromisifier.confirmLocked}" press=".onV2ConfirmLocked" type="Reject" class="sapUiTinyMarginBottom" />
-						</HBox>
-					</VBox>
-				</Panel>
-				<Panel headerText="{i18n>odataPromisifier.v4Header}" class="sapUiSmallMarginBottom">
-					<VBox class="sapUiSmallMargin">
-						<Text text="{i18n>odataPromisifier.v4Explainer}" wrapping="true" class="sapUiSmallMarginBottom" />
-						<Title text="{i18n>odataPromisifier.group.read}" level="H3" />
-						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
-							<Button text="{i18n>odataPromisifier.v4Read}" press=".onV4Read" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.v4ListTasks}" press=".onV4ListTasks" class="sapUiTinyMarginBottom" />
-						</HBox>
-						<Title text="{i18n>odataPromisifier.group.operations}" level="H3" class="sapUiSmallMarginTop" />
-						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
-							<Button text="{i18n>odataPromisifier.v4Lock}" press=".onV4Lock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.v4Unlock}" press=".onV4Unlock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.v4Confirm}" press=".onV4Confirm" class="sapUiTinyMarginBottom" />
-						</HBox>
-						<Title text="{i18n>odataPromisifier.group.failures}" level="H3" class="sapUiSmallMarginTop" />
-						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
-							<Button text="{i18n>odataPromisifier.v4ReadMissing}" press=".onV4ReadMissing" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.v4ParseFailure}" press=".onV4ParseFailure" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.v4ReadIncompleteKey}" press=".onV4ReadIncompleteKey" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.v4InvokeUnknown}" press=".onV4InvokeUnknown" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="{i18n>odataPromisifier.v4ConfirmBatch}" press=".onV4ConfirmBatch" type="Reject" class="sapUiTinyMarginBottom" />
-						</HBox>
-						<Panel headerText="{i18n>odataPromisifier.code}" expandable="true" expanded="false">
-							<Text text="{i18n>odataPromisifier.snippet.v4List}" class="demoMono demoScrollBox" />
+						<Panel headerText="{i18n>odataPromisifier.notShownHeader}" expandable="true" expanded="false">
+							<VBox class="sapUiSmallMargin">
+								<FormattedText htmlText="{i18n>odataPromisifier.notShown}" />
+								<Link text="{i18n>odataPromisifier.readmeLink}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/odata.md" target="_blank" class="sapUiSmallMarginTop" />
+							</VBox>
 						</Panel>
 					</VBox>
-				</Panel>
-				<Panel headerText="{i18n>odataPromisifier.notShownHeader}" expandable="true" expanded="false">
-					<VBox class="sapUiSmallMargin">
-						<Text text="{i18n>odataPromisifier.notShown}" wrapping="true" />
-						<Link text="{i18n>odataPromisifier.readmeLink}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/odata.md" target="_blank" class="sapUiSmallMarginTop" />
-					</VBox>
-				</Panel>
+				</HBox>
 			</VBox>
 		</content>
 	</Page>
