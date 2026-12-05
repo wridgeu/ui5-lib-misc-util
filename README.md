@@ -132,7 +132,7 @@ ui5-lib-misc-util/
   packages/
     lib/            UI5 library (ui5.misc.util)
     demo-app/       Demo application consuming the library
-  scripts/          Link checker, docs extraction/validation, interface verification, test server runner, shared WDIO config
+  scripts/          Link checker, docs extraction/validation, interface verification, Playwright QUnit & E2E suites
   site/             VitePress documentation site (API reference, guides, live samples, migration)
 ```
 
@@ -153,10 +153,10 @@ npm run dev:docs   # extract API model and start VitePress docs site
 ### Tests
 
 ```bash
-npm test           # library and demo-app QUnit suites via WDIO
+npm test           # library QUnit, demo-app QUnit, and demo-app E2E suites via Playwright
 ```
 
-The test runner pins a fixed Chrome-for-Testing version (`CHROME_VERSION` in `scripts/wdio-qunit-shared.ts`), so tests do not depend on the locally installed Chrome. On first run, WDIO downloads the matching browser + driver (~150 MB) into its cache; subsequent runs reuse it. Filter to specific test suites with `UI5_TEST_FILTER` (comma-separated substring match, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
+Browser tests run in Playwright's pinned headless Chromium (`npx playwright install chromium` once on a fresh machine). Filter to specific test suites with `UI5_TEST_FILTER` (comma-separated substring match, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
 
 Pure math and layout helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`) also run under plain Node without a browser, supporting fast property-based and mutation testing:
 
@@ -189,13 +189,13 @@ npm run build:docs  # extract API model, build static demo bundle, and build Vit
 
 ### Dependency audit
 
-`npm audit --omit=dev` is clean: the published library's only dependency is the types-only `@standard-schema/spec`, which loads nothing at runtime. Everything plain `npm audit` reports sits in build and test tooling, and `npm audit fix` would only clear it by downgrading `@ui5/cli`, `@wdio/*` or `@sap-ux/preview-middleware` across a major version, so those findings wait for upstream releases.
+`npm audit --omit=dev` is clean: the published library's only dependency is the types-only `@standard-schema/spec`, which loads nothing at runtime. Everything plain `npm audit` reports sits in build and test tooling, and `npm audit fix` would only clear it by downgrading `@ui5/cli` or `@sap-ux/preview-middleware` across a major version, so those findings wait for upstream releases.
 
 ## Contributing
 
 Issues and pull requests are welcome. Anything goes: bug reports, feature ideas, questions about the design, notes from extracting a module into another project, or "is this the right way to use X" kinds of questions. If it's on your mind, open an issue. For larger changes, a quick issue first to sketch the approach avoids wasted work.
 
-Git hooks live in `.githooks/` and are configured automatically via `core.hooksPath` during `npm install` (`pre-commit` runs `lint-staged` + `npm run typecheck`; `commit-msg` enforces [Conventional Commits](https://www.conventionalcommits.org/) via `commitlint`). Before submitting a PR, run `npm run check` to cover formatting, linting, type-checks, generated-interface drift, XML control attributes, and links, and `npm test` for the QUnit suite.
+Git hooks live in `.githooks/` and are configured automatically via `core.hooksPath` during `npm install` (`pre-commit` runs `lint-staged` + `npm run typecheck`; `commit-msg` enforces [Conventional Commits](https://www.conventionalcommits.org/) via `commitlint`). Before submitting a PR, run `npm run check` to cover formatting, linting, type-checks, generated-interface drift, XML control attributes, and links, and `npm test` for the QUnit and E2E suites.
 
 ## License
 

@@ -4,10 +4,8 @@ import CellGridItem, {
 	type $CellGridItemSettings,
 } from "ui5/misc/util/spatial/cellgrid/CellGridItem";
 
-// Assert on keys, never on control references: wdio-qunit-service
-// serialises the actual value on failure, and a control's object graph is
-// cyclic - the whole suite then reports no per-test detail. Mirrors the
-// helper in CellGrid.qunit.ts.
+// Assert on keys rather than control references for readable diffs instead of
+// cyclic UI5 control graphs. Mirrors the helper in CellGrid.qunit.ts.
 const keysOf = (items: CellGridItem[]): string[] => items.map((it) => it.getKey());
 
 function createItem(settings?: $CellGridItemSettings) {

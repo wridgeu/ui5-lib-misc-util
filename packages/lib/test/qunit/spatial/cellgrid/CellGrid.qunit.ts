@@ -4209,11 +4209,15 @@ for (const scenario of rotationScenarios) {
 // ============================================================
 // In RTL, CSS Grid places column 1 at the physical right edge.
 QUnit.module("CellGrid - pointer mapping under RTL", {
-	beforeEach() {
-		Localization.setRTL(true);
+	beforeEach(this: sinon.SinonSandbox) {
+		// Stub getRTL + set dir="rtl" on the fixture instead of Localization.setRTL,
+		// which triggers an asynchronous library-RTL.css / library.css swap that can
+		// race with subsequent getComputedStyle / document.styleSheets assertions.
+		this.stub(Localization, "getRTL").returns(true);
+		document.getElementById("qunit-fixture")!.dir = "rtl";
 	},
 	afterEach() {
-		Localization.setRTL(false);
+		document.getElementById("qunit-fixture")!.removeAttribute("dir");
 	},
 });
 
@@ -5982,11 +5986,12 @@ QUnit.test("rotation 270: ArrowRight grows the horizontal axis", async (assert: 
 });
 
 QUnit.module("CellGrid - resize direction under rotation and RTL", {
-	beforeEach() {
-		Localization.setRTL(true);
+	beforeEach(this: sinon.SinonSandbox) {
+		this.stub(Localization, "getRTL").returns(true);
+		document.getElementById("qunit-fixture")!.dir = "rtl";
 	},
 	afterEach() {
-		Localization.setRTL(false);
+		document.getElementById("qunit-fixture")!.removeAttribute("dir");
 	},
 });
 

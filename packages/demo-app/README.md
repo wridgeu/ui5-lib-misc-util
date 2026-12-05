@@ -34,13 +34,12 @@ The VitePress documentation site embeds this demo app directly instead of mainta
 ## Tests
 
 ```bash
-npm run test:demo  # from repo root; serves on :8082 and runs the QUnit suite via WDIO
+npm run test:demo  # from repo root; serves on :8082 and runs the QUnit suite via Playwright
+npm run test:e2e   # from repo root; serves on :8082 and runs Playwright E2E specs against the live app & mockservers
 ```
 
-The suite lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter. Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running.
-
-- **Scope:** controller and formatter unit logic only (no OPA5, no component launch). Tests requiring rendered `spatial` controls belong in `packages/lib`.
-- **Adding a test:** create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`test/wdio-qunit.conf.ts`](test/wdio-qunit.conf.ts) derives its test list from `testsuite.qunit.ts` automatically).
+- **QUnit suite (`npm run test:demo`):** lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter (browse at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running). Covers controller and formatter unit logic (no OPA5, no component launch). To add a test, create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`scripts/playwright/demo.spec.mjs`](../../scripts/playwright/demo.spec.mjs) derives its test list automatically).
+- **Playwright E2E suite (`npm run test:e2e`):** lives in [`scripts/playwright/e2e/`](../../scripts/playwright/e2e). Boots `index.html` against the live OData V2/V4 mockservers and WebSocket mock middleware to exercise all routes, process scenarios (`EwmPackstation`, `Packstation`, `Actions`), rendered `spatial` controls, and utility modules end-to-end.
 
 ## Recipes by Module
 

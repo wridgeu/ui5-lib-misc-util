@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  # Fast lane planner: skips library build and browser QUnit lanes on docs-only
+  # Fast lane planner: skips library build and browser test lanes on docs-only
   # PRs while always running the full matrix for workflow_call (release.yml) and
   # workflow_dispatch.
   plan:
@@ -38,7 +38,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          FULL_LANES='["static","build-and-pack","test-qunit","test-demo","docs"]'
+          FULL_LANES='["static","build-and-pack","test-qunit","test-demo","test-e2e","docs"]'
           DOCS_LANES='["static","docs"]'
 
           if [ "$EVENT_NAME" != "pull_request" ]; then
@@ -94,16 +94,31 @@ jobs:
           key: ui5-${{ hashFiles('packages/*/ui5*.yaml') }}
           restore-keys: ui5-
 
-      - name: Cache Chrome for Testing
-        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo'
+      - run: npm ci
+
+      - name: Resolve Playwright version
+        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e'
+        id: playwright-version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e'
+        id: playwright-cache
         uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
         with:
-          path: ${{ runner.temp }}/webdriver-cache
-          # Exact key only (no restore-keys) so bumping CHROME_VERSION starts clean
-          # instead of restoring and re-archiving stale Chrome binaries.
-          key: webdriver-${{ runner.os }}-${{ hashFiles('scripts/wdio-qunit-shared.ts') }}
+          path: ~/.cache/ms-playwright
+          # Keyed on the installed @playwright/test version so unrelated lockfile
+          # bumps do not invalidate the Chromium cache.
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
-      - run: npm ci
+      - name: Install Playwright Chromium
+        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e'
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
 
       - name: Commitlint
         if: matrix.lane == 'static' && github.event_name == 'pull_request'
@@ -126,15 +141,15 @@ jobs:
 
       - name: Library QUnit tests
         if: matrix.lane == 'test-qunit'
-        env:
-          WEBDRIVER_CACHE_DIR: ${{ runner.temp }}/webdriver-cache
         run: npm run test:qunit
 
       - name: Demo app QUnit tests
         if: matrix.lane == 'test-demo'
-        env:
-          WEBDRIVER_CACHE_DIR: ${{ runner.temp }}/webdriver-cache
         run: npm run test:demo
+
+      - name: Demo app E2E tests
+        if: matrix.lane == 'test-e2e'
+        run: npm run test:e2e
 
       - name: Docs site build
         if: matrix.lane == 'docs'

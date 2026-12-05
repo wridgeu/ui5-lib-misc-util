@@ -9,8 +9,8 @@
  * Fixtures live in a .ts module (rather than .json) because the UI5 AMD
  * loader loads the module synchronously alongside the engine under test,
  * which keeps QUnit test registration synchronous. Asynchronous fetch of
- * a .json file would defer QUnit.test() calls past the WDIO reporter's
- * start signal and surface as "No spec found / Timeout" at CI time.
+ * a .json file would defer QUnit.test() calls past QUnit's start signal
+ * and surface as 0 assertions / timeout at CI time.
  */
 
 import type FillDirection from "ui5/misc/util/spatial/dynamicgrid/FillDirection";
