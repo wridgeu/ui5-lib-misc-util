@@ -6,6 +6,8 @@
 
 **Demo view:** [`view/Messaging.view.xml`](../../packages/demo-app/webapp/view/Messaging.view.xml) · [`controller/Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messaging.controller.ts)
 
+**Lib reference:** [messaging](../modules/messaging.md)
+
 For the `attachToModel` pipeline, custom dispatchers, custom response headers, and Layer C synthesis see [odata](./odata.md); those demos exercise the model-driven path.
 
 ## Recipe: route a message through `show()` with an explicit display mode

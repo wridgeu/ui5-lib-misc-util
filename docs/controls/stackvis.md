@@ -66,7 +66,7 @@ flowchart LR
 
 ## Coordinate System & Isometric Math
 
-![Stackvis 3D Coordinate System, 30-Degree Isometric Projection, and 4-Way Orientation](../../site/public/images/stackvis/isometric-projection.svg)
+![Spatial Stack 3D Coordinate System, 30-Degree Isometric Projection, and 4-Way Orientation](../../site/public/images/stackvis/isometric-projection.svg)
 
 ### 1. World Coordinate Frame
 

@@ -78,6 +78,8 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 	--ui5MiscUtilCellGridCell-focusOutline: none;
 	--ui5MiscUtilCellGridCell-restingShadow: none;
 	--ui5MiscUtilCellGridCell-hoverShadow: none;
+	--ui5MiscUtilCellGridCell-nestedRestingShadow: none;
+	--ui5MiscUtilCellGridCell-nestedHoverShadow: none;
 }
 ```
 

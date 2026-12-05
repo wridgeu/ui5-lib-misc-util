@@ -2,7 +2,7 @@
 
 # Recipes: `spatial/stack`
 
-Consumer recipes for the [`spatial/stack` control family](../controls/stackvis.md). See also the live [Stackvis Playground](../../packages/demo-app/webapp/view/Stackvis.view.xml).
+Consumer recipes for the [`spatial/stack` control family](../controls/stackvis.md). See also the live [Spatial Stack Playground](../../packages/demo-app/webapp/view/Stackvis.view.xml).
 
 ## 1. Synchronized Isometric 3D + Layer 2D + Side Elevation Views
 
@@ -13,11 +13,11 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
   xmlns="sap.m"
   xmlns:mvc="sap.ui.core.mvc"
   xmlns:l="sap.ui.layout"
-  xmlns:stackvis="ui5.misc.util.spatial.stack"
+  xmlns:stack="ui5.misc.util.spatial.stack"
   controllerName="my.app.controller.Pallet">
 
   <l:Grid defaultSpan="XL4 L4 M12 S12">
-    <stackvis:StackIsoView
+    <stack:StackIsoView
       id="isoView"
       title="Isometric 3D View"
       baseLength="{pallet>/baseLength}"
@@ -30,7 +30,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
       orientation="{pallet>/orientation}"
       itemPress=".onItemPress"
       items="{pallet>/boxes}">
-      <stackvis:StackItem
+      <stack:StackItem
         key="{pallet>key}"
         x="{pallet>x}" y="{pallet>y}" z="{pallet>z}"
         length="{pallet>length}" width="{pallet>width}" height="{pallet>height}"
@@ -40,9 +40,9 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
         title="{pallet>title}"
         state="{pallet>state}"
         sequence="{pallet>sequence}" />
-    </stackvis:StackIsoView>
+    </stack:StackIsoView>
 
-    <stackvis:StackLayerView
+    <stack:StackLayerView
       id="layerView"
       title="Layer 2D Top-Down"
       baseLength="{pallet>/baseLength}"
@@ -54,7 +54,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
       showUnderlay="true"
       itemPress=".onItemPress"
       items="{pallet>/boxes}">
-      <stackvis:StackItem
+      <stack:StackItem
         key="{pallet>key}"
         x="{pallet>x}" y="{pallet>y}" z="{pallet>z}"
         length="{pallet>length}" width="{pallet>width}" height="{pallet>height}"
@@ -64,9 +64,9 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
         title="{pallet>title}"
         state="{pallet>state}"
         sequence="{pallet>sequence}" />
-    </stackvis:StackLayerView>
+    </stack:StackLayerView>
 
-    <stackvis:StackElevationView
+    <stack:StackElevationView
       id="elevationView"
       title="Side Elevation"
       baseLength="{pallet>/baseLength}"
@@ -80,7 +80,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
       itemPress=".onItemPress"
       layerSelect=".onLayerSelect"
       items="{pallet>/boxes}">
-      <stackvis:StackItem
+      <stack:StackItem
         key="{pallet>key}"
         x="{pallet>x}" y="{pallet>y}" z="{pallet>z}"
         length="{pallet>length}" width="{pallet>width}" height="{pallet>height}"
@@ -90,7 +90,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
         title="{pallet>title}"
         state="{pallet>state}"
         sequence="{pallet>sequence}" />
-    </stackvis:StackElevationView>
+    </stack:StackElevationView>
   </l:Grid>
 </mvc:View>
 ```

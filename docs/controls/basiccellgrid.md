@@ -115,8 +115,8 @@ contract is identical.
 | `--ui5MiscUtilBasicCellGridCell-hoverShadow`           | Two-layer `color-mix` drop-shadow stack on hover (see source)                             |
 | `--ui5MiscUtilBasicCellGridCell-immovableOpacity`      | `0.7` (`1` under forced colors)                                                           |
 | `--ui5MiscUtilBasicCellGridCell-immovableCursor`       | `default`                                                                                 |
-| `--ui5MiscUtilBasicCellGridCell-immovableMarker`       | `"e153"` (SAP-icons lock); `none` hides it                                                |
-| `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker` | `"e0a0"` (SAP-icons pin); `none` hides it                                                 |
+| `--ui5MiscUtilBasicCellGridCell-immovableMarker`       | `"\e153"` (SAP-icons lock); `none` hides it                                               |
+| `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker` | `"\e0a0"` (SAP-icons pin); `none` hides it                                                |
 
 Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: Recipe: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
 

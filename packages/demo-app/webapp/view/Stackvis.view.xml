@@ -4,7 +4,7 @@
 	xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:l="sap.ui.layout"
-	xmlns:stackvis="ui5.misc.util.spatial.stack">
+	xmlns:stack="ui5.misc.util.spatial.stack">
 	<Page
 		id="stackvisPage"
 		title="{i18n>stackvis.pageTitle}"
@@ -84,7 +84,7 @@
 						<layoutData>
 							<l:GridData span="XL7 L7 M12 S12" />
 						</layoutData>
-						<stackvis:StackIsoView
+						<stack:StackIsoView
 							id="stackIsoView"
 							visible="{= ${stack>/primaryMode} === 'iso' }"
 							title="{i18n>stackvis.isoTitle}"
@@ -102,7 +102,7 @@
 							showSequence="{stack>/showSequence}"
 							itemPress=".onItemPress"
 							items="{stack>/boxes}">
-							<stackvis:StackItem
+							<stack:StackItem
 								key="{stack>key}"
 								x="{stack>x}"
 								y="{stack>y}"
@@ -117,9 +117,9 @@
 								subtitle="{stack>subtitle}"
 								state="{= ${stack>/colorMode} === 'category' ? '' : ${stack>state} }"
 								sequence="{stack>sequence}" />
-						</stackvis:StackIsoView>
+						</stack:StackIsoView>
 
-						<stackvis:StackLayerView
+						<stack:StackLayerView
 							id="stackLayerView"
 							visible="{= ${stack>/primaryMode} === 'layer' }"
 							title="{i18n>stackvis.layerTitle}"
@@ -138,7 +138,7 @@
 							showUnderlay="{stack>/showUnderlay}"
 							itemPress=".onItemPress"
 							items="{stack>/boxes}">
-							<stackvis:StackItem
+							<stack:StackItem
 								key="{stack>key}"
 								x="{stack>x}"
 								y="{stack>y}"
@@ -153,14 +153,14 @@
 								subtitle="{stack>subtitle}"
 								state="{= ${stack>/colorMode} === 'category' ? '' : ${stack>state} }"
 								sequence="{stack>sequence}" />
-						</stackvis:StackLayerView>
+						</stack:StackLayerView>
 					</VBox>
 
 					<VBox>
 						<layoutData>
 							<l:GridData span="XL5 L5 M12 S12" />
 						</layoutData>
-						<stackvis:StackElevationView
+						<stack:StackElevationView
 							id="stackElevationView"
 							viewBoxHeight="300"
 							title="{i18n>stackvis.elevationTitle}"
@@ -179,7 +179,7 @@
 							itemPress=".onItemPress"
 							layerSelect=".onLayerSelect"
 							items="{stack>/boxes}">
-							<stackvis:StackItem
+							<stack:StackItem
 								key="{stack>key}"
 								x="{stack>x}"
 								y="{stack>y}"
@@ -194,7 +194,7 @@
 								subtitle="{stack>subtitle}"
 								state="{= ${stack>/colorMode} === 'category' ? '' : ${stack>state} }"
 								sequence="{stack>sequence}" />
-						</stackvis:StackElevationView>
+						</stack:StackElevationView>
 					</VBox>
 				</l:Grid>
 

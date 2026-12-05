@@ -33,8 +33,9 @@ UI5 control metadata references enums by fully qualified dotted string (e.g. `"u
   - Never `import` a string-enum file at runtime: UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).
 - **Numeric enum (`Rotation`)**:
   - Registered via `DataType.createType("ui5.misc.util.spatial.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`, with a TS `enum` imported type-only and `thisLib.Rotation = Rotation` attached to the library namespace.
-- **String subtype (`CSSGridTrack`)**:
-  - Registered via `DataType.createType("ui5.misc.util.spatial.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`), replacing `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
+- **String subtypes (`CSSGridTrack`, `StackShape`)**:
+  - `CSSGridTrack` is registered via `DataType.createType("ui5.misc.util.spatial.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`), replacing `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
+  - `StackShape` is registered via `DataType.createType("ui5.misc.util.spatial.stack.StackShape", { isValid: ..., parseValue: ... }, DataType.getType("string"))` so `StackItem.shape` accepts both built-in presets (`thisLib.StackShape`: `Box`, `OpenCrate`, `Cylinder`, `Sheet`) and custom consumer-registered shape names.
 
 ---
 

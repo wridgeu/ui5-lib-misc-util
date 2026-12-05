@@ -19,7 +19,7 @@ features:
     details: Every class, control property, aggregation, event, enum, and TypeScript signature is extracted directly from packages/lib/src and *.gen.d.ts.
     link: /api/
   - title: Live Interactive Controls
-    details: Explore CellGrid, BasicCellGrid, CompartmentGrid, DynamicGrid, ScannerInput, DialogManager, and ActionState right in the browser.
+    details: Explore CellGrid, BasicCellGrid, CompartmentGrid, DynamicGrid, Stack Views (2D/3D), ScannerInput, DialogManager, and ActionState right in the browser.
     link: /api/spatial/cellgrid/CellGrid?tab=samples
   - title: Zero-Coupling Modules
     details: Every utility module has zero cross-module imports and can be consumed via npm or extracted standalone.
