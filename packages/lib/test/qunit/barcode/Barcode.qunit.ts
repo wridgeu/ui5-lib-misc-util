@@ -163,7 +163,8 @@ QUnit.test(
 		await secondRendered;
 
 		// Resolve the stale FIRST request after SECOND has already mounted
-		pendingResolvers[0]?.('<svg viewBox="0 0 10 10" data-v="FIRST"></svg>');
+		assert.strictEqual(pendingResolvers.length, 1, "first async render was queued");
+		pendingResolvers[0]('<svg viewBox="0 0 10 10" data-v="FIRST"></svg>');
 		await Promise.resolve();
 
 		const svg = control.getDomRef()?.querySelector("svg");
@@ -276,25 +277,39 @@ QUnit.test(
 );
 
 QUnit.test("press preventDefault() cancels the built-in enlarge dialog", async (assert) => {
-	let openCalled = false;
+	let shouldPrevent = true;
 	control = new Barcode({
 		value: "HU-CANCEL-01",
 		symbology: "Code128",
 		enlargeable: true,
 		press: (ev) => {
-			ev.preventDefault();
+			if (shouldPrevent) {
+				ev.preventDefault();
+			}
 		},
 	});
-	control.openEnlargeDialog = () => {
-		openCalled = true;
-	};
 	const renderedPromise = waitForEvent(control, "rendered");
 	control.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	await renderedPromise;
 
 	(control.getDomRef() as HTMLElement | null)?.click();
-	assert.strictEqual(openCalled, false, "preventDefault() in press skipped openEnlargeDialog()");
+	await nextUIUpdate();
+	assert.strictEqual(
+		document.querySelector(".sapMDialog"),
+		null,
+		"preventDefault() in press prevented the real sap.m.Dialog from opening",
+	);
+
+	shouldPrevent = false;
+	(control.getDomRef() as HTMLElement | null)?.click();
+	await nextUIUpdate();
+	const dialogDom = document.querySelector(".sapMDialog");
+	assert.ok(dialogDom, "allowing press opens the real sap.m.Dialog");
+	assert.ok(
+		dialogDom?.querySelector(".ui5MiscUtilBarcode"),
+		"enlarge dialog renders an enlarged Barcode control inside",
+	);
 });
 
 QUnit.test(
