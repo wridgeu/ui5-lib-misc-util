@@ -25,6 +25,7 @@ type Internals = {
 		update(...args: unknown[]): Promise<unknown>;
 	};
 	focusHandler: { set(...args: unknown[]): void; clear(): void };
+	scan: JSONModel;
 	actions: {
 		getModel(): JSONModel;
 		getState(): { order: Order | null; stale: boolean };
@@ -103,6 +104,13 @@ function setup(sandbox: sinon.SinonSandbox) {
 		clearFocus,
 		matchRoute,
 	};
+}
+
+/** A ScannerInput submit event carrying `rawValue` and the parsed `value`. */
+function scanEvent(rawValue: string, value: string): never {
+	return {
+		getParameter: (name: string) => (name === "rawValue" ? rawValue : value),
+	} as never;
 }
 
 /** Lets the stubbed bundle promise from setup() settle. */
@@ -190,6 +198,12 @@ QUnit.test(
 			"packstation.reason.reloadFirst",
 		);
 		assert.notOk(t.close.called, "the dialog stays open for Reload");
+		t.focus.resetHistory();
+		options.onClose();
+		assert.ok(
+			t.focus.calledOnceWith("packstationOrder--reloadOrderButton"),
+			"closing the conflict box moves focus to Reload",
+		);
 
 		const freshOrder: Order = { ...order, etag: 'W/"OPEN-RES99-10.5"' };
 		t.read.resolves(freshOrder);
@@ -227,7 +241,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"formatter.digitsOnly strips non-digits and onScan ignores empty values",
+	"formatter.digitsOnly strips non-digits; onScan ignores empty Enter and flags scans without digits",
 	async function (this: sinon.SinonSandbox & { controller?: Packstation }, assert: Assert) {
 		const t = setup(this);
 		this.controller = t.controller;
@@ -237,13 +251,24 @@ QUnit.test(
 		assert.strictEqual(digitsOnly("WO-1000001!"), "1000001");
 		assert.strictEqual(digitsOnly("abc"), "");
 
-		t.controller.onScan({ getParameter: () => "" } as never);
+		t.controller.onScan(scanEvent("", ""));
 		await bundleLoaded();
 		assert.ok(t.read.notCalled, "empty scan triggers no lookup");
+		assert.strictEqual(t.internals.scan.getProperty("/error"), "", "an empty Enter stays silent");
 
-		t.controller.onScan({ getParameter: () => "1000001" } as never);
+		t.controller.onScan(scanEvent("abc", ""));
+		await bundleLoaded();
+		assert.ok(t.read.notCalled, "a scan without digits triggers no lookup");
+		assert.strictEqual(
+			t.internals.scan.getProperty("/error"),
+			"packstation.error.notAnOrder",
+			"a scan without digits says it is not an order",
+		);
+
+		t.controller.onScan(scanEvent("WO-1000001", "1000001"));
 		await bundleLoaded();
 		assert.ok(t.read.calledOnce, "non-empty scan triggers lookup");
+		assert.strictEqual(t.internals.scan.getProperty("/error"), "", "a valid scan clears the error");
 	},
 );
 

@@ -1,5 +1,6 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type InputBase from "sap/m/InputBase";
+import MessageToast from "sap/m/MessageToast";
 import type ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
 import { alphaInput, pipe, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
@@ -93,6 +94,8 @@ export default class Scanner extends BaseController {
 		const current = (model.getProperty("/entries") as SubmitLogEntry[]) ?? [];
 		// Arrays go through setProperty: setData(..., true) cannot shrink them.
 		model.setProperty("/entries", [entry, ...current]);
+		// On a phone the log sits below every panel; the toast shows the result in place.
+		MessageToast.show(`${visibleWhitespace(entry.rawValue)} -> ${visibleWhitespace(entry.value)}`);
 	}
 	// #endregion doc:scanner-submit
 
