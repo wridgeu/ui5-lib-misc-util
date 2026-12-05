@@ -39,7 +39,7 @@
 		"start:flp": "npm run start:flp --workspace=packages/demo-app",
 		"start:lib": "npm start --workspace=packages/lib",
 		"start:lib-test": "npm run start:test --workspace=packages/lib",
-		"test": "npm run test:qunit && npm run test:demo && npm run test:e2e",
+		"test": "playwright test --config scripts/playwright/playwright.config.mjs",
 		"test:qunit": "playwright test --config scripts/playwright/playwright.config.mjs --project=lib",
 		"start:demo-test": "npm run start:test --workspace=packages/demo-app",
 		"test:demo": "playwright test --config scripts/playwright/playwright.config.mjs --project=demo",

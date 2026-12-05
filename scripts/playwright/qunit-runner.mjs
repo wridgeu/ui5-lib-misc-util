@@ -14,7 +14,10 @@ function installQUnitBridge() {
 	function safeFormat(value) {
 		if (value === null) return "null";
 		if (value === undefined) return "undefined";
-		if (typeof value === "string") return JSON.stringify(value);
+		if (typeof value === "string") {
+			const quoted = JSON.stringify(value);
+			return quoted.length > MAX_VALUE_LEN ? `${quoted.slice(0, MAX_VALUE_LEN)}...` : quoted;
+		}
 		if (typeof value !== "object") return String(value);
 		if (value instanceof Error) return `${value.name}: ${value.message}`;
 		if (value instanceof RegExp) return value.toString();
@@ -121,7 +124,7 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 				await page.addInitScript(installQUnitBridge);
 
 				const url = buildTestUrl(testSuitePath, name);
-				const response = await page.goto(url, { waitUntil: "domcontentloaded" });
+				const response = await page.goto(url, { waitUntil: "load" });
 				if (!response || !response.ok()) {
 					throw new Error(`Failed to load ${url} (HTTP ${response?.status() ?? "no response"})`);
 				}

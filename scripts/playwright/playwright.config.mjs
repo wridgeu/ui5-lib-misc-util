@@ -33,7 +33,10 @@ export default defineConfig({
 		browserName: "chromium",
 		headless: true,
 		ignoreHTTPSErrors: true,
+		locale: "en-US",
 		viewport: { width: 1280, height: 900 },
+		trace: "retain-on-failure",
+		screenshot: "only-on-failure",
 	},
 	projects: Object.entries(SUITES).map(([name, suite]) => ({
 		name,

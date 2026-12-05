@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  # Fast lane planner: skips library build and browser QUnit lanes on docs-only
+  # Fast lane planner: skips library build and browser test lanes on docs-only
   # PRs while always running the full matrix for workflow_call (release.yml) and
   # workflow_dispatch.
   plan:

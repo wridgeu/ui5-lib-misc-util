@@ -86,8 +86,10 @@ export function resolveSelectedProjects(argv = process.argv) {
 		}
 	}
 	const known = Object.keys(SUITES);
-	const matched = selected.filter((name) => known.includes(name));
-	return matched.length > 0 ? [...new Set(matched)] : known;
+	if (selected.length === 0) {
+		return known;
+	}
+	return [...new Set(selected.filter((name) => known.includes(name)))];
 }
 
 /**

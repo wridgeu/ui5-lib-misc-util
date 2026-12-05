@@ -42,17 +42,22 @@ test.describe("Utility modules end-to-end", () => {
 	}) => {
 		await ui5.open("scanner");
 
+		const logGrid = page.getByRole("grid", { name: t("scanner.logTitle") });
+
 		const digitsInput = ui5.byId("digitsOnlyInput").locator("input");
 		await digitsInput.fill("abc123def");
 		await digitsInput.press("Enter");
 		await ui5.waitForUI5();
-		await expect(page.getByText("123").first()).toBeVisible();
+		await expect(logGrid.getByRole("gridcell", { name: '"123"', exact: true })).toBeVisible();
 
 		const clearInput = ui5.byId("clearInput").locator("input");
 		await clearInput.fill("B-200");
 		await clearInput.press("Enter");
 		await ui5.waitForUI5();
 		await expect(clearInput).toHaveValue("");
+		await expect(
+			logGrid.getByRole("gridcell", { name: '"B-200"', exact: true }).first(),
+		).toBeVisible();
 	});
 
 	test("Dialog: opens sample dialog, closes on Escape, and opens nested stacked dialogs", async ({
@@ -87,7 +92,7 @@ test.describe("Utility modules end-to-end", () => {
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 	});
 
-	test("MessageBoxSequencer: drains queued MessageBoxes one at a time in FIFO order", async ({
+	test("MessageBoxSequencer: drains 3 queued MessageBoxes one at a time in FIFO order", async ({
 		page,
 		ui5,
 	}) => {
@@ -96,11 +101,15 @@ test.describe("Utility modules end-to-end", () => {
 		await page.getByRole("button", { name: t("sequencerStartHere"), exact: true }).click();
 		await ui5.waitForUI5();
 
-		// Exactly one MessageBox is visible at a time; dismiss until queue drains.
-		for (let i = 0; i < 5; i++) {
+		const expectedMessages = [
+			"First message in the queue.",
+			"Second message - shown after the first is closed.",
+			"Third and final message.",
+		];
+		for (const expectedText of expectedMessages) {
 			const alertDialog = page.getByRole("alertdialog");
-			if (!(await alertDialog.isVisible())) break;
 			await expect(alertDialog).toHaveCount(1);
+			await expect(alertDialog).toContainText(expectedText);
 			await alertDialog.getByRole("button").first().click();
 			await ui5.waitForUI5();
 		}
@@ -113,29 +122,41 @@ test.describe("Utility modules end-to-end", () => {
 	}) => {
 		await ui5.open("odata-promisifier");
 
-		const readButtons = page.getByRole("button", { name: t("odataPromisifier.read"), exact: true });
-		await readButtons.first().click();
+		const lastCallPane = page.getByRole("region", { name: t("odataPromisifier.lastCall") });
+
+		// V2 Read
+		await page
+			.getByRole("button", { name: t("odataPromisifier.read"), exact: true })
+			.first()
+			.click();
 		await ui5.waitForUI5();
+		await expect(lastCallPane).toContainText("V2");
 		await expect(
-			page.getByText(t("odataPromisifier.status.resolved"), { exact: true }),
+			lastCallPane.getByText(t("odataPromisifier.status.resolved"), { exact: true }),
 		).toBeVisible();
 
-		await readButtons.nth(1).click();
+		// V4 Read (must replace the V2 operation label in Last Call pane)
+		await page
+			.getByRole("button", { name: t("odataPromisifier.v4Read"), exact: true })
+			.nth(1)
+			.click();
 		await ui5.waitForUI5();
+		await expect(lastCallPane).toContainText("V4");
 		await expect(
-			page.getByText(t("odataPromisifier.status.resolved"), { exact: true }),
+			lastCallPane.getByText(t("odataPromisifier.status.resolved"), { exact: true }),
 		).toBeVisible();
 
+		// V4 404 failure
 		await page
 			.getByRole("button", { name: t("odataPromisifier.v4ReadMissing"), exact: true })
 			.click();
 		await ui5.waitForUI5();
 		await expect(
-			page.getByText(t("odataPromisifier.status.rejected"), { exact: true }),
+			lastCallPane.getByText(t("odataPromisifier.status.rejected"), { exact: true }),
 		).toBeVisible();
 	});
 
-	test("WebSocketDemo: connects to mock WebSocket server and disconnects cleanly", async ({
+	test("WebSocketDemo: connects to mock WebSocket server, exchanges a message, and disconnects cleanly", async ({
 		page,
 		ui5,
 	}) => {
@@ -149,14 +170,24 @@ test.describe("Utility modules end-to-end", () => {
 			name: t("websocket.disconnectButton"),
 			exact: true,
 		});
+		const sendRawBtn = page.getByRole("button", {
+			name: t("websocket.rawSendButton"),
+			exact: true,
+		});
 
 		await expect(connectBtn).toBeEnabled();
 		await expect(disconnectBtn).toBeDisabled();
+		await expect(sendRawBtn).toBeDisabled();
 
 		await connectBtn.click();
-		await expect(disconnectBtn).toBeEnabled({ timeout: 10_000 });
+		// sendRawBtn is bound exclusively to `playground>/connected` (not `retrying`).
+		await expect(sendRawBtn).toBeEnabled({ timeout: 10_000 });
+
+		await sendRawBtn.click();
+		await expect(page.getByText("recv", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 
 		await disconnectBtn.click();
 		await expect(connectBtn).toBeEnabled({ timeout: 10_000 });
+		await expect(sendRawBtn).toBeDisabled();
 	});
 });

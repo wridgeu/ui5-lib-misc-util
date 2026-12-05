@@ -38,13 +38,10 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(ui5.byId("demoCellGridCustom").getByRole("listitem").first()).toBeVisible();
 	});
 
-	test("CellGrid OData V4: renders live HandlingUnit items from mockserver", async ({
-		page,
-		ui5,
-	}) => {
+	test("CellGrid OData V4: renders live HandlingUnit items from mockserver", async ({ ui5 }) => {
 		await ui5.open("gridvis-cellgrid-v4");
 
-		const cells = page.locator(".ui5MiscUtilCellGridCell:visible");
+		const cells = ui5.byId("huGrid").getByRole("listitem");
 		await expect(cells.first()).toBeVisible();
 		expect(await cells.count()).toBeGreaterThan(0);
 	});
@@ -90,6 +87,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 	});
 
 	test("DynamicGrid: renders cells, opens cell editor on click, and toggles present switch", async ({
+		page,
 		ui5,
 	}) => {
 		await ui5.open("gridvis-dynamicgrid");
@@ -104,6 +102,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(presentSwitch).toBeVisible();
 		await presentSwitch.click();
 		await ui5.waitForUI5();
+		await expect(page.getByText(t("dynamicgrid.absentNote"), { exact: true })).toBeVisible();
 	});
 
 	test("Stackvis: renders isometric & elevation SVGs, rotates orientation, and switches view mode", async ({
@@ -112,18 +111,26 @@ test.describe("Spatial custom controls end-to-end", () => {
 	}) => {
 		await ui5.open("stackvis");
 
-		const svgs = page.locator(".ui5MiscUtilStackView__svg:visible");
-		await expect(svgs).toHaveCount(2);
+		const isoView = ui5.byId("stackIsoView");
+		const layerView = ui5.byId("stackLayerView");
+		const elevationView = ui5.byId("stackElevationView");
+
+		await expect(isoView.locator("svg")).toBeVisible();
+		await expect(layerView).toBeHidden();
+		await expect(elevationView.locator("svg")).toBeVisible();
+		await expect(page.getByText("Front", { exact: true }).first()).toBeVisible();
 
 		await ui5.byId("stackvisRotateBtn").click();
 		await ui5.waitForUI5();
-		await expect(svgs).toHaveCount(2);
+		await expect(page.getByText("Right", { exact: true }).first()).toBeVisible();
 
 		await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
 		await ui5.waitForUI5();
-		await expect(svgs).toHaveCount(2);
+		await expect(isoView).toBeHidden();
+		await expect(layerView.locator("svg")).toBeVisible();
 
 		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioMixed"));
-		await expect(svgs).toHaveCount(2);
+		await expect(layerView.locator("svg")).toBeVisible();
+		await expect(elevationView.locator("svg")).toBeVisible();
 	});
 });

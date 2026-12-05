@@ -330,6 +330,10 @@ describe("playwright QUnit helpers", () => {
 			resolveSelectedProjects(["node", "playwright", "test", "--project=lib", "--project=lib"]),
 			["lib"],
 		);
+		assert.deepEqual(
+			resolveSelectedProjects(["node", "playwright", "test", "--project=unknown"]),
+			[],
+		);
 	});
 
 	it("formats QUnit failures with module, assertion diff, and page errors", () => {

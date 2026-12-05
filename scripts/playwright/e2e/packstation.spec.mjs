@@ -18,25 +18,38 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 		await expect(sourceGrid.getByRole("listitem")).toHaveCount(6);
 		await expect(page.getByText("HU-TOTE-1710-01").first()).toBeVisible();
 
-		// Create a shipping HU via the dialog.
-		const createHuLabel = t("ewmPackstation.btnCreateHu");
-		await page.getByRole("button", { name: createHuLabel, exact: true }).first().click();
-		await ui5.waitForUI5();
-
-		const dialog = page.getByRole("dialog", { name: t("ewmPackstation.createDialogTitle") });
-		await expect(dialog).toBeVisible();
-		await dialog
-			.getByRole("button", { name: t("ewmPackstation.createDialogConfirm"), exact: true })
-			.click();
-		await ui5.waitForUI5();
-
+		// Create a shipping HU (idempotent if a prior run against the same dev server already opened one).
 		const destGrid = ui5.byId("shippingHuCellGrid");
+		if (!(await destGrid.isVisible())) {
+			await page
+				.getByRole("button", { name: t("ewmPackstation.btnCreateHu"), exact: true })
+				.first()
+				.click();
+			await ui5.waitForUI5();
+
+			const dialog = page.getByRole("dialog", { name: t("ewmPackstation.createDialogTitle") });
+			await expect(dialog).toBeVisible();
+			await dialog
+				.getByRole("button", { name: t("ewmPackstation.createDialogConfirm"), exact: true })
+				.click();
+			await ui5.waitForUI5();
+		}
 		await expect(destGrid).toBeVisible();
 
-		// Pick active EAN -> packed item renders in CellGrid as a listitem.
-		await page.getByRole("button", { name: t("ewmPackstation.tryActiveEan"), exact: true }).click();
-		await ui5.waitForUI5();
-		await expect(destGrid.getByRole("listitem")).toHaveCount(1);
+		// Pick active EAN -> packed item renders in CellGrid.
+		const beforeCount = await destGrid.getByRole("listitem").count();
+		const activeEanBtn = page.getByRole("button", {
+			name: t("ewmPackstation.tryActiveEan"),
+			exact: true,
+		});
+		if (await activeEanBtn.isEnabled()) {
+			await activeEanBtn.click();
+			await ui5.waitForUI5();
+		}
+		await expect(destGrid.getByRole("listitem").first()).toBeVisible();
+		expect(await destGrid.getByRole("listitem").count()).toBeGreaterThanOrEqual(
+			Math.max(1, beforeCount),
+		);
 
 		// Switch destination panel between Summary and Layout modes (SegmentedButton uses role="option").
 		await page.getByRole("option", { name: t("ewmPackstation.viewSummary"), exact: true }).click();
@@ -46,8 +59,12 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 		await ui5.waitForUI5();
 		await expect(destGrid).toBeVisible();
 
-		// Scanning an unknown HU surfaces an error without crashing.
+		// Scanning an unknown HU surfaces an error dialog without crashing.
 		await page.getByRole("button", { name: t("ewmPackstation.tryMissing"), exact: true }).click();
+		await ui5.waitForUI5();
+		const errorDialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+		await expect(errorDialog.first()).toBeVisible();
+		await page.keyboard.press("Escape");
 		await ui5.waitForUI5();
 	});
 
@@ -67,16 +84,16 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 		await ui5.waitForUI5();
 		await expect(openDialog).toBeHidden();
 
-		// Locked WO 1000091 and unknown WO 1000999 surface dialogs/errors cleanly.
+		// Locked WO 1000091 and unknown WO 1000999 must each surface a feedback dialog.
 		for (const key of ["packstation.tryLocked", "packstation.tryMissing"]) {
 			await page.getByRole("button", { name: t(key), exact: true }).click();
 			await page.keyboard.press("Enter");
 			await ui5.waitForUI5();
 			const feedbackDialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
-			if (await feedbackDialog.first().isVisible()) {
-				await page.keyboard.press("Escape");
-				await ui5.waitForUI5();
-			}
+			await expect(feedbackDialog.first()).toBeVisible();
+			await page.keyboard.press("Escape");
+			await ui5.waitForUI5();
+			await expect(feedbackDialog).toHaveCount(0);
 		}
 	});
 
@@ -97,6 +114,7 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 
 		await expect(openHuBtn).toBeEnabled();
 		await expect(packBtn).toBeDisabled();
+		await expect(printBtn).toBeDisabled();
 
 		await openHuBtn.click();
 		await ui5.waitForUI5();
@@ -113,6 +131,7 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 
 		await weighBtn.click();
 		await ui5.waitForUI5();
+		await expect(page.getByText(t("actions.yes"), { exact: true }).first()).toBeVisible();
 
 		await closeBtn.click();
 		await ui5.waitForUI5();
@@ -120,5 +139,8 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 
 		await printBtn.click();
 		await ui5.waitForUI5();
+		await expect(
+			page.getByRole("note").filter({ hasText: t("actions.labelPrinted") }),
+		).toBeVisible();
 	});
 });

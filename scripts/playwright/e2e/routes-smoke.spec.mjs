@@ -7,7 +7,19 @@ const MANIFEST_PATH = resolve(
 	"../../../packages/demo-app/webapp/manifest.json",
 );
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
-const routes = manifest["sap.ui5"].routing.routes;
+const { routes, targets } = manifest["sap.ui5"].routing;
+
+/**
+ * Resolve a manifest target's `{i18n>key}` title to the exact expected `<h1>` text.
+ *
+ * @param {string} targetName
+ * @returns {string}
+ */
+function expectedTargetTitle(targetName) {
+	const raw = targets[targetName]?.title ?? "";
+	const match = raw.match(/^\{i18n>(.+)\}$/);
+	return match ? t(match[1]) : raw;
+}
 
 test.describe("demo-app routes and navigation", () => {
 	test("Overview navigates to a demo view, returns via Back button, and falls back on unknown hash", async ({
@@ -34,14 +46,15 @@ test.describe("demo-app routes and navigation", () => {
 
 		// Unknown hash falls back to Overview (bypassed target).
 		await ui5.open("non-existent-route");
-		await expect(barcodeItem).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1, name: t("appTitle") })).toBeVisible();
 	});
 
 	for (const route of routes) {
 		const label = route.pattern || "(overview)";
-		test(`route #${label} boots cleanly without uncaught errors`, async ({ page, ui5 }) => {
+		const title = expectedTargetTitle(route.target);
+		test(`route #${label} renders its own view without uncaught errors`, async ({ page, ui5 }) => {
 			await ui5.open(route.pattern);
-			await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+			await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 		});
 	}
 });

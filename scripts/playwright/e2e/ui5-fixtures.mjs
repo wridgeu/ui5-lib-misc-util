@@ -9,19 +9,41 @@ const I18N_PATH = resolve(
 );
 
 /**
+ * Decode standard Java `.properties` escape sequences (`\uXXXX`, `\n`, `\r`,
+ * `\t`, `\\`, and escaped whitespace/delimiters) to match OpenUI5's
+ * `sap/base/i18n/ResourceBundle`.
+ *
+ * @param {string} raw
+ * @returns {string}
+ */
+function unescapePropertiesValue(raw) {
+	return raw.replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_match, seq) => {
+		if (seq.startsWith("u")) return String.fromCodePoint(Number.parseInt(seq.slice(1), 16));
+		if (seq === "n") return "\n";
+		if (seq === "r") return "\r";
+		if (seq === "t") return "\t";
+		return seq;
+	});
+}
+
+/**
  * Parse `i18n.properties` once so E2E specs reference the exact same UI labels
  * as the demo views instead of duplicating strings or relying on loose regexes.
  */
 function loadI18nBundle() {
 	const map = new Map();
-	const raw = readFileSync(I18N_PATH, "utf8");
-	for (const line of raw.split(/\r?\n/)) {
-		const trimmed = line.trim();
-		if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("!")) continue;
-		const sepIdx = trimmed.indexOf("=");
+	const lines = readFileSync(I18N_PATH, "utf8").split(/\r?\n/);
+	for (let i = 0; i < lines.length; i++) {
+		let line = lines[i].trimStart();
+		if (!line || line.startsWith("#") || line.startsWith("!")) continue;
+		// Join backslash-continued lines per Java .properties syntax.
+		while (line.endsWith("\\") && !line.endsWith("\\\\") && i + 1 < lines.length) {
+			line = line.slice(0, -1) + lines[++i].trimStart();
+		}
+		const sepIdx = line.indexOf("=");
 		if (sepIdx <= 0) continue;
-		const key = trimmed.slice(0, sepIdx).trim();
-		const value = trimmed.slice(sepIdx + 1).trim();
+		const key = line.slice(0, sepIdx).trim();
+		const value = unescapePropertiesValue(line.slice(sepIdx + 1).trimStart());
 		map.set(key, value);
 	}
 	return map;
@@ -45,7 +67,7 @@ export function t(key) {
 }
 
 /**
- * Wait until OpenUI5 has booted and `sap/ui/test/RecordReplay.waitForUI5()`
+ * Wait until OpenUI5 Core is ready and `sap/ui/test/RecordReplay.waitForUI5()`
  * reports no pending rendering, XHR/OData, or animation work.
  *
  * @param {import("@playwright/test").Page} page
@@ -55,16 +77,19 @@ async function waitForUI5(page) {
 		timeout: UI5_READY_TIMEOUT_MS,
 	});
 	await page.evaluate(
-		() =>
+		(timeout) =>
 			new Promise((resolveWait, rejectWait) => {
 				globalThis.sap.ui.require(
-					["sap/ui/test/RecordReplay"],
-					(RecordReplay) => {
-						RecordReplay.waitForUI5().then(resolveWait, rejectWait);
+					["sap/ui/core/Core", "sap/ui/test/RecordReplay"],
+					(Core, RecordReplay) => {
+						Core.ready()
+							.then(() => RecordReplay.waitForUI5({ timeout }))
+							.then(resolveWait, rejectWait);
 					},
 					rejectWait,
 				);
 			}),
+		UI5_READY_TIMEOUT_MS,
 	);
 }
 

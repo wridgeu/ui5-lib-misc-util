@@ -107,8 +107,8 @@
 			}
 		},
 		{
-			// Build/check CLIs. Their console output is the product, and the
-			// server-readiness poll awaits one attempt per second on purpose.
+			// Build/check CLIs and E2E specs. Console output is the interface for
+			// scripts, and sequential UI/test steps intentionally await in loops.
 			"files": ["scripts/**"],
 			"rules": {
 				"no-console": "off",

@@ -73,6 +73,7 @@ Ships as a single `library-preload` bundle by design (see root README).
 
 ```bash
 npm install                # all workspaces; runs patch-package + git core.hooksPath (.githooks)
+npx playwright install chromium # once on a fresh machine before running browser tests
 npm start                  # demo app dev server
 npm run start:lib          # library dev server (also QUnit test runner)
 npm run build              # @ui5/cli build of packages/lib
@@ -93,7 +94,10 @@ npm run check              # fmt:check + lint + lint:generics + lint:ui5 + lint:
 
 **Single QUnit test:** set `UI5_TEST_FILTER` (comma-separated, case-insensitive substring match against test names, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit` or `UI5_TEST_FILTER=formatter npm run test:demo`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. The `npm test` server lifecycle is managed by Playwright's `webServer` in `scripts/playwright/playwright.config.mjs`; don't start it separately (unless pointing at an existing server via `UI5_TEST_BASE_URL` / `DEMO_TEST_BASE_URL`).
 
-**Demo-app tests.** `packages/demo-app/webapp/test-resources/demo/util/app/` holds a Test Starter suite; its runner is the `demo` project in `scripts/playwright/playwright.config.mjs` and its server is `start:test` on :8082 (the library runner owns :8083, leaving :8080 free for `npm start`). Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html`. The path is not cosmetic: the Test Starter rejects any suite whose resource name does not begin with `test-resources/`, and an application project serves `webapp/` at the root, so the folder has to spell the namespace out. Scope is controller and formatter logic only - no OPA5, no component launch. Anything needing a rendered `spatial` control belongs in the library suite, which owns those controls. A demo-app bug fix ships with a test here; browser-only verification is the exception, and the commit says so.
+**Demo-app tests.** `packages/demo-app` has two test layers managed by `scripts/playwright/playwright.config.mjs` (both against `start:test` on :8082; the library runner owns :8083, leaving :8080 free for `npm start`):
+
+- **QUnit Test Starter (`npm run test:demo`):** lives in `packages/demo-app/webapp/test-resources/demo/util/app/` (browse at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html`). The path is not cosmetic: the Test Starter rejects any suite whose resource name does not begin with `test-resources/`, and an application project serves `webapp/` at the root, so the folder has to spell the namespace out. Scope is controller and formatter unit logic (no OPA5, no component launch). A demo-app bug fix ships with a test here; browser-only verification is the exception, and the commit says so.
+- **Playwright E2E (`npm run test:e2e`):** lives in `scripts/playwright/e2e/` (`ui5-fixtures.mjs` wraps `sap/ui/test/RecordReplay.waitForUI5()` and `i18n.properties` lookup). Boots `/index.html` against the live OData V2/V4 mockservers and WebSocket mock middleware to verify all routes, process scenarios (`EwmPackstation`, `Packstation`, `Actions`), rendered `spatial` controls, and utility modules end-to-end.
 
 ## Architectural conventions
 
