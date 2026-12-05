@@ -42,7 +42,9 @@ function stubController(
 		mergeError: "",
 		editor: { present: true, fillDirection: "Row", fillScope: "All" },
 	});
-	sandbox.stub(controller, "getView").returns({ getModel: () => model } as never);
+	sandbox
+		.stub(controller, "getView")
+		.returns({ getModel: () => model, byId: () => undefined } as never);
 	return { controller, model };
 }
 
@@ -65,6 +67,26 @@ QUnit.test(
 		const items = model.getProperty("/items") as Item[];
 		assert.strictEqual(items.length, 1, "One item");
 		assert.strictEqual(items[0]!.present, true, "It is present");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"pressing the placeholder of a selected absent cell selects the new cell and loads the editor",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the editor kept the absent cell's values (Present off, old title).
+		const { controller, model } = stubController(this, [item(3, 3, false)]);
+		controller.onItemPress(pressEvent("3-3"));
+		assert.strictEqual(model.getProperty("/editor/present"), false, "Editor shows the absent cell");
+
+		controller.onPlaceholderPress({
+			getParameter: () => 3,
+		} as unknown as DynamicGrid$PlaceholderPressEvent);
+
+		assert.deepEqual(model.getProperty("/selectedKeys"), ["3-3"], "The new cell is selected");
+		assert.strictEqual(model.getProperty("/editor/present"), true, "Editor shows it present");
+		assert.strictEqual(model.getProperty("/editor/title"), "new", "Editor shows its title");
+		assert.strictEqual(model.getProperty("/editor/fillDirection"), "Row", "And its fill");
 		controller.destroy();
 	},
 );
@@ -120,6 +142,27 @@ QUnit.test(
 			.filter((it) => it.spanX !== 1 || it.spanY !== 1 || !it.present)
 			.map((it) => `${it.gridX}-${it.gridY}`);
 		assert.deepEqual(oversized, [], "Every cell is a present 1x1 item again");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a merge moves focus to the merged cell",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: Merge disables itself, so focus fell through to the Title input.
+		const { controller, model } = stubController(this, grid());
+		const focus = this.spy();
+		this.stub(controller, "byId").returns({
+			getItems: () => [
+				{ getKey: () => "1-1", focus },
+				{ getKey: () => "2-1", focus: () => assert.ok(false, "wrong cell focused") },
+			],
+		} as never);
+
+		model.setProperty("/selectedKeys", ["1-1", "2-1"]);
+		controller.onMerge();
+
+		assert.strictEqual(focus.callCount, 1, "The anchor cell is focused");
 		controller.destroy();
 	},
 );
@@ -282,7 +325,79 @@ QUnit.test(
 
 		model.setProperty("/columns", 6);
 		controller.onDimChange();
-		assert.deepEqual(model.getProperty("/items"), [], "no stale stashed items resurrected");
+		assert.strictEqual(
+			(model.getProperty("/items") as Item[]).some((it) => it.present),
+			false,
+			"no stale stashed items resurrected",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"Clear grid seeds every position with an absent None item, so placeholders add one cell each",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: an empty item list made every position a missing (Row-fill)
+		// position, so the first added cell swallowed its whole row.
+		const { controller, model } = stubController(this, grid());
+
+		controller.onReset();
+
+		const items = model.getProperty("/items") as Array<Item & Record<string, unknown>>;
+		assert.strictEqual(items.length, 25, "One item per position of the 5 x 5 grid");
+		assert.ok(
+			items.every((it) => !it.present && it.fillDirection === "None"),
+			"All absent with fillDirection None",
+		);
+		controller.onPlaceholderPress({
+			getParameter: (name: string) => (name === "gridX" ? 2 : 1),
+		} as unknown as DynamicGrid$PlaceholderPressEvent);
+		const after = model.getProperty("/items") as Item[];
+		assert.strictEqual(after.length, 25, "The press replaces the absent item");
+		assert.strictEqual(after.filter((it) => it.present).length, 1, "One present cell");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"growing the grid seeds the new positions with absent None items",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, grid());
+
+		model.setProperty("/columns", 6);
+		model.setProperty("/rows", 6);
+		controller.onDimChange();
+
+		const added = (model.getProperty("/items") as Array<Item & Record<string, unknown>>).filter(
+			(it) => it.gridX === 6 || it.gridY === 6,
+		);
+		assert.strictEqual(added.length, 11, "Column 6 and row 6 are seeded");
+		assert.ok(
+			added.every((it) => !it.present && it.fillDirection === "None"),
+			"Seeded items are absent with fillDirection None",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"growing the grid does not seed positions covered by a span",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const items = grid().filter((it) => !(it.gridX === 5 && it.gridY === 1));
+		items.find((it) => it.gridX === 4 && it.gridY === 1)!.spanX = 3;
+		const { controller, model } = stubController(this, items);
+		model.setProperty("/columns", 3);
+		controller.onDimChange();
+
+		model.setProperty("/columns", 6);
+		controller.onDimChange();
+
+		const row1 = (model.getProperty("/items") as Item[]).filter((it) => it.gridY === 1);
+		assert.deepEqual(
+			row1.map((it) => it.gridX).toSorted(),
+			[1, 2, 3, 4],
+			"Columns 5 and 6 of row 1 stay covered by the restored span",
+		);
 		controller.destroy();
 	},
 );
