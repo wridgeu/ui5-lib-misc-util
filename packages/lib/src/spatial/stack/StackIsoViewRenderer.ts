@@ -2,6 +2,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import {
 	formatSvgPoints,
 	getOrientedBaseSize,
+	isInLayer,
 	isPointInPolygon,
 	orientSnapshotBoxes,
 	sortBoxesForIso,
@@ -10,6 +11,7 @@ import {
 	type StackProjectionStrategy,
 	type StackSnapshot,
 } from "./StackHelper";
+import type { IsoCarrierContext, StackCarrierRenderer } from "./StackCarrierRegistry";
 import { computeIsoBoxCorners, type StackShapeRenderer } from "./StackShapeRegistry";
 import { extendStackRenderer } from "./StackViewBaseRenderer";
 import type StackIsoView from "./StackIsoView";
@@ -71,7 +73,7 @@ function isLabelOccludedInIso(
 	for (let j = itemIndex + 1; j < sorted.length; j++) {
 		// Ignore translucent Sheet items and dimmed layers when checking label occlusion.
 		if (sorted[j].box.shape === "Sheet") continue;
-		if (activeLayer > 0 && sorted[j].box.layer !== activeLayer) continue;
+		if (!isInLayer(sorted[j].box, activeLayer)) continue;
 		const faces = (faceCache[j] ??= boxFacePolygons(sorted[j], proj));
 		for (const probe of probes) {
 			if (faces.some((poly) => isPointInPolygon(probe, poly))) {
@@ -85,13 +87,13 @@ function isLabelOccludedInIso(
 /**
  * Renderer for `StackIsoView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
  * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
- * `renderDefs`, `openItemsContainer`, and `openItemGroup` from
- * `StackViewBaseRenderer`.
+ * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+ * from `StackViewBaseRenderer`.
  *
  * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
  * `renderShell`, `renderSvg`, `renderDefs`, `renderBase`,
  * `renderMaxHeightBack`, `renderItems`, `renderItem`, `renderItemLabel`,
- * `renderMaxHeightFront`, `renderOverlay`, `renderCameraBadge`.
+ * `renderCarrierFront`, `renderMaxHeightFront`, `renderOverlay`, `renderCameraBadge`.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.2.0
@@ -115,11 +117,15 @@ const StackIsoViewRenderer = extendStackRenderer(
 			);
 			const vw = safeDimension(control.getViewBoxWidth(), 440, 120);
 			const vh = safeDimension(control.getViewBoxHeight(), 300, 120);
-			const baseDepth = control.getBaseDepth();
+			const carrier = control.resolveCarrierRenderer(control.getCarrier());
+			const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
+			const baseDepth = carrierGeo.deckHeight;
 			const minZFloor = Math.max(1, Math.min(200, Math.max(orientedLength, orientedWidth) * 0.25));
+			const wallHeight = control.getCarrierWallHeight(snapshot, carrier);
 			const maxVisualZ = Math.max(
 				snapshot.totalHeight,
 				control.getShowMaxHeight() ? snapshot.maxHeight : 0,
+				wallHeight,
 				minZFloor,
 			);
 
@@ -138,8 +144,26 @@ const StackIsoViewRenderer = extendStackRenderer(
 
 			this.openSvg(rm, control, vw, vh);
 
-			const shapeMap = this.renderDefs(rm, control, snapshot);
-			this.renderBase(rm, control, orientedLength, orientedWidth, baseDepth, strategy);
+			const shapeMap = this.renderDefs(rm, control, snapshot, carrier);
+			const L = orientedLength;
+			const D = orientedWidth;
+			const carrierCtx: IsoCarrierContext = {
+				...carrierGeo,
+				wallHeight,
+				projection: strategy,
+				scale,
+				farOutline: [
+					[0, D],
+					[0, 0],
+					[L, 0],
+				],
+				nearOutline: [
+					[L, 0],
+					[L, D],
+					[0, D],
+				],
+			};
+			this.renderBase(rm, control, carrier, carrierCtx);
 
 			const showMax = control.getShowMaxHeight() && snapshot.maxHeight > 0;
 			if (showMax) {
@@ -147,6 +171,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			}
 
 			this.renderItems(rm, control, sorted, strategy, scale, shapeMap);
+			this.renderCarrierFront(rm, control, carrier, carrierCtx);
 
 			if (showMax) {
 				this.renderMaxHeightFront(
@@ -189,7 +214,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			for (let i = 0; i < sorted.length; i++) {
 				const ob = sorted[i];
 				const isSelected = selectedKey !== "" && ob.box.key === selectedKey;
-				const isDimmed = activeLayer > 0 && ob.box.layer !== activeLayer;
+				const isDimmed = !isInLayer(ob.box, activeLayer);
 				const eligibleAutoLabel =
 					isAutoLabels &&
 					!isDimmed &&
@@ -241,99 +266,32 @@ const StackIsoViewRenderer = extendStackRenderer(
 			// Extension point for subclasses.
 		},
 
+		/**
+		 * Renders the carrier's back part (deck, far walls) behind the items.
+		 */
 		renderBase(
 			rm: RenderManager,
 			control: StackIsoView,
-			W: number,
-			D: number,
-			baseDepth: number,
-			proj: StackProjectionStrategy,
+			carrier: StackCarrierRenderer,
+			ctx: IsoCarrierContext,
 		): void {
-			const style = control.getBaseStyle();
-			const topPts = [
-				proj.project(0, 0, 0),
-				proj.project(W, 0, 0),
-				proj.project(W, D, 0),
-				proj.project(0, D, 0),
-			];
+			this.renderCarrierPart(rm, control, "back", () => carrier.renderIso(rm, ctx));
+		},
 
-			rm.openStart("g").class("ui5MiscUtilStackBase").attr("aria-hidden", "true").openEnd();
-
-			if (style === "None" || baseDepth <= 0) {
-				rm.openStart("polygon")
-					.class("ui5MiscUtilStackBase__outline")
-					.attr("points", formatSvgPoints(topPts))
-					.openEnd()
-					.close("polygon");
-				rm.close("g");
-				return;
+		/**
+		 * Renders the carrier's front part (near walls) over the items. Skipped when
+		 * the carrier has no `renderIsoFront`.
+		 */
+		renderCarrierFront(
+			rm: RenderManager,
+			control: StackIsoView,
+			carrier: StackCarrierRenderer,
+			ctx: IsoCarrierContext,
+		): void {
+			const front = carrier.renderIsoFront;
+			if (front) {
+				this.renderCarrierPart(rm, control, "front", () => front.call(carrier, rm, ctx));
 			}
-
-			const frontFace = [
-				proj.project(0, D, 0),
-				proj.project(W, D, 0),
-				proj.project(W, D, -baseDepth),
-				proj.project(0, D, -baseDepth),
-			];
-			const rightFace = [
-				proj.project(W, 0, 0),
-				proj.project(W, D, 0),
-				proj.project(W, D, -baseDepth),
-				proj.project(W, 0, -baseDepth),
-			];
-
-			rm.openStart("polygon")
-				.class("ui5MiscUtilStackBase__front")
-				.attr("points", formatSvgPoints(frontFace))
-				.openEnd()
-				.close("polygon");
-			rm.openStart("polygon")
-				.class("ui5MiscUtilStackBase__side")
-				.attr("points", formatSvgPoints(rightFace))
-				.openEnd()
-				.close("polygon");
-
-			if (style === "Pallet") {
-				const deckT = baseDepth * 0.26;
-				const cutoutZ0 = -baseDepth + deckT * 0.7;
-				const cutoutZ1 = -deckT;
-				for (const [s0, s1] of [
-					[0.14, 0.42],
-					[0.58, 0.86],
-				]) {
-					const fCut = [
-						proj.project(W * s0, D, cutoutZ1),
-						proj.project(W * s1, D, cutoutZ1),
-						proj.project(W * s1, D, cutoutZ0),
-						proj.project(W * s0, D, cutoutZ0),
-					];
-					rm.openStart("polygon")
-						.class("ui5MiscUtilStackBase__cutout")
-						.attr("points", formatSvgPoints(fCut))
-						.openEnd()
-						.close("polygon");
-
-					const rCut = [
-						proj.project(W, D * s0, cutoutZ1),
-						proj.project(W, D * s1, cutoutZ1),
-						proj.project(W, D * s1, cutoutZ0),
-						proj.project(W, D * s0, cutoutZ0),
-					];
-					rm.openStart("polygon")
-						.class("ui5MiscUtilStackBase__cutout")
-						.attr("points", formatSvgPoints(rCut))
-						.openEnd()
-						.close("polygon");
-				}
-			}
-
-			rm.openStart("polygon")
-				.class("ui5MiscUtilStackBase__top")
-				.attr("points", formatSvgPoints(topPts))
-				.openEnd()
-				.close("polygon");
-
-			rm.close("g");
 		},
 
 		/**

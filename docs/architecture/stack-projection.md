@@ -54,7 +54,7 @@ rawY(x, y, z) = (x + y) * 0.5 - z
 
 To auto-frame the entire stack inside `viewBoxWidth x viewBoxHeight` without clipping overhangs or the max-height envelope:
 
-1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`, where `baseDepth = baseStyle === "None" ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight ? maxHeight : 0, minZFloor)`) plus the 8 corners of every oriented box.
+1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`, where `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight ? maxHeight : 0, carrierWallHeight, minZFloor)`) plus the 8 corners of every oriented box.
 2. Compute the bounding box `[minX..maxX]`, `[minY..maxY]` in raw projected space.
 3. Fit uniformly with symmetric `padding` (`28` in `StackIsoView`, default `30`):
 

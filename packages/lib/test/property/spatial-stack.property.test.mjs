@@ -9,7 +9,9 @@ import {
 	computeLayerLayout,
 	createIsometricProjection,
 	getOrientedBaseSize,
+	isInLayer,
 	orientBox,
+	orientPoint,
 	rotateOrientationClockwise,
 	rotateOrientationCounterClockwise,
 	sortBoxesForIso,
@@ -687,6 +689,130 @@ describe("StackHelper property-based verification", () => {
 				},
 			),
 			{ numRuns: 200 },
+		);
+	});
+
+	it("orientPoint and unorientPoint are exact inverses across all 4 orientations", () => {
+		fc.assert(
+			fc.property(
+				arbPositiveDim,
+				arbPositiveDim,
+				arbOrientation,
+				arbCoord,
+				arbCoord,
+				(baseL, baseW, orientation, x, y) => {
+					const oriented = orientPoint(x, y, baseL, baseW, orientation);
+					const roundTripped = unorientPoint(oriented.x, oriented.y, baseL, baseW, orientation);
+					assert.ok(Math.abs(roundTripped.x - x) < 1e-9);
+					assert.ok(Math.abs(roundTripped.y - y) < 1e-9);
+				},
+			),
+		);
+	});
+
+	it("buildStackSnapshot layer occupancy invariants hold even for arbitrary explicit layers", () => {
+		fc.assert(
+			fc.property(
+				arbPositiveDim,
+				arbPositiveDim,
+				fc.array(arbBoxInput, { minLength: 1, maxLength: 12 }),
+				(baseL, baseW, items) => {
+					const snap = buildStackSnapshot(items, baseL, baseW, 0, () => {});
+					for (const box of snap.boxes) {
+						assert.ok(box.layers.length >= 1);
+						assert.equal(box.layers[0], box.layer);
+						for (const l of box.layers) {
+							assert.ok(l >= box.layer);
+						}
+					}
+					let totalCounted = 0;
+					for (const summary of snap.layers) {
+						assert.ok(summary.minZ <= summary.maxZ + 1e-9);
+						totalCounted += summary.itemCount;
+					}
+					assert.equal(totalCounted, snap.boxes.length);
+				},
+			),
+			{ numRuns: 200 },
+		);
+	});
+});
+
+describe("buildStackSnapshot layer occupancy", () => {
+	const TOL = 1e-3;
+	const box = (key, z, height, x = 0, length = 500) => ({
+		key,
+		x,
+		y: 0,
+		z,
+		length,
+		width: 400,
+		height,
+		layer: 0,
+		shape: "Box",
+		category: "",
+		title: "",
+		subtitle: "",
+		state: "",
+		sequence: 0,
+		visible: true,
+	});
+
+	it("each item occupies its seat plus exactly the layers whose seat lies strictly inside its height", () => {
+		fc.assert(
+			fc.property(fc.array(arbBoxInput, { minLength: 1, maxLength: 12 }), (items) => {
+				const snap = buildStackSnapshot(items, 1200, 800, 0, () => {});
+				const seat = new Map(snap.layers.map((l) => [l.layer, l.minZ]));
+				for (const b of snap.boxes) {
+					const expected = [...seat]
+						.filter(
+							([l, z]) =>
+								l === b.layer || (l > b.layer && z > b.z + TOL && z < b.z + b.height - TOL),
+						)
+						.map(([l]) => l)
+						.toSorted((a, c) => seat.get(a) - seat.get(c) || a - c);
+					assert.deepEqual(b.layers, expected, b.key);
+					for (const l of seat.keys()) assert.equal(isInLayer(b, l), expected.includes(l));
+					assert.equal(isInLayer(b, 0), true, "0 means all layers");
+				}
+				const seated = snap.layers.reduce((n, l) => n + l.itemCount, 0);
+				assert.equal(seated, snap.boxes.length, "every item counts once, in its seat layer");
+			}),
+		);
+	});
+
+	it("splits a spanning item's band contribution at each crossed seat and flags only the right segments", () => {
+		// TALL comes first so a layer can be created by a non-seated item.
+		const snap = buildStackSnapshot(
+			[
+				box("TALL", 0, 1100, 800),
+				box("L1", 0, 500),
+				box("L2", 500, 500),
+				box("L3", 1000, 200),
+				box("FLUSH", 0, 500, 0, 300),
+			],
+			1200,
+			800,
+			1150,
+			() => {},
+		);
+		const tall = snap.boxes.find((b) => b.key === "TALL");
+		assert.deepEqual(tall.layers, [1, 2, 3]);
+		assert.deepEqual(snap.boxes.find((b) => b.key === "FLUSH").layers, [1]);
+		assert.deepEqual(
+			snap.layers.map((l) => [
+				l.layer,
+				l.minZ,
+				l.maxZ,
+				l.itemCount,
+				l.hasOverhang,
+				l.exceedsMaxHeight,
+			]),
+			[
+				[1, 0, 500, 3, true, false],
+				[2, 500, 1000, 1, true, false],
+				[3, 1000, 1200, 1, true, true],
+			],
 		);
 	});
 });

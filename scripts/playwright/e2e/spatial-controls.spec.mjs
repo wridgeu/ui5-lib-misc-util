@@ -133,30 +133,42 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(layerView.locator("svg")).toBeVisible();
 		await expect(elevationView.locator("svg")).toBeVisible();
 	});
-	test("Stackvis: roll cage scenario draws the consumer-side RollCageIsoView overlay", async ({
+	test("Stackvis: demo carriers render behind and in front of the load in all three views", async ({
 		ui5,
 	}) => {
 		await ui5.open("stackvis");
-		const isoView = ui5.byId("stackIsoView");
-		const cage = isoView.locator(".demoStackvisRollCage");
-		await expect(cage).toHaveCount(0);
+		const views = ["stackIsoView", "stackElevationView"].map((id) => ui5.byId(id));
+		for (const view of views) {
+			await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveCount(0);
+		}
 
-		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioRollCage"));
-		// Far walls render before the items (hidden by the load), near walls after them.
-		const svgChildren = isoView.locator("svg > g");
-		const classes = await svgChildren.evaluateAll((gs) => gs.map((g) => g.getAttribute("class")));
-		const back = classes.findIndex((c) => c?.includes("demoStackvisRollCage--back"));
-		const items = classes.findIndex((c) => c?.includes("ui5MiscUtilStackView__items"));
-		const front = classes.findIndex((c) => c?.includes("demoStackvisRollCage--front"));
-		expect(back).toBeGreaterThanOrEqual(0);
-		expect(back).toBeLessThan(items);
-		expect(front).toBeGreaterThan(items);
-		// 1 far post + 3 near posts, 4 rail levels per half
-		await expect(isoView.locator(".demoStackvisRollCage__post")).toHaveCount(4);
-		await expect(isoView.locator(".demoStackvisRollCage__rail")).toHaveCount(8);
+		for (const [scenario, carrier] of [
+			["stackvis.scenarioRollCage", "RollCage"],
+			["stackvis.scenarioMeshBox", "MeshBox"],
+			["stackvis.scenarioUld", "UldContour"],
+		]) {
+			await ui5.selectOption("stackvisScenarioSelect", t(scenario));
+			for (const view of views) {
+				const order = await view
+					.locator("svg > g")
+					.evaluateAll((gs) => gs.map((g) => g.getAttribute("class") ?? ""));
+				const back = order.findIndex((c) => c.includes("ui5MiscUtilStackCarrier--back"));
+				const items = order.findIndex((c) => c.includes("ui5MiscUtilStackView__items"));
+				const front = order.findIndex((c) => c.includes("ui5MiscUtilStackCarrier--front"));
+				expect(back, `${carrier}: back part before items`).toBeGreaterThanOrEqual(0);
+				expect(back).toBeLessThan(items);
+				expect(front, `${carrier}: front part after items`).toBeGreaterThan(items);
+				await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveAttribute(
+					"data-carrier",
+					carrier,
+				);
+			}
+		}
 
 		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioEuro"));
-		await expect(cage).toHaveCount(0);
+		for (const view of views) {
+			await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveCount(0);
+		}
 	});
 
 	test("Stackvis: overflow menu stays open while changing options", async ({ page, ui5 }) => {

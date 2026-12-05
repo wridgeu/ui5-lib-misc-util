@@ -42,13 +42,13 @@ On `StackViewBase`:
 
 ```ts
 /** Registered carrier name. Built-ins: "Pallet", "Platform", "None". */
-carrier: { type: "string", group: "Appearance", defaultValue: "Pallet" },
+carrier: { type: "ui5.misc.util.spatial.stack.StackCarrier", group: "Appearance", defaultValue: "Pallet" },
 /** Opacity of the carrier's front part (drawn over the items), clamped to [0, 1]. */
 carrierFrontOpacity: { type: "float", group: "Appearance", defaultValue: 0.35 },
 ```
 
 - `baseStyle`, `StackBaseStyle.ts`, and its `library.ts` enum registration are removed.
-- `carrier` is typed `StackCarrier = "Pallet" | "Platform" | "None" | (string & {})`, like `StackShape`. Because the type is a plain `string` in UI5 metadata, XML accepts any registered name.
+- `carrier` is typed `StackCarrier = "Pallet" | "Platform" | "None" | (string & {})`, like `StackShape`. Because the type is registered as a `DataType.createType` string subtype (`ui5.misc.util.spatial.stack.StackCarrier`), XML accepts any registered name.
 - `baseHeight` keeps its meaning (deck thickness) and applies only to carriers that have a deck.
 - `carrierFrontOpacity` follows the `dimmedLayerOpacity` precedent (bindable, playground-friendly). Theme or app CSS can still override the front group's `opacity`.
 
@@ -107,6 +107,8 @@ interface StackCarrierGeometry {
 	width: number; // oriented width (y)
 	deckHeight: number; // effective deck thickness (0 when !hasDeck)
 	maxHeight: number;
+	/** Maps a carrier-frame point (unrotated, same frame as item x/y) into the oriented frame. */
+	orient(x: number, y: number): Point2D;
 }
 
 interface IsoCarrierContext extends StackCarrierGeometry {
@@ -128,27 +130,29 @@ interface TopCarrierContext extends StackCarrierGeometry {
 }
 ```
 
-`farOutline` / `nearOutline` encode the fixed iso camera (oriented corner `(0, 0)` is the far corner), so a carrier never has to know it.
+`farOutline` / `nearOutline` encode the fixed iso camera (oriented corner `(0, 0)` is the far corner), so a carrier never has to know it. `orient` serves asymmetric carriers (the ULD slope): describe geometry once in the carrier frame and map it, instead of handling each orientation. It is the inverse of `unorientPoint`, exported from `StackHelper` as `orientPoint`.
 
 ### Render order and plumbing
 
-Each view renderer's `renderBase` hook resolves the carrier and calls the back method. A new hook, `renderCarrierFront`, calls the front method after the items. The library wraps each call:
+`renderSvg` resolves the carrier once (`control.resolveCarrierRenderer(control.getCarrier())`) and builds the view's context. Each view renderer's `renderBase(rm, control, carrier, ctx)` hook calls the back method; a new hook, `renderCarrierFront(rm, control, carrier, ctx)`, calls the front method after the items. Both go through the shared `renderCarrierPart(rm, control, part, draw)`, which writes the wrapper:
 
 ```html
 <g
-	class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--back ui5MiscUtilStackCarrier--{name}"
+	class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--back"
+	data-carrier="{name}"
 	aria-hidden="true"
 	>…</g
 >
 <g
-	class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--front …"
+	class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--front"
+	data-carrier="{name}"
 	aria-hidden="true"
 	opacity="{carrierFrontOpacity}"
 	>…</g
 >
 ```
 
-`.ui5MiscUtilStackCarrier { pointer-events: none; }` ships in the library CSS (fixes gap 5). `{name}` is emitted only when it matches `[A-Za-z0-9_-]+`, following the state-class contract.
+`.ui5MiscUtilStackCarrier { pointer-events: none; }` ships in the library CSS (fixes gap 5). The name goes into a `data-carrier` attribute, not a class, so any registered name is safe to emit and CSS can still select on it (`[data-carrier="RollCage"]`). A front group is written only when the carrier has a front method.
 
 | View      | Order                                                                                                      |
 | --------- | ---------------------------------------------------------------------------------------------------------- |
@@ -160,7 +164,7 @@ The max-height guide and annotations draw after the carrier front, so they stay 
 
 ### Auto-fit
 
-`maxVisualZ` (iso) and `maxZ` (elevation) become `max(totalHeight, showMaxHeight ? maxHeight : 0, wallHeight, floor)` (fixes gap 3). `computeElevationLayout` and `createIsometricProjection` take `wallHeight` as an added parameter. `StackViewBase` gains `getCarrierWallHeight()` so subclasses and `computeLayout` can reuse the value.
+`maxVisualZ` (iso) and `maxZ` (elevation) become `max(totalHeight, showMaxHeight ? maxHeight : 0, wallHeight, floor)` (fixes gap 3). `computeElevationLayout` takes `wallHeight` as an added parameter; the iso renderer folds it into the `maxVisualZ` it already passes to `createProjection`, so the projection signature is unchanged. `StackViewBase` gains `getCarrierWallHeight()` so subclasses and `computeLayout` can reuse the value.
 
 ### Built-ins
 
@@ -170,13 +174,23 @@ The max-height guide and annotations draw after the carrier front, so they stay 
 
 Registered in the Stackvis controller (`registerStackCarrier` in `onInit`, `unregisterStackCarrier` in `onExit`, like `ShrinkBundle`). Each example covers a different kind of geometry:
 
-| Carrier      | Shows                                                                                                           |
-| ------------ | --------------------------------------------------------------------------------------------------------------- |
-| `RollCage`   | Posts + mesh rails up to `maxHeight`; far/near split; `getWallHeight = ctx.maxHeight`.                          |
-| `MeshBox`    | Mesh pallet box (1240 × 835): fixed wall height (970) independent of `maxHeight`; solid lower band, mesh above. |
-| `UldContour` | Air-freight LD3: `hasDeck: false`, non-rectangular profile (sloped side) in iso and elevation.                  |
+| Carrier      | Shows                                                                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RollCage`   | Posts and rails on a platform deck (800 × 720); fixed 1800 mm frame above a 1600 mm load limit; far/near split in iso, elevation, and top.    |
+| `MeshBox`    | Mesh pallet box (1240 × 835) on pallet feet: fixed 800 mm walls, which are also the load limit, so the max-height guide sits on the top rail. |
+| `UldContour` | Air-freight LD3 / IATA AKE (2007 × 1534 × 1626, 1562 floor, 445 overhang): `hasDeck: false`, sloped side drawn via `orient`.                  |
 
-The Scenario select gets one entry per carrier with matching dimensions. `RollCageIsoView` (the subclass on the current branch) is deleted: the scenario just binds `carrier="RollCage"` on all three views.
+The Scenario select gets one entry per carrier with matching dimensions. The ULD load follows contour building: tier 1 stays on the floor, tier 2 reaches over the slope, and a carton too long for the floor is flagged by the demo's `fitsUldContour` with the `error` state. In the side elevation, a background-coloured mask covers the area outside the slope, so the full-width layer bands don't suggest usable space there. The slope heights (about 150 mm at the base rail, 500 mm at the wall) are measured from a manufacturer drawing, not a published figure; the demo source says so. `RollCageIsoView` (the subclass on the current branch) is deleted: the scenario just binds `carrier="RollCage"` on all three views.
+
+## Layer occupancy
+
+The ULD scenario exposed that an item belongs to exactly one layer: the layer of its bottom `z`. A 1 m crate beside two 500 mm tiers was dimmed when tier 2 was focused, the tier-2 top-down slice left it out (showing free space where it stands), and tier 1's band stretched to 1 m, overlapping tier 2's. This is not specific to carriers; any mixed-height load hits it.
+
+- `NormalizedStackBox.layer` stays the seat layer. A new `layers: number[]` holds every layer the item occupies: the seat plus each higher layer whose seat level (lowest seated `z`) lies strictly inside the item's height. Computed once in `buildStackSnapshot`.
+- `isInLayer(box, activeLayer)` (exported from `StackHelper`) is the one membership rule. Iso and elevation dimming, iso label occlusion, the top-down slice, and the underlay (which excludes items already in the slice) all use it.
+- **Space taken vs. work to do.** Focus and slicing are occupancy-based. Band item counts and the build sequence stay seat-based: a layer's count is what is placed in it. In a layer above its seat, an item gets `ui5MiscUtilStackItem--continued` (faded faces over the opaque backing, so nothing behind bleeds through, plus a dashed outline), so it reads as already there rather than as a placement.
+- Layer bands: each item contributes to a layer only up to the next occupied layer's seat, so bands don't overlap.
+- The item ARIA label names the span (`Layers 1 to 2`, new `STACKVIS_A11Y_LAYER_SPAN` text).
 
 ## Docs
 
@@ -193,6 +207,7 @@ Bug-first per CLAUDE.md §3: the clipping test is written and failing before the
 - **Regression**: a carrier with `getWallHeight` above `totalHeight` and `showMaxHeight=false` keeps its top inside the viewBox (iso and elevation).
 - **Built-in parity**: `Pallet` / `Platform` / `None` produce the same SVG element classes as before the move.
 - **E2E**: each demo carrier scenario renders carrier groups in all three views; existing overflow-menu test stays.
+- **Layer occupancy**: `StackHelper` (a tall item lists every crossed layer, a flush top does not span, bands don't overlap, counts stay seat-based regardless of item order) and `StackViews` (in all three views a spanning item is not dimmed in the upper layer and carries `--continued`, the underlay does not repeat it, the band count is seat-based, the ARIA label names the span).
 - `npm run test:mutation` covers `StackHelper`; the fit change is in `StackHelper`, so run it.
 
 ## Decisions
@@ -200,6 +215,10 @@ Bug-first per CLAUDE.md §3: the clipping test is written and failing before the
 1. **Unknown carrier names fall back to `Pallet`**, the property default, with a warning.
 2. **`carrierFrontOpacity` is a control property.** It is bindable, so a playground or app setting can drive it, and it matches `dimmedLayerOpacity`. The front group's `opacity` remains overridable from CSS.
 3. **Carriers always draw their full hardware; the max-height guide draws on top.** The cage top is physical hardware; the guide is a loading rule with its own exceeded state. A carrier that changed shape when the guide is toggled would misrepresent the hardware, and the two heights often differ in practice (mesh box walls sit below the allowed load height; a roll cage's load limit is often below its top rail). Because the guide renders after the carrier front, a coinciding dashed guide reads as "this rail is also the limit", and its exceeded colour stays visible. No API is added for this, and the carrier context has no `showMaxHeight` field. Verify the coinciding case visually during implementation.
+
+## Deferred: carrier-aware placement validation
+
+The library checks items against the rectangular envelope (`overhang`, `maxHeight`, collisions) but not against a carrier's shape. The ULD demo validates the slope itself (`fitsUldContour`) and sets the `error` state. A carrier hook such as `fits(box): boolean` feeding the snapshot and `checkPlacement` would make this generic. It is left out until a second non-rectangular carrier needs it, and it should be designed together with the tray sections below, which raise the same question.
 
 ## Deferred: flat ASRS carriers (tablar, Eurobox)
 

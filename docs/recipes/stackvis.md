@@ -26,7 +26,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
       baseWidth="{pallet>/baseWidth}"
       baseHeight="{pallet>/baseHeight}"
       maxHeight="{pallet>/maxHeight}"
-      baseStyle="{pallet>/baseStyle}"
+      carrier="{pallet>/carrier}"
       selectedKey="{pallet>/selectedKey}"
       activeLayer="{pallet>/activeLayer}"
       orientation="{pallet>/orientation}"
@@ -49,7 +49,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
       title="Layer 2D Top-Down"
       baseLength="{pallet>/baseLength}"
       baseWidth="{pallet>/baseWidth}"
-      baseStyle="{pallet>/baseStyle}"
+      carrier="{pallet>/carrier}"
       selectedKey="{pallet>/selectedKey}"
       activeLayer="{pallet>/activeLayer}"
       orientation="{pallet>/orientation}"
@@ -75,7 +75,7 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
       baseWidth="{pallet>/baseWidth}"
       baseHeight="{pallet>/baseHeight}"
       maxHeight="{pallet>/maxHeight}"
-      baseStyle="{pallet>/baseStyle}"
+      carrier="{pallet>/carrier}"
       selectedKey="{pallet>/selectedKey}"
       activeLayer="{pallet>/activeLayer}"
       orientation="{pallet>/orientation}"
@@ -143,169 +143,84 @@ export default class PalletController extends Controller {
 }
 ```
 
-## 3. Custom Load Carriers & Carrier Overlays (`renderOverlay`)
+## 3. Custom Load Carriers (`registerStackCarrier`)
 
-Switch load carriers purely through `baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, `baseStyle`, and `unitLabel`:
+Switch carriers through `carrier`, plus `baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, and `unitLabel`:
 
 ```ts
 const CARRIER_PRESETS = {
 	euroPallet: {
+		carrier: "Pallet",
 		baseLength: 1200,
 		baseWidth: 800,
 		baseHeight: 144,
 		maxHeight: 1600,
-		baseStyle: "Pallet",
 		unitLabel: "mm",
 	},
 	gmaPallet: {
+		carrier: "Pallet",
 		baseLength: 48,
 		baseWidth: 40,
 		baseHeight: 5.5,
 		maxHeight: 72,
-		baseStyle: "Pallet",
 		unitLabel: "in",
 	},
 	kltTray: {
+		carrier: "Platform",
 		baseLength: 600,
 		baseWidth: 400,
 		baseHeight: 30,
 		maxHeight: 500,
-		baseStyle: "Platform",
-		unitLabel: "mm",
-	},
-	rollCage: {
-		baseLength: 800,
-		baseWidth: 720,
-		baseHeight: 160,
-		maxHeight: 1800,
-		baseStyle: "Platform",
-		unitLabel: "mm",
-	},
-	uldLd3: {
-		baseLength: 1534,
-		baseWidth: 1562,
-		baseHeight: 0,
-		maxHeight: 1626,
-		baseStyle: "None",
 		unitLabel: "mm",
 	},
 } as const;
 ```
 
-To draw carrier-specific hardware (such as roll-cage mesh posts), subclass `StackIsoView` and declare a plain `renderer` object containing `apiVersion: 4` and only the hooks you override. UI5 derives that object from `StackIsoViewRenderer` via `Renderer.extend`, so every other hook (`render`, `renderBase`, `renderItems`, ...) is inherited automatically.
+The library ships three carriers: `Pallet`, `Platform`, and `None`. Anything else (roll cages, mesh boxes, ULDs, stillages) is a consumer-side `StackCarrierRenderer` registered by name, the same way custom handling-unit shapes work. A carrier implements one back method per view, drawn behind the items, and an optional front method, drawn over them:
+
+| View                 | Back (required)   | Front (optional)       |
+| -------------------- | ----------------- | ---------------------- |
+| `StackIsoView`       | `renderIso`       | `renderIsoFront`       |
+| `StackElevationView` | `renderElevation` | `renderElevationFront` |
+| `StackLayerView`     | `renderTop`       | `renderTopFront`       |
+
+The library wraps each part in an `aria-hidden`, click-through group and applies the control's `carrierFrontOpacity` to the front part, so the load stays readable and clickable. Report the hardware height with `getWallHeight` so auto-fit never clips the carrier, and set `hasDeck: false` for deckless carriers.
+
+Every context is already oriented. In the iso context, `farOutline` and `nearOutline` list the corners of the two far walls and the two near walls for the current camera, so a symmetric carrier just draws along them. The demo app's roll cage builds on the `Platform` deck and adds posts and mesh rails:
+
+<<< ../../packages/demo-app/webapp/util/StackCarriers.ts#doc:stackvis-rollcage
+
+Register it once, for example in `onInit`, and unregister it in `onExit`:
+
+```ts
+import {
+	registerStackCarrier,
+	unregisterStackCarrier,
+} from "ui5/misc/util/spatial/stack/StackCarrierRegistry";
+import { RollCageCarrier } from "../util/StackCarriers";
+
+// In Controller#onInit():
+registerStackCarrier("RollCage", RollCageCarrier);
+
+// In Controller#onExit() (or Component#exit() in FLP):
+unregisterStackCarrier("RollCage");
+```
+
+Then use it in XML like a built-in: `<stack:StackIsoView carrier="RollCage" ... />`. Bind `carrier` on all three views so they stay in sync.
+
+[`StackCarriers.ts`](../../packages/demo-app/webapp/util/StackCarriers.ts) has two more examples to copy, each covering a different kind of geometry. Pick them in the demo's _Scenario_ menu:
+
+- **`MeshBox`** (mesh pallet box): walls of a fixed height on pallet feet. Its wall top is the load limit, so the dashed max-height guide sits on the top rail.
+- **`UldContour`** (air-freight LD3 / IATA AKE): a deckless shell on a 1562 mm floor whose 445 mm overhang slopes up from the base rail. Asymmetric geometry is described once in the carrier frame (the same frame as item `x`/`y`) and mapped with `ctx.orient(x, y)`; faces are split into back and front by which way they face the camera. The demo loads it the way contour building works: the lower tier stays on the floor, the upper tier reaches over the slope, and a carton too long for the floor is flagged. The library does not check items against carrier geometry, so the demo runs its own `fitsUldContour` and sets the `error` state on misfits. A 1 m crate in the same load shows an item occupying two layers (see [Layers](../controls/stackvis.md#layers)).
+
+Style carriers in app CSS (the demo uses [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css)); the front part's `opacity` can also be overridden there. For a single control instance, override `resolveCarrierRenderer(name)` in a view subclass instead of registering globally.
+
+### Subclassing a view renderer
+
+To change how a view draws something other than the carrier (annotations, the max-height guide, center-of-gravity markers), subclass the view and declare a plain `renderer` object containing `apiVersion: 4` and only the hooks you override. UI5 derives that object from the parent renderer via `Renderer.extend`, so every other hook is inherited.
 
 > [!IMPORTANT]
 > Always include `apiVersion: 4` on a subclass renderer object. UI5's `RenderManager.getApiVersion` checks `apiVersion` as an own property and does not inherit it across prototype chains; omitting it falls back to `apiVersion: 1` rendering. Do not construct the renderer with `Object.create(StackIsoViewRenderer)`, because `Renderer.extend` expects a plain object and logs a `console.assert` failure otherwise.
-
-#### TypeScript
-
-The demo app ships a complete roll cage as a consumer-side extension: [`RollCageIsoView.ts`](../../packages/demo-app/webapp/control/RollCageIsoView.ts). Pick **Roll Cage** in the demo's _Scenario_ menu to see it live. A walled carrier needs two passes, because the load sits inside it:
-
-- **Far walls in `renderBase`**, after calling the parent hook. They render before the items, so the load covers them. The iso camera is fixed: in the oriented frame, corner `(0, 0)` is the far corner and `(W, D)` the near one, so the far walls are `x = 0` and `y = 0`.
-- **Near walls in `renderOverlay`**. They render after the items, so keep them translucent. `renderOverlay` receives the unrotated base size, so derive the oriented one with `getOrientedBaseSize`.
-
-The `@namespace` JSDoc tag lets `ui5-tooling-transpile` turn the class into a `StackIsoView.extend(...)` call:
-
-<<< ../../packages/demo-app/webapp/control/RollCageIsoView.ts#doc:stackvis-rollcage
-
-Style it in app CSS. Give the overlay `pointer-events: none` so items stay clickable, and expose the colour and near-wall opacity as custom properties so each app or theme can tune them. The demo does both in [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css). The view uses the control like any library control, through a namespace that points at the control folder: `xmlns:app="demo.util.app.control"`, then `<app:RollCageIsoView ...>` in place of `<stack:StackIsoView ...>`. See [`Stackvis.view.xml`](../../packages/demo-app/webapp/view/Stackvis.view.xml).
-
-> [!WARNING]
-> The iso view sizes its drawing to the load height, plus `maxHeight` only while `showMaxHeight` is `true`. Carrier hardware drawn in renderer hooks is not part of that fit, so a cage taller than the load is clipped when `showMaxHeight="false"`.
-
-#### JavaScript
-
-The same control without the TypeScript transpile step:
-
-```js
-sap.ui.define(
-	[
-		"ui5/misc/util/spatial/stack/StackIsoView",
-		"ui5/misc/util/spatial/stack/StackIsoViewRenderer",
-		"ui5/misc/util/spatial/stack/StackHelper",
-	],
-	(StackIsoView, StackIsoViewRenderer, StackHelper) => {
-		"use strict";
-
-		const RAIL_RATIOS = [0.25, 0.5, 0.75, 1];
-
-		function renderCage(rm, part, w, d, h, proj) {
-			const posts =
-				part === "back"
-					? [[0, 0]]
-					: [
-							[w, 0],
-							[w, d],
-							[0, d],
-						];
-			const wall =
-				part === "back"
-					? [
-							[0, d],
-							[0, 0],
-							[w, 0],
-						]
-					: [
-							[w, 0],
-							[w, d],
-							[0, d],
-						];
-			const points = (pts) => pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-
-			rm.openStart("g")
-				.class("myRollCage")
-				.class(`myRollCage--${part}`)
-				.attr("aria-hidden", "true")
-				.openEnd();
-			for (const [x, y] of posts) {
-				rm.openStart("polyline")
-					.class("myRollCage__post")
-					.attr("points", points([proj.project(x, y, 0), proj.project(x, y, h)]))
-					.openEnd()
-					.close("polyline");
-			}
-			for (const ratio of RAIL_RATIOS) {
-				rm.openStart("polyline")
-					.class("myRollCage__rail")
-					.attr("points", points(wall.map(([x, y]) => proj.project(x, y, h * ratio))))
-					.openEnd()
-					.close("polyline");
-			}
-			rm.close("g");
-		}
-
-		return StackIsoView.extend("my.app.control.RollCageIsoView", {
-			metadata: {
-				properties: {
-					showCage: { type: "boolean", defaultValue: true },
-				},
-			},
-			renderer: {
-				apiVersion: 4,
-				renderBase(rm, control, w, d, baseDepth, proj) {
-					StackIsoViewRenderer.renderBase.call(this, rm, control, w, d, baseDepth, proj);
-					const h = control.getMaxHeight();
-					if (control.getProperty("showCage") && h > 0) {
-						renderCage(rm, "back", w, d, h, proj);
-					}
-				},
-				renderOverlay(rm, control, snapshot, proj) {
-					const h = control.getMaxHeight();
-					if (!control.getProperty("showCage") || h <= 0) {
-						return;
-					}
-					const { orientedLength, orientedWidth } = StackHelper.getOrientedBaseSize(
-						snapshot.baseLength,
-						snapshot.baseWidth,
-						control.getOrientation(),
-					);
-					renderCage(rm, "front", orientedLength, orientedWidth, h, proj);
-				},
-			},
-		});
-	},
-);
-```
 
 #### Calling base or sibling renderer hooks
 

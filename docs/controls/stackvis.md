@@ -4,7 +4,7 @@
 
 Composable 2D and 3D SVG control family for palletization, mixed-case stacking, handling-unit (HU) inspection, and multi-layer load planning in SAP EWM and warehouse scenarios.
 
-API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry) · Recipes: [spatial/stack](../recipes/stackvis.md)
+API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry) · [`StackCarrierRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackCarrierRegistry) · Recipes: [spatial/stack](../recipes/stackvis.md)
 
 ## Control Family
 
@@ -81,17 +81,18 @@ For the full orientation transform table, 30° projection equations, worked nume
 
 ### Shared Properties (`StackViewBase`)
 
-| Property                                                                 | Type / Enum                                                 | Default                                    | Purpose                                                                         |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------- |
-| `baseLength`, `baseWidth`, `baseHeight`, `maxHeight`                     | `float`                                                     | `1200`, `800`, `144`, `0`                  | Physical carrier dimensions and optional height envelope (`0` disables limit).  |
-| `baseStyle`                                                              | `StackBaseStyle` (`Pallet` \| `Platform` \| `None`)         | `"Pallet"`                                 | Carrier deck chrome style.                                                      |
-| `unitLabel`                                                              | `string`                                                    | `"mm"`                                     | Unit suffix displayed in annotations, `Max N mm` pills, and ARIA labels.        |
-| `selectedKey`, `selectionEnabled`                                        | `string`, `boolean`                                         | `""`, `true`                               | Controlled selection key and pointer/keyboard selection gate.                   |
-| `activeLayer`                                                            | `int`                                                       | `0`                                        | `0` shows all layers; `> 0` focuses that layer and dims/filters others.         |
-| `orientation`                                                            | `StackOrientation` (`Front` \| `Right` \| `Back` \| `Left`) | `"Front"`                                  | Camera viewing angle in 90-degree increments (applies to all three views).      |
-| `showLabels`                                                             | `StackLabelMode` (`Auto` \| `Always` \| `Never`)            | `"Auto"`                                   | Label visibility policy across all views.                                       |
-| `showOverhang`, `showMaxHeight`, `showSequence`                          | `boolean`                                                   | `true`                                     | Toggles overhang dashed contours, max-height limit, and `#N` sequence prefixes. |
-| `width`, `height`, `title`, `subtitle`, `headerTextAlign`, `cornerShape` | CSS / `sap.ui.core.TextAlign` / `CornerShape`               | `""`, `""`, `""`, `""`, `Begin`, `Rounded` | Outer shell sizing, header, and corner shape contract.                          |
+| Property                                                                 | Type / Enum                                                 | Default                                    | Purpose                                                                                                  |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `baseLength`, `baseWidth`, `baseHeight`, `maxHeight`                     | `float`                                                     | `1200`, `800`, `144`, `0`                  | Physical carrier dimensions and optional height envelope (`0` disables limit).                           |
+| `carrier`                                                                | `StackCarrier` (`Pallet` \| `Platform` \| `None` \| custom) | `"Pallet"`                                 | Registered load carrier; unknown names fall back to `Pallet` with a warning.                             |
+| `carrierFrontOpacity`                                                    | `float`                                                     | `0.35`                                     | Opacity of the carrier's front part (near walls over the items), `[0, 1]`.                               |
+| `unitLabel`                                                              | `string`                                                    | `"mm"`                                     | Unit suffix displayed in annotations, `Max N mm` pills, and ARIA labels.                                 |
+| `selectedKey`, `selectionEnabled`                                        | `string`, `boolean`                                         | `""`, `true`                               | Controlled selection key and pointer/keyboard selection gate.                                            |
+| `activeLayer`                                                            | `int`                                                       | `0`                                        | `0` shows all layers; `> 0` focuses that layer and dims/filters items outside it. See [Layers](#layers). |
+| `orientation`                                                            | `StackOrientation` (`Front` \| `Right` \| `Back` \| `Left`) | `"Front"`                                  | Camera viewing angle in 90-degree increments (applies to all three views).                               |
+| `showLabels`                                                             | `StackLabelMode` (`Auto` \| `Always` \| `Never`)            | `"Auto"`                                   | Label visibility policy across all views.                                                                |
+| `showOverhang`, `showMaxHeight`, `showSequence`                          | `boolean`                                                   | `true`                                     | Toggles overhang dashed contours, max-height limit, and `#N` sequence prefixes.                          |
+| `width`, `height`, `title`, `subtitle`, `headerTextAlign`, `cornerShape` | CSS / `sap.ui.core.TextAlign` / `CornerShape`               | `""`, `""`, `""`, `""`, `Begin`, `Rounded` | Outer shell sizing, header, and corner shape contract.                                                   |
 
 ### View-Specific Properties
 
@@ -99,37 +100,57 @@ For the full orientation transform table, 30° projection equations, worked nume
 - `StackElevationView`: `allowToggleAll` (`true`), `dimmedLayerOpacity` (`0.3`), `viewBoxWidth` (`320`), `viewBoxHeight` (`260`).
 - `StackLayerView`: `showUnderlay` (`true`, draws nearest populated lower layer when `activeLayer > 1`), `viewBoxWidth` (`380`), `viewBoxHeight` (`260`).
 
+### Layers
+
+An item's `layer` is its seat: the layer it stands in (inferred from `z` when `0`). An item taller than its tier also **occupies** every higher layer whose seat level lies inside its height, so a 1 m crate beside two 500 mm tiers belongs to both:
+
+- Focusing a layer keeps every item that occupies it in focus: the iso and elevation views don't dim it, and the top-down slice includes it. Otherwise a focused upper layer would show free space where the crate stands.
+- In a layer above its seat, the item carries `ui5MiscUtilStackItem--continued` (faded faces, dashed outline): it is space already taken, not something to place in that layer. The lower-layer underlay does not repeat it.
+- Layer bands stop at the next layer's seat, so they never overlap, and band item counts (`Layer 2, 3 items`) count only seated items.
+- The item's ARIA label names the span (`Layers 1 to 2`).
+
+`NormalizedStackBox.layers` holds the occupied layers; `isInLayer(box, activeLayer)` from `StackHelper` applies the same rule in custom renderers.
+
 ### Events & Public Methods
 
 - **`itemPress`** (cancelable via `oEvent.preventDefault()`, fired by all three views): fires on click, `Enter`, or `Space` on a `StackItem`. Payload: `item`, `key`, `layer`, `selected`, `previousSelectedKey`, `nextSelectedKey`, `selectionChanged`, `browserEvent`.
 - **`layerSelect`** (cancelable via `oEvent.preventDefault()`, fired by `StackElevationView` layer bands): Payload: `layer` (`0` when toggled back to all), `previousLayer`, `layerChanged`, `browserEvent`.
 - **Aggregations & Associations on `StackViewBase`:** `items` (default aggregation of `StackItem`), `header` (optional custom header controls overriding `title`/`subtitle`), `ariaLabelledBy` (external labelling controls merged onto the shell region).
-- **Methods on `StackViewBase`:** `getStackSnapshot()`, `checkPlacement(x, y, z, length, width, height, excludeKey?)`, `rotateClockwise()`, `rotateCounterClockwise()`, `resolveShapeRenderer(shape)`, `buildItemAriaLabel(box)`.
-- **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToSvg(clientX, clientY)`, `StackLayerView#clientToCarrier(clientX, clientY)`, and `unorientPoint()` in `StackHelper`.
+- **Methods on `StackViewBase`:** `getStackSnapshot()`, `checkPlacement(x, y, z, length, width, height, excludeKey?)`, `rotateClockwise()`, `rotateCounterClockwise()`, `resolveShapeRenderer(shape)`, `resolveCarrierRenderer(carrier)`, `getCarrierWallHeight()`, `buildItemAriaLabel(box)`.
+- **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToSvg(clientX, clientY)`, `StackLayerView#clientToCarrier(clientX, clientY)`, and `orientPoint()` / `unorientPoint()` in `StackHelper`.
 
 ## Extensibility: Load Carriers, HU Shapes & Theming
 
-### 1. Custom Load Carriers & Pallets
+### 1. Load Carriers
 
-`StackViewBase` is carrier-agnostic. Configure any pallet, tray, dolly, roll cage, or air-freight ULD via properties:
+The carrier is drawn beneath and, for walled carriers, around the load. Dimensions stay on the bindable properties; `carrier` picks the drawing:
 
-| Carrier Type                        | `baseLength` | `baseWidth` | `baseHeight` | `maxHeight` | `baseStyle`                  | `unitLabel` |
-| ----------------------------------- | -----------: | ----------: | -----------: | ----------: | ---------------------------- | ----------- |
-| Euro Pallet (EPAL 1)                |       `1200` |       `800` |        `144` |      `1600` | `Pallet`                     | `"mm"`      |
-| US GMA Pallet (48 x 40 in)          |         `48` |        `40` |        `5.5` |        `72` | `Pallet`                     | `"in"`      |
-| Euro Half-Pallet (EPAL 6)           |        `800` |       `600` |        `144` |      `1200` | `Pallet`                     | `"mm"`      |
-| Chemical Pallet (CP1)               |       `1200` |      `1000` |        `138` |      `1600` | `Pallet`                     | `"mm"`      |
-| KLT Pick Tray / Dolly               |        `600` |       `400` |         `30` |       `500` | `Platform`                   | `"mm"`      |
-| Roll Cage / Wire Container          |        `800` |       `720` |        `160` |      `1800` | `Platform` + `renderOverlay` | `"mm"`      |
-| Air-Freight ULD (LD3) / Floor Stack |       `1534` |      `1562` |          `0` |      `1626` | `None` + `renderOverlay`     | `"mm"`      |
+| Carrier Type               | `carrier`  | `baseLength` | `baseWidth` | `baseHeight` | `maxHeight` | `unitLabel` |
+| -------------------------- | ---------- | -----------: | ----------: | -----------: | ----------: | ----------- |
+| Euro Pallet (EPAL 1)       | `Pallet`   |       `1200` |       `800` |        `144` |      `1600` | `"mm"`      |
+| US GMA Pallet (48 x 40 in) | `Pallet`   |         `48` |        `40` |        `5.5` |        `72` | `"in"`      |
+| Euro Half-Pallet (EPAL 6)  | `Pallet`   |        `800` |       `600` |        `144` |      `1200` | `"mm"`      |
+| Chemical Pallet (CP1)      | `Pallet`   |       `1200` |      `1000` |        `138` |      `1600` | `"mm"`      |
+| KLT Pick Tray / Dolly      | `Platform` |        `600` |       `400` |         `30` |       `500` | `"mm"`      |
+| Floor Stack                | `None`     |       `1200` |      `1000` |          `0` |      `1800` | `"mm"`      |
 
-For custom carrier chrome (such as roll-cage side walls or ULD contour frames), subclass the concrete view and declare a partial `renderer` object containing `apiVersion: 4` and the hooks you override. UI5 derives that object from the parent's renderer via `Renderer.extend`. See [Recipes: stackvis](../recipes/stackvis.md#3-custom-load-carriers--carrier-overlays-renderoverlay) for copy-pasteable TypeScript and JavaScript examples.
+The library ships only these three primitives. Register any other carrier (roll cage, mesh pallet box, air-freight ULD, stillage) from consumer code:
 
-Per-view `renderOverlay` signatures:
+- **Global registry:** `registerStackCarrier(name, renderer)` from `ui5/misc/util/spatial/stack/StackCarrierRegistry`; clean up with `unregisterStackCarrier(name)` in Component `exit()`, or `resetStackCarriers()` in tests. Inspect with `listStackCarriers()` / `getStackCarrier(name)`.
+- **Per-view override:** subclass a view and override `resolveCarrierRenderer(carrier)`.
 
-- `StackIsoViewRenderer`: `renderOverlay(rm, control, snapshot, proj, scale, vw, vh)`
-- `StackElevationViewRenderer`: `renderOverlay(rm, control, snapshot, layout)`
-- `StackLayerViewRenderer`: `renderOverlay(rm, control, snapshot, layout)`
+A `StackCarrierRenderer` implements:
+
+- `renderIso(rm, ctx)` / `renderIsoFront?(rm, ctx)`: `IsoCarrierContext` adds `projection`, `scale`, `wallHeight`, and the camera-correct `farOutline` / `nearOutline` corner runs.
+- `renderElevation(rm, ctx)` / `renderElevationFront?(rm, ctx)`: `ElevationCarrierContext` adds `layout` and `wallHeight`.
+- `renderTop(rm, ctx)` / `renderTopFront?(rm, ctx)`: `TopCarrierContext` adds `layout`.
+- `getWallHeight?(geometry)`: hardware height above the deck, included in auto-fit. `hasDeck?: boolean` (set `false` for deckless carriers). `renderDefs?(rm, controlId)` for patterns.
+
+All contexts share `StackCarrierGeometry`: `controlId`, `control`, `orientation`, unoriented `baseLength` / `baseWidth`, oriented `length` / `width`, `deckHeight`, `maxHeight`, and `orient(x, y)` for asymmetric geometry.
+
+Render order per view: carrier back, then the items, then the carrier front, then the max-height guide and overlays. Each part is wrapped in `<g class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--back|front" data-carrier="{name}" aria-hidden="true">`, which is click-through; the front group gets `opacity` from `carrierFrontOpacity`.
+
+The demo app registers three worked examples (`RollCage`, `MeshBox`, `UldContour`). See [Recipes: stackvis](../recipes/stackvis.md#3-custom-load-carriers-registerstackcarrier).
 
 ### 2. Custom Handling Unit Shapes
 
@@ -151,10 +172,18 @@ Use `rm.openStart(...).openEnd().close(...)` for SVG elements (not `voidStart`/`
 
 All concrete renderers are `apiVersion: 4` and call every hook through `this.*`, so a view subclass's partial `renderer` object (derived by UI5 via `Renderer.extend`; include `apiVersion: 4` as an own property to keep semantic rendering) can override any of them:
 
-- **`StackViewBaseRenderer`:** `render`, `getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`, `renderSvg`, `renderDefs`, `openItemsContainer`, `openItemGroup`, `formatItemLabel`, `renderMaxHeightPill`.
-- **`StackIsoViewRenderer`:** `getRootClass`, `renderSvg`, `renderBase`, `renderMaxHeightBack`, `renderMaxHeightFront`, `renderItems`, `renderItem`, `renderItemLabel`, `renderCameraBadge`, `renderOverlay`.
-- **`StackElevationViewRenderer`:** `getRootClass`, `renderSvg`, `renderLayerBands`, `renderBase`, `renderMaxHeightLine`, `renderItems`, `renderItem`, `renderItemLabel`, `renderOverlay`.
-- **`StackLayerViewRenderer`:** `getRootClass`, `renderSvg`, `renderBase`, `renderUnderlay`, `renderItems`, `renderItem`, `renderItemLabel`, `renderOverlay`.
+- **`StackViewBaseRenderer`:** `render`, `getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`, `renderSvg`, `renderDefs`, `renderCarrierPart`, `openItemsContainer`, `openItemGroup`, `formatItemLabel`, `renderMaxHeightPill`.
+- **`StackIsoViewRenderer`:** `getRootClass`, `renderSvg`, `renderBase`, `renderMaxHeightBack`, `renderMaxHeightFront`, `renderItems`, `renderItem`, `renderItemLabel`, `renderCarrierFront`, `renderCameraBadge`, `renderOverlay`.
+- **`StackElevationViewRenderer`:** `getRootClass`, `renderSvg`, `renderLayerBands`, `renderBase`, `renderMaxHeightLine`, `renderItems`, `renderItem`, `renderItemLabel`, `renderCarrierFront`, `renderOverlay`.
+- **`StackLayerViewRenderer`:** `getRootClass`, `renderSvg`, `renderBase`, `renderUnderlay`, `renderItems`, `renderItem`, `renderItemLabel`, `renderCarrierFront`, `renderOverlay`.
+
+`renderBase(rm, control, carrier, ctx)` and `renderCarrierFront(rm, control, carrier, ctx)` receive the resolved carrier and its view context; prefer a registered carrier over overriding them.
+
+Per-view `renderOverlay` signatures:
+
+- `StackIsoViewRenderer`: `renderOverlay(rm, control, snapshot, proj, scale, vw, vh)`
+- `StackElevationViewRenderer`: `renderOverlay(rm, control, snapshot, layout)`
+- `StackLayerViewRenderer`: `renderOverlay(rm, control, snapshot, layout)`
 
 ## Theming & CSS Custom Properties
 
@@ -168,9 +197,9 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
   3. Semantic `state` (`Success`, `Warning`, `Error`, `Information`) or custom state class `.ui5MiscUtilStackItem--<customState>` sets `--ui5MiscUtilStackItem-fill`, taking precedence over category fill.
   4. 3D isometric faces automatically derive left (`-12%`) and right (`-24%`) shading from the resolved fill via `color-mix(in srgb, ...)`.
 - **Contour cascade (lowest to highest):**
-  `--backRow` -> `--overhang` (dashed `--sapNegativeColor`) -> `--error.--overhang` (high-contrast label-color dash on red error fill) -> `--selected` (continuous solid contour) -> `:focus-visible` (keyboard focus always wins).
+  `--backRow` -> `--continued` (tinted dashed contour) -> `--overhang` (dashed `--sapNegativeColor`) -> `--error.--overhang` (high-contrast label-color dash on red error fill) -> `--selected` (continuous solid contour) -> `:focus-visible` (keyboard focus always wins).
 
-> Reserved modifier suffixes on `.ui5MiscUtilStackItem--<suffix>`: `selected`, `dimmed`, `overhang`, `exceedsHeight`, `backRow`, and `cat-*`. See [Controls Contracts: State styling](./contracts.md#state-styling-contract).
+> Reserved modifier suffixes on `.ui5MiscUtilStackItem--<suffix>`: `selected`, `dimmed`, `continued`, `overhang`, `exceedsHeight`, `backRow`, and `cat-*`. See [Controls Contracts: State styling](./contracts.md#state-styling-contract).
 
 ### Complete CSS Custom Property Reference
 
@@ -206,6 +235,10 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
 | `--ui5MiscUtilStackItem-focusColor`           | Item      | `var(--sapContent_FocusColor)`                                                    |
 | `--ui5MiscUtilStackItem-focusStrokeWidth`     | Item      | `2.6` (`3.5` in HCB/HCW)                                                          |
 | `--ui5MiscUtilStackItem-dimmedOpacity`        | Item      | `0.2` (Iso) / `0.3` (Elevation), driven by `dimmedLayerOpacity`                   |
+| `--ui5MiscUtilStackItem-continuedFillOpacity` | Item      | `0.25` (`1` in HCB/HCW), face fill of an item continuing from a lower layer       |
+| `--ui5MiscUtilStackItem-continuedLabelColor`  | Item      | `var(--sapTextColor)` (`--sapGroup_ContentBackground` in HCB/HCW)                 |
+| `--ui5MiscUtilStackItem-continuedStroke`      | Item      | resolved item fill (`--sapGroup_ContentBorderColor` in HCB/HCW)                   |
+| `--ui5MiscUtilStackItem-continuedDasharray`   | Item      | `4 3`, face outline of a continuing item                                          |
 | `--ui5MiscUtilStackItem-backRowOpacity`       | Elevation | `0.45` (`1` in HCB/HCW)                                                           |
 | `--ui5MiscUtilStackItem-backRowActiveOpacity` | Elevation | `0.96` (`1` in HCB/HCW)                                                           |
 | `--ui5MiscUtilStackItem-backRowFilter`        | Elevation | `saturate(0.55)` (`none` in HCB/HCW)                                              |

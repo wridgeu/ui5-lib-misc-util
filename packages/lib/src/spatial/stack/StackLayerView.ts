@@ -14,7 +14,8 @@ import StackLayerViewRenderer from "./StackLayerViewRenderer";
 /**
  * Orthographic 2D top-down layer slice control for `spatial/stack`.
  *
- * When `activeLayer >= 1`, renders only items in that layer with an optional
+ * When `activeLayer >= 1`, renders only items occupying that layer (see
+ * `activeLayer` on `StackViewBase`) with an optional
  * dashed support underlay (`showUnderlay="true"`) showing items from the
  * nearest populated lower layer underneath. When `activeLayer === 0`, renders
  * a composite bird's-eye view of all layers sorted bottom-to-top.

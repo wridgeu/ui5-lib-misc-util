@@ -32,6 +32,10 @@
 //   --ui5MiscUtilStackItem-focusColor           Keyboard focus contour color (default: var(--sapContent_FocusColor))
 //   --ui5MiscUtilStackItem-focusStrokeWidth     Keyboard focus contour width (default: 2.6)
 //   --ui5MiscUtilStackItem-dimmedOpacity        Dimmed layer opacity (driven by dimmedLayerOpacity)
+//   --ui5MiscUtilStackItem-continuedFillOpacity Face fill opacity of an item continuing from a lower layer into the focused one (default: 0.25; 1 in HCB/HCW)
+//   --ui5MiscUtilStackItem-continuedLabelColor  Label fill color of a continuing item (default: var(--sapTextColor); var(--sapGroup_ContentBackground) in HCB/HCW)
+//   --ui5MiscUtilStackItem-continuedStroke      Face stroke color of a continuing item (default: resolved item fill; var(--sapGroup_ContentBorderColor) in HCB/HCW)
+//   --ui5MiscUtilStackItem-continuedDasharray   Face dash pattern of a continuing item (default: 4 3)
 //   --ui5MiscUtilStackItem-backRowOpacity       Back-row elevation opacity (default: 0.45)
 //   --ui5MiscUtilStackItem-backRowActiveOpacity Back-row hover/focus/selected opacity (default: 0.96)
 //   --ui5MiscUtilStackItem-backRowFilter        Back-row elevation filter (default: saturate(0.55))
@@ -126,6 +130,11 @@
 // ----------------------------------------------------------------------------
 // Carrier Base / Pallet Chrome
 // ----------------------------------------------------------------------------
+
+// Carrier parts are decoration: never intercept item clicks or hover.
+.ui5MiscUtilStackCarrier {
+	pointer-events: none;
+}
 
 .ui5MiscUtilStackBase__top {
 	fill: var(
@@ -381,6 +390,22 @@
 	fill: color-mix(in srgb, var(--_fill), black 24%);
 }
 
+// Occupies the focused layer but stands in a lower one: shown as taken space, not as a placement.
+// Faces fade over the opaque backing rather than the whole item, so nothing behind shows through.
+// Uses surface text color and tinted stroke so labels meet WCAG AA contrast and dashes stay visible.
+.ui5MiscUtilStackItem--continued {
+	--_stroke: var(--ui5MiscUtilStackItem-continuedStroke, var(--_fill));
+	--_strokeDasharray: var(--ui5MiscUtilStackItem-continuedDasharray, 4 3);
+	--_labelColor: var(--ui5MiscUtilStackItem-continuedLabelColor, var(--sapTextColor));
+	--ui5MiscUtilStackItem-labelShadow: none;
+
+	.ui5MiscUtilStackItem__faceTop,
+	.ui5MiscUtilStackItem__faceLeft,
+	.ui5MiscUtilStackItem__faceRight {
+		fill-opacity: var(--ui5MiscUtilStackItem-continuedFillOpacity, 0.25);
+	}
+}
+
 .ui5MiscUtilStackItem__crateInner {
 	fill: var(--ui5MiscUtilStackView-background, var(--sapGroup_ContentBackground));
 	fill-opacity: 0.28;
@@ -408,10 +433,13 @@
 .ui5MiscUtilStackItem--backRow {
 	opacity: var(--ui5MiscUtilStackItem-backRowOpacity, 0.45);
 	filter: var(--ui5MiscUtilStackItem-backRowFilter, saturate(0.55));
-	--_strokeDasharray: var(--ui5MiscUtilStackItem-backRowDasharray, none);
 	transition:
 		opacity 120ms ease,
 		filter 120ms ease;
+
+	&:not(.ui5MiscUtilStackItem--continued) {
+		--_strokeDasharray: var(--ui5MiscUtilStackItem-backRowDasharray, none);
+	}
 
 	@media (hover: hover) {
 		&:hover {

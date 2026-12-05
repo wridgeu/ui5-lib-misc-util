@@ -12,13 +12,21 @@ import { getStateText } from "../StateText";
 import {
 	buildStackSnapshot,
 	checkStackPlacement,
+	getOrientedBaseSize,
+	orientPoint,
 	rotateOrientationClockwise,
 	rotateOrientationCounterClockwise,
 	type NormalizedStackBox,
 	type StackPlacementCheck,
 	type StackSnapshot,
 } from "./StackHelper";
+import {
+	getStackCarrier,
+	type StackCarrierGeometry,
+	type StackCarrierRenderer,
+} from "./StackCarrierRegistry";
 import { getStackShape, type StackShapeRenderer } from "./StackShapeRegistry";
+import type StackCarrier from "./StackCarrier";
 import type StackItem from "./StackItem";
 import type StackOrientation from "./StackOrientation";
 import type StackShape from "./StackShape";
@@ -34,8 +42,8 @@ import type StackViewBaseRenderer from "./StackViewBaseRenderer";
  * and cached snapshot calculation with deduplicated `sap/base/Log` warnings.
  *
  * Subclasses can extend `StackViewBase` directly and override protected hooks
- * such as {@link resolveShapeRenderer}, {@link onLayerBandTap}, and
- * {@link activateItem}.
+ * such as {@link resolveShapeRenderer}, {@link resolveCarrierRenderer},
+ * {@link onLayerBandTap}, and {@link activateItem}.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.2.0
@@ -109,19 +117,26 @@ export default abstract class StackViewBase extends Control {
 			 */
 			maxHeight: { type: "float", group: "Dimension", defaultValue: 0 },
 			/**
-			 * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
-			 * When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
-			 * `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
+			 * Load carrier drawn beneath and around the items: a built-in (`"Pallet"`,
+			 * `"Platform"`, `"None"`) or any carrier registered via `registerStackCarrier`.
+			 * Unknown names log a warning and fall back to `"Pallet"`. In `StackLayerView`,
+			 * `"Pallet"` and `"Platform"` render identically (filled top-down deck).
 			 */
-			baseStyle: {
-				type: "ui5.misc.util.spatial.stack.StackBaseStyle",
+			carrier: {
+				type: "ui5.misc.util.spatial.stack.StackCarrier",
 				group: "Appearance",
 				defaultValue: "Pallet",
 			},
 			/**
+			 * Opacity of the carrier's front part (near walls drawn over the items),
+			 * clamped to `[0, 1]`. Only carriers with a front part (e.g. walled carriers)
+			 * are affected.
+			 */
+			carrierFrontOpacity: { type: "float", group: "Appearance", defaultValue: 0.35 },
+			/**
 			 * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-			 * Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
-			 * treat deck thickness as `0` (rendered as an outline/line).
+			 * Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+			 * Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
 			 */
 			baseHeight: { type: "float", group: "Dimension", defaultValue: 144 },
 			/**
@@ -147,10 +162,17 @@ export default abstract class StackViewBase extends Control {
 			/**
 			 * Focused 1-based layer number (`0` = all layers). Two-way bindable across
 			 * `StackIsoView`, `StackElevationView`, and `StackLayerView`:
-			 * - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
-			 *   (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
-			 * - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
-			 *   or shows all layers when `0`.
+			 * - `StackIsoView` / `StackElevationView`: dims items that do not occupy the active layer,
+			 *   using `dimmedLayerOpacity` (`StackElevationView` bands also drive `activeLayer`,
+			 *   governed by `allowToggleAll`).
+			 * - `StackLayerView`: slices to the items occupying the active layer (with lower-layer
+			 *   `showUnderlay` when `> 1`), or shows all layers when `0`.
+			 *
+			 * An item occupies its seat layer (`StackItem` `layer`) and every higher layer whose
+			 * seat level lies inside its height, so a tall item standing beside two tiers stays in
+			 * focus for both. In a layer above its seat it is drawn as taken space
+			 * (`ui5MiscUtilStackItem--continued`: faded, dashed faces), not as a placement in that
+			 * layer, and layer band item counts include only seated items.
 			 * Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
 			 */
 			activeLayer: { type: "int", group: "Data", defaultValue: 0 },
@@ -391,6 +413,55 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	/**
+	 * Resolves a `StackCarrierRenderer` by name. Subclasses can override this hook
+	 * for instance-scoped carrier customization without mutating the global registry.
+	 */
+	public resolveCarrierRenderer(carrier: StackCarrier): StackCarrierRenderer {
+		return getStackCarrier(carrier);
+	}
+
+	/**
+	 * Returns the oriented carrier geometry shared by all carrier render contexts.
+	 *
+	 * @internal
+	 */
+	public getCarrierGeometry(
+		snapshot: StackSnapshot = this.getStackSnapshot(),
+		carrier?: StackCarrierRenderer,
+	): StackCarrierGeometry {
+		const { orientedLength, orientedWidth } = getOrientedBaseSize(
+			snapshot.baseLength,
+			snapshot.baseWidth,
+			this.getOrientation(),
+		);
+		return {
+			controlId: this.getId(),
+			control: this,
+			orientation: this.getOrientation(),
+			baseLength: snapshot.baseLength,
+			baseWidth: snapshot.baseWidth,
+			length: orientedLength,
+			width: orientedWidth,
+			deckHeight: this.getBaseDepth(carrier),
+			maxHeight: snapshot.maxHeight,
+			orient: (x, y) =>
+				orientPoint(x, y, snapshot.baseLength, snapshot.baseWidth, this.getOrientation()),
+		};
+	}
+
+	/**
+	 * Returns the carrier's non-negative wall height in world units (`0` when the
+	 * carrier has no walls). Views include it in auto-fit.
+	 */
+	public getCarrierWallHeight(
+		snapshot: StackSnapshot = this.getStackSnapshot(),
+		carrier: StackCarrierRenderer = this.resolveCarrierRenderer(this.getCarrier()),
+	): number {
+		const raw = carrier.getWallHeight?.(this.getCarrierGeometry(snapshot, carrier)) ?? 0;
+		return Number.isFinite(raw) && raw > 0 ? raw : 0;
+	}
+
+	/**
 	 * Returns the localized view badge text (e.g. `"View: Front"`).
 	 *
 	 * @internal
@@ -423,14 +494,29 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	/**
-	 * Returns the effective non-negative base thickness in world units (`0` when `baseStyle === "None"`).
+	 * Returns the effective non-negative base thickness in world units (`0` for
+	 * deckless carriers).
 	 *
 	 * @internal
 	 */
-	public getBaseDepth(): number {
-		if (this.getBaseStyle() === "None") return 0;
+	public getBaseDepth(
+		carrier: StackCarrierRenderer = this.resolveCarrierRenderer(this.getCarrier()),
+	): number {
+		if (carrier.hasDeck === false) return 0;
 		const raw = this.getBaseHeight();
 		return Number.isFinite(raw) && raw > 0 ? raw : 0;
+	}
+
+	private buildLayerAriaText(layers: readonly number[]): string {
+		const first = layers[0];
+		const last = layers[layers.length - 1];
+		return first === last
+			? this.getLibraryText("STACKVIS_A11Y_LAYER", [first], `Layer ${first}`)
+			: this.getLibraryText(
+					"STACKVIS_A11Y_LAYER_SPAN",
+					[first, last],
+					`Layers ${first} to ${last}`,
+				);
 	}
 
 	/**
@@ -443,7 +529,7 @@ export default abstract class StackViewBase extends Control {
 		if (heading) parts.push(heading);
 		if (box.subtitle) parts.push(box.subtitle);
 		parts.push(
-			this.getLibraryText("STACKVIS_A11Y_LAYER", [box.layer], `Layer ${box.layer}`),
+			this.buildLayerAriaText(box.layers),
 			`${Math.round(box.length)}x${Math.round(box.width)}x${Math.round(box.height)} ${unit}`,
 		);
 		if (box.sequence > 0 && this.getShowSequence()) {

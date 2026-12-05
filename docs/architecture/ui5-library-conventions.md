@@ -27,15 +27,16 @@ SAPUI5 caches AMD module factories for the entire page lifetime; in an FLP launc
 
 UI5 control metadata references enums by fully qualified dotted string (e.g. `"ui5.misc.util.spatial.cellgrid.PlacementMode"`). Because `@ui5/ts-interface-generator` derives an import path from each property's FQN (`import PlacementMode from "ui5/misc/util/.../PlacementMode"`), every enum has its own module file:
 
-- **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`, `StackOrientation`, `StackBaseStyle`, `StackLabelMode`):
+- **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`, `StackOrientation`, `StackLabelMode`):
   - The per-enum `.ts` file exports a **type-only string-literal union** (`type PlacementMode = "Strict" | "NearestFit"`), never a runtime TypeScript `enum`.
   - [`library.ts`](../../packages/lib/src/library.ts) defines the runtime plain object, attaches it to `thisLib.<Enum>` (so XML `core:require` resolves it via the library namespace), calls `DataType.registerEnum("...", obj)`, and lists the FQN in `Lib.init({ types: [...] })`.
   - Never `import` a string-enum file at runtime: UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).
 - **Numeric enum (`Rotation`)**:
   - Registered via `DataType.createType("ui5.misc.util.spatial.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`, with a TS `enum` imported type-only and `thisLib.Rotation = Rotation` attached to the library namespace.
-- **String subtypes (`CSSGridTrack`, `StackShape`)**:
+- **String subtypes (`CSSGridTrack`, `StackShape`, `StackCarrier`)**:
   - `CSSGridTrack` is registered via `DataType.createType("ui5.misc.util.spatial.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`), replacing `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
   - `StackShape` is registered via `DataType.createType("ui5.misc.util.spatial.stack.StackShape", { isValid: ..., parseValue: ... }, DataType.getType("string"))` so `StackItem.shape` accepts both built-in presets (`thisLib.StackShape`: `Box`, `OpenCrate`, `Cylinder`, `Sheet`) and custom consumer-registered shape names.
+  - `StackCarrier` follows the same pattern for `StackViewBase.carrier` (`thisLib.StackCarrier`: `Pallet`, `Platform`, `None`, plus names registered via `registerStackCarrier`).
 
 ---
 

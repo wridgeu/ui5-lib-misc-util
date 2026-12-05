@@ -3,7 +3,7 @@ import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import { TextAlign } from "sap/ui/core/library";
 import CornerShape from "ui5/misc/util/spatial/CornerShape";
-import StackBaseStyle from "ui5/misc/util/spatial/stack/StackBaseStyle";
+import StackCarrier from "ui5/misc/util/spatial/stack/StackCarrier";
 import StackOrientation from "ui5/misc/util/spatial/stack/StackOrientation";
 import StackLabelMode from "ui5/misc/util/spatial/stack/StackLabelMode";
 import Control from "sap/ui/core/Control";
@@ -71,16 +71,24 @@ declare module "./StackViewBase" {
         maxHeight?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
-        When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
-        `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
+         * Load carrier drawn beneath and around the items: a built-in (`"Pallet"`,
+        `"Platform"`, `"None"`) or any carrier registered via `registerStackCarrier`.
+        Unknown names log a warning and fall back to `"Pallet"`. In `StackLayerView`,
+        `"Pallet"` and `"Platform"` render identically (filled top-down deck).
          */
-        baseStyle?: StackBaseStyle | PropertyBindingInfo | `{${string}}`;
+        carrier?: StackCarrier | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Opacity of the carrier's front part (near walls drawn over the items),
+        clamped to `[0, 1]`. Only carriers with a front part (e.g. walled carriers)
+        are affected.
+         */
+        carrierFrontOpacity?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-        Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
-        treat deck thickness as `0` (rendered as an outline/line).
+        Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+        Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
          */
         baseHeight?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -110,10 +118,17 @@ declare module "./StackViewBase" {
         /**
          * Focused 1-based layer number (`0` = all layers). Two-way bindable across
         `StackIsoView`, `StackElevationView`, and `StackLayerView`:
-        - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
-          (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
-        - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
-          or shows all layers when `0`.
+        - `StackIsoView` / `StackElevationView`: dims items that do not occupy the active layer,
+          using `dimmedLayerOpacity` (`StackElevationView` bands also drive `activeLayer`,
+          governed by `allowToggleAll`).
+        - `StackLayerView`: slices to the items occupying the active layer (with lower-layer
+          `showUnderlay` when `> 1`), or shows all layers when `0`.
+        
+        An item occupies its seat layer (`StackItem` `layer`) and every higher layer whose
+        seat level lies inside its height, so a tall item standing beside two tiers stays in
+        focus for both. In a layer above its seat it is drawn as taken space
+        (`ui5MiscUtilStackItem--continued`: faded, dashed faces), not as a placement in that
+        layer, and layer band item counts include only seated items.
         Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
          */
         activeLayer?: number | PropertyBindingInfo | `{${string}}`;
@@ -431,34 +446,65 @@ declare module "./StackViewBase" {
          */
         setMaxHeight(maxHeight: number): this;
 
-        // property: baseStyle
+        // property: carrier
 
         /**
-         * Gets current value of property "baseStyle".
+         * Gets current value of property "carrier".
          *
-         * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
-        When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
-        `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
+         * Load carrier drawn beneath and around the items: a built-in (`"Pallet"`,
+        `"Platform"`, `"None"`) or any carrier registered via `registerStackCarrier`.
+        Unknown names log a warning and fall back to `"Pallet"`. In `StackLayerView`,
+        `"Pallet"` and `"Platform"` render identically (filled top-down deck).
          *
          * Default value is: "Pallet"
-         * @returns Value of property "baseStyle"
+         * @returns Value of property "carrier"
          */
-        getBaseStyle(): StackBaseStyle;
+        getCarrier(): StackCarrier;
 
         /**
-         * Sets a new value for property "baseStyle".
+         * Sets a new value for property "carrier".
          *
-         * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
-        When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
-        `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
+         * Load carrier drawn beneath and around the items: a built-in (`"Pallet"`,
+        `"Platform"`, `"None"`) or any carrier registered via `registerStackCarrier`.
+        Unknown names log a warning and fall back to `"Pallet"`. In `StackLayerView`,
+        `"Pallet"` and `"Platform"` render identically (filled top-down deck).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: "Pallet"
-         * @param [baseStyle="Pallet"] New value for property "baseStyle"
+         * @param [carrier="Pallet"] New value for property "carrier"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setBaseStyle(baseStyle: StackBaseStyle): this;
+        setCarrier(carrier: StackCarrier): this;
+
+        // property: carrierFrontOpacity
+
+        /**
+         * Gets current value of property "carrierFrontOpacity".
+         *
+         * Opacity of the carrier's front part (near walls drawn over the items),
+        clamped to `[0, 1]`. Only carriers with a front part (e.g. walled carriers)
+        are affected.
+         *
+         * Default value is: 0.35
+         * @returns Value of property "carrierFrontOpacity"
+         */
+        getCarrierFrontOpacity(): number;
+
+        /**
+         * Sets a new value for property "carrierFrontOpacity".
+         *
+         * Opacity of the carrier's front part (near walls drawn over the items),
+        clamped to `[0, 1]`. Only carriers with a front part (e.g. walled carriers)
+        are affected.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 0.35
+         * @param [carrierFrontOpacity=0.35] New value for property "carrierFrontOpacity"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setCarrierFrontOpacity(carrierFrontOpacity: number): this;
 
         // property: baseHeight
 
@@ -466,8 +512,8 @@ declare module "./StackViewBase" {
          * Gets current value of property "baseHeight".
          *
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-        Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
-        treat deck thickness as `0` (rendered as an outline/line).
+        Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+        Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
          *
          * Default value is: 144
          * @returns Value of property "baseHeight"
@@ -478,8 +524,8 @@ declare module "./StackViewBase" {
          * Sets a new value for property "baseHeight".
          *
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-        Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
-        treat deck thickness as `0` (rendered as an outline/line).
+        Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+        Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -587,10 +633,17 @@ declare module "./StackViewBase" {
          *
          * Focused 1-based layer number (`0` = all layers). Two-way bindable across
         `StackIsoView`, `StackElevationView`, and `StackLayerView`:
-        - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
-          (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
-        - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
-          or shows all layers when `0`.
+        - `StackIsoView` / `StackElevationView`: dims items that do not occupy the active layer,
+          using `dimmedLayerOpacity` (`StackElevationView` bands also drive `activeLayer`,
+          governed by `allowToggleAll`).
+        - `StackLayerView`: slices to the items occupying the active layer (with lower-layer
+          `showUnderlay` when `> 1`), or shows all layers when `0`.
+        
+        An item occupies its seat layer (`StackItem` `layer`) and every higher layer whose
+        seat level lies inside its height, so a tall item standing beside two tiers stays in
+        focus for both. In a layer above its seat it is drawn as taken space
+        (`ui5MiscUtilStackItem--continued`: faded, dashed faces), not as a placement in that
+        layer, and layer band item counts include only seated items.
         Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
          *
          * Default value is: 0
@@ -603,10 +656,17 @@ declare module "./StackViewBase" {
          *
          * Focused 1-based layer number (`0` = all layers). Two-way bindable across
         `StackIsoView`, `StackElevationView`, and `StackLayerView`:
-        - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
-          (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
-        - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
-          or shows all layers when `0`.
+        - `StackIsoView` / `StackElevationView`: dims items that do not occupy the active layer,
+          using `dimmedLayerOpacity` (`StackElevationView` bands also drive `activeLayer`,
+          governed by `allowToggleAll`).
+        - `StackLayerView`: slices to the items occupying the active layer (with lower-layer
+          `showUnderlay` when `> 1`), or shows all layers when `0`.
+        
+        An item occupies its seat layer (`StackItem` `layer`) and every higher layer whose
+        seat level lies inside its height, so a tall item standing beside two tiers stays in
+        focus for both. In a layer above its seat it is drawn as taken space
+        (`ui5MiscUtilStackItem--continued`: faded, dashed faces), not as a placement in that
+        layer, and layer band item counts include only seated items.
         Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.

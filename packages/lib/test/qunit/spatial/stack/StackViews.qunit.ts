@@ -6,6 +6,7 @@ import StackElevationView from "ui5/misc/util/spatial/stack/StackElevationView";
 import StackLayerView from "ui5/misc/util/spatial/stack/StackLayerView";
 import StackItem from "ui5/misc/util/spatial/stack/StackItem";
 import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
+import StackLayerViewRenderer from "ui5/misc/util/spatial/stack/StackLayerViewRenderer";
 import type RenderManager from "sap/ui/core/RenderManager";
 
 function createSampleModel(): JSONModel {
@@ -421,7 +422,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"edge cases: empty items, keyless item press, selectionEnabled=false, baseStyle=None, sparse layers, and showLabels=Never",
+	"edge cases: empty items, keyless item press, selectionEnabled=false, carrier=None, sparse layers, and showLabels=Never",
 	async (assert) => {
 		// 1. Keyless item does not deselect an already selected item, and itemPress includes previousSelectedKey
 		iso.setSelectedKey("C-101");
@@ -465,8 +466,8 @@ QUnit.test(
 		} as unknown as jQuery.Event);
 		assert.strictEqual(nonSelNext, "", "selectionEnabled=false reports empty nextSelectedKey");
 
-		// 3. StackLayerView: baseStyle=None, showLabels=Never, and sparse layer underlay (layer 1 & 5)
-		layer.setBaseStyle("None");
+		// 3. StackLayerView: carrier=None, showLabels=Never, and sparse layer underlay (layer 1 & 5)
+		layer.setCarrier("None");
 		layer.setShowLabels("Never");
 		layer.destroyItems();
 		layer.addItem(
@@ -497,7 +498,7 @@ QUnit.test(
 		await nextUIUpdate();
 		assert.ok(
 			layer.getDomRef()!.querySelector(".ui5MiscUtilStackBase__outline"),
-			"baseStyle=None renders outline rect",
+			"carrier=None renders outline rect",
 		);
 		assert.ok(
 			layer.getDomRef()!.querySelector(".ui5MiscUtilStackLayer__underlay"),
@@ -948,3 +949,66 @@ QUnit.test("buildItemAriaLabel gates Step N on showSequence", function (assert) 
 		view.destroy();
 	}
 });
+
+QUnit.test(
+	"an item spanning layers stays in focus for every layer it occupies in all three views",
+	async (assert) => {
+		const items = (): StackItem[] => [
+			new StackItem({ key: "L1", x: 0, y: 0, z: 0, length: 500, width: 400, height: 500 }),
+			new StackItem({ key: "L2", x: 0, y: 0, z: 500, length: 500, width: 400, height: 500 }),
+			new StackItem({ key: "TALL", x: 600, y: 0, z: 0, length: 500, width: 400, height: 1000 }),
+		];
+		const spanIso = new StackIsoView({ activeLayer: 2, items: items() });
+		const spanElev = new StackElevationView({ activeLayer: 2, items: items() });
+		const spanLayer = new StackLayerView({ activeLayer: 2, showUnderlay: true, items: items() });
+		const underlay = sinon.spy(StackLayerViewRenderer, "renderUnderlay");
+		for (const v of [spanIso, spanElev, spanLayer]) v.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const underlayKeys = underlay.lastCall.args[2].map((ob) => ob.box.key);
+		underlay.restore();
+
+		const item = (v: StackIsoView | StackElevationView | StackLayerView, key: string) =>
+			v.getDomRef()!.querySelector(`.ui5MiscUtilStackView__items [data-stackvis-key="${key}"]`);
+		for (const v of [spanIso, spanElev]) {
+			const name = v.getMetadata().getName();
+			assert.notOk(
+				item(v, "TALL")!.classList.contains("ui5MiscUtilStackItem--dimmed"),
+				`${name}: spanning item is not dimmed in layer 2`,
+			);
+			assert.ok(
+				item(v, "L1")!.classList.contains("ui5MiscUtilStackItem--dimmed"),
+				`${name}: layer-1-only item is dimmed`,
+			);
+			assert.ok(
+				item(v, "TALL")!.classList.contains("ui5MiscUtilStackItem--continued"),
+				`${name}: spanning item is marked as continuing from below`,
+			);
+			assert.notOk(
+				item(v, "L2")!.classList.contains("ui5MiscUtilStackItem--continued"),
+				`${name}: item seated in layer 2 is not marked`,
+			);
+		}
+		assert.ok(
+			item(spanLayer, "TALL")!.classList.contains("ui5MiscUtilStackItem--continued"),
+			"layer view: spanning item is part of the layer 2 slice, marked as continuing",
+		);
+		assert.strictEqual(
+			spanElev
+				.getDomRef()!
+				.querySelector('[data-stackvis-band-layer="2"]')!
+				.getAttribute("aria-label"),
+			"Layer 2, 1 item",
+			"band count stays seat-based",
+		);
+		assert.deepEqual(
+			underlayKeys,
+			["L1"],
+			"layer view: spanning item is not repeated in the layer 1 underlay",
+		);
+		assert.ok(
+			spanIso.buildItemAriaLabel(spanIso.getStackSnapshot().boxes[2]).includes("Layers 1 to 2"),
+			"aria label names the layer span",
+		);
+		for (const v of [spanIso, spanElev, spanLayer]) v.destroy();
+	},
+);

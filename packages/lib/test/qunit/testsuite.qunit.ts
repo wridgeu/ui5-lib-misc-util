@@ -135,6 +135,9 @@ export default {
 		"scanner/parsers": {
 			title: "QUnit Tests for ui5.misc.util.scanner.parsers",
 		},
+		"spatial/stack/StackCarrierRegistry": {
+			title: "QUnit Tests for ui5.misc.util.spatial.stack.StackCarrierRegistry",
+		},
 		"spatial/stack/StackHelper": {
 			title: "QUnit Tests for ui5.misc.util.spatial.stack.StackHelper",
 		},
