@@ -1,3 +1,4 @@
+import MessageToast from "sap/m/MessageToast";
 import History from "sap/ui/core/routing/History";
 import type Router from "sap/ui/core/routing/Router";
 import JSONModel from "sap/ui/model/json/JSONModel";
@@ -230,6 +231,41 @@ QUnit.test(
 );
 
 QUnit.test(
+	"a move back onto the unit's own cell writes nothing",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: dropping a carton on its own tote resolves to a Move onto
+		// the carton's own cell, and that no-op still called PackOnTray.
+		const { controller, callFunction } = stubController(this);
+		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
+		const drop = (overrides: Record<string, unknown>) =>
+			controller.onDrop(
+				dropEvent({
+					action: "Move",
+					result: { success: true },
+					draggedItem: dragged,
+					sourceParentKey: "HU-PALLET",
+					sourceColumn: 1,
+					sourceRow: 1,
+					targetParentKey: "HU-PALLET",
+					targetColumn: 1,
+					targetRow: 1,
+					displacedPlacements: [],
+					...overrides,
+				}),
+			);
+
+		drop({});
+		assert.strictEqual(callFunction.callCount, 0, "Same frame, same cell: no write");
+
+		drop({ targetParentKey: "TRAY-1" });
+		assert.strictEqual(callFunction.callCount, 1, "Same cell in another frame is a real move");
+
+		dragged.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"an unnest commits the dragged unit back to the tray frame",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, callFunction } = stubController(this);
@@ -283,6 +319,7 @@ QUnit.test(
 	"the sealed unit is refused as a destination container",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller } = stubController(this);
+		const toast = this.stub(MessageToast, "show");
 		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
 		const sealed = new CellGridItem({ key: "HU-X-UUID", title: "HU-X" });
 		const { event, preventDefault } = dropRequestedEvent(this, {
@@ -297,6 +334,8 @@ QUnit.test(
 		controller.onDropRequested(event);
 
 		assert.ok(preventDefault.calledOnce, "A nest into the sealed unit is vetoed");
+		// Regression: the veto only reached the (truncated) log row.
+		assert.ok(toast.calledOnce, "The veto is shown, not only logged");
 
 		dragged.destroy();
 		sealed.destroy();

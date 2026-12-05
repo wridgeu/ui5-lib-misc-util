@@ -37,9 +37,9 @@ const sizingScenarios: Record<string, Record<string, unknown>> = {
 		width: "40rem",
 		height: "15rem",
 	},
-	overflow: {
-		columns: 6,
-		rows: 3,
+	// The tracks shrink to fit (the grid wraps them in minmax(0, ...)), and the
+	// layout keeps its own columns and rows.
+	narrowBox: {
 		cellWidth: "10rem",
 		cellHeight: "5rem",
 		width: "20rem",

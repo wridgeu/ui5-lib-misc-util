@@ -420,8 +420,8 @@
 				"row": 1,
 				"columnSpan": 1,
 				"rowSpan": 1,
-				"title": "Drag my corner",
-				"subtitle": "or Shift+Space",
+				"title": "Resize me",
+				"subtitle": "Shift+Space",
 				"state": ""
 			},
 			{
@@ -431,7 +431,7 @@
 				"columnSpan": 1,
 				"rowSpan": 2,
 				"title": "Pinned",
-				"subtitle": "blocks growth",
+				"subtitle": "blocks",
 				"state": "error",
 				"movable": false,
 				"displaceable": false

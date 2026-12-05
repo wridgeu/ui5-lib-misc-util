@@ -1,7 +1,13 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import { InvisibleMessageMode } from "sap/ui/core/library";
+import Messaging from "sap/ui/core/Messaging";
+import type Message from "sap/ui/core/message/Message";
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import MessageType from "sap/ui/core/message/MessageType";
-import type { ODataContextBinding$PatchCompletedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
+import type {
+	default as ODataContextBinding,
+	ODataContextBinding$PatchCompletedEvent,
+} from "sap/ui/model/odata/v4/ODataContextBinding";
 import type Switch from "sap/m/Switch";
 import type Event from "sap/ui/base/Event";
 import type {
@@ -22,6 +28,11 @@ interface RoundTripEntry {
 	label: string;
 	detail: string;
 	status: "OK" | "BLOCKED" | "REJECTED" | "INFO" | "ERR";
+}
+
+/** A queued PATCH: the log row plus the plain-language summary the strip shows. */
+interface PendingPatch extends Omit<RoundTripEntry, "status"> {
+	summary: string;
 }
 
 interface Layout {
@@ -87,9 +98,19 @@ export default class GridvisCellGridV4 extends BaseController {
 	private _vetoLogged = false;
 
 	/** Drops whose PATCH is queued on `$auto` and not yet answered. */
-	private _pendingPatches: Omit<RoundTripEntry, "status">[] = [];
+	private _pendingPatches: PendingPatch[] = [];
+
+	private _bundle: ResourceBundle | undefined;
+
+	/** Strip texts; the log rows stay a technical PATCH trace. */
+	private _text(key: string, args?: Array<string | number>): string {
+		return this._bundle?.getText(key, args) ?? key;
+	}
 
 	public onInit(): void {
+		void this.getResourceBundle().then((bundle) => {
+			this._bundle = bundle;
+		});
 		this.getView()!.setModel(new TypedJSONModel<RoundTripState>({ entries: [] }), "round");
 		this.getView()!.setModel(
 			new TypedJSONModel<ViewState>({
@@ -123,10 +144,7 @@ export default class GridvisCellGridV4 extends BaseController {
 		const blockingItem = occupyingItems.find((item) => !item.getDisplaceable());
 		if (blockingItem) {
 			event.preventDefault();
-			this._setStrip(
-				`Drop blocked: HU-T-1710-001 item ${name(blockingItem)} carries EWMHUMovementChangeIsBlocked. Pick a free slot.`,
-				MessageType.Warning,
-			);
+			this._setStrip(this._text("v4StripBlocked", [name(blockingItem)]), MessageType.Warning);
 			this._log({
 				label: `Drop ${draggedItem ? name(draggedItem) : "?"} → (${targetColumn},${targetRow})`,
 				detail: `Blocked by movement-blocked sub-HU ${name(blockingItem)}`,
@@ -173,8 +191,11 @@ export default class GridvisCellGridV4 extends BaseController {
 				? `Swap with ${displacedPlacements.map((p) => name(p.item)).join(", ")}`
 				: "Plain move";
 		const label = `PATCH ${dragged} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}`;
-		this._pendingPatches.push({ label, detail });
-		this._setStrip(`${label} queued.`, MessageType.Information);
+		this._queuePatch({
+			label,
+			detail,
+			summary: this._text("v4SummaryMove", [dragged, targetColumn ?? "", targetRow ?? ""]),
+		});
 	}
 
 	/** Press on a cell or tile: INFO row, no back-end traffic. */
@@ -214,12 +235,14 @@ export default class GridvisCellGridV4 extends BaseController {
 	/** Resize committed (Shift+Space or grip); `autoUpdate` writes the spans, the TwoWay bindings PATCH them. */
 	public onHuResize(event: CellGrid$ResizeEvent): void {
 		const item = event.getParameter("item");
-		const label = `PATCH ${item ? name(item) : "?"} → _LayoutPosition ColumnSpan=${event.getParameter("newColumnSpan")}, RowSpan=${event.getParameter("newRowSpan")}`;
-		this._pendingPatches.push({
-			label,
+		const tile = item ? name(item) : "?";
+		const newColumnSpan = event.getParameter("newColumnSpan") ?? "";
+		const newRowSpan = event.getParameter("newRowSpan") ?? "";
+		this._queuePatch({
+			label: `PATCH ${tile} → _LayoutPosition ColumnSpan=${newColumnSpan}, RowSpan=${newRowSpan}`,
 			detail: `Resize from ${event.getParameter("oldColumnSpan")}x${event.getParameter("oldRowSpan")}`,
+			summary: this._text("v4SummaryResize", [tile, newColumnSpan, newRowSpan]),
 		});
-		this._setStrip(`${label} queued.`, MessageType.Information);
 	}
 
 	/** Advanced options switch: reject drops into the filtered row. */
@@ -287,9 +310,16 @@ export default class GridvisCellGridV4 extends BaseController {
 			});
 			return;
 		}
-		const label = `PATCH reset layout (${changes.map((c) => c.tile.title).join(", ")})`;
-		this._pendingPatches.push({ label, detail: "Original positions restored" });
-		this._setStrip(`${label} queued.`, MessageType.Information);
+		this._queuePatch({
+			label: `PATCH reset layout (${changes.map((c) => c.tile.title).join(", ")})`,
+			detail: "Original positions restored",
+			summary: this._text("v4SummaryReset"),
+		});
+	}
+
+	private _queuePatch(patch: PendingPatch): void {
+		this._pendingPatches.push(patch);
+		this._setStrip(this._text("v4StripSaving", [patch.summary]), MessageType.Information);
 	}
 
 	/** Panel binding `patchCompleted`: the back end answered the queued PATCHes. */
@@ -302,11 +332,24 @@ export default class GridvisCellGridV4 extends BaseController {
 		for (const entry of pending) {
 			this._log({ ...entry, status: success ? "OK" : "ERR" });
 		}
-		const label = pending.at(-1)?.label ?? "PATCH";
-		const text = success ? `${label} committed.` : `${label} failed.`;
+		const summary = pending.map((p) => p.summary).join("; ");
+		let text = this._text("v4StripSaved", [summary]);
+		if (!success) {
+			// The failed values stay in the binding as pending changes; drop
+			// them so the grid shows what the service still holds.
+			void (event.getSource() as ODataContextBinding).resetChanges().catch(() => undefined);
+			text = this._text("v4StripFailed", [this._latestError()]);
+		}
 		this._setStrip(text, success ? MessageType.Success : MessageType.Error);
 		// The answer arrives after the drop gesture; the strip is no live region.
 		this.announce(text, success ? InvisibleMessageMode.Polite : InvisibleMessageMode.Assertive);
+	}
+
+	/** The newest back-end error the V4 model reported to `Messaging`, or a generic reason. */
+	private _latestError(): string {
+		const messages = (Messaging.getMessageModel().getData() ?? []) as Message[];
+		const error = messages.findLast((message) => message.getType() === MessageType.Error);
+		return error?.getMessage() || this._text("v4ErrorFallback");
 	}
 
 	private _setStrip(text: string, type: MessageType): void {

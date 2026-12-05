@@ -2340,6 +2340,107 @@ QUnit.test("a drop released outside the grid tracks commits nothing", async (ass
 	}
 });
 
+/**
+ * Fires `_onDrop` with the grab at `grab` and the pointer over `cell`, in a
+ * grid of 60px cells with no gap (the pointer is placed relative to `item`).
+ */
+function dropSpanningItemAt(
+	t: InstanceType<typeof CellGrid>,
+	item: CellGridItem,
+	grab: { column: number; row: number },
+	cell: { column: number; row: number },
+): void {
+	const itemRect = (item.getDomRef() as HTMLElement).getBoundingClientRect();
+	const x = itemRect.left + (cell.column - item.getColumn()) * 60 + 30;
+	const y = itemRect.top + (cell.row - item.getRow()) * 60 + 30;
+	const grid = t.getDomRef("grid") as HTMLElement;
+	const complexData: Record<string, unknown> = {
+		cellGridStartPos: grab,
+		cellGridGridTracks: mouseMappingInternals(t)._readGridTracks(grid),
+	};
+	(t as unknown as { _onDrop(event: { getParameter(name: string): unknown }): void })._onDrop({
+		getParameter(name: string): unknown {
+			if (name === "dragSession") return { getComplexData: (key: string) => complexData[key] };
+			if (name === "browserEvent") return { clientX: x, clientY: y };
+			if (name === "draggedControl") return item;
+			return undefined;
+		},
+	});
+}
+
+QUnit.test(
+	"regression: a spanning item grabbed off-anchor and dropped on (1,1) clamps to (1,1)",
+	async (assert: Assert) => {
+		// Grabbing a 2x2 item by its bottom-right cell and releasing over
+		// (1,1) used to resolve to (0,0) and report a Blocked drop.
+		mouseMapCellGrid = createCellGrid({
+			columns: 4,
+			rows: 4,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [createItem({ key: "big", column: 2, row: 2, columnSpan: 2, rowSpan: 2 })],
+		});
+		mouseMapCellGrid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [big] = mouseMapCellGrid.getItems();
+		const drops: { col: number; row: number; action: string }[] = [];
+		mouseMapCellGrid.attachDrop((e) => {
+			drops.push({
+				col: e.getParameter("targetColumn") as number,
+				row: e.getParameter("targetRow") as number,
+				action: e.getParameter("action") as string,
+			});
+		});
+
+		dropSpanningItemAt(mouseMapCellGrid, big, { column: 3, row: 3 }, { column: 1, row: 1 });
+
+		assert.deepEqual(
+			drops,
+			[{ col: 1, row: 1, action: "Move" }],
+			"drop resolves to (1,1) as a Move",
+		);
+		assert.strictEqual(`${big.getColumn()},${big.getRow()}`, "1,1", "item moved to (1,1)");
+	},
+);
+
+QUnit.test(
+	"regression: a blocked drop with no occupants does not claim the target is occupied",
+	async (assert: Assert) => {
+		mouseMapCellGrid = createCellGrid({
+			columns: 4,
+			rows: 4,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [createItem({ key: "big", column: 1, row: 1, columnSpan: 2, rowSpan: 2 })],
+		});
+		mouseMapCellGrid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [big] = mouseMapCellGrid.getItems();
+		let reason = "";
+		let action = "";
+		mouseMapCellGrid.attachDrop((e) => {
+			action = e.getParameter("action") as string;
+			reason = (e.getParameter("result") as { reason: string }).reason;
+		});
+
+		// Anchor grab released over the last column: the 2-wide item overflows.
+		dropSpanningItemAt(mouseMapCellGrid, big, { column: 1, row: 1 }, { column: 4, row: 1 });
+
+		assert.strictEqual(action, "Blocked", "out-of-bounds drop is Blocked");
+		assert.notStrictEqual(
+			reason,
+			"Target position is occupied",
+			`reason is not "occupied" (${reason})`,
+		);
+	},
+);
+
 // ============================================================
 // Module: CellGrid - mouse drag across controls
 // ============================================================

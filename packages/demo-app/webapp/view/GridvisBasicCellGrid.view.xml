@@ -21,7 +21,7 @@
 										<core:Item key="pegboard" text="{i18n>basicCellGrid.pegboardFitGrid}" />
 										<core:Item key="fluidInFixed" text="{i18n>basicCellGrid.fluidCellsFixedBox}" />
 										<core:Item key="fixedInFixed" text="{i18n>basicCellGrid.fixedCellsFixedBox}" />
-										<core:Item key="overflow" text="{i18n>basicCellGrid.overflowNarrowBox}" />
+										<core:Item key="narrowBox" text="{i18n>basicCellGrid.narrowBox}" />
 										<core:Item key="autoCells" text="{i18n>basicCellGrid.autoSizedCells}" />
 										<core:Item key="largeGrid" text="{i18n>basicCellGrid.large10x10Grid}" />
 									</items>
@@ -44,7 +44,7 @@
 							<HBox alignItems="End" class="sapUiTinyMarginEnd">
 								<VBox>
 									<Label text="{i18n>basicCellGrid.noDrop}" labelFor="noDropModeSelect" />
-									<Select id="noDropModeSelect" selectedKey="{playground>/noDropZoneMode}" change=".onNoDropZonesChange" width="18rem">
+									<Select id="noDropModeSelect" selectedKey="{playground>/noDropZoneMode}" enabled="{= ${playground>/activePreset} !== 'content'}" tooltip="{= ${playground>/activePreset} === 'content' ? ${i18n>basicCellGrid.noDropDisabledTooltip} : '' }" change=".onNoDropZonesChange" width="18rem">
 										<items>
 											<core:Item key="" text="{i18n>basicCellGrid.off}" />
 											<core:Item key="filter" text="{i18n>basicCellGrid.dropFilterNonVisual}" />
@@ -55,10 +55,9 @@
 								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutNoDropModes}" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
 							</HBox>
 							<VBox class="sapUiTinyMarginEnd" justifyContent="End">
-								<Button text="{i18n>basicCellGrid.reset}" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" />
+								<Button text="{i18n>basicCellGrid.reset}" press=".onResetLayout" icon="sap-icon://reset" />
 							</VBox>
 						</HBox>
-						<Text text="{i18n>basicCellGrid.scenarioSets} {playground>/scenarioSummary}" visible="{= !!${playground>/scenario} }" class="sapUiTinyMarginBottom" />
 
 						<!-- Row 2: Grid topology + cell/container sizing. -->
 						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
@@ -167,14 +166,14 @@
 							<ToolbarLayoutData shrinkable="false" />
 						</layoutData>
 					</Title>
-					<ObjectStatus
+					<Text
 						text="{= ${playground>/selectedItemKey} || ${i18n>basicCellGrid.selectedHint} }"
-						state="None"
 						class="sapUiTinyMarginEnd" />
-					<HBox alignItems="Center" visible="{= !!${playground>/selectedItemKey} }" class="sapUiTinyMarginEnd">
-						<Text text="{i18n>grid.atCoordsPrefix} ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
-						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutGridCoordinates}" press=".onCoordInfoPress" class="sapUiNoMarginBegin" />
-					</HBox>
+					<Text
+						visible="{= !!${playground>/selectedItemKey} }"
+						text="{i18n>grid.atCoordsPrefix} ({playground>/selectedItemColumn}, {playground>/selectedItemRow})"
+						tooltip="{i18n>grid.coordsTooltip}"
+						class="sapUiTinyMarginEnd" />
 					<ToolbarSpacer />
 					<Button
 						icon="sap-icon://decline"
@@ -193,6 +192,8 @@
 						<Label text="{i18n>basicCellGrid.colSpan}" labelFor="selectedColSpanInput" class="sapUiTinyMarginEnd" />
 						<StepInput
 							id="selectedColSpanInput"
+							valueState="{playground>/spanValueState}"
+							valueStateText="{playground>/spanValueStateText}"
 							value="{playground>/selectedItemColumnSpan}"
 							min="1"
 							max="{playground>/columns}"
@@ -205,6 +206,8 @@
 						<Label text="{i18n>basicCellGrid.rowSpan}" labelFor="selectedRowSpanInput" class="sapUiTinyMarginEnd" />
 						<StepInput
 							id="selectedRowSpanInput"
+							valueState="{playground>/spanValueState}"
+							valueStateText="{playground>/spanValueStateText}"
 							value="{playground>/selectedItemRowSpan}"
 							min="1"
 							max="{playground>/rows}"
@@ -234,7 +237,6 @@
 							tooltip="{i18n>basicCellGrid.visibleTooltip}" />
 					</HBox>
 				</HBox>
-				<Text text="{i18n>basicCellGrid.selectionNote}" class="sapUiSmallMarginBeginEnd sapUiTinyMarginBottom" />
 
 				<HBox justifyContent="Center" width="100%">
 					<core:InvisibleText id="demoBasicCellGridLabel" text="{i18n>basicCellGrid.gridLabel}" />
@@ -335,18 +337,11 @@
 			</VBox>
 		</content>
 		<dependents>
-			<Popover id="coordInfoPopover" title="{i18n>basicCellGrid.gridCoordinates}" placement="Bottom">
-				<VBox class="sapUiSmallMargin" width="22rem">
-					<Text text="{i18n>basicCellGrid.theColumnRowPairIs}" />
-					<Text class="sapUiTinyMarginTop" text="{i18n>basicCellGrid.theDisplayUpdatesOnPress}" />
-				</VBox>
-			</Popover>
 			<Popover id="noDropInfoPopover" title="{i18n>basicCellGrid.noDropZones}" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="24rem">
 					<Text text="{i18n>basicCellGrid.whyAPickerNotA}" />
 					<Text class="sapUiSmallMarginTop" text="{i18n>basicCellGrid.dropFilterNonVisualAPredicate}" />
 					<Text class="sapUiSmallMarginTop" text="{i18n>basicCellGrid.pinnedPlaceholderVisualARegular}" />
-					<Text class="sapUiSmallMarginTop" text="{i18n>basicCellGrid.theTwoAreNotMutually}" />
 				</VBox>
 			</Popover>
 		</dependents>

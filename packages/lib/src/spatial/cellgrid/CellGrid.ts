@@ -2468,10 +2468,12 @@ export default class CellGrid extends Control {
 					startPos.row,
 				);
 
+		// An off-anchor grab near the top/start edge would otherwise aim the
+		// anchor at column or row 0; clamp to the first track.
 		return {
 			targetParent,
-			targetCol: dropPos.column + offset.offsetColumn,
-			targetRow: dropPos.row + offset.offsetRow,
+			targetCol: Math.max(1, dropPos.column + offset.offsetColumn),
+			targetRow: Math.max(1, dropPos.row + offset.offsetRow),
 		};
 	}
 
@@ -2536,9 +2538,16 @@ export default class CellGrid extends Control {
 		}
 
 		return {
-			result: { success: false, reason: "Target position is occupied" },
+			result: { success: false, reason: CellGrid._blockedReason(resolved.occupyingItems) },
 			committedPlacements: [],
 		};
+	}
+
+	/** Blocked can also mean out of bounds, filtered or a refused nest, not only occupied. */
+	private static _blockedReason(occupyingItems: CellGridItem[]): string {
+		return occupyingItems.length > 0
+			? "Target position is occupied"
+			: "Target position is not available";
 	}
 
 	/**
@@ -3683,7 +3692,7 @@ export default class CellGrid extends Control {
 				action: "Blocked",
 				result: {
 					success: false,
-					reason: "Target position is occupied",
+					reason: CellGrid._blockedReason(resolved.occupyingItems),
 				},
 				browserEvent: keyboardEvent,
 			});

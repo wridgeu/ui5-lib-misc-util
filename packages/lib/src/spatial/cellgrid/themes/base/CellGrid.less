@@ -266,12 +266,11 @@
 	box-sizing: border-box;
 }
 
+// Dashed and square so the guide reads as track lines, not as tiles: it
+// draws above the items, and a solid rounded box would split a spanning
+// tile into what looks like several 1x1 tiles.
 .ui5MiscUtilCellGridDebugGrid__cell {
-	border: 1px solid var(--sapNegativeColor);
-	border-radius: var(
-		--ui5MiscUtilCellGridCell-borderRadius,
-		var(--ui5MiscUtilCellGrid-cellRadiusDefault)
-	);
+	border: 1px dashed var(--sapNegativeColor);
 	box-sizing: border-box;
 	pointer-events: none;
 	opacity: 0.4;
