@@ -193,6 +193,22 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "sap/ui/core/format/NumberFormat
       return "None";
     }
   };
+
+  /** Message types by descending severity, with the Fiori message button type and icon for each. */
+  const MESSAGE_SEVERITY = [["Error", "Negative", "sap-icon://error"], ["Warning", "Critical", "sap-icon://alert"], ["Success", "Success", "sap-icon://sys-enter-2"]];
+  function highestSeverity(messages) {
+    return MESSAGE_SEVERITY.find(([type]) => messages?.some(m => m.getType() === type));
+  }
+
+  /** Fiori message button: the most severe message picks the button type. */
+  function messageButtonType(messages) {
+    return highestSeverity(messages)?.[1] ?? "Neutral";
+  }
+
+  /** Fiori message button: the most severe message picks the icon. */
+  function messageButtonIcon(messages) {
+    return highestSeverity(messages)?.[2] ?? "sap-icon://information";
+  }
   var __exports = {
     __esModule: true
   };
@@ -205,6 +221,8 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "sap/ui/core/format/NumberFormat
   __exports.huItem = huItem;
   __exports.trayRotation = trayRotation;
   __exports.ewmPackstation = ewmPackstation;
+  __exports.messageButtonType = messageButtonType;
+  __exports.messageButtonIcon = messageButtonIcon;
   return __exports;
 });
 //# sourceMappingURL=formatter-dbg.js.map

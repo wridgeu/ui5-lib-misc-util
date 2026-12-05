@@ -1,4 +1,4 @@
-sap.ui.define(["sap/m/Dialog", "ui5/misc/util/dialog/AbstractDialogController"], function (Dialog, __AbstractDialogController) {
+sap.ui.define(["sap/m/Dialog", "sap/ui/Device", "ui5/misc/util/dialog/AbstractDialogController"], function (Dialog, Device, __AbstractDialogController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -19,6 +19,7 @@ sap.ui.define(["sap/m/Dialog", "ui5/misc/util/dialog/AbstractDialogController"],
       const dialog = this.getRootControl(Dialog);
       if (!dialog) return;
       dialog.setModel(data, "dispatched");
+      dialog.setStretch(Device.system.phone);
     },
     onClose: function _onClose() {
       this.getRootControl(Dialog)?.close();

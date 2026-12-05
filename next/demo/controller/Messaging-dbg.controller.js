@@ -97,7 +97,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
       this.getOwnerComponent().getMessageHandler().showError(text, {
         error: new Error("Demo error")
       });
-      this.logEvent(`showError(${JSON.stringify(text)}, { error: new Error("Demo error") }) - ${await this.text("messaging.logErrorConsole")}`);
+      this.logEvent(`showError(${JSON.stringify(text)}, { error: new Error("Demo error") })`);
     },
     onShowWarning: async function _onShowWarning() {
       const text = await this.text("messaging.textWarning");
@@ -185,7 +185,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
       this.logEvent(`setCategorize(${custom ? "customCategorize" : "undefined"})`);
     }
   });
-  /** Maps a confirm `onClose` index to a result; the library reports `-1` for Esc / outside click / destroy. */
+  /** Maps a confirm `onClose` index to a result; the library reports `-1` for Esc / destroy (the box is modal). */
   Messaging.describeConfirmResult = function describeConfirmResult(index) {
     if (index === 0) return "confirmed";
     return index === 1 ? "cancelled" : "dismissed";
@@ -196,12 +196,30 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
       status
     });
   };
-  /** Demo categorizer: every status becomes a Warning toast, 5xx stays Technical, the rest BusinessLogic. */
+  /**
+   * Demo categorizer: 401 stays a blocking error box, 5xx becomes an error in the message
+   * popover, and every other status a warning in the message popover. No toasts: Fiori keeps
+   * toasts for non-critical confirmations.
+   */
   Messaging.customCategorize = function customCategorize(_error, status) {
+    if (status === 401) {
+      return {
+        category: ErrorCategory.Authentication,
+        type: MessageType.Error,
+        displayMode: MessageDisplayMode.Box
+      };
+    }
+    if (status !== undefined && status >= 500) {
+      return {
+        category: ErrorCategory.Technical,
+        type: MessageType.Error,
+        displayMode: MessageDisplayMode.Popover
+      };
+    }
     return {
-      category: status !== undefined && status >= 500 ? ErrorCategory.Technical : ErrorCategory.BusinessLogic,
+      category: ErrorCategory.BusinessLogic,
       type: MessageType.Warning,
-      displayMode: MessageDisplayMode.Toast
+      displayMode: MessageDisplayMode.Popover
     };
   };
   return Messaging;

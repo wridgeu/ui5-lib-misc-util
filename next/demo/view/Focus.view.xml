@@ -1,15 +1,9 @@
 
 <mvc:View controllerName="demo.util.app.controller.Focus" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:wc="demo.util.app.gen.@ui5.webcomponents.dist">
-  <Page id="focusPage" title="{i18n>focus.focusHandlerDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+  <Page id="focusPage" title="{i18n>focus.focusHandlerDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
     <content>
       <VBox class="sapUiSmallMargin">
-        <Text text="{i18n>focus.subtitle}" class="sapUiSmallMarginBottom"></Text>
         <MessageStrip text="{i18n>focus.intro}" showIcon="true" class="sapUiSmallMarginBottom"></MessageStrip>
-        <VBox class="sapUiSmallMarginBottom">
-          <Text text="{i18n>focus.step1}"></Text>
-          <Text text="{i18n>focus.step2}"></Text>
-          <Text text="{i18n>focus.step3}"></Text>
-        </VBox>
         <Panel headerText="{i18n>focus.scenarios}" class="sapUiSmallMarginBottom">
           <VBox class="sapUiSmallMargin">
             <HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
@@ -25,17 +19,11 @@
             <Button text="{i18n>focus.queueClear}" press=".onQueueThenClear" class="sapUiTinyMarginBottom"></Button>
             <Text text="{i18n>focus.queueClearDesc}" class="sapUiSmallMarginBottom"></Text>
             <Button text="{i18n>focus.clearFocus}" press=".onClearFocus" class="sapUiTinyMarginBottom"></Button>
+            <Text text="{i18n>focus.clearFocusDesc}"></Text>
           </VBox>
         </Panel>
-        <HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
-          <Label text="{i18n>focus.currentlyFocused}" class="sapUiTinyMarginEnd"></Label>
-          <Text text="{playground>/currentlyFocused}" class="sapUiSmallMarginEnd"></Text>
-          <Text text="{playground>/pendingText}"></Text>
-        </HBox>
         <Toolbar>
           <CheckBox wrapping="true" text="{i18n>focus.hideButtonFocus}" selected="{playground>/hideButtonFocus}"></CheckBox>
-          <ToolbarSpacer></ToolbarSpacer>
-          <Button id="clearLogBtn" text="{i18n>focus.clearLog}" press=".onClearLog"></Button>
         </Toolbar>
         <core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML"></core:Fragment>
         <Panel headerText="{i18n>focus.playground}" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
@@ -66,18 +54,18 @@
         <Panel headerText="{i18n>focus.inputs}" class="sapUiSmallMarginBottom">
           <VBox class="sapUiSmallMargin">
             <Label text="{i18n>focus.input1}" labelFor="input1"></Label>
-            <Input id="input1" placeholder="{i18n>focus.input1_2}" class="sapUiSmallMarginBottom demoFocusRing"></Input>
+            <Input id="input1" placeholder="{i18n>focus.input1_2}" class="sapUiSmallMarginBottom"></Input>
             <Label text="{i18n>focus.input2}" labelFor="input2"></Label>
-            <Input id="input2" placeholder="{i18n>focus.input2_2}" class="sapUiSmallMarginBottom demoFocusRing"></Input>
+            <Input id="input2" placeholder="{i18n>focus.input2_2}" class="sapUiSmallMarginBottom"></Input>
             <Label text="{i18n>focus.input3}" labelFor="input3"></Label>
-            <Input id="input3" placeholder="{i18n>focus.input3_2}" value="{i18n>focus.input3Value}" class="sapUiSmallMarginBottom demoFocusRing"></Input>
+            <Input id="input3" placeholder="{i18n>focus.input3_2}" value="{i18n>focus.input3Value}" class="sapUiSmallMarginBottom"></Input>
           </VBox>
         </Panel>
         <Panel headerText="{i18n>focus.webComponents}" class="sapUiSmallMarginBottom">
           <VBox class="sapUiSmallMargin">
             <Text text="{i18n>focus.wcDesc}" class="sapUiSmallMarginBottom"></Text>
             <Label text="{i18n>focus.wcInput}" labelFor="wcInput"></Label>
-            <wc:Input id="wcInput" placeholder="{i18n>focus.wcInputPlaceholder}" class="sapUiSmallMarginBottom demoFocusRing"></wc:Input>
+            <wc:Input id="wcInput" placeholder="{i18n>focus.wcInputPlaceholder}" class="sapUiSmallMarginBottom"></wc:Input>
             <HBox wrap="Wrap">
               <Button text="{i18n>focus.wcSetFocus}" press=".onSetWcFocus" class="sapUiSmallMarginEnd"></Button>
               <Button text="{i18n>focus.wcForceFocus}" press=".onForceWcFocus"></Button>
@@ -94,14 +82,14 @@
                 </customData>
               </Button>
             </HBox>
-            <Text text="{i18n>focus.createInput4Desc}" class="sapUiTinyMarginBottom"></Text>
+            <Text text="{i18n>focus.createInput4Desc}" class="sapUiSmallMarginBottom"></Text>
             <Label text="{i18n>focus.input4}" labelFor="input4" visible="{playground>/input4Visible}"></Label>
-            <Input id="input4" placeholder="{i18n>focus.input4_2}" visible="{playground>/input4Visible}" class="sapUiSmallMarginBottom demoFocusRing"></Input>
+            <Input id="input4" placeholder="{i18n>focus.input4_2}" visible="{playground>/input4Visible}" class="sapUiSmallMarginBottom"></Input>
             <Button text="{i18n>focus.busy}" press=".onBusyThenSet" class="sapUiTinyMarginBottom"></Button>
             <Text text="{i18n>focus.busyDesc}" class="sapUiTinyMarginBottom"></Text>
-            <VBox busy="{playground>/busy}" class="sapUiSmallMarginBottom">
+            <VBox busy="{playground>/busy}" busyIndicatorDelay="0" class="sapUiSmallMarginBottom">
               <Label text="{i18n>focus.busyInput}" labelFor="busyInput"></Label>
-              <Input id="busyInput" class="demoFocusRing"></Input>
+              <Input id="busyInput"></Input>
             </VBox>
             <Button text="{i18n>focus.openDialog}" press=".onOpenDialog" class="sapUiTinyMarginBottom"></Button>
             <Text text="{i18n>focus.openDialogDesc}" class="sapUiSmallMarginBottom"></Text>
@@ -111,23 +99,30 @@
         </Panel>
       </VBox>
     </content>
+    <!-- The readout stays visible while the lower panels are scrolled into view. -->
+    <footer>
+      <OverflowToolbar>
+        <Label text="{i18n>focus.currentlyFocused}"></Label>
+        <Text text="{playground>/currentlyFocused}"></Text>
+        <ToolbarSpacer></ToolbarSpacer>
+        <Text text="{playground>/pendingText}"></Text>
+      </OverflowToolbar>
+    </footer>
     <dependents>
       <Popover id="queueFocusInfoPopover" title="{i18n>focus.queueFocusLastWins}" placement="Auto">
         <VBox class="sapUiSmallMargin" width="24rem">
           <Text text="{i18n>focus.focusHandlerSetCollapsesMultipleFocus}"></Text>
-          <Text class="sapUiTinyMarginTop" text="{i18n>focus.theTimerFiresAtThe}"></Text>
         </VBox>
       </Popover>
       <Popover id="forceInfoPopover" title="{i18n>focus.forcePreemptsPendingSet}" placement="Auto">
         <VBox class="sapUiSmallMargin" width="22rem">
           <Text text="{i18n>focus.forceDesc}"></Text>
-          <Text class="sapUiTinyMarginTop" text="{i18n>focus.forceIsTheDocumentedEscape}"></Text>
         </VBox>
       </Popover>
       <Dialog id="focusDialog" title="{i18n>focus.dialogTitle}" afterOpen=".onDialogAfterOpen">
         <VBox class="sapUiSmallMargin">
           <Label text="{i18n>focus.dialogInput}" labelFor="dialogInput"></Label>
-          <Input id="dialogInput" class="demoFocusRing"></Input>
+          <Input id="dialogInput"></Input>
         </VBox>
         <endButton>
           <Button text="{i18n>focus.dialogClose}" press=".onDialogClosePress"></Button>

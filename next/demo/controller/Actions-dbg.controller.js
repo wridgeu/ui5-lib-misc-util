@@ -73,10 +73,13 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/u
     // #endregion doc:actions-lifecycle
     /**
      * The scenario controls write the `packing` model two-way; pass the new state on. They bypass
-     * `execute()`, so the view disables them while an action runs (`actions>/busy`).
+     * `execute()`, so the view makes them read-only while an action runs (`actions>/busy`):
+     * read-only keeps focus, disabled would drop it out of the view. A new scenario makes an
+     * old message stale, so it is cleared.
      */
     onScenarioChange: function _onScenarioChange() {
       this.sync();
+      this.actions.setMessage("", "Information");
     },
     onNewDelivery: function _onNewDelivery() {
       const {
@@ -91,6 +94,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/u
         stationHasPrinter
       });
       this.sync();
+      this.actions.setMessage("", "Information");
     },
     // #region doc:actions-run
     run: async function _run(action) {

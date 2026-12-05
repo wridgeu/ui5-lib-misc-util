@@ -12,6 +12,27 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
     return Number.isFinite(raw) ? Math.max(min, raw) : fallback;
   }
 
+  /** Screen-space bounding rectangle of the 8 projected corners of an oriented box. */
+  function projectedBounds(ob, proj) {
+    const xs = [];
+    const ys = [];
+    for (const x of [ob.rx, ob.rx + ob.rLength]) {
+      for (const y of [ob.ry, ob.ry + ob.rWidth]) {
+        for (const z of [ob.box.z, ob.box.z + ob.box.height]) {
+          const p = proj.project(x, y, z);
+          xs.push(p.x);
+          ys.push(p.y);
+        }
+      }
+    }
+    return {
+      minX: Math.min(...xs),
+      minY: Math.min(...ys),
+      maxX: Math.max(...xs),
+      maxY: Math.max(...ys)
+    };
+  }
+
   /**
    * Computes the 3 visible face polygons of an oriented box for 2D screen-space
    * label occlusion testing.
@@ -96,7 +117,7 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
       }
       this.renderItems(rm, control, sorted, strategy, scale, shapeMap);
       if (showMax) {
-        this.renderMaxHeightFront(rm, control, snapshot, orientedLength, orientedWidth, strategy, vw);
+        this.renderMaxHeightFront(rm, control, snapshot, orientedLength, orientedWidth, strategy, vw, sorted);
       }
       this.renderOverlay(rm, control, snapshot, strategy, scale, vw, vh);
       this.renderCameraBadge(rm, control, vw, vh);
@@ -173,9 +194,10 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
     },
     /**
      * Renders the front top edges and pill label of the `maxHeight` envelope
-     * above the stack items, anchored above `c0`.
+     * above the stack items, anchored above the first top corner (`c0`, `c3`, `c1`)
+     * where the pill does not cover any of `boxes` (falls back to `c0`).
      */
-    renderMaxHeightFront(rm, control, snapshot, W, D, proj, vw) {
+    renderMaxHeightFront(rm, control, snapshot, W, D, proj, vw, boxes = []) {
       const mh = snapshot.maxHeight;
       const c0 = proj.project(0, 0, mh);
       const c1 = proj.project(W, 0, mh);
@@ -190,9 +212,13 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
       const pillW = Math.max(54, label.length * 5.6 + 12);
       const pillH = 16;
       const maxX = (vw ?? control.getViewBoxWidth()) - pillW - 2;
-      const pillX = Math.max(2, Math.min(maxX, c0.x - pillW / 2));
-      const pillY = Math.max(2, c0.y - pillH - 5);
-      this.renderMaxHeightPill(rm, label, pillX, pillY, pillW, pillH);
+      const boxRects = boxes.map(ob => projectedBounds(ob, proj));
+      const pills = [c0, c3, c1].map(c => ({
+        x: Math.max(2, Math.min(maxX, c.x - pillW / 2)),
+        y: Math.max(2, c.y - pillH - 5)
+      }));
+      const pill = pills.find(p => boxRects.every(r => p.x >= r.maxX || r.minX >= p.x + pillW || p.y >= r.maxY || r.minY >= p.y + pillH)) ?? pills[0];
+      this.renderMaxHeightPill(rm, label, pill.x, pill.y, pillW, pillH);
       rm.close("g");
     },
     renderItem(rm, control, ob, proj, scale, isSelected, isDimmed, dimmedOpacity, isLabelOccluded, shapeMap, posInSet, setSize) {

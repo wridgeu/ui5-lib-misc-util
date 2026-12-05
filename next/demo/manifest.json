@@ -121,6 +121,15 @@
 				"shortcut": "Ctrl+P"
 			}
 		},
+		"services": {
+			"ShellUIService": {
+				"factoryName": "sap.ushell.ui5service.ShellUIService",
+				"optional": true,
+				"settings": {
+					"setTitle": "auto"
+				}
+			}
+		},
 		"rootView": {
 			"viewName": "demo.util.app.view.App",
 			"type": "XML",
@@ -323,87 +332,108 @@
 			"targets": {
 				"overview": {
 					"name": "Overview",
-					"level": 1
+					"level": 1,
+					"title": "{i18n>appTitle}"
 				},
 				"dialog": {
 					"name": "Dialog",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>dialog.dialogModuleDemo}"
 				},
 				"dialogProgrammatic": {
 					"name": "DialogProgrammatic",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>dlgprog.page.title}"
 				},
 				"messaging": {
 					"name": "Messaging",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>messaging.pageTitle}"
 				},
 				"messageBoxSequencer": {
 					"name": "MessageBoxSequencer",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>messageBoxSequencer.messageBoxSequencerDemo}"
 				},
 				"gridvisCellGrid": {
 					"name": "GridvisCellGrid",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>cellGrid.cellGridDemo}"
 				},
 				"gridvisCellGridNesting": {
 					"name": "GridvisCellGridNesting",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>cellGridNesting.cellGridNesting}"
 				},
 				"gridvisCellGridV4": {
 					"name": "GridvisCellGridV4",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>cellGridV4.cellGridBoundToODataV4}"
 				},
 				"gridvisBasicCellGrid": {
 					"name": "GridvisBasicCellGrid",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>basicCellGrid.basicCellGridDemo}"
 				},
 				"gridvisCompartmentGrid": {
 					"name": "GridvisCompartmentGrid",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>compartmentgrid.pageTitle}"
 				},
 				"gridvisDynamicGrid": {
 					"name": "GridvisDynamicGrid",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>dynamicGrid.dynamicGridPlayground}"
 				},
 				"stackvis": {
 					"name": "Stackvis",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>stackvis.pageTitle}"
 				},
 				"focus": {
 					"name": "Focus",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>focus.focusHandlerDemo}"
 				},
 				"actions": {
 					"name": "Actions",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>actions.title}"
 				},
 				"messagingOData": {
 					"name": "MessagingOData",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>messagingOData.pageTitle}"
 				},
 				"odataPromisifier": {
 					"name": "ODataPromisifier",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>odataPromisifier.pageTitle}"
 				},
 				"websocketDemo": {
 					"name": "WebSocketDemo",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>websocket.pageTitle}"
 				},
 				"scanner": {
 					"name": "Scanner",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>scanner.scannerModuleDemo}"
 				},
 				"scannerGs1": {
 					"name": "ScannerGs1",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>scannerGs1.pageTitle}"
 				},
 				"packstation": {
 					"name": "Packstation",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>packstation.title}"
 				},
 				"ewmPackstation": {
 					"name": "EwmPackstation",
-					"level": 2
+					"level": 2,
+					"title": "{i18n>ewmPackstation.pageTitle}"
 				}
 			}
 		},

@@ -3,11 +3,10 @@
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Text text="{i18n>stackedDialogOuter.outerDialogOpenAnotherOn}" />
-				<Button text="{i18n>stackedDialogOuter.openInnerDialog}" press=".onOpenInner" type="Emphasized" class="sapUiSmallMarginTop" />
 			</VBox>
 		</content>
 		<beginButton>
-			<Button text="{i18n>dialog.closeLatestButton}" press=".onCloseLatest" />
+			<Button text="{i18n>stackedDialogOuter.openInnerDialog}" press=".onOpenInner" type="Emphasized" />
 		</beginButton>
 		<endButton>
 			<Button text="{i18n>stackedDialogInner.close}" press=".onClose" />

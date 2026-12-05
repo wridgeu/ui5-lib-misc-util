@@ -13,6 +13,8 @@ sap.ui.define(["demo/util/app/thirdparty/gs1-barcode-parser-mod2", "sap/ui/model
     value: "",
     rawValue: "",
     rawValueDisplay: "",
+    valueDisplay: "",
+    fnc1Missing: false,
     codeName: "",
     isValid: false,
     errorMessage: "",
@@ -41,7 +43,7 @@ sap.ui.define(["demo/util/app/thirdparty/gs1-barcode-parser-mod2", "sap/ui/model
         ...EMPTY_RESULT
       }), "result");
       view.setModel(new JSONModel({
-        clearOnSubmit: false,
+        clearOnSubmit: true,
         debounceMs: 0,
         inputType: "Text",
         editable: true,
@@ -75,6 +77,9 @@ sap.ui.define(["demo/util/app/thirdparty/gs1-barcode-parser-mod2", "sap/ui/model
       // Same data as the compliant pallet, separator omitted (scanner with FNC1 emission off):
       // the parser folds the next AI into the batch value.
       this._runPreset(`00106141411234567897` + `0109521234543213` + `11260101` + `10LOT42` + `17270101`);
+      // Decoding still succeeds, so say what was lost instead of leaving it to the tooltip.
+      const model = this.getView().getModel("result");
+      model.setProperty("/fnc1Missing", true);
     },
     onPresetBatchSerial: function _onPresetBatchSerial() {
       this._runPreset(`0109521234543213` + `10BATCH-9${FNC1}` + `21SER-007`);
@@ -118,7 +123,8 @@ sap.ui.define(["demo/util/app/thirdparty/gs1-barcode-parser-mod2", "sap/ui/model
         ...EMPTY_RESULT,
         value,
         rawValue,
-        rawValueDisplay: rawValue.replaceAll(FNC1, "<GS>")
+        rawValueDisplay: rawValue.replaceAll(FNC1, "<GS>"),
+        valueDisplay: value.replaceAll(FNC1, "<GS>")
       };
       try {
         const parsed = parseBarcode(rawValue);

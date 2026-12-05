@@ -51,7 +51,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
     /**
      * Opens a dialog/popover from a fragment or inline content. If a provider is
      * already cached for the same ID, that provider is returned; when its
-     * `cacheMode` is "reuse" it is first re-opened with updated data. In
+     * `cacheMode` is "reuse" it is re-opened, with `data` replaced when the call
+     * passes one (omit `data`, or pass `undefined`, to keep the data the
+     * previous open or {@link DialogHandle#updateData} set). In
      * `cacheMode: "destroy"`, if the cached provider is mid-close animation
      * (`isClosing()`), it is destroyed and replaced with a fresh provider built
      * from the new `props`. Otherwise, a call that hits a cached provider applies
@@ -98,7 +100,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
       // A consumer may destroy() a cached provider directly; replace it below.
       if (cached && !cached.isDestroyed()) {
         if (cached.getCacheMode() === "reuse") {
-          cached.updateData(props.data ?? null);
+          // Without data, keep what the last open or DialogHandle.updateData() set.
+          if (props.data !== undefined) cached.updateData(props.data);
           cached.open().catch(error => {
             Log.getLogger("ui5.misc.util.dialog.DialogManager").error(`Failed to re-open dialog "${dialogId}" in reuse mode`, error instanceof Error ? error.stack || error.message : String(error));
             // Evict and destroy: a half-built provider is not reusable, and destroy() fires CLOSE so pending once() promises reject.
@@ -195,8 +198,10 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
     /**
      * Sugar for opening a `sap.m.Popover` in content mode. Derives the owner
      * view by walking `dockingControl`'s parent chain; pass `options.owner` to
-     * override. Auto-generates a stable `id` from the docking control when
-     * `options.id` is omitted.
+     * override. Auto-generates a stable `id` (`<localId>--popover`) from the
+     * docking control when `options.id` is omitted. Pass an explicit
+     * `options.id` if opening two different popovers on the same
+     * `dockingControl`, otherwise their auto-generated IDs collide.
      *
      * @throws {Error} When `owner` cannot be derived and is not provided.
      * @throws {Error} When the manager has been destroyed.
@@ -246,6 +251,15 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "./DialogProvider"], functi
       const trimmedBase = basePath.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
       const trimmedName = name.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
       return [this._componentNamespace, trimmedBase, trimmedName].filter(Boolean).join(".");
+    },
+    /**
+     * Returns whether {@link destroy} has been called on this manager.
+     *
+     * @returns `true` once `destroy()` was called
+     * @since 0.1.0
+     */
+    isDestroyed: function _isDestroyed() {
+      return this._destroyed;
     },
     /**
      * Closes all managed dialogs and releases resources.

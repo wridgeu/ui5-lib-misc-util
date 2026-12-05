@@ -253,10 +253,11 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Lib", "sap/ui/
     },
     /**
      * Writes `/message` and `/messageType`, e.g. a confirmation (`"Success"`) or a warning.
-     * `""` clears it. The message is cleared automatically when the next queued action
-     * starts running its handler. For a failed request, let the handler throw and map the
-     * text with `getErrorText` instead: a handler that catches and calls `setMessage`
-     * resolves, so `execute` reports `"executed"`.
+     * Passing `""` clears `/message` and forces `/messageType` to `"Information"`
+     * (regardless of `type`). The message is cleared automatically when the next queued
+     * action starts running its handler. For a failed request, let the handler throw and
+     * map the text with `getErrorText` instead: a handler that catches and calls
+     * `setMessage` resolves, so `execute` reports `"executed"`.
      */
     setMessage: function _setMessage(text, type) {
       if (this._destroyed) return;

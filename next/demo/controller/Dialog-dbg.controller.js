@@ -82,10 +82,10 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
       model.setProperty("/cacheMode", cacheMode);
       model.setProperty("/dataToPass", this.t(`dialog.preset.${cacheMode}`));
     },
-    openSample: function _openSample() {
+    /** `reopenMode` reopens the kept dialog in that mode without passing data. */openSample: function _openSample(reopenMode) {
       const model = this.getView().getModel("playground");
       const dataToPass = model.getProperty("/dataToPass");
-      const cacheMode = model.getProperty("/cacheMode");
+      const cacheMode = reopenMode ?? model.getProperty("/cacheMode");
       const id = `sampleDlg-${cacheMode}`;
       this.openCount += 1;
 
@@ -93,7 +93,8 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
       const provider = this.getOwnerComponent().getDialogManager().open({
         id,
         owner: this.getView(),
-        data: {
+        // Without data, a reuse reopen keeps what provider.updateData() set.
+        data: reopenMode ? undefined : {
           message: dataToPass,
           cacheMode,
           openCount: this.openCount
@@ -101,9 +102,9 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
         ...DIALOGS.SAMPLE,
         cacheMode
       }).on("SAVE", () => {
-        this.report(`SAVE (${cacheMode})`, `SAVE event received (${cacheMode} mode)`);
+        this.report(`SAVE (${cacheMode})`, this.t("dialog.log.eventReceived", "SAVE", cacheMode));
       }).on("CANCEL", () => {
-        this.report(`CANCEL (${cacheMode})`, `CANCEL event received (${cacheMode} mode)`);
+        this.report(`CANCEL (${cacheMode})`, this.t("dialog.log.eventReceived", "CANCEL", cacheMode));
       })
       // Escape is not in closeEvents, so afterClose is the only event it reports.
       .on("afterClose", () => {
@@ -173,29 +174,35 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
         openCount: this.openCount
       }));
     },
+    /** Reopens the kept dialog without data, so an earlier updateData() shows. */onProviderReopen: function _onProviderReopen() {
+      const provider = this.sampleProvider;
+      if (!provider) {
+        this.logEvent(this.t("dialog.log.noProvider"));
+        return;
+      }
+      this.openSample(provider.getCacheMode());
+    },
     onProviderInfo: function _onProviderInfo() {
       this.withProvider("getId", provider => {
         this.logEvent(this.t("dialog.log.providerInfo", provider.getId(), provider.getCacheMode(), String(provider.getController() !== undefined)));
       });
     },
     onOpenStackedDialogs: function _onOpenStackedDialogs() {
-      this.logEvent("Opening outer dialog...");
-
       // #region doc:dialog-stacked
       this.getOwnerComponent().getDialogManager().open({
         id: "stackedOuter",
         owner: this.getView(),
         ...DIALOGS.STACKED_OUTER
       }).onPersistent("OPEN_INNER", () => {
-        this.logEvent("Outer dialog → opening inner dialog...");
         this.getOwnerComponent().getDialogManager().open({
           id: "stackedInner",
           owner: this.getView(),
           ...DIALOGS.STACKED_INNER
-        }).on("afterClose", () => this.logEvent(this.t("dialog.log.innerClosed")));
-        this.logEvent("Inner dialog opened (press Escape to close top-down)");
-      }).onPersistent("CLOSE_LATEST", () => this.closeLatest()).on("afterClose", () => this.logEvent(this.t("dialog.log.outerClosed")));
+        }).on("CLOSE_LATEST", () => this.closeLatest()).on("afterClose", () => this.logEvent(this.t("dialog.log.innerClosed")));
+        this.logEvent(this.t("dialog.log.innerOpened"));
+      }).on("afterClose", () => this.logEvent(this.t("dialog.log.outerClosed")));
       // #endregion doc:dialog-stacked
+      this.logEvent(this.t("dialog.log.outerOpened"));
     },
     closeLatest: function _closeLatest() {
       try {
@@ -229,7 +236,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
       this.finishConfirm(event, "DECLINE");
     },
     finishConfirm: function _finishConfirm(event, result) {
-      this.report(result, `${result} pressed in the controller-less fragment`);
+      this.report(result, this.t("dialog.log.fragmentPressed", result));
       event.getSource().getParent().close();
     },
     onOpenProgrammatic: function _onOpenProgrammatic() {

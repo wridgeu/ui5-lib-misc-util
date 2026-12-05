@@ -42,19 +42,28 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
           group: "Dimension",
           defaultValue: ""
         },
-        /** Optional header title rendered above the shell when `header` aggregation is empty. */
+        /**
+         * Optional header title rendered above the shell. Ignored when the `header`
+         * aggregation is populated (mutually exclusive with `header`).
+         */
         title: {
           type: "string",
           group: "Data",
           defaultValue: ""
         },
-        /** Optional header subtitle rendered above the shell when `header` aggregation is empty. */
+        /**
+         * Optional header subtitle rendered above the shell. Ignored when the `header`
+         * aggregation is populated (mutually exclusive with `header`).
+         */
         subtitle: {
           type: "string",
           group: "Data",
           defaultValue: ""
         },
-        /** Text alignment for the property-driven header. */
+        /**
+         * Text alignment for the property-driven `title`/`subtitle` header. Ignored when
+         * the `header` aggregation is populated.
+         */
         headerTextAlign: {
           type: "sap.ui.core.TextAlign",
           group: "Appearance",
@@ -78,25 +87,42 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
           group: "Dimension",
           defaultValue: 800
         },
-        /** Optional maximum stack height limit (`0` = no limit). */
+        /**
+         * Optional maximum stack height limit (`0` = no limit).
+         * Visual guide lines render in `StackIsoView` and `StackElevationView` when
+         * `showMaxHeight` is `true`, while `--exceedsHeight` highlighting and ARIA are gated
+         * by `showMaxHeight` in all three views. `getStackSnapshot()` and `checkPlacement()`
+         * always evaluate `maxHeight > 0` regardless of `showMaxHeight`.
+         */
         maxHeight: {
           type: "float",
           group: "Dimension",
           defaultValue: 0
         },
-        /** Carrier deck visual chrome (`Pallet`, `Platform`, or `None`). */
+        /**
+         * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
+         * When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
+         * `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
+         */
         baseStyle: {
           type: "ui5.misc.util.spatial.stack.StackBaseStyle",
           group: "Appearance",
           defaultValue: "Pallet"
         },
-        /** Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`). */
+        /**
+         * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
+         * Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
+         * treat deck thickness as `0` (rendered as an outline/line).
+         */
         baseHeight: {
           type: "float",
           group: "Dimension",
           defaultValue: 144
         },
-        /** Display unit suffix appended to height/dimension annotations (e.g. `"mm"`, `"cm"`). */
+        /**
+         * Display unit suffix appended to height/dimension annotations (e.g. `"mm"`, `"cm"`).
+         * Empty string (`""`) falls back to `"mm"`.
+         */
         unitLabel: {
           type: "string",
           group: "Data",
@@ -115,9 +141,10 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
           defaultValue: ""
         },
         /**
-         * Whether activating an item updates `selectedKey`. When `false`, the item
+         * Whether user activation updates `selectedKey`. When `false`, the item
          * cursor switches to `default` and `itemPress` still fires with
-         * `nextSelectedKey: ""` and `selectionChanged: false`.
+         * `nextSelectedKey: ""` and `selectionChanged: false`; programmatic
+         * `setSelectedKey()` still works. Keyless items (`key=""`) never change `selectedKey`.
          */
         selectionEnabled: {
           type: "boolean",
@@ -126,8 +153,12 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
         },
         /**
          * Focused 1-based layer number (`0` = all layers). Two-way bindable across
-         * `StackIsoView`, `StackElevationView`, and `StackLayerView`. Negative or
-         * non-finite values clamp to `0` with a `sap/base/Log` warning.
+         * `StackIsoView`, `StackElevationView`, and `StackLayerView`:
+         * - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
+         *   (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
+         * - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
+         *   or shows all layers when `0`.
+         * Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
          */
         activeLayer: {
           type: "int",
@@ -143,7 +174,12 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
           group: "Appearance",
           defaultValue: "Front"
         },
-        /** Item label policy (`Auto`, `Always`, or `Never`). */
+        /**
+         * Item label policy (`Auto`, `Always`, or `Never`).
+         * Because `#N` build-order prefixes (`showSequence` / `StackItem.sequence`) are
+         * rendered as part of the item label, they are also hidden when `showLabels="Never"`
+         * or suppressed by `showLabels="Auto"`.
+         */
         showLabels: {
           type: "ui5.misc.util.spatial.stack.StackLabelMode",
           group: "Appearance",
@@ -155,13 +191,24 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
           group: "Appearance",
           defaultValue: true
         },
-        /** Renders the `maxHeight` guide when `maxHeight > 0`. */
+        /**
+         * Controls `maxHeight` visual/ARIA indicators when `maxHeight > 0`.
+         * The height guide renders in `StackIsoView` and `StackElevationView` only, while
+         * `showMaxHeight` gates `--exceedsHeight` highlighting and ARIA in all three views.
+         * `getStackSnapshot()` and `checkPlacement()` always evaluate `maxHeight > 0`
+         * regardless of `showMaxHeight`.
+         */
         showMaxHeight: {
           type: "boolean",
           group: "Appearance",
           defaultValue: true
         },
-        /** Renders `#N` build-order badges on items with `sequence > 0`. */
+        /**
+         * Renders `#N` build-order prefixes on items with `StackItem.sequence > 0` and
+         * includes `"Step N"` in their ARIA description. Because `#N` is rendered as part
+         * of the item label, visual badges are hidden when `showLabels="Never"` or
+         * suppressed by `showLabels="Auto"`.
+         */
         showSequence: {
           type: "boolean",
           group: "Appearance",
@@ -176,8 +223,9 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
           singularName: "item"
         },
         /**
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-         * When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+         * property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+         * are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
          * to the header container, so at least one child should contribute an accessible name.
          * For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          */
@@ -199,7 +247,9 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       events: {
         /**
          * Fired when the user activates an item (click/tap or Enter/Space).
-         * Call `preventDefault()` to suppress the automatic `selectedKey` update.
+         * Call `preventDefault()` synchronously inside the handler to suppress the automatic
+         * `selectedKey` update. When `selectionEnabled` is `false` or the item has no `key`
+         * (`key=""`), `selectedKey` is not changed (`selectionChanged: false`).
          */
         itemPress: {
           allowPreventDefault: true,
@@ -243,7 +293,9 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
         },
         /**
          * Fired when the user selects or toggles a layer band.
-         * Call `preventDefault()` to suppress the automatic `activeLayer` update.
+         * In the built-in views, only `StackElevationView` renders interactive layer bands
+         * (with toggle-to-all controlled by `allowToggleAll`). Call `preventDefault()`
+         * synchronously inside the handler to suppress the automatic `activeLayer` update.
          */
         layerSelect: {
           allowPreventDefault: true,
@@ -406,7 +458,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       if (heading) parts.push(heading);
       if (box.subtitle) parts.push(box.subtitle);
       parts.push(this.getLibraryText("STACKVIS_A11Y_LAYER", [box.layer], `Layer ${box.layer}`), `${Math.round(box.length)}x${Math.round(box.width)}x${Math.round(box.height)} ${unit}`);
-      if (box.sequence > 0) {
+      if (box.sequence > 0 && this.getShowSequence()) {
         parts.push(this.getLibraryText("STACKVIS_A11Y_SEQUENCE", [box.sequence], `Step ${box.sequence}`));
       }
       const stateText = getStateText(box.state);

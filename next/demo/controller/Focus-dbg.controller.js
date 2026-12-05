@@ -1,4 +1,4 @@
-sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5/misc/util/focus/FocusHandler", "sap/ui/model/json/JSONModel", "./BaseController"], function (Button, Element, MessageToast, __FocusHandler, JSONModel, __BaseController) {
+sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "ui5/misc/util/focus/FocusHandler", "sap/ui/model/json/JSONModel", "./BaseController"], function (Button, Element, __FocusHandler, JSONModel, __BaseController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -32,11 +32,14 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       this.getView().setModel(model, "playground");
 
       // #region doc:focus-observe-delegate
-      this.getView().addEventDelegate({
+      const focusDelegate = {
         onfocusin: () => {
           this.onFocusChange();
         }
-      });
+      };
+      this.getView().addEventDelegate(focusDelegate);
+      // A Dialog renders in the static UI area, outside the view DOM, so it needs its own delegate.
+      this.byId("focusDialog")?.addEventDelegate(focusDelegate);
       // #endregion doc:focus-observe-delegate
     },
     text: function _text(key, ...args) {
@@ -97,7 +100,6 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
     onQueueFocus: function _onQueueFocus() {
       this.focusHandler.set("input1");
       this.focusHandler.set("input3");
-      MessageToast.show(this.text("focus.toastQueue"));
       this.logEvent(this.text("focus.logQueue"));
     },
     // #region doc:focus-force
@@ -107,7 +109,6 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       });
       this.focusHandler.force("input2");
       this.playground().setProperty("/pendingText", "");
-      MessageToast.show(this.text("focus.toastForce"));
       this.logEvent(this.text("focus.logForcePreempt"));
     },
     // #endregion doc:focus-force
@@ -119,9 +120,6 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       this.playground().setProperty("/pendingText", "");
       this.playground().setProperty("/currentlyFocused", "(none)");
       this.logEvent(this.text("focus.logQueueClear"));
-    },
-    onClearLog: function _onClearLog() {
-      this.playground().setProperty("/eventLog", "");
     },
     /** Input 4 is not rendered when `set()` runs; the render delegate focuses it once the binding flips. */onCreateInput4: function _onCreateInput(event) {
       const withDelay = String(event.getSource().data("withDelay")) === "true";
@@ -180,7 +178,6 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       this.focusHandler.clear();
       this.playground().setProperty("/currentlyFocused", "(none)");
       this.playground().setProperty("/pendingText", "");
-      MessageToast.show(this.text("focus.toastCleared"));
       this.logEvent(this.text("focus.toastCleared"));
     },
     // #region doc:focus-exit
@@ -197,6 +194,7 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
     if (shortId === "busyInput") return "Busy input";
     if (shortId === "dialogInput") return "Dialog input";
     if (shortId === "wcInput") return "Web Component input";
+    if (shortId.endsWith("-navButton")) return "Back button";
     return text || fallback;
   };
   /** Button focus lines are noise next to FocusHandler results when "Hide button focus" is on. */

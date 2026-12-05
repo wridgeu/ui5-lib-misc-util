@@ -41,13 +41,19 @@ sap.ui.define(["sap/ui/core/Element"], function (UI5Element) {
           group: "Appearance",
           defaultValue: 1
         },
-        /** Number of columns this item spans. Must be >= 1. */
+        /**
+         * Number of columns this item spans. Must be >= 1; clamped visually at
+         * render time with a `sap/base/Log` warning if it extends past explicit tracks.
+         */
         columnSpan: {
           type: "int",
           group: "Appearance",
           defaultValue: 1
         },
-        /** Number of rows this item spans. Must be >= 1. */
+        /**
+         * Number of rows this item spans. Must be >= 1; clamped visually at
+         * render time with a `sap/base/Log` warning if it extends past explicit tracks.
+         */
         rowSpan: {
           type: "int",
           group: "Appearance",

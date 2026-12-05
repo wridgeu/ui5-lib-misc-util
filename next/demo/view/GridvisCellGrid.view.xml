@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
-	<Page id="cellGridPage" title="{i18n>cellGrid.cellGridDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="cellGridPage" title="{i18n>cellGrid.cellGridDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<!-- Intro + quick tries sit above the grid; the grid comes before the Playground so it is the first tab stop on phones too. -->
@@ -40,24 +40,22 @@
 					</ObjectStatus>
 					<Text
 						visible="{= !!${playground>/selectedItemKey} }"
-						text="{= '(' + ${i18n>cellGrid.keyLabel} + ': ' + ${playground>/selectedItemKey} + ')' }"
-						class="sapUiTinyMarginEnd" />
-					<HBox alignItems="Center" class="sapUiTinyMarginEnd" visible="{= !!${playground>/selectedItemKey} }">
-						<Text text="{i18n>grid.atCoordsPrefix} ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
-						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutGridCoordinates}" press=".onInfoPress($event, 'coordInfoPopover')" class="sapUiNoMarginBegin" />
-					</HBox>
+						text="({playground>/selectedItemColumn}, {playground>/selectedItemRow}) · {playground>/selectedItemRotation}°"
+						tooltip="{i18n>grid.coordsTooltip}"
+						class="sapUiTinyMarginEnd">
+						<layoutData>
+							<OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="false" />
+						</layoutData>
+					</Text>
 					<Button
 						text="{i18n>cellGrid.rotate}"
 						enabled="{= !!${playground>/selectedItemKey} }"
 						tooltip="{i18n>cellGrid.rotateTooltip}"
 						press=".onRotateSelected">
 						<layoutData>
-							<OverflowToolbarLayoutData priority="Low" />
+							<OverflowToolbarLayoutData priority="High" />
 						</layoutData>
 					</Button>
-					<Text
-						visible="{= !!${playground>/selectedItemKey} }"
-						text="{i18n>cellGrid.rotation}: {playground>/selectedItemRotation}°" />
 					<ToolbarSpacer />
 					<Button
 						icon="sap-icon://decline"
@@ -269,11 +267,10 @@
 					</cellgrid:CellGrid>
 				</HBox>
 
-				<HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginTop">
+				<HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginTop sapUiSmallMarginBottom">
 					<Label text="{i18n>cellGrid.lastEvent}" class="sapUiTinyMarginEnd" />
 					<Text text="{path: 'playground>/eventLog', formatter: '.formatLastEvent'}" class="sapUiSmallMarginEnd" />
 				</HBox>
-				<Text text="{i18n>cellGrid.belowGridHint}" class="sapUiTinyMarginTop sapUiSmallMarginBottom" />
 
 				<Panel headerText="{i18n>basicCellGrid.playground}" expandable="true" expanded="true" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiTinyMargin">
@@ -289,7 +286,7 @@
 												<core:Item key="pegboard" text="{i18n>basicCellGrid.pegboardFitGrid}" />
 												<core:Item key="fluidInFixed" text="{i18n>basicCellGrid.fluidCellsFixedBox}" />
 												<core:Item key="fixedInFixed" text="{i18n>basicCellGrid.fixedCellsFixedBox}" />
-												<core:Item key="overflow" text="{i18n>basicCellGrid.overflowNarrowBox}" />
+												<core:Item key="narrowBox" text="{i18n>basicCellGrid.narrowBox}" />
 												<core:Item key="autoCells" text="{i18n>basicCellGrid.autoSizedCells}" />
 												<core:Item key="largeGrid" text="{i18n>cellGrid.large1010Grid}" />
 											</items>
@@ -313,7 +310,7 @@
 									<HBox alignItems="End" class="sapUiTinyMarginEnd">
 										<VBox>
 											<Label text="{i18n>basicCellGrid.noDrop}" labelFor="noDropModeSelect" />
-											<Select id="noDropModeSelect" selectedKey="{playground>/noDropZoneMode}" change=".onNoDropZonesChange" width="14rem">
+											<Select id="noDropModeSelect" selectedKey="{playground>/noDropZoneMode}" enabled="{= ${playground>/activePreset} !== 'content'}" tooltip="{= ${playground>/activePreset} === 'content' ? ${i18n>basicCellGrid.noDropDisabledTooltip} : '' }" change=".onNoDropZonesChange" width="14rem">
 												<items>
 													<core:Item key="" text="{i18n>basicCellGrid.off}" />
 													<core:Item key="filter" text="{i18n>basicCellGrid.dropFilterNonVisual}" />
@@ -324,7 +321,7 @@
 										<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutNoDropModes}" press=".onInfoPress($event, 'noDropInfoPopover')" class="sapUiNoMarginBegin" />
 									</HBox>
 									<VBox class="sapUiTinyMarginEnd" justifyContent="End">
-										<Button text="{i18n>basicCellGrid.reset}" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" />
+										<Button text="{i18n>basicCellGrid.reset}" press=".onResetLayout" icon="sap-icon://reset" />
 									</VBox>
 								</HBox>
 								<Text text="{i18n>cellGrid.presetHint.default}" visible="{= ${playground>/activePreset} === 'default' }" />
@@ -343,7 +340,7 @@
 							<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMargin">
 								<VBox class="sapUiTinyMarginEnd">
 									<Label text="{i18n>cellGrid.placement}" labelFor="placementModeSelect" />
-									<SegmentedButton id="placementModeSelect" selectedKey="{playground>/placementMode}">
+									<SegmentedButton id="placementModeSelect" selectedKey="{playground>/placementMode}" width="14rem">
 										<items>
 											<SegmentedButtonItem key="Strict" text="{i18n>cellGrid.strict}" />
 											<SegmentedButtonItem key="NearestFit" text="{i18n>cellGrid.nearestFit}" />
@@ -352,7 +349,7 @@
 								</VBox>
 								<VBox class="sapUiTinyMarginEnd">
 									<Label text="{i18n>cellGrid.swapMode}" labelFor="swapModeSelect" />
-									<SegmentedButton id="swapModeSelect" selectedKey="{playground>/swapMode}">
+									<SegmentedButton id="swapModeSelect" selectedKey="{playground>/swapMode}" width="14rem">
 										<items>
 											<SegmentedButtonItem key="None" text="{i18n>basicCellGrid.none}" />
 											<SegmentedButtonItem key="Single" text="{i18n>cellGrid.single}" />
@@ -370,11 +367,6 @@
 								<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 									<CheckBox wrapping="true" text="{i18n>cellGrid.swapIndicator}" selected="{playground>/showSwapDestination}" />
 									<Button id="destInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>cellGrid.aboutTheSwapIndicator}" press=".onInfoPress($event, 'destInfoPopover')" class="sapUiNoMarginBegin" />
-								</HBox>
-								<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
-									visible="{= ${playground>/activePreset} === 'content'}">
-									<CheckBox wrapping="true" text="{i18n>cellGrid.rotAware}" selected="{playground>/rotationAwareContent}" />
-									<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>cellGrid.aboutRotationAwareContent}" press=".onInfoPress($event, 'rotAwareInfoPopover')" class="sapUiNoMarginBegin" />
 								</HBox>
 								<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 									<CheckBox wrapping="true" text="{i18n>cellGrid.muteFocusHover}" selected="{playground>/muteFocusHover}" />
@@ -397,6 +389,12 @@
 										tooltip="{i18n>cellGrid.applyLastMoveTooltip}"
 										press=".onApplyLastMove" />
 								</VBox>
+								<!-- Last in the row: it only shows in the Content preset, so nothing after it shifts. -->
+								<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
+									visible="{= ${playground>/activePreset} === 'content'}">
+									<CheckBox wrapping="true" text="{i18n>cellGrid.rotAware}" selected="{playground>/rotationAwareContent}" />
+									<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>cellGrid.aboutRotationAwareContent}" press=".onInfoPress($event, 'rotAwareInfoPopover')" class="sapUiNoMarginBegin" />
+								</HBox>
 							</HBox>
 						</Panel>
 
@@ -516,12 +514,6 @@
 					<Text class="sapUiTinyMarginTop" text="{i18n>cellGrid.cellSizeInfoText2}" />
 				</VBox>
 			</Popover>
-			<Popover id="coordInfoPopover" title="{i18n>basicCellGrid.gridCoordinates}" placement="Bottom">
-				<VBox class="sapUiSmallMargin" width="22rem">
-					<Text text="{i18n>basicCellGrid.theColumnRowPairIs}" />
-					<Text class="sapUiTinyMarginTop" text="{i18n>cellGrid.theDisplayUpdatesOnPress}" />
-				</VBox>
-			</Popover>
 			<Popover id="destInfoPopover" title="{i18n>cellGrid.swapIndicatorPreview}" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="24rem">
 					<Text text="{i18n>cellGrid.togglesTheCellGridSShowSwapDestination}" />
@@ -531,9 +523,8 @@
 			<Popover id="noDropInfoPopover" title="{i18n>basicCellGrid.noDropZones}" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="24rem">
 					<Text text="{i18n>basicCellGrid.whyAPickerNotA}" />
-					<Text class="sapUiSmallMarginTop" text="{i18n>cellGrid.dropFilterNonVisualAPredicate}" />
-					<Text class="sapUiSmallMarginTop" text="{i18n>cellGrid.pinnedPlaceholderVisualARegular}" />
-					<Text class="sapUiSmallMarginTop" text="{i18n>basicCellGrid.theTwoAreNotMutually}" />
+					<Text class="sapUiSmallMarginTop" text="{i18n>basicCellGrid.dropFilterNonVisualAPredicate}" />
+					<Text class="sapUiSmallMarginTop" text="{i18n>basicCellGrid.pinnedPlaceholderVisualARegular}" />
 				</VBox>
 			</Popover>
 			<Popover id="rotAwareInfoPopover" title="{i18n>cellGrid.rotationAwareContent}" placement="Bottom">
@@ -553,9 +544,6 @@
 				<VBox class="sapUiSmallMargin" width="24rem">
 					<Text text="{i18n>cellGrid.eachGridvisControlWrapsIts}" />
 					<Text class="sapUiTinyMarginTop" text="{i18n>cellGrid.theMuteIsInputSource}" />
-					<Text class="sapUiTinyMarginTop" text="{i18n>cellGrid.bothRestingShadowAndHoverShadowAre}" />
-					<Text class="sapUiTinyMarginTop" text="{i18n>cellGrid.demoCSSUsedHereLifted}" />
-					<Text class="sapUiTinyMarginTop" text="[data-mute-focus-hover=&quot;true&quot;] { --ui5MiscUtilCellGridCell-focusOutline: none; --ui5MiscUtilCellGridCell-restingShadow: none; --ui5MiscUtilCellGridCell-hoverShadow: none; }" />
 				</VBox>
 			</Popover>
 			<Popover id="resizeInfoPopover" title="{i18n>cellGrid.userDrivenResize}" placement="Bottom">

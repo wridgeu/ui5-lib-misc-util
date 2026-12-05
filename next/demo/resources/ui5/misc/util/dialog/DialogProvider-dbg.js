@@ -7,6 +7,13 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
 
   /** Button shorthand for content-mode dialog shells. */
 
+  /**
+   * Common properties shared by fragment-mode and content-mode dialog opens.
+   *
+   * In `cacheMode: "reuse"`, subsequent opens with the same `id` reuse the
+   * cached provider instance and ignore all properties other than `data`.
+   */
+
   /** Properties for opening a fragment-based dialog. */
 
   /** Content value a content-mode factory returns. */
@@ -898,6 +905,7 @@ sap.ui.define(["sap/base/Log", "sap/m/Button", "sap/m/Dialog", "sap/m/Popover", 
      * from the start of `destroy()` (unlike `ManagedObject#isDestroyed`).
      *
      * @returns `true` once `destroy()` was called
+     * @since 0.1.0
      */
     isDestroyed: function _isDestroyed() {
       return this._destroyed;

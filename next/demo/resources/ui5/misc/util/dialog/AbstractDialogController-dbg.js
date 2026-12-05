@@ -41,8 +41,9 @@ sap.ui.define(["sap/ui/core/Fragment", "sap/ui/core/mvc/Controller"], function (
      */
     onInit: function _onInit() {},
     /**
-     * Invoked once by `DialogProvider.open()` after `onData()` resolves, before
-     * the overlay is opened.
+     * Invoked **once** on first open by `DialogProvider.open()` after `onData()`
+     * resolves, before the overlay is opened. Not invoked again on subsequent
+     * reopens in `cacheMode: "reuse"`.
      */
     onBeforeRendering: function _onBeforeRendering() {},
     /**
@@ -115,6 +116,7 @@ sap.ui.define(["sap/ui/core/Fragment", "sap/ui/core/mvc/Controller"], function (
      * Resolves the i18n resource bundle from the owner component.
      *
      * @returns The resource bundle
+     * @throws {Error} When no `"i18n"` model exists on `ownerComponent`
      */
     getResourceBundle: async function _getResourceBundle() {
       const i18nModel = this.ownerComponent.getModel("i18n");

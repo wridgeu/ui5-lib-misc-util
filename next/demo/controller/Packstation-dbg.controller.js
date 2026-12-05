@@ -14,6 +14,9 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/core/message/MessageType", "sap/ui
   const packstationRules = ___model_packstation["packstationRules"];
   const parseOrder = ___model_packstation["parseOrder"];
   const BaseController = _interopRequireDefault(__BaseController);
+  /** View-relative id of the dialog's Reload button: `<fragment id>--<button id>`. */
+  const RELOAD_BUTTON_ID = "packstationOrder--reloadOrderButton";
+
   /**
    * Integrated warehouse-order scan-to-confirm workflow: scan an order, read it,
    * review it in a dialog, complete it with an ETag guard, and land focus back on
@@ -34,6 +37,9 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/core/message/MessageType", "sap/ui
       this.odata = this.getOwnerComponent().getPackstationService();
       this.focusHandler = new FocusHandler(view);
       this.order = new JSONModel({});
+      this.scan = new JSONModel({
+        error: ""
+      });
       this.actions = new ActionState({
         state: {
           ...initialPackstationState
@@ -51,6 +57,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/core/message/MessageType", "sap/ui
         getText: key => this.text(key)
       });
       view.setModel(this.order, "order");
+      view.setModel(this.scan, "scan");
       view.setModel(this.actions.getModel(), "actions");
       this.getRouter()?.attachRouteMatched(this.onRouteMatched, this);
       void this.getResourceBundle().then(bundle => {
@@ -69,6 +76,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/core/message/MessageType", "sap/ui
       this.actions.destroy();
       this.focusHandler.destroy();
       this.order.destroy();
+      this.scan.destroy();
     },
     // #endregion doc:packstation-lifecycle
     onRouteMatched: function _onRouteMatched(event) {
@@ -85,6 +93,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/core/message/MessageType", "sap/ui
       this.dialog = undefined;
       this.focusHandler.clear();
       this.order.setData({});
+      this.scan.setProperty("/error", "");
       this.actions.setState({
         ...initialPackstationState
       });
@@ -96,6 +105,9 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/core/message/MessageType", "sap/ui
     /** Triggers an order lookup for a non-empty parsed scan (`clearOnSubmit` empties the field). */
     onScan: function _onScan(event) {
       const orderId = event.getParameter("value");
+      // A scan without digits is a wrong label, not a missed read: say so. An empty Enter stays silent.
+      const wrongLabel = !orderId && !!event.getParameter("rawValue");
+      this.scan.setProperty("/error", wrongLabel ? this.text("packstation.error.notAnOrder") : "");
       if (orderId && !this.dialog) void this.actions.execute("lookup", orderId);
     },
     onAction: async function _onAction(action) {
@@ -154,12 +166,15 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/core/message/MessageType", "sap/ui
         });
       } catch (error) {
         if (this.isStaleVisit(epoch)) return;
-        if (errorKey(error) === "packstation.error.conflict") {
-          this.actions.setState({
-            stale: true
-          });
-        }
-        this.showHttpError(error, order.orderId);
+        const conflict = errorKey(error) === "packstation.error.conflict";
+        if (conflict) this.actions.setState({
+          stale: true
+        });
+        // Complete's busy state dropped focus to the page; Reload is the way out of a conflict.
+        const focusReload = () => {
+          if (!this.isStaleVisit(epoch)) this.focusHandler.set(RELOAD_BUTTON_ID);
+        };
+        this.showHttpError(error, order.orderId, conflict ? focusReload : undefined);
         return;
       }
       if (this.isStaleVisit(epoch)) return;

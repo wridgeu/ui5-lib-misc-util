@@ -1,5 +1,5 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
-	<Dialog id="dispatchedMessagesDialog" title="{i18n>messagingOData.dispatchedDialogTitle}" contentWidth="480px" contentHeight="320px">
+	<Dialog id="dispatchedMessagesDialog" title="{i18n>messagingOData.dispatchedDialogTitle}" contentWidth="480px">
 		<content>
 			<List items="{dispatched>/messages}" noDataText="{i18n>messagingOData.dispatchedDialogEmpty}">
 				<StandardListItem

@@ -1,4 +1,4 @@
-sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "./BaseController"], function (__ui5_misc_util_scanner_parsers, JSONModel, __BaseController) {
+sap.ui.define(["sap/m/MessageToast", "ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "./BaseController"], function (MessageToast, __ui5_misc_util_scanner_parsers, JSONModel, __BaseController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -83,6 +83,8 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
       const current = model.getProperty("/entries") ?? [];
       // Arrays go through setProperty: setData(..., true) cannot shrink them.
       model.setProperty("/entries", [entry, ...current]);
+      // On a phone the log sits below every panel; the toast shows the result in place.
+      MessageToast.show(`${visibleWhitespace(entry.rawValue)} -> ${visibleWhitespace(entry.value)}`);
     },
     // #endregion doc:scanner-submit
     onClearLog: function _onClearLog() {

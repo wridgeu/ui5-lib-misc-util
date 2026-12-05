@@ -5,6 +5,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider"], function (Log, Even
 
   /**
    * Configuration for the exponential backoff retry strategy.
+   * Invalid numeric values (negative, `NaN`, or `Infinity`) log a warning and
+   * fall back to their defaults.
    *
    * @namespace ui5.misc.util.websocket
    * @since 0.1.0

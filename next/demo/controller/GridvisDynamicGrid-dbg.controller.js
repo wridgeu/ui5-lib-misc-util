@@ -151,12 +151,12 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
         if (it.gridY + it.spanY - 1 > rows) it.spanY = rows - it.gridY + 1;
       }
       model.setProperty("/stash", pool.filter(it => !fits(it)));
-      this._setItems(items);
+      this._setItems(GridvisDynamicGrid._seedAbsent(items, columns, rows));
       this._setSelection([]);
     },
     onReset: function _onReset() {
       const model = this._model();
-      model.setProperty("/items", []);
+      model.setProperty("/items", GridvisDynamicGrid._seedAbsent([], 5, 5));
       model.setProperty("/stash", []);
       this._setSelection([]);
       model.setData({
@@ -187,10 +187,13 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
       } else {
         next = [key];
       }
-      const firstKey = next[0];
-      const firstItem = firstKey ? this._items().find(it => GridvisDynamicGrid._keyOf(it) === firstKey) : undefined;
       model.setProperty("/mergeError", "");
-      model.setData({
+      this._select(next);
+    },
+    /** Selects `keys` and loads the first selected cell into the editor. */_select: function _select(keys) {
+      const firstKey = keys[0];
+      const firstItem = firstKey ? this._items().find(it => GridvisDynamicGrid._keyOf(it) === firstKey) : undefined;
+      this._model().setData({
         editor: firstItem ? {
           present: firstItem.present,
           fillDirection: firstItem.fillDirection,
@@ -202,7 +205,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
           ...EDITOR_DEFAULTS
         }
       }, true);
-      this._setSelection(next);
+      this._setSelection(keys);
     },
     onPlaceholderPress: function _onPlaceholderPress(event) {
       const gridX = event.getParameter("gridX");
@@ -224,6 +227,8 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
       // not redistributed, and a second item on the same cell is skipped.
       const key = GridvisDynamicGrid._keyOf(newItem);
       this._setItems([...this._items().filter(it => GridvisDynamicGrid._keyOf(it) !== key), newItem]);
+      // Select the new cell so the editor never shows the absent item it replaced.
+      this._select([key]);
     },
     _updateSelected: function _updateSelected(mutator) {
       const model = this._model();
@@ -384,6 +389,8 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
           fillScope: anchor.fillScope
         }
       }, true);
+      // Merge just disabled itself; move focus to the merged cell instead of the next input.
+      this.byId("mainGrid")?.getItems().find(it => it.getKey() === anchorKey)?.focus();
     },
     // #endregion doc:dynamicgrid-merge
     onUnmerge: function _onUnmerge() {
@@ -473,6 +480,38 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
   GridvisDynamicGrid._labelOf = function _labelOf(item) {
     const pos = `(${item.gridX},${item.gridY})`;
     return item.title ? `${item.title} ${pos}` : pos;
+  };
+  /**
+   * Adds an absent `fillDirection: "None"` item for every position no item covers.
+   * A missing position defaults to Row fill, so the first cell added there would
+   * swallow its whole row; an absent None item keeps it a single placeholder.
+   */
+  GridvisDynamicGrid._seedAbsent = function _seedAbsent(items, columns, rows) {
+    const covered = new Set();
+    for (const it of items) {
+      for (let y = it.gridY; y < it.gridY + it.spanY; y++) {
+        for (let x = it.gridX; x < it.gridX + it.spanX; x++) covered.add(`${x}-${y}`);
+      }
+    }
+    const seeds = [];
+    for (let y = 1; y <= rows; y++) {
+      for (let x = 1; x <= columns; x++) {
+        if (covered.has(`${x}-${y}`)) continue;
+        seeds.push({
+          gridX: x,
+          gridY: y,
+          spanX: 1,
+          spanY: 1,
+          present: false,
+          fillDirection: "None",
+          fillScope: "All",
+          title: "",
+          subtitle: "",
+          state: "default"
+        });
+      }
+    }
+    return [...items, ...seeds];
   };
   /** Shift, Ctrl and Cmd all toggle a cell in or out of the selection. */
   GridvisDynamicGrid._isMultiSelect = function _isMultiSelect(browserEvent) {

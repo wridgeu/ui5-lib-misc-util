@@ -21,10 +21,12 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
         /**
          * Identifier of the compartment (typically its sub-HU's Huident).
          * Rendered as `data-compartmentgrid-key`, matched against
-         * `selectedKey`, and reported by `itemPress`. Press and focus
-         * resolve the activated item by its DOM element, while selection
-         * highlights every item whose `key` matches `selectedKey` (so keep
-         * keys unique within one grid; with duplicates, all matching items
+         * `CompartmentGrid.selectedKey` (when `selectionEnabled` is `true` or set
+         * programmatically), and reported by `itemPress`. Keyless items (`key=""`)
+         * cannot own selection and leave `selectedKey` unchanged when activated.
+         * Press and focus resolve the activated item by its DOM element, while
+         * selection highlights every item whose `key` matches `selectedKey` (so
+         * keep keys unique within one grid; with duplicates, all matching items
          * highlight together).
          */
         key: {
@@ -47,9 +49,11 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
           defaultValue: 0
         },
         /**
-         * Number of columns this item covers. Default `1`. Clamped at render
-         * time (with a console warning) to at least `1` and at most the
-         * remaining columns within grid bounds from `logPos`.
+         * Number of columns this item covers. Default `1`. Grows away from the
+         * parent `CompartmentGrid.startCorner` (toward higher logical columns),
+         * which also determines visual reading order. Clamped at render time
+         * (with a console warning) to at least `1` and at most the remaining
+         * columns within grid bounds from `logPos`.
          */
         columnSpan: {
           type: "int",
@@ -57,9 +61,11 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
           defaultValue: 1
         },
         /**
-         * Number of rows this item covers. Default `1`. Clamped at render
-         * time (with a console warning) to at least `1` and at most the
-         * remaining rows within grid bounds from `logPos`.
+         * Number of rows this item covers. Default `1`. Grows away from the
+         * parent `CompartmentGrid.startCorner` (toward higher logical rows),
+         * which also determines visual reading order. Clamped at render time
+         * (with a console warning) to at least `1` and at most the remaining
+         * rows within grid bounds from `logPos`.
          */
         rowSpan: {
           type: "int",

@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/odata/ODataV2ModelPromisifier", "./BaseController", "../model/formatter"], function (JSONModel, __ui5_misc_util_odata_ODataV2ModelPromisifier, __BaseController, formatter) {
+sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "ui5/misc/util/odata/ODataV2ModelPromisifier", "./BaseController", "../model/formatter"], function (MessageToast, JSONModel, __ui5_misc_util_odata_ODataV2ModelPromisifier, __BaseController, formatter) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -102,14 +102,18 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/odata/ODataV2ModelP
       const sealed = occupyingItems.some(it => this._label(it) === SEALED_EXTERNAL_ID) || this._label(targetParent) === SEALED_EXTERNAL_ID;
       if (sealed) {
         event.preventDefault();
-        this._log("veto", `${SEALED_EXTERNAL_ID} is sealed; drop rejected`);
+        this._veto(`${SEALED_EXTERNAL_ID} is sealed; drop rejected`);
         return;
       }
       const capped = GridvisCellGridNesting.exceedsDepthCap(targetParent, this._depthCapEnabled());
       if (capped) {
         event.preventDefault();
-        this._log("veto", `${this._label(targetParent)} is already nested; depth cap rejected the drop`);
+        this._veto(`${this._label(targetParent)} is already nested; depth cap rejected the drop`);
       }
+    },
+    /** The hover indicator cannot know about a veto, so say it where the user looks. */_veto: function _veto(reason) {
+      MessageToast.show(reason);
+      this._log("veto", reason);
     },
     onPress: function _onPress(event) {
       const item = event.getParameter("item");
@@ -154,6 +158,8 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/odata/ODataV2ModelP
       const sourceParentKey = event.getParameter("sourceParentKey");
       this._log("drop", `action=${action} ${this._label(draggedItem)} ${this._label(event.getParameter("sourceParent")) || "(tray)"} -> ` + `${this._label(event.getParameter("targetParent")) || "(tray)"}@(${targetColumn},${targetRow}) ` + `${result?.success ? "resolved" : `not committed (${result?.reason})`}`);
       if (!result?.success || !draggedItem) return;
+      // Nothing moved, so there is nothing to write.
+      if (GridvisCellGridNesting.isNoOpDrop(event)) return;
 
       // One write per moved unit, displaced ones included. Read keys now: the
       // closing refresh recreates the item clones `displacedPlacements` points at.
@@ -246,6 +252,10 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/odata/ODataV2ModelP
    */
   GridvisCellGridNesting.exceedsDepthCap = function exceedsDepthCap(targetParent, capEnabled) {
     return capEnabled && !!targetParent && targetParent.getAncestorItems().length >= 1;
+  };
+  /** A Move back onto the unit's own cell in its own frame, which changes nothing. */
+  GridvisCellGridNesting.isNoOpDrop = function isNoOpDrop(event) {
+    return event.getParameter("action") === "Move" && event.getParameter("sourceParentKey") === event.getParameter("targetParentKey") && event.getParameter("sourceColumn") === event.getParameter("targetColumn") && event.getParameter("sourceRow") === event.getParameter("targetRow") && !event.getParameter("displacedPlacements")?.length;
   };
   return GridvisCellGridNesting;
 });

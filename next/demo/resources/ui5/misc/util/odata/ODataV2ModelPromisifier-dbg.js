@@ -82,6 +82,10 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
   /**
    * Parameters for OData read operations.
    *
+   * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+   * `parse` or `includeResponse: true` inline to select the typed/envelope
+   * {@link ODataV2ModelPromisifier#read} overloads.
+   *
    * @namespace ui5.misc.util.odata
    * @since 0.1.0
    */
@@ -91,6 +95,10 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
    * `If-Match` semantics on a resource that does not yet exist. For
    * optimistic-concurrency writes use {@link UpdateOptions} /
    * {@link RemoveOptions}.
+   *
+   * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+   * `parse` or `includeResponse: true` inline to select the typed/envelope
+   * {@link ODataV2ModelPromisifier#create} overloads.
    *
    * @namespace ui5.misc.util.odata
    * @since 0.1.0
@@ -102,12 +110,19 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
    * if the entity changed since it was read. Avoid setting both `eTag` and
    * `headers["If-Match"]` simultaneously.
    *
+   * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+   * `parse` or `includeResponse: true` inline to select the typed/envelope
+   * {@link ODataV2ModelPromisifier#update} overloads.
+   *
    * @namespace ui5.misc.util.odata
    * @since 0.1.0
    */
 
   /**
    * Parameters for `remove`. Same shape as {@link UpdateOptions} without `parse`.
+   * `includeResponse?: false` pins the raw overload; pass `includeResponse: true`
+   * inline to select the {@link V2ResponseResult} overload on
+   * {@link ODataV2ModelPromisifier#remove}.
    *
    * @namespace ui5.misc.util.odata
    * @since 0.1.0
@@ -116,12 +131,21 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
   /**
    * Parameters for OData function import calls.
    *
+   * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+   * `parse` or `includeResponse: true` inline to select the typed/envelope
+   * {@link ODataV2ModelPromisifier#callFunction} /
+   * {@link ODataV2ModelPromisifier#callFunctionWithContext} overloads.
+   *
    * @namespace ui5.misc.util.odata
    * @since 0.1.0
    */
 
   /**
    * Parameters for {@link ODataV2ModelPromisifier#submitChanges}.
+   *
+   * `parse?: undefined` and `includeResponse?: false` pin the raw overload; pass
+   * `parse` or `includeResponse: true` inline to select the typed/envelope
+   * {@link ODataV2ModelPromisifier#submitChanges} overloads.
    *
    * @namespace ui5.misc.util.odata
    * @since 0.1.0
@@ -172,6 +196,11 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
    *
    * V2-specific helper. For OData V4 models use `ODataV4ModelHelper` from the
    * same module.
+   *
+   * Wraps the model by composition and never destroys it. Component-scoped:
+   * create in `Component.init()` and call {@link destroy} in `Component.exit()`
+   * (or `onExit()` if controller-scoped) so in-flight requests are aborted and
+   * the out-of-order deferred group is cleaned up.
    *
    * @namespace ui5.misc.util.odata
    * @since 0.1.0
@@ -265,6 +294,15 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
      */
     createKey: function _createKey(...args) {
       return this._model.createKey(...args);
+    },
+    /**
+     * Returns whether {@link destroy} has been called on this promisifier.
+     *
+     * @returns `true` once `destroy()` was called
+     * @since 0.1.0
+     */
+    isDestroyed: function _isDestroyed() {
+      return this._destroyed;
     },
     /**
      * Aborts any in-flight requests, removes the out-of-order batching group

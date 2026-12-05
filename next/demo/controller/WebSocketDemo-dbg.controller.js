@@ -146,8 +146,8 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       const code = event.getParameter("code");
       model.setProperty("/connected", false);
       model.setProperty("/statusText", `Disconnected (${code ?? "manual"})`);
-      // A manual close (no code) is user intent: Information, not Warning.
-      model.setProperty("/statusState", code === undefined ? "Information" : "Warning");
+      // A manual close (no code) is user intent: neutral, not Warning.
+      model.setProperty("/statusState", code === undefined ? "None" : "Warning");
       // retryScheduled follows an abnormal close and overwrites this; if it
       // never does, the retry row must not claim "idle".
       if (code !== undefined && model.getProperty("/retryState") !== "exhausted") {
@@ -195,30 +195,35 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       this.logEvent(`retryMaxAttemptsReached after ${attempts}`);
     },
     onConnect: function _onConnect() {
-      this._connect(URL_NORMAL, "setupConnection");
+      this._connect(URL_NORMAL);
     },
     onConnectFailing: function _onConnectFailing() {
-      this._connect(URL_FAILING, "setupConnection");
+      this._connect(URL_FAILING);
     },
-    onReconnect: function _onReconnect() {
-      this._connect(this.currentUrl, "reconnect");
+    /** reconnect() reopens the last URL and mode with a fresh retry budget. */onReconnect: function _onReconnect() {
+      this.logEvent("reconnect()");
+      this._resetRetryRow();
+      this.wsService.reconnect();
     },
     /**
-     * close() is the documented reset for the retry strategy: without it an
-     * exhausted strategy swallows every later retry, so the new attempt would
-     * be the only one.
+     * setupConnection() resets an exhausted retry budget itself. Only a socket
+     * that is still bound (open or opening) must be closed to switch endpoints.
      */
-    _connect: function _connect(url, logPrefix) {
+    _connect: function _connect(url) {
       this.currentUrl = url;
       const model = this.getView().getModel("playground");
       const usePcp = model.getProperty("/usePcp");
-      this.wsService.close();
+      this.logEvent(`setupConnection ${url} usePCP=${usePcp}`);
+      if (this.wsService.isConnected() || this.wsService.isConnecting()) this.wsService.close();
+      this._resetRetryRow();
+      this.wsService.setupConnection(url, usePcp);
+    },
+    _resetRetryRow: function _resetRetryRow() {
+      const model = this.getView().getModel("playground");
       model.setProperty("/retryExhausted", false);
       model.setProperty("/retrying", false);
       model.setProperty("/retryState", "idle");
       model.setProperty("/retryStatus", "idle");
-      this.wsService.setupConnection(url, usePcp);
-      this.logEvent(`${logPrefix} ${url} usePCP=${usePcp}`);
     },
     /** Advanced: setupConnection while a socket is bound; the library warns and keeps the socket. */onConnectAgain: function _onConnectAgain() {
       const model = this.getView().getModel("playground");
@@ -240,8 +245,8 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       model.setProperty("/svcState", `isConnected: ${this.wsService.isConnected()}, isPCP: ${this.wsService.isPCP()}`);
     },
     onDisconnect: function _onDisconnect() {
-      this.wsService.close();
       this.logEvent("close()");
+      this.wsService.close();
     },
     // ---- Layer-2 (router) actions ----
     // #region doc:ws-router-send

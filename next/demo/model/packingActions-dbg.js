@@ -45,11 +45,14 @@ sap.ui.define(["ui5/misc/util/actions/ActionState", "ui5/misc/util/actions/State
   // #endregion doc:actions-machine
 
   const itemsLeft = s => s.itemsOpen > 0 ? enabled() : disabled("actions.reason.deliveryPacked");
+
+  /** Outside the packing step, a fully packed delivery leaves nothing to weigh or close. */
+  const deliveryOpen = s => s.step !== "packing" && s.itemsOpen === 0 ? disabled("actions.reason.deliveryPacked") : enabled();
   const packingRules = {
     openHu: all(inStep("openHu", "actions.reason.huAlreadyOpen"), itemsLeft),
     packItem: all(itemsLeft, inStep("packItem", "actions.reason.openHuFirst")),
-    weighHu: all(inStep("weighHu", "actions.reason.openHuFirst"), s => s.packagingType === "CRATE" ? enabled() : disabled("actions.reason.noWeighingForBox")),
-    closeHu: all(inStep("closeHu", "actions.reason.openHuFirst"), s => s.itemsPacked > 0 ? enabled() : disabled("actions.reason.huEmpty"), s => s.deliveryType === "EXPRESS" && s.itemsOpen > 0 ? disabled("actions.reason.expressPackAll") : enabled(), s => s.packagingType === "CRATE" && !s.weighed ? disabled("actions.reason.weighCrateFirst") : enabled()),
+    weighHu: all(deliveryOpen, inStep("weighHu", "actions.reason.openHuFirst"), s => s.packagingType === "CRATE" ? enabled() : disabled("actions.reason.noWeighingForBox")),
+    closeHu: all(deliveryOpen, inStep("closeHu", "actions.reason.openHuFirst"), s => s.itemsPacked > 0 ? enabled() : disabled("actions.reason.huEmpty"), s => s.deliveryType === "EXPRESS" && s.itemsOpen > 0 ? disabled("actions.reason.expressPackAll") : enabled(), s => s.packagingType === "CRATE" && !s.weighed ? disabled("actions.reason.weighCrateFirst") : enabled()),
     printLabel: all(s => s.stationHasPrinter ? enabled() : hidden(), inStep("printLabel", "actions.reason.closeHuFirst"))
   };
 
@@ -58,7 +61,7 @@ sap.ui.define(["ui5/misc/util/actions/ActionState", "ui5/misc/util/actions/State
 
   /**
    * What an action changes, as a partial state (like a Redux reducer, but returning a patch).
-   * Called only after the rule allowed the action. The scenario panel is disabled while an
+   * Called only after the rule allowed the action. The scenario panel is read-only while an
    * action runs, so nothing outside `execute()` moves the step in between and `next` does not
    * throw here.
    */

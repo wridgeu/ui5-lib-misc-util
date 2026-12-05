@@ -1,4 +1,4 @@
-sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialog", "sap/m/MessageBox", "sap/m/MessageItem", "sap/m/MessageToast", "sap/m/MessageView", "sap/ui/base/ManagedObject", "sap/ui/core/Element", "sap/ui/core/Lib", "sap/ui/core/library", "sap/ui/core/Messaging", "sap/ui/core/message/Message", "sap/ui/core/message/MessageProcessor", "sap/ui/core/message/MessageType"], function (Log, uid, Button, Dialog, MessageBox, MessageItem, MessageToast, MessageView, ManagedObject, Element, Lib, sap_ui_core_library, Messaging, Message, MessageProcessor, MessageType) {
+sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialog", "sap/m/MessageBox", "sap/m/MessageItem", "sap/m/MessageToast", "sap/m/MessageView", "sap/ui/Device", "sap/ui/base/ManagedObject", "sap/ui/core/Element", "sap/ui/core/Lib", "sap/ui/core/library", "sap/ui/core/Messaging", "sap/ui/core/message/Message", "sap/ui/core/message/MessageProcessor", "sap/ui/core/message/MessageType"], function (Log, uid, Button, Dialog, MessageBox, MessageItem, MessageToast, MessageView, Device, ManagedObject, Element, Lib, sap_ui_core_library, Messaging, Message, MessageProcessor, MessageType) {
   "use strict";
 
   const ValueState = sap_ui_core_library["ValueState"];
@@ -769,6 +769,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
      *
      * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
      * @param options - Filter, transform, dedupe, and display-mode options
+     * @throws {Error} When `model === this` (attaching a handler to itself would loop)
      */
     attachToModel: function _attachToModel(model, options) {
       if (this._destroyed) return;
@@ -1022,6 +1023,7 @@ sap.ui.define(["sap/base/Log", "sap/base/util/uid", "sap/m/Button", "sap/m/Dialo
         contentHeight: "400px",
         contentWidth: "480px",
         verticalScrolling: false,
+        stretch: Device.system.phone,
         // Free the slot when closing starts, so a showMessageView during the animation does not report a replace.
         beforeClose: () => {
           if (this._activeMessageViewDialog === dialog) {

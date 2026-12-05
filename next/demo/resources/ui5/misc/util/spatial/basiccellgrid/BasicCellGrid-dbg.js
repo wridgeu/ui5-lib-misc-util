@@ -91,7 +91,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
           group: "Dimension",
           defaultValue: ""
         },
-        /** Number of columns in the grid. */
+        /**
+         * Number of columns in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+         * Changing this cancels any active keyboard drag.
+         */
         columns: {
           type: "int",
           group: "Dimension",
@@ -121,7 +124,10 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
           group: "Appearance",
           defaultValue: "Begin"
         },
-        /** Number of rows in the grid. */
+        /**
+         * Number of rows in the grid (clamped to `>= 1` with a `sap/base/Log` warning).
+         * Changing this cancels any active keyboard drag.
+         */
         rows: {
           type: "int",
           group: "Dimension",
@@ -182,9 +188,12 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
           defaultValue: "Grey"
         },
         /**
-         * Whether drag-and-drop is enabled. Flipping this to `false`
-         * mid-drag aborts a running mouse drag without firing `dragEnd`;
-         * keyboard drags are cancelled and do fire it.
+         * Master switch for drag-and-drop. When `true`, enables pointer and keyboard
+         * drag-and-drop (pressing `Space` on a focused movable cell switches from
+         * firing `press` to keyboard drag pickup) and activates `dropSwapEnabled`,
+         * `dropFilter`, `autoUpdate`, and per-item `BasicCellGridItem.movable` /
+         * `displaceable`. Flipping this to `false` mid-drag aborts a running mouse
+         * drag without firing `dragEnd`; keyboard drags are cancelled and do fire it.
          */
         dragDropEnabled: {
           type: "boolean",
@@ -214,7 +223,14 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
           group: "Behavior",
           defaultValue: null
         },
-        /** Whether dropping onto an occupied cell swaps positions (requires `dragDropEnabled`). */
+        /**
+         * Whether dropping onto an occupied cell swaps positions (requires
+         * `dragDropEnabled="true"`). Swapping is limited to a single colliding
+         * occupant: hitting multiple occupants or an occupant with
+         * `displaceable="false"` resolves to `"Blocked"`. For multi-span items,
+         * if the displaced occupant does not fit at the dragged item's exact
+         * anchor, the grid searches shifted anchors within the vacated footprint.
+         */
         dropSwapEnabled: {
           type: "boolean",
           group: "Behavior",
@@ -326,10 +342,11 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         },
         /**
          * Fired when a drag operation begins (mouse drag-start or keyboard
-         * pickup via Space). Call `preventDefault()` to block the drag from
-         * starting at all. Useful for per-item or per-condition gating
-         * (e.g. read-only items, locked model state) where letting the user
-         * begin a drag and then rejecting at drop time would feel late.
+         * pickup via Space). Call `preventDefault()` synchronously inside the
+         * handler to block the drag from starting at all. Useful for per-item
+         * or per-condition gating (e.g. read-only items, locked model state)
+         * where letting the user begin a drag and then rejecting at drop time
+         * would feel late.
          *
          * Not fired for items whose `movable` property is `false`. Prefer that
          * bindable property for per-item gating over filtering in this handler;
@@ -430,7 +447,14 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
             }
           }
         },
-        /** Fired after a drop operation has been evaluated and committed (or rejected). */
+        /**
+         * Fired after a drop operation has been evaluated and committed (or
+         * rejected). The `result` payload reports `success: true` for committed
+         * `"Move"` and `"Swap"` actions and `success: false` for `"Blocked"`
+         * actions and consumer `dropRequested.preventDefault()` denials. When
+         * `autoUpdate` is `false`, `result.success` is still `true` for allowed
+         * drops while the consumer is responsible for writing the new positions.
+         */
         drop: {
           parameters: {
             /** The item that was dragged. */
@@ -859,9 +883,12 @@ sap.ui.define(["sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Contro
         offsetColumn: 0,
         offsetRow: 0
       };
+
+      // An off-anchor grab near the top/start edge would otherwise aim the
+      // anchor at column or row 0; clamp to the first track.
       return {
-        targetCol: dropPos.column + offset.offsetColumn,
-        targetRow: dropPos.row + offset.offsetRow
+        targetCol: Math.max(1, dropPos.column + offset.offsetColumn),
+        targetRow: Math.max(1, dropPos.row + offset.offsetRow)
       };
     },
     _onDragOver: function _onDragOver(event) {

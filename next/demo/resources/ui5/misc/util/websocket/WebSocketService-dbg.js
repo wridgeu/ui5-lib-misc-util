@@ -141,6 +141,10 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/EventProvider", "sap/ui/core/ws/Read
    * `socket.close()` best-effort, fires
    * `close({ code: undefined, reason: "watchdog" })`, and schedules a reconnect.
    *
+   * Lifecycle: call {@link destroy} in `Component.exit()` / `onExit()` to close
+   * the socket, cancel pending timers, and remove global `online` /
+   * `visibilitychange` listeners.
+   *
    * @namespace ui5.misc.util.websocket
    * @since 0.1.0
    */

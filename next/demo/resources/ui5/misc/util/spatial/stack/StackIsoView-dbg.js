@@ -42,15 +42,15 @@ sap.ui.define(["./StackHelper", "./StackViewBase", "./StackIsoViewRenderer"], fu
           defaultValue: 0.2
         },
         /**
-         * Logical SVG viewBox width in pixels. Controls aspect ratio; the SVG
-         * scales to fit the container width.
+         * Logical SVG viewBox width in pixels (clamped to a minimum of `120`).
+         * Controls aspect ratio; the SVG scales to fit the container width.
          */
         viewBoxWidth: {
           type: "int",
           group: "Dimension",
           defaultValue: 440
         },
-        /** Logical SVG viewBox height in pixels. */
+        /** Logical SVG viewBox height in pixels (clamped to a minimum of `120`). */
         viewBoxHeight: {
           type: "int",
           group: "Dimension",

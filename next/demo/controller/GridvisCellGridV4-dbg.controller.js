@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/ui/core/message/MessageType", "./BaseController", "../model/formatter"], function (sap_ui_core_library, TypedJSONModel, MessageType, __BaseController, formatter) {
+sap.ui.define(["sap/ui/core/library", "sap/ui/core/Messaging", "sap/ui/model/json/TypedJSONModel", "sap/ui/core/message/MessageType", "./BaseController", "../model/formatter"], function (sap_ui_core_library, Messaging, TypedJSONModel, MessageType, __BaseController, formatter) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -6,6 +6,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
   }
   const InvisibleMessageMode = sap_ui_core_library["InvisibleMessageMode"];
   const BaseController = _interopRequireDefault(__BaseController);
+  /** A queued PATCH: the log row plus the plain-language summary the strip shows. */
   /** Layout the mock service starts with, keyed by tile title. */
   const ORIGINAL_LAYOUT = {
     "HU-1000001": {
@@ -71,7 +72,13 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
       /** Drops whose PATCH is queued on `$auto` and not yet answered. */
       this._pendingPatches = [];
     },
+    /** Strip texts; the log rows stay a technical PATCH trace. */_text: function _text(key, args) {
+      return this._bundle?.getText(key, args) ?? key;
+    },
     onInit: function _onInit() {
+      void this.getResourceBundle().then(bundle => {
+        this._bundle = bundle;
+      });
       this.getView().setModel(new TypedJSONModel({
         entries: []
       }), "round");
@@ -105,7 +112,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
       const blockingItem = occupyingItems.find(item => !item.getDisplaceable());
       if (blockingItem) {
         event.preventDefault();
-        this._setStrip(`Drop blocked: HU-T-1710-001 item ${name(blockingItem)} carries EWMHUMovementChangeIsBlocked. Pick a free slot.`, MessageType.Warning);
+        this._setStrip(this._text("v4StripBlocked", [name(blockingItem)]), MessageType.Warning);
         this._log({
           label: `Drop ${draggedItem ? name(draggedItem) : "?"} → (${targetColumn},${targetRow})`,
           detail: `Blocked by movement-blocked sub-HU ${name(blockingItem)}`,
@@ -146,11 +153,11 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
       }
       const detail = displacedPlacements.length > 0 ? `Swap with ${displacedPlacements.map(p => name(p.item)).join(", ")}` : "Plain move";
       const label = `PATCH ${dragged} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}`;
-      this._pendingPatches.push({
+      this._queuePatch({
         label,
-        detail
+        detail,
+        summary: this._text("v4SummaryMove", [dragged, targetColumn ?? "", targetRow ?? ""])
       });
-      this._setStrip(`${label} queued.`, MessageType.Information);
     },
     /** Press on a cell or tile: INFO row, no back-end traffic. */onHuPress: function _onHuPress(event) {
       const item = event.getParameter("item");
@@ -186,12 +193,14 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
     },
     /** Resize committed (Shift+Space or grip); `autoUpdate` writes the spans, the TwoWay bindings PATCH them. */onHuResize: function _onHuResize(event) {
       const item = event.getParameter("item");
-      const label = `PATCH ${item ? name(item) : "?"} → _LayoutPosition ColumnSpan=${event.getParameter("newColumnSpan")}, RowSpan=${event.getParameter("newRowSpan")}`;
-      this._pendingPatches.push({
-        label,
-        detail: `Resize from ${event.getParameter("oldColumnSpan")}x${event.getParameter("oldRowSpan")}`
+      const tile = item ? name(item) : "?";
+      const newColumnSpan = event.getParameter("newColumnSpan") ?? "";
+      const newRowSpan = event.getParameter("newRowSpan") ?? "";
+      this._queuePatch({
+        label: `PATCH ${tile} → _LayoutPosition ColumnSpan=${newColumnSpan}, RowSpan=${newRowSpan}`,
+        detail: `Resize from ${event.getParameter("oldColumnSpan")}x${event.getParameter("oldRowSpan")}`,
+        summary: this._text("v4SummaryResize", [tile, newColumnSpan, newRowSpan])
       });
-      this._setStrip(`${label} queued.`, MessageType.Information);
     },
     /** Advanced options switch: reject drops into the filtered row. */onRowFilterChange: function _onRowFilterChange(event) {
       const on = event.getSource().getState();
@@ -231,12 +240,15 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
         });
         return;
       }
-      const label = `PATCH reset layout (${changes.map(c => c.tile.title).join(", ")})`;
-      this._pendingPatches.push({
-        label,
-        detail: "Original positions restored"
+      this._queuePatch({
+        label: `PATCH reset layout (${changes.map(c => c.tile.title).join(", ")})`,
+        detail: "Original positions restored",
+        summary: this._text("v4SummaryReset")
       });
-      this._setStrip(`${label} queued.`, MessageType.Information);
+    },
+    _queuePatch: function _queuePatch(patch) {
+      this._pendingPatches.push(patch);
+      this._setStrip(this._text("v4StripSaving", [patch.summary]), MessageType.Information);
     },
     /** Panel binding `patchCompleted`: the back end answered the queued PATCHes. */onPatchCompleted: function _onPatchCompleted(event) {
       const success = event.getParameter("success") === true;
@@ -250,11 +262,22 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/TypedJSONModel", "sap/u
           status: success ? "OK" : "ERR"
         });
       }
-      const label = pending.at(-1)?.label ?? "PATCH";
-      const text = success ? `${label} committed.` : `${label} failed.`;
+      const summary = pending.map(p => p.summary).join("; ");
+      let text = this._text("v4StripSaved", [summary]);
+      if (!success) {
+        // The failed values stay in the binding as pending changes; drop
+        // them so the grid shows what the service still holds.
+        void event.getSource().resetChanges().catch(() => undefined);
+        text = this._text("v4StripFailed", [this._latestError()]);
+      }
       this._setStrip(text, success ? MessageType.Success : MessageType.Error);
       // The answer arrives after the drop gesture; the strip is no live region.
       this.announce(text, success ? InvisibleMessageMode.Polite : InvisibleMessageMode.Assertive);
+    },
+    /** The newest back-end error the V4 model reported to `Messaging`, or a generic reason. */_latestError: function _latestError() {
+      const messages = Messaging.getMessageModel().getData() ?? [];
+      const error = messages.findLast(message => message.getType() === MessageType.Error);
+      return error?.getMessage() || this._text("v4ErrorFallback");
     },
     _setStrip: function _setStrip(text, type) {
       const model = this.getView().getModel("viewState");

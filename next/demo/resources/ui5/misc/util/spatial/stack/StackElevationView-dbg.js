@@ -44,13 +44,13 @@ sap.ui.define(["./StackHelper", "./StackViewBase", "./StackElevationViewRenderer
           group: "Appearance",
           defaultValue: 0.3
         },
-        /** Logical SVG viewBox width in pixels. */
+        /** Logical SVG viewBox width in pixels (clamped to a minimum of `120`). */
         viewBoxWidth: {
           type: "int",
           group: "Dimension",
           defaultValue: 320
         },
-        /** Logical SVG viewBox height in pixels. */
+        /** Logical SVG viewBox height in pixels (clamped to a minimum of `120`). */
         viewBoxHeight: {
           type: "int",
           group: "Dimension",

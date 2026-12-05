@@ -1,10 +1,11 @@
-sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Localization", "sap/base/Log", "../GridDomUtils", "./CompartmentGridRenderer", "./CompartmentGridHelper"], function (Control, UI5Element, Localization, Log, ___GridDomUtils, __CompartmentGridRenderer, ___CompartmentGridHelper) {
+sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Localization", "sap/base/Log", "../GridDomUtils", "../SpatialNavigation", "./CompartmentGridRenderer", "./CompartmentGridHelper"], function (Control, UI5Element, Localization, Log, ___GridDomUtils, ___SpatialNavigation, __CompartmentGridRenderer, ___CompartmentGridHelper) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
   const syncSelectedKeyDom = ___GridDomUtils["syncSelectedKeyDom"];
+  const findSpatialNeighbor = ___SpatialNavigation["findSpatialNeighbor"];
   const CompartmentGridRenderer = _interopRequireDefault(__CompartmentGridRenderer);
   const applySpanAnchorShift = ___CompartmentGridHelper["applySpanAnchorShift"];
   const applyStartCorner = ___CompartmentGridHelper["applyStartCorner"];
@@ -16,8 +17,6 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
    * and optional span; the control places items on a CSS Grid and
    * renders an outer shell whose header is driven by `title` / `subtitle`
    * or the `header` aggregation.
-   *
-   * Prominently used in EWM pick-to-tote and put-to-tote scenarios.
    *
    * Overlapping items: when two items occupy any of the same cells,
    * both are still placed on the grid and the later one in aggregation
@@ -105,11 +104,14 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
           defaultValue: 2
         },
         /**
-         * Key of the currently selected item. Two-way bindable. Activating
-         * the already-selected item toggles selection off (`""`). An
-         * unmatched key is retained as-is without highlighting any item.
-         * Updates the DOM (`--selected` class and `aria-current`) in place
-         * without re-rendering the grid.
+         * Key of the currently selected item (matches `CompartmentGridItem.key`).
+         * Two-way bindable. User activation updates this property when
+         * `selectionEnabled` is `true` (and the activated item has a non-empty `key`;
+         * keyless items leave `selectedKey` unchanged). Activating the already-selected
+         * item toggles selection off (`""`). An unmatched key is retained as-is
+         * without highlighting any item. Programmatic `setSelectedKey()` still works
+         * when `selectionEnabled` is `false`. Updates the DOM (`--selected` class and
+         * `aria-current`) in place without re-rendering the grid.
          */
         selectedKey: {
           type: "string",
@@ -129,7 +131,12 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
           group: "Behavior",
           defaultValue: true
         },
-        /** Which visual corner maps to LogPos 1,1. */
+        /**
+         * Which visual corner maps to LogPos `11` (row 1, column 1).
+         * Item `columnSpan` and `rowSpan` grow away from `startCorner` (toward
+         * higher logical rows/columns), and keyboard Tab/Home/End reading order
+         * follows the resulting top-to-bottom, left-to-right visual positions.
+         */
         startCorner: {
           type: "ui5.misc.util.spatial.compartmentgrid.StartCorner",
           group: "Appearance",
@@ -199,7 +206,8 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
       events: {
         /**
          * Fired when a compartment item is activated via click or keyboard.
-         * Call `preventDefault()` to keep `selectedKey` unchanged.
+         * Call `preventDefault()` synchronously inside the handler to keep
+         * `selectedKey` unchanged.
          */
         itemPress: {
           allowPreventDefault: true,
@@ -217,8 +225,10 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
               type: "string"
             },
             /**
-             * Resulting `selectedKey` if not prevented, or `""` when toggling
-             * off or when `selectionEnabled` is `false`.
+             * Resulting `selectedKey` if not prevented: `""` when toggling off or
+             * when `selectionEnabled` is `false`, `previousSelectedKey` unchanged
+             * when `selectionEnabled` is `true` and the pressed item is keyless
+             * (`key=""`), or `key` when selecting a different keyed item.
              */
             nextSelectedKey: {
               type: "string"
@@ -392,12 +402,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
      * `startCorner` is applied). Used for Tab / Home / End focus targeting.
      */
     _itemsInReadingOrder: function _itemsInReadingOrder() {
-      const columns = this.getColumns();
-      const rows = this.getRows();
       const withVisual = this.getItems().map(item => {
-        const coords = parseLogPos(item.getLogPos());
-        if (!coords) return null;
-        if (coords.row > rows || coords.col > columns) return null;
         const rect = this._visualRect(item);
         if (!rect) return null;
         return {
@@ -481,32 +486,33 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/Element", "sap/base/i18n/Loca
       if (!current) return;
       const currentRect = this._visualRect(current);
       if (!currentRect) return;
-      const candidates = this.getItems().filter(s => s !== current).map(s => ({
-        item: s,
-        rect: this._visualRect(s)
-      })).filter(c => c.rect !== null);
-      const rowOverlap = (a, b) => a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan;
-      const colOverlap = (a, b) => a.col < b.col + b.columnSpan && b.col < a.col + a.columnSpan;
-      let filtered;
-      if (direction === "right") {
-        filtered = candidates.filter(c => c.rect.col >= currentRect.col + currentRect.columnSpan && rowOverlap(c.rect, currentRect));
-        filtered.sort((a, b) => a.rect.col - b.rect.col || a.rect.row - b.rect.row || a.item.getLogPos() - b.item.getLogPos());
-      } else if (direction === "left") {
-        filtered = candidates.filter(c => c.rect.col + c.rect.columnSpan <= currentRect.col && rowOverlap(c.rect, currentRect));
-        filtered.sort((a, b) => b.rect.col + b.rect.columnSpan - (a.rect.col + a.rect.columnSpan) || a.rect.row - b.rect.row || a.item.getLogPos() - b.item.getLogPos());
-      } else if (direction === "down") {
-        filtered = candidates.filter(c => c.rect.row >= currentRect.row + currentRect.rowSpan && colOverlap(c.rect, currentRect));
-        filtered.sort((a, b) => a.rect.row - b.rect.row || a.rect.col - b.rect.col || a.item.getLogPos() - b.item.getLogPos());
-      } else {
-        // up
-        filtered = candidates.filter(c => c.rect.row + c.rect.rowSpan <= currentRect.row && colOverlap(c.rect, currentRect));
-        filtered.sort((a, b) => b.rect.row + b.rect.rowSpan - (a.rect.row + a.rect.rowSpan) || a.rect.col - b.rect.col || a.item.getLogPos() - b.item.getLogPos());
+      const candidates = [];
+      for (const item of this.getItems()) {
+        if (item === current) continue;
+        const rect = this._visualRect(item);
+        if (rect) {
+          candidates.push({
+            target: item,
+            rect: {
+              x: rect.col,
+              y: rect.row,
+              spanX: rect.columnSpan,
+              spanY: rect.rowSpan
+            }
+          });
+        }
       }
-      const target = filtered[0];
+      const target = findSpatialNeighbor({
+        x: currentRect.col,
+        y: currentRect.row,
+        spanX: currentRect.columnSpan,
+        spanY: currentRect.rowSpan
+      }, candidates, direction, {
+        tieBreak: (a, b) => a.getLogPos() - b.getLogPos()
+      });
       if (!target) return;
-      const ordered = this._itemsInReadingOrder();
-      const targetIndex = ordered.indexOf(target.item);
-      if (targetIndex >= 0) this._focusItem(targetIndex);
+      const dom = target.getDomRef();
+      dom?.focus();
     },
     onsapright: function _onsapright(event) {
       if (!this._isItemEvent(event)) return;

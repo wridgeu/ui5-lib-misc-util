@@ -16,6 +16,8 @@ interface ODataRequest {
 interface MockDataHandler {
 	base: {
 		fetchEntries(keyValues: KeyValues, odataRequest: ODataRequest): Promise<unknown[]>;
+		hasEntry(keyValues: KeyValues, odataRequest: ODataRequest): boolean;
+		removeEntry(keyValues: KeyValues, odataRequest: ODataRequest): Promise<void>;
 	};
 	throwError(
 		message: string,
@@ -26,6 +28,16 @@ interface MockDataHandler {
 }
 
 type Entry = Record<string, unknown>;
+
+/** The order key fields of an entry or key map. */
+function orderKey(values: KeyValues): KeyValues {
+	return { Warehouse: values.Warehouse, WarehouseOrder: values.WarehouseOrder };
+}
+
+/** An SAP error envelope, the shape the other failures here return. */
+function envelope(code: string, value: string): object {
+	return { error: { code, message: { lang: "en", value }, innererror: {} } };
+}
 
 /**
  * Content-derived ETag over the fields a write can change, so any change by
@@ -73,6 +85,28 @@ export = {
 			);
 		}
 		return this.base.fetchEntries(keyValues, odataRequest);
+	},
+
+	/** The stock mock accepts a duplicate key; a real service answers 409 Conflict. */
+	async onBeforeAddEntry(
+		this: MockDataHandler,
+		_keyValues: KeyValues,
+		data: Entry,
+		odataRequest: ODataRequest,
+	) {
+		if (this.base.hasEntry(orderKey(data), odataRequest)) {
+			const text = `Warehouse order ${String(data.WarehouseOrder)} already exists`;
+			this.throwError(text, 409, envelope("EWM/409/001", text), false);
+		}
+	},
+
+	/** The stock mock accepts removing a missing key; a real service answers 404 Not Found. */
+	async removeEntry(this: MockDataHandler, keyValues: KeyValues, odataRequest: ODataRequest) {
+		if (!this.base.hasEntry(orderKey(keyValues), odataRequest)) {
+			const text = `Warehouse order ${String(keyValues.WarehouseOrder)} not found`;
+			this.throwError(text, 404, envelope("EWM/404/001", text), false);
+		}
+		return this.base.removeEntry(keyValues, odataRequest);
 	},
 
 	/**

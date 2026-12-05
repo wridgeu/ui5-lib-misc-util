@@ -413,6 +413,15 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       this._resubmitTimers.set(groupId, timer);
     },
     /**
+     * Returns whether {@link destroy} has been called on this helper.
+     *
+     * @returns `true` once `destroy()` was called
+     * @since 0.1.0
+     */
+    isDestroyed: function _isDestroyed() {
+      return this._destroyed;
+    },
+    /**
      * Idempotent. Rejects in-flight helper calls. Does not cancel queued or sent requests: an invoke parked on
      * an application group is still sent by any later `model.submitBatch` of that group. Never destroys the model.
      * Each call's binding is destroyed by that call once UI5 settles.

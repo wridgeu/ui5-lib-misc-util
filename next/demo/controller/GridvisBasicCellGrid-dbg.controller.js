@@ -80,11 +80,24 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
       if (item) {
         this._selectItem(item);
       } else {
-        this.getView().getModel("playground").setProperty("/selectedItemKey", "");
+        this._clearSelection();
       }
+    },
+    /** Empties the selected-item bar, including the disabled span steppers and their error state. */_clearSelection: function _clearSelection() {
+      const playgroundModel = this.getView().getModel("playground");
+      playgroundModel.setProperty("/selectedItemKey", "");
+      playgroundModel.setProperty("/selectedItemColumnSpan", 1);
+      playgroundModel.setProperty("/selectedItemRowSpan", 1);
+      this._setSpanError("");
+    },
+    /** Shows `text` as the span steppers' error, or clears it for an empty `text`. */_setSpanError: function _setSpanError(text) {
+      const playgroundModel = this.getView().getModel("playground");
+      playgroundModel.setProperty("/spanValueState", text ? "Error" : "None");
+      playgroundModel.setProperty("/spanValueStateText", text);
     },
     _selectItem: function _selectItem(item) {
       const playgroundModel = this.getView().getModel("playground");
+      this._setSpanError("");
       playgroundModel.setProperty("/selectedItemKey", item.getKey() || "");
       playgroundModel.setProperty("/selectedItemColumn", item.getColumn());
       playgroundModel.setProperty("/selectedItemRow", item.getRow());
@@ -100,6 +113,19 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
       const playgroundModel = this.getView().getModel("playground");
       const columnSpan = playgroundModel.getProperty("/selectedItemColumnSpan");
       const rowSpan = playgroundModel.getProperty("/selectedItemRowSpan");
+      // The control accepts any span and lets tiles stack, so refuse one that
+      // leaves the grid or overlaps another tile instead of applying it.
+      const {
+        fits,
+        collidingItems
+      } = this._activeBasicCellGrid().checkPlacement(item.getColumn(), item.getRow(), columnSpan, rowSpan, item.getId());
+      if (!fits) {
+        const reason = collidingItems.length ? `overlaps ${collidingItems.map(it => it.getKey()).join(", ")}` : "does not fit the grid";
+        this._setSpanError(`${columnSpan}x${rowSpan} ${reason}`);
+        this.logEvent(`Span refused: ${item.getKey()} -> ${columnSpan}x${rowSpan} ${reason}`);
+        return;
+      }
+      this._setSpanError("");
       GridvisBasicCellGrid._applyToItem(item, {
         columnSpan,
         rowSpan
@@ -147,8 +173,7 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
       return this._activeBasicCellGrid().getItems().find(it => it.getKey() === key);
     },
     onDeselectItem: function _onDeselectItem() {
-      const playgroundModel = this.getView().getModel("playground");
-      playgroundModel.setProperty("/selectedItemKey", "");
+      this._clearSelection();
     },
     onDragStart: function _onDragStart(event) {
       this.logEvent(`DragStart: ${event.getParameter("draggedItem")?.getKey()}`);
@@ -257,11 +282,6 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
       const button = this.byId("noDropInfoBtn");
       popover.openBy(button);
     },
-    onCoordInfoPress: function _onCoordInfoPress() {
-      const popover = this.byId("coordInfoPopover");
-      const button = this.byId("coordInfoBtn");
-      popover.openBy(button);
-    },
     onCellDrop: function _onCellDrop(event) {
       const result = event.getParameter("result");
       const srcCol = event.getParameter("sourceColumn");
@@ -303,8 +323,7 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
         playgroundModel.setProperty(`/${prop}`, value);
       }
       const summary = entries.map(([prop, value]) => `${prop}=${JSON.stringify(value)}`).join(", ");
-      playgroundModel.setProperty("/scenarioSummary", summary);
-      playgroundModel.setProperty("/selectedItemKey", "");
+      this._clearSelection();
       this.logEvent(`Scenario ${selectedItem.getKey()} set: ${summary}`);
     },
     onThemedChange: function _onThemedChange() {
@@ -316,9 +335,6 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
       for (const id of ["demoBasicCellGrid", "demoBasicCellGridCustom"]) {
         this.byId(id).toggleStyleClass("demoBasicCellGridThemed", themed);
       }
-    },
-    onClearLog: function _onClearLog() {
-      this.getView().getModel("playground").setProperty("/eventLog", "");
     },
     onLayoutPresetChange: function _onLayoutPresetChange(event) {
       const selectedItem = event.getParameter("selectedItem");
@@ -340,6 +356,8 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
         playgroundModel.setProperty("/width", "");
         playgroundModel.setProperty("/height", "");
         playgroundModel.setProperty("/scenario", "");
+        // Its reserved cells lie outside the 4x2 grid (the view disables the select).
+        playgroundModel.setProperty("/noDropZoneMode", "");
         this.restoreContentItems();
       }
       // Copy the items: TwoWay item bindings would otherwise write drags and
@@ -347,7 +365,7 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
       basicCellGridModel.setProperty("/items", layout.items.map(it => ({
         ...it
       })));
-      playgroundModel.setProperty("/selectedItemKey", "");
+      this._clearSelection();
       // Re-apply the active no-drop mode against the fresh items so that
       // placeholders persist across layout switches (silent: don't log).
       this.applyNoDropMode(false);
@@ -406,7 +424,6 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
     subtitle: "",
     headerTextAlign: "Begin",
     scenario: "",
-    scenarioSummary: "",
     activePreset: "default",
     selectedItemKey: "",
     selectedItemColumn: 0,
@@ -415,7 +432,9 @@ sap.ui.define(["sap/ui/Device", "sap/ui/model/json/JSONModel", "../model/sizingS
     selectedItemRowSpan: 1,
     selectedItemMovable: true,
     selectedItemDisplaceable: true,
-    selectedItemVisible: true
+    selectedItemVisible: true,
+    spanValueState: "None",
+    spanValueStateText: ""
   };
   /** A bound item changes through its model row, which stays the source; the static Content items have none. */
   GridvisBasicCellGrid._applyToItem = function _applyToItem(item, values) {

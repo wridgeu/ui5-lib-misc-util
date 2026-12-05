@@ -1,0 +1,131 @@
+sap.ui.define(["sap/ui/core/LabelEnablement", "./TextAlign"], function (LabelEnablement, ___TextAlign) {
+  "use strict";
+
+  const toCssTextAlign = ___TextAlign["toCssTextAlign"];
+  /**
+   * Minimal control interface required by the shared grid shell/header renderer helpers.
+   * Structurally satisfied by `CellGrid`, `BasicCellGrid`, and `CompartmentGrid`.
+   *
+   * @internal
+   */
+  /**
+   * Returns `true` when the control will emit a header element (either via its
+   * `header` aggregation or via `title` / `subtitle`).
+   *
+   * @internal
+   */
+  function hasGridHeader(control) {
+    return control.getHeader().length > 0 || control.getTitle() !== "" || control.getSubtitle() !== "";
+  }
+
+  /**
+   * Returns the header element id (`<controlId>-header`) when a header will be
+   * rendered, or `null` when no header is emitted.
+   *
+   * @internal
+   */
+  function gridHeaderIdIfPresent(control) {
+    return hasGridHeader(control) ? `${control.getId()}-header` : null;
+  }
+
+  /**
+   * Renders the outer layout wrapper `<div id="{id}" class="{classPrefix}" tabindex="-1">`,
+   * applying tooltip, `--sharp`, any extra modifier classes, and inline `width` / `height`,
+   * then invokes `renderBody` before closing the wrapper.
+   *
+   * @internal
+   */
+  function renderGridOuter(rm, control, classPrefix, extraClasses, renderBody) {
+    rm.openStart("div", control).class(classPrefix).attr("tabindex", "-1");
+    const tooltip = control.getTooltip_AsString();
+    if (tooltip) rm.attr("title", tooltip);
+    if (control.getCornerShape() === "Sharp") rm.class(`${classPrefix}--sharp`);
+    for (const cls of extraClasses) {
+      rm.class(cls);
+    }
+    const width = control.getWidth();
+    if (width) rm.style("width", width);
+    const height = control.getHeight();
+    if (height) rm.style("height", height);
+    rm.openEnd();
+    renderBody();
+    rm.close("div");
+  }
+
+  /**
+   * Renders the optional header block above the shell:
+   * 1. `header` aggregation is non-empty -- renders consumer controls.
+   * 2. `title` or `subtitle` is set -- renders property-based title/subtitle with `--{classPrefix}-headerAlign`.
+   * 3. Both empty -- no header element emitted.
+   *
+   * @internal
+   */
+  function renderGridHeader(rm, control, classPrefix) {
+    const customHeader = control.getHeader();
+    if (customHeader.length > 0) {
+      rm.openStart("div", `${control.getId()}-header`).class(`${classPrefix}__header`).openEnd();
+      for (const child of customHeader) {
+        rm.renderControl(child);
+      }
+      rm.close("div");
+      return;
+    }
+    const title = control.getTitle();
+    const subtitle = control.getSubtitle();
+    if (title === "" && subtitle === "") {
+      return;
+    }
+    const headerId = `${control.getId()}-header`;
+    const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
+    rm.openStart("div", headerId).class(`${classPrefix}__header`).style(`--${classPrefix}-headerAlign`, cssAlign).openEnd();
+    if (title !== "") {
+      rm.openStart("span", `${headerId}-title`).class(`${classPrefix}__title`).openEnd();
+      rm.text(title);
+      rm.close("span");
+    }
+    if (subtitle !== "") {
+      rm.openStart("span", `${headerId}-subtitle`).class(`${classPrefix}__subtitle`).openEnd();
+      rm.text(subtitle);
+      rm.close("span");
+    }
+    rm.close("div");
+  }
+
+  /**
+   * Renders the bordered shell container (`#{id}-shell`), applying optional accent
+   * and `--sharp` classes and promoting it to `role="region"` with `aria-labelledby`
+   * when at least one accessible-name source (internal header, `ariaLabelledBy`, or
+   * referencing `Label`) is present. Invokes `renderBody` inside the shell.
+   *
+   * @internal
+   */
+  function renderGridShell(rm, control, classPrefix, accent, renderBody) {
+    const headerId = gridHeaderIdIfPresent(control);
+    const hasExternalLabel = control.getAriaLabelledBy().length > 0 || LabelEnablement.getReferencingLabels(control).length > 0;
+    rm.openStart("div", `${control.getId()}-shell`).class(`${classPrefix}__shell`);
+    if (accent) rm.class(`${classPrefix}__shell--accent-${accent.toLowerCase()}`);
+    if (control.getCornerShape() === "Sharp") rm.class(`${classPrefix}__shell--sharp`);
+    const shellA11y = {};
+    if (headerId || hasExternalLabel) {
+      shellA11y.role = "region";
+      if (headerId) shellA11y.labelledby = {
+        value: headerId,
+        append: true
+      };
+    }
+    rm.accessibilityState(control, shellA11y);
+    rm.openEnd();
+    renderBody();
+    rm.close("div");
+  }
+  var __exports = {
+    __esModule: true
+  };
+  __exports.hasGridHeader = hasGridHeader;
+  __exports.gridHeaderIdIfPresent = gridHeaderIdIfPresent;
+  __exports.renderGridOuter = renderGridOuter;
+  __exports.renderGridHeader = renderGridHeader;
+  __exports.renderGridShell = renderGridShell;
+  return __exports;
+});
+//# sourceMappingURL=GridShellRender-dbg.js.map

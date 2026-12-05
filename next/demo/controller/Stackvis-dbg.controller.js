@@ -11,9 +11,17 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
   const BaseController = _interopRequireDefault(__BaseController);
   const CUSTOM_SHAPE_NAME = "ShrinkBundle";
 
+  /** Two vertical straps near the sides, keeping the centered item label clear. */
+  function renderSideStraps(rm, ctx) {
+    for (const ratio of [0.15, 0.85]) {
+      const x = (ctx.x + ctx.width * ratio).toFixed(1);
+      rm.openStart("line").class("demoStackvisShrinkStrap").attr("x1", x).attr("y1", ctx.y.toFixed(1)).attr("x2", x).attr("y2", (ctx.y + ctx.height).toFixed(1)).openEnd().close("line");
+    }
+  }
+
   /**
    * Custom shape renderer demonstrating `registerStackShape`:
-   * delegates base geometry to `"Box"` and overlays cross-strapping lines.
+   * delegates base geometry to `"Box"` and overlays strapping lines.
    */
   const ShrinkBundleRenderer = {
     renderIso(rm, ctx) {
@@ -26,12 +34,12 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
     },
     renderElevation(rm, ctx) {
       getStackShape("Box").renderElevation(rm, ctx);
-      rm.openStart("line").class("demoStackvisShrinkStrap").attr("x1", (ctx.x + ctx.width * 0.5).toFixed(1)).attr("y1", ctx.y.toFixed(1)).attr("x2", (ctx.x + ctx.width * 0.5).toFixed(1)).attr("y2", (ctx.y + ctx.height).toFixed(1)).openEnd().close("line");
+      renderSideStraps(rm, ctx);
     },
     renderTop(rm, ctx) {
       getStackShape("Box").renderTop(rm, ctx);
       if (!ctx.isUnderlay) {
-        rm.openStart("line").class("demoStackvisShrinkStrap").attr("x1", ctx.x.toFixed(1)).attr("y1", ctx.y.toFixed(1)).attr("x2", (ctx.x + ctx.width).toFixed(1)).attr("y2", (ctx.y + ctx.height).toFixed(1)).openEnd().close("line");
+        renderSideStraps(rm, ctx);
       }
     }
   };
@@ -51,7 +59,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "C-103",
-        subtitle: "590x390x400",
+        subtitle: "Canned Food",
         state: "success",
         sequence: 1
       }, {
@@ -66,7 +74,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "C-104",
-        subtitle: "590x390x400",
+        subtitle: "Glassware",
         state: "warning",
         sequence: 2
       }, {
@@ -81,7 +89,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "C-101",
-        subtitle: "590x390x400",
+        subtitle: "Canned Food",
         state: "success",
         sequence: 3
       }, {
@@ -96,7 +104,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "C-102",
-        subtitle: "590x390x400",
+        subtitle: "Paper Towels",
         state: "success",
         sequence: 4
       }, {
@@ -111,7 +119,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "C-203",
-        subtitle: "590x390x450",
+        subtitle: "Coffee",
         state: "success",
         sequence: 5
       }, {
@@ -126,7 +134,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "C-201",
-        subtitle: "590x390x450",
+        subtitle: "Coffee",
         state: "success",
         sequence: 6
       }, {
@@ -141,8 +149,8 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "C-202",
-        subtitle: "590x390x450",
-        state: "information",
+        subtitle: "Tea",
+        state: "success",
         sequence: 7
       }, {
         key: "C-301",
@@ -156,7 +164,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "C-301",
-        subtitle: "590x390x520",
+        subtitle: "Glassware",
         state: "warning",
         sequence: 8
       }]
@@ -236,7 +244,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Sheet",
         category: "divider",
         title: "Tier Sheet",
-        subtitle: "1200x800",
+        subtitle: "Cardboard",
         state: "none",
         sequence: 5
       }, {
@@ -301,7 +309,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "B-102",
-        subtitle: "Overhang +100mm",
+        subtitle: "Oversized Case",
         state: "error",
         sequence: 2
       }, {
@@ -331,7 +339,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
         shape: "Box",
         category: "carton",
         title: "B-301",
-        subtitle: "Exceeds 1200mm",
+        subtitle: "Late Addition",
         state: "error",
         sequence: 4
       }]
@@ -374,7 +382,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/spatial/stack/Stack
       if (mode === "layer" && activeLayer === 0) {
         const boxes = this.stackModel.getProperty("/boxes") || [];
         const hasL2 = boxes.some(b => b.layer === 2);
-        this.stackModel.setProperty("/activeLayer", hasL2 ? 2 : 1);
+        const layer = hasL2 ? 2 : 1;
+        this.stackModel.setProperty("/activeLayer", layer);
+        this.stackModel.setProperty("/lastEvent", `activeLayer -> ${layer}`);
       }
     },
     onRotateClockwise: function _onRotateClockwise() {

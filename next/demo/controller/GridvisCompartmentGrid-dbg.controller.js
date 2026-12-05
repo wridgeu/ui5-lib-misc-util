@@ -1,4 +1,4 @@
-sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "./BaseController"], function (MessageToast, JSONModel, __BaseController) {
+sap.ui.define(["sap/m/MessageToast", "sap/ui/base/DataType", "sap/ui/model/json/JSONModel", "./BaseController"], function (MessageToast, DataType, JSONModel, __BaseController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -112,6 +112,25 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "./BaseContr
       if (!selectedItem) return;
       this.logEvent(`Corner shape changed to: ${selectedItem.getKey()}`);
     },
+    /** Writes a valid CSS size to the model; flags anything else instead of letting the grid setter throw. */onSizeChange: function _onSizeChange(event) {
+      const input = event.getSource();
+      const value = (event.getParameter("value") ?? "").trim();
+      if (DataType.getType("sap.ui.core.CSSSize")?.isValid(value)) {
+        this.getView().getModel("playground").setProperty(input.getBindingPath("value"), value);
+        input.setValueState("None");
+      } else {
+        input.setValueState("Error");
+      }
+    },
+    onWidthPresetChange: function _onWidthPresetChange(event) {
+      const key = event.getParameter("item")?.getKey();
+      const widthInput = this.byId("compartmentGridWidthInput");
+      if (!widthInput) return;
+      widthInput.setValueState("None");
+      if (key) {
+        widthInput.setValue(key);
+      }
+    },
     onThemedToggle: function _onThemedToggle(event) {
       const selected = event.getParameter("selected") ?? false;
       for (const id of ["demo-compartmentgrid-generic", "demo-compartmentgrid-ewm"]) {
@@ -141,7 +160,10 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "./BaseContr
       const label = item?.getTitle() || key;
       const isToggleOff = key === previousSelectedKey;
       MessageToast.show(isToggleOff ? `Deselected ${label}` : `Selected ${label}`);
-      this.logEvent(`Item pressed: ${key} (${item?.getTitle()}) selectionChanged=${selectionChanged} previousSelectedKey=${previousSelectedKey ?? ""}`);
+      const entry = [`Item pressed: ${label === key ? key : `${label} (${key})`}`];
+      if (previousSelectedKey) entry.push(`previous selection: ${previousSelectedKey}`);
+      if (!selectionChanged) entry.push("selection unchanged");
+      this.logEvent(entry.join(", "));
     },
     _setupEwmModel: function _setupEwmModel() {
       const ewm = new JSONModel({

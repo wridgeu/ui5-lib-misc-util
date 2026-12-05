@@ -183,8 +183,7 @@
 }
 .demoCompartmentGridThemed {
 	--ui5MiscUtilCompartmentGrid-borderRadius: 1rem;
-	--ui5MiscUtilCompartmentGrid-gap: 0.5rem;
-	--ui5MiscUtilCompartmentGrid-headerAlign: center;
+	--ui5MiscUtilCompartmentGrid-gap: 1rem;
 }
 .demoPlaceholderAccent {
 	--ui5MiscUtilDynamicGridPlaceholder-borderColor: var(--sapContent_FocusColor);

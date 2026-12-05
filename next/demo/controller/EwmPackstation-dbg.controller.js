@@ -483,7 +483,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/core/message/MessageType", "sap/ui
         await this.refreshWorkstation(epoch);
         if (this.isStaleVisit(epoch)) return;
         this.activeDialog?.close();
-        this.warnAndRefocus(this.text("ewmPackstation.msgException", code, task.warehouseTask));
+        this.messages.showSuccess(this.text("ewmPackstation.msgException", code, task.warehouseTask));
       }, {
         refocus: false
       });

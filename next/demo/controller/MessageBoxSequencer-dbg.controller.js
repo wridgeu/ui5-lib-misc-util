@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer", "./BaseController"], function (JSONModel, __LibMessageBoxSequencer, __BaseController) {
+sap.ui.define(["sap/ui/model/json/JSONModel", "sap/m/MessageBox", "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer", "./BaseController"], function (JSONModel, MessageBox, __LibMessageBoxSequencer, __BaseController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -17,6 +17,8 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/messageBoxSequencer
     constructor: function constructor() {
       BaseController.prototype.constructor.apply(this, arguments);
       this._timers = [];
+      /** Set while clear()/destroy() settle the dropped entries, which were never shown. */
+      this._dropping = false;
     },
     onInit: function _onInit() {
       const model = new JSONModel({
@@ -29,12 +31,12 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/messageBoxSequencer
         eventLog: ""
       });
       this.getView().setModel(model, "playground");
-      void this.getResourceBundle().then(bundle => model.setProperty("/boxTitle", bundle.getText("sequencerDefaultTitle")));
+      void this.getResourceBundle().then(bundle => this._bundle = bundle);
     },
     onExit: function _onExit() {
       this._timers.forEach(clearTimeout);
       this._timers = [];
-      this._privateSequencer?.destroy();
+      this.dropping(() => this._privateSequencer?.destroy());
       this._privateSequencer = undefined;
     },
     onTemplateChange: function _onTemplateChange(event) {
@@ -61,23 +63,36 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/messageBoxSequencer
     },
     // MessageBox runs onClose before the sequencer's afterClose listener
     // dequeues the next message, so the depth is re-read on the next tick.
+    // #region doc:sequencer-options
     buildOptions: function _buildOptions() {
       const model = this.playground();
-      const icon = model.getProperty("/boxIcon");
+      const icon = model.getProperty("/boxIcon") || "NONE";
       const title = (model.getProperty("/boxTitle") ?? "").trim();
       return {
-        ...(icon && icon !== "NONE" ? {
+        ...(icon !== "NONE" ? {
           icon: icon
         } : {}),
-        ...(title ? {
-          title
+        // A blank title falls back to the type ("Warning"), so the header is never empty.
+        title: title || this.text(`sequencerTitle.${icon}`),
+        // A question needs a choice; MessageBox.show defaults to OK only.
+        ...(icon === "QUESTION" ? {
+          actions: [MessageBox.Action.OK, MessageBox.Action.CANCEL],
+          emphasizedAction: MessageBox.Action.OK
         } : {}),
-        onClose: action => this.later(() => {
-          this.refreshQueueDepth();
-          const depth = this.playground().getProperty("/queueDepth");
-          this.logEvent(`Closed (action ${String(action)}), depth now ${depth}`);
-        }, 0)
+        onClose: action => {
+          if (this._dropping) return;
+          this.later(() => {
+            this.refreshQueueDepth();
+            const depth = this.playground().getProperty("/queueDepth");
+            this.logEvent(`Closed (action ${String(action)}), depth now ${depth}`);
+          }, 0);
+        }
       };
+    },
+    // #endregion doc:sequencer-options
+    /** Falls back to the key until the bundle has loaded. */
+    text: function _text(key) {
+      return this._bundle?.getText(key) ?? key;
     },
     // #region doc:sequencer-batch
     queueBatch: function _queueBatch(seq, count, template) {
@@ -130,21 +145,35 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/messageBoxSequencer
       this.refreshQueueDepth();
       this.logEvent(`Queued 5 messages, clear() follows in ${DELAY_MS / 1000} s`);
       this.later(() => {
-        seq.clear();
+        // #region doc:sequencer-clear
+        const dropped = seq.getQueueDepth();
+        this.dropping(() => seq.clear());
         this.refreshQueueDepth();
-        this.logEvent("clear() called: the open box stays, the waiting ones are dropped");
+        // #endregion doc:sequencer-clear
+        this.logEvent(`clear() dropped ${dropped} waiting messages; the open box stays`);
       }, DELAY_MS);
     },
+    /** Runs clear()/destroy() so the onClose of each dropped entry is not logged as a close. */dropping: function _dropping(drop) {
+      this._dropping = true;
+      try {
+        drop();
+      } finally {
+        this._dropping = false;
+      }
+    },
     /** destroy() runs on a private instance only; destroying the component's would break the app. */onQueueThenDestroy: function _onQueueThenDestroy() {
-      this._privateSequencer?.destroy();
+      this.dropping(() => this._privateSequencer?.destroy());
       const seq = this.createPrivateSequencer();
       this._privateSequencer = seq;
       this.queueBatch(seq, 3, "Message #index");
       this.logEvent(`Queued 3 messages on a private sequencer, destroy() follows in ${DELAY_MS / 1000} s`);
       this.later(() => {
-        seq.destroy();
+        // #region doc:sequencer-destroy
+        const dropped = seq.getQueueDepth();
+        this.dropping(() => seq.destroy());
+        // #endregion doc:sequencer-destroy
         this._privateSequencer = undefined;
-        this.logEvent("destroy() called: the open box was closed, the queue dropped");
+        this.logEvent(`destroy() closed the open box and dropped ${dropped} waiting messages`);
       }, DELAY_MS);
     },
     createPrivateSequencer: function _createPrivateSequencer() {

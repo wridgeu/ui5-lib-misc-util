@@ -10,6 +10,12 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
    */
+  /** `true` when another box closer to the viewer overlaps `ob` in the elevation (X/Z) projection. */
+  function isHiddenBehindNearerBox(ob, oriented) {
+    const eps = 1e-6;
+    const front = ob.ry + ob.rWidth;
+    return oriented.some(other => other !== ob && other.ry + other.rWidth > front + eps && other.rx < ob.rx + ob.rLength - eps && ob.rx < other.rx + other.rLength - eps && other.box.z < ob.box.z + ob.box.height - eps && ob.box.z < other.box.z + other.box.height - eps);
+  }
   function isElevationLabelOccluded(entry, index, entries) {
     const cx = entry.x + entry.width / 2;
     const cy = entry.y + entry.height / 2;
@@ -80,7 +86,7 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
           y: rawY + gap,
           height: Math.max(2, rawH - gap * 2),
           isDimmed: activeLayer > 0 && ob.box.layer !== activeLayer,
-          isBackRow: ob.ry + ob.rWidth <= layout.orientedWidth * 0.55
+          isBackRow: isHiddenBehindNearerBox(ob, sorted)
         };
       });
       const dimmedEntries = entries.filter(e => e.isDimmed);

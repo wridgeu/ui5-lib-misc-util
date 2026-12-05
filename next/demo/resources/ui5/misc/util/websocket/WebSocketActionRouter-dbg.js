@@ -249,6 +249,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
      *   takes precedence). `data === undefined` (or non-JSON-serializable
      *   values whose `JSON.stringify` returns `undefined`) sends an empty body.
      * - Plain mode: emits the `{ action, data }` JSON envelope as the body.
+     *   Passing `pcpFields` on a plain WebSocket logs a warning and ignores
+     *   them (the payload is still sent).
      *
      * On a plain (non-PCP) socket, `data === undefined` results in
      * `JSON.stringify({ action })` (the `data` key is dropped entirely),
@@ -257,6 +259,7 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
      *
      * `JSON.stringify` failures (e.g. circular payloads) are caught and
      * logged. The frame is dropped and `false` is returned rather than throwing.
+     * Calls after {@link destroy} log a warning and return `false`.
      *
      * @returns `true` if the frame was sent on an open socket, `false` otherwise.
      */
@@ -286,9 +289,19 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object"], function (Log, BaseObject)
       }
     },
     /**
+     * Returns whether {@link destroy} has been called on this router.
+     *
+     * @returns `true` once `destroy()` was called
+     * @since 0.1.0
+     */
+    isDestroyed: function _isDestroyed() {
+      return this._destroyed;
+    },
+    /**
      * Detaches the internal `message` listener from the composed service (when
      * it has not already been destroyed), clears the action registry, and tears
-     * down the BaseObject. Idempotent.
+     * down the BaseObject. Does not close or destroy the underlying
+     * {@link WebSocketService}. Idempotent.
      */
     destroy: function _destroy() {
       if (this._destroyed) return;

@@ -47,6 +47,9 @@ sap.ui.define(["sap/ui/core/InvisibleMessage", "sap/ui/core/UIComponent", "sap/u
       const timestamp = new Date().toLocaleTimeString();
       model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);
     },
+    /** Empties `playground>/eventLog`; bound to the `EventLog` fragment's Clear button. */onClearLog: function _onClearLog() {
+      this.getView()?.getModel("playground")?.setProperty("/eventLog", "");
+    },
     /** Announces `text` to screen readers via the shared InvisibleMessage live region. */announce: function _announce(text, mode) {
       InvisibleMessage.getInstance().announce(text, mode);
     }

@@ -12,6 +12,14 @@ sap.ui.define(["sap/m/Dialog", "ui5/misc/util/dialog/AbstractDialogController"],
     onData: function _onData(_data) {
       // No data handling needed
     },
+    onCloseLatest: function _onCloseLatest() {
+      const dialog = this.getRootControl(Dialog);
+      if (dialog) {
+        this.fireDialogEvent(dialog, {
+          eventId: "CLOSE_LATEST"
+        });
+      }
+    },
     onClose: function _onClose() {
       this.getRootControl(Dialog)?.close();
     }

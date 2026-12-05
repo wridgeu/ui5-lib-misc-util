@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisCellGridNesting"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
-	<Page id="cellGridNestingPage" title="{i18n>cellGridNesting.cellGridNesting}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="cellGridNestingPage" title="{i18n>cellGridNesting.cellGridNesting}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Panel headerText="{i18n>nesting.startHereTitle}" accessibleRole="Region" class="sapUiSmallMarginBottom">
@@ -26,32 +26,6 @@
 								<Text class="sapUiTinyMarginTop" text="{i18n>nesting.keyboardHint}" />
 							</VBox>
 						</Panel>
-
-						<Panel headerText="{i18n>nesting.eventLog}" accessibleRole="Region" class="sapUiSmallMarginBottom">
-							<ScrollContainer height="14rem" vertical="true">
-								<List items="{playground>/eventLog}" noDataText="{i18n>nesting.eventLogEmpty}">
-									<StandardListItem
-										title="{playground>type}"
-										description="{playground>detail}"
-										info="{playground>time}" />
-								</List>
-							</ScrollContainer>
-						</Panel>
-
-						<Panel headerText="{i18n>nesting.section.binding}" expandable="true" expanded="false" accessibleRole="Region" class="sapUiSmallMarginBottom">
-							<Text class="sapUiTinyMargin" text="{i18n>nesting.bindingText}" />
-						</Panel>
-						<Panel headerText="{i18n>nesting.section.backend}" expandable="true" expanded="false" accessibleRole="Region" class="sapUiSmallMarginBottom">
-							<Text class="sapUiTinyMargin" text="{i18n>nesting.backendText}" />
-						</Panel>
-						<Panel headerText="{i18n>nesting.section.edge}" expandable="true" expanded="false" accessibleRole="Region" class="sapUiSmallMarginBottom">
-							<VBox class="sapUiTinyMargin">
-								<Text text="{i18n>nesting.edgeUnplaced}" />
-								<Text class="sapUiTinyMarginTop" text="{i18n>nesting.edgeBlocked}" />
-								<Text class="sapUiTinyMarginTop" text="{i18n>nesting.edgeExchange}" />
-								<Text class="sapUiTinyMarginTop" text="{i18n>nesting.edgeParentKey}" />
-							</VBox>
-						</Panel>
 					</VBox>
 
 					<VBox>
@@ -64,8 +38,8 @@
 									columns="{v2hu>SizeX}"
 									rows="{v2hu>SizeY}"
 									rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: '.formatter.trayRotation' }"
-									cellWidth="11.5rem"
-									cellHeight="7.5rem"
+									cellWidth="7.5rem"
+									cellHeight="11.5rem"
 									gap="0.25rem"
 									dragDropEnabled="true"
 									swapMode="Single"
@@ -94,9 +68,36 @@
 							</VBox>
 						</ScrollContainer>
 
+						<!-- Below the grid, not in the sidebar: on a phone the columns stack and the grid would start far down. -->
+						<Panel headerText="{i18n>nesting.eventLog}" accessibleRole="Region" class="sapUiSmallMarginTop">
+							<ScrollContainer height="14rem" vertical="true">
+								<List items="{playground>/eventLog}" noDataText="{i18n>nesting.eventLogEmpty}">
+									<StandardListItem
+										title="{playground>type}"
+										description="{playground>detail}"
+										info="{playground>time}"
+										wrapping="true" />
+								</List>
+							</ScrollContainer>
+						</Panel>
+						<Panel headerText="{i18n>nesting.section.binding}" expandable="true" expanded="false" accessibleRole="Region" class="sapUiSmallMarginTop">
+							<Text class="sapUiTinyMargin" text="{i18n>nesting.bindingText}" />
+						</Panel>
+						<Panel headerText="{i18n>nesting.section.backend}" expandable="true" expanded="false" accessibleRole="Region" class="sapUiSmallMarginTop">
+							<Text class="sapUiTinyMargin" text="{i18n>nesting.backendText}" />
+						</Panel>
+						<Panel headerText="{i18n>nesting.section.edge}" expandable="true" expanded="false" accessibleRole="Region" class="sapUiSmallMarginTop">
+							<VBox class="sapUiTinyMargin">
+								<Text text="{i18n>nesting.edgeUnplaced}" />
+								<Text class="sapUiTinyMarginTop" text="{i18n>nesting.edgeBlocked}" />
+								<Text class="sapUiTinyMarginTop" text="{i18n>nesting.edgeExchange}" />
+								<Text class="sapUiTinyMarginTop" text="{i18n>nesting.edgeParentKey}" />
+							</VBox>
+						</Panel>
+
 						<Panel headerText="{i18n>nesting.literal.header}" expandable="true" expanded="false" accessibleRole="Region" class="sapUiSmallMarginTop">
 							<VBox class="sapUiTinyMargin">
-								<Text text="{i18n>nesting.literal.text}" />
+								<Text text="{i18n>nesting.literal.text}" class="sapUiSmallMarginBottom" />
 								<ScrollContainer horizontal="true" vertical="false" width="100%">
 									<cellgrid:CellGrid id="literalCellGrid"
 										key="literalGrid"

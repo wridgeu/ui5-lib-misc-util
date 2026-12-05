@@ -3,16 +3,14 @@
 	xmlns:core="sap.ui.core"
 	xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid"
 	core:require="{ lib: 'ui5/misc/util/library' }">
-	<Page id="compartmentgrid-page" title="{i18n>compartmentgrid.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="compartmentgrid-page" title="{i18n>compartmentgrid.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<!-- Start here -->
-				<VBox class="sapUiSmallMarginBottom">
-					<Title id="compartmentgrid-intro-title" text="{i18n>compartmentgrid.intro.title}" level="H2" />
-					<Text text="{i18n>compartmentgrid.intro.text}" />
-				</VBox>
+				<Text text="{i18n>compartmentgrid.intro.text}" class="sapUiSmallMarginBottom" />
 
 				<!-- Section 1: Generic CompartmentGrid playground -->
+				<core:InvisibleText id="compartmentgrid-generic-label" text="{i18n>compartmentgrid.genericTitle}" />
 				<Panel headerText="{i18n>compartmentgrid.genericTitle}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiTinyMargin">
 						<!-- Group: Layout (generic grid only) -->
@@ -35,20 +33,20 @@
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.columnsLabel}" labelFor="compartmentGridColsInput" />
-								<StepInput id="compartmentGridColsInput" value="{playground>/columns}" min="1" max="9" step="1" width="7rem" />
+								<StepInput id="compartmentGridColsInput" value="{playground>/columns}" min="1" step="1" width="7rem" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.rowsLabel}" labelFor="compartmentGridRowsInput" />
-								<StepInput id="compartmentGridRowsInput" value="{playground>/rows}" min="1" max="9" step="1" width="7rem" />
+								<StepInput id="compartmentGridRowsInput" value="{playground>/rows}" min="1" step="1" width="7rem" />
 							</VBox>
 							<VBox justifyContent="End">
-								<Button text="{i18n>compartmentgrid.resetButton}" press=".onResetToDefaults" type="Emphasized" icon="sap-icon://reset" />
+								<Button text="{i18n>compartmentgrid.resetButton}" press=".onResetToDefaults" icon="sap-icon://reset" />
 							</VBox>
 						</HBox>
 						<Text text="{i18n>compartmentgrid.clampHint}" class="sapUiTinyMarginBottom" />
 						<MessageStrip
 							text="{i18n>compartmentgrid.reservedStatesNote}"
-							type="Warning"
+							type="Information"
 							showIcon="true"
 							visible="{= ${playground>/scenario} === '5' }"
 							class="sapUiTinyMarginBottom" />
@@ -61,9 +59,8 @@
 
 						<!--
 							Group: applies to BOTH CompartmentGrid instances on this page (the
-							generic playground below and the EWM-flavoured variant). Tweaking the
-							size lets you see how wider cells remove content wrapping in the EWM
-							items and how the concentric-corner radius reacts to the outer
+							generic playground below and the EWM variant). Narrow widths truncate
+							the one-line EWM texts; the concentric-corner radius follows the outer
 							dimensions.
 						-->
 						<Title text="{i18n>compartmentgrid.group.shared}" level="H3" titleStyle="H5" />
@@ -90,15 +87,15 @@
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.widthLabel}" labelFor="compartmentGridWidthInput" />
-								<Input id="compartmentGridWidthInput" value="{playground>/width}" placeholder="30rem" width="7rem" />
+								<Input id="compartmentGridWidthInput" value="{path: 'playground>/width', mode: 'OneWay'}" change=".onSizeChange" valueStateText="{i18n>compartmentgrid.sizeInvalid}" placeholder="30rem" width="7rem" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.heightLabel}" labelFor="compartmentGridHeightInput" />
-								<Input id="compartmentGridHeightInput" value="{playground>/height}" placeholder="20rem" width="7rem" />
+								<Input id="compartmentGridHeightInput" value="{path: 'playground>/height', mode: 'OneWay'}" change=".onSizeChange" valueStateText="{i18n>compartmentgrid.sizeInvalid}" placeholder="20rem" width="7rem" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.widthPresetLabel}" labelFor="compartmentGridWidthPreset" />
-								<SegmentedButton id="compartmentGridWidthPreset" selectedKey="{playground>/width}" width="15rem">
+								<SegmentedButton id="compartmentGridWidthPreset" selectedKey="{playground>/width}" selectionChange=".onWidthPresetChange" width="15rem">
 									<items>
 										<SegmentedButtonItem key="14rem" text="{i18n>compartmentgrid.widthPreset.narrow}" />
 										<SegmentedButtonItem key="30rem" text="{i18n>compartmentgrid.widthPreset.default}" />
@@ -108,6 +105,7 @@
 							</VBox>
 							<CheckBox wrapping="true" text="{i18n>compartmentgrid.themedLabel}" selected="{playground>/themed}" select=".onThemedToggle" />
 						</HBox>
+						<Text text="{i18n>compartmentgrid.sizingNote}" class="sapUiTinyMarginBottom" />
 
 						<!-- Group: Header (generic grid only; the EWM grid uses the header aggregation) -->
 						<Title text="{i18n>compartmentgrid.group.header}" level="H3" titleStyle="H5" />
@@ -144,17 +142,11 @@
 						</HBox>
 						<Text text="{i18n>compartmentgrid.selectedKeyHint}" class="sapUiTinyMarginBottom" />
 
-						<MessageStrip
-							text="{i18n>compartmentgrid.sizingNote}"
-							type="Information"
-							showIcon="true"
-							class="sapUiTinyMarginBottom" />
-
-						<!-- demoCenterSafe: auto margins centre the grid but, unlike justifyContent=Center, overflow only at the end -->
-						<HBox width="100%" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+						<!-- Bare: no .sapMFlexItem wrapper, so the grid shrinks and demoCenterSafe's auto margins centre it (unlike justifyContent=Center, overflow only at the end) -->
+						<HBox width="100%" renderType="Bare" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
 							<compartmentgrid:CompartmentGrid id="demo-compartmentgrid-generic"
 								class="demoCenterSafe"
-								ariaLabelledBy="compartmentgrid-intro-title"
+								ariaLabelledBy="compartmentgrid-generic-label"
 								title="{playground>/title}"
 								subtitle="{playground>/subtitle}"
 								headerTextAlign="{playground>/headerTextAlign}"
@@ -192,7 +184,7 @@
 							<Button text="{i18n>compartmentgrid.pickTargetButton}" press=".onSimulatePickTarget" type="Default" />
 						</HBox>
 
-						<HBox width="100%" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+						<HBox width="100%" renderType="Bare" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
 							<compartmentgrid:CompartmentGrid id="demo-compartmentgrid-ewm"
 								class="demoCenterSafe"
 								columns="{ewm>/columns}"

@@ -232,7 +232,7 @@ sap.ui.define(["ui5/misc/util/actions/ActionState"], function (__ui5_misc_util_a
     };
     return {
       percent,
-      state: "Success"
+      state: "None"
     };
   }
   function computeSpaceGauge(hu) {

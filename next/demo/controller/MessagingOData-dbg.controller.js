@@ -1,4 +1,4 @@
-sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messaging", "sap/ui/core/message/Message", "sap/ui/core/message/MessageType", "sap/ui/model/json/JSONModel", "sap/ui/model/odata/v2/ODataModel", "sap/ui/model/odata/v4/ODataModel", "./BaseController"], function (MessageItem, MessagePopover, Messaging, Message, MessageType, JSONModel, V2ODataModel, V4ODataModel, __BaseController) {
+sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messaging", "sap/ui/core/message/ControlMessageProcessor", "sap/ui/core/message/Message", "sap/ui/core/message/MessageType", "sap/ui/model/json/JSONModel", "sap/ui/model/odata/v2/ODataModel", "sap/ui/model/odata/v4/ODataModel", "./BaseController"], function (MessageItem, MessagePopover, Messaging, ControlMessageProcessor, Message, MessageType, JSONModel, V2ODataModel, V4ODataModel, __BaseController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -52,14 +52,13 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
    *   transient: re-pressing a button regenerates it, so per-item dismiss would
    *   only hide state that is about to be replaced. The popover is a read-only
    *   trace of the last scenario's messages.
-   * - A single "Clear messages" button (`onClearMessages`, calling
-   *   `Messaging.removeAllMessages()`) is the one supported way to reset the
-   *   popover. It lives next to the scenario buttons in each panel.
-   * - The custom-header and Layer C handlers push `persistent: false`
-   *   Messages. A model only flushes messages its own parser propagated, so
-   *   these synthesized entries stay in the MessageModel until "Clear
-   *   messages": repeated presses add rows, and `attachToModel`'s dedupe skips
-   *   re-displaying an entry while an identical one is still there.
+   * - One "Clear messages" button in the page footer, next to the Messages
+   *   button (`onClearMessages`, calling `Messaging.removeAllMessages()`),
+   *   resets the popover for V2, V4 and validation alike.
+   * - Each error scenario first calls `clearModelMessages(model)`: without it,
+   *   `attachToModel`'s dedupe skips re-displaying a message while an
+   *   identical one is still live, so a second press showed nothing, and a
+   *   repeated V4 PATCH piled up copies of the same messages.
    *
    * @namespace demo.util.app.controller
    */
@@ -125,7 +124,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
             error: reject
           });
         });
-        handler.showSuccess(bundle.getText("messagingOData.readSuccessV2", ["1000001"]) ?? "");
+        handler.showSuccess(bundle.getText("messagingOData.readSuccess", ["1000001"]) ?? "");
       } catch (err) {
         handler.showError(bundle.getText("messagingOData.readFailed") ?? "", {
           error: err
@@ -139,7 +138,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
       const binding = v4.bindContext(HAPPY_READ_KEY_V4);
       try {
         await binding.requestObject();
-        handler.showSuccess(bundle.getText("messagingOData.readSuccessV4", ["1000001"]) ?? "");
+        handler.showSuccess(bundle.getText("messagingOData.readSuccess", ["1000001"]) ?? "");
       } catch (err) {
         handler.showError(bundle.getText("messagingOData.readFailed") ?? "", {
           error: err
@@ -151,13 +150,19 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
     // ---------------------------------------------------------------------------
     // Error scenarios (V2)
     // ---------------------------------------------------------------------------
+    /** The view's `name` model with its messages cleared, so a repeated press displays again. */
+    _freshModel: function _freshModel(name) {
+      const model = this.getView().getModel(name);
+      this.getOwnerComponent().getMessageHandler().clearModelMessages(model);
+      return model;
+    },
     /**
      * Reads a non-existent key. The handler turns this into a 404 with an SAP
      * error envelope; `attachToModel` routes the parsed error through the
      * MessageHandler pipeline.
      */
     onV2NotFound: function _onV2NotFound() {
-      const v2 = this.getView().getModel("v2");
+      const v2 = this._freshModel("v2");
       v2.read(NOT_FOUND_KEY_V2, {});
     },
     /**
@@ -167,7 +172,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
      * MessageModel.
      */
     onV2BatchErrors: function _onV2BatchErrors() {
-      const v2 = this.getView().getModel("v2");
+      const v2 = this._freshModel("v2");
       v2.update(BATCH_TASK_KEY_V2, {
         WarehouseOrder: "1000091",
         WarehouseTaskStatus: "CONF"
@@ -191,7 +196,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
      */
     // #region doc:odata-v2-layer-c
     onV2LayerC: function _onV2LayerC() {
-      const v2 = this.getView().getModel("v2");
+      const v2 = this._freshModel("v2");
       v2.read(LAYER_C_KEY_V2, {
         success: (_oData, response) => {
           try {
@@ -223,7 +228,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
      */
     // #region doc:odata-v2-custom-header
     onV2CustomHeader: function _onV2CustomHeader() {
-      const v2 = this.getView().getModel("v2");
+      const v2 = this._freshModel("v2");
       v2.read(CUSTOM_HEADER_KEY_V2, {
         success: () => {
           const raw = v2.getProperty(`${CUSTOM_HEADER_KEY_V2}/__metadata/headers/${CUSTOM_HEADER}`);
@@ -237,7 +242,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
     // Error scenarios (V4)
     // ---------------------------------------------------------------------------
     onV4NotFound: async function _onV4NotFound() {
-      const v4 = this.getView().getModel("v4");
+      const v4 = this._freshModel("v4");
       const binding = v4.bindContext(NOT_FOUND_KEY_V4);
       try {
         await binding.requestObject();
@@ -249,7 +254,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
       }
     },
     onV4BatchErrors: async function _onV4BatchErrors() {
-      const v4 = this.getView().getModel("v4");
+      const v4 = this._freshModel("v4");
       const binding = v4.bindContext(BATCH_TASK_KEY_V4);
       try {
         // V4 ODataContextBinding.getBoundContext() returns the context
@@ -278,7 +283,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
      */
     // #region doc:odata-v4-layer-c
     onV4LayerC: async function _onV4LayerC() {
-      const v4 = this.getView().getModel("v4");
+      const v4 = this._freshModel("v4");
       const handler = this.getOwnerComponent().getMessageHandler();
       try {
         const url = v4.getServiceUrl() + LAYER_C_URL_V4;
@@ -368,19 +373,20 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
         this._dispatchedModel.setProperty("/messages", []);
       });
     },
-    // #endregion doc:odata-dispatch-dialog
-    // ---------------------------------------------------------------------------
-    // Popovers + nav
-    // ---------------------------------------------------------------------------
-    /** One popover for both panels: both list every message in `message>/`. */
-    onOpenMessagePopover: function _onOpenMessagePopover(event) {
+    /** One popover for the page: it lists every message in `message>/`, grouped by source. */onOpenMessagePopover: function _onOpenMessagePopover(event) {
       if (!this._messagePopover) {
         this._messagePopover = new MessagePopover({
+          groupItems: true,
           items: {
             path: "message>/",
             template: new MessageItem({
               type: "{message>type}",
-              title: "{message>message}"
+              title: "{message>message}",
+              subtitle: "{message>code}",
+              groupName: {
+                parts: ["message>processor", "i18n>messagingOData.groupV2", "i18n>messagingOData.groupV4", "i18n>messagingOData.groupValidation", "i18n>messagingOData.groupOther"],
+                formatter: MessagingOData.messageGroup
+              }
             })
           }
         });
@@ -401,6 +407,16 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
       return count > 0 ? String(count) : "";
     }
   });
+  // #endregion doc:odata-dispatch-dialog
+  // ---------------------------------------------------------------------------
+  // Popovers + nav
+  // ---------------------------------------------------------------------------
+  /** Popover group of a message: the protocol of its model, else validation or other. */
+  MessagingOData.messageGroup = function messageGroup(processor, v2, v4, validation, other) {
+    if (processor instanceof V2ODataModel) return v2;
+    if (processor instanceof V4ODataModel) return v4;
+    return processor instanceof ControlMessageProcessor ? validation : other;
+  };
   // #region doc:odata-v2-header-parser
   /** The `x-demo-messages` header value (a JSON list) as Messages owned by `processor`. */
   function headerMessages(raw, processor) {

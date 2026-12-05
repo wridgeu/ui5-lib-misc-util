@@ -150,7 +150,7 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
         rm.openStart("defs").openEnd();
         const controlId = control.getId();
         for (const renderer of defsRenderers) {
-          renderer.renderDefs?.(rm, controlId);
+          renderer.renderDefs(rm, controlId);
         }
         rm.close("defs");
       }

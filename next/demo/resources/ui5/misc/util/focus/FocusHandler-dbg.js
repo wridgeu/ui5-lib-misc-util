@@ -210,6 +210,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
    * fallback uses the page-global `Element.getElementById` registry, and a raw
    * ID not component-prefixed can resolve to a sibling app's control.
    *
+   * Controller-scoped: create in `onInit()` and call {@link destroy} in `onExit()`
+   * to cancel pending timers and detach any pending render delegate.
+   *
    * @namespace ui5.misc.util.focus
    * @since 0.1.0
    */
@@ -236,8 +239,8 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
      *
      * The UI5 `Element` is resolved synchronously at call time (`view.byId`,
      * then `Element.getElementById`). If the control instance does not exist
-     * yet or is destroyed, `set()` logs a warning and returns immediately;
-     * only DOM rendering is deferred.
+     * yet or is destroyed, `set()` logs a warning and returns immediately
+     * without canceling any already-pending focus; only DOM rendering is deferred.
      *
      * Two complementary deferral mechanisms are in play:
      *
@@ -327,11 +330,12 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
      *
      * Returns `true` when focus was applied, or `false` when it no-opped
      * because the instance is destroyed, the target cannot be resolved or is
-     * destroyed, or the target is blocked in the DOM (the target or a UI5
-     * control wrapping it is `busy`/`blocked`, `inert` subtree, or modal block
-     * layer) or not focusable per `Element.isFocusable()`. On a blocked or
-     * non-focusable target, `force()` logs a warning and cancels any pending
-     * `set()` timer and render delegate before returning `false`.
+     * destroyed (in which case it returns early without canceling any
+     * already-pending focus), or the target is blocked in the DOM (the target
+     * or a UI5 control wrapping it is `busy`/`blocked`, `inert` subtree, or
+     * modal block layer) or not focusable per `Element.isFocusable()`. On a
+     * blocked or non-focusable target, `force()` logs a warning and cancels
+     * any pending `set()` timer and render delegate before returning `false`.
      *
      * @param element - A UI5 Element or its ID
      * @returns `true` if focus was applied, `false` if `force()` no-opped
@@ -402,8 +406,9 @@ sap.ui.define(["sap/base/Log", "sap/ui/base/Object", "sap/ui/core/Element"], fun
       }
     },
     /**
-     * Debug: returns array of queued element IDs.
-     * If logOnFlush is true, logs the stack on next flush.
+     * Debug: returns array of queued element IDs waiting in the pre-flush stack
+     * (does not include a target that has already flushed into a pending render
+     * delegate). If `logOnFlush` is `true`, logs the stack on next flush.
      *
      * @param logOnFlush - When true, logs the focus stack on the next flush
      * @returns Array of queued element IDs
