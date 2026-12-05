@@ -25,6 +25,7 @@ export default class App extends BaseController {
 	private readonly hideBusy = (): void => this.setBusy(false);
 	private shellUIService: ShellUIService | undefined;
 	private currentRoute = "";
+	private exited = false;
 
 	public onInit(): void {
 		const density = this.getOwnerComponent()?.getContentDensityClass?.();
@@ -49,6 +50,7 @@ export default class App extends BaseController {
 		this.getOwnerComponent()
 			.getService("ShellUIService")
 			.then((service) => {
+				if (this.exited) return;
 				this.shellUIService = service as unknown as ShellUIService;
 				appState.setProperty("/inShell", true);
 				this.updateShellBackNavigation();
@@ -59,6 +61,9 @@ export default class App extends BaseController {
 	}
 
 	public onExit(): void {
+		this.exited = true;
+		this.shellUIService?.setBackNavigation(undefined);
+		this.shellUIService = undefined;
 		const router = this.getRouter();
 		router.detachBeforeRouteMatched(this.showBusy, this);
 		router.detachBypassed(this.onBypassed, this);

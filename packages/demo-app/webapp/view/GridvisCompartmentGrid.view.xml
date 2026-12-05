@@ -95,7 +95,7 @@
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.widthPresetLabel}" labelFor="compartmentGridWidthPreset" />
-								<SegmentedButton id="compartmentGridWidthPreset" selectedKey="{playground>/width}" width="15rem">
+								<SegmentedButton id="compartmentGridWidthPreset" selectedKey="{playground>/width}" selectionChange=".onWidthPresetChange" width="15rem">
 									<items>
 										<SegmentedButtonItem key="14rem" text="{i18n>compartmentgrid.widthPreset.narrow}" />
 										<SegmentedButtonItem key="30rem" text="{i18n>compartmentgrid.widthPreset.default}" />

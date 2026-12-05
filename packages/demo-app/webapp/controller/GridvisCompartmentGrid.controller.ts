@@ -1,6 +1,7 @@
 import MessageToast from "sap/m/MessageToast";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
+import type { SegmentedButton$SelectionChangeEvent } from "sap/m/SegmentedButton";
 import type Input from "sap/m/Input";
 import type { InputBase$ChangeEvent } from "sap/m/InputBase";
 import DataType from "sap/ui/base/DataType";
@@ -424,6 +425,16 @@ export default class GridvisCompartmentGrid extends BaseController {
 			input.setValueState("None");
 		} else {
 			input.setValueState("Error");
+		}
+	}
+
+	public onWidthPresetChange(event: SegmentedButton$SelectionChangeEvent): void {
+		const key = event.getParameter("item")?.getKey();
+		const widthInput = this.byId("compartmentGridWidthInput") as Input | undefined;
+		if (!widthInput) return;
+		widthInput.setValueState("None");
+		if (key) {
+			widthInput.setValue(key);
 		}
 	}
 

@@ -15,8 +15,6 @@ import DynamicGridItem from "./DynamicGridItem";
 import DynamicGridRenderer from "./DynamicGridRenderer";
 import { calculateLayout, type EngineRect } from "./GridEngine";
 
-type CellRect = SpatialRect;
-
 // Slack above DynamicGridRenderer's .toFixed(4) quantization (1e-4) + IEEE-754 ULP.
 const COORD_EPS = 1e-3;
 
@@ -166,7 +164,7 @@ export default class DynamicGrid extends Control {
 	private _lastLayoutCache: EngineRect[] = [];
 	// Built lazily by `getOccupiedMap()`; reset in `onBeforeRendering`.
 	private _occupiedCache: ReadonlySet<string> | undefined = undefined;
-	private _lastCollectedRects: Map<HTMLElement, CellRect> = new Map();
+	private _lastCollectedRects: Map<HTMLElement, SpatialRect> = new Map();
 
 	public setGap(value: number): this {
 		if (value != null && value < 0) {
@@ -461,7 +459,7 @@ export default class DynamicGrid extends Control {
 	// ------------------------------------------------------------------
 
 	/** Visual rectangle (1-based, inclusive top-left) of a focusable cell. */
-	private _cellRect(el: HTMLElement): CellRect | null {
+	private _cellRect(el: HTMLElement): SpatialRect | null {
 		const key = el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
 		if (!key) return null;
 		const [xStr, yStr] = key.split("-");
@@ -497,7 +495,7 @@ export default class DynamicGrid extends Control {
 			if (a.rect.y !== b.rect.y) return a.rect.y - b.rect.y;
 			return a.rect.x - b.rect.x;
 		});
-		const rectMap = new Map<HTMLElement, CellRect>();
+		const rectMap = new Map<HTMLElement, SpatialRect>();
 		const cells: HTMLElement[] = [];
 		for (const entry of entries) {
 			cells.push(entry.el);
@@ -601,7 +599,7 @@ export default class DynamicGrid extends Control {
 		if (!currentRect) return;
 		event.preventDefault();
 		const cells = this._collectFocusableCells(root);
-		const rowMates: Array<{ el: HTMLElement; rect: CellRect }> = [];
+		const rowMates: Array<{ el: HTMLElement; rect: SpatialRect }> = [];
 		for (const el of cells) {
 			const rect = this._lastCollectedRects.get(el);
 			if (
