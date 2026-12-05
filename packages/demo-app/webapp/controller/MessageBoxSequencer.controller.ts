@@ -1,5 +1,7 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { Input$LiveChangeEvent } from "sap/m/Input";
+import MessageBox from "sap/m/MessageBox";
 import LibMessageBoxSequencer, {
 	type MessageBoxSequencerOptions,
 } from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
@@ -16,6 +18,9 @@ const DELAY_MS = 2000;
 export default class MessageBoxSequencer extends BaseController {
 	private _timers: ReturnType<typeof setTimeout>[] = [];
 	private _privateSequencer: LibMessageBoxSequencer | undefined;
+	private _bundle?: ResourceBundle;
+	/** Set while clear()/destroy() settle the dropped entries, which were never shown. */
+	private _dropping = false;
 
 	public onInit(): void {
 		const model = new JSONModel({
@@ -28,15 +33,13 @@ export default class MessageBoxSequencer extends BaseController {
 			eventLog: "",
 		});
 		this.getView()!.setModel(model, "playground");
-		void this.getResourceBundle().then((bundle) =>
-			model.setProperty("/boxTitle", bundle.getText("sequencerDefaultTitle")),
-		);
+		void this.getResourceBundle().then((bundle) => (this._bundle = bundle));
 	}
 
 	public onExit(): void {
 		this._timers.forEach(clearTimeout);
 		this._timers = [];
-		this._privateSequencer?.destroy();
+		this.dropping(() => this._privateSequencer?.destroy());
 		this._privateSequencer = undefined;
 	}
 
@@ -74,20 +77,37 @@ export default class MessageBoxSequencer extends BaseController {
 
 	// MessageBox runs onClose before the sequencer's afterClose listener
 	// dequeues the next message, so the depth is re-read on the next tick.
+	// #region doc:sequencer-options
 	private buildOptions(): MessageBoxSequencerOptions {
 		const model = this.playground();
-		const icon = model.getProperty("/boxIcon") as string | undefined;
+		const icon = (model.getProperty("/boxIcon") as string | undefined) || "NONE";
 		const title = ((model.getProperty("/boxTitle") as string | undefined) ?? "").trim();
 		return {
-			...(icon && icon !== "NONE" ? { icon: icon as MessageBoxSequencerOptions["icon"] } : {}),
-			...(title ? { title } : {}),
-			onClose: (action) =>
+			...(icon !== "NONE" ? { icon: icon as MessageBoxSequencerOptions["icon"] } : {}),
+			// A blank title falls back to the type ("Warning"), so the header is never empty.
+			title: title || this.text(`sequencerTitle.${icon}`),
+			// A question needs a choice; MessageBox.show defaults to OK only.
+			...(icon === "QUESTION"
+				? {
+						actions: [MessageBox.Action.OK, MessageBox.Action.CANCEL],
+						emphasizedAction: MessageBox.Action.OK,
+					}
+				: {}),
+			onClose: (action) => {
+				if (this._dropping) return;
 				this.later(() => {
 					this.refreshQueueDepth();
 					const depth = this.playground().getProperty("/queueDepth") as number;
 					this.logEvent(`Closed (action ${String(action)}), depth now ${depth}`);
-				}, 0),
+				}, 0);
+			},
 		};
+	}
+	// #endregion doc:sequencer-options
+
+	/** Falls back to the key until the bundle has loaded. */
+	private text(key: string): string {
+		return this._bundle?.getText(key) ?? key;
 	}
 
 	// #region doc:sequencer-batch
@@ -148,15 +168,28 @@ export default class MessageBoxSequencer extends BaseController {
 		this.refreshQueueDepth();
 		this.logEvent(`Queued 5 messages, clear() follows in ${DELAY_MS / 1000} s`);
 		this.later(() => {
-			seq.clear();
+			// #region doc:sequencer-clear
+			const dropped = seq.getQueueDepth();
+			this.dropping(() => seq.clear());
 			this.refreshQueueDepth();
-			this.logEvent("clear() called: the open box stays, the waiting ones are dropped");
+			// #endregion doc:sequencer-clear
+			this.logEvent(`clear() dropped ${dropped} waiting messages; the open box stays`);
 		}, DELAY_MS);
+	}
+
+	/** Runs clear()/destroy() so the onClose of each dropped entry is not logged as a close. */
+	private dropping(drop: () => void): void {
+		this._dropping = true;
+		try {
+			drop();
+		} finally {
+			this._dropping = false;
+		}
 	}
 
 	/** destroy() runs on a private instance only; destroying the component's would break the app. */
 	public onQueueThenDestroy(): void {
-		this._privateSequencer?.destroy();
+		this.dropping(() => this._privateSequencer?.destroy());
 		const seq = this.createPrivateSequencer();
 		this._privateSequencer = seq;
 		this.queueBatch(seq, 3, "Message #index");
@@ -164,9 +197,12 @@ export default class MessageBoxSequencer extends BaseController {
 			`Queued 3 messages on a private sequencer, destroy() follows in ${DELAY_MS / 1000} s`,
 		);
 		this.later(() => {
-			seq.destroy();
+			// #region doc:sequencer-destroy
+			const dropped = seq.getQueueDepth();
+			this.dropping(() => seq.destroy());
+			// #endregion doc:sequencer-destroy
 			this._privateSequencer = undefined;
-			this.logEvent("destroy() called: the open box was closed, the queue dropped");
+			this.logEvent(`destroy() closed the open box and dropped ${dropped} waiting messages`);
 		}, DELAY_MS);
 	}
 

@@ -4,7 +4,6 @@
 	<Page id="sequencerPage" title="{i18n>messageBoxSequencer.messageBoxSequencerDemo}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Title text="{i18n>messageBoxSequencer.sequentialMessageBoxDisplay}" level="H2" titleStyle="H3" class="sapUiSmallMarginBottom" />
 				<Text text="{i18n>sequencerIntro}" class="sapUiSmallMarginBottom" />
 				<HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginBottom">
 					<Button text="{i18n>sequencerStartHere}" press=".onQueue" type="Emphasized" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
@@ -20,10 +19,10 @@
 					<VBox class="sapUiSmallMargin">
 						<Label text="{i18n>messageBoxSequencer.numberOfMessages}" labelFor="messageCountInput" />
 						<StepInput id="messageCountInput" value="{playground>/messageCount}" min="1" max="10" step="1" class="sapUiSmallMarginBottom" />
-						<Label text="{i18n>messageBoxSequencer.messageTemplateUseIndexFor}" labelFor="messageTemplateInput" />
-						<Input id="messageTemplateInput" value="{playground>/messageTemplate}" liveChange=".onTemplateChange" valueLiveUpdate="true" />
+						<Label text="{i18n>messageBoxSequencer.messageTemplateUseIndexFor}" labelFor="messageTemplateInput" required="true" />
+						<Input id="messageTemplateInput" value="{playground>/messageTemplate}" liveChange=".onTemplateChange" valueLiveUpdate="true" valueState="{= ${playground>/canQueue} ? 'None' : 'Error' }" valueStateText="{i18n>sequencerTemplateRequired}" />
 						<Text text="{i18n>sequencerTemplateHint}" class="sapUiTinyMarginBottom sapUiSmallMarginTop" />
-						<Panel headerText="{i18n>sequencerAdvanced}" expandable="true" expanded="true" accessibleRole="Region" class="sapUiSmallMarginBottom">
+						<Panel headerText="{i18n>sequencerAdvanced}" expandable="true" expanded="false" accessibleRole="Region" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMargin">
 								<Label text="{i18n>sequencerIconLabel}" labelFor="boxIconSelect" />
 								<Select id="boxIconSelect" selectedKey="{playground>/boxIcon}" class="sapUiSmallMarginBottom">
@@ -35,7 +34,7 @@
 									<core:Item key="QUESTION" text="{i18n>messageBoxSequencer.qUESTION}" />
 								</Select>
 								<Label text="{i18n>sequencerTitleLabel}" labelFor="boxTitleInput" />
-								<Input id="boxTitleInput" value="{playground>/boxTitle}" />
+								<Input id="boxTitleInput" value="{playground>/boxTitle}" placeholder="{i18n>sequencerTitlePlaceholder}" />
 							</VBox>
 						</Panel>
 						<VBox class="sapUiTinyMarginBottom">
@@ -45,10 +44,6 @@
 						<VBox class="sapUiTinyMarginBottom">
 							<Button text="{i18n>messageBoxSequencer.queueSingleMessage}" press=".onQueueSingle" enabled="{playground>/canQueue}" />
 							<Text text="{i18n>sequencerCaptionSingle}" class="sapUiTinyMarginBottom" />
-						</VBox>
-						<VBox class="sapUiTinyMarginBottom">
-							<Button text="{i18n>messageBoxSequencer.queue3Messages}" press=".onQueue" />
-							<Text text="{i18n>sequencerCaptionFixed}" class="sapUiTinyMarginBottom" />
 						</VBox>
 					</VBox>
 				</Panel>
@@ -64,8 +59,7 @@
 					</VBox>
 				</Panel>
 
-				<Text text="{i18n>sequencerDepth} {playground>/queueDepth}" class="sapUiTinyMarginBottom" />
-				<Text text="{i18n>sequencerDepthLegend}" class="sapUiSmallMarginBottom" />
+				<Text text="{i18n>sequencerDepth} {playground>/queueDepth}" class="sapUiSmallMarginBottom" />
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 			</VBox>
 		</content>

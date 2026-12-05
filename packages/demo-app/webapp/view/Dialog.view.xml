@@ -17,7 +17,7 @@
 								<Label text="{i18n>dialog.dataToPass}" labelFor="dataToPassInput" />
 								<Input id="dataToPassInput" value="{playground>/dataToPass}" class="sapUiSmallMarginBottom" />
 								<Label text="{i18n>dialog.cacheMode}" labelFor="cacheModeSegmentedButton" class="sapUiSmallMarginTop" />
-								<SegmentedButton id="cacheModeSegmentedButton" selectedKey="{playground>/cacheMode}" class="sapUiSmallMarginBottom">
+								<SegmentedButton id="cacheModeSegmentedButton" width="12rem" selectedKey="{playground>/cacheMode}" class="sapUiSmallMarginBottom">
 									<items>
 										<SegmentedButtonItem key="destroy" text="{i18n>dialog.destroy}" />
 										<SegmentedButtonItem key="reuse" text="{i18n>dialog.reuse}" />
@@ -50,6 +50,7 @@
 								<HBox wrap="Wrap">
 									<Button text="{i18n>dialog.advanced.openOnce}" press=".onOpenAwaitSave" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 									<Button text="{i18n>dialog.advanced.updateData}" press=".onProviderUpdateData" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>dialog.advanced.providerOpen}" press=".onProviderReopen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 									<Button text="{i18n>dialog.advanced.providerClose}" press=".onTimedProviderClose" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 									<Button text="{i18n>dialog.advanced.providerInfo}" press=".onProviderInfo" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 									<Button text="{i18n>dialog.advanced.providerDestroy}" press=".onProviderDestroy" type="Reject" class="sapUiTinyMarginBottom" />

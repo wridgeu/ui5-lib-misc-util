@@ -11,6 +11,13 @@ export default class StackedDialogInnerController extends AbstractDialogControll
 		// No data handling needed
 	}
 
+	public onCloseLatest(): void {
+		const dialog = this.getRootControl(Dialog);
+		if (dialog) {
+			this.fireDialogEvent(dialog, { eventId: "CLOSE_LATEST" });
+		}
+	}
+
 	public onClose(): void {
 		this.getRootControl(Dialog)?.close();
 	}
