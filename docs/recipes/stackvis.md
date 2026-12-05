@@ -95,6 +95,9 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
 </mvc:View>
 ```
 
+> [!TIP]
+> Each view scales its SVG to the container width, so labels shrink with it (about 6 px in a 390 px phone column at the default `viewBoxWidth`). For narrow containers, bind a smaller `viewBoxWidth` (and `viewBoxHeight`): the stack is laid out in fewer viewBox units while label font sizes stay fixed, so text renders larger relative to the boxes.
+
 ## 2. Event Handling, Cancelable Guards & Rotation
 
 `itemPress` and `layerSelect` update bound two-way properties automatically unless canceled with `oEvent.preventDefault()`. `rotateClockwise()` and `rotateCounterClockwise()` update `orientation` in place and return `this`:
@@ -519,10 +522,18 @@ Map domain categories using `--ui5MiscUtilStackItem-categoryFill` and theme carr
 
 ## 7. Pointer Hit-Testing in `StackLayerView`
 
-Convert SVG viewBox coordinates back into **oriented** carrier `(rx, ry)` coordinates using `StackLayerView#computeLayout()` (equal to world `(x, y)` when `orientation === "Front"`):
+For pointer/click events across any `orientation`, use `StackLayerView#clientToCarrier(clientX, clientY)` to convert browser client coordinates directly into world carrier `(x, y)` coordinates (accounting for CSS scaling, letterboxing, and inverse orientation rotation) suitable for `checkPlacement(...)`:
 
 ```ts
-const layout = layerView.computeLayout();
-const orientedPoint = layout.fromSvg(svgX, svgY);
-// orientedPoint.x (rx), orientedPoint.y (ry) in carrier units (e.g. mm)
+const worldPoint = layerView.clientToCarrier(event.clientX, event.clientY);
+// worldPoint.x, worldPoint.y in carrier units (e.g. mm), or null if unrendered
+```
+
+If you need lower-level SVG viewBox coordinates or **oriented** `(rx, ry)` coordinates (equal to world `(x, y)` only when `orientation === "Front"`), use `clientToSvg(clientX, clientY)` and `computeLayout().fromSvg(svgX, svgY)`:
+
+```ts
+const svgPoint = layerView.clientToSvg(event.clientX, event.clientY);
+if (svgPoint) {
+	const orientedPoint = layerView.computeLayout().fromSvg(svgPoint.x, svgPoint.y);
+}
 ```

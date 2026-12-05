@@ -103,12 +103,12 @@ Complete sends that ETag as `If-Match`. If another user changed the order since 
 
 <<< ../../packages/demo-app/webapp/controller/Packstation.controller.ts#doc:packstation-complete
 
-In the demo, the mockserver derives the ETag from the order's mutable fields, and **Simulate another user** changes one of them, so the next Complete fails with 412.
+In the demo, the mockserver derives the ETag from the order's mutable fields, and **Demo: Simulate Another User** changes one of them, so the next **Confirm Order** fails with 412. When the warning box closes, its `onClose` moves focus to **Reload**: the busy Confirm button lost focus while the request ran, so without it focus would land on the page.
 
 ### Workflow pitfalls
 
 - **Double error display.** `MessageHandler.attachToModel` already shows the server's own message for every failed request on that model. If you also call `handleHttpError` for the same failure, the user sees two boxes. Pick one: the demo declares a separate `v2Packstation` model in `manifest.json` (unattached to `MessageHandler`), so only the scanner-oriented `handleHttpError` texts appear.
-- **Initial focus inside the dialog.** A scanner's trailing <kbd>Enter</kbd> presses whatever has focus. Set `initialFocus` on the `Dialog` to the intended primary action and keep `Close` rightmost per Fiori button ordering.
+- **Initial focus inside the dialog.** A scanner's trailing <kbd>Enter</kbd> (or an accidental double scan) presses whatever has focus. Do not put `initialFocus` on the primary action: the order would be confirmed before the worker has looked at it. Point `initialFocus` at a harmless button such as `Close` (the demo does), so confirming takes a deliberate press, and keep `Close` rightmost per Fiori button ordering.
 - **Duplicate scans firing twice.** `ScannerInput` does not de-duplicate <kbd>Enter</kbd> by default. For hardware double-<kbd>Enter</kbd> (`\r\r`), set `debounceMs` with `debounceMode="Leading"`; for accidental operator double-scans of the same barcode, use `debounceMode="Dedupe"`. See [Debounce modes](../modules/scanner.md#debounce-modes).
 - **Refocus from inside a dialog button press.** `focusHandler.set()` queues to end-of-tick; calling it from a button handler that synchronously closes the dialog hits the modal `.sapUiBLy` block layer or races UI5's own focus restoration on `afterClose`. Hang the refocus off `afterClose`, not off the button press. See [Busy and modal blocking](../modules/focus.md#how-ui5-busy-and-modal-blocking-interacts-with-focushandler) and [API reference § Initial focus on open](../modules/dialog.md#initial-focus-on-open).
 - **`statusCode` is `number | string`.** V2 batched-response errors arrive with `statusCode` as a string parsed from the multipart boundary (e.g. `"412"` or `"404"`); non-batched and abort errors arrive as a number. Compare with `Number(err.statusCode)` (as `errorKey` in [`model/packstation.ts`](../../packages/demo-app/webapp/model/packstation.ts) does) so both shapes match. `handleHttpError` itself already coerces internally; the gotcha is consumer-side comparisons.
@@ -129,7 +129,7 @@ The demo uses [`gs1-barcode-parser-mod2`](https://www.npmjs.com/package/gs1-barc
 
 See: [`ScannerGs1.controller.ts`](../../packages/demo-app/webapp/controller/ScannerGs1.controller.ts).
 
-End users see only the structured fields rendered from `parsedCodeItems`. The raw FNC1 bytes are shown separately in a collapsible "Technical view" panel (collapsed by default in the demo).
+End users see only the structured fields rendered from `parsedCodeItems`. The demo also shows the raw input, with FNC1 bytes as `<GS>`, under the scanner field, and the post-parser `value` plus the symbology identifier in a collapsible "Technical view" panel (collapsed by default).
 
 ### Why not the official GS1 Barcode Syntax Engine?
 
@@ -179,7 +179,7 @@ The wiring contract stays the same regardless of parser choice; swap the import 
 ### GS1 pitfalls
 
 - **Control bytes round-trip through `setValue` cleanly.** Verified at UI5 1.127 and 1.140: `InputBase.setValue` writes via `updateDomValue` to `<input>.value` without character sanitisation beyond HTML5's spec-mandated newline strip for `type=text`, so FNC1 (`\x1D`) and the rest of the GS1 separator family survive end-to-end. The demo's preset buttons populate the field via `setValue` and then run the same submit-driven decode path a real keystroke triggers; no two-track wiring needed. A regression test pins this contract in `packages/lib/test/qunit/scanner/ScannerInput.qunit.ts`.
-- **End users never see FNC1 or `<GS>`.** The "Technical view" panel in the demo visualises FNC1 bytes as `<GS>` for inspection. That is for the demo reader, not for end users; production apps render the structured fields and discard the raw delimiter representation.
+- **End users never see FNC1 or `<GS>`.** The demo visualises FNC1 bytes as `<GS>` (raw input readout and "Technical view" panel) for inspection. That is for the demo reader, not for end users; production apps render the structured fields and discard the raw delimiter representation.
 - **Scanner FNC1 emission must be configured on the device.** The hardware must be set to emit GS (ASCII 29) for FNC1; with FNC1 suppressed, variable-length AIs absorb everything to end-of-string regardless of which parser you pick. This is the most common production failure mode and is silent at the JS layer.
 - **mod2 returns `Date` for date AIs; format with local fields.** `parsed.parsedCodeItems[i].data` is a JS `Date` for AIs `11`, `13`, `15`, `17`. `toISOString()` converts to UTC and can shift the displayed day. Use `DateFormat.getDateInstance({ pattern: 'yyyy-MM-dd', UTC: false })` (or any formatter reading local fields) to keep the symbol's local-time semantics intact; the demo binds the value cell through `gs1FieldValue` in [`webapp/model/formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts), which routes `Date` instances through `DateFormat`. The parsed `data` field is heterogeneous (`string | number | Date`), which rules out `sap.ui.model.type.Date` as a binding type on that single path.
 - **mod2 ships no TypeScript types.** Use an inline `@ts-expect-error` on the import (the demo does this); avoid `declare module` shims that drift from the runtime shape.

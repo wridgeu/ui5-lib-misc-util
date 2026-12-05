@@ -9,7 +9,11 @@
 			<Title text="{i18n>pageIntroTryThis}" level="H3" titleStyle="H5" class="sapUiSmallMarginTop" />
 			<VBox items="{intro>steps}">
 				<HBox>
-					<Text text="{intro>n}." class="sapUiTinyMarginEnd" />
+					<Text text="{intro>n}." wrapping="false" class="sapUiTinyMarginEnd">
+						<layoutData>
+							<FlexItemData shrinkFactor="0" />
+						</layoutData>
+					</Text>
 					<Text text="{intro>text}" />
 				</HBox>
 			</VBox>

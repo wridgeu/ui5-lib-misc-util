@@ -2,12 +2,12 @@
 
 # scanner
 
-> Narrative guide below. Full generated API reference (properties, events, methods, parser utilities): [`ScannerInput`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/ScannerInput) · [`parsers`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers). For consumer recipes (pass-through, parser callback, clear-on-submit, subclass override, composing the shipped parser utilities) see [Recipes: scanner](../recipes/scanner.md).
-
 > [!TIP]
 > Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first. It is the SAP-standard go-to control for barcode scanning and is the right default for most apps. `ScannerInput` is _not_ a barcode detector: it does no camera, image, or hardware decoding work. It is a plain input field for HID-keyboard scanners (e.g. Zebra USB/Bluetooth devices) that emit the scanned value followed by <kbd>Enter</kbd>. Reach for it only when the standard control does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
 
 A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners typically emit the scanned content followed by an <kbd>Enter</kbd> keypress; `ScannerInput` converts that gesture into a `submit` event, exposes a pluggable parser for normalizing the scanned value, disables the browser's native autocomplete dropdown by default, and optionally clears the field after submit for rapid repeat scans.
+
+API: [`ScannerInput`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/ScannerInput) · [`parsers`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers) · Recipes: [scanner](../recipes/scanner.md)
 
 Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event (blur-triggered; Enter-triggered `change` respects the [busy guard](#busy-guard)), and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase).
 

@@ -49,8 +49,9 @@ export function can<Step extends string, Event extends string>(
 }
 
 /**
- * The step `event` leads to from `step`. Throws when the step does not accept the event.
+ * The step `event` leads to from `step`.
  *
+ * @throws {Error} When `step` does not accept `event`
  * @since 0.1.0
  */
 export function next<Step extends string, Event extends string>(

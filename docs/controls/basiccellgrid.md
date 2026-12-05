@@ -2,9 +2,9 @@
 
 # spatial/basiccellgrid
 
-> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`BasicCellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGrid) · [`BasicCellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGridItem). For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `BasicCellGridItem.content`, when to prefer BasicCellGrid over CellGrid or CompartmentGrid) see [Recipes: spatial/basiccellgrid](../recipes/gridvis-basiccellgrid.md).
-
 Simplified sibling of `spatial/cellgrid` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
+
+API: [`BasicCellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGrid) · [`BasicCellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGridItem) · Recipes: [spatial/basiccellgrid](../recipes/gridvis-basiccellgrid.md)
 
 It models the same trays, shelves and rack levels as `CellGrid`; see [Vocabulary](./README.md#vocabulary).
 

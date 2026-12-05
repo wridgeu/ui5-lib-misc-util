@@ -34,6 +34,7 @@ interface DialogProviderInternals {
 	fireEvent(name: string): void;
 	_dialogModuleId: string;
 	_controllerModuleId?: string;
+	_data: unknown;
 }
 
 type AnyProvider = InstanceType<typeof DialogProvider> | DialogHandle;
@@ -189,7 +190,9 @@ QUnit.test(
 	"open() throws after destroy() so a stale Promise continuation cannot load a fragment against a torn-down component",
 	(assert: Assert) => {
 		const manager = new DialogManager(makeMockComponent());
+		assert.strictEqual(manager.isDestroyed(), false, "isDestroyed() is false initially");
 		manager.destroy();
+		assert.strictEqual(manager.isDestroyed(), true, "isDestroyed() is true after destroy()");
 
 		assert.throws(
 			() =>
@@ -463,6 +466,25 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test("a reopen without data keeps the data set through updateData()", (assert: Assert) => {
+	const props = {
+		id: "filterDialog",
+		owner: makeMockOwner(),
+		fragmentName: "Filter",
+		cacheMode: "reuse" as const,
+	};
+
+	const provider = reuseManager.open({ ...props, data: { filter: "A" } });
+	provider.updateData({ filter: "B" });
+	reuseManager.open(props);
+
+	assert.deepEqual(
+		providerInternals(provider)._data,
+		{ filter: "B" },
+		"The updateData() payload survives a reopen that passes no data",
+	);
+});
 
 QUnit.test(
 	"a reuse provider the consumer destroyed is replaced on the next open",

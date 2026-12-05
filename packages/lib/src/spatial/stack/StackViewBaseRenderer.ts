@@ -181,14 +181,20 @@ const StackViewBaseRenderer = {
 		snapshot: StackSnapshot,
 	): Map<string, StackShapeRenderer> {
 		const shapeMap = new Map<string, StackShapeRenderer>();
-		const defsRenderers = new Set<StackShapeRenderer>();
+		const defsRenderers = new Set<
+			StackShapeRenderer & { renderDefs: NonNullable<StackShapeRenderer["renderDefs"]> }
+		>();
 
 		for (const box of snapshot.boxes) {
 			if (shapeMap.has(box.shape)) continue;
 			const renderer = control.resolveShapeRenderer(box.shape);
 			shapeMap.set(box.shape, renderer);
 			if (renderer.renderDefs) {
-				defsRenderers.add(renderer);
+				defsRenderers.add(
+					renderer as StackShapeRenderer & {
+						renderDefs: NonNullable<StackShapeRenderer["renderDefs"]>;
+					},
+				);
 			}
 		}
 
@@ -196,7 +202,7 @@ const StackViewBaseRenderer = {
 			rm.openStart("defs").openEnd();
 			const controlId = control.getId();
 			for (const renderer of defsRenderers) {
-				renderer.renderDefs?.(rm, controlId);
+				renderer.renderDefs(rm, controlId);
 			}
 			rm.close("defs");
 		}

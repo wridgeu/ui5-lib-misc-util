@@ -16,7 +16,7 @@ The package ships:
 - the prebuilt distributable under `dist/resources/ui5/misc/util/`
 - build metadata under `dist/.ui5/build-manifest.json`
 
-That gives you 3 supported consumption modes. No project shim is required.
+Pick one of three setups:
 
 Before choosing a mode, declare the library in your app `manifest.json`:
 

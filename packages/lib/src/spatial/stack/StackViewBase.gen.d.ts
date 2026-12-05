@@ -29,17 +29,20 @@ declare module "./StackViewBase" {
         height?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional header title rendered above the shell when `header` aggregation is empty.
+         * Optional header title rendered above the shell. Ignored when the `header`
+        aggregation is populated (mutually exclusive with `header`).
          */
         title?: string | PropertyBindingInfo;
 
         /**
-         * Optional header subtitle rendered above the shell when `header` aggregation is empty.
+         * Optional header subtitle rendered above the shell. Ignored when the `header`
+        aggregation is populated (mutually exclusive with `header`).
          */
         subtitle?: string | PropertyBindingInfo;
 
         /**
-         * Text alignment for the property-driven header.
+         * Text alignment for the property-driven `title`/`subtitle` header. Ignored when
+        the `header` aggregation is populated.
          */
         headerTextAlign?: TextAlign | PropertyBindingInfo | `{${string}}`;
 
@@ -60,21 +63,30 @@ declare module "./StackViewBase" {
 
         /**
          * Optional maximum stack height limit (`0` = no limit).
+        Visual guide lines render in `StackIsoView` and `StackElevationView` when
+        `showMaxHeight` is `true`, while `--exceedsHeight` highlighting and ARIA are gated
+        by `showMaxHeight` in all three views. `getStackSnapshot()` and `checkPlacement()`
+        always evaluate `maxHeight > 0` regardless of `showMaxHeight`.
          */
         maxHeight?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
+        When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
+        `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
          */
         baseStyle?: StackBaseStyle | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
+        Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
+        treat deck thickness as `0` (rendered as an outline/line).
          */
         baseHeight?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Display unit suffix appended to height/dimension annotations (e.g. `"mm"`, `"cm"`).
+        Empty string (`""`) falls back to `"mm"`.
          */
         unitLabel?: string | PropertyBindingInfo;
 
@@ -88,16 +100,21 @@ declare module "./StackViewBase" {
         selectedKey?: string | PropertyBindingInfo;
 
         /**
-         * Whether activating an item updates `selectedKey`. When `false`, the item
+         * Whether user activation updates `selectedKey`. When `false`, the item
         cursor switches to `default` and `itemPress` still fires with
-        `nextSelectedKey: ""` and `selectionChanged: false`.
+        `nextSelectedKey: ""` and `selectionChanged: false`; programmatic
+        `setSelectedKey()` still works. Keyless items (`key=""`) never change `selectedKey`.
          */
         selectionEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Focused 1-based layer number (`0` = all layers). Two-way bindable across
-        `StackIsoView`, `StackElevationView`, and `StackLayerView`. Negative or
-        non-finite values clamp to `0` with a `sap/base/Log` warning.
+        `StackIsoView`, `StackElevationView`, and `StackLayerView`:
+        - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
+          (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
+        - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
+          or shows all layers when `0`.
+        Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
          */
         activeLayer?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -109,6 +126,9 @@ declare module "./StackViewBase" {
 
         /**
          * Item label policy (`Auto`, `Always`, or `Never`).
+        Because `#N` build-order prefixes (`showSequence` / `StackItem.sequence`) are
+        rendered as part of the item label, they are also hidden when `showLabels="Never"`
+        or suppressed by `showLabels="Auto"`.
          */
         showLabels?: StackLabelMode | PropertyBindingInfo | `{${string}}`;
 
@@ -118,12 +138,19 @@ declare module "./StackViewBase" {
         showOverhang?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Renders the `maxHeight` guide when `maxHeight > 0`.
+         * Controls `maxHeight` visual/ARIA indicators when `maxHeight > 0`.
+        The height guide renders in `StackIsoView` and `StackElevationView` only, while
+        `showMaxHeight` gates `--exceedsHeight` highlighting and ARIA in all three views.
+        `getStackSnapshot()` and `checkPlacement()` always evaluate `maxHeight > 0`
+        regardless of `showMaxHeight`.
          */
         showMaxHeight?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Renders `#N` build-order badges on items with `sequence > 0`.
+         * Renders `#N` build-order prefixes on items with `StackItem.sequence > 0` and
+        includes `"Step N"` in their ARIA description. Because `#N` is rendered as part
+        of the item label, visual badges are hidden when `showLabels="Never"` or
+        suppressed by `showLabels="Auto"`.
          */
         showSequence?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -133,8 +160,9 @@ declare module "./StackViewBase" {
         items?: StackItem[] | StackItem | AggregationBindingInfo | `{${string}}`;
 
         /**
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-        When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+        property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+        are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
         to the header container, so at least one child should contribute an accessible name.
         For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          */
@@ -147,13 +175,17 @@ declare module "./StackViewBase" {
 
         /**
          * Fired when the user activates an item (click/tap or Enter/Space).
-        Call `preventDefault()` to suppress the automatic `selectedKey` update.
+        Call `preventDefault()` synchronously inside the handler to suppress the automatic
+        `selectedKey` update. When `selectionEnabled` is `false` or the item has no `key`
+        (`key=""`), `selectedKey` is not changed (`selectionChanged: false`).
          */
         itemPress?: (event: StackViewBase$ItemPressEvent) => void;
 
         /**
          * Fired when the user selects or toggles a layer band.
-        Call `preventDefault()` to suppress the automatic `activeLayer` update.
+        In the built-in views, only `StackElevationView` renders interactive layer bands
+        (with toggle-to-all controlled by `allowToggleAll`). Call `preventDefault()`
+        synchronously inside the handler to suppress the automatic `activeLayer` update.
          */
         layerSelect?: (event: StackViewBase$LayerSelectEvent) => void;
     }
@@ -215,7 +247,8 @@ declare module "./StackViewBase" {
         /**
          * Gets current value of property "title".
          *
-         * Optional header title rendered above the shell when `header` aggregation is empty.
+         * Optional header title rendered above the shell. Ignored when the `header`
+        aggregation is populated (mutually exclusive with `header`).
          *
          * Default value is: ""
          * @returns Value of property "title"
@@ -225,7 +258,8 @@ declare module "./StackViewBase" {
         /**
          * Sets a new value for property "title".
          *
-         * Optional header title rendered above the shell when `header` aggregation is empty.
+         * Optional header title rendered above the shell. Ignored when the `header`
+        aggregation is populated (mutually exclusive with `header`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -240,7 +274,8 @@ declare module "./StackViewBase" {
         /**
          * Gets current value of property "subtitle".
          *
-         * Optional header subtitle rendered above the shell when `header` aggregation is empty.
+         * Optional header subtitle rendered above the shell. Ignored when the `header`
+        aggregation is populated (mutually exclusive with `header`).
          *
          * Default value is: ""
          * @returns Value of property "subtitle"
@@ -250,7 +285,8 @@ declare module "./StackViewBase" {
         /**
          * Sets a new value for property "subtitle".
          *
-         * Optional header subtitle rendered above the shell when `header` aggregation is empty.
+         * Optional header subtitle rendered above the shell. Ignored when the `header`
+        aggregation is populated (mutually exclusive with `header`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -265,7 +301,8 @@ declare module "./StackViewBase" {
         /**
          * Gets current value of property "headerTextAlign".
          *
-         * Text alignment for the property-driven header.
+         * Text alignment for the property-driven `title`/`subtitle` header. Ignored when
+        the `header` aggregation is populated.
          *
          * Default value is: "Begin"
          * @returns Value of property "headerTextAlign"
@@ -275,7 +312,8 @@ declare module "./StackViewBase" {
         /**
          * Sets a new value for property "headerTextAlign".
          *
-         * Text alignment for the property-driven header.
+         * Text alignment for the property-driven `title`/`subtitle` header. Ignored when
+        the `header` aggregation is populated.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -366,6 +404,10 @@ declare module "./StackViewBase" {
          * Gets current value of property "maxHeight".
          *
          * Optional maximum stack height limit (`0` = no limit).
+        Visual guide lines render in `StackIsoView` and `StackElevationView` when
+        `showMaxHeight` is `true`, while `--exceedsHeight` highlighting and ARIA are gated
+        by `showMaxHeight` in all three views. `getStackSnapshot()` and `checkPlacement()`
+        always evaluate `maxHeight > 0` regardless of `showMaxHeight`.
          *
          * Default value is: 0
          * @returns Value of property "maxHeight"
@@ -376,6 +418,10 @@ declare module "./StackViewBase" {
          * Sets a new value for property "maxHeight".
          *
          * Optional maximum stack height limit (`0` = no limit).
+        Visual guide lines render in `StackIsoView` and `StackElevationView` when
+        `showMaxHeight` is `true`, while `--exceedsHeight` highlighting and ARIA are gated
+        by `showMaxHeight` in all three views. `getStackSnapshot()` and `checkPlacement()`
+        always evaluate `maxHeight > 0` regardless of `showMaxHeight`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -391,6 +437,8 @@ declare module "./StackViewBase" {
          * Gets current value of property "baseStyle".
          *
          * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
+        When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
+        `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
          *
          * Default value is: "Pallet"
          * @returns Value of property "baseStyle"
@@ -401,6 +449,8 @@ declare module "./StackViewBase" {
          * Sets a new value for property "baseStyle".
          *
          * Carrier deck visual chrome (`Pallet`, `Platform`, or `None`).
+        When `"None"`, `baseHeight` is ignored. In `StackLayerView`, `"Pallet"` and
+        `"Platform"` render identically (top-down outline) and `baseHeight` is ignored.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -416,6 +466,8 @@ declare module "./StackViewBase" {
          * Gets current value of property "baseHeight".
          *
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
+        Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
+        treat deck thickness as `0` (rendered as an outline/line).
          *
          * Default value is: 144
          * @returns Value of property "baseHeight"
@@ -426,6 +478,8 @@ declare module "./StackViewBase" {
          * Sets a new value for property "baseHeight".
          *
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
+        Ignored when `baseStyle="None"` or in `StackLayerView`. Values `<= 0` or non-finite
+        treat deck thickness as `0` (rendered as an outline/line).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -441,6 +495,7 @@ declare module "./StackViewBase" {
          * Gets current value of property "unitLabel".
          *
          * Display unit suffix appended to height/dimension annotations (e.g. `"mm"`, `"cm"`).
+        Empty string (`""`) falls back to `"mm"`.
          *
          * Default value is: "mm"
          * @returns Value of property "unitLabel"
@@ -451,6 +506,7 @@ declare module "./StackViewBase" {
          * Sets a new value for property "unitLabel".
          *
          * Display unit suffix appended to height/dimension annotations (e.g. `"mm"`, `"cm"`).
+        Empty string (`""`) falls back to `"mm"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -498,9 +554,10 @@ declare module "./StackViewBase" {
         /**
          * Gets current value of property "selectionEnabled".
          *
-         * Whether activating an item updates `selectedKey`. When `false`, the item
+         * Whether user activation updates `selectedKey`. When `false`, the item
         cursor switches to `default` and `itemPress` still fires with
-        `nextSelectedKey: ""` and `selectionChanged: false`.
+        `nextSelectedKey: ""` and `selectionChanged: false`; programmatic
+        `setSelectedKey()` still works. Keyless items (`key=""`) never change `selectedKey`.
          *
          * Default value is: true
          * @returns Value of property "selectionEnabled"
@@ -510,9 +567,10 @@ declare module "./StackViewBase" {
         /**
          * Sets a new value for property "selectionEnabled".
          *
-         * Whether activating an item updates `selectedKey`. When `false`, the item
+         * Whether user activation updates `selectedKey`. When `false`, the item
         cursor switches to `default` and `itemPress` still fires with
-        `nextSelectedKey: ""` and `selectionChanged: false`.
+        `nextSelectedKey: ""` and `selectionChanged: false`; programmatic
+        `setSelectedKey()` still works. Keyless items (`key=""`) never change `selectedKey`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -528,8 +586,12 @@ declare module "./StackViewBase" {
          * Gets current value of property "activeLayer".
          *
          * Focused 1-based layer number (`0` = all layers). Two-way bindable across
-        `StackIsoView`, `StackElevationView`, and `StackLayerView`. Negative or
-        non-finite values clamp to `0` with a `sap/base/Log` warning.
+        `StackIsoView`, `StackElevationView`, and `StackLayerView`:
+        - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
+          (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
+        - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
+          or shows all layers when `0`.
+        Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
          *
          * Default value is: 0
          * @returns Value of property "activeLayer"
@@ -540,8 +602,12 @@ declare module "./StackViewBase" {
          * Sets a new value for property "activeLayer".
          *
          * Focused 1-based layer number (`0` = all layers). Two-way bindable across
-        `StackIsoView`, `StackElevationView`, and `StackLayerView`. Negative or
-        non-finite values clamp to `0` with a `sap/base/Log` warning.
+        `StackIsoView`, `StackElevationView`, and `StackLayerView`:
+        - `StackIsoView` / `StackElevationView`: dims non-active layers using `dimmedLayerOpacity`
+          (`StackElevationView` bands also drive `activeLayer`, governed by `allowToggleAll`).
+        - `StackLayerView`: slices to the active layer (with lower-layer `showUnderlay` when `> 1`),
+          or shows all layers when `0`.
+        Negative or non-finite values clamp to `0` with a `sap/base/Log` warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -584,6 +650,9 @@ declare module "./StackViewBase" {
          * Gets current value of property "showLabels".
          *
          * Item label policy (`Auto`, `Always`, or `Never`).
+        Because `#N` build-order prefixes (`showSequence` / `StackItem.sequence`) are
+        rendered as part of the item label, they are also hidden when `showLabels="Never"`
+        or suppressed by `showLabels="Auto"`.
          *
          * Default value is: "Auto"
          * @returns Value of property "showLabels"
@@ -594,6 +663,9 @@ declare module "./StackViewBase" {
          * Sets a new value for property "showLabels".
          *
          * Item label policy (`Auto`, `Always`, or `Never`).
+        Because `#N` build-order prefixes (`showSequence` / `StackItem.sequence`) are
+        rendered as part of the item label, they are also hidden when `showLabels="Never"`
+        or suppressed by `showLabels="Auto"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -633,7 +705,11 @@ declare module "./StackViewBase" {
         /**
          * Gets current value of property "showMaxHeight".
          *
-         * Renders the `maxHeight` guide when `maxHeight > 0`.
+         * Controls `maxHeight` visual/ARIA indicators when `maxHeight > 0`.
+        The height guide renders in `StackIsoView` and `StackElevationView` only, while
+        `showMaxHeight` gates `--exceedsHeight` highlighting and ARIA in all three views.
+        `getStackSnapshot()` and `checkPlacement()` always evaluate `maxHeight > 0`
+        regardless of `showMaxHeight`.
          *
          * Default value is: true
          * @returns Value of property "showMaxHeight"
@@ -643,7 +719,11 @@ declare module "./StackViewBase" {
         /**
          * Sets a new value for property "showMaxHeight".
          *
-         * Renders the `maxHeight` guide when `maxHeight > 0`.
+         * Controls `maxHeight` visual/ARIA indicators when `maxHeight > 0`.
+        The height guide renders in `StackIsoView` and `StackElevationView` only, while
+        `showMaxHeight` gates `--exceedsHeight` highlighting and ARIA in all three views.
+        `getStackSnapshot()` and `checkPlacement()` always evaluate `maxHeight > 0`
+        regardless of `showMaxHeight`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -658,7 +738,10 @@ declare module "./StackViewBase" {
         /**
          * Gets current value of property "showSequence".
          *
-         * Renders `#N` build-order badges on items with `sequence > 0`.
+         * Renders `#N` build-order prefixes on items with `StackItem.sequence > 0` and
+        includes `"Step N"` in their ARIA description. Because `#N` is rendered as part
+        of the item label, visual badges are hidden when `showLabels="Never"` or
+        suppressed by `showLabels="Auto"`.
          *
          * Default value is: true
          * @returns Value of property "showSequence"
@@ -668,7 +751,10 @@ declare module "./StackViewBase" {
         /**
          * Sets a new value for property "showSequence".
          *
-         * Renders `#N` build-order badges on items with `sequence > 0`.
+         * Renders `#N` build-order prefixes on items with `StackItem.sequence > 0` and
+        includes `"Step N"` in their ARIA description. Because `#N` is rendered as part
+        of the item label, visual badges are hidden when `showLabels="Never"` or
+        suppressed by `showLabels="Auto"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -756,8 +842,9 @@ declare module "./StackViewBase" {
         /**
          * Gets content of aggregation "header".
          *
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-        When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+        property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+        are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
         to the header container, so at least one child should contribute an accessible name.
         For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          */
@@ -766,8 +853,9 @@ declare module "./StackViewBase" {
         /**
          * Adds some header to the aggregation "header".
          *
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-        When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+        property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+        are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
         to the header container, so at least one child should contribute an accessible name.
         For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          *
@@ -779,8 +867,9 @@ declare module "./StackViewBase" {
         /**
          * Inserts a header into the aggregation "header".
          *
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-        When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+        property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+        are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
         to the header container, so at least one child should contribute an accessible name.
         For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          *
@@ -796,8 +885,9 @@ declare module "./StackViewBase" {
         /**
          * Removes a header from the aggregation "header".
          *
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-        When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+        property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+        are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
         to the header container, so at least one child should contribute an accessible name.
         For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          *
@@ -810,8 +900,9 @@ declare module "./StackViewBase" {
          * Removes all the controls from the aggregation "header".
          * Additionally, it unregisters them from the hosting UIArea.
          *
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-        When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+        property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+        are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
         to the header container, so at least one child should contribute an accessible name.
         For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          *
@@ -823,8 +914,9 @@ declare module "./StackViewBase" {
          * Checks for the provided "sap.ui.core.Control" in the aggregation "header".
          * and returns its index if found or -1 otherwise.
          *
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-        When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+        property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+        are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
         to the header container, so at least one child should contribute an accessible name.
         For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          *
@@ -836,8 +928,9 @@ declare module "./StackViewBase" {
         /**
          * Destroys all the header in the aggregation "header".
          *
-         * Optional custom header controls above the shell (overrides `title` and `subtitle`).
-        When populated, the shell carries `role="region"` and `aria-labelledby` pointing
+         * Optional custom header controls above the shell. Mutually exclusive with the
+        property-driven header: when populated, `title`, `subtitle`, and `headerTextAlign`
+        are ignored. The shell carries `role="region"` and `aria-labelledby` pointing
         to the header container, so at least one child should contribute an accessible name.
         For toolbar-style headers, wrap the view inside a `sap.m.Panel` instead.
          *
@@ -889,7 +982,9 @@ declare module "./StackViewBase" {
          * Attaches event handler "fn" to the "itemPress" event of this "StackViewBase".
          *
          * Fired when the user activates an item (click/tap or Enter/Space).
-        Call `preventDefault()` to suppress the automatic `selectedKey` update.
+        Call `preventDefault()` synchronously inside the handler to suppress the automatic
+        `selectedKey` update. When `selectionEnabled` is `false` or the item has no `key`
+        (`key=""`), `selectedKey` is not changed (`selectionChanged: false`).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "StackViewBase" itself.
@@ -905,7 +1000,9 @@ declare module "./StackViewBase" {
          * Attaches event handler "fn" to the "itemPress" event of this "StackViewBase".
          *
          * Fired when the user activates an item (click/tap or Enter/Space).
-        Call `preventDefault()` to suppress the automatic `selectedKey` update.
+        Call `preventDefault()` synchronously inside the handler to suppress the automatic
+        `selectedKey` update. When `selectionEnabled` is `false` or the item has no `key`
+        (`key=""`), `selectedKey` is not changed (`selectionChanged: false`).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "StackViewBase" itself.
@@ -922,7 +1019,9 @@ declare module "./StackViewBase" {
          * Detaches event handler "fn" from the "itemPress" event of this "StackViewBase".
          *
          * Fired when the user activates an item (click/tap or Enter/Space).
-        Call `preventDefault()` to suppress the automatic `selectedKey` update.
+        Call `preventDefault()` synchronously inside the handler to suppress the automatic
+        `selectedKey` update. When `selectionEnabled` is `false` or the item has no `key`
+        (`key=""`), `selectedKey` is not changed (`selectionChanged: false`).
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -936,7 +1035,9 @@ declare module "./StackViewBase" {
          * Fires event "itemPress" to attached listeners.
          *
          * Fired when the user activates an item (click/tap or Enter/Space).
-        Call `preventDefault()` to suppress the automatic `selectedKey` update.
+        Call `preventDefault()` synchronously inside the handler to suppress the automatic
+        `selectedKey` update. When `selectionEnabled` is `false` or the item has no `key`
+        (`key=""`), `selectedKey` is not changed (`selectionChanged: false`).
          *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
          * The return value of this method indicates whether the default action should be executed.
@@ -962,7 +1063,9 @@ declare module "./StackViewBase" {
          * Attaches event handler "fn" to the "layerSelect" event of this "StackViewBase".
          *
          * Fired when the user selects or toggles a layer band.
-        Call `preventDefault()` to suppress the automatic `activeLayer` update.
+        In the built-in views, only `StackElevationView` renders interactive layer bands
+        (with toggle-to-all controlled by `allowToggleAll`). Call `preventDefault()`
+        synchronously inside the handler to suppress the automatic `activeLayer` update.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "StackViewBase" itself.
@@ -978,7 +1081,9 @@ declare module "./StackViewBase" {
          * Attaches event handler "fn" to the "layerSelect" event of this "StackViewBase".
          *
          * Fired when the user selects or toggles a layer band.
-        Call `preventDefault()` to suppress the automatic `activeLayer` update.
+        In the built-in views, only `StackElevationView` renders interactive layer bands
+        (with toggle-to-all controlled by `allowToggleAll`). Call `preventDefault()`
+        synchronously inside the handler to suppress the automatic `activeLayer` update.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "StackViewBase" itself.
@@ -995,7 +1100,9 @@ declare module "./StackViewBase" {
          * Detaches event handler "fn" from the "layerSelect" event of this "StackViewBase".
          *
          * Fired when the user selects or toggles a layer band.
-        Call `preventDefault()` to suppress the automatic `activeLayer` update.
+        In the built-in views, only `StackElevationView` renders interactive layer bands
+        (with toggle-to-all controlled by `allowToggleAll`). Call `preventDefault()`
+        synchronously inside the handler to suppress the automatic `activeLayer` update.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -1009,7 +1116,9 @@ declare module "./StackViewBase" {
          * Fires event "layerSelect" to attached listeners.
          *
          * Fired when the user selects or toggles a layer band.
-        Call `preventDefault()` to suppress the automatic `activeLayer` update.
+        In the built-in views, only `StackElevationView` renders interactive layer bands
+        (with toggle-to-all controlled by `allowToggleAll`). Call `preventDefault()`
+        synchronously inside the handler to suppress the automatic `activeLayer` update.
          *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
          * The return value of this method indicates whether the default action should be executed.
@@ -1029,7 +1138,9 @@ declare module "./StackViewBase" {
     /**
      * Interface describing the parameters of StackViewBase's 'itemPress' event.
      * Fired when the user activates an item (click/tap or Enter/Space).
-    Call `preventDefault()` to suppress the automatic `selectedKey` update.
+    Call `preventDefault()` synchronously inside the handler to suppress the automatic
+    `selectedKey` update. When `selectionEnabled` is `false` or the item has no `key`
+    (`key=""`), `selectedKey` is not changed (`selectionChanged: false`).
      */
     export interface StackViewBase$ItemPressEventParameters {
 
@@ -1078,7 +1189,9 @@ declare module "./StackViewBase" {
     /**
      * Interface describing the parameters of StackViewBase's 'layerSelect' event.
      * Fired when the user selects or toggles a layer band.
-    Call `preventDefault()` to suppress the automatic `activeLayer` update.
+    In the built-in views, only `StackElevationView` renders interactive layer bands
+    (with toggle-to-all controlled by `allowToggleAll`). Call `preventDefault()`
+    synchronously inside the handler to suppress the automatic `activeLayer` update.
      */
     export interface StackViewBase$LayerSelectEventParameters {
 
@@ -1107,14 +1220,18 @@ declare module "./StackViewBase" {
     /**
      * Type describing the StackViewBase's 'itemPress' event.
      * Fired when the user activates an item (click/tap or Enter/Space).
-    Call `preventDefault()` to suppress the automatic `selectedKey` update.
+    Call `preventDefault()` synchronously inside the handler to suppress the automatic
+    `selectedKey` update. When `selectionEnabled` is `false` or the item has no `key`
+    (`key=""`), `selectedKey` is not changed (`selectionChanged: false`).
      */
     export type StackViewBase$ItemPressEvent = Event<StackViewBase$ItemPressEventParameters>;
 
     /**
      * Type describing the StackViewBase's 'layerSelect' event.
      * Fired when the user selects or toggles a layer band.
-    Call `preventDefault()` to suppress the automatic `activeLayer` update.
+    In the built-in views, only `StackElevationView` renders interactive layer bands
+    (with toggle-to-all controlled by `allowToggleAll`). Call `preventDefault()`
+    synchronously inside the handler to suppress the automatic `activeLayer` update.
      */
     export type StackViewBase$LayerSelectEvent = Event<StackViewBase$LayerSelectEventParameters>;
 }

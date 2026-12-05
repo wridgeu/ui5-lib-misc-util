@@ -148,6 +148,9 @@ export default class GridvisCellGrid extends BaseController {
 	private readonly contentItemDefaults = new Map<CellGridItem, $CellGridItemSettings>();
 	private bundle: ResourceBundle | undefined;
 	private pendingMove: PendingMove | undefined;
+	/** Set by `rotateRequested`, read by the R-key delegate that runs after the grid's own handler. */
+	private rotateSeen = false;
+	private dragging = false;
 	private readonly text: TextFn = (key, args) => this.bundle?.getText(key, args) ?? key;
 
 	/** The playground patch for a "Try this" button, or undefined for an unknown key. */
@@ -224,6 +227,13 @@ export default class GridvisCellGrid extends BaseController {
 			});
 		}
 
+		// A refused R only reaches screen readers; this delegate runs after the
+		// grid's own keydown handler and shows sighted users the refusal too.
+		const rotateKeyFeedback = { onkeydown: this.onGridKeyDown };
+		for (const id of ["demoCellGrid", "demoCellGridCustom"]) {
+			(this.byId(id) as CellGrid).addEventDelegate(rotateKeyFeedback, this);
+		}
+
 		// The texts come from the async i18n bundle, so the rows fill in once it loads.
 		const shortcutsModel = new JSONModel([]);
 		void this.getResourceBundle().then((bundle) => {
@@ -254,8 +264,31 @@ export default class GridvisCellGrid extends BaseController {
 			playgroundModel.setProperty("/selectedItemDisplaceable", item.getDisplaceable());
 			playgroundModel.setProperty("/selectedItemResizable", item.getResizable());
 		} else {
-			playgroundModel.setProperty("/selectedItemKey", "");
+			this._clearSelection();
 		}
+	}
+
+	/**
+	 * Runs after the grid handled the key. The grid stops propagation of an R
+	 * it handled outside resize mode; without a `rotateRequested` in between,
+	 * the turn was refused.
+	 */
+	public onGridKeyDown(event: jQuery.Event): void {
+		const rotated = this.rotateSeen;
+		this.rotateSeen = false;
+		const isR = event.key === "r" || event.key === "R";
+		if (!isR || !event.isPropagationStopped() || this.dragging || rotated) return;
+		const message = this.text("cellGrid.toastRotateKeyBlocked");
+		MessageToast.show(message, TOAST_OPTIONS);
+		this.logEvent(message);
+	}
+
+	/** Empties the selected-item bar, including the disabled span steppers. */
+	private _clearSelection(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/selectedItemKey", "");
+		playgroundModel.setProperty("/selectedItemColumnSpan", 1);
+		playgroundModel.setProperty("/selectedItemRowSpan", 1);
 	}
 
 	private _activeCellGrid(): CellGrid {
@@ -381,7 +414,10 @@ export default class GridvisCellGrid extends BaseController {
 			item.getId(),
 		);
 		if (!fits) {
-			const message = this.text("cellGrid.toastNoRotateSpace", [item.getKey(), next.rotation]);
+			const message = this.text("cellGrid.toastNoRotateSpace", [
+				item.getTitle() || item.getKey(),
+				next.rotation,
+			]);
 			MessageToast.show(message, TOAST_OPTIONS);
 			this.logEvent(message);
 			return;
@@ -459,8 +495,7 @@ export default class GridvisCellGrid extends BaseController {
 	}
 
 	public onDeselectItem(): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		playgroundModel.setProperty("/selectedItemKey", "");
+		this._clearSelection();
 	}
 
 	public onDropRequested(event: CellGrid$DropRequestedEvent): void {
@@ -480,9 +515,11 @@ export default class GridvisCellGrid extends BaseController {
 		const col = event.getParameter("sourceColumn");
 		const row = event.getParameter("sourceRow");
 		this.logEvent(`DragStart: ${item?.getKey()} from (${col}, ${row})`);
+		this.dragging = true;
 	}
 
 	public onDragEnd(event: CellGrid$DragEndEvent): void {
+		this.dragging = false;
 		this.logEvent(`DragEnd: ${event.getParameter("draggedItem")?.getKey()}`);
 	}
 
@@ -646,8 +683,13 @@ export default class GridvisCellGrid extends BaseController {
 		const srcRow = event.getParameter("sourceRow");
 		const col = event.getParameter("targetColumn");
 		const row = event.getParameter("targetRow");
+		// With autoUpdate off a successful drop moved nothing yet.
+		const pending =
+			result?.success && !(event.getSource() as CellGrid).getAutoUpdate()
+				? " (pending: press Apply Last Move)"
+				: "";
 		this.logEvent(
-			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result?.success ? "OK" : "FAIL"}: ${result?.reason}`,
+			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result?.success ? "OK" : "FAIL"}: ${result?.reason}${pending}`,
 		);
 		if (result?.success) {
 			this._syncSelectedPosition(event.getSource() as CellGrid);
@@ -659,6 +701,7 @@ export default class GridvisCellGrid extends BaseController {
 		const item = event.getParameter("item");
 		const oldRot = event.getParameter("oldRotation");
 		const newRot = event.getParameter("newRotation");
+		this.rotateSeen = true;
 		this.logEvent(
 			`RotateRequested: ${item?.getTitle() || item?.getKey()} ${oldRot}° -> ${newRot}°`,
 		);
@@ -691,7 +734,7 @@ export default class GridvisCellGrid extends BaseController {
 		for (const [prop, value] of Object.entries(patch)) {
 			playgroundModel.setProperty(`/${prop}`, value);
 		}
-		playgroundModel.setProperty("/selectedItemKey", "");
+		this._clearSelection();
 	}
 
 	public onLayoutPresetChange(event: Select$ChangeEvent): void {
@@ -724,6 +767,8 @@ export default class GridvisCellGrid extends BaseController {
 			playgroundModel.setProperty("/width", "");
 			playgroundModel.setProperty("/height", "");
 			playgroundModel.setProperty("/scenario", "");
+			// Its reserved cells lie outside the 4x2 grid (the view disables the select).
+			playgroundModel.setProperty("/noDropZoneMode", "");
 			this.restoreContentItems();
 		}
 		// Resize preset turns the feature on and uses square cells so the
@@ -731,8 +776,13 @@ export default class GridvisCellGrid extends BaseController {
 		if (key === "resize") {
 			playgroundModel.setProperty("/cellWidth", "6rem");
 			playgroundModel.setProperty("/cellHeight", "6rem");
-			playgroundModel.setProperty("/resizeEnabled", true);
 		}
+		// Every other preset drops the cell size Content and Resize set.
+		if (key !== "content" && key !== "resize") {
+			playgroundModel.setProperty("/cellWidth", DEFAULT_SIZES.cellWidth);
+			playgroundModel.setProperty("/cellHeight", DEFAULT_SIZES.cellHeight);
+		}
+		playgroundModel.setProperty("/resizeEnabled", key === "resize");
 		// The multi-swap preset wants swapMode=Multi; other presets revert to
 		// the default Single so switching away doesn't leave stale state.
 		playgroundModel.setProperty("/swapMode", key === "multiSwap" ? "Multi" : "Single");
@@ -742,7 +792,7 @@ export default class GridvisCellGrid extends BaseController {
 			"/items",
 			layout.items.map((it) => ({ ...it })),
 		);
-		playgroundModel.setProperty("/selectedItemKey", "");
+		this._clearSelection();
 		this._setPendingMove(undefined);
 		// Re-apply the active no-drop mode against the fresh items so that
 		// placeholders persist across layout switches (silent: don't log).

@@ -1,5 +1,6 @@
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import ResourceModel from "sap/ui/model/resource/ResourceModel";
 import type SimpleForm from "sap/ui/layout/form/SimpleForm";
 import type Input from "sap/m/Input";
 import type Text from "sap/m/Text";
@@ -42,6 +43,8 @@ QUnit.test(
 
 		controller.onInheritedModelOpen();
 		const text = props().content(scope) as Text;
+		// The overlay inherits the owner view's i18n model, which holds the text pattern.
+		text.setModel(new ResourceModel({ bundleName: "demo.util.app.i18n.i18n" }), "i18n");
 		props().configure!(text);
 
 		assert.strictEqual(text.getText(), "Widget A, stock: 42");
@@ -281,6 +284,24 @@ QUnit.test(
 			"",
 			"torn-down view model is not mutated after teardown",
 		);
+		controller.destroy();
+	},
+);
+
+QUnit.module("DialogProgrammatic - delete confirmation");
+
+QUnit.test(
+	"the delete confirmation focuses Cancel, not Delete",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: Delete took the initial focus, so Enter deleted the row.
+		const { controller, props } = setup(this);
+		const cancel = {};
+		const overlay = { getEndButton: () => cancel, setInitialFocus: this.spy() };
+
+		controller.onConfirm();
+		props().configure!(overlay);
+
+		assert.ok(overlay.setInitialFocus.calledOnceWithExactly(cancel));
 		controller.destroy();
 	},
 );

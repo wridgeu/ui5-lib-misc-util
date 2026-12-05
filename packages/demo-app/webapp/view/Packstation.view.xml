@@ -3,7 +3,7 @@
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
 	core:require="{ formatter: 'demo/util/app/model/formatter' }">
-	<Page id="packstationPage" title="{i18n>packstation.title}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="packstationPage" title="{i18n>packstation.title}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<MessageStrip text="{i18n>packstation.intro}" showIcon="true" class="sapUiSmallMarginBottom" />
@@ -18,13 +18,15 @@
 					busy="{= ${actions>/running} === 'lookup' }"
 					class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<Label text="{i18n>packstation.scanLabel}" labelFor="scanInput" wrapping="true" />
+						<Label text="{i18n>packstation.scanLabel}" labelFor="scanInput" />
 						<!-- #region doc:packstation-scanner -->
 						<scanner:ScannerInput id="scanInput" width="100%"
 							placeholder="{i18n>packstation.scanPlaceholder}"
-							parser="formatter.digitsOnly" clearOnSubmit="true" submit=".onScan" />
+							parser="formatter.digitsOnly" clearOnSubmit="true" submit=".onScan"
+							valueState="{= ${scan>/error} ? 'Error' : 'None' }" valueStateText="{scan>/error}" />
 						<!-- #endregion doc:packstation-scanner -->
-						<HBox wrap="Wrap" class="sapUiTinyMarginTop">
+						<Label text="{i18n>packstation.samplesLabel}" class="sapUiSmallMarginTop" />
+						<HBox wrap="Wrap">
 							<Button text="{i18n>packstation.tryOpen}" press=".onTry" class="sapUiTinyMarginEnd">
 								<customData><core:CustomData key="sample" value="1000001" /></customData>
 							</Button>

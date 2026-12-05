@@ -12,10 +12,17 @@
 		</VBox>
 		<HBox justifyContent="SpaceBetween" alignItems="End" renderType="Bare">
 			<VBox renderType="Bare">
+				<layoutData>
+					<FlexItemData minWidth="0" />
+				</layoutData>
 				<Text text="{ewm>batch}" maxLines="1" />
 				<Text text="{i18n>ewmPackstation.sledPrefix} {ewm>sled}" maxLines="1" />
 			</VBox>
-			<ObjectNumber number="{ewm>quantity}" unit="{ewm>uom}" />
+			<ObjectNumber number="{ewm>quantity}" unit="{ewm>uom}">
+				<layoutData>
+					<FlexItemData shrinkFactor="0" />
+				</layoutData>
+			</ObjectNumber>
 		</HBox>
 	</FlexBox>
 	<!-- #endregion doc:compartmentgrid-four-corner -->

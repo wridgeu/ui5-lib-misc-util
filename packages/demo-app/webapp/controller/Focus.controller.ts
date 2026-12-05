@@ -3,7 +3,6 @@ import Button, { type Button$PressEvent } from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
 import Element from "sap/ui/core/Element";
 import type View from "sap/ui/core/mvc/View";
-import MessageToast from "sap/m/MessageToast";
 import type Popover from "sap/m/Popover";
 import type Control from "sap/ui/core/Control";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
@@ -26,6 +25,7 @@ export default class Focus extends BaseController {
 		if (shortId === "busyInput") return "Busy input";
 		if (shortId === "dialogInput") return "Dialog input";
 		if (shortId === "wcInput") return "Web Component input";
+		if (shortId.endsWith("-navButton")) return "Back button";
 		return text || fallback;
 	}
 
@@ -53,11 +53,14 @@ export default class Focus extends BaseController {
 		this.getView()!.setModel(model, "playground");
 
 		// #region doc:focus-observe-delegate
-		this.getView()!.addEventDelegate({
+		const focusDelegate = {
 			onfocusin: () => {
 				this.onFocusChange();
 			},
-		});
+		};
+		this.getView()!.addEventDelegate(focusDelegate);
+		// A Dialog renders in the static UI area, outside the view DOM, so it needs its own delegate.
+		this.byId("focusDialog")?.addEventDelegate(focusDelegate);
 		// #endregion doc:focus-observe-delegate
 	}
 
@@ -133,7 +136,6 @@ export default class Focus extends BaseController {
 	public onQueueFocus(): void {
 		this.focusHandler.set("input1");
 		this.focusHandler.set("input3");
-		MessageToast.show(this.text("focus.toastQueue"));
 		this.logEvent(this.text("focus.logQueue"));
 	}
 
@@ -142,7 +144,6 @@ export default class Focus extends BaseController {
 		this.focusHandler.set("input1", { delay: 1000 });
 		this.focusHandler.force("input2");
 		this.playground().setProperty("/pendingText", "");
-		MessageToast.show(this.text("focus.toastForce"));
 		this.logEvent(this.text("focus.logForcePreempt"));
 	}
 	// #endregion doc:focus-force
@@ -153,10 +154,6 @@ export default class Focus extends BaseController {
 		this.playground().setProperty("/pendingText", "");
 		this.playground().setProperty("/currentlyFocused", "(none)");
 		this.logEvent(this.text("focus.logQueueClear"));
-	}
-
-	public onClearLog(): void {
-		this.playground().setProperty("/eventLog", "");
 	}
 
 	/** Input 4 is not rendered when `set()` runs; the render delegate focuses it once the binding flips. */
@@ -226,7 +223,6 @@ export default class Focus extends BaseController {
 		this.focusHandler.clear();
 		this.playground().setProperty("/currentlyFocused", "(none)");
 		this.playground().setProperty("/pendingText", "");
-		MessageToast.show(this.text("focus.toastCleared"));
 		this.logEvent(this.text("focus.toastCleared"));
 	}
 

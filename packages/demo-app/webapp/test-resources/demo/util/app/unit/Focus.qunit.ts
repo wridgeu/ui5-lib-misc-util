@@ -1,7 +1,6 @@
 import Log from "sap/base/Log";
 import Dialog from "sap/m/Dialog";
 import Input from "sap/m/Input";
-import MessageToast from "sap/m/MessageToast";
 import Panel from "sap/m/Panel";
 import Element from "sap/ui/core/Element";
 import type View from "sap/ui/core/mvc/View";
@@ -121,6 +120,10 @@ QUnit.test("describeFocus names inputs and falls back for generated ids", (asser
 		Focus.describeFocus("container-app---focus--wcInput", undefined, "other"),
 		"Web Component input",
 	);
+	assert.strictEqual(
+		Focus.describeFocus("container-app---focus--focusPage-navButton", undefined, "other"),
+		"Back button",
+	);
 	assert.strictEqual(Focus.describeFocus("__button20", "Clear log", "other"), "Clear log");
 	assert.strictEqual(Focus.describeFocus("__button20", undefined, "other"), "other");
 });
@@ -233,12 +236,43 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"onInit observes focus inside the dialog, which renders outside the view",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the dialog lives in the static UI area, so the view's onfocusin never saw it.
+		const controller = new Focus(CONTROLLER_NAME);
+		const viewDelegate = this.stub();
+		const dialogDelegate = this.stub();
+		this.stub(controller, "getView").returns({
+			setModel: () => undefined,
+			addEventDelegate: viewDelegate,
+		} as never);
+		this.stub(controller, "byId")
+			.withArgs("focusDialog")
+			.returns({ addEventDelegate: dialogDelegate } as never);
+		this.stub(
+			controller as unknown as { getResourceBundle(): Promise<unknown> },
+			"getResourceBundle",
+		).returns(new Promise(() => undefined));
+
+		controller.onInit();
+
+		assert.ok(dialogDelegate.calledOnce, "dialog observed");
+		assert.strictEqual(
+			dialogDelegate.firstCall.args[0],
+			viewDelegate.firstCall.args[0],
+			"same delegate as the view",
+		);
+		controller.onExit();
+		controller.destroy();
+	},
+);
+
 QUnit.module("Focus - focus handler calls");
 
 QUnit.test(
 	"Force Focus queues a delayed focus on Input 1, forces Input 2 and drops the pending text",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		this.stub(MessageToast, "show");
 		const { controller, model, handler } = setup(this, { pendingText: "x", eventLog: "" });
 
 		controller.onForceFocus();
@@ -269,7 +303,6 @@ QUnit.test(
 );
 
 QUnit.test("Clear Focus clears the handler", function (this: sinon.SinonSandbox, assert: Assert) {
-	this.stub(MessageToast, "show");
 	const { controller, handler } = setup(this, {
 		currentlyFocused: "Input 2",
 		pendingText: "",

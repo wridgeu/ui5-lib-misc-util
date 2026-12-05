@@ -13,9 +13,17 @@ import DialogProvider, {
 
 /** Optional overrides for DialogManager path resolution. */
 export interface DialogManagerOptions {
-	/** Path prefix for fragment resolution relative to component namespace (default: "view/dialogs") */
+	/**
+	 * Path prefix for fragment resolution relative to component namespace
+	 * (default: `"view/dialogs"`). Bypassed when `absoluteModuleNames: true`
+	 * and unused in content mode.
+	 */
 	fragmentBasePath?: string;
-	/** Path prefix for controller resolution relative to component namespace (default: "controller/dialogs") */
+	/**
+	 * Path prefix for controller resolution relative to component namespace
+	 * (default: `"controller/dialogs"`). Bypassed when
+	 * `absoluteModuleNames: true` and unused in content mode.
+	 */
 	controllerBasePath?: string;
 }
 
@@ -80,7 +88,9 @@ export default class DialogManager extends BaseObject {
 	/**
 	 * Opens a dialog/popover from a fragment or inline content. If a provider is
 	 * already cached for the same ID, that provider is returned; when its
-	 * `cacheMode` is "reuse" it is first re-opened with updated data. In
+	 * `cacheMode` is "reuse" it is re-opened, with `data` replaced when the call
+	 * passes one (omit `data`, or pass `undefined`, to keep the data the
+	 * previous open or {@link DialogHandle#updateData} set). In
 	 * `cacheMode: "destroy"`, if the cached provider is mid-close animation
 	 * (`isClosing()`), it is destroyed and replaced with a fresh provider built
 	 * from the new `props`. Otherwise, a call that hits a cached provider applies
@@ -128,7 +138,8 @@ export default class DialogManager extends BaseObject {
 		// A consumer may destroy() a cached provider directly; replace it below.
 		if (cached && !cached.isDestroyed()) {
 			if (cached.getCacheMode() === "reuse") {
-				cached.updateData(props.data ?? null);
+				// Without data, keep what the last open or DialogHandle.updateData() set.
+				if (props.data !== undefined) cached.updateData(props.data);
 				cached.open().catch((error: unknown) => {
 					Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
 						`Failed to re-open dialog "${dialogId}" in reuse mode`,
@@ -246,8 +257,10 @@ export default class DialogManager extends BaseObject {
 	/**
 	 * Sugar for opening a `sap.m.Popover` in content mode. Derives the owner
 	 * view by walking `dockingControl`'s parent chain; pass `options.owner` to
-	 * override. Auto-generates a stable `id` from the docking control when
-	 * `options.id` is omitted.
+	 * override. Auto-generates a stable `id` (`<localId>--popover`) from the
+	 * docking control when `options.id` is omitted. Pass an explicit
+	 * `options.id` if opening two different popovers on the same
+	 * `dockingControl`, otherwise their auto-generated IDs collide.
 	 *
 	 * @throws {Error} When `owner` cannot be derived and is not provided.
 	 * @throws {Error} When the manager has been destroyed.
@@ -314,6 +327,16 @@ export default class DialogManager extends BaseObject {
 		const trimmedBase = basePath.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
 		const trimmedName = name.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
 		return [this._componentNamespace, trimmedBase, trimmedName].filter(Boolean).join(".");
+	}
+
+	/**
+	 * Returns whether {@link destroy} has been called on this manager.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
 	}
 
 	/**

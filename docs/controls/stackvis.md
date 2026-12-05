@@ -2,9 +2,9 @@
 
 # spatial/stack
 
-> Narrative guide, isometric geometry walkthrough, and contracts below. Full generated API reference: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry). For copy-pasteable examples, see [Recipes: spatial/stack](../recipes/stackvis.md).
-
 Composable 2D and 3D SVG control family for palletization, mixed-case stacking, handling-unit (HU) inspection, and multi-layer load planning in SAP EWM and warehouse scenarios.
+
+API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry) · Recipes: [spatial/stack](../recipes/stackvis.md)
 
 ## Control Family
 
@@ -12,7 +12,7 @@ Composable 2D and 3D SVG control family for palletization, mixed-case stacking, 
 | -------------------- | ------------------------------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `StackViewBase`      | `ui5/misc/util/spatial/stack/StackViewBase`      | Abstract base  | Shared carrier geometry, `items` aggregation, `selectedKey`, `activeLayer`, `orientation`, events, rotation helpers, and `checkPlacement()`.       |
 | `StackIsoView`       | `ui5/misc/util/spatial/stack/StackIsoView`       | 3D Isometric   | Full-stack spatial overview with 4-way rotation, max-height wireframe envelope, dimmed inactive layers, and occlusion-aware labels.                |
-| `StackElevationView` | `ui5/misc/util/spatial/stack/StackElevationView` | Side Elevation | Vertical layer profile with interactive `L1` / `L2` / `L3` stepper bands, back-row depth recession, and max-height limit line.                     |
+| `StackElevationView` | `ui5/misc/util/spatial/stack/StackElevationView` | Side Elevation | Vertical layer profile with interactive `L1` / `L2` / `L3` stepper bands, recession of items hidden behind nearer ones, and max-height limit line. |
 | `StackLayerView`     | `ui5/misc/util/spatial/stack/StackLayerView`     | 2D Top-Down    | Single-layer or composite footprint inspection with dashed lower-layer support underlay and `computeLayout().fromSvg()` hit-testing.               |
 | `StackItem`          | `ui5/misc/util/spatial/stack/StackItem`          | Data Element   | One stacked handling unit with 3D origin `(x, y, z)`, dimensions `(length, width, height)`, `layer`, `shape`, `category`, `state`, and `sequence`. |
 
@@ -101,6 +101,8 @@ Rotating `orientation` clockwise (`Front -> Right -> Back -> Left`) moves the vi
 
 Call `view.rotateClockwise()` or `view.rotateCounterClockwise()` on any `StackViewBase` subclass (returns `this` for chaining and updates `orientation` directly), or use `rotateOrientationClockwise()` / `rotateOrientationCounterClockwise()` in `StackHelper`.
 
+Both 3D and 2D views render orientation cues automatically: `StackIsoView` draws a bottom-left camera badge (`StackIsoViewRenderer#renderCameraBadge`), and `StackLayerView` draws orientation-aware opposite/near edge labels and oriented `L×W` dimensions in fixed top/bottom margins so overhanging items never cover them (`StackLayerViewRenderer#renderBase`).
+
 ### 3. True 30-Degree Isometric Projection (`createIsometricProjection`)
 
 `StackIsoView` projects any oriented 3D point `(x, y, z)` using true 30-degree axonometric projection (`cos(30°) = sqrt(3)/2 ≈ 0.8660254`, `sin(30°) = 0.5`). Because SVG screen coordinates grow downward (`+Y` down), `+X` projects down-right at `+30°`, `+Y` projects down-left at `+150°`, and `+Z` projects straight up (`-z`):
@@ -148,10 +150,11 @@ SVG has no depth buffer, so `sortBoxesForIso()` runs Kahn's topological sort usi
 
 1. First check whether two boxes can overlap along the `(1, 1, 1)` isometric viewing ray (`tMin < tMax - eps`). Non-overlapping boxes produce no precedence edge.
 2. When they overlap in screen space, box `A` paints before box `B` if separated along `Z` (`A.z + A.height <= B.z + eps`), then `X` (`A.rx + A.rLength <= B.rx + eps`), then `Y` (`A.ry + A.rWidth <= B.ry + eps`).
-3. Ties break by box-center `depthScore = (rx + rLength / 2) + (ry + rWidth / 2) + (z + height / 2)`, with a deterministic cycle-safe fallback for intersecting boxes.
+3. Boxes ready at the same time are emitted by box-center `depthScore = (rx + rLength / 2) + (ry + rWidth / 2) + (z + height / 2)`.
+4. An occlusion cycle (a Penrose pinwheel, where no whole-box order is correct) stalls Kahn's sort. The remaining boxes are then appended in `depthScore` order, so every box is still painted, but at least one overlap in the cycle is drawn wrong. Boxes that intersect in 3D get no precedence edge (`compareIsoPair` returns `0`), so their relative order comes from the `depthScore` sort of the ready queue.
 
 > [!TIP] Interactive visual walkthrough
-> Want to see **Penrose occlusion cycles**, why **centroid depth** alone fails on unequal box sizes, and how **Kahn's topological sort** guarantees a full permutation without dropping boxes? [Open the interactive Isometric Painter's Algorithm explainer](../../site/public/interactive/iso-painter-explainer.html).
+> Want to see **Penrose occlusion cycles**, why **centroid depth** alone fails on unequal box sizes, and how the **centroid fallback** after Kahn's topological sort keeps every box (at the cost of one wrong overlap on a cycle)? [Open the interactive Isometric Painter's Algorithm explainer](../../site/public/interactive/iso-painter-explainer.html).
 
 In `showLabels="Auto"` mode:
 

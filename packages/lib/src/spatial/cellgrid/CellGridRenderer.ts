@@ -1,10 +1,8 @@
 import type RenderManager from "sap/ui/core/RenderManager";
-import type Control from "sap/ui/core/Control";
-import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Log from "sap/base/Log";
 import { getStateText, normalizeBuiltInState } from "../StateText";
 import { getA11yHints, type A11yHint } from "../A11yHints";
-import { toCssTextAlign } from "../TextAlign";
+import { renderGridHeader, renderGridOuter, renderGridShell } from "../GridShellRender";
 import { resizeGrowthSigns, rotateCoordinates } from "./CellGridHelper";
 import type CellGrid from "./CellGrid";
 import type CellGridItem from "./CellGridItem";
@@ -248,12 +246,6 @@ const CellGridRenderer = {
 	 * padding; the grid inside the shell carries the actual CSS Grid.
 	 */
 	renderOuter(rm: RenderManager, control: CellGrid): void {
-		const cellWidth = control.getCellWidth();
-		const cellHeight = control.getCellHeight();
-		const width = control.getWidth();
-		const height = control.getHeight();
-		const isSharp = control.getCornerShape() === "Sharp";
-
 		// Smart sizing default: when cell tracks are fixed-unit (`rem`, `px`,
 		// etc.) the grid has an intrinsic size, so mark the root so CSS can
 		// apply `fit-content`. When tracks are flexible (`1fr`, `50%`) they
@@ -261,21 +253,17 @@ const CellGridRenderer = {
 		// stretching. The `width` / `height` properties and the
 		// `--ui5MiscUtilCellGrid-width` / `-height` CSS custom properties
 		// always win over these defaults.
-		// Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
-		rm.openStart("div", control).class("ui5MiscUtilCellGrid").attr("tabindex", "-1");
-		const tooltip = control.getTooltip_AsString();
-		if (tooltip) rm.attr("title", tooltip);
-		if (isSharp) rm.class("ui5MiscUtilCellGrid--sharp");
-		if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilCellGrid--fitWidth");
-		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilCellGrid--fitHeight");
-		if (width) rm.style("width", width);
-		if (height) rm.style("height", height);
-		rm.openEnd();
-
-		this.renderHeader(rm, control);
-		this.renderShell(rm, control);
-
-		rm.close("div");
+		const extraClasses: string[] = [];
+		if (!isFlexibleTrack(control.getCellWidth())) {
+			extraClasses.push("ui5MiscUtilCellGrid--fitWidth");
+		}
+		if (!isFlexibleTrack(control.getCellHeight())) {
+			extraClasses.push("ui5MiscUtilCellGrid--fitHeight");
+		}
+		renderGridOuter(rm, control, "ui5MiscUtilCellGrid", extraClasses, () => {
+			this.renderHeader(rm, control);
+			this.renderShell(rm, control);
+		});
 	},
 
 	/**
@@ -285,17 +273,7 @@ const CellGridRenderer = {
 	 * 3. Both empty -- no header element emitted at all.
 	 */
 	renderHeader(rm: RenderManager, control: CellGrid): void {
-		const customHeader = control.getHeader();
-		if (customHeader.length > 0) {
-			this._renderHeaderAggregation(rm, control, customHeader);
-			return;
-		}
-		const title = control.getTitle();
-		const subtitle = control.getSubtitle();
-		if (title === "" && subtitle === "") {
-			return;
-		}
-		this._renderHeaderProperties(rm, control, title, subtitle);
+		renderGridHeader(rm, control, "ui5MiscUtilCellGrid");
 	},
 
 	/**
@@ -310,28 +288,9 @@ const CellGridRenderer = {
 	 * layout to `renderGrid`.
 	 */
 	renderShell(rm: RenderManager, control: CellGrid): void {
-		const accent = control.getAccent();
-		const isSharp = control.getCornerShape() === "Sharp";
-		const headerId = this._headerIdIfPresent(control);
-		const hasExternalLabel =
-			control.getAriaLabelledBy().length > 0 ||
-			LabelEnablement.getReferencingLabels(control).length > 0;
-
-		rm.openStart("div", `${control.getId()}-shell`)
-			.class("ui5MiscUtilCellGrid__shell")
-			.class(`ui5MiscUtilCellGrid__shell--accent-${accent.toLowerCase()}`);
-		if (isSharp) rm.class("ui5MiscUtilCellGrid__shell--sharp");
-		const shellA11y: Record<string, unknown> = {};
-		if (headerId || hasExternalLabel) {
-			shellA11y.role = "region";
-			if (headerId) shellA11y.labelledby = { value: headerId, append: true };
-		}
-		rm.accessibilityState(control, shellA11y);
-		rm.openEnd();
-
-		this.renderGrid(rm, control);
-
-		rm.close("div");
+		renderGridShell(rm, control, "ui5MiscUtilCellGrid", control.getAccent(), () => {
+			this.renderGrid(rm, control);
+		});
 	},
 
 	/**
@@ -672,67 +631,6 @@ const CellGridRenderer = {
 			.openEnd();
 		rm.close("div");
 		rm.close("div");
-	},
-
-	// --- private helpers ---
-
-	/**
-	 * Renders the header div using property-based content (title/subtitle).
-	 * Applies the headerTextAlign value as an inline CSS custom property so the
-	 * text-align rule in the LESS sheet picks it up.
-	 */
-	_renderHeaderProperties(
-		rm: RenderManager,
-		control: CellGrid,
-		title: string,
-		subtitle: string,
-	): void {
-		const headerId = `${control.getId()}-header`;
-		const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
-		rm.openStart("div", headerId)
-			.class("ui5MiscUtilCellGrid__header")
-			.style("--ui5MiscUtilCellGrid-headerAlign", cssAlign)
-			.openEnd();
-		if (title !== "") {
-			rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCellGrid__title").openEnd();
-			rm.text(title);
-			rm.close("span");
-		}
-		if (subtitle !== "") {
-			rm.openStart("span", `${headerId}-subtitle`).class("ui5MiscUtilCellGrid__subtitle").openEnd();
-			rm.text(subtitle);
-			rm.close("span");
-		}
-		rm.close("div");
-	},
-
-	/**
-	 * Renders the header div using consumer-supplied aggregation controls.
-	 * No alignment style is applied; consumer controls manage their own alignment.
-	 */
-	_renderHeaderAggregation(rm: RenderManager, control: CellGrid, customHeader: Control[]): void {
-		rm.openStart("div", `${control.getId()}-header`).class("ui5MiscUtilCellGrid__header").openEnd();
-		for (const child of customHeader) {
-			rm.renderControl(child);
-		}
-		rm.close("div");
-	},
-
-	/**
-	 * Returns the header id (`<controlId>-header`) when a header will be
-	 * rendered (either path), or `null` when no header is emitted. Used by
-	 * `renderShell` to set `aria-labelledby` only when a referenceable
-	 * element will exist.
-	 */
-	_headerIdIfPresent(control: CellGrid): string | null {
-		if (
-			control.getHeader().length === 0 &&
-			control.getTitle() === "" &&
-			control.getSubtitle() === ""
-		) {
-			return null;
-		}
-		return `${control.getId()}-header`;
 	},
 };
 

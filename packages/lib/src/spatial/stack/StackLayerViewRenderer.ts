@@ -5,9 +5,17 @@ import {
 	type StackLayerLayout,
 	type StackSnapshot,
 } from "./StackHelper";
+import type StackOrientation from "./StackOrientation";
 import type { StackShapeRenderer } from "./StackShapeRegistry";
 import { extendStackRenderer } from "./StackViewBaseRenderer";
 import type StackLayerView from "./StackLayerView";
+
+const OPPOSITE_ORIENTATION: Record<StackOrientation, StackOrientation> = {
+	Front: "Back",
+	Right: "Left",
+	Back: "Front",
+	Left: "Right",
+};
 
 /**
  * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
@@ -43,17 +51,17 @@ const StackLayerViewRenderer = extendStackRenderer(
 			const shapeMap = this.renderDefs(rm, control, snapshot);
 			this.renderBase(rm, control, layout);
 
+			const visibleBoxes = (
+				activeLayer > 0 ? allOriented.filter((ob) => ob.box.layer === activeLayer) : allOriented
+			).toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
+
 			if (activeLayer > 1 && control.getShowUnderlay()) {
 				const supportLayer = snapshot.layers.findLast((l) => l.layer < activeLayer)?.layer ?? 0;
 				if (supportLayer > 0) {
 					const underlayBoxes = allOriented.filter((ob) => ob.box.layer === supportLayer);
-					this.renderUnderlay(rm, control, underlayBoxes, layout, shapeMap);
+					this.renderUnderlay(rm, control, underlayBoxes, layout, shapeMap, visibleBoxes);
 				}
 			}
-
-			const visibleBoxes = (
-				activeLayer > 0 ? allOriented.filter((ob) => ob.box.layer === activeLayer) : allOriented
-			).toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
 
 			this.renderItems(rm, control, visibleBoxes, layout, shapeMap);
 			this.renderOverlay(rm, control, snapshot, layout);
@@ -110,11 +118,16 @@ const StackLayerViewRenderer = extendStackRenderer(
 			const y = layout.oy;
 			const width = layout.orientedLength * layout.scale;
 			const height = layout.orientedWidth * layout.scale;
-			const backLabel = control.getLibraryText("STACKVIS_EDGE_BACK", undefined, "Back");
+			// The viewed edge faces the bottom of the slice; the opposite edge faces the top
+			const orientation = control.getOrientation();
+			const nearText = control.getOrientationText(orientation);
+			const backLabel = control.getOrientationText(OPPOSITE_ORIENTATION[orientation]);
+			const dimL = Math.round(layout.orientedLength);
+			const dimW = Math.round(layout.orientedWidth);
 			const frontLabel = control.getLibraryText(
-				"STACKVIS_EDGE_FRONT",
-				[Math.round(layout.orientedLength), Math.round(layout.orientedWidth), unit],
-				`Front (${Math.round(layout.orientedLength)}x${Math.round(layout.orientedWidth)} ${unit})`,
+				"STACKVIS_EDGE_NEAR",
+				[nearText, dimL, dimW, unit],
+				`${nearText} (${dimL}x${dimW} ${unit})`,
 			);
 			const labelX = Math.max(8, Math.min(layout.vw - 118, x));
 
@@ -158,7 +171,12 @@ const StackLayerViewRenderer = extendStackRenderer(
 			underlayBoxes: readonly OrientedStackBox[],
 			layout: StackLayerLayout,
 			shapeMap: ReadonlyMap<string, StackShapeRenderer>,
+			coveringBoxes: readonly OrientedStackBox[] = [],
 		): void {
+			const covers = coveringBoxes.map((ob) => {
+				const pt = layout.toSvg(ob.rx, ob.ry);
+				return { x: pt.x, y: pt.y, w: ob.rLength * layout.scale, h: ob.rWidth * layout.scale };
+			});
 			rm.openStart("g")
 				.class("ui5MiscUtilStackLayer__underlay")
 				.attr("aria-hidden", "true")
@@ -182,14 +200,22 @@ const StackLayerViewRenderer = extendStackRenderer(
 					isDimmed: true,
 					isUnderlay: true,
 				});
-				if (control.getShowLabels() !== "Never" && w >= 48 && h >= 24) {
+				const text = `${ob.box.title || ob.box.key} (L${ob.box.layer})`;
+				// Approximate label box; skip the label when an active-layer item would clip it
+				const lw = text.length * 5.6;
+				const lx = pt.x + w / 2 - lw / 2;
+				const ly = pt.y + h / 2 - 6;
+				const covered = covers.some(
+					(c) => lx < c.x + c.w && c.x < lx + lw && ly < c.y + c.h && c.y < ly + 12,
+				);
+				if (control.getShowLabels() !== "Never" && w >= 48 && h >= 24 && !covered) {
 					rm.openStart("text")
 						.class("ui5MiscUtilStackLayer__underlayLabel")
 						.attr("x", (pt.x + w / 2).toFixed(1))
 						.attr("y", (pt.y + h / 2 + 3.5).toFixed(1))
 						.attr("text-anchor", "middle")
 						.openEnd()
-						.text(`${ob.box.title || ob.box.key} (L${ob.box.layer})`)
+						.text(text)
 						.close("text");
 				}
 			}

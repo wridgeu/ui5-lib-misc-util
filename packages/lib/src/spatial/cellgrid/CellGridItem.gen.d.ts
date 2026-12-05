@@ -15,6 +15,8 @@ declare module "./CellGridItem" {
          * Domain key identifying this item within its grid. One value,
         several jobs:
         
+        - Selection matching: matched against `CellGrid.selectedKey` for
+          in-place highlight styling.
         - Nesting anchor: other items' `parentKey`
           names it, and drop events report it as `targetParentKey` /
           `sourceParentKey` for this item's inner frame.
@@ -31,32 +33,50 @@ declare module "./CellGridItem" {
         key?: string | PropertyBindingInfo;
 
         /**
-         * 1-based column position in the grid
+         * 1-based column position in the item's coordinate frame (the root grid,
+        or the parent container's `innerColumns` x `innerRows` frame when
+        `parentKey` resolves to a container). Clamped visually at render time
+        with a `sap/base/Log` warning if placed past explicit tracks.
          */
         column?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * 1-based row position in the grid
+         * 1-based row position in the item's coordinate frame (the root grid,
+        or the parent container's `innerColumns` x `innerRows` frame when
+        `parentKey` resolves to a container). Clamped visually at render time
+        with a `sap/base/Log` warning if placed past explicit tracks.
          */
         row?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of columns this item spans
+         * Number of columns this item spans in its frame (root grid or container
+        `innerColumns` x `innerRows` via `parentKey`). Swaps with `rowSpan`
+        when `rotation` is `90` or `270`, and is clamped visually at render
+        time with a `sap/base/Log` warning if it extends past explicit tracks.
          */
         columnSpan?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of rows this item spans
+         * Number of rows this item spans in its frame (root grid or container
+        `innerColumns` x `innerRows` via `parentKey`). Swaps with `columnSpan`
+        when `rotation` is `90` or `270`, and is clamped visually at render
+        time with a `sap/base/Log` warning if it extends past explicit tracks.
          */
         rowSpan?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Display title rendered in the cell
+         * Display title rendered in the cell. On atomic items, overridden when
+        the `content` aggregation is non-empty; on container items
+        (`innerColumns > 1 || innerRows > 1`), always rendered in the container
+        header (`content` is ignored on containers).
          */
         title?: string | PropertyBindingInfo;
 
         /**
-         * Display subtitle rendered below the title
+         * Display subtitle rendered below the title. On atomic items, overridden
+        when the `content` aggregation is non-empty; on container items
+        (`innerColumns > 1 || innerRows > 1`), always rendered in the container
+        header (`content` is ignored on containers).
          */
         subtitle?: string | PropertyBindingInfo;
 
@@ -89,7 +109,8 @@ declare module "./CellGridItem" {
 
         /**
          * Drag side of drag-and-drop. When `false`, the item cannot be picked
-        up by mouse or keyboard and `dragStart` never fires for it. It can
+        up by mouse, keyboard, or two-tap move (`tapMoveEnabled`) and
+        `dragStart` never fires for it. It can
         still be displaced by another item's drop unless `displaceable` is
         `false` too, and it can still be resized unless `resizable` is
         `false`. `R` still rotates it, but only in place: `NearestFit` does
@@ -243,6 +264,8 @@ declare module "./CellGridItem" {
          * Domain key identifying this item within its grid. One value,
         several jobs:
         
+        - Selection matching: matched against `CellGrid.selectedKey` for
+          in-place highlight styling.
         - Nesting anchor: other items' `parentKey`
           names it, and drop events report it as `targetParentKey` /
           `sourceParentKey` for this item's inner frame.
@@ -267,6 +290,8 @@ declare module "./CellGridItem" {
          * Domain key identifying this item within its grid. One value,
         several jobs:
         
+        - Selection matching: matched against `CellGrid.selectedKey` for
+          in-place highlight styling.
         - Nesting anchor: other items' `parentKey`
           names it, and drop events report it as `targetParentKey` /
           `sourceParentKey` for this item's inner frame.
@@ -293,7 +318,10 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "column".
          *
-         * 1-based column position in the grid
+         * 1-based column position in the item's coordinate frame (the root grid,
+        or the parent container's `innerColumns` x `innerRows` frame when
+        `parentKey` resolves to a container). Clamped visually at render time
+        with a `sap/base/Log` warning if placed past explicit tracks.
          *
          * Default value is: 1
          * @returns Value of property "column"
@@ -303,7 +331,10 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "column".
          *
-         * 1-based column position in the grid
+         * 1-based column position in the item's coordinate frame (the root grid,
+        or the parent container's `innerColumns` x `innerRows` frame when
+        `parentKey` resolves to a container). Clamped visually at render time
+        with a `sap/base/Log` warning if placed past explicit tracks.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -318,7 +349,10 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "row".
          *
-         * 1-based row position in the grid
+         * 1-based row position in the item's coordinate frame (the root grid,
+        or the parent container's `innerColumns` x `innerRows` frame when
+        `parentKey` resolves to a container). Clamped visually at render time
+        with a `sap/base/Log` warning if placed past explicit tracks.
          *
          * Default value is: 1
          * @returns Value of property "row"
@@ -328,7 +362,10 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "row".
          *
-         * 1-based row position in the grid
+         * 1-based row position in the item's coordinate frame (the root grid,
+        or the parent container's `innerColumns` x `innerRows` frame when
+        `parentKey` resolves to a container). Clamped visually at render time
+        with a `sap/base/Log` warning if placed past explicit tracks.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -343,7 +380,10 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "columnSpan".
          *
-         * Number of columns this item spans
+         * Number of columns this item spans in its frame (root grid or container
+        `innerColumns` x `innerRows` via `parentKey`). Swaps with `rowSpan`
+        when `rotation` is `90` or `270`, and is clamped visually at render
+        time with a `sap/base/Log` warning if it extends past explicit tracks.
          *
          * Default value is: 1
          * @returns Value of property "columnSpan"
@@ -353,7 +393,10 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "columnSpan".
          *
-         * Number of columns this item spans
+         * Number of columns this item spans in its frame (root grid or container
+        `innerColumns` x `innerRows` via `parentKey`). Swaps with `rowSpan`
+        when `rotation` is `90` or `270`, and is clamped visually at render
+        time with a `sap/base/Log` warning if it extends past explicit tracks.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -368,7 +411,10 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "rowSpan".
          *
-         * Number of rows this item spans
+         * Number of rows this item spans in its frame (root grid or container
+        `innerColumns` x `innerRows` via `parentKey`). Swaps with `columnSpan`
+        when `rotation` is `90` or `270`, and is clamped visually at render
+        time with a `sap/base/Log` warning if it extends past explicit tracks.
          *
          * Default value is: 1
          * @returns Value of property "rowSpan"
@@ -378,7 +424,10 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "rowSpan".
          *
-         * Number of rows this item spans
+         * Number of rows this item spans in its frame (root grid or container
+        `innerColumns` x `innerRows` via `parentKey`). Swaps with `columnSpan`
+        when `rotation` is `90` or `270`, and is clamped visually at render
+        time with a `sap/base/Log` warning if it extends past explicit tracks.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -393,7 +442,10 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "title".
          *
-         * Display title rendered in the cell
+         * Display title rendered in the cell. On atomic items, overridden when
+        the `content` aggregation is non-empty; on container items
+        (`innerColumns > 1 || innerRows > 1`), always rendered in the container
+        header (`content` is ignored on containers).
          *
          * Default value is: ""
          * @returns Value of property "title"
@@ -403,7 +455,10 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "title".
          *
-         * Display title rendered in the cell
+         * Display title rendered in the cell. On atomic items, overridden when
+        the `content` aggregation is non-empty; on container items
+        (`innerColumns > 1 || innerRows > 1`), always rendered in the container
+        header (`content` is ignored on containers).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -418,7 +473,10 @@ declare module "./CellGridItem" {
         /**
          * Gets current value of property "subtitle".
          *
-         * Display subtitle rendered below the title
+         * Display subtitle rendered below the title. On atomic items, overridden
+        when the `content` aggregation is non-empty; on container items
+        (`innerColumns > 1 || innerRows > 1`), always rendered in the container
+        header (`content` is ignored on containers).
          *
          * Default value is: ""
          * @returns Value of property "subtitle"
@@ -428,7 +486,10 @@ declare module "./CellGridItem" {
         /**
          * Sets a new value for property "subtitle".
          *
-         * Display subtitle rendered below the title
+         * Display subtitle rendered below the title. On atomic items, overridden
+        when the `content` aggregation is non-empty; on container items
+        (`innerColumns > 1 || innerRows > 1`), always rendered in the container
+        header (`content` is ignored on containers).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -543,7 +604,8 @@ declare module "./CellGridItem" {
          * Gets current value of property "movable".
          *
          * Drag side of drag-and-drop. When `false`, the item cannot be picked
-        up by mouse or keyboard and `dragStart` never fires for it. It can
+        up by mouse, keyboard, or two-tap move (`tapMoveEnabled`) and
+        `dragStart` never fires for it. It can
         still be displaced by another item's drop unless `displaceable` is
         `false` too, and it can still be resized unless `resizable` is
         `false`. `R` still rotates it, but only in place: `NearestFit` does
@@ -566,7 +628,8 @@ declare module "./CellGridItem" {
          * Sets a new value for property "movable".
          *
          * Drag side of drag-and-drop. When `false`, the item cannot be picked
-        up by mouse or keyboard and `dragStart` never fires for it. It can
+        up by mouse, keyboard, or two-tap move (`tapMoveEnabled`) and
+        `dragStart` never fires for it. It can
         still be displaced by another item's drop unless `displaceable` is
         `false` too, and it can still be resized unless `resizable` is
         `false`. `R` still rotates it, but only in place: `NearestFit` does

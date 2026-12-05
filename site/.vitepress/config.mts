@@ -36,7 +36,7 @@ function loadApiModel(): ApiModel {
 }
 
 function getModuleDisplayName(mod: ApiModule, slug: string): string {
-	if (slug === "library") return "library (ui5.misc.util)";
+	if (slug === "library") return "ui5.misc.util";
 	const defaultSym = mod.symbols.find((s) => s.isDefault);
 	return defaultSym ? defaultSym.name : (slug.split("/").at(-1) ?? slug);
 }
@@ -57,6 +57,18 @@ function buildApiSidebar(model: ApiModel): DefaultTheme.SidebarItem[] {
 				.toSorted((a, b) => a.text.localeCompare(b.text)),
 		}));
 }
+
+const ARCHITECTURE_ITEMS = [
+	{ text: "GridEngine (ATR)", link: "/guides/architecture/grid-engine" },
+	{ text: "CellGrid Mechanics", link: "/guides/architecture/cellgrid-mechanics" },
+	{ text: "Messaging Pipeline", link: "/guides/architecture/messaging-pipeline" },
+	{ text: "UI5 Library Conventions", link: "/guides/architecture/ui5-library-conventions" },
+];
+
+const PATTERN_ITEMS = [
+	{ text: "Derived Action State", link: "/guides/patterns/derived-action-state" },
+	{ text: "State Libraries Comparison", link: "/guides/patterns/state-libraries-comparison" },
+];
 
 const apiModel = loadApiModel();
 
@@ -81,11 +93,46 @@ export default defineConfig({
 			{ text: "Getting Started", link: "/guides/getting-started/installation" },
 			{ text: "API Reference", link: "/api/" },
 			{ text: "Recipes", link: "/guides/recipes/" },
-			{ text: "Architecture", link: "/guides/architecture/grid-engine" },
-			{ text: "Migration", link: "/migration/" },
+			{
+				text: "Architecture & Patterns",
+				items: [
+					{
+						text: "Architecture",
+						items: ARCHITECTURE_ITEMS,
+					},
+					{
+						text: "Patterns",
+						items: PATTERN_ITEMS,
+					},
+				],
+			},
+			{ text: "Compatibility", link: "/migration/" },
 		],
 		sidebar: {
 			"/api/": [{ text: "API Overview", link: "/api/" }, ...buildApiSidebar(apiModel)],
+			// Recipes get their own sidebar so their labels do not repeat the module/control guide labels.
+			"/guides/recipes/": [
+				{
+					text: "Recipes",
+					items: [
+						{ text: "Recipes Index", link: "/guides/recipes/" },
+						{ text: "Actions", link: "/guides/recipes/actions" },
+						{ text: "Dialog", link: "/guides/recipes/dialog" },
+						{ text: "Focus", link: "/guides/recipes/focus" },
+						{ text: "MessageBox Sequencer", link: "/guides/recipes/message-box-sequencer" },
+						{ text: "Messaging", link: "/guides/recipes/messaging" },
+						{ text: "OData", link: "/guides/recipes/odata" },
+						{ text: "Scanner", link: "/guides/recipes/scanner" },
+						{ text: "WebSocket", link: "/guides/recipes/websocket" },
+						{ text: "CellGrid", link: "/guides/recipes/gridvis-cellgrid" },
+						{ text: "BasicCellGrid", link: "/guides/recipes/gridvis-basiccellgrid" },
+						{ text: "CompartmentGrid", link: "/guides/recipes/gridvis-compartmentgrid" },
+						{ text: "DynamicGrid", link: "/guides/recipes/gridvis-dynamicgrid" },
+						{ text: "Stack Views", link: "/guides/recipes/stackvis" },
+						{ text: "EWM Pick & Pack Showcase", link: "/guides/recipes/ewm-packstation" },
+					],
+				},
+			],
 			"/guides/": [
 				{
 					text: "Getting Started",
@@ -102,14 +149,14 @@ export default defineConfig({
 				{
 					text: "Modules",
 					items: [
-						{ text: "actions", link: "/guides/modules/actions" },
-						{ text: "dialog", link: "/guides/modules/dialog" },
-						{ text: "focus", link: "/guides/modules/focus" },
-						{ text: "messageBoxSequencer", link: "/guides/modules/message-box-sequencer" },
-						{ text: "messaging", link: "/guides/modules/messaging" },
-						{ text: "odata", link: "/guides/modules/odata" },
-						{ text: "scanner", link: "/guides/modules/scanner" },
-						{ text: "websocket", link: "/guides/modules/websocket" },
+						{ text: "Actions", link: "/guides/modules/actions" },
+						{ text: "Dialog", link: "/guides/modules/dialog" },
+						{ text: "Focus", link: "/guides/modules/focus" },
+						{ text: "MessageBox Sequencer", link: "/guides/modules/message-box-sequencer" },
+						{ text: "Messaging", link: "/guides/modules/messaging" },
+						{ text: "OData", link: "/guides/modules/odata" },
+						{ text: "Scanner", link: "/guides/modules/scanner" },
+						{ text: "WebSocket", link: "/guides/modules/websocket" },
 					],
 				},
 				{
@@ -125,53 +172,19 @@ export default defineConfig({
 					],
 				},
 				{
-					text: "Recipes",
-					items: [
-						{ text: "Recipes Index", link: "/guides/recipes/" },
-						{ text: "actions", link: "/guides/recipes/actions" },
-						{ text: "dialog", link: "/guides/recipes/dialog" },
-						{ text: "focus", link: "/guides/recipes/focus" },
-						{ text: "messageBoxSequencer", link: "/guides/recipes/message-box-sequencer" },
-						{ text: "messaging", link: "/guides/recipes/messaging" },
-						{ text: "odata", link: "/guides/recipes/odata" },
-						{ text: "scanner", link: "/guides/recipes/scanner" },
-						{ text: "websocket", link: "/guides/recipes/websocket" },
-						{ text: "CellGrid", link: "/guides/recipes/gridvis-cellgrid" },
-						{ text: "BasicCellGrid", link: "/guides/recipes/gridvis-basiccellgrid" },
-						{ text: "CompartmentGrid", link: "/guides/recipes/gridvis-compartmentgrid" },
-						{ text: "DynamicGrid", link: "/guides/recipes/gridvis-dynamicgrid" },
-						{ text: "Stack Views", link: "/guides/recipes/stackvis" },
-						{ text: "EWM Pick & Pack Showcase", link: "/guides/recipes/ewm-packstation" },
-					],
-				},
-				{
 					text: "Patterns",
-					items: [
-						{ text: "Derived Action State", link: "/guides/patterns/derived-action-state" },
-						{
-							text: "State Libraries Comparison",
-							link: "/guides/patterns/state-libraries-comparison",
-						},
-					],
+					items: PATTERN_ITEMS,
 				},
 				{
 					text: "Architecture",
-					items: [
-						{ text: "GridEngine (ATR)", link: "/guides/architecture/grid-engine" },
-						{ text: "CellGrid Mechanics", link: "/guides/architecture/cellgrid-mechanics" },
-						{ text: "Messaging Pipeline", link: "/guides/architecture/messaging-pipeline" },
-						{
-							text: "UI5 Library Conventions",
-							link: "/guides/architecture/ui5-library-conventions",
-						},
-					],
+					items: ARCHITECTURE_ITEMS,
 				},
 			],
 			"/migration/": [
 				{
-					text: "Migration & Releases",
+					text: "Compatibility",
 					items: [
-						{ text: "Version Breaking Changes", link: "/migration/" },
+						{ text: "Release Notes", link: "/migration/" },
 						{
 							text: "OpenUI5 < 1.127",
 							link: "/guides/getting-started/installation#using-the-library-on-openui5-1120-1126",

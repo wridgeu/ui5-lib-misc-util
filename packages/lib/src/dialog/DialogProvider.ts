@@ -42,6 +42,12 @@ export interface ContentButtonConfig<
 	press?: (event: Event, close: () => void, overlay: Overlay) => void;
 }
 
+/**
+ * Common properties shared by fragment-mode and content-mode dialog opens.
+ *
+ * In `cacheMode: "reuse"`, subsequent opens with the same `id` reuse the
+ * cached provider instance and ignore all properties other than `data`.
+ */
 interface BaseDialogOpenProperties {
 	/** Unique ID for this dialog instance */
 	id: string;
@@ -50,10 +56,17 @@ interface BaseDialogOpenProperties {
 	 * via the dependent chain and scopes the dialog ID.
 	 */
 	owner: View;
-	/** Data passed to `onData()`. A `sap.ui.model.Context` or `sap.ui.base.Object` may be passed directly. */
+	/**
+	 * Data passed to `onData()`. A `sap.ui.model.Context` or `sap.ui.base.Object` may be passed directly.
+	 * Only delivered when `controllerName` (fragment mode) or `onData` (content mode) is provided;
+	 * on first open, `undefined` is normalized to `null` (never `undefined`).
+	 * On a reuse-mode reopen, omitting it (or passing `undefined`) keeps the current data; `null` clears it.
+	 */
 	data?: object | Context | BaseObject | null;
 	/**
 	 * Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it).
+	 * Also used as the `addDependent()` parent when `dependentTarget` is `"control"` (including when
+	 * `overlayType` is `"Dialog"`, where `dockingControl` is otherwise unused for positioning).
 	 *
 	 * In `cacheMode: "reuse"`, `dockingControl` is captured on the first open
 	 * and locked for the lifetime of the cached provider; subsequent
@@ -73,8 +86,8 @@ interface BaseDialogOpenProperties {
 	 */
 	closeEvents?: readonly string[];
 	/**
-	 * Cache mode: "destroy" recreates the overlay (and, in fragment mode,
-	 * the fragment and controller) on each open; "reuse" caches the
+	 * Cache mode (default: `"destroy"`): `"destroy"` recreates the overlay (and, in fragment mode,
+	 * the fragment and controller) on each open; `"reuse"` caches the
 	 * instance and only re-invokes `onData()` between opens.
 	 *
 	 * Reuse mode preserves form state by design: two-way bound model values,
@@ -143,7 +156,13 @@ interface BaseDialogOpenProperties {
 export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
 	/** Fragment name relative to component namespace + fragmentBasePath (or fully qualified when `absoluteModuleNames` is `true`) */
 	fragmentName: string;
-	/** Controller name relative to component namespace + controllerBasePath, or fully qualified when `absoluteModuleNames` is `true` (omit to use parent controller) */
+	/**
+	 * Controller name relative to component namespace + controllerBasePath, or
+	 * fully qualified when `absoluteModuleNames` is `true` (omit to use parent
+	 * controller). Note: `data` is only delivered to `onData()` when a
+	 * dedicated `controllerName` is provided (and is normalized to `null`,
+	 * never `undefined`, on first open).
+	 */
 	controllerName?: string;
 	/**
 	 * When `true`, treat `fragmentName` and `controllerName` as fully qualified
@@ -227,7 +246,8 @@ interface ContentDialogOpenPropertiesBase<
 	/**
 	 * Called with the built overlay before it opens, for settings the shorthand
 	 * does not cover (e.g. `draggable`, `resizable`). Do not call `open` or
-	 * `close` from it.
+	 * `close` from it. In `cacheMode: "reuse"`, runs only on the first open
+	 * (not on subsequent reopens).
 	 *
 	 * Also the place to change the content padding the provider applies
 	 * (`sapUiContentPadding`, 1rem): swap it for `sapUiResponsiveContentPadding`,
@@ -241,9 +261,10 @@ interface ContentDialogOpenPropertiesBase<
 
 	/**
 	 * Content-mode counterpart of `AbstractDialogController.onData`: awaited
-	 * before every open, and the reset point in `cacheMode: "reuse"`.
+	 * before every open, and the reset point in `cacheMode: "reuse"`. Omitting
+	 * `onData` in `cacheMode: "reuse"` logs a warning on reopen.
 	 *
-	 * @param data - Value passed as `data` to `DialogManager.open()`.
+	 * @param data - Value passed as `data` to `DialogManager.open()` (normalized to `null`, never `undefined`, on first open).
 	 * @param overlay - The live `Dialog`, `Popover`, or `ResponsivePopover`
 	 *   shell. Use it to set a binding context
 	 *   (`overlay.setBindingContext(ctx, "model")`) in reuse mode, where
@@ -399,9 +420,18 @@ export interface DialogHandle {
 
 	/**
 	 * Replaces the data passed to `onData()` on the next open. Primarily
-	 * used in reuse mode to update context between opens.
+	 * used in reuse mode to update context between opens; reopen through
+	 * `DialogManager.open()` without `data`, or that call's `data` replaces it.
 	 */
 	updateData(data: object | Context | BaseObject | null): void;
+
+	/**
+	 * Returns whether {@link destroy} has been called on this dialog handle.
+	 *
+	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
+	 */
+	isDestroyed(): boolean;
 
 	/** Destroys the overlay control, releases its controller, and drops all handlers. */
 	destroy(): void;
@@ -1369,6 +1399,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * from the start of `destroy()` (unlike `ManagedObject#isDestroyed`).
 	 *
 	 * @returns `true` once `destroy()` was called
+	 * @since 0.1.0
 	 */
 	public isDestroyed(): boolean {
 		return this._destroyed;

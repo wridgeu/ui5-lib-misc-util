@@ -122,15 +122,21 @@ export function getApiDemoConfig(moduleGroup: string, slug: string): ResolvedDem
 	};
 }
 
+/**
+ * Recipe pages embed the live demo; module/control guide pages only link to the
+ * recipe's embed (`isRecipe: false`) so a demo is not loaded twice per topic.
+ */
 export function getGuideDemoConfig(
 	guideSlug: string,
-): { samples: DemoSample[]; requiresBackend: boolean } | null {
+): { samples: DemoSample[]; requiresBackend: boolean; recipe: string; isRecipe: boolean } | null {
 	const routePath = `/guides/${guideSlug}`;
 	for (const config of Object.values(DEMO_GROUPS)) {
 		if (config.guide === routePath || config.recipe === routePath) {
 			return {
 				samples: config.samples.map((s) => ({ ...s })),
 				requiresBackend: Boolean(config.requiresBackend),
+				recipe: config.recipe,
+				isRecipe: config.recipe === routePath,
 			};
 		}
 	}

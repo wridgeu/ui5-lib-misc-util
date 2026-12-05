@@ -4,12 +4,16 @@ import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import type { FocusInfo } from "sap/ui/core/library";
 import { syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
+import {
+	findSpatialNeighbor,
+	type SpatialCandidate,
+	type SpatialDirection,
+	type SpatialRect,
+} from "../SpatialNavigation";
 
 import DynamicGridItem from "./DynamicGridItem";
 import DynamicGridRenderer from "./DynamicGridRenderer";
 import { calculateLayout, type EngineRect } from "./GridEngine";
-
-type CellRect = { x: number; y: number; spanX: number; spanY: number };
 
 // Slack above DynamicGridRenderer's .toFixed(4) quantization (1e-4) + IEEE-754 ULP.
 const COORD_EPS = 1e-3;
@@ -40,9 +44,17 @@ export default class DynamicGrid extends Control {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
-			/** Maximum number of columns in the grid coordinate space. */
+			/**
+			 * Maximum number of columns in the grid coordinate space. Must be a
+			 * positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+			 * invalid or oversized grids skip layout with a `sap/base/Log` warning.
+			 */
 			maxCols: { type: "int", group: "Data", defaultValue: 5 },
-			/** Maximum number of rows in the grid coordinate space. */
+			/**
+			 * Maximum number of rows in the grid coordinate space. Must be a
+			 * positive integer with `maxCols * maxRows <= 10_000` (`MAX_GRID_CELLS`);
+			 * invalid or oversized grids skip layout with a `sap/base/Log` warning.
+			 */
 			maxRows: { type: "int", group: "Data", defaultValue: 5 },
 			/**
 			 * Per-cell inset in pixels (clamped to `>= 0` with a console warning).
@@ -117,7 +129,10 @@ export default class DynamicGrid extends Control {
 		},
 		defaultAggregation: "items",
 		events: {
-			/** Fired when a `DynamicGridItem` cell is activated via click or keyboard. */
+			/**
+			 * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
+			 * Does not mutate `selectedKey` automatically (`selectedKey` is controlled-only).
+			 */
 			itemPress: {
 				parameters: {
 					/** The activated grid item. */
@@ -149,7 +164,7 @@ export default class DynamicGrid extends Control {
 	private _lastLayoutCache: EngineRect[] = [];
 	// Built lazily by `getOccupiedMap()`; reset in `onBeforeRendering`.
 	private _occupiedCache: ReadonlySet<string> | undefined = undefined;
-	private _lastCollectedRects: Map<HTMLElement, CellRect> = new Map();
+	private _lastCollectedRects: Map<HTMLElement, SpatialRect> = new Map();
 
 	public setGap(value: number): this {
 		if (value != null && value < 0) {
@@ -444,7 +459,7 @@ export default class DynamicGrid extends Control {
 	// ------------------------------------------------------------------
 
 	/** Visual rectangle (1-based, inclusive top-left) of a focusable cell. */
-	private _cellRect(el: HTMLElement): CellRect | null {
+	private _cellRect(el: HTMLElement): SpatialRect | null {
 		const key = el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
 		if (!key) return null;
 		const [xStr, yStr] = key.split("-");
@@ -480,7 +495,7 @@ export default class DynamicGrid extends Control {
 			if (a.rect.y !== b.rect.y) return a.rect.y - b.rect.y;
 			return a.rect.x - b.rect.x;
 		});
-		const rectMap = new Map<HTMLElement, CellRect>();
+		const rectMap = new Map<HTMLElement, SpatialRect>();
 		const cells: HTMLElement[] = [];
 		for (const entry of entries) {
 			cells.push(entry.el);
@@ -516,65 +531,24 @@ export default class DynamicGrid extends Control {
 		el.focus();
 	}
 
-	private _navigateSpatial(
-		current: HTMLElement,
-		direction: "up" | "down" | "left" | "right",
-	): void {
+	private _navigateSpatial(current: HTMLElement, direction: SpatialDirection): void {
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
 		const currentRect = this._cellRect(current);
 		if (!currentRect) return;
 
 		const cells = this._collectFocusableCells(root);
-		const candidates: Array<{ el: HTMLElement; rect: CellRect }> = [];
+		const candidates: SpatialCandidate<HTMLElement>[] = [];
 		for (const el of cells) {
 			const rect = this._lastCollectedRects.get(el);
 			if (el !== current && rect) {
-				candidates.push({ el, rect });
+				candidates.push({ target: el, rect });
 			}
 		}
 
-		const rowOverlap = (a: { y: number; spanY: number }, b: { y: number; spanY: number }) =>
-			a.y < b.y + b.spanY - COORD_EPS && b.y < a.y + a.spanY - COORD_EPS;
-		const colOverlap = (a: { x: number; spanX: number }, b: { x: number; spanX: number }) =>
-			a.x < b.x + b.spanX - COORD_EPS && b.x < a.x + a.spanX - COORD_EPS;
-
-		let filtered: typeof candidates;
-		if (direction === "right") {
-			filtered = candidates.filter(
-				(c) =>
-					c.rect.x >= currentRect.x + currentRect.spanX - COORD_EPS &&
-					rowOverlap(c.rect, currentRect),
-			);
-			filtered.sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
-		} else if (direction === "left") {
-			filtered = candidates.filter(
-				(c) =>
-					c.rect.x + c.rect.spanX <= currentRect.x + COORD_EPS && rowOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) => b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX) || a.rect.y - b.rect.y,
-			);
-		} else if (direction === "down") {
-			filtered = candidates.filter(
-				(c) =>
-					c.rect.y >= currentRect.y + currentRect.spanY - COORD_EPS &&
-					colOverlap(c.rect, currentRect),
-			);
-			filtered.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
-		} else {
-			filtered = candidates.filter(
-				(c) =>
-					c.rect.y + c.rect.spanY <= currentRect.y + COORD_EPS && colOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) => b.rect.y + b.rect.spanY - (a.rect.y + a.rect.spanY) || a.rect.x - b.rect.x,
-			);
-		}
-
-		const target = filtered[0];
+		const target = findSpatialNeighbor(currentRect, candidates, direction, { eps: COORD_EPS });
 		if (!target) return;
-		this._focusCell(target.el, cells);
+		this._focusCell(target, cells);
 	}
 
 	// Literal-direction events flipped under RTL so ArrowRight/ArrowLeft match
@@ -625,7 +599,7 @@ export default class DynamicGrid extends Control {
 		if (!currentRect) return;
 		event.preventDefault();
 		const cells = this._collectFocusableCells(root);
-		const rowMates: Array<{ el: HTMLElement; rect: CellRect }> = [];
+		const rowMates: Array<{ el: HTMLElement; rect: SpatialRect }> = [];
 		for (const el of cells) {
 			const rect = this._lastCollectedRects.get(el);
 			if (

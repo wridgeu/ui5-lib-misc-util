@@ -12,6 +12,7 @@ import ControlBehavior from "sap/ui/core/ControlBehavior";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
 import type RenderManager from "sap/ui/core/RenderManager";
+import { readGridGeometry } from "ui5/misc/util/spatial/GridDomUtils";
 import * as CellGridHelper from "ui5/misc/util/spatial/cellgrid/CellGridHelper";
 import CellGrid, {
 	SWAP_ANIMATION_ID,
@@ -2103,19 +2104,8 @@ QUnit.test("destroy cancels in-flight swap animations", async (assert: Assert) =
 // coordinates without any pixel math.
 //
 // These tests render a real CellGrid at various sizings and verify the
-// pixel-to-cell chain (_readGridTracks + calculatePosition) lands on the
+// pixel-to-cell chain (readGridGeometry + calculatePosition) lands on the
 // right cell when handed a known cursor offset within a known item.
-
-interface MouseMappingInternals {
-	_readGridTracks(domRef: Element): {
-		columnTracks: number[];
-		rowTracks: number[];
-		columnGap: number;
-		rowGap: number;
-	};
-}
-const mouseMappingInternals = (t: InstanceType<typeof CellGrid>): MouseMappingInternals =>
-	t as unknown as MouseMappingInternals;
 
 function calcCellAtClientPoint(
 	t: InstanceType<typeof CellGrid>,
@@ -2128,7 +2118,7 @@ function calcCellAtClientPoint(
 	const root = t.getDomRef() as HTMLElement;
 	const grid = root.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
 	const rect = grid.getBoundingClientRect();
-	const tracks = mouseMappingInternals(t)._readGridTracks(grid);
+	const tracks = readGridGeometry(grid);
 	// Mirror the chain in _onDragStart / _onDragOver / _onDrop.
 	return CellGridHelper.calculatePosition(
 		t.getRotation(),
@@ -2314,7 +2304,7 @@ QUnit.test("a drop released outside the grid tracks commits nothing", async (ass
 	const grid = t.getDomRef("grid") as HTMLElement;
 	const gridRect = grid.getBoundingClientRect();
 	const cellRect = (a.getDomRef() as HTMLElement).getBoundingClientRect();
-	const tracks = mouseMappingInternals(t)._readGridTracks(grid);
+	const tracks = readGridGeometry(grid);
 	const internals = t as unknown as {
 		_onDrop(event: { getParameter(name: string): unknown }): void;
 	};
@@ -2339,6 +2329,107 @@ QUnit.test("a drop released outside the grid tracks commits nothing", async (ass
 		assert.strictEqual(`${a.getColumn()},${a.getRow()}`, "2,3", `${label}: item not moved`);
 	}
 });
+
+/**
+ * Fires `_onDrop` with the grab at `grab` and the pointer over `cell`, in a
+ * grid of 60px cells with no gap (the pointer is placed relative to `item`).
+ */
+function dropSpanningItemAt(
+	t: InstanceType<typeof CellGrid>,
+	item: CellGridItem,
+	grab: { column: number; row: number },
+	cell: { column: number; row: number },
+): void {
+	const itemRect = (item.getDomRef() as HTMLElement).getBoundingClientRect();
+	const x = itemRect.left + (cell.column - item.getColumn()) * 60 + 30;
+	const y = itemRect.top + (cell.row - item.getRow()) * 60 + 30;
+	const grid = t.getDomRef("grid") as HTMLElement;
+	const complexData: Record<string, unknown> = {
+		cellGridStartPos: grab,
+		cellGridGridTracks: readGridGeometry(grid),
+	};
+	(t as unknown as { _onDrop(event: { getParameter(name: string): unknown }): void })._onDrop({
+		getParameter(name: string): unknown {
+			if (name === "dragSession") return { getComplexData: (key: string) => complexData[key] };
+			if (name === "browserEvent") return { clientX: x, clientY: y };
+			if (name === "draggedControl") return item;
+			return undefined;
+		},
+	});
+}
+
+QUnit.test(
+	"regression: a spanning item grabbed off-anchor and dropped on (1,1) clamps to (1,1)",
+	async (assert: Assert) => {
+		// Grabbing a 2x2 item by its bottom-right cell and releasing over
+		// (1,1) used to resolve to (0,0) and report a Blocked drop.
+		mouseMapCellGrid = createCellGrid({
+			columns: 4,
+			rows: 4,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [createItem({ key: "big", column: 2, row: 2, columnSpan: 2, rowSpan: 2 })],
+		});
+		mouseMapCellGrid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [big] = mouseMapCellGrid.getItems();
+		const drops: { col: number; row: number; action: string }[] = [];
+		mouseMapCellGrid.attachDrop((e) => {
+			drops.push({
+				col: e.getParameter("targetColumn") as number,
+				row: e.getParameter("targetRow") as number,
+				action: e.getParameter("action") as string,
+			});
+		});
+
+		dropSpanningItemAt(mouseMapCellGrid, big, { column: 3, row: 3 }, { column: 1, row: 1 });
+
+		assert.deepEqual(
+			drops,
+			[{ col: 1, row: 1, action: "Move" }],
+			"drop resolves to (1,1) as a Move",
+		);
+		assert.strictEqual(`${big.getColumn()},${big.getRow()}`, "1,1", "item moved to (1,1)");
+	},
+);
+
+QUnit.test(
+	"regression: a blocked drop with no occupants does not claim the target is occupied",
+	async (assert: Assert) => {
+		mouseMapCellGrid = createCellGrid({
+			columns: 4,
+			rows: 4,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [createItem({ key: "big", column: 1, row: 1, columnSpan: 2, rowSpan: 2 })],
+		});
+		mouseMapCellGrid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [big] = mouseMapCellGrid.getItems();
+		let reason = "";
+		let action = "";
+		mouseMapCellGrid.attachDrop((e) => {
+			action = e.getParameter("action") as string;
+			reason = (e.getParameter("result") as { reason: string }).reason;
+		});
+
+		// Anchor grab released over the last column: the 2-wide item overflows.
+		dropSpanningItemAt(mouseMapCellGrid, big, { column: 1, row: 1 }, { column: 4, row: 1 });
+
+		assert.strictEqual(action, "Blocked", "out-of-bounds drop is Blocked");
+		assert.notStrictEqual(
+			reason,
+			"Target position is occupied",
+			`reason is not "occupied" (${reason})`,
+		);
+	},
+);
 
 // ============================================================
 // Module: CellGrid - mouse drag across controls
@@ -9273,11 +9364,10 @@ QUnit.test(
 		};
 		const internals = t as unknown as {
 			_onDragOver(e: unknown): void;
-			_readGridTracks(el: Element): unknown;
 		};
 		fakeSession.setComplexData("cellGridDraggedControl", a);
 		fakeSession.setComplexData("cellGridStartPos", { column: 1, row: 1 });
-		fakeSession.setComplexData("cellGridGridTracks", internals._readGridTracks(gridRef));
+		fakeSession.setComplexData("cellGridGridTracks", readGridGeometry(gridRef));
 
 		// First dragover over col 2 paints the indicator.
 		internals._onDragOver(dragOverEvent);
@@ -9465,22 +9555,24 @@ QUnit.test(
 		await nextUIUpdate();
 
 		const internals = t as unknown as {
-			_showDropIndicatorIn(
-				parent: CellGridItem | null,
-				col: number,
-				row: number,
-				colSpan: number,
-				rowSpan: number,
-				action: string,
-				displaced: Array<{
-					item: CellGridItem;
-					column: number;
-					row: number;
-					parent: CellGridItem | null;
-				}>,
-			): void;
+			_dropIndicator: {
+				showIn(
+					parent: CellGridItem | null,
+					col: number,
+					row: number,
+					colSpan: number,
+					rowSpan: number,
+					action: string,
+					displaced: Array<{
+						item: CellGridItem;
+						column: number;
+						row: number;
+						parent: CellGridItem | null;
+					}>,
+				): void;
+			};
 		};
-		internals._showDropIndicatorIn(container, 1, 1, 1, 1, "Nest", [
+		internals._dropIndicator.showIn(container, 1, 1, 1, 1, "Nest", [
 			{ item: nested, column: 1, row: 1, parent: null },
 		]);
 		const overlay = t.getDomRef("indicatorOverlay") as HTMLElement;

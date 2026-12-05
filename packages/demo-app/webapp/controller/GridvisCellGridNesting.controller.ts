@@ -1,3 +1,4 @@
+import MessageToast from "sap/m/MessageToast";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type CellGridItem from "ui5/misc/util/spatial/cellgrid/CellGridItem";
@@ -134,17 +135,31 @@ export default class GridvisCellGridNesting extends BaseController {
 			this._label(targetParent) === SEALED_EXTERNAL_ID;
 		if (sealed) {
 			event.preventDefault();
-			this._log("veto", `${SEALED_EXTERNAL_ID} is sealed; drop rejected`);
+			this._veto(`${SEALED_EXTERNAL_ID} is sealed; drop rejected`);
 			return;
 		}
 		const capped = GridvisCellGridNesting.exceedsDepthCap(targetParent, this._depthCapEnabled());
 		if (capped) {
 			event.preventDefault();
-			this._log(
-				"veto",
-				`${this._label(targetParent)} is already nested; depth cap rejected the drop`,
-			);
+			this._veto(`${this._label(targetParent)} is already nested; depth cap rejected the drop`);
 		}
+	}
+
+	/** The hover indicator cannot know about a veto, so say it where the user looks. */
+	private _veto(reason: string): void {
+		MessageToast.show(reason);
+		this._log("veto", reason);
+	}
+
+	/** A Move back onto the unit's own cell in its own frame, which changes nothing. */
+	public static isNoOpDrop(event: CellGrid$DropEvent): boolean {
+		return (
+			event.getParameter("action") === "Move" &&
+			event.getParameter("sourceParentKey") === event.getParameter("targetParentKey") &&
+			event.getParameter("sourceColumn") === event.getParameter("targetColumn") &&
+			event.getParameter("sourceRow") === event.getParameter("targetRow") &&
+			!event.getParameter("displacedPlacements")?.length
+		);
 	}
 
 	public onPress(event: CellGrid$PressEvent): void {
@@ -204,6 +219,8 @@ export default class GridvisCellGridNesting extends BaseController {
 		);
 
 		if (!result?.success || !draggedItem) return;
+		// Nothing moved, so there is nothing to write.
+		if (GridvisCellGridNesting.isNoOpDrop(event)) return;
 
 		// One write per moved unit, displaced ones included. Read keys now: the
 		// closing refresh recreates the item clones `displacedPlacements` points at.

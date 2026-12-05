@@ -108,9 +108,18 @@ export function all<S>(...rules: Rule<S>[]): Rule<S> {
  * @since 0.1.0
  */
 export type ActionStatus = {
+	/**
+	 * Whether the bound control is enabled. Also `true` for actions listed in
+	 * `explainWhenDisabled` while their rule returns `{ disabled: reason }`
+	 * (in which case `reason` is still populated).
+	 */
 	enabled: boolean;
 	visible: boolean;
-	/** Translated reason while the action is disabled, else `""`. */
+	/**
+	 * Translated reason while the action's rule returns `{ disabled: reason }`
+	 * (populated even when `enabled` is `true` for `explainWhenDisabled`
+	 * actions), else `""`.
+	 */
 	reason: string;
 };
 
@@ -152,12 +161,15 @@ export type ActionStateOptions<S extends object, A extends string> = {
 	 * Actions that stay pressable while disabled, so a press shows the reason instead of
 	 * doing nothing. Use it where the user might not know how to enable a disabled control,
 	 * typically finalizing actions such as Close or Post. Has no effect on `"hidden"`
-	 * actions (`visible` and `enabled` remain `false`).
+	 * actions (`visible` and `enabled` remain `false`). When `dropWhileBusy: true`,
+	 * presses while busy resolve `"dropped"` before rules run, without showing the
+	 * disabled reason.
 	 */
 	explainWhenDisabled?: readonly NoInfer<A>[];
 	/**
 	 * The reason key (looked up through `getText` or `i18n`) a press on a hidden action
-	 * shows. Default: the library's "This action is not available here."
+	 * shows. Passing `""` falls back to the library default ("This action is not
+	 * available here.").
 	 */
 	hiddenReason?: string;
 	/**
@@ -185,11 +197,12 @@ export type ActionStateOptions<S extends object, A extends string> = {
 	clearQueueOnError?: boolean;
 	/**
 	 * When `true`, calling `execute()` while another action is already running or queued
-	 * immediately resolves `"dropped"` without queueing the call or overwriting
-	 * `/message`. Useful on packstations where rapid scans should not queue behind an
-	 * in-flight OData request. Makes `clearQueueOnError: true` a no-op and also drops
-	 * un-awaited `execute()` calls triggered from inside a running handler. Defaults to
-	 * `false`.
+	 * immediately resolves `"dropped"` before rules run, without queueing the call or
+	 * overwriting `/message` (including for `explainWhenDisabled` actions, which will not
+	 * show their disabled reason while busy). Useful on packstations where rapid scans
+	 * should not queue behind an in-flight OData request. Makes `clearQueueOnError: true`
+	 * a no-op and also drops un-awaited `execute()` calls triggered from inside a running
+	 * handler. Defaults to `false`.
 	 */
 	dropWhileBusy?: boolean;
 	/**
@@ -354,10 +367,11 @@ export default class ActionState<S extends object, A extends string> extends Bas
 
 	/**
 	 * Writes `/message` and `/messageType`, e.g. a confirmation (`"Success"`) or a warning.
-	 * `""` clears it. The message is cleared automatically when the next queued action
-	 * starts running its handler. For a failed request, let the handler throw and map the
-	 * text with `getErrorText` instead: a handler that catches and calls `setMessage`
-	 * resolves, so `execute` reports `"executed"`.
+	 * Passing `""` clears `/message` and forces `/messageType` to `"Information"`
+	 * (regardless of `type`). The message is cleared automatically when the next queued
+	 * action starts running its handler. For a failed request, let the handler throw and
+	 * map the text with `getErrorText` instead: a handler that catches and calls
+	 * `setMessage` resolves, so `execute` reports `"executed"`.
 	 */
 	public setMessage(text: string, type: ActionMessageType): void {
 		if (this._destroyed) return;

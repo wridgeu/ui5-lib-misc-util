@@ -1,4 +1,5 @@
 import Log from "sap/base/Log";
+import formatMessage from "sap/base/strings/formatMessage";
 import type { Button$PressEvent } from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
 import type { Input$LiveChangeEvent } from "sap/m/Input";
@@ -16,6 +17,8 @@ import Item from "sap/ui/core/Item";
 import { ValueState } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
 import SimpleForm from "sap/ui/layout/form/SimpleForm";
+// SimpleForm loads its layout lazily; without it loaded, Dialog's initial focus can land on Submit.
+import "sap/ui/layout/form/ResponsiveGridLayout";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import BaseController from "./BaseController";
 
@@ -77,6 +80,11 @@ export default class DialogProgrammatic extends BaseController {
 					press: (_event, close) => close(),
 				},
 				endButton: { text: t("cancel"), press: (_event, close) => close() },
+				// Focus the safe action, so Enter does not delete.
+				configure: (overlay) => {
+					const cancel = overlay.getEndButton();
+					if (cancel) overlay.setInitialFocus(cancel);
+				},
 			});
 	}
 
@@ -90,8 +98,8 @@ export default class DialogProgrammatic extends BaseController {
 				// Runs on the first open only: reuse mode keeps the overlay, and
 				// with it this Input, alive between cycles.
 				content: () => {
-					const input = new Input({ placeholder: "Order id", value: "{/orderId}" });
-					const label = new Label({ text: "Order id", labelFor: input });
+					const input = new Input({ value: "{/orderId}" });
+					const label = new Label({ text: t("reuse.orderId"), labelFor: input });
 					input.setModel(this._orderModel);
 					return [label, input];
 				},
@@ -102,6 +110,7 @@ export default class DialogProgrammatic extends BaseController {
 				},
 				beginButton: {
 					text: t("save"),
+					type: ButtonType.Emphasized,
 					press: (_event, close) => {
 						this._log(`Saved order: ${String(this._orderModel.getProperty("/orderId"))}`);
 						close();
@@ -121,7 +130,7 @@ export default class DialogProgrammatic extends BaseController {
 				content: t("popover.content"),
 				title: t("popover.title"),
 				overlayType: "Popover",
-				placement: PlacementType.Bottom,
+				placement: PlacementType.VerticalPreferredBottom,
 			});
 	}
 
@@ -132,7 +141,7 @@ export default class DialogProgrammatic extends BaseController {
 			.getDialogManager()
 			.openPopover(event.getSource(), t("sugar.content"), {
 				title: t("sugar.title"),
-				placement: PlacementType.Bottom,
+				placement: PlacementType.VerticalPreferredBottom,
 			});
 	}
 
@@ -146,7 +155,7 @@ export default class DialogProgrammatic extends BaseController {
 				content: t("rp.content"),
 				title: t("rp.title"),
 				overlayType: "ResponsivePopover",
-				placement: PlacementType.Bottom,
+				placement: PlacementType.VerticalPreferredBottom,
 				beginButton: {
 					text: t("apply"),
 					type: ButtonType.Emphasized,
@@ -173,9 +182,7 @@ export default class DialogProgrammatic extends BaseController {
 						this._schedule(() => {
 							resolve(
 								new FormattedText({
-									htmlText:
-										"<h4>Summary</h4><p>Loaded after a simulated delay. " +
-										"The dialog stayed closed until this text was ready.</p>",
+									htmlText: t("promise.content"),
 								}),
 							);
 						}, 800);
@@ -224,6 +231,7 @@ export default class DialogProgrammatic extends BaseController {
 				owner: this.getView() as View,
 				title: t("configure.title"),
 				content: t("configure.content"),
+				contentWidth: "30rem",
 				configure: (overlay) => {
 					overlay.setDraggable(true);
 					overlay.setResizable(true);
@@ -247,8 +255,8 @@ export default class DialogProgrammatic extends BaseController {
 				owner: this.getView() as View,
 				title: t("focus.title"),
 				content: () => {
-					const first = new Input({ placeholder: t("focus.first") });
-					second = new Input({ placeholder: t("focus.second") });
+					const first = new Input();
+					second = new Input();
 					return [
 						new Label({ text: t("focus.first"), labelFor: first }),
 						first,
@@ -289,7 +297,11 @@ export default class DialogProgrammatic extends BaseController {
 				title: t("model.title"),
 				content: () =>
 					new Text({
-						text: "{product>/label}, stock: {product>/stock}",
+						text: {
+							parts: ["i18n>dlgprog.model.content", "product>/label", "product>/stock"],
+							formatter: (pattern?: string, label?: string, stock?: number) =>
+								pattern ? formatMessage(pattern, [label, stock]) : "",
+						},
 					}),
 				configure: (overlay) => {
 					overlay.setModel(model, "product");
@@ -362,34 +374,34 @@ export default class DialogProgrammatic extends BaseController {
 						editable: true,
 						labelSpanM: 4,
 						content: [
-							new Label({ text: "Name", required: true }),
+							new Label({ text: t("form.name"), required: true }),
 							new Input({
 								value: "{/name}",
 								valueState: "{/nameState}",
 								valueStateText: t("valueState.nameRequired"),
 							}),
-							new Label({ text: "Email", required: true }),
+							new Label({ text: t("form.email"), required: true }),
 							new Input({
 								type: "Email",
 								value: "{/email}",
 								valueState: "{/emailState}",
 								valueStateText: t("valueState.emailRequired"),
 							}),
-							new Label({ text: "Department" }),
+							new Label({ text: t("form.department") }),
 							new Select({
 								selectedKey: "{/department}",
 								items: [
-									new Item({ key: "eng", text: "Engineering" }),
-									new Item({ key: "sales", text: "Sales" }),
-									new Item({ key: "ops", text: "Operations" }),
+									new Item({ key: "eng", text: t("form.engineering") }),
+									new Item({ key: "sales", text: t("form.sales") }),
+									new Item({ key: "ops", text: t("form.operations") }),
 								],
 							}),
-							new Label({ text: "Start date" }),
+							new Label({ text: t("form.startDate") }),
 							new DatePicker({ value: "{/startDate}" }),
-							new Label({ text: "Notifications" }),
+							new Label({ text: t("form.notifications") }),
 							new CheckBox({
 								selected: "{/notify}",
-								text: "Email me updates",
+								text: t("form.notifyMe"),
 							}),
 						],
 					});
@@ -441,7 +453,7 @@ export default class DialogProgrammatic extends BaseController {
 					overlay = shell;
 				},
 				beginButton: {
-					text: t("confirm.ok"),
+					text: t("await.ok"),
 					type: ButtonType.Emphasized,
 					press: (_event, close) => {
 						overlay?.fireEvent("CONFIRM");

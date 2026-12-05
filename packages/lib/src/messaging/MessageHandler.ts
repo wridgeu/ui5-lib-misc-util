@@ -6,6 +6,7 @@ import MessageBox from "sap/m/MessageBox";
 import MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
 import MessageView from "sap/m/MessageView";
+import Device from "sap/ui/Device";
 import ManagedObject from "sap/ui/base/ManagedObject";
 import Element from "sap/ui/core/Element";
 import Lib from "sap/ui/core/Lib";
@@ -81,12 +82,17 @@ export interface ShowOptions {
 	 * `Box` mode only; ignored in `Toast` and `Popover` modes.
 	 */
 	title?: string;
-	/** How to display the message (default: Box) */
+	/**
+	 * How to display the message. Defaults to `Box` for `show()`, `showError()`,
+	 * and `showWarning()`, and `Toast` for `showSuccess()` and `showInfo()`.
+	 */
 	displayMode?: MessageDisplayMode;
 	/**
 	 * Whether to persist the message in the MessageModel (`persistent: true`).
-	 * Combined with `displayMode: Popover`, writes a single persistent
-	 * `Message` to the MessageModel instead of adding a duplicate.
+	 * With `displayMode: Box` or `Toast`, adds a persistent `Message` to the
+	 * MessageModel in addition to showing the Box/Toast. Combined with
+	 * `displayMode: Popover`, writes a single persistent `Message` to the
+	 * MessageModel instead of adding a duplicate.
 	 */
 	persist?: boolean;
 	/**
@@ -101,9 +107,11 @@ export interface ShowOptions {
 	 * - In `Box` mode, invoked with the `MessageBox` action string when the user
 	 *   dismisses the box, or `null` if {@link MessageHandler.destroy} closes it.
 	 * - In `Toast` and `Popover` modes (which have no modal close lifecycle),
-	 *   invoked immediately with `null` after displaying so callers (such as
-	 *   packstation controllers restoring focus to a `ScannerInput`) work
+	 *   invoked synchronously with `null` immediately after displaying so callers
+	 *   (such as packstation controllers restoring focus to a `ScannerInput`) work
 	 *   uniformly regardless of display mode.
+	 * - Calls to `show()` after {@link MessageHandler.destroy} are no-ops and
+	 *   skip `onClose`.
 	 *
 	 * May return a Promise; rejections are logged via `Log.error` and otherwise
 	 * ignored.
@@ -140,10 +148,14 @@ export interface HttpError extends Error {
 	 * HTTP status code. Accepts `number` (typical fetch / XHR surfaces) or
 	 * `string` (V2 ODataModel batched-response errors, where datajs parses
 	 * the status off the multipart boundary as text). `handleHttpError`
-	 * coerces to a number before invoking the categorizer.
+	 * coerces to a number before invoking the categorizer. Takes precedence
+	 * over {@link statusCode} when both are defined.
 	 */
 	status?: number | string;
-	/** HTTP status code (alternative property name). Same shape as {@link status}. */
+	/**
+	 * HTTP status code (alternative property name). Same shape as
+	 * {@link status}, which takes precedence when both are defined.
+	 */
 	statusCode?: number | string;
 	/** HTTP status text */
 	statusText?: string;
@@ -210,7 +222,8 @@ export interface AttachOptions {
 	/**
 	 * Return a transformed `Message` to display, or `null` to drop it
 	 * entirely (which also removes it from the global MessageModel). Runs
-	 * after `filter`. Use cases: reclassify severity, rewrite text for the
+	 * after `filter` and before `dedupe` (so `dedupe` compares the transformed
+	 * message). Use cases: reclassify severity, rewrite text for the
 	 * end user, strip target information, merge related messages.
 	 *
 	 * With `displayMode: Popover`, a single transformed message is not
@@ -223,11 +236,13 @@ export interface AttachOptions {
 	transform?: (message: Message) => Message | null;
 
 	/**
-	 * How to display a single surviving message. Batches (2 or more
-	 * messages from one `messageChange` event) use `showMessageView`
-	 * unless `displayMode` is `MessageDisplayMode.Popover` (in which case
-	 * messages stay in the global MessageModel for a bound popover without
-	 * opening a modal dialog).
+	 * How to display a single surviving message. Ignored when `dispatcher` is
+	 * set (see {@link dispatcher}). Batches (2 or more messages from one
+	 * `messageChange` event) use `showMessageView` unless `displayMode` is
+	 * `MessageDisplayMode.Popover` (in which case messages stay in the global
+	 * MessageModel for a bound popover without opening a modal dialog, leaving
+	 * `filter`, `dedupe`, and non-null `transform` results with no visible
+	 * dispatch effect unless `transform` returns `null` to remove the message).
 	 *
 	 * Default: `MessageDisplayMode.Box`.
 	 */
@@ -236,7 +251,9 @@ export interface AttachOptions {
 	/**
 	 * Skip display/dispatch of messages whose `{type, text, target}` tuple has
 	 * already been displayed through this attachment while an identical message
-	 * is still in the global MessageModel. Duplicate `Message` instances remain
+	 * is still in the global MessageModel. Runs *after* `transform` on the
+	 * transformed message; see {@link normalizePunctuation} to ignore trailing
+	 * punctuation differences. Duplicate `Message` instances remain
 	 * in the global MessageModel (dedupe only suppresses display/dispatch).
 	 * Prevents re-showing the same validation error when a backend replays it
 	 * on the next request. Once every copy has left the model (including via
@@ -351,7 +368,7 @@ export interface ConfirmOptions {
 	 *   `"YES"`, `"NO"`) are auto-localized by `sap.m.MessageBox` for display.
 	 */
 	actions: string[];
-	/** Index of the emphasized action button */
+	/** 0-based index into `actions` of the emphasized action button (out-of-range values are ignored). */
 	emphasizedAction?: number;
 	/**
 	 * Optional callback receiving the index of the selected action. Receives `-1`
@@ -1159,6 +1176,7 @@ export default class MessageHandler extends MessageProcessor {
 	 *
 	 * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
 	 * @param options - Filter, transform, dedupe, and display-mode options
+	 * @throws {Error} When `model === this` (attaching a handler to itself would loop)
 	 */
 	public attachToModel(model: MessageProcessor, options?: AttachOptions): void {
 		if (this._destroyed) return;
@@ -1470,6 +1488,7 @@ export default class MessageHandler extends MessageProcessor {
 			contentHeight: "400px",
 			contentWidth: "480px",
 			verticalScrolling: false,
+			stretch: Device.system.phone,
 			// Free the slot when closing starts, so a showMessageView during the animation does not report a replace.
 			beforeClose: () => {
 				if (this._activeMessageViewDialog === dialog) {

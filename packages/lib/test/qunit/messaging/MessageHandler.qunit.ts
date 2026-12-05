@@ -4,6 +4,7 @@ import InstanceManager from "sap/m/InstanceManager";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import type MessageView from "sap/m/MessageView";
+import Device from "sap/ui/Device";
 import Lib from "sap/ui/core/Lib";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
@@ -1692,6 +1693,20 @@ QUnit.test(
 		assert.ok(dialog, "Active dialog is tracked");
 		assert.strictEqual(dialog?.getState(), MessageType.Error, "Dialog state = hardest severity");
 
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"showMessageView stretches the dialog to full screen on a phone",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		this.stub(Device.system, "phone").value(true);
+		const handler = new MessageHandler();
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })]);
+
+		assert.strictEqual(internals(handler)._activeMessageViewDialog?.getStretch(), true);
 		handler.destroy();
 	},
 );

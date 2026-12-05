@@ -63,7 +63,6 @@ export default class GridvisBasicCellGrid extends BaseController {
 		subtitle: "",
 		headerTextAlign: "Begin",
 		scenario: "",
-		scenarioSummary: "",
 		activePreset: "default",
 		selectedItemKey: "",
 		selectedItemColumn: 0,
@@ -73,6 +72,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 		selectedItemMovable: true,
 		selectedItemDisplaceable: true,
 		selectedItemVisible: true,
+		spanValueState: "None",
+		spanValueStateText: "",
 	};
 	// XML-declared state of the Content preset's hardcoded items. They have no
 	// model data to reload, so Reset and re-picking Content re-apply this
@@ -144,12 +145,29 @@ export default class GridvisBasicCellGrid extends BaseController {
 		if (item) {
 			this._selectItem(item);
 		} else {
-			(this.getView()!.getModel("playground") as JSONModel).setProperty("/selectedItemKey", "");
+			this._clearSelection();
 		}
+	}
+
+	/** Empties the selected-item bar, including the disabled span steppers and their error state. */
+	private _clearSelection(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/selectedItemKey", "");
+		playgroundModel.setProperty("/selectedItemColumnSpan", 1);
+		playgroundModel.setProperty("/selectedItemRowSpan", 1);
+		this._setSpanError("");
+	}
+
+	/** Shows `text` as the span steppers' error, or clears it for an empty `text`. */
+	private _setSpanError(text: string): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/spanValueState", text ? "Error" : "None");
+		playgroundModel.setProperty("/spanValueStateText", text);
 	}
 
 	private _selectItem(item: BasicCellGridItem): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		this._setSpanError("");
 		playgroundModel.setProperty("/selectedItemKey", item.getKey() || "");
 		playgroundModel.setProperty("/selectedItemColumn", item.getColumn());
 		playgroundModel.setProperty("/selectedItemRow", item.getRow());
@@ -166,6 +184,24 @@ export default class GridvisBasicCellGrid extends BaseController {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		const columnSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
 		const rowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
+		// The control accepts any span and lets tiles stack, so refuse one that
+		// leaves the grid or overlaps another tile instead of applying it.
+		const { fits, collidingItems } = this._activeBasicCellGrid().checkPlacement(
+			item.getColumn(),
+			item.getRow(),
+			columnSpan,
+			rowSpan,
+			item.getId(),
+		);
+		if (!fits) {
+			const reason = collidingItems.length
+				? `overlaps ${collidingItems.map((it) => it.getKey()).join(", ")}`
+				: "does not fit the grid";
+			this._setSpanError(`${columnSpan}x${rowSpan} ${reason}`);
+			this.logEvent(`Span refused: ${item.getKey()} -> ${columnSpan}x${rowSpan} ${reason}`);
+			return;
+		}
+		this._setSpanError("");
 		GridvisBasicCellGrid._applyToItem(item, { columnSpan, rowSpan });
 		this.logEvent(`Span changed: ${item.getKey()} -> ${columnSpan}x${rowSpan}`);
 	}
@@ -229,8 +265,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 	}
 
 	public onDeselectItem(): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		playgroundModel.setProperty("/selectedItemKey", "");
+		this._clearSelection();
 	}
 
 	public onDragStart(event: BasicCellGrid$DragStartEvent): void {
@@ -359,12 +394,6 @@ export default class GridvisBasicCellGrid extends BaseController {
 		popover.openBy(button);
 	}
 
-	public onCoordInfoPress(): void {
-		const popover = this.byId("coordInfoPopover") as Popover;
-		const button = this.byId("coordInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
 	public onCellDrop(event: BasicCellGrid$DropEvent): void {
 		const result = event.getParameter("result");
 		const srcCol = event.getParameter("sourceColumn");
@@ -413,8 +442,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 			playgroundModel.setProperty(`/${prop}`, value);
 		}
 		const summary = entries.map(([prop, value]) => `${prop}=${JSON.stringify(value)}`).join(", ");
-		playgroundModel.setProperty("/scenarioSummary", summary);
-		playgroundModel.setProperty("/selectedItemKey", "");
+		this._clearSelection();
 		this.logEvent(`Scenario ${selectedItem.getKey()} set: ${summary}`);
 	}
 
@@ -429,10 +457,6 @@ export default class GridvisBasicCellGrid extends BaseController {
 		for (const id of ["demoBasicCellGrid", "demoBasicCellGridCustom"]) {
 			(this.byId(id) as BasicCellGrid).toggleStyleClass("demoBasicCellGridThemed", themed);
 		}
-	}
-
-	public onClearLog(): void {
-		(this.getView()!.getModel("playground") as JSONModel).setProperty("/eventLog", "");
 	}
 
 	public onLayoutPresetChange(event: Select$ChangeEvent): void {
@@ -461,6 +485,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 			playgroundModel.setProperty("/width", "");
 			playgroundModel.setProperty("/height", "");
 			playgroundModel.setProperty("/scenario", "");
+			// Its reserved cells lie outside the 4x2 grid (the view disables the select).
+			playgroundModel.setProperty("/noDropZoneMode", "");
 			this.restoreContentItems();
 		}
 		// Copy the items: TwoWay item bindings would otherwise write drags and
@@ -469,7 +495,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 			"/items",
 			layout.items.map((it) => ({ ...it })),
 		);
-		playgroundModel.setProperty("/selectedItemKey", "");
+		this._clearSelection();
 		// Re-apply the active no-drop mode against the fresh items so that
 		// placeholders persist across layout switches (silent: don't log).
 		this.applyNoDropMode(false);

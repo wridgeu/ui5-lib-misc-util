@@ -1,12 +1,12 @@
 {
 	"presets": [
 		{
-			"name": "Uneven Cols",
+			"name": "Uneven Columns",
 			"category": "critical",
 			"critical": true,
 			"cols": 5,
 			"rows": 5,
-			"hint": "THE RIGHT WAY: Cols D-E have 3 rows instead of 5. The missing positions use fillDirection \"column\", so D1-D3 and E1-E3 grow taller to fill the vertical space. Compare with \"Uneven None\" to see what happens without this.",
+			"hint": "Columns D and E have 3 rows; the missing positions use Column fill, so D-01 to D-03 and E-01 to E-03 grow taller. Compare with Uneven None.",
 			"items": [
 				{
 					"gridX": 1,
@@ -316,7 +316,7 @@
 			"critical": true,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Rows 4-5 have 3 cols instead of 5. Absent items with fillDirection \"row\" make their cells grow wider to fill the space.",
+			"hint": "Rows 4-5 have 3 columns instead of 5. Absent items with fillDirection \"Row\" make their cells grow wider to fill the space.",
 			"items": [
 				{
 					"gridX": 1,
@@ -621,7 +621,7 @@
 			]
 		},
 		{
-			"name": "Stair Cols",
+			"name": "Stair Columns",
 			"category": "critical",
 			"critical": true,
 			"cols": 5,
@@ -936,7 +936,7 @@
 			"critical": true,
 			"cols": 5,
 			"rows": 5,
-			"hint": "THE WRONG WAY: Same shape as \"Uneven Cols\" but the missing positions use fillDirection \"none\". The gaps stay as hatched placeholders instead of being absorbed by D1-D3 and E1-E3. Switch to \"Uneven Cols\" to see the correct approach.",
+			"hint": "Same shape as Uneven Columns, but the missing positions use None: the gaps stay hatched placeholders instead of being absorbed by D-01 to D-03 and E-01 to E-03.",
 			"items": [
 				{
 					"gridX": 1,
@@ -1246,7 +1246,7 @@
 			"critical": true,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Col E shorter (column fill at E4-E5) + row 5 narrower (row fill at D5) + placeholder at A3. All three fill types interacting in one grid.",
+			"hint": "Column E shorter (column fill at E-04 to E-05) + row 5 narrower (row fill at D-05) + placeholder at A-03. All three fill types interacting in one grid.",
 			"items": [
 				{
 					"gridX": 1,
@@ -1866,7 +1866,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C3 absent with row fill. Its horizontal space is shared equally among all cells in row 3.",
+			"hint": "C-03 absent with row fill. Its horizontal space is shared equally among all cells in row 3.",
 			"items": [
 				{
 					"gridX": 1,
@@ -2171,12 +2171,12 @@
 			]
 		},
 		{
-			"name": "Col Fill",
+			"name": "Column Fill",
 			"category": "basic",
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C3 absent with column fill. Its vertical space is shared equally among all cells in column 3.",
+			"hint": "C-03 absent with column fill. Its vertical space is shared equally among all cells in column 3.",
 			"items": [
 				{
 					"gridX": 1,
@@ -2486,7 +2486,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C3 absent with fillDirection \"none\". Space preserved as a visible placeholder. No redistribution.",
+			"hint": "C-03 absent with fillDirection \"None\". Space preserved as a visible placeholder. No redistribution.",
 			"items": [
 				{
 					"gridX": 1,
@@ -2791,12 +2791,12 @@
 			]
 		},
 		{
-			"name": "Row Nbrs",
+			"name": "Row Neighbors",
 			"category": "basic",
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C3 absent, row fill with neighbors scope. Only B3 and D3 grow wider (immediate neighbors).",
+			"hint": "C-03 absent, row fill with neighbors scope. Only B-03 and D-03 grow wider (immediate neighbors).",
 			"items": [
 				{
 					"gridX": 1,
@@ -3101,12 +3101,12 @@
 			]
 		},
 		{
-			"name": "Col Nbrs",
+			"name": "Column Neighbors",
 			"category": "basic",
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C3 absent, column fill with neighbors scope. Column 3 cells redistribute proportionally.",
+			"hint": "C-03 absent, column fill with neighbors scope. Column 3 cells redistribute proportionally.",
 			"items": [
 				{
 					"gridX": 1,
@@ -3416,7 +3416,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Two gaps in row 3 (B3 + D3). Remaining cells A3, C3, E3 share the space equally.",
+			"hint": "Two gaps in row 3 (B-03 + D-03). Remaining cells A-03, C-03, E-03 share the space equally.",
 			"items": [
 				{
 					"gridX": 1,
@@ -3726,7 +3726,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Gaps at A1, C3, E5 (diagonal). Each row redistributes independently.",
+			"hint": "Gaps at A-01, C-03, E-05 (diagonal). Each row redistributes independently.",
 			"items": [
 				{
 					"gridX": 1,
@@ -4031,12 +4031,12 @@
 			]
 		},
 		{
-			"name": "Col Chain",
+			"name": "Column Chain",
 			"category": "multi_gap",
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Two column-fill gaps in the same column (C2 + C4). All remaining column C cells grow taller.",
+			"hint": "Two column-fill gaps in the same column (C-02 + C-04). All remaining column C cells grow taller.",
 			"items": [
 				{
 					"gridX": 1,
@@ -4341,12 +4341,12 @@
 			]
 		},
 		{
-			"name": "Col+Row Mix",
+			"name": "Column + Row Mix",
 			"category": "multi_gap",
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "B3 column fill + D3 row fill in the same row. Different axes interact independently.",
+			"hint": "B-03 column fill + D-03 row fill in the same row. Different axes interact independently.",
 			"items": [
 				{
 					"gridX": 1,
@@ -4656,7 +4656,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C2 spans 2 columns (C2+D2 merged horizontally). Single horizontal merge.",
+			"hint": "C-02 spans 2 columns (C-02+D-02 merged horizontally). Single horizontal merge.",
 			"items": [
 				{
 					"gridX": 1,
@@ -4966,7 +4966,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C2 spans 2x2 (C2+D2+C3+D3 merged into one large cell).",
+			"hint": "C-02 spans 2x2 (C-02+D-02+C-03+D-03 merged into one large cell).",
 			"items": [
 				{
 					"gridX": 1,
@@ -5276,7 +5276,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "B3 spans 3 columns horizontally (B3+C3+D3).",
+			"hint": "B-03 spans 3 columns horizontally (B-03+C-03+D-03).",
 			"items": [
 				{
 					"gridX": 1,
@@ -5586,7 +5586,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C2 spans 3 rows vertically (C2+C3+C4).",
+			"hint": "C-02 spans 3 rows vertically (C-02+C-03+C-04).",
 			"items": [
 				{
 					"gridX": 1,
@@ -5896,7 +5896,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Two separate merges: A1+B1 (top-left 2x1) and D4+E4+D5+E5 (bottom-right 2x2).",
+			"hint": "Two separate merges: A-01+B-01 (top-left 2x1) and D-04+E-04+D-05+E-05 (bottom-right 2x2).",
 			"items": [
 				{
 					"gridX": 1,
@@ -6201,12 +6201,12 @@
 			]
 		},
 		{
-			"name": "Merge+Col",
+			"name": "Merge + Column",
 			"category": "edge_cases",
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "C2+D2 and C4+D4 merged. D3 has column fill but is blocked by barriers at D2/D4. Shows unabsorbed gap.",
+			"hint": "C-02+D-02 and C-04+D-04 merged. D-03 has column fill but is blocked by barriers at D-02/D-04. Shows unabsorbed gap.",
 			"items": [
 				{
 					"gridX": 1,
@@ -6516,7 +6516,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Row 3: B3 col-fill, C3 placeholder (barrier), D3 row-neighbors. Barriers block neighbor search across segments.",
+			"hint": "Row 3: B-03 column-fill, C-03 placeholder (barrier), D-03 row-neighbors. Barriers block neighbor search across segments.",
 			"items": [
 				{
 					"gridX": 1,
@@ -7136,7 +7136,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Full column 3 removed with column fill + row gap at A4. Tests full-column redistribution.",
+			"hint": "Full column 3 removed with column fill + row gap at A-04. Tests full-column redistribution.",
 			"items": [
 				{
 					"gridX": 1,
@@ -7446,7 +7446,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Cross pattern: row 3 (row fill) + col 3 (col fill) all absent. C3 is a placeholder at the intersection.",
+			"hint": "Cross pattern: row 3 (row fill) + column 3 (column fill) all absent. C-03 is a placeholder at the intersection.",
 			"items": [
 				{
 					"gridX": 1,
@@ -7756,7 +7756,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Diagonal gaps alternating row fill (A1, C3) and column fill (B2, D4). E5 is a placeholder.",
+			"hint": "Diagonal gaps alternating row fill (A-01, C-03) and column fill (B-02, D-04). E-05 is a placeholder.",
 			"items": [
 				{
 					"gridX": 1,
@@ -8066,7 +8066,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "2x2 merge (A1) + vertical span (C4) + scattered row/col fills and neighbors.",
+			"hint": "2x2 merge (A-01) + vertical span (C-04) + scattered row/column fills and neighbors.",
 			"items": [
 				{
 					"gridX": 1,
@@ -8376,7 +8376,7 @@
 			"critical": false,
 			"cols": 5,
 			"rows": 5,
-			"hint": "Alternating absent cells: A2, C2, E2 in row 2 and B4, D4 in row 4. Tests multi-gap per row.",
+			"hint": "Alternating absent cells: A-02, C-02, E-02 in row 2 and B-04, D-04 in row 4. Tests multi-gap per row.",
 			"items": [
 				{
 					"gridX": 1,
@@ -8739,12 +8739,12 @@
 			]
 		},
 		{
-			"name": "3x3 Col",
+			"name": "3x3 Column",
 			"category": "small",
 			"critical": false,
 			"cols": 3,
 			"rows": 3,
-			"hint": "Small 3x3 grid with one column-fill gap at B2.",
+			"hint": "Small 3x3 grid with one column-fill gap at B-02.",
 			"items": [
 				{
 					"gridX": 1,
@@ -8862,7 +8862,7 @@
 			"critical": false,
 			"cols": 3,
 			"rows": 3,
-			"hint": "Small 3x3: merge (A1+B1) + column fill (C2) + row fill (A3). All features in minimal grid.",
+			"hint": "Small 3x3: merge (A-01+B-01) + column fill (C-02) + row fill (A-03). All features in minimal grid.",
 			"items": [
 				{
 					"gridX": 1,
@@ -8980,7 +8980,7 @@
 			"critical": false,
 			"cols": 8,
 			"rows": 3,
-			"hint": "Wide grid: 3-col span, row fill (all + neighbors), col fill at edges.",
+			"hint": "Wide grid: 3-column span, row fill (all + neighbors), column fill at edges.",
 			"items": [
 				{
 					"gridX": 1,

@@ -1,9 +1,7 @@
 import type RenderManager from "sap/ui/core/RenderManager";
-import type Control from "sap/ui/core/Control";
-import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Log from "sap/base/Log";
 import { getStateText, normalizeBuiltInState } from "../StateText";
-import { toCssTextAlign } from "../TextAlign";
+import { renderGridHeader, renderGridOuter, renderGridShell } from "../GridShellRender";
 import {
 	applySpanAnchorShift,
 	applyStartCorner,
@@ -93,22 +91,13 @@ const CompartmentGridRenderer = {
 	 * consumers can size the CompartmentGrid without wrapping it in a sized box.
 	 */
 	renderOuter(rm: RenderManager, control: CompartmentGrid): void {
-		// Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
-		rm.openStart("div", control).class("ui5MiscUtilCompartmentGrid").attr("tabindex", "-1");
-		const tooltip = control.getTooltip_AsString();
-		if (tooltip) rm.attr("title", tooltip);
-		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilCompartmentGrid--sharp");
-		if (!control.getSelectionEnabled()) rm.class("ui5MiscUtilCompartmentGrid--nonSelectable");
-		const width = control.getWidth();
-		if (width) rm.style("width", width);
-		const height = control.getHeight();
-		if (height) rm.style("height", height);
-		rm.openEnd();
-
-		this.renderHeader(rm, control);
-		this.renderShell(rm, control);
-
-		rm.close("div");
+		const extraClasses = control.getSelectionEnabled()
+			? []
+			: ["ui5MiscUtilCompartmentGrid--nonSelectable"];
+		renderGridOuter(rm, control, "ui5MiscUtilCompartmentGrid", extraClasses, () => {
+			this.renderHeader(rm, control);
+			this.renderShell(rm, control);
+		});
 	},
 
 	/**
@@ -118,17 +107,7 @@ const CompartmentGridRenderer = {
 	 * 3. Both empty -- no header element emitted at all.
 	 */
 	renderHeader(rm: RenderManager, control: CompartmentGrid): void {
-		const customHeader = control.getHeader();
-		if (customHeader.length > 0) {
-			this._renderHeaderAggregation(rm, control, customHeader);
-			return;
-		}
-		const title = control.getTitle();
-		const subtitle = control.getSubtitle();
-		if (title === "" && subtitle === "") {
-			return;
-		}
-		this._renderHeaderProperties(rm, control, title, subtitle);
+		renderGridHeader(rm, control, "ui5MiscUtilCompartmentGrid");
 	},
 
 	/**
@@ -144,22 +123,9 @@ const CompartmentGridRenderer = {
 	 * `aria-labelledby` attribute. Delegates list layout to renderGrid.
 	 */
 	renderShell(rm: RenderManager, control: CompartmentGrid): void {
-		const headerId = this._headerIdIfPresent(control);
-		const hasExternalLabel =
-			control.getAriaLabelledBy().length > 0 ||
-			LabelEnablement.getReferencingLabels(control).length > 0;
-		rm.openStart("div", `${control.getId()}-shell`).class("ui5MiscUtilCompartmentGrid__shell");
-		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilCompartmentGrid__shell--sharp");
-		const shellA11y: Record<string, unknown> = {};
-		if (headerId || hasExternalLabel) {
-			shellA11y.role = "region";
-			if (headerId) shellA11y.labelledby = { value: headerId, append: true };
-		}
-		rm.accessibilityState(control, shellA11y).openEnd();
-
-		this.renderGrid(rm, control);
-
-		rm.close("div");
+		renderGridShell(rm, control, "ui5MiscUtilCompartmentGrid", undefined, () => {
+			this.renderGrid(rm, control);
+		});
 	},
 
 	/**
@@ -393,83 +359,6 @@ const CompartmentGridRenderer = {
 			.style("grid-row", String(visualRow))
 			.openEnd();
 		rm.close("div");
-	},
-
-	// --- private helpers ---
-
-	/**
-	 * Renders the header div using property-based content (title/subtitle).
-	 * Applies the headerTextAlign value as an inline CSS custom property so the
-	 * text-align rule in the LESS sheet picks it up.
-	 *
-	 * @internal
-	 */
-	_renderHeaderProperties(
-		rm: RenderManager,
-		control: CompartmentGrid,
-		title: string,
-		subtitle: string,
-	): void {
-		const headerId = `${control.getId()}-header`;
-		const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
-		rm.openStart("div", headerId)
-			.class("ui5MiscUtilCompartmentGrid__header")
-			.style("--ui5MiscUtilCompartmentGrid-headerAlign", cssAlign)
-			.openEnd();
-		if (title !== "") {
-			rm.openStart("span", `${headerId}-title`)
-				.class("ui5MiscUtilCompartmentGrid__title")
-				.openEnd();
-			rm.text(title);
-			rm.close("span");
-		}
-		if (subtitle !== "") {
-			rm.openStart("span", `${headerId}-subtitle`)
-				.class("ui5MiscUtilCompartmentGrid__subtitle")
-				.openEnd();
-			rm.text(subtitle);
-			rm.close("span");
-		}
-		rm.close("div");
-	},
-
-	/**
-	 * Renders the header div using consumer-supplied aggregation controls.
-	 * No alignment style is applied; consumer controls manage their own alignment.
-	 *
-	 * @internal
-	 */
-	_renderHeaderAggregation(
-		rm: RenderManager,
-		control: CompartmentGrid,
-		customHeader: Control[],
-	): void {
-		rm.openStart("div", `${control.getId()}-header`)
-			.class("ui5MiscUtilCompartmentGrid__header")
-			.openEnd();
-		for (const child of customHeader) {
-			rm.renderControl(child);
-		}
-		rm.close("div");
-	},
-
-	/**
-	 * Returns the header id (`<controlId>-header`) when a header will be
-	 * rendered (either path), or `null` when no header is emitted. Used by
-	 * `renderShell` to set `aria-labelledby` only when a referenceable
-	 * element will exist.
-	 *
-	 * @internal
-	 */
-	_headerIdIfPresent(control: CompartmentGrid): string | null {
-		if (
-			control.getHeader().length === 0 &&
-			control.getTitle() === "" &&
-			control.getSubtitle() === ""
-		) {
-			return null;
-		}
-		return `${control.getId()}-header`;
 	},
 };
 

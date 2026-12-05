@@ -1,4 +1,5 @@
 import Dialog from "sap/m/Dialog";
+import Device from "sap/ui/Device";
 import type BaseObject from "sap/ui/base/Object";
 import type Context from "sap/ui/model/Context";
 import type JSONModel from "sap/ui/model/json/JSONModel";
@@ -18,6 +19,7 @@ export default class DispatchedMessagesDialogController extends AbstractDialogCo
 		const dialog = this.getRootControl(Dialog);
 		if (!dialog) return;
 		dialog.setModel(data as JSONModel, "dispatched");
+		dialog.setStretch(Device.system.phone);
 	}
 
 	public onClose(): void {

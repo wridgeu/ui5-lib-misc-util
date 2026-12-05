@@ -6,7 +6,7 @@ xmlns:core="sap.ui.core"
 	<Page id="cellGridV4Page"
 		title="{i18n>cellGridV4.cellGridBoundToODataV4}"
 		titleLevel="H1"
-		showNavButton="true"
+		showNavButton="{= !${app>/inShell} }"
 		navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -26,11 +26,7 @@ xmlns:core="sap.ui.core"
 					expanded="true"
 					class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<Text text="{i18n>v4Try1}" />
-						<Text text="{i18n>v4Try2}" />
-						<Text text="{i18n>v4Try3}" />
-						<Text text="{i18n>v4Try4}" />
-						<Text text="{i18n>v4Try5}" />
+						<FormattedText htmlText="&lt;ol&gt;&lt;li&gt;{i18n>v4Try1}&lt;/li&gt;&lt;li&gt;{i18n>v4Try2}&lt;/li&gt;&lt;li&gt;{i18n>v4Try3}&lt;/li&gt;&lt;li&gt;{i18n>v4Try4}&lt;/li&gt;&lt;li&gt;{i18n>v4Try5}&lt;/li&gt;&lt;/ol&gt;" />
 						<Text text="{i18n>v4TryRotateNote}" class="sapUiTinyMarginTop" />
 						<Title text="{i18n>v4LegendHeader}" level="H3" titleStyle="H5" class="sapUiSmallMarginTop" />
 						<HBox wrap="Wrap">
@@ -58,7 +54,7 @@ xmlns:core="sap.ui.core"
 						<VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
 							<Label text="{i18n>v4OptPlacement}" labelFor="optPlacement" />
 							<Select id="optPlacement" selectedKey="{viewState>/options/placementMode}">
-								<core:Item key="NearestFit" text="{i18n>cellGridV4.nearestFit}" />
+								<core:Item key="NearestFit" text="{i18n>cellGrid.nearestFit}" />
 								<core:Item key="Strict" text="{i18n>cellGrid.strict}" />
 							</Select>
 						</VBox>
@@ -97,100 +93,102 @@ xmlns:core="sap.ui.core"
 					class="sapUiSmallMarginBottom" />
 
 				<Panel
-					headerText="{i18n>cellGridV4.topHUHUT1710}"
 					class="sapUiSmallMarginBottom"
 					binding="{
 						path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')',
 						events: { patchCompleted: '.onPatchCompleted' }
 					}">
-					<Toolbar>
-						<Text text="{i18n>v4ResetNote}" />
-						<ToolbarSpacer />
-						<Button text="{i18n>v4ResetLayout}" icon="sap-icon://reset" press=".onResetLayout" />
-					</Toolbar>
-					<cellgrid:CellGrid
-						id="huGrid"
-						width="100%"
-						columns="4"
-						rows="2"
-						cellWidth="9rem"
-						cellHeight="6.5rem"
-						gap="0.4rem"
-						accent="{viewState>/options/accent}"
-						cornerShape="{viewState>/options/cornerShape}"
-						dragDropEnabled="true"
-						autoUpdate="true"
-						swapMode="{viewState>/options/swapMode}"
-						placementMode="{viewState>/options/placementMode}"
-						resizeEnabled="{viewState>/options/resize}"
-						rotateEnabled="true"
-						title="{i18n>cellGridV4.trayLayout}"
-						subtitle="{i18n>cellGridV4.traySubtitle}"
-						items="{
-							path: 'v4hu>_HandlingUnitItem',
-							parameters: {
-								'$expand': '_NestedHandlingUnit,_LayoutPosition',
-								'$orderby': '_LayoutPosition/Row,_LayoutPosition/Column'
-							}
-						}"
-						drop=".onHuDrop"
-						dropRequested=".onHuDropRequested"
-						press=".onHuPress"
-						dragStart=".onHuDragStart"
-						dragEnd=".onHuDragEnd"
-						rotateRequested=".onHuRotateRequested"
-						resize=".onHuResize">
-						<cellgrid:items>
-							<cellgrid:CellGridItem
-								key="{v4hu>StockItemUUID}"
-								column="{ path: 'v4hu>_LayoutPosition/Column', mode: 'TwoWay' }"
-								row="{ path: 'v4hu>_LayoutPosition/Row', mode: 'TwoWay' }"
-								columnSpan="{ path: 'v4hu>_LayoutPosition/ColumnSpan', mode: 'TwoWay' }"
-								rowSpan="{ path: 'v4hu>_LayoutPosition/RowSpan', mode: 'TwoWay' }"
-								title="{
-									parts: [
-										'v4hu>HandlingUnitTypeOfContent',
-										'v4hu>HandlingUnitNestedExternalID',
-										'v4hu>Material'
-									],
-									formatter: '.formatter.huItem.title'
-								}"
-								subtitle="{
-									parts: [
-										'v4hu>HandlingUnitTypeOfContent',
-										{ path: 'v4hu>_NestedHandlingUnit/GrossWeight', targetType: 'any' },
-										'v4hu>_NestedHandlingUnit/WeightUnit',
-										{ path: 'v4hu>HandlingUnitQuantity', targetType: 'any' },
-										'v4hu>HandlingUnitQuantityUnit'
-									],
-									formatter: '.formatter.huItem.subtitle'
-								}"
-								state="{
-									parts: [
-										{ path: 'v4hu>HandlingUnitTypeOfContent' },
-										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' },
-										{ path: 'v4hu>_NestedHandlingUnit/EWMHUContentChangeIsBlocked', targetType: 'any' },
-										{ path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
-										{ path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
-									],
-									formatter: '.formatter.huState'
-								}"
-								movable="{
-									parts: [
-										{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
-										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
-									],
-									formatter: '.formatter.huItem.movable'
-								}"
-								displaceable="{
-									parts: [
-										{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
-										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
-									],
-									formatter: '.formatter.huItem.movable'
-								}" />
-						</cellgrid:items>
-					</cellgrid:CellGrid>
+					<headerToolbar>
+						<Toolbar>
+							<Title id="huGridTitle" text="{i18n>cellGridV4.topHUHUT1710}" level="H2" />
+							<ToolbarSpacer />
+							<Button text="{i18n>v4ResetLayout}" icon="sap-icon://reset" press=".onResetLayout" />
+						</Toolbar>
+					</headerToolbar>
+					<!-- Fixed 9rem tracks (minmax opts out of shrinking) scroll sideways on a phone. -->
+					<ScrollContainer horizontal="true" vertical="false" width="100%">
+						<cellgrid:CellGrid
+							id="huGrid"
+							ariaLabelledBy="huGridTitle"
+							columns="4"
+							rows="2"
+							cellWidth="minmax(9rem, 9rem)"
+							cellHeight="6.5rem"
+							gap="0.4rem"
+							accent="{viewState>/options/accent}"
+							cornerShape="{viewState>/options/cornerShape}"
+							dragDropEnabled="true"
+							autoUpdate="true"
+							swapMode="{viewState>/options/swapMode}"
+							placementMode="{viewState>/options/placementMode}"
+							resizeEnabled="{viewState>/options/resize}"
+							rotateEnabled="true"
+							items="{
+								path: 'v4hu>_HandlingUnitItem',
+								parameters: {
+									'$expand': '_NestedHandlingUnit,_LayoutPosition',
+									'$orderby': '_LayoutPosition/Row,_LayoutPosition/Column'
+								}
+							}"
+							drop=".onHuDrop"
+							dropRequested=".onHuDropRequested"
+							press=".onHuPress"
+							dragStart=".onHuDragStart"
+							dragEnd=".onHuDragEnd"
+							rotateRequested=".onHuRotateRequested"
+							resize=".onHuResize">
+							<cellgrid:items>
+								<cellgrid:CellGridItem
+									key="{v4hu>StockItemUUID}"
+									column="{ path: 'v4hu>_LayoutPosition/Column', mode: 'TwoWay' }"
+									row="{ path: 'v4hu>_LayoutPosition/Row', mode: 'TwoWay' }"
+									columnSpan="{ path: 'v4hu>_LayoutPosition/ColumnSpan', mode: 'TwoWay' }"
+									rowSpan="{ path: 'v4hu>_LayoutPosition/RowSpan', mode: 'TwoWay' }"
+									title="{
+										parts: [
+											'v4hu>HandlingUnitTypeOfContent',
+											'v4hu>HandlingUnitNestedExternalID',
+											'v4hu>Material'
+										],
+										formatter: '.formatter.huItem.title'
+									}"
+									subtitle="{
+										parts: [
+											'v4hu>HandlingUnitTypeOfContent',
+											{ path: 'v4hu>_NestedHandlingUnit/GrossWeight', targetType: 'any' },
+											'v4hu>_NestedHandlingUnit/WeightUnit',
+											{ path: 'v4hu>HandlingUnitQuantity', targetType: 'any' },
+											'v4hu>HandlingUnitQuantityUnit'
+										],
+										formatter: '.formatter.huItem.subtitle'
+									}"
+									state="{
+										parts: [
+											{ path: 'v4hu>HandlingUnitTypeOfContent' },
+											{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' },
+											{ path: 'v4hu>_NestedHandlingUnit/EWMHUContentChangeIsBlocked', targetType: 'any' },
+											{ path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
+											{ path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
+										],
+										formatter: '.formatter.huState'
+									}"
+									movable="{
+										parts: [
+											{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
+											{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
+										],
+										formatter: '.formatter.huItem.movable'
+									}"
+									displaceable="{
+										parts: [
+											{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
+											{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
+										],
+										formatter: '.formatter.huItem.movable'
+									}" />
+							</cellgrid:items>
+						</cellgrid:CellGrid>
+					</ScrollContainer>
 				</Panel>
 
 				<Panel headerText="{i18n>cellGridV4.v4RoundTripLog}" expandable="true" expanded="true">

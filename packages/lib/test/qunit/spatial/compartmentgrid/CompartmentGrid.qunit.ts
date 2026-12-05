@@ -579,6 +579,30 @@ QUnit.test("selected item has --selected class and aria-current=true", async (as
 });
 
 QUnit.test(
+	"a selected state-coloured item carries a marker beyond its colour",
+	async (assert: Assert) => {
+		// Regression: on a success/warning item the state colours replace the
+		// selected background and border, leaving a 2px ring that looks like focus.
+		const t = new CompartmentGrid({
+			selectedKey: "A",
+			items: [
+				new CompartmentGridItem({ key: "A", logPos: 11, state: "success" }),
+				new CompartmentGridItem({ key: "B", logPos: 12, state: "success" }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const marker = (key: string) =>
+			window.getComputedStyle(
+				dom.querySelector(`[data-compartmentgrid-key="${key}"]`) as HTMLElement,
+				"::after",
+			).content;
+		assert.notStrictEqual(marker("A"), "none", "Selected item shows the marker");
+		assert.strictEqual(marker("B"), "none", "Unselected item has none");
+		t.destroy();
+	},
+);
+
+QUnit.test(
 	"item without a key is not selected while selectedKey is empty",
 	async (assert: Assert) => {
 		const seg = new CompartmentGridItem({ logPos: 11 });
@@ -1249,6 +1273,39 @@ QUnit.test(
 			"",
 			"headerTextAlign inline style is NOT applied when aggregation is used",
 		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"an inherited --ui5MiscUtilCompartmentGrid-headerAlign does not align the header aggregation",
+	async (assert: Assert) => {
+		// Regression: the header div's text-align read the var, so an ancestor
+		// override centred consumer controls the docs say align themselves.
+		const t = new CompartmentGrid({ title: "HU-001" });
+		t.addAggregation("header", new Text({ text: "Custom" }));
+		const dom = await placeAndRender(t);
+		dom.style.setProperty("--ui5MiscUtilCompartmentGrid-headerAlign", "center");
+		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
+		assert.notStrictEqual(
+			window.getComputedStyle(header).textAlign,
+			"center",
+			"Custom header ignores the inherited alignment variable",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"headerTextAlign Center centres the property-driven title and subtitle",
+	async (assert: Assert) => {
+		const t = new CompartmentGrid({ title: "HU-001", subtitle: "Sub" });
+		t.setProperty("headerTextAlign", "Center");
+		const dom = await placeAndRender(t);
+		for (const cls of ["__title", "__subtitle"]) {
+			const el = dom.querySelector(`.ui5MiscUtilCompartmentGrid${cls}`) as HTMLElement;
+			assert.strictEqual(window.getComputedStyle(el).textAlign, "center", `${cls} centred`);
+		}
 		t.destroy();
 	},
 );

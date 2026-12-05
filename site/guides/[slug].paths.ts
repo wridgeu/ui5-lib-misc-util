@@ -185,7 +185,7 @@ const PLAYGROUND_SECTION = [
 	"",
 ].join("\n");
 
-function injectLivePlayground(md: string): string {
+function injectLivePlayground(md: string, section: string): string {
 	const lines = md.split(/\r?\n/);
 	let inFence = false;
 	for (let i = 0; i < lines.length; i += 1) {
@@ -194,10 +194,10 @@ function injectLivePlayground(md: string): string {
 			continue;
 		}
 		if (!inFence && lines[i].startsWith("## ")) {
-			return [...lines.slice(0, i), PLAYGROUND_SECTION, ...lines.slice(i)].join("\n");
+			return [...lines.slice(0, i), section, ...lines.slice(i)].join("\n");
 		}
 	}
-	return `${md.trimEnd()}\n\n${PLAYGROUND_SECTION}`;
+	return `${md.trimEnd()}\n\n${section}`;
 }
 
 export default {
@@ -219,11 +219,20 @@ export default {
 			const cleaned = raw.replace(/^>\s+\[Docs\]\([^\n]+\n+/, "");
 			const demo = getGuideDemoConfig(slug);
 			const rewritten = rewriteMarkdownLinks(cleaned, absFile);
-			const content = demo ? injectLivePlayground(rewritten) : rewritten;
+			const content = demo
+				? injectLivePlayground(
+						rewritten,
+						demo.isRecipe
+							? PLAYGROUND_SECTION
+							: `Try it live: [Live Playground](${demo.recipe}#live-playground)\n`,
+					)
+				: rewritten;
 			return {
 				params: {
 					slug,
-					...(demo ? { demoSamples: demo.samples, demoRequiresBackend: demo.requiresBackend } : {}),
+					...(demo?.isRecipe
+						? { demoSamples: demo.samples, demoRequiresBackend: demo.requiresBackend }
+						: {}),
 				},
 				content,
 			};

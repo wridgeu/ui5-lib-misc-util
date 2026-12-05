@@ -1745,3 +1745,11 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("isDestroyed() returns false initially and true after destroy()", (assert) => {
+	const h = makeMockModel();
+	const helper = new ODataV4ModelHelper(h.model);
+	assert.strictEqual(helper.isDestroyed(), false, "isDestroyed() is false initially");
+	helper.destroy();
+	assert.strictEqual(helper.isDestroyed(), true, "isDestroyed() is true after destroy()");
+});

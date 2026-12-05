@@ -28,13 +28,23 @@ export default class DynamicGridItem extends Element {
 		properties: {
 			/**
 			 * Optional domain key identifying this item for `DynamicGrid.selectedKey`
-			 * highlighting. When omitted, `selectedKey` matches the coordinate key
-			 * `"{gridX}-{gridY}"`.
+			 * highlighting. When empty, `getKey()` returns the coordinate key
+			 * `"{gridX}-{gridY}"`, which `DynamicGrid.selectedKey` matches against.
 			 */
 			key: { type: "string", group: "Data", defaultValue: "" },
-			/** 1-based column position in the grid. */
+			/**
+			 * 1-based column position in the grid (`1..maxCols`). Items positioned
+			 * outside `[1, maxCols]` are rejected from layout with a `sap/base/Log`
+			 * warning; when multiple items overlap the same cell, first-wins applies
+			 * (in aggregation order) and later overlapping items are dropped with a warning.
+			 */
 			gridX: { type: "int", group: "Data", defaultValue: 1 },
-			/** 1-based row position in the grid. */
+			/**
+			 * 1-based row position in the grid (`1..maxRows`). Items positioned
+			 * outside `[1, maxRows]` are rejected from layout with a `sap/base/Log`
+			 * warning; when multiple items overlap the same cell, first-wins applies
+			 * (in aggregation order) and later overlapping items are dropped with a warning.
+			 */
 			gridY: { type: "int", group: "Data", defaultValue: 1 },
 			/**
 			 * Number of columns this item spans (>= 1). Multi-column spanning items
@@ -57,18 +67,25 @@ export default class DynamicGridItem extends Element {
 			 * are ignored.
 			 */
 			present: { type: "boolean", group: "Data", defaultValue: true },
-			/** Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`. */
+			/**
+			 * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`,
+			 * or `"None"`. Ignored when `present="true"`. Setting `"None"` acts as a
+			 * redistribution barrier and keeps the cell uncovered so a placeholder
+			 * renders when `showPlaceholders="true"`.
+			 */
 			fillDirection: {
 				type: "ui5.misc.util.spatial.dynamicgrid.FillDirection",
 				group: "Behavior",
 				defaultValue: "Row",
 			},
 			/**
-			 * Redistribution scope for absent row gaps (`fillDirection="Row"`):
-			 * `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
-			 * Evaluated row-wide: if any absent item in the row specifies
-			 * `"Neighbors"`, that row uses `"Neighbors"` unless the row contains
-			 * a multi-row spanning item (`spanY > 1`), which falls back to `"All"`.
+			 * Redistribution scope for absent row gaps (`present="false"` and
+			 * `fillDirection="Row"`): `"All"` (whole row) or `"Neighbors"` (adjacent
+			 * cells only). Ignored when `present="true"` or when
+			 * `fillDirection !== "Row"`. Evaluated row-wide: if any absent item in the
+			 * row specifies `"Neighbors"`, that row uses `"Neighbors"` unless the row
+			 * contains a multi-row spanning item (`spanY > 1`), which falls back to
+			 * `"All"`.
 			 */
 			fillScope: {
 				type: "ui5.misc.util.spatial.dynamicgrid.FillScope",

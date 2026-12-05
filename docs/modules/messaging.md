@@ -2,9 +2,9 @@
 
 # messaging
 
-> Narrative guide below. Full generated API reference: [`MessageHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/messaging/MessageHandler). For consumer recipes (display-mode routing, convenience methods, i18n-aware call sites, `addMessage` / `clearMessages` persistence, `confirm` with index-based `onClose`) see [Recipes: messaging](../recipes/messaging.md). The `attachToModel` / dispatcher / Layer C flows pair with the [odata](../recipes/odata.md) demo. For the V2/V4 pipeline overview, see [Messaging Pipeline](../architecture/messaging-pipeline.md).
-
 Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`. `MessageHandler` is itself a `sap.ui.core.message.MessageProcessor`: it registers with `sap/ui/core/Messaging` on construction and tags every message it produces with `processor: this`, the same pattern UI5's own producers (`ControlMessageProcessor`, V2 / V4 `ODataModel`) follow. Destroying the handler unregisters that scope automatically and drops every message scoped to it.
+
+API: [`MessageHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/messaging/MessageHandler) · Recipes: [messaging](../recipes/messaging.md) · [odata](../recipes/odata.md) · Architecture: [Messaging Pipeline](../architecture/messaging-pipeline.md)
 
 ```ts
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
@@ -101,7 +101,7 @@ The handler supports two independent ways to surface messages. Pick one per appl
 
 2. **Imperative `showMessageView` dialog.** Each call opens a one-shot `sap.m.Dialog` containing a `sap.m.MessageView` for the given batch, titled and colored by the hardest severity. The dialog is destroyed on close. Calling `showMessageView` during an open dialog replaces it: this is not a queue and it does not accumulate messages across calls. Best for freestyle apps that want a forced-to-front modal instead of a popover.
 
-`attachToModel`'s routing is batch-scoped: a batch of 2+ goes through `showMessageView`—unless `displayMode` is `MessageDisplayMode.Popover`, which skips the modal `showMessageView` so messages stay in the `MessageModel` for a bound `MessagePopover`—while a single surviving message goes through the convenience flow (`MessageBox` / `MessageToast` / `Popover`). A single message arriving during an open `showMessageView` dialog therefore pops a separate `MessageBox` on top of the dialog; consumers who want live accumulation should wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
+`attachToModel`'s routing is batch-scoped. A batch of 2+ messages opens `showMessageView`, unless `displayMode` is `MessageDisplayMode.Popover` (which skips the modal dialog so messages stay in the `MessageModel` for a bound `MessagePopover`). A single surviving message goes through the convenience flow (`MessageBox` / `MessageToast` / `Popover`). A single message arriving during an open `showMessageView` dialog therefore pops a separate `MessageBox` on top of the dialog; consumers who want live accumulation should wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
 
 ## Attaching to a MessageProcessor
 
@@ -128,7 +128,7 @@ handler.attachToModel(this.getModel() as ODataModel, {
 });
 ```
 
-Batches of 2+ surviving messages dispatch through `showMessageView` (unless `displayMode` is `MessageDisplayMode.Popover`, which skips the modal dialog so messages stay in the `MessageModel` for a bound `MessagePopover`), which opens a single `sap.m.Dialog` containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
+Batches of 2+ surviving messages dispatch through `showMessageView` (unless `displayMode` is `MessageDisplayMode.Popover`, which skips the modal dialog so messages stay in the `MessageModel` for a bound `MessagePopover`), which opens a single `sap.m.Dialog` (full screen on a phone) containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
 
 ```ts
 handler.showMessageView(someMessages, {

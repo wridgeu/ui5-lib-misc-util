@@ -5,16 +5,31 @@ const logger = Log.getLogger("ui5.misc.util.websocket.RetryStrategy");
 
 /**
  * Configuration for the exponential backoff retry strategy.
+ * Invalid numeric values (negative, `NaN`, or `Infinity`) log a warning and
+ * fall back to their defaults.
  *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0
  */
 export interface RetryStrategyOptions {
-	/** Starting delay in ms before the first retry (default: 1000) */
+	/**
+	 * Starting delay in ms before the first retry (default: 1000).
+	 * Clamped to `maxDelay` when `initialDelay > maxDelay`.
+	 */
 	initialDelay?: number;
-	/** Upper bound for the delay in ms (default: 16000) */
+	/**
+	 * Upper bound in ms for the *base* exponential backoff before `maxJitter`
+	 * is added (default: 16000); actual total wait can be up to
+	 * `maxDelay + maxJitter`. When `initialDelay > maxDelay`, `initialDelay` is
+	 * clamped to `maxDelay`. Invalid numeric values log a warning and fall back
+	 * to the default.
+	 */
 	maxDelay?: number;
-	/** Maximum number of retry attempts before giving up (default: 10) */
+	/**
+	 * Maximum number of retry attempts before giving up (default: 10).
+	 * Setting `0` disables automatic retries as well as `reconnectOnOnline` /
+	 * `reconnectOnVisible` resume on {@link WebSocketService}.
+	 */
 	maxAttempts?: number;
 	/** Maximum random jitter in ms added to each delay (default: 3000) */
 	maxJitter?: number;

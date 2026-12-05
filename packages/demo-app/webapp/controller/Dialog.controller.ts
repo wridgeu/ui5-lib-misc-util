@@ -88,10 +88,11 @@ export default class Dialog extends BaseController {
 		model.setProperty("/dataToPass", this.t(`dialog.preset.${cacheMode}`));
 	}
 
-	private openSample(): DialogHandle {
+	/** `reopenMode` reopens the kept dialog in that mode without passing data. */
+	private openSample(reopenMode?: CacheMode): DialogHandle {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const dataToPass = model.getProperty("/dataToPass") as string;
-		const cacheMode = model.getProperty("/cacheMode") as CacheMode;
+		const cacheMode = reopenMode ?? (model.getProperty("/cacheMode") as CacheMode);
 		const id = `sampleDlg-${cacheMode}`;
 		this.openCount += 1;
 
@@ -101,15 +102,21 @@ export default class Dialog extends BaseController {
 			.open({
 				id,
 				owner: this.getView() as View,
-				data: { message: dataToPass, cacheMode, openCount: this.openCount },
+				// Without data, a reuse reopen keeps what provider.updateData() set.
+				data: reopenMode
+					? undefined
+					: { message: dataToPass, cacheMode, openCount: this.openCount },
 				...DIALOGS.SAMPLE,
 				cacheMode,
 			})
 			.on("SAVE", () => {
-				this.report(`SAVE (${cacheMode})`, `SAVE event received (${cacheMode} mode)`);
+				this.report(`SAVE (${cacheMode})`, this.t("dialog.log.eventReceived", "SAVE", cacheMode));
 			})
 			.on("CANCEL", () => {
-				this.report(`CANCEL (${cacheMode})`, `CANCEL event received (${cacheMode} mode)`);
+				this.report(
+					`CANCEL (${cacheMode})`,
+					this.t("dialog.log.eventReceived", "CANCEL", cacheMode),
+				);
 			})
 			// Escape is not in closeEvents, so afterClose is the only event it reports.
 			.on("afterClose", () => {
@@ -191,6 +198,16 @@ export default class Dialog extends BaseController {
 		);
 	}
 
+	/** Reopens the kept dialog without data, so an earlier updateData() shows. */
+	public onProviderReopen(): void {
+		const provider = this.sampleProvider;
+		if (!provider) {
+			this.logEvent(this.t("dialog.log.noProvider"));
+			return;
+		}
+		this.openSample(provider.getCacheMode());
+	}
+
 	public onProviderInfo(): void {
 		this.withProvider("getId", (provider) => {
 			this.logEvent(
@@ -205,8 +222,6 @@ export default class Dialog extends BaseController {
 	}
 
 	public onOpenStackedDialogs(): void {
-		this.logEvent("Opening outer dialog...");
-
 		// #region doc:dialog-stacked
 		this.getOwnerComponent()
 			.getDialogManager()
@@ -216,7 +231,6 @@ export default class Dialog extends BaseController {
 				...DIALOGS.STACKED_OUTER,
 			})
 			.onPersistent("OPEN_INNER", () => {
-				this.logEvent("Outer dialog → opening inner dialog...");
 				this.getOwnerComponent()
 					.getDialogManager()
 					.open({
@@ -224,12 +238,13 @@ export default class Dialog extends BaseController {
 						owner: this.getView() as View,
 						...DIALOGS.STACKED_INNER,
 					})
+					.on("CLOSE_LATEST", () => this.closeLatest())
 					.on("afterClose", () => this.logEvent(this.t("dialog.log.innerClosed")));
-				this.logEvent("Inner dialog opened (press Escape to close top-down)");
+				this.logEvent(this.t("dialog.log.innerOpened"));
 			})
-			.onPersistent("CLOSE_LATEST", () => this.closeLatest())
 			.on("afterClose", () => this.logEvent(this.t("dialog.log.outerClosed")));
 		// #endregion doc:dialog-stacked
+		this.logEvent(this.t("dialog.log.outerOpened"));
 	}
 
 	private closeLatest(): void {
@@ -270,7 +285,7 @@ export default class Dialog extends BaseController {
 	}
 
 	private finishConfirm(event: Button$PressEvent, result: string): void {
-		this.report(result, `${result} pressed in the controller-less fragment`);
+		this.report(result, this.t("dialog.log.fragmentPressed", result));
 		(event.getSource().getParent() as SapDialog).close();
 	}
 

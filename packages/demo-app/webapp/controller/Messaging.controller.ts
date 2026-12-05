@@ -33,7 +33,7 @@ const modeMap: Record<string, MessageDisplayMode> = {
  * @namespace demo.util.app.controller
  */
 export default class Messaging extends BaseController {
-	/** Maps a confirm `onClose` index to a result; the library reports `-1` for Esc / outside click / destroy. */
+	/** Maps a confirm `onClose` index to a result; the library reports `-1` for Esc / destroy (the box is modal). */
 	public static describeConfirmResult(index: number): ConfirmResult {
 		if (index === 0) return "confirmed";
 		return index === 1 ? "cancelled" : "dismissed";
@@ -44,15 +44,30 @@ export default class Messaging extends BaseController {
 		return Object.assign(new Error(`HTTP ${status}`), { status });
 	}
 
-	/** Demo categorizer: every status becomes a Warning toast, 5xx stays Technical, the rest BusinessLogic. */
+	/**
+	 * Demo categorizer: 401 stays a blocking error box, 5xx becomes an error in the message
+	 * popover, and every other status a warning in the message popover. No toasts: Fiori keeps
+	 * toasts for non-critical confirmations.
+	 */
 	public static customCategorize(_error: HttpError, status: number | undefined): HttpErrorCategory {
+		if (status === 401) {
+			return {
+				category: ErrorCategory.Authentication,
+				type: MessageType.Error,
+				displayMode: MessageDisplayMode.Box,
+			};
+		}
+		if (status !== undefined && status >= 500) {
+			return {
+				category: ErrorCategory.Technical,
+				type: MessageType.Error,
+				displayMode: MessageDisplayMode.Popover,
+			};
+		}
 		return {
-			category:
-				status !== undefined && status >= 500
-					? ErrorCategory.Technical
-					: ErrorCategory.BusinessLogic,
+			category: ErrorCategory.BusinessLogic,
 			type: MessageType.Warning,
-			displayMode: MessageDisplayMode.Toast,
+			displayMode: MessageDisplayMode.Popover,
 		};
 	}
 
@@ -134,9 +149,7 @@ export default class Messaging extends BaseController {
 		this.getOwnerComponent()
 			.getMessageHandler()
 			.showError(text, { error: new Error("Demo error") });
-		this.logEvent(
-			`showError(${JSON.stringify(text)}, { error: new Error("Demo error") }) - ${await this.text("messaging.logErrorConsole")}`,
-		);
+		this.logEvent(`showError(${JSON.stringify(text)}, { error: new Error("Demo error") })`);
 	}
 
 	public async onShowWarning(): Promise<void> {

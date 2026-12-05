@@ -41,8 +41,26 @@ QUnit.test("customCategorize differs from the default mapping", (assert) => {
 	const notFound = Messaging.customCategorize(error, 404);
 	assert.strictEqual(notFound.category, ErrorCategory.BusinessLogic, "default would be NotFound");
 	assert.strictEqual(notFound.type, MessageType.Warning);
-	assert.strictEqual(notFound.displayMode, MessageDisplayMode.Toast);
+	assert.strictEqual(notFound.displayMode, MessageDisplayMode.Popover);
 	assert.strictEqual(Messaging.customCategorize(error, 500).category, ErrorCategory.Technical);
+});
+
+QUnit.test("customCategorize never routes an error to a toast", (assert) => {
+	// Regression: every status, 401 and 500 included, became a Warning toast.
+	const error = Messaging.buildHttpError(0);
+	const sessionExpired = Messaging.customCategorize(error, 401);
+	assert.strictEqual(sessionExpired.type, MessageType.Error, "401 is an error");
+	assert.strictEqual(sessionExpired.displayMode, MessageDisplayMode.Box, "401 blocks");
+	const serverError = Messaging.customCategorize(error, 500);
+	assert.strictEqual(serverError.type, MessageType.Error, "500 is an error");
+	assert.strictEqual(serverError.displayMode, MessageDisplayMode.Popover, "500 is listed");
+	for (const status of [0, 400, 401, 403, 404, 409, 422, 500]) {
+		assert.notStrictEqual(
+			Messaging.customCategorize(error, status).displayMode,
+			MessageDisplayMode.Toast,
+			`${status}: no toast`,
+		);
+	}
 });
 
 QUnit.test(

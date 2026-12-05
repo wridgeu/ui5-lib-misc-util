@@ -3,6 +3,11 @@ import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
 import { syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
+import {
+	findSpatialNeighbor,
+	type SpatialCandidate,
+	type SpatialDirection,
+} from "../SpatialNavigation";
 import CompartmentGridRenderer from "./CompartmentGridRenderer";
 import type CompartmentGridItem from "./CompartmentGridItem";
 import {
@@ -18,8 +23,6 @@ import {
  * and optional span; the control places items on a CSS Grid and
  * renders an outer shell whose header is driven by `title` / `subtitle`
  * or the `header` aggregation.
- *
- * Prominently used in EWM pick-to-tote and put-to-tote scenarios.
  *
  * Overlapping items: when two items occupy any of the same cells,
  * both are still placed on the grid and the later one in aggregation
@@ -100,11 +103,14 @@ export default class CompartmentGrid extends Control {
 			 */
 			rows: { type: "int", group: "Dimension", defaultValue: 2 },
 			/**
-			 * Key of the currently selected item. Two-way bindable. Activating
-			 * the already-selected item toggles selection off (`""`). An
-			 * unmatched key is retained as-is without highlighting any item.
-			 * Updates the DOM (`--selected` class and `aria-current`) in place
-			 * without re-rendering the grid.
+			 * Key of the currently selected item (matches `CompartmentGridItem.key`).
+			 * Two-way bindable. User activation updates this property when
+			 * `selectionEnabled` is `true` (and the activated item has a non-empty `key`;
+			 * keyless items leave `selectedKey` unchanged). Activating the already-selected
+			 * item toggles selection off (`""`). An unmatched key is retained as-is
+			 * without highlighting any item. Programmatic `setSelectedKey()` still works
+			 * when `selectionEnabled` is `false`. Updates the DOM (`--selected` class and
+			 * `aria-current`) in place without re-rendering the grid.
 			 */
 			selectedKey: { type: "string", group: "Data", defaultValue: "" },
 			/**
@@ -116,7 +122,12 @@ export default class CompartmentGrid extends Control {
 			 * Programmatic `setSelectedKey()` still works. Default `true`.
 			 */
 			selectionEnabled: { type: "boolean", group: "Behavior", defaultValue: true },
-			/** Which visual corner maps to LogPos 1,1. */
+			/**
+			 * Which visual corner maps to LogPos `11` (row 1, column 1).
+			 * Item `columnSpan` and `rowSpan` grow away from `startCorner` (toward
+			 * higher logical rows/columns), and keyboard Tab/Home/End reading order
+			 * follows the resulting top-to-bottom, left-to-right visual positions.
+			 */
 			startCorner: {
 				type: "ui5.misc.util.spatial.compartmentgrid.StartCorner",
 				group: "Appearance",
@@ -178,7 +189,8 @@ export default class CompartmentGrid extends Control {
 		events: {
 			/**
 			 * Fired when a compartment item is activated via click or keyboard.
-			 * Call `preventDefault()` to keep `selectedKey` unchanged.
+			 * Call `preventDefault()` synchronously inside the handler to keep
+			 * `selectedKey` unchanged.
 			 */
 			itemPress: {
 				allowPreventDefault: true,
@@ -190,8 +202,10 @@ export default class CompartmentGrid extends Control {
 					/** `selectedKey` value prior to this activation. */
 					previousSelectedKey: { type: "string" },
 					/**
-					 * Resulting `selectedKey` if not prevented, or `""` when toggling
-					 * off or when `selectionEnabled` is `false`.
+					 * Resulting `selectedKey` if not prevented: `""` when toggling off or
+					 * when `selectionEnabled` is `false`, `previousSelectedKey` unchanged
+					 * when `selectionEnabled` is `true` and the pressed item is keyless
+					 * (`key=""`), or `key` when selecting a different keyed item.
 					 */
 					nextSelectedKey: { type: "string" },
 					/**
@@ -403,14 +417,8 @@ export default class CompartmentGrid extends Control {
 	 * `startCorner` is applied). Used for Tab / Home / End focus targeting.
 	 */
 	private _itemsInReadingOrder(): CompartmentGridItem[] {
-		const columns = this.getColumns();
-		const rows = this.getRows();
-
 		const withVisual = this.getItems()
 			.map((item) => {
-				const coords = parseLogPos(item.getLogPos());
-				if (!coords) return null;
-				if (coords.row > rows || coords.col > columns) return null;
 				const rect = this._visualRect(item);
 				if (!rect) return null;
 				return { item, visualRow: rect.row, visualCol: rect.col };
@@ -510,82 +518,38 @@ export default class CompartmentGrid extends Control {
 		return { col: visualCol, row: visualRow, columnSpan, rowSpan };
 	}
 
-	private _navigateSpatial(direction: "up" | "down" | "left" | "right"): void {
+	private _navigateSpatial(direction: SpatialDirection): void {
 		const current = this._findFocusedItem();
 		if (!current) return;
 		const currentRect = this._visualRect(current);
 		if (!currentRect) return;
 
-		const candidates = this.getItems()
-			.filter((s) => s !== current)
-			.map((s) => ({ item: s, rect: this._visualRect(s) }))
-			.filter(
-				(
-					c,
-				): c is {
-					item: CompartmentGridItem;
-					rect: NonNullable<ReturnType<CompartmentGrid["_visualRect"]>>;
-				} => c.rect !== null,
-			);
-
-		const rowOverlap = (a: { row: number; rowSpan: number }, b: { row: number; rowSpan: number }) =>
-			a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan;
-		const colOverlap = (
-			a: { col: number; columnSpan: number },
-			b: { col: number; columnSpan: number },
-		) => a.col < b.col + b.columnSpan && b.col < a.col + a.columnSpan;
-
-		let filtered: typeof candidates;
-		if (direction === "right") {
-			filtered = candidates.filter(
-				(c) =>
-					c.rect.col >= currentRect.col + currentRect.columnSpan && rowOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) =>
-					a.rect.col - b.rect.col ||
-					a.rect.row - b.rect.row ||
-					a.item.getLogPos() - b.item.getLogPos(),
-			);
-		} else if (direction === "left") {
-			filtered = candidates.filter(
-				(c) => c.rect.col + c.rect.columnSpan <= currentRect.col && rowOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) =>
-					b.rect.col + b.rect.columnSpan - (a.rect.col + a.rect.columnSpan) ||
-					a.rect.row - b.rect.row ||
-					a.item.getLogPos() - b.item.getLogPos(),
-			);
-		} else if (direction === "down") {
-			filtered = candidates.filter(
-				(c) =>
-					c.rect.row >= currentRect.row + currentRect.rowSpan && colOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) =>
-					a.rect.row - b.rect.row ||
-					a.rect.col - b.rect.col ||
-					a.item.getLogPos() - b.item.getLogPos(),
-			);
-		} else {
-			// up
-			filtered = candidates.filter(
-				(c) => c.rect.row + c.rect.rowSpan <= currentRect.row && colOverlap(c.rect, currentRect),
-			);
-			filtered.sort(
-				(a, b) =>
-					b.rect.row + b.rect.rowSpan - (a.rect.row + a.rect.rowSpan) ||
-					a.rect.col - b.rect.col ||
-					a.item.getLogPos() - b.item.getLogPos(),
-			);
+		const candidates: SpatialCandidate<CompartmentGridItem>[] = [];
+		for (const item of this.getItems()) {
+			if (item === current) continue;
+			const rect = this._visualRect(item);
+			if (rect) {
+				candidates.push({
+					target: item,
+					rect: { x: rect.col, y: rect.row, spanX: rect.columnSpan, spanY: rect.rowSpan },
+				});
+			}
 		}
 
-		const target = filtered[0];
+		const target = findSpatialNeighbor(
+			{
+				x: currentRect.col,
+				y: currentRect.row,
+				spanX: currentRect.columnSpan,
+				spanY: currentRect.rowSpan,
+			},
+			candidates,
+			direction,
+			{ tieBreak: (a, b) => a.getLogPos() - b.getLogPos() },
+		);
 		if (!target) return;
-		const ordered = this._itemsInReadingOrder();
-		const targetIndex = ordered.indexOf(target.item);
-		if (targetIndex >= 0) this._focusItem(targetIndex);
+		const dom = target.getDomRef() as HTMLElement | null;
+		dom?.focus();
 	}
 
 	onsapright(event: jQuery.Event): void {

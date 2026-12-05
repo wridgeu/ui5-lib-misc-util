@@ -7,6 +7,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import type { ListBase$ItemPressEvent } from "sap/m/ListBase";
 import type FillDirection from "ui5/misc/util/spatial/dynamicgrid/FillDirection";
 import type FillScope from "ui5/misc/util/spatial/dynamicgrid/FillScope";
+import type DynamicGrid from "ui5/misc/util/spatial/dynamicgrid/DynamicGrid";
 import type {
 	DynamicGrid$ItemPressEvent,
 	DynamicGrid$PlaceholderPressEvent,
@@ -205,6 +206,43 @@ export default class GridvisDynamicGrid extends BaseController {
 		return item.title ? `${item.title} ${pos}` : pos;
 	}
 
+	/**
+	 * Adds an absent `fillDirection: "None"` item for every position no item covers.
+	 * A missing position defaults to Row fill, so the first cell added there would
+	 * swallow its whole row; an absent None item keeps it a single placeholder.
+	 */
+	private static _seedAbsent(
+		items: PlaygroundItem[],
+		columns: number,
+		rows: number,
+	): PlaygroundItem[] {
+		const covered = new Set<string>();
+		for (const it of items) {
+			for (let y = it.gridY; y < it.gridY + it.spanY; y++) {
+				for (let x = it.gridX; x < it.gridX + it.spanX; x++) covered.add(`${x}-${y}`);
+			}
+		}
+		const seeds: PlaygroundItem[] = [];
+		for (let y = 1; y <= rows; y++) {
+			for (let x = 1; x <= columns; x++) {
+				if (covered.has(`${x}-${y}`)) continue;
+				seeds.push({
+					gridX: x,
+					gridY: y,
+					spanX: 1,
+					spanY: 1,
+					present: false,
+					fillDirection: "None",
+					fillScope: "All",
+					title: "",
+					subtitle: "",
+					state: "default",
+				});
+			}
+		}
+		return [...items, ...seeds];
+	}
+
 	/** Shift, Ctrl and Cmd all toggle a cell in or out of the selection. */
 	private static _isMultiSelect(
 		browserEvent: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } | undefined,
@@ -299,13 +337,13 @@ export default class GridvisDynamicGrid extends BaseController {
 			"/stash",
 			pool.filter((it) => !fits(it)),
 		);
-		this._setItems(items);
+		this._setItems(GridvisDynamicGrid._seedAbsent(items, columns, rows));
 		this._setSelection([]);
 	}
 
 	public onReset(): void {
 		const model = this._model();
-		model.setProperty("/items", []);
+		model.setProperty("/items", GridvisDynamicGrid._seedAbsent([], 5, 5));
 		model.setProperty("/stash", []);
 		this._setSelection([]);
 		model.setData(
@@ -342,13 +380,17 @@ export default class GridvisDynamicGrid extends BaseController {
 			next = [key];
 		}
 
-		const firstKey = next[0];
+		model.setProperty("/mergeError", "");
+		this._select(next);
+	}
+
+	/** Selects `keys` and loads the first selected cell into the editor. */
+	private _select(keys: string[]): void {
+		const firstKey = keys[0];
 		const firstItem = firstKey
 			? this._items().find((it) => GridvisDynamicGrid._keyOf(it) === firstKey)
 			: undefined;
-
-		model.setProperty("/mergeError", "");
-		model.setData(
+		this._model().setData(
 			{
 				editor: firstItem
 					? {
@@ -363,7 +405,7 @@ export default class GridvisDynamicGrid extends BaseController {
 			},
 			true,
 		);
-		this._setSelection(next);
+		this._setSelection(keys);
 	}
 
 	public onPlaceholderPress(event: DynamicGrid$PlaceholderPressEvent): void {
@@ -389,6 +431,8 @@ export default class GridvisDynamicGrid extends BaseController {
 			...this._items().filter((it) => GridvisDynamicGrid._keyOf(it) !== key),
 			newItem,
 		]);
+		// Select the new cell so the editor never shows the absent item it replaced.
+		this._select([key]);
 	}
 
 	private _updateSelected(mutator: (item: PlaygroundItem) => void): void {
@@ -579,6 +623,11 @@ export default class GridvisDynamicGrid extends BaseController {
 			},
 			true,
 		);
+		// Merge just disabled itself; move focus to the merged cell instead of the next input.
+		(this.byId("mainGrid") as DynamicGrid | undefined)
+			?.getItems()
+			.find((it) => it.getKey() === anchorKey)
+			?.focus();
 	}
 	// #endregion doc:dynamicgrid-merge
 

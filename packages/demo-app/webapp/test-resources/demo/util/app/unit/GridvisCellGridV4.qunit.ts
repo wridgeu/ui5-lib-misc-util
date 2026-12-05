@@ -1,5 +1,7 @@
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import Messaging from "sap/ui/core/Messaging";
+import Message from "sap/ui/core/message/Message";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import MessageType from "sap/ui/core/message/MessageType";
 import type { ODataContextBinding$PatchCompletedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
@@ -8,13 +10,19 @@ import GridvisCellGridV4 from "demo/util/app/controller/GridvisCellGridV4.contro
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisCellGridV4";
 
-/** A controller with its JSON models installed by `onInit`, no view rendered. */
-function stubController(sandbox: sinon.SinonSandbox): {
+/**
+ * A controller with its JSON models installed by `onInit`, no view rendered.
+ * The i18n bundle echoes `key|arg|...`, resolved before the controller is returned.
+ */
+async function stubController(sandbox: sinon.SinonSandbox): Promise<{
 	controller: GridvisCellGridV4;
 	models: Record<string, JSONModel>;
-} {
+}> {
 	const controller = new GridvisCellGridV4(CONTROLLER_NAME);
 	const models: Record<string, JSONModel> = {};
+	sandbox
+		.stub(controller as unknown as { getResourceBundle(): Promise<unknown> }, "getResourceBundle")
+		.resolves({ getText: (key: string, args: unknown[] = []) => [key, ...args].join("|") });
 	sandbox.stub(controller, "getView").returns({
 		getModel: (name: string) => models[name],
 		setModel: (model: JSONModel, name: string) => {
@@ -22,6 +30,7 @@ function stubController(sandbox: sinon.SinonSandbox): {
 		},
 	} as never);
 	controller.onInit();
+	await Promise.resolve();
 	return { controller, models };
 }
 
@@ -29,9 +38,13 @@ function dropEvent(parameters: Record<string, unknown>): CellGrid$DropEvent {
 	return { getParameter: (name: string) => parameters[name] } as unknown as CellGrid$DropEvent;
 }
 
-function patchCompleted(success: boolean): ODataContextBinding$PatchCompletedEvent {
+function patchCompleted(
+	success: boolean,
+	resetChanges: () => Promise<void> = () => Promise.resolve(),
+): ODataContextBinding$PatchCompletedEvent {
 	return {
 		getParameter: (name: string) => (name === "success" ? success : undefined),
+		getSource: () => ({ resetChanges }),
 	} as unknown as ODataContextBinding$PatchCompletedEvent;
 }
 
@@ -39,9 +52,9 @@ QUnit.module("GridvisCellGridV4 - PATCH outcome");
 
 QUnit.test(
 	"a drop is reported as committed only once the PATCH succeeds",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: the drop handler reported success before the PATCH was sent.
-		const { controller, models } = stubController(this);
+		const { controller, models } = await stubController(this);
 		const item = { getKey: () => "HU-1", getTitle: () => "" };
 
 		controller.onHuDrop(
@@ -67,8 +80,8 @@ QUnit.test(
 
 QUnit.test(
 	"a rejected PATCH is reported as an error",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 
 		controller.onHuDrop(
 			dropEvent({
@@ -91,12 +104,43 @@ QUnit.test(
 );
 
 QUnit.test(
+	"a rejected PATCH is rolled back and the strip gives the back-end reason",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the grid kept showing a position the service never stored,
+		// and the strip said only "failed".
+		const { controller, models } = await stubController(this);
+		const resetChanges = this.stub().resolves();
+		const error = new Message({ message: "Slot is reserved", type: MessageType.Error });
+		Messaging.addMessages(error);
+
+		controller.onHuDrop(
+			dropEvent({
+				draggedItem: { getKey: () => "HU-1", getTitle: () => "" },
+				targetColumn: 2,
+				targetRow: 1,
+				result: { success: true },
+			}),
+		);
+		controller.onPatchCompleted(patchCompleted(false, resetChanges));
+
+		assert.strictEqual(resetChanges.callCount, 1, "Pending changes reset");
+		assert.strictEqual(
+			models.viewState.getProperty("/strip/text"),
+			"v4StripFailed|Slot is reserved",
+			"Strip names the reason",
+		);
+		Messaging.removeMessages(error);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"a PATCH completion with no queued drop reports nothing",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: any other PATCH on the panel binding fired a "PATCH committed." strip and announcement.
 		const announce = this.stub();
 		this.stub(InvisibleMessage, "getInstance").returns({ announce } as never);
-		const { controller, models } = stubController(this);
+		const { controller, models } = await stubController(this);
 		const stripBefore = models.viewState.getProperty("/strip/text");
 
 		controller.onPatchCompleted(patchCompleted(true));
@@ -114,11 +158,11 @@ for (const [success, mode] of [
 ] as const) {
 	QUnit.test(
 		`the ${success ? "committed" : "failed"} PATCH outcome is announced ${mode}`,
-		function (this: sinon.SinonSandbox, assert: Assert) {
+		async function (this: sinon.SinonSandbox, assert: Assert) {
 			// The outcome lands after the drop gesture, so a screen reader only learns it through a live region.
 			const announce = this.stub();
 			this.stub(InvisibleMessage, "getInstance").returns({ announce } as never);
-			const { controller, models } = stubController(this);
+			const { controller, models } = await stubController(this);
 			controller.onHuDrop(
 				dropEvent({
 					draggedItem: { getKey: () => "HU-1", getTitle: () => "" },
@@ -152,9 +196,9 @@ QUnit.module("GridvisCellGridV4 - messages and log");
 
 QUnit.test(
 	"the live strip starts empty so the intro is never written to the status path",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: the documentation text lived in the status strip and was overwritten by the first status.
-		const { controller, models } = stubController(this);
+		const { controller, models } = await stubController(this);
 		assert.strictEqual(models.viewState.getProperty("/strip/text"), "", "No status yet");
 		controller.destroy();
 	},
@@ -162,9 +206,9 @@ QUnit.test(
 
 QUnit.test(
 	"messages name a tile by its title, not its UUID",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: labels used getKey(), i.e. the StockItemUUID.
-		const { controller, models } = stubController(this);
+		const { controller, models } = await stubController(this);
 		const uuid = "5b1f2d4c-3a96-4f38-9a72-2c0f4a5b8e11";
 		const dragged = fakeItem(uuid, "HU-1000002");
 
@@ -188,8 +232,8 @@ QUnit.test(
 
 QUnit.test(
 	"a tile without a title falls back to its key",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 		controller.onHuDragEnd(event({ draggedItem: fakeItem("KEY-1", "") }));
 		assert.ok(
 			(models.round.getProperty("/entries/0/label") as string).includes("KEY-1"),
@@ -201,9 +245,9 @@ QUnit.test(
 
 QUnit.test(
 	"a rejected drop logs one REJECTED row, a vetoed drop only its BLOCKED row",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: the early return for !result.success logged nothing for a drop onto an occupied tile.
-		const { controller, models } = stubController(this);
+		const { controller, models } = await stubController(this);
 		const rejected = { success: false };
 		const params = { draggedItem: fakeItem("k", "HU-1"), targetColumn: 2, targetRow: 1 };
 
@@ -235,9 +279,9 @@ QUnit.test(
 
 QUnit.test(
 	"press, drag and rotate events are logged as INFO rows",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: none of these events were wired, so R and plain interaction left no trace.
-		const { controller, models } = stubController(this);
+		const { controller, models } = await stubController(this);
 		const item = fakeItem("k", "HU-1");
 
 		controller.onHuRotateRequested(
@@ -259,8 +303,8 @@ QUnit.test(
 
 QUnit.test(
 	"a resize is reported as a PATCH of the spans once the back end answers",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 
 		controller.onHuResize(
 			event({
@@ -319,8 +363,8 @@ QUnit.module("GridvisCellGridV4 - options and queued strip");
 
 QUnit.test(
 	"the options start with swap on and resize off",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 		assert.strictEqual(
 			models.viewState.getProperty("/options/swapMode"),
 			"Single",
@@ -333,8 +377,8 @@ QUnit.test(
 
 QUnit.test(
 	"a drop and a resize queue their PATCH in the strip",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 
 		controller.onHuDrop(
 			dropEvent({
@@ -346,7 +390,7 @@ QUnit.test(
 		);
 		assert.strictEqual(
 			models.viewState.getProperty("/strip/text"),
-			"PATCH HU-1 → _LayoutPosition Column=2, Row=1 queued.",
+			"v4StripSaving|v4SummaryMove|HU-1|2|1",
 			"Drop queued",
 		);
 		assert.strictEqual(
@@ -366,7 +410,7 @@ QUnit.test(
 		);
 		assert.strictEqual(
 			models.viewState.getProperty("/strip/text"),
-			"PATCH HU-1 → _LayoutPosition ColumnSpan=3, RowSpan=2 queued.",
+			"v4StripSaving|v4SummaryResize|HU-1|3|2",
 			"Resize queued",
 		);
 		controller.destroy();
@@ -375,8 +419,8 @@ QUnit.test(
 
 QUnit.test(
 	"a veto is suppressed for one drop only",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 		const params = { draggedItem: fakeItem("k", "HU-1"), targetColumn: 2, targetRow: 1 };
 		controller.onHuDropRequested({
 			getParameter: (name: string) =>
@@ -426,8 +470,8 @@ function fakeTile(
 
 QUnit.test(
 	"Reset writes the original layout back and queues one PATCH",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 		const moved = fakeTile(this, "HU-1000004", [3, 3, 1, 2]);
 		const untouched = fakeTile(this, "HU-1000001", [1, 1, 1, 1]);
 		this.stub(controller, "byId").returns({ getItems: () => [moved, untouched] } as never);
@@ -444,7 +488,7 @@ QUnit.test(
 		assert.strictEqual(untouched.setColumn.callCount, 0, "Unchanged tile left alone");
 		assert.strictEqual(
 			models.viewState.getProperty("/strip/text"),
-			"PATCH reset layout (HU-1000004) queued.",
+			"v4StripSaving|v4SummaryReset",
 			"Strip names the queued reset",
 		);
 
@@ -460,8 +504,8 @@ QUnit.test(
 
 QUnit.test(
 	"Reset on the original layout only logs that it is original",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 		const tile = fakeTile(this, "HU-1000001", [1, 1, 1, 1]);
 		this.stub(controller, "byId").returns({ getItems: () => [tile] } as never);
 
@@ -475,8 +519,8 @@ QUnit.test(
 
 QUnit.test(
 	"Reset restores a rotated tile's rotation to 0",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, models } = stubController(this);
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = await stubController(this);
 		const rotated = fakeTile(this, "HU-1000001", [1, 1, 1, 1], 90);
 		this.stub(controller, "byId").returns({ getItems: () => [rotated] } as never);
 

@@ -590,6 +590,153 @@ QUnit.test(
 );
 
 QUnit.test(
+	"StackLayerView names both edges after the orientation (near edge bottom, opposite edge top)",
+	async (assert) => {
+		const edgeTexts = (): string[] =>
+			Array.from(
+				layer
+					.getDomRef()!
+					.querySelectorAll(".ui5MiscUtilStackBase .ui5MiscUtilStackView__annotation"),
+			).map((el) => el.textContent ?? "");
+		await nextUIUpdate();
+		assert.deepEqual(edgeTexts(), ["Back", "Front (1200x800 mm)"], "Front view");
+
+		const expected: Record<string, string[]> = {
+			Right: ["Left", "Right (800x1200 mm)"],
+			Back: ["Front", "Back (1200x800 mm)"],
+			Left: ["Right", "Left (800x1200 mm)"],
+		};
+		for (const [orientation, texts] of Object.entries(expected)) {
+			model.setProperty("/orientation", orientation);
+			await nextUIUpdate();
+			assert.deepEqual(edgeTexts(), texts, `${orientation} view`);
+		}
+	},
+);
+
+QUnit.test(
+	"StackElevationView recedes only items hidden behind a nearer item, not a fixed depth half",
+	async (assert) => {
+		model.setProperty("/activeLayer", 0);
+		await nextUIUpdate();
+		const backRowKeys = (): string[] =>
+			Array.from(elev.getDomRef()!.querySelectorAll(".ui5MiscUtilStackItem--backRow"))
+				.map((el) => el.getAttribute("data-stackvis-key") ?? "")
+				.toSorted();
+		assert.deepEqual(
+			backRowKeys(),
+			["C-103", "C-104"],
+			"rear cartons hidden by C-101/C-102 recede; nothing else does",
+		);
+
+		// Single row at y=0 (nothing in front): no item is occluded, so none recedes
+		model.setProperty(
+			"/boxes",
+			[0, 400, 800].map((x, i) => ({
+				key: `R-${i}`,
+				x,
+				y: 0,
+				z: 0,
+				length: 400,
+				width: 400,
+				height: 300,
+				layer: 1,
+				shape: "Box",
+				title: `R-${i}`,
+				sequence: 0,
+			})),
+		);
+		await nextUIUpdate();
+		assert.deepEqual(backRowKeys(), [], "unoccluded rear-row items render at full opacity");
+	},
+);
+
+QUnit.test(
+	"StackLayerView skips underlay labels that active-layer items would cover",
+	async (assert) => {
+		const item = (
+			key: string,
+			x: number,
+			y: number,
+			z: number,
+			l: number,
+			w: number,
+			layerNo: number,
+		) =>
+			new StackItem({ key, x, y, z, length: l, width: w, height: 100, layer: layerNo, title: key });
+		const slice = new StackLayerView({
+			baseLength: 1200,
+			baseWidth: 800,
+			activeLayer: 2,
+			items: [
+				item("SHEET", 0, 0, 0, 1200, 800, 1),
+				item("OPEN", 0, 0, 0, 600, 400, 1),
+				item("BND", 0, 0, 100, 600, 400, 2),
+				item("BOX", 600, 400, 100, 600, 400, 2),
+			],
+		});
+		slice.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		try {
+			const dom = slice.getDomRef()!;
+			const labels = Array.from(dom.querySelectorAll(".ui5MiscUtilStackLayer__underlayLabel"));
+			assert.deepEqual(
+				labels.map((l) => l.textContent),
+				[],
+				"SHEET label (centered on the BND/BOX corner) and OPEN label (under BND) are skipped",
+			);
+
+			// Shrink BND and drop BOX: both underlay labels are uncovered again
+			slice.removeItem(slice.getItems()[3])?.destroy();
+			slice.getItems()[2].setLength(200).setWidth(150);
+			await nextUIUpdate();
+			assert.deepEqual(
+				Array.from(dom.querySelectorAll(".ui5MiscUtilStackLayer__underlayLabel")).map(
+					(l) => l.textContent,
+				),
+				["SHEET (L1)", "OPEN (L1)"],
+				"uncovered underlay labels render",
+			);
+		} finally {
+			slice.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"StackIsoView max-height pill moves off an item that rises through the envelope corner",
+	async (assert) => {
+		const box = (key: string, x: number, z: number, length: number, height: number): StackItem =>
+			new StackItem({ key, x, y: 0, z, length, width: 400, height, layer: 1, title: key });
+		const alertsIso = new StackIsoView({
+			baseLength: 1200,
+			baseWidth: 800,
+			maxHeight: 1200,
+			items: [
+				box("B-101", 0, 0, 600, 450),
+				box("B-102", 650, 0, 650, 450),
+				box("B-201", 0, 450, 600, 450),
+				box("B-301", 0, 900, 600, 480),
+			],
+		});
+		alertsIso.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		try {
+			const dom = alertsIso.getDomRef()!;
+			const pill = dom.querySelector(".ui5MiscUtilStackMaxHeight__pill")!.getBoundingClientRect();
+			for (const item of Array.from(dom.querySelectorAll("[data-stackvis-key]"))) {
+				const r = item.getBoundingClientRect();
+				const overlaps =
+					pill.left < r.right && r.left < pill.right && pill.top < r.bottom && r.top < pill.bottom;
+				assert.notOk(overlaps, `pill does not cover ${item.getAttribute("data-stackvis-key")}`);
+			}
+		} finally {
+			alertsIso.destroy();
+		}
+	},
+);
+
+QUnit.test(
 	"200-item stack renders cleanly and setSelectedKey updates DOM in place",
 	async function (assert) {
 		const stressIso = new StackIsoView({ baseLength: 1200, baseWidth: 800, maxHeight: 2000 });
@@ -768,3 +915,36 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test("buildItemAriaLabel gates Step N on showSequence", function (assert) {
+	const view = new StackIsoView({
+		showSequence: true,
+		items: [
+			new StackItem({
+				key: "S-1",
+				title: "Box 1",
+				x: 0,
+				y: 0,
+				z: 0,
+				length: 400,
+				width: 400,
+				height: 250,
+				sequence: 3,
+			}),
+		],
+	});
+	try {
+		const box = view.getStackSnapshot().boxes[0];
+		assert.ok(
+			view.buildItemAriaLabel(box).includes("Step 3"),
+			"includes Step N when showSequence is true",
+		);
+		view.setShowSequence(false);
+		assert.notOk(
+			view.buildItemAriaLabel(box).includes("Step 3"),
+			"omits Step N when showSequence is false",
+		);
+	} finally {
+		view.destroy();
+	}
+});

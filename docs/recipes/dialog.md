@@ -18,7 +18,7 @@ See: [`Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.c
 
 ## Recipe: open a dialog with data and fluent event handlers
 
-Pass runtime state through `data`, receive close events through `.on(eventName, handler)`. The `cacheMode` on the per-open props picks `destroy` (fresh dialog each open; state starts clean) or `reuse` (dialog instance is cached; state persists across opens).
+Pass runtime state through `data`, receive close events through `.on(eventName, handler)`. The `cacheMode` on the per-open props picks `destroy` (fresh dialog each open; state starts clean) or `reuse` (dialog instance is cached; state persists across opens). A reuse reopen that passes no `data` keeps the current data, so a `provider.updateData()` call in between reaches `onData`; the demo's Reopen Without Data button takes that path.
 
 <<< ../../packages/demo-app/webapp/controller/Dialog.controller.ts#doc:dialog-open
 
@@ -26,7 +26,7 @@ See: [`Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.c
 
 ## Recipe: stack dialogs and close LIFO on Escape
 
-Opening a second dialog while the first is open stacks them. UI5 closes them LIFO on Escape (inner first, then outer). The demo opens an outer dialog, hooks its `OPEN_INNER` event with `.onPersistent()`, and opens the inner from that hook, so the inner dialog can be reopened as often as needed while the outer dialog is open.
+Opening a second dialog while the first is open stacks them. UI5 closes them LIFO on Escape (inner first, then outer). The demo opens an outer dialog, hooks its `OPEN_INNER` event with `.onPersistent()`, and opens the inner from that hook, so the inner dialog can be reopened as often as needed while the outer dialog is open. The inner dialog's `closeLatest()` button fires `CLOSE_LATEST`, which the page answers with `DialogManager.closeLatest()`; the button sits in the inner dialog because the modal inner dialog blocks the outer one's footer.
 
 <<< ../../packages/demo-app/webapp/controller/Dialog.controller.ts#doc:dialog-stacked
 
@@ -52,7 +52,7 @@ The demo binds its strings as `{i18n>dlgprog.*}` keys; the snippets below show t
 
 ### Recipe: trivial confirm with shell buttons
 
-`beginButton` and `endButton` accept a shorthand object; the press handler receives the press event and a `close` helper that calls `provider.close()`, so the caller never needs to capture the provider reference.
+`beginButton` and `endButton` accept a shorthand object; the press handler receives the press event and a `close` helper that calls `provider.close()`, so the caller never needs to capture the provider reference. `sap.m.Dialog` focuses the begin button by default; for a destructive action, `configure` moves the initial focus to Cancel.
 
 ```ts
 this.getOwnerComponent()
@@ -61,13 +61,18 @@ this.getOwnerComponent()
 		id: "confirmDelete",
 		owner: this.getView() as View,
 		content: "Delete this row?",
-		title: "Confirm",
+		title: "Delete Row",
 		beginButton: {
 			text: "Delete",
 			type: ButtonType.Reject,
 			press: (_event, close) => close(),
 		},
 		endButton: { text: "Cancel", press: (_event, close) => close() },
+		// Focus the safe action, so Enter does not delete.
+		configure: (overlay) => {
+			const cancel = overlay.getEndButton();
+			if (cancel) overlay.setInitialFocus(cancel);
+		},
 	});
 ```
 
@@ -87,17 +92,21 @@ this.getOwnerComponent()
 		// Runs on the first open only: reuse mode keeps the overlay, and
 		// with it this Input, alive between cycles.
 		content: () => {
-			const input = new Input({ placeholder: "Order id", value: "{/orderId}" });
-			const label = new Label({ text: "Order id", labelFor: input });
+			const input = new Input({ value: "{/orderId}" });
+			const label = new Label({ text: "Order ID", labelFor: input });
 			input.setModel(this._orderModel);
 			return [label, input];
 		},
-		title: "Edit order",
+		title: "Edit Order",
 		cacheMode: "reuse",
 		onData: (data) => {
 			this._orderModel.setProperty("/orderId", (data as { orderId: string }).orderId);
 		},
-		beginButton: { text: "Save", press: (_event, close) => close() },
+		beginButton: {
+			text: "Save",
+			type: ButtonType.Emphasized,
+			press: (_event, close) => close(),
+		},
 		endButton: { text: "Cancel", press: (_event, close) => close() },
 	});
 ```
@@ -117,9 +126,9 @@ public onPopoverOpen(event: Button$PressEvent): void {
 			owner: this.getView() as View,
 			dockingControl: event.getSource(),
 			content: "Quick info.",
-			title: "Row details",
+			title: "Row Details",
 			overlayType: "Popover",
-			placement: PlacementType.Bottom,
+			placement: PlacementType.VerticalPreferredBottom,
 		});
 }
 ```
@@ -140,7 +149,7 @@ const provider = this.getOwnerComponent()
 	.open({
 		id: "asyncDeepDive",
 		owner: this.getView() as View,
-		title: "Deep dive (async)",
+		title: "Deep Dive (Async)",
 		content: () =>
 			new Promise<FormattedText>((resolve) => {
 				setTimeout(() => {
@@ -173,8 +182,9 @@ this.getOwnerComponent()
 	.open({
 		id: "configurable",
 		owner: this.getView() as View,
-		title: "Resizable + draggable",
+		title: "Resizable and Draggable",
 		content: "configure(overlay) made this dialog draggable and resizable.",
+		contentWidth: "30rem",
 		configure: (overlay) => {
 			overlay.setDraggable(true);
 			overlay.setResizable(true);
@@ -212,7 +222,7 @@ See: [`DialogProgrammatic.controller.ts` `onStateOpen`](../../packages/demo-app/
 
 ### Recipe: complex form (multi-field) with required-field validation
 
-The factory builds the `SimpleForm` on the first open and reuse mode keeps it; `onData` resets the values and `valueState` on every open; Submit calls `close()` only when both required fields are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`.
+The factory builds the `SimpleForm` on the first open and reuse mode keeps it; `onData` resets the values and `valueState` on every open; Submit calls `close()` only when both required fields are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`. One catch: `SimpleForm` loads its layout (`sap/ui/layout/form/ResponsiveGridLayout`) lazily, and when the dialog opens before that load finishes there are no inputs yet, so the focus falls back to Submit. The demo imports the layout module eagerly (`import "sap/ui/layout/form/ResponsiveGridLayout";`) to rule that race out.
 
 ```ts
 this.getOwnerComponent()
@@ -227,7 +237,7 @@ this.getOwnerComponent()
 			startDate: "",
 			notify: true,
 		},
-		title: "Onboard new hire",
+		title: "Onboard New Hire",
 		content: () => {
 			const form = new SimpleForm({
 				editable: true,
@@ -291,7 +301,7 @@ this.getOwnerComponent()
 	.open({
 		id: "inheritedModel",
 		owner: this.getView() as View,
-		title: "Inherited model via configure",
+		title: "Model from Configure",
 		content: () =>
 			new Text({
 				text: "{product>/label}, stock: {product>/stock}",
@@ -315,7 +325,7 @@ this.getOwnerComponent()
 	.open({
 		id: "xmlFragmentContent",
 		owner: this.getView() as View,
-		title: "XML fragment as content",
+		title: "XML Fragment as Content",
 		cacheMode: "reuse",
 		data: { name: "Ada Lovelace" },
 		content: ({ createId, controller }) =>
@@ -361,7 +371,7 @@ this.getOwnerComponent()
 	.getDialogManager()
 	.openPopover(event.getSource(), "Stock is replenished every Monday.", {
 		title: "Availability",
-		placement: PlacementType.Bottom,
+		placement: PlacementType.VerticalPreferredBottom,
 	});
 ```
 

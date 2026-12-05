@@ -103,6 +103,44 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"only the pallet without FNC1 preset flags the missing separator",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const scanner = { setValue: () => undefined, getParser: () => null };
+		const { controller, result } = setup(this, scanner);
+
+		controller.onPresetPalletNoFnc1();
+		assert.strictEqual(result.getProperty("/isValid"), true, "mod2 still parses it");
+		assert.strictEqual(result.getProperty("/fnc1Missing"), true, "warning raised");
+
+		controller.onPresetPallet();
+		assert.strictEqual(result.getProperty("/fnc1Missing"), false, "another preset clears it");
+
+		controller.onPresetPalletNoFnc1();
+		submit(controller, "0109521234543213");
+		assert.strictEqual(result.getProperty("/fnc1Missing"), false, "a submit clears it");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"valueDisplay shows FNC1 as <GS> and leaves value untouched",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, result } = setup(this);
+		const raw = `0109521234543213` + `10LOT42${String.fromCharCode(0x1d)}` + `17270101`;
+
+		submit(controller, raw);
+
+		assert.strictEqual(result.getProperty("/value"), raw, "value keeps the FNC1 byte");
+		assert.strictEqual(
+			result.getProperty("/valueDisplay"),
+			"010952123454321310LOT42<GS>17270101",
+			"display form is readable",
+		);
+		controller.destroy();
+	},
+);
+
 QUnit.module("ScannerGs1 - init and wiring");
 
 QUnit.test(
@@ -118,7 +156,11 @@ QUnit.test(
 
 		assert.strictEqual(models.result?.getProperty("/isValid"), false, "result model installed");
 		assert.strictEqual(models.result?.getProperty("/valueState"), "None", "result starts empty");
-		assert.strictEqual(models.viewState?.getProperty("/clearOnSubmit"), false, "keeps the value");
+		assert.strictEqual(
+			models.viewState?.getProperty("/clearOnSubmit"),
+			true,
+			"clears so a second scan does not append to the first",
+		);
 		assert.strictEqual(models.viewState?.getProperty("/editable"), true, "starts editable");
 		assert.strictEqual(models.viewState?.getProperty("/submitCount"), 0, "no submits yet");
 		controller.destroy();

@@ -69,7 +69,7 @@ See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/
 
 ## Recipe: promisified V2 CRUD
 
-`ODataV2ModelPromisifier` wraps the callback-based V2 model into Promise-returning methods. The component owns the service; the controller caches a reference at `onInit` and runs each operation through a shared `_run(label, invoke)` helper that times and logs the result.
+`ODataV2ModelPromisifier` wraps the callback-based V2 model into Promise-returning methods. The component owns the service; the controller caches a reference at `onInit` and runs each operation through a shared `_run(labelKey, invoke)` helper. It times the call and publishes the result to the Last Call pane under the pressed button's i18n text; a rejection shows its message, HTTP status and response body.
 
 ```ts
 private _odata!: ODataV2ModelPromisifier;
@@ -84,21 +84,21 @@ private _orderKey(order: string): string {
 }
 
 public async onV2Read(): Promise<void> {
-    await this._run("read", () =>
+    await this._run("odataPromisifier.read", () =>
         this._odata.read(this._orderKey(DEMO_ORDER), { parse: WarehouseOrder }));
 }
 public async onV2ReadExpand(): Promise<void> {
-    await this._run("read+expand", () =>
+    await this._run("odataPromisifier.readExpand", () =>
         this._odata.read(this._orderKey(DEMO_ORDER), { urlParameters: { $expand: "to_WarehouseTask" } }));
 }
 public async onV2Create(): Promise<void> {
-    await this._run("create", () => this._odata.create("/WarehouseOrderSet", { /* ... */ }));
+    await this._run("odataPromisifier.create", () => this._odata.create("/WarehouseOrderSet", { /* ... */ }));
 }
 public async onV2Update(): Promise<void> {
-    await this._run("update", () => this._odata.update(this._orderKey(DEMO_CREATED_ORDER), { TotalWeight: "2.000" }));
+    await this._run("odataPromisifier.update", () => this._odata.update(this._orderKey(DEMO_CREATED_ORDER), { TotalWeight: "2.000" }));
 }
 public async onV2Remove(): Promise<void> {
-    await this._run("remove", () => this._odata.remove(this._orderKey(DEMO_CREATED_ORDER)));
+    await this._run("odataPromisifier.remove", () => this._odata.remove(this._orderKey(DEMO_CREATED_ORDER)));
 }
 ```
 
@@ -126,7 +126,7 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 ## Recipe: V4 read with a composite key and `parse`
 
-`ODataV4ModelHelper` is component-scoped like the V2 promisifier: `Component.init()` creates it from the `v4` model and `exit()` destroys it, and the controller caches it at `onInit` (`this._odataV4 = this.getOwnerComponent().getODataV4Helper()`). The V4 handlers reuse the same `_run(label, invoke)` helper as the V2 ones.
+`ODataV4ModelHelper` is component-scoped like the V2 promisifier: `Component.init()` creates it from the `v4` model and `exit()` destroys it, and the controller caches it at `onInit` (`this._odataV4 = this.getOwnerComponent().getODataV4Helper()`). The V4 handlers reuse the same `_run(labelKey, invoke)` helper as the V2 ones.
 
 `requestObject` takes the entity set and its complete key as an `EntityTarget`; the helper builds the key predicate from `$metadata`, so nothing is quoted by hand. `parameters` are binding parameters, here a `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read; both services name the fields the same. The parse-failure variant extends the schema to demand `LOCK`, so the read itself succeeds and the result is rejected with `SchemaValidationError`.
 
@@ -134,7 +134,7 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-reads
 
-In the browser, "Read order" resolves with the three selected properties plus `@odata.context` and `@odata.metadataEtag`. "Read order 1000999" rejects with "Warehouse order 1000999 not found", and the V4 model has already put `EWM/404/001` into Messaging. The parse-failure button rejects with `requestObject WarehouseOrder: response failed schema validation: Invalid input: expected "LOCK"`.
+In the browser, "Read Order 1000001" resolves with the three selected properties plus `@odata.context` and `@odata.metadataEtag`. "Read Order 1000999 (404)" rejects with "Warehouse order 1000999 not found", and the V4 model has already put `EWM/404/001` into Messaging. The parse-failure button rejects with `requestObject WarehouseOrder: response failed schema validation: Invalid input: expected "LOCK"`.
 
 See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
@@ -168,7 +168,7 @@ Lock and Unlock are bound actions on `WarehouseOrder` that return the order, so 
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-lock-unlock
 
-Run Lock, then "Confirm task 2000001": the task belongs to order 1000001, so the confirm rejects with "Cannot confirm tasks of locked order 1000001". Messaging then holds `EWM/LOCK/001` (Error) plus its two details, `EWM/LOCK/002` (Error) and `EWM/LOCK/003` (Warning). Unlock sets the order back to `OPEN`.
+Run Lock, then "Confirm Task 2000001 (Parent 1000001)": the task belongs to order 1000001, so the confirm rejects with "Cannot confirm tasks of locked order 1000001". Messaging then holds `EWM/LOCK/001` (Error) plus its two details, `EWM/LOCK/002` (Error) and `EWM/LOCK/003` (Warning). Unlock sets the order back to `OPEN`.
 
 See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
@@ -178,7 +178,7 @@ Start the `invoke` calls on an application group (`confirmBatch`), then `await s
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-batch
 
-On the first click after a reload, the network tab shows the V4 `$metadata` GET and then a single `$batch` whose one changeset holds both POSTs. Task 2000011 belongs to the locked order 1000091, so the mock fails the whole changeset with one 400 `EWM/LOCK/001`: both calls reject with "Cannot confirm tasks of locked order 1000091", and `submitBatch` rejects with `ODataV4ModelHelper.submitBatch: 2 of 2 calls in group confirmBatch failed`, whose `.errors` holds both errors. `Promise.all(calls)` never runs; `submitBatch` has already attached handlers to the call promises, so there is no unhandled rejection. The mock does not roll back: a later "List tasks" shows 2000003 as `CONF`.
+On the first click after a reload, the network tab shows the V4 `$metadata` GET and then a single `$batch` whose one changeset holds both POSTs. Task 2000011 belongs to the locked order 1000091, so the mock fails the whole changeset with one 400 `EWM/LOCK/001`: both calls reject with "Cannot confirm tasks of locked order 1000091", and `submitBatch` rejects with `ODataV4ModelHelper.submitBatch: 2 of 2 calls in group confirmBatch failed`, whose `.errors` holds both errors. `Promise.all(calls)` never runs; `submitBatch` has already attached handlers to the call promises, so there is no unhandled rejection. The mock does not roll back: a later "List Tasks of Order 1000002" shows 2000003 as `CONF`.
 
 The batch semantics (who is aggregated, inherited groups, the deadlock to avoid) are in the [API reference § Batch pattern](../modules/odata.md#batch-pattern).
 
@@ -188,6 +188,8 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 - **The V4 mock does not roll back a failed changeset.** In the batch recipe both calls reject, yet task 2000003 stays `CONF`. A real backend rolls back the whole changeset.
 - **The V4 mock ignores action parameters.** `ActualQuantity` and `UnitOfMeasure` do not change the mock's answer. To check them, look at the POST body in the network tab (`{"ActualQuantity":"1.000","UnitOfMeasure":"PC"}`).
+- **The V2 mock refuses a duplicate create and a missing remove.** "Create Demo Order" a second time rejects with 409 `EWM/409/001`, and "Remove Created Order" after the order is gone rejects with 404 `EWM/404/001`, as a real service would.
+- **Each `MessagingOData` error scenario clears its model's messages first** (`_freshModel`, which calls `handler.clearModelMessages(model)`). `attachToModel`'s dedupe skips a message while an identical one is still live, so without it a second press of a failing scenario showed no dialog, and a repeated V4 PATCH piled up copies of the same messages.
 - **Mock state persists until the server restarts.** Lock, Confirm and the batch change the mock's data on the server; reloading the page does not reset it. Restart `npm start` (or `npm run start:test`) to start over.
 - **Backend errors show one dialog.** The component attaches `MessageHandler` to the `v2` and `v4` models, so a backend failure is already shown from Messaging; `_run` skips its own `showError` for it (V4: an HTTP `status`; V2: a non-zero `statusCode`; a batch whose failed calls are all backend errors). The [API reference § Which errors are already in Messaging](../modules/odata.md#which-errors-are-already-in-messaging) lists the V4 cases.
 - V4 has no equivalent of the V2 model's `bindableResponseHeaders`. Custom messages in V4 use the side-channel fetch pattern (Layer C recipe above).

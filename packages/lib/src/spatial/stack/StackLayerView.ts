@@ -47,9 +47,9 @@ export default class StackLayerView extends StackViewBase {
 			 * the nearest populated lower layer underneath to show physical support.
 			 */
 			showUnderlay: { type: "boolean", group: "Appearance", defaultValue: true },
-			/** Logical SVG viewBox width in pixels. */
+			/** Logical SVG viewBox width in pixels (clamped to a minimum of `120`). */
 			viewBoxWidth: { type: "int", group: "Dimension", defaultValue: 380 },
-			/** Logical SVG viewBox height in pixels. */
+			/** Logical SVG viewBox height in pixels (clamped to a minimum of `120`). */
 			viewBoxHeight: { type: "int", group: "Dimension", defaultValue: 260 },
 		},
 	};

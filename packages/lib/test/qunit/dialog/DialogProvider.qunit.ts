@@ -6,7 +6,10 @@ import Controller from "sap/ui/core/mvc/Controller";
 import Fragment from "sap/ui/core/Fragment";
 import Lib from "sap/ui/core/Lib";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
-import DialogProvider, { type CacheMode } from "ui5/misc/util/dialog/DialogProvider";
+import DialogProvider, {
+	type CacheMode,
+	type DialogHandle,
+} from "ui5/misc/util/dialog/DialogProvider";
 
 import type Component from "sap/ui/core/Component";
 import type Dialog from "sap/m/Dialog";
@@ -214,6 +217,21 @@ QUnit.test("chaining works with multiple on() calls", (assert: Assert) => {
 
 	provider.destroy();
 });
+
+QUnit.test(
+	"DialogHandle.isDestroyed() returns false initially and true after destroy()",
+	(assert: Assert) => {
+		const handle: DialogHandle = new DialogProvider(asComponent(), {
+			id: "lifecycle",
+			owner: createMockView(),
+			fragmentName: "LifecycleDialog",
+		});
+
+		assert.strictEqual(handle.isDestroyed(), false, "isDestroyed() is false initially");
+		handle.destroy();
+		assert.strictEqual(handle.isDestroyed(), true, "isDestroyed() is true after destroy()");
+	},
+);
 
 // ============================================================
 // Module: DialogProvider - regression: open() try/finally resets isOpening on error

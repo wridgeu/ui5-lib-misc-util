@@ -14,18 +14,24 @@ declare module "./DynamicGridItem" {
 
         /**
          * Optional domain key identifying this item for `DynamicGrid.selectedKey`
-        highlighting. When omitted, `selectedKey` matches the coordinate key
-        `"{gridX}-{gridY}"`.
+        highlighting. When empty, `getKey()` returns the coordinate key
+        `"{gridX}-{gridY}"`, which `DynamicGrid.selectedKey` matches against.
          */
         key?: string | PropertyBindingInfo;
 
         /**
-         * 1-based column position in the grid.
+         * 1-based column position in the grid (`1..maxCols`). Items positioned
+        outside `[1, maxCols]` are rejected from layout with a `sap/base/Log`
+        warning; when multiple items overlap the same cell, first-wins applies
+        (in aggregation order) and later overlapping items are dropped with a warning.
          */
         gridX?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * 1-based row position in the grid.
+         * 1-based row position in the grid (`1..maxRows`). Items positioned
+        outside `[1, maxRows]` are rejected from layout with a `sap/base/Log`
+        warning; when multiple items overlap the same cell, first-wins applies
+        (in aggregation order) and later overlapping items are dropped with a warning.
          */
         gridY?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -54,16 +60,21 @@ declare module "./DynamicGridItem" {
         present?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`.
+         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`,
+        or `"None"`. Ignored when `present="true"`. Setting `"None"` acts as a
+        redistribution barrier and keeps the cell uncovered so a placeholder
+        renders when `showPlaceholders="true"`.
          */
         fillDirection?: FillDirection | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Redistribution scope for absent row gaps (`fillDirection="Row"`):
-        `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
-        Evaluated row-wide: if any absent item in the row specifies
-        `"Neighbors"`, that row uses `"Neighbors"` unless the row contains
-        a multi-row spanning item (`spanY > 1`), which falls back to `"All"`.
+         * Redistribution scope for absent row gaps (`present="false"` and
+        `fillDirection="Row"`): `"All"` (whole row) or `"Neighbors"` (adjacent
+        cells only). Ignored when `present="true"` or when
+        `fillDirection !== "Row"`. Evaluated row-wide: if any absent item in the
+        row specifies `"Neighbors"`, that row uses `"Neighbors"` unless the row
+        contains a multi-row spanning item (`spanY > 1`), which falls back to
+        `"All"`.
          */
         fillScope?: FillScope | PropertyBindingInfo | `{${string}}`;
 
@@ -105,8 +116,8 @@ declare module "./DynamicGridItem" {
          * Gets current value of property "key".
          *
          * Optional domain key identifying this item for `DynamicGrid.selectedKey`
-        highlighting. When omitted, `selectedKey` matches the coordinate key
-        `"{gridX}-{gridY}"`.
+        highlighting. When empty, `getKey()` returns the coordinate key
+        `"{gridX}-{gridY}"`, which `DynamicGrid.selectedKey` matches against.
          *
          * Default value is: ""
          * @returns Value of property "key"
@@ -117,8 +128,8 @@ declare module "./DynamicGridItem" {
          * Sets a new value for property "key".
          *
          * Optional domain key identifying this item for `DynamicGrid.selectedKey`
-        highlighting. When omitted, `selectedKey` matches the coordinate key
-        `"{gridX}-{gridY}"`.
+        highlighting. When empty, `getKey()` returns the coordinate key
+        `"{gridX}-{gridY}"`, which `DynamicGrid.selectedKey` matches against.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -133,7 +144,10 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "gridX".
          *
-         * 1-based column position in the grid.
+         * 1-based column position in the grid (`1..maxCols`). Items positioned
+        outside `[1, maxCols]` are rejected from layout with a `sap/base/Log`
+        warning; when multiple items overlap the same cell, first-wins applies
+        (in aggregation order) and later overlapping items are dropped with a warning.
          *
          * Default value is: 1
          * @returns Value of property "gridX"
@@ -143,7 +157,10 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "gridX".
          *
-         * 1-based column position in the grid.
+         * 1-based column position in the grid (`1..maxCols`). Items positioned
+        outside `[1, maxCols]` are rejected from layout with a `sap/base/Log`
+        warning; when multiple items overlap the same cell, first-wins applies
+        (in aggregation order) and later overlapping items are dropped with a warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -158,7 +175,10 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "gridY".
          *
-         * 1-based row position in the grid.
+         * 1-based row position in the grid (`1..maxRows`). Items positioned
+        outside `[1, maxRows]` are rejected from layout with a `sap/base/Log`
+        warning; when multiple items overlap the same cell, first-wins applies
+        (in aggregation order) and later overlapping items are dropped with a warning.
          *
          * Default value is: 1
          * @returns Value of property "gridY"
@@ -168,7 +188,10 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "gridY".
          *
-         * 1-based row position in the grid.
+         * 1-based row position in the grid (`1..maxRows`). Items positioned
+        outside `[1, maxRows]` are rejected from layout with a `sap/base/Log`
+        warning; when multiple items overlap the same cell, first-wins applies
+        (in aggregation order) and later overlapping items are dropped with a warning.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -276,7 +299,10 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "fillDirection".
          *
-         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`.
+         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`,
+        or `"None"`. Ignored when `present="true"`. Setting `"None"` acts as a
+        redistribution barrier and keeps the cell uncovered so a placeholder
+        renders when `showPlaceholders="true"`.
          *
          * Default value is: "Row"
          * @returns Value of property "fillDirection"
@@ -286,7 +312,10 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "fillDirection".
          *
-         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`.
+         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`,
+        or `"None"`. Ignored when `present="true"`. Setting `"None"` acts as a
+        redistribution barrier and keeps the cell uncovered so a placeholder
+        renders when `showPlaceholders="true"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -301,11 +330,13 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "fillScope".
          *
-         * Redistribution scope for absent row gaps (`fillDirection="Row"`):
-        `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
-        Evaluated row-wide: if any absent item in the row specifies
-        `"Neighbors"`, that row uses `"Neighbors"` unless the row contains
-        a multi-row spanning item (`spanY > 1`), which falls back to `"All"`.
+         * Redistribution scope for absent row gaps (`present="false"` and
+        `fillDirection="Row"`): `"All"` (whole row) or `"Neighbors"` (adjacent
+        cells only). Ignored when `present="true"` or when
+        `fillDirection !== "Row"`. Evaluated row-wide: if any absent item in the
+        row specifies `"Neighbors"`, that row uses `"Neighbors"` unless the row
+        contains a multi-row spanning item (`spanY > 1`), which falls back to
+        `"All"`.
          *
          * Default value is: "All"
          * @returns Value of property "fillScope"
@@ -315,11 +346,13 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "fillScope".
          *
-         * Redistribution scope for absent row gaps (`fillDirection="Row"`):
-        `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
-        Evaluated row-wide: if any absent item in the row specifies
-        `"Neighbors"`, that row uses `"Neighbors"` unless the row contains
-        a multi-row spanning item (`spanY > 1`), which falls back to `"All"`.
+         * Redistribution scope for absent row gaps (`present="false"` and
+        `fillDirection="Row"`): `"All"` (whole row) or `"Neighbors"` (adjacent
+        cells only). Ignored when `present="true"` or when
+        `fillDirection !== "Row"`. Evaluated row-wide: if any absent item in the
+        row specifies `"Neighbors"`, that row uses `"Neighbors"` unless the row
+        contains a multi-row spanning item (`spanY > 1`), which falls back to
+        `"All"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

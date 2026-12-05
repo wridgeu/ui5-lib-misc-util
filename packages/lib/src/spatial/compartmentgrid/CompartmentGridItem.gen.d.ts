@@ -13,10 +13,12 @@ declare module "./CompartmentGridItem" {
         /**
          * Identifier of the compartment (typically its sub-HU's Huident).
         Rendered as `data-compartmentgrid-key`, matched against
-        `selectedKey`, and reported by `itemPress`. Press and focus
-        resolve the activated item by its DOM element, while selection
-        highlights every item whose `key` matches `selectedKey` (so keep
-        keys unique within one grid; with duplicates, all matching items
+        `CompartmentGrid.selectedKey` (when `selectionEnabled` is `true` or set
+        programmatically), and reported by `itemPress`. Keyless items (`key=""`)
+        cannot own selection and leave `selectedKey` unchanged when activated.
+        Press and focus resolve the activated item by its DOM element, while
+        selection highlights every item whose `key` matches `selectedKey` (so
+        keep keys unique within one grid; with duplicates, all matching items
         highlight together).
          */
         key?: string | PropertyBindingInfo;
@@ -33,16 +35,20 @@ declare module "./CompartmentGridItem" {
         logPos?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of columns this item covers. Default `1`. Clamped at render
-        time (with a console warning) to at least `1` and at most the
-        remaining columns within grid bounds from `logPos`.
+         * Number of columns this item covers. Default `1`. Grows away from the
+        parent `CompartmentGrid.startCorner` (toward higher logical columns),
+        which also determines visual reading order. Clamped at render time
+        (with a console warning) to at least `1` and at most the remaining
+        columns within grid bounds from `logPos`.
          */
         columnSpan?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Number of rows this item covers. Default `1`. Clamped at render
-        time (with a console warning) to at least `1` and at most the
-        remaining rows within grid bounds from `logPos`.
+         * Number of rows this item covers. Default `1`. Grows away from the
+        parent `CompartmentGrid.startCorner` (toward higher logical rows),
+        which also determines visual reading order. Clamped at render time
+        (with a console warning) to at least `1` and at most the remaining
+        rows within grid bounds from `logPos`.
          */
         rowSpan?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -84,10 +90,12 @@ declare module "./CompartmentGridItem" {
          *
          * Identifier of the compartment (typically its sub-HU's Huident).
         Rendered as `data-compartmentgrid-key`, matched against
-        `selectedKey`, and reported by `itemPress`. Press and focus
-        resolve the activated item by its DOM element, while selection
-        highlights every item whose `key` matches `selectedKey` (so keep
-        keys unique within one grid; with duplicates, all matching items
+        `CompartmentGrid.selectedKey` (when `selectionEnabled` is `true` or set
+        programmatically), and reported by `itemPress`. Keyless items (`key=""`)
+        cannot own selection and leave `selectedKey` unchanged when activated.
+        Press and focus resolve the activated item by its DOM element, while
+        selection highlights every item whose `key` matches `selectedKey` (so
+        keep keys unique within one grid; with duplicates, all matching items
         highlight together).
          *
          * Default value is: ""
@@ -100,10 +108,12 @@ declare module "./CompartmentGridItem" {
          *
          * Identifier of the compartment (typically its sub-HU's Huident).
         Rendered as `data-compartmentgrid-key`, matched against
-        `selectedKey`, and reported by `itemPress`. Press and focus
-        resolve the activated item by its DOM element, while selection
-        highlights every item whose `key` matches `selectedKey` (so keep
-        keys unique within one grid; with duplicates, all matching items
+        `CompartmentGrid.selectedKey` (when `selectionEnabled` is `true` or set
+        programmatically), and reported by `itemPress`. Keyless items (`key=""`)
+        cannot own selection and leave `selectedKey` unchanged when activated.
+        Press and focus resolve the activated item by its DOM element, while
+        selection highlights every item whose `key` matches `selectedKey` (so
+        keep keys unique within one grid; with duplicates, all matching items
         highlight together).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
@@ -156,9 +166,11 @@ declare module "./CompartmentGridItem" {
         /**
          * Gets current value of property "columnSpan".
          *
-         * Number of columns this item covers. Default `1`. Clamped at render
-        time (with a console warning) to at least `1` and at most the
-        remaining columns within grid bounds from `logPos`.
+         * Number of columns this item covers. Default `1`. Grows away from the
+        parent `CompartmentGrid.startCorner` (toward higher logical columns),
+        which also determines visual reading order. Clamped at render time
+        (with a console warning) to at least `1` and at most the remaining
+        columns within grid bounds from `logPos`.
          *
          * Default value is: 1
          * @returns Value of property "columnSpan"
@@ -168,9 +180,11 @@ declare module "./CompartmentGridItem" {
         /**
          * Sets a new value for property "columnSpan".
          *
-         * Number of columns this item covers. Default `1`. Clamped at render
-        time (with a console warning) to at least `1` and at most the
-        remaining columns within grid bounds from `logPos`.
+         * Number of columns this item covers. Default `1`. Grows away from the
+        parent `CompartmentGrid.startCorner` (toward higher logical columns),
+        which also determines visual reading order. Clamped at render time
+        (with a console warning) to at least `1` and at most the remaining
+        columns within grid bounds from `logPos`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -185,9 +199,11 @@ declare module "./CompartmentGridItem" {
         /**
          * Gets current value of property "rowSpan".
          *
-         * Number of rows this item covers. Default `1`. Clamped at render
-        time (with a console warning) to at least `1` and at most the
-        remaining rows within grid bounds from `logPos`.
+         * Number of rows this item covers. Default `1`. Grows away from the
+        parent `CompartmentGrid.startCorner` (toward higher logical rows),
+        which also determines visual reading order. Clamped at render time
+        (with a console warning) to at least `1` and at most the remaining
+        rows within grid bounds from `logPos`.
          *
          * Default value is: 1
          * @returns Value of property "rowSpan"
@@ -197,9 +213,11 @@ declare module "./CompartmentGridItem" {
         /**
          * Sets a new value for property "rowSpan".
          *
-         * Number of rows this item covers. Default `1`. Clamped at render
-        time (with a console warning) to at least `1` and at most the
-        remaining rows within grid bounds from `logPos`.
+         * Number of rows this item covers. Default `1`. Grows away from the
+        parent `CompartmentGrid.startCorner` (toward higher logical rows),
+        which also determines visual reading order. Clamped at render time
+        (with a console warning) to at least `1` and at most the remaining
+        rows within grid bounds from `logPos`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

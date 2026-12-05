@@ -77,13 +77,13 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Read(): Promise<void> {
-		await this._run("read", () =>
+		await this._run("odataPromisifier.read", () =>
 			this._odata.read(this._orderKey(DEMO_ORDER), { parse: WarehouseOrder }),
 		);
 	}
 
 	public async onV2ReadFiltered(): Promise<void> {
-		await this._run("read filtered and sorted", () =>
+		await this._run("odataPromisifier.readFiltered", () =>
 			this._odata.read("/WarehouseTaskSet", {
 				filters: [new Filter("WarehouseOrder", FilterOperator.EQ, "1000002")],
 				sorters: [new Sorter("WarehouseTask", true)],
@@ -92,7 +92,7 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2ReadExpand(): Promise<void> {
-		await this._run("read+expand", () =>
+		await this._run("odataPromisifier.readExpand", () =>
 			this._odata.read(this._orderKey(DEMO_ORDER), {
 				urlParameters: { $expand: "to_WarehouseTask" },
 			}),
@@ -100,7 +100,7 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Create(): Promise<void> {
-		await this._run("create", () =>
+		await this._run("odataPromisifier.create", () =>
 			this._odata.create("/WarehouseOrderSet", {
 				Warehouse: "1710",
 				WarehouseOrder: "9999999",
@@ -115,13 +115,13 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Update(): Promise<void> {
-		await this._run("update", () =>
+		await this._run("odataPromisifier.update", () =>
 			this._odata.update(this._orderKey(DEMO_CREATED_ORDER), { TotalWeight: "2.000" }),
 		);
 	}
 
 	public async onV2UpdateIfMatch(): Promise<void> {
-		await this._run("update (If-Match *)", () =>
+		await this._run("odataPromisifier.updateIfMatch", () =>
 			this._odata.update(
 				this._orderKey(DEMO_CREATED_ORDER),
 				{ TotalWeight: "2.000" },
@@ -131,18 +131,20 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Remove(): Promise<void> {
-		await this._run("remove", () => this._odata.remove(this._orderKey(DEMO_CREATED_ORDER)));
+		await this._run("odataPromisifier.remove", () =>
+			this._odata.remove(this._orderKey(DEMO_CREATED_ORDER)),
+		);
 	}
 
 	public async onV2ReadCreated(): Promise<void> {
-		await this._run("read created order", () =>
+		await this._run("odataPromisifier.readCreated", () =>
 			this._odata.read(this._orderKey(DEMO_CREATED_ORDER), { parse: WarehouseOrder }),
 		);
 	}
 
 	// #region doc:odata-v2-lock
 	public async onV2Lock(): Promise<void> {
-		await this._run("LockWarehouseOrder", () =>
+		await this._run("odataPromisifier.lock", () =>
 			this._odata.callFunction("/LockWarehouseOrder", {
 				httpMethod: HTTPMethod.POST,
 				urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
@@ -152,7 +154,7 @@ export default class ODataPromisifier extends BaseController {
 	// #endregion doc:odata-v2-lock
 
 	public async onV2Unlock(): Promise<void> {
-		await this._run("UnlockWarehouseOrder", () =>
+		await this._run("odataPromisifier.unlock", () =>
 			this._odata.callFunction("/UnlockWarehouseOrder", {
 				httpMethod: HTTPMethod.POST,
 				urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
@@ -161,7 +163,7 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Confirm(): Promise<void> {
-		await this._run("ConfirmWarehouseTaskProduct", () =>
+		await this._run("odataPromisifier.confirm", () =>
 			this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
 				httpMethod: HTTPMethod.POST,
 				urlParameters: {
@@ -176,7 +178,7 @@ export default class ODataPromisifier extends BaseController {
 
 	// #region doc:odata-v2-confirm-locked
 	public async onV2ConfirmLocked(): Promise<void> {
-		await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
+		await this._run("odataPromisifier.confirmLocked", () =>
 			this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
 				httpMethod: HTTPMethod.POST,
 				urlParameters: {
@@ -192,13 +194,13 @@ export default class ODataPromisifier extends BaseController {
 
 	// #region doc:odata-v4-reads
 	public async onV4Read(): Promise<void> {
-		await this._run("V4 requestObject", () =>
+		await this._run("odataPromisifier.v4Read", () =>
 			this._odataV4.requestObject(V4_ORDER, { parameters: V4_ORDER_SELECT, parse: WarehouseOrder }),
 		);
 	}
 
 	public async onV4ReadMissing(): Promise<void> {
-		await this._run("V4 requestObject (missing)", () =>
+		await this._run("odataPromisifier.v4ReadMissing", () =>
 			this._odataV4.requestObject(
 				{ entitySet: "WarehouseOrder", key: { Warehouse: "1710", WarehouseOrder: "1000999" } },
 				{ parameters: V4_ORDER_SELECT, parse: WarehouseOrder },
@@ -207,7 +209,7 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV4ParseFailure(): Promise<void> {
-		await this._run("V4 requestObject (parse failure)", () =>
+		await this._run("odataPromisifier.v4ParseFailure", () =>
 			this._odataV4.requestObject(V4_ORDER, {
 				parameters: V4_ORDER_SELECT,
 				parse: WarehouseOrder.extend({ WarehouseOrderStatus: z.literal("LOCK") }),
@@ -217,18 +219,20 @@ export default class ODataPromisifier extends BaseController {
 	// #endregion doc:odata-v4-reads
 
 	public async onV4ReadIncompleteKey(): Promise<void> {
-		await this._run("V4 requestObject (incomplete key)", () =>
+		await this._run("odataPromisifier.v4ReadIncompleteKey", () =>
 			this._odataV4.requestObject({ entitySet: "WarehouseOrder", key: { Warehouse: "1710" } }),
 		);
 	}
 
 	public async onV4InvokeUnknown(): Promise<void> {
-		await this._run("V4 invoke (unknown operation)", () => this._odataV4.invoke("NoSuchOperation"));
+		await this._run("odataPromisifier.v4InvokeUnknown", () =>
+			this._odataV4.invoke("NoSuchOperation"),
+		);
 	}
 
 	// #region doc:odata-v4-list
 	public async onV4ListTasks(): Promise<void> {
-		await this._run("V4 requestList", () =>
+		await this._run("odataPromisifier.v4ListTasks", () =>
 			this._odataV4.requestList("/WarehouseTask", {
 				filters: new Filter("WarehouseOrder", FilterOperator.EQ, "1000002"),
 				sorters: new Sorter("WarehouseTask", true),
@@ -256,13 +260,13 @@ export default class ODataPromisifier extends BaseController {
 
 	// #region doc:odata-v4-lock-unlock
 	public async onV4Lock(): Promise<void> {
-		await this._run("V4 LockWarehouseOrder", () =>
+		await this._run("odataPromisifier.v4Lock", () =>
 			this._odataV4.invoke("LockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
 		);
 	}
 
 	public async onV4Unlock(): Promise<void> {
-		await this._run("V4 UnlockWarehouseOrder", () =>
+		await this._run("odataPromisifier.v4Unlock", () =>
 			this._odataV4.invoke("UnlockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
 		);
 	}
@@ -270,13 +274,13 @@ export default class ODataPromisifier extends BaseController {
 
 	// #region doc:odata-v4-confirm
 	public async onV4Confirm(): Promise<void> {
-		await this._run("V4 ConfirmWarehouseTaskProduct", () => this._confirmTask("2000001"));
+		await this._run("odataPromisifier.v4Confirm", () => this._confirmTask("2000001"));
 	}
 	// #endregion doc:odata-v4-confirm
 
 	// #region doc:odata-v4-batch
 	public async onV4ConfirmBatch(): Promise<void> {
-		await this._run("V4 submitBatch confirmBatch", async () => {
+		await this._run("odataPromisifier.v4ConfirmBatch", async () => {
 			// 2000011 belongs to the locked order 1000091, so the changeset fails.
 			const calls = [
 				this._confirmTask("2000003", "confirmBatch"),
@@ -327,7 +331,11 @@ export default class ODataPromisifier extends BaseController {
 		);
 	}
 
-	private async _run(label: string, invoke: () => Promise<unknown>): Promise<void> {
+	/** Runs one call and publishes its outcome under the pressed button's text (`labelKey`). */
+	private async _run(labelKey: string, invoke: () => Promise<unknown>): Promise<void> {
+		const bundle = await this.getResourceBundle();
+		const protocol = labelKey.startsWith("odataPromisifier.v4") ? "V4" : "V2";
+		const label = `${protocol}: ${bundle.getText(labelKey) ?? labelKey}`;
 		const t0 = performance.now();
 		try {
 			const payload = await invoke();
@@ -338,15 +346,45 @@ export default class ODataPromisifier extends BaseController {
 			await this._publish(label, "resolved", t0, serialized);
 		} catch (err) {
 			const message = (err as { message?: string } | null)?.message ?? String(err);
-			await this._publish(label, "rejected", t0, message);
+			await this._publish(label, "rejected", t0, describeRejection(err));
 			if (reportedToMessaging(err)) return;
-			const bundle = await this.getResourceBundle();
 			this.getOwnerComponent()
 				.getMessageHandler()
-				.showError(bundle.getText("odataPromisifier.callFailed", [label]) ?? "", {
+				.showError(bundle.getText("odataPromisifier.callFailed", [label, message]) ?? "", {
 					error: err,
 				});
 		}
+	}
+}
+
+/**
+ * The rejection as pane text: its message, then the HTTP status and the
+ * response body a backend failure carries (V2: `statusCode` and
+ * `responseText`; V4: `status` and the parsed `error`).
+ */
+function describeRejection(error: unknown): string {
+	const e = error as {
+		message?: string;
+		status?: unknown;
+		statusCode?: unknown;
+		statusText?: string;
+		responseText?: string;
+		error?: unknown;
+	} | null;
+	const lines = [e?.message ?? String(error)];
+	const status = e?.status ?? e?.statusCode;
+	if (status !== undefined) lines.push(`HTTP ${String(status)} ${e?.statusText ?? ""}`.trim());
+	if (e?.responseText) lines.push(prettyJson(e.responseText));
+	else if (e?.error !== undefined) lines.push(JSON.stringify(e.error, null, 2));
+	return lines.join("\n\n");
+}
+
+/** `text` re-indented when it is JSON, else unchanged. */
+function prettyJson(text: string): string {
+	try {
+		return JSON.stringify(JSON.parse(text), null, 2);
+	} catch {
+		return text;
 	}
 }
 
