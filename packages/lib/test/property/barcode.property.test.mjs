@@ -135,6 +135,7 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 						assert.equal(captured.textyoffset, -2);
 					} else {
 						assert.equal(Boolean(captured.includetext), showText && !is2D);
+						assert.equal("alttext" in captured, false);
 					}
 				},
 			),
