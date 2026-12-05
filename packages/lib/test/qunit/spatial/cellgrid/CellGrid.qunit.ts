@@ -12,6 +12,7 @@ import ControlBehavior from "sap/ui/core/ControlBehavior";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
 import type RenderManager from "sap/ui/core/RenderManager";
+import { readGridGeometry } from "ui5/misc/util/spatial/GridDomUtils";
 import * as CellGridHelper from "ui5/misc/util/spatial/cellgrid/CellGridHelper";
 import CellGrid, {
 	SWAP_ANIMATION_ID,
@@ -2103,19 +2104,8 @@ QUnit.test("destroy cancels in-flight swap animations", async (assert: Assert) =
 // coordinates without any pixel math.
 //
 // These tests render a real CellGrid at various sizings and verify the
-// pixel-to-cell chain (_readGridTracks + calculatePosition) lands on the
+// pixel-to-cell chain (readGridGeometry + calculatePosition) lands on the
 // right cell when handed a known cursor offset within a known item.
-
-interface MouseMappingInternals {
-	_readGridTracks(domRef: Element): {
-		columnTracks: number[];
-		rowTracks: number[];
-		columnGap: number;
-		rowGap: number;
-	};
-}
-const mouseMappingInternals = (t: InstanceType<typeof CellGrid>): MouseMappingInternals =>
-	t as unknown as MouseMappingInternals;
 
 function calcCellAtClientPoint(
 	t: InstanceType<typeof CellGrid>,
@@ -2128,7 +2118,7 @@ function calcCellAtClientPoint(
 	const root = t.getDomRef() as HTMLElement;
 	const grid = root.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
 	const rect = grid.getBoundingClientRect();
-	const tracks = mouseMappingInternals(t)._readGridTracks(grid);
+	const tracks = readGridGeometry(grid);
 	// Mirror the chain in _onDragStart / _onDragOver / _onDrop.
 	return CellGridHelper.calculatePosition(
 		t.getRotation(),
@@ -2314,7 +2304,7 @@ QUnit.test("a drop released outside the grid tracks commits nothing", async (ass
 	const grid = t.getDomRef("grid") as HTMLElement;
 	const gridRect = grid.getBoundingClientRect();
 	const cellRect = (a.getDomRef() as HTMLElement).getBoundingClientRect();
-	const tracks = mouseMappingInternals(t)._readGridTracks(grid);
+	const tracks = readGridGeometry(grid);
 	const internals = t as unknown as {
 		_onDrop(event: { getParameter(name: string): unknown }): void;
 	};
@@ -2356,7 +2346,7 @@ function dropSpanningItemAt(
 	const grid = t.getDomRef("grid") as HTMLElement;
 	const complexData: Record<string, unknown> = {
 		cellGridStartPos: grab,
-		cellGridGridTracks: mouseMappingInternals(t)._readGridTracks(grid),
+		cellGridGridTracks: readGridGeometry(grid),
 	};
 	(t as unknown as { _onDrop(event: { getParameter(name: string): unknown }): void })._onDrop({
 		getParameter(name: string): unknown {
@@ -9374,11 +9364,10 @@ QUnit.test(
 		};
 		const internals = t as unknown as {
 			_onDragOver(e: unknown): void;
-			_readGridTracks(el: Element): unknown;
 		};
 		fakeSession.setComplexData("cellGridDraggedControl", a);
 		fakeSession.setComplexData("cellGridStartPos", { column: 1, row: 1 });
-		fakeSession.setComplexData("cellGridGridTracks", internals._readGridTracks(gridRef));
+		fakeSession.setComplexData("cellGridGridTracks", readGridGeometry(gridRef));
 
 		// First dragover over col 2 paints the indicator.
 		internals._onDragOver(dragOverEvent);
@@ -9566,22 +9555,24 @@ QUnit.test(
 		await nextUIUpdate();
 
 		const internals = t as unknown as {
-			_showDropIndicatorIn(
-				parent: CellGridItem | null,
-				col: number,
-				row: number,
-				colSpan: number,
-				rowSpan: number,
-				action: string,
-				displaced: Array<{
-					item: CellGridItem;
-					column: number;
-					row: number;
-					parent: CellGridItem | null;
-				}>,
-			): void;
+			_dropIndicator: {
+				showIn(
+					parent: CellGridItem | null,
+					col: number,
+					row: number,
+					colSpan: number,
+					rowSpan: number,
+					action: string,
+					displaced: Array<{
+						item: CellGridItem;
+						column: number;
+						row: number;
+						parent: CellGridItem | null;
+					}>,
+				): void;
+			};
 		};
-		internals._showDropIndicatorIn(container, 1, 1, 1, 1, "Nest", [
+		internals._dropIndicator.showIn(container, 1, 1, 1, 1, "Nest", [
 			{ item: nested, column: 1, row: 1, parent: null },
 		]);
 		const overlay = t.getDomRef("indicatorOverlay") as HTMLElement;
