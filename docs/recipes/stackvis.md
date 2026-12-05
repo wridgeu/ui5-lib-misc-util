@@ -431,8 +431,18 @@ registerStackShape("IbcTote", ibcToteRenderer);
 Assign `shape="IbcTote"` on any `StackItem`. To scope a custom shape to a single view instance without mutating the global registry, override `resolveShapeRenderer(shape)` on a view subclass:
 
 ```ts
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
+import type StackShape from "ui5/misc/util/spatial/stack/StackShape";
+import type { StackShapeRenderer } from "ui5/misc/util/spatial/stack/StackShapeRegistry";
+
+/**
+ * @namespace my.app.control
+ */
 export default class CustomStackIsoView extends StackIsoView {
-	public override resolveShapeRenderer(shape: string): StackShapeRenderer {
+	static readonly renderer = StackIsoViewRenderer;
+
+	public override resolveShapeRenderer(shape: StackShape): StackShapeRenderer {
 		return shape === "IbcTote" ? ibcToteRenderer : super.resolveShapeRenderer(shape);
 	}
 }
