@@ -285,14 +285,15 @@ Nesting is named by key, not by control reference. `key` and `parentKey` are pla
 
 **How a parent key resolves.** The owning `CellGrid` indexes its items by `key` and resolves every `parentKey` against that index:
 
-| `parentKey`                          | Frame                   | Diagnostic               |
-| ------------------------------------ | ----------------------- | ------------------------ |
-| empty                                | root                    | none                     |
-| matches a sibling item's `key`       | that item's inner frame | none                     |
-| matches nothing                      | root                    | none                     |
-| equals the owning grid's `key`       | root                    | none                     |
-| resolves to the item itself          | root                    | warning naming the key   |
-| resolves to a descendant of the item | root                    | warning naming both keys |
+| `parentKey`                              | Frame                   | Diagnostic               |
+| ---------------------------------------- | ----------------------- | ------------------------ |
+| empty                                    | root                    | none                     |
+| matches a container sibling item's `key` | that item's inner frame | none                     |
+| matches an atomic sibling item's `key`   | root                    | warning naming both keys |
+| matches nothing                          | root                    | none                     |
+| equals the owning grid's `key`           | root                    | none                     |
+| resolves to the item itself              | root                    | warning naming the key   |
+| resolves to a descendant of the item     | root                    | warning naming both keys |
 
 "Matches nothing means root" is the primary path against a real service, not a fallback: a root-level row in a service whose parent column is always populated names the frame it sits on rather than a sibling. Treating that as an error would reject every correctly modelled root item.
 

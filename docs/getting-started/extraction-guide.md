@@ -166,4 +166,6 @@ When extracting modules for a UI5 version older than an API's **Since** value, r
 
 The `spatial` controls read and set the tap mark on `jQuery.Event` (`isMarked()` / `setMarked()`), which `sap/ui/events/jquery/EventExtension.js` declares a private extension and `@openui5/types` omits. It is the convention sap.m controls use to tell an enclosing container that a nested control handled the tap (`ListItemBase` reads it), so the grids keep it: without it, a grid nested in an interactive container, or a control nested in a grid cell, fires a second press. No public equivalent exists.
 
-All other modules use only the public surface.
+`focus/FocusHandler` and `scanner/ScannerInput` read the private `sap.ui.core.Control` fields `_sBusySection` and `_sBlockSection` (falling back safely to `getDomRef()` when absent) to mirror `Control.js`'s busy/blocked DOM section scoping (`sap.m.Page` `contentOnlyBusy`, `sap.m.ListBase` loading).
+
+All remaining modules use only the public surface.

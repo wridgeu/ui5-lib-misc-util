@@ -8,7 +8,7 @@ Internal geometry, placement, displacement, nesting, and helper modules behind [
 
 ## 1. Pure Geometry Helpers
 
-Each CSS-Grid control keeps its coordinate math and collision detection in a pure, DOM-free helper module so it can be unit-tested independently (`CompartmentGridHelper` exports are `@internal`):
+Each CSS-Grid control keeps its coordinate math and collision detection in a pure, DOM-free `@internal` helper module (excluded from the public API surface) so it can be unit-tested independently:
 
 ### `CellGridHelper` ([`packages/lib/src/spatial/cellgrid/CellGridHelper.ts`](../../packages/lib/src/spatial/cellgrid/CellGridHelper.ts))
 

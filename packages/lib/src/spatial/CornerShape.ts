@@ -1,6 +1,7 @@
 /**
- * Corner-shape variants for the CellGrid, BasicCellGrid, and CompartmentGrid container
- * surfaces and their child cells.
+ * Corner-shape variants for `CellGrid`, `BasicCellGrid`, `CompartmentGrid`,
+ * and `StackViewBase` (`StackIsoView`, `StackElevationView`, `StackLayerView`)
+ * container surfaces and their child cells.
  *
  * `Rounded` (default) applies the active theme's element border-radius
  * (`var(--sapElement_BorderCornerRadius)`) to the container and to each

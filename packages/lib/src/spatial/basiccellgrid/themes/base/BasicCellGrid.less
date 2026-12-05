@@ -403,7 +403,7 @@
 	font-weight: bold;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
-	opacity: 0.85;
+	opacity: 0.92;
 	// Keep indicator text single-line with ellipsis; wrapping in a small cell
 	// produced hyphenated breaks (e.g. "STATE-/INFORMATION") that read as
 	// visual noise layered on top of the drag ghost.
@@ -423,21 +423,21 @@
 // Target is empty, item fits
 .ui5MiscUtilBasicCellGridDropIndicator--valid {
 	border-color: var(--sapPositiveColor);
-	background: color-mix(in srgb, var(--sapPositiveColor) 12%, transparent);
+	background: var(--sapSuccessBackground);
 	color: var(--sapPositiveTextColor);
 }
 
 // Target is occupied, swap is feasible
 .ui5MiscUtilBasicCellGridDropIndicator--swap {
 	border-color: var(--sapCriticalColor);
-	background: color-mix(in srgb, var(--sapCriticalColor) 10%, transparent);
+	background: var(--sapWarningBackground);
 	color: var(--sapCriticalTextColor);
 }
 
 // Item cannot be placed at this position
 .ui5MiscUtilBasicCellGridDropIndicator--blocked {
 	border-color: var(--sapNegativeColor);
-	background: color-mix(in srgb, var(--sapNegativeColor) 10%, transparent);
+	background: var(--sapErrorBackground);
 	color: var(--sapNegativeTextColor);
 }
 

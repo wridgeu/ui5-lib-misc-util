@@ -42,6 +42,7 @@
 						press=".onShowAllLayers"
 						enabled="{= ${stack>/activeLayer} > 0 }" />
 					<ToolbarSeparator />
+					<Label text="{i18n>stackvis.scenarioLabel}" labelFor="stackvisScenarioSelect" />
 					<Select
 						id="stackvisScenarioSelect"
 						selectedKey="{stack>/scenario}"
@@ -51,6 +52,7 @@
 						<core:Item key="mixed" text="{i18n>stackvis.scenarioMixed}" />
 						<core:Item key="alerts" text="{i18n>stackvis.scenarioAlerts}" />
 					</Select>
+					<Label text="{i18n>stackvis.colorModeLabel}" labelFor="stackvisColorModeSelect" />
 					<Select
 						id="stackvisColorModeSelect"
 						selectedKey="{stack>/colorMode}"
@@ -59,12 +61,20 @@
 						<core:Item key="state" text="{i18n>stackvis.colorState}" />
 						<core:Item key="category" text="{i18n>stackvis.colorCategory}" />
 					</Select>
-					<Select selectedKey="{stack>/baseStyle}" tooltip="{i18n>stackvis.baseStyleTooltip}">
+					<Label text="{i18n>stackvis.baseStyleLabel}" labelFor="stackvisBaseStyleSelect" />
+					<Select
+						id="stackvisBaseStyleSelect"
+						selectedKey="{stack>/baseStyle}"
+						tooltip="{i18n>stackvis.baseStyleTooltip}">
 						<core:Item key="Pallet" text="{i18n>stackvis.basePallet}" />
 						<core:Item key="Platform" text="{i18n>stackvis.basePlatform}" />
 						<core:Item key="None" text="{i18n>stackvis.baseNone}" />
 					</Select>
-					<Select selectedKey="{stack>/showLabels}" tooltip="{i18n>stackvis.labelsTooltip}">
+					<Label text="{i18n>stackvis.labelsLabel}" labelFor="stackvisLabelsSelect" />
+					<Select
+						id="stackvisLabelsSelect"
+						selectedKey="{stack>/showLabels}"
+						tooltip="{i18n>stackvis.labelsTooltip}">
 						<core:Item key="Auto" text="{i18n>stackvis.labelsAuto}" />
 						<core:Item key="Always" text="{i18n>stackvis.labelsAlways}" />
 						<core:Item key="Never" text="{i18n>stackvis.labelsNever}" />

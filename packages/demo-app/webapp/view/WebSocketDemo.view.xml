@@ -58,7 +58,7 @@
 								class="sapUiTinyMarginBottom" />
 						</HBox>
 						<HBox alignItems="Center" class="sapUiSmallMarginTop">
-							<Label text="{i18n>websocket.retryStatus}:" class="sapUiTinyMarginEnd" />
+							<Label text="{i18n>websocket.retryStatus}" showColon="true" class="sapUiTinyMarginEnd" />
 							<BusyIndicator
 								visible="{playground>/retrying}"
 								size="1rem"
@@ -68,11 +68,11 @@
 								state="{= ${playground>/retryState} === 'idle' ? 'None' : (${playground>/retryState} === 'exhausted' ? 'Error' : 'Warning') }" />
 						</HBox>
 						<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
-							<Label text="{i18n>websocket.lastEventLabel}:" class="sapUiTinyMarginEnd" />
+							<Label text="{i18n>websocket.lastEventLabel}" showColon="true" class="sapUiTinyMarginEnd" />
 							<Text text="{playground>/lastEvent}" />
 						</HBox>
 						<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
-							<Label text="{i18n>websocket.svcStateLabel}:" class="sapUiTinyMarginEnd" />
+							<Label text="{i18n>websocket.svcStateLabel}" showColon="true" class="sapUiTinyMarginEnd" />
 							<Text text="{playground>/svcState}" class="sapUiSmallMarginEnd" />
 							<Button
 								text="{i18n>websocket.connectAgainButton}"
@@ -131,7 +131,6 @@
 							<Button
 								text="{i18n>websocket.rawSendButton}"
 								press=".onSendRaw"
-								type="Emphasized"
 								enabled="{playground>/connected}"
 								class="sapUiTinyMarginBottom" />
 						</HBox>
@@ -197,7 +196,6 @@
 							<Button
 								text="{i18n>websocket.sendButton}"
 								press=".onSendCustom"
-								type="Emphasized"
 								enabled="{playground>/connected}"
 								class="sapUiTinyMarginBottom" />
 						</HBox>

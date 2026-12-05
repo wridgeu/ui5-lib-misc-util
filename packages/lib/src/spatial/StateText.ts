@@ -31,7 +31,7 @@ export function normalizeBuiltInState(state: string): string {
 	if (Object.hasOwn(STATE_KEYS, lower)) return lower;
 	if (!SAFE_STATE_TOKEN_RE.test(trimmed)) {
 		Log.warning(
-			`Ignoring invalid gridvis state CSS token "${state}"; only [A-Za-z0-9_-] characters are allowed.`,
+			`Ignoring invalid spatial state CSS token "${state}"; only [A-Za-z0-9_-] characters are allowed.`,
 			undefined,
 			LOG_COMPONENT,
 		);

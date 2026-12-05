@@ -269,7 +269,7 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
 | `--ui5MiscUtilStackBase-stroke`               | Carrier   | `var(--sapGroup_ContentBorderColor)`                                              |
 | `--ui5MiscUtilStackMaxHeight-color`           | Envelope  | `var(--sapContent_LabelColor)`                                                    |
 | `--ui5MiscUtilStackElevation-activeColor`     | Elevation | `var(--sapSelectedColor)`                                                         |
-| `--ui5MiscUtilStackItem-categoryFill`         | Item      | unset (falls back to `--sapNeutralColor`)                                         |
+| `--ui5MiscUtilStackItem-categoryFill`         | Item      | unset (falls back to `--sapNeutralColor`; `var(--sapAccentColor10)` in HCB/HCW)   |
 | `--ui5MiscUtilStackItem-fill`                 | Item      | overrides `categoryFill`                                                          |
 | `--ui5MiscUtilStackItem-stroke`               | Item      | `var(--sapGroup_ContentBackground)` (`--sapGroup_ContentBorderColor` in HCB/HCW)  |
 | `--ui5MiscUtilStackItem-strokeWidth`          | Item      | `1.1` (`1` in HCB/HCW)                                                            |
@@ -287,7 +287,7 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
 | `--ui5MiscUtilStackItem-backRowActiveOpacity` | Elevation | `0.96` (`1` in HCB/HCW)                                                           |
 | `--ui5MiscUtilStackItem-backRowFilter`        | Elevation | `saturate(0.55)` (`none` in HCB/HCW)                                              |
 | `--ui5MiscUtilStackItem-backRowDasharray`     | Elevation | `none` (`3 2` in HCB/HCW)                                                         |
-| `--ui5MiscUtilStackItem-sheetFillOpacity`     | Sheet     | `0.65` (`0.2` in HCB/HCW)                                                         |
+| `--ui5MiscUtilStackItem-sheetFillOpacity`     | Sheet     | `0.65` (`0.25` in Dark, `0.2` in HCB/HCW)                                         |
 
 ### Accessibility, RTL & High-Contrast Support
 

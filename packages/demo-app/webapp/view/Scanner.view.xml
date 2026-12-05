@@ -206,7 +206,7 @@
 								<Button text="{i18n>scanner.clearLog}" press=".onClearLog" class="sapUiSmallMarginEnd" />
 								<Text text="{i18n>scanner.entryCount} {= ${scannerLog>/entries}.length }" />
 							</HBox>
-							<Table items="{scannerLog>/entries}" ariaLabelledBy="logLabel">
+							<Table items="{scannerLog>/entries}" ariaLabelledBy="logLabel" noDataText="{i18n>scanner.noLogEntries}">
 								<columns>
 									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>scanner.colTime}" /></Column>
 									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>scanner.colControl}" /></Column>

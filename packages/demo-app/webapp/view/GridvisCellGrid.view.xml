@@ -230,7 +230,7 @@
 										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 										writeToDom="true" />
 								</customData>
-								<Title text="{i18n>basicCellGrid.dashboard}" level="H6" />
+								<Title text="{i18n>basicCellGrid.dashboard}" level="H5" titleStyle="H6" />
 								<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
 							</VBox>
 						</cellgrid:CellGridItem>
@@ -242,7 +242,7 @@
 										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 										writeToDom="true" />
 								</customData>
-								<Title text="{i18n>basicCellGrid.zoneA}" level="H6" />
+								<Title text="{i18n>basicCellGrid.zoneA}" level="H5" titleStyle="H6" />
 								<Button text="{i18n>basicCellGrid.inspect}" press=".onItemAction('action-1')" type="Transparent" />
 							</VBox>
 						</cellgrid:CellGridItem>
@@ -263,7 +263,7 @@
 										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 										writeToDom="true" />
 								</customData>
-								<Title text="{i18n>basicCellGrid.zoneB}" level="H6" />
+								<Title text="{i18n>basicCellGrid.zoneB}" level="H5" titleStyle="H6" />
 								<Button text="{i18n>basicCellGrid.details}" press=".onItemAction('action-2')" type="Transparent" />
 							</VBox>
 						</cellgrid:CellGridItem>

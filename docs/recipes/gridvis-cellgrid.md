@@ -237,7 +237,7 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
 </Panel>
 ```
 
-Lifted from [`view/GridvisCellGridV4.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGridV4.view.xml) (the `cornerShape`, swap, placement and resize option bindings, the `press` / `dragStart` / `dragEnd` / `rotateRequested` / `resize` handlers and the `subtitle` binding are omitted for brevity, see file).
+Lifted from [`view/GridvisCellGridV4.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGridV4.view.xml) (the `cornerShape`, `rotateEnabled`, swap, placement and resize option bindings, the `press` / `dragStart` / `dragEnd` / `rotateRequested` / `resize` handlers and the `subtitle` binding are omitted for brevity, see file).
 
 ## `targetType: 'any'` on composite binding parts over `Edm.Boolean` and `Edm.Decimal`
 
