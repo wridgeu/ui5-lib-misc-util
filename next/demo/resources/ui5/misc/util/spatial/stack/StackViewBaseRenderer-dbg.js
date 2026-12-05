@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/core/LabelEnablement", "../StateText", "../TextAlign"], function (LabelEnablement, ___StateText, ___TextAlign) {
+sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateText", "../TextAlign"], function (Renderer, LabelEnablement, ___StateText, ___TextAlign) {
   "use strict";
 
   const normalizeBuiltInState = ___StateText["normalizeBuiltInState"];
@@ -20,8 +20,9 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "../StateText", "../TextAlign"], f
    * Base renderer prototype inherited by `StackIsoViewRenderer`,
    * `StackElevationViewRenderer`, and `StackLayerViewRenderer`.
    *
-   * Every rendering phase is invoked via `this.*` so subclasses (via
-   * `Object.create(ConcreteRenderer)`) can override any rendering step
+   * Every rendering phase is invoked via `this.*` so control subclasses (via a
+   * partial `static renderer = { apiVersion: 4, ... }`, which UI5 derives from
+   * the concrete renderer via `Renderer.extend`) can override any rendering step
    * (`getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`,
    * `openSvg`, `renderSvg`, `renderDefs`, `formatItemLabel`, `renderMaxHeightPill`,
    * `openItemsContainer`, `openItemGroup`) independently.
@@ -212,13 +213,14 @@ sap.ui.define(["sap/ui/core/LabelEnablement", "../StateText", "../TextAlign"], f
   };
 
   /**
-   * Creates a renderer inheriting from `StackViewBaseRenderer` via prototype chain
-   * with full TypeScript typing for `this.*` dispatch across inherited and own hooks.
+   * Creates a renderer inheriting from `StackViewBaseRenderer` via UI5's
+   * `Renderer.extend` with full TypeScript typing for `this.*` dispatch across
+   * inherited and own hooks.
    *
    * @internal
    */
-  function extendStackRenderer(methods) {
-    return Object.assign(Object.create(StackViewBaseRenderer), methods);
+  function extendStackRenderer(name, methods) {
+    return Renderer.extend.call(StackViewBaseRenderer, name, methods);
   }
   StackViewBaseRenderer.extendStackRenderer = extendStackRenderer;
   return StackViewBaseRenderer;

@@ -16,7 +16,7 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
    */
-  const StackLayerViewRenderer = extendStackRenderer({
+  const StackLayerViewRenderer = extendStackRenderer("ui5.misc.util.spatial.stack.StackLayerViewRenderer", {
     apiVersion: 4,
     getRootClass() {
       return "ui5MiscUtilStackLayerView";
