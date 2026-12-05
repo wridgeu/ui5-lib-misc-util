@@ -2,9 +2,9 @@
 
 # Consumer Recipes & Live Playgrounds
 
-Working code snippets lifted from [`packages/demo-app`](../../packages/demo-app/README.md), paired with consumer gotchas (wrapping, sizing, binding, and OData V4 patterns).
+These recipes lift working code snippets from [`packages/demo-app`](../../packages/demo-app/README.md). Each recipe highlights consumer gotchas such as wrapping, sizing, binding, and OData V4 patterns.
 
-Every client-side recipe embeds an interactive **Live Playground** directly in the docs site so you can test controls and modules in the browser. Recipes that require a local backend (`odata`, `websocket`, and the EWM Pick & Pack showcase) run locally via `npm start`. See [`packages/demo-app/README.md`](../../packages/demo-app/README.md) for standalone OpenUI5 and SAPUI5 FLP sandbox setup.
+Every client-side recipe embeds an interactive **Live Playground** in the docs site so you can test controls and modules in the browser. Recipes that require a local backend (`odata`, `websocket`, and the EWM Pick & Pack showcase) run locally via `npm start`. See [`packages/demo-app/README.md`](../../packages/demo-app/README.md) for standalone OpenUI5 and SAPUI5 FLP sandbox setup.
 
 ## Utility Modules
 

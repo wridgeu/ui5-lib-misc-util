@@ -2,7 +2,7 @@
 
 # spatial/cellgrid
 
-`CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (None / Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content. For the warehouse names it goes by (tray, shelf board, rack level) see [API reference § Vocabulary](../controls/README.md#vocabulary).
+`CellGrid` is the full-featured CSS-Grid control. It supports rotation, placement modes (`Strict` / `NearestFit`), swap modes (`None` / `Single` / `Multi`), indicator overlays, and `dropFilter` for position-based drop rules. The demo playground lets you toggle scenario presets side by side and test rotation-aware custom content. For warehouse names (tray, shelf board, rack level), see [API reference § Vocabulary](../controls/README.md#vocabulary).
 
 **Demo:** [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml) · [`GridvisCellGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGrid.controller.ts)
 
@@ -10,7 +10,7 @@
 
 ## Recipe: standard bound `CellGrid`
 
-Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD/resize toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
+Items bind column and row coordinates, spans, `state`, `movable`, and `displaceable`. Container properties (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and DnD/resize toggles) bind to a playground model so scenario presets can change them at runtime. A production app typically hard-codes most of these values.
 
 <<< ../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#doc:cellgrid-bound
 
@@ -18,7 +18,7 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 
 ## Recipe: outer shell header via properties or aggregation
 
-The playground's **Look** panel exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell update live. The header element is suppressed only when both `title` and `subtitle` are empty (and the `header` aggregation is empty); setting either renders the header above the shell.
+The playground's **Look** panel binds `title` and `subtitle` to live inputs so you can watch the outer shell update. The header renders whenever `title`, `subtitle`, or the `header` aggregation is non-empty. It is suppressed only when all three are empty.
 
 ```xml
 <cellgrid:CellGrid
@@ -29,7 +29,7 @@ The playground's **Look** panel exposes `title` and `subtitle` as live inputs bo
 </cellgrid:CellGrid>
 ```
 
-For richer header content (a status badge next to the title, icons, a custom layout), skip the properties and fill the `header` aggregation. This mirrors the pattern the `CompartmentGrid` EWM panel uses: when the aggregation is non-empty, the renderer ignores the property-driven path entirely. An `ObjectStatus` in the header is the idiomatic way to communicate HU-level status; there is no shell-level `state` property because the aggregation path already covers it with proper text and a11y.
+For richer header content (such as a status badge, icons, or custom layout), skip the properties and fill the `header` aggregation. This matches the `CompartmentGrid` EWM panel pattern: when the aggregation is non-empty, the renderer ignores `title` and `subtitle`. Place an `ObjectStatus` in the header to show HU-level status. The control has no shell-level `state` property because the aggregation path already provides proper text and accessibility.
 
 ```xml
 <cellgrid:CellGrid ...>
@@ -45,7 +45,7 @@ Accessibility contract: [API reference § Outer shell header](../controls/cellgr
 
 ## Recipe: rotation-aware custom content
 
-When custom content via the `content` aggregation needs to react to the item's rotation (counter-rotate, swap layouts, adjust typography), bind `CustomData[key="rotation-aware"]` to the grid's rotation value and write a CSS rule against the resulting `data-rotation-aware` attribute. The library does not reflow content on rotation; this is the consumer-side pattern.
+When custom content in the `content` aggregation must react to item rotation (counter-rotate, swap layouts, or adjust typography), bind `CustomData[key="rotation-aware"]` to the grid's rotation value. Then write CSS rules against the resulting `data-rotation-aware` attribute. The library does not reflow content on rotation, so consumers handle it this way.
 
 <<< ../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#doc:cellgrid-rotation-content
 
@@ -53,7 +53,7 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 
 ## Recipe: `dropFilter` for position-based drop rules
 
-`dropFilter` is a function-typed property: set it in XML (`dropFilter=".isDropAllowed"`) or at runtime via `setDropFilter(fn)`, and pass `null` to clear it. The demo uses the setter because it switches modes at runtime. Returning `false` paints the drop indicator `Blocked` during the drag and prevents the drop. For finer control that lets the user see a full swap preview before rejection, use `dropRequested.preventDefault()` instead.
+`dropFilter` is a function-typed property. Set it in XML (`dropFilter=".isDropAllowed"`) or at runtime via `setDropFilter(fn)`, and pass `null` to clear it. The demo uses the setter because it switches modes at runtime. Returning `false` paints the drop indicator `Blocked` during drag and prevents the drop. To show a full swap preview before rejecting, use `dropRequested.preventDefault()` instead.
 
 The demo's "No-drop: dropFilter (non-visual)" mode installs a filter that vetoes any target inside a static set of cells:
 
@@ -63,7 +63,7 @@ See: [`GridvisCellGrid.controller.ts`](../../packages/demo-app/webapp/controller
 
 ## Recipe: mute focus and hover
 
-Warehouse and handheld scenarios often want the compartment / cell selection state to be the only "active" signal, with no browser focus ring or sticky `:hover` shadow competing for attention. Each `spatial` grid control exposes per-state CSS variables; setting them to `none` from consumer CSS stops the indicator from painting. Library CSS loads first, so consumer rules win on cascade order alone, no `!important` needed. Behavior (focus moves, selection updates) is unchanged; only the visual is suppressed.
+Warehouse and handheld apps often use cell selection as the only active visual signal, without a browser focus ring or sticky `:hover` shadow. Each `spatial` grid control exposes per-state CSS variables. Set them to `none` in consumer CSS to stop those indicators from painting. Library CSS loads first, so consumer rules win by cascade order without `!important`. Focus movement and selection updates keep working as usual. Only the visual styling is suppressed.
 
 Both CellGrid instances bind a `CustomData` with `writeToDom` to the toggle, so the rule follows the model with no controller code:
 
@@ -83,9 +83,9 @@ See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCel
 }
 ```
 
-`CellGrid` and `BasicCellGrid` cells carry an always-on baseline drop-shadow that the `:hover` rule replaces (CSS `box-shadow` is single-valued; `:hover` overrides rather than adds). Setting **only** `-hoverShadow: none` would leave the resting shadow visible at rest but make it disappear on hover, which is the inverse of "mute hover". Set `-restingShadow` and `-hoverShadow` together to flatten the cell at all times. To preserve the baseline lift but mask hover changes instead, set `-hoverShadow` to the same shadow stack as `-restingShadow`.
+`CellGrid` and `BasicCellGrid` cells have a baseline drop-shadow that `:hover` replaces because CSS `box-shadow` is single-valued. Setting only `-hoverShadow: none` leaves the resting shadow visible and removes it on hover, which is the opposite of muting hover. Set `-restingShadow` and `-hoverShadow` together to keep the cell flat at all times. To keep the baseline lift while masking hover changes, set `-hoverShadow` to the same value as `-restingShadow`.
 
-The mute is input-source-agnostic. While the attribute is set, keyboard Tab and arrow-key navigation also stop showing the focus ring; only use this when the deployment context (handheld, kiosk) justifies dropping the keyboard a11y indicator. Combi-device sticky-hover (where a touch tap leaves a stale mouse cursor on the cell and the `:hover` shadow keeps painting) is the canonical hover-side use case.
+This mute is input-source-agnostic. While the attribute is set, keyboard Tab and arrow navigation also hide the focus ring. Use it only in contexts (such as handhelds or kiosks) where dropping the keyboard focus indicator is acceptable. The main hover use case is sticky hover on combi-devices, where a touch tap leaves a stale pointer on a cell.
 
 The same per-control variable pattern applies to `CompartmentGrid`, `BasicCellGrid`, and `DynamicGrid`. Each `spatial` control guide documents the relevant variable name(s). `CompartmentGrid` and `DynamicGrid` only ship a focus variable (no hover styles).
 
@@ -93,11 +93,11 @@ Demo view: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/Grid
 
 ## Resize
 
-Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the "Resize" checkbox in the **Behavior** panel to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown (**Quick Start** panel) to load a layout that exercises the corner cases (pinned-neighbor blocking, item rotation, per-item opt-out).
+Demo view: [`view/GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml). Toggle the "Resize" checkbox in the **Behavior** panel to enable corner-grip dragging on every cell. Or pick **Resize** in the **Item layout** dropdown (**Quick Start** panel) to load edge cases such as pinned-neighbor blocking, item rotation, and per-item opt-out.
 
 Cross-reference: [API reference § spatial/cellgrid > Resize](../controls/cellgrid.md#resize).
 
-The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `CellGridItem.resizable` (default `true`) and is independent of `movable`: an item that cannot be picked up can still be resized. The Resize layout preset combines all three: a primary drag target, a pinned neighbor that blocks growth, an item rotated 90, and an opt-out item.
+Set `resizeEnabled` on the control to enable resizing globally. Use `CellGridItem.resizable` (default `true`) for per-item opt-out. It is independent of `movable`, so a non-movable item can still be resized. The Resize preset combines a primary drag target, a pinned neighbor that blocks growth, a 90-degree rotated item, and a non-resizable item.
 
 ```xml
 <cellgrid:CellGrid id="demoCellGrid"
@@ -120,13 +120,13 @@ The control-level toggle is a single boolean property, `resizeEnabled`. The per-
 
 Plain TwoWay bindings map an undefined model value to the property defaults (`true` / `0`). Expression bindings are one-way, so toolbar or <kbd>R</kbd>-key writes would stick on reused item clones when the layout preset changes.
 
-The selected-item controls below the toolbar include a `Resizable` checkbox so any item can be flipped between resizable and not-resizable at runtime to confirm the gating cascade. Movable=false + Resizable=true still produces a grip.
+The selected-item controls below the toolbar include a `Resizable` checkbox. Toggle it at runtime to verify the gating cascade (`movable="false"` with `resizable="true"` still shows a grip).
 
-Resize never displaces neighbors. An attempt to grow into another item, pinned or not, or off the grid paints the indicator red and no event fires.
+Resize never displaces neighbors. Growing into another item (pinned or not) or off the grid paints the indicator red and fires no event.
 
-Pointer gestures and keyboard arrows both name the visual axis: visually-right grows the rightmost-visible span, whichever logical span that happens to be. Item rotation 90 / 270 is supported transparently, so on a rotated item Right grows `rowSpan`, because that is the span the cell renders as its width.
+Pointer gestures and keyboard arrows follow the visual axis. Moving visually right grows whichever logical span faces right. On a 90-degree or 270-degree rotated item, Right grows `rowSpan` because that span renders as the cell's width.
 
-Control rotation additionally moves the corner a cell grows away from. The grip follows it, and so do the arrow keys: at `rotation="90"` the grip sits bottom-left and Left is the key that grows. Step the **Rotation** dropdown in the **Geometry** panel through 90 / 180 / 270 to watch the grip jump corners.
+Control rotation also moves the corner a cell grows away from. The grip and arrow keys follow that corner. At `rotation="90"`, the grip sits bottom-left and Left grows the cell. Step the **Rotation** dropdown in the **Geometry** panel through 90, 180, and 270 to watch the grip move.
 
 Keyboard cheat sheet:
 
@@ -139,7 +139,7 @@ Keyboard cheat sheet:
 | <kbd>Escape</kbd>                   | Cancel without committing                                         |
 | <kbd>R</kbd>                        | Ignored in resize mode                                            |
 
-Outside resize mode <kbd>R</kbd> rotates only without <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> / <kbd>Alt</kbd>, so <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>R</kbd> still reloads the page. Keys typed into controls placed in the `header` aggregation or in item `content` (<kbd>Space</kbd>, arrow keys, <kbd>Home</kbd> / <kbd>End</kbd>, <kbd>R</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd>) stay with those controls; the grid does not handle them.
+Outside resize mode, <kbd>R</kbd> rotates only without <kbd>Ctrl</kbd>, <kbd>Cmd</kbd>, or <kbd>Alt</kbd>, so <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>R</kbd> still reloads the page. Keys typed inside controls in the `header` aggregation or item `content` (<kbd>Space</kbd>, arrows, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>R</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd>) stay with those controls. The grid does not intercept them.
 
 ---
 
@@ -148,13 +148,13 @@ Outside resize mode <kbd>R</kbd> rotates only without <kbd>Ctrl</kbd> / <kbd>Cmd
 > [!NOTE]
 > Runs locally against the `fe-mockserver` OData V4 service (`npm start` -> `#/gridvis-cellgrid-v4`).
 
-CellGrid bound to an OData V4 EWM handling-unit service. One parent HU is the grid container and its `_HandlingUnitItem` navigation provides the cell items. A single `CellGridItem` template handles both nested-HU lines (`HandlingUnitTypeOfContent="2"`, expanding `_NestedHandlingUnit`) and material lines (`HandlingUnitTypeOfContent="1"`) through composite bindings and formatters.
+This recipe binds `CellGrid` to an OData V4 EWM handling-unit service. One parent HU acts as the grid container, and its `_HandlingUnitItem` navigation supplies the cell items. A single `CellGridItem` template handles both nested-HU lines (`HandlingUnitTypeOfContent="2"`, expanding `_NestedHandlingUnit`) and material lines (`HandlingUnitTypeOfContent="1"`) via composite bindings and formatters.
 
 **Demo:** [`GridvisCellGridV4.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGridV4.view.xml) · [`GridvisCellGridV4.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGridV4.controller.ts)
 
 ### Recipe: panel context binding and item aggregation
 
-The parent HU is bound as the Panel's context. The CellGrid's `items` binding follows `_HandlingUnitItem` from that context, keeping the HU key in one place and letting the Panel header and the grid items resolve against the same OData entity.
+Bind the parent HU as the Panel's context. The `CellGrid` `items` binding follows `_HandlingUnitItem` from that context. This keeps the HU key in one place and resolves both the Panel header and grid items against the same entity.
 
 ```xml
 <Panel
@@ -241,19 +241,19 @@ Lifted from [`view/GridvisCellGridV4.view.xml`](../../packages/demo-app/webapp/v
 
 ### `targetType: 'any'` on composite binding parts over `Edm.Boolean` and `Edm.Decimal`
 
-The OData V4 model auto-coerces `Edm.Boolean` fields through its default type formatter. When such fields participate in a composite binding, each part arrives at the formatter as the string `"Yes"` or `"No"` rather than a boolean, because the composite binding uses `String` as its internal transport type. Formatters that branch on truthiness silently fail: `if (movementBlocked)` is always truthy for the string `"Yes"`.
+The OData V4 model formats `Edm.Boolean` fields through its default type formatter. In a composite binding, each part arrives at the formatter as the string `"Yes"` or `"No"` instead of a boolean. This happens because composite bindings use `String` as their internal transport type. Formatters that check truthiness fail silently because `if (movementBlocked)` is always true for `"Yes"`.
 
-Fix: add `targetType: 'any'` to each boolean part. The V4 model then skips type formatting and hands the raw value to the composite binding as a boolean. The error that surfaces without the fix is `FormatException: EnumType sap.ui.model.odata.type.Boolean: 1 is not a valid boolean value`.
+To fix this, add `targetType: 'any'` to each boolean part. The V4 model then skips type formatting and passes the raw boolean to the composite binding. Without this fix, you may also see `FormatException: EnumType sap.ui.model.odata.type.Boolean: 1 is not a valid boolean value`.
 
-`Edm.Decimal` parts need the override too. The subtitle's `_NestedHandlingUnit/GrossWeight` and `HandlingUnitQuantity` parts carry `targetType: 'any'`: without it the V4 Decimal type hands the formatter a grouped, locale-formatted string (de-DE `85,500`), which `quantityWithUnit`'s `parseFloat` truncates to `85`. String parts like `HandlingUnitTypeOfContent` can omit `targetType`; the default formatter leaves strings as-is.
+`Edm.Decimal` parts need the same override. The subtitle's `_NestedHandlingUnit/GrossWeight` and `HandlingUnitQuantity` parts set `targetType: 'any'`. Without it, the V4 Decimal type passes a locale-formatted string (such as `85,500` in `de-DE`), which `parseFloat` in `quantityWithUnit` truncates to `85`. String parts like `HandlingUnitTypeOfContent` can omit `targetType` because the default formatter leaves strings unchanged.
 
 ### `autoUpdate: true` for V4 TwoWay binding
 
-`autoUpdate="true"` tells `CellGrid` to call `setColumn` and `setRow` (and the span counterparts) on the `CellGridItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay` through the `_LayoutPosition` navigation, each setter triggers a V4 PATCH against the sibling `HandlingUnitItemLayoutPosition` entity, sent through the model's default `$auto` update group, so the column/row setters of one drop go out in a single `$batch`. An application group such as `'huGroup'` has `SubmitMode.API` and needs an explicit `submitBatch`, which is why the demo does not declare one.
+`autoUpdate="true"` tells `CellGrid` to call `setColumn`, `setRow`, and the span setters on `CellGridItem` immediately when a drop commits. Because coordinates bind `TwoWay` through `_LayoutPosition`, each setter triggers a V4 PATCH on the sibling `HandlingUnitItemLayoutPosition` entity. The model's default `$auto` update group sends all setters from one drop in a single `$batch`. Application groups like `'huGroup'` use `SubmitMode.API` and require an explicit `submitBatch`, so the demo omits them.
 
-The `drop` event only means the PATCH is queued. The back end's answer arrives as a `patchCompleted` event (`success` parameter) on the binding that owns the data service request. With `autoExpandSelect`, the relative `items` binding sends no request of its own (its `$expand` merges into the Panel's request), so the event is attached to the Panel's context binding through its binding info's `events`; the demo logs each queued drop as `OK` or `ERR` from there.
+The `drop` event only signals that the PATCH is queued. The backend result arrives via the `patchCompleted` event (`success` parameter) on the binding that owns the request. With `autoExpandSelect`, the relative `items` binding sends no request of its own because its `$expand` merges into the Panel's request. Attach `patchCompleted` to the Panel's context binding through its `events` object. The demo logs each queued drop as `OK` or `ERR` there.
 
-The `result.success` guard in the `drop` handler is the complement: when a `dropRequested` handler calls `event.preventDefault()`, the control records the veto, fires `drop` with `result.success = false`, and skips the setter calls. The handler logs a `REJECTED` row (unless its own `dropRequested` veto already logged one) instead of a misleading success entry. `announce` is the demo `BaseController`'s wrapper around `InvisibleMessage`.
+Check `result.success` inside the `drop` handler. When a `dropRequested` handler calls `event.preventDefault()`, the control fires `drop` with `result.success = false` and skips setter calls. The handler logs a `REJECTED` row (unless `dropRequested` already logged it) instead of a misleading success entry. `announce` is the demo `BaseController` wrapper around `InvisibleMessage`.
 
 ```ts
 /** What users read in messages: the tile's title, the consumer key only as fallback. */
@@ -406,17 +406,17 @@ Lifted from [`webapp/model/formatter.ts`](../../packages/demo-app/webapp/model/f
 
 ### `_LayoutPosition` is a demo-only side-store
 
-`HandlingUnitItemLayoutPosition` is a sibling entity the demo carves alongside `HandlingUnitItem`, joined 1:1 via the `_LayoutPosition` navigation. It is not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model.
+`HandlingUnitItemLayoutPosition` is a demo-only sibling entity joined 1:1 to `HandlingUnitItem` via `_LayoutPosition`. It is not part of real `OP_HANDLINGUNIT_0001`. Real EWM exposes no layout extension, so consumers building a spatial UI choose their own storage model.
 
-The shape demonstrated here is one of many. Other shapes that come to mind: a CDS extension on the HU item itself, deriving coordinates from `LogPos` against HU-type dimensions, or fixed grids implied by packaging-material-type metadata. The point is that the control's `column` / `row` / `columnSpan` / `rowSpan` accept any source; the demo wires one of them.
+This demo shows one option. Alternatives include a CDS extension on the HU item, deriving coordinates from `LogPos` and HU-type dimensions, or fixed grids from packaging-material metadata. `column`, `row`, `columnSpan`, and `rowSpan` accept any data source.
 
-The remaining mapping (`HandlingUnitTypeOfContent`, `HandlingUnitNestedExternalID`, `Material`, `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked`, and the other boolean flags) mirrors the real `OP_HANDLINGUNIT_0001` shape and requires no extension.
+The remaining properties (`HandlingUnitTypeOfContent`, `HandlingUnitNestedExternalID`, `Material`, `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked`, and the other boolean flags) mirror real `OP_HANDLINGUNIT_0001` and require no extension.
 
 ### Wrapping and sizing
 
-The grid carries no `width`, so it sizes to its tracks with `gap="0.4rem"`. A plain `cellWidth="9rem"` would be wrapped in `minmax(0, 9rem)` and shrink on a phone until the tile names clip; `minmax(9rem, 9rem)` opts out of that wrap, and the surrounding `ScrollContainer` scrolls the fixed tracks sideways instead. For fluid columns that stretch with the viewport instead, set `width="100%"` with a relative `cellWidth` such as `1fr` or `minmax(7rem, 1fr)`. The grid takes its accessible name from the panel title through `ariaLabelledBy`, since it renders no `title` of its own.
+The grid sets no `width`, so it sizes to its tracks with `gap="0.4rem"`. A plain `cellWidth="9rem"` wraps in `minmax(0, 9rem)` and shrinks on phones until tile names clip. `minmax(9rem, 9rem)` opts out of shrinking, and the surrounding `ScrollContainer` scrolls the fixed tracks sideways. For fluid columns that stretch with the viewport, set `width="100%"` with a relative `cellWidth` such as `1fr` or `minmax(7rem, 1fr)`. The grid takes its accessible name from the panel title via `ariaLabelledBy` because it has no `title` of its own.
 
-`cellHeight="6.5rem"` fits two lines of text (HU ID or material number, weight or quantity). Shorter cells clip the subtitle; taller cells add whitespace.
+`cellHeight="6.5rem"` fits two lines of text (HU ID or material number, plus weight or quantity). Shorter cells clip the subtitle, and taller cells add whitespace.
 
 ---
 
@@ -425,17 +425,17 @@ The grid carries no `width`, so it sizes to its tracks with `gap="0.4rem"`. A pl
 > [!NOTE]
 > Runs locally against the `fe-mockserver` OData V2 service (`npm start` -> `#/gridvis-cellgrid-nesting`).
 
-EWM-shaped pack and unpack with nested coordinate frames, bound against a read-only handling-unit service. A pallet declares an inner grid for cartons, and each carton declares its own inner grid for totes: any `CellGridItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `parentKey` matches its `key` land inside it.
+This recipe shows EWM-style pack and unpack with nested coordinate frames against a read-only handling-unit service. A pallet declares an inner grid for cartons, and each carton declares an inner grid for totes. Any `CellGridItem` with `innerColumns > 1` or `innerRows > 1` becomes a container. Items whose `parentKey` matches its `key` render inside it.
 
-Drag-and-drop crosses frames: moving a tote into a sibling carton or onto the pallet fires `drop` with `action: "Nest"`, while dropping onto the tray's root grid fires `action: "Unnest"`. Atomic items are rejected as nest targets, and packing a container into one of its own descendants is blocked. See [API reference § Nesting (HU-in-HU)](../controls/cellgrid.md#nesting-hu-in-hu) for the API contract.
+Drag-and-drop works across frames. Moving a tote into a sibling carton or onto the pallet fires `drop` with `action: "Nest"`. Dropping onto the tray's root grid fires `action: "Unnest"`. Atomic items cannot accept nested items, and packing a container into one of its own descendants is blocked. See [API reference § Nesting (HU-in-HU)](../controls/cellgrid.md#nesting-hu-in-hu) for the API contract.
 
 **Demo:** [`GridvisCellGridNesting.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGridNesting.view.xml) · [`GridvisCellGridNesting.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGridNesting.controller.ts) · [`mockdata/v2-hu/`](../../packages/demo-app/webapp/mockdata/v2-hu/)
 
-Keyboard gestures work inside a container: press <kbd>Tab</kbd> to reach the pallet, <kbd>ArrowDown</kbd> to enter its inner frame, then <kbd>Space</kbd> to pick a carton up and arrow keys to walk it around inside the pallet. <kbd>Shift</kbd> + <kbd>Space</kbd> resizes it there and <kbd>R</kbd> turns it, both bounded by the inner grid. Moving a carton out of its pallet uses pointer drag or <kbd>Backspace</kbd> / <kbd>PageUp</kbd> during keyboard drag.
+Keyboard gestures work inside containers. Press <kbd>Tab</kbd> to reach the pallet and <kbd>ArrowDown</kbd> to enter its inner frame. Press <kbd>Space</kbd> to pick up a carton, then use arrow keys to move it. <kbd>Shift</kbd> + <kbd>Space</kbd> resizes it and <kbd>R</kbd> rotates it within the inner grid. Move a carton out of its pallet using pointer drag or <kbd>Backspace</kbd>/<kbd>PageUp</kbd> during keyboard drag.
 
 ### Recipe: nesting from a flat collection
 
-The whole tree comes from one `BoxSet` read. Nesting is a self-referential foreign key on that flat collection, which is how the reviewed service models it, and `parentKey` consumes it directly. No post-create pass walks or seeds anything:
+One `BoxSet` read supplies the entire tree. Nesting uses a self-referential foreign key on that flat collection, which `parentKey` consumes directly with no post-processing:
 
 ```xml
 <cellgrid:CellGrid id="nestingCellGrid"
@@ -469,15 +469,15 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 </cellgrid:CellGrid>
 ```
 
-Nested frames split their parent's footprint, so a carton or tote gets a fraction of a cell and its labels hit the ellipsis quickly, or show no text at all. The `tooltip` binding gives every cell the full label on hover at any depth. It doubles as the cell's accessible name, which a `listitem` does not take from its content.
+Nested frames split their parent's footprint, so cartons and totes get a fraction of a cell. Their labels truncate quickly or hide completely. Binding `tooltip` gives every cell its full label on hover at any depth. It also serves as the accessible name, which `listitem` does not inherit from its content.
 
-The surrounding `VBox` binds the tray element (`{v2hu>/TraySet(guid'...')}`), which is where `key`, `columns`, `rows` and the orientation come from. The items bind the flat `/BoxSet` rather than the tray's `to_Box` navigation on purpose: that navigation only returns boxes whose foreign key is the tray, so nested boxes would be missing and nothing would nest.
+The surrounding `VBox` binds the tray element (`{v2hu>/TraySet(guid'...')}`), providing `key`, `columns`, `rows`, and orientation. Items bind the flat `/BoxSet` rather than the tray's `to_Box` navigation. That navigation only returns direct children of the tray, which would omit nested boxes.
 
-Root-level boxes carry the tray's UUID in `EWMHghstLvlHandlingUnitUUID`, not an empty value. That resolves to the root frame because an unmatched key means root, and because the grid's own `key` is that same tray UUID. Both routes land in the same place, which is why a service that always populates its parent column needs no client-side normalization.
+Root-level boxes store the tray's UUID in `EWMHghstLvlHandlingUnitUUID` instead of an empty value. That still maps to the root frame because unmatched keys default to root, and the grid's own `key` matches that tray UUID. Services that always populate the parent column need no client-side normalization.
 
 ### Recipe: keep unplaced units off the grid
 
-`HU-4001` exists in `BoxSet` with `StartPositionX` and `StartPositionY` null. Binding `column="{v2hu>StartPositionX}"` alone would silently place it at column 1, row 1, because `ManagedObject#validateProperty` turns a bound null into the property default. Every unplaced unit would pile onto that one cell and the collision engine would then reason about a layout that does not match the data.
+`HU-4001` exists in `BoxSet` with `StartPositionX` and `StartPositionY` set to `null`. Binding `column="{v2hu>StartPositionX}"` alone silently places it at column 1, row 1 because `ManagedObject#validateProperty` converts `null` to the property default. Unplaced units would then stack on that cell and corrupt collision checks.
 
 ```xml
 visible="{= ${v2hu>StartPositionX} !== null }"
@@ -487,9 +487,9 @@ An invisible item is not rendered, is not a collision occupant, is not a drop ta
 
 ### Recipe: commit through a function import
 
-Every entity set on this service is `sap:updatable="false"`, so the documented `TwoWay` + `autoUpdate="true"` write-back is unavailable: the PATCH it queues would be rejected. Positions move only through the `PackOnTray` function import.
+Every entity set on this service is `sap:updatable="false"`, so `TwoWay` binding with `autoUpdate="true"` cannot write back. Any PATCH would be rejected. Positions update only through the `PackOnTray` function import.
 
-With `autoUpdate="false"` the control writes nothing. The handler reads the destination as a domain key, calls the function import, and refreshes the binding:
+With `autoUpdate="false"`, the control writes nothing. The handler reads the destination keys, calls the function import, and refreshes the binding:
 
 ```ts
 public onDrop(event: CellGrid$DropEvent): void {
@@ -554,15 +554,15 @@ private async _packOnTray(moves: PackMove[]): Promise<void> {
 }
 ```
 
-One `PackOnTray` call per moved unit: a swap is not expressible as two single-unit writes in either order without a transaction, so a real service enforcing occupancy would need a bulk operation here. The refresh runs once at the end rather than per call, so a swap does not repaint the grid in a half-moved state between its two writes.
+The demo sends one `PackOnTray` call per moved unit. A swap cannot be expressed as two single-unit writes without a transaction, so a real service enforcing occupancy needs a bulk operation. The refresh runs once at the end so the grid never repaints in a half-moved state.
 
-`targetParentKey` is what makes this work asynchronously. It is the container HU's UUID for a nested frame and the tray's own for the root frame, and unlike the `targetParent` control reference it survives the refresh, which destroys and recreates every item clone. Reading the keys before the call rather than inside the callback keeps the commit independent of whether those instances are still alive when the response lands.
+`targetParentKey` makes async commits safe. It holds the container HU's UUID for nested frames or the tray UUID for the root frame. Unlike the `targetParent` control reference, it survives the refresh that recreates every item clone. Read keys before the async call so the commit does not depend on live control instances.
 
-Because nothing is written client-side, the grid between the drop and the refresh still shows the pre-drop state, and whatever it shows afterwards came back from the service. A failed call needs no rollback for the same reason.
+Because nothing mutates client-side, the grid shows the pre-drop state until the refresh finishes. Whatever renders afterward comes from the service, so a failed call needs no rollback.
 
 ### Recipe: veto synchronously on `dropRequested`
 
-`dropRequested` is the synchronous channel: `preventDefault()` blocks the gesture before any resolution is reported. The demo refuses the sealed unit as both an occupant and a destination:
+`dropRequested` is synchronous: `preventDefault()` blocks the gesture before resolution. The demo rejects the sealed unit as both an occupant and a destination:
 
 ```ts
 public onDropRequested(event: CellGrid$DropRequestedEvent): void {
@@ -579,25 +579,25 @@ public onDropRequested(event: CellGrid$DropRequestedEvent): void {
 }
 ```
 
-`preventDefault()` must be called synchronously. UI5 evaluates the flag the moment the handler returns, so an `await` before it commits the drop regardless. Asynchronous permission checks belong in the `drop` handler's commit instead.
+Call `preventDefault()` synchronously. UI5 evaluates the flag as soon as the handler returns, so an `await` before it allows the drop. Put asynchronous permission checks in the `drop` handler's commit step instead.
 
 ### What the mock reproduces and what it invents
 
-The mock is shaped after the reviewed service, including the parts that are inconvenient:
+The mock mirrors the reviewed service, including its constraints:
 
-- Every entity set is `sap:creatable="false" sap:updatable="false" sap:deletable="false"`, so the read-only constraint is reproduced rather than papered over.
-- Nesting is a foreign key on a flat collection, with `Box/to_Tray` backed by a `ReferentialConstraint` whose dependent is `EWMHghstLvlHandlingUnitUUID`.
-- `PackOnTray` is the only write, and it rejects packing a unit into itself or into one of its own contents.
+- Every entity set is `sap:creatable="false" sap:updatable="false" sap:deletable="false"`, preserving the read-only behavior.
+- Nesting uses a foreign key on a flat collection, with `Box/to_Tray` backed by a `ReferentialConstraint` on `EWMHghstLvlHandlingUnitUUID`.
+- `PackOnTray` is the only write operation. It rejects packing a unit into itself or into one of its own descendants.
 
-Two deliberate departures, both because the real service returns no boxes packed inside other boxes:
+Two deliberate departures exist because the real service returns no boxes packed inside other boxes:
 
-- **Boxes nested under boxes.** The reviewed service has none. The route models what an HU-in-HU service would look like given this service's own conventions.
-- **`InnerSizeX` / `InnerSizeY`.** Not in the real service. A box's `SizeX` / `SizeY` is the footprint it occupies on its parent, and footprint and inner capacity are independent: a box covering two cells may hold a four by four grid of vials. An HU-in-HU service has to project capacity separately, so the mock does.
+- **Boxes nested under boxes.** The reviewed service has none. This route models how an HU-in-HU service works under the same conventions.
+- **`InnerSizeX` / `InnerSizeY`.** These fields are not in the real service. `SizeX` and `SizeY` describe a box's footprint on its parent, which is separate from its inner capacity. For example, a 2-cell box can hold a 4×4 grid of vials, so the mock models capacity separately.
 
-Two values are assumptions pending confirmation against live data:
+Two assumptions await confirmation against live data:
 
-- **Coordinate origin.** `StartPositionX` / `StartPositionY` carry no `sap:label` and no annotation saying whether they are 0-based or 1-based. The mock is built 1-based, consistent with the domain's own `LogPos`, and the view binds with no offset. A 0-based service would bind `column="{= ${StartPositionX} + 1 }"` instead.
-- **Orientation domain.** `HandlingUnitOrientation` is `Edm.String(40)` whose `sap:label` and `sap:quickinfo` both describe an HU identifier rather than an orientation, so the field looks overloaded and its values are unknown. The mock uses an explicit set (`ROT000` / `ROT090` / `ROT180` / `ROT270`) and the formatter is a single lookup table, so pointing it at the real domain is a one-line change:
+- **Coordinate origin.** `StartPositionX` and `StartPositionY` carry no `sap:label` or annotation specifying 0-based or 1-based indexing. The mock is 1-based to match `LogPos`, so the view binds with no offset. For a 0-based service, bind `column="{= ${StartPositionX} + 1 }"` instead.
+- **Orientation domain.** `HandlingUnitOrientation` is `Edm.String(40)`, and its `sap:label` and `sap:quickinfo` describe an HU identifier instead of an orientation. The mock uses explicit codes (`ROT000`, `ROT090`, `ROT180`, `ROT270`) in a single lookup table, so adapting to live values is a one-line change:
 
 ```ts
 const TRAY_ORIENTATIONS: Record<string, number> = {
@@ -616,18 +616,18 @@ export function trayRotation(orientation: string | null | undefined): number {
 }
 ```
 
-An unknown value reads as unrotated rather than throwing, because a formatter runs with undefined inputs during binding setup and a bad orientation should not cost the whole grid. The own-key check is not decoration: a plain-object lookup indexed by a backend string resolves `"toString"` and `"constructor"` to inherited members, and those are not nullish, so a `?? 0` fallback never fires for them.
+An unknown value defaults to unrotated instead of throwing. Formatters run with undefined inputs during binding setup, and a bad orientation should not break the grid. The `Object.hasOwn` check prevents prototype-key collisions: a plain lookup for `"toString"` or `"constructor"` returns an inherited function, which bypasses a `?? 0` fallback.
 
-`TRAY-1` ships as `ROT090` so the binding is visible rather than notional. The root frame renders a quarter turn, while the pallets' inner frames stay upright, which is the contract: control rotation transforms the root grid's positions, not the grids nested inside its cells. The control carries no `width`, so its fixed `cellWidth` / `cellHeight` tracks size it to whichever extent the orientation produces.
+`TRAY-1` ships as `ROT090` to demonstrate rotation visibly. The root frame renders rotated 90 degrees while nested pallet frames stay upright. Control rotation transforms root grid positions, not nested grids. Because the control sets no `width`, its fixed `cellWidth` and `cellHeight` tracks size it to the rotated extent.
 
-For the API contract, the `action` value table, and the rationale behind nested frames over set-semantic nesting, see [API reference § Nesting (HU-in-HU)](../controls/cellgrid.md#nesting-hu-in-hu).
+For the API contract, `action` values, and nested-frame rationale, see [API reference § Nesting (HU-in-HU)](../controls/cellgrid.md#nesting-hu-in-hu).
 
 ---
 
 ## Known gotchas
 
-- `cellWidth="auto"` combined with drag-and-drop fights UI5's DnD framework: UI5 adds `overflow: hidden` to `<html>` during drag (`sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute visibly. Prefer `1fr` (the default) or wrap the control in a fixed-width container.
-- Grid geometry (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`) must be **stable during an active drag**. All six setters are guarded: changing any of them cancels an active keyboard drag or resize and discards any pending FLIP capture before applying the change. For mouse drags, release before mutating geometry.
-- Rotation swaps the item's `columnSpan`/`rowSpan` footprint but does not transform content. For rotation-aware UI use the `core:CustomData[key="rotation-aware"]` pattern above.
-- `autoUpdate="false"` puts you in charge of committing moves, swaps, rotation, and resize. With `autoUpdate="false"`, `drop` / `rotate` / `resize` fire without mutating the items until your handler updates the model.
-- `CellGrid` ships a swap-destination indicator overlay (enable via `showSwapDestination`) that labels displaced items' projected landing cells during swaps and cross-frame `"Nest"` / `"Unnest"` exchanges. Most useful under `swapMode="Multi"`.
+- **`cellWidth="auto"` conflicts with UI5 drag-and-drop.** UI5 adds `overflow: hidden` to `<html>` during drag (`sapUiDnDNoScrolling`), which hides the scrollbar and shifts auto tracks. Prefer `1fr` (the default) or wrap the control in a fixed-width container.
+- **Keep grid geometry stable during an active drag.** All six setters (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`) are guarded. Changing any of them cancels an active keyboard drag or resize and discards pending FLIP captures. For mouse drags, release before changing geometry.
+- **Rotation swaps footprints without transforming content.** It swaps `columnSpan` and `rowSpan`, but leaves child content upright. For rotation-aware UI, use the `core:CustomData[key="rotation-aware"]` pattern above.
+- **`autoUpdate="false"` delegates persistence to your controller.** `drop`, `rotate`, and `resize` fire without mutating items until your handler updates the model.
+- **`showSwapDestination` labels landing cells during swaps.** Enable it to show projected landing cells for displaced items during swaps and cross-frame `"Nest"` / `"Unnest"` exchanges. It is most useful with `swapMode="Multi"`.

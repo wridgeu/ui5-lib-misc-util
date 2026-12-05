@@ -2,7 +2,7 @@
 
 # odata
 
-Two demo views cover the OData surface. `MessagingOData` exercises `MessageHandler.attachToModel` against V2 and V4 models backed by the fe-mockserver EWM service, plus a custom response header lifted into Messaging, Layer C synthesis, a dispatcher routing into a `DialogManager`-owned fragment, and `ControlMessageProcessor` client-side validation. `ODataPromisifier` exercises the V2 promise-wrapper (`ODataV2ModelPromisifier`) and the V4 helper (`ODataV4ModelHelper`) against the same mock.
+Two demo views cover the OData modules. `MessagingOData` tests `MessageHandler.attachToModel` against V2 and V4 models backed by the `fe-mockserver` EWM service. It also covers custom response headers, Layer C synthesis, routing into a `DialogManager` fragment, and `ControlMessageProcessor` client validation. `ODataPromisifier` tests `ODataV2ModelPromisifier` and `ODataV4ModelHelper` against the same mock.
 
 **Demo:** [`MessagingOData.view.xml`](../../packages/demo-app/webapp/view/MessagingOData.view.xml) · [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts) · [`ODataPromisifier.view.xml`](../../packages/demo-app/webapp/view/ODataPromisifier.view.xml) · [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts)
 
@@ -10,9 +10,9 @@ Two demo views cover the OData surface. `MessagingOData` exercises `MessageHandl
 
 ## Recipe: attach to a V2 or V4 model with a custom dispatcher
 
-Both V2 and V4 `ODataModel` inherit `MessageProcessor`, so a single `attachToModel` call covers either. The `dispatcher` option replaces the handler's default display path and receives the filtered / deduped `Message[]` for the caller to route freely.
+Both V2 and V4 `ODataModel` inherit `MessageProcessor`, so one `attachToModel` call works for both. The `dispatcher` option replaces the default display path and receives the filtered, deduplicated `Message[]` array.
 
-The demo sets `dedupe: false`: a repeated failed PATCH returns the same messages, and with dedupe on they would be suppressed while the previous press's copies are still in the `MessageModel`.
+The demo sets `dedupe: false`. A repeated failed PATCH returns the same messages, and deduplication would suppress them while earlier copies remain in `MessageModel`.
 
 <<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-attach-dispatcher
 
@@ -22,7 +22,7 @@ See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/
 
 ## Recipe: lifting a non-standard response header into Messaging
 
-The stock `ODataMessageParser` reads only `sap-message`. To surface a custom header, list it in the V2 model's public `bindableResponseHeaders` setting: the model then stores it at the entity's `__metadata/headers`, readable with `getProperty` after the read succeeds. The demo pushes the entries via `Messaging.updateMessages([], messages)` with `processor` set to the model: that fires `messageChange` on the processor, so `attachToModel`'s display pipeline sees them. (`Messaging.addMessages` would only put them in the `MessageModel`, where the view's `MessagePopover` shows them.) No parser is replaced, so the model's own message handling stays as UI5 ships it. See [API reference § Layers A / B / C](../modules/messaging.md#layers-a--b--c-where-to-customize-and-how-each-feeds-the-pipeline).
+The stock `ODataMessageParser` reads only `sap-message`. To read a custom header, add it to the V2 model's `bindableResponseHeaders` setting. The model then stores that header at the entity's `__metadata/headers`, where you can read it with `getProperty` after the read succeeds. Push the parsed entries with `Messaging.updateMessages([], messages)` and set `processor` to the model. That fires `messageChange` on the processor so `attachToModel`'s display pipeline receives them (`Messaging.addMessages` only adds them to `MessageModel` for `MessagePopover`). No parser is replaced, so standard UI5 message handling stays intact. See [API reference § Layers A / B / C](../modules/messaging.md#layers-a--b--c-where-to-customize-and-how-each-feeds-the-pipeline).
 
 ```json
 "v2": {
@@ -45,7 +45,7 @@ See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/
 
 ## Recipe: Layer C synthesis for V2 (200 with embedded error)
 
-V2's `read` `success` callback delivers the parsed payload in `data` (unknown fields stripped) and the raw JSON body in `response.body`. For 200-responses that carry a custom `_customError` sibling, parse the raw body and push a synthesized `Message` with `processor: v2`. The demo pushes with `Messaging.updateMessages([], [message])`, which fires `messageChange` on the model so the entry reaches `attachToModel`'s display pipeline as well as the `MessagePopover`.
+V2's `read` `success` callback passes the parsed payload in `data` (with unknown fields stripped) and the raw JSON in `response.body`. For HTTP 200 responses with a custom `_customError` sibling, parse `response.body` and create a `Message` with `processor: v2`. Push it via `Messaging.updateMessages([], [message])`. That fires `messageChange` on the model so the message reaches both `attachToModel` and `MessagePopover`.
 
 <<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-v2-layer-c
 
@@ -61,7 +61,7 @@ See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/
 
 ## Recipe: dispatcher into a `DialogManager`-owned fragment
 
-The `dispatcher` callback batches messages into a local `JSONModel` and opens a DialogManager-backed fragment. The synchronous `_dispatchedDialogOpen` guard plus the live-bound `JSONModel` collapse bursts of calls into one dialog open: later batches append rows to the dialog that is already showing.
+The `dispatcher` callback batches messages into a local `JSONModel` and opens a `DialogManager` fragment. The synchronous `_dispatchedDialogOpen` guard and live-bound `JSONModel` collapse message bursts into one dialog open. Later batches append rows to the open dialog.
 
 <<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-dispatch-dialog
 
@@ -69,7 +69,7 @@ See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/
 
 ## Recipe: promisified V2 CRUD
 
-`ODataV2ModelPromisifier` wraps the callback-based V2 model into Promise-returning methods. The component owns the service; the controller caches a reference at `onInit` and runs each operation through a shared `_run(labelKey, invoke)` helper. It times the call and publishes the result to the Last Call pane under the pressed button's i18n text; a rejection shows its message, HTTP status and response body.
+`ODataV2ModelPromisifier` wraps callback-based V2 model methods into Promise-returning methods. The component owns the service, and the controller caches it in `onInit`. Each operation runs through a shared `_run(labelKey, invoke)` helper. That helper times the call and writes results to the Last Call pane under the button's i18n label. On rejection, it shows the message, HTTP status, and response body.
 
 ```ts
 private _odata!: ODataV2ModelPromisifier;
@@ -106,11 +106,11 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 ## Recipe: validating responses with Zod
 
-The plain read passes a Zod schema as `parse`. The promisifier validates the response before resolving and infers the result type from the schema; a mismatch rejects with `SchemaValidationError` and lands in the same `_run` error path as a backend failure. `z.looseObject` keeps the properties the schema does not name, so the result pane still shows the whole entity.
+The plain read passes a Zod schema as `parse`. The promisifier validates the response before resolving and infers the return type from the schema. A mismatch rejects with `SchemaValidationError`, routing through the same `_run` error path as a backend failure. `z.looseObject` preserves properties outside the schema so the result pane still shows the full entity.
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-zod-schema
 
-The library itself takes no validator dependency; it depends only on the types-only `@standard-schema/spec`. Zod is the app's dependency (`packages/demo-app/package.json`), and UI5 can only load an npm package once it is turned into a UI5 module: [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) does that, as middleware for `ui5 serve` and as a task for `ui5 build`. The demo's [`ui5.yaml`](../../packages/demo-app/ui5.yaml) already configures both for `gs1-barcode-parser-mod2`, so `import { z } from "zod"` works with no further setup. Valibot, ArkType, and any other Standard Schema validator load the same way.
+The library takes no validator runtime dependency and depends only on types from `@standard-schema/spec`. Zod is an app dependency in `packages/demo-app/package.json`. UI5 loads npm packages only after [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) converts them into UI5 modules during `ui5 serve` and `ui5 build`. Because [`ui5.yaml`](../../packages/demo-app/ui5.yaml) already enables it for `gs1-barcode-parser-mod2`, `import { z } from "zod"` works immediately. Valibot, ArkType, and other Standard Schema validators work the same way.
 
 See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
@@ -126,21 +126,21 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 ## Recipe: V4 read with a composite key and `parse`
 
-`ODataV4ModelHelper` is component-scoped like the V2 promisifier: `Component.init()` creates it from the `v4` model and `exit()` destroys it, and the controller caches it at `onInit` (`this._odataV4 = this.getOwnerComponent().getODataV4Helper()`). The V4 handlers reuse the same `_run(labelKey, invoke)` helper as the V2 ones.
+`ODataV4ModelHelper` is component-scoped like the V2 promisifier. `Component.init()` creates it from the `v4` model and `exit()` destroys it. The controller caches it in `onInit` (`this._odataV4 = this.getOwnerComponent().getODataV4Helper()`) and reuses `_run(labelKey, invoke)`.
 
-`requestObject` takes the entity set and its complete key as an `EntityTarget`; the helper builds the key predicate from `$metadata`, so nothing is quoted by hand. `parameters` are binding parameters, here a `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read; both services name the fields the same. The parse-failure variant extends the schema to demand `LOCK`, so the read itself succeeds and the result is rejected with `SchemaValidationError`.
+`requestObject` takes the entity set and full key as an `EntityTarget`. The helper builds the key predicate from `$metadata`, so you do not quote values by hand. `parameters` holds binding parameters such as `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read because both services share field names. The parse-failure variant extends the schema to require `LOCK`, so the read succeeds but rejects with `SchemaValidationError`.
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-constants
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-reads
 
-In the browser, "Read Order 1000001" resolves with the three selected properties plus `@odata.context` and `@odata.metadataEtag`. "Read Order 1000999 (404)" rejects with "Warehouse order 1000999 not found", and the V4 model has already put `EWM/404/001` into Messaging. The parse-failure button rejects with `requestObject WarehouseOrder: response failed schema validation: Invalid input: expected "LOCK"`.
+In the browser, "Read Order 1000001" resolves with the three selected properties plus `@odata.context` and `@odata.metadataEtag`. "Read Order 1000999 (404)" rejects with "Warehouse order 1000999 not found", and the V4 model adds `EWM/404/001` to Messaging. The parse-failure button rejects with `requestObject WarehouseOrder: response failed schema validation: Invalid input: expected "LOCK"`.
 
 See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: V4 list with a filter
 
-`requestList` reads a collection once and resolves plain row objects. `parse` receives the whole array, so a schema would be `z.array(Row)`; the demo uses a function parser, which returns the value or throws. Filters and sorters need `operationMode: "Server"`, which the demo's `v4` model sets in `manifest.json`; without it UI5 throws "Unsupported operation mode". Without `length` the read is unbounded, not capped at the model's size limit of 100; this demo passes `length: 2`.
+`requestList` reads a collection once and resolves plain row objects. `parse` receives the full array, so a Zod schema uses `z.array(Row)`. The demo uses a function parser that returns the array or throws. Filters and sorters require `operationMode: "Server"` on the `v4` model in `manifest.json`, or UI5 throws "Unsupported operation mode". Without `length`, the read is unbounded instead of capped at the model's size limit of 100. This demo passes `length: 2`.
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-require-array
 
@@ -150,7 +150,7 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 ## Recipe: V4 bound action with key and parameters
 
-This recipe passes the namespace-qualified name (`NS + "." + Name`, from the `<Schema Namespace>` in `$metadata`); the plain name works too, as the Lock/Unlock recipe shows. `entity` addresses the bound entity, and `parameters` carries the action parameters, kept apart from the key. The helper builds the key predicate, appends `(...)` and binds `/WarehouseTask(<key>)/` + the qualified name. The same `_confirmTask` helper serves the batch recipe below, which is why it takes an optional `groupId`.
+This recipe passes the namespace-qualified name (`NS + "." + Name` from `<Schema Namespace>` in `$metadata`). Plain names also work, as shown in the Lock/Unlock recipe. `entity` identifies the bound entity, while `parameters` holds action parameters separately from the key. The helper builds the key predicate, appends `(...)`, and binds `/WarehouseTask(<key>)/` plus the qualified name. `_confirmTask` accepts an optional `groupId` so the batch recipe below can reuse it.
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-task-schema
 
@@ -164,35 +164,35 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 ## Recipe: V4 Lock/Unlock chain
 
-Lock and Unlock are bound actions on `WarehouseOrder` that return the order, so `parse: WarehouseOrder` applies to their result directly. They pass plain names: the helper finds the one operation of that name bound to `WarehouseOrder` in the loaded `$metadata`, and a typo rejects before any request.
+Lock and Unlock are bound actions on `WarehouseOrder` that return the order, so `parse: WarehouseOrder` validates their results directly. They pass plain names. The helper resolves the matching operation bound to `WarehouseOrder` in `$metadata`, and a typo rejects before sending a request.
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-lock-unlock
 
-Run Lock, then "Confirm Task 2000001 (Parent 1000001)": the task belongs to order 1000001, so the confirm rejects with "Cannot confirm tasks of locked order 1000001". Messaging then holds `EWM/LOCK/001` (Error) plus its two details, `EWM/LOCK/002` (Error) and `EWM/LOCK/003` (Warning). Unlock sets the order back to `OPEN`.
+Run Lock, then click "Confirm Task 2000001 (Parent 1000001)". Because the task belongs to order 1000001, confirmation rejects with "Cannot confirm tasks of locked order 1000001". Messaging then holds `EWM/LOCK/001` (Error) plus `EWM/LOCK/002` (Error) and `EWM/LOCK/003` (Warning). Unlock resets the order to `OPEN`.
 
 See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: V4 batch with `AggregateError`
 
-Start the `invoke` calls on an application group (`confirmBatch`), then `await submitBatch` of that group. `submitBatch` waits until each pending helper invoke has queued its request, sends one `$batch`, and rejects with an `AggregateError` of the failed calls. The calls are not awaited before the submit: a call on an application group settles only after the group is submitted.
+Start the `invoke` calls on an application group (`confirmBatch`), then `await submitBatch` for that group. `submitBatch` waits until each pending invoke queues its request, sends one `$batch`, and rejects with an `AggregateError` if any call fails. Do not await the individual calls before `submitBatch` because application-group calls settle only after submission.
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-batch
 
-On the first click after a reload, the network tab shows the V4 `$metadata` GET and then a single `$batch` whose one changeset holds both POSTs. Task 2000011 belongs to the locked order 1000091, so the mock fails the whole changeset with one 400 `EWM/LOCK/001`: both calls reject with "Cannot confirm tasks of locked order 1000091", and `submitBatch` rejects with `ODataV4ModelHelper.submitBatch: 2 of 2 calls in group confirmBatch failed`, whose `.errors` holds both errors. `Promise.all(calls)` never runs; `submitBatch` has already attached handlers to the call promises, so there is no unhandled rejection. The mock does not roll back: a later "List Tasks of Order 1000002" shows 2000003 as `CONF`.
+On the first click after a reload, the network tab shows the V4 `$metadata` GET followed by one `$batch` containing both POSTs in one changeset. Task 2000011 belongs to locked order 1000091, so the mock fails the changeset with 400 `EWM/LOCK/001`. Both calls reject with "Cannot confirm tasks of locked order 1000091". `submitBatch` rejects with `ODataV4ModelHelper.submitBatch: 2 of 2 calls in group confirmBatch failed`, and `.errors` holds both errors. `Promise.all(calls)` never runs, and `submitBatch` attaches handlers to the call promises so no unhandled rejection occurs. Because the mock does not roll back, a later "List Tasks of Order 1000002" shows 2000003 as `CONF`.
 
-The batch semantics (who is aggregated, inherited groups, the deadlock to avoid) are in the [API reference § Batch pattern](../modules/odata.md#batch-pattern).
+See [API reference § Batch pattern](../modules/odata.md#batch-pattern) for aggregation rules, inherited groups, and deadlock prevention.
 
 See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Known gotchas
 
-- **The V4 mock does not roll back a failed changeset.** In the batch recipe both calls reject, yet task 2000003 stays `CONF`. A real backend rolls back the whole changeset.
-- **The V4 mock ignores action parameters.** `ActualQuantity` and `UnitOfMeasure` do not change the mock's answer. To check them, look at the POST body in the network tab (`{"ActualQuantity":"1.000","UnitOfMeasure":"PC"}`).
-- **The V2 mock refuses a duplicate create and a missing remove.** "Create Demo Order" a second time rejects with 409 `EWM/409/001`, and "Remove Created Order" after the order is gone rejects with 404 `EWM/404/001`, as a real service would.
-- **Each `MessagingOData` error scenario clears its model's messages first** (`_freshModel`, which calls `handler.clearModelMessages(model)`). `attachToModel`'s dedupe skips a message while an identical one is still live, so without it a second press of a failing scenario showed no dialog, and a repeated V4 PATCH piled up copies of the same messages.
-- **Mock state persists until the server restarts.** Lock, Confirm and the batch change the mock's data on the server; reloading the page does not reset it. Restart `npm start` (or `npm run start:test`) to start over.
-- **Backend errors show one dialog.** The component attaches `MessageHandler` to the `v2` and `v4` models, so a backend failure is already shown from Messaging; `_run` skips its own `showError` for it (V4: an HTTP `status`; V2: a non-zero `statusCode`; a batch whose failed calls are all backend errors). The [API reference § Which errors are already in Messaging](../modules/odata.md#which-errors-are-already-in-messaging) lists the V4 cases.
-- V4 has no equivalent of the V2 model's `bindableResponseHeaders`. Custom messages in V4 use the side-channel fetch pattern (Layer C recipe above).
-- **`Messaging.addMessages` does not fire `messageChange`; `Messaging.updateMessages` does.** Entries pushed with `addMessages` reach the `MessageModel` and a bound `MessagePopover`, but `attachToModel`'s `filter` / `transform` / `dispatcher` never see them. The demo's custom-header handler and both Layer C handlers push with `updateMessages([], messages)` for that reason.
-- `bindableResponseHeaders` matches header names in lowercase, and the model stores them lowercased under `__metadata/headers`.
-- `ControlMessageProcessor` client-side validation needs `sap.ui5.handleValidation: true` in `manifest.json` (registers the component's views with UI5's Messaging service so bound-input type failures produce `Message` entries in the global `MessageModel`). That alone is enough for a `MessagePopover` bound to `message>/` to show them (the demo's pattern). To instead route validation messages through `MessageHandler`'s display pipeline (Box / Toast / dispatcher), also call `handler.attachToModel(new ControlMessageProcessor(), { ... })`.
+- **The V4 mock does not roll back a failed changeset.** In the batch recipe, both calls reject, yet task 2000003 stays `CONF`. A real backend rolls back the entire changeset.
+- **The V4 mock ignores action parameters.** `ActualQuantity` and `UnitOfMeasure` do not change the mock response. Inspect the POST body in the network tab (`{"ActualQuantity":"1.000","UnitOfMeasure":"PC"}`) to verify them.
+- **The V2 mock rejects duplicate creates and missing removes.** A second "Create Demo Order" rejects with 409 `EWM/409/001`, and "Remove Created Order" on a deleted order rejects with 404 `EWM/404/001`.
+- **Each `MessagingOData` error scenario clears model messages first.** `_freshModel` calls `handler.clearModelMessages(model)`. Without this, `attachToModel` deduplication suppresses repeated errors, and repeated V4 PATCHes pile up duplicate messages.
+- **Mock state persists until the server restarts.** Lock, Confirm, and batch actions mutate server state, so reloading the page does not reset it. Restart `npm start` (or `npm run start:test`) to reset.
+- **Backend errors show one dialog.** The component attaches `MessageHandler` to the `v2` and `v4` models, so Messaging already displays backend failures. `_run` skips `showError` for them (V4 with an HTTP `status`, V2 with a non-zero `statusCode`, or a batch where every failure is a backend error). See [API reference § Which errors are already in Messaging](../modules/odata.md#which-errors-are-already-in-messaging) for V4 cases.
+- **V4 has no `bindableResponseHeaders` equivalent.** Use the side-channel `fetch()` pattern from the Layer C recipe above for custom V4 headers or payloads.
+- **`Messaging.updateMessages` fires `messageChange`, while `Messaging.addMessages` does not.** Entries added with `addMessages` appear in `MessageModel` and `MessagePopover`, but bypass `attachToModel`'s `filter`, `transform`, and `dispatcher`. Both Layer C handlers and the custom-header handler call `updateMessages([], messages)` for that reason.
+- **`bindableResponseHeaders` lowercases header names.** The V2 model matches names in lowercase and stores them lowercased under `__metadata/headers`.
+- **`ControlMessageProcessor` requires `sap.ui5.handleValidation: true` in `manifest.json`.** That flag registers component views with Messaging so bound-input validation errors enter `MessageModel`. A `MessagePopover` bound to `message>/` shows them automatically. To route validation errors through `MessageHandler` (`Box`, `Toast`, or `dispatcher`), also call `handler.attachToModel(new ControlMessageProcessor(), { ... })`.

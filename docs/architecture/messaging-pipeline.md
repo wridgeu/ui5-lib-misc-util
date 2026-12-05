@@ -41,14 +41,14 @@ SAP Backend / OData Service
 
 ### V2 vs. V4 Mechanics
 
-| Concern                | OData V2 (`sap.ui.model.odata.v2.ODataModel`)                                                                                                                                                               | OData V4 (`sap.ui.model.odata.v4.ODataModel`)                                   |
-| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
-| Built-in parsing       | `ODataMessageParser` parses error bodies and `sap-message` response headers                                                                                                                                 | Built-in V4 parser handles `error.details` and `sap-messages` headers           |
-| Non-standard headers   | Read in `requestCompleted` / custom header list and lifted into `Messaging`                                                                                                                                 | Read via side-channel fetch or custom response hook and lifted into `Messaging` |
-| HTTP status shape      | `V2ODataError.statusCode` (number, or string in batched responses; `handleHttpError` reads `status ?? statusCode` and coerces strings via `Number()`)                                                       | Native `Error` with numeric `status`                                            |
-| Subscription lifecycle | `attachToModel(model, options?)` returns `void`; re-attaching the same model replaces the prior subscription; detach explicitly with `detachFromModel(model)` or let `destroy()` clean up all subscriptions | Same `attachToModel` / `detachFromModel` / `destroy` lifecycle                  |
+| Concern                | OData V2 (`sap.ui.model.odata.v2.ODataModel`)                                                                                                                                                                | OData V4 (`sap.ui.model.odata.v4.ODataModel`)                                   |
+| :--------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
+| Built-in parsing       | `ODataMessageParser` parses error bodies and `sap-message` response headers                                                                                                                                  | Built-in V4 parser handles `error.details` and `sap-messages` headers           |
+| Non-standard headers   | Read in `requestCompleted` / custom header list and lifted into `Messaging`                                                                                                                                  | Read via side-channel fetch or custom response hook and lifted into `Messaging` |
+| HTTP status shape      | `V2ODataError.statusCode` (number, or string in batched responses). `handleHttpError` reads `status ?? statusCode` and coerces strings via `Number()`.                                                       | Native `Error` with numeric `status`                                            |
+| Subscription lifecycle | `attachToModel(model, options?)` returns `void`. Re-attaching the same model replaces the prior subscription. Detach explicitly with `detachFromModel(model)` or let `destroy()` clean up all subscriptions. | Same `attachToModel` / `detachFromModel` / `destroy` lifecycle                  |
 
-Passing `this` to `attachToModel()` throws immediately to prevent an infinite re-entry loop where messages added by the handler re-trigger its own dispatcher.
+Passing `this` to `attachToModel()` throws immediately. This prevents an infinite re-entry loop where messages added by the handler re-trigger its own dispatcher.
 
 For worked Layer A/B/C examples, see [Recipes: `odata`](../recipes/odata.md).
 
@@ -56,9 +56,9 @@ For worked Layer A/B/C examples, see [Recipes: `odata`](../recipes/odata.md).
 
 ## HTTP Error Categorization
 
-`handleHttpError()` runs the status through the active categorizer (replaceable via `setCategorize(fn)`; pass `undefined` to restore the default) and folds per-call `HttpErrorOptions` overrides over the category defaults before calling `show()`.
+`handleHttpError()` runs the status through the active categorizer. Replace the categorizer with `setCategorize(fn)`, or pass `undefined` to restore the default. The method then folds per-call `HttpErrorOptions` overrides over the category defaults before calling `show()`.
 
-Because `MessageHandler` is component-scoped, a categorizer installed via `setCategorize()` applies to every view in the component. Views that override it temporarily should clear it on route exit rather than waiting for `onExit`, since UI5 routers keep views alive across navigation.
+Because `MessageHandler` is component-scoped, a categorizer installed via `setCategorize()` applies to every view in the component. When a view overrides it temporarily, clear it on route exit instead of `onExit`. UI5 routers keep views alive across navigation.
 
 ---
 
@@ -66,7 +66,7 @@ Because `MessageHandler` is component-scoped, a categorizer installed via `setCa
 
 `sap/ui/core/Messaging` is page-global. In an SAP Fiori Launchpad (FLP), navigating away destroys the app's `UIComponent` without reloading the page. Calling `messageHandler.destroy()` in `Component.exit()`:
 
-1. Marks the handler destroyed and detaches every `messageChange` listener registered via `attachToModel()`, releasing the `MessageModel` dedupe observer.
-2. Settles any pending `confirm()` callbacks (with `-1` or the already-pressed index), pending `show()` `onClose` callbacks (for open `Box` dialogs, with `null`), and `showMessageView()` callbacks before tearing down dialogs, preventing late callbacks from firing against a destroyed view.
+1. Marks the handler destroyed and detaches every `messageChange` listener registered via `attachToModel()`. This releases the `MessageModel` dedupe observer.
+2. Settles pending callbacks before tearing down dialogs so late callbacks cannot fire against a destroyed view. This includes `confirm()` callbacks (`-1` or the pressed index), open `Box` `show()` `onClose` callbacks (`null`), and `showMessageView()` callbacks.
 3. Closes tracked `MessageBox` dialogs and destroys any active `MessageView` dialog.
-4. Calls `super.destroy()`, unregistering the `MessageProcessor` and removing all messages scoped to it.
+4. Calls `super.destroy()`, which unregisters the `MessageProcessor` and removes all messages scoped to it.

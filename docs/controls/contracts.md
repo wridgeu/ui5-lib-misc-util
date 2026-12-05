@@ -30,9 +30,7 @@ Used by `CellGrid`, `BasicCellGrid`, `CompartmentGrid`, and `StackViewBase` (`St
 
 Fully qualified name: `ui5.misc.util.spatial.DropAction`.
 
-The outcome a drag gesture resolves to. Surfaced as the `action` parameter of
-`dropRequested` and `drop` on `CellGrid` and `BasicCellGrid`; it is not a
-property, so there is nothing to set from XML.
+The outcome that a drag gesture resolves to. `CellGrid` and `BasicCellGrid` expose it as the `action` parameter of `dropRequested` and `drop`; it is not a property, so there is nothing to set from XML.
 
 | Value       | Meaning                                                                                                                                                                            |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,15 +69,7 @@ spatial enums (`Accent`, `StartCorner`, etc.).
 
 ## Placement contract (CellGrid and BasicCellGrid)
 
-Item positions in `CellGrid` and `BasicCellGrid` are set explicitly by the
-consumer through `column`, `row`, `columnSpan`, and `rowSpan`. When two
-items end up covering the same grid cells (for example because an initial
-binding delivers overlapping positions, or a programmatic `setColumn`
-creates overlap at runtime), the rendered result is a silent stack in
-paint order. This matches CSS Grid itself and every major JavaScript
-grid library surveyed (`react-grid-layout`, `gridstack.js`,
-`vue-grid-layout`, `angular-gridster2`). Overlap is treated as valid
-runtime state, not an error; no warning is emitted.
+Consumers set item positions in `CellGrid` and `BasicCellGrid` explicitly through `column`, `row`, `columnSpan`, and `rowSpan`. If two items cover the same grid cells (for example, from overlapping initial bindings or a runtime `setColumn` call), they stack silently in paint order. This matches CSS Grid and major JavaScript grid libraries (`react-grid-layout`, `gridstack.js`, `vue-grid-layout`, `angular-gridster2`). Overlap is valid runtime state, not an error, and logs no warning.
 
 Consumer applications that want to enforce non-overlap can ask the
 control before committing a change. Both controls expose:
@@ -128,10 +118,7 @@ The search is anchored at `(column, row)` and expands outward to the
 nearest free cell by Manhattan distance. Returns `null` when the grid has
 no cell that fits the rectangle.
 
-This is a suggestion, not a commit. `placementMode` does not apply to
-setter-driven position changes: `setColumn` / `setRow` always store their
-argument verbatim. Consumers that want "place-at-X-or-nearby" semantics
-call this helper, inspect the result, and commit it themselves.
+This method returns a suggestion and does not commit changes. `placementMode` does not apply to setter-driven updates: `setColumn` and `setRow` always store their arguments verbatim. To get "place-at-X-or-nearby" behavior, call this helper, inspect the result, and commit it yourself.
 
 ```ts
 const spot = cellgrid.findNearestFreePosition(
@@ -159,31 +146,13 @@ reversible at runtime.
 | `movable`      | Drag | The item cannot be picked up, neither by mouse nor by keyboard, and `dragStart` does not fire for it. Setting it on the source of an active keyboard drag cancels that drag; `dragEnd` fires during the next rendering cycle. (CellGrid) <kbd>R</kbd> still rotates it, but only in place: `NearestFit` does not shift it. |
 | `displaceable` | Drop | Another item's drop can never move this one. It is not chosen as a swap target, and (CellGrid only) it is not pushed aside by a multi-item swap cascade or traded in a cross-frame exchange. A drop that would need to move it resolves to `"Blocked"`.                                                                    |
 
-The two are independent. An item with `movable="false"` can still be
-swapped out of its cell by someone else's drop; an item with
-`displaceable="false"` can still be picked up and moved by the user.
-Set both to `false` to pin an item completely. Neither affects resize,
-which `resizable` governs on its own, and neither affects `press`, which
-still fires: these are drag-and-drop opt-outs, not "disabled".
+The two properties are independent. Another drop can still swap out an item with `movable="false"`. Users can still drag an item with `displaceable="false"`. Set both to `false` to pin an item completely. Neither property affects resize (governed by `resizable`) or `press` (which still fires). They are drag-and-drop opt-outs, not a disabled state.
 
-Screen readers: an item with either flag off references a hidden hint through `aria-describedby`, "Locked, cannot be moved" and/or "Pinned, cannot be displaced" (message keys `CELLGRID_A11Y_IMMOVABLE`, `CELLGRID_A11Y_NONDISPLACEABLE`, `BASICCELLGRID_A11Y_IMMOVABLE`, `BASICCELLGRID_A11Y_NONDISPLACEABLE`). The visual markers stay decorative.
+Screen readers: when either flag is `false`, the item references a hidden hint via `aria-describedby`. The hint reads "Locked, cannot be moved" and/or "Pinned, cannot be displaced" (message keys `CELLGRID_A11Y_IMMOVABLE`, `CELLGRID_A11Y_NONDISPLACEABLE`, `BASICCELLGRID_A11Y_IMMOVABLE`, `BASICCELLGRID_A11Y_NONDISPLACEABLE`). The visual markers stay decorative.
 
-Both are positional. On a container they do not freeze membership: a
-container with both set to `false` still admits `"Nest"` drops, and its
-children can still be dragged out. See
-[Nesting § Sealing a container](./cellgrid.md#nesting-hu-in-hu).
+Both properties are positional. On a container, they do not freeze membership. A container with both set to `false` still accepts `"Nest"` drops, and users can still drag its children out. See [Nesting § Sealing a container](./cellgrid.md#nesting-hu-in-hu).
 
-The rendered cell carries `--immovable` and `--nonDisplaceable` modifier
-classes (`ui5MiscUtilCellGridCell--immovable`,
-`ui5MiscUtilBasicCellGridCell--nonDisplaceable`, and so on). The library
-ships default markers: a dimmed cell with a lock icon for `--immovable`, and
-a pin icon for `--nonDisplaceable` (SAP-icons, mirrored in RTL, `CanvasText`
-and a dashed border under forced colors). Tune them per cell grid with
-`--ui5MiscUtilCellGridCell-immovableOpacity`, `-immovableCursor`,
-`-immovableMarker` and `-nonDisplaceableMarker` (a content string, or `none` to
-suppress); the BasicCellGrid twins use the `--ui5MiscUtilBasicCellGridCell-`
-prefix. A custom state can refine them further, for example swapping the
-lock for a no-entry glyph on a pinned placeholder.
+The rendered cell carries `--immovable` and `--nonDisplaceable` modifier classes (`ui5MiscUtilCellGridCell--immovable`, `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, and so on). Default markers render a dimmed cell with a lock icon for `--immovable` and a pin icon for `--nonDisplaceable` (SAP-icons, mirrored in RTL, `CanvasText` and a dashed border under forced colors). Customize them per `CellGrid` with `--ui5MiscUtilCellGridCell-immovableOpacity`, `-immovableCursor`, `-immovableMarker`, and `-nonDisplaceableMarker` (a content string, or `none` to hide). `BasicCellGrid` uses the `--ui5MiscUtilBasicCellGridCell-` prefix. A custom state can refine them further, such as swapping the lock for a no-entry glyph on a pinned placeholder.
 
 For theme-aware styling, reference the `--sap*` CSS tokens (e.g.
 `border-color: var(--sapCriticalBorderColor)`) to stay consistent with
@@ -196,8 +165,7 @@ on `CellGridItem` also `resizable="false"`.
 
 ### Restricting drops: `dropFilter` vs the pinned placeholder pattern
 
-Two complementary mechanisms keep cells from accepting drops. They are
-not mutually exclusive; pick the one whose semantics match the rule.
+Two complementary mechanisms prevent cells from accepting drops. They are not mutually exclusive. Choose the one whose semantics match your rule.
 
 | Aspect                        | `dropFilter` (container property)                                                                                                                                                                                                                                    | Pinned placeholder item (composition pattern)                                                                                   |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -228,18 +196,13 @@ else's swap"** is `displaceable="false"` on its own:
 <cellgrid:CellGridItem key="{key}" column="{column}" row="{row}" displaceable="{= !${pinned} }" />
 ```
 
-A drop onto the item then resolves to `"Blocked"` and paints the
-indicator accordingly during the drag, while the item itself stays
-draggable. When the rule depends on more than the occupant (who is
-dragging, or where to), keep the item displaceable and veto in
-`dropFilter` or `dropRequested` instead, both of which receive
-`occupyingItems`.
+A drop onto the item resolves to `"Blocked"` and paints the blocked indicator during drag, while the item itself stays draggable. When the rule depends on more than the occupant (such as who is dragging or the target cell), keep the item displaceable and veto in `dropFilter` or `dropRequested`. Both receive `occupyingItems`.
 
 ## State styling contract
 
-Each `spatial` control writes its `state` property onto the DOM as a CSS class suffix after trimming surrounding whitespace. Built-in defaults ship for the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively and normalized to lowercase (so both lowercase literals and PascalCase `sap.ui.core.ValueState` bindings hit them); `ValueState.None` (`"None"` / `"none"`) normalizes to `""` (no modifier class and no screen-reader state text). Any other trimmed string matching `[A-Za-z0-9_-]+` is a consumer-defined state with no library CSS; the control emits the class verbatim on the cell, and consumer CSS provides the rule. Values containing whitespace or characters outside `[A-Za-z0-9_-]` log a warning and omit the modifier class (while still surfacing the raw text for screen readers).
+Each `spatial` control writes its `state` property onto the DOM as a CSS class suffix after trimming whitespace. Built-in defaults cover the four ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`), matched case-insensitively and normalized to lowercase. Both lowercase literals and PascalCase `sap.ui.core.ValueState` bindings match them. `ValueState.None` (`"None"` or `"none"`) normalizes to `""` with no modifier class and no screen-reader state text. Any other trimmed token matching `[A-Za-z0-9_-]+` is a consumer-defined state emitted verbatim for consumer CSS with no library rule. Values with whitespace or characters outside `[A-Za-z0-9_-]` log a warning and omit the modifier class, while still surfacing raw text for screen readers.
 
-Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `container`, `selected`, `tapPicked`, `immovable`, `nonDisplaceable`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `immovable`, `nonDisplaceable`, `keyboardDragging`. `DynamicGridItem`: `selected`. `StackItem`: `selected`, `dimmed`, `overhang`, `exceedsHeight`, `backRow`, `cat-*`.
+Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `container`, `selected`, `tapPicked`, `immovable`, `nonDisplaceable`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `immovable`, `nonDisplaceable`, `keyboardDragging`. `DynamicGridItem`: `selected`. `StackItem`: `selected`, `dimmed`, `continued`, `overhang`, `exceedsHeight`, `backRow`, `cat-*`.
 
 | Control / item                            | Property | Class suffix                              | Built-in default styling                                        |
 | ----------------------------------------- | -------- | ----------------------------------------- | --------------------------------------------------------------- |
@@ -261,7 +224,7 @@ The four ValueState defaults reference SAP theme CSS custom properties:
 
 **SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the SAP themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration. The library ships theme CSS for both the Horizon family (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and the Quartz family (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`).
 
-**Consumer-defined states.** Any non-default trimmed string matching `[A-Za-z0-9_-]+` produces a class but no library rule (invalid tokens log a warning and emit no modifier class). Provide CSS in `manifest.json > sap.ui5.resources.css`; UI5 injects manifest stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`:
+**Consumer-defined states.** Any non-default trimmed token matching `[A-Za-z0-9_-]+` emits a class with no library rule. Invalid tokens log a warning and emit no modifier class. Provide CSS in `manifest.json > sap.ui5.resources.css`. UI5 injects manifest stylesheets after library CSS, so a plain-class consumer rule wins by source order without `!important`:
 
 ```css
 /* webapp/css/app.css: custom domain states */
@@ -279,7 +242,7 @@ The same recipe overrides a library default: declare a rule for `ui5MiscUtilCell
 
 ## Data validation policy
 
-The `spatial` controls accept inputs that can violate their own structural rules: spans that overflow the grid, `logPos` outside the 11..99 envelope, compartments that overlap, items beyond `maxCols` / `maxRows`. The library degrades these rather than raising. The signal is a runtime warning under the namespaced logger; no event, no aggregated callback, no `dropRequested`-style cancel hook fires for validation drift.
+The `spatial` controls accept inputs that can violate their structural rules: overflowing spans, `logPos` outside `11..99`, overlapping compartments, or items past `maxCols` / `maxRows`. The library degrades these inputs rather than throwing. It logs a runtime warning under the namespaced logger. No event, callback, or `dropRequested`-style cancel hook fires for validation drift.
 
 Sites that surface drift through `Log.warning`:
 
@@ -301,6 +264,7 @@ Sites that surface drift through `Log.warning`:
 | `DynamicGrid` (`GridEngine`)                  | `ui5.misc.util.spatial.dynamicgrid.GridEngine`              | Invalid grid dimensions (`maxCols` / `maxRows <= 0`, non-integer, or exceeding `MAX_GRID_CELLS = 10_000`), item position outside `[1, maxCols]` / `[1, maxRows]`, overlapping claim, `spanX` / `spanY < 1` or `NaN` or fractional/overflowing span, or invalid `fillDirection` / `fillScope`. | Invalid/oversized grids skip layout; invalid/overlapping items are rejected; spans clamp to `>= 1` and floor/clamp to remaining tracks; unknown fill hints fall back to `"Row"` / `"All"`. |
 | `StackViewBase` (`StackHelper`)               | Concrete view module name (`ui5.misc.util.spatial.stack.*`) | Invalid carrier dimensions, non-positive item dimensions, duplicate keys, non-finite coordinates, negative `z`/`activeLayer`, invalid `maxHeight`/`layer`/`sequence`, 3D collisions, overhang, or `exceedsMaxHeight`.                                                                         | Invalid carrier dimensions fall back to `1200x800`; non-positive items are skipped; negative `z`/`activeLayer` clamp to `0`; snapshot warnings are deduplicated per instance.              |
 | `StackShapeRegistry`                          | `ui5.misc.util.spatial.stack.StackShapeRegistry`            | Unknown `shape` name.                                                                                                                                                                                                                                                                         | Falls back to `"Box"`.                                                                                                                                                                     |
+| `StackCarrierRegistry`                        | `ui5.misc.util.spatial.stack.StackCarrierRegistry`          | Unknown `carrier` name (or empty name in `registerStackCarrier`).                                                                                                                                                                                                                             | Unknown names fall back to `"Pallet"`; empty/whitespace carrier names resolve to `"Pallet"` without warning; empty registration names are ignored.                                         |
 | All `spatial` controls                        | `ui5.misc.util.spatial.StateText`                           | Invalid CSS `state` token (characters outside `[A-Za-z0-9_-]`).                                                                                                                                                                                                                               | Ignored (normalized to `""`); no modifier class emitted.                                                                                                                                   |
 
 Consumer responsibility is to validate at the data layer before assigning to the control's aggregations. The patterns the library already documents apply directly:
@@ -309,18 +273,18 @@ Consumer responsibility is to validate at the data layer before assigning to the
 - For multi-field structural shapes (e.g. backend-emitted bin layouts, GS1 parses with multiple application identifiers), validate at the boundary using a Standard Schema-conformant validator. See [Validation and typing at boundaries](../getting-started/boundaries-and-scope.md) for the recommended approach.
 - For server-owned schemas, generate types from `$metadata` (see [OData typing](../getting-started/boundaries-and-scope.md#odata-typing)) and let the V2/V4 model raise structural errors before they reach the control.
 
-To investigate drift in a running app, raise the SAP UI5 log level (`sap-ui-loglevel=DEBUG` URL parameter, or `Log.setLevel(Log.Level.WARNING)` from the console) and filter the console output by the component logger names above. Each warning names the offending item (by key or grid coordinates) and the input that triggered it; clamping warnings also state the grid dimensions.
+To investigate drift in a running app, raise the SAP UI5 log level (`sap-ui-loglevel=DEBUG` URL parameter, or `Log.setLevel(Log.Level.WARNING)` in the console). Filter console output by the component logger names above. Each warning names the offending item (by key or grid coordinates) and the triggering input. Clamping warnings also state the grid dimensions.
 
-The library does not promise an event-driven validation API. Drift is a backend or data-binding bug; the canonical fix is to eliminate it upstream rather than route it through a control event.
+The library does not provide an event-driven validation API. Drift is a backend or data-binding bug. Fix it upstream rather than routing it through a control event.
 
 ## Data binding hazards
 
-`CellGrid` and `BasicCellGrid` (when `autoUpdate="true"`, the default on both) commit a successful drop by calling `setColumn` / `setRow` (and on `CellGrid`, `setParentKey` / drag-time `setRotation`, `setColumnSpan` / `setRowSpan` for resize, and `setRotation` / `setColumn` / `setRow` for standalone keyboard rotation) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
+When `autoUpdate="true"` (the default), `CellGrid` and `BasicCellGrid` commit a successful drop by calling `setColumn` and `setRow` on the affected items. `CellGrid` also calls `setParentKey` and drag-time `setRotation`, `setColumnSpan`/`setRowSpan` for resize, and `setRotation`/`setColumn`/`setRow` for standalone keyboard rotation. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. Because the PATCH fires before server confirmation, the model briefly diverges from the server. A refresh during an in-flight request rolls the drop back, and a server rejection leaves the optimistic move stranded.
 
 The recommended pattern for server-confirmed flows on `CellGrid`:
 
-1. Set `autoUpdate="false"`. Drop, resize, and standalone rotation commits stop calling the item setters; the control fires the `drop` / `resize` / `rotate` events without writing.
-2. In the `drop` handler, gate on `result.success` and call the OData mutator. Use `ODataV2ModelPromisifier` for V2; for V4, await the model's group-submit Promise.
+1. Set `autoUpdate="false"`. Drop, resize, and standalone rotation commits stop calling item setters. The control fires `drop`, `resize`, and `rotate` without writing.
+2. In the `drop` handler, check `result.success` and call the OData mutator. Use `ODataV2ModelPromisifier` for V2, or await the model's group-submit Promise for V4.
 3. On success, write the new position back to the model. On failure, log/show the error and leave the model unchanged so the next render restores the original position.
 
 ```ts
@@ -351,7 +315,7 @@ public async onCellDrop(event: CellGrid$DropEvent): Promise<void> {
 }
 ```
 
-With `autoUpdate` at its default `true`, a successful `dropRequested` writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To hold the model until the server confirms, either set `autoUpdate="false"`, or call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and commit from your own code on success:
+With `autoUpdate` at its default `true`, an allowed `dropRequested` writes the new position via `setColumn` and `setRow` (plus displaced items on swap). To hold the model until server confirmation, set `autoUpdate="false"`. Alternatively, call `event.preventDefault()` synchronously in `dropRequested`, run the mutator, and commit on success:
 
 ```ts
 public onBasicCellGridDropRequested(event: BasicCellGrid$DropRequestedEvent): void {
@@ -363,13 +327,13 @@ public onBasicCellGridDropRequested(event: BasicCellGrid$DropRequestedEvent): vo
 }
 ```
 
-`preventDefault()` must be synchronous: the cancel flag is read the moment the handler returns. Resolve any async permission check before firing the drop, or veto via `dropFilter` (which runs earlier in the drag-over loop). For `CellGrid`, `autoUpdate="false"` is the simpler shape because `drop` carries the full set of post-resolution coordinates including any `displacedPlacements`; for `BasicCellGrid`, both `dropRequested` and `drop` carry `occupyingItems` and `swapColumn` / `swapRow` for the displaced item's resolved coordinates (which matters for multi-span swaps).
+Call `preventDefault()` synchronously because the control reads the cancel flag as soon as the handler returns. Resolve any async permission check before the drop, or veto earlier in `dropFilter` during drag-over. For `CellGrid`, `autoUpdate="false"` is simpler because `drop` carries all resolved coordinates, including `displacedPlacements`. For `BasicCellGrid`, both `dropRequested` and `drop` carry `occupyingItems`, `swapColumn`, and `swapRow` for the displaced item, which matters for multi-span swaps.
 
 See [`CellGrid`](./cellgrid.md) and [`BasicCellGrid`](./basiccellgrid.md) for the rest of the drop / drag-end event surface.
 
 ## Binding to a production OData service
 
-What a production EWM handling-unit service exposed when the `spatial` 2D grid controls were checked against it. None of it is specific to that service; all of it is easier to get wrong than it looks.
+A production EWM handling-unit service exposed these integration points when tested with the `spatial` 2D grid controls. None of them are specific to that service, and all are easy to get wrong.
 
 ### Field mapping across the four controls
 
@@ -387,7 +351,7 @@ The family carries three position vocabularies. A consumer binding one service t
 | Item inner capacity           | `innerColumns` / `innerRows` | not supported            | not supported            | not supported         |
 | Item exists but is not placed | `visible`                    | `visible`                | n/a                      | `present`             |
 
-`DynamicGridItem` accepts an optional `key` property for `DynamicGrid.selectedKey` highlighting; when omitted, `getKey()` falls back to `"{gridX}-{gridY}"`, and the binding context ties a rendered item back to its model row.
+`DynamicGridItem` accepts an optional `key` property for `DynamicGrid.selectedKey` highlighting. When omitted, `getKey()` falls back to `"{gridX}-{gridY}"`, and the binding context links each rendered item to its model row.
 
 ### What `key` does
 
@@ -402,13 +366,13 @@ Every `spatial` grid item carries a `key`, and it does more than name the item. 
 | DOM attribute                 | `data-cellgrid-key`                                                                 | `data-basiccellgrid-key`   | `data-compartmentgrid-key`                                    |
 | Duplicates                    | Logged; the first item wins as a parent                                             | Harmless to the control    | All matching items highlight together; press resolves by DOM  |
 
-`CellGrid` and `BasicCellGrid` also carry a `key` of their own, the domain key of the grid. `CellGrid` reports it as the frame key of root-level drops; `BasicCellGrid` only holds it for the consumer. On `DynamicGridItem`, `key` is optional and defaults to `"{gridX}-{gridY}"` for `DynamicGrid.selectedKey` matching.
+`CellGrid` and `BasicCellGrid` also carry a `key` property for the grid's domain key. `CellGrid` reports it as the frame key on root-level drops. `BasicCellGrid` only stores it for the consumer. On `DynamicGridItem`, `key` is optional and defaults to `"{gridX}-{gridY}"` for `DynamicGrid.selectedKey` matching.
 
 A service identifier such as a UUID satisfies the identity jobs but reads badly aloud. Where it is the key, set `title` (and on `CellGridItem`, `indicatorLabel`) so the label jobs fall through to something readable.
 
 ### Coordinates are 1-based
 
-`column` and `row` are CSS grid line numbers, passed into `grid-column: <column> / span <n>` as authored. CSS grid lines start at `1`; `0` is not valid grammar and a negative line counts from the far edge.
+`column` and `row` are CSS grid line numbers passed directly to `grid-column: <column> / span <n>`. CSS grid lines start at `1`. `0` is invalid CSS grammar, and negative lines count from the far edge.
 
 UI5 is 0-based for collection indices and 1-based for layout: `sap.ui.layout.cssgrid.GridItemLayoutData#gridColumn` is a documented CSS passthrough. The EWM domain is 1-based as well, with `LogPos` rows and columns running 1 through 9.
 
@@ -422,11 +386,11 @@ That expression is one-way, which would conflict with a `TwoWay` write-back. It 
 
 ### Read-only entity sets
 
-The documented server-backed pattern is a `TwoWay` binding on `column` / `row` plus `autoUpdate="true"`. It assumes an updatable layout entity. A service marking its entity sets `sap:updatable="false"` (or carrying `Capabilities.UpdateRestrictions/Updatable=false`) rejects the PATCH that pattern queues, so positions there move through a function import instead.
+The documented server-backed pattern uses `TwoWay` bindings on `column` and `row` with `autoUpdate="true"`, which assumes an updatable layout entity. Services that mark entity sets `sap:updatable="false"` (or `Capabilities.UpdateRestrictions/Updatable=false`) reject that PATCH. Move positions through a function import instead.
 
-That is the same `autoUpdate="false"` shape as any server-confirmed flow, described in [Data binding hazards](./contracts.md#data-binding-hazards), with the mutator being a function import rather than a PATCH. The one difference worth stating: there is nothing to roll back on failure, because nothing was written locally, and nothing to show on success until the refresh lands. A consumer wanting optimistic feedback paints it themselves.
+Use the same `autoUpdate="false"` pattern described in [Data binding hazards](./contracts.md#data-binding-hazards), calling a function import instead of a PATCH. Because nothing is written locally, there is nothing to roll back on failure and nothing changes on success until the refresh lands. Consumers that want optimistic feedback must render it themselves.
 
-`BasicCellGrid` supports this through the same `autoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
+`BasicCellGrid` supports this through the same `autoUpdate` property. Without it, a read-only service would force you to revert the control's write on every drop.
 
 ### A refresh during a gesture
 
@@ -434,7 +398,7 @@ A list-binding refresh destroys and recreates every item clone. `CellGrid` ends 
 
 ### `dropFilter` is settable declaratively
 
-`dropFilter` is declared `type: "function"`, which reads as JavaScript-only. It is not. `DataType`'s `function` type implements `parseValue` with `context` and `locals` options, and `XMLTemplateProcessor.parseScalarType` passes the containing view's controller and its `core:require` modules in. Both of these work:
+`dropFilter` has `type: "function"`, which looks JavaScript-only, but it works in XML too. `DataType`'s `function` type implements `parseValue` with `context` and `locals` options, and `XMLTemplateProcessor.parseScalarType` passes in the view controller and `core:require` modules. Both forms work:
 
 ```xml
 dropFilter=".onDropFilter"

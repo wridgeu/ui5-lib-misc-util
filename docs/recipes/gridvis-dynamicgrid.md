@@ -2,7 +2,7 @@
 
 # spatial/dynamicgrid
 
-`DynamicGrid` renders a row/column-positioned grid where absent cells (`present=false`) yield their space to remaining cells in the same column (vertical pass) and then the same row (horizontal pass). The library calls this Adaptive Track Redistribution; each item's `fillDirection` / `fillScope` control propagation. Designed for backend-emitted shapes: warehouse bins, server racks, parking maps, shelving.
+`DynamicGrid` renders a row-and-column grid where absent cells (`present=false`) yield their space to remaining cells. It redistributes space vertically within each column first, then horizontally within each row. The library calls this Adaptive Track Redistribution. Each item's `fillDirection` and `fillScope` control how space propagates. Use it for backend-defined layouts such as warehouse bins, server racks, parking maps, and shelving.
 
 **Demo view:** [`view/GridvisDynamicGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml) · [`controller/GridvisDynamicGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisDynamicGrid.controller.ts)
 
@@ -10,7 +10,7 @@
 
 ## Recipe: minimal grid bound to a JSONModel
 
-Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and `present`. Placeholders appear for uncovered positions when `showPlaceholders="true"`; turn them off for display-only grids. An `InvisibleText` referenced through `ariaLabelledBy` gives the grid an accessible name, and `customClass` binds the playground's selection highlight.
+Bind each item's `gridX` and `gridY` (1-based coordinates), `spanX` and `spanY`, and `present`. Set `showPlaceholders="true"` to render placeholders for uncovered positions, or turn it off for display-only grids. Reference an `InvisibleText` via `ariaLabelledBy` for an accessible name, and bind `customClass` for the selection highlight.
 
 <<< ../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml#doc:dynamicgrid-bound
 
@@ -18,13 +18,13 @@ See: [`GridvisDynamicGrid.view.xml`](../../packages/demo-app/webapp/view/Gridvis
 
 ## Recipe: merge selected cells into one anchor
 
-A merge requires the selection to form a **filled rectangle**: every present item overlapping the selection's bounding rectangle must itself be in the selection, and the top-left anchor must be a selected, present item. An L-shape (for example `a1`, `b1`, `b2` with `a2` unselected) would otherwise absorb `a2` into the anchor's footprint, so the controller stores the offending cell's label in `/mergeError`, which an inline `MessageStrip` formats with the i18n text `dynamicgrid.mergeError`, and leaves `/items` untouched. On a valid selection the top-left anchor grows to cover the rectangle and every other item inside it is marked `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
+A merge requires the selection to form a **filled rectangle**. Every present item overlapping the selection's bounding rectangle must be selected, and the top-left anchor must be a selected present item. An L-shape (such as `a1`, `b1`, `b2` without `a2`) would absorb `a2` into the anchor. In that case, the controller writes the offending cell's label to `/mergeError` and leaves `/items` unchanged. An inline `MessageStrip` formats `/mergeError` with the i18n key `dynamicgrid.mergeError`. On a valid selection, the top-left anchor expands to cover the rectangle and all other items inside it become `present=false`. Absorbed items reset to 1×1 so previously merged anchors do not leave overlapping absent spans. The redistribution pass then reclaims the vacated rows and columns.
 
 <<< ../../packages/demo-app/webapp/controller/GridvisDynamicGrid.controller.ts#doc:dynamicgrid-merge
 
-The `MessageStrip` is bound with `visible="{= !!${/mergeError} }"` so the rejection surfaces next to the Merge button. After a successful merge the Merge button disables itself, so the handler moves focus to the merged cell instead of letting it fall through to the next input. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` again as soon as the user adjusts the selection.
+The `MessageStrip` binds `visible="{= !!${/mergeError} }"` so rejections appear next to the Merge button. After a merge succeeds, the Merge button disables itself. The handler then moves focus to the merged cell instead of letting focus drop to the next input. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` as soon as the user changes the selection.
 
-Toggling the **Present** switch off resets the cell's `fillDirection` to `"None"` so the grey-hatched placeholder appears at that position; set the Fill Direction dropdown back to `"Row"` or `"Column"` afterwards to have the cleared cell redistribute its space into the neighbors instead. Cells absorbed by a merge also reset to `fillDirection: "None"` so they remain clean placeholders if the anchor is later unmerged or removed (`GridEngine` itself ignores redundant absent rules on cells already occupied by a present anchor).
+Toggling **Present** off resets the cell's `fillDirection` to `"None"` so a grey-hatched placeholder appears at that position. Set **Fill Direction** back to `"Row"` or `"Column"` to let neighbors reclaim that space instead. Cells absorbed by a merge also reset to `fillDirection: "None"` so they stay clean placeholders if the anchor unmerges later (`GridEngine` ignores absent rules on cells already occupied by a present anchor).
 
 See: [`GridvisDynamicGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisDynamicGrid.controller.ts) (`onMerge`) and [`GridvisDynamicGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml) for the `MessageStrip` binding.
 
@@ -36,9 +36,9 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 
 ## Known gotchas
 
-- **Arrays through `setProperty`, not `setData` merge.** `setData(nextData, true)` merges index-by-index and cannot shrink an array. For topology changes (merge, unmerge, placeholder insertion, preset load) call `model.setProperty("/items", next)`.
-- Placeholder insertion uses the bound coordinates of the pressed placeholder (`event.getParameter("gridX" / "gridY")`) and creates a new item with default spans and `present: true`. Any existing (absent) item at the same `gridX`/`gridY` is removed first, so the cell never holds two items. The new cell becomes the selection, so the editor shows it rather than the absent item it replaced.
-- **Seed empty positions with absent `fillDirection: "None"` items.** A position with no item at all defaults to Row fill, so the first cell added to an empty row would stretch across the whole row. Clear grid and growing Columns/Rows therefore fill every uncovered position with an absent `None` item, which renders as a single placeholder until it is replaced.
-- The selection highlight is bound declaratively through `DynamicGridItem.customClass` (see the minimal-grid snippet above), so it survives grid-only re-renders.
-- On a narrow viewport the cell editor wraps below the grid (the two panels share a wrapping `FlexBox`), so editing a cell means scrolling away from it. Fine for a playground; a production editor would rather use a dialog or a side panel.
-- The Shift-based multi-select also works from the keyboard: <kbd>Shift</kbd> + <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Space</kbd> fire `itemPress` with `browserEvent.shiftKey === true`.
+- **Update arrays with `setProperty`, not `setData(..., true)`.** `setData(nextData, true)` merges by index and cannot shrink an array. Call `model.setProperty("/items", next)` for topology changes such as merge, unmerge, placeholder insertion, and preset load.
+- **Placeholder insertion replaces any absent item at those coordinates.** The handler reads `gridX` and `gridY` from the event and creates a new item with default spans and `present: true`. It removes any existing absent item at that position first so a cell never holds two items. It then selects the new cell so the editor displays it.
+- **Seed empty positions with absent `fillDirection: "None"` items.** An uncovered position with no item defaults to Row fill, causing the first added cell to stretch across the row. Clear grid and column/row growth therefore fill uncovered positions with absent `None` items that render as single placeholders until replaced.
+- **Bind the selection highlight via `DynamicGridItem.customClass`.** Declarative binding (shown in the minimal-grid snippet above) survives grid-only re-renders.
+- **Use a dialog or side panel for production editors.** On narrow viewports, the playground's wrapping `FlexBox` moves the cell editor below the grid, which requires scrolling.
+- **Shift-based multi-select also works with the keyboard.** <kbd>Shift</kbd> + <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Space</kbd> fire `itemPress` with `browserEvent.shiftKey === true`.

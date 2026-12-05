@@ -2,7 +2,7 @@
 
 # messaging
 
-Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`. `MessageHandler` is itself a `sap.ui.core.message.MessageProcessor`: it registers with `sap/ui/core/Messaging` on construction and tags every message it produces with `processor: this`, the same pattern UI5's own producers (`ControlMessageProcessor`, V2 / V4 `ODataModel`) follow. Destroying the handler unregisters that scope automatically and drops every message scoped to it.
+Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`. `MessageHandler` is a `sap.ui.core.message.MessageProcessor`. It registers with `sap/ui/core/Messaging` on construction and tags every message it produces with `processor: this`, matching UI5's own producers (`ControlMessageProcessor`, V2 / V4 `ODataModel`). Destroying the handler unregisters that scope automatically and drops every message scoped to it.
 
 API: [`MessageHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/messaging/MessageHandler) · Recipes: [messaging](../recipes/messaging.md) · [odata](../recipes/odata.md) · Architecture: [Messaging Pipeline](../architecture/messaging-pipeline.md)
 
@@ -27,7 +27,7 @@ export default class Component extends UIComponent {
 }
 ```
 
-`MessageHandler` takes plain strings: every `text`, `title`, `description`, `closeLabel`, and `actions` entry is a verbatim string passed to the underlying UI5 surface (`MessageToast.show`, `MessageBox.*`, `new Message({ message })`). The handler never resolves i18n keys on behalf of the caller. When translation is needed, resolve it explicitly against your own `ResourceBundle`:
+`MessageHandler` takes plain strings. Every `text`, `title`, `description`, `closeLabel`, and `actions` entry is passed verbatim to the underlying UI5 surface (`MessageToast.show`, `MessageBox.*`, `new Message({ message })`). The handler never resolves i18n keys for the caller. When translation is needed, resolve it explicitly against your own `ResourceBundle`:
 
 ```ts
 const bundle = await this.getOwnerComponent().getModel("i18n").getResourceBundle();
@@ -61,7 +61,7 @@ await this.showI18n("success", "msg.orderLoaded", [orderId]);
 
 Same shape works for `addMessage`, `confirm`, and `showMessageView`.
 
-The library doesn't ship a built-in version because the resource bundle's access path is app-specific: which model name holds it in the manifest, whether it loads sync or async, and where on the controller chain the lookup helper sits. A built-in would have to pick one of those for everyone.
+The library does not ship a built-in version because the resource bundle's access path is app-specific. Each app decides the manifest model name, sync or async loading, and where on the controller chain the helper sits. A built-in helper would have to pick one pattern for everyone.
 
 Display modes: `Toast` (transient), `Box` (modal), `Popover` (non-intrusive via MessageModel).
 
@@ -91,21 +91,21 @@ handler.confirm({
 });
 ```
 
-`confirm()` returns a `Promise<number>` resolving with the index of the chosen action, or `-1` when dismissed or destroyed. `onClose` is optional and receives the same index, except for calls made after `destroy()`, which resolve to `-1` immediately without invoking `onClose`. `MessageBox` stacks boxes, and each call is tracked on its own: every box delivers its own click when the user answers it, so one shared `onClose` passed to several `confirm()` calls receives exactly one result per call. `destroy()` closes every box still on screen and settles each one: with the action the user had already pressed while it was closing, else `-1`. The consumer callback never runs a second time.
+`confirm()` returns a `Promise<number>` resolving with the index of the chosen action, or `-1` when dismissed or destroyed. `onClose` is optional and receives the same index. Calls made after `destroy()` resolve to `-1` immediately without invoking `onClose`. `MessageBox` stacks boxes, and each call is tracked independently. Every box delivers its own click when the user answers it, so one shared `onClose` passed to several `confirm()` calls receives one result per call. `destroy()` closes every box still on screen and settles each one with the already-pressed action (if destroyed while it was closing) or `-1`. The consumer callback never runs a second time.
 
 ## Display surfaces: bound popover vs. imperative dialog
 
 The handler supports two independent ways to surface messages. Pick one per application, or combine them for different scopes.
 
-1. **Bound `MessagePopover` (canonical Fiori pattern).** Bind a `sap.m.MessagePopover` in your app shell to `handler.getMessageModel()`. Messages accumulate in the model and the popover updates live through binding. No imperative `messageChange` handling, and a new message arriving while the popover is open simply appears in the list. Best when the app has a persistent footer indicator with a message count. The library does not auto-wire this; consumers compose the button and popover themselves. See the [Fiori Message Popover design guideline](https://www.sap.com/design-system/fiori-design-web/ui-elements/message-popover/) for the recommended composition and interaction patterns.
+1. **Bound `MessagePopover` (canonical Fiori pattern).** Bind a `sap.m.MessagePopover` in your app shell to `handler.getMessageModel()`. Messages accumulate in the model, and the popover updates live through binding. You do not need imperative `messageChange` handling, and a new message arriving while the popover is open appears in the list. This works best when the app has a persistent footer indicator with a message count. The library does not auto-wire this. Consumers compose the button and popover themselves. See the [Fiori Message Popover design guideline](https://www.sap.com/design-system/fiori-design-web/ui-elements/message-popover/) for recommended composition and interaction patterns.
 
-2. **Imperative `showMessageView` dialog.** Each call opens a one-shot `sap.m.Dialog` containing a `sap.m.MessageView` for the given batch, titled and colored by the hardest severity. The dialog is destroyed on close. Calling `showMessageView` during an open dialog replaces it: this is not a queue and it does not accumulate messages across calls. Best for freestyle apps that want a forced-to-front modal instead of a popover.
+2. **Imperative `showMessageView` dialog.** Each call opens a one-shot `sap.m.Dialog` containing a `sap.m.MessageView` for the given batch, titled and colored by the hardest severity. The dialog is destroyed on close. Calling `showMessageView` while a dialog is open replaces it. It does not queue or accumulate messages across calls. Use this for freestyle apps that need a forced-to-front modal instead of a popover.
 
-`attachToModel`'s routing is batch-scoped. A batch of 2+ messages opens `showMessageView`, unless `displayMode` is `MessageDisplayMode.Popover` (which skips the modal dialog so messages stay in the `MessageModel` for a bound `MessagePopover`). A single surviving message goes through the convenience flow (`MessageBox` / `MessageToast` / `Popover`). A single message arriving during an open `showMessageView` dialog therefore pops a separate `MessageBox` on top of the dialog; consumers who want live accumulation should wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
+`attachToModel`'s routing is batch-scoped. A batch of 2+ messages opens `showMessageView`, unless `displayMode` is `MessageDisplayMode.Popover` (which skips the modal dialog so messages stay in `MessageModel` for a bound `MessagePopover`). A single surviving message goes through the convenience flow (`MessageBox`, `MessageToast`, or `Popover`). A single message arriving during an open `showMessageView` dialog therefore pops a separate `MessageBox` on top of the dialog. For live accumulation, wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
 
 ## Attaching to a MessageProcessor
 
-`attachToModel(processor, options?)` subscribes to a `MessageProcessor`'s `messageChange` event and routes incoming messages through the handler's display pipeline. Every UI5 model extends `sap.ui.model.Model`, which extends `sap.ui.core.message.MessageProcessor`, and both V2 and V4 `ODataModel` write through `sap/ui/core/Messaging`, which fires `messageChange` on every affected processor. A single listener therefore works uniformly across V2 and V4.
+`attachToModel(processor, options?)` subscribes to a `MessageProcessor`'s `messageChange` event and routes incoming messages through the handler's display pipeline. Every UI5 model extends `sap.ui.model.Model`, which extends `sap.ui.core.message.MessageProcessor`. Both V2 and V4 `ODataModel` write through `sap/ui/core/Messaging`, which fires `messageChange` on every affected processor. A single listener therefore works uniformly across V2 and V4.
 
 ```ts
 handler.attachToModel(this.getModel() as ODataModel, {
@@ -128,7 +128,7 @@ handler.attachToModel(this.getModel() as ODataModel, {
 });
 ```
 
-Batches of 2+ surviving messages dispatch through `showMessageView` (unless `displayMode` is `MessageDisplayMode.Popover`, which skips the modal dialog so messages stay in the `MessageModel` for a bound `MessagePopover`), which opens a single `sap.m.Dialog` (full screen on a phone) containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
+Batches of 2+ surviving messages dispatch through `showMessageView`, opening a single `sap.m.Dialog` (full screen on a phone) with an `sap.m.MessageView`. When `displayMode` is `MessageDisplayMode.Popover`, `attachToModel` skips the modal dialog so messages stay in `MessageModel` for a bound `MessagePopover`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke `showMessageView` directly:
 
 ```ts
 handler.showMessageView(someMessages, {
@@ -140,26 +140,26 @@ handler.showMessageView(someMessages, {
 });
 ```
 
-`onClose(closedByUser, replaced)` runs once per dialog. Pressing the dialog's Close button reports `(true)`; any other dismissal (e.g. Escape) reports `(false)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`. If the user already pressed Close (`closedByUser === true`) before `destroy()` lands during the close animation, `onClose(true)` is reported instead.
+`onClose(closedByUser, replaced)` runs once per dialog. Pressing the dialog's Close button reports `(true)`. Any other dismissal (such as Escape) reports `(false)`. When a later `showMessageView` replaces the dialog, or `destroy()` runs while it is open or still closing, it reports `(false, true)`. If the user already pressed Close (`closedByUser === true`) before `destroy()` lands during the close animation, `onClose(true)` is reported instead.
 
-Calling `attachToModel` twice with the same processor replaces the prior subscription (detach + re-attach with the new options). Different processors keep independent subscriptions. `detachFromModel(processor)` removes one subscription (no-op when not attached); all subscriptions are detached in `destroy()`.
+Calling `attachToModel` twice with the same processor replaces the prior subscription (detach and re-attach with the new options). Different processors keep independent subscriptions. `detachFromModel(processor)` removes one subscription (no-op when not attached). All subscriptions are detached in `destroy()`.
 
-In scan loops with `dedupe: true`, call `handler.clearModelMessages(model)` (or `handler.clearModelMessages()` for all attached models) at the start of each scan to drop prior OData model messages and reset dedupe tracking so rescanning the same blocked HU surfaces the error again.
+In scan loops with `dedupe: true`, call `handler.clearModelMessages(model)` (or `handler.clearModelMessages()` for all attached models) at the start of each scan. This drops prior OData model messages and resets dedupe tracking so rescanning the same blocked HU surfaces the error again.
 
 ## V2 vs V4 message pipelines
 
 `attachToModel` routes whatever the model's built-in message parser produces. Neither V2 (`ODataModel#setMessageParser` is internal) nor V4 exposes a public parser-replacement hook:
 
 - **OData V2:** List non-standard response headers in `bindableResponseHeaders` so UI5 stores them at `__metadata/headers`, then lift them into `Messaging` at Layer C.
-- **OData V4:** `sap-messages` headers and `@Common.Messages` are parsed natively; for non-standard headers or envelopes, lift them via a side-channel `fetch()` or thin wrapper at Layer C.
+- **OData V4:** `sap-messages` headers and `@Common.Messages` are parsed natively. For non-standard headers or envelopes, lift them via a side-channel `fetch()` or thin wrapper at Layer C.
 
 For the full V2 vs V4 comparison and three-layer pipeline diagram, see [Architecture: Messaging V2/V4 Pipeline](../architecture/messaging-pipeline.md).
 
 ## HTTP error categorization
 
-`handleHttpError(error, text, options?)` extracts the HTTP status from `error.status` / `error.statusCode`, runs it through a categorizer, logs with the resolved category, and shows the result through `show()`. The default status-to-category mapping uses `ErrorCategory`: `Network` (status 0 / undefined), `Authentication` (401), `Authorization` (403), `NotFound` (404), `Validation` (422), `BusinessLogic` (other 4xx), `Technical` (5xx), `Unknown` (anything else).
+`handleHttpError(error, text, options?)` extracts the HTTP status from `error.status` or `error.statusCode`, runs it through a categorizer, logs with the resolved category, and shows the result via `show()`. The default status-to-category mapping uses `ErrorCategory`: `Network` (status 0 or undefined), `Authentication` (401), `Authorization` (403), `NotFound` (404), `Validation` (422), `BusinessLogic` (other 4xx), `Technical` (5xx), and `Unknown` (anything else).
 
-The status is normalised to a number before reaching the categorizer: V2 ODataModel batched-response errors carry `statusCode` as a string (`"404"`), and `Number()` coercion lets the same `===` checks fire for both shapes. A non-numeric source (e.g. `status: "abc"`) coerces to `NaN`; the default categorizer falls through to `Unknown` because every comparison against `NaN` is false. A custom categorizer that combines `===` and `>=` checks should account for `NaN` (typically by returning `ErrorCategory.Unknown` in the final `else`).
+The status is normalized to a number before reaching the categorizer. V2 ODataModel batched-response errors carry `statusCode` as a string (`"404"`), and `Number()` coercion lets the same `===` checks match both shapes. A non-numeric source (such as `status: "abc"`) coerces to `NaN`. The default categorizer falls through to `Unknown` because every comparison against `NaN` is false. A custom categorizer that combines `===` and `>=` checks should handle `NaN` (typically by returning `ErrorCategory.Unknown` in the final `else`).
 
 The default routes every category as `MessageType.Error` + `MessageDisplayMode.Box`. To change that app-wide, pass a `categorize` callback to the constructor. The callback receives the error and the extracted status, and returns the routing decision:
 
@@ -189,7 +189,7 @@ this.messageHandler = new MessageHandler({
 });
 ```
 
-Use `messageHandler.setCategorize(fn)` to swap the callback at runtime and `messageHandler.getCategorize()` to read the active callback (either the custom callback or the built-in default). Per-call options on `handleHttpError(error, text, options)` (`type`, `displayMode`, `title`) win over the categorizer's result, so one call can override the app-wide routing without replacing the categorizer.
+Use `messageHandler.setCategorize(fn)` to swap the callback at runtime, and `messageHandler.getCategorize()` to read the active callback (custom or default). Per-call options on `handleHttpError(error, text, options)` (`type`, `displayMode`, `title`) win over the categorizer's result. One call can override the app-wide routing without replacing the categorizer.
 
 ## Integration scenarios
 
@@ -203,7 +203,7 @@ handler.attachToModel(this.getModel() as ODataModel);
 
 ### Scenario 2: client-side control validation (Input / type constraints)
 
-UI5 registers control validation failures on a separate processor: the `sap.ui.core.message.ControlMessageProcessor` singleton. When a `sap.m.Input` fails its attached `sap.ui.model.type.*` validation, UI5 emits a `Message` with that singleton as the processor, _not_ the model the input is bound to. To route client-side validation errors through the same pipeline, attach the singleton:
+UI5 registers control validation failures on a separate processor: the `sap.ui.core.message.ControlMessageProcessor` singleton. When a `sap.m.Input` fails its attached `sap.ui.model.type.*` validation, UI5 emits a `Message` with that singleton as the processor, _not_ the bound model. To route client-side validation errors through the same pipeline, attach the singleton:
 
 ```ts
 import ControlMessageProcessor from "sap/ui/core/message/ControlMessageProcessor";
@@ -217,7 +217,7 @@ handler.attachToModel(new ControlMessageProcessor(), {
 
 ### Scenario 3: both at once, routed differently
 
-Backend messages and validation messages have different ergonomics (backend errors often deserve a modal; validation errors are usually inline-plus-toast). Two attachments with different options keep the flows independent:
+Backend messages and validation messages have different ergonomics. Backend errors often deserve a modal, while validation errors are usually inline-plus-toast. Two attachments with different options keep the flows independent:
 
 ```ts
 handler.attachToModel(odataModel, { displayMode: MessageDisplayMode.Box });
@@ -226,7 +226,7 @@ handler.attachToModel(new ControlMessageProcessor(), { displayMode: MessageDispl
 
 ### Scenario 4: custom dispatch (own dialog, MessagePopover, queue)
 
-Set `dispatcher` on the options to take full control of rendering. When a dispatcher is provided, the default single-message `MessageBox` / `MessageToast` path _and_ the batch `showMessageView` path are bypassed. The dispatcher is called with one or more messages that passed `filter` / `transform` / `dedupe`:
+Set `dispatcher` on the options to take full control of rendering. When a dispatcher is provided, both the single-message `MessageBox` / `MessageToast` path and the batch `showMessageView` path are bypassed. The handler calls the dispatcher with one or more messages that passed `filter`, `transform`, and `dedupe`:
 
 ```ts
 handler.attachToModel(odataModel, {
@@ -243,27 +243,27 @@ handler.attachToModel(odataModel, {
 
 ### Async callbacks
 
-The fire-and-forget callbacks `dispatcher`, `ShowOptions.onClose` (exported as the `ShowOnClose` type), `showMessageView`'s `onClose`, and `confirm`'s `onClose` accept `void | Promise<void>`. Returning a Promise is supported; rejections are captured and logged via `Log.error` under the `ui5.misc.util.messaging.MessageHandler` component. The library does not `await` these callbacks; they remain fire-and-forget by design.
+The fire-and-forget callbacks `dispatcher`, `ShowOptions.onClose` (exported as `ShowOnClose`), `showMessageView`'s `onClose`, and `confirm`'s `onClose` accept `void | Promise<void>`. Returning a Promise is supported. Rejections are captured and logged via `Log.error` under the `ui5.misc.util.messaging.MessageHandler` component. The library does not `await` these callbacks. They remain fire-and-forget by design.
 
-The pipeline-shaping callbacks `filter` and `transform` stay strictly synchronous because they run inside the synchronous `messageChange` event handler. Returning a Promise from them is a type error in TypeScript; in untyped JS the returned Promise is a truthy non-boolean, so `filter` always passes and `transform` returns the Promise object itself instead of a `Message`, neither of which is what a consumer would intend.
+The pipeline-shaping callbacks `filter` and `transform` stay strictly synchronous because they run inside the synchronous `messageChange` event handler. Returning a Promise from them is a type error in TypeScript. In untyped JS, a returned Promise is a truthy non-boolean, so `filter` always passes and `transform` returns the Promise object instead of a `Message`.
 
 If a consumer's `onClose` Promise rejects after the `MessageHandler` is destroyed, the rejection is suppressed (no log) so the rejection cannot trigger application logic against a torn-down component. Use `isDestroyed()` to check whether `destroy()` has already been called on the handler.
 
 ## Scope: what this library does, and what it doesn't
 
-| In scope                                                                                                                        | Out of scope (by design)                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Display pipeline: filter, transform, dedupe, single / batch dispatch, custom dispatcher                                         | Replacing UI5's validation framework or `Messaging` service                                  |
-| `MessageBox` / `MessageToast` / `MessageView` integration (plain-string API; `sap.m`-localized fallback titles and close label) | Automatic `MessagePopover` wiring (consumers bind it themselves against `getMessageModel()`) |
-| Component-scoped lifecycle and cleanup                                                                                          | Fiori Elements' `SAP__Messages` side-effects annotation handling                             |
-| HTTP error categorization helper                                                                                                | Draft vs. transition message semantics, 412/503 retry logic                                  |
-| Hardest-severity aggregation for batch dialogs                                                                                  | Automatic inline field-highlighting (UI5 does this via the binding's DataState)              |
+| In scope                                                                                                                             | Out of scope (by design)                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Display pipeline: filter, transform, dedupe, single / batch dispatch, custom dispatcher                                              | Replacing UI5's validation framework or `Messaging` service                                  |
+| `MessageBox` / `MessageToast` / `MessageView` integration (plain-string API, with `sap.m`-localized fallback titles and close label) | Automatic `MessagePopover` wiring (consumers bind it themselves against `getMessageModel()`) |
+| Component-scoped lifecycle and cleanup                                                                                               | Fiori Elements' `SAP__Messages` side-effects annotation handling                             |
+| HTTP error categorization helper                                                                                                     | Draft vs. transition message semantics, 412/503 retry logic                                  |
+| Hardest-severity aggregation for batch dialogs                                                                                       | Automatic inline field-highlighting (UI5 does this via the binding's DataState)              |
 
-Fiori Elements apps get much of the above automatically (MessagePopover in edit mode, MessageView for unbound messages, toast for single-success transitions, side-effects-driven refresh). This library targets consumers who are _not_ building on Fiori Elements, or who need to augment its behavior: freestyle apps, custom list/detail flows, WebSocket-driven screens. Consumers who need Fiori-Elements semantics should use Fiori Elements directly; this library complements, not replaces, either UI5's `Messaging` primitive or Fiori Elements' opinionated layer on top.
+Fiori Elements apps get much of this behavior automatically (MessagePopover in edit mode, MessageView for unbound messages, toast for single-success transitions, and side-effects-driven refresh). This library targets consumers who are _not_ building on Fiori Elements, or who need to augment it (freestyle apps, custom list/detail flows, WebSocket-driven screens). Consumers who need Fiori Elements semantics should use Fiori Elements directly. This library complements, rather than replaces, UI5's `Messaging` primitive and Fiori Elements.
 
 ### Layers A / B / C: where to customize, and how each feeds the pipeline
 
-`attachToModel` runs at **Layer B** (observing `messageChange` on messages parsed by UI5 at **Layer A**). When a backend hides errors in an HTTP 200 envelope or non-standard header (**Layer C**), synthesize a `Message` with `processor` set to the attached model and push it via `Messaging.updateMessages([], [msg])`:
+`attachToModel` runs at **Layer B**, observing `messageChange` on messages parsed by UI5 at **Layer A**. When a backend hides errors in an HTTP 200 envelope or non-standard header (**Layer C**), synthesize a `Message` with `processor` set to the attached model and push it via `Messaging.updateMessages([], [msg])`:
 
 ```ts
 import Message from "sap/ui/core/message/Message";

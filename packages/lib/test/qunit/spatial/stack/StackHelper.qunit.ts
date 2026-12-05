@@ -10,6 +10,7 @@ import {
 	isPointInPolygon,
 	normalizeCategoryToken,
 	orientBox,
+	orientPoint,
 	orientSnapshotBoxes,
 	rotateOrientationClockwise,
 	rotateOrientationCounterClockwise,
@@ -40,6 +41,38 @@ function makeBox(overrides: Partial<StackBoxInput> = {}): StackBoxInput {
 }
 
 QUnit.module("spatial/stack/StackHelper");
+
+QUnit.test(
+	"an item taller than its layer occupies every layer its vertical extent crosses",
+	(assert) => {
+		const snap = buildStackSnapshot(
+			[
+				makeBox({ key: "TALL", x: 600, y: 0, z: 0, length: 500, height: 1100 }),
+				makeBox({ key: "L1", x: 0, y: 0, z: 0, length: 500, height: 500 }),
+				makeBox({ key: "L2", x: 0, y: 0, z: 500, length: 500, height: 500 }),
+				makeBox({ key: "L3", x: 0, y: 0, z: 1000, length: 500, height: 200 }),
+				makeBox({ key: "FLUSH", x: 0, y: 400, z: 0, length: 500, width: 300, height: 500 }),
+			],
+			1200,
+			800,
+			0,
+		);
+		const byKey = new Map(snap.boxes.map((b) => [b.key, b]));
+		assert.strictEqual(byKey.get("TALL")!.layer, 1, "seat layer stays the bottom layer");
+		assert.deepEqual(byKey.get("TALL")!.layers, [1, 2, 3], "spans every crossed layer");
+		assert.deepEqual(byKey.get("FLUSH")!.layers, [1], "top flush with the next seat does not span");
+		assert.deepEqual(byKey.get("L2")!.layers, [2], "regular item occupies its own layer");
+		assert.deepEqual(
+			snap.layers.map((l) => [l.layer, l.minZ, l.maxZ, l.itemCount]),
+			[
+				[1, 0, 500, 3],
+				[2, 500, 1000, 1],
+				[3, 1000, 1200, 1],
+			],
+			"bands do not overlap; counts stay seat-based",
+		);
+	},
+);
 
 QUnit.test(
 	"buildStackSnapshot infers layers from z and computes height/overhang/maxHeight",
@@ -144,6 +177,19 @@ QUnit.test("orientBox and getOrientedBaseSize rotate coordinates across all 4 si
 	const left = orientBox(box, 1200, 800, "Left");
 	assert.strictEqual(left.rx, 0);
 	assert.strictEqual(left.ry, 600);
+
+	// orientPoint matches orientBox's corner mapping and round-trips through unorientPoint
+	for (const o of ["Front", "Right", "Back", "Left"] as const) {
+		const ob = orientBox(box, 1200, 800, o);
+		const corners = [orientPoint(0, 0, 1200, 800, o), orientPoint(600, 400, 1200, 800, o)];
+		assert.strictEqual(Math.min(corners[0].x, corners[1].x), ob.rx, `${o}: x matches orientBox`);
+		assert.strictEqual(Math.min(corners[0].y, corners[1].y), ob.ry, `${o}: y matches orientBox`);
+		assert.deepEqual(
+			unorientPoint(corners[1].x, corners[1].y, 1200, 800, o),
+			{ x: 600, y: 400 },
+			`${o}: round-trips`,
+		);
+	}
 });
 
 QUnit.test(

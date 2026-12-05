@@ -62,6 +62,8 @@ export default class StackElevationView extends StackViewBase {
 	public computeLayout(
 		snapshot: StackSnapshot = this.getStackSnapshot(),
 		orientedBoxes?: readonly OrientedStackBox[],
+		baseDepth?: number,
+		wallHeight?: number,
 	): StackElevationLayout {
 		const orientation = this.getOrientation();
 		const oriented = orientedBoxes ?? orientSnapshotBoxes(snapshot, orientation);
@@ -71,14 +73,19 @@ export default class StackElevationView extends StackViewBase {
 		const vh = Number.isFinite(this.getViewBoxHeight())
 			? Math.max(120, this.getViewBoxHeight())
 			: 260;
+		const carrier =
+			baseDepth === undefined || wallHeight === undefined
+				? this.resolveCarrierRenderer(this.getCarrier())
+				: undefined;
 		return computeElevationLayout(
 			snapshot,
 			orientation,
 			oriented,
-			this.getBaseDepth(),
+			baseDepth ?? this.getBaseDepth(carrier),
 			this.getShowMaxHeight(),
 			vw,
 			vh,
+			wallHeight ?? this.getCarrierWallHeight(snapshot, carrier),
 		);
 	}
 

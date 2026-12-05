@@ -133,4 +133,57 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(layerView.locator("svg")).toBeVisible();
 		await expect(elevationView.locator("svg")).toBeVisible();
 	});
+	test("Stackvis: demo carriers render behind and in front of the load in all three views", async ({
+		ui5,
+	}) => {
+		await ui5.open("stackvis");
+		const views = ["stackIsoView", "stackElevationView"].map((id) => ui5.byId(id));
+		for (const view of views) {
+			await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveCount(0);
+		}
+
+		for (const [scenario, carrier] of [
+			["stackvis.scenarioRollCage", "RollCage"],
+			["stackvis.scenarioMeshBox", "MeshBox"],
+			["stackvis.scenarioUld", "UldContour"],
+		]) {
+			await ui5.selectOption("stackvisScenarioSelect", t(scenario));
+			for (const view of views) {
+				const order = await view
+					.locator("svg > g")
+					.evaluateAll((gs) => gs.map((g) => g.getAttribute("class") ?? ""));
+				const back = order.findIndex((c) => c.includes("ui5MiscUtilStackCarrier--back"));
+				const items = order.findIndex((c) => c.includes("ui5MiscUtilStackView__items"));
+				const front = order.findIndex((c) => c.includes("ui5MiscUtilStackCarrier--front"));
+				expect(back, `${carrier}: back part before items`).toBeGreaterThanOrEqual(0);
+				expect(back).toBeLessThan(items);
+				expect(front, `${carrier}: front part after items`).toBeGreaterThan(items);
+				await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveAttribute(
+					"data-carrier",
+					carrier,
+				);
+			}
+		}
+
+		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioEuro"));
+		for (const view of views) {
+			await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveCount(0);
+		}
+	});
+
+	test("Stackvis: overflow menu stays open while changing options", async ({ page, ui5 }) => {
+		await page.setViewportSize({ width: 600, height: 900 });
+		await ui5.open("stackvis");
+
+		await ui5.byId("stackvisToolbar-overflowButton").click();
+		const popover = page.locator(".sapMOTAPopover");
+		await expect(popover).toBeVisible();
+
+		await ui5.selectOption("stackvisColorModeSelect", t("stackvis.colorCategory"));
+		await expect(popover).toBeVisible();
+
+		await popover.getByText(t("stackvis.optSequence"), { exact: true }).click();
+		await ui5.waitForUI5();
+		await expect(popover).toBeVisible();
+	});
 });

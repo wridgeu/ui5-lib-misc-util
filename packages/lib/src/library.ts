@@ -129,11 +129,11 @@ export const StackOrientation = {
 } as const;
 
 /**
- * Runtime enum values for `ui5.misc.util.spatial.stack.StackBaseStyle`.
+ * Built-in carrier constants for `ui5.misc.util.spatial.stack.StackCarrier`.
  *
  * @since 0.2.0
  */
-export const StackBaseStyle = {
+export const StackCarrier = {
 	Pallet: "Pallet",
 	Platform: "Platform",
 	None: "None",
@@ -249,7 +249,7 @@ export interface LibraryNamespace {
 	DropAction: typeof DropAction;
 	DebounceMode: typeof DebounceMode;
 	StackOrientation: typeof StackOrientation;
-	StackBaseStyle: typeof StackBaseStyle;
+	StackCarrier: typeof StackCarrier;
 	StackLabelMode: typeof StackLabelMode;
 	StackShape: typeof StackShape;
 	BarcodeSymbology: typeof BarcodeSymbology;
@@ -283,7 +283,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.spatial.DropAction",
 		"ui5.misc.util.scanner.DebounceMode",
 		"ui5.misc.util.spatial.stack.StackOrientation",
-		"ui5.misc.util.spatial.stack.StackBaseStyle",
+		"ui5.misc.util.spatial.stack.StackCarrier",
 		"ui5.misc.util.spatial.stack.StackLabelMode",
 		"ui5.misc.util.spatial.stack.StackShape",
 		"ui5.misc.util.barcode.BarcodeSymbology",
@@ -396,8 +396,20 @@ DataType.registerEnum("ui5.misc.util.scanner.DebounceMode", DebounceMode);
 thisLib.StackOrientation = StackOrientation;
 DataType.registerEnum("ui5.misc.util.spatial.stack.StackOrientation", StackOrientation);
 
-thisLib.StackBaseStyle = StackBaseStyle;
-DataType.registerEnum("ui5.misc.util.spatial.stack.StackBaseStyle", StackBaseStyle);
+thisLib.StackCarrier = StackCarrier;
+DataType.createType(
+	"ui5.misc.util.spatial.stack.StackCarrier",
+	{
+		defaultValue: StackCarrier.Pallet,
+		isValid(v: string): boolean {
+			return typeof v === "string";
+		},
+		parseValue(v: string): string {
+			return typeof v === "string" ? v.trim() || StackCarrier.Pallet : StackCarrier.Pallet;
+		},
+	},
+	DataType.getType("string"),
+);
 
 thisLib.StackLabelMode = StackLabelMode;
 DataType.registerEnum("ui5.misc.util.spatial.stack.StackLabelMode", StackLabelMode);

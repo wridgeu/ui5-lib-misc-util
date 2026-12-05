@@ -47,8 +47,15 @@ export interface NormalizedStackBox {
 	length: number;
 	width: number;
 	height: number;
-	/** Resolved 1-based layer number. */
+	/** Resolved 1-based seat layer: the layer the item stands in. */
 	layer: number;
+	/**
+	 * Every layer the item occupies, ascending: its seat layer plus each higher layer whose
+	 * seat level lies strictly inside the item's vertical extent (e.g. a tall case standing
+	 * beside two tiers of cartons occupies both tiers). Layer focus, slicing, and band
+	 * extents use this set; use {@link isInLayer} rather than comparing `layer`.
+	 */
+	layers: number[];
 	shape: StackShape;
 	/** Validated safe CSS token for packaging category, or `""`. */
 	category: string;
@@ -103,8 +110,11 @@ export interface StackPlacementCheck {
  */
 export interface StackLayerSummary {
 	layer: number;
+	/** Band bottom: the layer's seat level. */
 	minZ: number;
+	/** Band top; an item reaching into a higher layer contributes only up to that layer's seat. */
 	maxZ: number;
+	/** Items seated in this layer. Items continuing from a lower layer are not counted. */
 	itemCount: number;
 	hasOverhang: boolean;
 	exceedsMaxHeight: boolean;
@@ -219,7 +229,7 @@ export interface StackElevationLayout {
 	sz: number;
 	/** SVG Y coordinate of the carrier deck top (`z = 0`). */
 	baseY: number;
-	/** Carrier deck thickness in world units (`0` when `baseStyle === "None"`). */
+	/** Carrier deck thickness in world units (`0` for deckless carriers). */
 	baseDepth: number;
 	/** Carrier length along the oriented viewing face. */
 	orientedLength: number;
@@ -461,6 +471,7 @@ function normalizeBoxInput(
 		width: it.width,
 		height: it.height,
 		layer: resolveLayerIndex(it.layer, z, autoZLevels),
+		layers: [],
 		shape: it.shape.trim() || "Box",
 		category: normalizeCategoryToken(it.category, onWarning),
 		title: it.title,
@@ -570,40 +581,77 @@ function markTopCoverage(boxes: NormalizedStackBox[]): void {
 	}
 }
 
-function aggregateLayers(boxes: readonly NormalizedStackBox[]): {
+/** Lowest item z per seat layer: where each layer starts. */
+function collectSeatLevels(boxes: readonly NormalizedStackBox[]): Map<number, number> {
+	const seats = new Map<number, number>();
+	for (const box of boxes) seats.set(box.layer, Math.min(seats.get(box.layer) ?? box.z, box.z));
+	return seats;
+}
+
+function assignOccupiedLayers(
+	boxes: NormalizedStackBox[],
+	seats: ReadonlyMap<number, number>,
+): void {
+	for (const box of boxes) {
+		const top = box.z + box.height - LAYER_Z_TOLERANCE;
+		box.layers = Array.from(seats)
+			.filter(
+				([l, z]) => l === box.layer || (l > box.layer && z > box.z + LAYER_Z_TOLERANCE && z < top),
+			)
+			.map(([l]) => l)
+			.toSorted((a, b) => seats.get(a)! - seats.get(b)! || a - b);
+	}
+}
+
+/** Adds one box's share of each layer it occupies: from the layer's seat to the next one it crosses. */
+function addLayerSegments(
+	layerMap: Map<number, StackLayerSummary>,
+	box: NormalizedStackBox,
+	seats: ReadonlyMap<number, number>,
+): void {
+	box.layers.forEach((layer, i) => {
+		const isTopSegment = i === box.layers.length - 1;
+		const minZ = layer === box.layer ? box.z : seats.get(layer)!;
+		const maxZ = Math.max(minZ, isTopSegment ? box.z + box.height : seats.get(box.layers[i + 1])!);
+		const exceedsMaxHeight = isTopSegment && box.exceedsMaxHeight;
+		const existing = layerMap.get(layer);
+		if (!existing) {
+			layerMap.set(layer, {
+				layer,
+				minZ,
+				maxZ,
+				itemCount: layer === box.layer ? 1 : 0,
+				hasOverhang: box.overhang,
+				exceedsMaxHeight,
+			});
+			return;
+		}
+		existing.minZ = Math.min(existing.minZ, minZ);
+		existing.maxZ = Math.max(existing.maxZ, maxZ);
+		if (layer === box.layer) existing.itemCount += 1;
+		existing.hasOverhang ||= box.overhang;
+		existing.exceedsMaxHeight ||= exceedsMaxHeight;
+	});
+}
+
+function aggregateLayers(boxes: NormalizedStackBox[]): {
 	layers: StackLayerSummary[];
 	totalHeight: number;
 	hasOverhang: boolean;
 	exceedsMaxHeight: boolean;
 } {
+	const seats = collectSeatLevels(boxes);
+	assignOccupiedLayers(boxes, seats);
 	const layerMap = new Map<number, StackLayerSummary>();
 	let totalHeight = 0;
 	let hasOverhang = false;
 	let exceedsMaxHeight = false;
 
 	for (const box of boxes) {
-		const top = box.z + box.height;
-		totalHeight = Math.max(totalHeight, top);
+		totalHeight = Math.max(totalHeight, box.z + box.height);
 		hasOverhang ||= box.overhang;
 		exceedsMaxHeight ||= box.exceedsMaxHeight;
-
-		const existing = layerMap.get(box.layer);
-		if (existing) {
-			existing.minZ = Math.min(existing.minZ, box.z);
-			existing.maxZ = Math.max(existing.maxZ, top);
-			existing.itemCount += 1;
-			existing.hasOverhang ||= box.overhang;
-			existing.exceedsMaxHeight ||= box.exceedsMaxHeight;
-		} else {
-			layerMap.set(box.layer, {
-				layer: box.layer,
-				minZ: box.z,
-				maxZ: top,
-				itemCount: 1,
-				hasOverhang: box.overhang,
-				exceedsMaxHeight: box.exceedsMaxHeight,
-			});
-		}
+		addLayerSegments(layerMap, box, seats);
 	}
 
 	return {
@@ -612,6 +660,17 @@ function aggregateLayers(boxes: readonly NormalizedStackBox[]): {
 		hasOverhang,
 		exceedsMaxHeight,
 	};
+}
+
+/**
+ * Whether a normalized item is in focus for `activeLayer`: always when `activeLayer <= 0`
+ * (all layers), otherwise when the item occupies that layer (see `NormalizedStackBox.layers`).
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function isInLayer(box: NormalizedStackBox, activeLayer: number): boolean {
+	return activeLayer <= 0 || box.layers.includes(activeLayer);
 }
 
 function filterValidVisibleItems(
@@ -780,6 +839,34 @@ export function unorientPoint(
 			return { x: baseLength - ry, y: rx };
 		default:
 			return { x: rx, y: ry };
+	}
+}
+
+/**
+ * Inverse of `unorientPoint`: maps a carrier-frame point (`x` along `baseLength`,
+ * `y` along `baseWidth`, the same frame as item `x`/`y`) into oriented coordinates
+ * for `orientation`. Use it for carrier geometry that is not symmetric (e.g. a
+ * ULD's sloped side).
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function orientPoint(
+	x: number,
+	y: number,
+	baseLength: number,
+	baseWidth: number,
+	orientation: StackOrientation,
+): Point2D {
+	switch (orientation) {
+		case "Right":
+			return { x: baseWidth - y, y: x };
+		case "Back":
+			return { x: baseLength - x, y: baseWidth - y };
+		case "Left":
+			return { x: y, y: baseLength - x };
+		default:
+			return { x, y };
 	}
 }
 
@@ -1022,6 +1109,8 @@ export function computeLayerLayout(
 
 /**
  * Computes the 2D side-elevation layout transform for `StackElevationView`.
+ * The vertical fit covers the load, `maxHeight` (when shown), and the carrier's
+ * `wallHeight`.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.2.0
@@ -1034,6 +1123,7 @@ export function computeElevationLayout(
 	showMaxHeight: boolean,
 	viewWidth: number,
 	viewHeight: number,
+	wallHeight = 0,
 ): StackElevationLayout {
 	const { orientedLength, orientedWidth } = getOrientedBaseSize(
 		snapshot.baseLength,
@@ -1053,7 +1143,12 @@ export function computeElevationLayout(
 	}
 	const domainX = Math.max(1, maxX - minX);
 	const minZFloor = Math.max(1, Math.min(200, orientedLength * 0.25));
-	const maxZ = Math.max(snapshot.totalHeight, showMaxHeight ? snapshot.maxHeight : 0, minZFloor);
+	const maxZ = Math.max(
+		snapshot.totalHeight,
+		showMaxHeight ? snapshot.maxHeight : 0,
+		wallHeight,
+		minZFloor,
+	);
 	const drawW = Math.max(40, viewWidth - padL - padR);
 	const drawH = Math.max(40, viewHeight - padT - padB);
 	const scale = Math.min(drawW / domainX, drawH / Math.max(1, maxZ * 1.08 + baseDepth));

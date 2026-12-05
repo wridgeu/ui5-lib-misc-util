@@ -4,6 +4,7 @@ import LabelEnablement from "sap/ui/core/LabelEnablement";
 import { normalizeBuiltInState } from "../StateText";
 import { toCssTextAlign } from "../TextAlign";
 import type { NormalizedStackBox, StackSnapshot } from "./StackHelper";
+import type { StackCarrierRenderer } from "./StackCarrierRegistry";
 import type { StackShapeRenderer } from "./StackShapeRegistry";
 import type StackViewBase from "./StackViewBase";
 
@@ -20,6 +21,9 @@ function applyItemClasses(
 	if (box.category) rm.class(`ui5MiscUtilStackItem--cat-${box.category}`);
 	if (isSelected) rm.class("ui5MiscUtilStackItem--selected");
 	if (isDimmed) rm.class("ui5MiscUtilStackItem--dimmed");
+	// In a focused layer above its seat, the item is space already taken, not work for this layer.
+	if (!isDimmed && box.layer < control.getActiveLayer())
+		rm.class("ui5MiscUtilStackItem--continued");
 	if (box.overhang && control.getShowOverhang()) rm.class("ui5MiscUtilStackItem--overhang");
 	if (box.exceedsMaxHeight && control.getShowMaxHeight()) {
 		rm.class("ui5MiscUtilStackItem--exceedsHeight");
@@ -34,8 +38,8 @@ function applyItemClasses(
  * partial `static renderer = { apiVersion: 4, ... }`, which UI5 derives from
  * the concrete renderer via `Renderer.extend`) can override any rendering step
  * (`getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`,
- * `openSvg`, `renderSvg`, `renderDefs`, `formatItemLabel`, `renderMaxHeightPill`,
- * `openItemsContainer`, `openItemGroup`) independently.
+ * `openSvg`, `renderSvg`, `renderDefs`, `renderCarrierPart`, `formatItemLabel`,
+ * `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.2.0
@@ -173,12 +177,14 @@ const StackViewBaseRenderer = {
 
 	/**
 	 * Resolves every distinct shape in `snapshot` once, emits `<defs>` deduplicated
-	 * by shape renderer instance, and returns the per-render shape map.
+	 * by shape renderer instance (plus the active carrier's `renderDefs`), and
+	 * returns the per-render shape map.
 	 */
 	renderDefs(
 		rm: RenderManager,
 		control: StackViewBase,
 		snapshot: StackSnapshot,
+		carrier: StackCarrierRenderer = control.resolveCarrierRenderer(control.getCarrier()),
 	): Map<string, StackShapeRenderer> {
 		const shapeMap = new Map<string, StackShapeRenderer>();
 		const defsRenderers = new Set<
@@ -198,9 +204,10 @@ const StackViewBaseRenderer = {
 			}
 		}
 
-		if (defsRenderers.size > 0) {
+		if (defsRenderers.size > 0 || carrier.renderDefs) {
 			rm.openStart("defs").openEnd();
 			const controlId = control.getId();
+			carrier.renderDefs?.(rm, controlId);
 			for (const renderer of defsRenderers) {
 				renderer.renderDefs(rm, controlId);
 			}
@@ -208,6 +215,32 @@ const StackViewBaseRenderer = {
 		}
 
 		return shapeMap;
+	},
+
+	/**
+	 * Runs one carrier part inside an `aria-hidden`, click-through `<g>`
+	 * (`ui5MiscUtilStackCarrier--back|front`, `data-carrier="{name}"`). The front
+	 * group carries the clamped `carrierFrontOpacity`.
+	 */
+	renderCarrierPart(
+		rm: RenderManager,
+		control: StackViewBase,
+		part: "back" | "front",
+		draw: () => void,
+	): void {
+		rm.openStart("g")
+			.class("ui5MiscUtilStackCarrier")
+			.class(`ui5MiscUtilStackCarrier--${part}`)
+			.attr("data-carrier", control.getCarrier().trim() || "Pallet")
+			.attr("aria-hidden", "true");
+		if (part === "front") {
+			const raw = control.getCarrierFrontOpacity();
+			const opacity = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0.35;
+			rm.attr("opacity", String(opacity));
+		}
+		rm.openEnd();
+		draw();
+		rm.close("g");
 	},
 
 	/**
@@ -270,7 +303,7 @@ const StackViewBaseRenderer = {
 
 	/**
 	 * Opens the interactive `<g>` wrapper for one visible `StackItem`, applying
-	 * state, category, selection, dimming, overhang, max-height, and ARIA
+	 * state, category, selection, dimming, continued, overhang, max-height, and ARIA
 	 * attributes (`aria-labelledby` pointing to `<title>`).
 	 */
 	openItemGroup(

@@ -7,9 +7,9 @@ Two visualization groups under `ui5.misc.util.spatial`:
 - **2D grids** (`spatial/cellgrid`, `spatial/basiccellgrid`, `spatial/compartmentgrid`, `spatial/dynamicgrid`): 2D discrete and topological grids.
 - **[`spatial/stack`](stackvis.md)** (`StackIsoView`, `StackElevationView`, `StackLayerView`, `StackItem`): 3D physical-coordinate stacking on load carriers with synced 2D elevation and layer projections.
 
-The controls own spatial projection, interaction, and visual state; your app or backend owns domain rules (SAP EWM/TM entities, placement solvers, movement blocks, persistence) and maps records into normalized properties.
+The controls own spatial projection, interaction, and visual state. Your application or backend owns domain rules (SAP EWM/TM entities, placement solvers, movement blocks, persistence) and maps records to normalized properties.
 
-- **Topological vs. metric scaling:** The 2D grid controls are topological (cell proportions follow CSS `cellWidth`/`cellHeight` tracks or container aspect ratio; `DynamicGrid` intentionally redistributes percentage space on gaps). The `spatial/stack` controls are metric (`1:N` isotropic scale across X, Y, and Z in the caller's linear `unitLabel`).
+- **Topological vs. metric scaling:** The 2D grid controls are topological. Cell proportions follow CSS `cellWidth`/`cellHeight` tracks or the container aspect ratio, and `DynamicGrid` redistributes percentage space across gaps. The `spatial/stack` controls are metric, using a `1:N` isotropic scale across X, Y, and Z in the caller's linear `unitLabel`.
 
 ## Business Scenario to Control Mental Model
 
@@ -34,13 +34,13 @@ The controls own spatial projection, interaction, and visual state; your app or 
 ## Choosing a 2D grid control
 
 > [!TIP]
-> **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `spatial` 2D grid family is one freestyle option among many.
+> **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function. It passes the parent node as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the spatial 2D grid family is one freestyle option among many.
 
-All four 2D grid controls share the same state-class contract, but differ in layout model, data-model anchor, and interaction (`CellGrid`, `BasicCellGrid`, and `CompartmentGrid` use CSS Grid; `DynamicGrid` positions cells absolutely from `GridEngine`).
+All four 2D grid controls share the same state-class contract, but they differ in layout model, data-model anchor, and interaction: `CellGrid`, `BasicCellGrid`, and `CompartmentGrid` use CSS Grid, while `DynamicGrid` positions cells absolutely from `GridEngine`.
 
 ### Vocabulary
 
-The control names describe the grid, not the fixture a grid happens to model. Consumers arrive with warehouse words or with the names in the Previous name column ([#106](https://github.com/wridgeu/ui5-lib-misc-util/issues/106)). Both map back here, so the right section is easier to find:
+The control names describe the grid, not the fixture a grid models. Consumers arrive with warehouse terms or with the names in the Previous name column ([#106](https://github.com/wridgeu/ui5-lib-misc-util/issues/106)). Both map back here so you can find the right section quickly:
 
 | Control               | Previous name        | Also known as (warehouse and other use cases)                                                                                                                                    |
 | --------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,17 +67,17 @@ The members and values that carried the same fixture framing moved with the cont
 | `showDebugGrid`                                                  | `showGrid`                                                            | none                                                          |
 | `items` / `itemPress` / `item` (on `CompartmentGrid`)            | `segments` / `segmentPress` / `segment`                               | Compartments / compartment pressed                            |
 
-CSS class roots, CSS custom properties, `data-*` attributes and message bundle keys follow the control names (`ui5MiscUtilCellGrid*`, `--ui5MiscUtilCellGrid-*`, `data-cellgrid-*`, `CELLGRID_*`, and the same pattern for `BasicCellGrid` and `CompartmentGrid`), as do the module paths `spatial/cellgrid`, `spatial/basiccellgrid` and `spatial/compartmentgrid`.
+CSS class roots, CSS custom properties, `data-*` attributes, and message bundle keys follow the control names (`ui5MiscUtilCellGrid*`, `--ui5MiscUtilCellGrid-*`, `data-cellgrid-*`, `CELLGRID_*`). `BasicCellGrid` and `CompartmentGrid` follow the same pattern, as do the module paths `spatial/cellgrid`, `spatial/basiccellgrid`, and `spatial/compartmentgrid`.
 
-Two terms are ambiguous in the field and worth pinning down. **Tote** usually means a container with fixed dividers, which is what `CompartmentGrid` renders; in some warehouse speech the same word means a loose box sitting on a tray, which is a `CellGridItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
+Two field terms are ambiguous and worth defining. **Tote** usually means a container with fixed dividers, which `CompartmentGrid` renders. In some warehouse speech, the same word means a loose box on a tray, which is a `CellGridItem`. **Handling unit** spans both sides of the family: a tray is an HU, and every box on it is also an HU. Choose the control based on whether the user rearranges the contents, not on the warehouse word.
 
-With [Nesting](./cellgrid.md#nesting-hu-in-hu), a `CellGridItem` is itself a container, so a box holding KLTs is the same control nested rather than a separate one.
+With [Nesting](./cellgrid.md#nesting-hu-in-hu), a `CellGridItem` is itself a container. A box that holds KLTs uses the same control nested rather than a separate control.
 
-`CellGrid` and `BasicCellGrid` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `CellGrid` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
+`CellGrid` and `BasicCellGrid` answer "what is arranged inside this container?" at the item level. Items are individually addressable, and the user can rearrange them by drag-and-drop. The consumer sets item spans and positions. `CellGrid` also supports rotation (0, 90, 180, 270 degrees), a `NearestFit` placement mode, and swap-displacement animation.
 
-`CompartmentGrid` answers "how is this container divided and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Compartments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
+`CompartmentGrid` answers "how is this container divided and what occupies each compartment?" The compartment structure is fixed to the physical handling unit, so the user does not rearrange it. Compartments use logical positions (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
 
-`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a CellGrid at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
+`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." At render time it is spatially equivalent to `CellGrid`. Its interaction model uses presence flags with per-row and per-column redistribution, not item placement or drag.
 
 | Concern                  | CellGrid                    | BasicCellGrid              | CompartmentGrid                                          | DynamicGrid                                   |
 | ------------------------ | --------------------------- | -------------------------- | -------------------------------------------------------- | --------------------------------------------- |
@@ -89,6 +89,6 @@ With [Nesting](./cellgrid.md#nesting-hu-in-hu), a `CellGridItem` is itself a con
 | Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)  | Yes (`title`, `subtitle`)                                | No (`ariaLabelledBy` association / `tooltip`) |
 | Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer   | Pick-to-tote, put-to-tote                                | Backend-topological grids                     |
 
-Rotation is what forces the choice between the two drag-and-drop siblings. A service carrying an orientation per container cannot be read in a formatter and then ignored, because the rotation changes which physical cell a logical coordinate lands in.
+Rotation determines the choice between the two drag-and-drop siblings. Do not read a container orientation in a formatter and then ignore it. Rotation changes which physical cell a logical coordinate maps to.
 
 For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`spatial/compartmentgrid` § Domain context](./compartmentgrid.md#domain-context).
