@@ -3,11 +3,13 @@ import type Button from "sap/m/Button";
 import MessageToast from "sap/m/MessageToast";
 import type Event from "sap/ui/base/Event";
 import { ValueState } from "sap/ui/core/library";
+import File from "sap/ui/core/util/File";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import Barcode, {
 	type Barcode$ErrorEvent,
 	type Barcode$RenderedEvent,
 } from "ui5/misc/util/barcode/Barcode";
+import type { BarcodeRenderRequest } from "ui5/misc/util/barcode/BarcodeEncoder";
 import type BarcodeEmptyBehavior from "ui5/misc/util/barcode/BarcodeEmptyBehavior";
 import BarcodeGenerator from "ui5/misc/util/barcode/BarcodeGenerator";
 import BwipJsEncoder from "ui5/misc/util/barcode/BwipJsEncoder";
@@ -68,8 +70,6 @@ export default class BarcodeController extends BaseController {
 		this._generator = new BarcodeGenerator({
 			encoders: [new DemoCode39Encoder(), new BwipJsEncoder({ bwipjs })],
 		});
-		const liveBarcode = this.byId("liveBarcode") as Barcode | undefined;
-		liveBarcode?.setGenerator(this._generator);
 
 		const initial: BarcodeViewData = {
 			value: DEFAULT_SAMPLE_BY_SYMBOLOGY.GS1_128,
@@ -191,7 +191,7 @@ export default class BarcodeController extends BaseController {
 		this._viewModel.setProperty(`${path}/encoderLabel`, `Encoder: ${encoderId}`);
 		this._viewModel.setProperty(
 			`${path}/encoderState`,
-			encoderId === "demo-code39" ? ValueState.Information : ValueState.Success,
+			encoderId === DemoCode39Encoder.ID ? ValueState.Information : ValueState.Success,
 		);
 	}
 
@@ -214,17 +214,8 @@ export default class BarcodeController extends BaseController {
 	}
 
 	public async onGenerateDataUrl(): Promise<void> {
-		const value = this._viewModel.getProperty("/value") as string;
-		const symbology = this._viewModel.getProperty("/symbology") as BarcodeSymbology;
 		try {
-			const dataUrl = await this._generator.toDataURL({
-				value,
-				symbology,
-				showText: this._viewModel.getProperty("/showText") as boolean,
-				rotation: this._viewModel.getProperty("/rotation") as BarcodeRotation,
-				foregroundColor: "#000000",
-				backgroundColor: "#ffffff",
-			});
+			const dataUrl = await this._generator.toDataURL(this._buildExportRequest());
 			this._viewModel.setProperty("/dataUrl", dataUrl);
 		} catch (err) {
 			MessageToast.show(err instanceof Error ? err.message : String(err));
@@ -232,35 +223,23 @@ export default class BarcodeController extends BaseController {
 	}
 
 	public async onDownloadSvg(): Promise<void> {
-		const value = this._viewModel.getProperty("/value") as string;
-		const symbology = this._viewModel.getProperty("/symbology") as BarcodeSymbology;
-		let url: string | null = null;
+		const request = this._buildExportRequest();
 		try {
-			const blob = await this._generator.toBlob(
-				{
-					value,
-					symbology,
-					showText: this._viewModel.getProperty("/showText") as boolean,
-					rotation: this._viewModel.getProperty("/rotation") as BarcodeRotation,
-					foregroundColor: "#000000",
-					backgroundColor: "#ffffff",
-				},
-				{ mimeType: "image/svg+xml" },
-			);
-			url = URL.createObjectURL(blob);
-			const link = document.createElement("a");
-			link.href = url;
-			link.download = `${symbology.toLowerCase()}.svg`;
-			link.click();
+			const svg = await this._generator.toSVG(request);
+			File.save(svg, request.symbology.toLowerCase(), "svg", "image/svg+xml", "utf-8");
 		} catch (err) {
 			MessageToast.show(err instanceof Error ? err.message : String(err));
-		} finally {
-			if (url) {
-				const revokeTarget = url;
-				window.setTimeout(() => {
-					URL.revokeObjectURL(revokeTarget);
-				}, 1000);
-			}
 		}
+	}
+
+	private _buildExportRequest(): BarcodeRenderRequest {
+		return {
+			value: this._viewModel.getProperty("/value") as string,
+			symbology: this._viewModel.getProperty("/symbology") as BarcodeSymbology,
+			showText: this._viewModel.getProperty("/showText") as boolean,
+			rotation: this._viewModel.getProperty("/rotation") as BarcodeRotation,
+			foregroundColor: "#000000",
+			backgroundColor: "#ffffff",
+		};
 	}
 }

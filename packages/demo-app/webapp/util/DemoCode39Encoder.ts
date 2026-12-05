@@ -118,7 +118,8 @@ function encodeCode39Bars(
  * @namespace demo.util.app.util
  */
 export default class DemoCode39Encoder implements BarcodeEncoder {
-	public readonly id = "demo-code39";
+	public static readonly ID = "demo-code39";
+	public readonly id = DemoCode39Encoder.ID;
 
 	public supports(symbology: BarcodeSymbology): boolean {
 		if (typeof symbology !== "string") return false;

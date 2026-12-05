@@ -89,8 +89,10 @@ const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
 
 const RAW_BCID_PATTERN = /^[a-z0-9-]+$/;
 
+const HEX_COLOR_PATTERN = /^(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
 const RGB_COLOR_PATTERN =
-	/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i;
+	/^rgba?\(\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*(?:,|\/)\s*(?:0|1|0?\.\d+))?\s*\)$/i;
 
 function normalizeHexColor(color: string | undefined): string | undefined {
 	if (!color) return undefined;
@@ -105,13 +107,10 @@ function normalizeHexColor(color: string | undefined): string | undefined {
 		return undefined;
 	}
 	const hex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
-	if (/^[0-9a-fA-F]{3}$/.test(hex)) {
-		return `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`;
+	if (!HEX_COLOR_PATTERN.test(hex)) {
+		return undefined;
 	}
-	if (/^[0-9a-fA-F]{6}$/.test(hex) || /^[0-9a-fA-F]{8}$/.test(hex)) {
-		return hex;
-	}
-	return undefined;
+	return hex.length === 3 ? `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}` : hex;
 }
 
 function loadBwipJsViaUI5(): Promise<BwipJsRuntime> {

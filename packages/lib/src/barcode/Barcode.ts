@@ -41,6 +41,13 @@ const FORBIDDEN_SVG_TAGS = new Set([
 
 type BarcodeVisualState = "Empty" | "Loading" | "Ready" | "Error";
 
+const VISUAL_STATE_CLASSES = [
+	"ui5MiscUtilBarcode--empty",
+	"ui5MiscUtilBarcode--loading",
+	"ui5MiscUtilBarcode--ready",
+	"ui5MiscUtilBarcode--error",
+] as const;
+
 function sanitizeSvgTree(node: globalThis.Element): void {
 	for (const attr of Array.from(node.attributes)) {
 		const name = attr.name.toLowerCase();
@@ -652,12 +659,7 @@ export default class Barcode extends Control {
 		this._visualState = next;
 		const root = this.getDomRef();
 		if (root) {
-			root.classList.remove(
-				"ui5MiscUtilBarcode--empty",
-				"ui5MiscUtilBarcode--loading",
-				"ui5MiscUtilBarcode--ready",
-				"ui5MiscUtilBarcode--error",
-			);
+			root.classList.remove(...VISUAL_STATE_CLASSES);
 			root.classList.add(`ui5MiscUtilBarcode--${next.toLowerCase()}`);
 
 			const interactive = this._isInteractive();
