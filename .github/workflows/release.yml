@@ -44,7 +44,7 @@ jobs:
     steps:
       # Until the first release tag exists, release-please pages through the whole
       # history via the GitHub API; a dropped socket ("other side closed") fails the run.
-      - uses: googleapis/release-please-action@16a9c90856f42705d54a6fda1823352bdc62cf38 # v4.4.0
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
         continue-on-error: true
         with:
@@ -52,7 +52,7 @@ jobs:
           manifest-file: .release-please-manifest.json
 
       # Idempotent: a retry finds the release PR / release the first attempt created.
-      - uses: googleapis/release-please-action@16a9c90856f42705d54a6fda1823352bdc62cf38 # v4.4.0
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release-retry
         if: steps.release.outcome == 'failure'
         with:
@@ -71,12 +71,12 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # Node 24 for the npm it bundles: trusted publishing needs npm >= 11.5.1.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
