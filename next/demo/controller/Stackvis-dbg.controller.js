@@ -24,6 +24,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/u
   const fitsUldContour = ___util_StackCarriers["fitsUldContour"];
   const formatStackMetrics = ___util_StackvisFormatter["formatStackMetrics"];
   const BaseController = _interopRequireDefault(__BaseController);
+  // #region doc:stackvis-shrinkbundle
   const CUSTOM_SHAPE_NAME = "ShrinkBundle";
 
   /** Two vertical straps near the sides, keeping the centered item label clear. */
@@ -58,6 +59,8 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/u
       }
     }
   };
+  // #endregion doc:stackvis-shrinkbundle
+
   const EURO_PALLET = {
     baseLength: 1200,
     baseWidth: 800,
