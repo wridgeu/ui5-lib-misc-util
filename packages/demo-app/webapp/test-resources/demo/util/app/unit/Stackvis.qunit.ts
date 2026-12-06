@@ -235,6 +235,27 @@ QUnit.test(
 				true,
 				"Category legend visible in category mode",
 			);
+
+			// Switch back to Iso 3D and set maxHeightMode to Total -> metrics and pill update cleanly
+			modeSeg.setSelectedKey("iso");
+			modeSeg.fireSelectionChange({ item: modeSeg.getItems()[0] });
+			const heightModeSelect = view.byId("stackvisHeightModeSelect") as Select;
+			heightModeSelect.setSelectedKey("Total");
+			heightModeSelect.fireChange({ selectedItem: heightModeSelect.getSelectedItem()! });
+			await flushBindingAndRender();
+			assert.ok(
+				String(model.getProperty("/metrics/heightText")).includes("total"),
+				"Height KPI reflects Total reference",
+			);
+			assert.ok(
+				String(model.getProperty("/metrics/volumeText")).includes("m³"),
+				"Volume KPI formats used and capacity volume",
+			);
+			assert.ok(
+				String(model.getProperty("/metrics/weightText")).includes("kg"),
+				"Weight KPI formats net and gross weight",
+			);
+			assertSvgVisualInvariants(assert, rootDom, "euro:TotalMode");
 		} finally {
 			view.destroy();
 			await nextUIUpdate();

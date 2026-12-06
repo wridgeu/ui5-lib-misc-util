@@ -86,6 +86,9 @@ const rendererDef = {
  * @namespace ui5.misc.util.barcode
  * @since 0.2.0
  */
-const BarcodeRenderer = Renderer.extend("ui5.misc.util.barcode.BarcodeRenderer", rendererDef);
+const BarcodeRenderer: typeof rendererDef = Renderer.extend(
+	"ui5.misc.util.barcode.BarcodeRenderer",
+	rendererDef,
+) as typeof rendererDef;
 
 export default BarcodeRenderer;

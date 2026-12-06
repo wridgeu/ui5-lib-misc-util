@@ -18,7 +18,21 @@ import type ScannerInput from "./ScannerInput";
  * @namespace ui5.misc.util.scanner
  * @since 0.1.0
  */
-const ScannerInputRenderer = Renderer.extend.call(
+type InputBaseRendererType = typeof InputBaseRenderer;
+
+/**
+ * Type of {@link ScannerInputRenderer}, extending `sap.m.InputBaseRenderer` with
+ * `ScannerInput`'s `writeInnerAttributes` override.
+ *
+ * @namespace ui5.misc.util.scanner
+ * @since 0.1.0
+ */
+export interface ScannerInputRendererType extends InputBaseRendererType {
+	apiVersion: number;
+	writeInnerAttributes(rm: RenderManager, control: ScannerInput): void;
+}
+
+const ScannerInputRenderer: ScannerInputRendererType = Renderer.extend.call(
 	InputBaseRenderer,
 	"ui5.misc.util.scanner.ScannerInputRenderer",
 	{
@@ -39,6 +53,6 @@ const ScannerInputRenderer = Renderer.extend.call(
 			}
 		},
 	},
-);
+) as ScannerInputRendererType;
 
 export default ScannerInputRenderer;

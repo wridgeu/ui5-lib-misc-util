@@ -8,7 +8,7 @@ import {
 } from "./StackHelper";
 import StackViewBase from "./StackViewBase";
 import StackElevationViewRenderer from "./StackElevationViewRenderer";
-import type { MarkedEvent } from "../GridDomUtils";
+import { applyRovingTabIndex, type MarkedEvent } from "../GridDomUtils";
 
 /**
  * Orthographic 2D side-elevation control and interactive layer stepper for
@@ -107,6 +107,22 @@ export default class StackElevationView extends StackViewBase {
 		return info;
 	}
 
+	private _syncBandRovingTabIndex(dom: Element, activeBand: Element): void {
+		applyRovingTabIndex(dom.querySelectorAll<Element>("[data-stackvis-band-layer]"), activeBand);
+	}
+
+	/** Keeps layer-band roving tabindex synced on direct pointer or programmatic focus. */
+	public override onfocusin(oEvent: jQuery.Event): void {
+		const target = oEvent.target instanceof Element ? oEvent.target : null;
+		const dom = this.getDomRef();
+		const bandEl = target?.closest("[data-stackvis-band-layer]");
+		if (bandEl && dom?.contains(bandEl)) {
+			this._syncBandRovingTabIndex(dom, bandEl);
+			return;
+		}
+		super.onfocusin(oEvent);
+	}
+
 	/** Restores focus onto the previously focused layer band without jump-scrolling the viewport. */
 	public override applyFocusInfo(oFocusInfo: { preventScroll?: boolean; bandId?: string }): this {
 		const dom = this.getDomRef();
@@ -117,6 +133,7 @@ export default class StackElevationView extends StackViewBase {
 				dom.contains(bandEl) &&
 				(bandEl instanceof HTMLElement || bandEl instanceof SVGElement)
 			) {
+				this._syncBandRovingTabIndex(dom, bandEl);
 				bandEl.focus({ preventScroll: oFocusInfo.preventScroll !== false });
 				return this;
 			}
@@ -139,6 +156,7 @@ export default class StackElevationView extends StackViewBase {
 		oEvent.preventDefault();
 		marked.setMarked?.();
 		const next = bands[getNextIndex(idx, bands.length)];
+		this._syncBandRovingTabIndex(dom, next);
 		if (next instanceof HTMLElement || next instanceof SVGElement) {
 			next.focus();
 		}

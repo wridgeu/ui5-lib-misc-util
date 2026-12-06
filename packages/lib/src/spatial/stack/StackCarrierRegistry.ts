@@ -8,6 +8,7 @@ import {
 	type StackProjectionStrategy,
 } from "./StackHelper";
 import type StackCarrier from "./StackCarrier";
+import type StackLimitMode from "./StackLimitMode";
 import type StackOrientation from "./StackOrientation";
 import type StackViewBase from "./StackViewBase";
 
@@ -37,8 +38,14 @@ export interface StackCarrierGeometry {
 	width: number;
 	/** Effective deck thickness (matches `baseHeight`, or `0` for carriers with `hasDeck: false`). */
 	deckHeight: number;
-	/** Control `maxHeight` (`0` when unset). */
+	/** Bindable physical carrier wall/container height above the deck (`0` when unset). */
+	carrierHeight: number;
+	/** Configured control `maxHeight` (`0` when unset). */
 	maxHeight: number;
+	/** Reference basis for `maxHeight` (`"Load"` from deck top or `"Total"` from floor). */
+	maxHeightMode: StackLimitMode;
+	/** Effective load-height limit above the deck (`z = 0`), accounting for `maxHeightMode` and `deckHeight`. */
+	effectiveMaxLoadHeight: number;
 	/**
 	 * Maps a carrier-frame point (`x` along `baseLength`, `y` along `baseWidth`, like
 	 * item coordinates) into this oriented frame. Symmetric carriers can ignore it;
@@ -58,7 +65,7 @@ export interface StackCarrierGeometry {
  * @since 0.2.0
  */
 export interface IsoCarrierContext extends StackCarrierGeometry {
-	/** Resolved `getWallHeight()` (`0` when the carrier has no walls). */
+	/** Resolved wall height (`carrierHeight` when `> 0`, otherwise `getWallHeight()`; `0` for wall-less carriers). */
 	wallHeight: number;
 	/** Active 3D-to-2D projection strategy. */
 	projection: StackProjectionStrategy;
@@ -77,7 +84,7 @@ export interface IsoCarrierContext extends StackCarrierGeometry {
  * @since 0.2.0
  */
 export interface ElevationCarrierContext extends StackCarrierGeometry {
-	/** Resolved `getWallHeight()` (`0` when the carrier has no walls). */
+	/** Resolved wall height (`carrierHeight` when `> 0`, otherwise `getWallHeight()`; `0` for wall-less carriers). */
 	wallHeight: number;
 	/** Elevation layout transform (`toX`, `toY`, `baseY`, scale). */
 	layout: StackElevationLayout;
@@ -120,6 +127,12 @@ export interface StackCarrierRenderer {
 	 * Included in auto-fit so the carrier is never clipped. Default `0`.
 	 */
 	getWallHeight?(geometry: StackCarrierGeometry): number;
+	/**
+	 * Optional interior loading volume capacity of the carrier in cubic world units
+	 * (e.g. a sloped ULD's exact interior volume, smaller than `baseLength * baseWidth * effectiveMaxLoadHeight`).
+	 * Used by `getStackSnapshot()` when `maxVolume` is not explicitly set on the view.
+	 */
+	getCapacityVolume?(geometry: StackCarrierGeometry): number;
 	/** Optional control-scoped `<defs>` (mesh patterns, gradients), called once per render. */
 	renderDefs?(rm: RenderManager, controlId: string): void;
 	/** `StackIsoView`: deck and far walls, behind the items. */

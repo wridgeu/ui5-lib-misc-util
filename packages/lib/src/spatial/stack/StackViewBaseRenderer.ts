@@ -8,6 +8,37 @@ import type { StackCarrierRenderer } from "./StackCarrierRegistry";
 import type { StackShapeRenderer } from "./StackShapeRegistry";
 import type StackViewBase from "./StackViewBase";
 
+const PILL_MIN_WIDTH = 54;
+const PILL_CHAR_WIDTH = 5.6;
+const PILL_HORIZONTAL_PADDING = 12;
+const PILL_HEIGHT = 16;
+const PILL_CORNER_RADIUS = 3;
+const PILL_BASELINE_OFFSET = 3;
+
+/**
+ * Minimum inset from SVG `viewBox` edges when clamping `maxHeight` pill coordinates.
+ *
+ * @internal
+ */
+export const MAX_HEIGHT_PILL_VIEWBOX_MARGIN = 2;
+
+/**
+ * Computes the SVG bounding dimensions for a `maxHeight` threshold pill label.
+ *
+ * @internal
+ */
+export function measureMaxHeightPill(label: string): { width: number; height: number } {
+	return {
+		width: Math.max(PILL_MIN_WIDTH, label.length * PILL_CHAR_WIDTH + PILL_HORIZONTAL_PADDING),
+		height: PILL_HEIGHT,
+	};
+}
+
+/**
+ * Applies the base item class and semantic/state/category/diagnostic modifier
+ * classes (`--selected`, `--dimmed`, `--continued`, `--overhang`, `--exceedsHeight`)
+ * onto an open SVG `<g>` element.
+ */
 function applyItemClasses(
 	rm: RenderManager,
 	control: StackViewBase,
@@ -39,7 +70,7 @@ function applyItemClasses(
  * the concrete renderer via `Renderer.extend`) can override any rendering step
  * (`getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`,
  * `openSvg`, `renderSvg`, `renderDefs`, `renderCarrierPart`, `formatItemLabel`,
- * `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
+ * `formatMaxHeightLabel`, `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.2.0
@@ -144,10 +175,13 @@ const StackViewBaseRenderer = {
 			rm.class("ui5MiscUtilStackView__shell--sharp");
 		}
 		if (hasHeader || hasExternalLabel) {
-			rm.accessibilityState(control, {
+			const shellA11y: { role: string; labelledby?: { value: string; append: boolean } } = {
 				role: "region",
-				labelledby: hasHeader ? { value: `${control.getId()}-header`, append: true } : undefined,
-			});
+			};
+			if (hasHeader) {
+				shellA11y.labelledby = { value: `${control.getId()}-header`, append: true };
+			}
+			rm.accessibilityState(control, shellA11y);
 		}
 		rm.openEnd();
 
@@ -253,30 +287,42 @@ const StackViewBaseRenderer = {
 	},
 
 	/**
+	 * Formats the `maxHeight` threshold pill label. Override in a view subclass
+	 * renderer to customize the wording or return `""` to omit the pill while
+	 * keeping the dashed height guide.
+	 */
+	formatMaxHeightLabel(control: StackViewBase, snapshot: StackSnapshot): string {
+		const custom = control.getMaxHeightLabel().trim();
+		return custom || control.getMaxHeightLabelText(snapshot);
+	},
+
+	/**
 	 * Renders a compact threshold pill badge (`<rect>` + `<text>`) for `maxHeight`.
+	 * When `pillW` is omitted, width is automatically measured from `label`.
 	 */
 	renderMaxHeightPill(
 		rm: RenderManager,
 		label: string,
 		pillX: number,
 		pillY: number,
-		pillW: number,
-		pillH = 16,
+		pillW?: number,
+		pillH = PILL_HEIGHT,
 	): void {
+		const width = pillW ?? measureMaxHeightPill(label).width;
 		rm.openStart("rect")
 			.class("ui5MiscUtilStackMaxHeight__pill")
 			.attr("x", pillX.toFixed(1))
 			.attr("y", pillY.toFixed(1))
-			.attr("width", pillW.toFixed(1))
+			.attr("width", width.toFixed(1))
 			.attr("height", String(pillH))
-			.attr("rx", "3")
+			.attr("rx", String(PILL_CORNER_RADIUS))
 			.openEnd()
 			.close("rect");
 
 		rm.openStart("text")
 			.class("ui5MiscUtilStackMaxHeight__label")
-			.attr("x", (pillX + pillW / 2).toFixed(1))
-			.attr("y", (pillY + pillH / 2 + 3).toFixed(1))
+			.attr("x", (pillX + width / 2).toFixed(1))
+			.attr("y", (pillY + pillH / 2 + PILL_BASELINE_OFFSET).toFixed(1))
 			.attr("text-anchor", "middle")
 			.openEnd()
 			.text(label)

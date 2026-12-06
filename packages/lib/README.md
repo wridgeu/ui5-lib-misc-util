@@ -135,7 +135,7 @@ Start with [Choosing a `spatial` control](https://github.com/wridgeu/ui5-lib-mis
 
 #### `spatial/stack` (2D/3D Palletization)
 
-See the [`spatial/stack` API Guide](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md), [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md), and [Shared Contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md).
+See the [`spatial/stack` API Guide](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md), [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis.md), [Customization](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/stackvis-customization.md), and [Shared Contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md).
 
 | Control              | Summary                                                                                                        |
 | :------------------- | :------------------------------------------------------------------------------------------------------------- |

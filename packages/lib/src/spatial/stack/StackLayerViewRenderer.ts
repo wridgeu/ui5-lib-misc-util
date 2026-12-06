@@ -22,7 +22,8 @@ const OPPOSITE_ORIENTATION: Record<StackOrientation, StackOrientation> = {
 /**
  * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
  * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
- * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+ * `renderDefs`, `renderCarrierPart`, `formatItemLabel`, `formatMaxHeightLabel`,
+ * `renderMaxHeightPill`, `openItemsContainer`, and `openItemGroup`
  * from `StackViewBaseRenderer`.
  *
  * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
@@ -42,7 +43,8 @@ const StackLayerViewRenderer = extendStackRenderer(
 		},
 
 		renderSvg(rm: RenderManager, control: StackLayerView): void {
-			const snapshot = control.getStackSnapshot();
+			const carrier = control.resolveCarrierRenderer(control.getCarrier());
+			const snapshot = control.getStackSnapshotForCarrier(carrier);
 			const orientation = control.getOrientation();
 			const activeLayer = control.getActiveLayer();
 			const allOriented = orientSnapshotBoxes(snapshot, orientation);
@@ -50,7 +52,6 @@ const StackLayerViewRenderer = extendStackRenderer(
 
 			this.openSvg(rm, control, layout.vw, layout.vh);
 
-			const carrier = control.resolveCarrierRenderer(control.getCarrier());
 			const shapeMap = this.renderDefs(rm, control, snapshot, carrier);
 			const carrierCtx: TopCarrierContext = {
 				...control.getCarrierGeometry(snapshot, carrier),
@@ -274,7 +275,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 				isDimmed: false,
 			});
 
-			this.renderItemLabel(rm, control, ob, x, y, width, height);
+			this.renderItemLabel(rm, control, ob, x, y, width, height, shapeRenderer);
 
 			rm.close("g");
 		},
@@ -287,6 +288,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			y: number,
 			width: number,
 			height: number,
+			shapeRenderer?: StackShapeRenderer,
 		): void {
 			const mode = control.getShowLabels();
 			if (mode === "Never") return;
@@ -297,6 +299,9 @@ const StackLayerViewRenderer = extendStackRenderer(
 			const showSub = Boolean(subtitle) && (mode === "Always" || height >= 42);
 			const cx = x + width / 2;
 			const cy = y + height / 2;
+			const labelOnSurface = Boolean(
+				(shapeRenderer ?? control.resolveShapeRenderer(ob.box.shape)).labelOnSurface,
+			);
 
 			if (primary) {
 				rm.openStart("text")
@@ -305,7 +310,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 					.attr("y", (showSub ? cy - 3 : cy + 3.5).toFixed(1))
 					.attr("text-anchor", "middle")
 					.attr("aria-hidden", "true");
-				if (ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+				if (labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
 				rm.openEnd().text(primary).close("text");
 			}
 			if (showSub) {
@@ -315,7 +320,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 					.attr("y", (cy + 11).toFixed(1))
 					.attr("text-anchor", "middle")
 					.attr("aria-hidden", "true");
-				if (ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+				if (labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
 				rm.openEnd().text(subtitle).close("text");
 			}
 		},

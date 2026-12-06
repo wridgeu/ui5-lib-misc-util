@@ -357,7 +357,7 @@ export default class ScannerInput extends InputBase {
 		},
 	};
 
-	static readonly renderer = ScannerInputRenderer;
+	static readonly renderer: Partial<typeof ScannerInputRenderer> = ScannerInputRenderer;
 
 	private _debounceTimer?: ReturnType<typeof setTimeout>;
 	private _leadingBlockedUntil = 0;
