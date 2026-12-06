@@ -298,20 +298,22 @@ const StackViewBaseRenderer = {
 
 	/**
 	 * Renders a compact threshold pill badge (`<rect>` + `<text>`) for `maxHeight`.
+	 * When `pillW` is omitted, width is automatically measured from `label`.
 	 */
 	renderMaxHeightPill(
 		rm: RenderManager,
 		label: string,
 		pillX: number,
 		pillY: number,
-		pillW: number,
+		pillW?: number,
 		pillH = PILL_HEIGHT,
 	): void {
+		const width = pillW ?? measureMaxHeightPill(label).width;
 		rm.openStart("rect")
 			.class("ui5MiscUtilStackMaxHeight__pill")
 			.attr("x", pillX.toFixed(1))
 			.attr("y", pillY.toFixed(1))
-			.attr("width", pillW.toFixed(1))
+			.attr("width", width.toFixed(1))
 			.attr("height", String(pillH))
 			.attr("rx", String(PILL_CORNER_RADIUS))
 			.openEnd()
@@ -319,7 +321,7 @@ const StackViewBaseRenderer = {
 
 		rm.openStart("text")
 			.class("ui5MiscUtilStackMaxHeight__label")
-			.attr("x", (pillX + pillW / 2).toFixed(1))
+			.attr("x", (pillX + width / 2).toFixed(1))
 			.attr("y", (pillY + pillH / 2 + PILL_BASELINE_OFFSET).toFixed(1))
 			.attr("text-anchor", "middle")
 			.openEnd()

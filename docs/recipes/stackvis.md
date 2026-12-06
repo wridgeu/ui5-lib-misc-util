@@ -49,6 +49,8 @@ Bind all three views to a shared two-way `JSONModel`. Selecting an item or tappi
       title="Layer 2D Top-Down"
       baseLength="{pallet>/baseLength}"
       baseWidth="{pallet>/baseWidth}"
+      baseHeight="{pallet>/baseHeight}"
+      maxHeight="{pallet>/maxHeight}"
       carrier="{pallet>/carrier}"
       selectedKey="{pallet>/selectedKey}"
       activeLayer="{pallet>/activeLayer}"
@@ -117,7 +119,7 @@ export default class PalletController extends Controller {
 
 	public onItemPress(oEvent: StackViewBase$ItemPressEvent): void {
 		const item = oEvent.getParameter("item");
-		if (item?.getState() === "Error") {
+		if (item?.getState().toLowerCase() === "error") {
 			// Cancel selection change on blocked / error handling units
 			oEvent.preventDefault();
 			return;
@@ -251,7 +253,10 @@ Bind carrier tare and limits alongside item weights to drive KPI strips from `ge
 </stack:StackIsoView>
 ```
 
-Read `isoView.getStackSnapshot()` for `totalHeight` / `overallHeight`, `tareVolume` / `usedVolume` / `grossVolume` / `capacityVolume` / `volumeUtilization`, and `tareWeight` / `netWeight` / `grossWeight` / `weightUtilization`. Use `convertStackVolume()` from `StackHelper` with OpenUI5's `NumberFormat` to format cubic linear volumes into display units (`m³`, `L`, `ft³`) — see [`StackvisFormatter.ts`](../../packages/demo-app/webapp/util/StackvisFormatter.ts) for a complete example, and [`docs/controls/stackvis.md`](../controls/stackvis.md#height-volume--weight-metrics-sap-ewm-mapping) for the SAP EWM (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001` / `/SCWM/HUHDR`) field mapping table.
+Read `isoView.getStackSnapshot()` for `totalHeight` (cargo height above deck) / `overallHeight` (floor-to-top), `tareVolume` / `usedVolume` / `grossVolume` / `capacityVolume` / `volumeUtilization`, and `tareWeight` / `netWeight` / `grossWeight` / `weightUtilization`. Use `convertStackVolume()` from `StackHelper` with OpenUI5's `NumberFormat` to format cubic linear volumes into display units (`m³`, `L`, `ft³`) — see [`StackvisFormatter.ts`](../../packages/demo-app/webapp/util/StackvisFormatter.ts) for a complete example, and [`docs/controls/stackvis.md`](../controls/stackvis.md#height-volume--weight-metrics-sap-ewm-mapping) for the SAP EWM (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001` / `/SCWM/HUHDR`) field mapping table.
+
+> [!IMPORTANT]
+> When binding SAP EWM limits directly, set `maxHeightMode="Total"` (floor-to-top HU height) and `maxWeightMode="Load"` (`OP_HANDLINGUNIT_0001` `HandlingUnitMaxWeight` is allowed loading weight) explicitly — the control defaults (`maxHeightMode="Load"`, `maxWeightMode="Total"`) are the opposite.
 
 ## Further Customization
 

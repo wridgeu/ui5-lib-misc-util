@@ -55,6 +55,26 @@ Every context uses already-oriented dimensions. In `StackIsoView`, `farOutline` 
 
 <<< ../../packages/demo-app/webapp/util/StackCarriers.ts#doc:stackvis-rollcage
 
+Style the carrier SVG classes in your app stylesheet (important: set `fill: none` so `<polyline>` and `<polygon>` outlines do not paint as solid black fills):
+
+```css
+.demoCarrier__post,
+.demoCarrier__rail,
+.demoCarrier__rim {
+	fill: none;
+	stroke: var(--sapContent_NonInteractiveIconColor, #6a6d70);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.demoCarrier__post {
+	stroke-width: 2.2;
+}
+.demoCarrier__rail,
+.demoCarrier__rim {
+	stroke-width: 1.2;
+}
+```
+
 Register it once, for example in `onInit`, and unregister it in `onExit`:
 
 ```ts

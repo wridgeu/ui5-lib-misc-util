@@ -115,6 +115,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		const popover = page.locator(".sapMOTAPopover");
 		if (await popover.isVisible()) {
 			await page.keyboard.press("Escape");
+			await expect(popover).toBeHidden();
 		}
 	}
 

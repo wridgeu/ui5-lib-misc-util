@@ -107,6 +107,9 @@ For the full orientation transform table, 30° projection equations, worked nume
 
 `getStackSnapshot()` computes tare, load (net), and total (gross) metrics for height, volume, and weight in a single cached pass, plus per-layer area, volume, and seated weight on `StackLayerSummary`.
 
+> [!IMPORTANT] Opposite defaults on `maxHeightMode` vs. `maxWeightMode`
+> `maxHeightMode` defaults to `"Load"` (deck-relative cargo height), whereas `maxWeightMode` defaults to `"Total"` (gross weight = tare + net, matching forklift/rack load limits). When binding SAP EWM header limits (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001`), set both modes explicitly — typically `maxHeightMode="Total"` (floor-to-top HU height) and `maxWeightMode="Load"` (allowed loading weight).
+
 #### Height: Load vs. Total Reference
 
 - **`baseHeight`** is the carrier tare height (deck thickness below `z = 0`; `0` for deckless carriers with `hasDeck: false`).
@@ -114,7 +117,7 @@ For the full orientation transform table, 30° projection equations, worked nume
 - **`maxHeightMode`** (using the shared `StackLimitMode` enum, also used by `maxWeightMode`) controls whether `maxHeight` includes the carrier base:
   - `"Load"` (default): `maxHeight` is measured from the deck top (`z = 0`). `effectiveMaxLoadHeight === maxHeight`.
   - `"Total"`: `maxHeight` is measured from the floor (`z = -baseHeight`), matching rack bay clearances and overall HU limits. `effectiveMaxLoadHeight = max(0, maxHeight - baseHeight)`, and the default guide pill renders `Max N <unit> (total)` (set `maxHeightLabel` for custom text, or override `formatMaxHeightLabel` on the renderer to customize dynamically / return `""` to omit the pill).
-- **`StackSnapshot`** exposes both `totalHeight` (cargo height above the deck) and `overallHeight` (`totalHeight + baseHeight`). `checkPlacement()` evaluates candidates against `effectiveMaxLoadHeight`.
+- **`StackSnapshot`** exposes both `totalHeight` (net **cargo** height above the deck, evaluated against `effectiveMaxLoadHeight`) and `overallHeight` (**floor-to-top** height = `totalHeight + baseHeight`). `checkPlacement()` evaluates candidates against `effectiveMaxLoadHeight`.
 
 #### Volume & Capacity Precedence
 
@@ -180,6 +183,7 @@ A tall item also occupies each higher layer whose start height is inside the ite
 - **`layerSelect`** (cancelable via `oEvent.preventDefault()`, fired by `StackElevationView` layer bands): Payload: `layer` (`0` when toggled back to all), `previousLayer`, `layerChanged`, `browserEvent`.
 - **Aggregations & Associations on `StackViewBase`:** `items` (default aggregation of `StackItem`), `header` (optional custom header controls overriding `title`/`subtitle`), `ariaLabelledBy` (external labelling controls merged onto the shell region).
 - **Methods on `StackViewBase`:** `getStackSnapshot()`, `checkPlacement(x, y, z, length, width, height, excludeKey?)`, `rotateClockwise()`, `rotateCounterClockwise()`, `resolveShapeRenderer(shape)`, `resolveCarrierRenderer(carrier)`, `getCarrierWallHeight()`, `buildItemAriaLabel(box)`, `clientToSvg(clientX, clientY)`.
+- **Runtime enum imports (TypeScript):** Import runtime enum constants (`StackLimitMode`, `StackOrientation`, `StackLabelMode`, `StackCarrier`, `StackShape`) from `ui5/misc/util/library`; the per-enum modules under `ui5/misc/util/spatial/stack/<Enum>` export TypeScript types only.
 - **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToCarrier(clientX, clientY)` and `orientPoint()` / `unorientPoint()` / `convertStackVolume()` in `StackHelper`.
 
 ## Extensibility: Load Carriers, HU Shapes & Theming
