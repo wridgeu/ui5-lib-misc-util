@@ -38,7 +38,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
       this.getRouter().attachRouteMatched(this.onRouteMatched, this);
     },
     onExit: function _onExit() {
-      this.getRouter().detachRouteMatched(this.onRouteMatched, this);
+      this.getRouter()?.detachRouteMatched(this.onRouteMatched, this);
       this.applyCategorizer(false);
     },
     /** The router keeps views alive, so onExit does not run on navigation: follow the route instead. */onRouteMatched: function _onRouteMatched(event) {

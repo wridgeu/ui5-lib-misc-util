@@ -19,6 +19,8 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "sap/m/MessageBox", "ui5/misc/util
       this._timers = [];
       /** Set while clear()/destroy() settle the dropped entries, which were never shown. */
       this._dropping = false;
+      /** Set in onExit() so component-sequencer onClose callbacks fired during Component.exit() are ignored. */
+      this._exited = false;
     },
     onInit: function _onInit() {
       const model = new JSONModel({
@@ -34,6 +36,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "sap/m/MessageBox", "ui5/misc/util
       void this.getResourceBundle().then(bundle => this._bundle = bundle);
     },
     onExit: function _onExit() {
+      this._exited = true;
       this._timers.forEach(clearTimeout);
       this._timers = [];
       this.dropping(() => this._privateSequencer?.destroy());
@@ -80,7 +83,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "sap/m/MessageBox", "ui5/misc/util
           emphasizedAction: MessageBox.Action.OK
         } : {}),
         onClose: action => {
-          if (this._dropping) return;
+          if (this._dropping || this._exited) return;
           this.later(() => {
             this.refreshQueueDepth();
             const depth = this.playground().getProperty("/queueDepth");

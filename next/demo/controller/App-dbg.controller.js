@@ -58,13 +58,18 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "./BaseController"], function (JSO
     },
     onExit: function _onExit() {
       this.exited = true;
-      this.shellUIService?.setBackNavigation(undefined);
-      this.shellUIService = undefined;
+      // During FLP Component.destroy(), UIComponent tears down its router and
+      // services before destroying the root view; guard both so teardown stays
+      // exception-free and does not call into an already-destroyed ShellUIService.
       const router = this.getRouter();
-      router.detachBeforeRouteMatched(this.showBusy, this);
-      router.detachBypassed(this.onBypassed, this);
-      router.detachRouteMatched(this.onRouteMatched, this);
-      router.getTargets()?.detachDisplay(this.hideBusy, this);
+      if (router) {
+        this.shellUIService?.setBackNavigation(undefined);
+        router.detachBeforeRouteMatched(this.showBusy, this);
+        router.detachBypassed(this.onBypassed, this);
+        router.detachRouteMatched(this.onRouteMatched, this);
+        router.getTargets()?.detachDisplay(this.hideBusy, this);
+      }
+      this.shellUIService = undefined;
     },
     /** Unknown hash: replace it with the overview's so the address bar matches the page shown. */onBypassed: function _onBypassed() {
       this.hideBusy();
