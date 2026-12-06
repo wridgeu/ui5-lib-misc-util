@@ -1012,3 +1012,113 @@ QUnit.test(
 		for (const v of [spanIso, spanElev, spanLayer]) v.destroy();
 	},
 );
+
+QUnit.test(
+	"maxHeightMode Total, carrierHeight, getCapacityVolume, and item weight ARIA",
+	async (assert) => {
+		const metricsIso = new StackIsoView({
+			baseLength: 1200,
+			baseWidth: 800,
+			baseHeight: 144,
+			maxHeight: 1600,
+			maxHeightMode: "Total",
+			carrierHeight: 1800,
+			tareWeight: 25,
+			maxWeight: 1000,
+			weightUnit: "kg",
+			items: [
+				new StackItem({
+					key: "W-1",
+					title: "Heavy Case",
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 600,
+					width: 400,
+					height: 1500,
+					weight: 42.5,
+				}),
+			],
+		});
+		const metricsElev = new StackElevationView({
+			baseLength: 1200,
+			baseWidth: 800,
+			baseHeight: 144,
+			maxHeight: 1600,
+			maxHeightMode: "Total",
+			items: [
+				new StackItem({
+					key: "W-1",
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 600,
+					width: 400,
+					height: 1500,
+				}),
+			],
+		});
+		metricsIso.placeAt("qunit-fixture");
+		metricsElev.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			const snap = metricsIso.getStackSnapshot();
+			assert.strictEqual(snap.effectiveMaxLoadHeight, 1456, "1600 total - 144 deck = 1456 load");
+			assert.strictEqual(snap.overallHeight, 1644, "1500 load + 144 deck = 1644 overall");
+			assert.strictEqual(snap.exceedsMaxHeight, true, "1500 exceeds 1456 effective load height");
+			assert.strictEqual(snap.grossWeight, 67.5, "25 tare + 42.5 net = 67.5 gross");
+			assert.strictEqual(
+				metricsIso.getCarrierWallHeight(),
+				1800,
+				"bindable carrierHeight overrides carrier wall height",
+			);
+
+			const isoPillText = metricsIso
+				.getDomRef()!
+				.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent;
+			const elevPillText = metricsElev
+				.getDomRef()!
+				.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent;
+			assert.strictEqual(isoPillText, "Max 1600 mm (total)", "iso pill notes total datum");
+			assert.strictEqual(elevPillText, "Max 1600 mm (total)", "elevation pill notes total datum");
+
+			assert.ok(
+				metricsIso.buildItemAriaLabel(snap.boxes[0]).includes("42.5 kg"),
+				"item ARIA label includes formatted weight when > 0",
+			);
+
+			// Deckless carrier ("None") does not subtract baseHeight even in Total mode
+			metricsIso.setCarrier("None");
+			await nextUIUpdate();
+			const decklessSnap = metricsIso.getStackSnapshot();
+			assert.strictEqual(decklessSnap.baseHeight, 0);
+			assert.strictEqual(decklessSnap.effectiveMaxLoadHeight, 1600);
+			assert.strictEqual(decklessSnap.exceedsMaxHeight, false);
+
+			// Carrier getCapacityVolume feeds snapshot.capacityVolume; explicit maxVolume overrides it
+			metricsIso.resolveCarrierRenderer = () => ({
+				hasDeck: false,
+				getCapacityVolume: () => 900_000_000,
+				renderIso() {},
+				renderElevation() {},
+				renderTop() {},
+			});
+			metricsIso.invalidate();
+			assert.strictEqual(
+				metricsIso.getStackSnapshot().capacityVolume,
+				900_000_000,
+				"carrier.getCapacityVolume() feeds capacityVolume",
+			);
+			metricsIso.setMaxVolume(500_000_000);
+			assert.strictEqual(
+				metricsIso.getStackSnapshot().capacityVolume,
+				500_000_000,
+				"explicit maxVolume overrides carrier.getCapacityVolume()",
+			);
+		} finally {
+			metricsIso.destroy();
+			metricsElev.destroy();
+		}
+	},
+);

@@ -3,11 +3,14 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import {
 	StackCarrier as BuiltInCarrier,
 	StackLabelMode,
+	StackLimitMode,
 	StackOrientation,
 	StackShape as BuiltInShape,
 } from "ui5/misc/util/library";
 import type StackCarrier from "ui5/misc/util/spatial/stack/StackCarrier";
+import type StackLimitModeType from "ui5/misc/util/spatial/stack/StackLimitMode";
 import type StackShape from "ui5/misc/util/spatial/stack/StackShape";
+import { buildStackSnapshot, orientPoint } from "ui5/misc/util/spatial/stack/StackHelper";
 import {
 	computeIsoBoxCorners,
 	getStackShape,
@@ -17,6 +20,7 @@ import {
 	type StackShapeRenderer,
 } from "ui5/misc/util/spatial/stack/StackShapeRegistry";
 import {
+	getStackCarrier,
 	registerStackCarrier,
 	unregisterStackCarrier,
 } from "ui5/misc/util/spatial/stack/StackCarrierRegistry";
@@ -36,6 +40,7 @@ interface DemoBox {
 	length: number;
 	width: number;
 	height: number;
+	weight?: number;
 	layer: number;
 	shape: StackShape;
 	category: string;
@@ -102,13 +107,19 @@ const ShrinkBundleRenderer: StackShapeRenderer = {
 interface Carrier {
 	baseLength: number;
 	baseWidth: number;
+	baseHeight: number;
 	carrier: StackCarrier;
+	tareWeight: number;
+	maxWeight: number;
 }
 
 const EURO_PALLET: Carrier = {
 	baseLength: 1200,
 	baseWidth: 800,
+	baseHeight: 144,
 	carrier: BuiltInCarrier.Pallet,
+	tareWeight: 25,
+	maxWeight: 1000,
 };
 
 /** Carton on a carrier; geometry and labels only, the rest is shared. */
@@ -117,9 +128,11 @@ function carton(
 	subtitle: string,
 	state: string,
 	sequence: number,
+	weight = 14,
 ): DemoBox {
 	return {
 		...box,
+		weight,
 		shape: BuiltInShape.Box,
 		category: "carton",
 		title: box.key,
@@ -199,6 +212,7 @@ const SCENARIOS: Record<
 				length: 590,
 				width: 390,
 				height: 400,
+				weight: 18,
 				layer: 1,
 				shape: "Box",
 				category: "carton",
@@ -215,6 +229,7 @@ const SCENARIOS: Record<
 				length: 590,
 				width: 390,
 				height: 400,
+				weight: 18,
 				layer: 1,
 				shape: "Box",
 				category: "carton",
@@ -231,6 +246,7 @@ const SCENARIOS: Record<
 				length: 590,
 				width: 390,
 				height: 400,
+				weight: 18,
 				layer: 1,
 				shape: "Box",
 				category: "carton",
@@ -247,6 +263,7 @@ const SCENARIOS: Record<
 				length: 590,
 				width: 390,
 				height: 400,
+				weight: 18,
 				layer: 1,
 				shape: "Box",
 				category: "carton",
@@ -263,6 +280,7 @@ const SCENARIOS: Record<
 				length: 590,
 				width: 390,
 				height: 450,
+				weight: 16,
 				layer: 2,
 				shape: "Box",
 				category: "carton",
@@ -279,6 +297,7 @@ const SCENARIOS: Record<
 				length: 590,
 				width: 390,
 				height: 450,
+				weight: 16,
 				layer: 2,
 				shape: "Box",
 				category: "carton",
@@ -295,6 +314,7 @@ const SCENARIOS: Record<
 				length: 590,
 				width: 390,
 				height: 450,
+				weight: 16,
 				layer: 2,
 				shape: "Box",
 				category: "carton",
@@ -311,6 +331,7 @@ const SCENARIOS: Record<
 				length: 590,
 				width: 390,
 				height: 520,
+				weight: 12,
 				layer: 3,
 				shape: "Box",
 				category: "carton",
@@ -513,7 +534,14 @@ const SCENARIOS: Record<
 		// Load limit sits below the 1800 mm cage top.
 		maxHeight: 1600,
 		defaultSelectedKey: "R-201",
-		carrier: { baseLength: 800, baseWidth: 720, carrier: DemoCarrier.RollCage },
+		carrier: {
+			baseLength: 800,
+			baseWidth: 720,
+			baseHeight: 144,
+			carrier: DemoCarrier.RollCage,
+			tareWeight: 40,
+			maxWeight: 500,
+		},
 		boxes: [
 			rollCageCase("R-101", [0, 0, 1], "Dairy", "success", 1),
 			rollCageCase("R-102", [1, 0, 1], "Dairy", "success", 2),
@@ -529,7 +557,14 @@ const SCENARIOS: Record<
 		// The mesh wall top is the load limit, so the guide coincides with it.
 		maxHeight: 800,
 		defaultSelectedKey: "M-201",
-		carrier: { baseLength: 1240, baseWidth: 835, carrier: DemoCarrier.MeshBox },
+		carrier: {
+			baseLength: 1240,
+			baseWidth: 835,
+			baseHeight: 144,
+			carrier: DemoCarrier.MeshBox,
+			tareWeight: 70,
+			maxWeight: 1500,
+		},
 		boxes: [
 			meshBoxCase("M-101", [0, 0, 1], 1),
 			meshBoxCase("M-102", [1, 0, 1], 2),
@@ -543,7 +578,14 @@ const SCENARIOS: Record<
 	uld: {
 		maxHeight: 1626,
 		defaultSelectedKey: "U-203",
-		carrier: { baseLength: 2007, baseWidth: 1534, carrier: DemoCarrier.UldContour },
+		carrier: {
+			baseLength: 2007,
+			baseWidth: 1534,
+			baseHeight: 0,
+			carrier: DemoCarrier.UldContour,
+			tareWeight: 82,
+			maxWeight: 1588,
+		},
 		boxes: markContourMisfits([
 			// Tier 1 stays on the 1562 mm floor, short of the base rail and slope.
 			uldCarton("U-101", [0, 0, 1], 1),
@@ -585,6 +627,8 @@ export default class Stackvis extends BaseController {
 			colorMode: "state",
 			...EURO_PALLET,
 			maxHeight: SCENARIOS.euro.maxHeight,
+			maxHeightMode: StackLimitMode.Load,
+			maxWeightMode: StackLimitMode.Total,
 			showLabels: StackLabelMode.Auto,
 			showUnderlay: true,
 			showSequence: true,
@@ -595,7 +639,16 @@ export default class Stackvis extends BaseController {
 			orientation: StackOrientation.Front,
 			lastEvent: "Ready",
 			boxes: SCENARIOS.euro.boxes,
+			metrics: {
+				heightText: "",
+				heightState: "None",
+				volumeText: "",
+				volumeState: "None",
+				weightText: "",
+				weightState: "None",
+			},
 		});
+		this._updateMetrics();
 		this.getView()?.setModel(this.stackModel, "stack");
 	}
 
@@ -636,12 +689,107 @@ export default class Stackvis extends BaseController {
 		const carrier = preset.carrier ?? EURO_PALLET;
 		this.stackModel.setProperty("/baseLength", carrier.baseLength);
 		this.stackModel.setProperty("/baseWidth", carrier.baseWidth);
+		this.stackModel.setProperty("/baseHeight", carrier.baseHeight);
 		this.stackModel.setProperty("/carrier", carrier.carrier);
+		this.stackModel.setProperty("/tareWeight", carrier.tareWeight);
+		this.stackModel.setProperty("/maxWeight", carrier.maxWeight);
 		this.stackModel.setProperty("/maxHeight", preset.maxHeight);
 		this.stackModel.setProperty("/boxes", preset.boxes);
 		this.stackModel.setProperty("/activeLayer", 0);
 		this.stackModel.setProperty("/selectedKey", preset.defaultSelectedKey);
 		this.stackModel.setProperty("/lastEvent", `scenario -> ${key}`);
+		this._updateMetrics();
+	}
+
+	public onCarrierChange(): void {
+		const carrier = String(this.stackModel.getProperty("/carrier") || BuiltInCarrier.Pallet);
+		this.stackModel.setProperty("/lastEvent", `carrier -> ${carrier}`);
+		this._updateMetrics();
+	}
+
+	public onMaxHeightModeChange(): void {
+		const mode = String(this.stackModel.getProperty("/maxHeightMode") || StackLimitMode.Load);
+		this.stackModel.setProperty("/lastEvent", `maxHeightMode -> ${mode}`);
+		this._updateMetrics();
+	}
+
+	private _formatMetrics(snap: ReturnType<typeof buildStackSnapshot>): Record<string, string> {
+		const toM3 = (mm3: number): string => (mm3 / 1e9).toFixed(2);
+		const pct = (ratio: number | null): string =>
+			ratio === null ? "" : `${Math.round(ratio * 100)}%`;
+		const heightLimitSuffix =
+			snap.maxHeight > 0
+				? ` (Max ${Math.round(snap.maxHeight)} mm${snap.maxHeightMode === "Total" ? " total" : ""})`
+				: "";
+		const volumeText =
+			snap.capacityVolume > 0
+				? `${toM3(snap.usedVolume)} / ${toM3(snap.capacityVolume)} m³ (${pct(snap.volumeUtilization)})`
+				: `${toM3(snap.usedVolume)} m³`;
+		const weightLimitSuffix =
+			snap.maxWeight > 0
+				? ` / ${Math.round(snap.maxWeight)} kg (${pct(snap.weightUtilization)})`
+				: "";
+		return {
+			heightText: `${Math.round(snap.totalHeight)} / ${Math.round(snap.overallHeight)} mm${heightLimitSuffix}`,
+			heightState: snap.exceedsMaxHeight ? "Error" : "Success",
+			volumeText,
+			volumeState: snap.exceedsMaxVolume ? "Error" : "None",
+			weightText: `${Math.round(snap.netWeight)} / ${Math.round(snap.grossWeight)} kg${weightLimitSuffix}`,
+			weightState: snap.exceedsMaxWeight ? "Error" : "None",
+		};
+	}
+
+	private _updateMetrics(): void {
+		const data = this.stackModel.getData() as {
+			boxes: DemoBox[];
+			baseLength: number;
+			baseWidth: number;
+			baseHeight: number;
+			maxHeight: number;
+			maxHeightMode: StackLimitModeType;
+			tareWeight: number;
+			maxWeight: number;
+			maxWeightMode: StackLimitModeType;
+			carrier: StackCarrier;
+		};
+		const carrier = getStackCarrier(data.carrier);
+		const deckHeight = carrier.hasDeck === false ? 0 : Math.max(0, data.baseHeight);
+		const effectiveMaxLoadHeight =
+			data.maxHeightMode === "Total" ? Math.max(0, data.maxHeight - deckHeight) : data.maxHeight;
+		const carrierCapacityVolume =
+			carrier.getCapacityVolume?.({
+				controlId: "stackIsoView",
+				control: this.byId("stackIsoView") as StackViewBase,
+				orientation: StackOrientation.Front,
+				baseLength: data.baseLength,
+				baseWidth: data.baseWidth,
+				length: data.baseLength,
+				width: data.baseWidth,
+				deckHeight,
+				carrierHeight: 0,
+				maxHeight: data.maxHeight,
+				maxHeightMode: data.maxHeightMode,
+				effectiveMaxLoadHeight,
+				orient: (x, y) =>
+					orientPoint(x, y, data.baseLength, data.baseWidth, StackOrientation.Front),
+			}) ?? 0;
+
+		const snap = buildStackSnapshot(
+			data.boxes.map((b) => ({ ...b, weight: b.weight ?? 15, visible: true })),
+			data.baseLength,
+			data.baseWidth,
+			data.maxHeight,
+			() => {},
+			{
+				baseHeight: deckHeight,
+				maxHeightMode: data.maxHeightMode,
+				carrierCapacityVolume,
+				tareWeight: data.tareWeight,
+				maxWeight: data.maxWeight,
+				maxWeightMode: data.maxWeightMode,
+			},
+		);
+		this.stackModel.setProperty("/metrics", this._formatMetrics(snap));
 	}
 
 	public onColorModeChange(): void {

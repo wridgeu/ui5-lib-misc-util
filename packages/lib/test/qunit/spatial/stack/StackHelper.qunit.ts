@@ -375,3 +375,158 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("maxHeightMode Load vs Total, overallHeight, and checkStackPlacement", (assert) => {
+	const items = [makeBox({ key: "A", x: 0, y: 0, z: 0, length: 600, width: 400, height: 1500 })];
+
+	// Load mode (default): 1500 <= 1600 -> fits
+	const loadSnap = buildStackSnapshot(items, 1200, 800, 1600, () => {}, {
+		baseHeight: 144,
+		maxHeightMode: "Load",
+	});
+	assert.strictEqual(loadSnap.baseHeight, 144);
+	assert.strictEqual(loadSnap.maxHeightMode, "Load");
+	assert.strictEqual(loadSnap.effectiveMaxLoadHeight, 1600);
+	assert.strictEqual(loadSnap.totalHeight, 1500);
+	assert.strictEqual(loadSnap.overallHeight, 1644);
+	assert.strictEqual(loadSnap.exceedsMaxHeight, false);
+
+	// Total mode: 1600 total - 144 base = 1456 effective load limit -> 1500 exceeds!
+	const totalSnap = buildStackSnapshot(items, 1200, 800, 1600, () => {}, {
+		baseHeight: 144,
+		maxHeightMode: "Total",
+	});
+	assert.strictEqual(totalSnap.maxHeightMode, "Total");
+	assert.strictEqual(totalSnap.effectiveMaxLoadHeight, 1456);
+	assert.strictEqual(totalSnap.overallHeight, 1644);
+	assert.strictEqual(totalSnap.exceedsMaxHeight, true);
+	assert.strictEqual(totalSnap.boxes[0].exceedsMaxHeight, true);
+
+	// checkStackPlacement respects effectiveMaxLoadHeight in Total mode
+	const okPlace = checkStackPlacement(totalSnap, 600, 0, 0, 400, 400, 1456);
+	assert.strictEqual(okPlace.exceedsMaxHeight, false, "1456 fits inside 1600 total - 144 base");
+	const tallPlace = checkStackPlacement(totalSnap, 600, 0, 0, 400, 400, 1460);
+	assert.strictEqual(tallPlace.exceedsMaxHeight, true, "1460 exceeds 1456 effective load height");
+	assert.strictEqual(tallPlace.fits, false);
+
+	// Edge case: empty carrier where baseHeight > maxHeight in Total mode
+	const deckTooTall = buildStackSnapshot([], 1200, 800, 100, () => {}, {
+		baseHeight: 144,
+		maxHeightMode: "Total",
+	});
+	assert.strictEqual(deckTooTall.effectiveMaxLoadHeight, 0);
+	assert.strictEqual(deckTooTall.overallHeight, 144);
+	assert.strictEqual(deckTooTall.exceedsMaxHeight, true);
+});
+
+QUnit.test(
+	"volume, packingEfficiency, capacity precedence, and per-layer area/volume",
+	(assert) => {
+		const items = [
+			makeBox({ key: "L1", x: 0, y: 0, z: 0, length: 600, width: 400, height: 500 }),
+			makeBox({ key: "L2", x: 0, y: 0, z: 500, length: 600, width: 400, height: 500 }),
+			makeBox({ key: "TALL", x: 600, y: 0, z: 0, length: 600, width: 400, height: 1000 }),
+		];
+
+		// Default capacity from envelope: 1200 * 800 * 1000 = 960_000_000
+		const snap = buildStackSnapshot(items, 1200, 800, 1000, () => {}, { baseHeight: 144 });
+		const expectedUsed = 600 * 400 * 500 * 2 + 600 * 400 * 1000; // 480_000_000
+		assert.strictEqual(snap.tareVolume, 1200 * 800 * 144);
+		assert.strictEqual(snap.usedVolume, expectedUsed);
+		assert.strictEqual(snap.grossVolume, snap.tareVolume + expectedUsed);
+		assert.strictEqual(snap.boundingVolume, 1200 * 800 * 1000);
+		assert.strictEqual(snap.capacityVolume, 1200 * 800 * 1000);
+		assert.strictEqual(snap.volumeUtilization, 0.5);
+		assert.strictEqual(snap.packingEfficiency, 0.5);
+		assert.strictEqual(snap.exceedsMaxVolume, false);
+
+		// Per-layer area & volume include continuing tall item (TALL occupies L1 and L2)
+		assert.strictEqual(snap.layers.length, 2);
+		assert.strictEqual(snap.layers[0].usedArea, 600 * 400 * 2);
+		assert.strictEqual(snap.layers[0].areaUtilization, 0.5);
+		assert.strictEqual(snap.layers[0].usedVolume, 600 * 400 * 500 * 2);
+		assert.strictEqual(snap.layers[1].usedArea, 600 * 400 * 2);
+		assert.strictEqual(snap.layers[1].usedVolume, 600 * 400 * 500 * 2);
+
+		// Carrier capacity volume overrides rectangular envelope
+		const carrierCapSnap = buildStackSnapshot(items, 1200, 800, 1000, () => {}, {
+			carrierCapacityVolume: 600_000_000,
+		});
+		assert.strictEqual(carrierCapSnap.capacityVolume, 600_000_000);
+		assert.strictEqual(carrierCapSnap.volumeUtilization, 0.8);
+
+		// Explicit maxVolume overrides carrierCapacityVolume and triggers exceedsMaxVolume
+		const maxVolSnap = buildStackSnapshot(items, 1200, 800, 1000, () => {}, {
+			carrierCapacityVolume: 600_000_000,
+			maxVolume: 400_000_000,
+		});
+		assert.strictEqual(maxVolSnap.capacityVolume, 400_000_000);
+		assert.strictEqual(maxVolSnap.exceedsMaxVolume, true);
+
+		// No height or volume limit -> capacityVolume 0, volumeUtilization null, packingEfficiency still computed
+		const unlimited = buildStackSnapshot(items, 1200, 800, 0, () => {});
+		assert.strictEqual(unlimited.capacityVolume, 0);
+		assert.strictEqual(unlimited.volumeUtilization, null);
+		assert.strictEqual(unlimited.packingEfficiency, 0.5);
+	},
+);
+
+QUnit.test(
+	"weight metrics: tare, net, gross, Load vs Total mode, and per-layer weight",
+	(assert) => {
+		const warnings: string[] = [];
+		const items = [
+			makeBox({ key: "A", x: 0, y: 0, z: 0, length: 500, width: 400, height: 500, weight: 30 }),
+			makeBox({ key: "B", x: 0, y: 0, z: 500, length: 500, width: 400, height: 500, weight: 20 }),
+			makeBox({
+				key: "TALL",
+				x: 500,
+				y: 0,
+				z: 0,
+				length: 500,
+				width: 400,
+				height: 1000,
+				weight: 50,
+			}),
+			makeBox({
+				key: "NEG",
+				x: 500,
+				y: 400,
+				z: 0,
+				length: 200,
+				width: 200,
+				height: 200,
+				weight: -5,
+			}),
+		];
+
+		// Total mode (default): tare 25 + net 100 = 125 gross > 120 maxWeight
+		const grossSnap = buildStackSnapshot(items, 1200, 800, 0, (m) => warnings.push(m), {
+			tareWeight: 25,
+			maxWeight: 120,
+			maxWeightMode: "Total",
+		});
+		assert.strictEqual(grossSnap.tareWeight, 25);
+		assert.strictEqual(grossSnap.netWeight, 100);
+		assert.strictEqual(grossSnap.grossWeight, 125);
+		assert.strictEqual(grossSnap.effectiveMaxLoadWeight, 95);
+		assert.strictEqual(grossSnap.exceedsMaxWeight, true);
+		assert.ok(
+			warnings.some((w) => w.includes("invalid weight (-5)")),
+			"negative item weight logs warning and clamps to 0",
+		);
+		// Per-layer weight is seat-based (TALL counted in L1 only, not double-counted in L2)
+		assert.strictEqual(grossSnap.layers[0].weight, 80, "L1 seated weight = 30 + 50 + 0");
+		assert.strictEqual(grossSnap.layers[1].weight, 20, "L2 seated weight = 20");
+
+		// Load mode: net 100 <= 120 maxWeight -> does not exceed
+		const netSnap = buildStackSnapshot(items, 1200, 800, 0, () => {}, {
+			tareWeight: 25,
+			maxWeight: 120,
+			maxWeightMode: "Load",
+		});
+		assert.strictEqual(netSnap.effectiveMaxLoadWeight, 120);
+		assert.strictEqual(netSnap.exceedsMaxWeight, false);
+		assert.ok(Math.abs((netSnap.weightUtilization ?? 0) - 100 / 120) < 1e-9);
+	},
+);

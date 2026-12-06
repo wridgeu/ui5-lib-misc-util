@@ -81,24 +81,81 @@ For the full orientation transform table, 30° projection equations, worked nume
 
 ### Shared Properties (`StackViewBase`)
 
-| Property                                                                 | Type / Enum                                                 | Default                                    | Purpose                                                                                                  |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `baseLength`, `baseWidth`, `baseHeight`, `maxHeight`                     | `float`                                                     | `1200`, `800`, `144`, `0`                  | Physical carrier dimensions and optional height envelope (`0` disables limit).                           |
-| `carrier`                                                                | `StackCarrier` (`Pallet` \| `Platform` \| `None` \| custom) | `"Pallet"`                                 | Registered load carrier; unknown names fall back to `Pallet` with a warning.                             |
-| `carrierFrontOpacity`                                                    | `float`                                                     | `0.35`                                     | Opacity of the carrier's front part (near walls over the items), `[0, 1]`.                               |
-| `unitLabel`                                                              | `string`                                                    | `"mm"`                                     | Unit suffix displayed in annotations, `Max N mm` pills, and ARIA labels.                                 |
-| `selectedKey`, `selectionEnabled`                                        | `string`, `boolean`                                         | `""`, `true`                               | Controlled selection key and pointer/keyboard selection gate.                                            |
-| `activeLayer`                                                            | `int`                                                       | `0`                                        | `0` shows all layers; `> 0` focuses that layer and dims/filters items outside it. See [Layers](#layers). |
-| `orientation`                                                            | `StackOrientation` (`Front` \| `Right` \| `Back` \| `Left`) | `"Front"`                                  | Camera viewing angle in 90-degree increments (applies to all three views).                               |
-| `showLabels`                                                             | `StackLabelMode` (`Auto` \| `Always` \| `Never`)            | `"Auto"`                                   | Label visibility policy across all views.                                                                |
-| `showOverhang`, `showMaxHeight`, `showSequence`                          | `boolean`                                                   | `true`                                     | Toggles overhang dashed contours, max-height limit, and `#N` sequence prefixes.                          |
-| `width`, `height`, `title`, `subtitle`, `headerTextAlign`, `cornerShape` | CSS / `sap.ui.core.TextAlign` / `CornerShape`               | `""`, `""`, `""`, `""`, `Begin`, `Rounded` | Outer shell sizing, header, and corner shape contract.                                                   |
+| Property                                                                 | Type / Enum                                                 | Default                                    | Purpose                                                                                                                               |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseLength`, `baseWidth`, `baseHeight`, `carrierHeight`, `maxHeight`    | `float`                                                     | `1200`, `800`, `144`, `0`, `0`             | Physical carrier dimensions, optional bindable wall height (`0` defers to carrier), and optional height limit (`0` disables limit).   |
+| `maxHeightMode`                                                          | `StackLimitMode` (`Load` \| `Total`)                        | `"Load"`                                   | Datum for `maxHeight`: `"Load"` (from deck top `z = 0`) or `"Total"` (from floor, including `baseHeight` on decked carriers).         |
+| `maxVolume`                                                              | `float`                                                     | `0`                                        | Optional explicit maximum loading volume capacity in cubic linear units (`0` derives from `carrier.getCapacityVolume()` or envelope). |
+| `tareWeight`, `maxWeight`, `maxWeightMode`, `weightUnit`                 | `float`, `float`, `StackLimitMode`, `string`                | `0`, `0`, `"Total"`, `"kg"`                | Carrier tare weight, optional weight limit (`0` disables), limit datum (`"Total"` gross vs. `"Load"` net), and weight unit suffix.    |
+| `carrier`                                                                | `StackCarrier` (`Pallet` \| `Platform` \| `None` \| custom) | `"Pallet"`                                 | Registered load carrier; unknown names fall back to `Pallet` with a warning.                                                          |
+| `carrierFrontOpacity`                                                    | `float`                                                     | `0.35`                                     | Opacity of the carrier's front part (near walls over the items), `[0, 1]`.                                                            |
+| `unitLabel`                                                              | `string`                                                    | `"mm"`                                     | Unit suffix displayed in annotations, `Max N mm` pills, and ARIA labels.                                                              |
+| `selectedKey`, `selectionEnabled`                                        | `string`, `boolean`                                         | `""`, `true`                               | Controlled selection key and pointer/keyboard selection gate.                                                                         |
+| `activeLayer`                                                            | `int`                                                       | `0`                                        | `0` shows all layers; `> 0` focuses that layer and dims/filters items outside it. See [Layers](#layers).                              |
+| `orientation`                                                            | `StackOrientation` (`Front` \| `Right` \| `Back` \| `Left`) | `"Front"`                                  | Camera viewing angle in 90-degree increments (applies to all three views).                                                            |
+| `showLabels`                                                             | `StackLabelMode` (`Auto` \| `Always` \| `Never`)            | `"Auto"`                                   | Label visibility policy across all views.                                                                                             |
+| `showOverhang`, `showMaxHeight`, `showSequence`                          | `boolean`                                                   | `true`                                     | Toggles overhang dashed contours, max-height limit, and `#N` sequence prefixes.                                                       |
+| `width`, `height`, `title`, `subtitle`, `headerTextAlign`, `cornerShape` | CSS / `sap.ui.core.TextAlign` / `CornerShape`               | `""`, `""`, `""`, `""`, `Begin`, `Rounded` | Outer shell sizing, header, and corner shape contract.                                                                                |
 
 ### View-Specific Properties
 
 - `StackIsoView`: `dimmedLayerOpacity` (`0.2`, clamped `[0.05, 1]`), `viewBoxWidth` (`440`), `viewBoxHeight` (`300`).
 - `StackElevationView`: `allowToggleAll` (`true`), `dimmedLayerOpacity` (`0.3`), `viewBoxWidth` (`320`), `viewBoxHeight` (`260`).
 - `StackLayerView`: `showUnderlay` (`true`, draws nearest populated lower layer when `activeLayer > 1`), `viewBoxWidth` (`380`), `viewBoxHeight` (`260`).
+
+### Height, Volume & Weight Metrics (SAP EWM Mapping)
+
+`getStackSnapshot()` computes tare, load (net), and total (gross) metrics for height, volume, and weight in a single cached pass, plus per-layer area, volume, and seated weight on `StackLayerSummary`.
+
+#### Height: Load vs. Total Datum
+
+- **`baseHeight`** is the carrier tare height (deck thickness below `z = 0`; `0` for deckless carriers with `hasDeck: false`).
+- **`carrierHeight`** optionally binds the physical wall/container height above the deck (`0` defers to `carrier.getWallHeight()`), keeping hardware height independent of the loading limit `maxHeight`.
+- **`maxHeightMode`** controls the datum of `maxHeight`:
+  - `"Load"` (default): `maxHeight` is measured from the deck top (`z = 0`). `effectiveMaxLoadHeight === maxHeight`.
+  - `"Total"`: `maxHeight` is measured from the floor (`z = -baseHeight`), matching rack bay clearances and overall HU limits. `effectiveMaxLoadHeight = max(0, maxHeight - baseHeight)`, and the guide pill renders `Max N <unit> (total)`.
+- **`StackSnapshot`** exposes both `totalHeight` (cargo height above the deck) and `overallHeight` (`totalHeight + baseHeight`). `checkPlacement()` evaluates candidates against `effectiveMaxLoadHeight`.
+
+#### Volume & Capacity Precedence
+
+All volume fields use cubic linear units matching `unitLabel` (for example, `mm³`, where `1 L = 1e6 mm³` and `1 m³ = 1e9 mm³`):
+
+- **`tareVolume`**: `baseLength * baseWidth * baseHeight` (`0` for deckless carriers).
+- **`usedVolume`**: sum of visible item bounding volumes (`Σ length * width * height`, net loading volume).
+- **`grossVolume`**: `tareVolume + usedVolume`.
+- **`boundingVolume`** and **`packingEfficiency`**: `baseLength * baseWidth * totalHeight` and `usedVolume / boundingVolume` (`null` when empty), measuring packing tightness regardless of whether a height limit is set.
+- **`capacityVolume`**, **`volumeUtilization`**, and **`exceedsMaxVolume`**: resolved in precedence order:
+  1. Explicit `maxVolume` property on the view (`> 0`).
+  2. Custom carrier hook `StackCarrierRenderer.getCapacityVolume?(geometry)` (`> 0`), for non-rectangular interiors such as sloped air-freight ULDs.
+  3. Rectangular envelope `baseLength * baseWidth * effectiveMaxLoadHeight` when `effectiveMaxLoadHeight > 0`.
+  4. `0` when unlimited (`volumeUtilization` is `null`).
+- **Per-layer (`StackLayerSummary`):** `usedArea`, `areaUtilization`, and `usedVolume` include tall items continuing from lower layers; `weight` stays seat-based so summing across layers equals `netWeight`.
+
+#### Weight: Tare, Net & Gross
+
+Bind `tareWeight`, `maxWeight`, `maxWeightMode`, and `weightUnit` on the view and `weight` on each `StackItem`:
+
+- **`netWeight`**: sum of visible item weights.
+- **`grossWeight`**: `tareWeight + netWeight`.
+- **`maxWeightMode`**: `"Total"` (default) evaluates `grossWeight <= maxWeight` (`effectiveMaxLoadWeight = max(0, maxWeight - tareWeight)`); `"Load"` evaluates `netWeight <= maxWeight`.
+- **`weightUtilization`** and **`exceedsMaxWeight`**: ratio and violation flag against `maxWeight` (`null` / `false` when `maxWeight === 0`). When `StackItem.weight > 0`, `buildItemAriaLabel()` appends the formatted weight.
+
+#### SAP EWM Field Mapping (`OP_HANDLINGUNIT_0001` / `/SCWM/HUHDR`)
+
+| SAP EWM Field (`OP_HANDLINGUNIT_0001` / `/SCWM/HUHDR`) | `spatial/stack` Property / Snapshot Field                | Notes                                                                                      |
+| ------------------------------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `HandlingUnitLength` / `LENGTH`                        | `baseLength` (carrier) or `StackItem.length`             | Single linear unit matching `unitLabel` (`UnitOfMeasureDimension` / `UNIT_LWH`).           |
+| `HandlingUnitWidth` / `WIDTH`                          | `baseWidth` (carrier) or `StackItem.width`               | Same linear unit.                                                                          |
+| `HandlingUnitHeight` / `HEIGHT`                        | `snapshot.overallHeight` (carrier) or `StackItem.height` | Overall HU height includes carrier tare height (`baseHeight`).                             |
+| Packaging material / bin `MAX_HEIGHT`                  | `maxHeight` + `maxHeightMode`                            | Use `"Total"` for floor-to-top rack/HU limits, `"Load"` for deck-relative loading limits.  |
+| `HandlingUnitTareWeight` / `T_WEIGHT`                  | `tareWeight`                                             | Empty carrier weight in `weightUnit` (`WeightUnit`).                                       |
+| `NetWeight` / `N_WEIGHT`                               | `snapshot.netWeight` (from `StackItem.weight`)           | Sum of visible item weights.                                                               |
+| `GrossWeight` / `G_WEIGHT`                             | `snapshot.grossWeight`                                   | `tareWeight + netWeight`.                                                                  |
+| `HandlingUnitMaxWeight` / `MAX_WEIGHT`                 | `maxWeight` + `maxWeightMode`                            | Use `"Total"` for gross weight limits, `"Load"` for packaging-material max loading weight. |
+| `HandlingUnitTareVolume` / `T_VOLUME`                  | `snapshot.tareVolume`                                    | `baseLength * baseWidth * baseHeight` (`0` for deckless carriers).                         |
+| `HandlingUnitNetVolume` / `N_VOLUME`                   | `snapshot.usedVolume`                                    | Sum of visible item bounding volumes in cubic linear units.                                |
+| `GrossVolume` / `G_VOLUME`                             | `snapshot.grossVolume`                                   | `tareVolume + usedVolume`.                                                                 |
+| `HandlingUnitMaxVolume` / `MAX_VOLUME`                 | `maxVolume` (`snapshot.capacityVolume`)                  | Convert `VolumeUnit` (e.g. `M3`, `CD3`) to cubic `unitLabel` units before binding.         |
 
 ### Layers
 
@@ -148,9 +205,9 @@ A `StackCarrierRenderer` implements these methods:
 - `renderIso(rm, ctx)` and optional `renderIsoFront?(rm, ctx)`: `IsoCarrierContext` adds `projection`, `scale`, `wallHeight`, `farOutline`, and `nearOutline`.
 - `renderElevation(rm, ctx)` and optional `renderElevationFront?(rm, ctx)`: `ElevationCarrierContext` adds `layout` and `wallHeight`.
 - `renderTop(rm, ctx)` and optional `renderTopFront?(rm, ctx)`: `TopCarrierContext` adds `layout`.
-- `getWallHeight?(geometry)`: Return the hardware height above the deck so auto-fit includes the carrier. Set `hasDeck: false` for deckless carriers. Use `renderDefs?(rm, controlId)` for SVG patterns or gradients.
+- `getWallHeight?(geometry)`: Return the hardware height above the deck so auto-fit includes the carrier. Set `hasDeck: false` for deckless carriers. Implement optional `getCapacityVolume?(geometry)` for non-rectangular interiors (such as a sloped ULD) so `getStackSnapshot().capacityVolume` reflects true usable volume when `maxVolume` is unset. Use `renderDefs?(rm, controlId)` for SVG patterns or gradients.
 
-All contexts share `StackCarrierGeometry`: `controlId`, `control`, `orientation`, unoriented `baseLength` / `baseWidth`, oriented `length` / `width`, `deckHeight`, `maxHeight`, and `orient(x, y)` for asymmetric geometry.
+All contexts share `StackCarrierGeometry`: `controlId`, `control`, `orientation`, unoriented `baseLength` / `baseWidth`, oriented `length` / `width`, `deckHeight`, `carrierHeight`, `maxHeight`, `maxHeightMode`, `effectiveMaxLoadHeight`, and `orient(x, y)` for asymmetric geometry.
 
 Each view renders in a fixed order: carrier back, items, carrier front, max-height guide, and overlays. The view wraps each carrier part in a click-through `<g class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--back|front" data-carrier="{name}" aria-hidden="true">` group. The front group uses the control's `carrierFrontOpacity` property.
 

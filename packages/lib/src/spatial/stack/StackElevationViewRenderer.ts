@@ -100,10 +100,10 @@ const StackElevationViewRenderer = extendStackRenderer(
 		},
 
 		renderSvg(rm: RenderManager, control: StackElevationView): void {
-			const snapshot = control.getStackSnapshot();
+			const carrier = control.resolveCarrierRenderer(control.getCarrier());
+			const snapshot = control.getStackSnapshot(carrier);
 			const orientation = control.getOrientation();
 			const oriented = orientSnapshotBoxes(snapshot, orientation);
-			const carrier = control.resolveCarrierRenderer(control.getCarrier());
 			const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
 			const wallHeight = control.getCarrierWallHeight(snapshot, carrier);
 			const layout = control.computeLayout(snapshot, oriented, carrierGeo.deckHeight, wallHeight);
@@ -397,15 +397,10 @@ const StackElevationViewRenderer = extendStackRenderer(
 			oriented: readonly OrientedStackBox[],
 			layout: StackElevationLayout,
 		): void {
-			const unit = control.getUnitLabel() || "mm";
-			const label = control.getLibraryText(
-				"STACKVIS_MAX_HEIGHT_LABEL",
-				[Math.round(snapshot.maxHeight), unit],
-				`Max ${Math.round(snapshot.maxHeight)} ${unit}`,
-			);
+			const label = control.getMaxHeightLabelText(snapshot);
 			const x1 = layout.padL;
 			const x2 = layout.vw - layout.padR;
-			const y = layout.toY(snapshot.maxHeight);
+			const y = layout.toY(snapshot.effectiveMaxLoadHeight);
 			const pillW = Math.max(54, label.length * 5.6 + 12);
 			const pillH = 16;
 

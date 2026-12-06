@@ -45,6 +45,12 @@ declare module "./StackItem" {
         height?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
+         * Optional item weight in the same unit as the parent view's `weightUnit`
+        (e.g. `kg`). Negative or non-finite values clamp to `0` with a warning.
+         */
+        weight?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
          * Optional 1-based seat layer: the layer the item stands in.
         When `0` (default), the view automatically infers layers by grouping
         items with matching `z` elevations. A taller item also occupies the
@@ -279,6 +285,33 @@ declare module "./StackItem" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setHeight(height: number): this;
+
+        // property: weight
+
+        /**
+         * Gets current value of property "weight".
+         *
+         * Optional item weight in the same unit as the parent view's `weightUnit`
+        (e.g. `kg`). Negative or non-finite values clamp to `0` with a warning.
+         *
+         * Default value is: 0
+         * @returns Value of property "weight"
+         */
+        getWeight(): number;
+
+        /**
+         * Sets a new value for property "weight".
+         *
+         * Optional item weight in the same unit as the parent view's `weightUnit`
+        (e.g. `kg`). Negative or non-finite values clamp to `0` with a warning.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 0
+         * @param [weight=0] New value for property "weight"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setWeight(weight: number): this;
 
         // property: layer
 

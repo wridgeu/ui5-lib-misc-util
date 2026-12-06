@@ -10,6 +10,7 @@ import library, {
 	FillScope,
 	PlacementMode,
 	Rotation,
+	StackLimitMode,
 	StartCorner,
 	SwapMode,
 } from "ui5/misc/util/library";
@@ -73,6 +74,11 @@ const stringEnums: StringEnumCase[] = [
 		name: "ui5.misc.util.scanner.DebounceMode",
 		values: ["Trailing", "Leading", "Dedupe"],
 		rejects: ["trailing", "Immediate", ""],
+	},
+	{
+		name: "ui5.misc.util.spatial.stack.StackLimitMode",
+		values: ["Load", "Total"],
+		rejects: ["load", "Gross", ""],
 	},
 ];
 
@@ -151,6 +157,11 @@ QUnit.test("library.ts exposes typed named and default enum exports", (assert: A
 	assert.strictEqual(library.CornerShape, CornerShape, "default.CornerShape matches named");
 	assert.strictEqual(library.DropAction, DropAction, "default.DropAction matches named");
 	assert.strictEqual(library.DebounceMode, DebounceMode, "default.DebounceMode matches named");
+	assert.strictEqual(
+		library.StackLimitMode,
+		StackLimitMode,
+		"default.StackLimitMode matches named",
+	);
 	const topLeft: "TopLeft" = library.StartCorner.TopLeft;
 	assert.strictEqual(topLeft, "TopLeft", "enum members keep literal string types");
 	const quarter: 90 = library.Rotation.Quarter;

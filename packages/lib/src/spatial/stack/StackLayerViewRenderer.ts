@@ -42,7 +42,8 @@ const StackLayerViewRenderer = extendStackRenderer(
 		},
 
 		renderSvg(rm: RenderManager, control: StackLayerView): void {
-			const snapshot = control.getStackSnapshot();
+			const carrier = control.resolveCarrierRenderer(control.getCarrier());
+			const snapshot = control.getStackSnapshot(carrier);
 			const orientation = control.getOrientation();
 			const activeLayer = control.getActiveLayer();
 			const allOriented = orientSnapshotBoxes(snapshot, orientation);
@@ -50,7 +51,6 @@ const StackLayerViewRenderer = extendStackRenderer(
 
 			this.openSvg(rm, control, layout.vw, layout.vh);
 
-			const carrier = control.resolveCarrierRenderer(control.getCarrier());
 			const shapeMap = this.renderDefs(rm, control, snapshot, carrier);
 			const carrierCtx: TopCarrierContext = {
 				...control.getCarrierGeometry(snapshot, carrier),

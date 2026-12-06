@@ -151,6 +151,16 @@ export const StackLabelMode = {
 } as const;
 
 /**
+ * Runtime enum values for `ui5.misc.util.spatial.stack.StackLimitMode`.
+ *
+ * @since 0.2.0
+ */
+export const StackLimitMode = {
+	Load: "Load",
+	Total: "Total",
+} as const;
+
+/**
  * Built-in shape preset constants for `ui5.misc.util.spatial.stack.StackShape`.
  *
  * @since 0.2.0
@@ -251,6 +261,7 @@ export interface LibraryNamespace {
 	StackOrientation: typeof StackOrientation;
 	StackCarrier: typeof StackCarrier;
 	StackLabelMode: typeof StackLabelMode;
+	StackLimitMode: typeof StackLimitMode;
 	StackShape: typeof StackShape;
 	BarcodeSymbology: typeof BarcodeSymbology;
 	BarcodeEmptyBehavior: typeof BarcodeEmptyBehavior;
@@ -285,6 +296,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.spatial.stack.StackOrientation",
 		"ui5.misc.util.spatial.stack.StackCarrier",
 		"ui5.misc.util.spatial.stack.StackLabelMode",
+		"ui5.misc.util.spatial.stack.StackLimitMode",
 		"ui5.misc.util.spatial.stack.StackShape",
 		"ui5.misc.util.barcode.BarcodeSymbology",
 		"ui5.misc.util.barcode.BarcodeEmptyBehavior",
@@ -413,6 +425,9 @@ DataType.createType(
 
 thisLib.StackLabelMode = StackLabelMode;
 DataType.registerEnum("ui5.misc.util.spatial.stack.StackLabelMode", StackLabelMode);
+
+thisLib.StackLimitMode = StackLimitMode;
+DataType.registerEnum("ui5.misc.util.spatial.stack.StackLimitMode", StackLimitMode);
 
 thisLib.StackShape = StackShape;
 DataType.createType(

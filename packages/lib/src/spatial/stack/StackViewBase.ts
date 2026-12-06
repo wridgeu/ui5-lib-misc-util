@@ -28,9 +28,24 @@ import {
 import { getStackShape, type StackShapeRenderer } from "./StackShapeRegistry";
 import type StackCarrier from "./StackCarrier";
 import type StackItem from "./StackItem";
+import type StackLimitMode from "./StackLimitMode";
 import type StackOrientation from "./StackOrientation";
 import type StackShape from "./StackShape";
 import type StackViewBaseRenderer from "./StackViewBaseRenderer";
+
+const SNAPSHOT_PROPS = new Set([
+	"baseLength",
+	"baseWidth",
+	"baseHeight",
+	"carrier",
+	"carrierHeight",
+	"maxHeight",
+	"maxHeightMode",
+	"maxVolume",
+	"tareWeight",
+	"maxWeight",
+	"maxWeightMode",
+]);
 
 /**
  * Abstract base control for `spatial/stack` views (`StackIsoView`,
@@ -110,12 +125,62 @@ export default abstract class StackViewBase extends Control {
 			baseWidth: { type: "float", group: "Dimension", defaultValue: 800 },
 			/**
 			 * Optional maximum stack height limit (`0` = no limit).
+			 * Measured from the carrier deck (`z = 0`) when `maxHeightMode="Load"` (default),
+			 * or from the floor (`z = -baseHeight`) when `maxHeightMode="Total"`.
 			 * Visual guide lines render in `StackIsoView` and `StackElevationView` when
 			 * `showMaxHeight` is `true`, while `--exceedsHeight` highlighting and ARIA are gated
 			 * by `showMaxHeight` in all three views. `getStackSnapshot()` and `checkPlacement()`
 			 * always evaluate `maxHeight > 0` regardless of `showMaxHeight`.
 			 */
 			maxHeight: { type: "float", group: "Dimension", defaultValue: 0 },
+			/**
+			 * Datum for `maxHeight`: `"Load"` (default, cargo height above the deck `z = 0`)
+			 * or `"Total"` (overall HU height from the floor, including `baseHeight` for
+			 * decked carriers).
+			 */
+			maxHeightMode: {
+				type: "ui5.misc.util.spatial.stack.StackLimitMode",
+				group: "Dimension",
+				defaultValue: "Load",
+			},
+			/**
+			 * Optional physical wall/container height of the carrier above the deck (`z = 0`)
+			 * in world units (`0` = defer to the carrier renderer's `getWallHeight()`).
+			 * Separates bindable carrier hardware height from the allowed loading height `maxHeight`.
+			 */
+			carrierHeight: { type: "float", group: "Dimension", defaultValue: 0 },
+			/**
+			 * Optional explicit maximum loading volume capacity in cubic world units (`0` = derive
+			 * from `carrier.getCapacityVolume()` or `baseLength * baseWidth * effectiveMaxLoadHeight`).
+			 * Maps to SAP EWM `HandlingUnitMaxVolume` (`MAX_VOLUME`).
+			 */
+			maxVolume: { type: "float", group: "Dimension", defaultValue: 0 },
+			/**
+			 * Empty carrier tare weight in `weightUnit` (`0` when unset).
+			 * Maps to SAP EWM `HandlingUnitTareWeight` (`T_WEIGHT`).
+			 */
+			tareWeight: { type: "float", group: "Data", defaultValue: 0 },
+			/**
+			 * Optional maximum weight limit in `weightUnit` (`0` = no limit).
+			 * Evaluated against gross weight (`tareWeight + netWeight`) when `maxWeightMode="Total"`
+			 * (default) or against net cargo weight when `maxWeightMode="Load"`.
+			 * Maps to SAP EWM `HandlingUnitMaxWeight` (`MAX_WEIGHT`).
+			 */
+			maxWeight: { type: "float", group: "Data", defaultValue: 0 },
+			/**
+			 * Datum for `maxWeight`: `"Total"` (default, gross weight = tare + net)
+			 * or `"Load"` (net cargo weight only).
+			 */
+			maxWeightMode: {
+				type: "ui5.misc.util.spatial.stack.StackLimitMode",
+				group: "Data",
+				defaultValue: "Total",
+			},
+			/**
+			 * Display unit suffix for weight values (e.g. `"kg"`, `"lb"`).
+			 * Empty string (`""`) falls back to `"kg"`.
+			 */
+			weightUnit: { type: "string", group: "Data", defaultValue: "kg" },
 			/**
 			 * Load carrier drawn beneath and around the items: a built-in (`"Pallet"`,
 			 * `"Platform"`, `"None"`) or any carrier registered via `registerStackCarrier`.
@@ -306,10 +371,7 @@ export default abstract class StackViewBase extends Control {
 		oValue: unknown,
 		bSuppressInvalidate?: boolean,
 	): this {
-		const isGeometryProp =
-			sPropertyName === "baseLength" ||
-			sPropertyName === "baseWidth" ||
-			sPropertyName === "maxHeight";
+		const isGeometryProp = SNAPSHOT_PROPS.has(sPropertyName);
 		if (isGeometryProp) {
 			this._snapshot = null;
 		}
@@ -341,16 +403,50 @@ export default abstract class StackViewBase extends Control {
 		super.exit();
 	}
 
+	private _resolveCarrierCapacityVolume(
+		carrier: StackCarrierRenderer,
+		baseDepth: number,
+		maxHeightMode: StackLimitMode,
+	): number {
+		if (!carrier.getCapacityVolume) return 0;
+		const rawMaxH = this.getMaxHeight();
+		const safeMaxH = Number.isFinite(rawMaxH) && rawMaxH > 0 ? rawMaxH : 0;
+		const effectiveMaxLoadHeight =
+			safeMaxH > 0 ? (maxHeightMode === "Total" ? Math.max(0, safeMaxH - baseDepth) : safeMaxH) : 0;
+		const rawLen = this.getBaseLength();
+		const rawWid = this.getBaseWidth();
+		const geo = this._buildCarrierGeometry(
+			Number.isFinite(rawLen) && rawLen > 0 ? rawLen : 1200,
+			Number.isFinite(rawWid) && rawWid > 0 ? rawWid : 800,
+			baseDepth,
+			safeMaxH,
+			maxHeightMode,
+			effectiveMaxLoadHeight,
+		);
+		const raw = carrier.getCapacityVolume(geo);
+		return Number.isFinite(raw) && raw > 0 ? raw : 0;
+	}
+
 	/**
 	 * Computes and returns the cached normalized 3D stack snapshot (resolved layers,
-	 * overhang flags, total height, max-height status) for the current `items`.
-	 * Deduplicates `sap/base/Log` warnings per control instance across refreshes.
+	 * overhang flags, load/overall height, volume, weight, and max-height status) for
+	 * the current `items`. Deduplicates `sap/base/Log` warnings per control instance
+	 * across refreshes.
 	 */
-	public getStackSnapshot(): StackSnapshot {
+	public getStackSnapshot(carrier?: StackCarrierRenderer): StackSnapshot {
 		if (!this._snapshot) {
 			const nextWarnings = new Set<string>();
 			const component = this.getMetadata().getName();
 			const inputs = this.getItems().map((it) => it.toGeometry());
+			const resolvedCarrier = carrier ?? this.resolveCarrierRenderer(this.getCarrier());
+			const baseDepth = this.getBaseDepth(resolvedCarrier);
+			const maxHeightMode: StackLimitMode = this.getMaxHeightMode() === "Total" ? "Total" : "Load";
+			const carrierCapacityVolume = this._resolveCarrierCapacityVolume(
+				resolvedCarrier,
+				baseDepth,
+				maxHeightMode,
+			);
+
 			this._snapshot = buildStackSnapshot(
 				inputs,
 				this.getBaseLength(),
@@ -361,6 +457,15 @@ export default abstract class StackViewBase extends Control {
 					if (!this._lastSnapshotWarnings.has(msg)) {
 						Log.warning(msg, undefined, component);
 					}
+				},
+				{
+					baseHeight: baseDepth,
+					maxHeightMode,
+					maxVolume: this.getMaxVolume(),
+					carrierCapacityVolume,
+					tareWeight: this.getTareWeight(),
+					maxWeight: this.getMaxWeight(),
+					maxWeightMode: this.getMaxWeightMode(),
 				},
 			);
 			this._lastSnapshotWarnings = nextWarnings;
@@ -420,6 +525,38 @@ export default abstract class StackViewBase extends Control {
 		return getStackCarrier(carrier);
 	}
 
+	private _buildCarrierGeometry(
+		baseLength: number,
+		baseWidth: number,
+		deckHeight: number,
+		maxHeight: number,
+		maxHeightMode: StackLimitMode,
+		effectiveMaxLoadHeight: number,
+	): StackCarrierGeometry {
+		const { orientedLength, orientedWidth } = getOrientedBaseSize(
+			baseLength,
+			baseWidth,
+			this.getOrientation(),
+		);
+		const rawCarrierH = this.getCarrierHeight();
+		const carrierHeight = Number.isFinite(rawCarrierH) && rawCarrierH > 0 ? rawCarrierH : 0;
+		return {
+			controlId: this.getId(),
+			control: this,
+			orientation: this.getOrientation(),
+			baseLength,
+			baseWidth,
+			length: orientedLength,
+			width: orientedWidth,
+			deckHeight,
+			carrierHeight,
+			maxHeight,
+			maxHeightMode,
+			effectiveMaxLoadHeight,
+			orient: (x, y) => orientPoint(x, y, baseLength, baseWidth, this.getOrientation()),
+		};
+	}
+
 	/**
 	 * Returns the oriented carrier geometry shared by all carrier render contexts.
 	 *
@@ -429,36 +566,52 @@ export default abstract class StackViewBase extends Control {
 		snapshot: StackSnapshot = this.getStackSnapshot(),
 		carrier?: StackCarrierRenderer,
 	): StackCarrierGeometry {
-		const { orientedLength, orientedWidth } = getOrientedBaseSize(
+		return this._buildCarrierGeometry(
 			snapshot.baseLength,
 			snapshot.baseWidth,
-			this.getOrientation(),
+			this.getBaseDepth(carrier),
+			snapshot.maxHeight,
+			snapshot.maxHeightMode,
+			snapshot.effectiveMaxLoadHeight,
 		);
-		return {
-			controlId: this.getId(),
-			control: this,
-			orientation: this.getOrientation(),
-			baseLength: snapshot.baseLength,
-			baseWidth: snapshot.baseWidth,
-			length: orientedLength,
-			width: orientedWidth,
-			deckHeight: this.getBaseDepth(carrier),
-			maxHeight: snapshot.maxHeight,
-			orient: (x, y) =>
-				orientPoint(x, y, snapshot.baseLength, snapshot.baseWidth, this.getOrientation()),
-		};
 	}
 
 	/**
 	 * Returns the carrier's non-negative wall height in world units (`0` when the
-	 * carrier has no walls). Views include it in auto-fit.
+	 * carrier has no walls). Uses the bindable `carrierHeight` property when `> 0`,
+	 * otherwise defers to `carrier.getWallHeight()`. Views include it in auto-fit.
 	 */
 	public getCarrierWallHeight(
 		snapshot: StackSnapshot = this.getStackSnapshot(),
 		carrier: StackCarrierRenderer = this.resolveCarrierRenderer(this.getCarrier()),
 	): number {
+		const propH = this.getCarrierHeight();
+		if (Number.isFinite(propH) && propH > 0) return propH;
 		const raw = carrier.getWallHeight?.(this.getCarrierGeometry(snapshot, carrier)) ?? 0;
 		return Number.isFinite(raw) && raw > 0 ? raw : 0;
+	}
+
+	/**
+	 * Formats the localized `maxHeight` pill label, distinguishing `"Total"` (floor-to-top)
+	 * from `"Load"` (above deck).
+	 *
+	 * @internal
+	 */
+	public getMaxHeightLabelText(snapshot: StackSnapshot = this.getStackSnapshot()): string {
+		const unit = this.getUnitLabel() || "mm";
+		const rounded = Math.round(snapshot.maxHeight);
+		if (snapshot.maxHeightMode === "Total") {
+			return this.getLibraryText(
+				"STACKVIS_MAX_HEIGHT_TOTAL_LABEL",
+				[rounded, unit],
+				`Max ${rounded} ${unit} (total)`,
+			);
+		}
+		return this.getLibraryText(
+			"STACKVIS_MAX_HEIGHT_LABEL",
+			[rounded, unit],
+			`Max ${rounded} ${unit}`,
+		);
 	}
 
 	/**
@@ -532,6 +685,10 @@ export default abstract class StackViewBase extends Control {
 			this.buildLayerAriaText(box.layers),
 			`${Math.round(box.length)}x${Math.round(box.width)}x${Math.round(box.height)} ${unit}`,
 		);
+		if (box.weight > 0) {
+			const wUnit = this.getWeightUnit() || "kg";
+			parts.push(`${Math.round(box.weight * 100) / 100} ${wUnit}`);
+		}
 		if (box.sequence > 0 && this.getShowSequence()) {
 			parts.push(
 				this.getLibraryText("STACKVIS_A11Y_SEQUENCE", [box.sequence], `Step ${box.sequence}`),

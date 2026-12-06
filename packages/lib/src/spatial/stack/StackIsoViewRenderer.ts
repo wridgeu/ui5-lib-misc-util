@@ -108,7 +108,8 @@ const StackIsoViewRenderer = extendStackRenderer(
 		},
 
 		renderSvg(rm: RenderManager, control: StackIsoView): void {
-			const snapshot = control.getStackSnapshot();
+			const carrier = control.resolveCarrierRenderer(control.getCarrier());
+			const snapshot = control.getStackSnapshot(carrier);
 			const orientation = control.getOrientation();
 			const { orientedLength, orientedWidth } = getOrientedBaseSize(
 				snapshot.baseLength,
@@ -117,14 +118,13 @@ const StackIsoViewRenderer = extendStackRenderer(
 			);
 			const vw = safeDimension(control.getViewBoxWidth(), 440, 120);
 			const vh = safeDimension(control.getViewBoxHeight(), 300, 120);
-			const carrier = control.resolveCarrierRenderer(control.getCarrier());
 			const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
 			const baseDepth = carrierGeo.deckHeight;
 			const minZFloor = Math.max(1, Math.min(200, Math.max(orientedLength, orientedWidth) * 0.25));
 			const wallHeight = control.getCarrierWallHeight(snapshot, carrier);
 			const maxVisualZ = Math.max(
 				snapshot.totalHeight,
-				control.getShowMaxHeight() ? snapshot.maxHeight : 0,
+				control.getShowMaxHeight() && snapshot.maxHeight > 0 ? snapshot.effectiveMaxLoadHeight : 0,
 				wallHeight,
 				minZFloor,
 			);
@@ -306,7 +306,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			D: number,
 			proj: StackProjectionStrategy,
 		): void {
-			const mh = snapshot.maxHeight;
+			const mh = snapshot.effectiveMaxLoadHeight;
 			const b0 = proj.project(0, 0, 0);
 			const c0 = proj.project(0, 0, mh);
 			const c1 = proj.project(W, 0, mh);
@@ -349,7 +349,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			vw?: number,
 			boxes: readonly OrientedStackBox[] = [],
 		): void {
-			const mh = snapshot.maxHeight;
+			const mh = snapshot.effectiveMaxLoadHeight;
 			const c0 = proj.project(0, 0, mh);
 			const c1 = proj.project(W, 0, mh);
 			const c2 = proj.project(W, D, mh);
@@ -365,12 +365,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 				.openEnd()
 				.close("polyline");
 
-			const unit = control.getUnitLabel() || "mm";
-			const label = control.getLibraryText(
-				"STACKVIS_MAX_HEIGHT_LABEL",
-				[Math.round(mh), unit],
-				`Max ${Math.round(mh)} ${unit}`,
-			);
+			const label = control.getMaxHeightLabelText(snapshot);
 			const pillW = Math.max(54, label.length * 5.6 + 12);
 			const pillH = 16;
 			const maxX = (vw ?? control.getViewBoxWidth()) - pillW - 2;

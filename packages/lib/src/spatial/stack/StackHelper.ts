@@ -1,4 +1,5 @@
 import Log from "sap/base/Log";
+import type StackLimitMode from "./StackLimitMode";
 import type StackOrientation from "./StackOrientation";
 import type StackShape from "./StackShape";
 import type StackItem from "./StackItem";
@@ -21,6 +22,8 @@ export interface StackBoxInput {
 	length: number;
 	width: number;
 	height: number;
+	/** Optional item weight in the view's `weightUnit` (defaults to `0`). */
+	weight?: number;
 	layer: number;
 	shape: StackShape;
 	category: string;
@@ -47,6 +50,10 @@ export interface NormalizedStackBox {
 	length: number;
 	width: number;
 	height: number;
+	/** Sanitized non-negative item weight (`0` when unset). */
+	weight: number;
+	/** Occupied bounding-box volume (`length * width * height`) in cubic world units. */
+	volume: number;
 	/** Resolved 1-based seat layer: the layer the item stands in. */
 	layer: number;
 	/**
@@ -116,8 +123,40 @@ export interface StackLayerSummary {
 	maxZ: number;
 	/** Items seated in this layer. Items continuing from a lower layer are not counted. */
 	itemCount: number;
+	/** Sum of footprint areas (`length * width`) of items occupying this layer (including continuing items). */
+	usedArea: number;
+	/** Ratio `usedArea / (baseLength * baseWidth)` (`0..1+`). */
+	areaUtilization: number;
+	/** Sum of item slice volumes within this layer's vertical band (including continuing items). */
+	usedVolume: number;
+	/** Sum of weights of items seated in this layer (continuing items are not double-counted). */
+	weight: number;
 	hasOverhang: boolean;
 	exceedsMaxHeight: boolean;
+}
+
+/**
+ * Optional carrier tare, height/weight limit datum, and capacity inputs for
+ * {@link buildStackSnapshot}.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export interface StackSnapshotOptions {
+	/** Effective carrier deck thickness in world units (`0` for deckless carriers). Default `0`. */
+	baseHeight?: number;
+	/** Datum for `maxHeight`: `"Load"` (from `z = 0`, default) or `"Total"` (from floor `z = -baseHeight`). */
+	maxHeightMode?: StackLimitMode;
+	/** Explicit maximum loading volume capacity in cubic world units (`0` = derive from carrier or envelope). */
+	maxVolume?: number;
+	/** Carrier-reported interior capacity volume in cubic world units (`0` = rectangular envelope fallback). */
+	carrierCapacityVolume?: number;
+	/** Empty carrier tare weight (`0` when unset). */
+	tareWeight?: number;
+	/** Optional maximum weight limit (`0` = no limit). */
+	maxWeight?: number;
+	/** Datum for `maxWeight`: `"Total"` (gross = tare + net, default) or `"Load"` (net cargo only). */
+	maxWeightMode?: StackLimitMode;
 }
 
 /**
@@ -129,9 +168,51 @@ export interface StackLayerSummary {
 export interface StackSnapshot {
 	baseLength: number;
 	baseWidth: number;
+	/** Effective carrier deck thickness (`0` for deckless carriers). */
+	baseHeight: number;
+	/** Configured height limit (`0` = no limit). */
 	maxHeight: number;
+	/** Datum for `maxHeight` (`"Load"` from deck top or `"Total"` from floor). */
+	maxHeightMode: StackLimitMode;
+	/** Effective load-height limit above the deck (`z = 0`), accounting for `maxHeightMode` and `baseHeight`. */
+	effectiveMaxLoadHeight: number;
+	/** Net cargo stack height above the carrier deck (`max(z + height)`, `0` when empty). */
 	totalHeight: number;
+	/** Overall HU height from floor to top (`totalHeight + baseHeight`). */
+	overallHeight: number;
 	exceedsMaxHeight: boolean;
+	/** Empty carrier deck volume (`baseLength * baseWidth * baseHeight`, `0` for deckless carriers). */
+	tareVolume: number;
+	/** Sum of visible item bounding volumes (`Σ length * width * height`, net loading volume). */
+	usedVolume: number;
+	/** Gross volume (`tareVolume + usedVolume`). */
+	grossVolume: number;
+	/** Rectangular cargo envelope volume up to current stack height (`baseLength * baseWidth * totalHeight`). */
+	boundingVolume: number;
+	/** Available loading volume capacity (`maxVolume`, carrier capacity, or `baseLength * baseWidth * effectiveMaxLoadHeight`). */
+	capacityVolume: number;
+	/** Ratio `usedVolume / capacityVolume`, or `null` when `capacityVolume === 0`. */
+	volumeUtilization: number | null;
+	/** Ratio `usedVolume / boundingVolume`, or `null` when `boundingVolume === 0`. */
+	packingEfficiency: number | null;
+	/** `true` when `capacityVolume > 0` and `usedVolume > capacityVolume`. */
+	exceedsMaxVolume: boolean;
+	/** Empty carrier tare weight (`0` when unset). */
+	tareWeight: number;
+	/** Net cargo weight (`Σ box.weight`). */
+	netWeight: number;
+	/** Gross HU weight (`tareWeight + netWeight`). */
+	grossWeight: number;
+	/** Configured weight limit (`0` = no limit). */
+	maxWeight: number;
+	/** Datum for `maxWeight` (`"Total"` for gross weight or `"Load"` for net cargo weight). */
+	maxWeightMode: StackLimitMode;
+	/** Effective cargo weight limit (`maxWeight` in `"Load"` mode, `max(0, maxWeight - tareWeight)` in `"Total"` mode). */
+	effectiveMaxLoadWeight: number;
+	/** Ratio of active weight (`grossWeight` or `netWeight`) to `maxWeight`, or `null` when `maxWeight === 0`. */
+	weightUtilization: number | null;
+	/** `true` when `maxWeight > 0` and the active weight exceeds `maxWeight`. */
+	exceedsMaxWeight: boolean;
 	hasOverhang: boolean;
 	hasCollisions: boolean;
 	collisions: StackCollision[];
@@ -433,7 +514,8 @@ function normalizeBoxInput(
 	autoZLevels: readonly number[],
 	baseLength: number,
 	baseWidth: number,
-	maxHeight: number,
+	hasHeightLimit: boolean,
+	effectiveMaxLoadHeight: number,
 	onWarning: (msg: string) => void,
 ): NormalizedStackBox {
 	const x = sanitizeCoord(it.x, "x", it.key, onWarning);
@@ -443,6 +525,11 @@ function normalizeBoxInput(
 		onWarning(`StackView: clamping negative z (${z}) on item '${it.key}' to 0.`);
 		z = 0;
 	}
+	const rawWeight = it.weight ?? 0;
+	const weight = Number.isFinite(rawWeight) && rawWeight >= 0 ? rawWeight : 0;
+	if (!Number.isFinite(rawWeight) || rawWeight < 0) {
+		onWarning(`StackView: invalid weight (${rawWeight}) on item '${it.key}'; clamping to 0.`);
+	}
 	if (!Number.isFinite(it.layer) || it.layer < 0) {
 		onWarning(`StackView: invalid layer (${it.layer}) on item '${it.key}'; auto-inferring layer.`);
 	}
@@ -451,14 +538,15 @@ function normalizeBoxInput(
 	}
 
 	const overhang = isOverhanging(x, y, it.length, it.width, baseLength, baseWidth);
-	const exceedsMaxHeight = maxHeight > 0 && z + it.height > maxHeight + LAYER_Z_TOLERANCE;
+	const exceedsMaxHeight =
+		hasHeightLimit && z + it.height > effectiveMaxLoadHeight + LAYER_Z_TOLERANCE;
 
 	if (overhang) {
 		onWarning(`StackView: item '${it.key}' overhangs carrier bounds (${baseLength}x${baseWidth}).`);
 	}
 	if (exceedsMaxHeight) {
 		onWarning(
-			`StackView: item '${it.key}' top (${Math.round(z + it.height)}) exceeds maxHeight (${Math.round(maxHeight)}).`,
+			`StackView: item '${it.key}' top (${Math.round(z + it.height)}) exceeds maxHeight (${Math.round(effectiveMaxLoadHeight)}).`,
 		);
 	}
 
@@ -470,6 +558,8 @@ function normalizeBoxInput(
 		length: it.length,
 		width: it.width,
 		height: it.height,
+		weight,
+		volume: it.length * it.width * it.height,
 		layer: resolveLayerIndex(it.layer, z, autoZLevels),
 		layers: [],
 		shape: it.shape.trim() || "Box",
@@ -549,7 +639,8 @@ export function checkStackPlacement(
 	const candidate = { x, y, z: Math.max(0, z), length, width, height };
 	const overhang = isOverhanging(x, y, length, width, snapshot.baseLength, snapshot.baseWidth);
 	const exceedsMaxHeight =
-		snapshot.maxHeight > 0 && candidate.z + height > snapshot.maxHeight + LAYER_Z_TOLERANCE;
+		snapshot.maxHeight > 0 &&
+		candidate.z + height > snapshot.effectiveMaxLoadHeight + LAYER_Z_TOLERANCE;
 	const collidingKeys = snapshot.boxes
 		.filter((box) => box.key !== excludeKey && checkBoxCollision(candidate, box))
 		.map((box) => box.key);
@@ -609,10 +700,14 @@ function addLayerSegments(
 	box: NormalizedStackBox,
 	seats: ReadonlyMap<number, number>,
 ): void {
+	const footprint = box.length * box.width;
 	box.layers.forEach((layer, i) => {
+		const isSeat = layer === box.layer;
 		const isTopSegment = i === box.layers.length - 1;
-		const minZ = layer === box.layer ? box.z : seats.get(layer)!;
+		const minZ = isSeat ? box.z : seats.get(layer)!;
 		const maxZ = Math.max(minZ, isTopSegment ? box.z + box.height : seats.get(box.layers[i + 1])!);
+		const sliceVolume = footprint * (maxZ - minZ);
+		const seatedWeight = isSeat ? box.weight : 0;
 		const exceedsMaxHeight = isTopSegment && box.exceedsMaxHeight;
 		const existing = layerMap.get(layer);
 		if (!existing) {
@@ -620,7 +715,11 @@ function addLayerSegments(
 				layer,
 				minZ,
 				maxZ,
-				itemCount: layer === box.layer ? 1 : 0,
+				itemCount: isSeat ? 1 : 0,
+				usedArea: footprint,
+				areaUtilization: 0,
+				usedVolume: sliceVolume,
+				weight: seatedWeight,
 				hasOverhang: box.overhang,
 				exceedsMaxHeight,
 			});
@@ -628,13 +727,19 @@ function addLayerSegments(
 		}
 		existing.minZ = Math.min(existing.minZ, minZ);
 		existing.maxZ = Math.max(existing.maxZ, maxZ);
-		if (layer === box.layer) existing.itemCount += 1;
+		if (isSeat) existing.itemCount += 1;
+		existing.usedArea += footprint;
+		existing.usedVolume += sliceVolume;
+		existing.weight += seatedWeight;
 		existing.hasOverhang ||= box.overhang;
 		existing.exceedsMaxHeight ||= exceedsMaxHeight;
 	});
 }
 
-function aggregateLayers(boxes: NormalizedStackBox[]): {
+function aggregateLayers(
+	boxes: NormalizedStackBox[],
+	baseArea: number,
+): {
 	layers: StackLayerSummary[];
 	totalHeight: number;
 	hasOverhang: boolean;
@@ -654,8 +759,13 @@ function aggregateLayers(boxes: NormalizedStackBox[]): {
 		addLayerSegments(layerMap, box, seats);
 	}
 
+	const layers = Array.from(layerMap.values()).toSorted((a, b) => a.layer - b.layer);
+	for (const layer of layers) {
+		layer.areaUtilization = baseArea > 0 ? layer.usedArea / baseArea : 0;
+	}
+
 	return {
-		layers: Array.from(layerMap.values()).toSorted((a, b) => a.layer - b.layer),
+		layers,
 		totalHeight,
 		hasOverhang,
 		exceedsMaxHeight,
@@ -703,23 +813,136 @@ function filterValidVisibleItems(
 	return valid;
 }
 
-/**
- * Normalizes raw stack items, infers layers where `layer <= 0`, and computes
- * overhang, max-height, 3D collision warnings, top-coverage, and per-layer summaries.
- *
- * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
- */
-export function buildStackSnapshot(
-	items: readonly StackBoxInput[],
+function sanitizeNonNegative(
+	raw: number | undefined,
+	name: string,
+	onWarning: (msg: string) => void,
+): number {
+	if (raw === undefined) return 0;
+	if (!Number.isFinite(raw) || raw < 0) {
+		onWarning(`StackView: invalid ${name} (${raw}); treating as 0.`);
+		return 0;
+	}
+	return raw;
+}
+
+function computeVolumeMetrics(
+	boxes: readonly NormalizedStackBox[],
+	baseArea: number,
+	baseHeight: number,
+	totalHeight: number,
+	effectiveMaxLoadHeight: number,
+	maxVolume: number,
+	carrierCapacityVolume: number,
+): Pick<
+	StackSnapshot,
+	| "tareVolume"
+	| "usedVolume"
+	| "grossVolume"
+	| "boundingVolume"
+	| "capacityVolume"
+	| "volumeUtilization"
+	| "packingEfficiency"
+	| "exceedsMaxVolume"
+> {
+	const tareVolume = baseArea * baseHeight;
+	let usedVolume = 0;
+	for (const box of boxes) {
+		usedVolume += box.volume;
+	}
+	const grossVolume = tareVolume + usedVolume;
+	const boundingVolume = baseArea * totalHeight;
+	const capacityVolume =
+		maxVolume > 0
+			? maxVolume
+			: carrierCapacityVolume > 0
+				? carrierCapacityVolume
+				: effectiveMaxLoadHeight > 0
+					? baseArea * effectiveMaxLoadHeight
+					: 0;
+	const volumeUtilization = capacityVolume > 0 ? usedVolume / capacityVolume : null;
+	const packingEfficiency = boundingVolume > 0 ? usedVolume / boundingVolume : null;
+	const exceedsMaxVolume = capacityVolume > 0 && usedVolume > capacityVolume + LAYER_Z_TOLERANCE;
+	return {
+		tareVolume,
+		usedVolume,
+		grossVolume,
+		boundingVolume,
+		capacityVolume,
+		volumeUtilization,
+		packingEfficiency,
+		exceedsMaxVolume,
+	};
+}
+
+function computeWeightMetrics(
+	boxes: readonly NormalizedStackBox[],
+	tareWeight: number,
+	maxWeight: number,
+	maxWeightMode: StackLimitMode,
+): Pick<
+	StackSnapshot,
+	| "tareWeight"
+	| "netWeight"
+	| "grossWeight"
+	| "maxWeight"
+	| "maxWeightMode"
+	| "effectiveMaxLoadWeight"
+	| "weightUtilization"
+	| "exceedsMaxWeight"
+> {
+	let netWeight = 0;
+	for (const box of boxes) {
+		netWeight += box.weight;
+	}
+	const grossWeight = tareWeight + netWeight;
+	const effectiveMaxLoadWeight =
+		maxWeight > 0
+			? maxWeightMode === "Total"
+				? Math.max(0, maxWeight - tareWeight)
+				: maxWeight
+			: 0;
+	const activeWeight = maxWeightMode === "Total" ? grossWeight : netWeight;
+	const weightUtilization = maxWeight > 0 ? activeWeight / maxWeight : null;
+	const exceedsMaxWeight = maxWeight > 0 && activeWeight > maxWeight + LAYER_Z_TOLERANCE;
+	return {
+		tareWeight,
+		netWeight,
+		grossWeight,
+		maxWeight,
+		maxWeightMode,
+		effectiveMaxLoadWeight,
+		weightUtilization,
+		exceedsMaxWeight,
+	};
+}
+
+function resolveEffectiveMaxLoadHeight(
+	safeMaxHeight: number,
+	safeBaseHeight: number,
+	mode: StackLimitMode,
+): number {
+	if (safeMaxHeight <= 0) return 0;
+	return mode === "Total" ? Math.max(0, safeMaxHeight - safeBaseHeight) : safeMaxHeight;
+}
+
+function sanitizeSnapshotInputs(
 	baseLength: number,
 	baseWidth: number,
 	maxHeight: number,
-	onWarning: (message: string) => void = defaultWarn,
-): StackSnapshot {
+	options: StackSnapshotOptions,
+	onWarning: (msg: string) => void,
+) {
 	const safeBaseLength = positiveFinite(baseLength) || 1200;
 	const safeBaseWidth = positiveFinite(baseWidth) || 800;
+	const safeBaseHeight = positiveFinite(options.baseHeight ?? 0);
 	const safeMaxHeight = positiveFinite(maxHeight);
+	const maxHeightMode: StackLimitMode = options.maxHeightMode === "Total" ? "Total" : "Load";
+	const effectiveMaxLoadHeight = resolveEffectiveMaxLoadHeight(
+		safeMaxHeight,
+		safeBaseHeight,
+		maxHeightMode,
+	);
 
 	if (positiveFinite(baseLength) === 0 || positiveFinite(baseWidth) === 0) {
 		onWarning(
@@ -730,24 +953,96 @@ export function buildStackSnapshot(
 		onWarning(`StackView: invalid maxHeight (${maxHeight}); treating as 0 (no limit).`);
 	}
 
+	return {
+		safeBaseLength,
+		safeBaseWidth,
+		safeBaseHeight,
+		safeMaxHeight,
+		maxHeightMode,
+		effectiveMaxLoadHeight,
+		safeMaxVolume: sanitizeNonNegative(options.maxVolume, "maxVolume", onWarning),
+		safeCarrierCapVol: positiveFinite(options.carrierCapacityVolume ?? 0),
+		safeTareWeight: sanitizeNonNegative(options.tareWeight, "tareWeight", onWarning),
+		safeMaxWeight: sanitizeNonNegative(options.maxWeight, "maxWeight", onWarning),
+		maxWeightMode: (options.maxWeightMode === "Load" ? "Load" : "Total") as StackLimitMode,
+	};
+}
+
+/**
+ * Normalizes raw stack items, infers layers where `layer <= 0`, and computes
+ * overhang, max-height, volume, weight, 3D collision warnings, top-coverage,
+ * and per-layer summaries.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function buildStackSnapshot(
+	items: readonly StackBoxInput[],
+	baseLength: number,
+	baseWidth: number,
+	maxHeight: number,
+	onWarning: (message: string) => void = defaultWarn,
+	options: StackSnapshotOptions = {},
+): StackSnapshot {
+	const cfg = sanitizeSnapshotInputs(baseLength, baseWidth, maxHeight, options, onWarning);
+	const hasHeightLimit = cfg.safeMaxHeight > 0;
+
 	const validItems = filterValidVisibleItems(items, onWarning);
 	const autoZLevels = collectAutoZLevels(validItems);
 	const boxes = validItems.map((it) =>
-		normalizeBoxInput(it, autoZLevels, safeBaseLength, safeBaseWidth, safeMaxHeight, onWarning),
+		normalizeBoxInput(
+			it,
+			autoZLevels,
+			cfg.safeBaseLength,
+			cfg.safeBaseWidth,
+			hasHeightLimit,
+			cfg.effectiveMaxLoadHeight,
+			onWarning,
+		),
 	);
 
 	const collisions = collect3DCollisions(boxes, onWarning);
 	markTopCoverage(boxes);
-	const summary = aggregateLayers(boxes);
+	const baseArea = cfg.safeBaseLength * cfg.safeBaseWidth;
+	const summary = aggregateLayers(boxes, baseArea);
+	const deckExceedsTotal =
+		hasHeightLimit &&
+		cfg.maxHeightMode === "Total" &&
+		cfg.safeBaseHeight > cfg.safeMaxHeight + LAYER_Z_TOLERANCE;
+
+	const volume = computeVolumeMetrics(
+		boxes,
+		baseArea,
+		cfg.safeBaseHeight,
+		summary.totalHeight,
+		cfg.effectiveMaxLoadHeight,
+		cfg.safeMaxVolume,
+		cfg.safeCarrierCapVol,
+	);
+	const weight = computeWeightMetrics(
+		boxes,
+		cfg.safeTareWeight,
+		cfg.safeMaxWeight,
+		cfg.maxWeightMode,
+	);
 
 	return {
-		baseLength: safeBaseLength,
-		baseWidth: safeBaseWidth,
-		maxHeight: safeMaxHeight,
-		...summary,
+		baseLength: cfg.safeBaseLength,
+		baseWidth: cfg.safeBaseWidth,
+		baseHeight: cfg.safeBaseHeight,
+		maxHeight: cfg.safeMaxHeight,
+		maxHeightMode: cfg.maxHeightMode,
+		effectiveMaxLoadHeight: cfg.effectiveMaxLoadHeight,
+		totalHeight: summary.totalHeight,
+		overallHeight: summary.totalHeight + cfg.safeBaseHeight,
+		exceedsMaxHeight: summary.exceedsMaxHeight || deckExceedsTotal,
+		...volume,
+		...weight,
+		hasOverhang: summary.hasOverhang,
 		hasCollisions: collisions.length > 0,
 		collisions,
 		boxes,
+		layers: summary.layers,
 	};
 }
 
@@ -1145,7 +1440,7 @@ export function computeElevationLayout(
 	const minZFloor = Math.max(1, Math.min(200, orientedLength * 0.25));
 	const maxZ = Math.max(
 		snapshot.totalHeight,
-		showMaxHeight ? snapshot.maxHeight : 0,
+		showMaxHeight && snapshot.maxHeight > 0 ? snapshot.effectiveMaxLoadHeight : 0,
 		wallHeight,
 		minZFloor,
 	);

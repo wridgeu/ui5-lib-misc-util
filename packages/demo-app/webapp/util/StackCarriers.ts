@@ -332,6 +332,11 @@ function renderUldFloor(rm: RenderManager, ctx: TopCarrierContext): void {
 export const UldContourCarrier: StackCarrierRenderer = {
 	hasDeck: false,
 	getWallHeight: () => ULD.height,
+	getCapacityVolume(ctx) {
+		const uld = resolveUldProfile(ctx);
+		const cutArea = (uld.length - uld.floor) * ((uld.slopeFrom + uld.slopeTo) / 2);
+		return (uld.length * uld.height - cutArea) * uld.width;
+	},
 	renderIso: (rm, ctx) => renderUldIso(rm, ctx, false),
 	renderIsoFront: (rm, ctx) => renderUldIso(rm, ctx, true),
 	renderElevation: (rm, ctx) => renderUldElevation(rm, ctx, false),
