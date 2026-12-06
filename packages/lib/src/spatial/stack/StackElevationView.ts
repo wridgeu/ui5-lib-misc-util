@@ -8,7 +8,7 @@ import {
 } from "./StackHelper";
 import StackViewBase from "./StackViewBase";
 import StackElevationViewRenderer from "./StackElevationViewRenderer";
-import type { MarkedEvent } from "../GridDomUtils";
+import { applyRovingTabIndex, type MarkedEvent } from "../GridDomUtils";
 
 /**
  * Orthographic 2D side-elevation control and interactive layer stepper for
@@ -108,13 +108,7 @@ export default class StackElevationView extends StackViewBase {
 	}
 
 	private _syncBandRovingTabIndex(dom: Element, activeBand: Element): void {
-		const bands = dom.querySelectorAll<Element>("[data-stackvis-band-layer]");
-		for (const band of bands) {
-			const val = band === activeBand ? "0" : "-1";
-			if (band.getAttribute("tabindex") !== val) {
-				band.setAttribute("tabindex", val);
-			}
-		}
+		applyRovingTabIndex(dom.querySelectorAll<Element>("[data-stackvis-band-layer]"), activeBand);
 	}
 
 	/** Restores focus onto the previously focused layer band without jump-scrolling the viewport. */

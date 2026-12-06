@@ -127,3 +127,21 @@ export function readGridGeometry(domRef: Element | null): GridTrackGeometry {
 export function toGridX(clientX: number, rect: DOMRect, geom: GridTrackGeometry): number {
 	return geom.rtl ? rect.right - geom.insetRight - clientX : clientX - rect.left - geom.insetLeft;
 }
+
+/**
+ * Updates roving `tabindex` across a group of focusable elements so only
+ * `activeElement` is in the Tab order (`"0"`) and all siblings receive `"-1"`.
+ *
+ * @internal
+ */
+export function applyRovingTabIndex(
+	elements: Iterable<Element>,
+	activeElement: Element | null,
+): void {
+	for (const el of elements) {
+		const value = el === activeElement ? "0" : "-1";
+		if (el.getAttribute("tabindex") !== value) {
+			el.setAttribute("tabindex", value);
+		}
+	}
+}

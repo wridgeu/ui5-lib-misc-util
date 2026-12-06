@@ -8,6 +8,37 @@ import type { StackCarrierRenderer } from "./StackCarrierRegistry";
 import type { StackShapeRenderer } from "./StackShapeRegistry";
 import type StackViewBase from "./StackViewBase";
 
+const PILL_MIN_WIDTH = 54;
+const PILL_CHAR_WIDTH = 5.6;
+const PILL_HORIZONTAL_PADDING = 12;
+const PILL_HEIGHT = 16;
+const PILL_CORNER_RADIUS = 3;
+const PILL_BASELINE_OFFSET = 3;
+
+/**
+ * Minimum inset from SVG `viewBox` edges when clamping `maxHeight` pill coordinates.
+ *
+ * @internal
+ */
+export const MAX_HEIGHT_PILL_VIEWBOX_MARGIN = 2;
+
+/**
+ * Computes the SVG bounding dimensions for a `maxHeight` threshold pill label.
+ *
+ * @internal
+ */
+export function measureMaxHeightPill(label: string): { width: number; height: number } {
+	return {
+		width: Math.max(PILL_MIN_WIDTH, label.length * PILL_CHAR_WIDTH + PILL_HORIZONTAL_PADDING),
+		height: PILL_HEIGHT,
+	};
+}
+
+/**
+ * Applies the base item class and semantic/state/category/diagnostic modifier
+ * classes (`--selected`, `--dimmed`, `--continued`, `--overhang`, `--exceedsHeight`)
+ * onto an open SVG `<g>` element.
+ */
 function applyItemClasses(
 	rm: RenderManager,
 	control: StackViewBase,
@@ -274,7 +305,7 @@ const StackViewBaseRenderer = {
 		pillX: number,
 		pillY: number,
 		pillW: number,
-		pillH = 16,
+		pillH = PILL_HEIGHT,
 	): void {
 		rm.openStart("rect")
 			.class("ui5MiscUtilStackMaxHeight__pill")
@@ -282,14 +313,14 @@ const StackViewBaseRenderer = {
 			.attr("y", pillY.toFixed(1))
 			.attr("width", pillW.toFixed(1))
 			.attr("height", String(pillH))
-			.attr("rx", "3")
+			.attr("rx", String(PILL_CORNER_RADIUS))
 			.openEnd()
 			.close("rect");
 
 		rm.openStart("text")
 			.class("ui5MiscUtilStackMaxHeight__label")
 			.attr("x", (pillX + pillW / 2).toFixed(1))
-			.attr("y", (pillY + pillH / 2 + 3).toFixed(1))
+			.attr("y", (pillY + pillH / 2 + PILL_BASELINE_OFFSET).toFixed(1))
 			.attr("text-anchor", "middle")
 			.openEnd()
 			.text(label)

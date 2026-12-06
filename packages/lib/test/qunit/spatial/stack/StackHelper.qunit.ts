@@ -4,6 +4,7 @@ import {
 	checkStackPlacement,
 	computeElevationLayout,
 	computeLayerLayout,
+	convertStackVolume,
 	createIsometricProjection,
 	formatSvgPoints,
 	getOrientedBaseSize,
@@ -572,3 +573,11 @@ QUnit.test(
 		assert.strictEqual(check.fits, false, "empty excludeKey does not skip keyless item collision");
 	},
 );
+
+QUnit.test("convertStackVolume converts cubic linear units to display volume units", (assert) => {
+	assert.strictEqual(convertStackVolume(1_000_000_000, "mm", "m3"), 1, "1e9 mm3 = 1 m3");
+	assert.strictEqual(convertStackVolume(1_000_000, "mm", "L"), 1, "1e6 mm3 = 1 L");
+	assert.strictEqual(convertStackVolume(1_000, "cm", "dm3"), 1, "1000 cm3 = 1 dm3");
+	assert.ok(Math.abs(convertStackVolume(1728, "in", "ft3") - 1) < 1e-12, "1728 in3 = 1 ft3");
+	assert.strictEqual(convertStackVolume(Number.NaN, "mm", "m3"), 0, "NaN returns 0");
+});

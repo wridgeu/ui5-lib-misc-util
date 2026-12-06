@@ -416,6 +416,11 @@ interface Rect2D {
 	y1: number;
 }
 
+/**
+ * Computes the exact 2D union area of axis-aligned rectangles via X-coordinate
+ * sweep-line interval merging (used to evaluate top-face coverage without
+ * double-counting overlapping upper items).
+ */
 function unionRectArea(rects: readonly Rect2D[]): number {
 	if (rects.length === 0) return 0;
 	if (rects.length === 1) {
@@ -453,10 +458,15 @@ function unionRectArea(rects: readonly Rect2D[]): number {
 	return total;
 }
 
+/** Returns `value` when finite and `> 0`, otherwise `0`. */
 function positiveFinite(value: number): number {
 	return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+/**
+ * Returns `true` when the item's 2D footprint extends past `[0, baseLength] x [0, baseWidth]`
+ * beyond `LAYER_Z_TOLERANCE`.
+ */
 function isOverhanging(
 	x: number,
 	y: number,
@@ -473,6 +483,10 @@ function isOverhanging(
 	);
 }
 
+/**
+ * Collects distinct ascending Z elevations from items without an explicit `layer >= 1`,
+ * clustering elevations within `LAYER_Z_TOLERANCE` into a single auto-inferred layer.
+ */
 function collectAutoZLevels(validItems: readonly StackBoxInput[]): number[] {
 	const rawZs = validItems
 		.filter((it) => !(Number.isFinite(it.layer) && it.layer >= 1))
@@ -488,6 +502,7 @@ function collectAutoZLevels(validItems: readonly StackBoxInput[]): number[] {
 	return levels;
 }
 
+/** Resolves an item's 1-based seat layer from its explicit `layer` or clustered Z level. */
 function resolveLayerIndex(
 	explicitLayer: number,
 	z: number,
@@ -498,6 +513,7 @@ function resolveLayerIndex(
 	return idx >= 0 ? idx + 1 : 1;
 }
 
+/** Sanitizes a coordinate axis value, logging a warning and defaulting non-finite values to `0`. */
 function sanitizeCoord(
 	value: number,
 	axis: string,
@@ -509,6 +525,7 @@ function sanitizeCoord(
 	return 0;
 }
 
+/** Sanitizes an item weight, warning and clamping negative or non-finite values to `0`. */
 function sanitizeBoxWeight(
 	rawWeight: number | undefined,
 	key: string,
@@ -522,6 +539,7 @@ function sanitizeBoxWeight(
 	return value;
 }
 
+/** Formats the deduplicated `maxHeight` violation warning for `"Load"` or `"Total"` mode. */
 function formatExceedsHeightWarning(
 	key: string,
 	top: number,
@@ -536,6 +554,11 @@ function formatExceedsHeightWarning(
 	return `StackView: item '${key}' top (${Math.round(top)}) exceeds ${limitDesc}.`;
 }
 
+/**
+ * Normalizes one validated `StackBoxInput` into a `NormalizedStackBox`, clamping
+ * coordinates/weights, resolving seat layer, computing overhang and height-limit flags,
+ * and emitting diagnostic warnings.
+ */
 function normalizeBoxInput(
 	it: StackBoxInput,
 	autoZLevels: readonly number[],
@@ -690,6 +713,10 @@ export function checkStackPlacement(
 	};
 }
 
+/**
+ * Flags `box.isTopCovered = true` for each item whose top face is at least 50% covered
+ * by the exact 2D union of non-`Sheet` items resting at or above `box.z + box.height`.
+ */
 function markTopCoverage(boxes: NormalizedStackBox[]): void {
 	for (const box of boxes) {
 		const area = box.length * box.width;
@@ -717,6 +744,10 @@ function collectSeatLevels(boxes: readonly NormalizedStackBox[]): Map<number, nu
 	return seats;
 }
 
+/**
+ * Populates `box.layers` (ascending) for every item: its seat layer plus every higher
+ * layer whose seat elevation falls strictly inside `(box.z, box.z + box.height)`.
+ */
 function assignOccupiedLayers(
 	boxes: NormalizedStackBox[],
 	seats: ReadonlyMap<number, number>,
@@ -777,6 +808,11 @@ function addLayerSegments(
 	});
 }
 
+/**
+ * Aggregates per-layer summaries (`minZ`, `maxZ`, seat-based `itemCount` and `weight`,
+ * occupancy-based `usedArea`/`areaUtilization`/`usedVolume`, and segment flags) plus
+ * stack-wide `totalHeight`, `hasOverhang`, and `exceedsMaxHeight`.
+ */
 function aggregateLayers(
 	boxes: NormalizedStackBox[],
 	baseArea: number,
@@ -824,6 +860,7 @@ export function isInLayer(box: NormalizedStackBox, activeLayer: number): boolean
 	return activeLayer <= 0 || box.layers.includes(activeLayer);
 }
 
+/** Filters out hidden or non-positive-dimension items and warns on skipped items or duplicate keys. */
 function filterValidVisibleItems(
 	items: readonly StackBoxInput[],
 	onWarning: (msg: string) => void,
@@ -854,6 +891,7 @@ function filterValidVisibleItems(
 	return valid;
 }
 
+/** Validates an optional non-negative numeric option, warning and clamping invalid values to `0`. */
 function sanitizeNonNegative(
 	raw: number | undefined,
 	name: string,
@@ -867,6 +905,13 @@ function sanitizeNonNegative(
 	return raw;
 }
 
+/**
+ * Computes tare, net (`usedVolume`), gross, bounding, and capacity volumes plus
+ * `volumeUtilization`, `packingEfficiency`, and `exceedsMaxVolume`.
+ *
+ * Capacity precedence: explicit `maxVolume` > carrier `getCapacityVolume()` >
+ * rectangular envelope `baseArea * effectiveMaxLoadHeight` > `0` (unlimited).
+ */
 function computeVolumeMetrics(
 	boxes: readonly NormalizedStackBox[],
 	baseArea: number,
@@ -917,6 +962,11 @@ function computeVolumeMetrics(
 	};
 }
 
+/**
+ * Computes `netWeight`, `grossWeight`, `effectiveMaxLoadWeight`, `weightUtilization`,
+ * and `exceedsMaxWeight` according to `maxWeightMode` (`"Total"` evaluates gross weight
+ * against `maxWeight`; `"Load"` evaluates net cargo weight only).
+ */
 function computeWeightMetrics(
 	boxes: readonly NormalizedStackBox[],
 	tareWeight: number,
@@ -960,6 +1010,11 @@ function computeWeightMetrics(
 	};
 }
 
+/**
+ * Converts `maxHeight` into the available cargo height above the deck (`z = 0`):
+ * subtracts `safeBaseHeight` in `"Total"` mode (clamped to `>= 0`), or passes through
+ * unchanged in `"Load"` mode.
+ */
 function resolveEffectiveMaxLoadHeight(
 	safeMaxHeight: number,
 	safeBaseHeight: number,
@@ -969,6 +1024,11 @@ function resolveEffectiveMaxLoadHeight(
 	return mode === "Total" ? Math.max(0, safeMaxHeight - safeBaseHeight) : safeMaxHeight;
 }
 
+/**
+ * Sanitizes carrier dimensions, height/volume/weight limits, and mode options for
+ * `buildStackSnapshot`, emitting warnings for invalid inputs and applying Euro-pallet
+ * defaults (`1200 x 800`) when base dimensions are non-positive.
+ */
 function sanitizeSnapshotInputs(
 	baseLength: number,
 	baseWidth: number,
@@ -1226,6 +1286,11 @@ export function orientSnapshotBoxes(
 	);
 }
 
+/**
+ * Compares two oriented 3D boxes along the `(1, 1, 1)` isometric viewing ray.
+ * Returns `-1` when `a` must paint before `b`, `1` when `b` must paint before `a`,
+ * or `0` when their screen projections do not overlap (or their 3D volumes intersect).
+ */
 function compareIsoPair(a: OrientedStackBox, b: OrientedStackBox, eps: number): -1 | 0 | 1 {
 	const tMin = Math.max(
 		b.rx - (a.rx + a.rLength),
@@ -1521,4 +1586,58 @@ export function computeElevationLayout(
  */
 export function formatSvgPoints(points: readonly Point2D[]): string {
 	return points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+}
+
+/**
+ * Supported linear dimension units for {@link convertStackVolume}.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export type StackLinearUnit = "mm" | "cm" | "m" | "in" | "ft";
+
+/**
+ * Supported target volume units for {@link convertStackVolume}.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export type StackVolumeUnit = "mm3" | "cm3" | "dm3" | "L" | "m3" | "in3" | "ft3";
+
+const LINEAR_UNIT_TO_MM: Readonly<Record<StackLinearUnit, number>> = {
+	mm: 1,
+	cm: 10,
+	m: 1000,
+	in: 25.4,
+	ft: 304.8,
+};
+
+const VOLUME_UNIT_TO_MM3: Readonly<Record<StackVolumeUnit, number>> = {
+	mm3: 1,
+	cm3: 1e3,
+	dm3: 1e6,
+	L: 1e6,
+	m3: 1e9,
+	in3: 25.4 ** 3,
+	ft3: 304.8 ** 3,
+};
+
+/**
+ * Converts a volume expressed in cubic linear units (such as `StackSnapshot.usedVolume`
+ * or `capacityVolume` in `mm³` or `in³`) into a target display volume unit (`m³`, `L`, `ft³`, ...).
+ * Returns `0` for non-finite inputs.
+ *
+ * @namespace ui5.misc.util.spatial.stack
+ * @since 0.2.0
+ */
+export function convertStackVolume(
+	cubicValue: number,
+	fromLinearUnit: StackLinearUnit,
+	toVolumeUnit: StackVolumeUnit,
+): number {
+	if (!Number.isFinite(cubicValue)) return 0;
+	const linearFactor = LINEAR_UNIT_TO_MM[fromLinearUnit];
+	const targetFactor = VOLUME_UNIT_TO_MM3[toVolumeUnit];
+	if (!linearFactor || !targetFactor) return 0;
+	return (cubicValue * linearFactor ** 3) / targetFactor;
 }

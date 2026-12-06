@@ -13,9 +13,28 @@ import {
 } from "./StackHelper";
 import type { IsoCarrierContext, StackCarrierRenderer } from "./StackCarrierRegistry";
 import { computeIsoBoxCorners, type StackShapeRenderer } from "./StackShapeRegistry";
-import { extendStackRenderer } from "./StackViewBaseRenderer";
+import {
+	extendStackRenderer,
+	MAX_HEIGHT_PILL_VIEWBOX_MARGIN,
+	measureMaxHeightPill,
+} from "./StackViewBaseRenderer";
 import type StackIsoView from "./StackIsoView";
 
+const DEFAULT_VIEWBOX_WIDTH = 440;
+const DEFAULT_VIEWBOX_HEIGHT = 300;
+const MIN_VIEWBOX_DIMENSION = 120;
+const MIN_Z_FLOOR_CAP = 200;
+const MIN_Z_FLOOR_BASE_RATIO = 0.25;
+const MIN_DIMMED_OPACITY = 0.05;
+const DEFAULT_DIMMED_OPACITY = 0.2;
+const AUTO_LABEL_MIN_SCREEN_SPAN = 20;
+const ITEM_LABEL_BASELINE_OFFSET = 3.5;
+const CAMERA_BADGE_INSET_X = 10;
+const CAMERA_BADGE_INSET_Y = 8;
+const ISO_PILL_CORNER_GAP = 5;
+const ISO_PILL_OUTWARD_OVERHANG = 8;
+
+/** Sanitizes a `viewBox` dimension to a finite value at least `min`, falling back to `fallback`. */
 function safeDimension(raw: number, fallback: number, min: number): number {
 	return Number.isFinite(raw) ? Math.max(min, raw) : fallback;
 }
@@ -56,6 +75,11 @@ function boxFacePolygons(
 	return [top, left, right];
 }
 
+/**
+ * Returns `true` when any later-painted opaque item covers the projected top-face
+ * label point in 2D screen space (ignoring translucent shapes and dimmed items when
+ * `activeLayer > 0`).
+ */
 function isLabelOccludedInIso(
 	center: Point2D,
 	itemIndex: number,
@@ -118,11 +142,22 @@ const StackIsoViewRenderer = extendStackRenderer(
 				snapshot.baseWidth,
 				orientation,
 			);
-			const vw = safeDimension(control.getViewBoxWidth(), 440, 120);
-			const vh = safeDimension(control.getViewBoxHeight(), 300, 120);
+			const vw = safeDimension(
+				control.getViewBoxWidth(),
+				DEFAULT_VIEWBOX_WIDTH,
+				MIN_VIEWBOX_DIMENSION,
+			);
+			const vh = safeDimension(
+				control.getViewBoxHeight(),
+				DEFAULT_VIEWBOX_HEIGHT,
+				MIN_VIEWBOX_DIMENSION,
+			);
 			const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
 			const baseDepth = carrierGeo.deckHeight;
-			const minZFloor = Math.max(1, Math.min(200, Math.max(orientedLength, orientedWidth) * 0.25));
+			const minZFloor = Math.max(
+				1,
+				Math.min(MIN_Z_FLOOR_CAP, Math.max(orientedLength, orientedWidth) * MIN_Z_FLOOR_BASE_RATIO),
+			);
 			const wallHeight = control.getCarrierWallHeight(snapshot, carrier, carrierGeo);
 			const maxVisualZ = Math.max(
 				snapshot.totalHeight,
@@ -208,8 +243,8 @@ const StackIsoViewRenderer = extendStackRenderer(
 			const activeLayer = control.getActiveLayer();
 			const rawDimmed = control.getDimmedLayerOpacity();
 			const dimmedOpacity = Number.isFinite(rawDimmed)
-				? Math.max(0.05, Math.min(1, rawDimmed))
-				: 0.2;
+				? Math.max(MIN_DIMMED_OPACITY, Math.min(1, rawDimmed))
+				: DEFAULT_DIMMED_OPACITY;
 			const isAutoLabels = control.getShowLabels() === "Auto";
 			const faceCache: (readonly (readonly Point2D[])[] | undefined)[] = [];
 
@@ -221,7 +256,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 					isAutoLabels &&
 					!isDimmed &&
 					(activeLayer > 0 || !ob.box.isTopCovered) &&
-					Math.min(ob.rLength, ob.rWidth) * scale >= 20;
+					Math.min(ob.rLength, ob.rWidth) * scale >= AUTO_LABEL_MIN_SCREEN_SPAN;
 				const isLabelOccluded =
 					eligibleAutoLabel &&
 					isLabelOccludedInIso(
@@ -370,19 +405,18 @@ const StackIsoViewRenderer = extendStackRenderer(
 
 			const label = this.formatMaxHeightLabel(control, snapshot);
 			if (label) {
-				const pillW = Math.max(54, label.length * 5.6 + 12);
-				const pillH = 16;
-				const maxX = (vw ?? control.getViewBoxWidth()) - pillW - 2;
+				const { width: pillW, height: pillH } = measureMaxHeightPill(label);
+				const maxX = (vw ?? control.getViewBoxWidth()) - pillW - MAX_HEIGHT_PILL_VIEWBOX_MARGIN;
 				const boxRects = boxes.map((ob) => projectedBounds(ob, proj));
 				const pills = [
-					{ x: c0.x - pillW / 2, y: c0.y - pillH - 5 },
-					{ x: c3.x - pillW / 2, y: c3.y - pillH - 5 },
-					{ x: c1.x - pillW / 2, y: c1.y - pillH - 5 },
-					{ x: c1.x - 8, y: c1.y - pillH - 5 },
-					{ x: c3.x - pillW + 8, y: c3.y - pillH - 5 },
+					{ x: c0.x - pillW / 2, y: c0.y - pillH - ISO_PILL_CORNER_GAP },
+					{ x: c3.x - pillW / 2, y: c3.y - pillH - ISO_PILL_CORNER_GAP },
+					{ x: c1.x - pillW / 2, y: c1.y - pillH - ISO_PILL_CORNER_GAP },
+					{ x: c1.x - ISO_PILL_OUTWARD_OVERHANG, y: c1.y - pillH - ISO_PILL_CORNER_GAP },
+					{ x: c3.x - pillW + ISO_PILL_OUTWARD_OVERHANG, y: c3.y - pillH - ISO_PILL_CORNER_GAP },
 				].map((p) => ({
-					x: Math.max(2, Math.min(maxX, p.x)),
-					y: Math.max(2, p.y),
+					x: Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, Math.min(maxX, p.x)),
+					y: Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, p.y),
 				}));
 				const pill =
 					pills.find((p) =>
@@ -462,7 +496,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 				const activeLayer = control.getActiveLayer();
 				if (isDimmed || (activeLayer === 0 && ob.box.isTopCovered) || isLabelOccluded) return;
 				const minScreenSpan = Math.min(ob.rLength, ob.rWidth) * scale;
-				if (minScreenSpan < 20) return;
+				if (minScreenSpan < AUTO_LABEL_MIN_SCREEN_SPAN) return;
 			}
 
 			const center = proj.project(
@@ -477,7 +511,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			rm.openStart("text")
 				.class("ui5MiscUtilStackItem__label")
 				.attr("x", center.x.toFixed(1))
-				.attr("y", (center.y + 3.5).toFixed(1))
+				.attr("y", (center.y + ITEM_LABEL_BASELINE_OFFSET).toFixed(1))
 				.attr("text-anchor", "middle")
 				.attr("aria-hidden", "true");
 			if (resolvedShape.labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
@@ -489,8 +523,8 @@ const StackIsoViewRenderer = extendStackRenderer(
 
 			rm.openStart("text")
 				.class("ui5MiscUtilStackView__annotation")
-				.attr("x", "10")
-				.attr("y", String(vh - 8))
+				.attr("x", String(CAMERA_BADGE_INSET_X))
+				.attr("y", String(vh - CAMERA_BADGE_INSET_Y))
 				.attr("aria-hidden", "true")
 				.openEnd()
 				.text(badgeText)

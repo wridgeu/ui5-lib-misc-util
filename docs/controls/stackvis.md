@@ -118,7 +118,7 @@ For the full orientation transform table, 30° projection equations, worked nume
 
 #### Volume & Capacity Precedence
 
-All volume fields use cubic linear units matching `unitLabel` (for example, `mm³`, where `1 L = 1e6 mm³` and `1 m³ = 1e9 mm³`):
+All volume fields use cubic linear units matching `unitLabel` (for example, `mm³`, where `1 L = 1e6 mm³` and `1 m³ = 1e9 mm³`). Use `convertStackVolume(cubicValue, fromLinearUnit, toVolumeUnit)` from `StackHelper` to convert snapshot volumes into display units (`"m3"`, `"L"`, `"dm3"`, `"ft3"`, ...) for OpenUI5's `NumberFormat` or `sap.ui.model.type.Unit`:
 
 - **`tareVolume`**: `baseLength * baseWidth * baseHeight` (`0` for deckless carriers).
 - **`usedVolume`**: sum of visible item bounding volumes (`Σ length * width * height`, net loading volume).

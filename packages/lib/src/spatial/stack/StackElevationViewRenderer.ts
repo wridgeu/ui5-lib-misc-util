@@ -9,8 +9,15 @@ import {
 } from "./StackHelper";
 import type { ElevationCarrierContext, StackCarrierRenderer } from "./StackCarrierRegistry";
 import type { StackShapeRenderer } from "./StackShapeRegistry";
-import { extendStackRenderer } from "./StackViewBaseRenderer";
+import {
+	extendStackRenderer,
+	MAX_HEIGHT_PILL_VIEWBOX_MARGIN,
+	measureMaxHeightPill,
+} from "./StackViewBaseRenderer";
 import type StackElevationView from "./StackElevationView";
+
+const PILL_COLLISION_CLEARANCE = 4;
+const PILL_LINE_GAP = 3;
 
 /**
  * Per-render 2D rectangle geometry for one item in `StackElevationView`.
@@ -36,6 +43,11 @@ export interface ElevationRectItem {
 	isBackRow: boolean;
 }
 
+/**
+ * Returns `true` when `other` (closer to the viewer) can visually occlude `ob` in
+ * side elevation — ignoring translucent shapes (`occludesLabels === false`) and
+ * dimmed items in front of a focused-layer item.
+ */
 function canOccludeElevation(
 	ob: OrientedStackBox,
 	other: OrientedStackBox,
@@ -49,8 +61,8 @@ function canOccludeElevation(
 	return true;
 }
 
-/** `true` when another box closer to the viewer overlaps `ob` in the elevation (X/Z) projection. */
-function isHiddenBehindNearerBox(
+/** `true` when a box in front overlaps `ob` in the elevation (X/Z) projection. */
+function isOccludedByFrontBox(
 	ob: OrientedStackBox,
 	sorted: readonly OrientedStackBox[],
 	startIndex: number,
@@ -75,8 +87,8 @@ function isHiddenBehindNearerBox(
 	return false;
 }
 
-/** `true` when a single nearer box completely covers `ob`'s elevation (X/Z) silhouette. */
-function isFullyCoveredByNearerBox(
+/** `true` when a single box in front completely covers `ob`'s elevation (X/Z) silhouette. */
+function isFullyOccludedByFrontBox(
 	ob: OrientedStackBox,
 	sorted: readonly OrientedStackBox[],
 	startIndex: number,
@@ -103,6 +115,10 @@ function isFullyCoveredByNearerBox(
 	return false;
 }
 
+/**
+ * Returns `true` when a later-painted opaque item in `entries` covers the center point
+ * of `entry`'s elevation rectangle, hiding its auto-mode label.
+ */
 function isElevationLabelOccluded(
 	entry: ElevationRectItem,
 	index: number,
@@ -213,12 +229,12 @@ const StackElevationViewRenderer = extendStackRenderer(
 				let width = Math.max(2, rawW - gap * 2);
 				let y = rawY + gap;
 				let height = Math.max(2, rawH - gap * 2);
-				const isBackRow = isHiddenBehindNearerBox(ob, sorted, idx, shapeMap, activeLayer);
+				const isBackRow = isOccludedByFrontBox(ob, sorted, idx, shapeMap, activeLayer);
 				if (
 					isBackRow &&
 					width > 6 &&
 					height > 6 &&
-					isFullyCoveredByNearerBox(ob, sorted, idx, shapeMap, activeLayer)
+					isFullyOccludedByFrontBox(ob, sorted, idx, shapeMap, activeLayer)
 				) {
 					x += 1.5;
 					y += 1.5;
@@ -488,16 +504,18 @@ const StackElevationViewRenderer = extendStackRenderer(
 				.close("line");
 
 			if (label) {
-				const pillW = Math.max(54, label.length * 5.6 + 12);
-				const pillH = 16;
-				const leftSlotRight = x1 + pillW + 4;
-				const rightSlotLeft = x2 - pillW - 4;
+				const { width: pillW, height: pillH } = measureMaxHeightPill(label);
+				const leftSlotRight = x1 + pillW + PILL_COLLISION_CLEARANCE;
+				const rightSlotLeft = x2 - pillW - PILL_COLLISION_CLEARANCE;
 				let leftBlocked = false;
 				let rightBlocked = false;
 				for (const ob of oriented) {
 					const topY = layout.toY(ob.box.z + ob.box.height);
 					const botY = layout.toY(ob.box.z);
-					if (topY <= y + 4 && botY >= y - pillH - 4) {
+					if (
+						topY <= y + PILL_COLLISION_CLEARANCE &&
+						botY >= y - pillH - PILL_COLLISION_CLEARANCE
+					) {
 						const bx0 = layout.toX(ob.rx);
 						const bx1 = bx0 + ob.rLength * layout.sx;
 						if (bx0 < leftSlotRight && bx1 > x1) leftBlocked = true;
@@ -505,7 +523,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 					}
 				}
 				const pillX = rightBlocked && !leftBlocked ? x1 : x2 - pillW;
-				const pillY = Math.max(2, y - pillH - 3);
+				const pillY = Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, y - pillH - PILL_LINE_GAP);
 				this.renderMaxHeightPill(rm, label, pillX, pillY, pillW, pillH);
 			}
 

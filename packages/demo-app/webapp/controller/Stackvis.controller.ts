@@ -1,3 +1,4 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type RenderManager from "sap/ui/core/RenderManager";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import {
@@ -30,6 +31,7 @@ import type {
 	StackViewBase$LayerSelectEvent,
 } from "ui5/misc/util/spatial/stack/StackViewBase";
 import { DEMO_CARRIERS, DemoCarrier, fitsUldContour } from "../util/StackCarriers";
+import { formatStackMetrics } from "../util/StackvisFormatter";
 import BaseController from "./BaseController";
 
 interface DemoBox {
@@ -661,7 +663,15 @@ export default class Stackvis extends BaseController {
 		});
 		this._updateMetrics();
 		this.getView()?.setModel(this.stackModel, "stack");
+		if (this.getOwnerComponent()) {
+			void this.getResourceBundle().then((bundle) => {
+				this._bundle = bundle;
+				this._updateMetrics();
+			});
+		}
 	}
+
+	private _bundle?: ResourceBundle;
 
 	public override onExit(): void {
 		unregisterStackShape(CUSTOM_SHAPE_NAME);
@@ -724,32 +734,6 @@ export default class Stackvis extends BaseController {
 		this._updateMetrics();
 	}
 
-	private _formatMetrics(snap: ReturnType<typeof buildStackSnapshot>): Record<string, string> {
-		const toM3 = (mm3: number): string => (mm3 / 1e9).toFixed(2);
-		const pct = (ratio: number | null): string =>
-			ratio === null ? "" : `${Math.round(ratio * 100)}%`;
-		const heightLimitSuffix =
-			snap.maxHeight > 0
-				? ` (Max ${Math.round(snap.maxHeight)} mm${snap.maxHeightMode === "Total" ? " total" : ""})`
-				: "";
-		const volumeText =
-			snap.capacityVolume > 0
-				? `${toM3(snap.usedVolume)} / ${toM3(snap.capacityVolume)} m³ (${pct(snap.volumeUtilization)})`
-				: `${toM3(snap.usedVolume)} m³`;
-		const weightLimitSuffix =
-			snap.maxWeight > 0
-				? ` (Max ${Math.round(snap.maxWeight)} kg, ${pct(snap.weightUtilization)})`
-				: "";
-		return {
-			heightText: `${Math.round(snap.totalHeight)} / ${Math.round(snap.overallHeight)} mm${heightLimitSuffix}`,
-			heightState: snap.exceedsMaxHeight ? "Error" : "Success",
-			volumeText,
-			volumeState: snap.exceedsMaxVolume ? "Error" : "None",
-			weightText: `${Math.round(snap.netWeight)} / ${Math.round(snap.grossWeight)} kg${weightLimitSuffix}`,
-			weightState: snap.exceedsMaxWeight ? "Error" : "None",
-		};
-	}
-
 	private _updateMetrics(): void {
 		const data = this.stackModel.getData() as {
 			boxes: DemoBox[];
@@ -766,7 +750,9 @@ export default class Stackvis extends BaseController {
 		const carrier = getStackCarrier(data.carrier);
 		const deckHeight = carrier.hasDeck === false ? 0 : Math.max(0, data.baseHeight);
 		const effectiveMaxLoadHeight =
-			data.maxHeightMode === "Total" ? Math.max(0, data.maxHeight - deckHeight) : data.maxHeight;
+			data.maxHeightMode === StackLimitMode.Total
+				? Math.max(0, data.maxHeight - deckHeight)
+				: data.maxHeight;
 		const carrierCapacityVolume =
 			carrier.getCapacityVolume?.({
 				controlId: "stackIsoView",
@@ -800,7 +786,7 @@ export default class Stackvis extends BaseController {
 				maxWeightMode: data.maxWeightMode,
 			},
 		);
-		this.stackModel.setProperty("/metrics", this._formatMetrics(snap));
+		this.stackModel.setProperty("/metrics", formatStackMetrics(snap, this._bundle));
 	}
 
 	public onColorModeChange(): void {

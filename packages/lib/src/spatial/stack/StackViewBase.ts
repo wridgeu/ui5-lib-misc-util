@@ -7,7 +7,7 @@ import { InvisibleMessageMode } from "sap/ui/core/library";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
 import Lib from "sap/ui/core/Lib";
-import type { MarkedEvent } from "../GridDomUtils";
+import { applyRovingTabIndex, type MarkedEvent } from "../GridDomUtils";
 import { getStateText } from "../StateText";
 import {
 	buildStackSnapshot,
@@ -951,14 +951,10 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	private _applyRovingTabIndex(els: readonly Element[], activeIdx: number): void {
-		const key = els[activeIdx].getAttribute("data-stackvis-key");
+		const active = els[activeIdx];
+		const key = active.getAttribute("data-stackvis-key");
 		this._focusedKey = key || null;
-		for (let i = 0; i < els.length; i++) {
-			const val = i === activeIdx ? "0" : "-1";
-			if (els[i].getAttribute("tabindex") !== val) {
-				els[i].setAttribute("tabindex", val);
-			}
-		}
+		applyRovingTabIndex(els, active);
 	}
 
 	/** Moves roving `tabindex` and browser focus to the item at `index`. */
