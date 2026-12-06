@@ -451,6 +451,17 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(band3).toHaveAttribute("aria-pressed", "false");
 		await expect(isoView.locator(".ui5MiscUtilStackItem--dimmed")).toHaveCount(0);
 		await expect(allLayersBtn).toBeDisabled();
+
+		// Home/End jump to first/last band and direct focus syncs tabindex via onfocusin
+		await page.keyboard.press("Home");
+		await expect(band1).toBeFocused();
+		await expect(band1).toHaveAttribute("tabindex", "0");
+		await page.keyboard.press("End");
+		await expect(band3).toBeFocused();
+		await expect(band3).toHaveAttribute("tabindex", "0");
+		await band2.focus();
+		await expect(band2).toHaveAttribute("tabindex", "0");
+		await expect(band3).toHaveAttribute("tabindex", "-1");
 		expect(consoleErrors).toEqual([]);
 	});
 
@@ -528,6 +539,64 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await ui5.waitForUI5();
 		await expect(isoView.locator(".ui5MiscUtilStackItem--selected")).toHaveCount(0);
 		await expect(elevationView.locator(".ui5MiscUtilStackItem--selected")).toHaveCount(0);
+		expect(consoleErrors).toEqual([]);
+	});
+
+	test("Stackvis: label modes, category coloring, ULD spanning-layer continuation, and pill bounds", async ({
+		page,
+		ui5,
+	}) => {
+		const consoleErrors = trackConsoleErrors(page);
+		await ui5.open("stackvis");
+
+		const isoView = ui5.byId("stackIsoView");
+		const layerView = ui5.byId("stackLayerView");
+		const elevationView = ui5.byId("stackElevationView");
+
+		// Color Mode = Packaging Category applies --cat-* classes
+		await selectToolbarOption(page, ui5, "stackvisColorModeSelect", t("stackvis.colorCategory"));
+		await expect(isoView.locator('[data-stackvis-key="C-101"]')).toHaveClass(
+			/ui5MiscUtilStackItem--cat-carton/,
+		);
+
+		// Labels = Never hides all labels; Labels = Always shows all 8 item labels in both views
+		await selectToolbarOption(page, ui5, "stackvisLabelsSelect", t("stackvis.labelsNever"));
+		await expect(isoView.locator(".ui5MiscUtilStackItem__label")).toHaveCount(0);
+		await expect(elevationView.locator(".ui5MiscUtilStackItem__label")).toHaveCount(0);
+
+		await selectToolbarOption(page, ui5, "stackvisLabelsSelect", t("stackvis.labelsAlways"));
+		await expect(isoView.locator(".ui5MiscUtilStackItem__label")).toHaveCount(8);
+		await expect(elevationView.locator(".ui5MiscUtilStackItem__label")).toHaveCount(8);
+
+		await selectToolbarOption(page, ui5, "stackvisLabelsSelect", t("stackvis.labelsAuto"));
+
+		// ULD L2 focus: tall crate U-107 (spanning L1-L2) stays un-dimmed in Iso and marked --continued in Top 2D
+		await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t("stackvis.scenarioUld"));
+		await elevationView
+			.locator('[data-stackvis-band-layer="2"] .ui5MiscUtilStackElevation__bandPill')
+			.click();
+		await ui5.waitForUI5();
+		await expect(isoView.locator('[data-stackvis-key="U-107"]')).not.toHaveClass(
+			/ui5MiscUtilStackItem--dimmed/,
+		);
+		await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
+		await ui5.waitForUI5();
+		await expect(layerView.locator('[data-stackvis-key="U-107"]')).toHaveClass(
+			/ui5MiscUtilStackItem--continued/,
+		);
+
+		// Max-height pill stays strictly inside SVG viewBox bounds in Elevation
+		const pillInBounds = await elevationView.locator("svg").evaluate((svg) => {
+			const vb = svg.viewBox.baseVal;
+			const pill = svg.querySelector(".ui5MiscUtilStackMaxHeight__pill");
+			if (!pill) return false;
+			const x = Number(pill.getAttribute("x"));
+			const y = Number(pill.getAttribute("y"));
+			const w = Number(pill.getAttribute("width"));
+			const h = Number(pill.getAttribute("height"));
+			return x >= 0 && y >= 0 && x + w <= vb.width + 0.5 && y + h <= vb.height + 0.5;
+		});
+		expect(pillInBounds).toBe(true);
 		expect(consoleErrors).toEqual([]);
 	});
 });
