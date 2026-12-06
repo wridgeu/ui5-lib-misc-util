@@ -119,13 +119,50 @@ test.describe("Spatial custom controls end-to-end", () => {
 		}
 	}
 
-	function trackConsoleErrors(page) {
+	function isBenignFlpSandboxProbe(url) {
+		return (
+			url.includes("library-preload.") ||
+			url.includes("Component-preload.") ||
+			url.includes("flexibility-bundle.json") ||
+			url.includes("changes-bundle.json") ||
+			url.includes("fioriSandboxConfig.json") ||
+			url.includes("SAP-icons-TNT") ||
+			url.includes("/sap/bc/lrep/") ||
+			url.includes("/resources/sap/ushell/") ||
+			url.includes("/test/i18n/i18n.properties") ||
+			url.includes("/i18n/i18n_")
+		);
+	}
+
+	function trackConsoleErrors(page, isFlp = false) {
 		const errors = [];
+		if (isFlp) {
+			// Verify HTTP 404s against their actual request URL (Chromium's console
+			// `msg.location().url` reports the XHR initiator like jquery.js, not the 404 URL).
+			page.on("response", (res) => {
+				if (res.status() === 404 && !isBenignFlpSandboxProbe(res.url())) {
+					errors.push(`HTTP 404: ${res.url()}`);
+				}
+			});
+		}
 		page.on("console", (msg) => {
 			if (msg.type() !== "error") return;
 			const text = msg.text();
 			// OpenUI5 registers an unload handler that Chromium 140+ flags as a permissions policy message.
 			if (text.includes("Permissions policy violation: unload")) return;
+			// In the local FLP dev sandbox (`ui5 serve`), SAPUI5 probes optional preload/flex/icon
+			// resources that only exist in production builds; unexpected 404s are caught above via `response`.
+			if (
+				isFlp &&
+				(text.includes("library-preload.") ||
+					text.includes("LrepConnector") ||
+					text.includes("flexibility-bundle.json") ||
+					text.includes("changes-bundle.json") ||
+					text.includes("SAP-icons-TNT") ||
+					text === "Failed to load resource: the server responded with a status of 404 (Not Found)")
+			) {
+				return;
+			}
 			errors.push(text);
 		});
 		return errors;
@@ -135,7 +172,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		page,
 		ui5,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page);
+		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -191,7 +228,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		page,
 		ui5,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page);
+		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 		const isoView = ui5.byId("stackIsoView");
 		const layerView = ui5.byId("stackLayerView");
@@ -286,7 +323,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		page,
 		ui5,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page);
+		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -341,7 +378,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		page,
 		ui5,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page);
+		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -381,7 +418,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		page,
 		ui5,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page);
+		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -470,7 +507,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		page,
 		ui5,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page);
+		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -547,7 +584,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		page,
 		ui5,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page);
+		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");

@@ -137,6 +137,26 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"onExit tolerates missing router during FLP Component.destroy() teardown",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const shellService = { setBackNavigation: this.spy() };
+		const { controller, settle } = setup(this, { shellService });
+		controller.onInit();
+		await settle();
+		shellService.setBackNavigation.resetHistory();
+
+		// During FLP app close, UIComponent destroys its router and services before the root view.
+		(controller.getRouter as unknown as sinon.SinonStub).returns(undefined);
+
+		controller.onExit();
+		assert.ok(
+			shellService.setBackNavigation.notCalled,
+			"does not call into already-destroyed ShellUIService when router is gone",
+		);
+	},
+);
+
 QUnit.module("App - unknown hash");
 
 QUnit.test(

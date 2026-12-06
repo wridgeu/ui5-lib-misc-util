@@ -87,7 +87,7 @@ export default class Messaging extends BaseController {
 	}
 
 	public onExit(): void {
-		this.getRouter().detachRouteMatched(this.onRouteMatched, this);
+		this.getRouter()?.detachRouteMatched(this.onRouteMatched, this);
 		this.applyCategorizer(false);
 	}
 

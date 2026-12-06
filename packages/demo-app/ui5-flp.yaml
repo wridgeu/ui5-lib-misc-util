@@ -32,6 +32,12 @@ server:
           intent:
             object: app
             action: preview
+          apps:
+            - target: /apps/companion
+              local: ./flp-companion
+              intent:
+                object: companion
+                action: display
     - name: sap-fe-mockserver
       afterMiddleware: preview-middleware
       configuration:

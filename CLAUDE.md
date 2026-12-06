@@ -79,10 +79,11 @@ npx playwright install chromium # once on a fresh machine before running browser
 npm start                  # demo app dev server
 npm run start:lib          # library dev server (also QUnit test runner)
 npm run build              # @ui5/cli build of packages/lib
-npm test                   # all browser suites: test:qunit, test:demo, and test:e2e
+npm test                   # all browser suites: test:qunit, test:demo, test:e2e, and test:e2e:flp
 npm run test:qunit         # spins up start:lib-test on :8083, runs Playwright/QUnit for the library
 npm run test:demo          # spins up the demo app on :8082, runs its controller/formatter QUnit
-npm run test:e2e           # spins up the demo app on :8082, runs Playwright E2E specs against the live app & mockservers
+npm run test:e2e           # spins up the demo app on :8082, runs Playwright E2E specs against the standalone app & mockservers
+npm run test:e2e:flp       # spins up the FLP sandbox on :8084 (ui5-flp.yaml), runs Playwright E2E + FLP compliance specs inside sap.ushell
 npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, plus vue-tsc for site
 npm run lint               # oxlint
 npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only
@@ -94,12 +95,12 @@ npm run check:xml-controls # validates ui5.misc.util.* XML control/element attri
 npm run check              # fmt:check + lint + lint:generics + lint:ui5 + lint:css + typecheck + verify:gen-interfaces + check:links + check:xml-controls + check:api (--with-docs) + test:docs-scripts + test:property (run before claiming done)
 ```
 
-**Single QUnit test:** set `UI5_TEST_FILTER` (comma-separated, case-insensitive substring match against test names, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit` or `UI5_TEST_FILTER=formatter npm run test:demo`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. The `npm test` server lifecycle is managed by Playwright's `webServer` in `scripts/playwright/playwright.config.mjs`; don't start it separately (unless pointing at an existing server via `UI5_TEST_BASE_URL` / `DEMO_TEST_BASE_URL`).
+**Single QUnit test:** set `UI5_TEST_FILTER` (comma-separated, case-insensitive substring match against test names, e.g. `UI5_TEST_FILTER=ScannerInput npm run test:qunit` or `UI5_TEST_FILTER=formatter npm run test:demo`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. The `npm test` server lifecycle is managed by Playwright's `webServer` in `scripts/playwright/playwright.config.mjs`; don't start it separately (unless pointing at an existing server via `UI5_TEST_BASE_URL` / `DEMO_TEST_BASE_URL` / `DEMO_FLP_TEST_BASE_URL`).
 
-**Demo-app tests.** `packages/demo-app` has two test layers managed by `scripts/playwright/playwright.config.mjs` (both against `start:test` on :8082; the library runner owns :8083, leaving :8080 free for `npm start`):
+**Demo-app tests.** `packages/demo-app` has two test layers managed by `scripts/playwright/playwright.config.mjs` (standalone QUnit + E2E against `start:test` on `:8082`, FLP E2E against `start:flp-test` on `:8084`, and the library runner on `:8083`, leaving `:8080` free for `npm start` and `:8081` free for `npm run start:flp`):
 
 - **QUnit Test Starter (`npm run test:demo`):** lives in `packages/demo-app/webapp/test-resources/demo/util/app/` (browse at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html`). The path is not cosmetic: the Test Starter rejects any suite whose resource name does not begin with `test-resources/`, and an application project serves `webapp/` at the root, so the folder has to spell the namespace out. Scope is controller and formatter unit logic (no OPA5, no component launch). A demo-app bug fix ships with a test here; browser-only verification is the exception, and the commit says so.
-- **Playwright E2E (`npm run test:e2e`):** lives in `scripts/playwright/e2e/` (`ui5-fixtures.mjs` wraps `sap/ui/test/RecordReplay.waitForUI5()` and `i18n.properties` lookup). Boots `/index.html` against the live OData V2/V4 mockservers and WebSocket mock middleware to verify all routes, process scenarios (`EwmPackstation`, `Packstation`, `Actions`), rendered `spatial` controls, and utility modules end-to-end.
+- **Playwright E2E (`npm run test:e2e` / `npm run test:e2e:flp`):** lives in `scripts/playwright/e2e/` (`ui5-fixtures.mjs` wraps `sap/ui/test/RecordReplay.waitForUI5()` and `i18n.properties` lookup). Boots `/index.html` (standalone) or `/test/flp.html#app-preview` (SAPUI5 FLP sandbox via `ui5-flp.yaml`, with companion app `packages/demo-app/flp-companion/` for `#companion-display`) against the live OData V2/V4 mockservers and WebSocket mock middleware to verify all routes, process scenarios (`EwmPackstation`, `Packstation`, `Actions`), rendered `spatial` controls, utility modules, FLP shell integration, app restarts, and cross-app navigation end-to-end.
 
 ## Architectural conventions
 

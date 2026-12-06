@@ -100,7 +100,8 @@ async function waitForUI5(page) {
  *   view-scoped ID lookup, and `sap.m.Select` interaction.
  */
 export const test = base.extend({
-	ui5: async ({ page }, use) => {
+	flpMode: [false, { option: true }],
+	ui5: async ({ page, flpMode }, use) => {
 		const pageErrors = [];
 		const onPageError = (err) => {
 			pageErrors.push(err.message);
@@ -109,16 +110,127 @@ export const test = base.extend({
 
 		const byId = (localId) => page.locator(`[id$="--${localId}"]`);
 
-		const ui5 = {
-			t,
-			byId,
-			waitForUI5: () => waitForUI5(page),
-			async open(hashPattern = "") {
-				const url = hashPattern ? `/index.html#${hashPattern}` : "/index.html";
+		const waitForComponentPresence = async (componentName, shouldExist) => {
+			await page.waitForFunction(
+				({ name, expected }) => {
+					const Registry = globalThis.sap?.ui?.require?.("sap/ui/core/ComponentRegistry");
+					if (!Registry) return !expected;
+					const present = Object.values(Registry.all()).some(
+						(c) => c.getMetadata().getName() === name,
+					);
+					return present === expected;
+				},
+				{ name: componentName, expected: shouldExist },
+				{ timeout: UI5_READY_TIMEOUT_MS },
+			);
+		};
+
+		const gotoAndWait = async (url, expectedComponent) => {
+			// When already inside `/test/flp.html`, update the hash in place rather than
+			// calling `page.goto()` so query params added by ushell/preview-middleware
+			// never trigger an accidental full-page reload (true FLP in-page navigation).
+			const hashIdx = url.indexOf("#");
+			const currentUrl = page.url();
+			const sameFlpDocument =
+				flpMode &&
+				hashIdx >= 0 &&
+				currentUrl.startsWith("http") &&
+				new URL(currentUrl).pathname === url.slice(0, hashIdx);
+
+			if (sameFlpDocument) {
+				const targetHash = url.slice(hashIdx);
+				await page.evaluate((h) => {
+					window.location.hash = h;
+				}, targetHash);
+			} else {
 				const response = await page.goto(url, { waitUntil: "domcontentloaded" });
 				// Same-document hash navigations return `null` (no new HTTP request).
 				if (response && !response.ok()) {
 					throw new Error(`Failed to load ${url} (HTTP ${response.status()})`);
+				}
+			}
+			await waitForUI5(page);
+			if (expectedComponent) {
+				await waitForComponentPresence(expectedComponent.name, expectedComponent.present);
+				await waitForUI5(page);
+			}
+		};
+
+		const ui5 = {
+			isFlp: flpMode,
+			t,
+			byId,
+			waitForUI5: () => waitForUI5(page),
+			async open(hashPattern = "") {
+				const url = flpMode
+					? hashPattern
+						? `/test/flp.html#app-preview&/${hashPattern}`
+						: "/test/flp.html#app-preview"
+					: hashPattern
+						? `/index.html#${hashPattern}`
+						: "/index.html";
+				await gotoAndWait(
+					url,
+					flpMode ? { name: "demo.util.app.Component", present: true } : undefined,
+				);
+			},
+			async openFlpHash(flpHash) {
+				if (!flpMode) {
+					throw new Error("openFlpHash() is only available in FLP mode (e2e-flp project).");
+				}
+				const normalized = flpHash.startsWith("#") ? flpHash.slice(1) : flpHash;
+				const expectedComponent =
+					normalized === "Shell-home"
+						? { name: "demo.util.app.Component", present: false }
+						: normalized.startsWith("app-preview")
+							? { name: "demo.util.app.Component", present: true }
+							: normalized.startsWith("companion-display")
+								? { name: "demo.flp.companion.Component", present: true }
+								: undefined;
+				await gotoAndWait(
+					normalized ? `/test/flp.html#${normalized}` : "/test/flp.html",
+					expectedComponent,
+				);
+			},
+			async expectPageTitle(title) {
+				if (flpMode) {
+					const titleText = page.locator("#shellAppTitle .sapUshellAppTitleText");
+					await expect(titleText).toBeVisible();
+					await expect(titleText).toHaveText(title);
+				} else {
+					await expect(
+						page.getByRole("heading", { level: 1, name: title, exact: true }),
+					).toBeVisible();
+				}
+			},
+			async navigateCrossApp({ semanticObject, action, params, appSpecificRoute }) {
+				if (!flpMode) {
+					throw new Error("navigateCrossApp() is only available in FLP mode (e2e-flp project).");
+				}
+				const normalizedRoute = appSpecificRoute
+					? appSpecificRoute.startsWith("&/")
+						? appSpecificRoute
+						: `&/${appSpecificRoute}`
+					: undefined;
+				await page.evaluate(
+					async ({ semanticObject: so, action: act, params: p, appSpecificRoute: route }) => {
+						const container = globalThis.sap?.ushell?.Container;
+						if (!container) {
+							throw new Error("sap.ushell.Container is not available");
+						}
+						const navService = await container.getServiceAsync("Navigation");
+						await navService.navigate({
+							target: { semanticObject: so, action: act },
+							...(p ? { params: p } : {}),
+							...(route ? { appSpecificRoute: route } : {}),
+						});
+					},
+					{ semanticObject, action, params, appSpecificRoute: normalizedRoute },
+				);
+				if (semanticObject === "companion" && action === "display") {
+					await waitForComponentPresence("demo.flp.companion.Component", true);
+				} else if (semanticObject === "app" && action === "preview") {
+					await waitForComponentPresence("demo.util.app.Component", true);
 				}
 				await waitForUI5(page);
 			},

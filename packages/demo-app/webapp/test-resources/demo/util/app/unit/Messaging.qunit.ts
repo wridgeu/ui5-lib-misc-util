@@ -198,6 +198,24 @@ QUnit.test(
 );
 
 QUnit.test(
+	"onExit tolerates missing router during FLP Component.destroy() teardown",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const fixture = setup(this);
+		fixture.controller.onCategorizerChange({ getParameter: () => true } as never);
+		(fixture.controller.getRouter as unknown as sinon.SinonStub).returns(undefined);
+
+		fixture.controller.onExit();
+
+		assert.strictEqual(
+			fixture.handler.setCategorize.lastCall.args[0],
+			undefined,
+			"still clears custom categorizer when router is already destroyed",
+		);
+		fixture.controller.destroy();
+	},
+);
+
+QUnit.test(
 	"text() keeps an empty translation instead of falling back to the key",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller } = setup(this, () => "");

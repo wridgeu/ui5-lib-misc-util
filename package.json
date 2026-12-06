@@ -37,6 +37,7 @@
 		"build": "npm run build --workspace=packages/lib",
 		"start": "npm start --workspace=packages/demo-app",
 		"start:flp": "npm run start:flp --workspace=packages/demo-app",
+		"start:flp-test": "npm run start:flp-test --workspace=packages/demo-app",
 		"start:lib": "npm start --workspace=packages/lib",
 		"start:lib-test": "npm run start:test --workspace=packages/lib",
 		"test": "playwright test --config scripts/playwright/playwright.config.mjs",
@@ -44,6 +45,7 @@
 		"start:demo-test": "npm run start:test --workspace=packages/demo-app",
 		"test:demo": "playwright test --config scripts/playwright/playwright.config.mjs --project=demo",
 		"test:e2e": "playwright test --config scripts/playwright/playwright.config.mjs --project=e2e",
+		"test:e2e:flp": "playwright test --config scripts/playwright/playwright.config.mjs --project=e2e-flp",
 		"commitlint": "commitlint --last",
 		"postinstall": "patch-package",
 		"prepare": "git config core.hooksPath .githooks || true"

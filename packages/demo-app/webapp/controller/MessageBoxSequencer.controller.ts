@@ -21,6 +21,8 @@ export default class MessageBoxSequencer extends BaseController {
 	private _bundle?: ResourceBundle;
 	/** Set while clear()/destroy() settle the dropped entries, which were never shown. */
 	private _dropping = false;
+	/** Set in onExit() so component-sequencer onClose callbacks fired during Component.exit() are ignored. */
+	private _exited = false;
 
 	public onInit(): void {
 		const model = new JSONModel({
@@ -37,6 +39,7 @@ export default class MessageBoxSequencer extends BaseController {
 	}
 
 	public onExit(): void {
+		this._exited = true;
 		this._timers.forEach(clearTimeout);
 		this._timers = [];
 		this.dropping(() => this._privateSequencer?.destroy());
@@ -94,7 +97,7 @@ export default class MessageBoxSequencer extends BaseController {
 					}
 				: {}),
 			onClose: (action) => {
-				if (this._dropping) return;
+				if (this._dropping || this._exited) return;
 				this.later(() => {
 					this.refreshQueueDepth();
 					const depth = this.playground().getProperty("/queueDepth") as number;

@@ -319,6 +319,7 @@ describe("playwright QUnit helpers", () => {
 			"lib",
 			"demo",
 			"e2e",
+			"e2e-flp",
 		]);
 		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test", "--project=lib"]), [
 			"lib",

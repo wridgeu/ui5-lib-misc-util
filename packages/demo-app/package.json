@@ -9,6 +9,7 @@
 		"clean": "rimraf dist .ui5",
 		"start": "ui5 serve --port 8080 --open /index.html",
 		"start:flp": "ui5 serve --config ui5-flp.yaml --port 8081 --open /test/flp.html#app-preview",
+		"start:flp-test": "ui5 serve --config ui5-flp.yaml --port 8084",
 		"start:test": "ui5 serve --port 8082",
 		"prebuild": "npm run clean",
 		"build": "ui5 build",
@@ -29,7 +30,7 @@
 		"@ui5/cli": "^4.0.71",
 		"ts-node": "^10.9.2",
 		"ui5-middleware-livereload": "^3.0.0",
-		"ui5-middleware-ws-mock": "^0.7.1",
+		"ui5-middleware-ws-mock": "^0.7.2",
 		"ui5-tooling-modules": "^3.40.0",
 		"ui5-tooling-transpile": "3.13.1"
 	},

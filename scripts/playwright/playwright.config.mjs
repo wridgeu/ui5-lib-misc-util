@@ -15,10 +15,10 @@ for (const name of selectedProjects) {
 	seenServerUrls.add(suite.defaultBaseUrl);
 	webServer.push({
 		command: suite.serverCommand,
-		url: suite.defaultBaseUrl,
+		url: suite.readyPath ? `${suite.defaultBaseUrl}${suite.readyPath}` : suite.defaultBaseUrl,
 		cwd: REPO_ROOT,
 		reuseExistingServer: false,
-		timeout: 60_000,
+		timeout: suite.readyTimeoutMs ?? 60_000,
 	});
 }
 
@@ -41,8 +41,10 @@ export default defineConfig({
 	projects: Object.entries(SUITES).map(([name, suite]) => ({
 		name,
 		testMatch: suite.testMatch,
+		...(suite.testIgnore ? { testIgnore: suite.testIgnore } : {}),
 		use: {
 			baseURL: process.env[suite.baseUrlEnv] || suite.defaultBaseUrl,
+			...(suite.flpMode ? { flpMode: true } : {}),
 		},
 	})),
 	...(webServer.length > 0 ? { webServer } : {}),

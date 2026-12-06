@@ -232,6 +232,29 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"onClose firing after onExit during FLP Component.exit() does not schedule work against a destroyed view",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const clock = fakeClock();
+		const { controller, handleMessage } = stubController(this, {
+			messageTemplate: "M",
+			messageCount: 1,
+		});
+		controller.onQueueSingle();
+		const options = handleMessage.firstCall.args[1] as { onClose(action: null): void };
+
+		// FLP teardown destroys child views (onExit) before Component.exit() calls sequencer.destroy().
+		controller.onExit();
+		(controller.getOwnerComponent as unknown as sinon.SinonStub).returns(undefined);
+
+		options.onClose(null);
+		clock.tick(0);
+
+		assert.ok(true, "onClose after onExit is a no-op and does not throw");
+		controller.destroy();
+	},
+);
+
 QUnit.module("MessageBoxSequencer - timed scenarios");
 
 QUnit.test(

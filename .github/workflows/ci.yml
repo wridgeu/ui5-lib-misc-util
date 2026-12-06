@@ -38,7 +38,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          FULL_LANES='["static","build-and-pack","test-qunit","test-demo","test-e2e","docs"]'
+          FULL_LANES='["static","build-and-pack","test-qunit","test-demo","test-e2e","test-e2e-flp","docs"]'
           DOCS_LANES='["static","docs"]'
 
           if [ "$EVENT_NAME" != "pull_request" ]; then
@@ -65,7 +65,7 @@ jobs:
   ci:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.lane == 'test-e2e-flp' && 25 || 15 }}
     strategy:
       fail-fast: true
       matrix:
@@ -91,18 +91,20 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ui5
-          key: ui5-${{ hashFiles('packages/*/ui5*.yaml') }}
-          restore-keys: ui5-
+          key: ui5-${{ matrix.lane == 'test-e2e-flp' && 'sapui5-' || '' }}${{ hashFiles('packages/*/ui5*.yaml') }}
+          restore-keys: |
+            ui5-${{ matrix.lane == 'test-e2e-flp' && 'sapui5-' || '' }}
+            ui5-
 
       - run: npm ci
 
       - name: Resolve Playwright version
-        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e'
+        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e' || matrix.lane == 'test-e2e-flp'
         id: playwright-version
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright browsers
-        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e'
+        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e' || matrix.lane == 'test-e2e-flp'
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -112,7 +114,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright Chromium
-        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e'
+        if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e' || matrix.lane == 'test-e2e-flp'
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
             npx playwright install --with-deps chromium
@@ -150,6 +152,10 @@ jobs:
       - name: Demo app E2E tests
         if: matrix.lane == 'test-e2e'
         run: npm run test:e2e
+
+      - name: Demo app FLP E2E tests
+        if: matrix.lane == 'test-e2e-flp'
+        run: npm run test:e2e:flp
 
       - name: Docs site build
         if: matrix.lane == 'docs'

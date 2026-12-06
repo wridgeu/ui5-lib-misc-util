@@ -24,6 +24,16 @@ export const SUITES = {
 		defaultBaseUrl: "http://localhost:8082",
 		serverCommand: "npm run start:demo-test",
 		testMatch: "e2e/**/*.spec.mjs",
+		testIgnore: "e2e/flp-*.spec.mjs",
+	},
+	"e2e-flp": {
+		baseUrlEnv: "DEMO_FLP_TEST_BASE_URL",
+		defaultBaseUrl: "http://localhost:8084",
+		readyPath: "/test/flp.html",
+		readyTimeoutMs: 120_000,
+		serverCommand: "npm run start:flp-test",
+		testMatch: "e2e/**/*.spec.mjs",
+		flpMode: true,
 	},
 };
 

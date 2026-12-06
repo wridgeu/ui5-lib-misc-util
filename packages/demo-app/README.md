@@ -34,12 +34,13 @@ The VitePress documentation site embeds this demo app directly instead of mainta
 ## Tests
 
 ```bash
-npm run test:demo  # from repo root; serves on :8082 and runs the QUnit suite via Playwright
-npm run test:e2e   # from repo root; serves on :8082 and runs Playwright E2E specs against the live app & mockservers
+npm run test:demo     # from repo root; serves on :8082 and runs the QUnit suite via Playwright
+npm run test:e2e      # from repo root; serves on :8082 and runs Playwright E2E specs against the standalone app
+npm run test:e2e:flp  # from repo root; serves on :8084 via ui5-flp.yaml and runs all E2E + FLP compliance specs inside sap.ushell
 ```
 
 - **QUnit suite (`npm run test:demo`):** lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter (browse at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running). Covers controller and formatter unit logic (no OPA5, no component launch). To add a test, create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`scripts/playwright/demo.spec.mjs`](../../scripts/playwright/demo.spec.mjs) derives its test list automatically).
-- **Playwright E2E suite (`npm run test:e2e`):** lives in [`scripts/playwright/e2e/`](../../scripts/playwright/e2e). Boots `index.html` against the live OData V2/V4 mockservers and WebSocket mock middleware to exercise all routes, process scenarios (`EwmPackstation`, `Packstation`, `Actions`), rendered `spatial` controls, and utility modules end-to-end.
+- **Playwright E2E suite (`npm run test:e2e` / `npm run test:e2e:flp`):** lives in [`scripts/playwright/e2e/`](../../scripts/playwright/e2e). Boots `index.html` (standalone) or `/test/flp.html#app-preview` (FLP sandbox with companion app [`flp-companion/`](flp-companion/webapp/manifest.json)) against the live OData V2/V4 mockservers and WebSocket mock middleware to exercise all routes, process scenarios (`EwmPackstation`, `Packstation`, `Actions`), rendered `spatial` controls, utility modules, FLP shell integration, app restarts, and cross-app navigation end-to-end.
 
 ## Recipes by Module
 

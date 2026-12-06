@@ -28,7 +28,7 @@ test.describe("demo-app routes and navigation", () => {
 	}) => {
 		await ui5.open();
 
-		await expect(page.getByRole("heading", { level: 1, name: t("appTitle") })).toBeVisible();
+		await ui5.expectPageTitle(t("appTitle"));
 		const barcodeTitle = t("barcode.pageTitle");
 		const barcodeItem = page
 			.getByRole("listitem")
@@ -38,23 +38,28 @@ test.describe("demo-app routes and navigation", () => {
 
 		await barcodeItem.click();
 		await ui5.waitForUI5();
-		await expect(page.getByRole("heading", { level: 1, name: barcodeTitle })).toBeVisible();
+		await ui5.expectPageTitle(barcodeTitle);
 
-		await page.getByRole("button", { name: "Back", exact: true }).click();
+		if (ui5.isFlp) {
+			await page.locator("#backBtn").click();
+		} else {
+			await page.getByRole("button", { name: "Back", exact: true }).click();
+		}
 		await ui5.waitForUI5();
 		await expect(barcodeItem).toBeVisible();
 
-		// Unknown hash falls back to Overview (bypassed target).
+		// Unknown hash falls back to Overview (bypassed target) and replaces the hash.
 		await ui5.open("non-existent-route");
-		await expect(page.getByRole("heading", { level: 1, name: t("appTitle") })).toBeVisible();
+		await expect(page).not.toHaveURL(/non-existent-route/);
+		await ui5.expectPageTitle(t("appTitle"));
 	});
 
 	for (const route of routes) {
 		const label = route.pattern || "(overview)";
 		const title = expectedTargetTitle(route.target);
-		test(`route #${label} renders its own view without uncaught errors`, async ({ page, ui5 }) => {
+		test(`route #${label} renders its own view without uncaught errors`, async ({ ui5 }) => {
 			await ui5.open(route.pattern);
-			await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+			await ui5.expectPageTitle(title);
 		});
 	}
 });
