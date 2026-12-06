@@ -721,14 +721,17 @@ function assignOccupiedLayers(
 	boxes: NormalizedStackBox[],
 	seats: ReadonlyMap<number, number>,
 ): void {
+	const sortedSeats = Array.from(seats).toSorted((a, b) => a[1] - b[1] || a[0] - b[0]);
 	for (const box of boxes) {
 		const top = box.z + box.height - LAYER_Z_TOLERANCE;
-		box.layers = Array.from(seats)
-			.filter(
-				([l, z]) => l === box.layer || (l > box.layer && z > box.z + LAYER_Z_TOLERANCE && z < top),
-			)
-			.map(([l]) => l)
-			.toSorted((a, b) => seats.get(a)! - seats.get(b)! || a - b);
+		const minZ = box.z + LAYER_Z_TOLERANCE;
+		const layers: number[] = [];
+		for (const [l, z] of sortedSeats) {
+			if (l === box.layer || (l > box.layer && z > minZ && z < top)) {
+				layers.push(l);
+			}
+		}
+		box.layers = layers;
 	}
 }
 

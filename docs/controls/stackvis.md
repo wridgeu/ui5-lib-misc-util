@@ -4,7 +4,7 @@
 
 Composable 2D and 3D SVG control family for palletization, mixed-case stacking, handling-unit (HU) inspection, and multi-layer load planning in SAP EWM and warehouse scenarios.
 
-API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry) · [`StackCarrierRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackCarrierRegistry) · Recipes: [spatial/stack](../recipes/stackvis.md)
+API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase) · [`StackIsoView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView) · [`StackElevationView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView) · [`StackLayerView`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView) · [`StackItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem) · [`StackHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper) · [`StackShapeRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry) · [`StackCarrierRegistry`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackCarrierRegistry) · Recipes: [spatial/stack](../recipes/stackvis.md) · [Customization](../recipes/stackvis-customization.md)
 
 ## Control Family
 
@@ -213,7 +213,7 @@ All contexts share `StackCarrierGeometry`: `controlId`, `control`, `orientation`
 
 Each view renders in a fixed order: carrier back, items, carrier front, max-height guide, and overlays. The view wraps each carrier part in a click-through `<g class="ui5MiscUtilStackCarrier ui5MiscUtilStackCarrier--back|front" data-carrier="{name}" aria-hidden="true">` group. The front group uses the control's `carrierFrontOpacity` property.
 
-The demo app registers three worked examples (`RollCage`, `MeshBox`, `UldContour`). See [Recipes: stackvis](../recipes/stackvis.md#3-custom-load-carriers-registerstackcarrier).
+The demo app registers three worked examples (`RollCage`, `MeshBox`, `UldContour`). See [Recipes: Custom Load Carriers](../recipes/stackvis-customization.md#1-custom-load-carriers-registerstackcarrier).
 
 ### 2. Custom Handling Unit Shapes
 
@@ -229,7 +229,7 @@ A `StackShapeRenderer` implements:
 - `renderElevation(rm, rectCtx)`: Draws the side elevation using `RectShapeContext` (`controlId`, `x`, `y`, `width`, `height`, `oriented`, `item`, `isSelected`, `isDimmed`, `isBackRow`, `isUnderlay`, `orientation`).
 - `renderTop(rm, rectCtx)`: Draws the 2D top-down footprint. Check `rectCtx.isUnderlay` to emit `.ui5MiscUtilStackItem__underlayFace` for lower-layer ghosts.
 
-Use `rm.openStart(...).openEnd().close(...)` for SVG elements instead of `voidStart`/`voidEnd`. Apply the standard classes (`.ui5MiscUtilStackItem__backing`, `__faceTop`, `__faceLeft`, `__faceRight`, `__detailLine`) so custom shapes inherit semantic fills, 3D `color-mix()` shading, overhang dashes, selection contours, and High-Contrast / `forced-colors` rules.
+Use `rm.openStart(...).openEnd().close(...)` for SVG elements instead of `voidStart`/`voidEnd`. Apply the standard classes (`.ui5MiscUtilStackItem__backing`, `__faceTop`, `__faceLeft`, `__faceRight`, `__detailLine`) so custom shapes inherit semantic fills, 3D `color-mix()` shading, overhang dashes, selection contours, and High-Contrast / `forced-colors` rules. See [Recipes: Custom Handling Unit Shapes](../recipes/stackvis-customization.md#2-custom-handling-unit-shapes-registerstackshape--resolveshaperenderer).
 
 ### 3. Renderer Subclass Hooks
 
@@ -247,6 +247,8 @@ Per-view `renderOverlay` signatures:
 - `StackIsoViewRenderer`: `renderOverlay(rm, control, snapshot, proj, scale, vw, vh)`
 - `StackElevationViewRenderer`: `renderOverlay(rm, control, snapshot, layout)`
 - `StackLayerViewRenderer`: `renderOverlay(rm, control, snapshot, layout)`
+
+See [Recipes: Subclassing a View Renderer](../recipes/stackvis-customization.md#5-subclassing-a-view-renderer) and [Height-Guide Customizations](../recipes/stackvis-customization.md#4-height-guide-customizations) for worked examples.
 
 ## Theming & CSS Custom Properties
 

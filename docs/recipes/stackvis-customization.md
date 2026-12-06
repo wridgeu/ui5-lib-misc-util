@@ -1,0 +1,412 @@
+> [Docs](../README.md) › [Recipes](README.md) › [`spatial/stack`](stackvis.md) › Customization
+
+# Recipes: `spatial/stack` Customization
+
+Customization recipes for the [`spatial/stack` control family](../controls/stackvis.md) — custom load carriers, handling unit shapes, CSS custom property theming, height-guide escape hatches, and view renderer subclassing.
+
+For core multi-view setup, event handling, placement validation, pointer hit-testing, and progressive EWM configuration, see [Recipes: `spatial/stack`](stackvis.md).
+
+**Demo:** [`StackCarriers.ts`](../../packages/demo-app/webapp/util/StackCarriers.ts) · [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css) · [`Stackvis.controller.ts`](../../packages/demo-app/webapp/controller/Stackvis.controller.ts)
+
+## 1. Custom Load Carriers (`registerStackCarrier`)
+
+Switch carriers through `carrier`, plus `baseLength`, `baseWidth`, `baseHeight`, `maxHeight`, and `unitLabel`:
+
+```ts
+const CARRIER_PRESETS = {
+	euroPallet: {
+		carrier: "Pallet",
+		baseLength: 1200,
+		baseWidth: 800,
+		baseHeight: 144,
+		maxHeight: 1600,
+		unitLabel: "mm",
+	},
+	gmaPallet: {
+		carrier: "Pallet",
+		baseLength: 48,
+		baseWidth: 40,
+		baseHeight: 5.5,
+		maxHeight: 72,
+		unitLabel: "in",
+	},
+	kltTray: {
+		carrier: "Platform",
+		baseLength: 600,
+		baseWidth: 400,
+		baseHeight: 30,
+		maxHeight: 500,
+		unitLabel: "mm",
+	},
+} as const;
+```
+
+The library ships three built-in carriers: `Pallet`, `Platform`, and `None`. Register custom carriers (such as a roll cage, mesh box, ULD, or stillage) as a `StackCarrierRenderer`, using the same pattern as custom handling-unit shapes. Each carrier implements one required back method per view (drawn behind the items) and one optional front method (drawn over the items):
+
+| View                 | Back (required)   | Front (optional)       |
+| -------------------- | ----------------- | ---------------------- |
+| `StackIsoView`       | `renderIso`       | `renderIsoFront`       |
+| `StackElevationView` | `renderElevation` | `renderElevationFront` |
+| `StackLayerView`     | `renderTop`       | `renderTopFront`       |
+
+The library wraps each carrier part in an `aria-hidden`, click-through group. It applies `carrierFrontOpacity` to the front group so items stay readable and clickable. Return the carrier height from `getWallHeight` so auto-fit does not clip tall walls. Set `hasDeck: false` for deckless carriers.
+
+Every context uses already-oriented dimensions. In `StackIsoView`, `farOutline` and `nearOutline` list the far-wall and near-wall corners for the active camera, so symmetric carriers draw directly along them. The demo roll cage builds on the `Platform` deck and adds corner posts and mesh rails:
+
+<<< ../../packages/demo-app/webapp/util/StackCarriers.ts#doc:stackvis-rollcage
+
+Register it once, for example in `onInit`, and unregister it in `onExit`:
+
+```ts
+import {
+	registerStackCarrier,
+	unregisterStackCarrier,
+} from "ui5/misc/util/spatial/stack/StackCarrierRegistry";
+import { RollCageCarrier } from "../util/StackCarriers";
+
+// In Controller#onInit():
+registerStackCarrier("RollCage", RollCageCarrier);
+
+// In Controller#onExit() (or Component#exit() in FLP):
+unregisterStackCarrier("RollCage");
+```
+
+Then use it in XML like a built-in: `<stack:StackIsoView carrier="RollCage" ... />`. Bind `carrier` on all three views so they stay in sync.
+
+[`StackCarriers.ts`](../../packages/demo-app/webapp/util/StackCarriers.ts) has two more examples to copy, each covering a different kind of geometry. Pick them in the demo's _Scenario_ menu:
+
+- **`MeshBox`** (mesh pallet box): Fixed-height walls on pallet feet. The wall top marks the load limit, so the dashed max-height guide sits on the top rail.
+- **`UldContour`** (air-freight LD3 / IATA AKE): A deckless shell on a 1562 mm floor with a 445 mm overhang sloping up from the base rail. Define asymmetric geometry once in the carrier frame (the same frame as item `x` and `y`) and map it with `ctx.orient(x, y)`. Split faces into back and front based on which way they face the camera. In the demo, the lower tier stays on the floor, the upper tier extends over the slope, and oversized floor cartons are flagged. Because the library does not check items against carrier geometry, the demo runs `fitsUldContour` and sets the `error` state on misfits. A 1 m crate in the same load spans two layers (see [Layers](../controls/stackvis.md#layers)).
+
+Style carriers in app CSS (the demo uses [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css)), where you can also override front `opacity`. For a single view instance, override `resolveCarrierRenderer(name)` in a view subclass instead of registering globally.
+
+## 2. Custom Handling Unit Shapes (`registerStackShape` & `resolveShapeRenderer`)
+
+Register a custom Handling Unit shape using `computeIsoBoxCorners()` (which returns `{ top, left, right }` face polygons) and `controlId`-scoped `<defs>`. Render SVG elements with `rm.openStart(...).openEnd().close(...)`, and include `.ui5MiscUtilStackItem__backing` to prevent background bleed-through. Unregister the shape in `Component#exit()` for multi-app Fiori Launchpad safety:
+
+```ts
+import {
+	computeIsoBoxCorners,
+	registerStackShape,
+	unregisterStackShape,
+	type IsoShapeContext,
+	type RectShapeContext,
+	type StackShapeRenderer,
+} from "ui5/misc/util/spatial/stack/StackShapeRegistry";
+import { formatSvgPoints } from "ui5/misc/util/spatial/stack/StackHelper";
+
+const ibcToteRenderer: StackShapeRenderer = {
+	renderDefs(rm, controlId) {
+		const gradId = `${controlId}-ibc-top`;
+		rm.openStart("linearGradient", gradId)
+			.attr("x1", "0%")
+			.attr("y1", "0%")
+			.attr("x2", "100%")
+			.attr("y2", "100%")
+			.openEnd();
+		rm.openStart("stop")
+			.attr("offset", "0%")
+			.attr("stop-color", "#ffffff")
+			.attr("stop-opacity", "0.25")
+			.openEnd()
+			.close("stop");
+		rm.openStart("stop")
+			.attr("offset", "100%")
+			.attr("stop-color", "#000000")
+			.attr("stop-opacity", "0.15")
+			.openEnd()
+			.close("stop");
+		rm.close("linearGradient");
+	},
+
+	renderIso(rm, ctx: IsoShapeContext) {
+		const { top, left, right } = computeIsoBoxCorners(ctx);
+		const cx = top.reduce((sum, p) => sum + p.x, 0) / top.length;
+		const cy = top.reduce((sum, p) => sum + p.y, 0) / top.length;
+
+		// Backing polygons keep dimmed items opaque against lower layers
+		for (const face of [left, right, top]) {
+			rm.openStart("polygon")
+				.class("ui5MiscUtilStackItem__backing")
+				.attr("points", formatSvgPoints(face))
+				.openEnd()
+				.close("polygon");
+		}
+		rm.openStart("polygon")
+			.class("ui5MiscUtilStackItem__faceLeft")
+			.attr("points", formatSvgPoints(left))
+			.openEnd()
+			.close("polygon");
+		rm.openStart("polygon")
+			.class("ui5MiscUtilStackItem__faceRight")
+			.attr("points", formatSvgPoints(right))
+			.openEnd()
+			.close("polygon");
+		rm.openStart("polygon")
+			.class("ui5MiscUtilStackItem__faceTop")
+			.attr("points", formatSvgPoints(top))
+			.openEnd()
+			.close("polygon");
+		// Top cap detail
+		rm.openStart("ellipse")
+			.class("ui5MiscUtilStackItem__detailLine")
+			.attr("cx", cx.toFixed(1))
+			.attr("cy", cy.toFixed(1))
+			.attr("rx", "6")
+			.attr("ry", "3.5")
+			.attr("fill", `url(#${ctx.controlId}-ibc-top)`)
+			.openEnd()
+			.close("ellipse");
+	},
+
+	renderElevation(rm, ctx: RectShapeContext) {
+		rm.openStart("rect")
+			.class("ui5MiscUtilStackItem__backing")
+			.attr("x", ctx.x.toFixed(1))
+			.attr("y", ctx.y.toFixed(1))
+			.attr("width", ctx.width.toFixed(1))
+			.attr("height", ctx.height.toFixed(1))
+			.attr("rx", "2")
+			.openEnd()
+			.close("rect");
+		rm.openStart("rect")
+			.class("ui5MiscUtilStackItem__faceTop")
+			.attr("x", ctx.x.toFixed(1))
+			.attr("y", ctx.y.toFixed(1))
+			.attr("width", ctx.width.toFixed(1))
+			.attr("height", ctx.height.toFixed(1))
+			.attr("rx", "2")
+			.openEnd()
+			.close("rect");
+		// Horizontal cage rib
+		const midY = (ctx.y + ctx.height * 0.5).toFixed(1);
+		rm.openStart("line")
+			.class("ui5MiscUtilStackItem__detailLine")
+			.attr("x1", ctx.x.toFixed(1))
+			.attr("y1", midY)
+			.attr("x2", (ctx.x + ctx.width).toFixed(1))
+			.attr("y2", midY)
+			.openEnd()
+			.close("line");
+	},
+
+	renderTop(rm, ctx: RectShapeContext) {
+		if (!ctx.isUnderlay) {
+			rm.openStart("rect")
+				.class("ui5MiscUtilStackItem__backing")
+				.attr("x", ctx.x.toFixed(1))
+				.attr("y", ctx.y.toFixed(1))
+				.attr("width", ctx.width.toFixed(1))
+				.attr("height", ctx.height.toFixed(1))
+				.attr("rx", "2")
+				.openEnd()
+				.close("rect");
+		}
+		rm.openStart("rect")
+			.class(
+				ctx.isUnderlay ? "ui5MiscUtilStackItem__underlayFace" : "ui5MiscUtilStackItem__faceTop",
+			)
+			.attr("x", ctx.x.toFixed(1))
+			.attr("y", ctx.y.toFixed(1))
+			.attr("width", ctx.width.toFixed(1))
+			.attr("height", ctx.height.toFixed(1))
+			.attr("rx", "2")
+			.openEnd()
+			.close("rect");
+	},
+};
+
+registerStackShape("IbcTote", ibcToteRenderer);
+// In Component#exit():
+// unregisterStackShape("IbcTote");
+```
+
+Assign `shape="IbcTote"` on any `StackItem`. To scope a custom shape to a single view instance without mutating the global registry, override `resolveShapeRenderer(shape)` on a view subclass:
+
+```ts
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
+import type StackShape from "ui5/misc/util/spatial/stack/StackShape";
+import type { StackShapeRenderer } from "ui5/misc/util/spatial/stack/StackShapeRegistry";
+
+/**
+ * @namespace my.app.control
+ */
+export default class CustomStackIsoView extends StackIsoView {
+	static readonly renderer = StackIsoViewRenderer;
+
+	public override resolveShapeRenderer(shape: StackShape): StackShapeRenderer {
+		return shape === "IbcTote" ? ibcToteRenderer : super.resolveShapeRenderer(shape);
+	}
+}
+```
+
+## 3. Category & Carrier Theming via CSS Custom Properties
+
+Map domain categories using `--ui5MiscUtilStackItem-categoryFill` and theme carrier chrome via inheritable `--ui5MiscUtilStackBase-*` tokens:
+
+```css
+/* Packaging / HU categories (active when item state is empty or "None") */
+.ui5MiscUtilStackItem--cat-carton {
+	--ui5MiscUtilStackItem-categoryFill: var(--sapAccentColor1);
+}
+
+.ui5MiscUtilStackItem--cat-klt {
+	--ui5MiscUtilStackItem-categoryFill: var(--sapAccentColor6);
+}
+
+.ui5MiscUtilStackItem--cat-drum {
+	--ui5MiscUtilStackItem-categoryFill: var(--sapNeutralColor);
+}
+
+/* Optional wood-tinted pallet theme scoped to one view */
+.myWoodPalletView {
+	--ui5MiscUtilStackBase-topFill: var(--sapAccentBackgroundColor1);
+	--ui5MiscUtilStackBase-frontFill: var(--sapAccentColor1);
+}
+```
+
+See the [Complete CSS Custom Property Reference](../controls/stackvis.md#complete-css-custom-property-reference) for all inheritable view, shell, carrier, elevation, and item tokens.
+
+## 4. Height-Guide Customizations
+
+By design, `spatial/stack` ships **one** `maxHeight` guide with **automatic collision-avoiding pill placement** so the default view stays clean and legible. Every piece follows the open/closed principle — pick the lightest lever for what you want to change:
+
+| What you want to change                                                                                   | Recommended approach                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Change the pill text** (e.g. `"Bay 1800 mm"`, omit `"(total)"`)                                         | Bind `maxHeightLabel` in XML (works across both `StackIsoView` and `StackElevationView` with no subclassing).                                                                                   |
+| **Change guide/pill colors**                                                                              | Set `--ui5MiscUtilStackMaxHeight-color` on the view or an ancestor container.                                                                                                                   |
+| **Keep the dashed line, hide only the pill**                                                              | Either target `.ui5MiscUtilStackMaxHeight__pill, .ui5MiscUtilStackMaxHeight__label { display: none; }` in scoped CSS, or return `""` from `formatMaxHeightLabel`.                               |
+| **Pin the pill to a fixed corner or side**                                                                | Override `renderMaxHeightFront` (`StackIsoView`) or `renderMaxHeightLine` (`StackElevationView`) and call `this.renderMaxHeightPill(rm, label, x, y, pillW, pillH)` at your chosen coordinates. |
+| **Draw a second height guide** (e.g. physical rack clearance _and_ loading limit, or a soft warning line) | Override `renderOverlay(rm, control, snapshot, ...)` and project/draw your extra line at any `z` using `proj.project(...)` (Iso) or `layout.toY(z)` (Elevation).                                |
+
+### Dynamic pill text (`formatMaxHeightLabel`)
+
+For static or bound wording, set `maxHeightLabel` directly in XML (see [Progressive Configuration](stackvis.md#selective-floor-to-top-height-limit--custom-pill-wording)). To format the pill dynamically — or return `""` to keep only the dashed guide line — override `formatMaxHeightLabel` on a view subclass renderer:
+
+```ts
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import type StackViewBase from "ui5/misc/util/spatial/stack/StackViewBase";
+import type { StackSnapshot } from "ui5/misc/util/spatial/stack/StackHelper";
+
+/**
+ * @namespace my.app.control
+ */
+export default class ClearanceStackIsoView extends StackIsoView {
+	static readonly renderer = {
+		apiVersion: 4,
+		formatMaxHeightLabel(control: StackViewBase, snapshot: StackSnapshot): string {
+			const unit = control.getUnitLabel() || "mm";
+			return `Bay ${Math.round(snapshot.maxHeight)} ${unit}`;
+		},
+	};
+}
+```
+
+### Adding a second height guide (`renderOverlay`)
+
+Example — adding a soft target height line in `StackElevationView` via `renderOverlay`:
+
+```ts
+import type RenderManager from "sap/ui/core/RenderManager";
+import StackElevationView from "ui5/misc/util/spatial/stack/StackElevationView";
+import type { StackElevationLayout, StackSnapshot } from "ui5/misc/util/spatial/stack/StackHelper";
+
+/**
+ * @namespace my.app.control
+ */
+export default class TargetHeightElevationView extends StackElevationView {
+	static readonly renderer = {
+		apiVersion: 4,
+		renderOverlay(
+			rm: RenderManager,
+			_control: StackElevationView,
+			_snapshot: StackSnapshot,
+			layout: StackElevationLayout,
+		): void {
+			const y = layout.toY(1200); // Soft target height at 1200 mm above deck
+			rm.openStart("line")
+				.class("ui5MiscUtilStackMaxHeight__frame")
+				.attr("x1", layout.padL.toFixed(1))
+				.attr("y1", y.toFixed(1))
+				.attr("x2", (layout.vw - layout.padR).toFixed(1))
+				.attr("y2", y.toFixed(1))
+				.attr("aria-hidden", "true")
+				.openEnd()
+				.close("line");
+		},
+	};
+}
+```
+
+## 5. Subclassing a View Renderer
+
+To customize view elements other than the carrier (such as annotations, the max-height guide, or center-of-gravity markers), subclass the view. Declare a plain `renderer` object with `apiVersion: 4` and only the hooks you override. UI5 derives it from the parent renderer via `Renderer.extend`, inheriting all other hooks.
+
+> [!IMPORTANT]
+> Always include `apiVersion: 4` on a subclass renderer object. `RenderManager.getApiVersion` checks `apiVersion` as an own property and does not inherit it across prototype chains. Omitting it falls back to `apiVersion: 1`. Do not create the renderer with `Object.create(StackIsoViewRenderer)`, because `Renderer.extend` expects a plain object and logs a `console.assert` failure.
+
+### Calling base or sibling renderer hooks
+
+Inside an override, `this` refers to the derived renderer, so `this.*` calls reach both your overrides and inherited hooks. To extend a default hook instead of replacing it, call the parent method on the imported renderer module with `.call(this, ...)`. In TypeScript, type `this` as `typeof StackIsoViewRenderer` to type-check inherited hooks:
+
+```ts
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
+import type RenderManager from "sap/ui/core/RenderManager";
+import type {
+	StackProjectionStrategy,
+	StackSnapshot,
+} from "ui5/misc/util/spatial/stack/StackHelper";
+
+/**
+ * @namespace my.app.control
+ */
+export default class ExtendedIsoView extends StackIsoView {
+	static renderer = {
+		apiVersion: 4,
+		renderOverlay(
+			this: typeof StackIsoViewRenderer,
+			rm: RenderManager,
+			control: StackIsoView,
+			snapshot: StackSnapshot,
+			proj: StackProjectionStrategy,
+			scale: number,
+			vw: number,
+			vh: number,
+		): void {
+			StackIsoViewRenderer.renderOverlay.call(this, rm, control, snapshot, proj, scale, vw, vh);
+			// Additional overlay drawing or calls to sibling hooks via `this.*`
+		},
+	};
+}
+```
+
+### Subclassing without renderer overrides
+
+Always declare `renderer` on a control subclass. If you override only control methods (such as `createProjection` or `resolveShapeRenderer`) without customizing rendering, reuse the parent renderer directly. Otherwise, UI5 looks for a missing `<Subclass>Renderer` module:
+
+```ts
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
+
+/**
+ * @namespace my.app.control
+ */
+export default class CustomProjectionIsoView extends StackIsoView {
+	static readonly renderer = StackIsoViewRenderer;
+}
+```
+
+```js
+sap.ui.define(
+	["ui5/misc/util/spatial/stack/StackIsoView", "ui5/misc/util/spatial/stack/StackIsoViewRenderer"],
+	(StackIsoView, StackIsoViewRenderer) => {
+		"use strict";
+
+		return StackIsoView.extend("my.app.control.CustomProjectionIsoView", {
+			renderer: StackIsoViewRenderer,
+		});
+	},
+);
+```

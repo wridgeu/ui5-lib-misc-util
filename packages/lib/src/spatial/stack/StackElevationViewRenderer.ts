@@ -39,31 +39,62 @@ export interface ElevationRectItem {
 /** `true` when another box closer to the viewer overlaps `ob` in the elevation (X/Z) projection. */
 function isHiddenBehindNearerBox(
 	ob: OrientedStackBox,
-	oriented: readonly OrientedStackBox[],
+	sorted: readonly OrientedStackBox[],
+	startIndex: number,
 ): boolean {
 	const eps = 1e-6;
 	const front = ob.ry + ob.rWidth;
-	return oriented.some(
-		(other) =>
-			other !== ob &&
+	for (let j = startIndex + 1; j < sorted.length; j++) {
+		const other = sorted[j];
+		if (
 			other.ry + other.rWidth > front + eps &&
 			other.rx < ob.rx + ob.rLength - eps &&
 			ob.rx < other.rx + other.rLength - eps &&
 			other.box.z < ob.box.z + ob.box.height - eps &&
-			ob.box.z < other.box.z + other.box.height - eps,
-	);
+			ob.box.z < other.box.z + other.box.height - eps
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** `true` when a single nearer box completely covers `ob`'s elevation (X/Z) silhouette. */
+function isFullyCoveredByNearerBox(
+	ob: OrientedStackBox,
+	sorted: readonly OrientedStackBox[],
+	startIndex: number,
+): boolean {
+	const eps = 1e-6;
+	const front = ob.ry + ob.rWidth;
+	const obX1 = ob.rx + ob.rLength;
+	const obZ1 = ob.box.z + ob.box.height;
+	for (let j = startIndex + 1; j < sorted.length; j++) {
+		const other = sorted[j];
+		if (
+			other.ry + other.rWidth > front + eps &&
+			other.rx <= ob.rx + eps &&
+			other.rx + other.rLength >= obX1 - eps &&
+			other.box.z <= ob.box.z + eps &&
+			other.box.z + other.box.height >= obZ1 - eps
+		) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function isElevationLabelOccluded(
 	entry: ElevationRectItem,
 	index: number,
 	entries: readonly ElevationRectItem[],
+	shapeMap: ReadonlyMap<string, StackShapeRenderer>,
 ): boolean {
 	const cx = entry.x + entry.width / 2;
 	const cy = entry.y + entry.height / 2;
 	for (let j = index + 1; j < entries.length; j++) {
 		const front = entries[j];
-		if (front.ob.box.shape === "Sheet") continue;
+		if (shapeMap.get(front.ob.box.shape)?.occludesLabels === false) continue;
 		if (
 			cx >= front.x &&
 			cx <= front.x + front.width &&
@@ -106,7 +137,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 			const orientation = control.getOrientation();
 			const oriented = orientSnapshotBoxes(snapshot, orientation);
 			const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
-			const wallHeight = control.getCarrierWallHeight(snapshot, carrier);
+			const wallHeight = control.getCarrierWallHeight(snapshot, carrier, carrierGeo);
 			const layout = control.computeLayout(snapshot, oriented, carrierGeo.deckHeight, wallHeight);
 			const carrierCtx: ElevationCarrierContext = {
 				...carrierGeo,
@@ -151,20 +182,33 @@ const StackElevationViewRenderer = extendStackRenderer(
 				? Math.max(0.05, Math.min(1, rawDimmed))
 				: 0.3;
 
-			const entries: ElevationRectItem[] = sorted.map((ob) => {
+			const entries: ElevationRectItem[] = sorted.map((ob, idx) => {
 				const rawX = layout.toX(ob.rx);
 				const rawW = Math.max(2, ob.rLength * layout.sx);
 				const rawY = layout.toY(ob.box.z + ob.box.height);
 				const rawH = Math.max(2, ob.box.height * layout.sz);
-				const gap = ob.box.shape !== "Sheet" && rawW > 8 && rawH > 8 ? 1 : 0;
+				const shapeRenderer =
+					shapeMap.get(ob.box.shape) ?? control.resolveShapeRenderer(ob.box.shape);
+				const gap = !shapeRenderer.skipGap && rawW > 8 && rawH > 8 ? 1 : 0;
+				let x = rawX + gap;
+				let width = Math.max(2, rawW - gap * 2);
+				let y = rawY + gap;
+				let height = Math.max(2, rawH - gap * 2);
+				const isBackRow = isHiddenBehindNearerBox(ob, sorted, idx);
+				if (isBackRow && width > 6 && height > 6 && isFullyCoveredByNearerBox(ob, sorted, idx)) {
+					x += 1.5;
+					y += 1.5;
+					width -= 3;
+					height -= 3;
+				}
 				return {
 					ob,
-					x: rawX + gap,
-					width: Math.max(2, rawW - gap * 2),
-					y: rawY + gap,
-					height: Math.max(2, rawH - gap * 2),
+					x,
+					width,
+					y,
+					height,
 					isDimmed: !isInLayer(ob.box, activeLayer),
-					isBackRow: isHiddenBehindNearerBox(ob, sorted),
+					isBackRow,
 				};
 			});
 
@@ -190,7 +234,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 						isAutoLabels &&
 						e.width >= 34 &&
 						e.height >= 16 &&
-						isElevationLabelOccluded(e, i, dimmedEntries);
+						isElevationLabelOccluded(e, i, dimmedEntries, shapeMap);
 					this.renderItem(rm, control, e, isSelected, occluded, shapeMap, pos, total);
 				}
 				rm.close("g");
@@ -204,7 +248,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 					isAutoLabels &&
 					e.width >= 34 &&
 					e.height >= 16 &&
-					isElevationLabelOccluded(e, i, activeEntries);
+					isElevationLabelOccluded(e, i, activeEntries, shapeMap);
 				this.renderItem(rm, control, e, isSelected, occluded, shapeMap, pos, total);
 			}
 
@@ -258,6 +302,8 @@ const StackElevationViewRenderer = extendStackRenderer(
 				}
 			}
 
+			const hasActiveBand = orderedLayers.some((l) => l.layer === activeLayer);
+
 			rm.openStart("g")
 				.class("ui5MiscUtilStackElevation__bands")
 				.accessibilityState({ role: "group", label: groupLabel })
@@ -273,6 +319,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 				const h = Math.max(4, rawH - inset * 2);
 				const pillCy = pillCenters[i];
 				const isActive = activeLayer === layer.layer;
+				const isBandTabStop = hasActiveBand ? isActive : i === 0;
 				const bandAria =
 					layer.itemCount === 1
 						? control.getLibraryText(
@@ -288,14 +335,14 @@ const StackElevationViewRenderer = extendStackRenderer(
 
 				rm.openStart("g", `${control.getId()}-band-${layer.layer}`)
 					.class("ui5MiscUtilStackElevation__band")
-					.attr("tabindex", "0")
+					.attr("tabindex", isBandTabStop ? "0" : "-1")
 					.attr("data-stackvis-band-layer", String(layer.layer))
 					.accessibilityState({ role: "button", pressed: isActive, label: bandAria });
 				if (isActive) rm.class("ui5MiscUtilStackElevation__band--active");
 				rm.openEnd();
 
-				// Transparent >=24px touch hit target covering the pill and gutter (WCAG 2.5.8)
-				const hitH = Math.max(24, pillH);
+				// Transparent touch hit target covering the pill and gutter, capped so adjacent pills never overlap
+				const hitH = Math.min(Math.max(24, pillH), Math.max(pillH, minGap));
 				rm.openStart("rect")
 					.class("ui5MiscUtilStackElevation__bandHit")
 					.attr("x", "0")
@@ -483,7 +530,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 				isBackRow: entry.isBackRow,
 			});
 
-			this.renderItemLabel(rm, control, entry, isLabelOccluded);
+			this.renderItemLabel(rm, control, entry, isLabelOccluded, shapeRenderer);
 
 			rm.close("g");
 		},
@@ -493,6 +540,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 			control: StackElevationView,
 			entry: ElevationRectItem,
 			isLabelOccluded: boolean,
+			shapeRenderer?: StackShapeRenderer,
 		): void {
 			const labelMode = control.getShowLabels();
 			if (labelMode === "Never") return;
@@ -503,13 +551,14 @@ const StackElevationViewRenderer = extendStackRenderer(
 			const label = this.formatItemLabel(control, entry.ob.box);
 			if (!label) return;
 
+			const resolvedShape = shapeRenderer ?? control.resolveShapeRenderer(entry.ob.box.shape);
 			rm.openStart("text")
 				.class("ui5MiscUtilStackItem__label")
 				.attr("x", (entry.x + entry.width / 2).toFixed(1))
 				.attr("y", (entry.y + entry.height / 2 + 3.5).toFixed(1))
 				.attr("text-anchor", "middle")
 				.attr("aria-hidden", "true");
-			if (entry.ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+			if (resolvedShape.labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
 			rm.openEnd().text(label).close("text");
 		},
 	},

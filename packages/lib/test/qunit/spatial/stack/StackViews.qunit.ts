@@ -7,6 +7,11 @@ import StackLayerView from "ui5/misc/util/spatial/stack/StackLayerView";
 import StackItem from "ui5/misc/util/spatial/stack/StackItem";
 import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
 import StackLayerViewRenderer from "ui5/misc/util/spatial/stack/StackLayerViewRenderer";
+import {
+	registerStackShape,
+	unregisterStackShape,
+	type StackShapeRenderer,
+} from "ui5/misc/util/spatial/stack/StackShapeRegistry";
 import type RenderManager from "sap/ui/core/RenderManager";
 
 function createSampleModel(): JSONModel {
@@ -283,8 +288,10 @@ QUnit.test(
 		});
 
 		const band1 = elev.getDomRef()!.querySelector('[data-stackvis-band-layer="1"]') as Element;
+		const band2 = elev.getDomRef()!.querySelector('[data-stackvis-band-layer="2"]') as Element;
 		assert.strictEqual(band1.getAttribute("role"), "button");
-		assert.strictEqual(band1.getAttribute("tabindex"), "0");
+		assert.strictEqual(band1.getAttribute("tabindex"), "-1");
+		assert.strictEqual(band2.getAttribute("tabindex"), "0");
 		assert.strictEqual(band1.getAttribute("aria-pressed"), "false");
 
 		// Keyboard activation via UI5 onsapenter
@@ -1224,6 +1231,223 @@ QUnit.test(
 			}
 		} finally {
 			for (const v of [simpleIso, simpleElev, simpleLayer]) v.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"custom shape capability flags control label occlusion and on-surface contrast styling",
+	async (assert) => {
+		const shapeName = "TestTranslucentPanel";
+		const panelShape: StackShapeRenderer = {
+			occludesLabels: false,
+			labelOnSurface: true,
+			skipGap: true,
+			renderIso(rm, ctx) {
+				const p = ctx.projection.project(ctx.oriented.rx, ctx.oriented.ry, ctx.oriented.box.z);
+				rm.openStart("rect")
+					.class("ui5MiscUtilStackItem__sheetTop")
+					.attr("x", p.x.toFixed(1))
+					.attr("y", p.y.toFixed(1))
+					.attr("width", "10")
+					.attr("height", "10")
+					.openEnd()
+					.close("rect");
+			},
+			renderElevation(rm, ctx) {
+				rm.openStart("rect")
+					.class("ui5MiscUtilStackItem__sheetTop")
+					.attr("x", ctx.x.toFixed(1))
+					.attr("y", ctx.y.toFixed(1))
+					.attr("width", ctx.width.toFixed(1))
+					.attr("height", ctx.height.toFixed(1))
+					.openEnd()
+					.close("rect");
+			},
+			renderTop(rm, ctx) {
+				rm.openStart("rect")
+					.class("ui5MiscUtilStackItem__sheetTop")
+					.attr("x", ctx.x.toFixed(1))
+					.attr("y", ctx.y.toFixed(1))
+					.attr("width", ctx.width.toFixed(1))
+					.attr("height", ctx.height.toFixed(1))
+					.openEnd()
+					.close("rect");
+			},
+		};
+		registerStackShape(shapeName, panelShape);
+
+		const makeItems = (): StackItem[] => [
+			new StackItem({
+				key: "REAR",
+				title: "Rear",
+				x: 0,
+				y: 0,
+				z: 0,
+				length: 600,
+				width: 400,
+				height: 400,
+				layer: 1,
+				shape: "Box",
+			}),
+			new StackItem({
+				key: "PANEL",
+				title: "Panel",
+				subtitle: "Clear",
+				x: 0,
+				y: 400,
+				z: 0,
+				length: 600,
+				width: 400,
+				height: 400,
+				layer: 1,
+				shape: shapeName,
+			}),
+		];
+		const customIso = new StackIsoView({ showLabels: "Auto", items: makeItems() });
+		const customElev = new StackElevationView({ showLabels: "Auto", items: makeItems() });
+		const customLayer = new StackLayerView({ showLabels: "Always", items: makeItems() });
+		for (const v of [customIso, customElev, customLayer]) v.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			// labelOnSurface: true applies --onSurface in all 3 views
+			for (const v of [customIso, customElev, customLayer]) {
+				const label = v
+					.getDomRef()!
+					.querySelector('[data-stackvis-key="PANEL"] .ui5MiscUtilStackItem__label');
+				assert.ok(
+					label?.classList.contains("ui5MiscUtilStackItem__label--onSurface"),
+					`${v.getMetadata().getName()} applies --onSurface for labelOnSurface=true`,
+				);
+			}
+			// occludesLabels: false keeps rear item label visible in elevation view
+			const rearElevLabel = customElev
+				.getDomRef()!
+				.querySelector('[data-stackvis-key="REAR"] .ui5MiscUtilStackItem__label');
+			assert.ok(
+				rearElevLabel,
+				"elevation view keeps REAR label visible behind occludesLabels=false shape",
+			);
+		} finally {
+			for (const v of [customIso, customElev, customLayer]) v.destroy();
+			unregisterStackShape(shapeName);
+		}
+	},
+);
+
+QUnit.test(
+	"elevation bands use roving tabindex and update it on keyboard navigation",
+	async (assert) => {
+		model.setProperty("/activeLayer", 0);
+		await nextUIUpdate();
+
+		const dom = elev.getDomRef()!;
+		const bands = Array.from(dom.querySelectorAll("[data-stackvis-band-layer]"));
+		assert.strictEqual(bands.length, 2);
+		assert.strictEqual(
+			bands.filter((b) => b.getAttribute("tabindex") === "0").length,
+			1,
+			"exactly one band is a tab stop when activeLayer === 0",
+		);
+		assert.strictEqual(bands[0].getAttribute("tabindex"), "0", "first band is tab stop");
+		assert.strictEqual(bands[1].getAttribute("tabindex"), "-1", "second band is -1");
+
+		elev.onsapup({
+			target: bands[0],
+			preventDefault() {},
+		} as unknown as jQuery.Event);
+		assert.strictEqual(bands[0].getAttribute("tabindex"), "-1", "old band updated to -1");
+		assert.strictEqual(bands[1].getAttribute("tabindex"), "0", "target band updated to 0");
+	},
+);
+
+QUnit.test("Alt+Space modifier chord and repeated Enter do not activate items", async (assert) => {
+	await nextUIUpdate();
+	let pressed = 0;
+	iso.attachItemPress(() => {
+		pressed++;
+	});
+	const c101 = iso.getDomRef()!.querySelector('[data-stackvis-key="C-101"]') as Element;
+
+	let prevented = false;
+	iso.onsapspacemodifiers({
+		target: c101,
+		altKey: true,
+		preventDefault() {
+			prevented = true;
+		},
+		originalEvent: new KeyboardEvent("keydown", { key: " ", altKey: true }),
+	} as unknown as jQuery.Event);
+	assert.strictEqual(pressed, 0, "Alt+Space does not activate item");
+	assert.strictEqual(prevented, false, "Alt+Space does not preventDefault system chord");
+
+	iso.onsapenter({
+		target: c101,
+		preventDefault() {},
+		originalEvent: new KeyboardEvent("keydown", { key: "Enter", repeat: true }),
+	} as unknown as jQuery.Event);
+	assert.strictEqual(pressed, 0, "auto-repeated Enter does not activate item");
+});
+
+QUnit.test(
+	"StackElevationView insets fully-covered back-row items to prevent stroke bleed",
+	async (assert) => {
+		const insetElev = new StackElevationView({
+			baseLength: 1200,
+			baseWidth: 800,
+			items: [
+				new StackItem({
+					key: "BACK",
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 600,
+					width: 400,
+					height: 400,
+					layer: 1,
+				}),
+				new StackItem({
+					key: "FRONT",
+					x: 0,
+					y: 400,
+					z: 0,
+					length: 600,
+					width: 400,
+					height: 400,
+					layer: 1,
+				}),
+			],
+		});
+		insetElev.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			const dom = insetElev.getDomRef()!;
+			const backRect = dom.querySelector(
+				'[data-stackvis-key="BACK"] .ui5MiscUtilStackItem__faceTop',
+			)!;
+			const frontRect = dom.querySelector(
+				'[data-stackvis-key="FRONT"] .ui5MiscUtilStackItem__faceTop',
+			)!;
+			const backX = Number(backRect.getAttribute("x"));
+			const frontX = Number(frontRect.getAttribute("x"));
+			const backW = Number(backRect.getAttribute("width"));
+			const frontW = Number(frontRect.getAttribute("width"));
+			const backH = Number(backRect.getAttribute("height"));
+			const frontH = Number(frontRect.getAttribute("height"));
+
+			assert.ok(
+				Math.abs(backX - (frontX + 1.5)) < 0.2,
+				"fully-covered back-row x is inset by 1.5px",
+			);
+			assert.ok(Math.abs(frontW - backW - 3) < 0.2, "fully-covered back-row width is inset by 3px");
+			assert.ok(
+				Math.abs(frontH - backH - 3) < 0.2,
+				"fully-covered back-row height is inset by 3px",
+			);
+		} finally {
+			insetElev.destroy();
 		}
 	},
 );

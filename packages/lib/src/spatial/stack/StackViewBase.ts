@@ -5,6 +5,7 @@ import type ManagedObject from "sap/ui/base/ManagedObject";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import Localization from "sap/base/i18n/Localization";
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Log from "sap/base/Log";
 import Lib from "sap/ui/core/Lib";
 import type { MarkedEvent } from "../GridDomUtils";
@@ -17,6 +18,7 @@ import {
 	rotateOrientationClockwise,
 	rotateOrientationCounterClockwise,
 	type NormalizedStackBox,
+	type Point2D,
 	type StackPlacementCheck,
 	type StackSnapshot,
 } from "./StackHelper";
@@ -68,6 +70,7 @@ export default abstract class StackViewBase extends Control {
 	private _snapshot!: StackSnapshot | null;
 	private _lastSnapshotWarnings!: Set<string>;
 	private _isNonGeometryPropUpdate!: boolean;
+	private _resourceBundle!: ResourceBundle | null;
 
 	/**
 	 * Constructs a new StackViewBase. Delegates to `sap.ui.core.Control`; use
@@ -84,6 +87,7 @@ export default abstract class StackViewBase extends Control {
 		this._snapshot = null;
 		this._lastSnapshotWarnings = new Set<string>();
 		this._isNonGeometryPropUpdate = false;
+		this._resourceBundle = null;
 	}
 
 	static readonly metadata: MetadataOptions = {
@@ -409,6 +413,7 @@ export default abstract class StackViewBase extends Control {
 		this._snapshot = null;
 		this._lastSnapshotWarnings.clear();
 		this._focusedKey = null;
+		this._resourceBundle = null;
 		super.exit();
 	}
 
@@ -604,6 +609,7 @@ export default abstract class StackViewBase extends Control {
 	public getCarrierWallHeight(
 		snapshot: StackSnapshot = this.getStackSnapshot(),
 		carrier: StackCarrierRenderer = this.resolveCarrierRenderer(this.getCarrier()),
+		carrierGeo?: StackCarrierGeometry,
 	): number {
 		const hasWalls = Boolean(
 			carrier.getWallHeight || carrier.renderIsoFront || carrier.renderElevationFront,
@@ -611,7 +617,8 @@ export default abstract class StackViewBase extends Control {
 		if (!hasWalls) return 0;
 		const propH = this.getCarrierHeight();
 		if (Number.isFinite(propH) && propH > 0) return propH;
-		const raw = carrier.getWallHeight?.(this.getCarrierGeometry(snapshot, carrier)) ?? 0;
+		const raw =
+			carrier.getWallHeight?.(carrierGeo ?? this.getCarrierGeometry(snapshot, carrier)) ?? 0;
 		return Number.isFinite(raw) && raw > 0 ? raw : 0;
 	}
 
@@ -655,7 +662,8 @@ export default abstract class StackViewBase extends Control {
 	 * @internal
 	 */
 	public getLibraryText(key: string, args: unknown[] | undefined, fallback: string): string {
-		return Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args, true) ?? fallback;
+		const bundle = (this._resourceBundle ??= Lib.getResourceBundleFor("ui5.misc.util") ?? null);
+		return bundle?.getText(key, args, true) ?? fallback;
 	}
 
 	/**
@@ -880,11 +888,47 @@ export default abstract class StackViewBase extends Control {
 		return null;
 	}
 
+	/**
+	 * Converts viewport client coordinates (`clientX`, `clientY`) into SVG `viewBox`
+	 * coordinates, accounting for CSS scaling and `preserveAspectRatio="xMidYMid meet"` letterboxing.
+	 */
+	public clientToSvg(clientX: number, clientY: number): Point2D | null {
+		const svg = this.getDomRef("svg") as SVGSVGElement | null;
+		if (!svg || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+		const ctm = svg.getScreenCTM?.();
+		if (ctm && Math.abs(ctm.a * ctm.d - ctm.b * ctm.c) > 1e-9) {
+			const inv = ctm.inverse();
+			const pt = {
+				x: clientX * inv.a + clientY * inv.c + inv.e,
+				y: clientX * inv.b + clientY * inv.d + inv.f,
+			};
+			if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+				return pt;
+			}
+		}
+		const rect = svg.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) return null;
+		const rawW = this.getProperty("viewBoxWidth") as number;
+		const rawH = this.getProperty("viewBoxHeight") as number;
+		const vw = Number.isFinite(rawW) ? Math.max(120, rawW) : 380;
+		const vh = Number.isFinite(rawH) ? Math.max(120, rawH) : 260;
+		const scale = Math.min(rect.width / vw, rect.height / vh);
+		const padX = (rect.width - vw * scale) / 2;
+		const padY = (rect.height - vh * scale) / 2;
+		return {
+			x: (clientX - rect.left - padX) / scale,
+			y: (clientY - rect.top - padY) / scale,
+		};
+	}
+
 	private _applyRovingTabIndex(els: readonly Element[], activeIdx: number): void {
 		const key = els[activeIdx].getAttribute("data-stackvis-key");
 		this._focusedKey = key || null;
 		for (let i = 0; i < els.length; i++) {
-			els[i].setAttribute("tabindex", i === activeIdx ? "0" : "-1");
+			const val = i === activeIdx ? "0" : "-1";
+			if (els[i].getAttribute("tabindex") !== val) {
+				els[i].setAttribute("tabindex", val);
+			}
 		}
 	}
 
@@ -1062,11 +1106,21 @@ export default abstract class StackViewBase extends Control {
 		this._moveFocus(oEvent, (_idx, len) => len - 1);
 	}
 
+	private _hasSystemModifier(oEvent: jQuery.Event): boolean {
+		const ke = oEvent.originalEvent as KeyboardEvent | undefined;
+		return Boolean(
+			oEvent.altKey || oEvent.ctrlKey || oEvent.metaKey || ke?.altKey || ke?.ctrlKey || ke?.metaKey,
+		);
+	}
+
 	public onsapenter(oEvent: jQuery.Event): void {
+		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateEventTarget(oEvent, true);
 	}
 
 	public onsapentermodifiers(oEvent: jQuery.Event): void {
+		if (this._hasSystemModifier(oEvent)) return;
+		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateEventTarget(oEvent, true);
 	}
 
@@ -1087,6 +1141,7 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	public onsapspacemodifiers(oEvent: jQuery.Event): void {
+		if (this._hasSystemModifier(oEvent)) return;
 		this._handleSpace(oEvent);
 	}
 

@@ -63,6 +63,7 @@ function isLabelOccludedInIso(
 	faceCache: (readonly (readonly Point2D[])[] | undefined)[],
 	proj: StackProjectionStrategy,
 	activeLayer: number,
+	shapeMap: ReadonlyMap<string, StackShapeRenderer>,
 ): boolean {
 	// Test center + slight left/right horizontal probe so labels aren't sliced mid-word
 	const probes: Point2D[] = [
@@ -71,8 +72,8 @@ function isLabelOccludedInIso(
 		{ x: center.x + 10, y: center.y },
 	];
 	for (let j = itemIndex + 1; j < sorted.length; j++) {
-		// Ignore translucent Sheet items and dimmed layers when checking label occlusion.
-		if (sorted[j].box.shape === "Sheet") continue;
+		// Ignore non-occluding shapes (e.g. translucent Sheet) and dimmed layers when checking label occlusion.
+		if (shapeMap.get(sorted[j].box.shape)?.occludesLabels === false) continue;
 		if (!isInLayer(sorted[j].box, activeLayer)) continue;
 		const faces = (faceCache[j] ??= boxFacePolygons(sorted[j], proj));
 		for (const probe of probes) {
@@ -122,7 +123,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
 			const baseDepth = carrierGeo.deckHeight;
 			const minZFloor = Math.max(1, Math.min(200, Math.max(orientedLength, orientedWidth) * 0.25));
-			const wallHeight = control.getCarrierWallHeight(snapshot, carrier);
+			const wallHeight = control.getCarrierWallHeight(snapshot, carrier, carrierGeo);
 			const maxVisualZ = Math.max(
 				snapshot.totalHeight,
 				control.getShowMaxHeight() && snapshot.maxHeight > 0 ? snapshot.effectiveMaxLoadHeight : 0,
@@ -230,6 +231,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 						faceCache,
 						proj,
 						activeLayer,
+						shapeMap,
 					);
 
 				this.renderItem(
@@ -439,7 +441,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 				isDimmed,
 			});
 
-			this.renderItemLabel(rm, control, ob, proj, scale, isDimmed, isLabelOccluded);
+			this.renderItemLabel(rm, control, ob, proj, scale, isDimmed, isLabelOccluded, shapeRenderer);
 
 			rm.close("g");
 		},
@@ -452,6 +454,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			scale: number,
 			isDimmed: boolean,
 			isLabelOccluded: boolean,
+			shapeRenderer?: StackShapeRenderer,
 		): void {
 			const mode = control.getShowLabels();
 			if (mode === "Never") return;
@@ -470,13 +473,14 @@ const StackIsoViewRenderer = extendStackRenderer(
 			const label = this.formatItemLabel(control, ob.box);
 			if (!label) return;
 
+			const resolvedShape = shapeRenderer ?? control.resolveShapeRenderer(ob.box.shape);
 			rm.openStart("text")
 				.class("ui5MiscUtilStackItem__label")
 				.attr("x", center.x.toFixed(1))
 				.attr("y", (center.y + 3.5).toFixed(1))
 				.attr("text-anchor", "middle")
 				.attr("aria-hidden", "true");
-			if (ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+			if (resolvedShape.labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
 			rm.openEnd().text(label).close("text");
 		},
 

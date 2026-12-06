@@ -138,7 +138,14 @@ export default class StackElevationView extends StackViewBase {
 		if (idx < 0) return false;
 		oEvent.preventDefault();
 		marked.setMarked?.();
-		const next = bands[getNextIndex(idx, bands.length)];
+		const nextIdx = getNextIndex(idx, bands.length);
+		for (let i = 0; i < bands.length; i++) {
+			const val = i === nextIdx ? "0" : "-1";
+			if (bands[i].getAttribute("tabindex") !== val) {
+				bands[i].setAttribute("tabindex", val);
+			}
+		}
+		const next = bands[nextIdx];
 		if (next instanceof HTMLElement || next instanceof SVGElement) {
 			next.focus();
 		}
