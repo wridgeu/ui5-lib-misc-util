@@ -332,10 +332,19 @@ function renderUldFloor(rm: RenderManager, ctx: TopCarrierContext): void {
 export const UldContourCarrier: StackCarrierRenderer = {
 	hasDeck: false,
 	getWallHeight: () => ULD.height,
+	// Subtract the sloped lower-corner cut-off from the bounding box (capped to effectiveMaxLoadHeight when lower).
 	getCapacityVolume(ctx) {
 		const uld = resolveUldProfile(ctx);
-		const cutArea = (uld.length - uld.floor) * ((uld.slopeFrom + uld.slopeTo) / 2);
-		return (uld.length * uld.height - cutArea) * uld.width;
+		const h =
+			ctx.effectiveMaxLoadHeight > 0
+				? Math.min(uld.height, ctx.effectiveMaxLoadHeight)
+				: uld.height;
+		const cutArea =
+			h >= uld.slopeTo
+				? (uld.length - uld.floor) * ((uld.slopeFrom + uld.slopeTo) / 2)
+				: (uld.length - uld.floor) * Math.min(h, uld.slopeFrom) +
+					(h > uld.slopeFrom ? ((uld.length - uld.floor) * (h - uld.slopeFrom)) / 2 : 0);
+		return Math.max(0, uld.length * h - cutArea) * uld.width;
 	},
 	renderIso: (rm, ctx) => renderUldIso(rm, ctx, false),
 	renderIsoFront: (rm, ctx) => renderUldIso(rm, ctx, true),

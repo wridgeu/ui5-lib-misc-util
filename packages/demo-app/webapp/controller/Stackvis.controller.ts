@@ -354,6 +354,7 @@ const SCENARIOS: Record<
 				length: 600,
 				width: 400,
 				height: 320,
+				weight: 12,
 				layer: 1,
 				shape: "OpenCrate",
 				category: "klt",
@@ -370,6 +371,7 @@ const SCENARIOS: Record<
 				length: 600,
 				width: 400,
 				height: 320,
+				weight: 12,
 				layer: 1,
 				shape: "OpenCrate",
 				category: "klt",
@@ -386,6 +388,7 @@ const SCENARIOS: Record<
 				length: 360,
 				width: 360,
 				height: 520,
+				weight: 45,
 				layer: 1,
 				shape: "Cylinder",
 				category: "drum",
@@ -402,6 +405,7 @@ const SCENARIOS: Record<
 				length: 360,
 				width: 360,
 				height: 520,
+				weight: 45,
 				layer: 1,
 				shape: "Cylinder",
 				category: "drum",
@@ -418,6 +422,7 @@ const SCENARIOS: Record<
 				length: 1200,
 				width: 800,
 				height: 15,
+				weight: 1,
 				layer: 2,
 				shape: "Sheet",
 				category: "divider",
@@ -434,6 +439,7 @@ const SCENARIOS: Record<
 				length: 600,
 				width: 400,
 				height: 420,
+				weight: 18,
 				layer: 3,
 				shape: CUSTOM_SHAPE_NAME,
 				category: "bundle",
@@ -450,6 +456,7 @@ const SCENARIOS: Record<
 				length: 600,
 				width: 400,
 				height: 420,
+				weight: 18,
 				layer: 3,
 				shape: "Box",
 				category: "carton",
@@ -472,6 +479,7 @@ const SCENARIOS: Record<
 				length: 600,
 				width: 400,
 				height: 450,
+				weight: 20,
 				layer: 1,
 				shape: "Box",
 				category: "carton",
@@ -488,6 +496,7 @@ const SCENARIOS: Record<
 				length: 650,
 				width: 400,
 				height: 450,
+				weight: 24,
 				layer: 1,
 				shape: "Box",
 				category: "carton",
@@ -504,6 +513,7 @@ const SCENARIOS: Record<
 				length: 600,
 				width: 400,
 				height: 450,
+				weight: 18,
 				layer: 2,
 				shape: "Box",
 				category: "carton",
@@ -520,6 +530,7 @@ const SCENARIOS: Record<
 				length: 600,
 				width: 400,
 				height: 480,
+				weight: 16,
 				layer: 3,
 				shape: "Box",
 				category: "carton",
@@ -727,7 +738,7 @@ export default class Stackvis extends BaseController {
 				: `${toM3(snap.usedVolume)} m³`;
 		const weightLimitSuffix =
 			snap.maxWeight > 0
-				? ` / ${Math.round(snap.maxWeight)} kg (${pct(snap.weightUtilization)})`
+				? ` (Max ${Math.round(snap.maxWeight)} kg, ${pct(snap.weightUtilization)})`
 				: "";
 		return {
 			heightText: `${Math.round(snap.totalHeight)} / ${Math.round(snap.overallHeight)} mm${heightLimitSuffix}`,
@@ -775,7 +786,7 @@ export default class Stackvis extends BaseController {
 			}) ?? 0;
 
 		const snap = buildStackSnapshot(
-			data.boxes.map((b) => ({ ...b, weight: b.weight ?? 15, visible: true })),
+			data.boxes.map((b) => ({ ...b, weight: b.weight ?? 0, visible: true })),
 			data.baseLength,
 			data.baseWidth,
 			data.maxHeight,

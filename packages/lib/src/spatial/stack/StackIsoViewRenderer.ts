@@ -87,7 +87,8 @@ function isLabelOccludedInIso(
 /**
  * Renderer for `StackIsoView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
  * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
- * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+ * `renderDefs`, `renderCarrierPart`, `formatItemLabel`, `formatMaxHeightLabel`,
+ * `renderMaxHeightPill`, `openItemsContainer`, and `openItemGroup`
  * from `StackViewBaseRenderer`.
  *
  * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
@@ -109,7 +110,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 
 		renderSvg(rm: RenderManager, control: StackIsoView): void {
 			const carrier = control.resolveCarrierRenderer(control.getCarrier());
-			const snapshot = control.getStackSnapshot(carrier);
+			const snapshot = control.getStackSnapshotForCarrier(carrier);
 			const orientation = control.getOrientation();
 			const { orientedLength, orientedWidth } = getOrientedBaseSize(
 				snapshot.baseLength,
@@ -365,23 +366,32 @@ const StackIsoViewRenderer = extendStackRenderer(
 				.openEnd()
 				.close("polyline");
 
-			const label = control.getMaxHeightLabelText(snapshot);
-			const pillW = Math.max(54, label.length * 5.6 + 12);
-			const pillH = 16;
-			const maxX = (vw ?? control.getViewBoxWidth()) - pillW - 2;
-			const boxRects = boxes.map((ob) => projectedBounds(ob, proj));
-			const pills = [c0, c3, c1].map((c) => ({
-				x: Math.max(2, Math.min(maxX, c.x - pillW / 2)),
-				y: Math.max(2, c.y - pillH - 5),
-			}));
-			const pill =
-				pills.find((p) =>
-					boxRects.every(
-						(r) => p.x >= r.maxX || r.minX >= p.x + pillW || p.y >= r.maxY || r.minY >= p.y + pillH,
-					),
-				) ?? pills[0];
+			const label = this.formatMaxHeightLabel(control, snapshot);
+			if (label) {
+				const pillW = Math.max(54, label.length * 5.6 + 12);
+				const pillH = 16;
+				const maxX = (vw ?? control.getViewBoxWidth()) - pillW - 2;
+				const boxRects = boxes.map((ob) => projectedBounds(ob, proj));
+				const pills = [
+					{ x: c0.x - pillW / 2, y: c0.y - pillH - 5 },
+					{ x: c3.x - pillW / 2, y: c3.y - pillH - 5 },
+					{ x: c1.x - pillW / 2, y: c1.y - pillH - 5 },
+					{ x: c1.x - 8, y: c1.y - pillH - 5 },
+					{ x: c3.x - pillW + 8, y: c3.y - pillH - 5 },
+				].map((p) => ({
+					x: Math.max(2, Math.min(maxX, p.x)),
+					y: Math.max(2, p.y),
+				}));
+				const pill =
+					pills.find((p) =>
+						boxRects.every(
+							(r) =>
+								p.x >= r.maxX || r.minX >= p.x + pillW || p.y >= r.maxY || r.minY >= p.y + pillH,
+						),
+					) ?? pills[0];
 
-			this.renderMaxHeightPill(rm, label, pill.x, pill.y, pillW, pillH);
+				this.renderMaxHeightPill(rm, label, pill.x, pill.y, pillW, pillH);
+			}
 
 			rm.close("g");
 		},

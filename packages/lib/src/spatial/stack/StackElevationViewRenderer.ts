@@ -79,7 +79,8 @@ function isElevationLabelOccluded(
 /**
  * Renderer for `StackElevationView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
  * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
- * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+ * `renderDefs`, `renderCarrierPart`, `formatItemLabel`, `formatMaxHeightLabel`,
+ * `renderMaxHeightPill`, `openItemsContainer`, and `openItemGroup`
  * from `StackViewBaseRenderer`.
  *
  * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
@@ -101,7 +102,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 
 		renderSvg(rm: RenderManager, control: StackElevationView): void {
 			const carrier = control.resolveCarrierRenderer(control.getCarrier());
-			const snapshot = control.getStackSnapshot(carrier);
+			const snapshot = control.getStackSnapshotForCarrier(carrier);
 			const orientation = control.getOrientation();
 			const oriented = orientSnapshotBoxes(snapshot, orientation);
 			const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
@@ -397,32 +398,10 @@ const StackElevationViewRenderer = extendStackRenderer(
 			oriented: readonly OrientedStackBox[],
 			layout: StackElevationLayout,
 		): void {
-			const label = control.getMaxHeightLabelText(snapshot);
+			const label = this.formatMaxHeightLabel(control, snapshot);
 			const x1 = layout.padL;
 			const x2 = layout.vw - layout.padR;
 			const y = layout.toY(snapshot.effectiveMaxLoadHeight);
-			const pillW = Math.max(54, label.length * 5.6 + 12);
-			const pillH = 16;
-
-			// Prefer the right end of the threshold line unless an exceeding item overlaps
-			// the right pill slot while the left pill slot is open.
-			const leftSlotRight = x1 + pillW + 4;
-			const rightSlotLeft = x2 - pillW - 4;
-			let leftBlocked = false;
-			let rightBlocked = false;
-			for (const ob of oriented) {
-				const topY = layout.toY(ob.box.z + ob.box.height);
-				const botY = layout.toY(ob.box.z);
-				if (topY <= y + 4 && botY >= y - pillH - 4) {
-					const bx0 = layout.toX(ob.rx);
-					const bx1 = bx0 + ob.rLength * layout.sx;
-					if (bx0 < leftSlotRight && bx1 > x1) leftBlocked = true;
-					if (bx1 > rightSlotLeft && bx0 < x2) rightBlocked = true;
-				}
-			}
-			const anchorLeft = rightBlocked && !leftBlocked;
-			const pillX = anchorLeft ? x1 : x2 - pillW;
-			const pillY = Math.max(2, y - pillH - 3);
 
 			rm.openStart("g").class("ui5MiscUtilStackMaxHeight").attr("aria-hidden", "true");
 			if (snapshot.exceedsMaxHeight) rm.class("ui5MiscUtilStackMaxHeight--exceeded");
@@ -437,7 +416,27 @@ const StackElevationViewRenderer = extendStackRenderer(
 				.openEnd()
 				.close("line");
 
-			this.renderMaxHeightPill(rm, label, pillX, pillY, pillW, pillH);
+			if (label) {
+				const pillW = Math.max(54, label.length * 5.6 + 12);
+				const pillH = 16;
+				const leftSlotRight = x1 + pillW + 4;
+				const rightSlotLeft = x2 - pillW - 4;
+				let leftBlocked = false;
+				let rightBlocked = false;
+				for (const ob of oriented) {
+					const topY = layout.toY(ob.box.z + ob.box.height);
+					const botY = layout.toY(ob.box.z);
+					if (topY <= y + 4 && botY >= y - pillH - 4) {
+						const bx0 = layout.toX(ob.rx);
+						const bx1 = bx0 + ob.rLength * layout.sx;
+						if (bx0 < leftSlotRight && bx1 > x1) leftBlocked = true;
+						if (bx1 > rightSlotLeft && bx0 < x2) rightBlocked = true;
+					}
+				}
+				const pillX = rightBlocked && !leftBlocked ? x1 : x2 - pillW;
+				const pillY = Math.max(2, y - pillH - 3);
+				this.renderMaxHeightPill(rm, label, pillX, pillY, pillW, pillH);
+			}
 
 			rm.close("g");
 		},

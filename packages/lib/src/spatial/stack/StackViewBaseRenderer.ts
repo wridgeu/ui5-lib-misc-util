@@ -39,7 +39,7 @@ function applyItemClasses(
  * the concrete renderer via `Renderer.extend`) can override any rendering step
  * (`getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`,
  * `openSvg`, `renderSvg`, `renderDefs`, `renderCarrierPart`, `formatItemLabel`,
- * `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
+ * `formatMaxHeightLabel`, `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.2.0
@@ -250,6 +250,16 @@ const StackViewBaseRenderer = {
 		const text = box.title || box.key;
 		const showSeq = control.getShowSequence() && box.sequence > 0;
 		return showSeq ? `#${box.sequence} ${text}` : text;
+	},
+
+	/**
+	 * Formats the `maxHeight` threshold pill label. Override in a view subclass
+	 * renderer to customize the wording or return `""` to omit the pill while
+	 * keeping the dashed height guide.
+	 */
+	formatMaxHeightLabel(control: StackViewBase, snapshot: StackSnapshot): string {
+		const custom = control.getMaxHeightLabel().trim();
+		return custom || control.getMaxHeightLabelText(snapshot);
 	},
 
 	/**

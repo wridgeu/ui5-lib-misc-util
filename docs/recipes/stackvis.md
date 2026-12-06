@@ -457,7 +457,7 @@ const check = isoView.checkPlacement(610, 410, 400, 590, 390, 450);
 if (!check.fits) {
 	// check.collidingKeys: conflicting item keys
 	// check.overhang: true if outside [0..baseLength] x [0..baseWidth]
-	// check.exceedsMaxHeight: true if z + height > maxHeight
+	// check.exceedsMaxHeight: true if z + height > effectiveMaxLoadHeight
 }
 
 const snapshot = isoView.getStackSnapshot();
@@ -505,5 +505,145 @@ If you need lower-level SVG viewBox coordinates or **oriented** `(rx, ry)` coord
 const svgPoint = layerView.clientToSvg(event.clientX, event.clientY);
 if (svgPoint) {
 	const orientedPoint = layerView.computeLayout().fromSvg(svgPoint.x, svgPoint.y);
+}
+```
+
+## 8. Progressive Configuration: Minimal, Selective, and Full EWM Capacity
+
+Every height-mode, volume, and weight property on `StackViewBase` and `StackItem` is optional. Adopt only the level your scenario needs:
+
+### Minimal (geometry only)
+
+Omit limits, modes, and weights when you only need a 3D stack overview on the default Euro pallet (`1200 x 800 x 144 mm`):
+
+```xml
+<stack:StackIsoView
+  xmlns:stack="ui5.misc.util.spatial.stack"
+  items="{stack>/boxes}">
+  <stack:StackItem
+    key="{stack>key}"
+    x="{stack>x}" y="{stack>y}" z="{stack>z}"
+    length="{stack>length}" width="{stack>width}" height="{stack>height}" />
+</stack:StackIsoView>
+```
+
+No max-height guide renders, weight is omitted from ARIA labels, and `getStackSnapshot()` still computes `totalHeight`, `overallHeight`, `usedVolume`, and `packingEfficiency`.
+
+### Selective (floor-to-top height limit + custom pill wording)
+
+When rack bay clearance or truck height includes the pallet deck, set `maxHeightMode="Total"`. Use `maxHeightLabel` to override the pill text declaratively across views without subclassing:
+
+```xml
+<stack:StackElevationView
+  xmlns:stack="ui5.misc.util.spatial.stack"
+  baseLength="1200"
+  baseWidth="800"
+  baseHeight="144"
+  maxHeight="1800"
+  maxHeightMode="Total"
+  maxHeightLabel="Bay 1800 mm"
+  items="{stack>/boxes}">
+  <stack:StackItem
+    key="{stack>key}"
+    x="{stack>x}" y="{stack>y}" z="{stack>z}"
+    length="{stack>length}" width="{stack>width}" height="{stack>height}" />
+</stack:StackElevationView>
+```
+
+To format the pill dynamically — or return `""` to keep only the dashed guide line — override `formatMaxHeightLabel` on a view subclass renderer:
+
+```ts
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import type StackViewBase from "ui5/misc/util/spatial/stack/StackViewBase";
+import type { StackSnapshot } from "ui5/misc/util/spatial/stack/StackHelper";
+
+/**
+ * @namespace my.app.control
+ */
+export default class ClearanceStackIsoView extends StackIsoView {
+	static readonly renderer = {
+		apiVersion: 4,
+		formatMaxHeightLabel(control: StackViewBase, snapshot: StackSnapshot): string {
+			const unit = control.getUnitLabel() || "mm";
+			return `Bay ${Math.round(snapshot.maxHeight)} ${unit}`;
+		},
+	};
+}
+```
+
+### Full EWM capacity (height, volume, and weight)
+
+Bind carrier tare and limits alongside item weights to drive KPI strips from `getStackSnapshot()`:
+
+```xml
+<stack:StackIsoView
+  xmlns:stack="ui5.misc.util.spatial.stack"
+  baseLength="{hu>/baseLength}"
+  baseWidth="{hu>/baseWidth}"
+  baseHeight="{hu>/baseHeight}"
+  carrierHeight="{hu>/carrierHeight}"
+  maxHeight="{hu>/maxHeight}"
+  maxHeightMode="{hu>/maxHeightMode}"
+  maxVolume="{hu>/maxVolume}"
+  tareWeight="{hu>/tareWeight}"
+  maxWeight="{hu>/maxWeight}"
+  maxWeightMode="{hu>/maxWeightMode}"
+  weightUnit="kg"
+  carrier="{hu>/carrier}"
+  items="{hu>/boxes}">
+  <stack:StackItem
+    key="{hu>key}"
+    x="{hu>x}" y="{hu>y}" z="{hu>z}"
+    length="{hu>length}" width="{hu>width}" height="{hu>height}"
+    weight="{hu>weight}"
+    title="{hu>title}" />
+</stack:StackIsoView>
+```
+
+Read `isoView.getStackSnapshot()` for `totalHeight` / `overallHeight`, `tareVolume` / `usedVolume` / `grossVolume` / `capacityVolume` / `volumeUtilization`, and `tareWeight` / `netWeight` / `grossWeight` / `weightUtilization`. See [`docs/controls/stackvis.md`](../controls/stackvis.md#height-volume--weight-metrics-sap-ewm-mapping) for the SAP EWM (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001` / `/SCWM/HUHDR`) field mapping table.
+
+### Common height-guide customizations (opinionated defaults & escape hatches)
+
+By design, `spatial/stack` ships **one** `maxHeight` guide with **automatic collision-avoiding pill placement** so the default view stays clean and legible. Every piece follows the open/closed principle — pick the lightest lever for what you want to change:
+
+| What you want to change                                                                                   | Recommended approach                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Change the pill text** (e.g. `"Bay 1800 mm"`, omit `"(total)"`)                                         | Bind `maxHeightLabel` in XML (works across both `StackIsoView` and `StackElevationView` with no subclassing).                                                                                   |
+| **Change guide/pill colors**                                                                              | Set `--ui5MiscUtilStackMaxHeight-color` on the view or an ancestor container.                                                                                                                   |
+| **Keep the dashed line, hide only the pill**                                                              | Either target `.ui5MiscUtilStackMaxHeight__pill, .ui5MiscUtilStackMaxHeight__label { display: none; }` in scoped CSS, or return `""` from `formatMaxHeightLabel`.                               |
+| **Pin the pill to a fixed corner or side**                                                                | Override `renderMaxHeightFront` (`StackIsoView`) or `renderMaxHeightLine` (`StackElevationView`) and call `this.renderMaxHeightPill(rm, label, x, y, pillW, pillH)` at your chosen coordinates. |
+| **Draw a second height guide** (e.g. physical rack clearance _and_ loading limit, or a soft warning line) | Override `renderOverlay(rm, control, snapshot, ...)` and project/draw your extra line at any `z` using `proj.project(...)` (Iso) or `layout.toY(z)` (Elevation).                                |
+
+Example — adding a second reference line (soft target height) in `StackElevationView` via `renderOverlay`:
+
+```ts
+import type RenderManager from "sap/ui/core/RenderManager";
+import StackElevationView from "ui5/misc/util/spatial/stack/StackElevationView";
+import type { StackElevationLayout, StackSnapshot } from "ui5/misc/util/spatial/stack/StackHelper";
+
+/**
+ * @namespace my.app.control
+ */
+export default class TargetHeightElevationView extends StackElevationView {
+	static readonly renderer = {
+		apiVersion: 4,
+		renderOverlay(
+			rm: RenderManager,
+			_control: StackElevationView,
+			_snapshot: StackSnapshot,
+			layout: StackElevationLayout,
+		): void {
+			const y = layout.toY(1200); // Soft target height at 1200 mm above deck
+			rm.openStart("line")
+				.class("ui5MiscUtilStackMaxHeight__frame")
+				.attr("x1", layout.padL.toFixed(1))
+				.attr("y1", y.toFixed(1))
+				.attr("x2", (layout.vw - layout.padR).toFixed(1))
+				.attr("y2", y.toFixed(1))
+				.attr("aria-hidden", "true")
+				.openEnd()
+				.close("line");
+		},
+	};
 }
 ```

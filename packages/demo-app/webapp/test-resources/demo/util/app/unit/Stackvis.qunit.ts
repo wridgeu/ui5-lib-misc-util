@@ -245,7 +245,7 @@ QUnit.test(
 			await flushBindingAndRender();
 			assert.ok(
 				String(model.getProperty("/metrics/heightText")).includes("total"),
-				"Height KPI reflects Total datum",
+				"Height KPI reflects Total reference",
 			);
 			assert.ok(
 				String(model.getProperty("/metrics/volumeText")).includes("m³"),

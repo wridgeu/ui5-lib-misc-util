@@ -74,15 +74,24 @@ declare module "./StackViewBase" {
         maxHeight?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Datum for `maxHeight`: `"Load"` (default, cargo height above the deck `z = 0`)
-        or `"Total"` (overall HU height from the floor, including `baseHeight` for
-        decked carriers).
+         * Reference basis for `maxHeight`: `"Load"` (default, cargo height measured from
+        the deck top `z = 0`) or `"Total"` (overall HU height measured from the floor,
+        including `baseHeight` on decked carriers).
          */
         maxHeightMode?: StackLimitMode | PropertyBindingInfo | `{${string}}`;
 
         /**
+         * Optional custom text for the `maxHeight` threshold pill in `StackIsoView` and
+        `StackElevationView`. When empty (`""`, default), the views render a localized
+        label (`Max N <unit>` in `"Load"` mode, `Max N <unit> (total)` in `"Total"` mode).
+         */
+        maxHeightLabel?: string | PropertyBindingInfo;
+
+        /**
          * Optional physical wall/container height of the carrier above the deck (`z = 0`)
         in world units (`0` = defer to the carrier renderer's `getWallHeight()`).
+        Ignored for wall-less carriers (`"Pallet"`, `"Platform"`, `"None"`, or custom
+        carriers without `getWallHeight`, `renderIsoFront`, or `renderElevationFront`).
         Separates bindable carrier hardware height from the allowed loading height `maxHeight`.
          */
         carrierHeight?: number | PropertyBindingInfo | `{${string}}`;
@@ -104,12 +113,13 @@ declare module "./StackViewBase" {
          * Optional maximum weight limit in `weightUnit` (`0` = no limit).
         Evaluated against gross weight (`tareWeight + netWeight`) when `maxWeightMode="Total"`
         (default) or against net cargo weight when `maxWeightMode="Load"`.
-        Maps to SAP EWM `HandlingUnitMaxWeight` (`MAX_WEIGHT`).
+        When binding SAP EWM `OP_HANDLINGUNIT_0001` `HandlingUnitMaxWeight` (allowed loading
+        weight), set `maxWeightMode="Load"`.
          */
         maxWeight?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Datum for `maxWeight`: `"Total"` (default, gross weight = tare + net)
+         * Reference basis for `maxWeight`: `"Total"` (default, gross weight = tare + net)
         or `"Load"` (net cargo weight only).
          */
         maxWeightMode?: StackLimitMode | PropertyBindingInfo | `{${string}}`;
@@ -505,9 +515,9 @@ declare module "./StackViewBase" {
         /**
          * Gets current value of property "maxHeightMode".
          *
-         * Datum for `maxHeight`: `"Load"` (default, cargo height above the deck `z = 0`)
-        or `"Total"` (overall HU height from the floor, including `baseHeight` for
-        decked carriers).
+         * Reference basis for `maxHeight`: `"Load"` (default, cargo height measured from
+        the deck top `z = 0`) or `"Total"` (overall HU height measured from the floor,
+        including `baseHeight` on decked carriers).
          *
          * Default value is: "Load"
          * @returns Value of property "maxHeightMode"
@@ -517,9 +527,9 @@ declare module "./StackViewBase" {
         /**
          * Sets a new value for property "maxHeightMode".
          *
-         * Datum for `maxHeight`: `"Load"` (default, cargo height above the deck `z = 0`)
-        or `"Total"` (overall HU height from the floor, including `baseHeight` for
-        decked carriers).
+         * Reference basis for `maxHeight`: `"Load"` (default, cargo height measured from
+        the deck top `z = 0`) or `"Total"` (overall HU height measured from the floor,
+        including `baseHeight` on decked carriers).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -529,6 +539,35 @@ declare module "./StackViewBase" {
          */
         setMaxHeightMode(maxHeightMode: StackLimitMode): this;
 
+        // property: maxHeightLabel
+
+        /**
+         * Gets current value of property "maxHeightLabel".
+         *
+         * Optional custom text for the `maxHeight` threshold pill in `StackIsoView` and
+        `StackElevationView`. When empty (`""`, default), the views render a localized
+        label (`Max N <unit>` in `"Load"` mode, `Max N <unit> (total)` in `"Total"` mode).
+         *
+         * Default value is: ""
+         * @returns Value of property "maxHeightLabel"
+         */
+        getMaxHeightLabel(): string;
+
+        /**
+         * Sets a new value for property "maxHeightLabel".
+         *
+         * Optional custom text for the `maxHeight` threshold pill in `StackIsoView` and
+        `StackElevationView`. When empty (`""`, default), the views render a localized
+        label (`Max N <unit>` in `"Load"` mode, `Max N <unit> (total)` in `"Total"` mode).
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [maxHeightLabel=""] New value for property "maxHeightLabel"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setMaxHeightLabel(maxHeightLabel: string): this;
+
         // property: carrierHeight
 
         /**
@@ -536,6 +575,8 @@ declare module "./StackViewBase" {
          *
          * Optional physical wall/container height of the carrier above the deck (`z = 0`)
         in world units (`0` = defer to the carrier renderer's `getWallHeight()`).
+        Ignored for wall-less carriers (`"Pallet"`, `"Platform"`, `"None"`, or custom
+        carriers without `getWallHeight`, `renderIsoFront`, or `renderElevationFront`).
         Separates bindable carrier hardware height from the allowed loading height `maxHeight`.
          *
          * Default value is: 0
@@ -548,6 +589,8 @@ declare module "./StackViewBase" {
          *
          * Optional physical wall/container height of the carrier above the deck (`z = 0`)
         in world units (`0` = defer to the carrier renderer's `getWallHeight()`).
+        Ignored for wall-less carriers (`"Pallet"`, `"Platform"`, `"None"`, or custom
+        carriers without `getWallHeight`, `renderIsoFront`, or `renderElevationFront`).
         Separates bindable carrier hardware height from the allowed loading height `maxHeight`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
@@ -622,7 +665,8 @@ declare module "./StackViewBase" {
          * Optional maximum weight limit in `weightUnit` (`0` = no limit).
         Evaluated against gross weight (`tareWeight + netWeight`) when `maxWeightMode="Total"`
         (default) or against net cargo weight when `maxWeightMode="Load"`.
-        Maps to SAP EWM `HandlingUnitMaxWeight` (`MAX_WEIGHT`).
+        When binding SAP EWM `OP_HANDLINGUNIT_0001` `HandlingUnitMaxWeight` (allowed loading
+        weight), set `maxWeightMode="Load"`.
          *
          * Default value is: 0
          * @returns Value of property "maxWeight"
@@ -635,7 +679,8 @@ declare module "./StackViewBase" {
          * Optional maximum weight limit in `weightUnit` (`0` = no limit).
         Evaluated against gross weight (`tareWeight + netWeight`) when `maxWeightMode="Total"`
         (default) or against net cargo weight when `maxWeightMode="Load"`.
-        Maps to SAP EWM `HandlingUnitMaxWeight` (`MAX_WEIGHT`).
+        When binding SAP EWM `OP_HANDLINGUNIT_0001` `HandlingUnitMaxWeight` (allowed loading
+        weight), set `maxWeightMode="Load"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -650,7 +695,7 @@ declare module "./StackViewBase" {
         /**
          * Gets current value of property "maxWeightMode".
          *
-         * Datum for `maxWeight`: `"Total"` (default, gross weight = tare + net)
+         * Reference basis for `maxWeight`: `"Total"` (default, gross weight = tare + net)
         or `"Load"` (net cargo weight only).
          *
          * Default value is: "Total"
@@ -661,7 +706,7 @@ declare module "./StackViewBase" {
         /**
          * Sets a new value for property "maxWeightMode".
          *
-         * Datum for `maxWeight`: `"Total"` (default, gross weight = tare + net)
+         * Reference basis for `maxWeight`: `"Total"` (default, gross weight = tare + net)
         or `"Load"` (net cargo weight only).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.

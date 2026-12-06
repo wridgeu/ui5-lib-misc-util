@@ -409,7 +409,7 @@ QUnit.test("maxHeightMode Load vs Total, overallHeight, and checkStackPlacement"
 	assert.strictEqual(tallPlace.exceedsMaxHeight, true, "1460 exceeds 1456 effective load height");
 	assert.strictEqual(tallPlace.fits, false);
 
-	// Edge case: empty carrier where baseHeight > maxHeight in Total mode
+	// Edge case: baseHeight > maxHeight in Total mode flags even ultra-thin candidates
 	const deckTooTall = buildStackSnapshot([], 1200, 800, 100, () => {}, {
 		baseHeight: 144,
 		maxHeightMode: "Total",
@@ -417,6 +417,13 @@ QUnit.test("maxHeightMode Load vs Total, overallHeight, and checkStackPlacement"
 	assert.strictEqual(deckTooTall.effectiveMaxLoadHeight, 0);
 	assert.strictEqual(deckTooTall.overallHeight, 144);
 	assert.strictEqual(deckTooTall.exceedsMaxHeight, true);
+	const thinPlace = checkStackPlacement(deckTooTall, 0, 0, 0, 100, 100, 0.0005);
+	assert.strictEqual(
+		thinPlace.exceedsMaxHeight,
+		true,
+		"ultra-thin candidate still exceeds when deck > maxHeight",
+	);
+	assert.strictEqual(thinPlace.fits, false);
 });
 
 QUnit.test(

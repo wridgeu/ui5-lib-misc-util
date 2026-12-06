@@ -1070,9 +1070,24 @@ QUnit.test(
 			assert.strictEqual(snap.grossWeight, 67.5, "25 tare + 42.5 net = 67.5 gross");
 			assert.strictEqual(
 				metricsIso.getCarrierWallHeight(),
-				1800,
-				"bindable carrierHeight overrides carrier wall height",
+				0,
+				"deck-only Pallet carrier ignores carrierHeight so auto-fit stays tight",
 			);
+
+			// Walled carrier respects bindable carrierHeight over default getWallHeight()
+			const origResolveCarrier = metricsIso.resolveCarrierRenderer;
+			metricsIso.resolveCarrierRenderer = () => ({
+				getWallHeight: () => 1200,
+				renderIso() {},
+				renderElevation() {},
+				renderTop() {},
+			});
+			assert.strictEqual(
+				metricsIso.getCarrierWallHeight(),
+				1800,
+				"bindable carrierHeight overrides walled carrier getWallHeight()",
+			);
+			metricsIso.resolveCarrierRenderer = origResolveCarrier;
 
 			const isoPillText = metricsIso
 				.getDomRef()!
@@ -1080,8 +1095,22 @@ QUnit.test(
 			const elevPillText = metricsElev
 				.getDomRef()!
 				.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent;
-			assert.strictEqual(isoPillText, "Max 1600 mm (total)", "iso pill notes total datum");
-			assert.strictEqual(elevPillText, "Max 1600 mm (total)", "elevation pill notes total datum");
+			assert.strictEqual(isoPillText, "Max 1600 mm (total)", "iso pill notes total reference");
+			assert.strictEqual(
+				elevPillText,
+				"Max 1600 mm (total)",
+				"elevation pill notes total reference",
+			);
+
+			// Custom maxHeightLabel property overrides default pill text declaratively
+			metricsIso.setMaxHeightLabel("Bay 1600 mm");
+			await nextUIUpdate();
+			assert.strictEqual(
+				metricsIso.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent,
+				"Bay 1600 mm",
+				"maxHeightLabel overrides pill text without subclassing",
+			);
+			metricsIso.setMaxHeightLabel("");
 
 			assert.ok(
 				metricsIso.buildItemAriaLabel(snap.boxes[0]).includes("42.5 kg"),
@@ -1119,6 +1148,82 @@ QUnit.test(
 		} finally {
 			metricsIso.destroy();
 			metricsElev.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"simplified use case renders cleanly without optional limits/weights, and formatMaxHeightLabel customizes or omits the pill",
+	async (assert) => {
+		const simpleItems = (): StackItem[] => [
+			new StackItem({ key: "S-1", x: 0, y: 0, z: 0, length: 600, width: 400, height: 300 }),
+		];
+		const simpleIso = new StackIsoView({ items: simpleItems() });
+		const simpleElev = new StackElevationView({ items: simpleItems() });
+		const simpleLayer = new StackLayerView({ items: simpleItems() });
+		for (const v of [simpleIso, simpleElev, simpleLayer]) v.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			const snap = simpleIso.getStackSnapshot();
+			assert.strictEqual(snap.maxHeightMode, "Load", "default maxHeightMode is Load");
+			assert.strictEqual(snap.exceedsMaxHeight, false);
+			assert.strictEqual(snap.exceedsMaxVolume, false);
+			assert.strictEqual(snap.exceedsMaxWeight, false);
+			assert.strictEqual(
+				snap.volumeUtilization,
+				null,
+				"no height/volume limit -> null utilization",
+			);
+			assert.strictEqual(snap.weightUtilization, null, "no weight limit -> null utilization");
+			assert.strictEqual(snap.netWeight, 0);
+			assert.strictEqual(snap.grossWeight, 0);
+			assert.ok(snap.usedVolume > 0 && (snap.packingEfficiency ?? 0) > 0);
+			assert.notOk(
+				simpleIso.buildItemAriaLabel(snap.boxes[0]).includes("kg"),
+				"ARIA label omits weight when unset",
+			);
+			assert.strictEqual(
+				simpleIso.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight"),
+				null,
+				"no max-height guide rendered when maxHeight is unset",
+			);
+			assert.strictEqual(
+				simpleElev.getDomRef()!.querySelectorAll("[data-stackvis-key]").length,
+				1,
+				"elevation view renders item",
+			);
+			assert.strictEqual(
+				simpleLayer.getDomRef()!.querySelectorAll("[data-stackvis-key]").length,
+				1,
+				"layer view renders item",
+			);
+
+			// Overriding formatMaxHeightLabel to "" suppresses the pill while keeping the guide line
+			const NoPillIso = StackIsoView.extend("test.NoPillIso", {
+				renderer: {
+					apiVersion: 4,
+					formatMaxHeightLabel: () => "",
+				},
+			}) as unknown as typeof StackIsoView;
+			const noPillView = new NoPillIso({ maxHeight: 1000, items: simpleItems() });
+			noPillView.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			try {
+				assert.ok(
+					noPillView.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__frame"),
+					"height guide frame still renders when pill label is empty",
+				);
+				assert.strictEqual(
+					noPillView.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__pill"),
+					null,
+					"empty formatMaxHeightLabel suppresses pill rectangle",
+				);
+			} finally {
+				noPillView.destroy();
+			}
+		} finally {
+			for (const v of [simpleIso, simpleElev, simpleLayer]) v.destroy();
 		}
 	},
 );

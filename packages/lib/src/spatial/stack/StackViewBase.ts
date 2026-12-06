@@ -134,9 +134,9 @@ export default abstract class StackViewBase extends Control {
 			 */
 			maxHeight: { type: "float", group: "Dimension", defaultValue: 0 },
 			/**
-			 * Datum for `maxHeight`: `"Load"` (default, cargo height above the deck `z = 0`)
-			 * or `"Total"` (overall HU height from the floor, including `baseHeight` for
-			 * decked carriers).
+			 * Reference basis for `maxHeight`: `"Load"` (default, cargo height measured from
+			 * the deck top `z = 0`) or `"Total"` (overall HU height measured from the floor,
+			 * including `baseHeight` on decked carriers).
 			 */
 			maxHeightMode: {
 				type: "ui5.misc.util.spatial.stack.StackLimitMode",
@@ -144,8 +144,16 @@ export default abstract class StackViewBase extends Control {
 				defaultValue: "Load",
 			},
 			/**
+			 * Optional custom text for the `maxHeight` threshold pill in `StackIsoView` and
+			 * `StackElevationView`. When empty (`""`, default), the views render a localized
+			 * label (`Max N <unit>` in `"Load"` mode, `Max N <unit> (total)` in `"Total"` mode).
+			 */
+			maxHeightLabel: { type: "string", group: "Data", defaultValue: "" },
+			/**
 			 * Optional physical wall/container height of the carrier above the deck (`z = 0`)
 			 * in world units (`0` = defer to the carrier renderer's `getWallHeight()`).
+			 * Ignored for wall-less carriers (`"Pallet"`, `"Platform"`, `"None"`, or custom
+			 * carriers without `getWallHeight`, `renderIsoFront`, or `renderElevationFront`).
 			 * Separates bindable carrier hardware height from the allowed loading height `maxHeight`.
 			 */
 			carrierHeight: { type: "float", group: "Dimension", defaultValue: 0 },
@@ -164,11 +172,12 @@ export default abstract class StackViewBase extends Control {
 			 * Optional maximum weight limit in `weightUnit` (`0` = no limit).
 			 * Evaluated against gross weight (`tareWeight + netWeight`) when `maxWeightMode="Total"`
 			 * (default) or against net cargo weight when `maxWeightMode="Load"`.
-			 * Maps to SAP EWM `HandlingUnitMaxWeight` (`MAX_WEIGHT`).
+			 * When binding SAP EWM `OP_HANDLINGUNIT_0001` `HandlingUnitMaxWeight` (allowed loading
+			 * weight), set `maxWeightMode="Load"`.
 			 */
 			maxWeight: { type: "float", group: "Data", defaultValue: 0 },
 			/**
-			 * Datum for `maxWeight`: `"Total"` (default, gross weight = tare + net)
+			 * Reference basis for `maxWeight`: `"Total"` (default, gross weight = tare + net)
 			 * or `"Load"` (net cargo weight only).
 			 */
 			maxWeightMode: {
@@ -433,7 +442,17 @@ export default abstract class StackViewBase extends Control {
 	 * the current `items`. Deduplicates `sap/base/Log` warnings per control instance
 	 * across refreshes.
 	 */
-	public getStackSnapshot(carrier?: StackCarrierRenderer): StackSnapshot {
+	public getStackSnapshot(): StackSnapshot {
+		return this.getStackSnapshotForCarrier();
+	}
+
+	/**
+	 * Computes the cached snapshot using an already-resolved carrier renderer so
+	 * view renderers resolve the carrier only once per render pass.
+	 *
+	 * @internal
+	 */
+	public getStackSnapshotForCarrier(carrier?: StackCarrierRenderer): StackSnapshot {
 		if (!this._snapshot) {
 			const nextWarnings = new Set<string>();
 			const component = this.getMetadata().getName();
@@ -578,13 +597,18 @@ export default abstract class StackViewBase extends Control {
 
 	/**
 	 * Returns the carrier's non-negative wall height in world units (`0` when the
-	 * carrier has no walls). Uses the bindable `carrierHeight` property when `> 0`,
-	 * otherwise defers to `carrier.getWallHeight()`. Views include it in auto-fit.
+	 * carrier has no walls). For walled carriers, uses the bindable `carrierHeight`
+	 * property when `> 0`, otherwise defers to `carrier.getWallHeight()`. Views
+	 * include it in auto-fit.
 	 */
 	public getCarrierWallHeight(
 		snapshot: StackSnapshot = this.getStackSnapshot(),
 		carrier: StackCarrierRenderer = this.resolveCarrierRenderer(this.getCarrier()),
 	): number {
+		const hasWalls = Boolean(
+			carrier.getWallHeight || carrier.renderIsoFront || carrier.renderElevationFront,
+		);
+		if (!hasWalls) return 0;
 		const propH = this.getCarrierHeight();
 		if (Number.isFinite(propH) && propH > 0) return propH;
 		const raw = carrier.getWallHeight?.(this.getCarrierGeometry(snapshot, carrier)) ?? 0;
@@ -592,8 +616,9 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	/**
-	 * Formats the localized `maxHeight` pill label, distinguishing `"Total"` (floor-to-top)
-	 * from `"Load"` (above deck).
+	 * Formats the default localized `maxHeight` pill label, distinguishing `"Total"`
+	 * (floor-to-top) from `"Load"` (above deck). Override `formatMaxHeightLabel` on
+	 * the renderer to customize or suppress the pill text per view.
 	 *
 	 * @internal
 	 */

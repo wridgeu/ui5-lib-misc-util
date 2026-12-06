@@ -43,7 +43,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 
 		renderSvg(rm: RenderManager, control: StackLayerView): void {
 			const carrier = control.resolveCarrierRenderer(control.getCarrier());
-			const snapshot = control.getStackSnapshot(carrier);
+			const snapshot = control.getStackSnapshotForCarrier(carrier);
 			const orientation = control.getOrientation();
 			const activeLayer = control.getActiveLayer();
 			const allOriented = orientSnapshotBoxes(snapshot, orientation);

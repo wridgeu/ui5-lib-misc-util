@@ -186,4 +186,51 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await ui5.waitForUI5();
 		await expect(popover).toBeVisible();
 	});
+
+	test("Stackvis: height limit mode (Load/Total) updates guides and capacity KPIs across scenarios", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("stackvis");
+
+		const isoPill = ui5.byId("stackIsoView").locator(".ui5MiscUtilStackMaxHeight__label");
+		const elevPill = ui5.byId("stackElevationView").locator(".ui5MiscUtilStackMaxHeight__label");
+		const heightKpi = ui5.byId("stackvisMetricsHeight");
+		const volumeKpi = ui5.byId("stackvisMetricsVolume");
+		const weightKpi = ui5.byId("stackvisMetricsWeight");
+
+		await expect(isoPill).toHaveText("Max 1600 mm");
+		await expect(elevPill).toHaveText("Max 1600 mm");
+		await expect(heightKpi).toContainText("1370 / 1514 mm");
+		await expect(volumeKpi).toContainText("m³");
+		await expect(weightKpi).toContainText("kg");
+
+		// Switch height limit basis from Load (Deck) to Total (Floor) (open overflow if collapsed)
+		const heightModeSelect = ui5.byId("stackvisHeightModeSelect");
+		if (!(await heightModeSelect.isVisible())) {
+			await ui5.byId("stackvisToolbar-overflowButton").click();
+			await expect(heightModeSelect).toBeVisible();
+		}
+		await ui5.selectOption("stackvisHeightModeSelect", t("stackvis.heightModeTotal"));
+		await expect(isoPill).toHaveText("Max 1600 mm (total)");
+		await expect(elevPill).toHaveText("Max 1600 mm (total)");
+		await expect(heightKpi).toContainText("total");
+		if (await page.locator(".sapMOTAPopover").isVisible()) {
+			await page.keyboard.press("Escape");
+		}
+
+		// Alerts scenario exceeds max height in both views
+		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioAlerts"));
+		await expect(
+			ui5.byId("stackIsoView").locator(".ui5MiscUtilStackMaxHeight--exceeded").first(),
+		).toBeVisible();
+		await expect(
+			ui5.byId("stackElevationView").locator(".ui5MiscUtilStackMaxHeight--exceeded").first(),
+		).toBeVisible();
+
+		// ULD scenario uses sloped interior volume (~4.78 m³ rather than 5.01 m³ bounding box)
+		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioUld"));
+		await expect(volumeKpi).toContainText("4.78 m³");
+		await expect(weightKpi).toContainText("Max 1588 kg");
+	});
 });

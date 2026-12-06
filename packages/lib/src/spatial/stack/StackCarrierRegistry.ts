@@ -42,7 +42,7 @@ export interface StackCarrierGeometry {
 	carrierHeight: number;
 	/** Configured control `maxHeight` (`0` when unset). */
 	maxHeight: number;
-	/** Datum of `maxHeight` (`"Load"` from deck top or `"Total"` from floor). */
+	/** Reference basis for `maxHeight` (`"Load"` from deck top or `"Total"` from floor). */
 	maxHeightMode: StackLimitMode;
 	/** Effective load-height limit above the deck (`z = 0`), accounting for `maxHeightMode` and `deckHeight`. */
 	effectiveMaxLoadHeight: number;
@@ -65,7 +65,7 @@ export interface StackCarrierGeometry {
  * @since 0.2.0
  */
 export interface IsoCarrierContext extends StackCarrierGeometry {
-	/** Resolved `getWallHeight()` (`0` when the carrier has no walls). */
+	/** Resolved wall height (`carrierHeight` when `> 0`, otherwise `getWallHeight()`; `0` for wall-less carriers). */
 	wallHeight: number;
 	/** Active 3D-to-2D projection strategy. */
 	projection: StackProjectionStrategy;
@@ -84,7 +84,7 @@ export interface IsoCarrierContext extends StackCarrierGeometry {
  * @since 0.2.0
  */
 export interface ElevationCarrierContext extends StackCarrierGeometry {
-	/** Resolved `getWallHeight()` (`0` when the carrier has no walls). */
+	/** Resolved wall height (`carrierHeight` when `> 0`, otherwise `getWallHeight()`; `0` for wall-less carriers). */
 	wallHeight: number;
 	/** Elevation layout transform (`toX`, `toY`, `baseY`, scale). */
 	layout: StackElevationLayout;
