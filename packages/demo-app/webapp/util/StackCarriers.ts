@@ -346,11 +346,16 @@ export const UldContourCarrier: StackCarrierRenderer = {
 			ctx.effectiveMaxLoadHeight > 0
 				? Math.min(uld.height, ctx.effectiveMaxLoadHeight)
 				: uld.height;
+		const dx = uld.length - uld.floor;
 		const cutArea =
 			h >= uld.slopeTo
-				? (uld.length - uld.floor) * ((uld.slopeFrom + uld.slopeTo) / 2)
-				: (uld.length - uld.floor) * Math.min(h, uld.slopeFrom) +
-					(h > uld.slopeFrom ? ((uld.length - uld.floor) * (h - uld.slopeFrom)) / 2 : 0);
+				? dx * ((uld.slopeFrom + uld.slopeTo) / 2)
+				: dx * Math.min(h, uld.slopeFrom) +
+					(h > uld.slopeFrom
+						? dx *
+							(h - uld.slopeFrom) *
+							(1 - (h - uld.slopeFrom) / (2 * (uld.slopeTo - uld.slopeFrom)))
+						: 0);
 		return Math.max(0, uld.length * h - cutArea) * uld.width;
 	},
 	renderIso: (rm, ctx) => renderUldIso(rm, ctx, false),

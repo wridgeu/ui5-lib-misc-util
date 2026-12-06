@@ -16,6 +16,15 @@ import {
 } from "./StackViewBaseRenderer";
 import type StackElevationView from "./StackElevationView";
 
+const OCCLUSION_EPS = 1e-6;
+const MIN_DIMMED_OPACITY = 0.05;
+const DEFAULT_DIMMED_OPACITY = 0.3;
+const FULLY_OCCLUDED_MIN_SIZE = 6;
+/** Inset applied to fully-occluded back-row rects so their stroke never bleeds behind the front box. */
+const FULLY_OCCLUDED_INSET = 1.5;
+const AUTO_LABEL_MIN_WIDTH = 34;
+const AUTO_LABEL_MIN_HEIGHT = 16;
+const ITEM_LABEL_BASELINE_OFFSET = 3.5;
 const PILL_COLLISION_CLEARANCE = 4;
 const PILL_LINE_GAP = 3;
 
@@ -69,17 +78,16 @@ function isOccludedByFrontBox(
 	shapeMap: ReadonlyMap<string, StackShapeRenderer>,
 	activeLayer: number,
 ): boolean {
-	const eps = 1e-6;
 	const front = ob.ry + ob.rWidth;
 	for (let j = startIndex + 1; j < sorted.length; j++) {
 		const other = sorted[j];
 		if (!canOccludeElevation(ob, other, shapeMap, activeLayer)) continue;
 		if (
-			other.ry + other.rWidth > front + eps &&
-			other.rx < ob.rx + ob.rLength - eps &&
-			ob.rx < other.rx + other.rLength - eps &&
-			other.box.z < ob.box.z + ob.box.height - eps &&
-			ob.box.z < other.box.z + other.box.height - eps
+			other.ry + other.rWidth > front + OCCLUSION_EPS &&
+			other.rx < ob.rx + ob.rLength - OCCLUSION_EPS &&
+			ob.rx < other.rx + other.rLength - OCCLUSION_EPS &&
+			other.box.z < ob.box.z + ob.box.height - OCCLUSION_EPS &&
+			ob.box.z < other.box.z + other.box.height - OCCLUSION_EPS
 		) {
 			return true;
 		}
@@ -95,7 +103,6 @@ function isFullyOccludedByFrontBox(
 	shapeMap: ReadonlyMap<string, StackShapeRenderer>,
 	activeLayer: number,
 ): boolean {
-	const eps = 1e-6;
 	const front = ob.ry + ob.rWidth;
 	const obX1 = ob.rx + ob.rLength;
 	const obZ1 = ob.box.z + ob.box.height;
@@ -103,11 +110,11 @@ function isFullyOccludedByFrontBox(
 		const other = sorted[j];
 		if (!canOccludeElevation(ob, other, shapeMap, activeLayer)) continue;
 		if (
-			other.ry + other.rWidth > front + eps &&
-			other.rx <= ob.rx + eps &&
-			other.rx + other.rLength >= obX1 - eps &&
-			other.box.z <= ob.box.z + eps &&
-			other.box.z + other.box.height >= obZ1 - eps
+			other.ry + other.rWidth > front + OCCLUSION_EPS &&
+			other.rx <= ob.rx + OCCLUSION_EPS &&
+			other.rx + other.rLength >= obX1 - OCCLUSION_EPS &&
+			other.box.z <= ob.box.z + OCCLUSION_EPS &&
+			other.box.z + other.box.height >= obZ1 - OCCLUSION_EPS
 		) {
 			return true;
 		}
@@ -214,8 +221,8 @@ const StackElevationViewRenderer = extendStackRenderer(
 			const isAutoLabels = control.getShowLabels() === "Auto";
 			const rawDimmed = control.getDimmedLayerOpacity();
 			const dimmedOpacity = Number.isFinite(rawDimmed)
-				? Math.max(0.05, Math.min(1, rawDimmed))
-				: 0.3;
+				? Math.max(MIN_DIMMED_OPACITY, Math.min(1, rawDimmed))
+				: DEFAULT_DIMMED_OPACITY;
 
 			const entries: ElevationRectItem[] = sorted.map((ob, idx) => {
 				const rawX = layout.toX(ob.rx);
@@ -232,14 +239,14 @@ const StackElevationViewRenderer = extendStackRenderer(
 				const isBackRow = isOccludedByFrontBox(ob, sorted, idx, shapeMap, activeLayer);
 				if (
 					isBackRow &&
-					width > 6 &&
-					height > 6 &&
+					width > FULLY_OCCLUDED_MIN_SIZE &&
+					height > FULLY_OCCLUDED_MIN_SIZE &&
 					isFullyOccludedByFrontBox(ob, sorted, idx, shapeMap, activeLayer)
 				) {
-					x += 1.5;
-					y += 1.5;
-					width -= 3;
-					height -= 3;
+					x += FULLY_OCCLUDED_INSET;
+					y += FULLY_OCCLUDED_INSET;
+					width -= FULLY_OCCLUDED_INSET * 2;
+					height -= FULLY_OCCLUDED_INSET * 2;
 				}
 				return {
 					ob,
@@ -272,9 +279,10 @@ const StackElevationViewRenderer = extendStackRenderer(
 					const isSelected = selectedKey !== "" && e.ob.box.key === selectedKey;
 					const occluded =
 						isAutoLabels &&
-						e.width >= 34 &&
-						e.height >= 16 &&
-						isElevationLabelOccluded(e, i, dimmedEntries, shapeMap);
+						e.width >= AUTO_LABEL_MIN_WIDTH &&
+						e.height >= AUTO_LABEL_MIN_HEIGHT &&
+						(isElevationLabelOccluded(e, i, dimmedEntries, shapeMap) ||
+							isElevationLabelOccluded(e, -1, activeEntries, shapeMap));
 					this.renderItem(rm, control, e, isSelected, occluded, shapeMap, pos, total);
 				}
 				rm.close("g");
@@ -286,8 +294,8 @@ const StackElevationViewRenderer = extendStackRenderer(
 				const isSelected = selectedKey !== "" && e.ob.box.key === selectedKey;
 				const occluded =
 					isAutoLabels &&
-					e.width >= 34 &&
-					e.height >= 16 &&
+					e.width >= AUTO_LABEL_MIN_WIDTH &&
+					e.height >= AUTO_LABEL_MIN_HEIGHT &&
 					isElevationLabelOccluded(e, i, activeEntries, shapeMap);
 				this.renderItem(rm, control, e, isSelected, occluded, shapeMap, pos, total);
 			}
@@ -522,7 +530,12 @@ const StackElevationViewRenderer = extendStackRenderer(
 						if (bx1 > rightSlotLeft && bx0 < x2) rightBlocked = true;
 					}
 				}
-				const pillX = rightBlocked && !leftBlocked ? x1 : x2 - pillW;
+				const rawPillX = rightBlocked && !leftBlocked ? x1 : x2 - pillW;
+				const maxPillX = Math.max(
+					MAX_HEIGHT_PILL_VIEWBOX_MARGIN,
+					layout.vw - pillW - MAX_HEIGHT_PILL_VIEWBOX_MARGIN,
+				);
+				const pillX = Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, Math.min(maxPillX, rawPillX));
 				const pillY = Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, y - pillH - PILL_LINE_GAP);
 				this.renderMaxHeightPill(rm, label, pillX, pillY, pillW, pillH);
 			}
@@ -586,7 +599,12 @@ const StackElevationViewRenderer = extendStackRenderer(
 		): void {
 			const labelMode = control.getShowLabels();
 			if (labelMode === "Never") return;
-			if (labelMode === "Auto" && (isLabelOccluded || entry.width < 34 || entry.height < 16)) {
+			if (
+				labelMode === "Auto" &&
+				(isLabelOccluded ||
+					entry.width < AUTO_LABEL_MIN_WIDTH ||
+					entry.height < AUTO_LABEL_MIN_HEIGHT)
+			) {
 				return;
 			}
 
@@ -597,7 +615,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 			rm.openStart("text")
 				.class("ui5MiscUtilStackItem__label")
 				.attr("x", (entry.x + entry.width / 2).toFixed(1))
-				.attr("y", (entry.y + entry.height / 2 + 3.5).toFixed(1))
+				.attr("y", (entry.y + entry.height / 2 + ITEM_LABEL_BASELINE_OFFSET).toFixed(1))
 				.attr("text-anchor", "middle")
 				.attr("aria-hidden", "true");
 			if (resolvedShape.labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");

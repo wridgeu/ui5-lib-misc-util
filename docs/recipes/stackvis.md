@@ -4,7 +4,7 @@
 
 Consumer recipes for the [`spatial/stack` control family](../controls/stackvis.md). For custom load carriers, handling unit shapes, CSS custom property theming, height-guide escape hatches, and view renderer hooks, see [Recipes: `spatial/stack` Customization](stackvis-customization.md).
 
-**Demo:** [`Stackvis.view.xml`](../../packages/demo-app/webapp/view/Stackvis.view.xml) · [`Stackvis.controller.ts`](../../packages/demo-app/webapp/controller/Stackvis.controller.ts)
+**Demo:** [`Stackvis.view.xml`](../../packages/demo-app/webapp/view/Stackvis.view.xml) · [`Stackvis.controller.ts`](../../packages/demo-app/webapp/controller/Stackvis.controller.ts) · [`StackvisFormatter.ts`](../../packages/demo-app/webapp/util/StackvisFormatter.ts)
 
 ## 1. Synchronized Isometric 3D + Layer 2D + Side Elevation Views
 
@@ -251,7 +251,7 @@ Bind carrier tare and limits alongside item weights to drive KPI strips from `ge
 </stack:StackIsoView>
 ```
 
-Read `isoView.getStackSnapshot()` for `totalHeight` / `overallHeight`, `tareVolume` / `usedVolume` / `grossVolume` / `capacityVolume` / `volumeUtilization`, and `tareWeight` / `netWeight` / `grossWeight` / `weightUtilization`. See [`docs/controls/stackvis.md`](../controls/stackvis.md#height-volume--weight-metrics-sap-ewm-mapping) for the SAP EWM (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001` / `/SCWM/HUHDR`) field mapping table.
+Read `isoView.getStackSnapshot()` for `totalHeight` / `overallHeight`, `tareVolume` / `usedVolume` / `grossVolume` / `capacityVolume` / `volumeUtilization`, and `tareWeight` / `netWeight` / `grossWeight` / `weightUtilization`. Use `convertStackVolume()` from `StackHelper` with OpenUI5's `NumberFormat` to format cubic linear volumes into display units (`m³`, `L`, `ft³`) — see [`StackvisFormatter.ts`](../../packages/demo-app/webapp/util/StackvisFormatter.ts) for a complete example, and [`docs/controls/stackvis.md`](../controls/stackvis.md#height-volume--weight-metrics-sap-ewm-mapping) for the SAP EWM (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001` / `/SCWM/HUHDR`) field mapping table.
 
 ## Further Customization
 

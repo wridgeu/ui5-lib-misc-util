@@ -442,7 +442,7 @@
 		opacity 120ms ease,
 		filter 120ms ease;
 
-	&:not(.ui5MiscUtilStackItem--continued) {
+	&:where(:not(.ui5MiscUtilStackItem--continued)) {
 		--_strokeDasharray: var(--ui5MiscUtilStackItem-backRowDasharray, none);
 	}
 

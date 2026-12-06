@@ -114,7 +114,11 @@ export function formatStackMetrics(
 
 	return {
 		heightText,
-		heightState: snap.exceedsMaxHeight ? ValueState.Error : ValueState.Success,
+		heightState: snap.exceedsMaxHeight
+			? ValueState.Error
+			: snap.maxHeight > 0
+				? ValueState.Success
+				: ValueState.None,
 		volumeText,
 		volumeState: snap.exceedsMaxVolume ? ValueState.Error : ValueState.None,
 		weightText,

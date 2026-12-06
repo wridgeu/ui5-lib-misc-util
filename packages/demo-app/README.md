@@ -45,20 +45,20 @@ npm run test:e2e   # from repo root; serves on :8082 and runs Playwright E2E spe
 
 Every demo page has a matching recipe guide in `docs/recipes/` and an API reference in `docs/modules/` or `docs/controls/`:
 
-| Area                                        | Recipes                                                  | API Reference                                      |
-| :------------------------------------------ | :------------------------------------------------------- | :------------------------------------------------- |
-| `dialog` (fragment & content mode)          | [Recipes](../../docs/recipes/dialog.md)                  | [API](../../docs/modules/dialog.md)                |
-| `messaging`                                 | [Recipes](../../docs/recipes/messaging.md)               | [API](../../docs/modules/messaging.md)             |
-| `messageBoxSequencer`                       | [Recipes](../../docs/recipes/message-box-sequencer.md)   | [API](../../docs/modules/message-box-sequencer.md) |
-| `websocket`                                 | [Recipes](../../docs/recipes/websocket.md)               | [API](../../docs/modules/websocket.md)             |
-| `odata` (V2 & V4)                           | [Recipes](../../docs/recipes/odata.md)                   | [API](../../docs/modules/odata.md)                 |
-| `focus`                                     | [Recipes](../../docs/recipes/focus.md)                   | [API](../../docs/modules/focus.md)                 |
-| `actions`                                   | [Recipes](../../docs/recipes/actions.md)                 | [API](../../docs/modules/actions.md)               |
-| `scanner` (& GS1, packstation)              | [Recipes](../../docs/recipes/scanner.md)                 | [API](../../docs/modules/scanner.md)               |
-| `barcode`                                   | [Recipes](../../docs/recipes/barcode.md)                 | [API](../../docs/modules/barcode.md)               |
-| `spatial/cellgrid` (incl. EWM V4 & nesting) | [Recipes](../../docs/recipes/gridvis-cellgrid.md)        | [API](../../docs/controls/cellgrid.md)             |
-| `spatial/basiccellgrid`                     | [Recipes](../../docs/recipes/gridvis-basiccellgrid.md)   | [API](../../docs/controls/basiccellgrid.md)        |
-| `spatial/compartmentgrid`                   | [Recipes](../../docs/recipes/gridvis-compartmentgrid.md) | [API](../../docs/controls/compartmentgrid.md)      |
-| `spatial/dynamicgrid`                       | [Recipes](../../docs/recipes/gridvis-dynamicgrid.md)     | [API](../../docs/controls/dynamicgrid.md)          |
-| `spatial/stack` (2D/3D palletization)       | [Recipes](../../docs/recipes/stackvis.md)                | [API](../../docs/controls/stackvis.md)             |
-| EWM Pick & Pack Workstation (`PK01`)        | [Walkthrough](../../docs/recipes/ewm-packstation.md)     | End-to-end showcase                                |
+| Area                                        | Recipes                                                                                                   | API Reference                                      |
+| :------------------------------------------ | :-------------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
+| `dialog` (fragment & content mode)          | [Recipes](../../docs/recipes/dialog.md)                                                                   | [API](../../docs/modules/dialog.md)                |
+| `messaging`                                 | [Recipes](../../docs/recipes/messaging.md)                                                                | [API](../../docs/modules/messaging.md)             |
+| `messageBoxSequencer`                       | [Recipes](../../docs/recipes/message-box-sequencer.md)                                                    | [API](../../docs/modules/message-box-sequencer.md) |
+| `websocket`                                 | [Recipes](../../docs/recipes/websocket.md)                                                                | [API](../../docs/modules/websocket.md)             |
+| `odata` (V2 & V4)                           | [Recipes](../../docs/recipes/odata.md)                                                                    | [API](../../docs/modules/odata.md)                 |
+| `focus`                                     | [Recipes](../../docs/recipes/focus.md)                                                                    | [API](../../docs/modules/focus.md)                 |
+| `actions`                                   | [Recipes](../../docs/recipes/actions.md)                                                                  | [API](../../docs/modules/actions.md)               |
+| `scanner` (& GS1, packstation)              | [Recipes](../../docs/recipes/scanner.md)                                                                  | [API](../../docs/modules/scanner.md)               |
+| `barcode`                                   | [Recipes](../../docs/recipes/barcode.md)                                                                  | [API](../../docs/modules/barcode.md)               |
+| `spatial/cellgrid` (incl. EWM V4 & nesting) | [Recipes](../../docs/recipes/gridvis-cellgrid.md)                                                         | [API](../../docs/controls/cellgrid.md)             |
+| `spatial/basiccellgrid`                     | [Recipes](../../docs/recipes/gridvis-basiccellgrid.md)                                                    | [API](../../docs/controls/basiccellgrid.md)        |
+| `spatial/compartmentgrid`                   | [Recipes](../../docs/recipes/gridvis-compartmentgrid.md)                                                  | [API](../../docs/controls/compartmentgrid.md)      |
+| `spatial/dynamicgrid`                       | [Recipes](../../docs/recipes/gridvis-dynamicgrid.md)                                                      | [API](../../docs/controls/dynamicgrid.md)          |
+| `spatial/stack` (2D/3D palletization)       | [Recipes](../../docs/recipes/stackvis.md) · [Customization](../../docs/recipes/stackvis-customization.md) | [API](../../docs/controls/stackvis.md)             |
+| EWM Pick & Pack Workstation (`PK01`)        | [Walkthrough](../../docs/recipes/ewm-packstation.md)                                                      | End-to-end showcase                                |

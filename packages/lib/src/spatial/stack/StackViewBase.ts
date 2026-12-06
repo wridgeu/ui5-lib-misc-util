@@ -12,6 +12,8 @@ import { getStateText } from "../StateText";
 import {
 	buildStackSnapshot,
 	checkStackPlacement,
+	DEFAULT_BASE_LENGTH,
+	DEFAULT_BASE_WIDTH,
 	getOrientedBaseSize,
 	orientPoint,
 	rotateOrientationClockwise,
@@ -415,6 +417,7 @@ export default abstract class StackViewBase extends Control {
 		super.exit();
 	}
 
+	/** Queries the carrier's optional `getCapacityVolume` hook before snapshot creation. */
 	private _resolveCarrierCapacityVolume(
 		carrier: StackCarrierRenderer,
 		baseDepth: number,
@@ -428,8 +431,8 @@ export default abstract class StackViewBase extends Control {
 		const rawLen = this.getBaseLength();
 		const rawWid = this.getBaseWidth();
 		const geo = this._buildCarrierGeometry(
-			Number.isFinite(rawLen) && rawLen > 0 ? rawLen : 1200,
-			Number.isFinite(rawWid) && rawWid > 0 ? rawWid : 800,
+			Number.isFinite(rawLen) && rawLen > 0 ? rawLen : DEFAULT_BASE_LENGTH,
+			Number.isFinite(rawWid) && rawWid > 0 ? rawWid : DEFAULT_BASE_WIDTH,
 			baseDepth,
 			safeMaxH,
 			maxHeightMode,
@@ -691,7 +694,7 @@ export default abstract class StackViewBase extends Control {
 		return Number.isFinite(raw) && raw > 0 ? raw : 0;
 	}
 
-	private buildLayerAriaText(layers: readonly number[]): string {
+	private _buildLayerAriaText(layers: readonly number[]): string {
 		const first = layers[0];
 		const last = layers[layers.length - 1];
 		return first === last
@@ -713,7 +716,7 @@ export default abstract class StackViewBase extends Control {
 		if (heading) parts.push(heading);
 		if (box.subtitle) parts.push(box.subtitle);
 		parts.push(
-			this.buildLayerAriaText(box.layers),
+			this._buildLayerAriaText(box.layers),
 			`${Math.round(box.length)}x${Math.round(box.width)}x${Math.round(box.height)} ${unit}`,
 		);
 		if (box.weight > 0) {
@@ -886,6 +889,7 @@ export default abstract class StackViewBase extends Control {
 		return null;
 	}
 
+	/** Reads SVG `viewBox` dimensions via `baseVal`, attribute parsing, or fallback size. */
 	private _readSvgViewBoxSize(
 		svg: SVGSVGElement,
 		fallbackW: number,

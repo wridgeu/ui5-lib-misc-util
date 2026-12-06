@@ -6,7 +6,22 @@ import type StackItem from "./StackItem";
 
 const LOG_COMPONENT = "ui5.misc.util.spatial.stack.StackHelper";
 const LAYER_Z_TOLERANCE = 1e-3;
+const LIMIT_RELATIVE_EPSILON = 1e-9;
 const SAFE_CATEGORY_TOKEN_RE = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * Default Euro-pallet carrier length in world units when `baseLength` is non-positive.
+ *
+ * @internal
+ */
+export const DEFAULT_BASE_LENGTH = 1200;
+
+/**
+ * Default Euro-pallet carrier width in world units when `baseWidth` is non-positive.
+ *
+ * @internal
+ */
+export const DEFAULT_BASE_WIDTH = 800;
 
 /**
  * Raw 3D item geometry passed into `StackHelper` functions.
@@ -631,6 +646,7 @@ function normalizeBoxInput(
 	};
 }
 
+/** Collects pairwise 3D AABB collisions across normalized items and logs overlap warnings. */
 function collect3DCollisions(
 	boxes: readonly NormalizedStackBox[],
 	onWarning: (msg: string) => void,
@@ -653,6 +669,7 @@ function collect3DCollisions(
 	return collisions;
 }
 
+/** Returns `true` when candidate placement coordinates and dimensions are all finite and positive. */
 function hasValidPlacementDims(
 	x: number,
 	y: number,
@@ -948,7 +965,7 @@ function computeVolumeMetrics(
 					: 0;
 	const volumeUtilization = capacityVolume > 0 ? usedVolume / capacityVolume : null;
 	const packingEfficiency = boundingVolume > 0 ? usedVolume / boundingVolume : null;
-	const volEps = Math.max(1e-9, capacityVolume * 1e-9);
+	const volEps = Math.max(LIMIT_RELATIVE_EPSILON, capacityVolume * LIMIT_RELATIVE_EPSILON);
 	const exceedsMaxVolume = capacityVolume > 0 && usedVolume > capacityVolume + volEps;
 	return {
 		tareVolume,
@@ -996,7 +1013,7 @@ function computeWeightMetrics(
 			: 0;
 	const activeWeight = maxWeightMode === "Total" ? grossWeight : netWeight;
 	const weightUtilization = maxWeight > 0 ? activeWeight / maxWeight : null;
-	const weightEps = Math.max(1e-9, maxWeight * 1e-9);
+	const weightEps = Math.max(LIMIT_RELATIVE_EPSILON, maxWeight * LIMIT_RELATIVE_EPSILON);
 	const exceedsMaxWeight = maxWeight > 0 && activeWeight > maxWeight + weightEps;
 	return {
 		tareWeight,
@@ -1036,8 +1053,8 @@ function sanitizeSnapshotInputs(
 	options: StackSnapshotOptions,
 	onWarning: (msg: string) => void,
 ) {
-	const safeBaseLength = positiveFinite(baseLength) || 1200;
-	const safeBaseWidth = positiveFinite(baseWidth) || 800;
+	const safeBaseLength = positiveFinite(baseLength) || DEFAULT_BASE_LENGTH;
+	const safeBaseWidth = positiveFinite(baseWidth) || DEFAULT_BASE_WIDTH;
 	const safeBaseHeight = positiveFinite(options.baseHeight ?? 0);
 	const safeMaxHeight = positiveFinite(maxHeight);
 	const maxHeightMode: StackLimitMode = options.maxHeightMode === "Total" ? "Total" : "Load";
@@ -1635,9 +1652,14 @@ export function convertStackVolume(
 	fromLinearUnit: StackLinearUnit,
 	toVolumeUnit: StackVolumeUnit,
 ): number {
-	if (!Number.isFinite(cubicValue)) return 0;
+	if (
+		!Number.isFinite(cubicValue) ||
+		!Object.hasOwn(LINEAR_UNIT_TO_MM, fromLinearUnit) ||
+		!Object.hasOwn(VOLUME_UNIT_TO_MM3, toVolumeUnit)
+	) {
+		return 0;
+	}
 	const linearFactor = LINEAR_UNIT_TO_MM[fromLinearUnit];
 	const targetFactor = VOLUME_UNIT_TO_MM3[toVolumeUnit];
-	if (!linearFactor || !targetFactor) return 0;
-	return (cubicValue * linearFactor ** 3) / targetFactor;
+	return cubicValue * (linearFactor ** 3 / targetFactor);
 }

@@ -111,6 +111,18 @@ export default class StackElevationView extends StackViewBase {
 		applyRovingTabIndex(dom.querySelectorAll<Element>("[data-stackvis-band-layer]"), activeBand);
 	}
 
+	/** Keeps layer-band roving tabindex synced on direct pointer or programmatic focus. */
+	public override onfocusin(oEvent: jQuery.Event): void {
+		const target = oEvent.target instanceof Element ? oEvent.target : null;
+		const dom = this.getDomRef();
+		const bandEl = target?.closest("[data-stackvis-band-layer]");
+		if (bandEl && dom?.contains(bandEl)) {
+			this._syncBandRovingTabIndex(dom, bandEl);
+			return;
+		}
+		super.onfocusin(oEvent);
+	}
+
 	/** Restores focus onto the previously focused layer band without jump-scrolling the viewport. */
 	public override applyFocusInfo(oFocusInfo: { preventScroll?: boolean; bandId?: string }): this {
 		const dom = this.getDomRef();

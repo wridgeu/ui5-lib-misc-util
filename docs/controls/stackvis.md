@@ -118,7 +118,7 @@ For the full orientation transform table, 30° projection equations, worked nume
 
 #### Volume & Capacity Precedence
 
-All volume fields use cubic linear units matching `unitLabel` (for example, `mm³`, where `1 L = 1e6 mm³` and `1 m³ = 1e9 mm³`). Use `convertStackVolume(cubicValue, fromLinearUnit, toVolumeUnit)` from `StackHelper` to convert snapshot volumes into display units (`"m3"`, `"L"`, `"dm3"`, `"ft3"`, ...) for OpenUI5's `NumberFormat` or `sap.ui.model.type.Unit`:
+All volume fields use cubic linear units matching `unitLabel` (for example, `mm³`, where `1 L = 1e6 mm³` and `1 m³ = 1e9 mm³`). Use `convertStackVolume(cubicValue, fromLinearUnit, toVolumeUnit)` from `StackHelper` (`StackLinearUnit`: `"mm" | "cm" | "m" | "in" | "ft"`; `StackVolumeUnit`: `"mm3" | "cm3" | "dm3" | "L" | "m3" | "in3" | "ft3"`) to convert snapshot volumes into display units for OpenUI5's `NumberFormat` or `sap.ui.model.type.Unit`:
 
 - **`tareVolume`**: `baseLength * baseWidth * baseHeight` (`0` for deckless carriers).
 - **`usedVolume`**: sum of visible item bounding volumes (`Σ length * width * height`, net loading volume).
@@ -180,7 +180,7 @@ A tall item also occupies each higher layer whose start height is inside the ite
 - **`layerSelect`** (cancelable via `oEvent.preventDefault()`, fired by `StackElevationView` layer bands): Payload: `layer` (`0` when toggled back to all), `previousLayer`, `layerChanged`, `browserEvent`.
 - **Aggregations & Associations on `StackViewBase`:** `items` (default aggregation of `StackItem`), `header` (optional custom header controls overriding `title`/`subtitle`), `ariaLabelledBy` (external labelling controls merged onto the shell region).
 - **Methods on `StackViewBase`:** `getStackSnapshot()`, `checkPlacement(x, y, z, length, width, height, excludeKey?)`, `rotateClockwise()`, `rotateCounterClockwise()`, `resolveShapeRenderer(shape)`, `resolveCarrierRenderer(carrier)`, `getCarrierWallHeight()`, `buildItemAriaLabel(box)`, `clientToSvg(clientX, clientY)`.
-- **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToCarrier(clientX, clientY)` and `orientPoint()` / `unorientPoint()` in `StackHelper`.
+- **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToCarrier(clientX, clientY)` and `orientPoint()` / `unorientPoint()` / `convertStackVolume()` in `StackHelper`.
 
 ## Extensibility: Load Carriers, HU Shapes & Theming
 
