@@ -93,6 +93,8 @@ unregisterStackCarrier("RollCage");
 
 Then use it in XML like a built-in: `<stack:StackIsoView carrier="RollCage" ... />`. Bind `carrier` on all three views so they stay in sync.
 
+![Roll Cage custom load carrier rendered in StackIsoView with platform deck, four corner posts, translucent near rails, and the 1600 mm max-height guide below the 1800 mm cage top](assets/stackvis-carrier-rollcage.png)
+
 ### Keeping 2D side elevations unobstructed (outer frame vs. front rails)
 
 In 3D isometric views, translucent near-side rails reinforce enclosure. In an orthographic 2D side elevation (`StackElevationView`), horizontal front rails drawn _over_ items can cross near layer boundaries and make solid boxes look overlapped or translucent. Two options keep the side profile crisp:
@@ -109,11 +111,40 @@ In 3D isometric views, translucent near-side rails reinforce enclosure. In an or
 - **`MeshBox`** (mesh pallet box): Fixed-height walls on pallet feet. The wall top marks the load limit, so the dashed max-height guide sits on the top rail.
 - **`UldContour`** (air-freight LD3 / IATA AKE): A deckless shell on a 1562 mm floor with a 445 mm overhang sloping up from the base rail. Define asymmetric geometry once in the carrier frame (the same frame as item `x` and `y`) and map it with `ctx.orient(x, y)`. Split faces into back and front based on which way they face the camera, and implement `getCapacityVolume(geometry)` to report the trapezoidal interior volume. In the demo, the lower tier stays on the floor, the upper tier extends over the slope, and oversized floor cartons are flagged. Because the library does not check items against carrier geometry, the demo runs `fitsUldContour` and sets the `error` state on misfits. A 1 m crate in the same load spans two layers (see [Layers](../controls/stackvis.md#layers)).
 
+| `MeshBox` (mesh walls on pallet feet, 800 mm load limit)                                                                                             | `UldContour` (sloped LD3 shell with misfit `#9 U-109` flagged in error state)                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![MeshBox custom carrier in StackIsoView with pallet feet, translucent mesh walls, and 800 mm max-height guide](assets/stackvis-carrier-meshbox.png) | ![UldContour custom carrier in StackIsoView showing the deckless sloped air-freight contour, upper tier extending over the slope, and error-flagged misfit carton](assets/stackvis-carrier-uld.png) |
+
 Style carriers in app CSS (the demo uses [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css)), where you can also override front `opacity`. For a single view instance, override `resolveCarrierRenderer(name)` in a view subclass instead of registering globally.
 
 ## 2. Custom Handling Unit Shapes (`registerStackShape` & `resolveShapeRenderer`)
 
-Register a custom Handling Unit shape using `computeIsoBoxCorners()` (which returns `{ top, left, right }` face polygons) and `controlId`-scoped `<defs>`. Render SVG elements with `rm.openStart(...).openEnd().close(...)`, and include `.ui5MiscUtilStackItem__backing` to prevent background bleed-through. Translucent or thin full-span shapes (like the built-in `Sheet`) can also set optional capability flags on `StackShapeRenderer`: `occludesLabels: false` (do not hide labels or back-row items beneath them), `labelOnSurface: true` (apply `.ui5MiscUtilStackItem__label--onSurface` contrast styling across all three views), and `skipGap: true` (omit the 1 px inter-box gap in `StackElevationView`). Unregister the shape in `Component#exit()` for multi-app Fiori Launchpad safety:
+The fastest way to build a custom Handling Unit shape is to delegate base geometry to a built-in renderer (`getStackShape("Box")`) and overlay SVG details. The demo registers `ShrinkBundle` in `Stackvis.controller.ts`, adding dashed cross-straps in 3D and vertical side straps in 2D while keeping the centered item label unobstructed:
+
+<<< ../../packages/demo-app/webapp/controller/Stackvis.controller.ts#doc:stackvis-shrinkbundle
+
+Style the overlay strokes in your app stylesheet (`stackvis-categories.css`), register the shape in `onInit`, and unregister it in `onExit` (or `Component#exit()` in FLP):
+
+```css
+.demoStackvisShrinkStrap {
+	stroke: var(--sapContent_ContrastTextColor);
+	stroke-opacity: 0.7;
+	stroke-width: 1.4;
+	stroke-dasharray: 3 2;
+	fill: none;
+	pointer-events: none;
+}
+```
+
+In the demo's _Mixed Shapes_ scenario, `#6 BND-01` uses `shape="ShrinkBundle"` alongside built-in `OpenCrate`, `Cylinder`, `Sheet`, and `Box` items:
+
+| Isometric 3D view (`#6 BND-01` selected with top X-straps)                                                                                                      | Side elevation (`#6 BND-01` with vertical side straps)                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Mixed Shapes scenario in StackIsoView showing custom ShrinkBundle item #6 BND-01 with dashed diagonal top straps](assets/stackvis-shape-shrinkbundle-iso.png) | ![Mixed Shapes scenario in StackElevationView showing custom ShrinkBundle item #6 BND-01 with vertical dashed side straps flanking the centered label](assets/stackvis-shape-shrinkbundle-elevation.png) |
+
+### Building a shape from scratch with `<defs>`
+
+When delegating to a built-in shape is not enough, build the faces directly using `computeIsoBoxCorners()` (which returns `{ top, left, right }` face polygons) and `controlId`-scoped `<defs>`. Render SVG elements with `rm.openStart(...).openEnd().close(...)`, and include `.ui5MiscUtilStackItem__backing` to prevent background bleed-through. Translucent or thin full-span shapes (like the built-in `Sheet`) can also set optional capability flags on `StackShapeRenderer`: `occludesLabels: false` (do not hide labels or back-row items beneath them), `labelOnSurface: true` (apply `.ui5MiscUtilStackItem__label--onSurface` contrast styling across all three views), and `skipGap: true` (omit the 1 px inter-box gap in `StackElevationView`). Unregister the shape in `Component#exit()` for multi-app Fiori Launchpad safety:
 
 ```ts
 import {
@@ -296,6 +327,12 @@ Map domain categories using `--ui5MiscUtilStackItem-categoryFill` and theme carr
 	--ui5MiscUtilStackBase-frontFill: var(--sapAccentColor1);
 }
 ```
+
+Switching the demo's _Color Mode_ from **State** to **Category** clears item `state` bindings so `--ui5MiscUtilStackItem-categoryFill` controls every item's base color (drums shift from `warning` orange to neutral steel, cartons from `success` green to amber):
+
+| State mode (default `ValueState` fills)                                                                                                           | Category mode (`--ui5MiscUtilStackItem-categoryFill` tokens)                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Mixed Shapes scenario colored by semantic ValueState: orange warning drums, green export carton, blue totes](assets/stackvis-theming-state.png) | ![Mixed Shapes scenario colored by packaging category CSS tokens: neutral steel drums, amber export carton, blue totes, purple bundle](assets/stackvis-theming-category.png) |
 
 See the [Complete CSS Custom Property Reference](../controls/stackvis.md#complete-css-custom-property-reference) for all inheritable view, shell, carrier, elevation, and item tokens.
 

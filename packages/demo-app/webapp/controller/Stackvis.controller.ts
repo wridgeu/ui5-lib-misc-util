@@ -53,6 +53,7 @@ interface DemoBox {
 	sequence: number;
 }
 
+// #region doc:stackvis-shrinkbundle
 const CUSTOM_SHAPE_NAME = "ShrinkBundle";
 
 /** Two vertical straps near the sides, keeping the centered item label clear. */
@@ -106,6 +107,7 @@ const ShrinkBundleRenderer: StackShapeRenderer = {
 		}
 	},
 };
+// #endregion doc:stackvis-shrinkbundle
 
 interface Carrier {
 	baseLength: number;
