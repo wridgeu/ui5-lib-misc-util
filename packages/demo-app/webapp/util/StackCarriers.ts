@@ -64,7 +64,7 @@ function renderCageIso(
 	}
 }
 
-function renderCageElevation(rm: RenderManager, ctx: ElevationCarrierContext): void {
+function renderCageElevationPosts(rm: RenderManager, ctx: ElevationCarrierContext): void {
 	const { layout, wallHeight: h, length } = ctx;
 	for (const x of [0, length]) {
 		polyline(rm, "demoCarrier__post", [
@@ -72,6 +72,11 @@ function renderCageElevation(rm: RenderManager, ctx: ElevationCarrierContext): v
 			{ x: layout.toX(x), y: layout.toY(h) },
 		]);
 	}
+}
+
+function renderCageElevation(rm: RenderManager, ctx: ElevationCarrierContext): void {
+	const { layout, wallHeight: h, length } = ctx;
+	renderCageElevationPosts(rm, ctx);
 	for (const ratio of ROLL_CAGE_RAILS) {
 		const y = layout.toY(h * ratio);
 		polyline(rm, "demoCarrier__rail", [
@@ -83,7 +88,9 @@ function renderCageElevation(rm: RenderManager, ctx: ElevationCarrierContext): v
 
 /**
  * Roll cage (wire container): a platform deck, four corner posts, and mesh rails.
- * Far walls render behind the load, near walls over it.
+ * In 3D iso, far walls render behind the load and near walls over it. In 2D elevation,
+ * the back pass draws the full posts and rails behind the items while the front pass
+ * draws only the outer left/right posts so horizontal rails never cut across solid boxes.
  */
 export const RollCageCarrier: StackCarrierRenderer = {
 	getWallHeight: () => ROLL_CAGE_HEIGHT,
@@ -98,7 +105,7 @@ export const RollCageCarrier: StackCarrierRenderer = {
 		getStackCarrier(StackCarrier.Platform).renderElevation(rm, ctx);
 		renderCageElevation(rm, ctx);
 	},
-	renderElevationFront: renderCageElevation,
+	renderElevationFront: renderCageElevationPosts,
 	renderTop: (rm, ctx) => getStackCarrier(StackCarrier.Platform).renderTop(rm, ctx),
 	renderTopFront: (rm, ctx) => rimRect(rm, ctx, "demoCarrier__rim"),
 };

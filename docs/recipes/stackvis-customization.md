@@ -73,6 +73,17 @@ unregisterStackCarrier("RollCage");
 
 Then use it in XML like a built-in: `<stack:StackIsoView carrier="RollCage" ... />`. Bind `carrier` on all three views so they stay in sync.
 
+### Keeping 2D side elevations unobstructed (outer frame vs. front rails)
+
+In 3D isometric views, translucent near-side rails reinforce enclosure. In an orthographic 2D side elevation (`StackElevationView`), horizontal front rails drawn _over_ items can cross near layer boundaries and make solid boxes look overlapped or translucent. Two options keep the side profile crisp:
+
+- **Per-carrier (shown in `RollCageCarrier` above):** Draw the full posts and rails in `renderElevation` (behind the items, visible through open spaces) and draw only the outer left/right posts in `renderElevationFront` (`renderCageElevationPosts`), leaving the middle open over the load.
+- **Per-view without changing the carrier:** Set `carrierFrontOpacity="0"` on `StackElevationView` while keeping the default `0.35` on `StackIsoView`.
+
+| Before (horizontal rails in `renderElevationFront`)                                                                                            | After (outer posts only in `renderElevationFront`)                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ![Roll Cage side elevation with translucent front horizontal rails cutting across L2 and L3 boxes](assets/stackvis-elevation-front-before.png) | ![Roll Cage side elevation with outer posts only in front, keeping L2 and L3 boxes unobstructed while background rails remain visible in empty space](assets/stackvis-elevation-front-after.png) |
+
 [`StackCarriers.ts`](../../packages/demo-app/webapp/util/StackCarriers.ts) has two more examples to copy, each covering a different kind of geometry. Pick them in the demo's _Scenario_ menu:
 
 - **`MeshBox`** (mesh pallet box): Fixed-height walls on pallet feet. The wall top marks the load limit, so the dashed max-height guide sits on the top rail.
