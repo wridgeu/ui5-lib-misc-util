@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -8,8 +8,8 @@ const DEFAULT_DIST_DIR = resolve(
 	"../packages/lib/dist/resources/ui5/misc/util",
 );
 
-function hasExportModifier(node) {
-	return Boolean(node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
+function hasModifier(node, kind) {
+	return Boolean(node.modifiers?.some((m) => m.kind === kind));
 }
 
 function getLine(sf, pos) {
@@ -23,11 +23,15 @@ function collectExportedNames(statements) {
 			exported.add(stmt.expression.text);
 		} else if (
 			ts.isExportDeclaration(stmt) &&
+			!stmt.moduleSpecifier &&
+			!stmt.isTypeOnly &&
 			stmt.exportClause &&
 			ts.isNamedExports(stmt.exportClause)
 		) {
 			for (const spec of stmt.exportClause.elements) {
-				exported.add((spec.propertyName ?? spec.name).text);
+				if (!spec.isTypeOnly) {
+					exported.add((spec.propertyName ?? spec.name).text);
+				}
 			}
 		}
 	}
@@ -35,7 +39,7 @@ function collectExportedNames(statements) {
 }
 
 function checkVariableStatement(sf, filePath, stmt, exportedNames, violations) {
-	const isExported = hasExportModifier(stmt);
+	const isExported = hasModifier(stmt, ts.SyntaxKind.ExportKeyword);
 	for (const decl of stmt.declarationList.declarations) {
 		if (!ts.isIdentifier(decl.name)) continue;
 		const name = decl.name.text;
@@ -51,17 +55,24 @@ function checkVariableStatement(sf, filePath, stmt, exportedNames, violations) {
 	}
 }
 
+function isPublicStaticAnyRenderer(member) {
+	return (
+		ts.isPropertyDeclaration(member) &&
+		ts.isIdentifier(member.name) &&
+		member.name.text === "renderer" &&
+		hasModifier(member, ts.SyntaxKind.StaticKeyword) &&
+		!hasModifier(member, ts.SyntaxKind.PrivateKeyword) &&
+		!hasModifier(member, ts.SyntaxKind.ProtectedKeyword) &&
+		member.type?.kind === ts.SyntaxKind.AnyKeyword
+	);
+}
+
 function checkClassDeclaration(sf, filePath, stmt, exportedNames, violations) {
 	if (!stmt.name) return;
 	const className = stmt.name.text;
-	if (!hasExportModifier(stmt) && !exportedNames.has(className)) return;
+	if (!hasModifier(stmt, ts.SyntaxKind.ExportKeyword) && !exportedNames.has(className)) return;
 	for (const member of stmt.members) {
-		if (
-			ts.isPropertyDeclaration(member) &&
-			ts.isIdentifier(member.name) &&
-			member.name.text === "renderer" &&
-			member.type?.kind === ts.SyntaxKind.AnyKeyword
-		) {
+		if (isPublicStaticAnyRenderer(member)) {
 			violations.push({
 				file: filePath,
 				line: getLine(sf, member.getStart(sf)),
@@ -87,39 +98,32 @@ function checkStatements(sf, filePath, statements, violations) {
 
 /**
  * Inspects a single emitted `.d.ts` source string for exported declarations or
- * `static renderer` properties that collapsed to `any` during declaration emit.
+ * public `static renderer` properties that collapsed to `any` during declaration emit.
  */
 export function checkDtsSource(filePath, content) {
-	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest);
 	const violations = [];
 	checkStatements(sf, filePath, sf.statements, violations);
 	return violations;
-}
-
-function walkDtsFiles(dir, out = []) {
-	for (const entry of readdirSync(dir)) {
-		const full = join(dir, entry);
-		const st = statSync(full);
-		if (st.isDirectory()) {
-			walkDtsFiles(full, out);
-		} else if (entry.endsWith(".d.ts") && !entry.endsWith(".gen.d.ts")) {
-			out.push(full);
-		}
-	}
-	return out;
 }
 
 /**
  * Checks all non-generated emitted `.d.ts` files under `distDir`.
  */
 export function checkDistDts(distDir = DEFAULT_DIST_DIR) {
-	const files = walkDtsFiles(distDir);
+	const entries = readdirSync(distDir, { recursive: true, withFileTypes: true });
 	const violations = [];
-	for (const file of files) {
-		const rel = relative(distDir, file).replaceAll("\\", "/");
-		violations.push(...checkDtsSource(rel, readFileSync(file, "utf8")));
+	let filesChecked = 0;
+	for (const entry of entries) {
+		if (!entry.isFile() || !entry.name.endsWith(".d.ts") || entry.name.endsWith(".gen.d.ts")) {
+			continue;
+		}
+		filesChecked++;
+		const full = join(entry.parentPath, entry.name);
+		const rel = relative(distDir, full).replaceAll("\\", "/");
+		violations.push(...checkDtsSource(rel, readFileSync(full, "utf8")));
 	}
-	return { filesChecked: files.length, violations };
+	return { filesChecked, violations };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
