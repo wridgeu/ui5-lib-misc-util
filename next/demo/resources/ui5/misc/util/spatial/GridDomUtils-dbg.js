@@ -100,12 +100,28 @@ sap.ui.define([], function () {
   function toGridX(clientX, rect, geom) {
     return geom.rtl ? rect.right - geom.insetRight - clientX : clientX - rect.left - geom.insetLeft;
   }
+
+  /**
+   * Updates roving `tabindex` across a group of focusable elements so only
+   * `activeElement` is in the Tab order (`"0"`) and all siblings receive `"-1"`.
+   *
+   * @internal
+   */
+  function applyRovingTabIndex(elements, activeElement) {
+    for (const el of elements) {
+      const value = el === activeElement ? "0" : "-1";
+      if (el.getAttribute("tabindex") !== value) {
+        el.setAttribute("tabindex", value);
+      }
+    }
+  }
   var __exports = {
     __esModule: true
   };
   __exports.syncSelectedKeyDom = syncSelectedKeyDom;
   __exports.readGridGeometry = readGridGeometry;
   __exports.toGridX = toGridX;
+  __exports.applyRovingTabIndex = applyRovingTabIndex;
   return __exports;
 });
 //# sourceMappingURL=GridDomUtils-dbg.js.map

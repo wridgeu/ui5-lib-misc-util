@@ -59,6 +59,15 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
           defaultValue: 100
         },
         /**
+         * Optional item weight in the same unit as the parent view's `weightUnit`
+         * (e.g. `kg`). Negative or non-finite values clamp to `0` with a warning.
+         */
+        weight: {
+          type: "float",
+          group: "Data",
+          defaultValue: 0
+        },
+        /**
          * Optional 1-based seat layer: the layer the item stands in.
          * When `0` (default), the view automatically infers layers by grouping
          * items with matching `z` elevations. A taller item also occupies the
@@ -156,6 +165,7 @@ sap.ui.define(["sap/ui/core/Element"], function (Element) {
         length: this.getLength(),
         width: this.getWidth(),
         height: this.getHeight(),
+        weight: this.getWeight(),
         layer: this.getLayer(),
         shape: this.getShape(),
         category: this.getCategory(),

@@ -14,7 +14,8 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
   /**
    * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
    * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
-   * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+   * `renderDefs`, `renderCarrierPart`, `formatItemLabel`, `formatMaxHeightLabel`,
+   * `renderMaxHeightPill`, `openItemsContainer`, and `openItemGroup`
    * from `StackViewBaseRenderer`.
    *
    * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
@@ -30,13 +31,13 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
       return "ui5MiscUtilStackLayerView";
     },
     renderSvg(rm, control) {
-      const snapshot = control.getStackSnapshot();
+      const carrier = control.resolveCarrierRenderer(control.getCarrier());
+      const snapshot = control.getStackSnapshotForCarrier(carrier);
       const orientation = control.getOrientation();
       const activeLayer = control.getActiveLayer();
       const allOriented = orientSnapshotBoxes(snapshot, orientation);
       const layout = control.computeLayout(snapshot, allOriented);
       this.openSvg(rm, control, layout.vw, layout.vh);
-      const carrier = control.resolveCarrierRenderer(control.getCarrier());
       const shapeMap = this.renderDefs(rm, control, snapshot, carrier);
       const carrierCtx = {
         ...control.getCarrierGeometry(snapshot, carrier),
@@ -165,10 +166,10 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
         isSelected,
         isDimmed: false
       });
-      this.renderItemLabel(rm, control, ob, x, y, width, height);
+      this.renderItemLabel(rm, control, ob, x, y, width, height, shapeRenderer);
       rm.close("g");
     },
-    renderItemLabel(rm, control, ob, x, y, width, height) {
+    renderItemLabel(rm, control, ob, x, y, width, height, shapeRenderer) {
       const mode = control.getShowLabels();
       if (mode === "Never") return;
       if (mode === "Auto" && (width < 32 || height < 20)) return;
@@ -177,14 +178,15 @@ sap.ui.define(["./StackHelper", "./StackViewBaseRenderer"], function (___StackHe
       const showSub = Boolean(subtitle) && (mode === "Always" || height >= 42);
       const cx = x + width / 2;
       const cy = y + height / 2;
+      const labelOnSurface = Boolean((shapeRenderer ?? control.resolveShapeRenderer(ob.box.shape)).labelOnSurface);
       if (primary) {
         rm.openStart("text").class("ui5MiscUtilStackItem__label").attr("x", cx.toFixed(1)).attr("y", (showSub ? cy - 3 : cy + 3.5).toFixed(1)).attr("text-anchor", "middle").attr("aria-hidden", "true");
-        if (ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+        if (labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
         rm.openEnd().text(primary).close("text");
       }
       if (showSub) {
         rm.openStart("text").class("ui5MiscUtilStackItem__sublabel").attr("x", cx.toFixed(1)).attr("y", (cy + 11).toFixed(1)).attr("text-anchor", "middle").attr("aria-hidden", "true");
-        if (ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+        if (labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
         rm.openEnd().text(subtitle).close("text");
       }
     }

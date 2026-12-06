@@ -1,4 +1,4 @@
-sap.ui.define(["./StackHelper", "./StackViewBase", "./StackElevationViewRenderer"], function (___StackHelper, __StackViewBase, __StackElevationViewRenderer) {
+sap.ui.define(["./StackHelper", "./StackViewBase", "./StackElevationViewRenderer", "../GridDomUtils"], function (___StackHelper, __StackViewBase, __StackElevationViewRenderer, ___GridDomUtils) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -8,6 +8,7 @@ sap.ui.define(["./StackHelper", "./StackViewBase", "./StackElevationViewRenderer
   const orientSnapshotBoxes = ___StackHelper["orientSnapshotBoxes"];
   const StackViewBase = _interopRequireDefault(__StackViewBase);
   const StackElevationViewRenderer = _interopRequireDefault(__StackElevationViewRenderer);
+  const applyRovingTabIndex = ___GridDomUtils["applyRovingTabIndex"];
   /**
    * Orthographic 2D side-elevation control and interactive layer stepper for
    * `spatial/stack`. Displays vertical stack profile, carrier deck, `maxHeight`
@@ -86,11 +87,25 @@ sap.ui.define(["./StackHelper", "./StackViewBase", "./StackElevationViewRenderer
       }
       return info;
     },
+    _syncBandRovingTabIndex: function _syncBandRovingTabIndex(dom, activeBand) {
+      applyRovingTabIndex(dom.querySelectorAll("[data-stackvis-band-layer]"), activeBand);
+    },
+    /** Keeps layer-band roving tabindex synced on direct pointer or programmatic focus. */onfocusin: function _onfocusin(oEvent) {
+      const target = oEvent.target instanceof Element ? oEvent.target : null;
+      const dom = this.getDomRef();
+      const bandEl = target?.closest("[data-stackvis-band-layer]");
+      if (bandEl && dom?.contains(bandEl)) {
+        this._syncBandRovingTabIndex(dom, bandEl);
+        return;
+      }
+      StackViewBase.prototype.onfocusin.call(this, oEvent);
+    },
     /** Restores focus onto the previously focused layer band without jump-scrolling the viewport. */applyFocusInfo: function _applyFocusInfo(oFocusInfo) {
       const dom = this.getDomRef();
       if (oFocusInfo?.bandId && dom) {
         const bandEl = document.getElementById(oFocusInfo.bandId);
         if (bandEl && dom.contains(bandEl) && (bandEl instanceof HTMLElement || bandEl instanceof SVGElement)) {
+          this._syncBandRovingTabIndex(dom, bandEl);
           bandEl.focus({
             preventScroll: oFocusInfo.preventScroll !== false
           });
@@ -111,6 +126,7 @@ sap.ui.define(["./StackHelper", "./StackViewBase", "./StackElevationViewRenderer
       oEvent.preventDefault();
       marked.setMarked?.();
       const next = bands[getNextIndex(idx, bands.length)];
+      this._syncBandRovingTabIndex(dom, next);
       if (next instanceof HTMLElement || next instanceof SVGElement) {
         next.focus();
       }

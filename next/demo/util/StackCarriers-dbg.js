@@ -35,7 +35,7 @@ sap.ui.define(["ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackHelper
       polyline(rm, "demoCarrier__rail", wall.map(([x, y]) => p.project(x, y, h * ratio)));
     }
   }
-  function renderCageElevation(rm, ctx) {
+  function renderCageElevationPosts(rm, ctx) {
     const {
       layout,
       wallHeight: h,
@@ -50,6 +50,14 @@ sap.ui.define(["ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackHelper
         y: layout.toY(h)
       }]);
     }
+  }
+  function renderCageElevation(rm, ctx) {
+    const {
+      layout,
+      wallHeight: h,
+      length
+    } = ctx;
+    renderCageElevationPosts(rm, ctx);
     for (const ratio of ROLL_CAGE_RAILS) {
       const y = layout.toY(h * ratio);
       polyline(rm, "demoCarrier__rail", [{
@@ -64,7 +72,9 @@ sap.ui.define(["ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackHelper
 
   /**
    * Roll cage (wire container): a platform deck, four corner posts, and mesh rails.
-   * Far walls render behind the load, near walls over it.
+   * In 3D iso, far walls render behind the load and near walls over it. In 2D elevation,
+   * the back pass draws the full posts and rails behind the items while the front pass
+   * draws only the outer left/right posts so horizontal rails never cut across solid boxes.
    */
   const RollCageCarrier = {
     getWallHeight: () => ROLL_CAGE_HEIGHT,
@@ -79,7 +89,7 @@ sap.ui.define(["ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackHelper
       getStackCarrier(StackCarrier.Platform).renderElevation(rm, ctx);
       renderCageElevation(rm, ctx);
     },
-    renderElevationFront: renderCageElevation,
+    renderElevationFront: renderCageElevationPosts,
     renderTop: (rm, ctx) => getStackCarrier(StackCarrier.Platform).renderTop(rm, ctx),
     renderTopFront: (rm, ctx) => rimRect(rm, ctx, "demoCarrier__rim")
   };
@@ -298,6 +308,14 @@ sap.ui.define(["ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackHelper
   const UldContourCarrier = {
     hasDeck: false,
     getWallHeight: () => ULD.height,
+    // Subtract the sloped lower-corner cut-off from the bounding box (capped to effectiveMaxLoadHeight when lower).
+    getCapacityVolume(ctx) {
+      const uld = resolveUldProfile(ctx);
+      const h = ctx.effectiveMaxLoadHeight > 0 ? Math.min(uld.height, ctx.effectiveMaxLoadHeight) : uld.height;
+      const dx = uld.length - uld.floor;
+      const cutArea = h >= uld.slopeTo ? dx * ((uld.slopeFrom + uld.slopeTo) / 2) : dx * Math.min(h, uld.slopeFrom) + (h > uld.slopeFrom ? dx * (h - uld.slopeFrom) * (1 - (h - uld.slopeFrom) / (2 * (uld.slopeTo - uld.slopeFrom))) : 0);
+      return Math.max(0, uld.length * h - cutArea) * uld.width;
+    },
     renderIso: (rm, ctx) => renderUldIso(rm, ctx, false),
     renderIsoFront: (rm, ctx) => renderUldIso(rm, ctx, true),
     renderElevation: (rm, ctx) => renderUldElevation(rm, ctx, false),

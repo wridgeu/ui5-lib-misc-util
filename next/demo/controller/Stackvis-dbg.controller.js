@@ -1,22 +1,28 @@
-sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackShapeRegistry", "ui5/misc/util/spatial/stack/StackCarrierRegistry", "../util/StackCarriers", "./BaseController"], function (JSONModel, __ui5_misc_util_library, __ui5_misc_util_spatial_stack_StackShapeRegistry, __ui5_misc_util_spatial_stack_StackCarrierRegistry, ___util_StackCarriers, __BaseController) {
+sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc/util/spatial/stack/StackHelper", "ui5/misc/util/spatial/stack/StackShapeRegistry", "ui5/misc/util/spatial/stack/StackCarrierRegistry", "../util/StackCarriers", "../util/StackvisFormatter", "./BaseController"], function (sap_ui_core_library, JSONModel, __ui5_misc_util_library, __ui5_misc_util_spatial_stack_StackHelper, __ui5_misc_util_spatial_stack_StackShapeRegistry, __ui5_misc_util_spatial_stack_StackCarrierRegistry, ___util_StackCarriers, ___util_StackvisFormatter, __BaseController) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
+  const ValueState = sap_ui_core_library["ValueState"];
   const BuiltInCarrier = __ui5_misc_util_library["StackCarrier"];
   const StackLabelMode = __ui5_misc_util_library["StackLabelMode"];
+  const StackLimitMode = __ui5_misc_util_library["StackLimitMode"];
   const StackOrientation = __ui5_misc_util_library["StackOrientation"];
   const BuiltInShape = __ui5_misc_util_library["StackShape"];
+  const buildStackSnapshot = __ui5_misc_util_spatial_stack_StackHelper["buildStackSnapshot"];
+  const orientPoint = __ui5_misc_util_spatial_stack_StackHelper["orientPoint"];
   const computeIsoBoxCorners = __ui5_misc_util_spatial_stack_StackShapeRegistry["computeIsoBoxCorners"];
   const getStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["getStackShape"];
   const registerStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["registerStackShape"];
   const unregisterStackShape = __ui5_misc_util_spatial_stack_StackShapeRegistry["unregisterStackShape"];
+  const getStackCarrier = __ui5_misc_util_spatial_stack_StackCarrierRegistry["getStackCarrier"];
   const registerStackCarrier = __ui5_misc_util_spatial_stack_StackCarrierRegistry["registerStackCarrier"];
   const unregisterStackCarrier = __ui5_misc_util_spatial_stack_StackCarrierRegistry["unregisterStackCarrier"];
   const DEMO_CARRIERS = ___util_StackCarriers["DEMO_CARRIERS"];
   const DemoCarrier = ___util_StackCarriers["DemoCarrier"];
   const fitsUldContour = ___util_StackCarriers["fitsUldContour"];
+  const formatStackMetrics = ___util_StackvisFormatter["formatStackMetrics"];
   const BaseController = _interopRequireDefault(__BaseController);
   const CUSTOM_SHAPE_NAME = "ShrinkBundle";
 
@@ -55,13 +61,17 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
   const EURO_PALLET = {
     baseLength: 1200,
     baseWidth: 800,
-    carrier: BuiltInCarrier.Pallet
+    baseHeight: 144,
+    carrier: BuiltInCarrier.Pallet,
+    tareWeight: 25,
+    maxWeight: 1000
   };
 
   /** Carton on a carrier; geometry and labels only, the rest is shared. */
-  function carton(box, subtitle, state, sequence) {
+  function carton(box, subtitle, state, sequence, weight = 14) {
     return {
       ...box,
+      weight,
       shape: BuiltInShape.Box,
       category: "carton",
       title: box.key,
@@ -143,8 +153,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 590,
         width: 390,
         height: 400,
+        weight: 18,
         layer: 1,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "C-103",
         subtitle: "Canned Food",
@@ -158,8 +169,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 590,
         width: 390,
         height: 400,
+        weight: 18,
         layer: 1,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "C-104",
         subtitle: "Glassware",
@@ -173,8 +185,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 590,
         width: 390,
         height: 400,
+        weight: 18,
         layer: 1,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "C-101",
         subtitle: "Canned Food",
@@ -188,8 +201,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 590,
         width: 390,
         height: 400,
+        weight: 18,
         layer: 1,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "C-102",
         subtitle: "Paper Towels",
@@ -203,8 +217,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 590,
         width: 390,
         height: 450,
+        weight: 16,
         layer: 2,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "C-203",
         subtitle: "Coffee",
@@ -218,8 +233,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 590,
         width: 390,
         height: 450,
+        weight: 16,
         layer: 2,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "C-201",
         subtitle: "Coffee",
@@ -233,8 +249,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 590,
         width: 390,
         height: 450,
+        weight: 16,
         layer: 2,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "C-202",
         subtitle: "Tea",
@@ -248,8 +265,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 590,
         width: 390,
         height: 520,
+        weight: 12,
         layer: 3,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "C-301",
         subtitle: "Glassware",
@@ -268,8 +286,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 600,
         width: 400,
         height: 320,
+        weight: 12,
         layer: 1,
-        shape: "OpenCrate",
+        shape: BuiltInShape.OpenCrate,
         category: "klt",
         title: "KLT-01",
         subtitle: "Open Tote",
@@ -283,8 +302,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 600,
         width: 400,
         height: 320,
+        weight: 12,
         layer: 1,
-        shape: "OpenCrate",
+        shape: BuiltInShape.OpenCrate,
         category: "klt",
         title: "KLT-02",
         subtitle: "Open Tote",
@@ -298,8 +318,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 360,
         width: 360,
         height: 520,
+        weight: 45,
         layer: 1,
-        shape: "Cylinder",
+        shape: BuiltInShape.Cylinder,
         category: "drum",
         title: "DRM-01",
         subtitle: "Steel Drum",
@@ -313,8 +334,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 360,
         width: 360,
         height: 520,
+        weight: 45,
         layer: 1,
-        shape: "Cylinder",
+        shape: BuiltInShape.Cylinder,
         category: "drum",
         title: "DRM-02",
         subtitle: "Steel Drum",
@@ -328,8 +350,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 1200,
         width: 800,
         height: 15,
+        weight: 1,
         layer: 2,
-        shape: "Sheet",
+        shape: BuiltInShape.Sheet,
         category: "divider",
         title: "Tier Sheet",
         subtitle: "Cardboard",
@@ -343,6 +366,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 600,
         width: 400,
         height: 420,
+        weight: 18,
         layer: 3,
         shape: CUSTOM_SHAPE_NAME,
         category: "bundle",
@@ -358,8 +382,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 600,
         width: 400,
         height: 420,
+        weight: 18,
         layer: 3,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "BOX-02",
         subtitle: "Export Case",
@@ -378,8 +403,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 600,
         width: 400,
         height: 450,
+        weight: 20,
         layer: 1,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "B-101",
         subtitle: "OK",
@@ -393,8 +419,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 650,
         width: 400,
         height: 450,
+        weight: 24,
         layer: 1,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "B-102",
         subtitle: "Oversized Case",
@@ -408,8 +435,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 600,
         width: 400,
         height: 450,
+        weight: 18,
         layer: 2,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "B-201",
         subtitle: "OK",
@@ -423,8 +451,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         length: 600,
         width: 400,
         height: 480,
+        weight: 16,
         layer: 3,
-        shape: "Box",
+        shape: BuiltInShape.Box,
         category: "carton",
         title: "B-301",
         subtitle: "Late Addition",
@@ -439,7 +468,10 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
       carrier: {
         baseLength: 800,
         baseWidth: 720,
-        carrier: DemoCarrier.RollCage
+        baseHeight: 144,
+        carrier: DemoCarrier.RollCage,
+        tareWeight: 40,
+        maxWeight: 500
       },
       boxes: [rollCageCase("R-101", [0, 0, 1], "Dairy", "success", 1), rollCageCase("R-102", [1, 0, 1], "Dairy", "success", 2), rollCageCase("R-103", [0, 1, 1], "Beverages", "success", 3), rollCageCase("R-104", [1, 1, 1], "Beverages", "success", 4), rollCageCase("R-201", [0, 0, 2], "Bakery", "information", 5), rollCageCase("R-202", [1, 0, 2], "Bakery", "information", 6), rollCageCase("R-203", [0, 1, 2], "Produce", "success", 7), rollCageCase("R-301", [1, 1, 3], "Frozen", "warning", 8)]
     },
@@ -450,7 +482,10 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
       carrier: {
         baseLength: 1240,
         baseWidth: 835,
-        carrier: DemoCarrier.MeshBox
+        baseHeight: 144,
+        carrier: DemoCarrier.MeshBox,
+        tareWeight: 70,
+        maxWeight: 1500
       },
       boxes: [meshBoxCase("M-101", [0, 0, 1], 1), meshBoxCase("M-102", [1, 0, 1], 2), meshBoxCase("M-103", [0, 1, 1], 3), meshBoxCase("M-104", [1, 1, 1], 4), meshBoxCase("M-201", [0, 0, 2], 5), meshBoxCase("M-202", [1, 0, 2], 6), meshBoxCase("M-203", [0, 1, 2], 7)]
     },
@@ -460,7 +495,10 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
       carrier: {
         baseLength: 2007,
         baseWidth: 1534,
-        carrier: DemoCarrier.UldContour
+        baseHeight: 0,
+        carrier: DemoCarrier.UldContour,
+        tareWeight: 82,
+        maxWeight: 1588
       },
       boxes: markContourMisfits([
       // Tier 1 stays on the 1562 mm floor, short of the base rail and slope.
@@ -500,6 +538,8 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         colorMode: "state",
         ...EURO_PALLET,
         maxHeight: SCENARIOS.euro.maxHeight,
+        maxHeightMode: StackLimitMode.Load,
+        maxWeightMode: StackLimitMode.Total,
         showLabels: StackLabelMode.Auto,
         showUnderlay: true,
         showSequence: true,
@@ -509,9 +549,24 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
         activeLayer: 0,
         orientation: StackOrientation.Front,
         lastEvent: "Ready",
-        boxes: SCENARIOS.euro.boxes
+        boxes: SCENARIOS.euro.boxes,
+        metrics: {
+          heightText: "",
+          heightState: ValueState.None,
+          volumeText: "",
+          volumeState: ValueState.None,
+          weightText: "",
+          weightState: ValueState.None
+        }
       });
+      this._updateMetrics();
       this.getView()?.setModel(this.stackModel, "stack");
+      if (this.getOwnerComponent()) {
+        void this.getResourceBundle().then(bundle => {
+          this._bundle = bundle;
+          this._updateMetrics();
+        });
+      }
     },
     onExit: function _onExit() {
       unregisterStackShape(CUSTOM_SHAPE_NAME);
@@ -546,12 +601,60 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/library", "ui5/misc
       const carrier = preset.carrier ?? EURO_PALLET;
       this.stackModel.setProperty("/baseLength", carrier.baseLength);
       this.stackModel.setProperty("/baseWidth", carrier.baseWidth);
+      this.stackModel.setProperty("/baseHeight", carrier.baseHeight);
       this.stackModel.setProperty("/carrier", carrier.carrier);
+      this.stackModel.setProperty("/tareWeight", carrier.tareWeight);
+      this.stackModel.setProperty("/maxWeight", carrier.maxWeight);
       this.stackModel.setProperty("/maxHeight", preset.maxHeight);
       this.stackModel.setProperty("/boxes", preset.boxes);
       this.stackModel.setProperty("/activeLayer", 0);
       this.stackModel.setProperty("/selectedKey", preset.defaultSelectedKey);
       this.stackModel.setProperty("/lastEvent", `scenario -> ${key}`);
+      this._updateMetrics();
+    },
+    onCarrierChange: function _onCarrierChange() {
+      const carrier = String(this.stackModel.getProperty("/carrier") || BuiltInCarrier.Pallet);
+      this.stackModel.setProperty("/lastEvent", `carrier -> ${carrier}`);
+      this._updateMetrics();
+    },
+    onMaxHeightModeChange: function _onMaxHeightModeChange() {
+      const mode = String(this.stackModel.getProperty("/maxHeightMode") || StackLimitMode.Load);
+      this.stackModel.setProperty("/lastEvent", `maxHeightMode -> ${mode}`);
+      this._updateMetrics();
+    },
+    _updateMetrics: function _updateMetrics() {
+      const data = this.stackModel.getData();
+      const carrier = getStackCarrier(data.carrier);
+      const deckHeight = carrier.hasDeck === false ? 0 : Math.max(0, data.baseHeight);
+      const effectiveMaxLoadHeight = data.maxHeightMode === StackLimitMode.Total ? Math.max(0, data.maxHeight - deckHeight) : data.maxHeight;
+      const carrierCapacityVolume = carrier.getCapacityVolume?.({
+        controlId: "stackIsoView",
+        control: this.byId("stackIsoView"),
+        orientation: StackOrientation.Front,
+        baseLength: data.baseLength,
+        baseWidth: data.baseWidth,
+        length: data.baseLength,
+        width: data.baseWidth,
+        deckHeight,
+        carrierHeight: 0,
+        maxHeight: data.maxHeight,
+        maxHeightMode: data.maxHeightMode,
+        effectiveMaxLoadHeight,
+        orient: (x, y) => orientPoint(x, y, data.baseLength, data.baseWidth, StackOrientation.Front)
+      }) ?? 0;
+      const snap = buildStackSnapshot(data.boxes.map(b => ({
+        ...b,
+        weight: b.weight ?? 0,
+        visible: true
+      })), data.baseLength, data.baseWidth, data.maxHeight, () => {}, {
+        baseHeight: deckHeight,
+        maxHeightMode: data.maxHeightMode,
+        carrierCapacityVolume,
+        tareWeight: data.tareWeight,
+        maxWeight: data.maxWeight,
+        maxWeightMode: data.maxWeightMode
+      });
+      this.stackModel.setProperty("/metrics", formatStackMetrics(snap, this._bundle));
     },
     onColorModeChange: function _onColorModeChange() {
       const colorMode = String(this.stackModel.getProperty("/colorMode") || "state");

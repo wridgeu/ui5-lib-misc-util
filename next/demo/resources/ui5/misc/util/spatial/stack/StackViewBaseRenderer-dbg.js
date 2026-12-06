@@ -3,6 +3,37 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
 
   const normalizeBuiltInState = ___StateText["normalizeBuiltInState"];
   const toCssTextAlign = ___TextAlign["toCssTextAlign"];
+  const PILL_MIN_WIDTH = 54;
+  const PILL_CHAR_WIDTH = 5.6;
+  const PILL_HORIZONTAL_PADDING = 12;
+  const PILL_HEIGHT = 16;
+  const PILL_CORNER_RADIUS = 3;
+  const PILL_BASELINE_OFFSET = 3;
+
+  /**
+   * Minimum inset from SVG `viewBox` edges when clamping `maxHeight` pill coordinates.
+   *
+   * @internal
+   */
+  const MAX_HEIGHT_PILL_VIEWBOX_MARGIN = 2;
+
+  /**
+   * Computes the SVG bounding dimensions for a `maxHeight` threshold pill label.
+   *
+   * @internal
+   */
+  function measureMaxHeightPill(label) {
+    return {
+      width: Math.max(PILL_MIN_WIDTH, label.length * PILL_CHAR_WIDTH + PILL_HORIZONTAL_PADDING),
+      height: PILL_HEIGHT
+    };
+  }
+
+  /**
+   * Applies the base item class and semantic/state/category/diagnostic modifier
+   * classes (`--selected`, `--dimmed`, `--continued`, `--overhang`, `--exceedsHeight`)
+   * onto an open SVG `<g>` element.
+   */
   function applyItemClasses(rm, control, box, isSelected, isDimmed) {
     rm.class("ui5MiscUtilStackItem");
     const normalizedState = normalizeBuiltInState(box.state);
@@ -27,7 +58,7 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
    * the concrete renderer via `Renderer.extend`) can override any rendering step
    * (`getRootClass`, `hasHeader`, `renderOuter`, `renderHeader`, `renderShell`,
    * `openSvg`, `renderSvg`, `renderDefs`, `renderCarrierPart`, `formatItemLabel`,
-   * `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
+   * `formatMaxHeightLabel`, `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
    *
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
@@ -109,13 +140,16 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
         rm.class("ui5MiscUtilStackView__shell--sharp");
       }
       if (hasHeader || hasExternalLabel) {
-        rm.accessibilityState(control, {
-          role: "region",
-          labelledby: hasHeader ? {
+        const shellA11y = {
+          role: "region"
+        };
+        if (hasHeader) {
+          shellA11y.labelledby = {
             value: `${control.getId()}-header`,
             append: true
-          } : undefined
-        });
+          };
+        }
+        rm.accessibilityState(control, shellA11y);
       }
       rm.openEnd();
       this.renderSvg(rm, control);
@@ -185,11 +219,22 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
       return showSeq ? `#${box.sequence} ${text}` : text;
     },
     /**
-     * Renders a compact threshold pill badge (`<rect>` + `<text>`) for `maxHeight`.
+     * Formats the `maxHeight` threshold pill label. Override in a view subclass
+     * renderer to customize the wording or return `""` to omit the pill while
+     * keeping the dashed height guide.
      */
-    renderMaxHeightPill(rm, label, pillX, pillY, pillW, pillH = 16) {
-      rm.openStart("rect").class("ui5MiscUtilStackMaxHeight__pill").attr("x", pillX.toFixed(1)).attr("y", pillY.toFixed(1)).attr("width", pillW.toFixed(1)).attr("height", String(pillH)).attr("rx", "3").openEnd().close("rect");
-      rm.openStart("text").class("ui5MiscUtilStackMaxHeight__label").attr("x", (pillX + pillW / 2).toFixed(1)).attr("y", (pillY + pillH / 2 + 3).toFixed(1)).attr("text-anchor", "middle").openEnd().text(label).close("text");
+    formatMaxHeightLabel(control, snapshot) {
+      const custom = control.getMaxHeightLabel().trim();
+      return custom || control.getMaxHeightLabelText(snapshot);
+    },
+    /**
+     * Renders a compact threshold pill badge (`<rect>` + `<text>`) for `maxHeight`.
+     * When `pillW` is omitted, width is automatically measured from `label`.
+     */
+    renderMaxHeightPill(rm, label, pillX, pillY, pillW, pillH = PILL_HEIGHT) {
+      const width = pillW ?? measureMaxHeightPill(label).width;
+      rm.openStart("rect").class("ui5MiscUtilStackMaxHeight__pill").attr("x", pillX.toFixed(1)).attr("y", pillY.toFixed(1)).attr("width", width.toFixed(1)).attr("height", String(pillH)).attr("rx", String(PILL_CORNER_RADIUS)).openEnd().close("rect");
+      rm.openStart("text").class("ui5MiscUtilStackMaxHeight__label").attr("x", (pillX + width / 2).toFixed(1)).attr("y", (pillY + pillH / 2 + PILL_BASELINE_OFFSET).toFixed(1)).attr("text-anchor", "middle").openEnd().text(label).close("text");
     },
     /**
      * Opens the items container `<g>` with appropriate ARIA role (`listbox` when
@@ -242,6 +287,8 @@ sap.ui.define(["sap/ui/core/Renderer", "sap/ui/core/LabelEnablement", "../StateT
   function extendStackRenderer(name, methods) {
     return Renderer.extend.call(StackViewBaseRenderer, name, methods);
   }
+  StackViewBaseRenderer.MAX_HEIGHT_PILL_VIEWBOX_MARGIN = MAX_HEIGHT_PILL_VIEWBOX_MARGIN;
+  StackViewBaseRenderer.measureMaxHeightPill = measureMaxHeightPill;
   StackViewBaseRenderer.extendStackRenderer = extendStackRenderer;
   return StackViewBaseRenderer;
 });

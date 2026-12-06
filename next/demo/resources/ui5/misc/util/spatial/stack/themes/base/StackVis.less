@@ -54,7 +54,12 @@
 	font-family: var(--sapFontFamily);
 	color: var(--sapTextColor);
 
-	&:focus {
+	&:focus-visible {
+		outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor);
+		outline-offset: 2px;
+	}
+
+	&:focus:not(:focus-visible) {
 		outline: none;
 	}
 }
@@ -437,7 +442,7 @@
 		opacity 120ms ease,
 		filter 120ms ease;
 
-	&:not(.ui5MiscUtilStackItem--continued) {
+	&:where(:not(.ui5MiscUtilStackItem--continued)) {
 		--_strokeDasharray: var(--ui5MiscUtilStackItem-backRowDasharray, none);
 	}
 
@@ -522,8 +527,9 @@
 	--ui5MiscUtilStackItem-fill: var(--sapInformativeColor);
 }
 
-// Overhang violation cue (placed after backRow, before selection/focus)
-.ui5MiscUtilStackItem--overhang {
+// Overhang & max-height violation cues (placed after backRow, before selection/focus)
+.ui5MiscUtilStackItem--overhang,
+.ui5MiscUtilStackItem--exceedsHeight {
 	--_stroke: var(--ui5MiscUtilStackItem-overhangColor, var(--sapNegativeColor));
 	--_sheetStroke: var(--ui5MiscUtilStackItem-overhangColor, var(--sapNegativeColor));
 	--_strokeWidth: 1.8;
@@ -531,8 +537,9 @@
 	--_strokeDasharray: 4 2.5;
 }
 
-// High-contrast overhang dash when the item itself already uses the red error fill
-.ui5MiscUtilStackItem--error.ui5MiscUtilStackItem--overhang {
+// High-contrast violation dash when the item itself already uses the red error fill
+.ui5MiscUtilStackItem--error.ui5MiscUtilStackItem--overhang,
+.ui5MiscUtilStackItem--error.ui5MiscUtilStackItem--exceedsHeight {
 	--_stroke: var(--_labelColor);
 	--_sheetStroke: var(--_labelColor);
 	--_strokeDasharray: 4.5 3;
@@ -588,14 +595,23 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 		display: none;
 	}
 
-	.ui5MiscUtilStackItem,
-	.ui5MiscUtilStackItem--error.ui5MiscUtilStackItem--overhang {
+	.ui5MiscUtilStackItem {
 		--_stroke: CanvasText;
 		--_sheetStroke: CanvasText;
 		--_strokeWidth: 1.5;
 		--_sheetStrokeWidth: 1.5;
 		--ui5MiscUtilStackItem-continuedFillOpacity: 1;
 		--ui5MiscUtilStackItem-continuedStroke: CanvasText;
+	}
+
+	.ui5MiscUtilStackItem--overhang,
+	.ui5MiscUtilStackItem--exceedsHeight,
+	.ui5MiscUtilStackItem--error.ui5MiscUtilStackItem--overhang,
+	.ui5MiscUtilStackItem--error.ui5MiscUtilStackItem--exceedsHeight {
+		--_stroke: CanvasText;
+		--_sheetStroke: CanvasText;
+		--_strokeWidth: 2.2;
+		--_sheetStrokeWidth: 2.2;
 	}
 
 	.ui5MiscUtilStackItem__backing,
@@ -628,8 +644,14 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 	.ui5MiscUtilStackMaxHeight__post,
 	.ui5MiscUtilStackMaxHeight--exceeded .ui5MiscUtilStackMaxHeight__frame,
 	.ui5MiscUtilStackMaxHeight--exceeded .ui5MiscUtilStackMaxHeight__post,
-	.ui5MiscUtilStackItem__detailLine,
+	.ui5MiscUtilStackItem__detailLine {
+		stroke: CanvasText;
+		stroke-opacity: 1;
+	}
+
 	.ui5MiscUtilStackItem__crateRim {
+		fill: none;
+		fill-opacity: 0;
 		stroke: CanvasText;
 		stroke-opacity: 1;
 	}
@@ -637,6 +659,13 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 	.ui5MiscUtilStackElevation__bandBg {
 		fill: Canvas;
 		fill-opacity: 0;
+	}
+
+	.ui5MiscUtilStackItem--dimmed,
+	.ui5MiscUtilStackView__dimmedGroup,
+	.ui5MiscUtilStackView__dimmedGroup:has(.ui5MiscUtilStackItem:focus-visible)
+		.ui5MiscUtilStackItem--dimmed:not(:focus-visible) {
+		opacity: 1;
 	}
 
 	.ui5MiscUtilStackItem--backRow {
@@ -658,7 +687,15 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 		stroke: none;
 	}
 
-	.ui5MiscUtilStackItem.ui5MiscUtilStackItem--selected,
+	.ui5MiscUtilStackItem.ui5MiscUtilStackItem--selected {
+		filter: none;
+		--_stroke: Highlight;
+		--_sheetStroke: Highlight;
+		--_strokeWidth: 3;
+		--_sheetStrokeWidth: 3;
+		--_strokeDasharray: none;
+	}
+
 	.ui5MiscUtilStackItem:focus-visible {
 		filter: none;
 		--_stroke: Highlight;
@@ -666,6 +703,8 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 		--_strokeWidth: 3;
 		--_sheetStrokeWidth: 3;
 		--_strokeDasharray: none;
+		outline: 2px solid Highlight;
+		outline-offset: 2px;
 	}
 
 	.ui5MiscUtilStackElevation__band--active .ui5MiscUtilStackElevation__bandBg,
@@ -675,5 +714,10 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 		fill: Canvas;
 		stroke: Highlight;
 		stroke-width: 2;
+	}
+
+	.ui5MiscUtilStackElevation__band:focus-visible {
+		outline: 2px solid Highlight;
+		outline-offset: 2px;
 	}
 }

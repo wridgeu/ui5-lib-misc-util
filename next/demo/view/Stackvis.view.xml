@@ -82,7 +82,8 @@
 					</Label>
 					<Select
 						id="stackvisCarrierSelect"
-						selectedKey="{stack>/carrier}">
+						selectedKey="{stack>/carrier}"
+						change=".onCarrierChange">
 						<layoutData>
 							<OverflowToolbarLayoutData group="3" closeOverflowOnInteraction="false" />
 						</layoutData>
@@ -92,6 +93,21 @@
 						<core:Item key="RollCage" text="{i18n>stackvis.carrierRollCage}" />
 						<core:Item key="MeshBox" text="{i18n>stackvis.carrierMeshBox}" />
 						<core:Item key="UldContour" text="{i18n>stackvis.carrierUld}" />
+					</Select>
+					<Label text="{i18n>stackvis.heightModeLabel}" labelFor="stackvisHeightModeSelect">
+						<layoutData>
+							<OverflowToolbarLayoutData group="5" />
+						</layoutData>
+					</Label>
+					<Select
+						id="stackvisHeightModeSelect"
+						selectedKey="{stack>/maxHeightMode}"
+						change=".onMaxHeightModeChange">
+						<layoutData>
+							<OverflowToolbarLayoutData group="5" closeOverflowOnInteraction="false" />
+						</layoutData>
+						<core:Item key="Load" text="{i18n>stackvis.heightModeLoad}" />
+						<core:Item key="Total" text="{i18n>stackvis.heightModeTotal}" />
 					</Select>
 					<Label text="{i18n>stackvis.labelsLabel}" labelFor="stackvisLabelsSelect">
 						<layoutData>
@@ -146,7 +162,12 @@
 							subtitle="{= ${stack>/activeLayer} > 0 ? ${i18n>stackvis.layerPrefix} + ' ' + ${stack>/activeLayer} : ${i18n>stackvis.allLayersPrefix} }"
 							baseLength="{stack>/baseLength}"
 							baseWidth="{stack>/baseWidth}"
+							baseHeight="{stack>/baseHeight}"
 							maxHeight="{stack>/maxHeight}"
+							maxHeightMode="{stack>/maxHeightMode}"
+							tareWeight="{stack>/tareWeight}"
+							maxWeight="{stack>/maxWeight}"
+							maxWeightMode="{stack>/maxWeightMode}"
 							carrier="{stack>/carrier}"
 							selectedKey="{stack>/selectedKey}"
 							activeLayer="{stack>/activeLayer}"
@@ -165,6 +186,7 @@
 								length="{stack>length}"
 								width="{stack>width}"
 								height="{stack>height}"
+								weight="{stack>weight}"
 								layer="{stack>layer}"
 								shape="{stack>shape}"
 								category="{stack>category}"
@@ -181,7 +203,12 @@
 							subtitle="{= ${stack>/activeLayer} > 1 &amp;&amp; ${stack>/showUnderlay} ? ${i18n>stackvis.layerPrefix} + ' ' + ${stack>/activeLayer} + ', ' + ${i18n>stackvis.layerPrefix} + ' ' + (${stack>/activeLayer} - 1) + ' ' + ${i18n>stackvis.underlayDashed} : (${stack>/activeLayer} > 0 ? ${i18n>stackvis.layerPrefix} + ' ' + ${stack>/activeLayer} : ${i18n>stackvis.compositeAllLayers}) }"
 							baseLength="{stack>/baseLength}"
 							baseWidth="{stack>/baseWidth}"
+							baseHeight="{stack>/baseHeight}"
 							maxHeight="{stack>/maxHeight}"
+							maxHeightMode="{stack>/maxHeightMode}"
+							tareWeight="{stack>/tareWeight}"
+							maxWeight="{stack>/maxWeight}"
+							maxWeightMode="{stack>/maxWeightMode}"
 							carrier="{stack>/carrier}"
 							selectedKey="{stack>/selectedKey}"
 							activeLayer="{stack>/activeLayer}"
@@ -201,6 +228,7 @@
 								length="{stack>length}"
 								width="{stack>width}"
 								height="{stack>height}"
+								weight="{stack>weight}"
 								layer="{stack>layer}"
 								shape="{stack>shape}"
 								category="{stack>category}"
@@ -222,7 +250,12 @@
 							subtitle="{i18n>stackvis.elevationSubtitle}"
 							baseLength="{stack>/baseLength}"
 							baseWidth="{stack>/baseWidth}"
+							baseHeight="{stack>/baseHeight}"
 							maxHeight="{stack>/maxHeight}"
+							maxHeightMode="{stack>/maxHeightMode}"
+							tareWeight="{stack>/tareWeight}"
+							maxWeight="{stack>/maxWeight}"
+							maxWeightMode="{stack>/maxWeightMode}"
 							carrier="{stack>/carrier}"
 							selectedKey="{stack>/selectedKey}"
 							activeLayer="{stack>/activeLayer}"
@@ -242,6 +275,7 @@
 								length="{stack>length}"
 								width="{stack>width}"
 								height="{stack>height}"
+								weight="{stack>weight}"
 								layer="{stack>layer}"
 								shape="{stack>shape}"
 								category="{stack>category}"
@@ -361,6 +395,24 @@
 						<ObjectStatus
 							title="{i18n>stackvis.orientationLabel}"
 							text="{stack>/orientation}"
+							class="sapUiMediumMarginEnd" />
+						<ObjectStatus
+							id="stackvisMetricsHeight"
+							title="{i18n>stackvis.metricsHeightLabel}"
+							text="{stack>/metrics/heightText}"
+							state="{stack>/metrics/heightState}"
+							class="sapUiMediumMarginEnd" />
+						<ObjectStatus
+							id="stackvisMetricsVolume"
+							title="{i18n>stackvis.metricsVolumeLabel}"
+							text="{stack>/metrics/volumeText}"
+							state="{stack>/metrics/volumeState}"
+							class="sapUiMediumMarginEnd" />
+						<ObjectStatus
+							id="stackvisMetricsWeight"
+							title="{i18n>stackvis.metricsWeightLabel}"
+							text="{stack>/metrics/weightText}"
+							state="{stack>/metrics/weightState}"
 							class="sapUiMediumMarginEnd" />
 						<ObjectStatus
 							title="{i18n>stackvis.lastEventLabel}"

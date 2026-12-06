@@ -34,6 +34,13 @@
 	text-decoration: underline;
 }
 
+.ui5MiscUtilStackItem--dimmed,
+.ui5MiscUtilStackView__dimmedGroup,
+.ui5MiscUtilStackView__dimmedGroup:has(.ui5MiscUtilStackItem:focus-visible)
+	.ui5MiscUtilStackItem--dimmed:not(:focus-visible) {
+	opacity: 1;
+}
+
 .ui5MiscUtilStackElevation__band--active .ui5MiscUtilStackElevation__bandBg,
 .ui5MiscUtilStackElevation__band--active .ui5MiscUtilStackElevation__bandPill,
 .ui5MiscUtilStackElevation__band:focus-visible .ui5MiscUtilStackElevation__bandBg,

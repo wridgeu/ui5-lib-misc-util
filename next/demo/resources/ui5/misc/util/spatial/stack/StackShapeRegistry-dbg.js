@@ -71,10 +71,17 @@ sap.ui.define(["sap/base/Log", "./StackHelper"], function (Log, ___StackHelper) 
     const y1 = oriented.ry + oriented.rWidth;
     const z0 = oriented.box.z;
     const z1 = oriented.box.z + oriented.box.height;
+    const t0 = projection.project(x0, y0, z1);
+    const t1 = projection.project(x1, y0, z1);
+    const t2 = projection.project(x1, y1, z1);
+    const t3 = projection.project(x0, y1, z1);
+    const b1 = projection.project(x1, y0, z0);
+    const b2 = projection.project(x1, y1, z0);
+    const b3 = projection.project(x0, y1, z0);
     return {
-      top: [projection.project(x0, y0, z1), projection.project(x1, y0, z1), projection.project(x1, y1, z1), projection.project(x0, y1, z1)],
-      left: [projection.project(x0, y1, z1), projection.project(x1, y1, z1), projection.project(x1, y1, z0), projection.project(x0, y1, z0)],
-      right: [projection.project(x1, y0, z1), projection.project(x1, y1, z1), projection.project(x1, y1, z0), projection.project(x1, y0, z0)]
+      top: [t0, t1, t2, t3],
+      left: [t3, t2, b2, b3],
+      right: [t1, t2, b2, b1]
     };
   }
   const BoxShapeRenderer = {
@@ -222,6 +229,9 @@ sap.ui.define(["sap/base/Log", "./StackHelper"], function (Log, ___StackHelper) 
     }
   };
   const SheetShapeRenderer = {
+    occludesLabels: false,
+    labelOnSurface: true,
+    skipGap: true,
     renderIso(rm, ctx) {
       const {
         top,

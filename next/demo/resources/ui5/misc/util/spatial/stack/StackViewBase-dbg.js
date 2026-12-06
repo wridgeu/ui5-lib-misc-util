@@ -1,16 +1,21 @@
-sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/core/Element", "sap/ui/core/InvisibleMessage", "sap/ui/core/library", "sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Lib", "../StateText", "./StackHelper", "./StackCarrierRegistry", "./StackShapeRegistry"], function (Control, ControlBehavior, UI5Element, InvisibleMessage, sap_ui_core_library, Localization, Log, Lib, ___StateText, ___StackHelper, ___StackCarrierRegistry, ___StackShapeRegistry) {
+sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/core/Element", "sap/ui/core/InvisibleMessage", "sap/ui/core/library", "sap/base/i18n/Localization", "sap/base/Log", "sap/ui/core/Lib", "../GridDomUtils", "../StateText", "./StackHelper", "./StackCarrierRegistry", "./StackShapeRegistry"], function (Control, ControlBehavior, UI5Element, InvisibleMessage, sap_ui_core_library, Localization, Log, Lib, ___GridDomUtils, ___StateText, ___StackHelper, ___StackCarrierRegistry, ___StackShapeRegistry) {
   "use strict";
 
   const InvisibleMessageMode = sap_ui_core_library["InvisibleMessageMode"];
+  const applyRovingTabIndex = ___GridDomUtils["applyRovingTabIndex"];
   const getStateText = ___StateText["getStateText"];
   const buildStackSnapshot = ___StackHelper["buildStackSnapshot"];
   const checkStackPlacement = ___StackHelper["checkStackPlacement"];
+  const DEFAULT_BASE_LENGTH = ___StackHelper["DEFAULT_BASE_LENGTH"];
+  const DEFAULT_BASE_WIDTH = ___StackHelper["DEFAULT_BASE_WIDTH"];
   const getOrientedBaseSize = ___StackHelper["getOrientedBaseSize"];
   const orientPoint = ___StackHelper["orientPoint"];
   const rotateOrientationClockwise = ___StackHelper["rotateOrientationClockwise"];
   const rotateOrientationCounterClockwise = ___StackHelper["rotateOrientationCounterClockwise"];
   const getStackCarrier = ___StackCarrierRegistry["getStackCarrier"];
   const getStackShape = ___StackShapeRegistry["getStackShape"];
+  const SNAPSHOT_PROPS = new Set(["baseLength", "baseWidth", "baseHeight", "carrier", "carrierHeight", "maxHeight", "maxHeightMode", "maxVolume", "tareWeight", "maxWeight", "maxWeightMode"]);
+
   /**
    * Abstract base control for `spatial/stack` views (`StackIsoView`,
    * `StackElevationView`, `StackLayerView`).
@@ -20,7 +25,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
    * labelling, roving-tabindex keyboard navigation via UI5 `onsap*` pseudo-events,
    * and cached snapshot calculation with deduplicated `sap/base/Log` warnings.
    *
-   * Subclasses can extend `StackViewBase` directly and override protected hooks
+   * Subclasses can extend `StackViewBase` directly and override hooks
    * such as {@link resolveShapeRenderer}, {@link resolveCarrierRenderer},
    * {@link onLayerBandTap}, and {@link activateItem}.
    *
@@ -92,6 +97,8 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
         },
         /**
          * Optional maximum stack height limit (`0` = no limit).
+         * Measured from the carrier deck (`z = 0`) when `maxHeightMode="Load"` (default),
+         * or from the floor (`z = -baseHeight`) when `maxHeightMode="Total"`.
          * Visual guide lines render in `StackIsoView` and `StackElevationView` when
          * `showMaxHeight` is `true`, while `--exceedsHeight` highlighting and ARIA are gated
          * by `showMaxHeight` in all three views. `getStackSnapshot()` and `checkPlacement()`
@@ -101,6 +108,87 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
           type: "float",
           group: "Dimension",
           defaultValue: 0
+        },
+        /**
+         * Reference basis for `maxHeight`: `"Load"` (default, cargo height measured from
+         * the deck top `z = 0`) or `"Total"` (overall HU height measured from the floor,
+         * including `baseHeight` on decked carriers).
+         */
+        maxHeightMode: {
+          type: "ui5.misc.util.spatial.stack.StackLimitMode",
+          group: "Dimension",
+          defaultValue: "Load"
+        },
+        /**
+         * Optional custom text for the `maxHeight` threshold pill in `StackIsoView` and
+         * `StackElevationView`. When empty (`""`, default), the views render a localized
+         * label (`Max N <unit>` in `"Load"` mode, `Max N <unit> (total)` in `"Total"` mode).
+         */
+        maxHeightLabel: {
+          type: "string",
+          group: "Data",
+          defaultValue: ""
+        },
+        /**
+         * Optional physical wall/container height of the carrier above the deck (`z = 0`)
+         * in world units (`0` = defer to the carrier renderer's `getWallHeight()`).
+         * Ignored for wall-less carriers (`"Pallet"`, `"Platform"`, `"None"`, or custom
+         * carriers without `getWallHeight`, `renderIsoFront`, or `renderElevationFront`).
+         * Separates bindable carrier hardware height from the allowed loading height `maxHeight`.
+         */
+        carrierHeight: {
+          type: "float",
+          group: "Dimension",
+          defaultValue: 0
+        },
+        /**
+         * Optional explicit maximum loading volume capacity in cubic world units (`0` = derive
+         * from `carrier.getCapacityVolume()` or `baseLength * baseWidth * effectiveMaxLoadHeight`).
+         * Maps to SAP EWM `HandlingUnitMaxVolume` (`MAX_VOLUME`).
+         */
+        maxVolume: {
+          type: "float",
+          group: "Dimension",
+          defaultValue: 0
+        },
+        /**
+         * Empty carrier tare weight in `weightUnit` (`0` when unset).
+         * Maps to SAP EWM `HandlingUnitTareWeight` (`T_WEIGHT`).
+         */
+        tareWeight: {
+          type: "float",
+          group: "Data",
+          defaultValue: 0
+        },
+        /**
+         * Optional maximum weight limit in `weightUnit` (`0` = no limit).
+         * Evaluated against gross weight (`tareWeight + netWeight`) when `maxWeightMode="Total"`
+         * (default) or against net cargo weight when `maxWeightMode="Load"`.
+         * When binding SAP EWM `OP_HANDLINGUNIT_0001` `HandlingUnitMaxWeight` (allowed loading
+         * weight), set `maxWeightMode="Load"`.
+         */
+        maxWeight: {
+          type: "float",
+          group: "Data",
+          defaultValue: 0
+        },
+        /**
+         * Reference basis for `maxWeight`: `"Total"` (default, gross weight = tare + net)
+         * or `"Load"` (net cargo weight only).
+         */
+        maxWeightMode: {
+          type: "ui5.misc.util.spatial.stack.StackLimitMode",
+          group: "Data",
+          defaultValue: "Total"
+        },
+        /**
+         * Display unit suffix for weight values (e.g. `"kg"`, `"lb"`).
+         * Empty string (`""`) falls back to `"kg"`.
+         */
+        weightUnit: {
+          type: "string",
+          group: "Data",
+          defaultValue: "kg"
         },
         /**
          * Load carrier drawn beneath and around the items: a built-in (`"Pallet"`,
@@ -125,7 +213,9 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
         },
         /**
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-         * Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+         * Ignored for deckless carriers (`"None"`, or `hasDeck: false`). `StackLayerView`
+         * omits visual deck extrusion but still includes `baseHeight` in `getStackSnapshot()`
+         * and `maxHeightMode="Total"` calculations.
          * Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
          */
         baseHeight: {
@@ -354,7 +444,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       this._isNonGeometryPropUpdate = false;
     },
     setProperty: function _setProperty(sPropertyName, oValue, bSuppressInvalidate) {
-      const isGeometryProp = sPropertyName === "baseLength" || sPropertyName === "baseWidth" || sPropertyName === "maxHeight";
+      const isGeometryProp = SNAPSHOT_PROPS.has(sPropertyName);
       if (isGeometryProp) {
         this._snapshot = null;
       }
@@ -382,21 +472,54 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       this._focusedKey = null;
       Control.prototype.exit.call(this);
     },
+    /** Queries the carrier's optional `getCapacityVolume` hook before snapshot creation. */_resolveCarrierCapacityVolume: function _resolveCarrierCapacityVolume(carrier, baseDepth, maxHeightMode) {
+      if (!carrier.getCapacityVolume) return 0;
+      const rawMaxH = this.getMaxHeight();
+      const safeMaxH = Number.isFinite(rawMaxH) && rawMaxH > 0 ? rawMaxH : 0;
+      const effectiveMaxLoadHeight = safeMaxH > 0 ? maxHeightMode === "Total" ? Math.max(0, safeMaxH - baseDepth) : safeMaxH : 0;
+      const rawLen = this.getBaseLength();
+      const rawWid = this.getBaseWidth();
+      const geo = this._buildCarrierGeometry(Number.isFinite(rawLen) && rawLen > 0 ? rawLen : DEFAULT_BASE_LENGTH, Number.isFinite(rawWid) && rawWid > 0 ? rawWid : DEFAULT_BASE_WIDTH, baseDepth, safeMaxH, maxHeightMode, effectiveMaxLoadHeight);
+      const raw = carrier.getCapacityVolume(geo);
+      return Number.isFinite(raw) && raw > 0 ? raw : 0;
+    },
     /**
      * Computes and returns the cached normalized 3D stack snapshot (resolved layers,
-     * overhang flags, total height, max-height status) for the current `items`.
-     * Deduplicates `sap/base/Log` warnings per control instance across refreshes.
+     * overhang flags, load/overall height, volume, weight, and max-height status) for
+     * the current `items`. Deduplicates `sap/base/Log` warnings per control instance
+     * across refreshes.
      */
     getStackSnapshot: function _getStackSnapshot() {
+      return this.getStackSnapshotForCarrier();
+    },
+    /**
+     * Computes the cached snapshot using an already-resolved carrier renderer so
+     * view renderers resolve the carrier only once per render pass.
+     *
+     * @internal
+     */
+    getStackSnapshotForCarrier: function _getStackSnapshotForCarrier(carrier) {
       if (!this._snapshot) {
         const nextWarnings = new Set();
         const component = this.getMetadata().getName();
         const inputs = this.getItems().map(it => it.toGeometry());
+        const resolvedCarrier = carrier ?? this.resolveCarrierRenderer(this.getCarrier());
+        const baseDepth = this.getBaseDepth(resolvedCarrier);
+        const maxHeightMode = this.getMaxHeightMode() === "Total" ? "Total" : "Load";
+        const carrierCapacityVolume = this._resolveCarrierCapacityVolume(resolvedCarrier, baseDepth, maxHeightMode);
         this._snapshot = buildStackSnapshot(inputs, this.getBaseLength(), this.getBaseWidth(), this.getMaxHeight(), msg => {
           nextWarnings.add(msg);
           if (!this._lastSnapshotWarnings.has(msg)) {
             Log.warning(msg, undefined, component);
           }
+        }, {
+          baseHeight: baseDepth,
+          maxHeightMode,
+          maxVolume: this.getMaxVolume(),
+          carrierCapacityVolume,
+          tareWeight: this.getTareWeight(),
+          maxWeight: this.getMaxWeight(),
+          maxWeightMode: this.getMaxWeightMode()
         });
         this._lastSnapshotWarnings = nextWarnings;
       }
@@ -441,36 +564,65 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
     resolveCarrierRenderer: function _resolveCarrierRenderer(carrier) {
       return getStackCarrier(carrier);
     },
+    _buildCarrierGeometry: function _buildCarrierGeometry(baseLength, baseWidth, deckHeight, maxHeight, maxHeightMode, effectiveMaxLoadHeight) {
+      const {
+        orientedLength,
+        orientedWidth
+      } = getOrientedBaseSize(baseLength, baseWidth, this.getOrientation());
+      const rawCarrierH = this.getCarrierHeight();
+      const carrierHeight = Number.isFinite(rawCarrierH) && rawCarrierH > 0 ? rawCarrierH : 0;
+      return {
+        controlId: this.getId(),
+        control: this,
+        orientation: this.getOrientation(),
+        baseLength,
+        baseWidth,
+        length: orientedLength,
+        width: orientedWidth,
+        deckHeight,
+        carrierHeight,
+        maxHeight,
+        maxHeightMode,
+        effectiveMaxLoadHeight,
+        orient: (x, y) => orientPoint(x, y, baseLength, baseWidth, this.getOrientation())
+      };
+    },
     /**
      * Returns the oriented carrier geometry shared by all carrier render contexts.
      *
      * @internal
      */
     getCarrierGeometry: function _getCarrierGeometry(snapshot = this.getStackSnapshot(), carrier) {
-      const {
-        orientedLength,
-        orientedWidth
-      } = getOrientedBaseSize(snapshot.baseLength, snapshot.baseWidth, this.getOrientation());
-      return {
-        controlId: this.getId(),
-        control: this,
-        orientation: this.getOrientation(),
-        baseLength: snapshot.baseLength,
-        baseWidth: snapshot.baseWidth,
-        length: orientedLength,
-        width: orientedWidth,
-        deckHeight: this.getBaseDepth(carrier),
-        maxHeight: snapshot.maxHeight,
-        orient: (x, y) => orientPoint(x, y, snapshot.baseLength, snapshot.baseWidth, this.getOrientation())
-      };
+      return this._buildCarrierGeometry(snapshot.baseLength, snapshot.baseWidth, this.getBaseDepth(carrier), snapshot.maxHeight, snapshot.maxHeightMode, snapshot.effectiveMaxLoadHeight);
     },
     /**
      * Returns the carrier's non-negative wall height in world units (`0` when the
-     * carrier has no walls). Views include it in auto-fit.
+     * carrier has no walls). For walled carriers, uses the bindable `carrierHeight`
+     * property when `> 0`, otherwise defers to `carrier.getWallHeight()`. Views
+     * include it in auto-fit.
      */
-    getCarrierWallHeight: function _getCarrierWallHeight(snapshot = this.getStackSnapshot(), carrier = this.resolveCarrierRenderer(this.getCarrier())) {
-      const raw = carrier.getWallHeight?.(this.getCarrierGeometry(snapshot, carrier)) ?? 0;
+    getCarrierWallHeight: function _getCarrierWallHeight(snapshot = this.getStackSnapshot(), carrier = this.resolveCarrierRenderer(this.getCarrier()), carrierGeo) {
+      const hasWalls = Boolean(carrier.getWallHeight || carrier.renderIsoFront || carrier.renderElevationFront);
+      if (!hasWalls) return 0;
+      const propH = this.getCarrierHeight();
+      if (Number.isFinite(propH) && propH > 0) return propH;
+      const raw = carrier.getWallHeight?.(carrierGeo ?? this.getCarrierGeometry(snapshot, carrier)) ?? 0;
       return Number.isFinite(raw) && raw > 0 ? raw : 0;
+    },
+    /**
+     * Formats the default localized `maxHeight` pill label, distinguishing `"Total"`
+     * (floor-to-top) from `"Load"` (above deck). Override `formatMaxHeightLabel` on
+     * the renderer to customize or suppress the pill text per view.
+     *
+     * @internal
+     */
+    getMaxHeightLabelText: function _getMaxHeightLabelText(snapshot = this.getStackSnapshot()) {
+      const unit = this.getUnitLabel() || "mm";
+      const rounded = Math.round(snapshot.maxHeight);
+      if (snapshot.maxHeightMode === "Total") {
+        return this.getLibraryText("STACKVIS_MAX_HEIGHT_TOTAL_LABEL", [rounded, unit], `Max ${rounded} ${unit} (total)`);
+      }
+      return this.getLibraryText("STACKVIS_MAX_HEIGHT_LABEL", [rounded, unit], `Max ${rounded} ${unit}`);
     },
     /**
      * Returns the localized view badge text (e.g. `"View: Front"`).
@@ -487,7 +639,8 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
      * @internal
      */
     getLibraryText: function _getLibraryText(key, args, fallback) {
-      return Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args, true) ?? fallback;
+      const bundle = Lib.getResourceBundleFor("ui5.misc.util");
+      return bundle?.getText(key, args, true) ?? fallback;
     },
     /**
      * Returns the localized label for the given (or current) `orientation`.
@@ -508,7 +661,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       const raw = this.getBaseHeight();
       return Number.isFinite(raw) && raw > 0 ? raw : 0;
     },
-    buildLayerAriaText: function _buildLayerAriaText(layers) {
+    _buildLayerAriaText: function _buildLayerAriaText(layers) {
       const first = layers[0];
       const last = layers[layers.length - 1];
       return first === last ? this.getLibraryText("STACKVIS_A11Y_LAYER", [first], `Layer ${first}`) : this.getLibraryText("STACKVIS_A11Y_LAYER_SPAN", [first, last], `Layers ${first} to ${last}`);
@@ -522,7 +675,11 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       const heading = box.title || box.key;
       if (heading) parts.push(heading);
       if (box.subtitle) parts.push(box.subtitle);
-      parts.push(this.buildLayerAriaText(box.layers), `${Math.round(box.length)}x${Math.round(box.width)}x${Math.round(box.height)} ${unit}`);
+      parts.push(this._buildLayerAriaText(box.layers), `${Math.round(box.length)}x${Math.round(box.width)}x${Math.round(box.height)} ${unit}`);
+      if (box.weight > 0) {
+        const wUnit = this.getWeightUnit() || "kg";
+        parts.push(`${Math.round(box.weight * 100) / 100} ${wUnit}`);
+      }
       if (box.sequence > 0 && this.getShowSequence()) {
         parts.push(this.getLibraryText("STACKVIS_A11Y_SEQUENCE", [box.sequence], `Step ${box.sequence}`));
       }
@@ -659,12 +816,66 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       }
       return null;
     },
-    _applyRovingTabIndex: function _applyRovingTabIndex(els, activeIdx) {
-      const key = els[activeIdx].getAttribute("data-stackvis-key");
-      this._focusedKey = key || null;
-      for (let i = 0; i < els.length; i++) {
-        els[i].setAttribute("tabindex", i === activeIdx ? "0" : "-1");
+    /** Reads SVG `viewBox` dimensions via `baseVal`, attribute parsing, or fallback size. */_readSvgViewBoxSize: function _readSvgViewBoxSize(svg, fallbackW, fallbackH) {
+      const vb = svg.viewBox?.baseVal;
+      if (vb && Number.isFinite(vb.width) && vb.width > 0 && Number.isFinite(vb.height) && vb.height > 0) {
+        return {
+          vw: vb.width,
+          vh: vb.height
+        };
       }
+      const attr = svg.getAttribute("viewBox");
+      if (attr) {
+        const parts = attr.trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && parts[2] > 0 && parts[3] > 0 && Number.isFinite(parts[2]) && Number.isFinite(parts[3])) {
+          return {
+            vw: parts[2],
+            vh: parts[3]
+          };
+        }
+      }
+      return {
+        vw: fallbackW,
+        vh: fallbackH
+      };
+    },
+    /**
+     * Converts viewport client coordinates (`clientX`, `clientY`) into SVG `viewBox`
+     * coordinates, accounting for CSS scaling and `preserveAspectRatio="xMidYMid meet"` letterboxing.
+     */
+    clientToSvg: function _clientToSvg(clientX, clientY) {
+      const svg = this.getDomRef("svg");
+      if (!svg || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+      const ctm = svg.getScreenCTM?.();
+      if (ctm && Math.abs(ctm.a * ctm.d - ctm.b * ctm.c) > 1e-9) {
+        const inv = ctm.inverse();
+        const pt = {
+          x: clientX * inv.a + clientY * inv.c + inv.e,
+          y: clientX * inv.b + clientY * inv.d + inv.f
+        };
+        if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+          return pt;
+        }
+      }
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const {
+        vw,
+        vh
+      } = this._readSvgViewBoxSize(svg, rect.width, rect.height);
+      const scale = Math.min(rect.width / vw, rect.height / vh);
+      const padX = (rect.width - vw * scale) / 2;
+      const padY = (rect.height - vh * scale) / 2;
+      return {
+        x: (clientX - rect.left - padX) / scale,
+        y: (clientY - rect.top - padY) / scale
+      };
+    },
+    _applyRovingTabIndex: function _applyRovingTabIndex(els, activeIdx) {
+      const active = els[activeIdx];
+      const key = active.getAttribute("data-stackvis-key");
+      this._focusedKey = key || null;
+      applyRovingTabIndex(els, active);
     },
     /** Moves roving `tabindex` and browser focus to the item at `index`. */focusItemAt: function _focusItemAt(index) {
       const els = this.getFocusableItemElements();
@@ -799,10 +1010,17 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
     onsapend: function _onsapend(oEvent) {
       this._moveFocus(oEvent, (_idx, len) => len - 1);
     },
+    _hasSystemModifier: function _hasSystemModifier(oEvent) {
+      const ke = oEvent.originalEvent;
+      return Boolean(oEvent.altKey || oEvent.ctrlKey || oEvent.metaKey || ke?.altKey || ke?.ctrlKey || ke?.metaKey);
+    },
     onsapenter: function _onsapenter(oEvent) {
+      if (oEvent.originalEvent?.repeat) return;
       this._activateEventTarget(oEvent, true);
     },
     onsapentermodifiers: function _onsapentermodifiers(oEvent) {
+      if (this._hasSystemModifier(oEvent)) return;
+      if (oEvent.originalEvent?.repeat) return;
       this._activateEventTarget(oEvent, true);
     },
     _handleSpace: function _handleSpace(oEvent) {
@@ -820,6 +1038,7 @@ sap.ui.define(["sap/ui/core/Control", "sap/ui/core/ControlBehavior", "sap/ui/cor
       this._handleSpace(oEvent);
     },
     onsapspacemodifiers: function _onsapspacemodifiers(oEvent) {
+      if (this._hasSystemModifier(oEvent)) return;
       this._handleSpace(oEvent);
     },
     onAfterRendering: function _onAfterRendering() {

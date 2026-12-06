@@ -16,6 +16,13 @@ sap.ui.define(["sap/m/InputBaseRenderer", "sap/m/library", "sap/ui/core/Renderer
    * @namespace ui5.misc.util.scanner
    * @since 0.1.0
    */
+  /**
+   * Type of {@link ScannerInputRenderer}, extending `sap.m.InputBaseRenderer` with
+   * `ScannerInput`'s `writeInnerAttributes` override.
+   *
+   * @namespace ui5.misc.util.scanner
+   * @since 0.1.0
+   */
   const ScannerInputRenderer = Renderer.extend.call(InputBaseRenderer, "ui5.misc.util.scanner.ScannerInputRenderer", {
     apiVersion: 2,
     writeInnerAttributes(rm, control) {

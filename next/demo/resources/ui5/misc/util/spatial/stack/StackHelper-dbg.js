@@ -3,7 +3,22 @@ sap.ui.define(["sap/base/Log"], function (Log) {
 
   const LOG_COMPONENT = "ui5.misc.util.spatial.stack.StackHelper";
   const LAYER_Z_TOLERANCE = 1e-3;
+  const LIMIT_RELATIVE_EPSILON = 1e-9;
   const SAFE_CATEGORY_TOKEN_RE = /^[A-Za-z0-9_-]+$/;
+
+  /**
+   * Default Euro-pallet carrier length in world units when `baseLength` is non-positive.
+   *
+   * @internal
+   */
+  const DEFAULT_BASE_LENGTH = 1200;
+
+  /**
+   * Default Euro-pallet carrier width in world units when `baseWidth` is non-positive.
+   *
+   * @internal
+   */
+  const DEFAULT_BASE_WIDTH = 800;
 
   /**
    * Raw 3D item geometry passed into `StackHelper` functions.
@@ -36,6 +51,14 @@ sap.ui.define(["sap/base/Log"], function (Log) {
 
   /**
    * Aggregated layer band metadata for elevation steppers and layer selectors.
+   *
+   * @namespace ui5.misc.util.spatial.stack
+   * @since 0.2.0
+   */
+
+  /**
+   * Optional carrier tare, height/weight limit basis, and capacity inputs for
+   * {@link buildStackSnapshot}.
    *
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
@@ -161,6 +184,11 @@ sap.ui.define(["sap/base/Log"], function (Log) {
     }
     return inside;
   }
+  /**
+   * Computes the exact 2D union area of axis-aligned rectangles via X-coordinate
+   * sweep-line interval merging (used to evaluate top-face coverage without
+   * double-counting overlapping upper items).
+   */
   function unionRectArea(rects) {
     if (rects.length === 0) return 0;
     if (rects.length === 1) {
@@ -196,12 +224,24 @@ sap.ui.define(["sap/base/Log"], function (Log) {
     }
     return total;
   }
+
+  /** Returns `value` when finite and `> 0`, otherwise `0`. */
   function positiveFinite(value) {
     return Number.isFinite(value) && value > 0 ? value : 0;
   }
+
+  /**
+   * Returns `true` when the item's 2D footprint extends past `[0, baseLength] x [0, baseWidth]`
+   * beyond `LAYER_Z_TOLERANCE`.
+   */
   function isOverhanging(x, y, length, width, baseLength, baseWidth) {
     return x < -LAYER_Z_TOLERANCE || y < -LAYER_Z_TOLERANCE || x + length > baseLength + LAYER_Z_TOLERANCE || y + width > baseWidth + LAYER_Z_TOLERANCE;
   }
+
+  /**
+   * Collects distinct ascending Z elevations from items without an explicit `layer >= 1`,
+   * clustering elevations within `LAYER_Z_TOLERANCE` into a single auto-inferred layer.
+   */
   function collectAutoZLevels(validItems) {
     const rawZs = validItems.filter(it => !(Number.isFinite(it.layer) && it.layer >= 1)).map(it => Number.isFinite(it.z) ? Math.max(0, it.z) : 0).toSorted((a, b) => a - b);
     const levels = [];
@@ -212,17 +252,43 @@ sap.ui.define(["sap/base/Log"], function (Log) {
     }
     return levels;
   }
+
+  /** Resolves an item's 1-based seat layer from its explicit `layer` or clustered Z level. */
   function resolveLayerIndex(explicitLayer, z, autoZLevels) {
     if (Number.isFinite(explicitLayer) && explicitLayer >= 1) return Math.floor(explicitLayer);
     const idx = autoZLevels.findIndex(lv => Math.abs(lv - z) <= LAYER_Z_TOLERANCE);
     return idx >= 0 ? idx + 1 : 1;
   }
+
+  /** Sanitizes a coordinate axis value, logging a warning and defaulting non-finite values to `0`. */
   function sanitizeCoord(value, axis, key, onWarning) {
     if (Number.isFinite(value)) return value;
     onWarning(`StackView: non-finite ${axis} coordinate on item '${key}'; defaulting to 0.`);
     return 0;
   }
-  function normalizeBoxInput(it, autoZLevels, baseLength, baseWidth, maxHeight, onWarning) {
+
+  /** Sanitizes an item weight, warning and clamping negative or non-finite values to `0`. */
+  function sanitizeBoxWeight(rawWeight, key, onWarning) {
+    const value = rawWeight ?? 0;
+    if (!Number.isFinite(value) || value < 0) {
+      onWarning(`StackView: invalid weight (${value}) on item '${key}'; clamping to 0.`);
+      return 0;
+    }
+    return value;
+  }
+
+  /** Formats the deduplicated `maxHeight` violation warning for `"Load"` or `"Total"` mode. */
+  function formatExceedsHeightWarning(key, top, maxHeight, maxHeightMode, effectiveMaxLoadHeight) {
+    const limitDesc = maxHeightMode === "Total" ? `effective load height (${Math.round(effectiveMaxLoadHeight)}) for total maxHeight (${Math.round(maxHeight)})` : `maxHeight (${Math.round(effectiveMaxLoadHeight)})`;
+    return `StackView: item '${key}' top (${Math.round(top)}) exceeds ${limitDesc}.`;
+  }
+
+  /**
+   * Normalizes one validated `StackBoxInput` into a `NormalizedStackBox`, clamping
+   * coordinates/weights, resolving seat layer, computing overhang and height-limit flags,
+   * and emitting diagnostic warnings.
+   */
+  function normalizeBoxInput(it, autoZLevels, baseLength, baseWidth, hasHeightLimit, maxHeight, maxHeightMode, effectiveMaxLoadHeight, deckExceedsTotal, onWarning) {
     const x = sanitizeCoord(it.x, "x", it.key, onWarning);
     const y = sanitizeCoord(it.y, "y", it.key, onWarning);
     let z = sanitizeCoord(it.z, "z", it.key, onWarning);
@@ -230,6 +296,7 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       onWarning(`StackView: clamping negative z (${z}) on item '${it.key}' to 0.`);
       z = 0;
     }
+    const weight = sanitizeBoxWeight(it.weight, it.key, onWarning);
     if (!Number.isFinite(it.layer) || it.layer < 0) {
       onWarning(`StackView: invalid layer (${it.layer}) on item '${it.key}'; auto-inferring layer.`);
     }
@@ -237,12 +304,12 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       onWarning(`StackView: invalid sequence (${it.sequence}) on item '${it.key}'; omitting badge.`);
     }
     const overhang = isOverhanging(x, y, it.length, it.width, baseLength, baseWidth);
-    const exceedsMaxHeight = maxHeight > 0 && z + it.height > maxHeight + LAYER_Z_TOLERANCE;
+    const exceedsMaxHeight = deckExceedsTotal || hasHeightLimit && z + it.height > effectiveMaxLoadHeight + LAYER_Z_TOLERANCE;
     if (overhang) {
       onWarning(`StackView: item '${it.key}' overhangs carrier bounds (${baseLength}x${baseWidth}).`);
     }
     if (exceedsMaxHeight) {
-      onWarning(`StackView: item '${it.key}' top (${Math.round(z + it.height)}) exceeds maxHeight (${Math.round(maxHeight)}).`);
+      onWarning(formatExceedsHeightWarning(it.key, z + it.height, maxHeight, maxHeightMode, effectiveMaxLoadHeight));
     }
     return {
       key: it.key,
@@ -252,6 +319,8 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       length: it.length,
       width: it.width,
       height: it.height,
+      weight,
+      volume: it.length * it.width * it.height,
       layer: resolveLayerIndex(it.layer, z, autoZLevels),
       layers: [],
       shape: it.shape.trim() || "Box",
@@ -266,6 +335,8 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       ref: it.ref
     };
   }
+
+  /** Collects pairwise 3D AABB collisions across normalized items and logs overlap warnings. */
   function collect3DCollisions(boxes, onWarning) {
     const collisions = [];
     for (let i = 1; i < boxes.length; i++) {
@@ -285,6 +356,8 @@ sap.ui.define(["sap/base/Log"], function (Log) {
     }
     return collisions;
   }
+
+  /** Returns `true` when candidate placement coordinates and dimensions are all finite and positive. */
   function hasValidPlacementDims(x, y, z, length, width, height) {
     return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) && z >= -LAYER_Z_TOLERANCE && positiveFinite(length) > 0 && positiveFinite(width) > 0 && positiveFinite(height) > 0;
   }
@@ -314,8 +387,9 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       height
     };
     const overhang = isOverhanging(x, y, length, width, snapshot.baseLength, snapshot.baseWidth);
-    const exceedsMaxHeight = snapshot.maxHeight > 0 && candidate.z + height > snapshot.maxHeight + LAYER_Z_TOLERANCE;
-    const collidingKeys = snapshot.boxes.filter(box => box.key !== excludeKey && checkBoxCollision(candidate, box)).map(box => box.key);
+    const deckExceedsTotal = snapshot.maxHeight > 0 && snapshot.maxHeightMode === "Total" && snapshot.baseHeight > snapshot.maxHeight + LAYER_Z_TOLERANCE;
+    const exceedsMaxHeight = deckExceedsTotal || snapshot.maxHeight > 0 && candidate.z + height > snapshot.effectiveMaxLoadHeight + LAYER_Z_TOLERANCE;
+    const collidingKeys = snapshot.boxes.filter(box => (!excludeKey || box.key !== excludeKey) && checkBoxCollision(candidate, box)).map(box => box.key);
     return {
       fits: !overhang && !exceedsMaxHeight && collidingKeys.length === 0,
       overhang,
@@ -323,6 +397,11 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       collidingKeys
     };
   }
+
+  /**
+   * Flags `box.isTopCovered = true` for each item whose top face is at least 50% covered
+   * by the exact 2D union of non-`Sheet` items resting at or above `box.z + box.height`.
+   */
   function markTopCoverage(boxes) {
     for (const box of boxes) {
       const area = box.length * box.width;
@@ -354,19 +433,36 @@ sap.ui.define(["sap/base/Log"], function (Log) {
     for (const box of boxes) seats.set(box.layer, Math.min(seats.get(box.layer) ?? box.z, box.z));
     return seats;
   }
+
+  /**
+   * Populates `box.layers` (ascending) for every item: its seat layer plus every higher
+   * layer whose seat elevation falls strictly inside `(box.z, box.z + box.height)`.
+   */
   function assignOccupiedLayers(boxes, seats) {
+    const sortedSeats = Array.from(seats).toSorted((a, b) => a[1] - b[1] || a[0] - b[0]);
     for (const box of boxes) {
       const top = box.z + box.height - LAYER_Z_TOLERANCE;
-      box.layers = Array.from(seats).filter(([l, z]) => l === box.layer || l > box.layer && z > box.z + LAYER_Z_TOLERANCE && z < top).map(([l]) => l).toSorted((a, b) => seats.get(a) - seats.get(b) || a - b);
+      const minZ = box.z + LAYER_Z_TOLERANCE;
+      const layers = [];
+      for (const [l, z] of sortedSeats) {
+        if (l === box.layer || l > box.layer && z > minZ && z < top) {
+          layers.push(l);
+        }
+      }
+      box.layers = layers;
     }
   }
 
   /** Adds one box's share of each layer it occupies: from the layer's seat to the next one it crosses. */
   function addLayerSegments(layerMap, box, seats) {
+    const footprint = box.length * box.width;
     box.layers.forEach((layer, i) => {
+      const isSeat = layer === box.layer;
       const isTopSegment = i === box.layers.length - 1;
-      const minZ = layer === box.layer ? box.z : seats.get(layer);
+      const minZ = isSeat ? box.z : seats.get(layer);
       const maxZ = Math.max(minZ, isTopSegment ? box.z + box.height : seats.get(box.layers[i + 1]));
+      const sliceVolume = footprint * (maxZ - minZ);
+      const seatedWeight = isSeat ? box.weight : 0;
       const exceedsMaxHeight = isTopSegment && box.exceedsMaxHeight;
       const existing = layerMap.get(layer);
       if (!existing) {
@@ -374,7 +470,11 @@ sap.ui.define(["sap/base/Log"], function (Log) {
           layer,
           minZ,
           maxZ,
-          itemCount: layer === box.layer ? 1 : 0,
+          itemCount: isSeat ? 1 : 0,
+          usedArea: footprint,
+          areaUtilization: 0,
+          usedVolume: sliceVolume,
+          weight: seatedWeight,
           hasOverhang: box.overhang,
           exceedsMaxHeight
         });
@@ -382,12 +482,21 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       }
       existing.minZ = Math.min(existing.minZ, minZ);
       existing.maxZ = Math.max(existing.maxZ, maxZ);
-      if (layer === box.layer) existing.itemCount += 1;
+      if (isSeat) existing.itemCount += 1;
+      existing.usedArea += footprint;
+      existing.usedVolume += sliceVolume;
+      existing.weight += seatedWeight;
       existing.hasOverhang ||= box.overhang;
       existing.exceedsMaxHeight ||= exceedsMaxHeight;
     });
   }
-  function aggregateLayers(boxes) {
+
+  /**
+   * Aggregates per-layer summaries (`minZ`, `maxZ`, seat-based `itemCount` and `weight`,
+   * occupancy-based `usedArea`/`areaUtilization`/`usedVolume`, and segment flags) plus
+   * stack-wide `totalHeight`, `hasOverhang`, and `exceedsMaxHeight`.
+   */
+  function aggregateLayers(boxes, baseArea) {
     const seats = collectSeatLevels(boxes);
     assignOccupiedLayers(boxes, seats);
     const layerMap = new Map();
@@ -400,8 +509,12 @@ sap.ui.define(["sap/base/Log"], function (Log) {
       exceedsMaxHeight ||= box.exceedsMaxHeight;
       addLayerSegments(layerMap, box, seats);
     }
+    const layers = Array.from(layerMap.values()).toSorted((a, b) => a.layer - b.layer);
+    for (const layer of layers) {
+      layer.areaUtilization = baseArea > 0 ? layer.usedArea / baseArea : 0;
+    }
     return {
-      layers: Array.from(layerMap.values()).toSorted((a, b) => a.layer - b.layer),
+      layers,
       totalHeight,
       hasOverhang,
       exceedsMaxHeight
@@ -418,6 +531,8 @@ sap.ui.define(["sap/base/Log"], function (Log) {
   function isInLayer(box, activeLayer) {
     return activeLayer <= 0 || box.layers.includes(activeLayer);
   }
+
+  /** Filters out hidden or non-positive-dimension items and warns on skipped items or duplicate keys. */
   function filterValidVisibleItems(items, onWarning) {
     const valid = [];
     const seenKeys = new Set();
@@ -437,37 +552,157 @@ sap.ui.define(["sap/base/Log"], function (Log) {
     return valid;
   }
 
+  /** Validates an optional non-negative numeric option, warning and clamping invalid values to `0`. */
+  function sanitizeNonNegative(raw, name, onWarning) {
+    if (raw === undefined) return 0;
+    if (!Number.isFinite(raw) || raw < 0) {
+      onWarning(`StackView: invalid ${name} (${raw}); treating as 0.`);
+      return 0;
+    }
+    return raw;
+  }
+
   /**
-   * Normalizes raw stack items, infers layers where `layer <= 0`, and computes
-   * overhang, max-height, 3D collision warnings, top-coverage, and per-layer summaries.
+   * Computes tare, net (`usedVolume`), gross, bounding, and capacity volumes plus
+   * `volumeUtilization`, `packingEfficiency`, and `exceedsMaxVolume`.
    *
-   * @namespace ui5.misc.util.spatial.stack
-   * @since 0.2.0
+   * Capacity precedence: explicit `maxVolume` > carrier `getCapacityVolume()` >
+   * rectangular envelope `baseArea * effectiveMaxLoadHeight` > `0` (unlimited).
    */
-  function buildStackSnapshot(items, baseLength, baseWidth, maxHeight, onWarning = defaultWarn) {
-    const safeBaseLength = positiveFinite(baseLength) || 1200;
-    const safeBaseWidth = positiveFinite(baseWidth) || 800;
+  function computeVolumeMetrics(boxes, baseArea, baseHeight, totalHeight, effectiveMaxLoadHeight, maxVolume, carrierCapacityVolume) {
+    const tareVolume = baseArea * baseHeight;
+    let usedVolume = 0;
+    for (const box of boxes) {
+      usedVolume += box.volume;
+    }
+    const grossVolume = tareVolume + usedVolume;
+    const boundingVolume = baseArea * totalHeight;
+    const capacityVolume = maxVolume > 0 ? maxVolume : carrierCapacityVolume > 0 ? carrierCapacityVolume : effectiveMaxLoadHeight > 0 ? baseArea * effectiveMaxLoadHeight : 0;
+    const volumeUtilization = capacityVolume > 0 ? usedVolume / capacityVolume : null;
+    const packingEfficiency = boundingVolume > 0 ? usedVolume / boundingVolume : null;
+    const volEps = Math.max(LIMIT_RELATIVE_EPSILON, capacityVolume * LIMIT_RELATIVE_EPSILON);
+    const exceedsMaxVolume = capacityVolume > 0 && usedVolume > capacityVolume + volEps;
+    return {
+      tareVolume,
+      usedVolume,
+      grossVolume,
+      boundingVolume,
+      capacityVolume,
+      volumeUtilization,
+      packingEfficiency,
+      exceedsMaxVolume
+    };
+  }
+
+  /**
+   * Computes `netWeight`, `grossWeight`, `effectiveMaxLoadWeight`, `weightUtilization`,
+   * and `exceedsMaxWeight` according to `maxWeightMode` (`"Total"` evaluates gross weight
+   * against `maxWeight`; `"Load"` evaluates net cargo weight only).
+   */
+  function computeWeightMetrics(boxes, tareWeight, maxWeight, maxWeightMode) {
+    let netWeight = 0;
+    for (const box of boxes) {
+      netWeight += box.weight;
+    }
+    const grossWeight = tareWeight + netWeight;
+    const effectiveMaxLoadWeight = maxWeight > 0 ? maxWeightMode === "Total" ? Math.max(0, maxWeight - tareWeight) : maxWeight : 0;
+    const activeWeight = maxWeightMode === "Total" ? grossWeight : netWeight;
+    const weightUtilization = maxWeight > 0 ? activeWeight / maxWeight : null;
+    const weightEps = Math.max(LIMIT_RELATIVE_EPSILON, maxWeight * LIMIT_RELATIVE_EPSILON);
+    const exceedsMaxWeight = maxWeight > 0 && activeWeight > maxWeight + weightEps;
+    return {
+      tareWeight,
+      netWeight,
+      grossWeight,
+      maxWeight,
+      maxWeightMode,
+      effectiveMaxLoadWeight,
+      weightUtilization,
+      exceedsMaxWeight
+    };
+  }
+
+  /**
+   * Converts `maxHeight` into the available cargo height above the deck (`z = 0`):
+   * subtracts `safeBaseHeight` in `"Total"` mode (clamped to `>= 0`), or passes through
+   * unchanged in `"Load"` mode.
+   */
+  function resolveEffectiveMaxLoadHeight(safeMaxHeight, safeBaseHeight, mode) {
+    if (safeMaxHeight <= 0) return 0;
+    return mode === "Total" ? Math.max(0, safeMaxHeight - safeBaseHeight) : safeMaxHeight;
+  }
+
+  /**
+   * Sanitizes carrier dimensions, height/volume/weight limits, and mode options for
+   * `buildStackSnapshot`, emitting warnings for invalid inputs and applying Euro-pallet
+   * defaults (`1200 x 800`) when base dimensions are non-positive.
+   */
+  function sanitizeSnapshotInputs(baseLength, baseWidth, maxHeight, options, onWarning) {
+    const safeBaseLength = positiveFinite(baseLength) || DEFAULT_BASE_LENGTH;
+    const safeBaseWidth = positiveFinite(baseWidth) || DEFAULT_BASE_WIDTH;
+    const safeBaseHeight = positiveFinite(options.baseHeight ?? 0);
     const safeMaxHeight = positiveFinite(maxHeight);
+    const maxHeightMode = options.maxHeightMode === "Total" ? "Total" : "Load";
+    const effectiveMaxLoadHeight = resolveEffectiveMaxLoadHeight(safeMaxHeight, safeBaseHeight, maxHeightMode);
     if (positiveFinite(baseLength) === 0 || positiveFinite(baseWidth) === 0) {
       onWarning(`StackView: invalid carrier dimensions (${baseLength}x${baseWidth}); falling back to ${safeBaseLength}x${safeBaseWidth}.`);
     }
     if (!Number.isFinite(maxHeight) || maxHeight < 0) {
       onWarning(`StackView: invalid maxHeight (${maxHeight}); treating as 0 (no limit).`);
     }
+    return {
+      safeBaseLength,
+      safeBaseWidth,
+      safeBaseHeight,
+      safeMaxHeight,
+      maxHeightMode,
+      effectiveMaxLoadHeight,
+      safeMaxVolume: sanitizeNonNegative(options.maxVolume, "maxVolume", onWarning),
+      safeCarrierCapVol: positiveFinite(options.carrierCapacityVolume ?? 0),
+      safeTareWeight: sanitizeNonNegative(options.tareWeight, "tareWeight", onWarning),
+      safeMaxWeight: sanitizeNonNegative(options.maxWeight, "maxWeight", onWarning),
+      maxWeightMode: options.maxWeightMode === "Load" ? "Load" : "Total"
+    };
+  }
+
+  /**
+   * Normalizes raw stack items, infers layers where `layer <= 0`, and computes
+   * overhang, max-height, volume, weight, 3D collision warnings, top-coverage,
+   * and per-layer summaries.
+   *
+   * @namespace ui5.misc.util.spatial.stack
+   * @since 0.2.0
+   */
+  function buildStackSnapshot(items, baseLength, baseWidth, maxHeight, onWarning = defaultWarn, options = {}) {
+    const cfg = sanitizeSnapshotInputs(baseLength, baseWidth, maxHeight, options, onWarning);
+    const hasHeightLimit = cfg.safeMaxHeight > 0;
+    const deckExceedsTotal = hasHeightLimit && cfg.maxHeightMode === "Total" && cfg.safeBaseHeight > cfg.safeMaxHeight + LAYER_Z_TOLERANCE;
     const validItems = filterValidVisibleItems(items, onWarning);
     const autoZLevels = collectAutoZLevels(validItems);
-    const boxes = validItems.map(it => normalizeBoxInput(it, autoZLevels, safeBaseLength, safeBaseWidth, safeMaxHeight, onWarning));
+    const boxes = validItems.map(it => normalizeBoxInput(it, autoZLevels, cfg.safeBaseLength, cfg.safeBaseWidth, hasHeightLimit, cfg.safeMaxHeight, cfg.maxHeightMode, cfg.effectiveMaxLoadHeight, deckExceedsTotal, onWarning));
     const collisions = collect3DCollisions(boxes, onWarning);
     markTopCoverage(boxes);
-    const summary = aggregateLayers(boxes);
+    const baseArea = cfg.safeBaseLength * cfg.safeBaseWidth;
+    const summary = aggregateLayers(boxes, baseArea);
+    const volume = computeVolumeMetrics(boxes, baseArea, cfg.safeBaseHeight, summary.totalHeight, cfg.effectiveMaxLoadHeight, cfg.safeMaxVolume, cfg.safeCarrierCapVol);
+    const weight = computeWeightMetrics(boxes, cfg.safeTareWeight, cfg.safeMaxWeight, cfg.maxWeightMode);
     return {
-      baseLength: safeBaseLength,
-      baseWidth: safeBaseWidth,
-      maxHeight: safeMaxHeight,
-      ...summary,
+      baseLength: cfg.safeBaseLength,
+      baseWidth: cfg.safeBaseWidth,
+      baseHeight: cfg.safeBaseHeight,
+      maxHeight: cfg.safeMaxHeight,
+      maxHeightMode: cfg.maxHeightMode,
+      effectiveMaxLoadHeight: cfg.effectiveMaxLoadHeight,
+      totalHeight: summary.totalHeight,
+      overallHeight: summary.totalHeight + cfg.safeBaseHeight,
+      exceedsMaxHeight: summary.exceedsMaxHeight || deckExceedsTotal,
+      ...volume,
+      ...weight,
+      hasOverhang: summary.hasOverhang,
       hasCollisions: collisions.length > 0,
       collisions,
-      boxes
+      boxes,
+      layers: summary.layers
     };
   }
 
@@ -608,6 +843,12 @@ sap.ui.define(["sap/base/Log"], function (Log) {
   function orientSnapshotBoxes(snapshot, orientation) {
     return snapshot.boxes.map(b => orientBox(b, snapshot.baseLength, snapshot.baseWidth, orientation));
   }
+
+  /**
+   * Compares two oriented 3D boxes along the `(1, 1, 1)` isometric viewing ray.
+   * Returns `-1` when `a` must paint before `b`, `1` when `b` must paint before `a`,
+   * or `0` when their screen projections do not overlap (or their 3D volumes intersect).
+   */
   function compareIsoPair(a, b, eps) {
     const tMin = Math.max(b.rx - (a.rx + a.rLength), b.ry - (a.ry + a.rWidth), b.box.z - (a.box.z + a.box.height));
     const tMax = Math.min(b.rx + b.rLength - a.rx, b.ry + b.rWidth - a.ry, b.box.z + b.box.height - a.box.z);
@@ -816,7 +1057,7 @@ sap.ui.define(["sap/base/Log"], function (Log) {
     }
     const domainX = Math.max(1, maxX - minX);
     const minZFloor = Math.max(1, Math.min(200, orientedLength * 0.25));
-    const maxZ = Math.max(snapshot.totalHeight, showMaxHeight ? snapshot.maxHeight : 0, wallHeight, minZFloor);
+    const maxZ = Math.max(snapshot.totalHeight, showMaxHeight && snapshot.maxHeight > 0 ? snapshot.effectiveMaxLoadHeight : 0, wallHeight, minZFloor);
     const drawW = Math.max(40, viewWidth - padL - padR);
     const drawH = Math.max(40, viewHeight - padT - padB);
     const scale = Math.min(drawW / domainX, drawH / Math.max(1, maxZ * 1.08 + baseDepth));
@@ -848,9 +1089,59 @@ sap.ui.define(["sap/base/Log"], function (Log) {
   function formatSvgPoints(points) {
     return points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   }
+
+  /**
+   * Supported linear dimension units for {@link convertStackVolume}.
+   *
+   * @namespace ui5.misc.util.spatial.stack
+   * @since 0.2.0
+   */
+
+  /**
+   * Supported target volume units for {@link convertStackVolume}.
+   *
+   * @namespace ui5.misc.util.spatial.stack
+   * @since 0.2.0
+   */
+
+  const LINEAR_UNIT_TO_MM = {
+    mm: 1,
+    cm: 10,
+    m: 1000,
+    in: 25.4,
+    ft: 304.8
+  };
+  const VOLUME_UNIT_TO_MM3 = {
+    mm3: 1,
+    cm3: 1e3,
+    dm3: 1e6,
+    L: 1e6,
+    m3: 1e9,
+    in3: 25.4 ** 3,
+    ft3: 304.8 ** 3
+  };
+
+  /**
+   * Converts a volume expressed in cubic linear units (such as `StackSnapshot.usedVolume`
+   * or `capacityVolume` in `mm³` or `in³`) into a target display volume unit (`m³`, `L`, `ft³`, ...).
+   * Returns `0` for non-finite inputs.
+   *
+   * @namespace ui5.misc.util.spatial.stack
+   * @since 0.2.0
+   */
+  function convertStackVolume(cubicValue, fromLinearUnit, toVolumeUnit) {
+    if (!Number.isFinite(cubicValue) || !Object.hasOwn(LINEAR_UNIT_TO_MM, fromLinearUnit) || !Object.hasOwn(VOLUME_UNIT_TO_MM3, toVolumeUnit)) {
+      return 0;
+    }
+    const linearFactor = LINEAR_UNIT_TO_MM[fromLinearUnit];
+    const targetFactor = VOLUME_UNIT_TO_MM3[toVolumeUnit];
+    return cubicValue * (linearFactor ** 3 / targetFactor);
+  }
   var __exports = {
     __esModule: true
   };
+  __exports.DEFAULT_BASE_LENGTH = DEFAULT_BASE_LENGTH;
+  __exports.DEFAULT_BASE_WIDTH = DEFAULT_BASE_WIDTH;
   __exports.rotateOrientationClockwise = rotateOrientationClockwise;
   __exports.rotateOrientationCounterClockwise = rotateOrientationCounterClockwise;
   __exports.normalizeCategoryToken = normalizeCategoryToken;
@@ -869,6 +1160,7 @@ sap.ui.define(["sap/base/Log"], function (Log) {
   __exports.computeLayerLayout = computeLayerLayout;
   __exports.computeElevationLayout = computeElevationLayout;
   __exports.formatSvgPoints = formatSvgPoints;
+  __exports.convertStackVolume = convertStackVolume;
   return __exports;
 });
 //# sourceMappingURL=StackHelper-dbg.js.map

@@ -9,6 +9,23 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
   const sortBoxesForIso = ___StackHelper["sortBoxesForIso"];
   const computeIsoBoxCorners = ___StackShapeRegistry["computeIsoBoxCorners"];
   const extendStackRenderer = ___StackViewBaseRenderer["extendStackRenderer"];
+  const MAX_HEIGHT_PILL_VIEWBOX_MARGIN = ___StackViewBaseRenderer["MAX_HEIGHT_PILL_VIEWBOX_MARGIN"];
+  const measureMaxHeightPill = ___StackViewBaseRenderer["measureMaxHeightPill"];
+  const DEFAULT_VIEWBOX_WIDTH = 440;
+  const DEFAULT_VIEWBOX_HEIGHT = 300;
+  const MIN_VIEWBOX_DIMENSION = 120;
+  const MIN_Z_FLOOR_CAP = 200;
+  const MIN_Z_FLOOR_BASE_RATIO = 0.25;
+  const MIN_DIMMED_OPACITY = 0.05;
+  const DEFAULT_DIMMED_OPACITY = 0.2;
+  const AUTO_LABEL_MIN_SCREEN_SPAN = 20;
+  const ITEM_LABEL_BASELINE_OFFSET = 3.5;
+  const CAMERA_BADGE_INSET_X = 10;
+  const CAMERA_BADGE_INSET_Y = 8;
+  const ISO_PILL_CORNER_GAP = 5;
+  const ISO_PILL_OUTWARD_OVERHANG = 8;
+
+  /** Sanitizes a `viewBox` dimension to a finite value at least `min`, falling back to `fallback`. */
   function safeDimension(raw, fallback, min) {
     return Number.isFinite(raw) ? Math.max(min, raw) : fallback;
   }
@@ -49,7 +66,13 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
     });
     return [top, left, right];
   }
-  function isLabelOccludedInIso(center, itemIndex, sorted, faceCache, proj, activeLayer) {
+
+  /**
+   * Returns `true` when any later-painted opaque item covers the projected top-face
+   * label point in 2D screen space (ignoring translucent shapes and dimmed items when
+   * `activeLayer > 0`).
+   */
+  function isLabelOccludedInIso(center, itemIndex, sorted, faceCache, proj, activeLayer, shapeMap) {
     // Test center + slight left/right horizontal probe so labels aren't sliced mid-word
     const probes = [center, {
       x: center.x - 10,
@@ -59,8 +82,8 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
       y: center.y
     }];
     for (let j = itemIndex + 1; j < sorted.length; j++) {
-      // Ignore translucent Sheet items and dimmed layers when checking label occlusion.
-      if (sorted[j].box.shape === "Sheet") continue;
+      // Ignore non-occluding shapes (e.g. translucent Sheet) and dimmed layers when checking label occlusion.
+      if (shapeMap.get(sorted[j].box.shape)?.occludesLabels === false) continue;
       if (!isInLayer(sorted[j].box, activeLayer)) continue;
       const faces = faceCache[j] ??= boxFacePolygons(sorted[j], proj);
       for (const probe of probes) {
@@ -75,7 +98,8 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
   /**
    * Renderer for `StackIsoView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
    * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
-   * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+   * `renderDefs`, `renderCarrierPart`, `formatItemLabel`, `formatMaxHeightLabel`,
+   * `renderMaxHeightPill`, `openItemsContainer`, and `openItemGroup`
    * from `StackViewBaseRenderer`.
    *
    * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,
@@ -86,26 +110,27 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
    * @namespace ui5.misc.util.spatial.stack
    * @since 0.2.0
    */
+
   const StackIsoViewRenderer = extendStackRenderer("ui5.misc.util.spatial.stack.StackIsoViewRenderer", {
     apiVersion: 4,
     getRootClass() {
       return "ui5MiscUtilStackIsoView";
     },
     renderSvg(rm, control) {
-      const snapshot = control.getStackSnapshot();
+      const carrier = control.resolveCarrierRenderer(control.getCarrier());
+      const snapshot = control.getStackSnapshotForCarrier(carrier);
       const orientation = control.getOrientation();
       const {
         orientedLength,
         orientedWidth
       } = getOrientedBaseSize(snapshot.baseLength, snapshot.baseWidth, orientation);
-      const vw = safeDimension(control.getViewBoxWidth(), 440, 120);
-      const vh = safeDimension(control.getViewBoxHeight(), 300, 120);
-      const carrier = control.resolveCarrierRenderer(control.getCarrier());
+      const vw = safeDimension(control.getViewBoxWidth(), DEFAULT_VIEWBOX_WIDTH, MIN_VIEWBOX_DIMENSION);
+      const vh = safeDimension(control.getViewBoxHeight(), DEFAULT_VIEWBOX_HEIGHT, MIN_VIEWBOX_DIMENSION);
       const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
       const baseDepth = carrierGeo.deckHeight;
-      const minZFloor = Math.max(1, Math.min(200, Math.max(orientedLength, orientedWidth) * 0.25));
-      const wallHeight = control.getCarrierWallHeight(snapshot, carrier);
-      const maxVisualZ = Math.max(snapshot.totalHeight, control.getShowMaxHeight() ? snapshot.maxHeight : 0, wallHeight, minZFloor);
+      const minZFloor = Math.max(1, Math.min(MIN_Z_FLOOR_CAP, Math.max(orientedLength, orientedWidth) * MIN_Z_FLOOR_BASE_RATIO));
+      const wallHeight = control.getCarrierWallHeight(snapshot, carrier, carrierGeo);
+      const maxVisualZ = Math.max(snapshot.totalHeight, control.getShowMaxHeight() && snapshot.maxHeight > 0 ? snapshot.effectiveMaxLoadHeight : 0, wallHeight, minZFloor);
       const orientedBoxes = orientSnapshotBoxes(snapshot, orientation);
       const sorted = sortBoxesForIso(orientedBoxes);
       const {
@@ -143,15 +168,15 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
       const selectedKey = control.getSelectedKey();
       const activeLayer = control.getActiveLayer();
       const rawDimmed = control.getDimmedLayerOpacity();
-      const dimmedOpacity = Number.isFinite(rawDimmed) ? Math.max(0.05, Math.min(1, rawDimmed)) : 0.2;
+      const dimmedOpacity = Number.isFinite(rawDimmed) ? Math.max(MIN_DIMMED_OPACITY, Math.min(1, rawDimmed)) : DEFAULT_DIMMED_OPACITY;
       const isAutoLabels = control.getShowLabels() === "Auto";
       const faceCache = [];
       for (let i = 0; i < sorted.length; i++) {
         const ob = sorted[i];
         const isSelected = selectedKey !== "" && ob.box.key === selectedKey;
         const isDimmed = !isInLayer(ob.box, activeLayer);
-        const eligibleAutoLabel = isAutoLabels && !isDimmed && (activeLayer > 0 || !ob.box.isTopCovered) && Math.min(ob.rLength, ob.rWidth) * scale >= 20;
-        const isLabelOccluded = eligibleAutoLabel && isLabelOccludedInIso(proj.project(ob.rx + ob.rLength / 2, ob.ry + ob.rWidth / 2, ob.box.z + ob.box.height), i, sorted, faceCache, proj, activeLayer);
+        const eligibleAutoLabel = isAutoLabels && !isDimmed && (activeLayer > 0 || !ob.box.isTopCovered) && Math.min(ob.rLength, ob.rWidth) * scale >= AUTO_LABEL_MIN_SCREEN_SPAN;
+        const isLabelOccluded = eligibleAutoLabel && isLabelOccludedInIso(proj.project(ob.rx + ob.rLength / 2, ob.ry + ob.rWidth / 2, ob.box.z + ob.box.height), i, sorted, faceCache, proj, activeLayer, shapeMap);
         this.renderItem(rm, control, ob, proj, scale, isSelected, isDimmed, dimmedOpacity, isLabelOccluded, shapeMap, i + 1, sorted.length);
       }
       rm.close("g");
@@ -184,7 +209,7 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
      * behind the stack items so depth order stays physically consistent.
      */
     renderMaxHeightBack(rm, _control, snapshot, W, D, proj) {
-      const mh = snapshot.maxHeight;
+      const mh = snapshot.effectiveMaxLoadHeight;
       const b0 = proj.project(0, 0, 0);
       const c0 = proj.project(0, 0, mh);
       const c1 = proj.project(W, 0, mh);
@@ -202,7 +227,7 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
      * where the pill does not cover any of `boxes` (falls back to `c0`).
      */
     renderMaxHeightFront(rm, control, snapshot, W, D, proj, vw, boxes = []) {
-      const mh = snapshot.maxHeight;
+      const mh = snapshot.effectiveMaxLoadHeight;
       const c0 = proj.project(0, 0, mh);
       const c1 = proj.project(W, 0, mh);
       const c2 = proj.project(W, D, mh);
@@ -211,18 +236,36 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
       if (snapshot.exceedsMaxHeight) rm.class("ui5MiscUtilStackMaxHeight--exceeded");
       rm.openEnd();
       rm.openStart("polyline").class("ui5MiscUtilStackMaxHeight__frame").attr("points", formatSvgPoints([c1, c2, c3])).openEnd().close("polyline");
-      const unit = control.getUnitLabel() || "mm";
-      const label = control.getLibraryText("STACKVIS_MAX_HEIGHT_LABEL", [Math.round(mh), unit], `Max ${Math.round(mh)} ${unit}`);
-      const pillW = Math.max(54, label.length * 5.6 + 12);
-      const pillH = 16;
-      const maxX = (vw ?? control.getViewBoxWidth()) - pillW - 2;
-      const boxRects = boxes.map(ob => projectedBounds(ob, proj));
-      const pills = [c0, c3, c1].map(c => ({
-        x: Math.max(2, Math.min(maxX, c.x - pillW / 2)),
-        y: Math.max(2, c.y - pillH - 5)
-      }));
-      const pill = pills.find(p => boxRects.every(r => p.x >= r.maxX || r.minX >= p.x + pillW || p.y >= r.maxY || r.minY >= p.y + pillH)) ?? pills[0];
-      this.renderMaxHeightPill(rm, label, pill.x, pill.y, pillW, pillH);
+      const label = this.formatMaxHeightLabel(control, snapshot);
+      if (label) {
+        const {
+          width: pillW,
+          height: pillH
+        } = measureMaxHeightPill(label);
+        const maxX = (vw ?? control.getViewBoxWidth()) - pillW - MAX_HEIGHT_PILL_VIEWBOX_MARGIN;
+        const boxRects = boxes.map(ob => projectedBounds(ob, proj));
+        const pills = [{
+          x: c0.x - pillW / 2,
+          y: c0.y - pillH - ISO_PILL_CORNER_GAP
+        }, {
+          x: c3.x - pillW / 2,
+          y: c3.y - pillH - ISO_PILL_CORNER_GAP
+        }, {
+          x: c1.x - pillW / 2,
+          y: c1.y - pillH - ISO_PILL_CORNER_GAP
+        }, {
+          x: c1.x - ISO_PILL_OUTWARD_OVERHANG,
+          y: c1.y - pillH - ISO_PILL_CORNER_GAP
+        }, {
+          x: c3.x - pillW + ISO_PILL_OUTWARD_OVERHANG,
+          y: c3.y - pillH - ISO_PILL_CORNER_GAP
+        }].map(p => ({
+          x: Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, Math.min(maxX, p.x)),
+          y: Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, p.y)
+        }));
+        const pill = pills.find(p => boxRects.every(r => p.x >= r.maxX || r.minX >= p.x + pillW || p.y >= r.maxY || r.minY >= p.y + pillH)) ?? pills[0];
+        this.renderMaxHeightPill(rm, label, pill.x, pill.y, pillW, pillH);
+      }
       rm.close("g");
     },
     renderItem(rm, control, ob, proj, scale, isSelected, isDimmed, dimmedOpacity, isLabelOccluded, shapeMap, posInSet, setSize) {
@@ -242,28 +285,29 @@ sap.ui.define(["./StackHelper", "./StackShapeRegistry", "./StackViewBaseRenderer
         isSelected,
         isDimmed
       });
-      this.renderItemLabel(rm, control, ob, proj, scale, isDimmed, isLabelOccluded);
+      this.renderItemLabel(rm, control, ob, proj, scale, isDimmed, isLabelOccluded, shapeRenderer);
       rm.close("g");
     },
-    renderItemLabel(rm, control, ob, proj, scale, isDimmed, isLabelOccluded) {
+    renderItemLabel(rm, control, ob, proj, scale, isDimmed, isLabelOccluded, shapeRenderer) {
       const mode = control.getShowLabels();
       if (mode === "Never") return;
       if (mode === "Auto") {
         const activeLayer = control.getActiveLayer();
         if (isDimmed || activeLayer === 0 && ob.box.isTopCovered || isLabelOccluded) return;
         const minScreenSpan = Math.min(ob.rLength, ob.rWidth) * scale;
-        if (minScreenSpan < 20) return;
+        if (minScreenSpan < AUTO_LABEL_MIN_SCREEN_SPAN) return;
       }
       const center = proj.project(ob.rx + ob.rLength / 2, ob.ry + ob.rWidth / 2, ob.box.z + ob.box.height);
       const label = this.formatItemLabel(control, ob.box);
       if (!label) return;
-      rm.openStart("text").class("ui5MiscUtilStackItem__label").attr("x", center.x.toFixed(1)).attr("y", (center.y + 3.5).toFixed(1)).attr("text-anchor", "middle").attr("aria-hidden", "true");
-      if (ob.box.shape === "Sheet") rm.class("ui5MiscUtilStackItem__label--onSurface");
+      const resolvedShape = shapeRenderer ?? control.resolveShapeRenderer(ob.box.shape);
+      rm.openStart("text").class("ui5MiscUtilStackItem__label").attr("x", center.x.toFixed(1)).attr("y", (center.y + ITEM_LABEL_BASELINE_OFFSET).toFixed(1)).attr("text-anchor", "middle").attr("aria-hidden", "true");
+      if (resolvedShape.labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
       rm.openEnd().text(label).close("text");
     },
     renderCameraBadge(rm, control, _vw, vh) {
       const badgeText = control.getViewBadgeText();
-      rm.openStart("text").class("ui5MiscUtilStackView__annotation").attr("x", "10").attr("y", String(vh - 8)).attr("aria-hidden", "true").openEnd().text(badgeText).close("text");
+      rm.openStart("text").class("ui5MiscUtilStackView__annotation").attr("x", String(CAMERA_BADGE_INSET_X)).attr("y", String(vh - CAMERA_BADGE_INSET_Y)).attr("aria-hidden", "true").openEnd().text(badgeText).close("text");
     }
   });
   return StackIsoViewRenderer;
