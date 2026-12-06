@@ -5,7 +5,6 @@ import Dialog from "sap/m/Dialog";
 import VBox from "sap/m/VBox";
 import Control from "sap/ui/core/Control";
 import Lib from "sap/ui/core/Lib";
-import type Renderer from "sap/ui/core/Renderer";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import type jQuery from "sap/ui/thirdparty/jquery";
 import type {
@@ -270,7 +269,7 @@ export default class Barcode extends Control {
 		},
 	};
 
-	static readonly renderer: Partial<typeof Renderer> = BarcodeRenderer;
+	static readonly renderer: Partial<typeof BarcodeRenderer> = BarcodeRenderer;
 
 	// The following three lines were generated and should remain as-is to make TypeScript aware of the constructor signatures
 	constructor(idOrSettings?: string | $BarcodeSettings);
