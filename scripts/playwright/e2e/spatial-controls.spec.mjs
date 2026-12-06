@@ -105,41 +105,116 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(page.getByText(t("dynamicgrid.absentNote"), { exact: true })).toBeVisible();
 	});
 
-	test("Stackvis: renders isometric & elevation SVGs, rotates orientation, and switches view mode", async ({
+	async function selectToolbarOption(page, ui5, selectLocalId, exactLabel) {
+		const select = ui5.byId(selectLocalId);
+		if (!(await select.isVisible())) {
+			await ui5.byId("stackvisToolbar-overflowButton").click();
+			await expect(select).toBeVisible();
+		}
+		await ui5.selectOption(selectLocalId, exactLabel);
+		const popover = page.locator(".sapMOTAPopover");
+		if (await popover.isVisible()) {
+			await page.keyboard.press("Escape");
+		}
+	}
+
+	function trackConsoleErrors(page) {
+		const errors = [];
+		page.on("console", (msg) => {
+			if (msg.type() !== "error") return;
+			const text = msg.text();
+			// OpenUI5 registers an unload handler that Chromium 140+ flags as a permissions policy message.
+			if (text.includes("Permissions policy violation: unload")) return;
+			errors.push(text);
+		});
+		return errors;
+	}
+
+	test("Stackvis: 4-way synchronized rotation across Iso, Elevation, and Layer views", async ({
 		page,
 		ui5,
 	}) => {
+		const consoleErrors = trackConsoleErrors(page);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
 		const layerView = ui5.byId("stackLayerView");
 		const elevationView = ui5.byId("stackElevationView");
+		const isoBadge = isoView.locator(".ui5MiscUtilStackView__annotation");
+		const elevBaseLabel = elevationView.locator(
+			".ui5MiscUtilStackBase .ui5MiscUtilStackView__annotation",
+		);
 
 		await expect(isoView.locator("svg")).toBeVisible();
 		await expect(layerView).toBeHidden();
 		await expect(elevationView.locator("svg")).toBeVisible();
-		await expect(page.getByText("Front", { exact: true }).first()).toBeVisible();
 
-		await ui5.byId("stackvisRotateBtn").click();
-		await ui5.waitForUI5();
-		await expect(page.getByText("Right", { exact: true }).first()).toBeVisible();
+		for (const [badge, elevLabel] of [
+			["View: Front", "Front (1200 mm)"],
+			["View: Right", "Right (800 mm)"],
+			["View: Back", "Back (1200 mm)"],
+			["View: Left", "Left (800 mm)"],
+			["View: Front", "Front (1200 mm)"],
+		]) {
+			await expect(isoBadge).toHaveText(badge);
+			await expect(elevBaseLabel).toHaveText(elevLabel);
+			await ui5.byId("stackvisRotateBtn").click();
+			await ui5.waitForUI5();
+		}
+
+		// Reset back to Front (we rotated 5 times -> currently Right, click 3 more times)
+		for (let i = 0; i < 3; i++) {
+			await ui5.byId("stackvisRotateBtn").click();
+			await ui5.waitForUI5();
+		}
+		await expect(isoBadge).toHaveText("View: Front");
 
 		await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
 		await ui5.waitForUI5();
 		await expect(isoView).toBeHidden();
 		await expect(layerView.locator("svg")).toBeVisible();
 
-		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioMixed"));
-		await expect(layerView.locator("svg")).toBeVisible();
-		await expect(elevationView.locator("svg")).toBeVisible();
+		const layerBaseLabels = layerView.locator(
+			".ui5MiscUtilStackBase .ui5MiscUtilStackView__annotation",
+		);
+		await expect(layerBaseLabels).toHaveText(["Back", "Front (1200x800 mm)"]);
+
+		await ui5.byId("stackvisRotateBtn").click();
+		await ui5.waitForUI5();
+		await expect(layerBaseLabels).toHaveText(["Left", "Right (800x1200 mm)"]);
+		await expect(elevBaseLabel).toHaveText("Right (800 mm)");
+		expect(consoleErrors).toEqual([]);
 	});
-	test("Stackvis: demo carriers render behind and in front of the load in all three views", async ({
+
+	test("Stackvis: demo carriers z-order across all three views and unobstructed RollCage 2D elevation", async ({
+		page,
 		ui5,
 	}) => {
+		const consoleErrors = trackConsoleErrors(page);
 		await ui5.open("stackvis");
-		const views = ["stackIsoView", "stackElevationView"].map((id) => ui5.byId(id));
-		for (const view of views) {
+		const isoView = ui5.byId("stackIsoView");
+		const layerView = ui5.byId("stackLayerView");
+		const elevationView = ui5.byId("stackElevationView");
+		const sideBySide = [isoView, elevationView];
+
+		for (const view of sideBySide) {
 			await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveCount(0);
+		}
+
+		async function assertCarrierZOrder(view, carrier) {
+			const order = await view
+				.locator("svg > g")
+				.evaluateAll((gs) => gs.map((g) => g.getAttribute("class") ?? ""));
+			const back = order.findIndex((c) => c.includes("ui5MiscUtilStackCarrier--back"));
+			const items = order.findIndex((c) => c.includes("ui5MiscUtilStackView__items"));
+			const front = order.findIndex((c) => c.includes("ui5MiscUtilStackCarrier--front"));
+			expect(back, `${carrier}: back part before items`).toBeGreaterThanOrEqual(0);
+			expect(back).toBeLessThan(items);
+			expect(front, `${carrier}: front part after items`).toBeGreaterThan(items);
+			await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveAttribute(
+				"data-carrier",
+				carrier,
+			);
 		}
 
 		for (const [scenario, carrier] of [
@@ -147,28 +222,47 @@ test.describe("Spatial custom controls end-to-end", () => {
 			["stackvis.scenarioMeshBox", "MeshBox"],
 			["stackvis.scenarioUld", "UldContour"],
 		]) {
-			await ui5.selectOption("stackvisScenarioSelect", t(scenario));
-			for (const view of views) {
-				const order = await view
-					.locator("svg > g")
-					.evaluateAll((gs) => gs.map((g) => g.getAttribute("class") ?? ""));
-				const back = order.findIndex((c) => c.includes("ui5MiscUtilStackCarrier--back"));
-				const items = order.findIndex((c) => c.includes("ui5MiscUtilStackView__items"));
-				const front = order.findIndex((c) => c.includes("ui5MiscUtilStackCarrier--front"));
-				expect(back, `${carrier}: back part before items`).toBeGreaterThanOrEqual(0);
-				expect(back).toBeLessThan(items);
-				expect(front, `${carrier}: front part after items`).toBeGreaterThan(items);
-				await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveAttribute(
-					"data-carrier",
-					carrier,
-				);
+			await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t(scenario));
+			for (const view of sideBySide) {
+				await assertCarrierZOrder(view, carrier);
+			}
+			if (carrier === "RollCage") {
+				// 2D elevation front draws only outer left/right posts (0 rails) so boxes stay unobstructed
+				await expect(
+					elevationView.locator(
+						'.ui5MiscUtilStackCarrier--front[data-carrier="RollCage"] .demoCarrier__post',
+					),
+				).toHaveCount(2);
+				await expect(
+					elevationView.locator(
+						'.ui5MiscUtilStackCarrier--front[data-carrier="RollCage"] .demoCarrier__rail',
+					),
+				).toHaveCount(0);
+				await expect(
+					elevationView.locator(
+						'.ui5MiscUtilStackCarrier--back[data-carrier="RollCage"] .demoCarrier__rail',
+					),
+				).toHaveCount(4);
+				await expect(
+					isoView.locator(
+						'.ui5MiscUtilStackCarrier--front[data-carrier="RollCage"] .demoCarrier__rail',
+					),
+				).toHaveCount(4);
+
+				// Also verify StackLayerView carrier z-order
+				await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
+				await ui5.waitForUI5();
+				await assertCarrierZOrder(layerView, "RollCage");
+				await page.getByRole("option", { name: t("stackvis.modeIso"), exact: true }).click();
+				await ui5.waitForUI5();
 			}
 		}
 
-		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioEuro"));
-		for (const view of views) {
+		await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t("stackvis.scenarioEuro"));
+		for (const view of sideBySide) {
 			await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveCount(0);
 		}
+		expect(consoleErrors).toEqual([]);
 	});
 
 	test("Stackvis: overflow menu stays open while changing options", async ({ page, ui5 }) => {
@@ -187,50 +281,253 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(popover).toBeVisible();
 	});
 
-	test("Stackvis: height limit mode (Load/Total) updates guides and capacity KPIs across scenarios", async ({
+	test("Stackvis: scenario switching updates SVG shapes, visual alerts, and height/volume/weight KPIs", async ({
 		page,
 		ui5,
 	}) => {
+		const consoleErrors = trackConsoleErrors(page);
 		await ui5.open("stackvis");
 
-		const isoPill = ui5.byId("stackIsoView").locator(".ui5MiscUtilStackMaxHeight__label");
-		const elevPill = ui5.byId("stackElevationView").locator(".ui5MiscUtilStackMaxHeight__label");
+		const isoView = ui5.byId("stackIsoView");
+		const elevationView = ui5.byId("stackElevationView");
 		const heightKpi = ui5.byId("stackvisMetricsHeight");
 		const volumeKpi = ui5.byId("stackvisMetricsVolume");
 		const weightKpi = ui5.byId("stackvisMetricsWeight");
 
-		await expect(isoPill).toHaveText("Max 1600 mm");
-		await expect(elevPill).toHaveText("Max 1600 mm");
-		await expect(heightKpi).toContainText("1370 / 1514 mm");
-		await expect(volumeKpi).toContainText("m³");
-		await expect(weightKpi).toContainText("kg");
+		// Euro Pallet (default)
+		await expect(isoView.locator("[data-stackvis-key]")).toHaveCount(8);
+		await expect(elevationView.locator("[data-stackvis-key]")).toHaveCount(8);
+		await expect(heightKpi).toContainText("1370 / 1514 mm (Max 1600 mm)");
+		await expect(weightKpi).toContainText("132 / 157 kg (Max 1000 kg");
 
-		// Switch height limit basis from Load (Deck) to Total (Floor) (open overflow if collapsed)
-		const heightModeSelect = ui5.byId("stackvisHeightModeSelect");
-		if (!(await heightModeSelect.isVisible())) {
-			await ui5.byId("stackvisToolbar-overflowButton").click();
-			await expect(heightModeSelect).toBeVisible();
-		}
-		await ui5.selectOption("stackvisHeightModeSelect", t("stackvis.heightModeTotal"));
-		await expect(isoPill).toHaveText("Max 1600 mm (total)");
-		await expect(elevPill).toHaveText("Max 1600 mm (total)");
-		await expect(heightKpi).toContainText("total");
-		if (await page.locator(".sapMOTAPopover").isVisible()) {
-			await page.keyboard.press("Escape");
-		}
-
-		// Alerts scenario exceeds max height in both views
-		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioAlerts"));
+		// Mixed Shapes: custom ShrinkBundle renders strap lines
+		await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t("stackvis.scenarioMixed"));
+		await expect(isoView.locator("[data-stackvis-key]")).toHaveCount(7);
 		await expect(
-			ui5.byId("stackIsoView").locator(".ui5MiscUtilStackMaxHeight--exceeded").first(),
-		).toBeVisible();
+			isoView.locator('[data-stackvis-key="BND-01"] .demoStackvisShrinkStrap'),
+		).toHaveCount(2);
 		await expect(
-			ui5.byId("stackElevationView").locator(".ui5MiscUtilStackMaxHeight--exceeded").first(),
+			elevationView.locator('[data-stackvis-key="BND-01"] .demoStackvisShrinkStrap'),
+		).toHaveCount(2);
+		await expect(heightKpi).toContainText("955 / 1099 mm");
+
+		// Alerts: overhang + exceedsHeight contours
+		await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t("stackvis.scenarioAlerts"));
+		await expect(isoView.locator("[data-stackvis-key]")).toHaveCount(4);
+		await expect(isoView.locator('[data-stackvis-key="B-102"]')).toHaveClass(
+			/ui5MiscUtilStackItem--overhang/,
+		);
+		await expect(isoView.locator('[data-stackvis-key="B-301"]')).toHaveClass(
+			/ui5MiscUtilStackItem--exceedsHeight/,
+		);
+		await expect(isoView.locator(".ui5MiscUtilStackMaxHeight--exceeded").first()).toBeVisible();
+		await expect(
+			elevationView.locator(".ui5MiscUtilStackMaxHeight--exceeded").first(),
 		).toBeVisible();
 
-		// ULD scenario uses sloped interior volume (~4.78 m³ rather than 5.01 m³ bounding box)
-		await ui5.selectOption("stackvisScenarioSelect", t("stackvis.scenarioUld"));
+		// ULD: sloped interior capacity (4.78 m³) + contour misfit error item
+		await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t("stackvis.scenarioUld"));
+		await expect(isoView.locator("[data-stackvis-key]")).toHaveCount(15);
+		await expect(isoView.locator('[data-stackvis-key="U-109"]')).toHaveClass(
+			/ui5MiscUtilStackItem--error/,
+		);
 		await expect(volumeKpi).toContainText("4.78 m³");
 		await expect(weightKpi).toContainText("Max 1588 kg");
+		expect(consoleErrors).toEqual([]);
+	});
+
+	test("Stackvis: maxHeightMode Load vs Total flips threshold violation contours in MeshBox", async ({
+		page,
+		ui5,
+	}) => {
+		const consoleErrors = trackConsoleErrors(page);
+		await ui5.open("stackvis");
+
+		const isoView = ui5.byId("stackIsoView");
+		const elevationView = ui5.byId("stackElevationView");
+		const isoPill = isoView.locator(".ui5MiscUtilStackMaxHeight__label");
+		const elevPill = elevationView.locator(".ui5MiscUtilStackMaxHeight__label");
+		const heightKpi = ui5.byId("stackvisMetricsHeight");
+
+		// MeshBox: totalHeight 700, baseHeight 144, maxHeight 800 -> fits in Load (700 <= 800), exceeds in Total (844 > 800)
+		await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t("stackvis.scenarioMeshBox"));
+		await expect(isoPill).toHaveText("Max 800 mm");
+		await expect(elevPill).toHaveText("Max 800 mm");
+		await expect(isoView.locator(".ui5MiscUtilStackMaxHeight--exceeded")).toHaveCount(0);
+		await expect(isoView.locator(".ui5MiscUtilStackItem--exceedsHeight")).toHaveCount(0);
+		await expect(elevationView.locator(".ui5MiscUtilStackItem--exceedsHeight")).toHaveCount(0);
+		await expect(heightKpi).toContainText("700 / 844 mm (Max 800 mm)");
+
+		await selectToolbarOption(page, ui5, "stackvisHeightModeSelect", t("stackvis.heightModeTotal"));
+		await expect(isoPill).toHaveText("Max 800 mm (total)");
+		await expect(elevPill).toHaveText("Max 800 mm (total)");
+		await expect(isoView.locator(".ui5MiscUtilStackMaxHeight--exceeded").first()).toBeVisible();
+		await expect(
+			elevationView.locator(".ui5MiscUtilStackMaxHeight--exceeded").first(),
+		).toBeVisible();
+		await expect(isoView.locator(".ui5MiscUtilStackItem--exceedsHeight")).toHaveCount(3);
+		await expect(elevationView.locator(".ui5MiscUtilStackItem--exceedsHeight")).toHaveCount(3);
+		await expect(heightKpi).toContainText("700 / 844 mm (Max 800 mm total)");
+
+		await selectToolbarOption(page, ui5, "stackvisHeightModeSelect", t("stackvis.heightModeLoad"));
+		await expect(isoPill).toHaveText("Max 800 mm");
+		await expect(isoView.locator(".ui5MiscUtilStackMaxHeight--exceeded")).toHaveCount(0);
+		await expect(isoView.locator(".ui5MiscUtilStackItem--exceedsHeight")).toHaveCount(0);
+		expect(consoleErrors).toEqual([]);
+	});
+
+	test("Stackvis: layer focus sync via elevation band click and keyboard roving tabindex", async ({
+		page,
+		ui5,
+	}) => {
+		const consoleErrors = trackConsoleErrors(page);
+		await ui5.open("stackvis");
+
+		const isoView = ui5.byId("stackIsoView");
+		const layerView = ui5.byId("stackLayerView");
+		const elevationView = ui5.byId("stackElevationView");
+		const allLayersBtn = ui5.byId("stackvisAllLayersBtn");
+
+		await expect(allLayersBtn).toBeDisabled();
+		await expect(isoView.locator(".ui5MiscUtilStackItem--dimmed")).toHaveCount(0);
+
+		// Click band L2 pill in the unobstructed left gutter
+		await elevationView
+			.locator('[data-stackvis-band-layer="2"] .ui5MiscUtilStackElevation__bandPill')
+			.click();
+		await ui5.waitForUI5();
+
+		await expect(elevationView.locator('[data-stackvis-band-layer="2"]')).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+		await expect(isoView.locator(".ui5MiscUtilStackItem--dimmed")).toHaveCount(5);
+		await expect(
+			elevationView.locator(".ui5MiscUtilStackView__dimmedGroup [data-stackvis-key]"),
+		).toHaveCount(5);
+		await expect(allLayersBtn).toBeEnabled();
+
+		// Switch to Top 2D: shows L1 underlay and only the 3 L2 items
+		await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
+		await ui5.waitForUI5();
+		await expect(layerView.locator(".ui5MiscUtilStackLayer__underlay")).toBeVisible();
+		await expect(layerView.locator("[data-stackvis-key]")).toHaveCount(3);
+
+		// Return to Iso 3D and reset to All Layers
+		await page.getByRole("option", { name: t("stackvis.modeIso"), exact: true }).click();
+		await ui5.waitForUI5();
+		await allLayersBtn.click();
+		await ui5.waitForUI5();
+		await expect(allLayersBtn).toBeDisabled();
+		await expect(isoView.locator(".ui5MiscUtilStackItem--dimmed")).toHaveCount(0);
+
+		// Keyboard roving tabindex on elevation layer bands
+		const band1 = elevationView.locator('[data-stackvis-band-layer="1"]');
+		const band2 = elevationView.locator('[data-stackvis-band-layer="2"]');
+		const band3 = elevationView.locator('[data-stackvis-band-layer="3"]');
+		await expect(band1).toHaveAttribute("tabindex", "0");
+		await band1.focus();
+		await page.keyboard.press("ArrowUp");
+		await expect(band2).toHaveAttribute("tabindex", "0");
+		await expect(band1).toHaveAttribute("tabindex", "-1");
+		await expect(band2).toBeFocused();
+
+		await page.keyboard.press("Enter");
+		await ui5.waitForUI5();
+		await expect(band2).toHaveAttribute("aria-pressed", "true");
+		await expect(isoView.locator(".ui5MiscUtilStackItem--dimmed")).toHaveCount(5);
+		await expect(band2).toBeFocused();
+
+		await page.keyboard.press("ArrowUp");
+		await expect(band3).toBeFocused();
+		await page.keyboard.press("Space");
+		await ui5.waitForUI5();
+		await expect(band3).toHaveAttribute("aria-pressed", "true");
+		await expect(isoView.locator(".ui5MiscUtilStackItem--dimmed")).toHaveCount(7);
+
+		// Space again toggles back to all layers
+		await page.keyboard.press("Space");
+		await ui5.waitForUI5();
+		await expect(band3).toHaveAttribute("aria-pressed", "false");
+		await expect(isoView.locator(".ui5MiscUtilStackItem--dimmed")).toHaveCount(0);
+		await expect(allLayersBtn).toBeDisabled();
+		expect(consoleErrors).toEqual([]);
+	});
+
+	test("Stackvis: item selection syncs across all views via pointer click and keyboard navigation", async ({
+		page,
+		ui5,
+	}) => {
+		const consoleErrors = trackConsoleErrors(page);
+		await ui5.open("stackvis");
+
+		const isoView = ui5.byId("stackIsoView");
+		const layerView = ui5.byId("stackLayerView");
+		const elevationView = ui5.byId("stackElevationView");
+
+		// Default selected item C-202
+		await expect(isoView.locator('[data-stackvis-key="C-202"]')).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await expect(elevationView.locator('[data-stackvis-key="C-202"]')).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+
+		// Pointer click on top-most C-301 syncs across Iso, Elevation, and Layer views
+		await isoView.locator('[data-stackvis-key="C-301"]').click();
+		await ui5.waitForUI5();
+		await expect(isoView.locator('[data-stackvis-key="C-301"]')).toHaveClass(
+			/ui5MiscUtilStackItem--selected/,
+		);
+		await expect(elevationView.locator('[data-stackvis-key="C-301"]')).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await expect(isoView.locator('[data-stackvis-key="C-202"]')).toHaveAttribute(
+			"aria-selected",
+			"false",
+		);
+
+		await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
+		await ui5.waitForUI5();
+		// Top 2D defaults to Layer 1 when activeLayer was 0; switch to All Layers to inspect L3's C-301
+		await ui5.byId("stackvisAllLayersBtn").click();
+		await ui5.waitForUI5();
+		await expect(layerView.locator('[data-stackvis-key="C-301"]')).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+
+		// Keyboard roving tabindex + Enter selection + Space toggle-off
+		await page.getByRole("option", { name: t("stackvis.modeIso"), exact: true }).click();
+		await ui5.waitForUI5();
+		const c301 = isoView.locator('[data-stackvis-key="C-301"]');
+		await c301.focus();
+		await page.keyboard.press("ArrowRight");
+
+		const nextKey = await isoView
+			.locator('[data-stackvis-key][tabindex="0"]')
+			.getAttribute("data-stackvis-key");
+		expect(nextKey).toBeTruthy();
+		expect(nextKey).not.toBe("C-301");
+
+		await page.keyboard.press("Enter");
+		await ui5.waitForUI5();
+		await expect(isoView.locator(`[data-stackvis-key="${nextKey}"]`)).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await expect(elevationView.locator(`[data-stackvis-key="${nextKey}"]`)).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+
+		await page.keyboard.press("Space");
+		await ui5.waitForUI5();
+		await expect(isoView.locator(".ui5MiscUtilStackItem--selected")).toHaveCount(0);
+		await expect(elevationView.locator(".ui5MiscUtilStackItem--selected")).toHaveCount(0);
+		expect(consoleErrors).toEqual([]);
 	});
 });

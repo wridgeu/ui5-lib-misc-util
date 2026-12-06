@@ -147,7 +147,9 @@ declare module "./StackViewBase" {
 
         /**
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-        Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+        Ignored for deckless carriers (`"None"`, or `hasDeck: false`). `StackLayerView`
+        omits visual deck extrusion but still includes `baseHeight` in `getStackSnapshot()`
+        and `maxHeightMode="Total"` calculations.
         Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
          */
         baseHeight?: number | PropertyBindingInfo | `{${string}}`;
@@ -810,7 +812,9 @@ declare module "./StackViewBase" {
          * Gets current value of property "baseHeight".
          *
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-        Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+        Ignored for deckless carriers (`"None"`, or `hasDeck: false`). `StackLayerView`
+        omits visual deck extrusion but still includes `baseHeight` in `getStackSnapshot()`
+        and `maxHeightMode="Total"` calculations.
         Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
          *
          * Default value is: 144
@@ -822,7 +826,9 @@ declare module "./StackViewBase" {
          * Sets a new value for property "baseHeight".
          *
          * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-        Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+        Ignored for deckless carriers (`"None"`, or `hasDeck: false`). `StackLayerView`
+        omits visual deck extrusion but still includes `baseHeight` in `getStackSnapshot()`
+        and `maxHeightMode="Total"` calculations.
         Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.

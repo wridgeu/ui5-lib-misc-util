@@ -169,7 +169,7 @@ const worldPoint = layerView.clientToCarrier(event.clientX, event.clientY);
 // worldPoint.x, worldPoint.y in carrier units (e.g. mm), or null if unrendered
 ```
 
-If you need lower-level SVG viewBox coordinates or **oriented** `(rx, ry)` coordinates, call `clientToSvg(clientX, clientY)` and `computeLayout().fromSvg(svgX, svgY)`. Oriented coordinates equal world `(x, y)` only when `orientation === "Front"`:
+If you need lower-level SVG viewBox coordinates or **oriented** `(rx, ry)` coordinates, call `clientToSvg(clientX, clientY)` (inherited from `StackViewBase`, so it works on all three views) and `computeLayout().fromSvg(svgX, svgY)`. Oriented coordinates equal world `(x, y)` only when `orientation === "Front"`:
 
 ```ts
 const svgPoint = layerView.clientToSvg(event.clientX, event.clientY);

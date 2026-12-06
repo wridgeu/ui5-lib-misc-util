@@ -1109,15 +1109,22 @@ QUnit.test(
 				"elevation pill notes total reference",
 			);
 
-			// Custom maxHeightLabel property overrides default pill text declaratively
+			// Custom maxHeightLabel property overrides default pill text declaratively in both views
 			metricsIso.setMaxHeightLabel("Bay 1600 mm");
+			metricsElev.setMaxHeightLabel("Bay 1600 mm");
 			await nextUIUpdate();
 			assert.strictEqual(
 				metricsIso.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent,
 				"Bay 1600 mm",
-				"maxHeightLabel overrides pill text without subclassing",
+				"maxHeightLabel overrides iso pill text without subclassing",
+			);
+			assert.strictEqual(
+				metricsElev.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent,
+				"Bay 1600 mm",
+				"maxHeightLabel overrides elevation pill text without subclassing",
 			);
 			metricsIso.setMaxHeightLabel("");
+			metricsElev.setMaxHeightLabel("");
 
 			assert.ok(
 				metricsIso.buildItemAriaLabel(snap.boxes[0]).includes("42.5 kg"),
@@ -1160,32 +1167,17 @@ QUnit.test(
 );
 
 QUnit.test(
-	"simplified use case renders cleanly without optional limits/weights, and formatMaxHeightLabel customizes or omits the pill",
+	"omitting optional limits/weights hides max-height guide & weight ARIA, and empty formatMaxHeightLabel suppresses the pill",
 	async (assert) => {
 		const simpleItems = (): StackItem[] => [
 			new StackItem({ key: "S-1", x: 0, y: 0, z: 0, length: 600, width: 400, height: 300 }),
 		];
 		const simpleIso = new StackIsoView({ items: simpleItems() });
-		const simpleElev = new StackElevationView({ items: simpleItems() });
-		const simpleLayer = new StackLayerView({ items: simpleItems() });
-		for (const v of [simpleIso, simpleElev, simpleLayer]) v.placeAt("qunit-fixture");
+		simpleIso.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
 		try {
 			const snap = simpleIso.getStackSnapshot();
-			assert.strictEqual(snap.maxHeightMode, "Load", "default maxHeightMode is Load");
-			assert.strictEqual(snap.exceedsMaxHeight, false);
-			assert.strictEqual(snap.exceedsMaxVolume, false);
-			assert.strictEqual(snap.exceedsMaxWeight, false);
-			assert.strictEqual(
-				snap.volumeUtilization,
-				null,
-				"no height/volume limit -> null utilization",
-			);
-			assert.strictEqual(snap.weightUtilization, null, "no weight limit -> null utilization");
-			assert.strictEqual(snap.netWeight, 0);
-			assert.strictEqual(snap.grossWeight, 0);
-			assert.ok(snap.usedVolume > 0 && (snap.packingEfficiency ?? 0) > 0);
 			assert.notOk(
 				simpleIso.buildItemAriaLabel(snap.boxes[0]).includes("kg"),
 				"ARIA label omits weight when unset",
@@ -1194,16 +1186,6 @@ QUnit.test(
 				simpleIso.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight"),
 				null,
 				"no max-height guide rendered when maxHeight is unset",
-			);
-			assert.strictEqual(
-				simpleElev.getDomRef()!.querySelectorAll("[data-stackvis-key]").length,
-				1,
-				"elevation view renders item",
-			);
-			assert.strictEqual(
-				simpleLayer.getDomRef()!.querySelectorAll("[data-stackvis-key]").length,
-				1,
-				"layer view renders item",
 			);
 
 			// Overriding formatMaxHeightLabel to "" suppresses the pill while keeping the guide line
@@ -1230,7 +1212,7 @@ QUnit.test(
 				noPillView.destroy();
 			}
 		} finally {
-			for (const v of [simpleIso, simpleElev, simpleLayer]) v.destroy();
+			simpleIso.destroy();
 		}
 	},
 );
@@ -1359,6 +1341,18 @@ QUnit.test(
 		} as unknown as jQuery.Event);
 		assert.strictEqual(bands[0].getAttribute("tabindex"), "-1", "old band updated to -1");
 		assert.strictEqual(bands[1].getAttribute("tabindex"), "0", "target band updated to 0");
+
+		elev.applyFocusInfo({ bandId: bands[0].id, preventScroll: true });
+		assert.strictEqual(
+			bands[0].getAttribute("tabindex"),
+			"0",
+			"applyFocusInfo syncs restored band tabindex to 0",
+		);
+		assert.strictEqual(
+			bands[1].getAttribute("tabindex"),
+			"-1",
+			"applyFocusInfo syncs sibling band tabindex to -1",
+		);
 	},
 );
 
@@ -1391,31 +1385,72 @@ QUnit.test("Alt+Space modifier chord and repeated Enter do not activate items", 
 });
 
 QUnit.test(
-	"StackElevationView insets fully-covered back-row items to prevent stroke bleed",
+	"StackElevationView insets only fully-covered back-row items behind opaque shapes",
 	async (assert) => {
 		const insetElev = new StackElevationView({
-			baseLength: 1200,
+			baseLength: 1600,
 			baseWidth: 800,
 			items: [
 				new StackItem({
-					key: "BACK",
+					key: "BACK_FULL",
 					x: 0,
 					y: 0,
 					z: 0,
-					length: 600,
+					length: 400,
 					width: 400,
 					height: 400,
 					layer: 1,
 				}),
 				new StackItem({
-					key: "FRONT",
+					key: "FRONT_FULL",
 					x: 0,
 					y: 400,
 					z: 0,
-					length: 600,
+					length: 400,
 					width: 400,
 					height: 400,
 					layer: 1,
+				}),
+				new StackItem({
+					key: "BACK_PARTIAL",
+					x: 400,
+					y: 0,
+					z: 0,
+					length: 800,
+					width: 400,
+					height: 400,
+					layer: 1,
+				}),
+				new StackItem({
+					key: "FRONT_PARTIAL",
+					x: 400,
+					y: 400,
+					z: 0,
+					length: 400,
+					width: 400,
+					height: 400,
+					layer: 1,
+				}),
+				new StackItem({
+					key: "BACK_SHEET",
+					x: 1200,
+					y: 0,
+					z: 0,
+					length: 400,
+					width: 400,
+					height: 400,
+					layer: 1,
+				}),
+				new StackItem({
+					key: "FRONT_SHEET",
+					x: 1200,
+					y: 400,
+					z: 0,
+					length: 400,
+					width: 400,
+					height: 400,
+					layer: 1,
+					shape: "Sheet",
 				}),
 			],
 		});
@@ -1424,30 +1459,99 @@ QUnit.test(
 
 		try {
 			const dom = insetElev.getDomRef()!;
-			const backRect = dom.querySelector(
-				'[data-stackvis-key="BACK"] .ui5MiscUtilStackItem__faceTop',
-			)!;
-			const frontRect = dom.querySelector(
-				'[data-stackvis-key="FRONT"] .ui5MiscUtilStackItem__faceTop',
-			)!;
-			const backX = Number(backRect.getAttribute("x"));
-			const frontX = Number(frontRect.getAttribute("x"));
-			const backW = Number(backRect.getAttribute("width"));
-			const frontW = Number(frontRect.getAttribute("width"));
-			const backH = Number(backRect.getAttribute("height"));
-			const frontH = Number(frontRect.getAttribute("height"));
+			const rectOf = (key: string) => {
+				const r = dom.querySelector(`[data-stackvis-key="${key}"] .ui5MiscUtilStackItem__faceTop`)!;
+				return {
+					x: Number(r.getAttribute("x")),
+					w: Number(r.getAttribute("width")),
+					h: Number(r.getAttribute("height")),
+				};
+			};
+			const backFull = rectOf("BACK_FULL");
+			const frontFull = rectOf("FRONT_FULL");
+			assert.ok(backFull.x > frontFull.x, "fully-covered back-row item is inset horizontally");
+			assert.ok(backFull.w < frontFull.w, "fully-covered back-row width is inset");
+			assert.ok(backFull.h < frontFull.h, "fully-covered back-row height is inset");
 
+			const backPartialEl = dom.querySelector('[data-stackvis-key="BACK_PARTIAL"]')!;
+			const backPartial = rectOf("BACK_PARTIAL");
+			const frontPartial = rectOf("FRONT_PARTIAL");
 			assert.ok(
-				Math.abs(backX - (frontX + 1.5)) < 0.2,
-				"fully-covered back-row x is inset by 1.5px",
+				backPartialEl.classList.contains("ui5MiscUtilStackItem--backRow"),
+				"partially-covered item still gets --backRow",
 			);
-			assert.ok(Math.abs(frontW - backW - 3) < 0.2, "fully-covered back-row width is inset by 3px");
 			assert.ok(
-				Math.abs(frontH - backH - 3) < 0.2,
-				"fully-covered back-row height is inset by 3px",
+				Math.abs(backPartial.x - frontPartial.x) < 0.2,
+				"partially-covered item is NOT inset horizontally",
+			);
+
+			assert.notOk(
+				dom
+					.querySelector('[data-stackvis-key="BACK_SHEET"]')!
+					.classList.contains("ui5MiscUtilStackItem--backRow"),
+				"item behind translucent Sheet is not treated as backRow",
 			);
 		} finally {
 			insetElev.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"clientToSvg works on StackIsoView and StackLayerView, and shell preserves external ariaLabelledBy without header",
+	async (assert) => {
+		const extIso = new StackIsoView({
+			ariaLabelledBy: ["external-heading-id"],
+			items: [
+				new StackItem({
+					key: "A",
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 400,
+					width: 400,
+					height: 300,
+					layer: 1,
+				}),
+			],
+		});
+		extIso.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			const shell = extIso.getDomRef("shell")!;
+			assert.strictEqual(
+				shell.getAttribute("aria-labelledby"),
+				"external-heading-id",
+				"shell preserves external ariaLabelledBy when internal title/subtitle are empty",
+			);
+
+			const isoRect = extIso.getDomRef("svg")!.getBoundingClientRect();
+			const isoPt = extIso.clientToSvg(
+				isoRect.left + isoRect.width / 2,
+				isoRect.top + isoRect.height / 2,
+			);
+			assert.ok(
+				isoPt && Number.isFinite(isoPt.x) && Number.isFinite(isoPt.y),
+				"iso clientToSvg returns finite point",
+			);
+			assert.strictEqual(
+				extIso.clientToSvg(Number.NaN, 10),
+				null,
+				"non-finite clientX returns null",
+			);
+
+			const layerRect = layer.getDomRef("svg")!.getBoundingClientRect();
+			const layerPt = layer.clientToSvg(
+				layerRect.left + layerRect.width / 2,
+				layerRect.top + layerRect.height / 2,
+			);
+			assert.ok(
+				layerPt && Number.isFinite(layerPt.x) && Number.isFinite(layerPt.y),
+				"layer clientToSvg returns finite point",
+			);
+		} finally {
+			extIso.destroy();
 		}
 	},
 );

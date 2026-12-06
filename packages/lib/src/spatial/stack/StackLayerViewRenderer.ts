@@ -22,7 +22,8 @@ const OPPOSITE_ORIENTATION: Record<StackOrientation, StackOrientation> = {
 /**
  * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
  * Inherits `render`, `renderOuter`, `renderHeader`, `renderShell`, `openSvg`,
- * `renderDefs`, `renderCarrierPart`, `openItemsContainer`, and `openItemGroup`
+ * `renderDefs`, `renderCarrierPart`, `formatItemLabel`, `formatMaxHeightLabel`,
+ * `renderMaxHeightPill`, `openItemsContainer`, and `openItemGroup`
  * from `StackViewBaseRenderer`.
  *
  * Extension points (all invoked via `this.*`): `renderOuter`, `renderHeader`,

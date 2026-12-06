@@ -5,7 +5,6 @@ import type ManagedObject from "sap/ui/base/ManagedObject";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import Localization from "sap/base/i18n/Localization";
-import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Log from "sap/base/Log";
 import Lib from "sap/ui/core/Lib";
 import type { MarkedEvent } from "../GridDomUtils";
@@ -58,7 +57,7 @@ const SNAPSHOT_PROPS = new Set([
  * labelling, roving-tabindex keyboard navigation via UI5 `onsap*` pseudo-events,
  * and cached snapshot calculation with deduplicated `sap/base/Log` warnings.
  *
- * Subclasses can extend `StackViewBase` directly and override protected hooks
+ * Subclasses can extend `StackViewBase` directly and override hooks
  * such as {@link resolveShapeRenderer}, {@link resolveCarrierRenderer},
  * {@link onLayerBandTap}, and {@link activateItem}.
  *
@@ -70,7 +69,6 @@ export default abstract class StackViewBase extends Control {
 	private _snapshot!: StackSnapshot | null;
 	private _lastSnapshotWarnings!: Set<string>;
 	private _isNonGeometryPropUpdate!: boolean;
-	private _resourceBundle!: ResourceBundle | null;
 
 	/**
 	 * Constructs a new StackViewBase. Delegates to `sap.ui.core.Control`; use
@@ -87,7 +85,6 @@ export default abstract class StackViewBase extends Control {
 		this._snapshot = null;
 		this._lastSnapshotWarnings = new Set<string>();
 		this._isNonGeometryPropUpdate = false;
-		this._resourceBundle = null;
 	}
 
 	static readonly metadata: MetadataOptions = {
@@ -213,7 +210,9 @@ export default abstract class StackViewBase extends Control {
 			carrierFrontOpacity: { type: "float", group: "Appearance", defaultValue: 0.35 },
 			/**
 			 * Visual thickness of the carrier deck in coordinate units (Euro pallet: `144`).
-			 * Ignored for deckless carriers (`"None"`, or `hasDeck: false`) and in `StackLayerView`.
+			 * Ignored for deckless carriers (`"None"`, or `hasDeck: false`). `StackLayerView`
+			 * omits visual deck extrusion but still includes `baseHeight` in `getStackSnapshot()`
+			 * and `maxHeightMode="Total"` calculations.
 			 * Values `<= 0` or non-finite treat deck thickness as `0` (rendered as an outline/line).
 			 */
 			baseHeight: { type: "float", group: "Dimension", defaultValue: 144 },
@@ -413,7 +412,6 @@ export default abstract class StackViewBase extends Control {
 		this._snapshot = null;
 		this._lastSnapshotWarnings.clear();
 		this._focusedKey = null;
-		this._resourceBundle = null;
 		super.exit();
 	}
 
@@ -662,7 +660,7 @@ export default abstract class StackViewBase extends Control {
 	 * @internal
 	 */
 	public getLibraryText(key: string, args: unknown[] | undefined, fallback: string): string {
-		const bundle = (this._resourceBundle ??= Lib.getResourceBundleFor("ui5.misc.util") ?? null);
+		const bundle = Lib.getResourceBundleFor("ui5.misc.util");
 		return bundle?.getText(key, args, true) ?? fallback;
 	}
 
@@ -888,6 +886,40 @@ export default abstract class StackViewBase extends Control {
 		return null;
 	}
 
+	private _readSvgViewBoxSize(
+		svg: SVGSVGElement,
+		fallbackW: number,
+		fallbackH: number,
+	): { vw: number; vh: number } {
+		const vb = svg.viewBox?.baseVal;
+		if (
+			vb &&
+			Number.isFinite(vb.width) &&
+			vb.width > 0 &&
+			Number.isFinite(vb.height) &&
+			vb.height > 0
+		) {
+			return { vw: vb.width, vh: vb.height };
+		}
+		const attr = svg.getAttribute("viewBox");
+		if (attr) {
+			const parts = attr
+				.trim()
+				.split(/[\s,]+/)
+				.map(Number);
+			if (
+				parts.length === 4 &&
+				parts[2] > 0 &&
+				parts[3] > 0 &&
+				Number.isFinite(parts[2]) &&
+				Number.isFinite(parts[3])
+			) {
+				return { vw: parts[2], vh: parts[3] };
+			}
+		}
+		return { vw: fallbackW, vh: fallbackH };
+	}
+
 	/**
 	 * Converts viewport client coordinates (`clientX`, `clientY`) into SVG `viewBox`
 	 * coordinates, accounting for CSS scaling and `preserveAspectRatio="xMidYMid meet"` letterboxing.
@@ -908,10 +940,7 @@ export default abstract class StackViewBase extends Control {
 		}
 		const rect = svg.getBoundingClientRect();
 		if (rect.width <= 0 || rect.height <= 0) return null;
-		const rawW = this.getProperty("viewBoxWidth") as number;
-		const rawH = this.getProperty("viewBoxHeight") as number;
-		const vw = Number.isFinite(rawW) ? Math.max(120, rawW) : 380;
-		const vh = Number.isFinite(rawH) ? Math.max(120, rawH) : 260;
+		const { vw, vh } = this._readSvgViewBoxSize(svg, rect.width, rect.height);
 		const scale = Math.min(rect.width / vw, rect.height / vh);
 		const padX = (rect.width - vw * scale) / 2;
 		const padY = (rect.height - vh * scale) / 2;

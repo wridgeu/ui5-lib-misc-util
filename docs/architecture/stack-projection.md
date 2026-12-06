@@ -100,5 +100,5 @@ SVG has no depth buffer, so `sortBoxesForIso()` runs Kahn's topological sort usi
 In `showLabels="Auto"` mode:
 
 - `buildStackSnapshot()` sets `isTopCovered = true` when non-`Sheet` boxes with `other.z >= box.z + box.height - 1e-3` cover at least 50% of a box's top-face union area.
-- All three renderers hide labels below minimum pixel-size thresholds. `StackIsoView` and `StackElevationView` also hide labels occluded in 2D screen space.
+- All three renderers hide labels below minimum pixel-size thresholds. `StackIsoView` and `StackElevationView` also hide labels occluded in 2D screen space, ignoring translucent shapes with `StackShapeRenderer.occludesLabels === false` (such as `Sheet`).
 - When `activeLayer > 0`, `StackIsoView` keeps focused-layer labels visible even when dimmed upper layers sit above them.

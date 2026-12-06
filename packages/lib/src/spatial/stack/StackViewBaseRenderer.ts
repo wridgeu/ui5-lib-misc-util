@@ -144,10 +144,13 @@ const StackViewBaseRenderer = {
 			rm.class("ui5MiscUtilStackView__shell--sharp");
 		}
 		if (hasHeader || hasExternalLabel) {
-			rm.accessibilityState(control, {
+			const shellA11y: { role: string; labelledby?: { value: string; append: boolean } } = {
 				role: "region",
-				labelledby: hasHeader ? { value: `${control.getId()}-header`, append: true } : undefined,
-			});
+			};
+			if (hasHeader) {
+				shellA11y.labelledby = { value: `${control.getId()}-header`, append: true };
+			}
+			rm.accessibilityState(control, shellA11y);
 		}
 		rm.openEnd();
 

@@ -31,7 +31,7 @@ The `spatial/*` sub-modules form a **family**, not independent units. Ten shared
 - `spatial/StateText.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, and `stack`): localized screen-reader text for the four built-in `state` values.
 - `spatial/TextAlign.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `stack`): maps `headerTextAlign` to CSS `text-align`.
 
-Every `spatial` control registers its types through `src/library.ts`. Ten string enums register via `DataType.registerEnum` (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `StackOrientation`, `StackLabelMode`). `Rotation` is a numeric int subtype (valid values 0, 90, 180, 270) registered via `DataType.createType`. `StackShape` and `StackCarrier` are string subtypes registered via `DataType.createType`. None of these three go through `registerEnum`.
+Every `spatial` control registers its types through `src/library.ts`. Eleven string enums register via `DataType.registerEnum` (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `StackOrientation`, `StackLabelMode`, `StackLimitMode`). `Rotation` is a numeric int subtype (valid values 0, 90, 180, 270) registered via `DataType.createType`, and `CSSGridTrack`, `StackShape`, and `StackCarrier` are string subtypes registered via `DataType.createType`. None of these four go through `registerEnum`.
 
 To extract a single `spatial` control, copy the shared files it uses and re-register its types in the target project. Follow the steps below.
 

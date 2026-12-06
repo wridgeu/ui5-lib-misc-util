@@ -8,13 +8,13 @@ API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spat
 
 ## Control Family
 
-| Control              | Module                                           | View           | Primary Use                                                                                                                                        |
-| -------------------- | ------------------------------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `StackViewBase`      | `ui5/misc/util/spatial/stack/StackViewBase`      | Abstract base  | Shared carrier geometry, `items` aggregation, `selectedKey`, `activeLayer`, `orientation`, events, rotation helpers, and `checkPlacement()`.       |
-| `StackIsoView`       | `ui5/misc/util/spatial/stack/StackIsoView`       | 3D Isometric   | Full-stack spatial overview with 4-way rotation, max-height wireframe envelope, dimmed inactive layers, and occlusion-aware labels.                |
-| `StackElevationView` | `ui5/misc/util/spatial/stack/StackElevationView` | Side Elevation | Vertical layer profile with interactive `L1` / `L2` / `L3` stepper bands, recession of items hidden behind nearer ones, and max-height limit line. |
-| `StackLayerView`     | `ui5/misc/util/spatial/stack/StackLayerView`     | 2D Top-Down    | Single-layer or composite footprint inspection with dashed lower-layer support underlay and `computeLayout().fromSvg()` hit-testing.               |
-| `StackItem`          | `ui5/misc/util/spatial/stack/StackItem`          | Data Element   | One stacked handling unit with 3D origin `(x, y, z)`, dimensions `(length, width, height)`, `layer`, `shape`, `category`, `state`, and `sequence`. |
+| Control              | Module                                           | View           | Primary Use                                                                                                                                                  |
+| -------------------- | ------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `StackViewBase`      | `ui5/misc/util/spatial/stack/StackViewBase`      | Abstract base  | Shared carrier geometry, `items` aggregation, `selectedKey`, `activeLayer`, `orientation`, events, rotation helpers, and `checkPlacement()`.                 |
+| `StackIsoView`       | `ui5/misc/util/spatial/stack/StackIsoView`       | 3D Isometric   | Full-stack spatial overview with 4-way rotation, max-height wireframe envelope, dimmed inactive layers, and occlusion-aware labels.                          |
+| `StackElevationView` | `ui5/misc/util/spatial/stack/StackElevationView` | Side Elevation | Vertical layer profile with interactive `L1` / `L2` / `L3` stepper bands, recession of items hidden behind nearer ones, and max-height limit line.           |
+| `StackLayerView`     | `ui5/misc/util/spatial/stack/StackLayerView`     | 2D Top-Down    | Single-layer or composite footprint inspection with dashed lower-layer support underlay and `computeLayout().fromSvg()` hit-testing.                         |
+| `StackItem`          | `ui5/misc/util/spatial/stack/StackItem`          | Data Element   | One stacked handling unit with 3D origin `(x, y, z)`, dimensions `(length, width, height)`, `weight`, `layer`, `shape`, `category`, `state`, and `sequence`. |
 
 ## Quick Example
 
@@ -94,7 +94,7 @@ For the full orientation transform table, 30° projection equations, worked nume
 | `activeLayer`                                                            | `int`                                                       | `0`                                        | `0` shows all layers; `> 0` focuses that layer and dims/filters items outside it. See [Layers](#layers).                                          |
 | `orientation`                                                            | `StackOrientation` (`Front` \| `Right` \| `Back` \| `Left`) | `"Front"`                                  | Camera viewing angle in 90-degree increments (applies to all three views).                                                                        |
 | `showLabels`                                                             | `StackLabelMode` (`Auto` \| `Always` \| `Never`)            | `"Auto"`                                   | Label visibility policy across all views.                                                                                                         |
-| `showOverhang`, `showMaxHeight`, `showSequence`                          | `boolean`                                                   | `true`                                     | Toggles overhang dashed contours, max-height limit, and `#N` sequence prefixes.                                                                   |
+| `showOverhang`, `showMaxHeight`, `showSequence`                          | `boolean`                                                   | `true`                                     | Toggles overhang dashed contours, max-height guide lines (plus `--exceedsHeight` contours/ARIA across all 3 views), and `#N` sequence prefixes.   |
 | `width`, `height`, `title`, `subtitle`, `headerTextAlign`, `cornerShape` | CSS / `sap.ui.core.TextAlign` / `CornerShape`               | `""`, `""`, `""`, `""`, `Begin`, `Rounded` | Outer shell sizing, header, and corner shape contract.                                                                                            |
 
 ### View-Specific Properties
@@ -113,7 +113,7 @@ For the full orientation transform table, 30° projection equations, worked nume
 - **`carrierHeight`** optionally binds the physical wall/container height above the deck (`0` defers to `carrier.getWallHeight()`), keeping hardware height independent of the loading limit `maxHeight`. Deck-only carriers without walls ignore `carrierHeight`.
 - **`maxHeightMode`** (using the shared `StackLimitMode` enum, also used by `maxWeightMode`) controls whether `maxHeight` includes the carrier base:
   - `"Load"` (default): `maxHeight` is measured from the deck top (`z = 0`). `effectiveMaxLoadHeight === maxHeight`.
-  - `"Total"`: `maxHeight` is measured from the floor (`z = -baseHeight`), matching rack bay clearances and overall HU limits. `effectiveMaxLoadHeight = max(0, maxHeight - baseHeight)`, and the default guide pill renders `Max N <unit> (total)` (override `formatMaxHeightLabel` on the renderer to customize or return `""` to omit the pill).
+  - `"Total"`: `maxHeight` is measured from the floor (`z = -baseHeight`), matching rack bay clearances and overall HU limits. `effectiveMaxLoadHeight = max(0, maxHeight - baseHeight)`, and the default guide pill renders `Max N <unit> (total)` (set `maxHeightLabel` for custom text, or override `formatMaxHeightLabel` on the renderer to customize dynamically / return `""` to omit the pill).
 - **`StackSnapshot`** exposes both `totalHeight` (cargo height above the deck) and `overallHeight` (`totalHeight + baseHeight`). `checkPlacement()` evaluates candidates against `effectiveMaxLoadHeight`.
 
 #### Volume & Capacity Precedence
@@ -179,8 +179,8 @@ A tall item also occupies each higher layer whose start height is inside the ite
 - **`itemPress`** (cancelable via `oEvent.preventDefault()`, fired by all three views): fires on click, `Enter`, or `Space` on a `StackItem`. Payload: `item`, `key`, `layer`, `selected`, `previousSelectedKey`, `nextSelectedKey`, `selectionChanged`, `browserEvent`.
 - **`layerSelect`** (cancelable via `oEvent.preventDefault()`, fired by `StackElevationView` layer bands): Payload: `layer` (`0` when toggled back to all), `previousLayer`, `layerChanged`, `browserEvent`.
 - **Aggregations & Associations on `StackViewBase`:** `items` (default aggregation of `StackItem`), `header` (optional custom header controls overriding `title`/`subtitle`), `ariaLabelledBy` (external labelling controls merged onto the shell region).
-- **Methods on `StackViewBase`:** `getStackSnapshot()`, `checkPlacement(x, y, z, length, width, height, excludeKey?)`, `rotateClockwise()`, `rotateCounterClockwise()`, `resolveShapeRenderer(shape)`, `resolveCarrierRenderer(carrier)`, `getCarrierWallHeight()`, `buildItemAriaLabel(box)`.
-- **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToSvg(clientX, clientY)`, `StackLayerView#clientToCarrier(clientX, clientY)`, and `orientPoint()` / `unorientPoint()` in `StackHelper`.
+- **Methods on `StackViewBase`:** `getStackSnapshot()`, `checkPlacement(x, y, z, length, width, height, excludeKey?)`, `rotateClockwise()`, `rotateCounterClockwise()`, `resolveShapeRenderer(shape)`, `resolveCarrierRenderer(carrier)`, `getCarrierWallHeight()`, `buildItemAriaLabel(box)`, `clientToSvg(clientX, clientY)`.
+- **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToCarrier(clientX, clientY)` and `orientPoint()` / `unorientPoint()` in `StackHelper`.
 
 ## Extensibility: Load Carriers, HU Shapes & Theming
 
@@ -228,6 +228,7 @@ A `StackShapeRenderer` implements:
 - `renderIso(rm, isoCtx)`: Draws the 3D shape using `IsoShapeContext` (`controlId`, `oriented`, `projection`, `scale`, `item`, `isSelected`, `isDimmed`, `orientation`) and `computeIsoBoxCorners(isoCtx)`, which returns `{ top, left, right }`.
 - `renderElevation(rm, rectCtx)`: Draws the side elevation using `RectShapeContext` (`controlId`, `x`, `y`, `width`, `height`, `oriented`, `item`, `isSelected`, `isDimmed`, `isBackRow`, `isUnderlay`, `orientation`).
 - `renderTop(rm, rectCtx)`: Draws the 2D top-down footprint. Check `rectCtx.isUnderlay` to emit `.ui5MiscUtilStackItem__underlayFace` for lower-layer ghosts.
+- Optional capability flags: `occludesLabels` (set `false` on translucent shapes such as `Sheet` so they do not hide labels or back-row items beneath them), `labelOnSurface` (set `true` to apply `.ui5MiscUtilStackItem__label--onSurface` contrast styling across all three views so labels remain readable on translucent shapes), and `skipGap` (set `true` on thin full-span shapes to omit the 1 px inter-box gap in `StackElevationView`).
 
 Use `rm.openStart(...).openEnd().close(...)` for SVG elements instead of `voidStart`/`voidEnd`. Apply the standard classes (`.ui5MiscUtilStackItem__backing`, `__faceTop`, `__faceLeft`, `__faceRight`, `__detailLine`) so custom shapes inherit semantic fills, 3D `color-mix()` shading, overhang dashes, selection contours, and High-Contrast / `forced-colors` rules. See [Recipes: Custom Handling Unit Shapes](../recipes/stackvis-customization.md#2-custom-handling-unit-shapes-registerstackshape--resolveshaperenderer).
 
@@ -262,7 +263,7 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
   3. Semantic `state` (`Success`, `Warning`, `Error`, `Information`) or custom state class `.ui5MiscUtilStackItem--<customState>` sets `--ui5MiscUtilStackItem-fill` and overrides category fill.
   4. 3D isometric faces automatically derive left (`-12%`) and right (`-24%`) shading from the resolved fill via `color-mix(in srgb, ...)`.
 - **Contour cascade (lowest to highest):**
-  `--backRow` -> `--continued` (tinted dashed contour) -> `--overhang` (dashed `--sapNegativeColor`) -> `--error.--overhang` (high-contrast label-color dash on red error fill) -> `--selected` (continuous solid contour) -> `:focus-visible` (keyboard focus always wins).
+  `--backRow` -> `--continued` (tinted dashed contour) -> `--overhang` / `--exceedsHeight` (dashed `--sapNegativeColor`) -> `--error.--overhang` / `--error.--exceedsHeight` (high-contrast label-color dash on red error fill) -> `--selected` (continuous solid contour) -> `:focus-visible` (keyboard focus always wins).
 
 > Reserved modifier suffixes on `.ui5MiscUtilStackItem--<suffix>`: `selected`, `dimmed`, `continued`, `overhang`, `exceedsHeight`, `backRow`, and `cat-*`. See [Controls Contracts: State styling](./contracts.md#state-styling-contract).
 
@@ -312,6 +313,6 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
 
 ### Accessibility, RTL & High-Contrast Support
 
-- **Keyboard & ARIA:** Items use a roving `tabindex`. `Tab` enters or exits the items container, arrow keys plus `Home` and `End` move focus between items, and `Enter` or `Space` activates. When `selectionEnabled="true"`, items use `role="option"` and `aria-selected`. When `selectionEnabled="false"`, items use `role="listitem"` and `aria-current="true"`. Elevation layer bands use `role="button"`, `aria-pressed`, and `ArrowUp`/`ArrowDown`/`Home`/`End` navigation.
+- **Keyboard & ARIA:** Items use a roving `tabindex`. `Tab` enters or exits the items container, arrow keys plus `Home` and `End` move focus between items, and `Enter` or `Space` activates. When `selectionEnabled="true"`, items use `role="option"` and `aria-selected`. When `selectionEnabled="false"`, items use `role="listitem"` and `aria-current="true"`. Elevation layer bands also use a roving `tabindex`, `role="button"`, `aria-pressed`, and `ArrowUp`/`ArrowDown`/`Home`/`End` navigation.
 - **RTL:** The SVG coordinate space stays physically LTR (`direction: ltr`) so carrier geometry and viewBox labels never clip. Headers, annotations, and `<text>` use `unicode-bidi: plaintext` and logical alignment.
 - **Themes & Motion:** Full parity across `sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`, `sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`, `@media (forced-colors: active)`, `@media (prefers-reduced-motion: reduce)`, and `html[data-sap-ui-animation="off"|"minimal"]`.

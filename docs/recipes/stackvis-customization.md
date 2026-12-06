@@ -49,7 +49,7 @@ The library ships three built-in carriers: `Pallet`, `Platform`, and `None`. Reg
 | `StackElevationView` | `renderElevation` | `renderElevationFront` |
 | `StackLayerView`     | `renderTop`       | `renderTopFront`       |
 
-The library wraps each carrier part in an `aria-hidden`, click-through group. It applies `carrierFrontOpacity` to the front group so items stay readable and clickable. Return the carrier height from `getWallHeight` so auto-fit does not clip tall walls. Set `hasDeck: false` for deckless carriers.
+The library wraps each carrier part in an `aria-hidden`, click-through group. It applies `carrierFrontOpacity` to the front group so items stay readable and clickable. Return the carrier height from `getWallHeight` so auto-fit does not clip tall walls. Set `hasDeck: false` for deckless carriers. For non-rectangular interiors (such as a sloped air-freight ULD), implement optional `getCapacityVolume(geometry)` so `getStackSnapshot().capacityVolume` reflects true usable volume whenever `maxVolume` is unset.
 
 Every context uses already-oriented dimensions. In `StackIsoView`, `farOutline` and `nearOutline` list the far-wall and near-wall corners for the active camera, so symmetric carriers draw directly along them. The demo roll cage builds on the `Platform` deck and adds corner posts and mesh rails:
 
@@ -87,13 +87,13 @@ In 3D isometric views, translucent near-side rails reinforce enclosure. In an or
 [`StackCarriers.ts`](../../packages/demo-app/webapp/util/StackCarriers.ts) has two more examples to copy, each covering a different kind of geometry. Pick them in the demo's _Scenario_ menu:
 
 - **`MeshBox`** (mesh pallet box): Fixed-height walls on pallet feet. The wall top marks the load limit, so the dashed max-height guide sits on the top rail.
-- **`UldContour`** (air-freight LD3 / IATA AKE): A deckless shell on a 1562 mm floor with a 445 mm overhang sloping up from the base rail. Define asymmetric geometry once in the carrier frame (the same frame as item `x` and `y`) and map it with `ctx.orient(x, y)`. Split faces into back and front based on which way they face the camera. In the demo, the lower tier stays on the floor, the upper tier extends over the slope, and oversized floor cartons are flagged. Because the library does not check items against carrier geometry, the demo runs `fitsUldContour` and sets the `error` state on misfits. A 1 m crate in the same load spans two layers (see [Layers](../controls/stackvis.md#layers)).
+- **`UldContour`** (air-freight LD3 / IATA AKE): A deckless shell on a 1562 mm floor with a 445 mm overhang sloping up from the base rail. Define asymmetric geometry once in the carrier frame (the same frame as item `x` and `y`) and map it with `ctx.orient(x, y)`. Split faces into back and front based on which way they face the camera, and implement `getCapacityVolume(geometry)` to report the trapezoidal interior volume. In the demo, the lower tier stays on the floor, the upper tier extends over the slope, and oversized floor cartons are flagged. Because the library does not check items against carrier geometry, the demo runs `fitsUldContour` and sets the `error` state on misfits. A 1 m crate in the same load spans two layers (see [Layers](../controls/stackvis.md#layers)).
 
 Style carriers in app CSS (the demo uses [`stackvis-categories.css`](../../packages/demo-app/webapp/css/stackvis-categories.css)), where you can also override front `opacity`. For a single view instance, override `resolveCarrierRenderer(name)` in a view subclass instead of registering globally.
 
 ## 2. Custom Handling Unit Shapes (`registerStackShape` & `resolveShapeRenderer`)
 
-Register a custom Handling Unit shape using `computeIsoBoxCorners()` (which returns `{ top, left, right }` face polygons) and `controlId`-scoped `<defs>`. Render SVG elements with `rm.openStart(...).openEnd().close(...)`, and include `.ui5MiscUtilStackItem__backing` to prevent background bleed-through. Unregister the shape in `Component#exit()` for multi-app Fiori Launchpad safety:
+Register a custom Handling Unit shape using `computeIsoBoxCorners()` (which returns `{ top, left, right }` face polygons) and `controlId`-scoped `<defs>`. Render SVG elements with `rm.openStart(...).openEnd().close(...)`, and include `.ui5MiscUtilStackItem__backing` to prevent background bleed-through. Translucent or thin full-span shapes (like the built-in `Sheet`) can also set optional capability flags on `StackShapeRenderer`: `occludesLabels: false` (do not hide labels or back-row items beneath them), `labelOnSurface: true` (apply `.ui5MiscUtilStackItem__label--onSurface` contrast styling across all three views), and `skipGap: true` (omit the 1 px inter-box gap in `StackElevationView`). Unregister the shape in `Component#exit()` for multi-app Fiori Launchpad safety:
 
 ```ts
 import {

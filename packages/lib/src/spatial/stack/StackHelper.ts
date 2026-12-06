@@ -680,7 +680,7 @@ export function checkStackPlacement(
 		(snapshot.maxHeight > 0 &&
 			candidate.z + height > snapshot.effectiveMaxLoadHeight + LAYER_Z_TOLERANCE);
 	const collidingKeys = snapshot.boxes
-		.filter((box) => box.key !== excludeKey && checkBoxCollision(candidate, box))
+		.filter((box) => (!excludeKey || box.key !== excludeKey) && checkBoxCollision(candidate, box))
 		.map((box) => box.key);
 	return {
 		fits: !overhang && !exceedsMaxHeight && collidingKeys.length === 0,

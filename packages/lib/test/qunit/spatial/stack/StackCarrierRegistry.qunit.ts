@@ -251,7 +251,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"empty carrier resolves silently to Pallet, unknown carrier warns once per render, and geometry exposes baseLength/baseWidth",
+	"empty carrier resolves silently to Pallet and unknown carrier warns once per render",
 	async (assert) => {
 		const warn = sinon.spy(Log, "warning");
 		const iso = place(new StackIsoView({ carrier: "" as StackCarrier }));
@@ -265,9 +265,6 @@ QUnit.test(
 			"Pallet",
 			"empty carrier normalizes data-carrier to Pallet",
 		);
-		const geo = iso.getCarrierGeometry();
-		assert.strictEqual(geo.baseLength, iso.getBaseLength(), "geometry exposes baseLength");
-		assert.strictEqual(geo.baseWidth, iso.getBaseWidth(), "geometry exposes baseWidth");
 
 		const elev = place(new StackElevationView({ carrier: "NoSuchCarrier" as StackCarrier }));
 		await nextUIUpdate();

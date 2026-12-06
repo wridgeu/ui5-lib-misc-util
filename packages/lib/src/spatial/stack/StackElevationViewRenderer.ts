@@ -36,16 +36,32 @@ export interface ElevationRectItem {
 	isBackRow: boolean;
 }
 
+function canOccludeElevation(
+	ob: OrientedStackBox,
+	other: OrientedStackBox,
+	shapeMap: ReadonlyMap<string, StackShapeRenderer>,
+	activeLayer: number,
+): boolean {
+	if (shapeMap.get(other.box.shape)?.occludesLabels === false) return false;
+	if (activeLayer > 0 && isInLayer(ob.box, activeLayer) && !isInLayer(other.box, activeLayer)) {
+		return false;
+	}
+	return true;
+}
+
 /** `true` when another box closer to the viewer overlaps `ob` in the elevation (X/Z) projection. */
 function isHiddenBehindNearerBox(
 	ob: OrientedStackBox,
 	sorted: readonly OrientedStackBox[],
 	startIndex: number,
+	shapeMap: ReadonlyMap<string, StackShapeRenderer>,
+	activeLayer: number,
 ): boolean {
 	const eps = 1e-6;
 	const front = ob.ry + ob.rWidth;
 	for (let j = startIndex + 1; j < sorted.length; j++) {
 		const other = sorted[j];
+		if (!canOccludeElevation(ob, other, shapeMap, activeLayer)) continue;
 		if (
 			other.ry + other.rWidth > front + eps &&
 			other.rx < ob.rx + ob.rLength - eps &&
@@ -64,6 +80,8 @@ function isFullyCoveredByNearerBox(
 	ob: OrientedStackBox,
 	sorted: readonly OrientedStackBox[],
 	startIndex: number,
+	shapeMap: ReadonlyMap<string, StackShapeRenderer>,
+	activeLayer: number,
 ): boolean {
 	const eps = 1e-6;
 	const front = ob.ry + ob.rWidth;
@@ -71,6 +89,7 @@ function isFullyCoveredByNearerBox(
 	const obZ1 = ob.box.z + ob.box.height;
 	for (let j = startIndex + 1; j < sorted.length; j++) {
 		const other = sorted[j];
+		if (!canOccludeElevation(ob, other, shapeMap, activeLayer)) continue;
 		if (
 			other.ry + other.rWidth > front + eps &&
 			other.rx <= ob.rx + eps &&
@@ -194,8 +213,13 @@ const StackElevationViewRenderer = extendStackRenderer(
 				let width = Math.max(2, rawW - gap * 2);
 				let y = rawY + gap;
 				let height = Math.max(2, rawH - gap * 2);
-				const isBackRow = isHiddenBehindNearerBox(ob, sorted, idx);
-				if (isBackRow && width > 6 && height > 6 && isFullyCoveredByNearerBox(ob, sorted, idx)) {
+				const isBackRow = isHiddenBehindNearerBox(ob, sorted, idx, shapeMap, activeLayer);
+				if (
+					isBackRow &&
+					width > 6 &&
+					height > 6 &&
+					isFullyCoveredByNearerBox(ob, sorted, idx, shapeMap, activeLayer)
+				) {
 					x += 1.5;
 					y += 1.5;
 					width -= 3;

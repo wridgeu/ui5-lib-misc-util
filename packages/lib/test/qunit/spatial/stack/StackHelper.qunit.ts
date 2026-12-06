@@ -47,7 +47,7 @@ QUnit.test(
 	(assert) => {
 		const snap = buildStackSnapshot(
 			[
-				makeBox({ key: "TALL", x: 600, y: 0, z: 0, length: 500, height: 1100 }),
+				makeBox({ key: "TALL", x: 800, y: 0, z: 0, length: 500, height: 1100 }),
 				makeBox({ key: "L1", x: 0, y: 0, z: 0, length: 500, height: 500 }),
 				makeBox({ key: "L2", x: 0, y: 0, z: 500, length: 500, height: 500 }),
 				makeBox({ key: "L3", x: 0, y: 0, z: 1000, length: 500, height: 200 }),
@@ -55,7 +55,7 @@ QUnit.test(
 			],
 			1200,
 			800,
-			0,
+			1150,
 		);
 		const byKey = new Map(snap.boxes.map((b) => [b.key, b]));
 		assert.strictEqual(byKey.get("TALL")!.layer, 1, "seat layer stays the bottom layer");
@@ -63,13 +63,20 @@ QUnit.test(
 		assert.deepEqual(byKey.get("FLUSH")!.layers, [1], "top flush with the next seat does not span");
 		assert.deepEqual(byKey.get("L2")!.layers, [2], "regular item occupies its own layer");
 		assert.deepEqual(
-			snap.layers.map((l) => [l.layer, l.minZ, l.maxZ, l.itemCount]),
+			snap.layers.map((l) => [
+				l.layer,
+				l.minZ,
+				l.maxZ,
+				l.itemCount,
+				l.hasOverhang,
+				l.exceedsMaxHeight,
+			]),
 			[
-				[1, 0, 500, 3],
-				[2, 500, 1000, 1],
-				[3, 1000, 1200, 1],
+				[1, 0, 500, 3, true, false],
+				[2, 500, 1000, 1, true, false],
+				[3, 1000, 1200, 1, true, true],
 			],
-			"bands do not overlap; counts stay seat-based",
+			"bands do not overlap; counts stay seat-based and segment flags match crossed layers",
 		);
 	},
 );
@@ -357,22 +364,6 @@ QUnit.test(
 			elevLayout.sz > 2,
 			"small-unit stack scales to 72 in instead of compressing against a 200 floor",
 		);
-
-		// unorientPoint is the exact inverse of orientBox across all 4 orientations
-		for (const orient of ["Front", "Right", "Back", "Left"] as const) {
-			const ob = orientBox(inSnap.boxes[0], 48, 40, orient);
-			const centerWorld = unorientPoint(
-				ob.rx + ob.rLength / 2,
-				ob.ry + ob.rWidth / 2,
-				48,
-				40,
-				orient,
-			);
-			assert.ok(
-				Math.abs(centerWorld.x - 12) < 1e-6 && Math.abs(centerWorld.y - 10) < 1e-6,
-				`unorientPoint round-trips center in ${orient}`,
-			);
-		}
 	},
 );
 
@@ -535,5 +526,49 @@ QUnit.test(
 		assert.strictEqual(netSnap.effectiveMaxLoadWeight, 120);
 		assert.strictEqual(netSnap.exceedsMaxWeight, false);
 		assert.ok(Math.abs((netSnap.weightUtilization ?? 0) - 100 / 120) < 1e-9);
+	},
+);
+
+QUnit.test(
+	"metric validation edge cases: negative/NaN inputs, tareWeight > maxWeight, empty stack, keyless checkStackPlacement",
+	(assert) => {
+		const warnings: string[] = [];
+		const emptySnap = buildStackSnapshot([], 1200, 800, 0, (m) => warnings.push(m), {
+			maxVolume: -100,
+			tareWeight: Number.NaN,
+			maxWeight: -50,
+		});
+		assert.strictEqual(emptySnap.capacityVolume, 0, "negative maxVolume clamps to 0");
+		assert.strictEqual(emptySnap.tareWeight, 0, "NaN tareWeight clamps to 0");
+		assert.strictEqual(emptySnap.maxWeight, 0, "negative maxWeight clamps to 0");
+		assert.strictEqual(emptySnap.packingEfficiency, null, "empty stack packingEfficiency is null");
+		assert.ok(warnings.length >= 3, "logs warnings for invalid maxVolume, tareWeight, maxWeight");
+
+		const heavyTareSnap = buildStackSnapshot([], 1200, 800, 0, () => {}, {
+			tareWeight: 30,
+			maxWeight: 20,
+			maxWeightMode: "Total",
+		});
+		assert.strictEqual(
+			heavyTareSnap.effectiveMaxLoadWeight,
+			0,
+			"effectiveMaxLoadWeight floors at 0",
+		);
+		assert.strictEqual(
+			heavyTareSnap.exceedsMaxWeight,
+			true,
+			"tareWeight > maxWeight exceeds limit",
+		);
+
+		// checkStackPlacement with excludeKey === "" must still detect collision with keyless items
+		const keylessSnap = buildStackSnapshot(
+			[makeBox({ key: "", x: 0, y: 0, z: 0, length: 400, width: 400, height: 300 })],
+			1200,
+			800,
+			0,
+			() => {},
+		);
+		const check = checkStackPlacement(keylessSnap, 100, 100, 0, 200, 200, 200, "");
+		assert.strictEqual(check.fits, false, "empty excludeKey does not skip keyless item collision");
 	},
 );

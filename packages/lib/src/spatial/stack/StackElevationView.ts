@@ -107,6 +107,16 @@ export default class StackElevationView extends StackViewBase {
 		return info;
 	}
 
+	private _syncBandRovingTabIndex(dom: Element, activeBand: Element): void {
+		const bands = dom.querySelectorAll<Element>("[data-stackvis-band-layer]");
+		for (const band of bands) {
+			const val = band === activeBand ? "0" : "-1";
+			if (band.getAttribute("tabindex") !== val) {
+				band.setAttribute("tabindex", val);
+			}
+		}
+	}
+
 	/** Restores focus onto the previously focused layer band without jump-scrolling the viewport. */
 	public override applyFocusInfo(oFocusInfo: { preventScroll?: boolean; bandId?: string }): this {
 		const dom = this.getDomRef();
@@ -117,6 +127,7 @@ export default class StackElevationView extends StackViewBase {
 				dom.contains(bandEl) &&
 				(bandEl instanceof HTMLElement || bandEl instanceof SVGElement)
 			) {
+				this._syncBandRovingTabIndex(dom, bandEl);
 				bandEl.focus({ preventScroll: oFocusInfo.preventScroll !== false });
 				return this;
 			}
@@ -138,14 +149,8 @@ export default class StackElevationView extends StackViewBase {
 		if (idx < 0) return false;
 		oEvent.preventDefault();
 		marked.setMarked?.();
-		const nextIdx = getNextIndex(idx, bands.length);
-		for (let i = 0; i < bands.length; i++) {
-			const val = i === nextIdx ? "0" : "-1";
-			if (bands[i].getAttribute("tabindex") !== val) {
-				bands[i].setAttribute("tabindex", val);
-			}
-		}
-		const next = bands[nextIdx];
+		const next = bands[getNextIndex(idx, bands.length)];
+		this._syncBandRovingTabIndex(dom, next);
 		if (next instanceof HTMLElement || next instanceof SVGElement) {
 			next.focus();
 		}
