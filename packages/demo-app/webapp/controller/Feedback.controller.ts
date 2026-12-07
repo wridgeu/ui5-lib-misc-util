@@ -1,15 +1,37 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { Slider$LiveChangeEvent } from "sap/m/Slider";
+import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type AudioFeedback from "ui5/misc/util/feedback/AudioFeedback";
-import { FeedbackProfile, type ToneStep } from "ui5/misc/util/feedback/AudioFeedback";
+import AudioFeedback, {
+	FeedbackProfile,
+	type ToneStep,
+} from "ui5/misc/util/feedback/AudioFeedback";
 import BaseController from "./BaseController";
+
+interface WindowWithWebkitAudio extends Window {
+	webkitAudioContext?: typeof AudioContext;
+}
+
+const LONG_TEST_DURATION_MS = 5000;
+const STATUS_RESYNC_DELAY_MS = 100;
+const LONG_TEST_FREQUENCIES = [523.25, 659.25, 783.99, 659.25] as const;
+const LONG_TEST_STEPS: readonly ToneStep[] = Array.from({ length: 10 }, (_, index) => ({
+	frequency: LONG_TEST_FREQUENCIES[index % LONG_TEST_FREQUENCIES.length],
+	duration: 380,
+	type: "triangle",
+	delay: index * 500,
+	gain: 0.35,
+}));
 
 /**
  * @namespace demo.util.app.controller
  */
 export default class Feedback extends BaseController {
 	private readonly _timers = new Set<number>();
+	private _sandboxAudio: AudioFeedback | null = null;
+	private _sandboxCtxAbort: AbortController | null = null;
+	private _longTestTimer: number | null = null;
+	private _routeActive = true;
 
 	public onInit(): void {
 		const audioFeedback = this.getAudioFeedback();
@@ -18,6 +40,7 @@ export default class Feedback extends BaseController {
 			unlocked: audioFeedback.isUnlocked(),
 			muted: audioFeedback.isMuted(),
 			volumePercent: Math.round(audioFeedback.getVolume() * 100),
+			longTestActive: false,
 			customFreq: 740,
 			customDuration: 120,
 			customWaveform: "triangle",
@@ -25,33 +48,71 @@ export default class Feedback extends BaseController {
 			eventLog: "",
 		});
 		this.getView()!.setModel(model, "playground");
-		this.getRouter()?.getRoute("feedback")?.attachPatternMatched(this.syncStatus, this);
+		this.getRouter()?.attachRouteMatched(this.onRouteMatched, this);
 	}
 
 	public onExit(): void {
-		this.getRouter()?.getRoute("feedback")?.detachPatternMatched(this.syncStatus, this);
+		this._routeActive = false;
+		this.getRouter()?.detachRouteMatched(this.onRouteMatched, this);
+		this.clearLongTestIndicator();
+		this.clearPendingTimers();
+		this.destroySandboxAudio();
+	}
+
+	private onRouteMatched(event: Router$RouteMatchedEvent): void {
+		if (event.getParameter("name") === "feedback") {
+			this._routeActive = true;
+			this.syncStatus();
+			return;
+		}
+		this._routeActive = false;
+		this.clearLongTestIndicator();
+		this.clearPendingTimers();
+		this.getAudioFeedback().stop();
+		this.destroySandboxAudio();
+	}
+
+	private isViewActive(): boolean {
+		return this._routeActive && this.getView()?.isDestroyed() === false;
+	}
+
+	private getAudioFeedback(): AudioFeedback {
+		return this._sandboxAudio ?? this.getOwnerComponent().getAudioFeedback();
+	}
+
+	private playground(): JSONModel | undefined {
+		if (this.getView()?.isDestroyed() !== false) {
+			return undefined;
+		}
+		return this.getView()?.getModel("playground") as JSONModel | undefined;
+	}
+
+	private clearPendingTimers(): void {
 		for (const id of this._timers) {
 			window.clearTimeout(id);
 		}
 		this._timers.clear();
 	}
 
-	private isViewActive(): boolean {
-		return this.getView()?.isDestroyed() === false;
+	private destroySandboxAudio(): void {
+		this._sandboxCtxAbort?.abort();
+		this._sandboxCtxAbort = null;
+		this._sandboxAudio?.destroy();
+		this._sandboxAudio = null;
 	}
 
-	private getAudioFeedback(): AudioFeedback {
-		return this.getOwnerComponent().getAudioFeedback();
-	}
-
-	private playground(): JSONModel | undefined {
-		if (!this.isViewActive()) {
-			return undefined;
+	private clearLongTestIndicator(): void {
+		if (this._longTestTimer !== null) {
+			window.clearTimeout(this._longTestTimer);
+			this._longTestTimer = null;
 		}
-		return this.getView()?.getModel("playground") as JSONModel | undefined;
+		this.playground()?.setProperty("/longTestActive", false);
 	}
 
 	private syncStatus(): void {
+		if (!this.isViewActive()) {
+			return;
+		}
 		const model = this.playground();
 		if (!model) {
 			return;
@@ -63,17 +124,81 @@ export default class Feedback extends BaseController {
 		model.setProperty("/volumePercent", Math.round(audioFeedback.getVolume() * 100));
 	}
 
+	private syncStatusAfterPlay(scheduled: boolean): void {
+		this.syncStatus();
+		if (scheduled && !this.getAudioFeedback().isUnlocked()) {
+			const timerId = window.setTimeout(() => {
+				this._timers.delete(timerId);
+				this.syncStatus();
+			}, STATUS_RESYNC_DELAY_MS);
+			this._timers.add(timerId);
+		}
+	}
+
+	private createObservedAudioContext(): AudioContext | null {
+		const Ctor =
+			window.AudioContext ?? (window as WindowWithWebkitAudio).webkitAudioContext ?? null;
+		if (!Ctor) {
+			return null;
+		}
+		try {
+			const ctx = new Ctor();
+			if (typeof ctx.addEventListener === "function") {
+				this._sandboxCtxAbort?.abort();
+				const controller = new AbortController();
+				this._sandboxCtxAbort = controller;
+				ctx.addEventListener(
+					"statechange",
+					() => {
+						this.syncStatus();
+					},
+					{ signal: controller.signal },
+				);
+			}
+			return ctx;
+		} catch {
+			return null;
+		}
+	}
+
 	public async onUnlock(): Promise<void> {
-		const unlocked = await this.getAudioFeedback().unlock();
+		const audioFeedback = this.getAudioFeedback();
+		const wasUnlocked = audioFeedback.isUnlocked();
+		const unlocked = await audioFeedback.unlock();
 		if (!this.isViewActive()) {
 			return;
+		}
+		if (!wasUnlocked) {
+			this.clearLongTestIndicator();
 		}
 		this.syncStatus();
 		this.logEvent(`unlock() -> ${unlocked ? "running" : "suspended"}`);
 	}
 
+	public onSimulateSuspended(): void {
+		this.clearLongTestIndicator();
+		const current = this.getAudioFeedback();
+		const muted = current.isMuted();
+		const volume = current.getVolume();
+		current.stop();
+		this.destroySandboxAudio();
+		this._sandboxAudio = new AudioFeedback({
+			autoUnlock: false,
+			muted,
+			volume,
+			createAudioContext: () => this.createObservedAudioContext(),
+		});
+		this.syncStatus();
+		this.logEvent(
+			'simulated suspended AudioFeedback (autoUnlock: false) -> click "Unlock Audio" to resume',
+		);
+	}
+
 	public onToggleMute(): void {
 		const muted = Boolean(this.playground()?.getProperty("/muted"));
+		if (muted) {
+			this.clearLongTestIndicator();
+		}
 		this.getAudioFeedback().setMuted(muted);
 		this.logEvent(`setMuted(${String(muted)})`);
 	}
@@ -85,22 +210,39 @@ export default class Feedback extends BaseController {
 		this.logEvent(`setVolume(${volume.toFixed(2)})`);
 	}
 
+	public onPlayLongTest(): void {
+		this.clearLongTestIndicator();
+		const scheduled = this.getAudioFeedback().play(LONG_TEST_STEPS);
+		this.syncStatusAfterPlay(scheduled);
+		if (scheduled) {
+			this.playground()?.setProperty("/longTestActive", true);
+			this._longTestTimer = window.setTimeout(() => {
+				this._longTestTimer = null;
+				this.playground()?.setProperty("/longTestActive", false);
+			}, LONG_TEST_DURATION_MS);
+		}
+		this.logEvent(`play(longTest 5s) -> ${String(scheduled)}`);
+	}
+
 	public onStop(): void {
+		this.clearLongTestIndicator();
 		this.getAudioFeedback().stop();
 		this.logEvent("stop()");
 	}
 
 	public onPlayProfile(event: Button$PressEvent): void {
+		this.clearLongTestIndicator();
 		const profile = event.getSource().data("profile") as string;
 		const scheduled = this.getAudioFeedback().play(profile);
-		this.syncStatus();
+		this.syncStatusAfterPlay(scheduled);
 		this.logEvent(`play("${profile}") -> ${String(scheduled)}`);
 	}
 
 	public onSimulateRapidScan(): void {
+		this.clearLongTestIndicator();
 		const audioFeedback = this.getAudioFeedback();
 		const first = audioFeedback.play(FeedbackProfile.Success);
-		this.syncStatus();
+		this.syncStatusAfterPlay(first);
 		this.logEvent(`rapid scan: play("success") -> ${String(first)}`);
 		const timerId = window.setTimeout(() => {
 			this._timers.delete(timerId);
@@ -108,13 +250,14 @@ export default class Feedback extends BaseController {
 				return;
 			}
 			const second = audioFeedback.play(FeedbackProfile.Error);
-			this.syncStatus();
+			this.syncStatusAfterPlay(second);
 			this.logEvent(`rapid scan (+40ms): play("error") -> ${String(second)} (preempted)`);
 		}, 40);
 		this._timers.add(timerId);
 	}
 
 	public onPlayCustomTone(): void {
+		this.clearLongTestIndicator();
 		const model = this.playground();
 		if (!model) {
 			return;
@@ -130,13 +273,14 @@ export default class Feedback extends BaseController {
 		const audioFeedback = this.getAudioFeedback();
 		audioFeedback.registerProfile("customTone", steps);
 		const scheduled = audioFeedback.play("customTone");
-		this.syncStatus();
+		this.syncStatusAfterPlay(scheduled);
 		this.logEvent(
 			`play("customTone": ${steps[0].frequency}Hz ${steps[0].type} ${steps[0].duration}ms) -> ${String(scheduled)}`,
 		);
 	}
 
 	public async onDecodeAndPlayWav(): Promise<void> {
+		this.clearLongTestIndicator();
 		const audioFeedback = this.getAudioFeedback();
 		const url = sap.ui.require.toUrl("demo/util/app/sounds/sample-chime.wav");
 		let arrayBuffer: ArrayBuffer;
@@ -166,7 +310,7 @@ export default class Feedback extends BaseController {
 		}
 		audioFeedback.registerProfile("customWav", buffer);
 		const scheduled = audioFeedback.play("customWav");
-		this.syncStatus();
+		this.syncStatusAfterPlay(scheduled);
 		this.logEvent(
 			`play("customWav": AudioBuffer ${buffer.duration.toFixed(2)}s) -> ${String(scheduled)}`,
 		);

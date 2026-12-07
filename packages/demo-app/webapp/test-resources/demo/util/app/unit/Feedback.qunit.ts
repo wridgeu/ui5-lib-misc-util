@@ -9,9 +9,10 @@ QUnit.test(
 	async (assert) => {
 		const controller = new Feedback("demo.util.app.controller.Feedback");
 		const registered: Array<{ name: string; profile: unknown }> = [];
-		const played: string[] = [];
+		const played: unknown[] = [];
 		const mutedCalls: boolean[] = [];
 		const volumeCalls: number[] = [];
+		let stopCalls = 0;
 		let resolveUnlock!: (ok: boolean) => void;
 
 		const fakeAudio = {
@@ -25,6 +26,9 @@ QUnit.test(
 			setVolume: (v: number) => {
 				volumeCalls.push(v);
 			},
+			stop: () => {
+				stopCalls += 1;
+			},
 			unlock: () =>
 				new Promise<boolean>((resolve) => {
 					resolveUnlock = resolve;
@@ -32,7 +36,7 @@ QUnit.test(
 			registerProfile: (name: string, profile: unknown) => {
 				registered.push({ name, profile });
 			},
-			play: (name: string) => {
+			play: (name: unknown) => {
 				played.push(name);
 				return true;
 			},
@@ -80,9 +84,28 @@ QUnit.test(
 		assert.strictEqual(registered[0].name, "customTone", "profile name matches");
 		assert.deepEqual(played, ["customTone"], "customTone played");
 
+		// Long test plays a multi-step ToneStep[] sequence and marks Stop as active until onStop()
+		controller.onPlayLongTest();
+		assert.strictEqual(
+			boundModel?.getProperty("/longTestActive"),
+			true,
+			"onPlayLongTest marks long test active",
+		);
+		assert.ok(
+			Array.isArray(played.at(-1)) && (played.at(-1) as unknown[]).length === 10,
+			"onPlayLongTest schedules a 10-step tone sequence",
+		);
+		controller.onStop();
+		assert.strictEqual(stopCalls, 1, "onStop forwards to AudioFeedback.stop()");
+		assert.strictEqual(
+			boundModel?.getProperty("/longTestActive"),
+			false,
+			"onStop clears longTestActive",
+		);
+
 		// Rapid scan starts success and schedules error; onExit cancels the pending timer
 		controller.onSimulateRapidScan();
-		assert.deepEqual(played, ["customTone", "success"], "rapid scan plays success immediately");
+		assert.strictEqual(played.at(-1), "success", "rapid scan plays success immediately");
 
 		// Start an async unlock, then mark the view destroyed (matching UI5 View.exit() where getView() stays truthy)
 		const unlockPromise = controller.onUnlock();
@@ -91,5 +114,156 @@ QUnit.test(
 		resolveUnlock(true);
 		await unlockPromise;
 		assert.ok(true, "onUnlock settles cleanly when view is destroyed mid-await");
+	},
+);
+
+QUnit.test(
+	"onSimulateSuspended swaps to a suspended autoUnlock:false instance and cleans it up on exit",
+	(assert) => {
+		const controller = new Feedback("demo.util.app.controller.Feedback");
+		let componentStopCalls = 0;
+		const componentAudio = {
+			isSupported: () => true,
+			isUnlocked: () => true,
+			isMuted: () => true,
+			getVolume: () => 0.4,
+			stop: () => {
+				componentStopCalls += 1;
+			},
+		};
+
+		let boundModel: JSONModel | undefined;
+		const activeView = {
+			isDestroyed: () => false,
+			setModel: (model: JSONModel) => {
+				boundModel = model;
+			},
+			getModel: () => boundModel,
+		};
+
+		(controller as unknown as { getView: () => unknown }).getView = () => activeView;
+		(controller as unknown as { getRouter: () => unknown }).getRouter = () => undefined;
+		(controller as unknown as { getOwnerComponent: () => unknown }).getOwnerComponent = () => ({
+			getAudioFeedback: () => componentAudio,
+		});
+
+		controller.onInit();
+		assert.strictEqual(
+			boundModel?.getProperty("/unlocked"),
+			true,
+			"initially reflects running component AudioFeedback",
+		);
+
+		controller.onSimulateSuspended();
+		assert.strictEqual(
+			componentStopCalls,
+			1,
+			"stops active component playback before switching",
+		);
+		assert.strictEqual(
+			boundModel?.getProperty("/unlocked"),
+			false,
+			"simulated instance starts suspended",
+		);
+		assert.strictEqual(boundModel?.getProperty("/muted"), true, "preserves muted setting");
+		assert.strictEqual(
+			boundModel?.getProperty("/volumePercent"),
+			40,
+			"preserves volume setting",
+		);
+
+		controller.onExit();
+		assert.ok(true, "onExit destroys simulated sandbox instance without throwing");
+	},
+);
+
+QUnit.test(
+	"route leave tears down sandbox AudioFeedback and long-test state; unlock from suspended clears longTestActive",
+	async (assert) => {
+		const controller = new Feedback("demo.util.app.controller.Feedback");
+		let unlocked = false;
+		let componentStopCalls = 0;
+		const componentAudio = {
+			isSupported: () => true,
+			isUnlocked: () => unlocked,
+			isMuted: () => false,
+			getVolume: () => 0.7,
+			stop: () => {
+				componentStopCalls += 1;
+			},
+			play: () => true,
+			unlock: async () => {
+				unlocked = true;
+				return true;
+			},
+		};
+
+		let routeHandler: ((event: { getParameter: (name: string) => string }) => void) | undefined;
+		let routeListener: unknown;
+		let detachCalls = 0;
+		const fakeRouter = {
+			attachRouteMatched: (
+				fn: (event: { getParameter: (name: string) => string }) => void,
+				listener: unknown,
+			) => {
+				routeHandler = fn;
+				routeListener = listener;
+			},
+			detachRouteMatched: () => {
+				detachCalls += 1;
+			},
+		};
+
+		let boundModel: JSONModel | undefined;
+		const activeView = {
+			isDestroyed: () => false,
+			setModel: (model: JSONModel) => {
+				boundModel = model;
+			},
+			getModel: () => boundModel,
+		};
+
+		(controller as unknown as { getView: () => unknown }).getView = () => activeView;
+		(controller as unknown as { getRouter: () => unknown }).getRouter = () => fakeRouter;
+		(controller as unknown as { getOwnerComponent: () => unknown }).getOwnerComponent = () => ({
+			getAudioFeedback: () => componentAudio,
+		});
+
+		controller.onInit();
+
+		// Play long test while suspended, then unlock: unlock() discards queued voices so longTestActive clears
+		controller.onPlayLongTest();
+		assert.strictEqual(
+			boundModel?.getProperty("/longTestActive"),
+			true,
+			"longTestActive set while playing",
+		);
+		await controller.onUnlock();
+		assert.strictEqual(
+			boundModel?.getProperty("/longTestActive"),
+			false,
+			"onUnlock from suspended clears longTestActive",
+		);
+		assert.strictEqual(
+			boundModel?.getProperty("/unlocked"),
+			true,
+			"status synced to running after unlock",
+		);
+
+		// Simulate suspended, leave route, then re-enter: sandbox is destroyed and component AudioFeedback restored
+		controller.onSimulateSuspended();
+		assert.strictEqual(componentStopCalls, 1, "component audio stopped before sandbox swap");
+		assert.strictEqual(boundModel?.getProperty("/unlocked"), false, "sandbox starts suspended");
+
+		routeHandler?.call(routeListener, { getParameter: () => "overview" });
+		routeHandler?.call(routeListener, { getParameter: () => "feedback" });
+		assert.strictEqual(
+			boundModel?.getProperty("/unlocked"),
+			true,
+			"re-entering feedback reflects component AudioFeedback again (sandbox torn down)",
+		);
+
+		controller.onExit();
+		assert.strictEqual(detachCalls, 1, "onExit detaches routeMatched listener");
 	},
 );

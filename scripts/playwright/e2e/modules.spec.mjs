@@ -249,6 +249,31 @@ test.describe("Utility modules end-to-end", () => {
 		await expect(logBox).toHaveValue(/play\("customTone":/);
 		await expect(logBox).toHaveValue(/play\("customWav": AudioBuffer/);
 
+		// Long test tone schedules 10 oscillators; Stop fades out and cancels remaining active/future ones
+		const oscBeforeLong = spy.oscillators.length;
+		await page
+			.getByRole("button", { name: t("feedback.playLongTestBtn"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		spy = await ui5.readWebAudioSpy();
+		expect(spy.oscillators.length).toBe(oscBeforeLong + 10);
+		await page.getByRole("button", { name: t("feedback.stopBtn"), exact: true }).click();
+		await ui5.waitForUI5();
+		spy = await ui5.readWebAudioSpy();
+		// Future steps in the 5 s sequence received both their scheduled stop and the immediate stop() call.
+		expect(spy.oscillators.at(-1)?.stopCalls).toBe(2);
+		await expect(logBox).toHaveValue(/stop\(\)/);
+
+		// Simulate Suspended creates an autoUnlock:false instance; Unlock Audio resumes it
+		await page
+			.getByRole("button", { name: t("feedback.simulateSuspendedBtn"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(page.getByText(t("feedback.unlockedNo"), { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: t("feedback.unlockBtn"), exact: true }).click();
+		await ui5.waitForUI5();
+		await expect(page.getByText(t("feedback.unlockedYes"), { exact: true })).toBeVisible();
+
 		// Muting drops master gain to 0 and prevents new oscillators from being scheduled
 		const muteBtn = page.getByRole("button", { name: t("feedback.muteBtn"), exact: true });
 		await muteBtn.click();
