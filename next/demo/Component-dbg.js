@@ -1,10 +1,11 @@
-sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog/DialogManager", "ui5/misc/util/messaging/MessageHandler", "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer", "ui5/misc/util/odata/ODataV2ModelPromisifier", "ui5/misc/util/odata/ODataV4ModelHelper", "ui5/misc/util/websocket/WebSocketService", "ui5/misc/util/websocket/WebSocketActionRouter"], function (UIComponent, Device, __DialogManager, __MessageHandler, __MessageBoxSequencer, __ODataV2ModelPromisifier, __ODataV4ModelHelper, __WebSocketService, __WebSocketActionRouter) {
+sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog/DialogManager", "ui5/misc/util/feedback/AudioFeedback", "ui5/misc/util/messaging/MessageHandler", "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer", "ui5/misc/util/odata/ODataV2ModelPromisifier", "ui5/misc/util/odata/ODataV4ModelHelper", "ui5/misc/util/websocket/WebSocketService", "ui5/misc/util/websocket/WebSocketActionRouter"], function (UIComponent, Device, __DialogManager, __AudioFeedback, __MessageHandler, __MessageBoxSequencer, __ODataV2ModelPromisifier, __ODataV4ModelHelper, __WebSocketService, __WebSocketActionRouter) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
   const DialogManager = _interopRequireDefault(__DialogManager);
+  const AudioFeedback = _interopRequireDefault(__AudioFeedback);
   const MessageHandler = _interopRequireDefault(__MessageHandler);
   const MessageBoxSequencer = _interopRequireDefault(__MessageBoxSequencer);
   const ODataV2ModelPromisifier = _interopRequireDefault(__ODataV2ModelPromisifier);
@@ -21,6 +22,7 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
     },
     init: function _init() {
       UIComponent.prototype.init.call(this);
+      this.audioFeedback = new AudioFeedback();
       this.dialogManager = new DialogManager(this, {
         fragmentBasePath: "view/dialogs",
         controllerBasePath: "controller/dialogs"
@@ -62,6 +64,9 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
         }
       }
       return this.contentDensityClass;
+    },
+    getAudioFeedback: function _getAudioFeedback() {
+      return this.audioFeedback;
     },
     getDialogManager: function _getDialogManager() {
       return this.dialogManager;
@@ -106,6 +111,7 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/Device", "ui5/misc/util/dialog
       return this.huTrayService;
     },
     exit: function _exit() {
+      this.audioFeedback.destroy();
       this.dialogManager.destroy();
       this.messageHandler.destroy();
       this.messageBoxSequencer.destroy();

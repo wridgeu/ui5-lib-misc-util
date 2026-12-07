@@ -137,7 +137,10 @@ export = {
 					entry.Warehouse !== undefined && entry.WarehouseOrder !== undefined
 						? ((
 								await this.base.fetchEntries(
-									{ Warehouse: entry.Warehouse, WarehouseOrder: entry.WarehouseOrder },
+									{
+										Warehouse: entry.Warehouse,
+										WarehouseOrder: entry.WarehouseOrder,
+									},
 									odataRequest,
 								)
 							)?.[0] as Entry | undefined)

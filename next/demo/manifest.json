@@ -324,6 +324,11 @@
 					"target": "barcode"
 				},
 				{
+					"name": "feedback",
+					"pattern": "feedback",
+					"target": "feedback"
+				},
+				{
 					"name": "packstation",
 					"pattern": "packstation",
 					"target": "packstation"
@@ -434,6 +439,11 @@
 					"name": "Barcode",
 					"level": 2,
 					"title": "{i18n>barcode.pageTitle}"
+				},
+				"feedback": {
+					"name": "Feedback",
+					"level": 2,
+					"title": "{i18n>feedback.pageTitle}"
 				},
 				"packstation": {
 					"name": "Packstation",

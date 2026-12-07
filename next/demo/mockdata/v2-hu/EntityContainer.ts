@@ -71,7 +71,10 @@ export = {
 		this.throwError(
 			`FunctionImport ${actionDefinition.name} not mocked`,
 			501,
-			errorEnvelope("EWM/NOT_IMPLEMENTED", `FunctionImport ${actionDefinition.name} not mocked`),
+			errorEnvelope(
+				"EWM/NOT_IMPLEMENTED",
+				`FunctionImport ${actionDefinition.name} not mocked`,
+			),
 			false,
 		);
 	},

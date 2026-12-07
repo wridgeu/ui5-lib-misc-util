@@ -172,6 +172,15 @@
 			"startHere": false
 		},
 		{
+			"title": "AudioFeedback",
+			"description": "Play synthesized warehouse earcons, test rapid-scan preemption, and decode custom audio buffers.",
+			"target": "feedback",
+			"technical": "Headless Web Audio API operator feedback utility with ToneStep synthesis, AudioBuffer decoding, and FLP-safe teardown",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
 			"title": "Warehouse Order Scan & Confirm",
 			"description": "Scan an order, review it, complete it, and recover when someone else changed it first.",
 			"target": "packstation",
