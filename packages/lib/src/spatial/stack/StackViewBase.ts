@@ -399,7 +399,9 @@ export default abstract class StackViewBase extends Control {
 
 	public override invalidate(origin?: ManagedObject): void {
 		const isUnrelatedChild =
-			origin != null && origin !== this && !origin.isA("ui5.misc.util.spatial.stack.StackItem");
+			origin != null &&
+			origin !== this &&
+			!origin.isA("ui5.misc.util.spatial.stack.StackItem");
 		if (!origin && this._isNonGeometryPropUpdate) {
 			// Consume only the direct self-invalidation from super.setProperty so any
 			// synchronous binding/observer mutating items still clears the snapshot.
@@ -427,7 +429,11 @@ export default abstract class StackViewBase extends Control {
 		const rawMaxH = this.getMaxHeight();
 		const safeMaxH = Number.isFinite(rawMaxH) && rawMaxH > 0 ? rawMaxH : 0;
 		const effectiveMaxLoadHeight =
-			safeMaxH > 0 ? (maxHeightMode === "Total" ? Math.max(0, safeMaxH - baseDepth) : safeMaxH) : 0;
+			safeMaxH > 0
+				? maxHeightMode === "Total"
+					? Math.max(0, safeMaxH - baseDepth)
+					: safeMaxH
+				: 0;
 		const rawLen = this.getBaseLength();
 		const rawWid = this.getBaseWidth();
 		const geo = this._buildCarrierGeometry(
@@ -465,7 +471,8 @@ export default abstract class StackViewBase extends Control {
 			const inputs = this.getItems().map((it) => it.toGeometry());
 			const resolvedCarrier = carrier ?? this.resolveCarrierRenderer(this.getCarrier());
 			const baseDepth = this.getBaseDepth(resolvedCarrier);
-			const maxHeightMode: StackLimitMode = this.getMaxHeightMode() === "Total" ? "Total" : "Load";
+			const maxHeightMode: StackLimitMode =
+				this.getMaxHeightMode() === "Total" ? "Total" : "Load";
 			const carrierCapacityVolume = this._resolveCarrierCapacityVolume(
 				resolvedCarrier,
 				baseDepth,
@@ -511,7 +518,16 @@ export default abstract class StackViewBase extends Control {
 		height: number,
 		excludeKey?: string,
 	): StackPlacementCheck {
-		return checkStackPlacement(this.getStackSnapshot(), x, y, z, length, width, height, excludeKey);
+		return checkStackPlacement(
+			this.getStackSnapshot(),
+			x,
+			y,
+			z,
+			length,
+			width,
+			height,
+			excludeKey,
+		);
 	}
 
 	/**
@@ -725,7 +741,11 @@ export default abstract class StackViewBase extends Control {
 		}
 		if (box.sequence > 0 && this.getShowSequence()) {
 			parts.push(
-				this.getLibraryText("STACKVIS_A11Y_SEQUENCE", [box.sequence], `Step ${box.sequence}`),
+				this.getLibraryText(
+					"STACKVIS_A11Y_SEQUENCE",
+					[box.sequence],
+					`Step ${box.sequence}`,
+				),
 			);
 		}
 		const stateText = getStateText(box.state);
@@ -735,7 +755,11 @@ export default abstract class StackViewBase extends Control {
 		}
 		if (box.exceedsMaxHeight && this.getShowMaxHeight()) {
 			parts.push(
-				this.getLibraryText("STACKVIS_A11Y_EXCEEDS_HEIGHT", undefined, "Exceeds max height"),
+				this.getLibraryText(
+					"STACKVIS_A11Y_EXCEEDS_HEIGHT",
+					undefined,
+					"Exceeds max height",
+				),
 			);
 		}
 		return parts.join(", ");
@@ -860,7 +884,11 @@ export default abstract class StackViewBase extends Control {
 							[clamped],
 							`Focused layer ${clamped}`,
 						)
-					: this.getLibraryText("STACKVIS_A11Y_ALL_LAYERS", undefined, "Showing all layers");
+					: this.getLibraryText(
+							"STACKVIS_A11Y_ALL_LAYERS",
+							undefined,
+							"Showing all layers",
+						);
 			this.announcePolite(msg);
 		}
 	}
@@ -1045,7 +1073,11 @@ export default abstract class StackViewBase extends Control {
 		return itemEl;
 	}
 
-	private _dispatchTargetActivation(dom: Element, target: Element, oEvent: jQuery.Event): boolean {
+	private _dispatchTargetActivation(
+		dom: Element,
+		target: Element,
+		oEvent: jQuery.Event,
+	): boolean {
 		const browserEvent = oEvent.originalEvent;
 		const rawItemEl = target.closest("[data-stackvis-key]");
 		if (rawItemEl && dom.contains(rawItemEl)) {
@@ -1138,7 +1170,12 @@ export default abstract class StackViewBase extends Control {
 	private _hasSystemModifier(oEvent: jQuery.Event): boolean {
 		const ke = oEvent.originalEvent as KeyboardEvent | undefined;
 		return Boolean(
-			oEvent.altKey || oEvent.ctrlKey || oEvent.metaKey || ke?.altKey || ke?.ctrlKey || ke?.metaKey,
+			oEvent.altKey ||
+			oEvent.ctrlKey ||
+			oEvent.metaKey ||
+			ke?.altKey ||
+			ke?.ctrlKey ||
+			ke?.metaKey,
 		);
 	}
 
@@ -1157,7 +1194,9 @@ export default abstract class StackViewBase extends Control {
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const dom = this.getDomRef();
 		if (!target || !dom || !dom.contains(target)) return;
-		const ownsTarget = Boolean(target.closest("[data-stackvis-band-layer], [data-stackvis-key]"));
+		const ownsTarget = Boolean(
+			target.closest("[data-stackvis-band-layer], [data-stackvis-key]"),
+		);
 		if (!ownsTarget) return;
 		// Prevent page scrolling on both initial keydown and auto-repeat.
 		oEvent.preventDefault();

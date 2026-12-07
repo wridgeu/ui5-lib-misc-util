@@ -358,7 +358,8 @@ export function findOpenTaskByScan(
 ): PickPackTask | undefined {
 	const upper = code.trim().toUpperCase();
 	return tasks.find(
-		(t) => isTaskOpen(t) && (t.ean.toUpperCase() === upper || t.product.toUpperCase() === upper),
+		(t) =>
+			isTaskOpen(t) && (t.ean.toUpperCase() === upper || t.product.toUpperCase() === upper),
 	);
 }
 

@@ -115,7 +115,10 @@ QUnit.test(
 		assert.ok(app.setBusy.lastCall.calledWithExactly(true), "a new route is busy again");
 
 		fire("bypassed");
-		assert.ok(app.setBusy.lastCall.calledWithExactly(false), "an unknown hash does not stay busy");
+		assert.ok(
+			app.setBusy.lastCall.calledWithExactly(false),
+			"an unknown hash does not stay busy",
+		);
 	},
 );
 

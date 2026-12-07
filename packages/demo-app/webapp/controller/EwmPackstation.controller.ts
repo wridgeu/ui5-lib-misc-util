@@ -311,7 +311,8 @@ export default class EwmPackstation extends BaseController {
 	}
 
 	public onOpenCreateShippingHu(): void {
-		if (!this.sourceHu || this.activeDialog || this.actions.getModel().getProperty("/busy")) return;
+		if (!this.sourceHu || this.activeDialog || this.actions.getModel().getProperty("/busy"))
+			return;
 		this.wsModel.setProperty("/dialog/packagingMaterial", "CART-M");
 		this.openModal("ewmCreateShippingHu", "EwmCreateShippingHu");
 	}
@@ -424,12 +425,18 @@ export default class EwmPackstation extends BaseController {
 			this.shippingHus = shipHus;
 			this.staleHuIds.clear();
 			this.selectedTaskId =
-				loaded.tasks.find(isTaskOpen)?.warehouseTask ?? loaded.tasks[0]?.warehouseTask ?? "";
+				loaded.tasks.find(isTaskOpen)?.warehouseTask ??
+				loaded.tasks[0]?.warehouseTask ??
+				"";
 			this.activeShipHuId =
 				shipHus.find((h) => !h.isClosed)?.shippingHu ?? shipHus[0]?.shippingHu ?? "";
 			this.syncViewModel();
 			this.messages.showInfo(
-				this.text("ewmPackstation.msgSourceLoaded", loaded.huId, loaded.outboundDeliveryOrder),
+				this.text(
+					"ewmPackstation.msgSourceLoaded",
+					loaded.huId,
+					loaded.outboundDeliveryOrder,
+				),
 			);
 		});
 	}
@@ -492,7 +499,9 @@ export default class EwmPackstation extends BaseController {
 				this.activeShipHuId = created.shippingHu;
 				this.staleHuIds.delete(created.shippingHu);
 				this.syncViewModel();
-				this.messages.showSuccess(this.text("ewmPackstation.msgShipHuCreated", created.shippingHu));
+				this.messages.showSuccess(
+					this.text("ewmPackstation.msgShipHuCreated", created.shippingHu),
+				);
 				this.activeDialog?.close();
 			},
 			{ refocus: false },
@@ -640,7 +649,9 @@ export default class EwmPackstation extends BaseController {
 			});
 			if (this.isStaleVisit(epoch)) return;
 			this.replaceShippingHu(updated, true);
-			this.messages.showSuccess(this.text("ewmPackstation.msgLabelPrinted", updated.shippingHu));
+			this.messages.showSuccess(
+				this.text("ewmPackstation.msgLabelPrinted", updated.shippingHu),
+			);
 		});
 	}
 

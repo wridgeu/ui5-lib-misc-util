@@ -145,7 +145,10 @@ function setup(sandbox: sinon.SinonSandbox, text = (key: string) => key) {
 		.returns({ getMessageHandler: () => handler } as never);
 	sandbox.stub(controller, "getRouter").returns(router as never);
 	sandbox
-		.stub(controller as unknown as { getResourceBundle(): Promise<unknown> }, "getResourceBundle")
+		.stub(
+			controller as unknown as { getResourceBundle(): Promise<unknown> },
+			"getResourceBundle",
+		)
 		.resolves({ getText: text });
 	controller.onInit();
 	return { controller, handler, router, model: () => model as JSONModel };
@@ -173,7 +176,11 @@ QUnit.test(
 		);
 
 		fixture.controller.onHandleHttpError();
-		assert.deepEqual(fixture.handler.handleHttpError.firstCall.args[2], {}, "no builder overrides");
+		assert.deepEqual(
+			fixture.handler.handleHttpError.firstCall.args[2],
+			{},
+			"no builder overrides",
+		);
 		fixture.controller.destroy();
 	},
 );
@@ -183,7 +190,10 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const fixture = setup(this);
 		fixture.controller.onCategorizerChange({ getParameter: () => true } as never);
-		assert.strictEqual(fixture.handler.setCategorize.lastCall.args[0], Messaging.customCategorize);
+		assert.strictEqual(
+			fixture.handler.setCategorize.lastCall.args[0],
+			Messaging.customCategorize,
+		);
 
 		fixture.controller.onExit();
 

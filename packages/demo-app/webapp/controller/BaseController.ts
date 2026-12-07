@@ -62,7 +62,10 @@ export default abstract class BaseController extends Controller {
 
 	/** Empties `playground>/eventLog`; bound to the `EventLog` fragment's Clear button. */
 	public onClearLog(): void {
-		(this.getView()?.getModel("playground") as JSONModel | undefined)?.setProperty("/eventLog", "");
+		(this.getView()?.getModel("playground") as JSONModel | undefined)?.setProperty(
+			"/eventLog",
+			"",
+		);
 	}
 
 	/** Announces `text` to screen readers via the shared InvisibleMessage live region. */

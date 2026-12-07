@@ -79,9 +79,13 @@ export function formatStackMetrics(
 	const volumeText =
 		snap.capacityVolume > 0
 			? (() => {
-					const capM3 = volFmt.format(convertStackVolume(snap.capacityVolume, linearUnit, "m3"));
+					const capM3 = volFmt.format(
+						convertStackVolume(snap.capacityVolume, linearUnit, "m3"),
+					);
 					const volPct =
-						snap.volumeUtilization === null ? "" : pctFmt.format(snap.volumeUtilization);
+						snap.volumeUtilization === null
+							? ""
+							: pctFmt.format(snap.volumeUtilization);
 					return getText(
 						bundle,
 						"stackvis.metricVolumeWithCapacity",
@@ -97,7 +101,10 @@ export function formatStackMetrics(
 		snap.maxWeight > 0
 			? (() => {
 					const maxW = intFmt.format(snap.maxWeight);
-					const wPct = snap.weightUtilization === null ? "" : pctFmt.format(snap.weightUtilization);
+					const wPct =
+						snap.weightUtilization === null
+							? ""
+							: pctFmt.format(snap.weightUtilization);
 					return getText(
 						bundle,
 						"stackvis.metricWeightWithLimit",

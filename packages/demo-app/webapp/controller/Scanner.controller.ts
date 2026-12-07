@@ -95,7 +95,9 @@ export default class Scanner extends BaseController {
 		// Arrays go through setProperty: setData(..., true) cannot shrink them.
 		model.setProperty("/entries", [entry, ...current]);
 		// On a phone the log sits below every panel; the toast shows the result in place.
-		MessageToast.show(`${visibleWhitespace(entry.rawValue)} -> ${visibleWhitespace(entry.value)}`);
+		MessageToast.show(
+			`${visibleWhitespace(entry.rawValue)} -> ${visibleWhitespace(entry.value)}`,
+		);
 	}
 	// #endregion doc:scanner-submit
 

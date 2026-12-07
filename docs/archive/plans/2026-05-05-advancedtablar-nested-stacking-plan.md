@@ -28,32 +28,32 @@ The previous spec's findings F1-F19 either dissolve under the new model (F1, F2,
 
 - [ ] **1.1** Mark previous spec / plan superseded (already done).
 - [ ] **1.2** In `packages/lib/src/gridvis/advancedtablar/AdvancedTablarItem.ts`:
-  - Remove `stackable` property.
-  - Keep `stackParent` association as-is.
-  - Remove `getStackDepth()` (will be re-added in 2.4 with frame-aware semantics).
+    - Remove `stackable` property.
+    - Keep `stackParent` association as-is.
+    - Remove `getStackDepth()` (will be re-added in 2.4 with frame-aware semantics).
 - [ ] **1.3** In `packages/lib/src/gridvis/advancedtablar/AdvancedTablar.ts`:
-  - Remove `stackPriority` property.
-  - Remove `unstackRequested` and `unstack` events.
-  - Remove the Alt-modifier branches in `_resolveDropAction`.
-  - Remove the `_handleKeyboardUnstack` private method and its `Shift+Backspace` branch in `onkeydown`.
-  - Remove the drag-out (stacked-child) branch in `_onDrop` (the block at L2030-L2192 in the current source).
-  - Keep `_getVisibleItems` for now (renamed in 2.5).
+    - Remove `stackPriority` property.
+    - Remove `unstackRequested` and `unstack` events.
+    - Remove the Alt-modifier branches in `_resolveDropAction`.
+    - Remove the `_handleKeyboardUnstack` private method and its `Shift+Backspace` branch in `onkeydown`.
+    - Remove the drag-out (stacked-child) branch in `_onDrop` (the block at L2030-L2192 in the current source).
+    - Keep `_getVisibleItems` for now (renamed in 2.5).
 - [ ] **1.4** Delete `packages/lib/src/gridvis/advancedtablar/StackPriority.ts`.
 - [ ] **1.5** In `packages/lib/src/library.ts`:
-  - Remove `StackPriority` enum registration.
+    - Remove `StackPriority` enum registration.
 - [ ] **1.6** In `packages/lib/src/messagebundle.properties`:
-  - Remove the `ADVANCEDTABLAR_A11Y_STACK_*`, `ADVANCEDTABLAR_A11Y_UNSTACK_*` keys (will be re-added in 2.10 if/when the new model fires distinct announcements).
+    - Remove the `ADVANCEDTABLAR_A11Y_STACK_*`, `ADVANCEDTABLAR_A11Y_UNSTACK_*` keys (will be re-added in 2.10 if/when the new model fires distinct announcements).
 - [ ] **1.7** In `packages/lib/src/gridvis/advancedtablar/themes/base/AdvancedTablar.less`:
-  - Remove the `--stacked` rule(s).
+    - Remove the `--stacked` rule(s).
 - [ ] **1.8** In `packages/demo-app/`:
-  - Delete `webapp/controller/GridvisAdvancedTablarStacking.controller.ts`.
-  - Delete `webapp/view/GridvisAdvancedTablarStacking.view.xml`.
-  - Remove the route entry in `webapp/manifest.json`.
-  - Remove the Overview tile in `webapp/view/Overview.view.xml`.
-  - Remove the per-item `stackable` / `stackPriority` exposure in `webapp/controller/GridvisAdvancedTablar.controller.ts` and its view (added in commit `e57ec05`).
+    - Delete `webapp/controller/GridvisAdvancedTablarStacking.controller.ts`.
+    - Delete `webapp/view/GridvisAdvancedTablarStacking.view.xml`.
+    - Remove the route entry in `webapp/manifest.json`.
+    - Remove the Overview tile in `webapp/view/Overview.view.xml`.
+    - Remove the per-item `stackable` / `stackPriority` exposure in `webapp/controller/GridvisAdvancedTablar.controller.ts` and its view (added in commit `e57ec05`).
 - [ ] **1.9** In `packages/lib/test/qunit/gridvis/advancedtablar/`:
-  - Delete the QUnit modules added for set-semantics stacking. The grep at review time showed: stack drop action resolution, stack drop commit + events, drag-out unstack, keyboard unstack pop, locked invariants for stacking, focus restoration with stacked children. Some assertions will be re-added under the new model in phase 2; do not try to salvage in this phase, write fresh.
-  - Delete `packages/lib/test/qunit/gridvis/advancedtablar/AdvancedTablarItem.qunit.ts`'s stacking section if it has one (added in commit `5b6c6d4`).
+    - Delete the QUnit modules added for set-semantics stacking. The grep at review time showed: stack drop action resolution, stack drop commit + events, drag-out unstack, keyboard unstack pop, locked invariants for stacking, focus restoration with stacked children. Some assertions will be re-added under the new model in phase 2; do not try to salvage in this phase, write fresh.
+    - Delete `packages/lib/test/qunit/gridvis/advancedtablar/AdvancedTablarItem.qunit.ts`'s stacking section if it has one (added in commit `5b6c6d4`).
 - [ ] **1.10** Run `npm run check`. Reset must leave the lib in a green state with the previous draft fully removed before phase 2 starts.
 
 ## Phase 2 - Frame model
@@ -61,9 +61,9 @@ The previous spec's findings F1-F19 either dissolve under the new model (F1, F2,
 ### 2A - Item-side metadata
 
 - [ ] **2.1** In `AdvancedTablarItem.ts`:
-  - Add `innerColumns: { type: "int", group: "Behavior", defaultValue: 1 }`.
-  - Add `innerRows: { type: "int", group: "Behavior", defaultValue: 1 }`.
-  - Add JSDoc explaining: defaults make the item atomic; >1 makes it a container; setting either while the item has children that fall outside the new frame is undefined-behaviour for the consumer to resolve.
+    - Add `innerColumns: { type: "int", group: "Behavior", defaultValue: 1 }`.
+    - Add `innerRows: { type: "int", group: "Behavior", defaultValue: 1 }`.
+    - Add JSDoc explaining: defaults make the item atomic; >1 makes it a container; setting either while the item has children that fall outside the new frame is undefined-behaviour for the consumer to resolve.
 - [ ] **2.2** Override `setStackParent` in `AdvancedTablarItem.ts` to walk the candidate parent's ancestor chain and throw `Error("AdvancedTablarItem.setStackParent: cycle detected")` if the chain contains `this`. `null` / `undefined` clears the association without checking.
 - [ ] **2.3** Add `isContainer()` method: `getInnerColumns() > 1 || getInnerRows() > 1`.
 - [ ] **2.4** Add `getStackChildren()`: walk the root tablar's `getItems()` (via `getParent()` cast to `AdvancedTablar`), return items whose `getStackParent() === this.getId()`. Returns `[]` if not adopted by a tablar.
@@ -74,44 +74,44 @@ The previous spec's findings F1-F19 either dissolve under the new model (F1, F2,
 ### 2B - Tablar property and event surface
 
 - [ ] **2.8** In `AdvancedTablar.ts`:
-  - Add to `dropRequested.parameters`: `targetParent: { type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem" }` (UI5 metadata cannot type as nullable; document in JSDoc that `null` means root frame).
-  - Update `dropRequested.parameters.action` JSDoc: union is `"move" | "swap" | "stack" | "unstack" | "blocked"`.
-  - Add to `drop.parameters`: `sourceParent` (analogous), `targetParent`. Update `action` JSDoc.
+    - Add to `dropRequested.parameters`: `targetParent: { type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem" }` (UI5 metadata cannot type as nullable; document in JSDoc that `null` means root frame).
+    - Update `dropRequested.parameters.action` JSDoc: union is `"move" | "swap" | "stack" | "unstack" | "blocked"`.
+    - Add to `drop.parameters`: `sourceParent` (analogous), `targetParent`. Update `action` JSDoc.
 - [ ] **2.9** Update the `AdvancedTablar` JSDoc class block to describe the recursive coordinate model.
 
 ### 2C - Frame-aware engine
 
 - [ ] **2.10** Define a `Frame` type local to `AdvancedTablar.ts`:
-  ```ts
-  interface Frame {
-  	host: AdvancedTablar | AdvancedTablarItem;
-  	items: AdvancedTablarItem[];
-  	columns: number;
-  	rows: number;
-  	parent: AdvancedTablarItem | null; // null === root
-  }
-  ```
+    ```ts
+    interface Frame {
+    	host: AdvancedTablar | AdvancedTablarItem;
+    	items: AdvancedTablarItem[];
+    	columns: number;
+    	rows: number;
+    	parent: AdvancedTablarItem | null; // null === root
+    }
+    ```
 - [ ] **2.11** Add private helpers:
-  - `_getRootFrame(): Frame` - returns frame for root: `{ host: this, items: getItems().filter(i => !i.getStackParent()), columns, rows, parent: null }`.
-  - `_getItemFrame(parent: AdvancedTablarItem): Frame` - returns frame for a container: `{ host: parent, items: parent.getStackChildren(), columns: parent.getInnerColumns(), rows: parent.getInnerRows(), parent }`.
-  - `_findFrameAt(x, y, root: Frame): { frame: Frame, col: number, row: number } | null` - pixel-space hit-test that descends into nested grids based on DOM. Returns the deepest frame containing the point and the inner-frame logical coordinates. Used by drop and indicator paths.
+    - `_getRootFrame(): Frame` - returns frame for root: `{ host: this, items: getItems().filter(i => !i.getStackParent()), columns, rows, parent: null }`.
+    - `_getItemFrame(parent: AdvancedTablarItem): Frame` - returns frame for a container: `{ host: parent, items: parent.getStackChildren(), columns: parent.getInnerColumns(), rows: parent.getInnerRows(), parent }`.
+    - `_findFrameAt(x, y, root: Frame): { frame: Frame, col: number, row: number } | null` - pixel-space hit-test that descends into nested grids based on DOM. Returns the deepest frame containing the point and the inner-frame logical coordinates. Used by drop and indicator paths.
 - [ ] **2.12** Replace `_getVisibleItems()` with `_getRootFrame().items` at every call site. Remove the helper.
 - [ ] **2.13** Refactor `_resolveDropAction(...)` to take a `Frame` instead of a flat `items` reference and resolve the action per the new matrix:
-  - Cycle check first: if dragged item is an ancestor of `frame.parent`, return `"blocked"`.
-  - Atomic-target check: if `frame.parent !== null` and `!frame.parent.isContainer()`, return `"blocked"`. (Reachable when consumer passes a non-container as target; the indicator path should not, but defensive.)
-  - Within-frame: `frame.parent === draggedItem.getStackParent() || (frame.parent === null && draggedItem.getStackParent() === null)`. Compute via `checkCollision` against `frame.items`. `move` / `swap` per existing logic.
-  - Cross-frame:
-    - `frame.parent === null`: action is `"unstack"`.
-    - else: action is `"stack"`.
-  - Apply `dropFilter`.
+    - Cycle check first: if dragged item is an ancestor of `frame.parent`, return `"blocked"`.
+    - Atomic-target check: if `frame.parent !== null` and `!frame.parent.isContainer()`, return `"blocked"`. (Reachable when consumer passes a non-container as target; the indicator path should not, but defensive.)
+    - Within-frame: `frame.parent === draggedItem.getStackParent() || (frame.parent === null && draggedItem.getStackParent() === null)`. Compute via `checkCollision` against `frame.items`. `move` / `swap` per existing logic.
+    - Cross-frame:
+        - `frame.parent === null`: action is `"unstack"`.
+        - else: action is `"stack"`.
+    - Apply `dropFilter`.
 
 ### 2D - Renderer recursion
 
 - [ ] **2.14** Refactor `AdvancedTablarRenderer.renderGrid` into a `renderFrame(rm, frame: Frame)` that emits the CSS-Grid container.
 - [ ] **2.15** Refactor the per-item loop body into `renderCell(rm, item, frame)` that:
-  - Emits the cell `div` with `grid-column` / `grid-row` from the item's coordinates and the frame's dimensions for clamping.
-  - For atomic items: render `title` / `subtitle` / `content` as before.
-  - For container items: render a `containerHeader` strip (title + subtitle, fixed height), then call `renderFrame(rm, _getItemFrame(item))` for the inner grid.
+    - Emits the cell `div` with `grid-column` / `grid-row` from the item's coordinates and the frame's dimensions for clamping.
+    - For atomic items: render `title` / `subtitle` / `content` as before.
+    - For container items: render a `containerHeader` strip (title + subtitle, fixed height), then call `renderFrame(rm, _getItemFrame(item))` for the inner grid.
 - [ ] **2.16** Inner-grid CSS: emit `grid-template-columns: repeat(N, minmax(0, 1fr))` and `grid-template-rows: repeat(M, minmax(0, 1fr))`. No `cellWidth` / `cellHeight` for inner frames in v0.1.0.
 - [ ] **2.17** Indicator overlay per frame: each frame renders its own `.ui5MiscUtilAdvancedTablarIndicatorGrid` as the last child. The drag handler updates only the active frame's overlay.
 - [ ] **2.18** `data-stack-depth` and `--container` class on container cells; remove `--stacked` (gone with the previous model).
@@ -120,17 +120,17 @@ The previous spec's findings F1-F19 either dissolve under the new model (F1, F2,
 ### 2E - DnD wire-up across frames
 
 - [ ] **2.20** Pointer drop (`_onDrop`): use `_findFrameAt` from the drop event coords to determine `targetParent` (the frame's `parent`) and inner column/row. Pass into `_resolveDropAction` with the resolved frame. On commit, write `stackParent`, `column`, `row` per the action:
-  - `"move"`: write column/row in source frame.
-  - `"swap"`: write column/row of dragged + displaced, both in same frame.
-  - `"stack"`: write `stackParent = frame.parent`, column/row in new frame.
-  - `"unstack"`: write `stackParent = null`, column/row in root frame.
+    - `"move"`: write column/row in source frame.
+    - `"swap"`: write column/row of dragged + displaced, both in same frame.
+    - `"stack"`: write `stackParent = frame.parent`, column/row in new frame.
+    - `"unstack"`: write `stackParent = null`, column/row in root frame.
 - [ ] **2.21** Indicator update during drag: walk frames as the pointer moves; the indicator renders inside whichever frame the pointer is currently over.
 - [ ] **2.22** Keyboard drag: pick up with Space, arrows move within current frame. Edge-cross is implicit via arrow-key navigation while not dragging (handled in 2.23). For now keyboard drag stays within the source frame; cross-frame keyboard drag is a follow-up.
 - [ ] **2.23** Roving tabindex per frame: `_focusedItemIndex` becomes `_focusedItem` (the actual item reference) so it survives re-renders that change indices. Arrow-key navigation:
-  - Within frame: existing behaviour.
-  - Down from a container cell or its header: enters the container's first cell.
-  - Up from the first row of an inner frame: returns to the container cell.
-  - Left/right at frame edges: bubbles to the parent frame.
+    - Within frame: existing behaviour.
+    - Down from a container cell or its header: enters the container's first cell.
+    - Up from the first row of an inner frame: returns to the container cell.
+    - Left/right at frame edges: bubbles to the parent frame.
 
 ### 2F - Interactions with existing features
 
@@ -144,12 +144,12 @@ The previous spec's findings F1-F19 either dissolve under the new model (F1, F2,
 ### 3A - Demo
 
 - [ ] **3.1** Re-create `packages/demo-app/webapp/view/GridvisAdvancedTablarStacking.view.xml` with a 3-level HU tree:
-  - Root: 6×4 tablar.
-  - HU-1001 (Pallet, 2×2 footprint, `innerColumns="3" innerRows="2"`).
-  - HU-1002 (Pallet, atomic 1×1).
-  - HU-X (Sealed, 1×1 atomic) - kept as a `dropFilter`-driven veto demo.
-  - Inside HU-1001: HU-2001 (Carton, 1×1, `innerColumns="2" innerRows="2"`); HU-2002 (Carton, 1×1 atomic); HU-2003 (Carton, 2×1 atomic).
-  - Inside HU-2001: HU-3001 (Tote, 1×1 atomic), HU-3002 (Tote, 1×1 atomic).
+    - Root: 6×4 tablar.
+    - HU-1001 (Pallet, 2×2 footprint, `innerColumns="3" innerRows="2"`).
+    - HU-1002 (Pallet, atomic 1×1).
+    - HU-X (Sealed, 1×1 atomic) - kept as a `dropFilter`-driven veto demo.
+    - Inside HU-1001: HU-2001 (Carton, 1×1, `innerColumns="2" innerRows="2"`); HU-2002 (Carton, 1×1 atomic); HU-2003 (Carton, 2×1 atomic).
+    - Inside HU-2001: HU-3001 (Tote, 1×1 atomic), HU-3002 (Tote, 1×1 atomic).
 - [ ] **3.2** Re-create the controller with a `_seedInitialStack` that wires `setStackParent` recursively. Use `attachEventOnce("modelContextChange", ...)` instead of `attachAfterRendering` (addresses F7 + F11).
 - [ ] **3.3** Demo controls panel: keep `dragDropAutoUpdate` toggle, drop the `stackPriority` segmented button (no longer applicable), keep simulated-backend-delay switch and Reset.
 - [ ] **3.4** Demo `dropFilter`: HU-X rejects all incoming children (atomic so it can't anyway, but illustrates the override path); a depth cap of 4 levels via `getStackAncestors().length`.
@@ -158,22 +158,22 @@ The previous spec's findings F1-F19 either dissolve under the new model (F1, F2,
 ### 3B - Tests
 
 - [ ] **3.6** Engine QUnit (`AdvancedTablar.qunit.ts`):
-  - `_resolveDropAction` matrix: within-frame move, within-frame swap, cross-frame stack (atomic source → container target), cross-frame unstack (child → root), cross-frame stack (child → different container), atomic-target rejection, cycle rejection.
-  - `setStackParent` cycle check throws.
-  - `dropFilter` receives `targetParent`.
+    - `_resolveDropAction` matrix: within-frame move, within-frame swap, cross-frame stack (atomic source → container target), cross-frame unstack (child → root), cross-frame stack (child → different container), atomic-target rejection, cycle rejection.
+    - `setStackParent` cycle check throws.
+    - `dropFilter` receives `targetParent`.
 - [ ] **3.7** Renderer QUnit:
-  - Container item emits inner grid DOM.
-  - Inner grid `data-stack-depth` matches child count.
-  - Atomic item with `content` aggregation logs warning when set on a container (one-time, per id).
-  - Roving tabindex per frame: only one cell across the entire tree carries `tabindex="0"`.
+    - Container item emits inner grid DOM.
+    - Inner grid `data-stack-depth` matches child count.
+    - Atomic item with `content` aggregation logs warning when set on a container (one-time, per id).
+    - Roving tabindex per frame: only one cell across the entire tree carries `tabindex="0"`.
 - [ ] **3.8** Keyboard QUnit:
-  - Down-arrow on container cell enters first inner cell.
-  - Up from first inner row returns to container.
-  - `R` rotation works on container; inner grid re-renders.
+    - Down-arrow on container cell enters first inner cell.
+    - Up from first inner row returns to container.
+    - `R` rotation works on container; inner grid re-renders.
 - [ ] **3.9** Locked invariants QUnit:
-  - Locked container rejects pickup of itself.
-  - Locked container rejects new children (stack-into-it is `"blocked"`).
-  - Locked container's existing children remain interactive.
+    - Locked container rejects pickup of itself.
+    - Locked container rejects new children (stack-into-it is `"blocked"`).
+    - Locked container's existing children remain interactive.
 - [ ] **3.10** Integration WDIO: drag a leaf into a 2-level nested container; verify final DOM shape and `stackParent` chain.
 
 ### 3C - Documentation
@@ -187,11 +187,11 @@ The previous spec's findings F1-F19 either dissolve under the new model (F1, F2,
 - [ ] **3.14** `npm run check` (fmt:check + lint + lint:ui5 + typecheck) green.
 - [ ] **3.15** `npm test` (WDIO/QUnit) green.
 - [ ] **3.16** Manual smoke-test in the demo:
-  - Pack: drag HU-3001 from inside HU-2001 onto a free cell in HU-1001 (cross-frame stack, depth -1).
-  - Unpack: drag HU-2002 from inside HU-1001 onto a root-level free cell (unstack to root).
-  - Re-pack: drag HU-2002 from inside HU-1001 directly into HU-2001's inner frame (cross-frame stack, depth same).
-  - Cycle: programmatically attempt `HU-1001.setStackParent(HU-2001)` (where HU-2001 is already inside HU-1001) and verify the throw.
-  - dropFilter: HU-X refuses an incoming child.
+    - Pack: drag HU-3001 from inside HU-2001 onto a free cell in HU-1001 (cross-frame stack, depth -1).
+    - Unpack: drag HU-2002 from inside HU-1001 onto a root-level free cell (unstack to root).
+    - Re-pack: drag HU-2002 from inside HU-1001 directly into HU-2001's inner frame (cross-frame stack, depth same).
+    - Cycle: programmatically attempt `HU-1001.setStackParent(HU-2001)` (where HU-2001 is already inside HU-1001) and verify the throw.
+    - dropFilter: HU-X refuses an incoming child.
 - [ ] **3.17** Single squash commit per phase or per logical chunk; PR stays on `feat/advancedtablar-stacking`.
 
 ## Risks and rollbacks

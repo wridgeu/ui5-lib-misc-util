@@ -77,19 +77,34 @@ describe("pruneIndexDts", () => {
 				'export type { Secret } from "ui5/misc/util/spatial/Internal";\n',
 			);
 			assert.throws(
-				() => pruneIndexDts(tmp, new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"])),
+				() =>
+					pruneIndexDts(
+						tmp,
+						new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"]),
+					),
 				/references pruned module "ui5\/misc\/util\/spatial\/Internal"/,
 			);
 
-			writeFileSync(join(resDir, "Public.d.ts"), 'export type { Secret } from "./Internal";\n');
+			writeFileSync(
+				join(resDir, "Public.d.ts"),
+				'export type { Secret } from "./Internal";\n',
+			);
 			assert.throws(
-				() => pruneIndexDts(tmp, new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"])),
+				() =>
+					pruneIndexDts(
+						tmp,
+						new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"]),
+					),
 				/references pruned module via relative path "\.\/Internal"/,
 			);
 
 			writeFileSync(join(resDir, "Public.d.ts"), 'import "./Internal";\n');
 			assert.throws(
-				() => pruneIndexDts(tmp, new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"])),
+				() =>
+					pruneIndexDts(
+						tmp,
+						new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"]),
+					),
 				/references pruned module via relative path "\.\/Internal"/,
 			);
 		} finally {
@@ -146,7 +161,8 @@ describe("pruneIndexDts", () => {
 			writeFileSync(join(resDir, "Public.d.ts"), "export const x: number;\n");
 
 			assert.throws(
-				() => pruneIndexDts(tmp, new Set(["./resources/ui5/misc/util/spatial/Removed.d.ts"])),
+				() =>
+					pruneIndexDts(tmp, new Set(["./resources/ui5/misc/util/spatial/Removed.d.ts"])),
 				/stale INTERNAL_DTS_PATHS/,
 			);
 		} finally {
@@ -324,11 +340,18 @@ describe("playwright QUnit helpers", () => {
 		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test", "--project=lib"]), [
 			"lib",
 		]);
-		assert.deepEqual(resolveSelectedProjects(["node", "playwright", "test", "--project", "demo"]), [
-			"demo",
-		]);
 		assert.deepEqual(
-			resolveSelectedProjects(["node", "playwright", "test", "--project=lib", "--project=lib"]),
+			resolveSelectedProjects(["node", "playwright", "test", "--project", "demo"]),
+			["demo"],
+		);
+		assert.deepEqual(
+			resolveSelectedProjects([
+				"node",
+				"playwright",
+				"test",
+				"--project=lib",
+				"--project=lib",
+			]),
 			["lib"],
 		);
 		assert.deepEqual(
@@ -412,12 +435,27 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=40000&StartPositionY=1",
 		]) {
 			await assert.rejects(
-				() => container.executeAction.call(ctx, { name: "PackOnTray" }, {}, {}, { url: badQuery }),
+				() =>
+					container.executeAction.call(
+						ctx,
+						{ name: "PackOnTray" },
+						{},
+						{},
+						{ url: badQuery },
+					),
 				(err) => err.statusCode === 400 && /Invalid pack position/.test(err.message),
 			);
 		}
-		assert.strictEqual(box.StartPositionX, 1, "BoxSet StartPositionX untouched on invalid inputs");
-		assert.strictEqual(box.StartPositionY, 2, "BoxSet StartPositionY untouched on invalid inputs");
+		assert.strictEqual(
+			box.StartPositionX,
+			1,
+			"BoxSet StartPositionX untouched on invalid inputs",
+		);
+		assert.strictEqual(
+			box.StartPositionY,
+			2,
+			"BoxSet StartPositionY untouched on invalid inputs",
+		);
 
 		const updated = await container.executeAction.call(
 			ctx,

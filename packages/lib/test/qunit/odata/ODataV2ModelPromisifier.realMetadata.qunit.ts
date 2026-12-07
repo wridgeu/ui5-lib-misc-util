@@ -69,7 +69,11 @@ async function service(
 		const method = request.requestHeaders["x-http-method"] ?? request.method;
 		sent.push(`${method} ${url}${request.requestBody ? " " + request.requestBody : ""}`);
 		const [status, body] = answer(request);
-		request.respond(status, status === 204 ? { DataServiceVersion: "2.0" } : JSON_HEADERS, body);
+		request.respond(
+			status,
+			status === 204 ? { DataServiceVersion: "2.0" } : JSON_HEADERS,
+			body,
+		);
 	});
 	const model = new ODataModel(serviceUrl, { useBatch: false, tokenHandling: false });
 	return { promisifier: new ODataV2ModelPromisifier(model), model, sent, server };
@@ -95,7 +99,10 @@ QUnit.test("a read by a composite key from $metadata", async (assert) => {
 	const s = await service("northwind.v2.metadata.xml", () => [200, '{"d":{"ProductID":11}}']);
 	try {
 		await s.model.metadataLoaded(true);
-		const composite = s.promisifier.createKey("Order_Details", { OrderID: 10248, ProductID: 11 });
+		const composite = s.promisifier.createKey("Order_Details", {
+			OrderID: 10248,
+			ProductID: 11,
+		});
 		const detail = await s.promisifier.read("/" + composite);
 
 		assert.deepEqual(s.sent, ["GET Order_Details(OrderID=10248,ProductID=11)"]);
@@ -171,7 +178,10 @@ QUnit.test("callFunctionWithContext yields the function import's context", async
 		);
 
 		assert.deepEqual(result, { results: [{ ID: 1, Rating: 3 }] }, "result");
-		assert.ok(context.getPath().startsWith("/GetProductsByRating"), `path ${context.getPath()}`);
+		assert.ok(
+			context.getPath().startsWith("/GetProductsByRating"),
+			`path ${context.getPath()}`,
+		);
 		assert.strictEqual(context.getProperty("rating"), "3", "parameters live on the context");
 	} finally {
 		teardown(s);
@@ -186,7 +196,11 @@ QUnit.test("the out-of-order group submits the call immediately", async (assert)
 			groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 		});
 
-		assert.deepEqual(s.sent, ["GET GetProductsByRating?rating=3"], "sent without a manual submit");
+		assert.deepEqual(
+			s.sent,
+			["GET GetProductsByRating?rating=3"],
+			"sent without a manual submit",
+		);
 	} finally {
 		teardown(s);
 	}

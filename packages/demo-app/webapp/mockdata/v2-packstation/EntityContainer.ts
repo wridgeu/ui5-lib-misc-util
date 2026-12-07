@@ -590,6 +590,11 @@ export = {
 	): Promise<Entry | undefined> {
 		const fn = ACTION_HANDLERS[actionDefinition.name];
 		if (fn) return fn.call(this, odataRequest);
-		fail(this, 501, "EWM/NOT_IMPLEMENTED", `FunctionImport ${actionDefinition.name} not mocked`);
+		fail(
+			this,
+			501,
+			"EWM/NOT_IMPLEMENTED",
+			`FunctionImport ${actionDefinition.name} not mocked`,
+		);
 	},
 };

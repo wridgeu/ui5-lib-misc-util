@@ -137,7 +137,9 @@ QUnit.test(
 			getModel: (name: "v2" | "v4") => models[name],
 		} as never);
 		const clear = stubHandler(this, controller);
-		clear.callsFake((model: unknown) => order.push(model === models.v2 ? "v2 clear" : "v4 clear"));
+		clear.callsFake((model: unknown) =>
+			order.push(model === models.v2 ? "v2 clear" : "v4 clear"),
+		);
 
 		controller.onV2NotFound();
 		controller.onV2NotFound();
@@ -335,7 +337,11 @@ QUnit.test(
 		controller.onOpenMessagePopover({ getSource: () => second } as never);
 
 		assert.strictEqual(addDependent.callCount, 1, "adopted once");
-		assert.strictEqual(addDependent.firstCall.args[0], internals._messagePopover, "the popover");
+		assert.strictEqual(
+			addDependent.firstCall.args[0],
+			internals._messagePopover,
+			"the popover",
+		);
 		assert.strictEqual(toggle.callCount, 2, "toggled on every press");
 		assert.strictEqual(toggle.firstCall.args[0], first, "first opener");
 		assert.strictEqual(toggle.secondCall.args[0], second, "second opener");

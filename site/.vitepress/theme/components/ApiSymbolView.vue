@@ -159,7 +159,9 @@ const headerSince = computed(
 );
 const headerSummaryHtml = computed(
 	() =>
-		defaultSymbol.value?.summaryHtml ?? props.symbols.find((s) => s.summaryHtml)?.summaryHtml ?? "",
+		defaultSymbol.value?.summaryHtml ??
+		props.symbols.find((s) => s.summaryHtml)?.summaryHtml ??
+		"",
 );
 
 const methodCount = computed(
@@ -310,14 +312,18 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 			<div v-if="headerSummaryHtml" class="sdk-md" v-html="headerSummaryHtml" />
 			<div class="sdk-badges">
 				<span class="sdk-badge sdk-badge--kind">{{ headerKind }}</span>
-				<span v-if="headerSince" class="sdk-badge sdk-badge--since">Since {{ headerSince }}</span>
+				<span v-if="headerSince" class="sdk-badge sdk-badge--since"
+					>Since {{ headerSince }}</span
+				>
 				<span v-if="defaultSymbol?.deprecated" class="sdk-badge sdk-badge--deprecated"
 					>Deprecated</span
 				>
 				<span v-if="defaultSymbol?.extends?.length" class="sdk-badge">
 					extends {{ defaultSymbol.extends.join(", ") }}
 				</span>
-				<a :href="sourceUrl" target="_blank" rel="noreferrer" class="sdk-badge">View source</a>
+				<a :href="sourceUrl" target="_blank" rel="noreferrer" class="sdk-badge"
+					>View source</a
+				>
 			</div>
 			<p v-if="defaultSymbol?.deprecatedHtml" class="sdk-deprecated-note">
 				<strong>Deprecated:</strong> <span v-html="defaultSymbol.deprecatedHtml" />
@@ -369,7 +375,11 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 			<div v-if="defaultSymbol?.seeHtml?.length" class="sdk-mt-md">
 				<h3>See Also</h3>
 				<ul class="sdk-jsdoc-list">
-					<li v-for="(itemHtml, idx) in defaultSymbol.seeHtml" :key="idx" v-html="itemHtml" />
+					<li
+						v-for="(itemHtml, idx) in defaultSymbol.seeHtml"
+						:key="idx"
+						v-html="itemHtml"
+					/>
 				</ul>
 			</div>
 			<p v-if="resolvedGuideHref || resolvedRecipeHref">
@@ -403,7 +413,10 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				<div v-if="paramEntries(ctor.paramsDocHtml).length" class="sdk-jsdoc-section">
 					<strong>Parameters:</strong>
 					<ul class="sdk-jsdoc-list">
-						<li v-for="[pName, pDescHtml] in paramEntries(ctor.paramsDocHtml)" :key="pName">
+						<li
+							v-for="[pName, pDescHtml] in paramEntries(ctor.paramsDocHtml)"
+							:key="pName"
+						>
 							<code class="sdk-code">{{ pName }}</code
 							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
 						</li>
@@ -529,10 +542,10 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 		>
 			<div v-for="ev in meta.events" :key="ev.name" class="sdk-member-card">
 				<div>
-					<strong
-						><code class="sdk-code">{{ ev.name }}</code></strong
+					<strong><code class="sdk-code">{{ ev.name }}</code></strong>
+					<span v-if="ev.allowPreventDefault" class="sdk-badge sdk-ml-sm"
+						>cancelable</span
 					>
-					<span v-if="ev.allowPreventDefault" class="sdk-badge sdk-ml-sm">cancelable</span>
 				</div>
 				<div v-if="ev.summaryHtml" class="sdk-mt-sm sdk-md" v-html="ev.summaryHtml" />
 				<div v-if="ev.parameters.length" class="sdk-table-wrap">
@@ -575,9 +588,13 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 			>
 				<div>
 					<strong
-						><code class="sdk-code">{{ m.static ? "static " : "" }}{{ m.name }}</code></strong
+						><code class="sdk-code"
+							>{{ m.static ? "static " : "" }}{{ m.name }}</code
+						></strong
 					>
-					<span v-if="m.visibility === 'protected'" class="sdk-badge sdk-ml-sm">protected</span>
+					<span v-if="m.visibility === 'protected'" class="sdk-badge sdk-ml-sm"
+						>protected</span
+					>
 					<span v-if="m.since" class="sdk-badge sdk-badge--since sdk-ml-sm"
 						>Since {{ m.since }}</span
 					>
@@ -599,7 +616,10 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				<div v-if="paramEntries(m.paramsDocHtml).length" class="sdk-jsdoc-section">
 					<strong>Parameters:</strong>
 					<ul class="sdk-jsdoc-list">
-						<li v-for="[pName, pDescHtml] in paramEntries(m.paramsDocHtml)" :key="pName">
+						<li
+							v-for="[pName, pDescHtml] in paramEntries(m.paramsDocHtml)"
+							:key="pName"
+						>
 							<code class="sdk-code">{{ pName }}</code
 							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
 						</li>
@@ -618,9 +638,7 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 
 			<div v-for="fn in exportedFunctions" :key="fn.fqn" class="sdk-member-card">
 				<div>
-					<strong
-						><code class="sdk-code">{{ fn.name }}</code></strong
-					>
+					<strong><code class="sdk-code">{{ fn.name }}</code></strong>
 					<span class="sdk-badge sdk-badge--kind sdk-ml-sm">function</span>
 					<span v-if="fn.since" class="sdk-badge sdk-badge--since sdk-ml-sm"
 						>Since {{ fn.since }}</span
@@ -643,7 +661,10 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				<div v-if="paramEntries(fn.paramsDocHtml).length" class="sdk-jsdoc-section">
 					<strong>Parameters:</strong>
 					<ul class="sdk-jsdoc-list">
-						<li v-for="[pName, pDescHtml] in paramEntries(fn.paramsDocHtml)" :key="pName">
+						<li
+							v-for="[pName, pDescHtml] in paramEntries(fn.paramsDocHtml)"
+							:key="pName"
+						>
 							<code class="sdk-code">{{ pName }}</code
 							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
 						</li>
@@ -688,7 +709,11 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					}})
 				</button>
 				<p v-if="showGenerated" id="sdk-generated-accessors" class="sdk-accessor-list">
-					<code v-for="acc in meta.generatedAccessors" :key="acc" class="sdk-code sdk-mr-xs">
+					<code
+						v-for="acc in meta.generatedAccessors"
+						:key="acc"
+						class="sdk-code sdk-mr-xs"
+					>
 						{{ acc }}()
 					</code>
 				</p>
@@ -730,9 +755,7 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 			</div>
 			<div v-for="sym in secondarySymbols" :key="sym.fqn" class="sdk-member-card">
 				<div>
-					<strong
-						><code class="sdk-code">{{ sym.name }}</code></strong
-					>
+					<strong><code class="sdk-code">{{ sym.name }}</code></strong>
 					<span class="sdk-badge sdk-badge--kind sdk-ml-sm">{{ sym.kind }}</span>
 					<span v-if="sym.since" class="sdk-badge sdk-badge--since sdk-ml-sm"
 						>Since {{ sym.since }}</span
@@ -765,15 +788,23 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 						<tbody>
 							<tr v-for="p in sym.members.properties" :key="p.name">
 								<td>
-									<code class="sdk-code">{{ p.name }}{{ p.optional ? "?" : "" }}</code>
-									<span v-if="p.deprecated" class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
+									<code class="sdk-code"
+										>{{ p.name }}{{ p.optional ? "?" : "" }}</code
+									>
+									<span
+										v-if="p.deprecated"
+										class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
 										>Deprecated</span
 									>
 								</td>
 								<td>
 									<code class="sdk-code">{{ p.type }}</code>
 								</td>
-								<td v-if="p.descriptionHtml" class="sdk-md" v-html="p.descriptionHtml" />
+								<td
+									v-if="p.descriptionHtml"
+									class="sdk-md"
+									v-html="p.descriptionHtml"
+								/>
 								<td v-else-if="p.summaryHtml" v-html="p.summaryHtml" />
 								<td v-else>-</td>
 							</tr>
@@ -785,7 +816,9 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					:key="(m.static ? 'static:' : '') + m.name"
 					class="sdk-mt-sm"
 				>
-					<code class="sdk-code">{{ m.name }}{{ m.overloads[0]?.signature ?? "()" }}</code>
+					<code class="sdk-code"
+						>{{ m.name }}{{ m.overloads[0]?.signature ?? "()" }}</code
+					>
 					<span v-if="m.deprecated" class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
 						>Deprecated</span
 					>

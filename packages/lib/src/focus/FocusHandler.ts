@@ -338,7 +338,9 @@ export default class FocusHandler extends BaseObject {
 		const rawDelay = options?.delay ?? 0;
 		let delay: number;
 		if (typeof rawDelay !== "number" || !Number.isFinite(rawDelay)) {
-			logger.warning(`FocusHandler.set: invalid delay "${String(rawDelay)}", falling back to 0`);
+			logger.warning(
+				`FocusHandler.set: invalid delay "${String(rawDelay)}", falling back to 0`,
+			);
 			delay = 0;
 		} else {
 			delay = Math.max(0, rawDelay);

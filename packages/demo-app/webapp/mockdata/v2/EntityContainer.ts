@@ -227,7 +227,10 @@ async function handleCompleteOrder(
 		this.throwError(
 			`If-Match header is required to complete warehouse order ${orderId}`,
 			428,
-			envelope("EWM/428/001", `If-Match header is required to complete warehouse order ${orderId}`),
+			envelope(
+				"EWM/428/001",
+				`If-Match header is required to complete warehouse order ${orderId}`,
+			),
 			false,
 		);
 	}
@@ -252,7 +255,12 @@ async function handleCompleteOrder(
 	const uri = `/sap/opu/odata/sap/API_WAREHOUSEORDER_2/WarehouseOrderSet(Warehouse='${encodeURIComponent(String(order.Warehouse))}',WarehouseOrder='${encodeURIComponent(String(order.WarehouseOrder))}')`;
 	return {
 		...order,
-		__metadata: { id: uri, uri, type: "EWM.WarehouseOrder.WarehouseOrder", etag: etagOf(order) },
+		__metadata: {
+			id: uri,
+			uri,
+			type: "EWM.WarehouseOrder.WarehouseOrder",
+			etag: etagOf(order),
+		},
 	};
 }
 

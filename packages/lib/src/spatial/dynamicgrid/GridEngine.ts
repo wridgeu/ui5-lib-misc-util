@@ -572,7 +572,14 @@ function _indexItem(ctx: Context, item: EngineItem): boolean {
 	// A present item may not overlap any claimed cell. An absent item may not
 	// overlap a prior absent one, but may sit inside a present footprint.
 	if (item.present !== false) {
-		const clash = _findFlaggedCell(ctx, gx, gy, cEnd, rEnd, FLAG_OCCUPIED | FLAG_ABSENT_CLAIMED);
+		const clash = _findFlaggedCell(
+			ctx,
+			gx,
+			gy,
+			cEnd,
+			rEnd,
+			FLAG_OCCUPIED | FLAG_ABSENT_CLAIMED,
+		);
 		if (clash) {
 			Log.warning(
 				`Phase 0: skipping present item at (${gx},${gy}) -- cell (${clash.col},${clash.row}) already claimed by a prior item`,
@@ -915,7 +922,11 @@ function _markBlockedColGaps(ctx: Context, col: number): void {
 		if ((f & FLAG_COL_FILL) !== 0 && (f & (FLAG_COL_COVERED | FLAG_OCCUPIED)) === 0) {
 			flags[idx] = f | FLAG_UNABSORBED_COL;
 			if (ctx.trace) {
-				Log.trace(`ATR col ${col} row ${r}: gap unabsorbed (blocked by barriers)`, "", COMPONENT);
+				Log.trace(
+					`ATR col ${col} row ${r}: gap unabsorbed (blocked by barriers)`,
+					"",
+					COMPONENT,
+				);
 			}
 		}
 	}
@@ -985,7 +996,11 @@ function _placeRowNaturally(ctx: Context, row: number, flex: EngineItem[]): void
 		ctx.positions[_idx(ctx, b.gridX, b.gridY)] = _naturalRect(b, colW, rowH);
 	}
 	if (ctx.trace) {
-		Log.trace(`ATR row ${row}: ${flex.length} flex, no gaps -> natural positions`, "", COMPONENT);
+		Log.trace(
+			`ATR row ${row}: ${flex.length} flex, no gaps -> natural positions`,
+			"",
+			COMPONENT,
+		);
 	}
 }
 
@@ -1093,12 +1108,22 @@ function _analyzeRow(ctx: Context, row: number, flex: readonly EngineItem[]): Ro
 		const f = flags[rowBase + c];
 		if ((f & FLAG_COL_COVERED) !== 0) {
 			numCoveredCols++;
-			spacers.push({ kind: "spacer", gridX: c, spacerLeft: (c - 1) * colW, spacerWidth: colW });
+			spacers.push({
+				kind: "spacer",
+				gridX: c,
+				spacerLeft: (c - 1) * colW,
+				spacerWidth: colW,
+			});
 			continue;
 		}
 		if ((f & (FLAG_NONE_FILL | FLAG_UNABSORBED_COL)) !== 0) {
 			occNone++;
-			spacers.push({ kind: "spacer", gridX: c, spacerLeft: (c - 1) * colW, spacerWidth: colW });
+			spacers.push({
+				kind: "spacer",
+				gridX: c,
+				spacerLeft: (c - 1) * colW,
+				spacerWidth: colW,
+			});
 		} else if ((f & FLAG_NEIGHBORS_SCOPE) !== 0) {
 			hasNeighborsScope = true;
 		}
@@ -1437,11 +1462,16 @@ function _markUnabsorbedRowGaps(ctx: Context, row: number, positionedItems: Engi
 		while (ivIdx < intervals.length && intervals[ivIdx].right <= gapL + TRACK_SNAP_EPSILON) {
 			ivIdx++;
 		}
-		const covered = ivIdx < intervals.length && intervals[ivIdx].left < gapR - TRACK_SNAP_EPSILON;
+		const covered =
+			ivIdx < intervals.length && intervals[ivIdx].left < gapR - TRACK_SNAP_EPSILON;
 		if (!covered) {
 			flags[idx] |= FLAG_UNABSORBED_ROW;
 			if (ctx.trace) {
-				Log.trace(`ATR row ${row} col ${c}: row-gap unabsorbed (no covering cell)`, "", COMPONENT);
+				Log.trace(
+					`ATR row ${row} col ${c}: row-gap unabsorbed (no covering cell)`,
+					"",
+					COMPONENT,
+				);
 			}
 		}
 	}

@@ -149,11 +149,19 @@ QUnit.test(
 
 		assert.ok(categorizer.calledOnce, "categorizer invoked once");
 		assert.strictEqual(categorizer.firstCall.args[0], error, "error forwarded");
-		assert.strictEqual(categorizer.firstCall.args[1], 422, "status extracted from error.status");
+		assert.strictEqual(
+			categorizer.firstCall.args[1],
+			422,
+			"status extracted from error.status",
+		);
 		assert.ok(warnStub.calledOnce, "Warning MessageBox used per categorizer.type");
 		assert.strictEqual(warnStub.firstCall.args[0], "Input invalid", "Text forwarded verbatim");
 		const boxOpts = warnStub.firstCall.args[1] as { title?: string };
-		assert.strictEqual(boxOpts.title, "Custom Title", "displayTitle forwarded as MessageBox title");
+		assert.strictEqual(
+			boxOpts.title,
+			"Custom Title",
+			"displayTitle forwarded as MessageBox title",
+		);
 
 		handler.destroy();
 	},
@@ -249,7 +257,11 @@ QUnit.test(
 			logToConsole: false,
 		});
 
-		assert.strictEqual(categorizer.firstCall.args[1], 404, "string '404' coerced to number 404");
+		assert.strictEqual(
+			categorizer.firstCall.args[1],
+			404,
+			"string '404' coerced to number 404",
+		);
 
 		handler.destroy();
 	},
@@ -494,7 +506,10 @@ QUnit.test(
 
 		const call = logErrorStub
 			.getCalls()
-			.find((c) => typeof c.args[0] === "string" && (c.args[0] as string).includes("Save failed"));
+			.find(
+				(c) =>
+					typeof c.args[0] === "string" && (c.args[0] as string).includes("Save failed"),
+			);
 		assert.ok(call, "Log.error called with the message text in the log message");
 		assert.strictEqual(
 			call?.args[1],
@@ -527,7 +542,9 @@ QUnit.test(
 		const call = logErrorStub
 			.getCalls()
 			.find(
-				(c) => typeof c.args[0] === "string" && (c.args[0] as string).includes("Confirm failed"),
+				(c) =>
+					typeof c.args[0] === "string" &&
+					(c.args[0] as string).includes("Confirm failed"),
 			);
 		assert.ok(call, "Log.error called with the message text");
 		assert.strictEqual(
@@ -593,7 +610,11 @@ QUnit.test(
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Success, "type is Success");
-		assert.strictEqual(opts.displayMode, MessageDisplayMode.Toast, "default displayMode is TOAST");
+		assert.strictEqual(
+			opts.displayMode,
+			MessageDisplayMode.Toast,
+			"default displayMode is TOAST",
+		);
 
 		handler.destroy();
 	},
@@ -610,7 +631,11 @@ QUnit.test(
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Information, "type is Information");
-		assert.strictEqual(opts.displayMode, MessageDisplayMode.Toast, "default displayMode is TOAST");
+		assert.strictEqual(
+			opts.displayMode,
+			MessageDisplayMode.Toast,
+			"default displayMode is TOAST",
+		);
 
 		handler.destroy();
 	},
@@ -1091,7 +1116,10 @@ QUnit.test(
 		handler.attachToModel(model);
 		fireMessageChange(model, [msgA, msgB]);
 
-		assert.ok(viewSpy.calledOnce, "Both messages survive dedupe and route through the batch path");
+		assert.ok(
+			viewSpy.calledOnce,
+			"Both messages survive dedupe and route through the batch path",
+		);
 		const batch = viewSpy.firstCall.args[0] as Message[];
 		assert.strictEqual(batch.length, 2, "Both distinct-target messages reach the view");
 		assert.ok(boxStub.notCalled, "Single-message path not taken for a genuine batch");
@@ -1265,8 +1293,14 @@ QUnit.test(
 		const model = new JSONModel();
 
 		handler.attachToModel(model, { normalizePunctuation: true });
-		Messaging.updateMessages([], [makeMessage({ text: "Foo", target: "/x", processor: model })]);
-		Messaging.updateMessages([], [makeMessage({ text: "Foo.", target: "/x", processor: model })]);
+		Messaging.updateMessages(
+			[],
+			[makeMessage({ text: "Foo", target: "/x", processor: model })],
+		);
+		Messaging.updateMessages(
+			[],
+			[makeMessage({ text: "Foo.", target: "/x", processor: model })],
+		);
 
 		assert.strictEqual(boxStub.callCount, 1, "Trailing-punctuation variant is deduped");
 
@@ -1306,8 +1340,14 @@ QUnit.test(
 		const model = new JSONModel();
 
 		handler.attachToModel(model, { dedupe: false });
-		Messaging.updateMessages([], [makeMessage({ text: "same", target: "/x", processor: model })]);
-		Messaging.updateMessages([], [makeMessage({ text: "same", target: "/x", processor: model })]);
+		Messaging.updateMessages(
+			[],
+			[makeMessage({ text: "same", target: "/x", processor: model })],
+		);
+		Messaging.updateMessages(
+			[],
+			[makeMessage({ text: "same", target: "/x", processor: model })],
+		);
 
 		assert.strictEqual(boxStub.callCount, 2, "Both duplicates dispatch when dedupe is off");
 
@@ -1572,7 +1612,11 @@ QUnit.test(
 		);
 
 		const dialog = internals(handler)._activeMessageViewDialog!;
-		assert.strictEqual(dialog.getTitle(), "Errors {1}", "dialog title preserves braces literally");
+		assert.strictEqual(
+			dialog.getTitle(),
+			"Errors {1}",
+			"dialog title preserves braces literally",
+		);
 		assert.strictEqual(
 			dialog.getButtons()[0]?.getText(),
 			"Dismiss {now}",
@@ -1590,7 +1634,11 @@ QUnit.test(
 			"Expected {0} at {2026-01-01}",
 			"item description preserves braces literally",
 		);
-		assert.strictEqual(item.getGroupName(), "Group {A}", "groupName preserves braces literally");
+		assert.strictEqual(
+			item.getGroupName(),
+			"Group {A}",
+			"groupName preserves braces literally",
+		);
 
 		handler.destroy();
 	},
@@ -1691,7 +1739,11 @@ QUnit.test(
 
 		const dialog = internals(handler)._activeMessageViewDialog;
 		assert.ok(dialog, "Active dialog is tracked");
-		assert.strictEqual(dialog?.getState(), MessageType.Error, "Dialog state = hardest severity");
+		assert.strictEqual(
+			dialog?.getState(),
+			MessageType.Error,
+			"Dialog state = hardest severity",
+		);
 
 		handler.destroy();
 	},
@@ -1844,7 +1896,9 @@ QUnit.test(
 		handler.showMessageView([makeMessage({ text: "one" }), makeMessage({ text: "two" })], {
 			groupName: "Batch",
 		});
-		const grouped = (internals(handler)._activeMessageViewDialog!.getContent() as MessageView[])[0];
+		const grouped = (
+			internals(handler)._activeMessageViewDialog!.getContent() as MessageView[]
+		)[0];
 		assert.strictEqual(grouped.getGroupItems(), true, "groupName turns on grouping");
 		assert.ok(
 			grouped.getItems().every((item) => item.getGroupName() === "Batch"),
@@ -1852,7 +1906,9 @@ QUnit.test(
 		);
 
 		handler.showMessageView([makeMessage({ text: "three" })]);
-		const plain = (internals(handler)._activeMessageViewDialog!.getContent() as MessageView[])[0];
+		const plain = (
+			internals(handler)._activeMessageViewDialog!.getContent() as MessageView[]
+		)[0];
 		assert.strictEqual(plain.getGroupItems(), false, "No grouping without groupName");
 
 		internals(handler)._activeMessageViewDialog?.destroy();
@@ -1946,7 +2002,9 @@ QUnit.test(
 
 		assert.strictEqual(threw, false, "replace does not propagate the previous onClose throw");
 		assert.ok(
-			logErrorStub.getCalls().some((c) => c.args[0] === "ShowMessageView onClose callback threw"),
+			logErrorStub
+				.getCalls()
+				.some((c) => c.args[0] === "ShowMessageView onClose callback threw"),
 			"sync throw logged via Log.error",
 		);
 
@@ -2063,7 +2121,8 @@ QUnit.test(
 			"Log scoped to MessageHandler component",
 		);
 		assert.ok(
-			typeof rejectionCall?.args[1] === "string" && rejectionCall.args[1].includes("onClose boom"),
+			typeof rejectionCall?.args[1] === "string" &&
+				rejectionCall.args[1].includes("onClose boom"),
 			"Original error surfaced in the log details (Error.stack includes the message)",
 		);
 
@@ -2285,7 +2344,8 @@ QUnit.test(
 			"Log scoped to MessageHandler component",
 		);
 		assert.ok(
-			typeof rejectionCall?.args[1] === "string" && rejectionCall.args[1].includes("confirm boom"),
+			typeof rejectionCall?.args[1] === "string" &&
+				rejectionCall.args[1].includes("confirm boom"),
 			"Original error surfaced in the log details (Error.stack includes the message)",
 		);
 
@@ -2378,7 +2438,9 @@ QUnit.test(
 		this.stub(Dialog.prototype, "open");
 		const handler = new MessageHandler();
 		const onClose = this.spy();
-		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })], { onClose });
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })], {
+			onClose,
+		});
 		const dialog = internals(handler)._activeMessageViewDialog as Dialog;
 		// The user pressed Close: the dialog is animating out and the handler no longer owns the slot.
 		dialog.fireBeforeClose({});
@@ -2391,7 +2453,11 @@ QUnit.test(
 			"settled once with the library-driven sentinel",
 		);
 		dialog.fireAfterClose({});
-		assert.strictEqual(onClose.callCount, 1, "the late afterClose does not report a second time");
+		assert.strictEqual(
+			onClose.callCount,
+			1,
+			"the late afterClose does not report a second time",
+		);
 	},
 );
 
@@ -2410,7 +2476,11 @@ QUnit.test(
 
 		handler.destroy();
 
-		assert.strictEqual(onClose.callCount, 1, "confirm onClose invoked exactly once from destroy");
+		assert.strictEqual(
+			onClose.callCount,
+			1,
+			"confirm onClose invoked exactly once from destroy",
+		);
 		assert.strictEqual(
 			onClose.firstCall.args[0],
 			-1,
@@ -2470,7 +2540,10 @@ QUnit.test(
 		for (const box of opened) if (box.isOpen()) box.close();
 		await Promise.all(
 			opened.map(
-				(d) => new Promise<void>((resolve) => d.attachEventOnce("afterClose", () => resolve())),
+				(d) =>
+					new Promise<void>((resolve) =>
+						d.attachEventOnce("afterClose", () => resolve()),
+					),
 			),
 		);
 	},
@@ -2497,7 +2570,11 @@ QUnit.test(
 			"the clicked action (Cancel is index 1), not the -1 sentinel",
 		);
 		await closed;
-		assert.strictEqual(onClose.callCount, 1, "the box finishing its close does not report again");
+		assert.strictEqual(
+			onClose.callCount,
+			1,
+			"the box finishing its close does not report again",
+		);
 	},
 );
 
@@ -2571,7 +2648,11 @@ QUnit.test(
 
 		handler.confirm({ text: "First?", actions: ["OK", "Cancel"], onClose: firstOnClose });
 		handler.confirm({ text: "Second?", actions: ["OK", "Cancel"], onClose: secondOnClose });
-		assert.strictEqual(firstOnClose.callCount, 0, "Opening a second box does not settle the first");
+		assert.strictEqual(
+			firstOnClose.callCount,
+			0,
+			"Opening a second box does not settle the first",
+		);
 
 		clickBox(0, "OK");
 		clickBox(1, "Cancel");
@@ -2601,12 +2682,20 @@ QUnit.test(
 		handler.confirm({ text: "B?", actions, onClose: shared });
 		clickBox(1, "Cancel");
 		clickBox(0, "OK");
-		assert.deepEqual(shared.args, [[1], [0]], "Each box delivers its own click, in click order");
+		assert.deepEqual(
+			shared.args,
+			[[1], [0]],
+			"Each box delivers its own click, in click order",
+		);
 
 		handler.confirm({ text: "C?", actions, onClose: shared });
 		handler.confirm({ text: "D?", actions, onClose: shared });
 		handler.destroy();
-		assert.deepEqual(shared.args.slice(2), [[-1], [-1]], "destroy() settles each open box once");
+		assert.deepEqual(
+			shared.args.slice(2),
+			[[-1], [-1]],
+			"destroy() settles each open box once",
+		);
 
 		clickBox(2, "OK");
 		assert.strictEqual(shared.callCount, 4, "A click after destroy() stays suppressed");
@@ -2619,7 +2708,9 @@ QUnit.test(
 		const showStub = this.stub(MessageBox, "show");
 		const handler = new MessageHandler();
 		const clickBox = (call: number, action: string | null) =>
-			(showStub.getCall(call).args[1] as { onClose: (a: string | null) => void }).onClose(action);
+			(showStub.getCall(call).args[1] as { onClose: (a: string | null) => void }).onClose(
+				action,
+			);
 
 		const p1 = handler.confirm({ text: "Proceed?", actions: ["Yes", "No"] });
 		clickBox(0, "No");
@@ -2675,7 +2766,11 @@ QUnit.test(
 		});
 		scope.messages.push(msgA2);
 		fireMessageChange(modelA, [msgA2], [msgA1]);
-		assert.strictEqual(boxStub.callCount, 1, "duplicate suppressed while message lives in model");
+		assert.strictEqual(
+			boxStub.callCount,
+			1,
+			"duplicate suppressed while message lives in model",
+		);
 
 		// Clear modelA's messages: removes msgA1/msgA2, keeps ownMsg & msgB1, resets dedupe
 		handler.clearModelMessages(modelA);
@@ -2727,10 +2822,14 @@ QUnit.test(
 		assert.deepEqual(onErrorClose.args, [["CLOSE"]], "showError onClose invoked with action");
 
 		const onHttpClose = this.spy();
-		handler.handleHttpError({ status: 400, message: "Bad request" } as HttpError, "Invalid HU", {
-			logToConsole: false,
-			onClose: onHttpClose,
-		});
+		handler.handleHttpError(
+			{ status: 400, message: "Bad request" } as HttpError,
+			"Invalid HU",
+			{
+				logToConsole: false,
+				onClose: onHttpClose,
+			},
+		);
 		const httpOpts = errBoxStub.secondCall.args[1] as { onClose: (a: string | null) => void };
 		httpOpts.onClose("OK");
 		assert.deepEqual(onHttpClose.args, [["OK"]], "handleHttpError onClose invoked with action");
@@ -2739,10 +2838,18 @@ QUnit.test(
 		handler.showWarning("Still open when destroyed", { onClose: onWarnClose });
 		const warnOpts = warnBoxStub.firstCall.args[1] as { onClose: (a: string | null) => void };
 		handler.destroy();
-		assert.deepEqual(onWarnClose.args, [[null]], "destroy() settles open show* onClose with null");
+		assert.deepEqual(
+			onWarnClose.args,
+			[[null]],
+			"destroy() settles open show* onClose with null",
+		);
 
 		warnOpts.onClose("OK");
-		assert.strictEqual(onWarnClose.callCount, 1, "late box close after destroy() is suppressed");
+		assert.strictEqual(
+			onWarnClose.callCount,
+			1,
+			"late box close after destroy() is suppressed",
+		);
 	},
 );
 
@@ -2839,7 +2946,11 @@ QUnit.test(
 		const handler = new MessageHandler();
 		const msg = new Message({ type: MessageType.Error });
 		const key = internals(handler)._dedupeKey(msg, true);
-		assert.strictEqual(typeof key, "string", "does not throw TypeError on undefined message text");
+		assert.strictEqual(
+			typeof key,
+			"string",
+			"does not throw TypeError on undefined message text",
+		);
 		handler.destroy();
 	},
 );
@@ -2865,7 +2976,8 @@ QUnit.test(
 			caughtConfirmError = error;
 		}
 		assert.ok(
-			caughtConfirmError instanceof Error && /sync confirm boom/.test(caughtConfirmError.message),
+			caughtConfirmError instanceof Error &&
+				/sync confirm boom/.test(caughtConfirmError.message),
 			"confirm() rejects its returned Promise instead of throwing synchronously",
 		);
 		assert.strictEqual(internals(handler)._openBoxIds.size, 0, "_openBoxIds rolled back");
@@ -2972,14 +3084,19 @@ QUnit.test(
 
 		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "first" })], {
 			onClose: () => {
-				handler.showMessageView([makeMessage({ type: MessageType.Warning, text: "re-entrant" })], {
-					onClose: reentrantOnClose,
-				});
+				handler.showMessageView(
+					[makeMessage({ type: MessageType.Warning, text: "re-entrant" })],
+					{
+						onClose: reentrantOnClose,
+					},
+				);
 				reentrantDialog = internals(handler)._activeMessageViewDialog;
 			},
 		});
 
-		handler.showMessageView([makeMessage({ type: MessageType.Information, text: "outer-second" })]);
+		handler.showMessageView([
+			makeMessage({ type: MessageType.Information, text: "outer-second" }),
+		]);
 		const finalDialog = internals(handler)._activeMessageViewDialog;
 
 		assert.ok(reentrantDialog, "re-entrant dialog was created during previousOnClose");
@@ -2992,8 +3109,15 @@ QUnit.test(
 			[[false, true]],
 			"re-entrant dialog onClose was settled as replaced",
 		);
-		assert.ok(finalDialog && !finalDialog.isDestroyed(), "outer second dialog is the active one");
-		assert.notStrictEqual(finalDialog, reentrantDialog, "active dialog is the outer second dialog");
+		assert.ok(
+			finalDialog && !finalDialog.isDestroyed(),
+			"outer second dialog is the active one",
+		);
+		assert.notStrictEqual(
+			finalDialog,
+			reentrantDialog,
+			"active dialog is the outer second dialog",
+		);
 
 		handler.destroy();
 	},
@@ -3037,7 +3161,9 @@ QUnit.test(
 		fireMessageChange(model, [makeMessage({ type: MessageType.Error, text: "m1" })]);
 
 		assert.ok(
-			logErrorStub.getCalls().some((c) => String(c.args[0]).includes("Dispatcher callback threw")),
+			logErrorStub
+				.getCalls()
+				.some((c) => String(c.args[0]).includes("Dispatcher callback threw")),
 			"sync dispatcher throw caught and logged",
 		);
 

@@ -60,15 +60,15 @@ Settled during brainstorming and frozen here:
 - name: sap-fe-mockserver
   afterMiddleware: compression
   configuration:
-    services:
-      - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
-        metadataPath: ./webapp/mockdata/v2/metadata.xml
-        mockdataPath: ./webapp/mockdata/v2
-        generateMockData: false
-      - urlPath: /sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001
-        metadataPath: ./webapp/mockdata/v4/metadata.xml
-        mockdataPath: ./webapp/mockdata/v4
-        generateMockData: false
+      services:
+          - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
+            metadataPath: ./webapp/mockdata/v2/metadata.xml
+            mockdataPath: ./webapp/mockdata/v2
+            generateMockData: false
+          - urlPath: /sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001
+            metadataPath: ./webapp/mockdata/v4/metadata.xml
+            mockdataPath: ./webapp/mockdata/v4
+            generateMockData: false
 ```
 
 The mockserver entry runs before `ui5-tooling-transpile-middleware` so mock URLs are intercepted before transpile sees them. Existing middleware ordering is otherwise preserved.

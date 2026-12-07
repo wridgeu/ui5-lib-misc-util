@@ -31,19 +31,35 @@ QUnit.test("initializes with GS1_128 sample and updates value on symbology chang
 
 		model.setProperty("/symbology", "EAN13");
 		controller.onSymbologyChange();
-		assert.strictEqual(model.getProperty("/value"), "4006381333931", "switches to EAN13 sample");
+		assert.strictEqual(
+			model.getProperty("/value"),
+			"4006381333931",
+			"switches to EAN13 sample",
+		);
 
 		model.setProperty("/rotationKey", "90");
 		controller.onRotationChange();
-		assert.strictEqual(model.getProperty("/rotation"), 90, "parses rotation key to numeric enum");
+		assert.strictEqual(
+			model.getProperty("/rotation"),
+			90,
+			"parses rotation key to numeric enum",
+		);
 
 		model.setProperty("/symbology", "DemoBinTag");
 		controller.onSymbologyChange();
-		assert.strictEqual(model.getProperty("/value"), "A01-02-03", "switches to DemoBinTag sample");
+		assert.strictEqual(
+			model.getProperty("/value"),
+			"A01-02-03",
+			"switches to DemoBinTag sample",
+		);
 
 		controller.onClearValue();
 		assert.strictEqual(model.getProperty("/value"), "", "clears value");
-		assert.strictEqual(model.getProperty("/statusState"), ValueState.None, "resets statusState");
+		assert.strictEqual(
+			model.getProperty("/statusState"),
+			ValueState.None,
+			"resets statusState",
+		);
 	} finally {
 		controller.onExit();
 	}

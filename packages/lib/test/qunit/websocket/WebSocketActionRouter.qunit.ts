@@ -288,7 +288,8 @@ QUnit.test("an invalid payload is logged and never reaches the handler", (assert
 		const logged = logError.getCalls().map((call) => `${call.args[0]} ${call.args[1]}`);
 		assert.ok(
 			logged.some(
-				(line) => line.includes("ORDER_UPDATE") && line.includes("orderId must be a string"),
+				(line) =>
+					line.includes("ORDER_UPDATE") && line.includes("orderId must be a string"),
 			),
 			`error log names the action and the issue (got: ${JSON.stringify(logged)})`,
 		);
@@ -522,7 +523,10 @@ QUnit.test(
 					pcpFields: { otherHeader: "value" },
 				}),
 			);
-			assert.ok(handler.notCalled, "PCP frame missing actionHeader is ignored, not plain-parsed");
+			assert.ok(
+				handler.notCalled,
+				"PCP frame missing actionHeader is ignored, not plain-parsed",
+			);
 		} finally {
 			router.destroy();
 			svc.destroy();
@@ -750,7 +754,9 @@ QUnit.test("plain-mode dispatch tolerates leading whitespace per RFC 8259", (ass
 	try {
 		const handler = sinon.spy();
 		router.registerAction("X", handler);
-		svcInternals(svc)._onMessage(makeMessageEvent(svc, { data: ' \n\t{"action":"X","data":1}' }));
+		svcInternals(svc)._onMessage(
+			makeMessageEvent(svc, { data: ' \n\t{"action":"X","data":1}' }),
+		);
 		assert.strictEqual(handler.firstCall.args[0], 1);
 	} finally {
 		router.destroy();
@@ -856,7 +862,11 @@ QUnit.test("post-destroy registerAction and sendAction are no-ops", (assert: Ass
 		router.sendAction("AFTER", { ok: true });
 
 		const registry = (router as unknown as { _registry: Map<string, unknown> })._registry;
-		assert.strictEqual(registry.size, 0, "registerAction does not mutate registry after destroy()");
+		assert.strictEqual(
+			registry.size,
+			0,
+			"registerAction does not mutate registry after destroy()",
+		);
 		assert.ok(sock.send.notCalled, "sendAction does not send after destroy()");
 	} finally {
 		svcInternals(svc)._socket = null;
@@ -949,7 +959,11 @@ QUnit.test(
 			const mockSocket = installFakePcpSocket(svc);
 			router.sendAction("FN", () => {});
 			router.sendAction("TOJSON", { toJSON: () => undefined });
-			assert.strictEqual(mockSocket.send.firstCall.args[0], "", "function becomes empty string");
+			assert.strictEqual(
+				mockSocket.send.firstCall.args[0],
+				"",
+				"function becomes empty string",
+			);
 			assert.strictEqual(
 				mockSocket.send.secondCall.args[0],
 				"",
@@ -979,7 +993,11 @@ QUnit.test(
 			svcInternals(svc)._onMessage(
 				makeMessageEvent(svc, { data: sscc, pcpFields: { action: "SSCC" } }),
 			);
-			assert.strictEqual(structuredSpy.firstCall.args[0], sscc, "structured keeps SSCC string");
+			assert.strictEqual(
+				structuredSpy.firstCall.args[0],
+				sscc,
+				"structured keeps SSCC string",
+			);
 			assert.strictEqual(rawSpy.firstCall.args[0], sscc, "raw keeps SSCC string");
 
 			// JSON objects still decode in 'structured', stay raw in 'raw'.
@@ -991,7 +1009,11 @@ QUnit.test(
 				{ hu: "1" },
 				"structured parses JSON object",
 			);
-			assert.strictEqual(rawSpy.secondCall.args[0], '{"hu":"1"}', "raw keeps JSON object raw");
+			assert.strictEqual(
+				rawSpy.secondCall.args[0],
+				'{"hu":"1"}',
+				"raw keeps JSON object raw",
+			);
 		} finally {
 			structured.destroy();
 			raw.destroy();
@@ -1048,7 +1070,10 @@ QUnit.test(
 
 			assert.ok(h1.notCalled && h2.notCalled, "neither handler ran");
 			assert.strictEqual(errors.length, 2, "both async schemas reported to onError");
-			assert.ok(errors[0] instanceof TypeError && errors[1] instanceof TypeError, "both TypeError");
+			assert.ok(
+				errors[0] instanceof TypeError && errors[1] instanceof TypeError,
+				"both TypeError",
+			);
 		} finally {
 			logError.restore();
 			router.destroy();
@@ -1071,7 +1096,10 @@ QUnit.test(
 		try {
 			// Unregistered action -> onUnhandledAction
 			svcInternals(svc)._onMessage(
-				makeMessageEvent(svc, { data: '{"k":1}', pcpFields: { action: "UNKNOWN", HU: "H1" } }),
+				makeMessageEvent(svc, {
+					data: '{"k":1}',
+					pcpFields: { action: "UNKNOWN", HU: "H1" },
+				}),
 			);
 			assert.ok(unhandled.calledOnce, "onUnhandledAction called");
 			assert.strictEqual(unhandled.firstCall.args[0], "UNKNOWN");
@@ -1130,7 +1158,10 @@ QUnit.test(
 			svcInternals(svc)._onMessage(
 				makeMessageEvent(svc, { data: JSON.stringify({ action: "CLEAR_ALL", data: 1 }) }),
 			);
-			assert.ok(clearedSibling.notCalled, "sibling skipped after unregisterAllActions(action)");
+			assert.ok(
+				clearedSibling.notCalled,
+				"sibling skipped after unregisterAllActions(action)",
+			);
 		} finally {
 			router.destroy();
 			svc.destroy();
@@ -1151,13 +1182,17 @@ QUnit.test(
 			assert.ok(
 				warnStub
 					.getCalls()
-					.some((c) => String(c.args[0]).includes("pcpFields ignored on a plain WebSocket")),
+					.some((c) =>
+						String(c.args[0]).includes("pcpFields ignored on a plain WebSocket"),
+					),
 				"warns when pcpFields passed on a plain socket",
 			);
 
 			svcInternals(svc)._onMessage(makeMessageEvent(svc, { data: "unroutable-frame" }));
 			assert.ok(
-				warnStub.getCalls().some((c) => String(c.args[0]).includes("frame could not be routed")),
+				warnStub
+					.getCalls()
+					.some((c) => String(c.args[0]).includes("frame could not be routed")),
 				"warns on unroutable frame when onError is unset",
 			);
 
@@ -1169,7 +1204,9 @@ QUnit.test(
 			assert.ok(
 				warnStub
 					.getCalls()
-					.some((c) => String(c.args[0]).includes("registerAction: called after destroy()")),
+					.some((c) =>
+						String(c.args[0]).includes("registerAction: called after destroy()"),
+					),
 				"warns on post-destroy registerAction",
 			);
 			assert.ok(

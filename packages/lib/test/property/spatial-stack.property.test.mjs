@@ -389,9 +389,12 @@ describe("StackHelper property-based verification", () => {
 					assert.ok(layout.toX(100) > layout.toX(0));
 					assert.ok(layout.toY(100) < layout.toY(0));
 					for (const ob of oriented) {
-						assert.ok(layout.toX(ob.rx) >= 0 && layout.toX(ob.rx + ob.rLength) <= vw + 1e-6);
 						assert.ok(
-							layout.toY(ob.box.z + ob.box.height) >= 0 && layout.toY(ob.box.z) <= vh + 1e-6,
+							layout.toX(ob.rx) >= 0 && layout.toX(ob.rx + ob.rLength) <= vw + 1e-6,
+						);
+						assert.ok(
+							layout.toY(ob.box.z + ob.box.height) >= 0 &&
+								layout.toY(ob.box.z) <= vh + 1e-6,
 						);
 					}
 				},
@@ -598,7 +601,8 @@ describe("StackHelper property-based verification", () => {
 				for (let cx = 0; cx < 10; cx++) {
 					for (let cy = 0; cy < 10; cy++) {
 						const covered = uppers.some(
-							(u) => cx >= u.x && cx < u.x + u.length && cy >= u.y && cy < u.y + u.width,
+							(u) =>
+								cx >= u.x && cx < u.x + u.length && cy >= u.y && cy < u.y + u.width,
 						);
 						if (covered) coveredCells++;
 					}
@@ -713,12 +717,14 @@ describe("StackHelper property-based verification", () => {
 					const expected = [...seat]
 						.filter(
 							([l, z]) =>
-								l === b.layer || (l > b.layer && z > b.z + TOL && z < b.z + b.height - TOL),
+								l === b.layer ||
+								(l > b.layer && z > b.z + TOL && z < b.z + b.height - TOL),
 						)
 						.map(([l]) => l)
 						.toSorted((a, c) => seat.get(a) - seat.get(c) || a - c);
 					assert.deepEqual(b.layers, expected, b.key);
-					for (const l of seat.keys()) assert.equal(isInLayer(b, l), expected.includes(l));
+					for (const l of seat.keys())
+						assert.equal(isInLayer(b, l), expected.includes(l));
 					assert.equal(isInLayer(b, 0), true, "0 means all layers");
 				}
 				let seated = 0;
@@ -726,7 +732,11 @@ describe("StackHelper property-based verification", () => {
 					assert.ok(summary.minZ <= summary.maxZ + 1e-9);
 					seated += summary.itemCount;
 				}
-				assert.equal(seated, snap.boxes.length, "every item counts once, in its seat layer");
+				assert.equal(
+					seated,
+					snap.boxes.length,
+					"every item counts once, in its seat layer",
+				);
 			}),
 			{ numRuns: 200 },
 		);

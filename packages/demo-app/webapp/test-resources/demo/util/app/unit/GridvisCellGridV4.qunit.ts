@@ -21,7 +21,10 @@ async function stubController(sandbox: sinon.SinonSandbox): Promise<{
 	const controller = new GridvisCellGridV4(CONTROLLER_NAME);
 	const models: Record<string, JSONModel> = {};
 	sandbox
-		.stub(controller as unknown as { getResourceBundle(): Promise<unknown> }, "getResourceBundle")
+		.stub(
+			controller as unknown as { getResourceBundle(): Promise<unknown> },
+			"getResourceBundle",
+		)
 		.resolves({ getText: (key: string, args: unknown[] = []) => [key, ...args].join("|") });
 	sandbox.stub(controller, "getView").returns({
 		getModel: (name: string) => models[name],
@@ -58,14 +61,23 @@ QUnit.test(
 		const item = { getKey: () => "HU-1", getTitle: () => "" };
 
 		controller.onHuDrop(
-			dropEvent({ draggedItem: item, targetColumn: 2, targetRow: 1, result: { success: true } }),
+			dropEvent({
+				draggedItem: item,
+				targetColumn: 2,
+				targetRow: 1,
+				result: { success: true },
+			}),
 		);
 		assert.notStrictEqual(
 			models.viewState.getProperty("/strip/type"),
 			MessageType.Success,
 			"No success before the back end answers",
 		);
-		assert.deepEqual(models.round.getProperty("/entries"), [], "Nothing logged as committed yet");
+		assert.deepEqual(
+			models.round.getProperty("/entries"),
+			[],
+			"Nothing logged as committed yet",
+		);
 
 		controller.onPatchCompleted(patchCompleted(true));
 		assert.strictEqual(
@@ -145,7 +157,11 @@ QUnit.test(
 
 		controller.onPatchCompleted(patchCompleted(true));
 
-		assert.strictEqual(models.viewState.getProperty("/strip/text"), stripBefore, "Strip unchanged");
+		assert.strictEqual(
+			models.viewState.getProperty("/strip/text"),
+			stripBefore,
+			"Strip unchanged",
+		);
 		assert.strictEqual(announce.callCount, 0, "Nothing announced");
 		assert.deepEqual(models.round.getProperty("/entries"), [], "Nothing logged");
 		controller.destroy();
@@ -315,11 +331,18 @@ QUnit.test(
 				newRowSpan: 1,
 			}),
 		);
-		assert.deepEqual(models.round.getProperty("/entries"), [], "Nothing logged before the answer");
+		assert.deepEqual(
+			models.round.getProperty("/entries"),
+			[],
+			"Nothing logged before the answer",
+		);
 		controller.onPatchCompleted(patchCompleted(true));
 
 		const label = models.round.getProperty("/entries/0/label") as string;
-		assert.ok(label.includes("ColumnSpan=3") && label.includes("RowSpan=1"), "Spans in the label");
+		assert.ok(
+			label.includes("ColumnSpan=3") && label.includes("RowSpan=1"),
+			"Spans in the label",
+		);
 		assert.strictEqual(models.round.getProperty("/entries/0/status"), "OK", "Logged as OK");
 		controller.destroy();
 	},
@@ -511,7 +534,11 @@ QUnit.test(
 
 		controller.onResetLayout();
 
-		assert.strictEqual(models.round.getProperty("/entries/0/detail"), "Already original", "Logged");
+		assert.strictEqual(
+			models.round.getProperty("/entries/0/detail"),
+			"Already original",
+			"Logged",
+		);
 		assert.strictEqual(models.viewState.getProperty("/strip/text"), "", "Nothing queued");
 		controller.destroy();
 	},

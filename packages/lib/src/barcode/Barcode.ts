@@ -209,12 +209,20 @@ export default class Barcode extends Control {
 			 * Optional explicit bar foreground color override (hex or `rgb(...)`).
 			 * Takes precedence over `preserveLightSurface`.
 			 */
-			foregroundColor: { type: "sap.ui.core.CSSColor", group: "Appearance", defaultValue: "" },
+			foregroundColor: {
+				type: "sap.ui.core.CSSColor",
+				group: "Appearance",
+				defaultValue: "",
+			},
 			/**
 			 * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
 			 * Takes precedence over `preserveLightSurface`.
 			 */
-			backgroundColor: { type: "sap.ui.core.CSSColor", group: "Appearance", defaultValue: "" },
+			backgroundColor: {
+				type: "sap.ui.core.CSSColor",
+				group: "Appearance",
+				defaultValue: "",
+			},
 			/**
 			 * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
 			 * When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
@@ -566,7 +574,8 @@ export default class Barcode extends Control {
 		const explicitFg = this.getForegroundColor().trim();
 		const explicitBg = this.getBackgroundColor().trim();
 		const root = this.getDomRef();
-		const themeFg = !light && !explicitFg && root ? window.getComputedStyle(root).color : undefined;
+		const themeFg =
+			!light && !explicitFg && root ? window.getComputedStyle(root).color : undefined;
 		const fg = explicitFg || (light ? DEFAULT_LIGHT_FG : themeFg);
 		const bg = explicitBg || (light ? DEFAULT_LIGHT_BG : undefined);
 		return {

@@ -26,7 +26,11 @@ QUnit.test(
 
 		const beforeCount = listStackShapes().length;
 		registerStackShape("   ", custom);
-		assert.strictEqual(listStackShapes().length, beforeCount, "whitespace-only name is ignored");
+		assert.strictEqual(
+			listStackShapes().length,
+			beforeCount,
+			"whitespace-only name is ignored",
+		);
 
 		registerStackShape(" CustomBarrel ", custom);
 		assert.strictEqual(getStackShape("CustomBarrel"), custom);

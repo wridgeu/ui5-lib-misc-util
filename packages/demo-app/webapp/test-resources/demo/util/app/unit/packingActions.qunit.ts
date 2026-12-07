@@ -16,7 +16,11 @@ const packing: PackingState = {
 QUnit.module("packingActions: rules as decision tables");
 
 QUnit.test("the state machine decides which step accepts an action", (assert) => {
-	assert.strictEqual(packingRules.openHu(initialPackingState), "enabled", "no HU: open is allowed");
+	assert.strictEqual(
+		packingRules.openHu(initialPackingState),
+		"enabled",
+		"no HU: open is allowed",
+	);
 	assert.deepEqual(
 		packingRules.packItem(initialPackingState),
 		{ disabled: "actions.reason.openHuFirst" },
@@ -184,7 +188,11 @@ QUnit.test("updates advance the step and keep the counts consistent", (assert) =
 		{ weighed: true },
 		"weighing marks the crate weighed",
 	);
-	assert.deepEqual(applyPackingAction("closeHu", packing), { step: "closed" }, "close ends the HU");
+	assert.deepEqual(
+		applyPackingAction("closeHu", packing),
+		{ step: "closed" },
+		"close ends the HU",
+	);
 	assert.throws(
 		() => applyPackingAction("closeHu", initialPackingState),
 		/does not accept/,

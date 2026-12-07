@@ -143,7 +143,11 @@ QUnit.test(
 		const itemDom = renderCellGrid.getItems()[0].getDomRef() as HTMLElement;
 		assert.ok(itemDom, "Item rendered");
 		const titleSpan = itemDom.querySelector(".ui5MiscUtilCellGridCell__title");
-		assert.strictEqual(titleSpan?.textContent, "Slot A", "visible title span carries the title");
+		assert.strictEqual(
+			titleSpan?.textContent,
+			"Slot A",
+			"visible title span carries the title",
+		);
 		const a11ySpan = itemDom.querySelector(".ui5MiscUtilCellGridCell__a11yText");
 		assert.strictEqual(
 			a11ySpan?.textContent,
@@ -182,7 +186,11 @@ QUnit.test("cell has role=listitem with posinset and setsize", async (assert: As
 	const items = renderCellGrid.getItems();
 	items.forEach((item, idx) => {
 		const dom = item.getDomRef() as HTMLElement;
-		assert.strictEqual(dom.getAttribute("role"), "listitem", `item ${idx} carries role=listitem`);
+		assert.strictEqual(
+			dom.getAttribute("role"),
+			"listitem",
+			`item ${idx} carries role=listitem`,
+		);
 		assert.strictEqual(
 			dom.getAttribute("aria-posinset"),
 			String(idx + 1),
@@ -375,7 +383,10 @@ QUnit.test(
 		// div when neither `title`, `header` aggregation, nor `ariaLabelledBy`
 		// provides a name source.
 		assert.notOk(shell.hasAttribute("role"), "no role on shell when unlabelled");
-		assert.notOk(shell.hasAttribute("aria-labelledby"), "no aria-labelledby when no label source");
+		assert.notOk(
+			shell.hasAttribute("aria-labelledby"),
+			"no aria-labelledby when no label source",
+		);
 	},
 );
 
@@ -1257,7 +1268,10 @@ QUnit.test(
 		await pressRotate(item);
 
 		assert.strictEqual(item.getRotation(), 90, "Rotation applied");
-		assert.ok(item.getColumn() !== 3 || item.getRow() !== 1, "Item repositioned (not at original)");
+		assert.ok(
+			item.getColumn() !== 3 || item.getRow() !== 1,
+			"Item repositioned (not at original)",
+		);
 		const dist = Math.abs(item.getColumn() - 3) + Math.abs(item.getRow() - 1);
 		assert.ok(dist <= 2, "Shift within cap 2");
 	},
@@ -1270,7 +1284,9 @@ QUnit.test("NearestFit: an immovable item is not shifted to rotate", async (asse
 		rows: 2,
 		placementMode: "NearestFit",
 		rotateEnabled: true,
-		items: [createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2, movable: false })],
+		items: [
+			createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2, movable: false }),
+		],
 	});
 	pmCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
@@ -2319,7 +2335,8 @@ QUnit.test("a drop released outside the grid tracks commits nothing", async (ass
 		};
 		internals._onDrop({
 			getParameter(name: string): unknown {
-				if (name === "dragSession") return { getComplexData: (key: string) => complexData[key] };
+				if (name === "dragSession")
+					return { getComplexData: (key: string) => complexData[key] };
 				if (name === "browserEvent") return { clientX: x, clientY: y };
 				if (name === "draggedControl") return a;
 				return undefined;
@@ -2350,7 +2367,8 @@ function dropSpanningItemAt(
 	};
 	(t as unknown as { _onDrop(event: { getParameter(name: string): unknown }): void })._onDrop({
 		getParameter(name: string): unknown {
-			if (name === "dragSession") return { getComplexData: (key: string) => complexData[key] };
+			if (name === "dragSession")
+				return { getComplexData: (key: string) => complexData[key] };
 			if (name === "browserEvent") return { clientX: x, clientY: y };
 			if (name === "draggedControl") return item;
 			return undefined;
@@ -2612,7 +2630,10 @@ QUnit.test(
 
 		assert.strictEqual(d.getColumn(), 3, "Dragged landed at col 3");
 		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
-		const newCells = new Set([`${a.getColumn()},${a.getRow()}`, `${b.getColumn()},${b.getRow()}`]);
+		const newCells = new Set([
+			`${a.getColumn()},${a.getRow()}`,
+			`${b.getColumn()},${b.getRow()}`,
+		]);
 		assert.deepEqual(
 			Array.from(newCells).toSorted(),
 			["1,1", "2,1"],
@@ -2779,7 +2800,10 @@ QUnit.test(
 
 		assert.strictEqual(d.getColumn(), 1, "Dragged column unchanged");
 		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
-		const cells = [`${a.getColumn()},${a.getRow()}`, `${b.getColumn()},${b.getRow()}`].toSorted();
+		const cells = [
+			`${a.getColumn()},${a.getRow()}`,
+			`${b.getColumn()},${b.getRow()}`,
+		].toSorted();
 		assert.deepEqual(
 			cells,
 			["2,1", "3,1"],
@@ -3124,7 +3148,14 @@ QUnit.test(
 				displacedPlacements: DisplacementPlacement[],
 				targetParent: CellGridItem | null,
 			) => {
-				calls.push({ item, column, row, occupyingItems, displacedPlacements, targetParent });
+				calls.push({
+					item,
+					column,
+					row,
+					occupyingItems,
+					displacedPlacements,
+					targetParent,
+				});
 				return true;
 			},
 			items: [d],
@@ -3191,7 +3222,11 @@ QUnit.test(
 			container,
 		);
 		assert.strictEqual(seenParent, container, "dropFilter receives container as targetParent");
-		assert.strictEqual(inner.action, "Blocked", "returning false for inner frame blocks the drop");
+		assert.strictEqual(
+			inner.action,
+			"Blocked",
+			"returning false for inner frame blocks the drop",
+		);
 	},
 );
 
@@ -3577,7 +3612,10 @@ QUnit.test("each side renders its own modifier class", async (assert: Assert) =>
 	item.setMovable(true);
 	item.setDisplaceable(false);
 	await nextUIUpdate();
-	assert.notOk(classes().contains("ui5MiscUtilCellGridCell--immovable"), "immovable class removed");
+	assert.notOk(
+		classes().contains("ui5MiscUtilCellGridCell--immovable"),
+		"immovable class removed",
+	);
 	assert.ok(
 		classes().contains("ui5MiscUtilCellGridCell--nonDisplaceable"),
 		"nonDisplaceable class for displaceable=false",
@@ -4132,7 +4170,9 @@ for (const scenario of rotationScenarios) {
 				};
 			});
 
-			const grid = cellGrid.getDomRef()!.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
+			const grid = cellGrid
+				.getDomRef()!
+				.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
 			const rect = grid.getBoundingClientRect();
 
 			const cellGridInternal = cellGrid as unknown as {
@@ -4270,7 +4310,12 @@ QUnit.test("RTL: pointer resize grows toward the inline end (left)", async (asse
 	const stepX = cellRect.width / item.getColumnSpan();
 	const stepY = cellRect.height / item.getRowSpan();
 	dispatchPointer(grip, "pointerdown", cellRect.left + 1, cellRect.bottom - 1);
-	dispatchPointer(grip, "pointermove", cellRect.left - 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
+	dispatchPointer(
+		grip,
+		"pointermove",
+		cellRect.left - 1.2 * stepX,
+		cellRect.bottom + 1.2 * stepY,
+	);
 	dispatchPointer(grip, "pointerup", cellRect.left - 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
 	await nextUIUpdate();
 	assert.strictEqual(item.getColumnSpan(), 2, "columnSpan grown to 2");
@@ -4306,7 +4351,9 @@ QUnit.test(
 			};
 		});
 
-		const grid = cellGrid.getDomRef()!.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
+		const grid = cellGrid
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
 		const rect = grid.getBoundingClientRect();
 
 		// On a real handheld device, UI5's tap-event normalisation copies
@@ -4387,7 +4434,9 @@ QUnit.test(
 		// then to each ancestor control; the mark set by the inner one travels
 		// with it. First tap an item, then the empty column 2.
 		const itemRect = (innerItem.getDomRef() as HTMLElement).getBoundingClientRect();
-		const innerGrid = inner.getDomRef()!.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
+		const innerGrid = inner
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
 		const gridRect = innerGrid.getBoundingClientRect();
 		for (const [target, clientX, clientY] of [
 			[innerItem.getDomRef() as HTMLElement, itemRect.left + 5, itemRect.top + 5],
@@ -4957,7 +5006,12 @@ QUnit.test("pointer drag from grip commits a 2x2 resize", async (assert: Assert)
 	const stepX = cellRect.width / item.getColumnSpan();
 	const stepY = cellRect.height / item.getRowSpan();
 	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
-	dispatchPointer(grip, "pointermove", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
+	dispatchPointer(
+		grip,
+		"pointermove",
+		cellRect.right + 1.2 * stepX,
+		cellRect.bottom + 1.2 * stepY,
+	);
 	dispatchPointer(grip, "pointerup", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
 	await nextUIUpdate();
 	assert.strictEqual(item.getColumnSpan(), 2, "columnSpan grown to 2");
@@ -5077,7 +5131,12 @@ QUnit.test(
 			cellRect.right + 1.2 * stepX,
 			cellRect.bottom + 1.2 * stepY,
 		);
-		dispatchPointer(grip, "pointerup", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
+		dispatchPointer(
+			grip,
+			"pointerup",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
 		await nextUIUpdate();
 		assert.strictEqual(item.getColumnSpan(), 2, "logical columnSpan grew (visual height +1)");
 		assert.strictEqual(item.getRowSpan(), 3, "logical rowSpan grew (visual width +1)");
@@ -5192,7 +5251,12 @@ QUnit.test("Escape mid pointer drag cancels without committing", async (assert: 
 	const stepX = cellRect.width / item.getColumnSpan();
 	const stepY = cellRect.height / item.getRowSpan();
 	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
-	dispatchPointer(grip, "pointermove", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
+	dispatchPointer(
+		grip,
+		"pointermove",
+		cellRect.right + 1.2 * stepX,
+		cellRect.bottom + 1.2 * stepY,
+	);
 	dispatchKey(cell, "Escape", "Escape");
 	dispatchPointer(grip, "pointerup", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
 	await nextUIUpdate();
@@ -5261,7 +5325,12 @@ QUnit.test("a re-render mid pointer drag ends the resize gesture", async (assert
 	const grip = cell.querySelector(".ui5MiscUtilCellGridCell__resizeGrip") as HTMLElement;
 	const cellRect = cell.getBoundingClientRect();
 	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
-	dispatchPointer(grip, "pointermove", cellRect.right + 1.2 * cellRect.width, cellRect.bottom - 1);
+	dispatchPointer(
+		grip,
+		"pointermove",
+		cellRect.right + 1.2 * cellRect.width,
+		cellRect.bottom - 1,
+	);
 	assert.ok(internals._pointerResizeState, "pointer resize active");
 
 	b.setTitle("B2");
@@ -5314,7 +5383,12 @@ QUnit.test(
 			cellRect.right + 1.2 * stepX,
 			cellRect.bottom + 1.2 * stepY,
 		);
-		dispatchPointer(grip, "pointerup", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
+		dispatchPointer(
+			grip,
+			"pointerup",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
 		await nextUIUpdate();
 		assert.strictEqual(requestedFired, 1, "resizeRequested fired once");
 		assert.strictEqual(resizeFired, 0, "resize did not fire after preventDefault");
@@ -5358,7 +5432,12 @@ QUnit.test(
 			cellRect.right + 1.2 * stepX,
 			cellRect.bottom + 1.2 * stepY,
 		);
-		dispatchPointer(grip, "pointerup", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
+		dispatchPointer(
+			grip,
+			"pointerup",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
 		await nextUIUpdate();
 		assert.strictEqual(observedNewCols, 2, "resize event reported newColumnSpan=2");
 		assert.strictEqual(observedNewRows, 2, "resize event reported newRowSpan=2");
@@ -6088,7 +6167,11 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const cell = t.getItems()[0].getDomRef() as HTMLElement;
-		assert.strictEqual(cell.style.gridColumn, "2 / span 1", "anchor clamped to the last column");
+		assert.strictEqual(
+			cell.style.gridColumn,
+			"2 / span 1",
+			"anchor clamped to the last column",
+		);
 		assert.strictEqual(cell.style.gridRow, "2 / span 1", "anchor clamped to the last row");
 		assert.strictEqual(t.getItems()[0].getColumn(), 4, "item data is left unchanged");
 		t.destroy();
@@ -6562,8 +6645,18 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const internals = t as unknown as CellGridResolveDropInternals;
-		const resolved = internals._resolveDropAction(root, 1, 1, { columnSpan: 1, rowSpan: 1 }, root);
-		assert.strictEqual(resolved.action, "Blocked", "Dropping a container into itself is blocked");
+		const resolved = internals._resolveDropAction(
+			root,
+			1,
+			1,
+			{ columnSpan: 1, rowSpan: 1 },
+			root,
+		);
+		assert.strictEqual(
+			resolved.action,
+			"Blocked",
+			"Dropping a container into itself is blocked",
+		);
 		t.destroy();
 	},
 );
@@ -7054,7 +7147,12 @@ type DropInternals = { _onDrop(event: { getParameter(name: string): unknown }): 
 QUnit.test(
 	"a CellGrid in an item's content is not taken for the root frame",
 	async (assert: Assert) => {
-		const inner = createCellGrid({ columns: 2, rows: 1, cellWidth: "3rem", cellHeight: "3rem" });
+		const inner = createCellGrid({
+			columns: 2,
+			rows: 1,
+			cellWidth: "3rem",
+			cellHeight: "3rem",
+		});
 		const dragged = createItem({ key: "d", column: 2, row: 1 });
 		const outer = createCellGrid({
 			columns: 2,
@@ -7066,7 +7164,9 @@ QUnit.test(
 		outer.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const innerGrid = inner.getDomRef()!.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
+		const innerGrid = inner
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilCellGrid__grid") as HTMLElement;
 		const rect = innerGrid.getBoundingClientRect();
 		const api = outer as unknown as {
 			_findFrameAt(x: number, y: number, item: unknown): { gridEl: HTMLElement } | null;
@@ -7182,7 +7282,8 @@ QUnit.test(
 				if (name === "dragSession")
 					return {
 						setComplexData(key: string, value: unknown): void {
-							if (key === "cellGridStartPos") startPos = value as { column: number; row: number };
+							if (key === "cellGridStartPos")
+								startPos = value as { column: number; row: number };
 						},
 					};
 				return undefined;
@@ -7247,7 +7348,8 @@ QUnit.test(
 				if (name === "dragSession")
 					return {
 						setComplexData(key: string, value: unknown): void {
-							if (key === "cellGridStartPos") startPos = value as { column: number; row: number };
+							if (key === "cellGridStartPos")
+								startPos = value as { column: number; row: number };
 						},
 					};
 				return undefined;
@@ -7387,7 +7489,11 @@ QUnit.test("an unnest drop reports the grid key as the destination", async (asse
 	assert.ok(payload, "drop fired");
 	assert.strictEqual(payload!.action, "Unnest", "Drop back onto the root grid is an unnest");
 	assert.strictEqual(payload!.targetParentKey, "TRAY-1", "Root destination reported by tray key");
-	assert.strictEqual(payload!.sourceParentKey, "pallet", "Source frame reported by container key");
+	assert.strictEqual(
+		payload!.sourceParentKey,
+		"pallet",
+		"Source frame reported by container key",
+	);
 	assert.strictEqual(
 		carton.getParentKey(),
 		"TRAY-1",
@@ -7453,7 +7559,13 @@ QUnit.test("an invisible item is absent from the grid", async (assert: Assert) =
 	// validateProperty turned the unplaced one's null into the default, and
 	// the collision engine must not see them as sharing a cell.
 	const internals = cellGrid as unknown as CellGridResolveDropInternals;
-	const resolved = internals._resolveDropAction(placed, 1, 1, { columnSpan: 1, rowSpan: 1 }, null);
+	const resolved = internals._resolveDropAction(
+		placed,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		null,
+	);
 	assert.deepEqual(resolved.occupyingItems, [], "Absent item is not a collision occupant");
 	cellGrid.destroy();
 });
@@ -7634,7 +7746,8 @@ QUnit.test(
 			.getCalls()
 			.find(
 				(c) =>
-					typeof c.args[0] === "string" && (c.args[0] as string).includes("'content' aggregation"),
+					typeof c.args[0] === "string" &&
+					(c.args[0] as string).includes("'content' aggregation"),
 			);
 		assert.ok(call, "Log.warning names the ignored content aggregation");
 		assert.ok(
@@ -8083,7 +8196,11 @@ QUnit.test("Focusing a nested cell flips its tabindex on next render", async (as
 	await nextUIUpdate();
 	const innerDom = inner.getDomRef() as HTMLElement;
 	const rootDom = root.getDomRef() as HTMLElement;
-	assert.strictEqual(innerDom.getAttribute("tabindex"), "0", "Focused nested cell is the tab-stop");
+	assert.strictEqual(
+		innerDom.getAttribute("tabindex"),
+		"0",
+		"Focused nested cell is the tab-stop",
+	);
 	assert.strictEqual(
 		rootDom.getAttribute("tabindex"),
 		"-1",
@@ -8200,7 +8317,8 @@ const fakeSpaceEvent = (originalEvent?: KeyboardEvent): FakeSpaceEvent => {
 let nestedPickupCellGrid: InstanceType<typeof CellGrid> | undefined;
 QUnit.module("CellGrid - keyboard pickup on nested focus", {
 	afterEach: () => {
-		if (nestedPickupCellGrid && !nestedPickupCellGrid.isDestroyed()) nestedPickupCellGrid.destroy();
+		if (nestedPickupCellGrid && !nestedPickupCellGrid.isDestroyed())
+			nestedPickupCellGrid.destroy();
 		nestedPickupCellGrid = undefined;
 	},
 });
@@ -8671,7 +8789,11 @@ QUnit.test(
 			const cell = t.getItems()[0].getDomRef() as HTMLElement;
 			cell.focus();
 			dispatchKey(cell, " ", "Space", true);
-			assert.strictEqual(indicatorEl(t)?.textContent, "T:CELLGRID_DROP_RESIZE", "on entering");
+			assert.strictEqual(
+				indicatorEl(t)?.textContent,
+				"T:CELLGRID_DROP_RESIZE",
+				"on entering",
+			);
 			dispatchKey(cell, "ArrowRight", "ArrowRight");
 			assert.strictEqual(indicatorEl(t)?.textContent, "T:CELLGRID_DROP_RESIZE", "on growing");
 			assert.ok(
@@ -8679,7 +8801,11 @@ QUnit.test(
 				"valid styling is unchanged",
 			);
 			dispatchKey(cell, "ArrowRight", "ArrowRight"); // runs into B
-			assert.strictEqual(indicatorEl(t)?.textContent, "T:CELLGRID_DROP_BLOCKED", "when blocked");
+			assert.strictEqual(
+				indicatorEl(t)?.textContent,
+				"T:CELLGRID_DROP_BLOCKED",
+				"when blocked",
+			);
 			dispatchKey(cell, "Escape", "Escape");
 			t.destroy();
 		});
@@ -8727,8 +8853,15 @@ QUnit.test(
 			const ids = (locked.getAttribute("aria-describedby") ?? "").split(" ");
 			const description = ids.map((id) => document.getElementById(id)).find((el) => el);
 			assert.strictEqual(description?.textContent, "T:CELLGRID_A11Y_IMMOVABLE");
-			assert.ok(locked.contains(description ?? null), "the description lives inside the cell");
-			assert.strictEqual(free.getAttribute("aria-describedby"), null, "movable cell has none");
+			assert.ok(
+				locked.contains(description ?? null),
+				"the description lives inside the cell",
+			);
+			assert.strictEqual(
+				free.getAttribute("aria-describedby"),
+				null,
+				"movable cell has none",
+			);
 			assert.strictEqual(
 				free.querySelector(".ui5MiscUtilCellGridCell__a11yText"),
 				null,
@@ -9138,8 +9271,16 @@ QUnit.test(
 
 		const bDom = b.getDomRef() as HTMLElement;
 		t.onfocusin({ target: bDom } as unknown as jQuery.Event);
-		assert.strictEqual(bDom.getAttribute("tabindex"), "0", "onfocusin moves roving tab stop to b");
-		assert.strictEqual(a.getDomRef()?.getAttribute("tabindex"), "-1", "a loses roving tab stop");
+		assert.strictEqual(
+			bDom.getAttribute("tabindex"),
+			"0",
+			"onfocusin moves roving tab stop to b",
+		);
+		assert.strictEqual(
+			a.getDomRef()?.getAttribute("tabindex"),
+			"-1",
+			"a loses roving tab stop",
+		);
 
 		// Start keyboard drag and fire onfocusout to an external element -> drag cancels and fires dragEnd.
 		let dragEnded = false;
@@ -9192,7 +9333,11 @@ QUnit.test(
 			aDom.classList.contains("ui5MiscUtilCellGridCell--selected"),
 			"previous item loses --selected class",
 		);
-		assert.strictEqual(aDom.getAttribute("aria-current"), null, "previous aria-current removed");
+		assert.strictEqual(
+			aDom.getAttribute("aria-current"),
+			null,
+			"previous aria-current removed",
+		);
 		assert.ok(
 			bDom.classList.contains("ui5MiscUtilCellGridCell--selected"),
 			"new item gains --selected class",
@@ -9363,7 +9508,8 @@ QUnit.test(
 		const dragOverEvent = {
 			getParameter: (name: string) => {
 				if (name === "dragSession") return fakeSession;
-				if (name === "browserEvent") return { clientX: rect.left + 150, clientY: rect.top + 40 };
+				if (name === "browserEvent")
+					return { clientX: rect.left + 150, clientY: rect.top + 40 };
 				return undefined;
 			},
 		};
@@ -9488,7 +9634,11 @@ QUnit.test(
 		);
 		assert.strictEqual(requestedRotation, 90, "dropRequested carries tentative targetRotation");
 		assert.strictEqual(dropRotation, 90, "drop carries tentative targetRotation");
-		assert.strictEqual(item.getRotation(), 0, "autoUpdate=false leaves item rotation unchanged");
+		assert.strictEqual(
+			item.getRotation(),
+			0,
+			"autoUpdate=false leaves item rotation unchanged",
+		);
 		t.destroy();
 	},
 );
@@ -9606,7 +9756,11 @@ QUnit.test(
 		const dom = t.getDomRef() as HTMLElement;
 		const header = dom.querySelector(".ui5MiscUtilCellGrid__header") as HTMLElement | null;
 		assert.ok(header, "header rendered when only subtitle is set");
-		assert.strictEqual(header?.querySelector(".ui5MiscUtilCellGrid__title"), null, "no title span");
+		assert.strictEqual(
+			header?.querySelector(".ui5MiscUtilCellGrid__title"),
+			null,
+			"no title span",
+		);
 		assert.strictEqual(
 			header?.querySelector(".ui5MiscUtilCellGrid__subtitle")?.textContent,
 			"Only subtitle",
@@ -9673,7 +9827,11 @@ QUnit.test(
 
 		await pressRotate(b);
 		assert.strictEqual(b.getRotation(), 0, "standalone R ignored when item rotatable=false");
-		assert.strictEqual(rotateRequestedCount, 0, "rotateRequested not fired for non-rotatable item");
+		assert.strictEqual(
+			rotateRequestedCount,
+			0,
+			"rotateRequested not fired for non-rotatable item",
+		);
 
 		await performKeyboardSwap(b, ["r"]);
 		assert.strictEqual(b.getRotation(), 0, "keyboard-drag R ignored when item rotatable=false");
@@ -9706,7 +9864,11 @@ QUnit.test(
 		});
 
 		await pressRotate(item);
-		assert.strictEqual(rotatePayload, undefined, "rotate not fired when rotateRequested prevented");
+		assert.strictEqual(
+			rotatePayload,
+			undefined,
+			"rotate not fired when rotateRequested prevented",
+		);
 
 		veto = false;
 		await pressRotate(item);
@@ -9757,7 +9919,11 @@ QUnit.test(
 
 		assert.ok(requested, "dropRequested fired");
 		assert.strictEqual(requested!.sourceParent, undefined, "root sourceParent is undefined");
-		assert.strictEqual(requested!.sourceParentKey, "TRAY-1", "root sourceParentKey is grid key");
+		assert.strictEqual(
+			requested!.sourceParentKey,
+			"TRAY-1",
+			"root sourceParentKey is grid key",
+		);
 		assert.strictEqual(requested!.targetParent, container, "targetParent is container");
 		assert.strictEqual(requested!.targetParentKey, "BOX", "targetParentKey is container key");
 		assert.strictEqual(requested!.displacedPlacements?.length, 1, "one displaced placement");

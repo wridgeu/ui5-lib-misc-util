@@ -282,7 +282,8 @@ QUnit.test(
 			parser: (raw: string) => raw.replace(/\D/g, ""),
 		});
 		await renderInto(ctrl, host);
-		let captured: { value?: string; rawValue?: string; duringHandlerValue?: string } | null = null;
+		let captured: { value?: string; rawValue?: string; duringHandlerValue?: string } | null =
+			null;
 		ctrl.attachSubmit((e) => {
 			captured = {
 				value: e.getParameter("value"),
@@ -550,7 +551,11 @@ QUnit.test(
 				"field still populated immediately after Enter (clear deferred to trailing submit)",
 			);
 			clock.tick(150);
-			assert.strictEqual(valueAtSubmit, "PKG-005", "trailing submit carried the parsed value");
+			assert.strictEqual(
+				valueAtSubmit,
+				"PKG-005",
+				"trailing submit carried the parsed value",
+			);
 			assert.strictEqual(ctrl.getValue(), "", "field cleared together with trailing submit");
 		} finally {
 			clock.restore();
@@ -714,7 +719,11 @@ QUnit.test(
 		fireEnter(ctrl);
 
 		assert.strictEqual(submitCount, 0, "submit suppressed when cancelOnParseError=true");
-		assert.strictEqual(ctrl.getValue(), "BAD-SCAN", "field value kept on cancelled parse error");
+		assert.strictEqual(
+			ctrl.getValue(),
+			"BAD-SCAN",
+			"field value kept on cancelled parse error",
+		);
 		assert.deepEqual(
 			errorEvent,
 			{ rawValue: "BAD-SCAN", error: boom },
@@ -817,7 +826,11 @@ QUnit.test(
 
 			fireEnter(ctrl);
 			assert.deepEqual(submitted, [], "submit suppressed by preventDefault()");
-			assert.strictEqual(ctrl.getValue(), "BAD-SCAN", "clearOnSubmit skipped on prevented parse");
+			assert.strictEqual(
+				ctrl.getValue(),
+				"BAD-SCAN",
+				"clearOnSubmit skipped on prevented parse",
+			);
 
 			ctrl.setValue("GOOD-SCAN");
 			fireEnter(ctrl);
@@ -883,7 +896,11 @@ QUnit.test(
 			clock.tick(60);
 			ctrl.setValue("HU-02");
 			fireEnter(ctrl);
-			assert.deepEqual(submitted, ["HU-01", "HU-02"], "Enter after cooldown commits immediately");
+			assert.deepEqual(
+				submitted,
+				["HU-01", "HU-02"],
+				"Enter after cooldown commits immediately",
+			);
 		} finally {
 			clock.restore();
 			ctrl.destroy();
@@ -919,7 +936,11 @@ QUnit.test(
 
 			ctrl.setValue("GOOD");
 			fireEnter(ctrl);
-			assert.deepEqual(submitted, ["GOOD"], "immediate retry is not blocked by cancelled scan");
+			assert.deepEqual(
+				submitted,
+				["GOOD"],
+				"immediate retry is not blocked by cancelled scan",
+			);
 		} finally {
 			errSpy.restore();
 			clock.restore();
@@ -965,7 +986,11 @@ QUnit.test(
 			clock.tick(10);
 			ctrl.setValue("HU-B");
 			fireEnter(ctrl);
-			assert.deepEqual(submitted, ["HU-A", "HU-B"], "distinct rapid scan commits immediately");
+			assert.deepEqual(
+				submitted,
+				["HU-A", "HU-B"],
+				"distinct rapid scan commits immediately",
+			);
 
 			// Same barcode ("HU-B") after window expires -> commits again
 			clock.tick(200);
@@ -1047,7 +1072,11 @@ QUnit.test(
 			// Immediate repeat Enter with normalized value still in field -> suppressed
 			clock.tick(50);
 			fireEnter(ctrl);
-			assert.deepEqual(submitted, ["HU-42"], "repeat Enter on normalized value is suppressed");
+			assert.deepEqual(
+				submitted,
+				["HU-42"],
+				"repeat Enter on normalized value is suppressed",
+			);
 
 			// Re-scanning raw value inside window -> also suppressed
 			ctrl.setValue("  hu-42  ");
@@ -1058,7 +1087,11 @@ QUnit.test(
 			clock.tick(150);
 			ctrl.setValue("HU-42");
 			fireEnter(ctrl);
-			assert.deepEqual(submitted, ["HU-42", "HU-42"], "commits again after dedupe window expires");
+			assert.deepEqual(
+				submitted,
+				["HU-42", "HU-42"],
+				"commits again after dedupe window expires",
+			);
 		} finally {
 			clock.restore();
 			ctrl.destroy();
@@ -1084,7 +1117,10 @@ QUnit.test(
 		try {
 			const submitted: { value?: string; rawValue?: string }[] = [];
 			ctrl.attachSubmit((e) =>
-				submitted.push({ value: e.getParameter("value"), rawValue: e.getParameter("rawValue") }),
+				submitted.push({
+					value: e.getParameter("value"),
+					rawValue: e.getParameter("rawValue"),
+				}),
 			);
 
 			fireEnter(ctrl);
@@ -1131,7 +1167,11 @@ QUnit.test(
 			fireEnter(ctrl);
 			ctrl.setDebounceMode(DebounceMode.Leading);
 			clock.tick(250);
-			assert.deepEqual(submitted, [], "switching debounceMode cancelled armed Trailing timer");
+			assert.deepEqual(
+				submitted,
+				[],
+				"switching debounceMode cancelled armed Trailing timer",
+			);
 
 			// Commit in Leading (starts 200ms cooldown), then switch to Dedupe -> cooldown cleared
 			ctrl.setValue("SCAN-A");
@@ -1173,7 +1213,11 @@ QUnit.test(
 			fireEnter(ctrl);
 			ctrl.setDebounceMs(300);
 			clock.tick(350);
-			assert.deepEqual(submitted, [], "changing debounceMs to 300 cancelled armed Trailing timer");
+			assert.deepEqual(
+				submitted,
+				[],
+				"changing debounceMs to 300 cancelled armed Trailing timer",
+			);
 
 			// Negative debounceMs logs warning and clamps to 0
 			ctrl.setDebounceMs(-50);
@@ -1219,7 +1263,11 @@ QUnit.test(
 			ctrl.setBusy(false);
 			fireEnter(ctrl);
 			assert.deepEqual(submitted, ["SCAN-1"], "submit resumes once busy clears");
-			assert.strictEqual(ctrl.getValue(), "", "clearOnSubmit runs normally after busy clears");
+			assert.strictEqual(
+				ctrl.getValue(),
+				"",
+				"clearOnSubmit runs normally after busy clears",
+			);
 		} finally {
 			ctrl.destroy();
 			host.remove();
@@ -1281,7 +1329,11 @@ QUnit.test(
 			panel.setBusy(true);
 			clock.tick(150);
 
-			assert.deepEqual(submitted, [], "trailing timer does not commit once ancestor became busy");
+			assert.deepEqual(
+				submitted,
+				[],
+				"trailing timer does not commit once ancestor became busy",
+			);
 		} finally {
 			clock.restore();
 			panel.destroy();
@@ -1405,7 +1457,11 @@ QUnit.test(
 			ctrl.setDebounceMs(0);
 			clock.tick(250);
 
-			assert.deepEqual(submitted, [], "armed trailing timer was cancelled by setDebounceMs(0)");
+			assert.deepEqual(
+				submitted,
+				[],
+				"armed trailing timer was cancelled by setDebounceMs(0)",
+			);
 		} finally {
 			clock?.restore();
 			ctrl.destroy();
@@ -1433,7 +1489,11 @@ QUnit.test(
 			inner.value = "AFTER";
 			fireEnter(ctrl);
 
-			assert.deepEqual(submitted, [], "submit suppressed when change handler marked control busy");
+			assert.deepEqual(
+				submitted,
+				[],
+				"submit suppressed when change handler marked control busy",
+			);
 		} finally {
 			ctrl.destroy();
 			host.remove();
@@ -1500,7 +1560,10 @@ QUnit.test(
 		const host = document.createElement("div");
 		document.body.appendChild(host);
 		const ctrl = createScannerInput({ value: "HEADER-SCAN" });
-		const page = new Page({ contentOnlyBusy: true, subHeader: new Bar({ contentLeft: [ctrl] }) });
+		const page = new Page({
+			contentOnlyBusy: true,
+			subHeader: new Bar({ contentLeft: [ctrl] }),
+		});
 		try {
 			page.placeAt(host);
 			await nextUIUpdate();
@@ -1562,7 +1625,11 @@ QUnit.test(
 			const submitted = collectSubmits(ctrl);
 			container.setBusy(true);
 			fireEnter(ctrl);
-			assert.deepEqual(submitted, [], "busy container outside the getParent() chain is detected");
+			assert.deepEqual(
+				submitted,
+				[],
+				"busy container outside the getParent() chain is detected",
+			);
 		} finally {
 			container.destroy();
 			component.destroy();
@@ -1610,7 +1677,8 @@ QUnit.test(
 				class extends HTMLElement {
 					constructor() {
 						super();
-						this.attachShadow({ mode: "open" }).innerHTML = "<div inert><slot></slot></div>";
+						this.attachShadow({ mode: "open" }).innerHTML =
+							"<div inert><slot></slot></div>";
 					}
 				},
 			);

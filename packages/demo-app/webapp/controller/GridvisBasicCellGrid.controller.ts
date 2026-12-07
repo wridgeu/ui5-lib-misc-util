@@ -414,7 +414,9 @@ export default class GridvisBasicCellGrid extends BaseController {
 	/** Shows what the two-way binding wrote back; with autoUpdate off the row stays put. */
 	private logModelRow(key: string): void {
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
-		const rows = basicCellGridModel.getProperty("/items") as BasicCellGridItemSpec[] | undefined;
+		const rows = basicCellGridModel.getProperty("/items") as
+			| BasicCellGridItemSpec[]
+			| undefined;
 		const row = rows?.find((it) => it.key === key);
 		if (row) this.logEvent(`Model row ${key}: column=${row.column}, row=${row.row}`);
 	}
@@ -441,7 +443,9 @@ export default class GridvisBasicCellGrid extends BaseController {
 		for (const [prop, value] of entries) {
 			playgroundModel.setProperty(`/${prop}`, value);
 		}
-		const summary = entries.map(([prop, value]) => `${prop}=${JSON.stringify(value)}`).join(", ");
+		const summary = entries
+			.map(([prop, value]) => `${prop}=${JSON.stringify(value)}`)
+			.join(", ");
 		this._clearSelection();
 		this.logEvent(`Scenario ${selectedItem.getKey()} set: ${summary}`);
 	}
@@ -508,7 +512,9 @@ export default class GridvisBasicCellGrid extends BaseController {
 
 	public onResetLayout(): void {
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
-		basicCellGridModel.loadData(sap.ui.require.toUrl("demo/util/app/model/basicCellGridData.json"));
+		basicCellGridModel.loadData(
+			sap.ui.require.toUrl("demo/util/app/model/basicCellGridData.json"),
+		);
 
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		// The merge leaves /eventLog alone, so the lines leading up to the reset stay readable.

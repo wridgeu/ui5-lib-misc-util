@@ -21,7 +21,7 @@ Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState
 Two ways to customize the Enter-time transformation:
 
 1. **`parser` property** (view-level): Assign a function with signature `(rawValue: string) => string`. Use this primary path for app code and for parsers that vary per usage site.
-   - **XML `parser=".onParse"` unbound `this` caveat:** UI5 resolves a dot-prefixed property value as a plain function reference, not a bound event handler, so `this` is `undefined`. Use a pure function (no `this` access) or an arrow-function class property (`public onParse = (raw: string): string => ...`) when controller state is needed.
+    - **XML `parser=".onParse"` unbound `this` caveat:** UI5 resolves a dot-prefixed property value as a plain function reference, not a bound event handler, so `this` is `undefined`. Use a pure function (no `this` access) or an arrow-function class property (`public onParse = (raw: string): string => ...`) when controller state is needed.
 2. **`parse()` method override** (subclass): Override the protected `parse(rawValue: string): string` method in a TypeScript subclass for domain-named controls with a fixed transformation. Subclasses **must** re-declare `static readonly renderer = ScannerInputRenderer;` so UI5 reuses `ScannerInputRenderer` instead of looking up a non-existent subclass renderer.
 
 - **Precedence:** When `parser` is a function, it runs and `parse()` is skipped. When `parser` is `null` (default), `parse()` runs.

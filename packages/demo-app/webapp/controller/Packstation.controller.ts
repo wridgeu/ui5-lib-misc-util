@@ -61,7 +61,8 @@ export default class Packstation extends BaseController {
 			// A second scan while a lookup runs is a double read, not a queued job.
 			dropWhileBusy: true,
 			handlers: {
-				lookup: (orderId) => (typeof orderId === "string" ? this.lookup(orderId) : undefined),
+				lookup: (orderId) =>
+					typeof orderId === "string" ? this.lookup(orderId) : undefined,
 				complete: () => this.complete(),
 				reload: () => this.reload(),
 				simulateChange: () => this.simulateChange(),
@@ -121,7 +122,10 @@ export default class Packstation extends BaseController {
 		const orderId = event.getParameter("value");
 		// A scan without digits is a wrong label, not a missed read: say so. An empty Enter stays silent.
 		const wrongLabel = !orderId && !!event.getParameter("rawValue");
-		this.scan.setProperty("/error", wrongLabel ? this.text("packstation.error.notAnOrder") : "");
+		this.scan.setProperty(
+			"/error",
+			wrongLabel ? this.text("packstation.error.notAnOrder") : "",
+		);
 		if (orderId && !this.dialog) void this.actions.execute("lookup", orderId);
 	}
 

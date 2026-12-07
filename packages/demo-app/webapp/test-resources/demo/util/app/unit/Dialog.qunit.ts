@@ -203,7 +203,10 @@ QUnit.test(
 
 		assert.strictEqual(extras.updateData.callCount, 1, "updateData forwarded");
 		assert.ok(log().includes("dialog.log.providerInfo"), "id and mode are logged");
-		assert.ok(log().includes("dialog.log.providerFailed"), "a throwing call is logged, not thrown");
+		assert.ok(
+			log().includes("dialog.log.providerFailed"),
+			"a throwing call is logged, not thrown",
+		);
 		controller.destroy();
 	},
 );
@@ -432,7 +435,11 @@ QUnit.test(
 		b.controller.onOpenDialog();
 		older.fire("afterClose");
 		b.controller.onProviderClose();
-		assert.strictEqual(newer.extras.close.callCount, 1, "newer handle survives the older close");
+		assert.strictEqual(
+			newer.extras.close.callCount,
+			1,
+			"newer handle survives the older close",
+		);
 		a.controller.destroy();
 		b.controller.destroy();
 	},

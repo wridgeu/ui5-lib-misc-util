@@ -294,7 +294,11 @@ QUnit.test(
 		assert.strictEqual(playground.getProperty("/resizeEnabled"), true, "Resize on");
 		assert.strictEqual(playground.getProperty("/cellWidth"), "6rem", "Cell width");
 		assert.strictEqual(playground.getProperty("/cellHeight"), "6rem", "Cell height");
-		assert.strictEqual(playground.getProperty("/swapMode"), "Single", "Single outside Multi-swap");
+		assert.strictEqual(
+			playground.getProperty("/swapMode"),
+			"Single",
+			"Single outside Multi-swap",
+		);
 
 		controller.onLayoutPresetChange(
 			event({ selectedItem: { getKey: () => "multiSwap" } }) as Select$ChangeEvent,
@@ -379,7 +383,9 @@ QUnit.test(
 		assert.ok(logOf(playground).includes("cellGrid.toastRotateKeyBlocked"), "and logged");
 
 		controller.onRotateRequested(
-			event({ item: { getKey: () => "a", getTitle: () => "A" } }) as CellGrid$RotateRequestedEvent,
+			event({
+				item: { getKey: () => "a", getTitle: () => "A" },
+			}) as CellGrid$RotateRequestedEvent,
 		);
 		key(true);
 		assert.strictEqual(toast.callCount, 1, "Granted R: no toast");
@@ -416,7 +422,11 @@ QUnit.test(
 
 		controller.onTryIt("block");
 
-		assert.strictEqual(playground.getProperty("/noDropZoneMode"), "placeholder", "No-drop mode");
+		assert.strictEqual(
+			playground.getProperty("/noDropZoneMode"),
+			"placeholder",
+			"No-drop mode",
+		);
 		assert.strictEqual(playground.getProperty("/activePreset"), "default", "Preset");
 		assert.strictEqual(playground.getProperty("/columns"), 4, "Layout loaded");
 		controller.destroy();
@@ -444,7 +454,13 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Setting rotation by property bypasses the library's NearestFit shift,
 		// so an unchecked 2x1 -> 1x2 turn in a one-row grid would overflow.
-		const tight = new CellGridItem({ key: "wide", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });
+		const tight = new CellGridItem({
+			key: "wide",
+			column: 2,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 1,
+		});
 		const roomy = new CellGridItem({ key: "square", column: 1, row: 1 });
 		const grid = new CellGrid({ columns: 3, rows: 1, items: [tight, roomy] });
 		const { controller, playground } = stubController(
@@ -502,7 +518,11 @@ QUnit.test(
 QUnit.test("an unrotated span is named once", function (assert: Assert) {
 	const text = (key: string, args: Array<string | number> = []) => [key, ...args].join("|");
 	assert.strictEqual(
-		GridvisCellGrid.spanLabel(text, { columnSpan: 2, rowSpan: 1 }, { columnSpan: 2, rowSpan: 1 }),
+		GridvisCellGrid.spanLabel(
+			text,
+			{ columnSpan: 2, rowSpan: 1 },
+			{ columnSpan: 2, rowSpan: 1 },
+		),
 		"2x1",
 	);
 });
@@ -587,7 +607,12 @@ QUnit.test(
 		});
 		const { controller, playground } = stubController(
 			this,
-			{ activePreset: "default", selectedItemKey: "a", selectedItemColumn: 1, selectedItemRow: 1 },
+			{
+				activePreset: "default",
+				selectedItemKey: "a",
+				selectedItemColumn: 1,
+				selectedItemRow: 1,
+			},
 			{ demoCellGrid: grid },
 		);
 		echoBundle(controller);
@@ -607,14 +632,23 @@ QUnit.test(
 		);
 		assert.strictEqual(data.getProperty("/items/0/column"), 1, "drop alone moves nothing");
 		assert.strictEqual(playground.getProperty("/hasPendingMove"), true, "move remembered");
-		assert.ok(logOf(playground).includes("(pending: press Apply Last Move)"), "log says pending");
+		assert.ok(
+			logOf(playground).includes("(pending: press Apply Last Move)"),
+			"log says pending",
+		);
 
 		controller.onApplyLastMove();
 		assert.strictEqual(data.getProperty("/items/0/column"), 3, "column written");
 		assert.strictEqual(data.getProperty("/items/0/row"), 2, "row written");
-		assert.strictEqual(playground.getProperty("/selectedItemColumn"), 3, "toolbar column follows");
+		assert.strictEqual(
+			playground.getProperty("/selectedItemColumn"),
+			3,
+			"toolbar column follows",
+		);
 		assert.ok(
-			(playground.getProperty("/eventLog") as string).includes("cellGrid.logMoveApplied|a|3|2"),
+			(playground.getProperty("/eventLog") as string).includes(
+				"cellGrid.logMoveApplied|a|3|2",
+			),
 			"apply logged",
 		);
 		assert.strictEqual(playground.getProperty("/hasPendingMove"), false, "pending cleared");
@@ -663,9 +697,13 @@ QUnit.test(
 		await new Promise((resolve) => setTimeout(resolve));
 
 		assert.deepEqual(
-			["vetoDrops", "hasPendingMove", "themeTokens", "selectedItemVisible", "resizeEnabled"].map(
-				(name) => models.playground.getProperty(`/${name}`),
-			),
+			[
+				"vetoDrops",
+				"hasPendingMove",
+				"themeTokens",
+				"selectedItemVisible",
+				"resizeEnabled",
+			].map((name) => models.playground.getProperty(`/${name}`)),
 			[false, false, false, true, false],
 			"Playground defaults",
 		);
@@ -766,7 +804,13 @@ QUnit.test(
 QUnit.test(
 	"a refused rotation and a successful one are both logged",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const tight = new CellGridItem({ key: "wide", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });
+		const tight = new CellGridItem({
+			key: "wide",
+			column: 2,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 1,
+		});
 		const roomy = new CellGridItem({ key: "square", column: 1, row: 1 });
 		const grid = new CellGrid({ columns: 3, rows: 1, items: [tight, roomy] });
 		const { controller, playground } = stubController(
@@ -778,7 +822,10 @@ QUnit.test(
 		this.stub(MessageToast, "show");
 
 		controller.onRotateSelected();
-		assert.ok(logOf(playground).includes("cellGrid.toastNoRotateSpace|wide|90"), "Refusal logged");
+		assert.ok(
+			logOf(playground).includes("cellGrid.toastNoRotateSpace|wide|90"),
+			"Refusal logged",
+		);
 
 		playground.setProperty("/selectedItemKey", "square");
 		controller.onRotateSelected();
@@ -856,11 +903,19 @@ QUnit.test(
 			controller.onCellDrop(event({ result: { success: true } }, grid) as CellGrid$DropEvent);
 
 		drop();
-		assert.strictEqual(playground.getProperty("/selectedItemColumn"), 0, "No selection: untouched");
+		assert.strictEqual(
+			playground.getProperty("/selectedItemColumn"),
+			0,
+			"No selection: untouched",
+		);
 
 		playground.setProperty("/selectedItemKey", "gone");
 		drop();
-		assert.strictEqual(playground.getProperty("/selectedItemColumn"), 0, "Unknown key: untouched");
+		assert.strictEqual(
+			playground.getProperty("/selectedItemColumn"),
+			0,
+			"Unknown key: untouched",
+		);
 		grid.destroy();
 		controller.destroy();
 	},
@@ -879,9 +934,17 @@ QUnit.test(
 			);
 
 		rotate({ getKey: () => "b", getTitle: () => "B" });
-		assert.strictEqual(playground.getProperty("/selectedItemRotation"), 0, "Other item: untouched");
+		assert.strictEqual(
+			playground.getProperty("/selectedItemRotation"),
+			0,
+			"Other item: untouched",
+		);
 		rotate(undefined);
-		assert.strictEqual(playground.getProperty("/selectedItemRotation"), 0, "No item: untouched");
+		assert.strictEqual(
+			playground.getProperty("/selectedItemRotation"),
+			0,
+			"No item: untouched",
+		);
 		rotate({ getKey: () => "a", getTitle: () => "A" });
 		assert.strictEqual(
 			playground.getProperty("/selectedItemRotation"),

@@ -120,7 +120,11 @@ QUnit.test(
 		assert.strictEqual(unregisterStackCarrier(" RollCage "), true);
 
 		const warn = sinon.spy(Log, "warning");
-		assert.strictEqual(getStackCarrier("RollCage"), originalPallet, "unknown falls back to Pallet");
+		assert.strictEqual(
+			getStackCarrier("RollCage"),
+			originalPallet,
+			"unknown falls back to Pallet",
+		);
 		assert.ok(
 			warn.calledWithMatch(sinon.match(/unknown carrier "RollCage"/)),
 			"fallback logs a warning",
@@ -128,7 +132,11 @@ QUnit.test(
 		warn.restore();
 
 		registerStackCarrier("Pallet", custom);
-		assert.strictEqual(getStackCarrier("Unknown"), custom, "fallback honours overridden Pallet");
+		assert.strictEqual(
+			getStackCarrier("Unknown"),
+			custom,
+			"fallback honours overridden Pallet",
+		);
 		assert.strictEqual(unregisterStackCarrier("Pallet"), true);
 		assert.strictEqual(getStackCarrier("Pallet"), originalPallet, "built-in restored");
 	},
@@ -163,7 +171,11 @@ QUnit.test(
 			assert.ok(frontGroup.querySelector(`.${front}`), `${name}: front method rendered`);
 			for (const g of [backGroup, frontGroup]) {
 				assert.strictEqual(g.getAttribute("aria-hidden"), "true", `${name}: aria-hidden`);
-				assert.strictEqual(g.getAttribute("data-carrier"), "Walled", `${name}: data-carrier`);
+				assert.strictEqual(
+					g.getAttribute("data-carrier"),
+					"Walled",
+					`${name}: data-carrier`,
+				);
 			}
 			assert.strictEqual(
 				frontGroup.getAttribute("opacity"),
@@ -180,7 +192,8 @@ QUnit.test(
 		registerStackCarrier("Walled", createWalledCarrier(500));
 		const iso = place(new StackIsoView({ carrier: "Walled", carrierFrontOpacity: 3 }));
 		await nextUIUpdate();
-		const front = (): Element => iso.getDomRef()!.querySelector(".ui5MiscUtilStackCarrier--front")!;
+		const front = (): Element =>
+			iso.getDomRef()!.querySelector(".ui5MiscUtilStackCarrier--front")!;
 		assert.strictEqual(front().getAttribute("opacity"), "1", "values above 1 clamp to 1");
 
 		iso.setCarrierFrontOpacity(-2);
@@ -246,7 +259,10 @@ QUnit.test(
 		await nextUIUpdate();
 
 		assert.ok(topYOf(iso, "testCarrierIsoBack") >= 0, "iso: wall top inside the viewBox");
-		assert.ok(topYOf(elev, "testCarrierElevBack") >= 0, "elevation: wall top inside the viewBox");
+		assert.ok(
+			topYOf(elev, "testCarrierElevBack") >= 0,
+			"elevation: wall top inside the viewBox",
+		);
 	},
 );
 

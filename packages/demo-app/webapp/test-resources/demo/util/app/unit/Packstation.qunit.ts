@@ -79,7 +79,10 @@ function setup(sandbox: sinon.SinonSandbox) {
 		getPackstationService: () => ({ read, callFunction, update }),
 	} as never);
 	sandbox
-		.stub(controller as unknown as { getResourceBundle(): Promise<unknown> }, "getResourceBundle")
+		.stub(
+			controller as unknown as { getResourceBundle(): Promise<unknown> },
+			"getResourceBundle",
+		)
 		.resolves({ getText: (key: string, args: string[] = []) => [key, ...args].join("|") });
 	controller.onInit();
 	const focus = sandbox.stub(internals.focusHandler, "set");
@@ -182,7 +185,9 @@ QUnit.test(
 		await bundleLoaded();
 		t.read.resolves(order);
 		await t.internals.actions.execute("lookup", "1000001");
-		t.callFunction.rejects(Object.assign(new Error("HTTP request failed"), { statusCode: "412" }));
+		t.callFunction.rejects(
+			Object.assign(new Error("HTTP request failed"), { statusCode: "412" }),
+		);
 
 		await t.internals.actions.execute("complete");
 
@@ -254,7 +259,11 @@ QUnit.test(
 		t.controller.onScan(scanEvent("", ""));
 		await bundleLoaded();
 		assert.ok(t.read.notCalled, "empty scan triggers no lookup");
-		assert.strictEqual(t.internals.scan.getProperty("/error"), "", "an empty Enter stays silent");
+		assert.strictEqual(
+			t.internals.scan.getProperty("/error"),
+			"",
+			"an empty Enter stays silent",
+		);
 
 		t.controller.onScan(scanEvent("abc", ""));
 		await bundleLoaded();
@@ -268,7 +277,11 @@ QUnit.test(
 		t.controller.onScan(scanEvent("WO-1000001", "1000001"));
 		await bundleLoaded();
 		assert.ok(t.read.calledOnce, "non-empty scan triggers lookup");
-		assert.strictEqual(t.internals.scan.getProperty("/error"), "", "a valid scan clears the error");
+		assert.strictEqual(
+			t.internals.scan.getProperty("/error"),
+			"",
+			"a valid scan clears the error",
+		);
 	},
 );
 
@@ -347,7 +360,9 @@ QUnit.test(
 		);
 		assert.ok(t.showInfo.calledWith("packstation.simulated|1000001"));
 
-		t.callFunction.rejects(Object.assign(new Error("HTTP request failed"), { statusCode: "412" }));
+		t.callFunction.rejects(
+			Object.assign(new Error("HTTP request failed"), { statusCode: "412" }),
+		);
 		await t.internals.actions.execute("complete");
 		assert.strictEqual(t.internals.actions.getState().stale, true);
 
@@ -386,7 +401,10 @@ QUnit.test(
 
 		resolveRead(order);
 		await pending;
-		assert.ok(t.open.notCalled, "stale read from previous visit does not open a phantom dialog");
+		assert.ok(
+			t.open.notCalled,
+			"stale read from previous visit does not open a phantom dialog",
+		);
 		assert.strictEqual(
 			t.internals.actions.getState().order,
 			null,

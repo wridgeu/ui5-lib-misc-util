@@ -32,7 +32,12 @@ function create(
 	return new ActionState<State, Id>({
 		state: { ready: true, count: 0, station: true, ...state },
 		rules,
-		handlers: { start: () => undefined, add: () => undefined, print: () => undefined, ...handlers },
+		handlers: {
+			start: () => undefined,
+			add: () => undefined,
+			print: () => undefined,
+			...handlers,
+		},
 		explainWhenDisabled: explain,
 		getText: (key) => `T:${key}`,
 	});
@@ -76,7 +81,11 @@ QUnit.test("writes enabled, visible and translated reason per action", (assert) 
 	const actions = create({ ready: false, station: false });
 	assert.strictEqual(read(actions, "/start/enabled"), false, "disabled is not enabled");
 	assert.strictEqual(read(actions, "/start/visible"), true, "disabled stays visible");
-	assert.strictEqual(read(actions, "/start/reason"), "T:needReady", "reason goes through getText");
+	assert.strictEqual(
+		read(actions, "/start/reason"),
+		"T:needReady",
+		"reason goes through getText",
+	);
 	assert.strictEqual(read(actions, "/print/visible"), false, "hidden is invisible");
 	assert.strictEqual(read(actions, "/print/reason"), "", "hidden carries no reason");
 	assert.strictEqual(
@@ -388,7 +397,11 @@ QUnit.test("a disabled reason clears when the next action starts", async (assert
 	const actions = create({ count: 1 });
 	await actions.execute("add"); // blocked: "T:full"
 	await actions.execute("start");
-	assert.strictEqual(read(actions, "/message"), "", "the reason does not outlive the next action");
+	assert.strictEqual(
+		read(actions, "/message"),
+		"",
+		"the reason does not outlive the next action",
+	);
 	actions.destroy();
 });
 
@@ -421,7 +434,11 @@ QUnit.test(
 		assert.strictEqual(error.callCount, 1, "and logged");
 		assert.ok(String(error.firstCall.args[1]).includes("rule bug"), "detailed error logged");
 		await actions.execute("unknown" as Id);
-		assert.strictEqual(read(actions, "/message"), FAILED, "generic failure text for unknown id");
+		assert.strictEqual(
+			read(actions, "/message"),
+			FAILED,
+			"generic failure text for unknown id",
+		);
 		assert.ok(
 			String(error.secondCall.args[1]).includes('unknown action "unknown"'),
 			"unknown id logged",
@@ -500,8 +517,8 @@ QUnit.test(
 				if (mode === "suppress") return "";
 				if (mode === "default") return undefined;
 				const { responseText } = error as { responseText: string };
-				return (JSON.parse(responseText) as { error: { message: { value: string } } }).error.message
-					.value;
+				return (JSON.parse(responseText) as { error: { message: { value: string } } }).error
+					.message.value;
 			},
 		});
 		this.stub(Log, "warning");
@@ -510,7 +527,11 @@ QUnit.test(
 		assert.deepEqual(seen, ["start"], "called with the action id");
 		mode = "suppress";
 		await actions.execute("start");
-		assert.strictEqual(read(actions, "/message"), "", "already shown elsewhere, e.g. Messaging");
+		assert.strictEqual(
+			read(actions, "/message"),
+			"",
+			"already shown elsewhere, e.g. Messaging",
+		);
 		mode = "default";
 		await actions.execute("start");
 		assert.strictEqual(read(actions, "/message"), "HTTP request failed", "the default text");
@@ -536,7 +557,11 @@ QUnit.test(
 		this.stub(Log, "warning");
 		this.stub(Log, "error");
 		assert.strictEqual(await actions.execute("start"), "failed", "counted as failed");
-		assert.strictEqual(read(actions, "/message"), "first", "the handler's error, not the mapper's");
+		assert.strictEqual(
+			read(actions, "/message"),
+			"first",
+			"the handler's error, not the mapper's",
+		);
 		assert.strictEqual(await actions.execute("add"), "executed", "the queue keeps running");
 		actions.destroy();
 	},
@@ -557,7 +582,11 @@ QUnit.test(
 		});
 		const error = this.stub(Log, "error");
 		broken = true;
-		assert.strictEqual(await actions.execute("start"), "executed", "the handler ran, so executed");
+		assert.strictEqual(
+			await actions.execute("start"),
+			"executed",
+			"the handler ran, so executed",
+		);
 		assert.strictEqual(read(actions, "/add/reason"), "full", "falls back to the key");
 		assert.strictEqual(read(actions, "/busy"), false, "busy cleared");
 		assert.ok(error.called, "the failing lookup is logged");
@@ -637,7 +666,11 @@ QUnit.test(
 		const warning = this.stub(Log, "warning");
 		await actions.execute("start");
 		assert.strictEqual(warning.callCount, 1, "logged once");
-		assert.strictEqual(warning.firstCall.args[1], error, "with the Error, so the stack survives");
+		assert.strictEqual(
+			warning.firstCall.args[1],
+			error,
+			"with the Error, so the stack survives",
+		);
 		actions.destroy();
 	},
 );
@@ -661,7 +694,11 @@ QUnit.test("setState counts a new object as a change, even with equal content", 
 	});
 	await actions.execute("start");
 	actions.setState({ sel: { ...actions.getState().sel } }); // e.g. a fresh selection object
-	assert.strictEqual(actions.getModel().getProperty("/message"), "", "the block reason is cleared");
+	assert.strictEqual(
+		actions.getModel().getProperty("/message"),
+		"",
+		"the block reason is cleared",
+	);
 	actions.destroy();
 });
 
@@ -671,7 +708,10 @@ QUnit.test(
 		type Bad = State & { order: { items: unknown[] } | null };
 		const actions: ActionState<Bad, Id> = new ActionState<Bad, Id>({
 			state: { ready: true, count: 0, station: true, order: { items: [] } },
-			rules: { ...rules, add: (s) => (s.order!.items.length < 1 ? "enabled" : disabled("full")) },
+			rules: {
+				...rules,
+				add: (s) => (s.order!.items.length < 1 ? "enabled" : disabled("full")),
+			},
 			handlers: {
 				start: () => actions.setState({ order: null, ready: false }),
 				add: () => undefined,
@@ -757,7 +797,11 @@ QUnit.test("setState, setMessage, and refresh are no-ops after destroy", (assert
 	actions.setMessage("late", "Error");
 	actions.refresh();
 	assert.strictEqual(read(actions, "/busy"), undefined, "destroyed model stays empty");
-	assert.strictEqual(read(actions, "/message"), undefined, "late setMessage does not refill model");
+	assert.strictEqual(
+		read(actions, "/message"),
+		undefined,
+		"late setMessage does not refill model",
+	);
 });
 
 QUnit.module("actions/ActionState: packstation ergonomics");
@@ -784,7 +828,11 @@ QUnit.test(
 		const first = actions.execute("start", "HU-1");
 		const second = actions.execute("start", "HU-2"); // same tick, while first is pending
 		assert.strictEqual(await second, "dropped", "concurrent call resolves dropped immediately");
-		assert.strictEqual(read(actions, "/message"), "", "dropped call does not overwrite /message");
+		assert.strictEqual(
+			read(actions, "/message"),
+			"",
+			"dropped call does not overwrite /message",
+		);
 
 		pending.resolve();
 		assert.strictEqual(await first, "executed", "first call finishes");
@@ -835,7 +883,11 @@ QUnit.test(
 		assert.strictEqual(read(actions, "/message"), "HU blocked", "error message preserved");
 
 		// A fresh call after the failure runs normally
-		assert.strictEqual(await actions.execute("add"), "executed", "new call after failure executes");
+		assert.strictEqual(
+			await actions.execute("add"),
+			"executed",
+			"new call after failure executes",
+		);
 		assert.strictEqual(addSpy.callCount, 1);
 		actions.destroy();
 	},
@@ -849,7 +901,11 @@ QUnit.test("i18n accepts a synchronous ResourceBundle", (assert) => {
 		handlers: { start: () => undefined, add: () => undefined, print: () => undefined },
 		i18n: bundle as never,
 	});
-	assert.strictEqual(read(actions, "/start/reason"), "SYNC:needReady", "translated synchronously");
+	assert.strictEqual(
+		read(actions, "/start/reason"),
+		"SYNC:needReady",
+		"translated synchronously",
+	);
 	actions.destroy();
 
 	// Explicit getText wins over i18n and skips reading i18n
@@ -948,7 +1004,11 @@ QUnit.test(
 		resolveLate({ getText: (k) => `LATE:${k}` });
 		await latePromise;
 		await Promise.resolve();
-		assert.strictEqual(read(actions2, "/start/reason"), undefined, "destroyed model stays empty");
+		assert.strictEqual(
+			read(actions2, "/start/reason"),
+			undefined,
+			"destroyed model stays empty",
+		);
 	},
 );
 
@@ -1114,7 +1174,11 @@ QUnit.test(
 		);
 
 		actions.setState({ ready: true });
-		assert.strictEqual(await actions.execute("start"), "executed", "handlers snapshot preserved");
+		assert.strictEqual(
+			await actions.execute("start"),
+			"executed",
+			"handlers snapshot preserved",
+		);
 		assert.strictEqual(originalHandler.callCount, 1, "original handler invoked");
 		actions.destroy();
 	},

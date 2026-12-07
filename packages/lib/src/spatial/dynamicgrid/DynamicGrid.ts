@@ -460,7 +460,8 @@ export default class DynamicGrid extends Control {
 
 	/** Visual rectangle (1-based, inclusive top-left) of a focusable cell. */
 	private _cellRect(el: HTMLElement): SpatialRect | null {
-		const key = el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
+		const key =
+			el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
 		if (!key) return null;
 		const [xStr, yStr] = key.split("-");
 		const layoutXAttr = el.getAttribute("data-grid-layout-x");
@@ -474,7 +475,9 @@ export default class DynamicGrid extends Control {
 	}
 
 	private _cellKey(el: HTMLElement): string {
-		return el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key") ?? "";
+		return (
+			el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key") ?? ""
+		);
 	}
 
 	/**
@@ -510,7 +513,9 @@ export default class DynamicGrid extends Control {
 		if (!root) return null;
 		const active = document.activeElement as HTMLElement | null;
 		if (active && root.contains(active)) {
-			const cell = active.closest<HTMLElement>("[data-grid-key], [data-grid-placeholder-key]");
+			const cell = active.closest<HTMLElement>(
+				"[data-grid-key], [data-grid-placeholder-key]",
+			);
 			if (cell && this._owns(cell)) return cell;
 		}
 		if (this._focusedCellKey) {

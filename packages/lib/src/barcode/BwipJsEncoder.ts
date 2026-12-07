@@ -128,7 +128,9 @@ function loadBwipJsViaUI5(): Promise<BwipJsRuntime> {
 					typeof candidate.toCanvas !== "function"
 				) {
 					reject(
-						new Error("Loaded 'bwip-js/browser' module does not expose toSVG() and toCanvas()."),
+						new Error(
+							"Loaded 'bwip-js/browser' module does not expose toSVG() and toCanvas().",
+						),
 					);
 					return;
 				}

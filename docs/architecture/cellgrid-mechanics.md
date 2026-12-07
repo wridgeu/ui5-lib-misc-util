@@ -57,14 +57,14 @@ Internal (`@internal`) helpers for logical-position (`LogPos`) decoding and corn
 When a drag-and-drop gesture targets a cell in `CellGrid`:
 
 1. **Action classification (`DropAction`):**
-   - `"Move"`: The target footprint is empty.
-   - `"Swap"`: The target overlaps one (`SwapMode: "Single"`) or more (`SwapMode: "Multi"`) `displaceable` items whose vacated space can hold the displaced items.
-   - `"Nest"` / `"Unnest"`: The drop targets a container item or leaves a nested frame for an ancestor or root frame.
-   - `"Blocked"`: The drop is out of bounds, collides with a non-`displaceable` item, has no valid displacement, or hits a `dropFilter` veto. This also applies when the target is occupied under the default `swapMode: "None"`.
+    - `"Move"`: The target footprint is empty.
+    - `"Swap"`: The target overlaps one (`SwapMode: "Single"`) or more (`SwapMode: "Multi"`) `displaceable` items whose vacated space can hold the displaced items.
+    - `"Nest"` / `"Unnest"`: The drop targets a container item or leaves a nested frame for an ancestor or root frame.
+    - `"Blocked"`: The drop is out of bounds, collides with a non-`displaceable` item, has no valid displacement, or hits a `dropFilter` veto. This also applies when the target is occupied under the default `swapMode: "None"`.
 2. **Displacement payload (`DisplacementPlacement`):**
-   - `CellGridHelper.findMultiItemDisplacement` computes frame-relative `PlacementGeometry` (`{ item, column, row }`).
-   - `CellGrid` stamps `itemKey: string`, `parent: CellGridItem | null`, and `parentKey: string` onto each entry. Here, `parent` is `null` for the root grid or the hosting container item for a nested frame. The resulting [`DisplacementPlacement`](../../packages/lib/src/spatial/cellgrid/DisplacementPlacement.ts) entries emit on `dropRequested` and `drop`.
-   - `CellGridDragResult` / `BasicCellGridDragResult` are type-only metadata modules describing the structured drop preview/result contracts.
+    - `CellGridHelper.findMultiItemDisplacement` computes frame-relative `PlacementGeometry` (`{ item, column, row }`).
+    - `CellGrid` stamps `itemKey: string`, `parent: CellGridItem | null`, and `parentKey: string` onto each entry. Here, `parent` is `null` for the root grid or the hosting container item for a nested frame. The resulting [`DisplacementPlacement`](../../packages/lib/src/spatial/cellgrid/DisplacementPlacement.ts) entries emit on `dropRequested` and `drop`.
+    - `CellGridDragResult` / `BasicCellGridDragResult` are type-only metadata modules describing the structured drop preview/result contracts.
 
 ---
 

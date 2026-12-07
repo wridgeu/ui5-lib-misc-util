@@ -51,7 +51,11 @@ QUnit.test(
 			"",
 			"No hint, no throw",
 		);
-		assert.strictEqual(controller.formatSelected("A", "none", items), "Bin A (A)", "Title and key");
+		assert.strictEqual(
+			controller.formatSelected("A", "none", items),
+			"Bin A (A)",
+			"Title and key",
+		);
 		assert.strictEqual(
 			controller.formatSelected("HU-1", "none", items),
 			"HU-1",
@@ -175,7 +179,11 @@ QUnit.test(
 			false,
 			"Veto flag restored",
 		);
-		assert.strictEqual(models.playground.getProperty("/keptByMerge"), 1, "Merge keeps the rest");
+		assert.strictEqual(
+			models.playground.getProperty("/keptByMerge"),
+			1,
+			"Merge keeps the rest",
+		);
 		controller.destroy();
 	},
 );
@@ -189,7 +197,9 @@ QUnit.test(
 			toggleStyleClass: (_cls: string, on: boolean) => toggled.push(on),
 		} as never);
 
-		controller.onThemedToggle({ getParameter: () => undefined } as unknown as CheckBox$SelectEvent);
+		controller.onThemedToggle({
+			getParameter: () => undefined,
+		} as unknown as CheckBox$SelectEvent);
 
 		assert.deepEqual(toggled, [false, false], "Off on both grids");
 		controller.destroy();

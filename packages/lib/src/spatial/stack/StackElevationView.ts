@@ -54,7 +54,8 @@ export default class StackElevationView extends StackViewBase {
 		},
 	};
 
-	static readonly renderer: Partial<typeof StackElevationViewRenderer> = StackElevationViewRenderer;
+	static readonly renderer: Partial<typeof StackElevationViewRenderer> =
+		StackElevationViewRenderer;
 
 	/**
 	 * Computes the 2D elevation layout transform for rendering or subclass overlays.
@@ -100,7 +101,8 @@ export default class StackElevationView extends StackViewBase {
 		const info = super.getFocusInfo() as { preventScroll?: boolean; bandId?: string };
 		const dom = this.getDomRef();
 		const active = document.activeElement;
-		const bandEl = active instanceof Element ? active.closest("[data-stackvis-band-layer]") : null;
+		const bandEl =
+			active instanceof Element ? active.closest("[data-stackvis-band-layer]") : null;
 		if (bandEl && dom?.contains(bandEl) && bandEl.id) {
 			info.bandId = bandEl.id;
 		}
@@ -108,7 +110,10 @@ export default class StackElevationView extends StackViewBase {
 	}
 
 	private _syncBandRovingTabIndex(dom: Element, activeBand: Element): void {
-		applyRovingTabIndex(dom.querySelectorAll<Element>("[data-stackvis-band-layer]"), activeBand);
+		applyRovingTabIndex(
+			dom.querySelectorAll<Element>("[data-stackvis-band-layer]"),
+			activeBand,
+		);
 	}
 
 	/** Keeps layer-band roving tabindex synced on direct pointer or programmatic focus. */

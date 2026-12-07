@@ -4,6 +4,7 @@ import Device from "sap/ui/Device";
 import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import type V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
+import AudioFeedback from "ui5/misc/util/feedback/AudioFeedback";
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
 import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
@@ -16,6 +17,7 @@ import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter
  */
 export default class Component extends UIComponent {
 	private contentDensityClass: string | undefined;
+	private audioFeedback!: AudioFeedback;
 	private dialogManager!: DialogManager;
 	private messageHandler!: MessageHandler;
 	private messageBoxSequencer!: MessageBoxSequencer;
@@ -34,6 +36,7 @@ export default class Component extends UIComponent {
 
 	public init(): void {
 		super.init();
+		this.audioFeedback = new AudioFeedback();
 		this.dialogManager = new DialogManager(this, {
 			fragmentBasePath: "view/dialogs",
 			controllerBasePath: "controller/dialogs",
@@ -79,10 +82,16 @@ export default class Component extends UIComponent {
 			) {
 				this.contentDensityClass = "";
 			} else {
-				this.contentDensityClass = Device.support.touch ? "sapUiSizeCozy" : "sapUiSizeCompact";
+				this.contentDensityClass = Device.support.touch
+					? "sapUiSizeCozy"
+					: "sapUiSizeCompact";
 			}
 		}
 		return this.contentDensityClass;
+	}
+
+	public getAudioFeedback(): AudioFeedback {
+		return this.audioFeedback;
 	}
 
 	public getDialogManager(): DialogManager {
@@ -138,6 +147,7 @@ export default class Component extends UIComponent {
 	}
 
 	public exit(): void {
+		this.audioFeedback.destroy();
 		this.dialogManager.destroy();
 		this.messageHandler.destroy();
 		this.messageBoxSequencer.destroy();

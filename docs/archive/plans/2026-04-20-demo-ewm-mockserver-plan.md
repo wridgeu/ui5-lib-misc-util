@@ -308,11 +308,11 @@ Insert at the top of `server.customMiddleware` (before `ui5-tooling-transpile-mi
 - name: sap-fe-mockserver
   afterMiddleware: compression
   configuration:
-    services:
-      - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
-        metadataPath: ./webapp/mockdata/v2/metadata.xml
-        mockdataPath: ./webapp/mockdata/v2
-        generateMockData: false
+      services:
+          - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
+            metadataPath: ./webapp/mockdata/v2/metadata.xml
+            mockdataPath: ./webapp/mockdata/v2
+            generateMockData: false
 ```
 
 Keep the other middleware entries untouched but switch `ui5-tooling-transpile-middleware`'s `afterMiddleware:` to `sap-fe-mockserver` so the chain reads mockserver → transpile → modules → livereload.
@@ -707,7 +707,9 @@ export default class MessagingOData extends BaseController {
 					error: (err: unknown) => reject(err),
 				});
 			});
-			this.getOwnerComponent().getMessageHandler().showSuccess("WarehouseOrder 1000001 loaded");
+			this.getOwnerComponent()
+				.getMessageHandler()
+				.showSuccess("WarehouseOrder 1000001 loaded");
 		} catch (err) {
 			this.getOwnerComponent()
 				.getMessageHandler()
@@ -890,7 +892,9 @@ export default {
 		const orders = await loadOrders();
 		const parentWh = String(context.data.WarehouseOrder ?? "");
 		const warehouse = String(context.key.Warehouse ?? "");
-		const parent = orders.find((o) => o.Warehouse === warehouse && o.WarehouseOrder === parentWh);
+		const parent = orders.find(
+			(o) => o.Warehouse === warehouse && o.WarehouseOrder === parentWh,
+		);
 		if (parent?.WarehouseOrderStatus === "LOCK") {
 			return {
 				statusCode: 400,
@@ -995,24 +999,24 @@ Extend each `services` entry with an `entities` array pointing at the handlers:
 
 ```yaml
 services:
-  - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
-    metadataPath: ./webapp/mockdata/v2/metadata.xml
-    mockdataPath: ./webapp/mockdata/v2
-    generateMockData: false
-    entities:
-      - name: WarehouseOrder
-        handler: ./webapp/mockdata/v2/handlers/warehouseOrderHandler.ts
-      - name: WarehouseTask
-        handler: ./webapp/mockdata/v2/handlers/warehouseTaskHandler.ts
-  - urlPath: /sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001
-    metadataPath: ./webapp/mockdata/v4/metadata.xml
-    mockdataPath: ./webapp/mockdata/v4
-    generateMockData: false
-    entities:
-      - name: WarehouseOrder
-        handler: ./webapp/mockdata/v4/handlers/warehouseOrderHandler.ts
-      - name: WarehouseTask
-        handler: ./webapp/mockdata/v4/handlers/warehouseTaskHandler.ts
+    - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
+      metadataPath: ./webapp/mockdata/v2/metadata.xml
+      mockdataPath: ./webapp/mockdata/v2
+      generateMockData: false
+      entities:
+          - name: WarehouseOrder
+            handler: ./webapp/mockdata/v2/handlers/warehouseOrderHandler.ts
+          - name: WarehouseTask
+            handler: ./webapp/mockdata/v2/handlers/warehouseTaskHandler.ts
+    - urlPath: /sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001
+      metadataPath: ./webapp/mockdata/v4/metadata.xml
+      mockdataPath: ./webapp/mockdata/v4
+      generateMockData: false
+      entities:
+          - name: WarehouseOrder
+            handler: ./webapp/mockdata/v4/handlers/warehouseOrderHandler.ts
+          - name: WarehouseTask
+            handler: ./webapp/mockdata/v4/handlers/warehouseTaskHandler.ts
 ```
 
 Verify the exact config key (`entities[].handler` vs `entitySets[].handler`) against the installed version's README; fe-mockserver has had minor churn on these keys.

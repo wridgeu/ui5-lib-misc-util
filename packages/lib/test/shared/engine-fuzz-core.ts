@@ -270,7 +270,8 @@ function checkNoOverlap(layouts: EngineLayout[]): string | null {
 		for (let j = i + 1; j < layouts.length; j++) {
 			const a = layouts[i]!;
 			const b = layouts[j]!;
-			const overlapX = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+			const overlapX =
+				Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
 			const overlapY = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
 			if (overlapX > TOL && overlapY > TOL) {
 				return `overlap between items ${i} and ${j}`;

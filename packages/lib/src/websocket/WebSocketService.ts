@@ -340,7 +340,9 @@ export default class WebSocketService extends EventProvider {
 		}
 		this._beforeReconnect = settings?.beforeReconnect;
 		this._onOnlineBound = this._attachOnlineListener(settings?.reconnectOnOnline);
-		this._onVisibilityChangeBound = this._attachVisibilityListener(settings?.reconnectOnVisible);
+		this._onVisibilityChangeBound = this._attachVisibilityListener(
+			settings?.reconnectOnVisible,
+		);
 
 		// RetryStrategy's events are untyped; cast to the typed shapes at this boundary.
 		this._retryStrategy.attachEvent("scheduled", (event: Event) => {
@@ -616,14 +618,20 @@ export default class WebSocketService extends EventProvider {
 	/**
 	 * Attaches a handler to the `open` event.
 	 */
-	public attachOpen(handler: (event: WebSocketService$OpenEvent) => void, listener?: object): this {
+	public attachOpen(
+		handler: (event: WebSocketService$OpenEvent) => void,
+		listener?: object,
+	): this {
 		this.attachEvent("open", handler, listener);
 		return this;
 	}
 	/**
 	 * Detaches a handler from the `open` event.
 	 */
-	public detachOpen(handler: (event: WebSocketService$OpenEvent) => void, listener?: object): this {
+	public detachOpen(
+		handler: (event: WebSocketService$OpenEvent) => void,
+		listener?: object,
+	): this {
 		this.detachEvent("open", handler, listener);
 		return this;
 	}
@@ -1016,7 +1024,9 @@ export default class WebSocketService extends EventProvider {
 	private _onWatchdogExpire(): void {
 		const socket = this._socket;
 		if (socket === null) return;
-		logger.info("WebSocketService: heartbeat watchdog expired; detaching socket to trigger retry");
+		logger.info(
+			"WebSocketService: heartbeat watchdog expired; detaching socket to trigger retry",
+		);
 		if (this._stableTimer !== null) {
 			clearTimeout(this._stableTimer);
 			this._stableTimer = null;

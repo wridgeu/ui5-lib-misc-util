@@ -91,7 +91,17 @@ QUnit.test(
 			"Blocked",
 		);
 		assert.strictEqual(
-			ewmPackstation.compartmentStatusText(false, "", "", 0, 0, "", "Blocked", "Empty", "Other"),
+			ewmPackstation.compartmentStatusText(
+				false,
+				"",
+				"",
+				0,
+				0,
+				"",
+				"Blocked",
+				"Empty",
+				"Other",
+			),
 			"Empty",
 		);
 		assert.strictEqual(
@@ -126,7 +136,10 @@ QUnit.test(
 		assert.strictEqual(ewmPackstation.compartmentStatusState(true, "OPEN", "WT1"), "Error");
 		assert.strictEqual(ewmPackstation.compartmentStatusState(false, "EXCP", "WT1"), "Error");
 		assert.strictEqual(ewmPackstation.compartmentStatusState(false, "CONF", "WT1"), "Success");
-		assert.strictEqual(ewmPackstation.compartmentStatusState(false, "OPEN", "WT1"), "Information");
+		assert.strictEqual(
+			ewmPackstation.compartmentStatusState(false, "OPEN", "WT1"),
+			"Information",
+		);
 		assert.strictEqual(ewmPackstation.compartmentStatusState(false, "", ""), "None");
 	},
 );
@@ -136,7 +149,11 @@ QUnit.module("formatter - gs1FieldValue");
 QUnit.test(
 	"formats Date in local calendar time, passes primitives, blanks nullish",
 	(assert: Assert) => {
-		assert.strictEqual(gs1FieldValue(new Date(2026, 2, 5)), "2026-03-05", "local date preserved");
+		assert.strictEqual(
+			gs1FieldValue(new Date(2026, 2, 5)),
+			"2026-03-05",
+			"local date preserved",
+		);
 		assert.strictEqual(gs1FieldValue("ABC-123"), "ABC-123", "string");
 		assert.strictEqual(gs1FieldValue(42), "42", "number");
 		assert.strictEqual(gs1FieldValue(null), "", "null");
@@ -231,7 +248,10 @@ QUnit.test("the most severe message picks the button type and icon", (assert: As
 	type Type = "Error" | "Warning" | "Success" | "Information";
 	const of = (...types: Type[]) => types.map((type) => new Message({ type, message: type }));
 	assert.strictEqual(messageButtonType(of("Information", "Error", "Warning")), "Negative");
-	assert.strictEqual(messageButtonIcon(of("Information", "Error", "Warning")), "sap-icon://error");
+	assert.strictEqual(
+		messageButtonIcon(of("Information", "Error", "Warning")),
+		"sap-icon://error",
+	);
 	assert.strictEqual(messageButtonType(of("Success", "Warning")), "Critical");
 	assert.strictEqual(messageButtonType(of("Information", "Success")), "Success");
 	assert.strictEqual(messageButtonType(of("Information")), "Neutral");

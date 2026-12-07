@@ -93,7 +93,9 @@ try {
 ```ts
 const event = await Promise.race([
 	provider.once("CONFIRM"),
-	new Promise<never>((_, reject) => setTimeout(() => reject(new Error("dialog timeout")), 30_000)),
+	new Promise<never>((_, reject) =>
+		setTimeout(() => reject(new Error("dialog timeout")), 30_000),
+	),
 ]);
 ```
 

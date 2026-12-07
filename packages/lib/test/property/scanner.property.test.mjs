@@ -15,7 +15,10 @@ describe("scanner/parsers property-based verification", () => {
 		fc.assert(
 			fc.property(
 				fc.oneof(fc.string(), arbDigits),
-				fc.oneof(fc.integer({ min: -5, max: 30 }), fc.double({ min: 0.1, max: 10, noNaN: true })),
+				fc.oneof(
+					fc.integer({ min: -5, max: 30 }),
+					fc.double({ min: 0.1, max: 10, noNaN: true }),
+				),
 				(raw, width) => {
 					const once = alphaInput(raw, width);
 					const twice = alphaInput(once, width);
@@ -61,7 +64,10 @@ describe("scanner/parsers property-based verification", () => {
 
 		fc.assert(
 			fc.property(arbDigits, fc.integer({ min: 1, max: 24 }), (digits, width) => {
-				assert.equal(stripLeadingZeros(alphaInput(digits, width)), stripLeadingZeros(digits));
+				assert.equal(
+					stripLeadingZeros(alphaInput(digits, width)),
+					stripLeadingZeros(digits),
+				);
 			}),
 		);
 	});

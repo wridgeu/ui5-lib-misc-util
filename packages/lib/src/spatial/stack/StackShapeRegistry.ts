@@ -480,7 +480,9 @@ const SheetShapeRenderer: StackShapeRenderer = {
 	renderTop(rm, ctx) {
 		emitRect(
 			rm,
-			ctx.isUnderlay ? "ui5MiscUtilStackItem__underlayFace" : "ui5MiscUtilStackItem__sheetTop",
+			ctx.isUnderlay
+				? "ui5MiscUtilStackItem__underlayFace"
+				: "ui5MiscUtilStackItem__sheetTop",
 			ctx.x,
 			ctx.y,
 			ctx.width,

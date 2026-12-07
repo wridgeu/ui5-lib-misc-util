@@ -207,9 +207,16 @@ export function parseXmlElements(xmlText, options = {}) {
 
 	sharedParser.eventHandler = (event, data) => {
 		if (event === SaxEventType.OpenTag) {
-			elements.push(recordOpenTag(/** @type {import("sax-wasm").Tag} */ (data), baseLine, stack));
+			elements.push(
+				recordOpenTag(/** @type {import("sax-wasm").Tag} */ (data), baseLine, stack),
+			);
 		} else if (event === SaxEventType.CloseTag) {
-			recordCloseTag(/** @type {import("sax-wasm").Tag} */ (data), baseLine, stack, parseErrors);
+			recordCloseTag(
+				/** @type {import("sax-wasm").Tag} */ (data),
+				baseLine,
+				stack,
+				parseErrors,
+			);
 		}
 	};
 
@@ -329,7 +336,9 @@ export function buildControlAttributeMap(model, program, rootDir = DEFAULT_ROOT)
 /** @param {{ name: string, prefix: string, uri: string }} attr */
 function isNamespaceDeclaration(attr) {
 	return (
-		attr.name === "xmlns" || attr.prefix === "xmlns" || attr.uri === "http://www.w3.org/2000/xmlns/"
+		attr.name === "xmlns" ||
+		attr.prefix === "xmlns" ||
+		attr.uri === "http://www.w3.org/2000/xmlns/"
 	);
 }
 

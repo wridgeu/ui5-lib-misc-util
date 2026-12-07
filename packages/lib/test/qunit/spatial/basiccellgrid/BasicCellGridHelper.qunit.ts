@@ -181,7 +181,10 @@ QUnit.test("NaN, Infinity, and non-positive coordinates/spans are rejected", (as
 		"Infinity colSpan/maxCol",
 	);
 	assert.notOk(BasicCellGridHelper.checkCollision(1, 1, 0, 1, 4, 3, []).fits, "zero colSpan");
-	assert.notOk(BasicCellGridHelper.checkCollision(1, 1, 1, -2, 4, 3, []).fits, "negative rowSpan");
+	assert.notOk(
+		BasicCellGridHelper.checkCollision(1, 1, 1, -2, 4, 3, []).fits,
+		"negative rowSpan",
+	);
 });
 
 // ============================================================

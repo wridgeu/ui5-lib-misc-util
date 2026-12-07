@@ -96,7 +96,10 @@ QUnit.test("renders crisp SVG and fires rendered event for valid bound values", 
 		"preserveLightSurface defaults to true",
 	);
 	assert.strictEqual(dom?.getAttribute("role"), "img", "non-interactive barcode has role=img");
-	assert.ok(dom?.getAttribute("aria-label")?.includes("HU-000184920"), "aria-label includes value");
+	assert.ok(
+		dom?.getAttribute("aria-label")?.includes("HU-000184920"),
+		"aria-label includes value",
+	);
 
 	const svg = dom?.querySelector("svg.ui5MiscUtilBarcodeSvg");
 	assert.ok(svg, "mounted parsed SVG inside surface");
@@ -120,11 +123,18 @@ QUnit.test(
 		await nextUIUpdate();
 
 		const params = await errorPromise;
-		assert.strictEqual(params.code, "ENCODING_FAILED", "error event carries ENCODING_FAILED code");
+		assert.strictEqual(
+			params.code,
+			"ENCODING_FAILED",
+			"error event carries ENCODING_FAILED code",
+		);
 		assert.strictEqual(params.symbology, "EAN13", "error event carries symbology");
 
 		const dom = control.getDomRef();
-		assert.ok(dom?.classList.contains("ui5MiscUtilBarcode--error"), "control enters Error state");
+		assert.ok(
+			dom?.classList.contains("ui5MiscUtilBarcode--error"),
+			"control enters Error state",
+		);
 		assert.strictEqual(dom?.querySelector("svg"), null, "surface is cleared on error");
 	},
 );
@@ -246,7 +256,10 @@ QUnit.test(
 			async toSVG(): Promise<string> {
 				return "<div>not an svg</div>";
 			},
-			async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+			async toCanvas(
+				_r: BarcodeRenderRequest,
+				c?: HTMLCanvasElement,
+			): Promise<HTMLCanvasElement> {
 				return c ?? document.createElement("canvas");
 			},
 		};
@@ -257,7 +270,11 @@ QUnit.test(
 			control.placeAt("qunit-fixture");
 			await nextUIUpdate();
 			const params = await errorPromise;
-			assert.strictEqual(params.code, "ENCODING_FAILED", "malformed SVG fires ENCODING_FAILED");
+			assert.strictEqual(
+				params.code,
+				"ENCODING_FAILED",
+				"malformed SVG fires ENCODING_FAILED",
+			);
 			assert.ok(
 				control.getDomRef()?.classList.contains("ui5MiscUtilBarcode--error"),
 				"control enters Error state on malformed SVG",
@@ -331,7 +348,10 @@ QUnit.test(
 			async toSVG(): Promise<string> {
 				return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><rect width="10" height="10" onclick="alert(2)"/></svg>';
 			},
-			async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+			async toCanvas(
+				_r: BarcodeRenderRequest,
+				c?: HTMLCanvasElement,
+			): Promise<HTMLCanvasElement> {
 				return c ?? document.createElement("canvas");
 			},
 		};
@@ -369,7 +389,10 @@ QUnit.test("caches failed key to avoid re-encoding on unrelated re-renders", asy
 			calls++;
 			throw new Error("boom");
 		},
-		async toCanvas(_r: BarcodeRenderRequest, c?: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+		async toCanvas(
+			_r: BarcodeRenderRequest,
+			c?: HTMLCanvasElement,
+		): Promise<HTMLCanvasElement> {
 			return c ?? document.createElement("canvas");
 		},
 	};
@@ -384,7 +407,11 @@ QUnit.test("caches failed key to avoid re-encoding on unrelated re-renders", asy
 
 		control.setWidth("12rem");
 		await nextUIUpdate();
-		assert.strictEqual(calls, 1, "unrelated property update does not re-trigger failing encode");
+		assert.strictEqual(
+			calls,
+			1,
+			"unrelated property update does not re-trigger failing encode",
+		);
 	} finally {
 		control?.destroy();
 		control = null;

@@ -36,6 +36,11 @@ export const DEMO_GROUPS: Record<string, DemoGroupConfig> = {
 		recipe: "/guides/recipes/dialog",
 		guide: "/guides/modules/dialog",
 	},
+	feedback: {
+		samples: [{ route: "feedback", label: "AudioFeedback Soundboard" }],
+		recipe: "/guides/recipes/feedback",
+		guide: "/guides/modules/feedback",
+	},
 	focus: {
 		samples: [{ route: "focus", label: "FocusHandler Playground" }],
 		recipe: "/guides/recipes/focus",

@@ -155,7 +155,11 @@ QUnit.test(
 		controller.onInit();
 
 		assert.strictEqual(models.result?.getProperty("/isValid"), false, "result model installed");
-		assert.strictEqual(models.result?.getProperty("/valueState"), "None", "result starts empty");
+		assert.strictEqual(
+			models.result?.getProperty("/valueState"),
+			"None",
+			"result starts empty",
+		);
 		assert.strictEqual(
 			models.viewState?.getProperty("/clearOnSubmit"),
 			true,
@@ -180,7 +184,10 @@ QUnit.test(
 		change("stripLeadingZeros");
 		change("none");
 
-		assert.ok(setParser.firstCall.calledWithExactly(stripLeadingZeros), "strip parser installed");
+		assert.ok(
+			setParser.firstCall.calledWithExactly(stripLeadingZeros),
+			"strip parser installed",
+		);
 		assert.ok(setParser.secondCall.calledWithExactly(null), "parser cleared for other keys");
 		controller.destroy();
 	},
@@ -210,7 +217,10 @@ QUnit.test(
 
 		controller.onPresetGtin();
 
-		assert.ok(setValue.calledOnceWithExactly("0109521234543213"), "raw bytes land on the input");
+		assert.ok(
+			setValue.calledOnceWithExactly("0109521234543213"),
+			"raw bytes land on the input",
+		);
 		controller.destroy();
 	},
 );

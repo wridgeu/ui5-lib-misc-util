@@ -208,7 +208,11 @@ export default class MessagingOData extends BaseController {
 	 */
 	public onV2BatchErrors(): void {
 		const v2 = this._freshModel("v2") as V2ODataModel;
-		v2.update(BATCH_TASK_KEY_V2, { WarehouseOrder: "1000091", WarehouseTaskStatus: "CONF" }, {});
+		v2.update(
+			BATCH_TASK_KEY_V2,
+			{ WarehouseOrder: "1000091", WarehouseTaskStatus: "CONF" },
+			{},
+		);
 	}
 
 	/**

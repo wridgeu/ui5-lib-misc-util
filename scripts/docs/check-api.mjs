@@ -340,7 +340,13 @@ export function analyzePublicSources(program, publicFiles, srcDir) {
 				recordStatementNames(stmt, internalNames);
 				continue;
 			}
-			indexStatementDeclsAndMembers(stmt, checker, declBySymbolName, publicTsMembers, allTsMembers);
+			indexStatementDeclsAndMembers(
+				stmt,
+				checker,
+				declBySymbolName,
+				publicTsMembers,
+				allTsMembers,
+			);
 			if (ts.isClassDeclaration(stmt) && readControlMetadata(stmt)) {
 				const set = controlNamesByFile.get(filePath) ?? new Set();
 				set.add(stmt.name?.text ?? "default");
@@ -406,7 +412,8 @@ function parseLinkTarget(rawTarget) {
 function collectLinksFromComment(comment, sf, out) {
 	if (!comment || typeof comment === "string") return;
 	for (const part of comment) {
-		if (!ts.isJSDocLink(part) && !ts.isJSDocLinkCode(part) && !ts.isJSDocLinkPlain(part)) continue;
+		if (!ts.isJSDocLink(part) && !ts.isJSDocLinkCode(part) && !ts.isJSDocLinkPlain(part))
+			continue;
 		const raw = part
 			.getText(sf)
 			.replace(/^\{@link(?:code|plain)?\s*|\}$/g, "")
@@ -748,7 +755,9 @@ export function checkLibraryManifestParity(model, discovered) {
 
 	const manifestTypes = new Set(model.manifest.types);
 	const registeredDataTypes = new Set(model.manifest.registeredDataTypes ?? []);
-	for (const fqn of manifestTypes.difference(registeredDataTypes).difference(index.symbolsByFqn)) {
+	for (const fqn of manifestTypes
+		.difference(registeredDataTypes)
+		.difference(index.symbolsByFqn)) {
 		errors.push(
 			`library.ts lists type "${fqn}" not exported in public API model or DataType.createType/registerEnum`,
 		);
@@ -790,7 +799,12 @@ export function checkApi(options = {}) {
 		index,
 	});
 
-	const errors = [...sinceRes.errors, ...linksRes.errors, ...convRes.errors, ...manifestRes.errors];
+	const errors = [
+		...sinceRes.errors,
+		...linksRes.errors,
+		...convRes.errors,
+		...manifestRes.errors,
+	];
 
 	return {
 		ok: errors.length === 0,

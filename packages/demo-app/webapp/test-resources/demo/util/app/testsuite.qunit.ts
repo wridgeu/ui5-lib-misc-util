@@ -64,6 +64,9 @@ export default {
 		Focus: {
 			title: "QUnit Tests for demo.util.app.controller.Focus",
 		},
+		Feedback: {
+			title: "QUnit Tests for demo.util.app.controller.Feedback",
+		},
 		Scanner: {
 			title: "QUnit Tests for demo.util.app.controller.Scanner",
 		},

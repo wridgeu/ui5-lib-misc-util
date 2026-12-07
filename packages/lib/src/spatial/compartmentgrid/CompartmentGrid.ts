@@ -390,7 +390,9 @@ export default class CompartmentGrid extends Control {
 	 * CompartmentGrid too; those belong to that control.
 	 */
 	private _isItemEvent(event: jQuery.Event): boolean {
-		return (event.target as HTMLElement | null)?.hasAttribute("data-compartmentgrid-key") ?? false;
+		return (
+			(event.target as HTMLElement | null)?.hasAttribute("data-compartmentgrid-key") ?? false
+		);
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
@@ -424,7 +426,8 @@ export default class CompartmentGrid extends Control {
 				return { item, visualRow: rect.row, visualCol: rect.col };
 			})
 			.filter(
-				(v): v is { item: CompartmentGridItem; visualRow: number; visualCol: number } => v !== null,
+				(v): v is { item: CompartmentGridItem; visualRow: number; visualCol: number } =>
+					v !== null,
 			);
 
 		withVisual.sort((a, b) => {

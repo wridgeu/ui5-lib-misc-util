@@ -56,7 +56,8 @@ const makeMockOwner = (): View =>
 	asView({
 		getId: () => "viewId",
 		createId: (id: string) => `viewId--${id}`,
-		getLocalId: (sId: string) => (sId.startsWith("viewId--") ? sId.slice("viewId--".length) : null),
+		getLocalId: (sId: string) =>
+			sId.startsWith("viewId--") ? sId.slice("viewId--".length) : null,
 	} satisfies MockOwner);
 
 // ============================================================
@@ -405,7 +406,11 @@ QUnit.test(
 		await Promise.resolve();
 
 		assert.strictEqual(second, first, "Same cached provider returned synchronously");
-		assert.strictEqual(internals(manager)._dialogs.size, 0, "Cache evicted after re-open failure");
+		assert.strictEqual(
+			internals(manager)._dialogs.size,
+			0,
+			"Cache evicted after re-open failure",
+		);
 
 		const rejected = await onceRejection;
 		assert.ok(rejected instanceof Error, "Pending once() promise rejected, did not hang");
@@ -454,7 +459,11 @@ QUnit.test(
 		});
 
 		assert.strictEqual(second, first, "Second open() returns the cached provider");
-		assert.strictEqual(internals(reuseManager)._dialogs.size, 1, "Only one provider is tracked");
+		assert.strictEqual(
+			internals(reuseManager)._dialogs.size,
+			1,
+			"Only one provider is tracked",
+		);
 		assert.ok(
 			updateDataSpy.calledOnce,
 			"updateData is invoked exactly once on the cached provider",
@@ -597,9 +606,17 @@ QUnit.test(
 		});
 
 		assert.ok(second === first, "Second open() returns the cached provider");
-		assert.strictEqual(openStub.callCount, 1, "The open destroy-mode provider is not re-opened");
+		assert.strictEqual(
+			openStub.callCount,
+			1,
+			"The open destroy-mode provider is not re-opened",
+		);
 		assert.strictEqual(updateDataSpy.callCount, 0, "updateData is not invoked");
-		assert.strictEqual(internals(reuseManager)._dialogs.size, 1, "Only one provider is tracked");
+		assert.strictEqual(
+			internals(reuseManager)._dialogs.size,
+			1,
+			"Only one provider is tracked",
+		);
 	},
 );
 
@@ -767,7 +784,11 @@ QUnit.test(
 			cacheMode: "reuse",
 		});
 
-		assert.strictEqual(internals(manager)._dialogs.size, 2, "Two providers tracked before destroy");
+		assert.strictEqual(
+			internals(manager)._dialogs.size,
+			2,
+			"Two providers tracked before destroy",
+		);
 
 		manager.destroy();
 
@@ -1220,14 +1241,21 @@ QUnit.test(
 		// Second closeLatest() skips already-closing `closingTop` and destroyed `deadReuse`, closing `bottom`.
 		assert.strictEqual(manager.closeLatest(), true, "second closeLatest closes bottom");
 		assert.ok(closeStub.secondCall.calledOn(bottom), "targeted bottom dialog underneath");
-		assert.notOk(closeStub.calledOn(closingTop), "did not call close() on already-closing dialog");
+		assert.notOk(
+			closeStub.calledOn(closingTop),
+			"did not call close() on already-closing dialog",
+		);
 		assert.notOk(
 			internals(manager)._dialogs.has("viewId--deadReuse"),
 			"evicted destroyed reuse provider from _dialogs",
 		);
 
 		// Third closeLatest() returns false.
-		assert.strictEqual(manager.closeLatest(), false, "returns false when no open dialogs remain");
+		assert.strictEqual(
+			manager.closeLatest(),
+			false,
+			"returns false when no open dialogs remain",
+		);
 		manager.destroy();
 	},
 );
@@ -1322,13 +1350,20 @@ QUnit.test(
 		assert.ok(closeStub.getCall(0).calledOn(third), "closed third first (LIFO)");
 		assert.ok(closeStub.getCall(1).calledOn(second), "closed second next");
 		assert.ok(closeStub.getCall(2).calledOn(first), "closed first last");
-		assert.strictEqual(internals(closeLatestManager)._openOrder.length, 0, "open stack is empty");
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			0,
+			"open stack is empty",
+		);
 
 		// Manager is not destroyed and reuse-mode dialog remains cached and reopenable.
 		const reopened = openReuseDialog(closeLatestManager, owner, "second");
 		assert.strictEqual(reopened, second, "reuse-mode provider is still cached and reopened");
 		const fresh = openDestroyDialog(closeLatestManager, owner, "fourth");
-		assert.ok(fresh instanceof DialogProvider, "manager can still open new dialogs after closeAll");
+		assert.ok(
+			fresh instanceof DialogProvider,
+			"manager can still open new dialogs after closeAll",
+		);
 	},
 );
 
@@ -1350,7 +1385,11 @@ QUnit.test(
 
 		assert.strictEqual(closeStub.callCount, 1, "only live dialog was closed");
 		assert.ok(closeStub.firstCall.calledOn(live), "closed the live dialog");
-		assert.strictEqual(internals(closeLatestManager)._openOrder.length, 0, "stack fully cleared");
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			0,
+			"stack fully cleared",
+		);
 		assert.notOk(
 			internals(closeLatestManager)._dialogs.has("viewId--deadReuse"),
 			"destroyed reuse provider evicted from cache",

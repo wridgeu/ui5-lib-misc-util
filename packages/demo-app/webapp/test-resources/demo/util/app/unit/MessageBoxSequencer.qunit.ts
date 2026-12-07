@@ -158,7 +158,11 @@ QUnit.test(
 		const plain = handleMessage.secondCall.args[1] as Record<string, unknown>;
 		assert.notOk("icon" in plain, "NONE is omitted");
 		// Regression: a blank title rendered an empty header bar.
-		assert.strictEqual(plain.title, "sequencerTitle.NONE", "blank title falls back to the type");
+		assert.strictEqual(
+			plain.title,
+			"sequencerTitle.NONE",
+			"blank title falls back to the type",
+		);
 
 		model.setProperty("/boxIcon", "ERROR");
 		controller.onQueueSingle();
@@ -310,8 +314,8 @@ QUnit.test(
 			destroy: this.stub(),
 			getQueueDepth: () => 2,
 		};
-		(controller as unknown as { createPrivateSequencer(): unknown }).createPrivateSequencer = () =>
-			privateSeq;
+		(controller as unknown as { createPrivateSequencer(): unknown }).createPrivateSequencer =
+			() => privateSeq;
 
 		controller.onQueueThenDestroy();
 		assert.strictEqual(privateSeq.handleMessage.callCount, 3, "Queued on the private one");
@@ -330,7 +334,9 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const controller = new MessageBoxSequencer(CONTROLLER_NAME);
 		let model!: JSONModel;
-		this.stub(controller, "getView").returns({ setModel: (m: JSONModel) => (model = m) } as never);
+		this.stub(controller, "getView").returns({
+			setModel: (m: JSONModel) => (model = m),
+		} as never);
 		this.stub(
 			controller as unknown as { getResourceBundle(): Promise<unknown> },
 			"getResourceBundle",

@@ -74,7 +74,9 @@ test.describe("Utility modules end-to-end", () => {
 		await ui5.waitForUI5();
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 
-		await page.getByRole("button", { name: t("dialog.openStackedDialogs"), exact: true }).click();
+		await page
+			.getByRole("button", { name: t("dialog.openStackedDialogs"), exact: true })
+			.click();
 		await ui5.waitForUI5();
 		const outerDialog = page.getByRole("dialog", { name: "Outer Dialog" });
 		await expect(outerDialog).toBeVisible();
@@ -184,10 +186,79 @@ test.describe("Utility modules end-to-end", () => {
 		await expect(sendRawBtn).toBeEnabled({ timeout: 10_000 });
 
 		await sendRawBtn.click();
-		await expect(page.getByText("recv", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText("recv", { exact: true }).first()).toBeVisible({
+			timeout: 10_000,
+		});
 
 		await disconnectBtn.click();
 		await expect(connectBtn).toBeEnabled({ timeout: 10_000 });
 		await expect(sendRawBtn).toBeDisabled();
+	});
+
+	test("Feedback: synthesizes real Web Audio profiles, preempts rapid scans, decodes WAV AudioBuffer, and enforces mute", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.installWebAudioSpy();
+		await ui5.open("feedback");
+		await ui5.expectPageTitle(t("feedback.pageTitle"));
+
+		await page.getByRole("button", { name: t("feedback.playSuccess"), exact: true }).click();
+		await ui5.waitForUI5();
+
+		let spy = await ui5.readWebAudioSpy();
+		expect(spy.contextsCreated).toBe(1);
+		expect(spy.oscillators.slice(-2)).toMatchObject([
+			{ type: "triangle", frequencies: [880], startCalls: 1 },
+			{ type: "triangle", frequencies: [1318.5], startCalls: 1 },
+		]);
+
+		// Rapid scan: Success followed 40 ms later by Error preempts the previous voices
+		const oscBeforeRapid = spy.oscillators.length;
+		await page.getByRole("button", { name: t("feedback.rapidScanBtn"), exact: true }).click();
+		await expect
+			.poll(async () => (await ui5.readWebAudioSpy()).oscillators.length)
+			.toBe(oscBeforeRapid + 4);
+		spy = await ui5.readWebAudioSpy();
+		const rapidOscs = spy.oscillators.slice(oscBeforeRapid);
+		// Note 2 of Success (65..160ms) is preempted early at +40ms.
+		expect(rapidOscs[1].stopCalls).toBe(2);
+		expect(rapidOscs[2]).toMatchObject({ type: "sawtooth", frequencies: [330], startCalls: 1 });
+		expect(rapidOscs[3]).toMatchObject({ type: "sawtooth", frequencies: [220], startCalls: 1 });
+
+		// Custom ToneStep profile
+		const oscBeforeCustom = spy.oscillators.length;
+		await page
+			.getByRole("button", { name: t("feedback.playCustomToneBtn"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		spy = await ui5.readWebAudioSpy();
+		expect(spy.oscillators.slice(oscBeforeCustom)).toMatchObject([
+			{ type: "triangle", frequencies: [740], startCalls: 1 },
+		]);
+
+		// Real Chromium AudioContext.decodeAudioData() on PCM WAV -> AudioBufferSourceNode
+		await page.getByRole("button", { name: t("feedback.playWavBtn"), exact: true }).click();
+		await expect.poll(async () => (await ui5.readWebAudioSpy()).bufferSources.length).toBe(1);
+		spy = await ui5.readWebAudioSpy();
+		expect(spy.bufferSources[0].startCalls).toBe(1);
+		expect(spy.bufferSources[0].duration).toBeGreaterThan(0.15);
+
+		const logBox = page.locator("textarea").first();
+		await expect(logBox).toHaveValue(/play\("success"\) -> true/);
+		await expect(logBox).toHaveValue(/play\("customTone":/);
+		await expect(logBox).toHaveValue(/play\("customWav": AudioBuffer/);
+
+		// Muting drops master gain to 0 and prevents new oscillators from being scheduled
+		const muteBtn = page.getByRole("button", { name: t("feedback.muteBtn"), exact: true });
+		await muteBtn.click();
+		await ui5.waitForUI5();
+		await expect(muteBtn).toHaveAttribute("aria-pressed", "true");
+		const oscBeforeMutedPlay = (await ui5.readWebAudioSpy()).oscillators.length;
+		await page.getByRole("button", { name: t("feedback.playSuccess"), exact: true }).click();
+		await ui5.waitForUI5();
+		spy = await ui5.readWebAudioSpy();
+		expect(spy.masterGainValues.at(-1)).toBe(0);
+		expect(spy.oscillators.length).toBe(oscBeforeMutedPlay);
 	});
 });

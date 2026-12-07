@@ -276,7 +276,10 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const cell = t.getDomRef()!.querySelector(".ui5MiscUtilAdvancedTablarCell")!;
-		assert.ok(cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip"), "grip rendered");
+		assert.ok(
+			cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip"),
+			"grip rendered",
+		);
 		t.destroy();
 	},
 );
@@ -2201,21 +2204,21 @@ The spec status flips from `draft` to `approved` when the user signs off on the 
 ## Self-review notes
 
 - Spec coverage:
-  - `resizeEnabled` and `resizable` defaults / setters: Task 1.
-  - Two new events: Task 4.
-  - Cancellation hooks in `setColumns` / `setRows` / `setRotation`: Task 4.
-  - Renderer corner-grip + LESS: Task 3.
-  - `_validateResize` with rotation translation: Task 5.
-  - `_commitResize` with `dragDropAutoUpdate` + `preventDefault`: Task 6.
-  - Pointer drag (grip pointer-down + axis-lock + indicator): Task 7.
-  - Keyboard mode (Shift+Space, arrows, Space, Escape, R-ignored, mutual exclusion): Task 8.
-  - Locked-self gating + locked-neighbour blocking contract tests: Task 9.
-  - Demo-app extension on the playground (checkbox, info popover, per-item Resizable in toolbar, KeyboardShortcuts row): Task 10.
-  - Dedicated resize view + manifest + Overview tile: Task 11.
-  - Lib README property rows + Resize sub-section + cross-link: Task 12.
-  - Demo-app README recipe with snippets: Task 13.
-  - i18n keys for InvisibleMessage announcements: Task 2 (and consumed by Task 6 / 8).
-  - "Resize never displaces" semantics: enforced by `_validateResize` returning `{fits: false}` on any collision; pointer-up and Space exit on `proposal=undefined` so no commit fires.
+    - `resizeEnabled` and `resizable` defaults / setters: Task 1.
+    - Two new events: Task 4.
+    - Cancellation hooks in `setColumns` / `setRows` / `setRotation`: Task 4.
+    - Renderer corner-grip + LESS: Task 3.
+    - `_validateResize` with rotation translation: Task 5.
+    - `_commitResize` with `dragDropAutoUpdate` + `preventDefault`: Task 6.
+    - Pointer drag (grip pointer-down + axis-lock + indicator): Task 7.
+    - Keyboard mode (Shift+Space, arrows, Space, Escape, R-ignored, mutual exclusion): Task 8.
+    - Locked-self gating + locked-neighbour blocking contract tests: Task 9.
+    - Demo-app extension on the playground (checkbox, info popover, per-item Resizable in toolbar, KeyboardShortcuts row): Task 10.
+    - Dedicated resize view + manifest + Overview tile: Task 11.
+    - Lib README property rows + Resize sub-section + cross-link: Task 12.
+    - Demo-app README recipe with snippets: Task 13.
+    - i18n keys for InvisibleMessage announcements: Task 2 (and consumed by Task 6 / 8).
+    - "Resize never displaces" semantics: enforced by `_validateResize` returning `{fits: false}` on any collision; pointer-up and Space exit on `proposal=undefined` so no commit fires.
 
 - Type consistency: `_keyboardResizeState` shape is identical in tests, internal state, and helper signatures. `_validateResize` returns `{fits, collidingItems}` everywhere. `_commitResize` returns `boolean` and is named consistently.
 

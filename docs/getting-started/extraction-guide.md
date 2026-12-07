@@ -10,13 +10,13 @@ This guide explains how to extract modules from `ui5-lib-misc-util` for standalo
 
 Each non-`spatial` module has **zero imports of other modules** in this library. To extract one, copy its directory:
 
-| Module                                                           | Ships                                                               | Extra Files / Dependencies                                                                                                                             |
-| :--------------------------------------------------------------- | :------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `actions`, `dialog`, `focus`, `messageBoxSequencer`, `messaging` | Helper / orchestration classes                                      | None                                                                                                                                                   |
-| `odata`                                                          | `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, `ODataErrorParser` | Both helpers import `odata/Parse.ts` + `@standard-schema/spec` (types-only). `ODataErrorParser.ts` is fully standalone (`sap/ui/util/XMLHelper` only). |
-| `websocket`                                                      | `WebSocketService`, `WebSocketActionRouter`                         | `@standard-schema/spec` (types-only)                                                                                                                   |
-| `scanner`                                                        | `ScannerInput` control + parsers                                    | Control renderer (`ScannerInputRenderer`)                                                                                                              |
-| `barcode`                                                        | `BarcodeGenerator`, `BwipJsEncoder`, `Barcode` control              | `Barcode.less`, `BARCODE_*` i18n keys, optional `bwip-js` peer dependency                                                                              |
+| Module                                                                       | Ships                                                               | Extra Files / Dependencies                                                                                                                             |
+| :--------------------------------------------------------------------------- | :------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `actions`, `dialog`, `feedback`, `focus`, `messageBoxSequencer`, `messaging` | Helper / orchestration classes                                      | None                                                                                                                                                   |
+| `odata`                                                                      | `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, `ODataErrorParser` | Both helpers import `odata/Parse.ts` + `@standard-schema/spec` (types-only). `ODataErrorParser.ts` is fully standalone (`sap/ui/util/XMLHelper` only). |
+| `websocket`                                                                  | `WebSocketService`, `WebSocketActionRouter`                         | `@standard-schema/spec` (types-only)                                                                                                                   |
+| `scanner`                                                                    | `ScannerInput` control + parsers                                    | Control renderer (`ScannerInputRenderer`)                                                                                                              |
+| `barcode`                                                                    | `BarcodeGenerator`, `BwipJsEncoder`, `Barcode` control              | `Barcode.less`, `BARCODE_*` i18n keys, optional `bwip-js` peer dependency                                                                              |
 
 The `spatial/*` sub-modules form a **family**, not independent units. Ten shared files live at the family level:
 
@@ -44,12 +44,12 @@ UI5 supports `type: module` in `ui5.yaml` for shipping plain ECMAScript modules 
 ```yaml
 specVersion: "4.0"
 metadata:
-  name: my.util.dialog
+    name: my.util.dialog
 type: module
 resources:
-  configuration:
-    paths:
-      /resources/my/util/dialog/: dist
+    configuration:
+        paths:
+            /resources/my/util/dialog/: dist
 ```
 
 `dist` is the folder holding the compiled `.js` files. Without the `paths` mapping, UI5 Tooling serves the project root at `/`, not under the namespace.
@@ -57,7 +57,7 @@ resources:
 See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
 > [!IMPORTANT]
-> `type: module` projects have no `library-preload` and no `library.ts` entry point. They cannot call `Lib.init()` or `DataType.registerEnum()` at framework startup. Use this path only for **non-control utilities**: `dialog`, `odata`, `focus`, `actions`, `messageBoxSequencer`, `websocket`, and `messaging`. Note that `actions` reads `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED` via `Lib.getResourceBundleFor("ui5.misc.util")`. In paths 1, 2, or 4, point `libText` in `ActionState.ts` at your app's bundle (see [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library)). Do **not** use this path for modules that ship UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`, `StackIsoView`, `StackElevationView`, `StackLayerView`, `ScannerInput`, `Barcode`). Use path 3 (UI5 library) so their metadata, enum types, and themed CSS register correctly. The headless `BarcodeGenerator` and `BwipJsEncoder` classes can use path 1 without the `Barcode` control.
+> `type: module` projects have no `library-preload` and no `library.ts` entry point. They cannot call `Lib.init()` or `DataType.registerEnum()` at framework startup. Use this path only for **non-control utilities**: `dialog`, `odata`, `feedback`, `focus`, `actions`, `messageBoxSequencer`, `websocket`, and `messaging`. Note that `actions` reads `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED` via `Lib.getResourceBundleFor("ui5.misc.util")`. In paths 1, 2, or 4, point `libText` in `ActionState.ts` at your app's bundle (see [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library)). Do **not** use this path for modules that ship UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`, `StackIsoView`, `StackElevationView`, `StackLayerView`, `ScannerInput`, `Barcode`). Use path 3 (UI5 library) so their metadata, enum types, and themed CSS register correctly. The headless `BarcodeGenerator` and `BwipJsEncoder` classes can use path 1 without the `Barcode` control.
 
 ### 2. TypeScript consumption
 
@@ -65,31 +65,31 @@ Import the module's TypeScript source files directly into your project. Configur
 
 1. **TS type resolution.** Point the consumer's `tsconfig.json` `paths` at the extracted source directory:
 
-   ```json
-   {
-   	"compilerOptions": {
-   		"paths": {
-   			"my/util/dialog/*": ["./src/my/util/dialog/*"]
-   		}
-   	}
-   }
-   ```
+    ```json
+    {
+    	"compilerOptions": {
+    		"paths": {
+    			"my/util/dialog/*": ["./src/my/util/dialog/*"]
+    		}
+    	}
+    }
+    ```
 
 2. **UI5 runtime resolution.** UI5 resolves modules by namespace, not by `tsconfig` paths. Add a matching `resourceRoots` entry to the bootstrap or `manifest.json`:
 
-   ```html
-   <script
-   	id="sap-ui-bootstrap"
-   	src="resources/sap-ui-core.js"
-   	data-sap-ui-resource-roots='{ "my.util.dialog": "./src/my/util/dialog/" }'
-   ></script>
-   ```
+    ```html
+    <script
+    	id="sap-ui-bootstrap"
+    	src="resources/sap-ui-core.js"
+    	data-sap-ui-resource-roots='{ "my.util.dialog": "./src/my/util/dialog/" }'
+    ></script>
+    ```
 
-   or equivalently in `manifest.json`:
+    or equivalently in `manifest.json`:
 
-   ```json
-   { "sap.ui5": { "resourceRoots": { "my.util.dialog": "./src/my/util/dialog/" } } }
-   ```
+    ```json
+    { "sap.ui5": { "resourceRoots": { "my.util.dialog": "./src/my/util/dialog/" } } }
+    ```
 
 3. **Transpilation.** Add `ui5-tooling-transpile-middleware` (dev server) and `ui5-tooling-transpile-task` (build) to your `ui5.yaml`. Set `transpileDependencies: true` if the source sits in `node_modules`. See [Mode 2 of Installation](installation.md#2-source-package--ui5-tooling-transpilation) for a ready-to-copy snippet.
 

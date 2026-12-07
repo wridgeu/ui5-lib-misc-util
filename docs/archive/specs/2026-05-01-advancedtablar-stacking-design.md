@@ -191,9 +191,9 @@ events: {
 
 - `targetStackable(t)`: `t.getStackable() === true && !t.getLocked()`. The dragged item's `stackable` is also required for any stack action; if it is false, all `"stack"` rows below resolve as the next-listed branch.
 - `stackChosen(priority, alt)`: returns `true` when stack is the elected action.
-  - `"Disabled"`: always `false`.
-  - `"RequireModifier"`: `true` iff `alt`.
-  - `"PreferStack"`: `true` iff `!alt`.
+    - `"Disabled"`: always `false`.
+    - `"RequireModifier"`: `true` iff `alt`.
+    - `"PreferStack"`: `true` iff `!alt`.
 
 **Source has no `stackParent` (top-level drag):**
 

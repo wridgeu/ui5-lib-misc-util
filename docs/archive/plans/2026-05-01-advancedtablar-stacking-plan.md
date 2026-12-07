@@ -1118,7 +1118,11 @@ QUnit.test(
 		});
 		this.t.attachDrop(() => {
 			assert.deepEqual(seen, ["unstackRequested", "dropRequested:stack"]);
-			assert.strictEqual(this.a.getStackParent(), c.getId(), "association moved to new parent");
+			assert.strictEqual(
+				this.a.getStackParent(),
+				c.getId(),
+				"association moved to new parent",
+			);
 			done();
 		});
 		const internals = this.t as unknown as { _onDrop(e: unknown): void };
@@ -1686,7 +1690,10 @@ export default class GridvisAdvancedTablarStacking extends Controller {
 		const action = event.getParameter("action") as string;
 		const dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
 		const target = (event.getParameter("occupyingItems") as AdvancedTablarItem[])[0];
-		this._log("dropRequested", `${action} ${dragged.getKey()} -> ${target?.getKey() ?? "(empty)"}`);
+		this._log(
+			"dropRequested",
+			`${action} ${dragged.getKey()} -> ${target?.getKey() ?? "(empty)"}`,
+		);
 		// Demo gate: locked-by-business-rule scenario for the "X" key
 		if (action === "stack" && target?.getKey() === "X") {
 			event.preventDefault();

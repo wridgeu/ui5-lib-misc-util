@@ -80,9 +80,14 @@ describe("GridEngine property-based verification", () => {
 					for (let j = i + 1; j < placed.length; j++) {
 						const a = placed[i];
 						const b = placed[j];
-						const ox = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
-						const oy = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
-						assert.ok(ox <= 1e-4 || oy <= 1e-4, `Overlapping rects: ${JSON.stringify([a, b])}`);
+						const ox =
+							Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+						const oy =
+							Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+						assert.ok(
+							ox <= 1e-4 || oy <= 1e-4,
+							`Overlapping rects: ${JSON.stringify([a, b])}`,
+						);
 					}
 				}
 				// Area never exceeds 100 x 100
@@ -94,20 +99,24 @@ describe("GridEngine property-based verification", () => {
 
 	it("conserves 100% area on full grids across all sizes", () => {
 		fc.assert(
-			fc.property(fc.integer({ min: 1, max: 6 }), fc.integer({ min: 1, max: 6 }), (cols, rows) => {
-				const items = [];
-				for (let y = 1; y <= rows; y++) {
-					for (let x = 1; x <= cols; x++) {
-						items.push({ gridX: x, gridY: y, spanX: 1, spanY: 1, present: true });
+			fc.property(
+				fc.integer({ min: 1, max: 6 }),
+				fc.integer({ min: 1, max: 6 }),
+				(cols, rows) => {
+					const items = [];
+					for (let y = 1; y <= rows; y++) {
+						for (let x = 1; x <= cols; x++) {
+							items.push({ gridX: x, gridY: y, spanX: 1, spanY: 1, present: true });
+						}
 					}
-				}
-				const rects = calculateLayout(items, cols, rows);
-				const totalArea = rects.reduce(
-					(sum, r) => sum + (r.layout ? r.layout.width * r.layout.height : 0),
-					0,
-				);
-				assert.ok(Math.abs(totalArea - 10000) < 1e-2);
-			}),
+					const rects = calculateLayout(items, cols, rows);
+					const totalArea = rects.reduce(
+						(sum, r) => sum + (r.layout ? r.layout.width * r.layout.height : 0),
+						0,
+					);
+					assert.ok(Math.abs(totalArea - 10000) < 1e-2);
+				},
+			),
 		);
 	});
 });
@@ -129,7 +138,15 @@ describe("CellGridHelper & BasicCellGridHelper property-based verification", () 
 					const col = ((rawCol - 1) % (maxCols - colSpan + 1)) + 1;
 					const row = ((rawRow - 1) % (maxRows - rowSpan + 1)) + 1;
 
-					const phys = rotateCoordinates(col, row, colSpan, rowSpan, maxCols, maxRows, rotation);
+					const phys = rotateCoordinates(
+						col,
+						row,
+						colSpan,
+						rowSpan,
+						maxCols,
+						maxRows,
+						rotation,
+					);
 					const back = mapPhysicalToLogical(
 						phys.column,
 						phys.row,
@@ -187,7 +204,10 @@ describe("CellGridHelper & BasicCellGridHelper property-based verification", () 
 					let bestDist = Infinity;
 					for (let c = 1; c <= maxCols - colSpan + 1; c++) {
 						for (let r = 1; r <= maxRows - rowSpan + 1; r++) {
-							if (cellCheckCollision(c, r, colSpan, rowSpan, maxCols, maxRows, items).fits) {
+							if (
+								cellCheckCollision(c, r, colSpan, rowSpan, maxCols, maxRows, items)
+									.fits
+							) {
 								const d = Math.abs(c - targetCol) + Math.abs(r - targetRow);
 								if (d < bestDist) bestDist = d;
 							}
@@ -199,8 +219,15 @@ describe("CellGridHelper & BasicCellGridHelper property-based verification", () 
 					} else {
 						assert.notEqual(free, null);
 						assert.equal(
-							cellCheckCollision(free.column, free.row, colSpan, rowSpan, maxCols, maxRows, items)
-								.fits,
+							cellCheckCollision(
+								free.column,
+								free.row,
+								colSpan,
+								rowSpan,
+								maxCols,
+								maxRows,
+								items,
+							).fits,
 							true,
 						);
 						assert.equal(
@@ -215,7 +242,10 @@ describe("CellGridHelper & BasicCellGridHelper property-based verification", () 
 	});
 
 	it("calculatePosition always clamps to valid 1-based track bounds for arbitrary coordinates", () => {
-		const arbTracks = fc.array(fc.integer({ min: 10, max: 200 }), { minLength: 1, maxLength: 8 });
+		const arbTracks = fc.array(fc.integer({ min: 10, max: 200 }), {
+			minLength: 1,
+			maxLength: 8,
+		});
 		fc.assert(
 			fc.property(
 				arbTracks,
@@ -226,12 +256,21 @@ describe("CellGridHelper & BasicCellGridHelper property-based verification", () 
 				fc.double({ min: -1e5, max: 1e5, noNaN: true }),
 				arbRotation,
 				(colTracks, rowTracks, colGap, rowGap, x, y, rotation) => {
-					const basic = basicCalculatePosition(colTracks, rowTracks, colGap, rowGap, x, y);
+					const basic = basicCalculatePosition(
+						colTracks,
+						rowTracks,
+						colGap,
+						rowGap,
+						x,
+						y,
+					);
 					assert.ok(basic.column >= 1 && basic.column <= colTracks.length);
 					assert.ok(basic.row >= 1 && basic.row <= rowTracks.length);
 
-					const cols = rotation === 90 || rotation === 270 ? rowTracks.length : colTracks.length;
-					const rows = rotation === 90 || rotation === 270 ? colTracks.length : rowTracks.length;
+					const cols =
+						rotation === 90 || rotation === 270 ? rowTracks.length : colTracks.length;
+					const rows =
+						rotation === 90 || rotation === 270 ? colTracks.length : rowTracks.length;
 					const cell = cellCalculatePosition(
 						rotation,
 						colTracks,

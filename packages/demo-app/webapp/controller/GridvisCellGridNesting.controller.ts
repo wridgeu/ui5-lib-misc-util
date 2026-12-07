@@ -138,10 +138,15 @@ export default class GridvisCellGridNesting extends BaseController {
 			this._veto(`${SEALED_EXTERNAL_ID} is sealed; drop rejected`);
 			return;
 		}
-		const capped = GridvisCellGridNesting.exceedsDepthCap(targetParent, this._depthCapEnabled());
+		const capped = GridvisCellGridNesting.exceedsDepthCap(
+			targetParent,
+			this._depthCapEnabled(),
+		);
 		if (capped) {
 			event.preventDefault();
-			this._veto(`${this._label(targetParent)} is already nested; depth cap rejected the drop`);
+			this._veto(
+				`${this._label(targetParent)} is already nested; depth cap rejected the drop`,
+			);
 		}
 	}
 
@@ -247,7 +252,9 @@ export default class GridvisCellGridNesting extends BaseController {
 	}
 
 	private _depthCapEnabled(): boolean {
-		return (this.getView()?.getModel("playground")?.getProperty("/depthCap") as boolean) ?? false;
+		return (
+			(this.getView()?.getModel("playground")?.getProperty("/depthCap") as boolean) ?? false
+		);
 	}
 
 	/** Puts every unit back on its seeded cell; moves persist server-side until then. */

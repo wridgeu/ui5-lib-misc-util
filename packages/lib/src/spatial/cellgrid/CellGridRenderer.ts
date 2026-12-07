@@ -328,8 +328,14 @@ const CellGridRenderer = {
 			.attr("data-cellgrid-grid", "root")
 			.accessibilityState({ role: "list" })
 			.style("display", "grid")
-			.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(physicalCellWidth)})`)
-			.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(physicalCellHeight)})`)
+			.style(
+				"grid-template-columns",
+				`repeat(${physicalCols}, ${safeTrack(physicalCellWidth)})`,
+			)
+			.style(
+				"grid-template-rows",
+				`repeat(${physicalRows}, ${safeTrack(physicalCellHeight)})`,
+			)
 			.style("gap", gap)
 			.openEnd();
 
@@ -378,7 +384,10 @@ const CellGridRenderer = {
 		rm.openStart("div", `${controlId}-debugGrid`)
 			.class("ui5MiscUtilCellGridDebugGrid")
 			.attr("aria-hidden", "true")
-			.style("grid-template-columns", `repeat(${tracks.cols}, ${safeTrack(tracks.cellWidth)})`)
+			.style(
+				"grid-template-columns",
+				`repeat(${tracks.cols}, ${safeTrack(tracks.cellWidth)})`,
+			)
 			.style("grid-template-rows", `repeat(${tracks.rows}, ${safeTrack(tracks.cellHeight)})`)
 			.style("gap", tracks.gap)
 			.openEnd();

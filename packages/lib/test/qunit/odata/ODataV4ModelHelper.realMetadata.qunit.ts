@@ -46,10 +46,16 @@ async function service(
 	server.respondWith((request) => {
 		const url = request.url.replace(/^\/svc\//, "");
 		if (url.startsWith("$metadata")) {
-			request.respond(200, { "Content-Type": "application/xml", "OData-Version": "4.0" }, metadata);
+			request.respond(
+				200,
+				{ "Content-Type": "application/xml", "OData-Version": "4.0" },
+				metadata,
+			);
 			return;
 		}
-		sent.push(`${request.method} ${url}${request.requestBody ? " " + request.requestBody : ""}`);
+		sent.push(
+			`${request.method} ${url}${request.requestBody ? " " + request.requestBody : ""}`,
+		);
 		const [status, body] = answer(request);
 		request.respond(status, status === 204 ? { "OData-Version": "4.0" } : JSON_HEADERS, body);
 	});
@@ -191,7 +197,10 @@ QUnit.test("unbound function and action imports", async (assert) => {
 		});
 		const reset = await s.helper.invoke("ResetDataSource");
 
-		assert.deepEqual(s.sent, ["GET GetNearestAirport(lat=33,lon=-118)", "POST ResetDataSource {}"]);
+		assert.deepEqual(s.sent, [
+			"GET GetNearestAirport(lat=33,lon=-118)",
+			"POST ResetDataSource {}",
+		]);
 		assert.deepEqual(
 			airport,
 			{ IcaoCode: "KLAX", Name: "Los Angeles International Airport" },
@@ -214,7 +223,10 @@ QUnit.test("typed and composite keys from $metadata", async (assert) => {
 			key: { OrderID: 10248, ProductID: 11 },
 		});
 
-		assert.deepEqual(s.sent, ["GET Products(1)", "GET Order_Details(OrderID=10248,ProductID=11)"]);
+		assert.deepEqual(s.sent, [
+			"GET Products(1)",
+			"GET Order_Details(OrderID=10248,ProductID=11)",
+		]);
 	} finally {
 		teardown(s);
 	}
@@ -256,7 +268,10 @@ QUnit.test("an Edm.Int32 key and a paged list read", async (assert) => {
 			length: 2,
 		});
 
-		assert.deepEqual(s.sent, ["GET Products(1)", "GET Products?$select=ID,Name&$skip=0&$top=2"]);
+		assert.deepEqual(s.sent, [
+			"GET Products(1)",
+			"GET Products?$select=ID,Name&$skip=0&$top=2",
+		]);
 		assert.deepEqual(product, { ID: 1, Name: "Milk" }, "entity");
 		assert.deepEqual(
 			rows,
@@ -285,7 +300,10 @@ QUnit.test("an unknown entity set or import rejects before any request", async (
 			(e: unknown) => (e as Error).message,
 		);
 
-		assert.ok(unknownSet?.includes("no entity type at /Nope"), `entity set (got: ${unknownSet})`);
+		assert.ok(
+			unknownSet?.includes("no entity type at /Nope"),
+			`entity set (got: ${unknownSet})`,
+		);
 		assert.ok(
 			unknownImport?.includes("no ActionImport or FunctionImport 'GetProductsByRating'"),
 			`import (got: ${unknownImport})`,

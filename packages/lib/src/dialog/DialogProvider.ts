@@ -519,7 +519,10 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * @param props - Object containing `id` and `owner`
 	 * @returns The scoped dialog ID
 	 */
-	public static createDialogId({ id, owner }: Pick<DialogOpenProperties, "id" | "owner">): string {
+	public static createDialogId({
+		id,
+		owner,
+	}: Pick<DialogOpenProperties, "id" | "owner">): string {
 		if (!id || !id.trim()) {
 			throw new Error("DialogProvider: 'id' must be a non-empty string.");
 		}
@@ -709,7 +712,10 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * Re-opens the cached overlay of a reuse-mode provider. `onData()` runs
 	 * again; the overlay, its content, and its controller are not rebuilt.
 	 */
-	private async _reopenCached(props: DialogOpenProperties, overlay: OverlayControl): Promise<void> {
+	private async _reopenCached(
+		props: DialogOpenProperties,
+		overlay: OverlayControl,
+	): Promise<void> {
 		this._closeFired = false;
 		this._exitCalled = false;
 
@@ -1113,7 +1119,9 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		}
 		if ("openBy" in this._dialog) {
 			if (!this._dockingControl) {
-				throw new Error(`Overlay "${this._dialogId}" requires openBy(); pass a dockingControl.`);
+				throw new Error(
+					`Overlay "${this._dialogId}" requires openBy(); pass a dockingControl.`,
+				);
 			}
 			this._dialog.openBy(this._dockingControl);
 		} else if ("open" in this._dialog) {
@@ -1337,14 +1345,18 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	public once(eventType: string): Promise<Event> {
 		if (this._destroyed) {
 			return Promise.reject(
-				new Error(`DialogProvider.once("${eventType}"): dialog closed before event was fired`),
+				new Error(
+					`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
+				),
 			);
 		}
 		const { promise, resolve, reject } = Promise.withResolvers<Event>();
 		const rejectClosed = (): void => {
 			this._pendingOnceRejecters.delete(rejectClosed);
 			reject(
-				new Error(`DialogProvider.once("${eventType}"): dialog closed before event was fired`),
+				new Error(
+					`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
+				),
 			);
 		};
 		const onClose = (): void => {

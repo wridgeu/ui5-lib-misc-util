@@ -491,7 +491,10 @@ class ODataV4ModelHelper extends BaseObject {
 				options?.parameters,
 			);
 			try {
-				const contexts = await binding.requestContexts(options?.start ?? 0, effectiveLength);
+				const contexts = await binding.requestContexts(
+					options?.start ?? 0,
+					effectiveLength,
+				);
 				if (effectiveLength === Infinity && !binding.isLengthFinal()) {
 					throw fail(
 						"requestList",
@@ -621,7 +624,10 @@ class ODataV4ModelHelper extends BaseObject {
 	}
 
 	/** Resolves a plain or qualified bound name to the qualified name and its overload for the entity's type. */
-	private async _boundOperation(name: string, entity: EntityTarget | Context): Promise<Operation> {
+	private async _boundOperation(
+		name: string,
+		entity: EntityTarget | Context,
+	): Promise<Operation> {
 		const meta = this._model.getMetaModel();
 		const metaPath = isEntityTarget(entity)
 			? entitySetMetaPath(entity, "invoke")

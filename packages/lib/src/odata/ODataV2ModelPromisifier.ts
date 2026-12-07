@@ -423,7 +423,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	private _gatedExec<T>(label: string, runRequest: (settle: Settle<T>) => unknown): Promise<T> {
 		if (this._destroyed) {
-			return Promise.reject(new Error(`ODataV2ModelPromisifier destroyed; rejected ${label}`));
+			return Promise.reject(
+				new Error(`ODataV2ModelPromisifier destroyed; rejected ${label}`),
+			);
 		}
 		return new Promise<T>((resolveOuter, rejectOuter) => {
 			let done = false;
@@ -616,7 +618,12 @@ class ODataV2ModelPromisifier extends BaseObject {
 				groupId: parameters?.groupId,
 				context: parameters?.context,
 				updateAggregatedMessages: parameters?.updateAggregatedMessages,
-				success: successHandler(settle, label, parameters?.parse, parameters?.includeResponse),
+				success: successHandler(
+					settle,
+					label,
+					parameters?.parse,
+					parameters?.includeResponse,
+				),
 				error: settle.reject,
 			}),
 		);
@@ -696,7 +703,12 @@ class ODataV2ModelPromisifier extends BaseObject {
 				refreshAfterChange: parameters?.refreshAfterChange,
 				changeSetId: parameters?.changeSetId,
 				context: parameters?.context,
-				success: successHandler(settle, label, parameters?.parse, parameters?.includeResponse),
+				success: successHandler(
+					settle,
+					label,
+					parameters?.parse,
+					parameters?.includeResponse,
+				),
 				error: settle.reject,
 			}),
 		);
@@ -773,7 +785,12 @@ class ODataV2ModelPromisifier extends BaseObject {
 				refreshAfterChange: parameters?.refreshAfterChange,
 				changeSetId: parameters?.changeSetId,
 				context: parameters?.context,
-				success: successHandler(settle, label, parameters?.parse, parameters?.includeResponse),
+				success: successHandler(
+					settle,
+					label,
+					parameters?.parse,
+					parameters?.includeResponse,
+				),
 				error: settle.reject,
 			}),
 		);
@@ -803,19 +820,21 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: Omit<RemoveOptions, "includeResponse"> & { includeResponse?: boolean },
 	): Promise<void | V2ResponseResult<void>> {
 		const includeResponse = parameters?.includeResponse === true;
-		return this._gatedExec<void | V2ResponseResult<void>>(`remove ${path}`, ({ resolve, reject }) =>
-			this._model.remove(path, {
-				urlParameters: parameters?.urlParameters,
-				groupId: parameters?.groupId,
-				headers: parameters?.headers,
-				eTag: parameters?.eTag,
-				refreshAfterChange: parameters?.refreshAfterChange,
-				changeSetId: parameters?.changeSetId,
-				context: parameters?.context,
-				success: (_data: unknown, response?: V2ODataResponse) =>
-					resolve(includeResponse ? { data: undefined, response } : undefined),
-				error: reject,
-			}),
+		return this._gatedExec<void | V2ResponseResult<void>>(
+			`remove ${path}`,
+			({ resolve, reject }) =>
+				this._model.remove(path, {
+					urlParameters: parameters?.urlParameters,
+					groupId: parameters?.groupId,
+					headers: parameters?.headers,
+					eTag: parameters?.eTag,
+					refreshAfterChange: parameters?.refreshAfterChange,
+					changeSetId: parameters?.changeSetId,
+					context: parameters?.context,
+					success: (_data: unknown, response?: V2ODataResponse) =>
+						resolve(includeResponse ? { data: undefined, response } : undefined),
+					error: reject,
+				}),
 		);
 	}
 
@@ -953,7 +972,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 			parse: P;
 			includeResponse: true;
 		},
-	): Promise<{ result: ParserOutput<P>; context: Context; response: V2ODataResponse | undefined }>;
+	): Promise<{
+		result: ParserOutput<P>;
+		context: Context;
+		response: V2ODataResponse | undefined;
+	}>;
 	public callFunctionWithContext(
 		functionName: string,
 		parameters: Omit<FunctionOptions, "includeResponse"> & { includeResponse: true },
@@ -996,7 +1019,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 			label,
 			({ resolve, reject }) => {
 				let contextPromise: Promise<Context> | undefined;
-				let pendingParsed: { value: unknown; response: V2ODataResponse | undefined } | undefined;
+				let pendingParsed:
+					| { value: unknown; response: V2ODataResponse | undefined }
+					| undefined;
 				const settleWithContext = (parsed: unknown, response?: V2ODataResponse): void => {
 					if (!contextPromise) {
 						pendingParsed = { value: parsed, response };
@@ -1009,7 +1034,14 @@ class ODataV2ModelPromisifier extends BaseObject {
 									? { result: parsed, context: created, response }
 									: { result: parsed, context: created },
 							),
-						() => reject(noFunctionImport("callFunctionWithContext", functionName, parameters)),
+						() =>
+							reject(
+								noFunctionImport(
+									"callFunctionWithContext",
+									functionName,
+									parameters,
+								),
+							),
 					);
 				};
 				const success = (result: unknown, response?: V2ODataResponse): void => {

@@ -34,24 +34,24 @@ All facts below were checked against the UI5 1.127.0 sources in the local cache,
 2. **Bindings leak unless destroyed.** `bindingCreated` registers every binding on the model (`v4/ODataModel.js:820`), and only `bindingDestroyed` (`:834`) removes it. A one-shot binding that is never destroyed lives as long as the model.
 3. **Destroying a binding too early cancels its read.** After `destroy()`, a pending read fails `checkSameCache` and rejects with `canceled = true` ("is ignoring response from inactive cache", `v4/ODataBinding.js:240-251`). Code must await first, then destroy.
 4. **Destroying during a pending `invoke` is unsafe, for relative and absolute bindings.** `destroy()` sets `oContext = undefined` (`v4/ODataBinding.js:401-413`) and `oParameterContext = undefined` (`v4/ODataContextBinding.js:770-778`). Two places in `_invoke` dereference them after an await:
-   - `:251` `if (that.bRelative && that.oContext.getBinding)` runs after the async metadata fetch, so a relative binding destroyed before metadata resolves throws a `TypeError`.
-   - The rejection handler at `:264-265` calls `that.oParameterContext.getPath()`, so for any destroyed operation binding, absolute ones included, a backend error turns into a `TypeError`.
+    - `:251` `if (that.bRelative && that.oContext.getBinding)` runs after the async metadata fetch, so a relative binding destroyed before metadata resolves throws a `TypeError`.
+    - The rejection handler at `:264-265` calls `that.oParameterContext.getPath()`, so for any destroyed operation binding, absolute ones included, a backend error turns into a `TypeError`.
 
-   (`handleOperationResult`'s `this.oContext.getValue()` at `:1159-1160` is safe: `isReturnValueLikeBindingParameter` returns `false` first when `oContext` is missing, `:1468`.) This is an inference from the code, not a reproduced crash.
+    (`handleOperationResult`'s `this.oContext.getValue()` at `:1159-1160` is safe: `isReturnValueLikeBindingParameter` returns `false` first when `oContext` is missing, `:1468`.) This is an inference from the code, not a reproduced crash.
 
 5. **`execute` is deprecated.** `invoke` is `@since 1.123.0` (`v4/ODataContextBinding.js:1383-1385`). `execute` is the same function and has been `@deprecated As of version 1.123.0` (`:1439-1444`).
 6. **The `(...)` suffix and naming rules are easy to get wrong.**
-   - Bound operations take the namespace-qualified name: `/Set(key)/name.space.Action(...)`, or a relative `name.space.Action(...)` on a parent context.
-   - Unbound operations are addressed by their EntityContainer import name: `/ImportName(...)`.
-   - A wrong or missing namespace fails on the client with `"Unknown operation: …"` (`v4/ODataContextBinding.js:243`). Multiple overloads fail with `"Expected a single overload…"` (`:246`).
+    - Bound operations take the namespace-qualified name: `/Set(key)/name.space.Action(...)`, or a relative `name.space.Action(...)` on a parent context.
+    - Unbound operations are addressed by their EntityContainer import name: `/ImportName(...)`.
+    - A wrong or missing namespace fails on the client with `"Unknown operation: …"` (`v4/ODataContextBinding.js:243`). Multiple overloads fail with `"Expected a single overload…"` (`:246`).
 7. **`setParameter(name, undefined)` throws** `"Missing value for parameter: …"` (`v4/ODataContextBinding.js:1835-1845`).
 8. **Two invokes on one binding throw.** Parallel POSTs on the same binding throw `"Parallel POST requests not allowed"` (`v4/lib/_Cache.js:4144`), so each invoke needs a fresh binding.
 9. **Reading an operation result has rules.**
-   - Read it with `binding.requestObject()`, which is `@since 1.69.0` (`v4/ODataContextBinding.js:1682-1688`).
-   - If `invoke` resolves a return value context (RVC), that context "must be used instead of" the bound context (`:1352`).
-   - Primitive results are wrapped as `{ value }` (`:1268-1272`). Collection results are `{ value: [...] }`, because that is the OData JSON format.
-   - Operations without a return type answer 204, which the requestor turns into `undefined` (`v4/lib/_Requestor.js:2050`, "for 204 'No Content', vResponse === undefined"). The single cache stores and returns it unchanged (`v4/lib/_Cache.js:4097-4113`), so the result is `undefined`.
-   - When a relative bound operation returns the same entity as its parent context, UI5 patches that parent context in place (`v4/ODataContextBinding.js:1159-1168`) and fires change on dependent bindings (`:227-230`, `:258`).
+    - Read it with `binding.requestObject()`, which is `@since 1.69.0` (`v4/ODataContextBinding.js:1682-1688`).
+    - If `invoke` resolves a return value context (RVC), that context "must be used instead of" the bound context (`:1352`).
+    - Primitive results are wrapped as `{ value }` (`:1268-1272`). Collection results are `{ value: [...] }`, because that is the OData JSON format.
+    - Operations without a return type answer 204, which the requestor turns into `undefined` (`v4/lib/_Requestor.js:2050`, "for 204 'No Content', vResponse === undefined"). The single cache stores and returns it unchanged (`v4/lib/_Cache.js:4097-4113`), so the result is `undefined`.
+    - When a relative bound operation returns the same entity as its parent context, UI5 patches that parent context in place (`v4/ODataContextBinding.js:1159-1168`) and fires change on dependent bindings (`:227-230`, `:258`).
 10. **List reads truncate silently.** `requestContexts(iStart = 0, iLength, sGroupId)` (`@since 1.70.0`, `v4/ODataListBinding.js:4036-4048`) runs `iLength ||= this.oModel.iSizeLimit`, so an omitted length **and `0`** both become the size limit (100 by default). `Infinity` is allowed. `@odata.nextLink` is not followed: with server-driven paging the cache is cut short (`v4/lib/_Cache.js:2935-2943`) and the promise resolves normally.
 11. **List rows must be unwrapped before destroy.** Destroying the list binding destroys its contexts, and `Context#getObject` (`v4/Context.js:955`) then throws.
 12. **`submitBatch` resolves on backend errors.**
@@ -273,9 +273,9 @@ The call is registered with `groupId: options.groupId ?? model.getGroupId()` (th
 
 1. `name = operation.replace(/\(\.\.\.\)$/, "")`, then run the name checks.
 2. Build the path and parent:
-   - **Unbound:** `path = "/" + name + "(...)"`, parent `undefined`.
-   - **`EntityTarget`** (detected by `"entitySet" in entity`): `path = (await _entityPath(entity, "invoke")) + "/" + name + "(...)"`, then a `_destroyed` check.
-   - **V4 Context:** `path = name + "(...)"`, parent `entity`.
+    - **Unbound:** `path = "/" + name + "(...)"`, parent `undefined`.
+    - **`EntityTarget`** (detected by `"entitySet" in entity`): `path = (await _entityPath(entity, "invoke")) + "/" + name + "(...)"`, then a `_destroyed` check.
+    - **V4 Context:** `path = name + "(...)"`, parent `entity`.
 3. `b = model.bindContext(path, parent)`. This is a fresh binding for every call (Problem 8).
 4. **Context branch only:** `entry.groupId = options.groupId ?? b.getGroupId()`. A relative binding inherits the parent context's group (`v4/ODataBinding.js:811-815`), and `invoke` locks that group (`v4/ODataContextBinding.js:1415`, `v4/ODataBinding.js:1141`). `_run` calls `work` synchronously and this branch has no `await` before this point, so the entry carries the effective group before `invoke()` returns to the caller.
 5. For each `[k, v]` of `parameters` where `v !== undefined`, call `b.setParameter(k, v)` (Problem 7).
@@ -428,12 +428,12 @@ Register it in both places:
 - **`requestKeyPredicate(metaPath, key)`:** a controllable deferred, or a configured value.
 - **`getGroupId()`** on the model: configurable, default `"$auto"`.
 - **`bindContext(path, ctx, params)`** returns a binding, or throws a configured error:
-  - it records `path`, `ctx === undefined`, and `JSON.stringify(params)`;
-  - `getGroupId()` returns the parent context's `getGroupId()` when `ctx` is given, else the model's;
-  - `setParameter` throws on `undefined`, as UI5 does;
-  - `invoke(groupId)` returns a controllable deferred, which can resolve with a mock RVC whose `requestObject` returns a different value from the binding's own, or throw synchronously;
-  - `requestObject()` and `getBoundContext().requestObject()` return a deferred. **If the binding is destroyed before the deferred settles, it rejects with `{ canceled: true }`**;
-  - `destroy()` counts calls.
+    - it records `path`, `ctx === undefined`, and `JSON.stringify(params)`;
+    - `getGroupId()` returns the parent context's `getGroupId()` when `ctx` is given, else the model's;
+    - `setParameter` throws on `undefined`, as UI5 does;
+    - `invoke(groupId)` returns a controllable deferred, which can resolve with a mock RVC whose `requestObject` returns a different value from the binding's own, or throw synchronously;
+    - `requestObject()` and `getBoundContext().requestObject()` return a deferred. **If the binding is destroyed before the deferred settles, it rejects with `{ canceled: true }`**;
+    - `destroy()` counts calls.
 - **`bindList(path, ctx, sorters, filters, params)`:** throws a configured error, or returns a binding whose `requestContexts(start, length)` resolves contexts whose `getObject()` **throws after the binding is destroyed**, and whose `isLengthFinal()` is configurable (default `true`).
 - **`submitBatch(groupId)`:** a deferred, or a configured synchronous throw.
 - **`destroy()`** on the model is a counter that must stay 0.
@@ -511,16 +511,16 @@ The demo uses the existing V4 mock (`packages/demo-app/webapp/mockdata/v4`, mode
 **Wiring**
 
 - `webapp/Component.ts`:
-  - add the field `private odataV4Helper!: ODataV4ModelHelper`;
-  - in `init()`, `this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4") as V4ODataModel)`;
-  - add `getODataV4Helper()` next to `getODataService()`;
-  - call `this.odataV4Helper.destroy()` in `exit()`.
+    - add the field `private odataV4Helper!: ODataV4ModelHelper`;
+    - in `init()`, `this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4") as V4ODataModel)`;
+    - add `getODataV4Helper()` next to `getODataService()`;
+    - call `this.odataV4Helper.destroy()` in `exit()`.
 - `webapp/test-resources/demo/util/app/unit/Component.qunit.ts`: add `odataV4Helper` to `SERVICES`.
 - `webapp/view/ODataPromisifier.view.xml`: replace the explainer-only V4 panel with an `HBox wrap="Wrap"` of buttons, following the V2 panel's pattern. Results go to the existing result pane.
 - `webapp/controller/ODataPromisifier.controller.ts`:
-  - store `this._odataV4 = component.getODataV4Helper()` in `onInit`;
-  - add `onV4…` handlers that reuse `_run(label, fn)`;
-  - add zod `looseObject` schemas `V4Order` and `V4Task`, plus `z.array(V4Task)`.
+    - store `this._odataV4 = component.getODataV4Helper()` in `onInit`;
+    - add `onV4…` handlers that reuse `_run(label, fn)`;
+    - add zod `looseObject` schemas `V4Order` and `V4Task`, plus `z.array(V4Task)`.
 - `webapp/i18n/i18n.properties`: rewrite `odataPromisifier.v4Header`, `odataPromisifier.v4Explainer` (currently "no wrapper needed") and `odataPromisifier.pageTitle`, and add `odataPromisifier.v4*` button keys.
 - `webapp/model/overview-tiles.json`: update the ODataPromisifier tile description so it names both helpers.
 
@@ -561,53 +561,53 @@ Final gate: `npm run check` and `npm test`.
 - Replace the "OData V4 consumers do not need a wrapper" paragraph with a `#### ODataV4ModelHelper` subsection. Keep the callout to the demo-app recipes and extend its list.
 - Add a method table with signatures and a one-line description of each.
 - **Reading `$metadata`:**
-  - Bound name = the `Namespace` of the `<Schema>` + `"."` + the `Name` of the `<Action>`/`<Function>`, where `IsBound="true"` and the first `<Parameter>` is the binding parameter, whose `Type` names the entity.
-  - Unbound name = the `Name` of the `<ActionImport>`/`<FunctionImport>` in `<EntityContainer>`, not the qualified action name.
-  - Prefer the full namespace over the alias.
-  - A worked example uses the mock's `ConfirmWarehouseTaskProduct`.
+    - Bound name = the `Namespace` of the `<Schema>` + `"."` + the `Name` of the `<Action>`/`<Function>`, where `IsBound="true"` and the first `<Parameter>` is the binding parameter, whose `Type` names the entity.
+    - Unbound name = the `Name` of the `<ActionImport>`/`<FunctionImport>` in `<EntityContainer>`, not the qualified action name.
+    - Prefer the full namespace over the alias.
+    - A worked example uses the mock's `ConfirmWarehouseTaskProduct`.
 - **Path rules:**
-  - The helper appends `(...)`; passing it is tolerated.
-  - Bound with `EntityTarget`: `/Set(key)/NS.Name(...)`.
-  - Bound with Context: relative `NS.Name(...)`.
-  - Unbound: `/ImportName(...)`.
-  - The entity key and the operation parameters are kept separate.
+    - The helper appends `(...)`; passing it is tolerated.
+    - Bound with `EntityTarget`: `/Set(key)/NS.Name(...)`.
+    - Bound with Context: relative `NS.Name(...)`.
+    - Unbound: `/ImportName(...)`.
+    - The entity key and the operation parameters are kept separate.
 - **`EntityTarget` vs Context:** an `EntityTarget` sends no `If-Match`. Use a Context that has already been read when the backend requires ETags (for example, a RAP 428). UI5 may patch that Context with a same-entity result.
 - **Result shapes:** an entity or complex result is the object itself; a primitive or collection result is unwrapped from `{ value }` (D5); an operation without a return type resolves `undefined`. `parse` sees the unwrapped value.
 - **Parse contract:** the same as V2. Link the "Validation and typing at boundaries" section.
 - **Batch pattern:**
-  - start `invoke` calls on an application group, then `await submitBatch(group)`;
-  - a Context `entity` without `groupId` runs on that Context's group, and `submitBatch` of that group covers it;
-  - read the `AggregateError`; only calls still pending when `submitBatch` is called are in it, so handle each call's own promise when work happens between starting calls and submitting;
-  - do not await an API-group call before submitting, because it deadlocks;
-  - reads are not batched: they use the model's default group.
+    - start `invoke` calls on an application group, then `await submitBatch(group)`;
+    - a Context `entity` without `groupId` runs on that Context's group, and `submitBatch` of that group covers it;
+    - read the `AggregateError`; only calls still pending when `submitBatch` is called are in it, so handle each call's own promise when work happens between starting calls and submitting;
+    - do not await an API-group call before submitting, because it deadlocks;
+    - reads are not batched: they use the model's default group.
 - **Which errors are already in Messaging:** backend/HTTP failures and invoke metadata errors with `canceled` falsy. Do not show a second MessageBox for those. Show one for everything else: `err.canceled`, `instanceof SchemaValidationError`, `ODataV4ModelHelper.…` contract errors, destroyed errors, key-predicate/metadata failures from `requestKeyPredicate`, and UI5 synchronous throws.
 - **`destroy()`:** rejects in-flight calls but does not cancel queued or sent requests; this matters only when the model outlives the helper.
 - **Ceilings:**
-  - no `If-Match` with `EntityTarget`;
-  - `@odata.nextLink` is not followed; a default-length read that the server pages rejects with "truncated";
-  - the default `length` is `Infinity`; `length` must be `> 0` (UI5 would turn `0` into the size limit of 100);
-  - `filters`/`sorters` need `operationMode: Server` on the model or `$$operationMode`, else UI5 throws "Unsupported operation mode";
-  - reads on a model whose default group is an application group wait for someone else's submit;
-  - unknown action parameters are dropped silently by UI5;
-  - with `autoExpandSelect`, pass an explicit `$select`;
-  - unsubmitted API-group invokes keep their binding until the model is destroyed.
+    - no `If-Match` with `EntityTarget`;
+    - `@odata.nextLink` is not followed; a default-length read that the server pages rejects with "truncated";
+    - the default `length` is `Infinity`; `length` must be `> 0` (UI5 would turn `0` into the size limit of 100);
+    - `filters`/`sorters` need `operationMode: Server` on the model or `$$operationMode`, else UI5 throws "Unsupported operation mode";
+    - reads on a model whose default group is an application group wait for someone else's submit;
+    - unknown action parameters are dropped silently by UI5;
+    - with `autoExpandSelect`, pass an explicit `$select`;
+    - unsubmitted API-group invokes keep their binding until the model is destroyed.
 - Update the parse-consumer mentions in "Validation and typing at boundaries" so they name V4 next to V2 and `WebSocketActionRouter`, and update the "OData typing" text.
 
 ### `packages/demo-app/README.md`, `## odata`
 
 - Fix the intro, which says V2 only.
 - Add one `### Recipe:` per scenario above:
-  - read with a composite key and `parse`;
-  - list with a filter;
-  - bound action with key + parameters;
-  - Lock/Unlock chain;
-  - batch with `AggregateError`.
+    - read with a composite key and `parse`;
+    - list with a filter;
+    - bound action with key + parameters;
+    - Lock/Unlock chain;
+    - batch with `AggregateError`.
 - Snippets are lifted verbatim from `ODataPromisifier.controller.ts`, each followed by a `See: … lines X-Y` link.
 - Add gotchas:
-  - the mock has no changeset rollback;
-  - the mock answers an unqualified bound name with 201, so the helper's client check is what catches it;
-  - the mock ignores action parameters, so check the network tab;
-  - mock state persists until the server restarts.
+    - the mock has no changeset rollback;
+    - the mock answers an unqualified bound name with 201, so the helper's client check is what catches it;
+    - the mock ignores action parameters, so check the network tab;
+    - mock state persists until the server restarts.
 - Cross-link to the lib section in both directions.
 
 ### Other
@@ -644,19 +644,19 @@ Final gate: `npm run check` and `npm test`.
 - Edit: `packages/lib/test/qunit/testsuite.qunit.ts`
 - Edit: `packages/lib/test/wdio-qunit.conf.ts`
 - Demo app:
-  - `packages/demo-app/webapp/Component.ts`
-  - `controller/ODataPromisifier.controller.ts`
-  - `view/ODataPromisifier.view.xml`
-  - `i18n/i18n.properties`
-  - `model/overview-tiles.json`
-  - `test-resources/demo/util/app/unit/Component.qunit.ts`
-  - `test-resources/demo/util/app/unit/ODataPromisifier.qunit.ts`
+    - `packages/demo-app/webapp/Component.ts`
+    - `controller/ODataPromisifier.controller.ts`
+    - `view/ODataPromisifier.view.xml`
+    - `i18n/i18n.properties`
+    - `model/overview-tiles.json`
+    - `test-resources/demo/util/app/unit/Component.qunit.ts`
+    - `test-resources/demo/util/app/unit/ODataPromisifier.qunit.ts`
 - Docs:
-  - `packages/lib/README.md`
-  - `packages/demo-app/README.md`
-  - `README.md`
-  - `docs/extraction-guide.md`
-  - `CLAUDE.md`
+    - `packages/lib/README.md`
+    - `packages/demo-app/README.md`
+    - `README.md`
+    - `docs/extraction-guide.md`
+    - `CLAUDE.md`
 
 ## Audit items rejected
 

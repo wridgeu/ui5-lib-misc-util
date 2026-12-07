@@ -104,7 +104,8 @@ let scrollLocked = false;
 
 function lockScroll(): void {
 	if (!inBrowser || scrollLocked) return;
-	previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	previouslyFocused =
+		document.activeElement instanceof HTMLElement ? document.activeElement : null;
 	previousBodyOverflow = document.body.style.overflow;
 	document.body.style.overflow = "hidden";
 	scrollLocked = true;
@@ -211,7 +212,8 @@ function onImagePointerDown(e: PointerEvent): void {
 }
 
 function onImagePointerMove(e: PointerEvent): void {
-	if (!imageDragState || imageDragState.pointerId !== e.pointerId || imageScale.value <= 1) return;
+	if (!imageDragState || imageDragState.pointerId !== e.pointerId || imageScale.value <= 1)
+		return;
 	imagePan.value = {
 		x: imageDragState.panX + (e.clientX - imageDragState.startX),
 		y: imageDragState.panY + (e.clientY - imageDragState.startY),
@@ -390,7 +392,8 @@ function isToolbarMutation(records: MutationRecord[]): boolean {
 			nodes.every(
 				(n) =>
 					n instanceof HTMLElement &&
-					(n.classList.contains("sdk-table-toolbar") || n.classList.contains("sdk-image-toolbar")),
+					(n.classList.contains("sdk-table-toolbar") ||
+						n.classList.contains("sdk-image-toolbar")),
 			)
 		);
 	});
@@ -454,7 +457,9 @@ function attachExpandableTables(): void {
 
 function isZoomableDocImage(img: HTMLImageElement): boolean {
 	return (
-		!img.closest(".sdk-mermaid-modal") && !img.closest("a") && !img.classList.contains("no-zoom")
+		!img.closest(".sdk-mermaid-modal") &&
+		!img.closest("a") &&
+		!img.classList.contains("no-zoom")
 	);
 }
 

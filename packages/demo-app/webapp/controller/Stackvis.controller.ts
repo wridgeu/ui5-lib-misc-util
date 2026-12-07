@@ -809,6 +809,9 @@ export default class Stackvis extends BaseController {
 
 	public onLayerSelect(event: StackViewBase$LayerSelectEvent): void {
 		const layer = event.getParameter("layer") ?? 0;
-		this.stackModel.setProperty("/lastEvent", `layerSelect: ${layer > 0 ? `L${layer}` : "All"}`);
+		this.stackModel.setProperty(
+			"/lastEvent",
+			`layerSelect: ${layer > 0 ? `L${layer}` : "All"}`,
+		);
 	}
 }

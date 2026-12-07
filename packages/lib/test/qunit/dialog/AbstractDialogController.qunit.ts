@@ -52,7 +52,11 @@ QUnit.test(
 		const mockComponent = { getId: () => "testComponent" } as unknown as Component;
 
 		ctrl.setOwnerComponent(mockComponent);
-		assert.strictEqual(ctrl.getOwnerComponent(), mockComponent, "Component stored and retrieved");
+		assert.strictEqual(
+			ctrl.getOwnerComponent(),
+			mockComponent,
+			"Component stored and retrieved",
+		);
 	},
 );
 
@@ -104,7 +108,9 @@ QUnit.test(
 		const fakeBundle = { getText: (key: string) => `T:${key}` };
 		const mockComponentWithI18n = {
 			getModel: (name?: string) =>
-				name === "i18n" ? { getResourceBundle: () => Promise.resolve(fakeBundle) } : undefined,
+				name === "i18n"
+					? { getResourceBundle: () => Promise.resolve(fakeBundle) }
+					: undefined,
 		} as unknown as Component;
 		ctrl.setOwnerComponent(mockComponentWithI18n);
 
@@ -145,12 +151,20 @@ QUnit.test(
 	"getRootControl(Type) returns the root control when it is a Type",
 	function (this: { controls: Control[] }, assert: Assert) {
 		const ctrl = new ConcreteController();
-		assert.strictEqual(ctrl.getRootControl(Dialog), undefined, "undefined before setRootControl");
+		assert.strictEqual(
+			ctrl.getRootControl(Dialog),
+			undefined,
+			"undefined before setRootControl",
+		);
 
 		const dialog = new Dialog();
 		this.controls.push(dialog);
 		ctrl.setRootControl(dialog);
-		assert.strictEqual(ctrl.getRootControl(Dialog), dialog, "returns the matching root control");
+		assert.strictEqual(
+			ctrl.getRootControl(Dialog),
+			dialog,
+			"returns the matching root control",
+		);
 		ctrl.setRootControl(undefined);
 		assert.strictEqual(ctrl.getRootControl(Dialog), undefined, "undefined after clearing");
 
@@ -184,7 +198,11 @@ QUnit.test(
 		this.controls.push(button);
 		const byId = sinon.stub(Fragment, "byId").returns(button);
 		try {
-			assert.strictEqual(ctrl.fragmentById("ok", Button), button, "returns the matching control");
+			assert.strictEqual(
+				ctrl.fragmentById("ok", Button),
+				button,
+				"returns the matching control",
+			);
 			assert.deepEqual(byId.firstCall.args, ["frag", "ok"], "looks up inside the fragment");
 			assert.strictEqual(ctrl.fragmentById("ok"), button, "untyped lookup returns it as is");
 			assert.throws(
@@ -193,7 +211,11 @@ QUnit.test(
 				"throws when the control is another class",
 			);
 			byId.returns(undefined);
-			assert.strictEqual(ctrl.fragmentById("missing", Button), undefined, "undefined when absent");
+			assert.strictEqual(
+				ctrl.fragmentById("missing", Button),
+				undefined,
+				"undefined when absent",
+			);
 		} finally {
 			byId.restore();
 		}

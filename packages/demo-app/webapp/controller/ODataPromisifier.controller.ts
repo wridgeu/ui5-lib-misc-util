@@ -195,14 +195,20 @@ export default class ODataPromisifier extends BaseController {
 	// #region doc:odata-v4-reads
 	public async onV4Read(): Promise<void> {
 		await this._run("odataPromisifier.v4Read", () =>
-			this._odataV4.requestObject(V4_ORDER, { parameters: V4_ORDER_SELECT, parse: WarehouseOrder }),
+			this._odataV4.requestObject(V4_ORDER, {
+				parameters: V4_ORDER_SELECT,
+				parse: WarehouseOrder,
+			}),
 		);
 	}
 
 	public async onV4ReadMissing(): Promise<void> {
 		await this._run("odataPromisifier.v4ReadMissing", () =>
 			this._odataV4.requestObject(
-				{ entitySet: "WarehouseOrder", key: { Warehouse: "1710", WarehouseOrder: "1000999" } },
+				{
+					entitySet: "WarehouseOrder",
+					key: { Warehouse: "1710", WarehouseOrder: "1000999" },
+				},
 				{ parameters: V4_ORDER_SELECT, parse: WarehouseOrder },
 			),
 		);
@@ -220,7 +226,10 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV4ReadIncompleteKey(): Promise<void> {
 		await this._run("odataPromisifier.v4ReadIncompleteKey", () =>
-			this._odataV4.requestObject({ entitySet: "WarehouseOrder", key: { Warehouse: "1710" } }),
+			this._odataV4.requestObject({
+				entitySet: "WarehouseOrder",
+				key: { Warehouse: "1710" },
+			}),
 		);
 	}
 
@@ -237,7 +246,9 @@ export default class ODataPromisifier extends BaseController {
 				filters: new Filter("WarehouseOrder", FilterOperator.EQ, "1000002"),
 				sorters: new Sorter("WarehouseTask", true),
 				length: 2,
-				parameters: { $select: "Warehouse,WarehouseTask,WarehouseOrder,WarehouseTaskStatus" },
+				parameters: {
+					$select: "Warehouse,WarehouseTask,WarehouseOrder,WarehouseTaskStatus",
+				},
 				parse: requireArray,
 			}),
 		);
@@ -267,7 +278,10 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV4Unlock(): Promise<void> {
 		await this._run("odataPromisifier.v4Unlock", () =>
-			this._odataV4.invoke("UnlockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
+			this._odataV4.invoke("UnlockWarehouseOrder", {
+				entity: V4_ORDER,
+				parse: WarehouseOrder,
+			}),
 		);
 	}
 	// #endregion doc:odata-v4-lock-unlock

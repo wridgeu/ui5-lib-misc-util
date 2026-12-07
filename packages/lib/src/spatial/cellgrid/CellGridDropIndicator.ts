@@ -269,7 +269,10 @@ export class CellGridDropIndicator extends BaseObject {
 		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--swap", action === "Swap");
 		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--nest", action === "Nest");
 		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--unnest", action === "Unnest");
-		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--blocked", action === "Blocked");
+		indicator.classList.toggle(
+			"ui5MiscUtilCellGridDropIndicator--blocked",
+			action === "Blocked",
+		);
 
 		const rb = host.getResourceBundle();
 		const key = action === "Move" && labelKey ? labelKey : ACTION_TEXT_KEYS[action];

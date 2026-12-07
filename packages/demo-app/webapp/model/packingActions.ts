@@ -51,7 +51,9 @@ const itemsLeft: Rule<PackingState> = (s) =>
 
 /** Outside the packing step, a fully packed delivery leaves nothing to weigh or close. */
 const deliveryOpen: Rule<PackingState> = (s) =>
-	s.step !== "packing" && s.itemsOpen === 0 ? disabled("actions.reason.deliveryPacked") : enabled();
+	s.step !== "packing" && s.itemsOpen === 0
+		? disabled("actions.reason.deliveryPacked")
+		: enabled();
 
 export const packingRules: Record<PackingAction, Rule<PackingState>> = {
 	openHu: all(inStep("openHu", "actions.reason.huAlreadyOpen"), itemsLeft),

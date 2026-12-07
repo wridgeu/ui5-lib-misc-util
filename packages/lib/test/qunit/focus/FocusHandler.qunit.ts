@@ -705,7 +705,11 @@ QUnit.test(
 
 		// Simulate render: element still not focusable → re-attach.
 		attachedDelegates[0].onAfterRendering();
-		assert.strictEqual(attachedDelegates.length, 2, "second delegate attached after first render");
+		assert.strictEqual(
+			attachedDelegates.length,
+			2,
+			"second delegate attached after first render",
+		);
 		assert.strictEqual(
 			removedDelegates.length,
 			1,
@@ -725,7 +729,11 @@ QUnit.test(
 			2,
 			"second delegate was removed before the third was attached",
 		);
-		assert.strictEqual(removedDelegates[1], attachedDelegates[1], "second-cycle removal is exact");
+		assert.strictEqual(
+			removedDelegates[1],
+			attachedDelegates[1],
+			"second-cycle removal is exact",
+		);
 
 		// Now the element becomes focusable and the next render completes.
 		el.isFocusable = () => true;
@@ -1119,7 +1127,10 @@ QUnit.test(
 			handler.set(target);
 			await nextTick();
 
-			assert.ok(warn.notCalled, "disabled control is not treated as a non-invalidating blocker");
+			assert.ok(
+				warn.notCalled,
+				"disabled control is not treated as a non-invalidating blocker",
+			);
 
 			target.setEnabled(true);
 			await nextUIUpdate();
@@ -1475,7 +1486,9 @@ QUnit.test(
 		const viewRoot = document.createElement("div");
 		document.body.appendChild(viewRoot);
 		const target = new ShadowInputControl();
-		const handler = new FocusHandler(asView({ byId: () => undefined, getDomRef: () => viewRoot }));
+		const handler = new FocusHandler(
+			asView({ byId: () => undefined, getDomRef: () => viewRoot }),
+		);
 		try {
 			target.placeAt(viewRoot);
 			await nextUIUpdate();
@@ -1545,7 +1558,11 @@ QUnit.test(
 				warn.notCalled,
 				"unrelated .sapUiBlockLayer inside sibling hostB does not falsely block target in hostA",
 			);
-			assert.strictEqual(document.activeElement, target.getFocusDomRef(), "target focused cleanly");
+			assert.strictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"target focused cleanly",
+			);
 		} finally {
 			handler.destroy();
 			target.destroy();
@@ -1632,7 +1649,11 @@ QUnit.test(
 				warn.calledWithMatch(sinon.match(/blocked/)),
 				"busy container outside the getParent() chain is detected",
 			);
-			assert.notStrictEqual(document.activeElement, target.getFocusDomRef(), "target not focused");
+			assert.notStrictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"target not focused",
+			);
 		} finally {
 			handler.destroy();
 			container.destroy();
@@ -1658,7 +1679,8 @@ QUnit.test(
 			await openDialog(lower);
 			await openDialog(upper);
 			assert.ok(
-				(target.getDomRef() as HTMLElement).getBoundingClientRect().top > window.innerHeight,
+				(target.getDomRef() as HTMLElement).getBoundingClientRect().top >
+					window.innerHeight,
 				`precondition: target is below the viewport (top=${(target.getDomRef() as HTMLElement).getBoundingClientRect().top}, vh=${window.innerHeight})`,
 			);
 			handler.set(target);
@@ -1718,7 +1740,8 @@ QUnit.test(
 				class extends HTMLElement {
 					constructor() {
 						super();
-						this.attachShadow({ mode: "open" }).innerHTML = "<div inert><slot></slot></div>";
+						this.attachShadow({ mode: "open" }).innerHTML =
+							"<div inert><slot></slot></div>";
 					}
 				},
 			);
@@ -1800,7 +1823,11 @@ QUnit.test(
 			scroller.scrollTop = 0;
 			handler.force(target);
 
-			assert.strictEqual(scroller.scrollTop, 0, "scroll position restored after failed focus");
+			assert.strictEqual(
+				scroller.scrollTop,
+				0,
+				"scroll position restored after failed focus",
+			);
 			assert.ok(warn.called, "warning logged for unfocusable target");
 		} finally {
 			handler.destroy();
@@ -1851,7 +1878,9 @@ QUnit.test(
 		const info = this.stub(Log, "info");
 		const el1 = makeMockElement("el1");
 		const el2 = makeMockElement("el2");
-		const handler = new FocusHandler(asView({ byId: (id: string) => (id === "el1" ? el1 : el2) }));
+		const handler = new FocusHandler(
+			asView({ byId: (id: string) => (id === "el1" ? el1 : el2) }),
+		);
 
 		// clear() resets _traceCall
 		handler.set("el1");
@@ -2013,7 +2042,11 @@ QUnit.test(
 		);
 		try {
 			activeInput.focus();
-			assert.strictEqual(document.activeElement, activeInput, "input holds focus inside view");
+			assert.strictEqual(
+				document.activeElement,
+				activeInput,
+				"input holds focus inside view",
+			);
 
 			// Pending timer + trace
 			handler.set("el1", { delay: 500 });
@@ -2035,7 +2068,9 @@ QUnit.test(
 			assert.ok(capturedDelegate, "render delegate attached");
 			handler.cancel();
 			assert.ok(
-				(deferredEl.removeEventDelegate as sinon.SinonSpy).calledOnceWithExactly(capturedDelegate),
+				(deferredEl.removeEventDelegate as sinon.SinonSpy).calledOnceWithExactly(
+					capturedDelegate,
+				),
 				"render delegate removed by cancel()",
 			);
 			assert.strictEqual(

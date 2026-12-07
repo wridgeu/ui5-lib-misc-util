@@ -221,8 +221,16 @@ QUnit.test(
 
 		assert.ok(showStub.calledTwice, "MessageBox.show called again for next message");
 		assert.strictEqual(showStub.secondCall.args[0], "msg 2", "Second call used msg 2 (FIFO)");
-		assert.strictEqual(internals(seq)._messageQueue.length, 1, "One message still queued (msg 3)");
-		assert.strictEqual(internals(seq)._messageQueue[0].message, "msg 3", "msg 3 remains queued");
+		assert.strictEqual(
+			internals(seq)._messageQueue.length,
+			1,
+			"One message still queued (msg 3)",
+		);
+		assert.strictEqual(
+			internals(seq)._messageQueue[0].message,
+			"msg 3",
+			"msg 3 remains queued",
+		);
 
 		seq.destroy();
 	},
@@ -615,7 +623,11 @@ QUnit.test(
 		seq.destroy();
 
 		assert.strictEqual(await pActive, null, "destroy() settles active Promise with null");
-		assert.strictEqual(await pDestroyedQueued, null, "destroy() settles queued Promise with null");
+		assert.strictEqual(
+			await pDestroyedQueued,
+			null,
+			"destroy() settles queued Promise with null",
+		);
 		assert.deepEqual(
 			destroyQueuedClose.args,
 			[[null]],
@@ -785,7 +797,10 @@ QUnit.test(
 
 		const pSecond = seq.handleMessage("second");
 		const reopened = Element.getElementById(internals(seq)._dialogId) as Dialog | undefined;
-		assert.ok(reopened, "second handleMessage creates and opens a dialog with the same scoped ID");
+		assert.ok(
+			reopened,
+			"second handleMessage creates and opens a dialog with the same scoped ID",
+		);
 		seq.destroy();
 		assert.strictEqual(await pSecond, null, "destroy settles the reopened message");
 	},
@@ -998,13 +1013,21 @@ QUnit.test(
 
 		// External destruction of dialog makes isOpen() false immediately.
 		destroyed = true;
-		assert.strictEqual(seq.isOpen(), false, "isOpen is false when dialog is externally destroyed");
+		assert.strictEqual(
+			seq.isOpen(),
+			false,
+			"isOpen is false when dialog is externally destroyed",
+		);
 
 		// Re-open with a fresh live dialog, then close normally via afterClose.
 		seq.handleMessage("again");
 		assert.strictEqual(seq.isOpen(), true, "isOpen is true after re-opening");
 		afterCloseCb?.call(afterCloseListener);
-		assert.strictEqual(seq.isOpen(), false, "isOpen is false after afterClose with empty queue");
+		assert.strictEqual(
+			seq.isOpen(),
+			false,
+			"isOpen is false after afterClose with empty queue",
+		);
 
 		seq.destroy();
 		assert.strictEqual(seq.isOpen(), false, "isOpen is false after destroy()");

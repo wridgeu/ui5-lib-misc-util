@@ -9,7 +9,7 @@ Architectural conventions used across `packages/lib` (`ui5.misc.util`).
 ## 1. Module Independence vs. `spatial` Family
 
 - **Non-`spatial` utility modules** (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`) have **zero cross-module imports**. You can extract any one standalone ([Extraction Guide](../getting-started/extraction-guide.md)).
-  - Within `odata`, `ODataV2ModelPromisifier` and `ODataV4ModelHelper` share `Parser`, `ParserOutput`, `SchemaValidationError`, and `runParser` through [`odata/Parse.ts`](../../packages/lib/src/odata/Parse.ts). As a result, V4 never loads V2 and the module exposes a single `SchemaValidationError` class.
+    - Within `odata`, `ODataV2ModelPromisifier` and `ODataV4ModelHelper` share `Parser`, `ParserOutput`, `SchemaValidationError`, and `runParser` through [`odata/Parse.ts`](../../packages/lib/src/odata/Parse.ts). As a result, V4 never loads V2 and the module exposes a single `SchemaValidationError` class.
 - **`spatial/*` controls** (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) share family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `StateText.ts`, `TextAlign.ts`). They also share the `library.ts` type registrations and the library-root theme entry points.
 
 ---
@@ -28,15 +28,15 @@ SAPUI5 caches AMD module factories for the entire page lifetime. In an FLP launc
 UI5 control metadata references enums by fully qualified dotted string (for example, `"ui5.misc.util.spatial.cellgrid.PlacementMode"`). Because `@ui5/ts-interface-generator` derives an import path from each property's FQN (`import PlacementMode from "ui5/misc/util/.../PlacementMode"`), every enum has its own module file:
 
 - **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`, `StackOrientation`, `StackLabelMode`):
-  - The per-enum `.ts` file exports a **type-only string-literal union** (`type PlacementMode = "Strict" | "NearestFit"`), never a runtime TypeScript `enum`.
-  - [`library.ts`](../../packages/lib/src/library.ts) defines the runtime plain object and attaches it to `thisLib.<Enum>` so XML `core:require` resolves it via the library namespace. It also calls `DataType.registerEnum("...", obj)` and lists the FQN in `Lib.init({ types: [...] })`.
-  - Never `import` a string-enum file at runtime because UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).
+    - The per-enum `.ts` file exports a **type-only string-literal union** (`type PlacementMode = "Strict" | "NearestFit"`), never a runtime TypeScript `enum`.
+    - [`library.ts`](../../packages/lib/src/library.ts) defines the runtime plain object and attaches it to `thisLib.<Enum>` so XML `core:require` resolves it via the library namespace. It also calls `DataType.registerEnum("...", obj)` and lists the FQN in `Lib.init({ types: [...] })`.
+    - Never `import` a string-enum file at runtime because UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).
 - **Numeric enum (`Rotation`)**:
-  - Registered via `DataType.createType("ui5.misc.util.spatial.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`. The module imports the TS `enum` type-only and attaches `thisLib.Rotation = Rotation` to the library namespace.
+    - Registered via `DataType.createType("ui5.misc.util.spatial.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`. The module imports the TS `enum` type-only and attaches `thisLib.Rotation = Rotation` to the library namespace.
 - **String subtypes (`CSSGridTrack`, `StackShape`, `StackCarrier`)**:
-  - `CSSGridTrack` is registered via `DataType.createType("ui5.misc.util.spatial.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`). It replaces `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
-  - `StackShape` is registered via `DataType.createType("ui5.misc.util.spatial.stack.StackShape", { isValid: ..., parseValue: ... }, DataType.getType("string"))`. As a result, `StackItem.shape` accepts built-in presets (`thisLib.StackShape`: `Box`, `OpenCrate`, `Cylinder`, `Sheet`) and custom consumer-registered shape names.
-  - `StackCarrier` follows the same pattern for `StackViewBase.carrier` (`thisLib.StackCarrier`: `Pallet`, `Platform`, `None`, plus names registered via `registerStackCarrier`).
+    - `CSSGridTrack` is registered via `DataType.createType("ui5.misc.util.spatial.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`). It replaces `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
+    - `StackShape` is registered via `DataType.createType("ui5.misc.util.spatial.stack.StackShape", { isValid: ..., parseValue: ... }, DataType.getType("string"))`. As a result, `StackItem.shape` accepts built-in presets (`thisLib.StackShape`: `Box`, `OpenCrate`, `Cylinder`, `Sheet`) and custom consumer-registered shape names.
+    - `StackCarrier` follows the same pattern for `StackViewBase.carrier` (`thisLib.StackCarrier`: `Pallet`, `Platform`, `None`, plus names registered via `registerStackCarrier`).
 
 ---
 

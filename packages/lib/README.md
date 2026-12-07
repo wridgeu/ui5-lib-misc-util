@@ -121,6 +121,7 @@ Every utility module below has zero cross-module imports and can be consumed fro
 | `focus`               | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/focus.md)                 | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/focus.md)                 | Controller-scoped focus queueing, post-render deferral, and explicit delay                                                       |
 | `actions`             | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/actions.md)               | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/actions.md)               | Derived action availability (`ActionState`) and optional process `StateMachine`                                                  |
 | `scanner`             | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/scanner.md)               | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) + composable parser utilities                                                        |
+| `feedback`            | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/feedback.md)              | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/feedback.md)              | Headless Web Audio API operator feedback (`AudioFeedback`) with synthesized warehouse earcons and `AudioBuffer` playback         |
 
 ### `spatial` Controls
 

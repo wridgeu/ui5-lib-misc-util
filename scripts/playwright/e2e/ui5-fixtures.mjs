@@ -176,7 +176,9 @@ export const test = base.extend({
 			},
 			async openFlpHash(flpHash) {
 				if (!flpMode) {
-					throw new Error("openFlpHash() is only available in FLP mode (e2e-flp project).");
+					throw new Error(
+						"openFlpHash() is only available in FLP mode (e2e-flp project).",
+					);
 				}
 				const normalized = flpHash.startsWith("#") ? flpHash.slice(1) : flpHash;
 				const expectedComponent =
@@ -205,7 +207,9 @@ export const test = base.extend({
 			},
 			async navigateCrossApp({ semanticObject, action, params, appSpecificRoute }) {
 				if (!flpMode) {
-					throw new Error("navigateCrossApp() is only available in FLP mode (e2e-flp project).");
+					throw new Error(
+						"navigateCrossApp() is only available in FLP mode (e2e-flp project).",
+					);
 				}
 				const normalizedRoute = appSpecificRoute
 					? appSpecificRoute.startsWith("&/")
@@ -213,7 +217,12 @@ export const test = base.extend({
 						: `&/${appSpecificRoute}`
 					: undefined;
 				await page.evaluate(
-					async ({ semanticObject: so, action: act, params: p, appSpecificRoute: route }) => {
+					async ({
+						semanticObject: so,
+						action: act,
+						params: p,
+						appSpecificRoute: route,
+					}) => {
 						const container = globalThis.sap?.ushell?.Container;
 						if (!container) {
 							throw new Error("sap.ushell.Container is not available");
@@ -238,6 +247,113 @@ export const test = base.extend({
 				await byId(selectLocalId).click();
 				await page.getByRole("option", { name: exactLabel, exact: true }).click();
 				await waitForUI5(page);
+			},
+			/**
+			 * Transparently wraps Chromium's real `window.AudioContext` before page scripts run so
+			 * E2E specs can assert real oscillator synthesis, `AudioBuffer` decoding, mute/volume
+			 * changes, and FLP `AudioContext.close()` teardown without faking the Web Audio engine.
+			 */
+			async installWebAudioSpy() {
+				await page.addInitScript(() => {
+					const NativeAudioContext = window.AudioContext;
+					if (!NativeAudioContext || window.__webAudioSpy) {
+						return;
+					}
+					const spy = {
+						contextsCreated: 0,
+						contextsClosed: 0,
+						resumeCalls: 0,
+						oscillators: [],
+						bufferSources: [],
+						masterGainValues: [],
+					};
+					window.__webAudioSpy = spy;
+
+					class InstrumentedAudioContext extends NativeAudioContext {
+						constructor(...args) {
+							super(...args);
+							spy.contextsCreated++;
+							this._isFirstGain = true;
+						}
+
+						resume() {
+							spy.resumeCalls++;
+							return super.resume();
+						}
+
+						close() {
+							spy.contextsClosed++;
+							return super.close();
+						}
+
+						createGain() {
+							const node = super.createGain();
+							if (this._isFirstGain) {
+								this._isFirstGain = false;
+								const origSet = node.gain.setValueAtTime.bind(node.gain);
+								node.gain.setValueAtTime = (value, time) => {
+									spy.masterGainValues.push(value);
+									return origSet(value, time);
+								};
+								if (typeof node.gain.setTargetAtTime === "function") {
+									const origTarget = node.gain.setTargetAtTime.bind(node.gain);
+									node.gain.setTargetAtTime = (target, time, tc) => {
+										spy.masterGainValues.push(target);
+										return origTarget(target, time, tc);
+									};
+								}
+							}
+							return node;
+						}
+
+						createOscillator() {
+							const osc = super.createOscillator();
+							const record = {
+								type: osc.type,
+								frequencies: [],
+								startCalls: 0,
+								stopCalls: 0,
+							};
+							spy.oscillators.push(record);
+							const origSetFreq = osc.frequency.setValueAtTime.bind(osc.frequency);
+							osc.frequency.setValueAtTime = (value, time) => {
+								record.type = osc.type;
+								record.frequencies.push(value);
+								return origSetFreq(value, time);
+							};
+							const origStart = osc.start.bind(osc);
+							osc.start = (when) => {
+								record.type = osc.type;
+								record.startCalls++;
+								return origStart(when);
+							};
+							const origStop = osc.stop.bind(osc);
+							osc.stop = (when) => {
+								record.stopCalls++;
+								return origStop(when);
+							};
+							return osc;
+						}
+
+						createBufferSource() {
+							const src = super.createBufferSource();
+							const record = { duration: 0, startCalls: 0 };
+							spy.bufferSources.push(record);
+							const origStart = src.start.bind(src);
+							src.start = (when) => {
+								record.duration = src.buffer?.duration ?? 0;
+								record.startCalls++;
+								return origStart(when);
+							};
+							return src;
+						}
+					}
+
+					window.AudioContext = InstrumentedAudioContext;
+				});
+			},
+			readWebAudioSpy() {
+				return page.evaluate(() => window.__webAudioSpy ?? null);
 			},
 		};
 

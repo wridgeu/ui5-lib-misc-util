@@ -683,7 +683,9 @@ export default class CellGrid extends Control {
 					 * that resolved as an exchange. Order matches
 					 * `occupyingItems`. Empty otherwise.
 					 */
-					displacedPlacements: { type: "ui5.misc.util.spatial.cellgrid.DisplacementPlacement[]" },
+					displacedPlacements: {
+						type: "ui5.misc.util.spatial.cellgrid.DisplacementPlacement[]",
+					},
 					/**
 					 * The native event that originated this action (same event
 					 * types as `dragStart`).
@@ -758,7 +760,9 @@ export default class CellGrid extends Control {
 					 * produced a swap or a cross-frame exchange. Order matches
 					 * `occupyingItems`. Empty otherwise.
 					 */
-					displacedPlacements: { type: "ui5.misc.util.spatial.cellgrid.DisplacementPlacement[]" },
+					displacedPlacements: {
+						type: "ui5.misc.util.spatial.cellgrid.DisplacementPlacement[]",
+					},
 					/**
 					 * The outcome of the resolution. Mirrors the value passed
 					 * in `dropRequested`.
@@ -989,7 +993,8 @@ export default class CellGrid extends Control {
 			getFrameOf: (item) => this._getFrameOf(item),
 			readGridTracks: (domRef) => readGridGeometry(domRef),
 			axesSwapped: (item) => this._axesSwapped(item),
-			visualSpansFor: (item, colSpan, rowSpan) => this._visualSpansFor(item, colSpan, rowSpan),
+			visualSpansFor: (item, colSpan, rowSpan) =>
+				this._visualSpansFor(item, colSpan, rowSpan),
 			showDropIndicatorIn: (p, c, r, cs, rs, a, d, lk) =>
 				this._dropIndicator.showIn(p, c, r, cs, rs, a, d, lk),
 			removeDropIndicator: () => this._dropIndicator.remove(),
@@ -1615,7 +1620,9 @@ export default class CellGrid extends Control {
 					sourceAggregation: "items",
 					groupName: this.getId(),
 				});
-				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) => this._onDragStart(event));
+				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) =>
+					this._onDragStart(event),
+				);
 				dragInfo.attachDragEnd((event) => this._onDragEnd(event));
 				this.addDragDropConfig(dragInfo);
 
@@ -1709,8 +1716,13 @@ export default class CellGrid extends Control {
 	private _repaintKeyboardGesture(): void {
 		const dragState = this._keyboardDragState;
 		if (dragState) {
-			dragState.draggedItem.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--keyboardDragging");
-			const spans = this._getSpansForRotation(dragState.draggedItem, dragState.tentativeRotation);
+			dragState.draggedItem
+				.getDomRef()
+				?.classList.add("ui5MiscUtilCellGridCell--keyboardDragging");
+			const spans = this._getSpansForRotation(
+				dragState.draggedItem,
+				dragState.tentativeRotation,
+			);
 			const dragFrameParent = dragState.targetParent ?? null;
 			const resolved = this._resolveDropAction(
 				dragState.draggedItem,
@@ -2174,7 +2186,9 @@ export default class CellGrid extends Control {
 	private _onDragEnd(event: DragInfo$DragEndEvent): void {
 		this._dropIndicator.remove();
 		const dragSession = event.getParameter("dragSession");
-		const item = dragSession?.getComplexData("cellGridDraggedControl") as CellGridItem | undefined;
+		const item = dragSession?.getComplexData("cellGridDraggedControl") as
+			| CellGridItem
+			| undefined;
 		if (item) {
 			this.fireDragEnd({
 				draggedItem: item,
@@ -2499,7 +2513,9 @@ export default class CellGrid extends Control {
 				result: {
 					success: true,
 					reason:
-						resolved.action === "Nest" ? "Nested into target frame" : "Unnested to root frame",
+						resolved.action === "Nest"
+							? "Nested into target frame"
+							: "Unnested to root frame",
 				},
 				committedPlacements: resolved.displacedPlacements,
 			};
@@ -3007,7 +3023,8 @@ export default class CellGrid extends Control {
 					ac >= draggedAtTarget.column + draggedAtTarget.columnSpan
 				);
 				const overlapsRow = !(
-					draggedAtTarget.row >= ar + occRS || ar >= draggedAtTarget.row + draggedAtTarget.rowSpan
+					draggedAtTarget.row >= ar + occRS ||
+					ar >= draggedAtTarget.row + draggedAtTarget.rowSpan
 				);
 				return overlapsCol && overlapsRow;
 			};
@@ -3023,7 +3040,15 @@ export default class CellGrid extends Control {
 
 			for (const cand of candidates) {
 				if (overlapsDraggedAt(cand.col, cand.row)) continue;
-				const fit = checkCollision(cand.col, cand.row, occCS, occRS, cols, rows, otherItems);
+				const fit = checkCollision(
+					cand.col,
+					cand.row,
+					occCS,
+					occRS,
+					cols,
+					rows,
+					otherItems,
+				);
 				if (fit.fits) {
 					return { column: cand.col, row: cand.row };
 				}
@@ -3378,7 +3403,8 @@ export default class CellGrid extends Control {
 				if (!parentId) continue;
 				const parent = this._getItemById(parentId);
 				if (!parent) continue;
-				if (parent === draggedItem || parent.getAncestorItems().includes(draggedItem)) continue;
+				if (parent === draggedItem || parent.getAncestorItems().includes(draggedItem))
+					continue;
 				return { parent, gridEl };
 			}
 		}
@@ -3462,7 +3488,10 @@ export default class CellGrid extends Control {
 		const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
 		const col = Math.max(
 			1,
-			Math.min(leavingContainer.getColumn(), outerFrame.columns - draggedSpans.columnSpan + 1),
+			Math.min(
+				leavingContainer.getColumn(),
+				outerFrame.columns - draggedSpans.columnSpan + 1,
+			),
 		);
 		const row = Math.max(
 			1,
@@ -3592,7 +3621,11 @@ export default class CellGrid extends Control {
 		if (!state) return;
 
 		if (state.indicatorAction === "Blocked") {
-			this._announce("CELLGRID_A11Y_INDICATOR_BLOCKED", state.indicatorCol, state.indicatorRow);
+			this._announce(
+				"CELLGRID_A11Y_INDICATOR_BLOCKED",
+				state.indicatorCol,
+				state.indicatorRow,
+			);
 			return;
 		}
 
@@ -3905,8 +3938,15 @@ export default class CellGrid extends Control {
 				!shifted ||
 				Math.abs(shifted.column - currentCol) + Math.abs(shifted.row - currentRow) >
 					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan) ||
-				this._applyDropFilter(shifted.column, shifted.row, item, "Move", [], [], frame.parent) ===
-					"Blocked"
+				this._applyDropFilter(
+					shifted.column,
+					shifted.row,
+					item,
+					"Move",
+					[],
+					[],
+					frame.parent,
+				) === "Blocked"
 			) {
 				this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
 				return;

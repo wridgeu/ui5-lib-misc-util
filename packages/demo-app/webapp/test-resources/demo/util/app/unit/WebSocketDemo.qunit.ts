@@ -282,7 +282,11 @@ QUnit.test(
 		});
 
 		controller.onSendRaw();
-		assert.strictEqual(internals.wsService.send.lastCall.args[1], undefined, "dropped by default");
+		assert.strictEqual(
+			internals.wsService.send.lastCall.args[1],
+			undefined,
+			"dropped by default",
+		);
 
 		model.setProperty("/forcePcpFields", true);
 		controller.onSendRaw();
@@ -460,12 +464,18 @@ QUnit.test(
 			const { controller, model } = stubController(this, { ...base, ...state });
 			controller.onSendRaw();
 			controller.destroy();
-			return (model.getProperty("/eventLog") as string).includes("library warned and dropped");
+			return (model.getProperty("/eventLog") as string).includes(
+				"library warned and dropped",
+			);
 		};
 
 		assert.strictEqual(logged({ usePcp: false, forcePcpFields: true }), true, "forced, plain");
 		assert.strictEqual(logged({ usePcp: true, forcePcpFields: true }), false, "forced, PCP");
-		assert.strictEqual(logged({ usePcp: true, forcePcpFields: false }), false, "PCP, not forced");
+		assert.strictEqual(
+			logged({ usePcp: true, forcePcpFields: false }),
+			false,
+			"PCP, not forced",
+		);
 		assert.strictEqual(logged({ usePcp: false, forcePcpFields: false }), false, "plain");
 	},
 );

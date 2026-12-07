@@ -157,7 +157,11 @@ QUnit.test(
 		});
 		const root = await placeInDom(grid);
 		const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
-		assert.strictEqual(cell?.getAttribute("aria-label"), null, "no aria-label on role=listitem");
+		assert.strictEqual(
+			cell?.getAttribute("aria-label"),
+			null,
+			"no aria-label on role=listitem",
+		);
 		assert.strictEqual(
 			document.getElementById(`${item.getId()}-a11yState`)?.textContent,
 			"Error",
@@ -230,7 +234,10 @@ QUnit.test(
 			],
 		});
 		const root = await placeInDom(grid);
-		assert.notOk(root.querySelector("[data-grid-placeholder-key='2-1']"), "no placeholder at 2-1");
+		assert.notOk(
+			root.querySelector("[data-grid-placeholder-key='2-1']"),
+			"no placeholder at 2-1",
+		);
 		const a = root.querySelector<HTMLElement>("[data-grid-key='1-1']")!;
 		a.focus();
 		a.dispatchEvent(
@@ -772,7 +779,11 @@ QUnit.test(
 
 		dispatchArrow(A, "Home", 36);
 
-		assert.strictEqual(document.activeElement, A, "Home from the leftmost row-1 cell stays put");
+		assert.strictEqual(
+			document.activeElement,
+			A,
+			"Home from the leftmost row-1 cell stays put",
+		);
 		grid.destroy();
 	},
 );
@@ -801,7 +812,11 @@ QUnit.test(
 		dispatchArrow(A, "ArrowRight", 39);
 
 		assert.strictEqual(B.getAttribute("tabindex"), "0", "Target cell has tabindex=0");
-		assert.strictEqual(A.getAttribute("tabindex"), "-1", "Previously focused cell has tabindex=-1");
+		assert.strictEqual(
+			A.getAttribute("tabindex"),
+			"-1",
+			"Previously focused cell has tabindex=-1",
+		);
 		grid.destroy();
 	},
 );
@@ -874,7 +889,11 @@ QUnit.test(
 
 		dispatchArrow(A, "ArrowRight", 39);
 
-		assert.strictEqual(spy.callCount, 1, "_collectFocusableCells called once per arrow keypress");
+		assert.strictEqual(
+			spy.callCount,
+			1,
+			"_collectFocusableCells called once per arrow keypress",
+		);
 		spy.restore();
 		grid.destroy();
 	},
@@ -996,7 +1015,8 @@ QUnit.test(
 		});
 		const classArgs: string[] = [];
 		const rm = new Proxy({} as Record<string, unknown>, {
-			get: (_t, prop) => (prop === "class" ? (c: string) => (classArgs.push(c), rm) : () => rm),
+			get: (_t, prop) =>
+				prop === "class" ? (c: string) => (classArgs.push(c), rm) : () => rm,
 		}) as unknown as RenderManager;
 		const layout = { left: 0, top: 0, width: 50, height: 100 };
 		DynamicGridRenderer.renderItem(rm, grid, { layout } as never, item);
@@ -1006,7 +1026,8 @@ QUnit.test(
 			[],
 			"no class() argument contains whitespace",
 		);
-		for (const c of ["a", "b", "c", "d"]) assert.ok(classArgs.includes(c), `class ${c} emitted`);
+		for (const c of ["a", "b", "c", "d"])
+			assert.ok(classArgs.includes(c), `class ${c} emitted`);
 		grid.destroy();
 
 		const live = new DynamicGrid({
@@ -1018,8 +1039,14 @@ QUnit.test(
 		const root = await placeInDom(live);
 		const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
 		const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key]");
-		assert.ok(cell?.classList.contains("a") && cell.classList.contains("b"), "cell has a and b");
-		assert.ok(ph?.classList.contains("c") && ph.classList.contains("d"), "placeholder has c and d");
+		assert.ok(
+			cell?.classList.contains("a") && cell.classList.contains("b"),
+			"cell has a and b",
+		);
+		assert.ok(
+			ph?.classList.contains("c") && ph.classList.contains("d"),
+			"placeholder has c and d",
+		);
 		live.destroy();
 	},
 );
@@ -1146,7 +1173,8 @@ QUnit.test(
 		const absent = layout.find((r) => r.item.present === false);
 		assert.ok(absent?.redistributed, "Neighbor scope redistributes");
 		const width = (gridX: number) =>
-			layout.find((r) => r.item.gridX === gridX && r.item.present !== false)?.layout?.width ?? NaN;
+			layout.find((r) => r.item.gridX === gridX && r.item.present !== false)?.layout?.width ??
+			NaN;
 		assert.ok(Math.abs(width(1) - 25) < 0.01, `A keeps natural width (got ${width(1)})`);
 		assert.ok(Math.abs(width(2) - 37.5) < 0.01, `B absorbs half the gap (got ${width(2)})`);
 		assert.ok(Math.abs(width(4) - 37.5) < 0.01, `D absorbs half the gap (got ${width(4)})`);
@@ -1358,10 +1386,18 @@ QUnit.test(
 		// Under RTL, col1 is visually on the right and col2 is visually on the left.
 		col1.focus();
 		grid.onsapleft({ target: col1, preventDefault: () => {} } as unknown as jQuery.Event);
-		assert.strictEqual(document.activeElement, col2, "ArrowLeft in RTL moves from col 1 to col 2");
+		assert.strictEqual(
+			document.activeElement,
+			col2,
+			"ArrowLeft in RTL moves from col 1 to col 2",
+		);
 
 		grid.onsapright({ target: col2, preventDefault: () => {} } as unknown as jQuery.Event);
-		assert.strictEqual(document.activeElement, col1, "ArrowRight in RTL moves from col 2 to col 1");
+		assert.strictEqual(
+			document.activeElement,
+			col1,
+			"ArrowRight in RTL moves from col 2 to col 1",
+		);
 		grid.destroy();
 	},
 );
@@ -1372,7 +1408,11 @@ QUnit.test(
 		const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", tooltip: "Cell A tip" });
 		const grid = new DynamicGrid({ maxCols: 1, maxRows: 1, items: [item] });
 		await placeInDom(grid);
-		assert.strictEqual(item.getDomRef()?.getAttribute("title"), "Cell A tip", "item emits title");
+		assert.strictEqual(
+			item.getDomRef()?.getAttribute("title"),
+			"Cell A tip",
+			"item emits title",
+		);
 		grid.destroy();
 	},
 );
@@ -1413,7 +1453,11 @@ QUnit.test(
 			aDom.classList.contains("ui5MiscUtilDynamicGridCell--selected"),
 			"previous item loses --selected class",
 		);
-		assert.strictEqual(aDom.getAttribute("aria-current"), null, "previous aria-current removed");
+		assert.strictEqual(
+			aDom.getAttribute("aria-current"),
+			null,
+			"previous aria-current removed",
+		);
 		assert.ok(
 			bDom.classList.contains("ui5MiscUtilDynamicGridCell--selected"),
 			"fallback coordinate key 2-1 selects item B",

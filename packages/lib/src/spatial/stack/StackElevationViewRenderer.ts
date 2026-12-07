@@ -243,7 +243,12 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 				const oriented = orientSnapshotBoxes(snapshot, orientation);
 				const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
 				const wallHeight = control.getCarrierWallHeight(snapshot, carrier, carrierGeo);
-				const layout = control.computeLayout(snapshot, oriented, carrierGeo.deckHeight, wallHeight);
+				const layout = control.computeLayout(
+					snapshot,
+					oriented,
+					carrierGeo.deckHeight,
+					wallHeight,
+				);
 				const carrierCtx: ElevationCarrierContext = {
 					...carrierGeo,
 					wallHeight,
@@ -277,7 +282,9 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 				// paint above front-row items sitting below them.
 				const sorted = oriented.toSorted(
 					(a, b) =>
-						a.ry + a.rWidth - (b.ry + b.rWidth) || a.box.z - b.box.z || a.box.layer - b.box.layer,
+						a.ry + a.rWidth - (b.ry + b.rWidth) ||
+						a.box.z - b.box.z ||
+						a.box.layer - b.box.layer,
 				);
 				const selectedKey = control.getSelectedKey();
 				const activeLayer = control.getActiveLayer();
@@ -393,7 +400,9 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 				);
 
 				// Order bottom-to-top by elevation so non-overlapping pill spacing stays monotonic
-				const orderedLayers = layers.toSorted((a, b) => a.minZ - b.minZ || a.layer - b.layer);
+				const orderedLayers = layers.toSorted(
+					(a, b) => a.minZ - b.minZ || a.layer - b.layer,
+				);
 				const availH = Math.max(20, layout.baseY - 4);
 				const pillH =
 					orderedLayers.length > 0
@@ -408,12 +417,17 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 					if (i > 0 && pillCenters[i - 1] - cy < minGap) {
 						cy = pillCenters[i - 1] - minGap;
 					}
-					pillCenters.push(Math.max(pillH / 2 + 2, Math.min(layout.baseY - pillH / 2 - 2, cy)));
+					pillCenters.push(
+						Math.max(pillH / 2 + 2, Math.min(layout.baseY - pillH / 2 - 2, cy)),
+					);
 				}
 				// Second top-down pass prevents upper pills from stacking when top-clamped
 				for (let i = orderedLayers.length - 2; i >= 0; i--) {
 					if (pillCenters[i] - pillCenters[i + 1] < minGap) {
-						pillCenters[i] = Math.min(layout.baseY - pillH / 2 - 2, pillCenters[i + 1] + minGap);
+						pillCenters[i] = Math.min(
+							layout.baseY - pillH / 2 - 2,
+							pillCenters[i + 1] + minGap,
+						);
 					}
 				}
 
@@ -522,7 +536,10 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 				const width = layout.orientedLength * layout.sx;
 				const height = layout.baseDepth * layout.sz;
 
-				rm.openStart("g").class("ui5MiscUtilStackBase").attr("aria-hidden", "true").openEnd();
+				rm.openStart("g")
+					.class("ui5MiscUtilStackBase")
+					.attr("aria-hidden", "true")
+					.openEnd();
 				const orientText = control.getOrientationText();
 
 				rm.openStart("text")
@@ -549,7 +566,9 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 			): void {
 				const front = carrier.renderElevationFront;
 				if (front) {
-					this.renderCarrierPart(rm, control, "front", () => front.call(carrier, rm, ctx));
+					this.renderCarrierPart(rm, control, "front", () =>
+						front.call(carrier, rm, ctx),
+					);
 				}
 			},
 
@@ -602,8 +621,14 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 						MAX_HEIGHT_PILL_VIEWBOX_MARGIN,
 						layout.vw - pillW - MAX_HEIGHT_PILL_VIEWBOX_MARGIN,
 					);
-					const pillX = Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, Math.min(maxPillX, rawPillX));
-					const pillY = Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, y - pillH - PILL_LINE_GAP);
+					const pillX = Math.max(
+						MAX_HEIGHT_PILL_VIEWBOX_MARGIN,
+						Math.min(maxPillX, rawPillX),
+					);
+					const pillY = Math.max(
+						MAX_HEIGHT_PILL_VIEWBOX_MARGIN,
+						y - pillH - PILL_LINE_GAP,
+					);
 					this.renderMaxHeightPill(rm, label, pillX, pillY, pillW, pillH);
 				}
 
@@ -637,7 +662,8 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 				);
 
 				const shapeRenderer =
-					shapeMap.get(entry.ob.box.shape) ?? control.resolveShapeRenderer(entry.ob.box.shape);
+					shapeMap.get(entry.ob.box.shape) ??
+					control.resolveShapeRenderer(entry.ob.box.shape);
 				shapeRenderer.renderElevation(rm, {
 					controlId: control.getId(),
 					orientation: control.getOrientation(),
@@ -678,14 +704,16 @@ const StackElevationViewRenderer: typeof StackViewBaseRenderer & StackElevationV
 				const label = this.formatItemLabel(control, entry.ob.box);
 				if (!label) return;
 
-				const resolvedShape = shapeRenderer ?? control.resolveShapeRenderer(entry.ob.box.shape);
+				const resolvedShape =
+					shapeRenderer ?? control.resolveShapeRenderer(entry.ob.box.shape);
 				rm.openStart("text")
 					.class("ui5MiscUtilStackItem__label")
 					.attr("x", (entry.x + entry.width / 2).toFixed(1))
 					.attr("y", (entry.y + entry.height / 2 + ITEM_LABEL_BASELINE_OFFSET).toFixed(1))
 					.attr("text-anchor", "middle")
 					.attr("aria-hidden", "true");
-				if (resolvedShape.labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
+				if (resolvedShape.labelOnSurface)
+					rm.class("ui5MiscUtilStackItem__label--onSurface");
 				rm.openEnd().text(label).close("text");
 			},
 		},

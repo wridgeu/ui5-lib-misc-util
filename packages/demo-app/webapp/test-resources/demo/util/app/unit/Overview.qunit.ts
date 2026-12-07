@@ -13,7 +13,9 @@ QUnit.test(
 
 		const ctx = { getProperty: (path: string) => (path === "target" ? "scanner" : undefined) };
 		controller.onNavTo({
-			getSource: () => ({ getBindingContext: (model: string) => (model === "tiles" ? ctx : null) }),
+			getSource: () => ({
+				getBindingContext: (model: string) => (model === "tiles" ? ctx : null),
+			}),
 		} as never);
 
 		assert.ok(navTo.calledOnceWithExactly("scanner"), "navigates to bound target");

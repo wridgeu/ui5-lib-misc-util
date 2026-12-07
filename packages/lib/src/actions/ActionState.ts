@@ -273,11 +273,16 @@ export default class ActionState<S extends object, A extends string> extends Bas
 				throw new Error(
 					`ActionState: invalid action id "${id}" (must be non-empty and not contain "/")`,
 				);
-			if (!Object.hasOwn(settings.handlers, id) || typeof settings.handlers[id] !== "function")
+			if (
+				!Object.hasOwn(settings.handlers, id) ||
+				typeof settings.handlers[id] !== "function"
+			)
 				throw new Error(`ActionState: no handler for action "${id}"`);
 		}
 		if (settings.dropWhileBusy && settings.clearQueueOnError) {
-			logger.warning("ActionState: clearQueueOnError has no effect when dropWhileBusy is true");
+			logger.warning(
+				"ActionState: clearQueueOnError has no effect when dropWhileBusy is true",
+			);
 		}
 		this._settings = {
 			...settings,
@@ -440,7 +445,10 @@ export default class ActionState<S extends object, A extends string> extends Bas
 			if (this._settings.clearQueueOnError) {
 				this._errorEpoch += 1;
 			}
-			logger.warning(`Action "${id}" failed`, error instanceof Error ? error : messageOf(error));
+			logger.warning(
+				`Action "${id}" failed`,
+				error instanceof Error ? error : messageOf(error),
+			);
 			if (!this._destroyed) {
 				this._setMessage(this._mappedErrorText(error, id) ?? errorText(error), "Error");
 			}

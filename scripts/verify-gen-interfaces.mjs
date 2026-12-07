@@ -101,7 +101,9 @@ export function checkGenInterfaceIntegrity(files, baseDir = root) {
 				if (text.startsWith("/**")) {
 					const nestedIdx = text.indexOf("/**", 3);
 					if (nestedIdx !== -1) {
-						const line = content.slice(0, scanner.getTokenPos() + nestedIdx).split("\n").length;
+						const line = content
+							.slice(0, scanner.getTokenPos() + nestedIdx)
+							.split("\n").length;
 						errors.push(`${rel}:${line}: nested \`/**\` inside open JSDoc comment`);
 					}
 				}

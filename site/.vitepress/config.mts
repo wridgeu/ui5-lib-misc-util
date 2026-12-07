@@ -120,19 +120,32 @@ export default defineConfig({
 						{ text: "Actions", link: "/guides/recipes/actions" },
 						{ text: "Barcode", link: "/guides/recipes/barcode" },
 						{ text: "Dialog", link: "/guides/recipes/dialog" },
+						{ text: "Feedback", link: "/guides/recipes/feedback" },
 						{ text: "Focus", link: "/guides/recipes/focus" },
-						{ text: "MessageBox Sequencer", link: "/guides/recipes/message-box-sequencer" },
+						{
+							text: "MessageBox Sequencer",
+							link: "/guides/recipes/message-box-sequencer",
+						},
 						{ text: "Messaging", link: "/guides/recipes/messaging" },
 						{ text: "OData", link: "/guides/recipes/odata" },
 						{ text: "Scanner", link: "/guides/recipes/scanner" },
 						{ text: "WebSocket", link: "/guides/recipes/websocket" },
 						{ text: "CellGrid", link: "/guides/recipes/gridvis-cellgrid" },
 						{ text: "BasicCellGrid", link: "/guides/recipes/gridvis-basiccellgrid" },
-						{ text: "CompartmentGrid", link: "/guides/recipes/gridvis-compartmentgrid" },
+						{
+							text: "CompartmentGrid",
+							link: "/guides/recipes/gridvis-compartmentgrid",
+						},
 						{ text: "DynamicGrid", link: "/guides/recipes/gridvis-dynamicgrid" },
 						{ text: "Stack Views", link: "/guides/recipes/stackvis" },
-						{ text: "Stack Views: Customization", link: "/guides/recipes/stackvis-customization" },
-						{ text: "EWM Pick & Pack Showcase", link: "/guides/recipes/ewm-packstation" },
+						{
+							text: "Stack Views: Customization",
+							link: "/guides/recipes/stackvis-customization",
+						},
+						{
+							text: "EWM Pick & Pack Showcase",
+							link: "/guides/recipes/ewm-packstation",
+						},
 					],
 				},
 			],
@@ -140,13 +153,22 @@ export default defineConfig({
 				{
 					text: "Getting Started",
 					items: [
-						{ text: "Installation & TypeScript", link: "/guides/getting-started/installation" },
+						{
+							text: "Installation & TypeScript",
+							link: "/guides/getting-started/installation",
+						},
 						{
 							text: "Validation, Typing & Scope",
 							link: "/guides/getting-started/boundaries-and-scope",
 						},
-						{ text: "Extraction Guide", link: "/guides/getting-started/extraction-guide" },
-						{ text: "Troubleshooting", link: "/guides/getting-started/troubleshooting" },
+						{
+							text: "Extraction Guide",
+							link: "/guides/getting-started/extraction-guide",
+						},
+						{
+							text: "Troubleshooting",
+							link: "/guides/getting-started/troubleshooting",
+						},
 					],
 				},
 				{
@@ -155,8 +177,12 @@ export default defineConfig({
 						{ text: "Actions", link: "/guides/modules/actions" },
 						{ text: "Barcode", link: "/guides/modules/barcode" },
 						{ text: "Dialog", link: "/guides/modules/dialog" },
+						{ text: "Feedback", link: "/guides/modules/feedback" },
 						{ text: "Focus", link: "/guides/modules/focus" },
-						{ text: "MessageBox Sequencer", link: "/guides/modules/message-box-sequencer" },
+						{
+							text: "MessageBox Sequencer",
+							link: "/guides/modules/message-box-sequencer",
+						},
 						{ text: "Messaging", link: "/guides/modules/messaging" },
 						{ text: "OData", link: "/guides/modules/odata" },
 						{ text: "Scanner", link: "/guides/modules/scanner" },
@@ -172,7 +198,10 @@ export default defineConfig({
 						{ text: "BasicCellGrid", link: "/guides/controls/basiccellgrid" },
 						{ text: "CompartmentGrid", link: "/guides/controls/compartmentgrid" },
 						{ text: "DynamicGrid", link: "/guides/controls/dynamicgrid" },
-						{ text: "Stack Views (2D/3D Palletization)", link: "/guides/controls/stackvis" },
+						{
+							text: "Stack Views (2D/3D Palletization)",
+							link: "/guides/controls/stackvis",
+						},
 					],
 				},
 				{
@@ -193,7 +222,10 @@ export default defineConfig({
 							text: "OpenUI5 < 1.127",
 							link: "/guides/getting-started/installation#using-the-library-on-openui5-1120-1126",
 						},
-						{ text: "API Compatibility Table", link: "/guides/getting-started/extraction-guide" },
+						{
+							text: "API Compatibility Table",
+							link: "/guides/getting-started/extraction-guide",
+						},
 					],
 				},
 			],

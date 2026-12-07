@@ -123,17 +123,17 @@ A lightweight element representing a single grid cell. It does not render its ow
 Renders:
 
 1. Outer `<div>` with CSS Grid properties as inline styles:
-   - `display: grid`
-   - `grid-template-columns: repeat(N, cellWidth)`
-   - `grid-template-rows: repeat(N, cellHeight)`
-   - `gap: gapValue`
-   - Rotation applied by swapping rows/columns in the template
+    - `display: grid`
+    - `grid-template-columns: repeat(N, cellWidth)`
+    - `grid-template-rows: repeat(N, cellHeight)`
+    - `gap: gapValue`
+    - Rotation applied by swapping rows/columns in the template
 2. For each `AdvancedTablarItem`: inner `<div>` with:
-   - `grid-column: col / span colSpan`
-   - `grid-row: row / span rowSpan`
-   - CSS class `ui5MiscUtilAdvancedTablarCell` + optional `ui5MiscUtilAdvancedTablarCell--{state}`
-   - If item has `content` aggregation: `renderControl()` for each content control
-   - If no custom content: render default title/subtitle spans
+    - `grid-column: col / span colSpan`
+    - `grid-row: row / span rowSpan`
+    - CSS class `ui5MiscUtilAdvancedTablarCell` + optional `ui5MiscUtilAdvancedTablarCell--{state}`
+    - If item has `content` aggregation: `renderControl()` for each content control
+    - If no custom content: render default title/subtitle spans
 
 ### AdvancedTablarGridHelper (pure functions, no UI5 dependencies)
 
@@ -265,18 +265,18 @@ A lightweight element representing one quadrant of the container.
 Renders:
 
 1. Outer `<div>` with CSS Grid layout:
-   - `display: grid`
-   - `grid-template-columns: repeat(columns, 1fr)`
-   - `grid-template-rows: repeat(rows, 1fr)`
-   - CSS class `ui5MiscUtilBinVis`
-   - ARIA `role="grid"`
+    - `display: grid`
+    - `grid-template-columns: repeat(columns, 1fr)`
+    - `grid-template-rows: repeat(rows, 1fr)`
+    - CSS class `ui5MiscUtilBinVis`
+    - ARIA `role="grid"`
 2. For each segment (ordered according to `startCorner` and `fillOrder`):
-   - Inner `<div>` placed into a grid cell
-   - CSS class `ui5MiscUtilBinVisSegment` + optional `ui5MiscUtilBinVisSegment--{state}`
-   - ARIA `role="gridcell"` with `colindex`/`rowindex`
-   - If segment has `content` aggregation: `renderControl()` for each
-   - If no custom content: render default title/subtitle spans
-   - Click handler on segment fires `segmentPress` on parent
+    - Inner `<div>` placed into a grid cell
+    - CSS class `ui5MiscUtilBinVisSegment` + optional `ui5MiscUtilBinVisSegment--{state}`
+    - ARIA `role="gridcell"` with `colindex`/`rowindex`
+    - If segment has `content` aggregation: `renderControl()` for each
+    - If no custom content: render default title/subtitle spans
+    - Click handler on segment fires `segmentPress` on parent
 
 ### Start Corner and Segment Ordering
 

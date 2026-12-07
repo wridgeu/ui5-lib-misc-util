@@ -550,7 +550,9 @@ export default class ScannerInput extends InputBase {
 		const domRef = this.getFocusDomRef() ?? this.getDomRef();
 		if (!domRef?.isConnected) return !this._hasBusyOrBlockedParent();
 		return (
-			!hasBusyOrBlockedDomAncestor(domRef) && !isInert(domRef) && !isCoveredByModalLayer(domRef)
+			!hasBusyOrBlockedDomAncestor(domRef) &&
+			!isInert(domRef) &&
+			!isCoveredByModalLayer(domRef)
 		);
 	}
 

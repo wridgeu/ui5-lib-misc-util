@@ -119,7 +119,11 @@ let regenerated = 0;
 let fileText = readFileSync(fixturesPath, "utf8");
 
 for (const [name, fixture] of Object.entries(fixtures)) {
-	const rects = calculateLayout(fixture.input.items, fixture.input.maxCols, fixture.input.maxRows);
+	const rects = calculateLayout(
+		fixture.input.items,
+		fixture.input.maxCols,
+		fixture.input.maxRows,
+	);
 	const expected = rects.map((r) => {
 		const it = r.item;
 		return {

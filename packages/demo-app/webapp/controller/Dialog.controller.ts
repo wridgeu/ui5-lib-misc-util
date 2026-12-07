@@ -110,7 +110,10 @@ export default class Dialog extends BaseController {
 				cacheMode,
 			})
 			.on("SAVE", () => {
-				this.report(`SAVE (${cacheMode})`, this.t("dialog.log.eventReceived", "SAVE", cacheMode));
+				this.report(
+					`SAVE (${cacheMode})`,
+					this.t("dialog.log.eventReceived", "SAVE", cacheMode),
+				);
 			})
 			.on("CANCEL", () => {
 				this.report(
@@ -250,7 +253,9 @@ export default class Dialog extends BaseController {
 	private closeLatest(): void {
 		try {
 			const closed = this.getOwnerComponent().getDialogManager().closeLatest();
-			this.logEvent(this.t(closed ? "dialog.log.closeLatestDone" : "dialog.log.closeLatestNone"));
+			this.logEvent(
+				this.t(closed ? "dialog.log.closeLatestDone" : "dialog.log.closeLatestNone"),
+			);
 		} catch (error) {
 			this.logEvent(this.t("dialog.log.closeLatestFailed", String(error)));
 		}

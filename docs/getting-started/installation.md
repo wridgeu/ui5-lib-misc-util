@@ -42,9 +42,9 @@ If your app build should copy the library resources into the app `dist/`, add th
 
 ```yaml
 builder:
-  settings:
-    includeDependency:
-      - ui5.misc.util
+    settings:
+        includeDependency:
+            - ui5.misc.util
 ```
 
 Notes:
@@ -76,20 +76,20 @@ Enable dependency transpilation in the dev server middleware (the build task ign
 
 ```yaml
 builder:
-  customTasks:
-    - name: ui5-tooling-transpile-task
-      afterTask: replaceVersion
-      configuration:
-        transformTypeScript:
-          allowDeclareFields: true
+    customTasks:
+        - name: ui5-tooling-transpile-task
+          afterTask: replaceVersion
+          configuration:
+              transformTypeScript:
+                  allowDeclareFields: true
 server:
-  customMiddleware:
-    - name: ui5-tooling-transpile-middleware
-      afterMiddleware: compression
-      configuration:
-        transpileDependencies: true
-        transformTypeScript:
-          allowDeclareFields: true
+    customMiddleware:
+        - name: ui5-tooling-transpile-middleware
+          afterMiddleware: compression
+          configuration:
+              transpileDependencies: true
+              transformTypeScript:
+                  allowDeclareFields: true
 ```
 
 Notes:
@@ -108,12 +108,12 @@ npm install -D ui5-middleware-servestatic
 
 ```yaml
 server:
-  customMiddleware:
-    - name: ui5-middleware-servestatic
-      afterMiddleware: compression
-      mountPath: /resources/ui5/misc/util/
-      configuration:
-        npmPackagePath: ui5-lib-misc-util/dist/resources/ui5/misc/util
+    customMiddleware:
+        - name: ui5-middleware-servestatic
+          afterMiddleware: compression
+          mountPath: /resources/ui5/misc/util/
+          configuration:
+              npmPackagePath: ui5-lib-misc-util/dist/resources/ui5/misc/util
 ```
 
 Notes:

@@ -126,17 +126,27 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 				const url = buildTestUrl(testSuitePath, name);
 				const response = await page.goto(url, { waitUntil: "load" });
 				if (!response || !response.ok()) {
-					throw new Error(`Failed to load ${url} (HTTP ${response?.status() ?? "no response"})`);
+					throw new Error(
+						`Failed to load ${url} (HTTP ${response?.status() ?? "no response"})`,
+					);
 				}
 
 				try {
-					await page.waitForFunction(() => Boolean(globalThis.__pwQUnitResult?.completed), null, {
-						timeout: QUNIT_WAIT_TIMEOUT_MS,
-					});
+					await page.waitForFunction(
+						() => Boolean(globalThis.__pwQUnitResult?.completed),
+						null,
+						{
+							timeout: QUNIT_WAIT_TIMEOUT_MS,
+						},
+					);
 				} catch (err) {
 					const extra =
-						pageErrors.length > 0 ? `\nPage errors:\n  - ${pageErrors.join("\n  - ")}` : "";
-					throw new Error(`QUnit suite "${name}" did not finish in time.${extra}`, { cause: err });
+						pageErrors.length > 0
+							? `\nPage errors:\n  - ${pageErrors.join("\n  - ")}`
+							: "";
+					throw new Error(`QUnit suite "${name}" did not finish in time.${extra}`, {
+						cause: err,
+					});
 				}
 
 				const summary = await page.evaluate(() => globalThis.__pwQUnitResult);

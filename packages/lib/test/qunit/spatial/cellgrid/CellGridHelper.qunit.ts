@@ -193,7 +193,10 @@ QUnit.test("negative spans are rejected", (assert: Assert) => {
 });
 
 QUnit.test("NaN and Infinity coordinates/spans are rejected", (assert: Assert) => {
-	assert.notOk(CellGridHelper.checkCollision(1, 1, Number.NaN, 1, 4, 3, []).fits, "NaN columnSpan");
+	assert.notOk(
+		CellGridHelper.checkCollision(1, 1, Number.NaN, 1, 4, 3, []).fits,
+		"NaN columnSpan",
+	);
 	assert.notOk(CellGridHelper.checkCollision(1, 1, 1, Number.NaN, 4, 3, []).fits, "NaN rowSpan");
 	assert.notOk(CellGridHelper.checkCollision(Number.NaN, 1, 1, 1, 4, 3, []).fits, "NaN column");
 	assert.notOk(CellGridHelper.checkCollision(1, Number.NaN, 1, 1, 4, 3, []).fits, "NaN row");
@@ -834,7 +837,9 @@ QUnit.test("mixed positive/negative offsets", (assert: Assert) => {
 
 	QUnit.module("CellGridHelper - findItemAtPhysicalCell with rotation 180 and 270", {
 		before: () => {
-			findItemsR180 = [createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 })];
+			findItemsR180 = [
+				createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+			];
 		},
 		after: () => {
 			findItemsR180.forEach((i) => i.destroy());
@@ -1629,7 +1634,11 @@ QUnit.test("boundary: item span fills full width, forced to axial shift", (asser
 		extraBlockers: [{ column: 1, row: 2, columnSpan: 3, rowSpan: 1 }],
 		axisHint: { deltaCol: 0, deltaRow: 1 },
 	});
-	assert.deepEqual(result, { column: 1, row: 1 }, "Full-width item shifts up in lone column track");
+	assert.deepEqual(
+		result,
+		{ column: 1, row: 1 },
+		"Full-width item shifts up in lone column track",
+	);
 });
 
 QUnit.test("boundary: 2x2 item in 3x3 grid, source at corner", (assert: Assert) => {
@@ -2066,7 +2075,8 @@ QUnit.test(
 				6,
 				rotation,
 			);
-			const grewRightward = after.column + after.columnSpan > before.column + before.columnSpan;
+			const grewRightward =
+				after.column + after.columnSpan > before.column + before.columnSpan;
 			assert.strictEqual(
 				grewRightward,
 				CellGridHelper.resizeGrowthSigns(rotation, false).x > 0,

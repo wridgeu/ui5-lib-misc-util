@@ -103,13 +103,17 @@ function formatImportSnippet(mod: RawApiModule): string {
 	const defaultSym = mod.symbols.find((s) => s.isDefault);
 	if (defaultSym) {
 		const isTypeOnly =
-			defaultSym.kind === "interface" || defaultSym.kind === "type" || defaultSym.kind === "enum";
+			defaultSym.kind === "interface" ||
+			defaultSym.kind === "type" ||
+			defaultSym.kind === "enum";
 		return `import ${isTypeOnly ? "type " : ""}${defaultSym.name} from "${mod.id}";`;
 	}
 	const names = mod.symbols
 		.slice(0, 6)
 		.map((s) =>
-			s.kind === "interface" || s.kind === "type" || s.kind === "enum" ? `type ${s.name}` : s.name,
+			s.kind === "interface" || s.kind === "type" || s.kind === "enum"
+				? `type ${s.name}`
+				: s.name,
 		);
 	const hasMore = mod.symbols.length > 6;
 	const suffix = hasMore ? ", /* ... */" : "";
@@ -228,7 +232,14 @@ function enrichMembers(md: MarkdownRenderer, members: RawApiSymbol["members"]) {
 		...(members.methods
 			? {
 					methods: members.methods.map(
-						({ summary, description, paramsDoc, returns, throws: throwsList, ...rest }) => ({
+						({
+							summary,
+							description,
+							paramsDoc,
+							returns,
+							throws: throwsList,
+							...rest
+						}) => ({
 							...rest,
 							summaryHtml: renderJSDocBlock(md, summary),
 							summaryInlineHtml: renderJSDocInline(md, summary),
@@ -333,7 +344,9 @@ export default {
 			const slug = mod.id.replace(/^ui5\/misc\/util\//, "");
 			const defaultSym = mod.symbols.find((s) => s.isDefault);
 			const moduleName =
-				slug === "library" ? "ui5.misc.util" : (defaultSym?.name ?? slug.split("/").at(-1) ?? slug);
+				slug === "library"
+					? "ui5.misc.util"
+					: (defaultSym?.name ?? slug.split("/").at(-1) ?? slug);
 			const sample = getApiDemoConfig(mod.moduleGroup, slug);
 			const importSnippetHtml = renderCodeBlock(md, formatImportSnippet(mod), "ts");
 			const symbols = mod.symbols.map((sym) => enrichSymbol(md, sym));

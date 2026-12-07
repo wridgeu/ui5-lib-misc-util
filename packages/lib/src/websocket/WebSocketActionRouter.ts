@@ -62,7 +62,9 @@ export class SchemaValidationError extends Error {
 	public readonly issues: ReadonlyArray<StandardSchemaV1.Issue>;
 
 	constructor(label: string, issues: ReadonlyArray<StandardSchemaV1.Issue>) {
-		super(`${label}: payload failed schema validation: ${issues.map((i) => i.message).join("; ")}`);
+		super(
+			`${label}: payload failed schema validation: ${issues.map((i) => i.message).join("; ")}`,
+		);
 		this.name = "SchemaValidationError";
 		this.issues = issues;
 	}
@@ -235,7 +237,10 @@ export default class WebSocketActionRouter extends BaseObject {
 		data: unknown,
 		pcpFields?: Record<string, string>,
 	) => void;
-	private readonly _onError?: (error: unknown, context: WebSocketActionRouterErrorContext) => void;
+	private readonly _onError?: (
+		error: unknown,
+		context: WebSocketActionRouterErrorContext,
+	) => void;
 	private _destroyed = false;
 
 	/**
@@ -305,7 +310,9 @@ export default class WebSocketActionRouter extends BaseObject {
 		handler?: ActionHandler,
 	): () => void {
 		if (this._destroyed) {
-			logger.warning("WebSocketActionRouter.registerAction: called after destroy(); ignoring");
+			logger.warning(
+				"WebSocketActionRouter.registerAction: called after destroy(); ignoring",
+			);
 			return () => {};
 		}
 		let registration: ActionRegistration;

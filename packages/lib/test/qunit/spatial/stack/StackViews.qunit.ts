@@ -250,15 +250,24 @@ QUnit.test(
 		});
 
 		const c101 = iso.getDomRef()!.querySelector('[data-stackvis-key="C-101"]') as Element;
-		iso.ontap({ target: c101, originalEvent: new MouseEvent("click") } as unknown as jQuery.Event);
+		iso.ontap({
+			target: c101,
+			originalEvent: new MouseEvent("click"),
+		} as unknown as jQuery.Event);
 		assert.strictEqual(iso.getSelectedKey(), "C-202", "preventDefault preserved C-202");
 
 		prevented = false;
-		iso.ontap({ target: c101, originalEvent: new MouseEvent("click") } as unknown as jQuery.Event);
+		iso.ontap({
+			target: c101,
+			originalEvent: new MouseEvent("click"),
+		} as unknown as jQuery.Event);
 		assert.strictEqual(iso.getSelectedKey(), "C-101", "selecting C-101 succeeded");
 
 		// Clicking already-selected item toggles off
-		iso.ontap({ target: c101, originalEvent: new MouseEvent("click") } as unknown as jQuery.Event);
+		iso.ontap({
+			target: c101,
+			originalEvent: new MouseEvent("click"),
+		} as unknown as jQuery.Event);
 		assert.strictEqual(iso.getSelectedKey(), "", "re-clicking C-101 toggled selection off");
 	},
 );
@@ -309,7 +318,9 @@ QUnit.test(
 
 		// Veto prevents toggle
 		veto = true;
-		const band1After = elev.getDomRef()!.querySelector('[data-stackvis-band-layer="1"]') as Element;
+		const band1After = elev
+			.getDomRef()!
+			.querySelector('[data-stackvis-band-layer="1"]') as Element;
 		elev.ontap({
 			target: band1After,
 			originalEvent: new MouseEvent("click"),
@@ -569,7 +580,10 @@ QUnit.test(
 		iso.setSelectedKey("C-102");
 		assert.strictEqual(c101.getAttribute("aria-current"), null);
 		assert.strictEqual(
-			iso.getDomRef()!.querySelector('[data-stackvis-key="C-102"]')?.getAttribute("aria-current"),
+			iso
+				.getDomRef()!
+				.querySelector('[data-stackvis-key="C-102"]')
+				?.getAttribute("aria-current"),
 			"true",
 		);
 
@@ -671,7 +685,17 @@ QUnit.test(
 			w: number,
 			layerNo: number,
 		) =>
-			new StackItem({ key, x, y, z, length: l, width: w, height: 100, layer: layerNo, title: key });
+			new StackItem({
+				key,
+				x,
+				y,
+				z,
+				length: l,
+				width: w,
+				height: 100,
+				layer: layerNo,
+				title: key,
+			});
 		const slice = new StackLayerView({
 			baseLength: 1200,
 			baseWidth: 800,
@@ -687,7 +711,9 @@ QUnit.test(
 		await nextUIUpdate();
 		try {
 			const dom = slice.getDomRef()!;
-			const labels = Array.from(dom.querySelectorAll(".ui5MiscUtilStackLayer__underlayLabel"));
+			const labels = Array.from(
+				dom.querySelectorAll(".ui5MiscUtilStackLayer__underlayLabel"),
+			);
 			assert.deepEqual(
 				labels.map((l) => l.textContent),
 				[],
@@ -714,7 +740,13 @@ QUnit.test(
 QUnit.test(
 	"StackIsoView max-height pill moves off an item that rises through the envelope corner",
 	async (assert) => {
-		const box = (key: string, x: number, z: number, length: number, height: number): StackItem =>
+		const box = (
+			key: string,
+			x: number,
+			z: number,
+			length: number,
+			height: number,
+		): StackItem =>
 			new StackItem({ key, x, y: 0, z, length, width: 400, height, layer: 1, title: key });
 		const alertsIso = new StackIsoView({
 			baseLength: 1200,
@@ -731,12 +763,20 @@ QUnit.test(
 		await nextUIUpdate();
 		try {
 			const dom = alertsIso.getDomRef()!;
-			const pill = dom.querySelector(".ui5MiscUtilStackMaxHeight__pill")!.getBoundingClientRect();
+			const pill = dom
+				.querySelector(".ui5MiscUtilStackMaxHeight__pill")!
+				.getBoundingClientRect();
 			for (const item of Array.from(dom.querySelectorAll("[data-stackvis-key]"))) {
 				const r = item.getBoundingClientRect();
 				const overlaps =
-					pill.left < r.right && r.left < pill.right && pill.top < r.bottom && r.top < pill.bottom;
-				assert.notOk(overlaps, `pill does not cover ${item.getAttribute("data-stackvis-key")}`);
+					pill.left < r.right &&
+					r.left < pill.right &&
+					pill.top < r.bottom &&
+					r.top < pill.bottom;
+				assert.notOk(
+					overlaps,
+					`pill does not cover ${item.getAttribute("data-stackvis-key")}`,
+				);
 			}
 		} finally {
 			alertsIso.destroy();
@@ -963,11 +1003,23 @@ QUnit.test(
 		const items = (): StackItem[] => [
 			new StackItem({ key: "L1", x: 0, y: 0, z: 0, length: 500, width: 400, height: 500 }),
 			new StackItem({ key: "L2", x: 0, y: 0, z: 500, length: 500, width: 400, height: 500 }),
-			new StackItem({ key: "TALL", x: 600, y: 0, z: 0, length: 500, width: 400, height: 1000 }),
+			new StackItem({
+				key: "TALL",
+				x: 600,
+				y: 0,
+				z: 0,
+				length: 500,
+				width: 400,
+				height: 1000,
+			}),
 		];
 		const spanIso = new StackIsoView({ activeLayer: 2, items: items() });
 		const spanElev = new StackElevationView({ activeLayer: 2, items: items() });
-		const spanLayer = new StackLayerView({ activeLayer: 2, showUnderlay: true, items: items() });
+		const spanLayer = new StackLayerView({
+			activeLayer: 2,
+			showUnderlay: true,
+			items: items(),
+		});
 		const underlay = sinon.spy(StackLayerViewRenderer, "renderUnderlay");
 		for (const v of [spanIso, spanElev, spanLayer]) v.placeAt("qunit-fixture");
 		await nextUIUpdate();
@@ -975,7 +1027,9 @@ QUnit.test(
 		underlay.restore();
 
 		const item = (v: StackIsoView | StackElevationView | StackLayerView, key: string) =>
-			v.getDomRef()!.querySelector(`.ui5MiscUtilStackView__items [data-stackvis-key="${key}"]`);
+			v
+				.getDomRef()!
+				.querySelector(`.ui5MiscUtilStackView__items [data-stackvis-key="${key}"]`);
 		for (const v of [spanIso, spanElev]) {
 			const name = v.getMetadata().getName();
 			assert.notOk(
@@ -1013,7 +1067,9 @@ QUnit.test(
 			"layer view: spanning item is not repeated in the layer 1 underlay",
 		);
 		assert.ok(
-			spanIso.buildItemAriaLabel(spanIso.getStackSnapshot().boxes[2]).includes("Layers 1 to 2"),
+			spanIso
+				.buildItemAriaLabel(spanIso.getStackSnapshot().boxes[2])
+				.includes("Layers 1 to 2"),
 			"aria label names the layer span",
 		);
 		for (const v of [spanIso, spanElev, spanLayer]) v.destroy();
@@ -1071,9 +1127,17 @@ QUnit.test(
 
 		try {
 			const snap = metricsIso.getStackSnapshot();
-			assert.strictEqual(snap.effectiveMaxLoadHeight, 1456, "1600 total - 144 deck = 1456 load");
+			assert.strictEqual(
+				snap.effectiveMaxLoadHeight,
+				1456,
+				"1600 total - 144 deck = 1456 load",
+			);
 			assert.strictEqual(snap.overallHeight, 1644, "1500 load + 144 deck = 1644 overall");
-			assert.strictEqual(snap.exceedsMaxHeight, true, "1500 exceeds 1456 effective load height");
+			assert.strictEqual(
+				snap.exceedsMaxHeight,
+				true,
+				"1500 exceeds 1456 effective load height",
+			);
 			assert.strictEqual(snap.grossWeight, 67.5, "25 tare + 42.5 net = 67.5 gross");
 			assert.strictEqual(
 				metricsIso.getCarrierWallHeight(),
@@ -1102,7 +1166,11 @@ QUnit.test(
 			const elevPillText = metricsElev
 				.getDomRef()!
 				.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent;
-			assert.strictEqual(isoPillText, "Max 1600 mm (total)", "iso pill notes total reference");
+			assert.strictEqual(
+				isoPillText,
+				"Max 1600 mm (total)",
+				"iso pill notes total reference",
+			);
 			assert.strictEqual(
 				elevPillText,
 				"Max 1600 mm (total)",
@@ -1114,12 +1182,14 @@ QUnit.test(
 			metricsElev.setMaxHeightLabel("Bay 1600 mm");
 			await nextUIUpdate();
 			assert.strictEqual(
-				metricsIso.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent,
+				metricsIso.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__label")
+					?.textContent,
 				"Bay 1600 mm",
 				"maxHeightLabel overrides iso pill text without subclassing",
 			);
 			assert.strictEqual(
-				metricsElev.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__label")?.textContent,
+				metricsElev.getDomRef()!.querySelector(".ui5MiscUtilStackMaxHeight__label")
+					?.textContent,
 				"Bay 1600 mm",
 				"maxHeightLabel overrides elevation pill text without subclassing",
 			);
@@ -1226,7 +1296,11 @@ QUnit.test(
 			labelOnSurface: true,
 			skipGap: true,
 			renderIso(rm, ctx) {
-				const p = ctx.projection.project(ctx.oriented.rx, ctx.oriented.ry, ctx.oriented.box.z);
+				const p = ctx.projection.project(
+					ctx.oriented.rx,
+					ctx.oriented.ry,
+					ctx.oriented.box.z,
+				);
 				rm.openStart("rect")
 					.class("ui5MiscUtilStackItem__sheetTop")
 					.attr("x", p.x.toFixed(1))
@@ -1460,7 +1534,9 @@ QUnit.test(
 		try {
 			const dom = insetElev.getDomRef()!;
 			const rectOf = (key: string) => {
-				const r = dom.querySelector(`[data-stackvis-key="${key}"] .ui5MiscUtilStackItem__faceTop`)!;
+				const r = dom.querySelector(
+					`[data-stackvis-key="${key}"] .ui5MiscUtilStackItem__faceTop`,
+				)!;
 				return {
 					x: Number(r.getAttribute("x")),
 					w: Number(r.getAttribute("width")),
@@ -1469,7 +1545,10 @@ QUnit.test(
 			};
 			const backFull = rectOf("BACK_FULL");
 			const frontFull = rectOf("FRONT_FULL");
-			assert.ok(backFull.x > frontFull.x, "fully-covered back-row item is inset horizontally");
+			assert.ok(
+				backFull.x > frontFull.x,
+				"fully-covered back-row item is inset horizontally",
+			);
 			assert.ok(backFull.w < frontFull.w, "fully-covered back-row width is inset");
 			assert.ok(backFull.h < frontFull.h, "fully-covered back-row height is inset");
 

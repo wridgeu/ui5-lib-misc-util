@@ -20,7 +20,9 @@ function checkDemoBundle(distDir, errors) {
 		}
 	}
 	if (!existsSync(demoLib)) {
-		errors.push("Missing bundled library in static demo: demo/resources/ui5/misc/util/library.js");
+		errors.push(
+			"Missing bundled library in static demo: demo/resources/ui5/misc/util/library.js",
+		);
 	}
 }
 

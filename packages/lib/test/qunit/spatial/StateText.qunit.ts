@@ -30,7 +30,11 @@ QUnit.test("normalizeBuiltInState lowercases built-in ValueState names only", (a
 	assert.strictEqual(normalizeBuiltInState("WARNING"), "warning");
 	assert.strictEqual(normalizeBuiltInState("Success"), "success");
 	assert.strictEqual(normalizeBuiltInState("Information"), "information");
-	assert.strictEqual(normalizeBuiltInState("Picked"), "Picked", "custom states keep original case");
+	assert.strictEqual(
+		normalizeBuiltInState("Picked"),
+		"Picked",
+		"custom states keep original case",
+	);
 	assert.strictEqual(
 		normalizeBuiltInState("toString"),
 		"toString",
@@ -124,7 +128,11 @@ QUnit.test(
 				"",
 				`normalizeBuiltInState(${JSON.stringify(raw)}) === ""`,
 			);
-			assert.strictEqual(getStateText(raw), "", `getStateText(${JSON.stringify(raw)}) === ""`);
+			assert.strictEqual(
+				getStateText(raw),
+				"",
+				`getStateText(${JSON.stringify(raw)}) === ""`,
+			);
 		}
 
 		const host = document.createElement("div");

@@ -480,7 +480,9 @@ export default class BasicCellGrid extends Control {
 
 	/** The roving tab-stop cell, so `focus()` lands where Tab would. */
 	public override getFocusDomRef(): Element | null {
-		return this._getVisibleItems()[this._focusedItemIndex]?.getDomRef() ?? super.getFocusDomRef();
+		return (
+			this._getVisibleItems()[this._focusedItemIndex]?.getDomRef() ?? super.getFocusDomRef()
+		);
 	}
 
 	/**
@@ -593,7 +595,9 @@ export default class BasicCellGrid extends Control {
 	 * @internal
 	 */
 	public getDropAreaRect(): DOMRect {
-		return ((this.getDomRef("shell") ?? this.getDomRef()) as HTMLElement).getBoundingClientRect();
+		return (
+			(this.getDomRef("shell") ?? this.getDomRef()) as HTMLElement
+		).getBoundingClientRect();
 	}
 
 	/**
@@ -874,7 +878,9 @@ export default class BasicCellGrid extends Control {
 
 		const cachedGeom = freshGeometry
 			? undefined
-			: (dragSession.getComplexData("basicCellGridGeometry") as GridTrackGeometry | undefined);
+			: (dragSession.getComplexData("basicCellGridGeometry") as
+					| GridTrackGeometry
+					| undefined);
 
 		// Reuse a single getBoundingClientRect read for both the
 		// out-of-grid check and the pixel-to-cell math, so the hot path has
@@ -1083,7 +1089,11 @@ export default class BasicCellGrid extends Control {
 			if (overlapsDraggedAt(cand.col, cand.row)) continue;
 			const fit = checkCollision(cand.col, cand.row, occCS, occRS, cols, rows, otherItems);
 			if (fit.fits) {
-				return { action: "Swap", occupyingItems, swapPos: { column: cand.col, row: cand.row } };
+				return {
+					action: "Swap",
+					occupyingItems,
+					swapPos: { column: cand.col, row: cand.row },
+				};
 			}
 		}
 		return { action: "Blocked", occupyingItems };
@@ -1267,8 +1277,14 @@ export default class BasicCellGrid extends Control {
 		const spanRow = Math.max(1, targetRow < 1 ? rawRowSpan + targetRow - 1 : rawRowSpan);
 		indicator.style.gridColumn = `${startCol} / span ${spanCol}`;
 		indicator.style.gridRow = `${startRow} / span ${spanRow}`;
-		indicator.classList.toggle("ui5MiscUtilBasicCellGridDropIndicator--valid", action === "Move");
-		indicator.classList.toggle("ui5MiscUtilBasicCellGridDropIndicator--swap", action === "Swap");
+		indicator.classList.toggle(
+			"ui5MiscUtilBasicCellGridDropIndicator--valid",
+			action === "Move",
+		);
+		indicator.classList.toggle(
+			"ui5MiscUtilBasicCellGridDropIndicator--swap",
+			action === "Swap",
+		);
 		indicator.classList.toggle(
 			"ui5MiscUtilBasicCellGridDropIndicator--blocked",
 			action === "Blocked",
@@ -1791,7 +1807,8 @@ export default class BasicCellGrid extends Control {
 	}
 
 	private _announce(key: string, ...args: (string | number)[]): void {
-		const text = Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args.map(String)) ?? key;
+		const text =
+			Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args.map(String)) ?? key;
 		InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Polite);
 	}
 }

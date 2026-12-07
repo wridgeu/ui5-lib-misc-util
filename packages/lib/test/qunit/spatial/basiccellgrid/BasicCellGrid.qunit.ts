@@ -283,7 +283,11 @@ QUnit.test(
 
 		tapOnBasicCellGrid(t, text.getDomRef() as HTMLElement);
 		assert.ok(payload, "press fired");
-		assert.strictEqual(payload!.item, item, "item is the BasicCellGridItem holding the content");
+		assert.strictEqual(
+			payload!.item,
+			item,
+			"item is the BasicCellGridItem holding the content",
+		);
 		assert.strictEqual(payload!.column, 2, "column is the item's anchor");
 		assert.strictEqual(payload!.row, 1, "row is the item's anchor");
 
@@ -470,7 +474,11 @@ QUnit.test(
 
 		const internals = t as unknown as { _focusedItemIndex: number };
 		assert.strictEqual(internals._focusedItemIndex, 2, "Stored index is the cell's position");
-		assert.strictEqual(c.getDomRef()!.getAttribute("tabindex"), "0", "C's cell took the tab stop");
+		assert.strictEqual(
+			c.getDomRef()!.getAttribute("tabindex"),
+			"0",
+			"C's cell took the tab stop",
+		);
 		assert.strictEqual(a.getDomRef()!.getAttribute("tabindex"), "-1", "A gave it up");
 
 		t.destroy();
@@ -515,7 +523,11 @@ QUnit.test("focus() on the grid lands on the tab-stop cell", async (assert: Asse
 	t.focus();
 
 	assert.strictEqual(document.activeElement, b.getDomRef(), "focus() goes to the tab stop");
-	assert.strictEqual(t.getDomRef()!.getAttribute("tabindex"), "-1", "the root is never a Tab stop");
+	assert.strictEqual(
+		t.getDomRef()!.getAttribute("tabindex"),
+		"-1",
+		"the root is never a Tab stop",
+	);
 	t.destroy();
 });
 
@@ -637,7 +649,11 @@ QUnit.test(
 			const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
 			inputDom.dispatchEvent(event);
 			assert.notOk(event.defaultPrevented, `'${key}' keeps its default action`);
-			assert.strictEqual(document.activeElement, inputDom, `'${key}' leaves focus in the input`);
+			assert.strictEqual(
+				document.activeElement,
+				inputDom,
+				`'${key}' leaves focus in the input`,
+			);
 		}
 		inputDom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 
@@ -834,7 +850,9 @@ QUnit.test(
 		assert.ok(indicator, "indicator DOM created");
 		assert.ok(indicator!.classList.contains("ui5MiscUtilBasicCellGridDropIndicator--valid"));
 		assert.notOk(indicator!.classList.contains("ui5MiscUtilBasicCellGridDropIndicator--swap"));
-		assert.notOk(indicator!.classList.contains("ui5MiscUtilBasicCellGridDropIndicator--blocked"));
+		assert.notOk(
+			indicator!.classList.contains("ui5MiscUtilBasicCellGridDropIndicator--blocked"),
+		);
 		t.destroy();
 	},
 );
@@ -1371,7 +1389,9 @@ QUnit.test("arrow navigation steps over an invisible item", async (assert: Asser
 	await nextUIUpdate();
 
 	(a.getDomRef() as HTMLElement).focus();
-	a.getDomRef()!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+	a.getDomRef()!.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+	);
 
 	assert.strictEqual(
 		document.activeElement,
@@ -1670,7 +1690,11 @@ QUnit.test("Arrow during keyboard drag moves indicator, not focus", async (asser
 	api.onsapspace(keydownOn(a, " "));
 	const initial = api._keyboardDragState!.indicatorColumn;
 	api.onsapright(keydownOn(a, "ArrowRight"));
-	assert.strictEqual(api._keyboardDragState!.indicatorColumn, initial + 1, "indicator moved right");
+	assert.strictEqual(
+		api._keyboardDragState!.indicatorColumn,
+		initial + 1,
+		"indicator moved right",
+	);
 	assert.strictEqual(document.activeElement, a.getDomRef(), "focus stayed on source");
 	t.destroy();
 });
@@ -1927,7 +1951,11 @@ QUnit.test(
 		} as unknown as jQuery.Event);
 
 		assert.strictEqual(captured.dragStart, pickupKey, "dragStart browserEvent === pickup key");
-		assert.strictEqual(captured.dropRequested, dropKey, "dropRequested browserEvent === drop key");
+		assert.strictEqual(
+			captured.dropRequested,
+			dropKey,
+			"dropRequested browserEvent === drop key",
+		);
 		assert.strictEqual(captured.drop, dropKey, "drop browserEvent === drop key");
 		assert.strictEqual(captured.dragEnd, dropKey, "dragEnd browserEvent === drop key");
 		t.destroy();
@@ -2318,7 +2346,10 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const dom = t.getDomRef() as HTMLElement;
-		assert.ok(dom.classList.contains("ui5MiscUtilBasicCellGrid--sharp"), "root carries --sharp");
+		assert.ok(
+			dom.classList.contains("ui5MiscUtilBasicCellGrid--sharp"),
+			"root carries --sharp",
+		);
 		const shell = dom.querySelector(".ui5MiscUtilBasicCellGrid__shell") as HTMLElement;
 		assert.ok(
 			shell.classList.contains("ui5MiscUtilBasicCellGrid__shell--sharp"),
@@ -2352,7 +2383,11 @@ QUnit.test(
 
 		const result = (basicCellGrid as unknown as ResolveApi)._resolveDropAction(a, 2, 1);
 
-		assert.strictEqual(result.action, "Blocked", "swap onto a non-displaceable target is blocked");
+		assert.strictEqual(
+			result.action,
+			"Blocked",
+			"swap onto a non-displaceable target is blocked",
+		);
 
 		basicCellGrid.destroy();
 	},
@@ -2734,7 +2769,10 @@ QUnit.test(
 		const dom = await renderBasicCellGrid(t);
 		const shell = dom.querySelector(".ui5MiscUtilBasicCellGrid__shell") as HTMLElement;
 		assert.notOk(shell.hasAttribute("role"), "no role on shell when unlabelled");
-		assert.notOk(shell.hasAttribute("aria-labelledby"), "no aria-labelledby when no label source");
+		assert.notOk(
+			shell.hasAttribute("aria-labelledby"),
+			"no aria-labelledby when no label source",
+		);
 		t.destroy();
 	},
 );
@@ -2808,7 +2846,10 @@ QUnit.test(
 		const t = new BasicCellGrid({ columns: 2, rows: 2, items: [item] });
 		const dom = await renderBasicCellGrid(t);
 		const cell = dom.querySelector(`#${item.getId()}`) as HTMLElement;
-		assert.ok(cell.classList.contains("ui5MiscUtilBasicCellGridCell--warning"), "warning suffix");
+		assert.ok(
+			cell.classList.contains("ui5MiscUtilBasicCellGridCell--warning"),
+			"warning suffix",
+		);
 		t.destroy();
 	},
 );
@@ -2984,7 +3025,11 @@ QUnit.test(
 		const t = new BasicCellGrid({ columns: 3, rows: 2, items: [item] });
 		const dom = await renderBasicCellGrid(t);
 		const cell = dom.querySelector(".ui5MiscUtilBasicCellGridCell") as HTMLElement;
-		assert.strictEqual(cell.style.gridColumn, "1 / span 1", "column anchor clamped from 0 to 1");
+		assert.strictEqual(
+			cell.style.gridColumn,
+			"1 / span 1",
+			"column anchor clamped from 0 to 1",
+		);
 		assert.strictEqual(cell.style.gridRow, "1 / span 1", "row anchor clamped from -1 to 1");
 		assert.ok(
 			warning.calledWithMatch(sinon.match("rendered position clamped for item 'A'")),
@@ -3077,7 +3122,11 @@ QUnit.test("setRows cancels active keyboard drag", async (assert: Assert) => {
 	assert.ok(api._keyboardDragState, "drag picked up");
 
 	t.setRows(4);
-	assert.strictEqual(api._keyboardDragState, undefined, "keyboard drag cancelled when rows change");
+	assert.strictEqual(
+		api._keyboardDragState,
+		undefined,
+		"keyboard drag cancelled when rows change",
+	);
 	t.destroy();
 });
 
@@ -3298,7 +3347,11 @@ QUnit.test(
 		t.onsapdown({ target: aDom, preventDefault: () => {} } as unknown as jQuery.Event);
 		t.onsapspace({ target: aDom, preventDefault: () => {} } as unknown as jQuery.Event);
 
-		assert.deepEqual(actions, ["Move", "Swap", "Move"], "drop event exposes action on all paths");
+		assert.deepEqual(
+			actions,
+			["Move", "Swap", "Move"],
+			"drop event exposes action on all paths",
+		);
 		t.destroy();
 	},
 );
@@ -3379,7 +3432,11 @@ QUnit.test(
 		});
 
 		assert.strictEqual(payloads.length, 2, "second drop fired");
-		assert.strictEqual(payloads[1].action, "Blocked", "re-evaluated dropFilter blocks stale Move");
+		assert.strictEqual(
+			payloads[1].action,
+			"Blocked",
+			"re-evaluated dropFilter blocks stale Move",
+		);
 		assert.strictEqual(payloads[1].result?.success, false, "drop rejected");
 		assert.strictEqual(a.getColumn(), 2, "item did not move into vetoed cell");
 		t.destroy();
@@ -3562,7 +3619,11 @@ QUnit.test(
 		dom.focus();
 		t.onsapspace({ target: dom, preventDefault: () => {} } as unknown as jQuery.Event);
 
-		assert.strictEqual(calls[0]?.key, "BASICCELLGRID_A11Y_PICKED_UP", "PICKED_UP announced first");
+		assert.strictEqual(
+			calls[0]?.key,
+			"BASICCELLGRID_A11Y_PICKED_UP",
+			"PICKED_UP announced first",
+		);
 		assert.strictEqual(calls[0]?.args[0], "Box One", "uses title before key");
 		assert.strictEqual(
 			calls[1]?.key,
@@ -3632,7 +3693,11 @@ QUnit.test(
 
 		const header = dom.querySelector(".ui5MiscUtilBasicCellGrid__header") as HTMLElement | null;
 		assert.ok(header, "header rendered when only subtitle is set");
-		assert.strictEqual(header?.querySelector(".ui5MiscUtilBasicCellGrid__title"), null, "no title");
+		assert.strictEqual(
+			header?.querySelector(".ui5MiscUtilBasicCellGrid__title"),
+			null,
+			"no title",
+		);
 		assert.strictEqual(
 			header?.querySelector(".ui5MiscUtilBasicCellGrid__subtitle")?.textContent,
 			"Only subtitle",

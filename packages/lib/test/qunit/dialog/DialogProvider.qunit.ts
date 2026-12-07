@@ -597,7 +597,10 @@ QUnit.test(
 		opener.blur();
 		popover.dispatch("afterClose");
 
-		assert.ok(focusSpy.calledOnce, "opener.focus() was invoked exactly once during the close path");
+		assert.ok(
+			focusSpy.calledOnce,
+			"opener.focus() was invoked exactly once during the close path",
+		);
 
 		provider.destroy();
 		document.body.removeChild(opener);
@@ -701,7 +704,10 @@ QUnit.test(
 
 		popover.dispatch("afterClose");
 
-		assert.ok(focusSpy.notCalled, "opener.focus() was NOT called because the element was detached");
+		assert.ok(
+			focusSpy.notCalled,
+			"opener.focus() was NOT called because the element was detached",
+		);
 
 		provider.destroy();
 	},
@@ -734,7 +740,10 @@ const openRealPopover = async (
 	const opened = new Promise((resolve) => popover.attachEventOnce("afterOpen", resolve));
 	await provider.open();
 	await opened;
-	assert.ok(popover.getDomRef()?.contains(document.activeElement), "precondition: focus is inside");
+	assert.ok(
+		popover.getDomRef()?.contains(document.activeElement),
+		"precondition: focus is inside",
+	);
 
 	const closed = new Promise((resolve) => provider.attachEventOnce("CLOSE", resolve));
 	const cleanup = () => {
@@ -766,7 +775,11 @@ QUnit.test(
 		provider.close();
 		await closed;
 
-		assert.strictEqual(document.activeElement, opener.getFocusDomRef(), "focus is on the opener");
+		assert.strictEqual(
+			document.activeElement,
+			opener.getFocusDomRef(),
+			"focus is on the opener",
+		);
 		cleanup();
 	},
 );
@@ -794,7 +807,11 @@ QUnit.test(
 
 		provider.destroy();
 
-		assert.strictEqual(document.activeElement, opener.getFocusDomRef(), "focus is on the opener");
+		assert.strictEqual(
+			document.activeElement,
+			opener.getFocusDomRef(),
+			"focus is on the opener",
+		);
 		cleanup();
 	},
 );
@@ -981,8 +998,14 @@ QUnit.test(
 		resolveOnData();
 		await openPromise;
 
-		assert.ok(controller.onBeforeRendering.calledOnce, "onBeforeRendering ran before the cancel");
-		assert.notOk(controller.onAfterRendering.called, "onAfterRendering skipped: nothing rendered");
+		assert.ok(
+			controller.onBeforeRendering.calledOnce,
+			"onBeforeRendering ran before the cancel",
+		);
+		assert.notOk(
+			controller.onAfterRendering.called,
+			"onAfterRendering skipped: nothing rendered",
+		);
 		assert.ok(controller.onExit.calledOnce, "onExit ran through onClose()");
 		assert.strictEqual(dialog.open.callCount, 0, "The overlay was never shown");
 
@@ -1428,7 +1451,9 @@ QUnit.test(
 		await provider.open();
 
 		// The first positional argument to attachEvent(...) is the event name.
-		const attachedEvents = noCloseOverlay.attachEvent.getCalls().map((c) => c.args[0] as string);
+		const attachedEvents = noCloseOverlay.attachEvent
+			.getCalls()
+			.map((c) => c.args[0] as string);
 
 		assert.ok(
 			attachedEvents.includes("INTERNAL_CLOSE"),
@@ -1769,7 +1794,11 @@ QUnit.test(
 
 		await provider.open();
 
-		assert.strictEqual(libLoadSpy.callCount, 2, "Lib.load called once per configured lazy library");
+		assert.strictEqual(
+			libLoadSpy.callCount,
+			2,
+			"Lib.load called once per configured lazy library",
+		);
 		assert.deepEqual(
 			libLoadSpy.getCalls().map((c) => c.args[0] as { name: string }),
 			[{ name: "sap.ui.richtexteditor" }, { name: "sap.ui.layout" }],
@@ -1798,7 +1827,10 @@ QUnit.test(
 
 		await provider.open();
 
-		assert.ok(libLoadSpy.notCalled, "Lib.load is never called for dialogs without lazyLibraries");
+		assert.ok(
+			libLoadSpy.notCalled,
+			"Lib.load is never called for dialogs without lazyLibraries",
+		);
 
 		provider.destroy();
 	},
@@ -2095,7 +2127,10 @@ QUnit.test(
 		const reuseMode = await open("closeReuseMode", "reuse", dialogs[1]);
 
 		assert.ok(controllers[0].destroy.calledOnce, "destroy mode: controller destroyed on close");
-		assert.ok(controllers[1].destroy.notCalled, "reuse mode: controller kept for the next open");
+		assert.ok(
+			controllers[1].destroy.notCalled,
+			"reuse mode: controller kept for the next open",
+		);
 		destroyMode.destroy();
 		reuseMode.destroy();
 	},
@@ -2220,7 +2255,11 @@ QUnit.test(
 		// Fire SAVE. Only the second-cycle handler should see it.
 		dialog.dispatch("SAVE");
 
-		assert.deepEqual(firstCycleCalls, [], "first-cycle handler does NOT fire in the second cycle");
+		assert.deepEqual(
+			firstCycleCalls,
+			[],
+			"first-cycle handler does NOT fire in the second cycle",
+		);
 		assert.deepEqual(
 			secondCycleCalls,
 			[{ cycle: "second" }],
@@ -2284,7 +2323,11 @@ QUnit.test(
 
 		await provider.open();
 
-		assert.strictEqual(dialog.handlerCount("SAVE"), 0, "cycle 2: no leaked handler from cycle 1");
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			0,
+			"cycle 2: no leaked handler from cycle 1",
+		);
 
 		dialog.dispatch("SAVE");
 
@@ -2392,7 +2435,11 @@ QUnit.test(
 		provider.on("SAVE", onSave);
 		await reopen;
 
-		assert.strictEqual(dialog.handlerCount("SAVE"), 2, "once() and on() handlers stay attached");
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			2,
+			"once() and on() handlers stay attached",
+		);
 
 		const fakeEvent: FakeEvent = { getParameter: () => undefined };
 		dialog.dispatch("SAVE", fakeEvent);
@@ -2442,7 +2489,10 @@ QUnit.test(
 		resolveLoad(dialog);
 		await openPromise;
 
-		assert.ok(dialog.destroy.calledOnce, "loaded fragment is destroyed by the post-await guard");
+		assert.ok(
+			dialog.destroy.calledOnce,
+			"loaded fragment is destroyed by the post-await guard",
+		);
 		assert.ok(dialog.open.notCalled, "loaded fragment is NEVER opened");
 		// `_dialog` stays null (initial value); the post-await guard returns
 		// before the assignment that would have captured the loaded fragment.
@@ -2490,7 +2540,10 @@ QUnit.test(
 
 		assert.ok(controller.onInit.notCalled, "onInit never ran");
 		assert.ok(controller.onExit.notCalled, "onExit is not called without onInit");
-		assert.ok(controller.destroy.calledOnce, "the never-initialized controller is still destroyed");
+		assert.ok(
+			controller.destroy.calledOnce,
+			"the never-initialized controller is still destroyed",
+		);
 	},
 );
 
@@ -2545,7 +2598,11 @@ QUnit.test(
 		await provider.open();
 		dialog.dispatch("UPDATE");
 
-		assert.deepEqual(calls, ["fire", "fire"], "persistent handler fires across both open cycles");
+		assert.deepEqual(
+			calls,
+			["fire", "fire"],
+			"persistent handler fires across both open cycles",
+		);
 
 		provider.destroy();
 	},
@@ -2857,7 +2914,11 @@ QUnit.test(
 		// Simulate the follow-up afterClose from overlay.close()
 		dialog.dispatch("afterClose");
 		assert.strictEqual(closeCount, 1, "subsequent afterClose does not double-fire CLOSE");
-		assert.strictEqual(dialog.close.callCount, 1, "overlay.close() was not called a second time");
+		assert.strictEqual(
+			dialog.close.callCount,
+			1,
+			"overlay.close() was not called a second time",
+		);
 
 		provider.destroy();
 	},

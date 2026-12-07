@@ -89,8 +89,11 @@ QUnit.test(
 
 		const paths = inputs.map(
 			(input) =>
-				(input.getBindingInfo("valueStateText") as { parts: { path: string }[] } | undefined)
-					?.parts[0]?.path,
+				(
+					input.getBindingInfo("valueStateText") as
+						| { parts: { path: string }[] }
+						| undefined
+				)?.parts[0]?.path,
 		);
 
 		assert.deepEqual(paths, [

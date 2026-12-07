@@ -5,7 +5,11 @@ const CONTROLLER_NAME = "demo.util.app.controller.Scanner";
 QUnit.module("Scanner - visibleWhitespace");
 
 QUnit.test("whitespace-only differences stay visible", (assert: Assert) => {
-	assert.strictEqual(visibleWhitespace("  42 "), '"  42 "', "surrounding spaces are inside quotes");
+	assert.strictEqual(
+		visibleWhitespace("  42 "),
+		'"  42 "',
+		"surrounding spaces are inside quotes",
+	);
 	assert.notStrictEqual(
 		visibleWhitespace(" 42"),
 		visibleWhitespace("42"),

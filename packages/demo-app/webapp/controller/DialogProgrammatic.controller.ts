@@ -112,7 +112,9 @@ export default class DialogProgrammatic extends BaseController {
 					text: t("save"),
 					type: ButtonType.Emphasized,
 					press: (_event, close) => {
-						this._log(`Saved order: ${String(this._orderModel.getProperty("/orderId"))}`);
+						this._log(
+							`Saved order: ${String(this._orderModel.getProperty("/orderId"))}`,
+						);
 						close();
 					},
 				},
@@ -298,7 +300,11 @@ export default class DialogProgrammatic extends BaseController {
 				content: () =>
 					new Text({
 						text: {
-							parts: ["i18n>dlgprog.model.content", "product>/label", "product>/stock"],
+							parts: [
+								"i18n>dlgprog.model.content",
+								"product>/label",
+								"product>/stock",
+							],
 							formatter: (pattern?: string, label?: string, stock?: number) =>
 								pattern ? formatMessage(pattern, [label, stock]) : "",
 						},

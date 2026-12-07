@@ -155,6 +155,38 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 		).toBeVisible();
 	});
 
+	test("App restart (#app-preview -> #Shell-home -> #app-preview) closes AudioFeedback AudioContext and recreates cleanly", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.installWebAudioSpy();
+		await ui5.open("feedback");
+		await ui5.expectPageTitle(t("feedback.pageTitle"));
+
+		await page.getByRole("button", { name: t("feedback.playSuccess"), exact: true }).click();
+		await ui5.waitForUI5();
+		let spy = await ui5.readWebAudioSpy();
+		expect(spy.contextsCreated).toBe(1);
+		expect(spy.contextsClosed).toBe(0);
+
+		// Leave the app -> Component.exit() must close the AudioContext and detach listeners.
+		await ui5.openFlpHash("Shell-home");
+		await expect.poll(async () => (await ui5.readWebAudioSpy()).contextsClosed).toBe(1);
+
+		// Re-enter the app -> a fresh Component creates a new AudioContext cleanly.
+		await ui5.open("feedback");
+		await ui5.expectPageTitle(t("feedback.pageTitle"));
+		await page.getByRole("button", { name: t("feedback.playError"), exact: true }).click();
+		await ui5.waitForUI5();
+
+		spy = await ui5.readWebAudioSpy();
+		expect(spy.contextsCreated).toBe(2);
+		expect(spy.oscillators.slice(-2)).toMatchObject([
+			{ type: "sawtooth", frequencies: [330], startCalls: 1 },
+			{ type: "sawtooth", frequencies: [220], startCalls: 1 },
+		]);
+	});
+
 	test("Cross-app navigation (#app-preview <-> #companion-display) isolates global Messaging and restores target app route", async ({
 		page,
 		ui5,

@@ -55,14 +55,18 @@ export function findSpatialNeighbor<T>(
 	let filtered: SpatialCandidate<T>[];
 	if (direction === "right") {
 		filtered = candidates.filter(
-			(c) => c.rect.x >= currentRect.x + currentRect.spanX - eps && rowOverlap(c.rect, currentRect),
+			(c) =>
+				c.rect.x >= currentRect.x + currentRect.spanX - eps &&
+				rowOverlap(c.rect, currentRect),
 		);
 		filtered.sort(
-			(a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y || (tieBreak?.(a.target, b.target) ?? 0),
+			(a, b) =>
+				a.rect.x - b.rect.x || a.rect.y - b.rect.y || (tieBreak?.(a.target, b.target) ?? 0),
 		);
 	} else if (direction === "left") {
 		filtered = candidates.filter(
-			(c) => c.rect.x + c.rect.spanX <= currentRect.x + eps && rowOverlap(c.rect, currentRect),
+			(c) =>
+				c.rect.x + c.rect.spanX <= currentRect.x + eps && rowOverlap(c.rect, currentRect),
 		);
 		filtered.sort(
 			(a, b) =>
@@ -72,14 +76,18 @@ export function findSpatialNeighbor<T>(
 		);
 	} else if (direction === "down") {
 		filtered = candidates.filter(
-			(c) => c.rect.y >= currentRect.y + currentRect.spanY - eps && colOverlap(c.rect, currentRect),
+			(c) =>
+				c.rect.y >= currentRect.y + currentRect.spanY - eps &&
+				colOverlap(c.rect, currentRect),
 		);
 		filtered.sort(
-			(a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x || (tieBreak?.(a.target, b.target) ?? 0),
+			(a, b) =>
+				a.rect.y - b.rect.y || a.rect.x - b.rect.x || (tieBreak?.(a.target, b.target) ?? 0),
 		);
 	} else {
 		filtered = candidates.filter(
-			(c) => c.rect.y + c.rect.spanY <= currentRect.y + eps && colOverlap(c.rect, currentRect),
+			(c) =>
+				c.rect.y + c.rect.spanY <= currentRect.y + eps && colOverlap(c.rect, currentRect),
 		);
 		filtered.sort(
 			(a, b) =>

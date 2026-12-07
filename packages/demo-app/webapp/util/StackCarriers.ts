@@ -132,7 +132,10 @@ function renderMeshWall(
 	}
 	for (let j = 1; j <= MESH_ROWS; j++) {
 		const z = (h * j) / MESH_ROWS;
-		polyline(rm, j === MESH_ROWS ? "demoCarrier__rail" : "demoCarrier__mesh", [at(0, z), at(1, z)]);
+		polyline(rm, j === MESH_ROWS ? "demoCarrier__rail" : "demoCarrier__mesh", [
+			at(0, z),
+			at(1, z),
+		]);
 	}
 }
 

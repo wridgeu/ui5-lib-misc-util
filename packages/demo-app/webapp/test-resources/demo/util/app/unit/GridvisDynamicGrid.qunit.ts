@@ -77,7 +77,11 @@ QUnit.test(
 		// Regression: the editor kept the absent cell's values (Present off, old title).
 		const { controller, model } = stubController(this, [item(3, 3, false)]);
 		controller.onItemPress(pressEvent("3-3"));
-		assert.strictEqual(model.getProperty("/editor/present"), false, "Editor shows the absent cell");
+		assert.strictEqual(
+			model.getProperty("/editor/present"),
+			false,
+			"Editor shows the absent cell",
+		);
 
 		controller.onPlaceholderPress({
 			getParameter: () => 3,
@@ -113,7 +117,11 @@ QUnit.test(
 			"Items come from the preset",
 		);
 		assert.deepEqual(model.getProperty("/selectedKeys"), [], "The selection is cleared");
-		assert.strictEqual(model.getProperty("/loadedPreset"), "P", "The loaded preset is recorded");
+		assert.strictEqual(
+			model.getProperty("/loadedPreset"),
+			"P",
+			"The loaded preset is recorded",
+		);
 		assert.strictEqual(model.getProperty("/loadedHint"), "H", "Its hint is recorded");
 		controller.destroy();
 	},
@@ -203,7 +211,15 @@ QUnit.test(
 					hint: "",
 					items: [item(1, 1)],
 				},
-				{ name: "B", category: "c", critical: false, cols: 4, rows: 4, hint: "", items: [] },
+				{
+					name: "B",
+					category: "c",
+					critical: false,
+					cols: 4,
+					rows: 4,
+					hint: "",
+					items: [],
+				},
 			],
 		});
 
@@ -236,7 +252,9 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// JSONModel logs the failed request itself; dataLoaded() still resolves.
 		this.stub(Log, "error");
-		const presets = new JSONModel(sap.ui.require.toUrl("demo/util/app/model/missing-presets.json"));
+		const presets = new JSONModel(
+			sap.ui.require.toUrl("demo/util/app/model/missing-presets.json"),
+		);
 
 		const model = await initWithPresets(this, presets);
 
@@ -257,7 +275,11 @@ function pressEvent(
 ): DynamicGrid$ItemPressEvent {
 	return {
 		getParameter: (name: string) =>
-			name === "item" ? { getKey: () => key } : name === "browserEvent" ? browserEvent : undefined,
+			name === "item"
+				? { getKey: () => key }
+				: name === "browserEvent"
+					? browserEvent
+					: undefined,
 	} as unknown as DynamicGrid$ItemPressEvent;
 }
 
@@ -286,8 +308,16 @@ QUnit.test(
 		model.setProperty("/columns", 5);
 		controller.onDimChange();
 
-		assert.strictEqual(byKey(model, "4-1").spanX, 2, "The cell at column 4 is back with its span");
-		assert.strictEqual((model.getProperty("/items") as Item[]).length, 25, "All cells are back");
+		assert.strictEqual(
+			byKey(model, "4-1").spanX,
+			2,
+			"The cell at column 4 is back with its span",
+		);
+		assert.strictEqual(
+			(model.getProperty("/items") as Item[]).length,
+			25,
+			"All cells are back",
+		);
 		controller.destroy();
 	},
 );
@@ -412,7 +442,11 @@ QUnit.test(
 		controller.onItemPress(pressEvent("1-1"));
 		controller.onItemPress(pressEvent("2-1", { ctrlKey: true }));
 		controller.onItemPress(pressEvent("3-1", { metaKey: true }));
-		assert.deepEqual(model.getProperty("/selectedKeys"), ["1-1", "2-1", "3-1"], "Modifiers add");
+		assert.deepEqual(
+			model.getProperty("/selectedKeys"),
+			["1-1", "2-1", "3-1"],
+			"Modifiers add",
+		);
 
 		controller.onItemPress(pressEvent("4-1"));
 		assert.deepEqual(model.getProperty("/selectedKeys"), ["4-1"], "A plain press replaces");
@@ -463,9 +497,9 @@ QUnit.test(
 			getParameter: () => ({ getKey: () => "error" }) as unknown as Select,
 		} as never);
 
-		const changed = (model.getProperty("/items") as Array<Item & Record<string, string>>).filter(
-			(it) => it.title === "Renamed" || it.state === "error",
-		);
+		const changed = (
+			model.getProperty("/items") as Array<Item & Record<string, string>>
+		).filter((it) => it.title === "Renamed" || it.state === "error");
 		assert.deepEqual(
 			changed.map((it) => `${it.gridX}-${it.gridY}`),
 			["2-2"],
@@ -570,7 +604,8 @@ QUnit.test(
 		this.stub(controller, "getOwnerComponent").returns({
 			getModel: () => ({ getProperty: (path: string) => texts[path] ?? null }),
 		} as never);
-		const group = (category: string) => controller.categoryGroup({ getProperty: () => category });
+		const group = (category: string) =>
+			controller.categoryGroup({ getProperty: () => category });
 
 		assert.deepEqual(group("known"), { key: "known", text: "Known text" }, "Translated");
 		assert.deepEqual(group("other"), { key: "other", text: "other" }, "Raw key fallback");

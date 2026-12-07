@@ -12,7 +12,10 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(cells.first()).toBeVisible();
 
 		const selectedBar = page.getByRole("toolbar", { name: t("basicCellGrid.selected") });
-		const rotateBtn = selectedBar.getByRole("button", { name: t("cellGrid.rotate"), exact: true });
+		const rotateBtn = selectedBar.getByRole("button", {
+			name: t("cellGrid.rotate"),
+			exact: true,
+		});
 		await expect(rotateBtn).toBeDisabled();
 
 		// Item 1 (2x1) has no room to rotate in place -> stays at 0° with alert feedback.
@@ -82,7 +85,10 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await ui5.waitForUI5();
 		await expect(items.first()).toHaveAttribute("aria-current", "true");
 
-		await ui5.selectOption("compartmentGridScenarioSelect", t("compartmentgrid.scenario.plain3x3"));
+		await ui5.selectOption(
+			"compartmentGridScenarioSelect",
+			t("compartmentgrid.scenario.plain3x3"),
+		);
 		await expect(items).toHaveCount(9);
 	});
 
@@ -159,7 +165,8 @@ test.describe("Spatial custom controls end-to-end", () => {
 					text.includes("flexibility-bundle.json") ||
 					text.includes("changes-bundle.json") ||
 					text.includes("SAP-icons-TNT") ||
-					text === "Failed to load resource: the server responded with a status of 404 (Not Found)")
+					text ===
+						"Failed to load resource: the server responded with a status of 404 (Not Found)")
 			) {
 				return;
 			}
@@ -288,10 +295,14 @@ test.describe("Spatial custom controls end-to-end", () => {
 				).toHaveCount(4);
 
 				// Also verify StackLayerView carrier z-order
-				await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
+				await page
+					.getByRole("option", { name: t("stackvis.modeLayer"), exact: true })
+					.click();
 				await ui5.waitForUI5();
 				await assertCarrierZOrder(layerView, "RollCage");
-				await page.getByRole("option", { name: t("stackvis.modeIso"), exact: true }).click();
+				await page
+					.getByRole("option", { name: t("stackvis.modeIso"), exact: true })
+					.click();
 				await ui5.waitForUI5();
 			}
 		}
@@ -350,7 +361,12 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(heightKpi).toContainText("955 / 1099 mm");
 
 		// Alerts: overhang + exceedsHeight contours
-		await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t("stackvis.scenarioAlerts"));
+		await selectToolbarOption(
+			page,
+			ui5,
+			"stackvisScenarioSelect",
+			t("stackvis.scenarioAlerts"),
+		);
 		await expect(isoView.locator("[data-stackvis-key]")).toHaveCount(4);
 		await expect(isoView.locator('[data-stackvis-key="B-102"]')).toHaveClass(
 			/ui5MiscUtilStackItem--overhang/,
@@ -388,7 +404,12 @@ test.describe("Spatial custom controls end-to-end", () => {
 		const heightKpi = ui5.byId("stackvisMetricsHeight");
 
 		// MeshBox: totalHeight 700, baseHeight 144, maxHeight 800 -> fits in Load (700 <= 800), exceeds in Total (844 > 800)
-		await selectToolbarOption(page, ui5, "stackvisScenarioSelect", t("stackvis.scenarioMeshBox"));
+		await selectToolbarOption(
+			page,
+			ui5,
+			"stackvisScenarioSelect",
+			t("stackvis.scenarioMeshBox"),
+		);
 		await expect(isoPill).toHaveText("Max 800 mm");
 		await expect(elevPill).toHaveText("Max 800 mm");
 		await expect(isoView.locator(".ui5MiscUtilStackMaxHeight--exceeded")).toHaveCount(0);
@@ -396,7 +417,12 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(elevationView.locator(".ui5MiscUtilStackItem--exceedsHeight")).toHaveCount(0);
 		await expect(heightKpi).toContainText("700 / 844 mm (Max 800 mm)");
 
-		await selectToolbarOption(page, ui5, "stackvisHeightModeSelect", t("stackvis.heightModeTotal"));
+		await selectToolbarOption(
+			page,
+			ui5,
+			"stackvisHeightModeSelect",
+			t("stackvis.heightModeTotal"),
+		);
 		await expect(isoPill).toHaveText("Max 800 mm (total)");
 		await expect(elevPill).toHaveText("Max 800 mm (total)");
 		await expect(isoView.locator(".ui5MiscUtilStackMaxHeight--exceeded").first()).toBeVisible();
@@ -407,7 +433,12 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(elevationView.locator(".ui5MiscUtilStackItem--exceedsHeight")).toHaveCount(3);
 		await expect(heightKpi).toContainText("700 / 844 mm (Max 800 mm total)");
 
-		await selectToolbarOption(page, ui5, "stackvisHeightModeSelect", t("stackvis.heightModeLoad"));
+		await selectToolbarOption(
+			page,
+			ui5,
+			"stackvisHeightModeSelect",
+			t("stackvis.heightModeLoad"),
+		);
 		await expect(isoPill).toHaveText("Max 800 mm");
 		await expect(isoView.locator(".ui5MiscUtilStackMaxHeight--exceeded")).toHaveCount(0);
 		await expect(isoView.locator(".ui5MiscUtilStackItem--exceedsHeight")).toHaveCount(0);
@@ -592,7 +623,12 @@ test.describe("Spatial custom controls end-to-end", () => {
 		const elevationView = ui5.byId("stackElevationView");
 
 		// Color Mode = Packaging Category applies --cat-* classes
-		await selectToolbarOption(page, ui5, "stackvisColorModeSelect", t("stackvis.colorCategory"));
+		await selectToolbarOption(
+			page,
+			ui5,
+			"stackvisColorModeSelect",
+			t("stackvis.colorCategory"),
+		);
 		await expect(isoView.locator('[data-stackvis-key="C-101"]')).toHaveClass(
 			/ui5MiscUtilStackItem--cat-carton/,
 		);

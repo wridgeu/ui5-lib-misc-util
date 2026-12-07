@@ -184,7 +184,9 @@ function readMetadataRelationEntry(prop, defaultAgg) {
 	const multiple = multProp ? Boolean(readLiteralValue(multProp.initializer)) : true;
 	return {
 		name,
-		type: typeProp ? String(readLiteralValue(typeProp.initializer) ?? "sap.ui.core.Control") : "",
+		type: typeProp
+			? String(readLiteralValue(typeProp.initializer) ?? "sap.ui.core.Control")
+			: "",
 		multiple,
 		cardinality: multiple ? "0..n" : "0..1",
 		singularName: singProp ? String(readLiteralValue(singProp.initializer) ?? "") : null,
@@ -227,7 +229,9 @@ function readMetadataEventEntry(prop) {
 
 	return {
 		name,
-		allowPreventDefault: preventProp ? Boolean(readLiteralValue(preventProp.initializer)) : false,
+		allowPreventDefault: preventProp
+			? Boolean(readLiteralValue(preventProp.initializer))
+			: false,
 		parameters,
 		summary: doc.summary,
 		description: doc.description,

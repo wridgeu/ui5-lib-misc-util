@@ -297,9 +297,9 @@ Add `### scanner` as the last module section, structured like the existing `grid
 
 - Standard cross-link callout at the top:
 
-  ```markdown
-  > API reference below. For consumer recipes see [demo-app README § scanner](../demo-app/README.md#scanner).
-  ```
+    ```markdown
+    > API reference below. For consumer recipes see [demo-app README § scanner](../demo-app/README.md#scanner).
+    ```
 
 - Short overview.
 - Properties table: `type`, `enableBrowserAutoComplete`, `clearOnSubmit`, `parser`. Inherited surface covered by a link to the `sap.m.InputBase` API reference.
@@ -313,18 +313,18 @@ Add `## scanner` section at the end, mirroring the lib section:
 
 - Cross-link callout:
 
-  ```markdown
-  > Related: [lib README § scanner](../lib/README.md#scanner).
-  ```
+    ```markdown
+    > Related: [lib README § scanner](../lib/README.md#scanner).
+    ```
 
 - Recipe: minimal `ScannerInput` wired to a submit handler. Snippet lifted from `Scanner.view.xml`.
 - Recipe: `parser` callback for domain normalization, using a digits-only example (no HU / material / bin references).
 - Recipe: `clearOnSubmit` for rapid repeat-scan workflows.
 - Recipe: subclass override via a TypeScript `class MyInput extends ScannerInput { parse(raw: string): string { ... } }` for a domain-named control (matches the library and demo-app's TS-first convention).
 - Known gotchas:
-  - Non-`Text` `type` applies DOM-level filtering that runs before the parser.
-  - The parser is synchronous; server-side validation happens after submit, not inside the parser.
-  - Some scanner devices inject Enter as Tab or Return depending on firmware configuration; configure the device to inject Enter.
+    - Non-`Text` `type` applies DOM-level filtering that runs before the parser.
+    - The parser is synchronous; server-side validation happens after submit, not inside the parser.
+    - Some scanner devices inject Enter as Tab or Return depending on firmware configuration; configure the device to inject Enter.
 - Update the Table of Contents.
 
 Snippet sourcing rule (per project CLAUDE.md): every snippet must trace back to a real file in `packages/demo-app/webapp/`, trimmed for focus only. No invented snippets.

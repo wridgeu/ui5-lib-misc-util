@@ -105,9 +105,9 @@ Semantics (see the behavior matrix below for the exact per-control application).
 - `AdvancedTablarItem` / `TablarItem` JSDoc on `locked` describes all behavioral consequences.
 - `AdvancedTablar` / `Tablar` JSDoc on the `dragStart` event is amended: "Not fired for items with `locked: true`. Use the `locked` property for per-item lock semantics; it is bindable and covers swap and displacement cases that event-level filtering cannot express."
 - `packages/lib/README.md` gains a new **"Placement contract"** section covering:
-  - Silent-stack as the deliberate floor, with a one-sentence justification referencing CSS Grid and the broader JS grid library convention.
-  - `checkPlacement` signature, usage example for consumer-driven resize validation.
-  - `locked` property, behavior table, CSS class hook, example stylesheet snippet (`cursor: not-allowed`, optional `::after` padlock pseudo-element, recommendation to theme via `--sap*` tokens when available).
+    - Silent-stack as the deliberate floor, with a one-sentence justification referencing CSS Grid and the broader JS grid library convention.
+    - `checkPlacement` signature, usage example for consumer-driven resize validation.
+    - `locked` property, behavior table, CSS class hook, example stylesheet snippet (`cursor: not-allowed`, optional `::after` padlock pseudo-element, recommendation to theme via `--sap*` tokens when available).
 
 ## `locked` behavior matrix
 

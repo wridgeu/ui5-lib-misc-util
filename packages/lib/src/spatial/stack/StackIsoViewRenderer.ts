@@ -289,7 +289,14 @@ const StackIsoViewRenderer: typeof StackViewBaseRenderer & StackIsoViewRendererH
 
 				const showMax = control.getShowMaxHeight() && snapshot.maxHeight > 0;
 				if (showMax) {
-					this.renderMaxHeightBack(rm, control, snapshot, orientedLength, orientedWidth, strategy);
+					this.renderMaxHeightBack(
+						rm,
+						control,
+						snapshot,
+						orientedLength,
+						orientedWidth,
+						strategy,
+					);
 				}
 
 				this.renderItems(rm, control, sorted, strategy, scale, shapeMap);
@@ -345,7 +352,11 @@ const StackIsoViewRenderer: typeof StackViewBaseRenderer & StackIsoViewRendererH
 					const isLabelOccluded =
 						eligibleAutoLabel &&
 						isLabelOccludedInIso(
-							proj.project(ob.rx + ob.rLength / 2, ob.ry + ob.rWidth / 2, ob.box.z + ob.box.height),
+							proj.project(
+								ob.rx + ob.rLength / 2,
+								ob.ry + ob.rWidth / 2,
+								ob.box.z + ob.box.height,
+							),
 							i,
 							sorted,
 							faceCache,
@@ -413,7 +424,9 @@ const StackIsoViewRenderer: typeof StackViewBaseRenderer & StackIsoViewRendererH
 			): void {
 				const front = carrier.renderIsoFront;
 				if (front) {
-					this.renderCarrierPart(rm, control, "front", () => front.call(carrier, rm, ctx));
+					this.renderCarrierPart(rm, control, "front", () =>
+						front.call(carrier, rm, ctx),
+					);
 				}
 			},
 
@@ -491,14 +504,21 @@ const StackIsoViewRenderer: typeof StackViewBaseRenderer & StackIsoViewRendererH
 				const label = this.formatMaxHeightLabel(control, snapshot);
 				if (label) {
 					const { width: pillW, height: pillH } = measureMaxHeightPill(label);
-					const maxX = (vw ?? control.getViewBoxWidth()) - pillW - MAX_HEIGHT_PILL_VIEWBOX_MARGIN;
+					const maxX =
+						(vw ?? control.getViewBoxWidth()) - pillW - MAX_HEIGHT_PILL_VIEWBOX_MARGIN;
 					const boxRects = boxes.map((ob) => projectedBounds(ob, proj));
 					const pills = [
 						{ x: c0.x - pillW / 2, y: c0.y - pillH - ISO_PILL_CORNER_GAP },
 						{ x: c3.x - pillW / 2, y: c3.y - pillH - ISO_PILL_CORNER_GAP },
 						{ x: c1.x - pillW / 2, y: c1.y - pillH - ISO_PILL_CORNER_GAP },
-						{ x: c1.x - ISO_PILL_OUTWARD_OVERHANG, y: c1.y - pillH - ISO_PILL_CORNER_GAP },
-						{ x: c3.x - pillW + ISO_PILL_OUTWARD_OVERHANG, y: c3.y - pillH - ISO_PILL_CORNER_GAP },
+						{
+							x: c1.x - ISO_PILL_OUTWARD_OVERHANG,
+							y: c1.y - pillH - ISO_PILL_CORNER_GAP,
+						},
+						{
+							x: c3.x - pillW + ISO_PILL_OUTWARD_OVERHANG,
+							y: c3.y - pillH - ISO_PILL_CORNER_GAP,
+						},
 					].map((p) => ({
 						x: Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, Math.min(maxX, p.x)),
 						y: Math.max(MAX_HEIGHT_PILL_VIEWBOX_MARGIN, p.y),
@@ -507,7 +527,10 @@ const StackIsoViewRenderer: typeof StackViewBaseRenderer & StackIsoViewRendererH
 						pills.find((p) =>
 							boxRects.every(
 								(r) =>
-									p.x >= r.maxX || r.minX >= p.x + pillW || p.y >= r.maxY || r.minY >= p.y + pillH,
+									p.x >= r.maxX ||
+									r.minX >= p.x + pillW ||
+									p.y >= r.maxY ||
+									r.minY >= p.y + pillH,
 							),
 						) ?? pills[0];
 
@@ -588,7 +611,8 @@ const StackIsoViewRenderer: typeof StackViewBaseRenderer & StackIsoViewRendererH
 				if (mode === "Never") return;
 				if (mode === "Auto") {
 					const activeLayer = control.getActiveLayer();
-					if (isDimmed || (activeLayer === 0 && ob.box.isTopCovered) || isLabelOccluded) return;
+					if (isDimmed || (activeLayer === 0 && ob.box.isTopCovered) || isLabelOccluded)
+						return;
 					const minScreenSpan = Math.min(ob.rLength, ob.rWidth) * scale;
 					if (minScreenSpan < AUTO_LABEL_MIN_SCREEN_SPAN) return;
 				}
@@ -608,11 +632,17 @@ const StackIsoViewRenderer: typeof StackViewBaseRenderer & StackIsoViewRendererH
 					.attr("y", (center.y + ITEM_LABEL_BASELINE_OFFSET).toFixed(1))
 					.attr("text-anchor", "middle")
 					.attr("aria-hidden", "true");
-				if (resolvedShape.labelOnSurface) rm.class("ui5MiscUtilStackItem__label--onSurface");
+				if (resolvedShape.labelOnSurface)
+					rm.class("ui5MiscUtilStackItem__label--onSurface");
 				rm.openEnd().text(label).close("text");
 			},
 
-			renderCameraBadge(rm: RenderManager, control: StackIsoView, _vw: number, vh: number): void {
+			renderCameraBadge(
+				rm: RenderManager,
+				control: StackIsoView,
+				_vw: number,
+				vh: number,
+			): void {
 				const badgeText = control.getViewBadgeText();
 
 				rm.openStart("text")

@@ -122,7 +122,9 @@ export default class Focus extends BaseController {
 		// `delay: 0` equals `set(target)`: both flush at the end of the current tick.
 		this.focusHandler.set(target, { delay: delayMs });
 		this.showPending(target, delayMs);
-		this.logEvent(this.text(delayMs > 0 ? "focus.logSetDelay" : "focus.logSet", target, delayMs));
+		this.logEvent(
+			this.text(delayMs > 0 ? "focus.logSetDelay" : "focus.logSet", target, delayMs),
+		);
 	}
 	// #endregion doc:focus-set
 
@@ -164,7 +166,9 @@ export default class Focus extends BaseController {
 		this.later(() => {
 			this.playground().setProperty("/input4Visible", true);
 		}, 1000);
-		this.logEvent(this.text(withDelay ? "focus.logCreateInput4Delay" : "focus.logCreateInput4"));
+		this.logEvent(
+			this.text(withDelay ? "focus.logCreateInput4Delay" : "focus.logCreateInput4"),
+		);
 	}
 
 	/** Unbusy does not re-render, so `set()` must be called after the busy flag flips. */

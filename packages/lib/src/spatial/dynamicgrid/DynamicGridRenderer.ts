@@ -145,7 +145,8 @@ const DynamicGridRenderer = {
 		const height = (1 / maxRows) * 100;
 		const bundle = Lib.getResourceBundleFor("ui5.misc.util");
 		const emptyLabel =
-			bundle?.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]) ?? "";
+			bundle?.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]) ??
+			"";
 		const a11yState: Record<string, unknown> = { role: "listitem" };
 		if (posinset != null && setsize != null) {
 			a11yState.posinset = posinset;
@@ -246,7 +247,9 @@ const DynamicGridRenderer = {
 		const trimmedState = state.trim();
 		const stateText = trimmedState ? getStateText(trimmedState) : "";
 		if (stateText) {
-			rm.openStart("span", `${item.getId()}-a11yState`).class(`${CELL_CLASS}__a11yText`).openEnd();
+			rm.openStart("span", `${item.getId()}-a11yState`)
+				.class(`${CELL_CLASS}__a11yText`)
+				.openEnd();
 			rm.text(stateText);
 			rm.close("span");
 		}

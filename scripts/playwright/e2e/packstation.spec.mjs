@@ -27,7 +27,9 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 				.click();
 			await ui5.waitForUI5();
 
-			const dialog = page.getByRole("dialog", { name: t("ewmPackstation.createDialogTitle") });
+			const dialog = page.getByRole("dialog", {
+				name: t("ewmPackstation.createDialogTitle"),
+			});
 			await expect(dialog).toBeVisible();
 			await dialog
 				.getByRole("button", { name: t("ewmPackstation.createDialogConfirm"), exact: true })
@@ -52,15 +54,21 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 		);
 
 		// Switch destination panel between Summary and Layout modes (SegmentedButton uses role="option").
-		await page.getByRole("option", { name: t("ewmPackstation.viewSummary"), exact: true }).click();
+		await page
+			.getByRole("option", { name: t("ewmPackstation.viewSummary"), exact: true })
+			.click();
 		await ui5.waitForUI5();
 		await expect(destGrid).toBeHidden();
-		await page.getByRole("option", { name: t("ewmPackstation.viewLayout"), exact: true }).click();
+		await page
+			.getByRole("option", { name: t("ewmPackstation.viewLayout"), exact: true })
+			.click();
 		await ui5.waitForUI5();
 		await expect(destGrid).toBeVisible();
 
 		// Scanning an unknown HU surfaces an error dialog without crashing.
-		await page.getByRole("button", { name: t("ewmPackstation.tryMissing"), exact: true }).click();
+		await page
+			.getByRole("button", { name: t("ewmPackstation.tryMissing"), exact: true })
+			.click();
 		await ui5.waitForUI5();
 		const errorDialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
 		await expect(errorDialog.first()).toBeVisible();

@@ -727,7 +727,8 @@ export default class MessageHandler extends MessageProcessor {
 		if (onClose) {
 			this._openBoxOnClose.set(id, onClose);
 		}
-		const escapedTitle = title !== undefined ? ManagedObject.escapeSettingsValue(title) : undefined;
+		const escapedTitle =
+			title !== undefined ? ManagedObject.escapeSettingsValue(title) : undefined;
 		const options = {
 			id,
 			title: escapedTitle,
@@ -1104,12 +1105,16 @@ export default class MessageHandler extends MessageProcessor {
 	public confirm(options: ConfirmOptions): Promise<number> {
 		if (this._destroyed) return Promise.resolve(-1);
 		const escapedTitle =
-			options.title !== undefined ? ManagedObject.escapeSettingsValue(options.title) : undefined;
+			options.title !== undefined
+				? ManagedObject.escapeSettingsValue(options.title)
+				: undefined;
 		const escapedActions = options.actions.map((action) =>
 			ManagedObject.escapeSettingsValue(action),
 		);
 		const emphasizedAction =
-			options.emphasizedAction !== undefined ? escapedActions[options.emphasizedAction] : undefined;
+			options.emphasizedAction !== undefined
+				? escapedActions[options.emphasizedAction]
+				: undefined;
 
 		const { promise, resolve, reject } = Promise.withResolvers<number>();
 		// Keyed per call, not per callback: consumers often pass one shared onClose to every confirm().
@@ -1127,7 +1132,8 @@ export default class MessageHandler extends MessageProcessor {
 					this._openBoxIds.delete(id);
 					// destroy() already settled this box.
 					if (this._destroyed || !this._openConfirms.delete(entry)) return;
-					const index = selectedAction === null ? -1 : escapedActions.indexOf(selectedAction);
+					const index =
+						selectedAction === null ? -1 : escapedActions.indexOf(selectedAction);
 					if (options.onClose) {
 						this._settle("Confirm onClose", () => options.onClose?.(index));
 					}
@@ -1442,7 +1448,9 @@ export default class MessageHandler extends MessageProcessor {
 		const hardest = this._getHardestSeverity(messages);
 		const title = options?.title ?? this._severityLabel(hardest);
 		const closeText =
-			options?.closeLabel ?? Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ?? "Close";
+			options?.closeLabel ??
+			Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ??
+			"Close";
 		const groupName = options?.groupName;
 		const escapedGroupName =
 			groupName !== undefined ? ManagedObject.escapeSettingsValue(groupName) : undefined;
@@ -1492,7 +1500,11 @@ export default class MessageHandler extends MessageProcessor {
 			// Free the slot when closing starts, so a showMessageView during the animation does not report a replace.
 			beforeClose: () => {
 				if (this._activeMessageViewDialog === dialog) {
-					closingEntry = { dialog, onClose: this._activeMessageViewOnClose, closedByUser };
+					closingEntry = {
+						dialog,
+						onClose: this._activeMessageViewOnClose,
+						closedByUser,
+					};
 					this._closingMessageViews.add(closingEntry);
 					this._activeMessageViewDialog = null;
 					this._activeMessageViewOnClose = null;

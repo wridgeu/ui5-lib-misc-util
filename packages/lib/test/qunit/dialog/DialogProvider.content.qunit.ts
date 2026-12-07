@@ -156,7 +156,11 @@ QUnit.test(
 		const dialog = internals(provider)._dialog as Dialog;
 		const button = dialog.getBeginButton() as Button;
 		button.firePress();
-		assert.strictEqual(seenOverlay, dialog, "press receives the built Dialog overlay as 3rd arg");
+		assert.strictEqual(
+			seenOverlay,
+			dialog,
+			"press receives the built Dialog overlay as 3rd arg",
+		);
 		assert.strictEqual(beforeCloseCalls, 1, "The close helper closed the dialog");
 
 		provider.destroy();
@@ -519,7 +523,8 @@ for (const cacheMode of ["destroy", "reuse"] as const) {
 				const anchor = new Button({ text: "anchor" });
 				anchor.placeAt("qunit-fixture");
 				await nextUIUpdate();
-				const { promise: onDataGate, resolve: releaseOnData } = Promise.withResolvers<void>();
+				const { promise: onDataGate, resolve: releaseOnData } =
+					Promise.withResolvers<void>();
 				const provider = createProvider(view, {
 					overlayType,
 					dockingControl: anchor,
@@ -543,7 +548,11 @@ for (const cacheMode of ["destroy", "reuse"] as const) {
 				assert.strictEqual(beforeOpenCount, 0, "beforeOpen never fired");
 				assert.strictEqual(closeCount, 1, "CLOSE fired once");
 				if (cacheMode === "destroy") {
-					assert.strictEqual(internals(provider)._dialog === null, true, "Overlay destroyed");
+					assert.strictEqual(
+						internals(provider)._dialog === null,
+						true,
+						"Overlay destroyed",
+					);
 					assert.strictEqual(view.getDependents().length, 0, "Owner has no dependents");
 				} else {
 					await provider.open();
@@ -653,7 +662,11 @@ QUnit.test(
 			false,
 			"The new cycle starts with its close bookkeeping clear",
 		);
-		assert.notStrictEqual(internals(provider)._dialog, first, "Destroy mode built a fresh overlay");
+		assert.notStrictEqual(
+			internals(provider)._dialog,
+			first,
+			"Destroy mode built a fresh overlay",
+		);
 		assert.strictEqual(internals(provider)._isOpened, true, "The new cycle is open");
 
 		const closed = new Promise<void>((r) => provider.attachEventOnce("CLOSE", () => r()));
@@ -925,7 +938,11 @@ QUnit.test(
 
 		await openAndClose("destroy");
 		await openAndClose("reuse");
-		assert.strictEqual(calls.destroy, 1, "Destroy mode: runs when the close destroys the overlay");
+		assert.strictEqual(
+			calls.destroy,
+			1,
+			"Destroy mode: runs when the close destroys the overlay",
+		);
 		assert.strictEqual(calls.reuse, 0, "Reuse mode: close keeps the overlay");
 
 		manager.destroy();
@@ -1038,7 +1055,8 @@ QUnit.test(
 	"Promise content: open() waits for the Promise, then opens with the resolved control",
 	async (assert: Assert) => {
 		const view = createOwnerView();
-		const { promise: contentPromise, resolve: resolveContent } = Promise.withResolvers<Control>();
+		const { promise: contentPromise, resolve: resolveContent } =
+			Promise.withResolvers<Control>();
 		let contentInConfigure = -1;
 		const provider = createProvider(view, {
 			content: () => contentPromise,
@@ -1148,7 +1166,8 @@ for (const teardown of ["close", "destroy"] as const) {
 		`Promise content resolving after ${teardown} destroys the resolved controls`,
 		async (assert: Assert) => {
 			const view = createOwnerView();
-			const { promise: contentPromise, resolve: resolveContent } = Promise.withResolvers<Control>();
+			const { promise: contentPromise, resolve: resolveContent } =
+				Promise.withResolvers<Control>();
 			const provider = createProvider(view, { content: () => contentPromise });
 
 			const opening = provider.open();
@@ -1200,7 +1219,9 @@ QUnit.test(
 				false,
 				`Open #${cycle + 1} shows live content`,
 			);
-			const afterClose = new Promise<void>((r) => dialog.attachEventOnce("afterClose", () => r()));
+			const afterClose = new Promise<void>((r) =>
+				dialog.attachEventOnce("afterClose", () => r()),
+			);
 			provider.close();
 			await afterClose;
 		}

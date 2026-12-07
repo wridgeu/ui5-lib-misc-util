@@ -291,7 +291,8 @@ export class CellGridResizeController extends BaseObject {
 		if (!host) return null;
 		const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
 		const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
-		const frameGridEl = host.getNestParentItem(item)?.getDomRef("inner") ?? host.getGridDomRef();
+		const frameGridEl =
+			host.getNestParentItem(item)?.getDomRef("inner") ?? host.getGridDomRef();
 		const tracks = frameGridEl ? host.readGridTracks(frameGridEl) : null;
 		const width = axisPitch(cellRect.width, visualColSpan, tracks?.columnGap ?? 0);
 		const height = axisPitch(cellRect.height, visualRowSpan, tracks?.rowGap ?? 0);
@@ -307,9 +308,13 @@ export class CellGridResizeController extends BaseObject {
 		const { axesSwapped, rtl } = state;
 		const growth = resizeGrowthSigns(rotation, rtl);
 		const dx =
-			growth.x > 0 ? event.clientX - state.anchorRect.right : state.anchorRect.left - event.clientX;
+			growth.x > 0
+				? event.clientX - state.anchorRect.right
+				: state.anchorRect.left - event.clientX;
 		const dy =
-			growth.y > 0 ? event.clientY - state.anchorRect.bottom : state.anchorRect.top - event.clientY;
+			growth.y > 0
+				? event.clientY - state.anchorRect.bottom
+				: state.anchorRect.top - event.clientY;
 		const visualColDelta = Math.round(dx / state.cellSize.width);
 		const visualRowDelta = Math.round(dy / state.cellSize.height);
 		const colDelta = axesSwapped ? visualRowDelta : visualColDelta;

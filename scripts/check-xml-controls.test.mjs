@@ -35,7 +35,11 @@ const SYNTHETIC_MODEL = {
 					fqn: "ui5.misc.util.spatial.cellgrid.CellGrid",
 					kind: "control",
 					ui5Metadata: {
-						properties: [{ name: "columns" }, { name: "rows" }, { name: "dragDropEnabled" }],
+						properties: [
+							{ name: "columns" },
+							{ name: "rows" },
+							{ name: "dragDropEnabled" },
+						],
 						aggregations: [{ name: "items" }],
 						associations: [{ name: "ariaLabelledBy" }],
 						events: [{ name: "drop" }],
@@ -187,7 +191,10 @@ describe("check-xml-controls", () => {
 		const res = validateXmlContent(xml, controlMap, { filePath: "Edge.view.xml" });
 		assert.equal(res.ok, false);
 		assert.equal(res.errors.length, 2);
-		assert.match(res.errors[0], /Edge\.view\.xml:4: unknown control\/element <cg:DoesNotExist>/);
+		assert.match(
+			res.errors[0],
+			/Edge\.view\.xml:4: unknown control\/element <cg:DoesNotExist>/,
+		);
 		assert.match(
 			res.errors[1],
 			/Edge\.view\.xml:5: unknown namespaced attribute "cg:bogus" on <cg:CellGrid>/,
@@ -259,7 +266,10 @@ describe("check-xml-controls", () => {
 			const res = checkXmlControls({ rootDir: tmp, model: SYNTHETIC_MODEL });
 			assert.equal(res.ok, false);
 			assert.equal(res.errors.length, 1);
-			assert.match(res.errors[0], /docs\/controls\/cellgrid\.md:11: unknown attribute "badAttr"/);
+			assert.match(
+				res.errors[0],
+				/docs\/controls\/cellgrid\.md:11: unknown attribute "badAttr"/,
+			);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
@@ -267,7 +277,11 @@ describe("check-xml-controls", () => {
 
 	it("uses @sapui5/types $*Settings as source of truth and passes on the real repository", () => {
 		const extracted = extractApiWithProgram();
-		const realMap = buildControlAttributeMap(extracted.model, extracted.program, extracted.rootDir);
+		const realMap = buildControlAttributeMap(
+			extracted.model,
+			extracted.program,
+			extracted.rootDir,
+		);
 
 		// ScannerInput inherits sap.m.InputBase attributes via $ScannerInputSettings
 		const scanner = realMap.get("ui5.misc.util.scanner.ScannerInput");

@@ -93,7 +93,9 @@ const StackViewBaseRenderer = {
 	 * Returns `true` when the control emits a property-driven or aggregation-driven header.
 	 */
 	hasHeader(control: StackViewBase): boolean {
-		return control.getHeader().length > 0 || Boolean(control.getTitle() || control.getSubtitle());
+		return (
+			control.getHeader().length > 0 || Boolean(control.getTitle() || control.getSubtitle())
+		);
 	},
 
 	/**
@@ -133,7 +135,10 @@ const StackViewBaseRenderer = {
 
 		rm.openStart("div", headerId).class("ui5MiscUtilStackView__header");
 		if (headerControls.length === 0) {
-			rm.style("--ui5MiscUtilStackView-headerAlign", toCssTextAlign(control.getHeaderTextAlign()));
+			rm.style(
+				"--ui5MiscUtilStackView-headerAlign",
+				toCssTextAlign(control.getHeaderTextAlign()),
+			);
 		}
 		rm.openEnd();
 
@@ -342,7 +347,11 @@ const StackViewBaseRenderer = {
 				labelledby: hasHeader ? `${control.getId()}-header` : undefined,
 				label: hasHeader
 					? undefined
-					: control.getLibraryText("STACKVIS_A11Y_ITEMS_REGION", undefined, "Stacked items"),
+					: control.getLibraryText(
+							"STACKVIS_A11Y_ITEMS_REGION",
+							undefined,
+							"Stacked items",
+						),
 			})
 			.openEnd();
 	},
@@ -364,7 +373,9 @@ const StackViewBaseRenderer = {
 		onBeforeOpenEnd?: (r: RenderManager) => void,
 	): void {
 		const item = box.ref;
-		const titleId = item ? `${item.getId()}-title` : `${control.getId()}-item-${posInSet}-title`;
+		const titleId = item
+			? `${item.getId()}-title`
+			: `${control.getId()}-item-${posInSet}-title`;
 		const ariaText = item?.getTooltip_AsString() || control.buildItemAriaLabel(box);
 		const selectable = control.getSelectionEnabled();
 

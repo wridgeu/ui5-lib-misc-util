@@ -236,7 +236,10 @@ export default class BarcodeGenerator {
 				request.symbology,
 			);
 		}
-		if (request.scale !== undefined && (!Number.isFinite(request.scale) || request.scale <= 0)) {
+		if (
+			request.scale !== undefined &&
+			(!Number.isFinite(request.scale) || request.scale <= 0)
+		) {
 			throw new BarcodeError(
 				"ENCODING_FAILED",
 				`Barcode scale must be a positive finite number (received ${String(request.scale)}).`,

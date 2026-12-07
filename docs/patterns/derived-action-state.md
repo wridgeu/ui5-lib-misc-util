@@ -453,7 +453,11 @@ Rules and state updates are pure functions, so you test them without rendering, 
 const rows: [Partial<PackingState>, unknown, string][] = [
 	[{}, "enabled", "box with an item closes"],
 	[{ itemsPacked: 0 }, { disabled: "actions.reason.huEmpty" }, "empty HU"],
-	[{ packagingType: "CRATE" }, { disabled: "actions.reason.weighCrateFirst" }, "crate not weighed"],
+	[
+		{ packagingType: "CRATE" },
+		{ disabled: "actions.reason.weighCrateFirst" },
+		"crate not weighed",
+	],
 	[{ packagingType: "CRATE", weighed: true }, "enabled", "crate weighed"],
 	// ...
 ];

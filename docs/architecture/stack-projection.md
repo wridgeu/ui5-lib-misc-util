@@ -73,16 +73,16 @@ Consider a Euro pallet (`baseLength = 1200`, `baseWidth = 800`, `baseHeight = 14
 
 - **Input:** `x = 0`, `y = 410`, `z = 0`, `length = 590`, `width = 390`, `height = 400`.
 - **In `Front` (`0°`):** `rx = 0`, `ry = 410`, `rLength = 590`, `rWidth = 390`.
-  - Top corners `t0..t3` (at `z = 400`):
-    - `t0 (0, 410, 400)`: `rawX = (0 - 410) * 0.8660 = -355.1`, `rawY = (0 + 410) * 0.5 - 400 = -195.0`
-    - `t1 (590, 410, 400)`: `rawX = (590 - 410) * 0.8660 = +155.9`, `rawY = (590 + 410) * 0.5 - 400 = +100.0`
-    - `t2 (590, 800, 400)`: `rawX = (590 - 800) * 0.8660 = -181.9`, `rawY = (590 + 800) * 0.5 - 400 = +295.0`
-    - `t3 (0, 800, 400)`: `rawX = (0 - 800) * 0.8660 = -692.8`, `rawY = (0 + 800) * 0.5 - 400 = 0.0`
-  - Bottom corners `b0..b3` share the same `rawX` and add `+400` to `rawY` (since `z = 0`).
-  - `computeIsoBoxCorners(ctx)` projects these corners and returns `{ top, left, right }` as three 4-point `Point2D[]` polygons painted by the `Box` shape renderer:
-    - `left` (front-left wall facing `+Y`): `[t3, t2, b2, b3]`
-    - `right` (front-right wall facing `+X`): `[t1, t2, b2, b1]`
-    - `top` (top face facing `+Z`): `[t0, t1, t2, t3]`
+    - Top corners `t0..t3` (at `z = 400`):
+        - `t0 (0, 410, 400)`: `rawX = (0 - 410) * 0.8660 = -355.1`, `rawY = (0 + 410) * 0.5 - 400 = -195.0`
+        - `t1 (590, 410, 400)`: `rawX = (590 - 410) * 0.8660 = +155.9`, `rawY = (590 + 410) * 0.5 - 400 = +100.0`
+        - `t2 (590, 800, 400)`: `rawX = (590 - 800) * 0.8660 = -181.9`, `rawY = (590 + 800) * 0.5 - 400 = +295.0`
+        - `t3 (0, 800, 400)`: `rawX = (0 - 800) * 0.8660 = -692.8`, `rawY = (0 + 800) * 0.5 - 400 = 0.0`
+    - Bottom corners `b0..b3` share the same `rawX` and add `+400` to `rawY` (since `z = 0`).
+    - `computeIsoBoxCorners(ctx)` projects these corners and returns `{ top, left, right }` as three 4-point `Point2D[]` polygons painted by the `Box` shape renderer:
+        - `left` (front-left wall facing `+Y`): `[t3, t2, b2, b3]`
+        - `right` (front-right wall facing `+X`): `[t1, t2, b2, b1]`
+        - `top` (top face facing `+Z`): `[t0, t1, t2, t3]`
 - **Rotate 90° clockwise (`Right`):** `rx = 800 - 410 - 390 = 0`, `ry = 0`, `rLength = 390`, `rWidth = 590`. `C-101` moves to the back-left of the rotated `800 x 1200` carrier automatically, with zero changes to the model data.
 
 ## 5. Topological Painter's Order & Occlusion-Aware Labels

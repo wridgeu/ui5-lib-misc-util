@@ -43,7 +43,9 @@ async function waitForWcInput(control: WcInput): Promise<HTMLInputElement> {
 			}
 			if (Date.now() >= deadline) {
 				reject(
-					new Error("Timed out waiting for @ui5/webcomponents Input inner <input> in ShadowRoot"),
+					new Error(
+						"Timed out waiting for @ui5/webcomponents Input inner <input> in ShadowRoot",
+					),
 				);
 				return;
 			}
@@ -370,7 +372,10 @@ for (const [withDelay, options] of [
 		`Create Input 4 (withDelay=${withDelay}) hides it, requests focus, shows it after 1 s`,
 		function (this: sinon.SinonSandbox, assert: Assert) {
 			const clock = fakeClock();
-			const { controller, model, handler } = setup(this, { input4Visible: true, eventLog: "" });
+			const { controller, model, handler } = setup(this, {
+				input4Visible: true,
+				eventLog: "",
+			});
 
 			controller.onCreateInput4({
 				getSource: () => ({ data: () => withDelay }),
@@ -596,7 +601,11 @@ QUnit.test(
 				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
 				"busy Panel wrapping Web Component skips focus with warning",
 			);
-			assert.strictEqual(pendingRenderDelegate(handler), null, "no dormant render delegate parked");
+			assert.strictEqual(
+				pendingRenderDelegate(handler),
+				null,
+				"no dormant render delegate parked",
+			);
 			assert.notStrictEqual(
 				wcInput.getDomRef()?.shadowRoot?.activeElement,
 				innerInput,
@@ -646,7 +655,11 @@ QUnit.test(
 				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
 				"inert ancestor wrapping Web Component skips focus with warning",
 			);
-			assert.strictEqual(pendingRenderDelegate(handler), null, "no dormant render delegate parked");
+			assert.strictEqual(
+				pendingRenderDelegate(handler),
+				null,
+				"no dormant render delegate parked",
+			);
 			assert.notStrictEqual(
 				wcInput.getDomRef()?.shadowRoot?.activeElement,
 				innerInput,
@@ -681,7 +694,9 @@ QUnit.test(
 		document.body.appendChild(outsideHost);
 		const insideWc = new WcInput();
 		const outsideWc = new WcInput();
-		const handler = new FocusHandler(asView({ byId: () => undefined, getDomRef: () => viewRoot }));
+		const handler = new FocusHandler(
+			asView({ byId: () => undefined, getDomRef: () => viewRoot }),
+		);
 		try {
 			insideWc.placeAt(viewRoot);
 			outsideWc.placeAt(outsideHost);

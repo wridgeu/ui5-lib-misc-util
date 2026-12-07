@@ -39,7 +39,10 @@ function collectActiveDocs(rootDir) {
 		if (existsSync(resolve(rootDir, top))) files.push(top);
 	}
 	if (existsSync(resolve(rootDir, "docs"))) {
-		for (const rel of globSync("docs/**/*.md", { cwd: rootDir, exclude: ["docs/archive/**"] })) {
+		for (const rel of globSync("docs/**/*.md", {
+			cwd: rootDir,
+			exclude: ["docs/archive/**"],
+		})) {
 			files.push(rel.replaceAll(sep, "/"));
 		}
 	}
@@ -111,7 +114,9 @@ function checkModulePaths(rel, text, validModuleIds, internalModuleIds, moduleDi
 			if (validModuleIds.has(fullId) || moduleDirs.has(fullId)) continue;
 			if (internalModuleIds.has(fullId)) {
 				if (!allowInternal) {
-					errors.push(`${rel}:${i + 1}: consumer doc references internal module \`${fullId}\``);
+					errors.push(
+						`${rel}:${i + 1}: consumer doc references internal module \`${fullId}\``,
+					);
 				}
 				continue;
 			}
@@ -158,7 +163,9 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analys
 		for (const idMatch of trimmed.matchAll(IDENTIFIER_RE)) {
 			const ident = idMatch[1] ?? "";
 			if (analysis.internalNames.has(ident) && !index.symbolsByName.has(ident)) {
-				errors.push(`${rel}:${lineNum}: consumer doc references \`@internal\` symbol \`${ident}\``);
+				errors.push(
+					`${rel}:${lineNum}: consumer doc references \`@internal\` symbol \`${ident}\``,
+				);
 			}
 		}
 	}
@@ -190,7 +197,15 @@ function checkProseSymbols(rel, proseLines, index, analysis, errors) {
 		const line = proseLines[i];
 		if (!line.includes("`")) continue;
 		for (const codeMatch of line.matchAll(INLINE_CODE_RE)) {
-			checkSnippetSymbols(rel, i + 1, codeMatch[1] ?? "", allowInternal, index, analysis, errors);
+			checkSnippetSymbols(
+				rel,
+				i + 1,
+				codeMatch[1] ?? "",
+				allowInternal,
+				index,
+				analysis,
+				errors,
+			);
 		}
 	}
 }
@@ -235,7 +250,9 @@ function checkDocInventory(model, rootDir, errors) {
 		}
 		for (const group of groups) {
 			if (!containsGroupRef(content, group)) {
-				errors.push(`${rel}: missing public module group \`${group}\` from overview inventory`);
+				errors.push(
+					`${rel}: missing public module group \`${group}\` from overview inventory`,
+				);
 			}
 		}
 	}

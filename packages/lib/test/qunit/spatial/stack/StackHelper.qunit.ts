@@ -61,7 +61,11 @@ QUnit.test(
 		const byKey = new Map(snap.boxes.map((b) => [b.key, b]));
 		assert.strictEqual(byKey.get("TALL")!.layer, 1, "seat layer stays the bottom layer");
 		assert.deepEqual(byKey.get("TALL")!.layers, [1, 2, 3], "spans every crossed layer");
-		assert.deepEqual(byKey.get("FLUSH")!.layers, [1], "top flush with the next seat does not span");
+		assert.deepEqual(
+			byKey.get("FLUSH")!.layers,
+			[1],
+			"top flush with the next seat does not span",
+		);
 		assert.deepEqual(byKey.get("L2")!.layers, [2], "regular item occupies its own layer");
 		assert.deepEqual(
 			snap.layers.map((l) => [
@@ -151,7 +155,10 @@ QUnit.test("sortBoxesForIso avoids false cycles on brick and multi-layer pattern
 		sorted.indexOf("C") < sorted.indexOf("A"),
 		"C (y=300..400) paints behind A (y=400..600)",
 	);
-	assert.ok(sorted.indexOf("B") < sorted.indexOf("C"), "B (y=0..200) paints behind C (y=300..400)");
+	assert.ok(
+		sorted.indexOf("B") < sorted.indexOf("C"),
+		"B (y=0..200) paints behind C (y=300..400)",
+	);
 });
 
 QUnit.test("orientBox and getOrientedBaseSize rotate coordinates across all 4 sides", (assert) => {
@@ -190,8 +197,16 @@ QUnit.test("orientBox and getOrientedBaseSize rotate coordinates across all 4 si
 	for (const o of ["Front", "Right", "Back", "Left"] as const) {
 		const ob = orientBox(box, 1200, 800, o);
 		const corners = [orientPoint(0, 0, 1200, 800, o), orientPoint(600, 400, 1200, 800, o)];
-		assert.strictEqual(Math.min(corners[0].x, corners[1].x), ob.rx, `${o}: x matches orientBox`);
-		assert.strictEqual(Math.min(corners[0].y, corners[1].y), ob.ry, `${o}: y matches orientBox`);
+		assert.strictEqual(
+			Math.min(corners[0].x, corners[1].x),
+			ob.rx,
+			`${o}: x matches orientBox`,
+		);
+		assert.strictEqual(
+			Math.min(corners[0].y, corners[1].y),
+			ob.ry,
+			`${o}: y matches orientBox`,
+		);
 		assert.deepEqual(
 			unorientPoint(corners[1].x, corners[1].y, 1200, 800, o),
 			{ x: 600, y: 400 },
@@ -475,8 +490,26 @@ QUnit.test(
 	(assert) => {
 		const warnings: string[] = [];
 		const items = [
-			makeBox({ key: "A", x: 0, y: 0, z: 0, length: 500, width: 400, height: 500, weight: 30 }),
-			makeBox({ key: "B", x: 0, y: 0, z: 500, length: 500, width: 400, height: 500, weight: 20 }),
+			makeBox({
+				key: "A",
+				x: 0,
+				y: 0,
+				z: 0,
+				length: 500,
+				width: 400,
+				height: 500,
+				weight: 30,
+			}),
+			makeBox({
+				key: "B",
+				x: 0,
+				y: 0,
+				z: 500,
+				length: 500,
+				width: 400,
+				height: 500,
+				weight: 20,
+			}),
 			makeBox({
 				key: "TALL",
 				x: 500,
@@ -542,8 +575,15 @@ QUnit.test(
 		assert.strictEqual(emptySnap.capacityVolume, 0, "negative maxVolume clamps to 0");
 		assert.strictEqual(emptySnap.tareWeight, 0, "NaN tareWeight clamps to 0");
 		assert.strictEqual(emptySnap.maxWeight, 0, "negative maxWeight clamps to 0");
-		assert.strictEqual(emptySnap.packingEfficiency, null, "empty stack packingEfficiency is null");
-		assert.ok(warnings.length >= 3, "logs warnings for invalid maxVolume, tareWeight, maxWeight");
+		assert.strictEqual(
+			emptySnap.packingEfficiency,
+			null,
+			"empty stack packingEfficiency is null",
+		);
+		assert.ok(
+			warnings.length >= 3,
+			"logs warnings for invalid maxVolume, tareWeight, maxWeight",
+		);
 
 		const heavyTareSnap = buildStackSnapshot([], 1200, 800, 0, () => {}, {
 			tareWeight: 30,
@@ -570,7 +610,11 @@ QUnit.test(
 			() => {},
 		);
 		const check = checkStackPlacement(keylessSnap, 100, 100, 0, 200, 200, 200, "");
-		assert.strictEqual(check.fits, false, "empty excludeKey does not skip keyless item collision");
+		assert.strictEqual(
+			check.fits,
+			false,
+			"empty excludeKey does not skip keyless item collision",
+		);
 	},
 );
 

@@ -373,7 +373,12 @@ QUnit.test(
 		};
 		const gap2: EngineItem = { gridX: 2, gridY: 1, present: false, fillDirection: "Row" };
 		const rects2 = calculateLayout([p, sameAnchorNone, gap2], 2, 1);
-		assertLayout(assert, rectOf(rects2, p).layout, { left: 0, width: 100 }, "P does not vanish");
+		assertLayout(
+			assert,
+			rectOf(rects2, p).layout,
+			{ left: 0, width: 100 },
+			"P does not vanish",
+		);
 	},
 );
 
@@ -390,7 +395,12 @@ QUnit.test(
 
 		const rects = calculateLayout([a, b, redundant, c, gap], 4, 1);
 
-		assertLayout(assert, rectOf(rects, a).layout, { left: 0, width: 33.333 }, "A shares All-scope");
+		assertLayout(
+			assert,
+			rectOf(rects, a).layout,
+			{ left: 0, width: 33.333 },
+			"A shares All-scope",
+		);
 		assertLayout(
 			assert,
 			rectOf(rects, b).layout,
@@ -415,7 +425,12 @@ QUnit.test(
 		for (let r = 1; r <= 199; r++) {
 			colItems.push({ gridX: 1, gridY: r });
 		}
-		const colGap: EngineItem = { gridX: 1, gridY: 200, present: false, fillDirection: "Column" };
+		const colGap: EngineItem = {
+			gridX: 1,
+			gridY: 200,
+			present: false,
+			fillDirection: "Column",
+		};
 		colItems.push(colGap);
 
 		const colRects = calculateLayout(colItems, 1, 200);
@@ -435,6 +450,10 @@ QUnit.test(
 			Math.abs((wideRects[0].layout?.width ?? 0) - 100) < 1e-6,
 			"wide grid present item absorbs entire row",
 		);
-		assert.strictEqual(rectOf(wideRects, wideGap).redistributed, true, "wide grid gap absorbed");
+		assert.strictEqual(
+			rectOf(wideRects, wideGap).redistributed,
+			true,
+			"wide grid gap absorbed",
+		);
 	},
 );

@@ -339,7 +339,11 @@ const customCarriers = new Map<string, StackCarrierRenderer>();
 export function registerStackCarrier(name: string, renderer: StackCarrierRenderer): void {
 	const trimmed = name.trim();
 	if (!trimmed) {
-		Log.warning("registerStackCarrier: carrier name must be non-empty.", undefined, LOG_COMPONENT);
+		Log.warning(
+			"registerStackCarrier: carrier name must be non-empty.",
+			undefined,
+			LOG_COMPONENT,
+		);
 		return;
 	}
 	customCarriers.set(trimmed, renderer);

@@ -49,7 +49,10 @@ export default class Messaging extends BaseController {
 	 * popover, and every other status a warning in the message popover. No toasts: Fiori keeps
 	 * toasts for non-critical confirmations.
 	 */
-	public static customCategorize(_error: HttpError, status: number | undefined): HttpErrorCategory {
+	public static customCategorize(
+		_error: HttpError,
+		status: number | undefined,
+	): HttpErrorCategory {
 		if (status === 401) {
 			return {
 				category: ErrorCategory.Authentication,
@@ -118,7 +121,8 @@ export default class Messaging extends BaseController {
 		const title = model.getProperty("/title") as string;
 		return {
 			type: typeMap[model.getProperty("/messageType") as string] ?? MessageType.Information,
-			displayMode: modeMap[model.getProperty("/displayMode") as string] ?? MessageDisplayMode.Toast,
+			displayMode:
+				modeMap[model.getProperty("/displayMode") as string] ?? MessageDisplayMode.Toast,
 			...(title ? { title } : {}),
 		};
 	}
@@ -163,7 +167,9 @@ export default class Messaging extends BaseController {
 		this.getOwnerComponent()
 			.getMessageHandler()
 			.show({ type: MessageType.Warning, text, displayMode: MessageDisplayMode.Popover });
-		this.logEvent(`show({ type: Warning, text: ${JSON.stringify(text)}, displayMode: Popover })`);
+		this.logEvent(
+			`show({ type: Warning, text: ${JSON.stringify(text)}, displayMode: Popover })`,
+		);
 	}
 
 	public async onShowInfo(): Promise<void> {
@@ -174,7 +180,9 @@ export default class Messaging extends BaseController {
 
 	public async onAddMessage(): Promise<void> {
 		const text = await this.text("messaging.textUnsaved");
-		this.getOwnerComponent().getMessageHandler().addMessage({ type: MessageType.Warning, text });
+		this.getOwnerComponent()
+			.getMessageHandler()
+			.addMessage({ type: MessageType.Warning, text });
 		MessageToast.show(await this.text("messaging.toastAdded"));
 		this.logEvent(`addMessage({ type: Warning, text: ${JSON.stringify(text)} })`);
 	}

@@ -167,7 +167,10 @@ export default class DialogManager extends BaseObject {
 				? props
 				: {
 						...props,
-						fragmentName: this._resolveModuleId(props.fragmentName, this._fragmentBasePath),
+						fragmentName: this._resolveModuleId(
+							props.fragmentName,
+							this._fragmentBasePath,
+						),
 						controllerName: props.controllerName
 							? this._resolveModuleId(props.controllerName, this._controllerBasePath)
 							: undefined,
@@ -178,9 +181,13 @@ export default class DialogManager extends BaseObject {
 		this._trackOpen(dialogId);
 
 		if (dialogProvider.getCacheMode() === "reuse") {
-			dialogProvider.attachEvent("CLOSE", () => this._onDialogClose(dialogId, dialogProvider));
+			dialogProvider.attachEvent("CLOSE", () =>
+				this._onDialogClose(dialogId, dialogProvider),
+			);
 		} else {
-			dialogProvider.attachEventOnce("CLOSE", () => this._onDialogClose(dialogId, dialogProvider));
+			dialogProvider.attachEventOnce("CLOSE", () =>
+				this._onDialogClose(dialogId, dialogProvider),
+			);
 		}
 
 		dialogProvider.open().catch((error: unknown) => {

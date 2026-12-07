@@ -123,13 +123,20 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 					} else {
 						assert.equal("eclevel" in captured, false);
 					}
-					const expectedHex = [r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("");
+					const expectedHex = [r, g, b]
+						.map((c) => c.toString(16).padStart(2, "0"))
+						.join("");
 					assert.equal(captured.barcolor, expectedHex);
 					assert.equal(captured.textcolor, expectedHex);
 					assert.equal(captured.backgroundcolor, "aabbcc");
-					const is2D = ["QR", "GS1_QR", "DataMatrix", "GS1_DataMatrix", "PDF417", "Aztec"].includes(
-						symbology,
-					);
+					const is2D = [
+						"QR",
+						"GS1_QR",
+						"DataMatrix",
+						"GS1_DataMatrix",
+						"PDF417",
+						"Aztec",
+					].includes(symbology);
 					if (showText && is2D) {
 						assert.equal(captured.alttext, value);
 						assert.equal(captured.textyalign, "below");
@@ -253,7 +260,10 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 					).toString("utf8");
 					assert.equal(decoded, expectedSvg);
 
-					const blob = await gen.toBlob({ value, symbology: "QR" }, { mimeType: "image/svg+xml" });
+					const blob = await gen.toBlob(
+						{ value, symbology: "QR" },
+						{ mimeType: "image/svg+xml" },
+					);
 					assert.equal(await blob.text(), expectedSvg);
 				}),
 				{ numRuns: 40 },
@@ -298,7 +308,10 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 		// Invalid scale / quietZone / empty value guards
 		await fc.assert(
 			fc.asyncProperty(
-				fc.oneof(fc.double({ max: 0, noNaN: false }), fc.constant(Number.POSITIVE_INFINITY)),
+				fc.oneof(
+					fc.double({ max: 0, noNaN: false }),
+					fc.constant(Number.POSITIVE_INFINITY),
+				),
 				async (badScale) => {
 					await assert.rejects(
 						() => gen.toSVG({ value: "OK", symbology: "QR", scale: badScale }),
@@ -407,7 +420,10 @@ describe("BwipJsEncoder + BarcodeGenerator real bwip-js property tests", () => {
 	it("propagates real bwip-js encoding errors as BarcodeError(ENCODING_FAILED) with cause", async () => {
 		const arbBadEan13 = fc.oneof(
 			fc
-				.array(fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"), { minLength: 1, maxLength: 12 })
+				.array(fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"), {
+					minLength: 1,
+					maxLength: 12,
+				})
 				.map((c) => c.join("")),
 			fc
 				.array(fc.constantFrom(..."0123456789"), { minLength: 1, maxLength: 11 })

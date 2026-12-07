@@ -217,7 +217,8 @@ const makeMockModel = (options: MockOptions = {}): Harness => {
 				await options.contextsGate;
 				return (options.rows ?? [DATA]).map((row) => ({
 					getObject: () => {
-						if (state.destroyCount > 0) throw new Error("context of a destroyed binding");
+						if (state.destroyCount > 0)
+							throw new Error("context of a destroyed binding");
 						log.push("getObject");
 						return row;
 					},
@@ -503,7 +504,10 @@ QUnit.test("a relative path and $$groupId reject before binding", async (assert)
 			parameters: { $$groupId: "g" } as unknown as { $select: string },
 		}),
 	);
-	assert.ok(messageOf(grouped).includes("not supported"), `$$groupId (got: ${messageOf(grouped)})`);
+	assert.ok(
+		messageOf(grouped).includes("not supported"),
+		`$$groupId (got: ${messageOf(grouped)})`,
+	);
 	assert.strictEqual(h.listBindings.length, 0, "no binding created");
 });
 
@@ -514,7 +518,10 @@ QUnit.test(
 		const helper = new ODataV4ModelHelper(h.model);
 
 		const error = await rejectionOf(assert, helper.requestList("/WarehouseTask"));
-		assert.ok(messageOf(error).includes("truncated"), `default rejects (got: ${messageOf(error)})`);
+		assert.ok(
+			messageOf(error).includes("truncated"),
+			`default rejects (got: ${messageOf(error)})`,
+		);
 
 		const infError = await rejectionOf(
 			assert,
@@ -537,9 +544,16 @@ QUnit.test("the binding is destroyed when the read fails", async (assert) => {
 
 	const readErr = new Error("500");
 	const failing = makeMockModel({ contextsGate: quiet(Promise.reject(readErr)) });
-	const error = await rejectionOf(assert, new ODataV4ModelHelper(failing.model).requestList("/A"));
+	const error = await rejectionOf(
+		assert,
+		new ODataV4ModelHelper(failing.model).requestList("/A"),
+	);
 	assert.ok(error === readErr, "the requestContexts error passes through");
-	assert.strictEqual(failing.listBindings[0].destroyCount, 1, "after a requestContexts rejection");
+	assert.strictEqual(
+		failing.listBindings[0].destroyCount,
+		1,
+		"after a requestContexts rejection",
+	);
 });
 
 QUnit.test("a bindList throw rejects with that error", async (assert) => {
@@ -571,7 +585,10 @@ QUnit.test("a bound EntityTarget binds an absolute operation path", async (asser
 	});
 
 	await new ODataV4ModelHelper(h.model).invoke("ns.ConfirmWarehouseTaskProduct", {
-		entity: { entitySet: "WarehouseTask", key: { Warehouse: "1710", WarehouseTask: "2000001" } },
+		entity: {
+			entitySet: "WarehouseTask",
+			key: { Warehouse: "1710", WarehouseTask: "2000001" },
+		},
 	});
 
 	assert.strictEqual(
@@ -823,7 +840,9 @@ QUnit.test("an ambiguous or unknown plain name rejects before binding", async (a
 	});
 	const helper = new ODataV4ModelHelper(h.model);
 
-	const ambiguous = messageOf(await rejectionOf(assert, helper.invoke("Lock", { entity: ORDER })));
+	const ambiguous = messageOf(
+		await rejectionOf(assert, helper.invoke("Lock", { entity: ORDER })),
+	);
 	assert.ok(
 		ambiguous.includes("a.Lock") && ambiguous.includes("b.Lock"),
 		`names both (got: ${ambiguous})`,
@@ -840,7 +859,10 @@ QUnit.test("a qualified name without an overload for the entity's type rejects",
 	const h = makeMockModel({ operations: { "a.Lock": [boundTo("ns.WarehouseTask")] } });
 
 	const error = messageOf(
-		await rejectionOf(assert, new ODataV4ModelHelper(h.model).invoke("a.Lock", { entity: ORDER })),
+		await rejectionOf(
+			assert,
+			new ODataV4ModelHelper(h.model).invoke("a.Lock", { entity: ORDER }),
+		),
 	);
 
 	assert.ok(
@@ -858,7 +880,9 @@ QUnit.test(
 		const entity = { entitySet: "Nope", key: { ID: "1" } };
 
 		for (const operation of ["Lock", "a.Lock"]) {
-			const error = messageOf(await rejectionOf(assert, helper.invoke(operation, { entity })));
+			const error = messageOf(
+				await rejectionOf(assert, helper.invoke(operation, { entity })),
+			);
 			assert.ok(
 				error.includes("/Nope") && !error.includes("undefined"),
 				`${operation} (got: ${error})`,
@@ -891,7 +915,10 @@ QUnit.test(
 		const plainErr = messageOf(
 			await rejectionOf(assert, helper1.invoke("ReleaseAll", { entity: ORDER })),
 		);
-		assert.ok(plainErr.includes("no operation 'ReleaseAll'"), `plain rejects (got: ${plainErr})`);
+		assert.ok(
+			plainErr.includes("no operation 'ReleaseAll'"),
+			`plain rejects (got: ${plainErr})`,
+		);
 		const qualErr = messageOf(
 			await rejectionOf(assert, helper1.invoke("a.ReleaseAll", { entity: ORDER })),
 		);

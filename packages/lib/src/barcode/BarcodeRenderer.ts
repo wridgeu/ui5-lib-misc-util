@@ -65,13 +65,17 @@ const rendererDef = {
 
 	/** Renders the inner container where `Barcode` mounts the parsed `<svg>`. */
 	renderSurface(rm: RenderManager, control: Barcode): void {
-		rm.openStart("div", `${control.getId()}-surface`).class("ui5MiscUtilBarcodeSurface").openEnd();
+		rm.openStart("div", `${control.getId()}-surface`)
+			.class("ui5MiscUtilBarcodeSurface")
+			.openEnd();
 		rm.close("div");
 	},
 
 	/** Renders the status/placeholder text span (hidden in `Ready` state). */
 	renderStatus(rm: RenderManager, control: Barcode): void {
-		rm.openStart("span", `${control.getId()}-status`).class("ui5MiscUtilBarcodeStatus").openEnd();
+		rm.openStart("span", `${control.getId()}-status`)
+			.class("ui5MiscUtilBarcodeStatus")
+			.openEnd();
 		rm.text(control._getStatusText());
 		rm.close("span");
 	},

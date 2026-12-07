@@ -170,42 +170,42 @@ A `sap.ui.core.Control` designed to sit naturally inside `FlexBox`, `HBox`, `VBo
 #### Metadata (Proposed)
 
 - **Properties**
-  - `value: string` (default `""`): Value to encode; fully data-bindable.
-  - `symbology: ui5.misc.util.barcode.BarcodeSymbology` (default `"Code128"`): Canonical symbology ID.
-  - `width: sap.ui.core.CSSSize` (default `"auto"`): Outer container width.
-  - `height: sap.ui.core.CSSSize` (default `"auto"`): Outer container height.
-  - `showText: boolean` (default `true`): Display human-readable text below 1D barcodes.
-  - `quietZone: int` (default `10`): Quiet-zone padding (in module units / px) around the symbol.
-  - `rotation: ui5.misc.util.barcode.BarcodeRotation` (default `0`): `0 | 90 | 180 | 270`.
-  - `errorCorrectionLevel: string` (default `""`): Optional 2D EC level (`"L" | "M" | "Q" | "H"`).
-  - `emptyBehavior: ui5.misc.util.barcode.BarcodeEmptyBehavior` (default `"Placeholder"`): Controls visual rendering when `value` is empty/unbound (`"Placeholder" | "Collapse"`).
-  - `preserveLightSurface: boolean` (default `true`): Guarantees dark bars on a light quiet-zone surface even in `sap_horizon_dark` / High Contrast Black so optical and laser scanners can read the screen reliably.
-  - `foregroundColor: sap.ui.core.CSSColor` (default `""`): Optional explicit bar color override.
-  - `backgroundColor: sap.ui.core.CSSColor` (default `""`): Optional explicit background override.
-  - `alt: string` (default `""`): Accessible label (`aria-label`); falls back to `"<symbology>: <value>"`.
+    - `value: string` (default `""`): Value to encode; fully data-bindable.
+    - `symbology: ui5.misc.util.barcode.BarcodeSymbology` (default `"Code128"`): Canonical symbology ID.
+    - `width: sap.ui.core.CSSSize` (default `"auto"`): Outer container width.
+    - `height: sap.ui.core.CSSSize` (default `"auto"`): Outer container height.
+    - `showText: boolean` (default `true`): Display human-readable text below 1D barcodes.
+    - `quietZone: int` (default `10`): Quiet-zone padding (in module units / px) around the symbol.
+    - `rotation: ui5.misc.util.barcode.BarcodeRotation` (default `0`): `0 | 90 | 180 | 270`.
+    - `errorCorrectionLevel: string` (default `""`): Optional 2D EC level (`"L" | "M" | "Q" | "H"`).
+    - `emptyBehavior: ui5.misc.util.barcode.BarcodeEmptyBehavior` (default `"Placeholder"`): Controls visual rendering when `value` is empty/unbound (`"Placeholder" | "Collapse"`).
+    - `preserveLightSurface: boolean` (default `true`): Guarantees dark bars on a light quiet-zone surface even in `sap_horizon_dark` / High Contrast Black so optical and laser scanners can read the screen reliably.
+    - `foregroundColor: sap.ui.core.CSSColor` (default `""`): Optional explicit bar color override.
+    - `backgroundColor: sap.ui.core.CSSColor` (default `""`): Optional explicit background override.
+    - `alt: string` (default `""`): Accessible label (`aria-label`); falls back to `"<symbology>: <value>"`.
 - **Events**
-  - `rendered`: Fired after successful barcode generation (`{ symbology, value, width, height }`).
-  - `error`: Fired when a non-empty `value` fails encoding or the encoder fails to load (`{ code, message, symbology, value }`).
-  - `press`: Optional interaction event (e.g., to open a fullscreen scan dialog).
+    - `rendered`: Fired after successful barcode generation (`{ symbology, value, width, height }`).
+    - `error`: Fired when a non-empty `value` fails encoding or the encoder fails to load (`{ code, message, symbology, value }`).
+    - `press`: Optional interaction event (e.g., to open a fullscreen scan dialog).
 - **Programmatic helpers on the control**
-  - `setGenerator(generator: BarcodeGenerator)` / `getGenerator()`: Injects a component-scoped generator with custom encoders.
-  - `exportDataURL(mimeType?)` / `exportBlob(mimeType?)` / `exportSVG()`: Convenience delegates to the control's active generator using the control's current properties.
+    - `setGenerator(generator: BarcodeGenerator)` / `getGenerator()`: Injects a component-scoped generator with custom encoders.
+    - `exportDataURL(mimeType?)` / `exportBlob(mimeType?)` / `exportSVG()`: Convenience delegates to the control's active generator using the control's current properties.
 
 #### Explicit 4-State Rendering Contract
 
 1. **`Empty`** (`value` trimmed is `""` / `undefined` / `null`):
-   - Common during initial OData model binding before data arrives.
-   - Logged at `Log.debug` (never `Log.error`); does **not** fire `error`.
-   - Renders according to `emptyBehavior`: either a subtle, clearly recognizable empty placeholder frame (`"Placeholder"`, default) so missing data is visually obvious without looking broken, or zero-height hidden (`"Collapse"`).
+    - Common during initial OData model binding before data arrives.
+    - Logged at `Log.debug` (never `Log.error`); does **not** fire `error`.
+    - Renders according to `emptyBehavior`: either a subtle, clearly recognizable empty placeholder frame (`"Placeholder"`, default) so missing data is visually obvious without looking broken, or zero-height hidden (`"Collapse"`).
 2. **`Loading`** (first render while an async/lazy encoder loads):
-   - Preserves `width` / `height` to prevent layout shift and displays a subtle busy/placeholder state.
-   - Uses a monotonic render token (`_renderEpoch`) so stale async completions from superseded property updates or torn-down controls (`exit()`) are discarded cleanly.
+    - Preserves `width` / `height` to prevent layout shift and displays a subtle busy/placeholder state.
+    - Uses a monotonic render token (`_renderEpoch`) so stale async completions from superseded property updates or torn-down controls (`exit()`) are discarded cleanly.
 3. **`Ready`**:
-   - Renders crisp inline SVG (with `viewBox` + `preserveAspectRatio="xMidYMid meet"`) inside a scannable quiet-zone frame.
-   - Accessible semantics: `role="img"` and `aria-label`.
+    - Renders crisp inline SVG (with `viewBox` + `preserveAspectRatio="xMidYMid meet"`) inside a scannable quiet-zone frame.
+    - Accessible semantics: `role="img"` and `aria-label`.
 4. **`Error`** (non-empty `value` rejected by symbology rules or encoder failure):
-   - Renders a visible error frame with an accessible message (using SAP Fiori error tokens, `var(--sapErrorBorderColor)`, etc.).
-   - Logs via `sap/base/Log.error` and fires the `error` event so host controllers can react if needed.
+    - Renders a visible error frame with an accessible message (using SAP Fiori error tokens, `var(--sapErrorBorderColor)`, etc.).
+    - Logs via `sap/base/Log.error` and fires the `error` event so host controllers can react if needed.
 
 #### Scannability & SAP Theming
 
@@ -241,10 +241,10 @@ Once Phase 1 (`BarcodeGenerator` + `Barcode`) is proven, a higher-level composit
 ## Testing & Verification Plan (When Implemented)
 
 - **Headless unit tests (`packages/lib/test/qunit/barcode/`):**
-  - `BarcodeGenerator`: routing across multiple registered encoders, priority/override behavior, all 4 output formats (`toSVG`, `toDataURL`, `toCanvas`, `toBlob`), error codes (`EMPTY_VALUE`, `UNSUPPORTED_SYMBOLOGY`, `ENCODING_FAILED`).
-  - `BwipJsEncoder`: canonical symbology mapping and representative logistics symbologies (`QR`, `DataMatrix`, `GS1_128`, `Code128`, `EAN13`, `SSCC18`).
+    - `BarcodeGenerator`: routing across multiple registered encoders, priority/override behavior, all 4 output formats (`toSVG`, `toDataURL`, `toCanvas`, `toBlob`), error codes (`EMPTY_VALUE`, `UNSUPPORTED_SYMBOLOGY`, `ENCODING_FAILED`).
+    - `BwipJsEncoder`: canonical symbology mapping and representative logistics symbologies (`QR`, `DataMatrix`, `GS1_128`, `Code128`, `EAN13`, `SSCC18`).
 - **Control QUnit tests:**
-  - Data binding updates, all 4 visual states (`Empty` placeholder vs. collapse, `Loading` epoch cancellation, `Ready` SVG + ARIA, `Error` state + `error` event), `preserveLightSurface` under dark theme, and clean teardown in `exit()`.
+    - Data binding updates, all 4 visual states (`Empty` placeholder vs. collapse, `Loading` epoch cancellation, `Ready` SVG + ARIA, `Error` state + `error` event), `preserveLightSurface` under dark theme, and clean teardown in `exit()`.
 - **Demo-app & Docs:**
-  - Interactive demo page in `packages/demo-app` (symbology switcher, live value binding, size/rotation/dark-surface toggles, headless Base64/download preview).
-  - Full documentation sync per `CLAUDE.md` (`docs/controls/barcode.md`, `docs/recipes/barcode.md`, `docs/getting-started/installation.md`, `docs/getting-started/extraction-guide.md`, README hubs, VitePress config).
+    - Interactive demo page in `packages/demo-app` (symbology switcher, live value binding, size/rotation/dark-surface toggles, headless Base64/download preview).
+    - Full documentation sync per `CLAUDE.md` (`docs/controls/barcode.md`, `docs/recipes/barcode.md`, `docs/getting-started/installation.md`, `docs/getting-started/extraction-guide.md`, README hubs, VitePress config).

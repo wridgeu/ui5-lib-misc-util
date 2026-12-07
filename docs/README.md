@@ -48,6 +48,7 @@ Each utility module below has zero cross-module imports. You can consume it from
 | `actions`             | [API](modules/actions.md)               | [Recipes](recipes/actions.md)               | Derived action availability (`ActionState`) and optional process `StateMachine`                                                    |
 | `scanner`             | [API](modules/scanner.md)               | [Recipes](recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) and composable parser utilities                                                        |
 | `barcode`             | [API](modules/barcode.md)               | [Recipes](recipes/barcode.md)               | Headless `BarcodeGenerator` (SVG, Base64 PNG, Canvas, Blob), pluggable `BarcodeEncoder` / `BwipJsEncoder`, and `Barcode` control   |
+| `feedback`            | [API](modules/feedback.md)              | [Recipes](recipes/feedback.md)              | Headless Web Audio API operator feedback (`AudioFeedback`) with synthesized warehouse earcons, `ToneStep[]`, and `AudioBuffer`     |
 
 ---
 

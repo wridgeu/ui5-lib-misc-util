@@ -64,7 +64,9 @@ describe("extractApi", () => {
 		assert.equal(ctrl.ui5Metadata.defaultAggregation, "items");
 		assert.ok(ctrl.ui5Metadata.properties.length >= 15);
 		assert.ok(
-			ctrl.ui5Metadata.events.some((e) => e.name === "dropRequested" && e.allowPreventDefault),
+			ctrl.ui5Metadata.events.some(
+				(e) => e.name === "dropRequested" && e.allowPreventDefault,
+			),
 		);
 		assert.ok(ctrl.ui5Metadata.generatedAccessors.includes("getColumns"));
 		assert.ok(
@@ -114,7 +116,9 @@ describe("extractApi", () => {
 			["Grey", "Blue", "Red", "White", "None"],
 		);
 
-		const rotMod = model.modules.find((m) => m.id === "ui5/misc/util/spatial/cellgrid/Rotation");
+		const rotMod = model.modules.find(
+			(m) => m.id === "ui5/misc/util/spatial/cellgrid/Rotation",
+		);
 		assert.ok(rotMod);
 		const rot = rotMod.symbols.find((s) => s.isDefault);
 		assert.equal(rot?.kind, "enum");
@@ -154,11 +158,19 @@ describe("extractApi", () => {
 		const v4List = findMethod("ui5/misc/util/odata/ODataV4ModelHelper", "requestList");
 		assert.equal(v4List?.overloads.length, 3);
 
-		const getRoot = findMethod("ui5/misc/util/dialog/AbstractDialogController", "getRootControl");
+		const getRoot = findMethod(
+			"ui5/misc/util/dialog/AbstractDialogController",
+			"getRootControl",
+		);
 		assert.equal(getRoot?.overloads.length, 2);
-		assert.ok(!getRoot?.overloads.some((o) => o.signature.includes("type?: UI5Class<Control>")));
+		assert.ok(
+			!getRoot?.overloads.some((o) => o.signature.includes("type?: UI5Class<Control>")),
+		);
 
-		const regAction = findMethod("ui5/misc/util/websocket/WebSocketActionRouter", "registerAction");
+		const regAction = findMethod(
+			"ui5/misc/util/websocket/WebSocketActionRouter",
+			"registerAction",
+		);
 		assert.equal(regAction?.overloads.length, 2);
 		assert.ok(!regAction?.overloads.some((o) => o.signature.includes("parseOrHandler")));
 	});
@@ -310,7 +322,9 @@ describe("updatePagesTree", () => {
 			assert.equal(m1.latest, null);
 			assert.equal(m1.versions.length, 1);
 			assert.ok(
-				readFileSync(join(pagesDir, "index.html"), "utf8").includes("/ui5-lib-misc-util/next/"),
+				readFileSync(join(pagesDir, "index.html"), "utf8").includes(
+					"/ui5-lib-misc-util/next/",
+				),
 			);
 
 			// 2. First stable release v0.1.0
@@ -345,7 +359,10 @@ describe("updatePagesTree", () => {
 				() => updatePagesTree({ pagesDir, distDir, version: "../escape" }),
 				/Invalid version/,
 			);
-			assert.throws(() => updatePagesTree({ pagesDir, distDir, version: "." }), /Invalid version/);
+			assert.throws(
+				() => updatePagesTree({ pagesDir, distDir, version: "." }),
+				/Invalid version/,
+			);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
@@ -418,7 +435,9 @@ describe("checkSiteBuild", () => {
 			assert.ok(res.errors.some((e) => e.includes("&lt;script setup&gt;")));
 			assert.ok(res.errors.some((e) => e.includes("escaped &lt;kbd&gt; tag")));
 			assert.ok(res.errors.some((e) => e.includes("missing rendered VitePress code block")));
-			assert.ok(res.errors.some((e) => e.includes("Expected at least one rendered Mermaid SVG")));
+			assert.ok(
+				res.errors.some((e) => e.includes("Expected at least one rendered Mermaid SVG")),
+			);
 			assert.ok(res.errors.some((e) => e.includes("Missing static demo bundle entry")));
 			assert.ok(res.errors.some((e) => e.includes("Missing bundled library in static demo")));
 		} finally {
@@ -427,7 +446,10 @@ describe("checkSiteBuild", () => {
 	});
 
 	it("throws when dist directory does not exist", () => {
-		assert.throws(() => checkSiteBuild(join(tmpdir(), "does-not-exist-site-dist-999")), /Missing/);
+		assert.throws(
+			() => checkSiteBuild(join(tmpdir(), "does-not-exist-site-dist-999")),
+			/Missing/,
+		);
 	});
 });
 

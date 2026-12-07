@@ -61,7 +61,11 @@ QUnit.test(
 
 		await controller.onV2ConfirmLocked();
 
-		assert.strictEqual(model.getProperty("/payload"), "HTTP request failed\n\nHTTP 500", "Message");
+		assert.strictEqual(
+			model.getProperty("/payload"),
+			"HTTP request failed\n\nHTTP 500",
+			"Message",
+		);
 		controller.destroy();
 	},
 );
@@ -132,7 +136,11 @@ QUnit.test(
 			callFunction: this.stub().rejects({ message: "Request aborted", statusCode: 0 }),
 		};
 		await controller.onV2ConfirmLocked();
-		assert.strictEqual(showError.callCount, 1, "an aborted request is not in Messaging: dialog");
+		assert.strictEqual(
+			showError.callCount,
+			1,
+			"an aborted request is not in Messaging: dialog",
+		);
 		controller.destroy();
 	},
 );
@@ -212,7 +220,8 @@ function fakeCreateKey(sandbox: sinon.SinonSandbox): sinon.SinonStub {
 	return sandbox
 		.stub()
 		.callsFake(
-			(set: string, keys: { WarehouseOrder: string }) => `${set}(order=${keys.WarehouseOrder})`,
+			(set: string, keys: { WarehouseOrder: string }) =>
+				`${set}(order=${keys.WarehouseOrder})`,
 		);
 }
 
@@ -226,8 +235,16 @@ QUnit.test(
 		await controller.onV2ReadCreated();
 		await controller.onV2Read();
 
-		assert.strictEqual(read.firstCall.args[0], "/WarehouseOrderSet(order=9999999)", "created key");
-		assert.strictEqual(read.secondCall.args[0], "/WarehouseOrderSet(order=1000001)", "seeded key");
+		assert.strictEqual(
+			read.firstCall.args[0],
+			"/WarehouseOrderSet(order=9999999)",
+			"created key",
+		);
+		assert.strictEqual(
+			read.secondCall.args[0],
+			"/WarehouseOrderSet(order=1000001)",
+			"seeded key",
+		);
 		controller.destroy();
 	},
 );
@@ -374,7 +391,11 @@ QUnit.test(
 
 		await controller.onCopyResult();
 
-		assert.strictEqual(announce.firstCall.args[0], "odataPromisifier.copyFailed", "failure text");
+		assert.strictEqual(
+			announce.firstCall.args[0],
+			"odataPromisifier.copyFailed",
+			"failure text",
+		);
 		controller.destroy();
 	},
 );

@@ -465,7 +465,10 @@ QUnit.test(
 
 		try {
 			await pending;
-			assert.ok(false, "pending callFunctionWithContext() should have rejected after destroy");
+			assert.ok(
+				false,
+				"pending callFunctionWithContext() should have rejected after destroy",
+			);
 		} catch (error) {
 			assert.ok(
 				(error as Error).message.includes("destroyed"),
@@ -555,7 +558,9 @@ QUnit.test(
 QUnit.test(
 	"destroy completes when an abort throws (UI5 1.132+ during Retry-After)",
 	async (assert: Assert) => {
-		const retryAfter = new Error("abort() during HTTP 503 'Retry-after' processing not supported");
+		const retryAfter = new Error(
+			"abort() during HTTP 503 'Retry-after' processing not supported",
+		);
 		const secondAbort = sinon.spy();
 		const setDeferredGroups = sinon.spy();
 		const mockModel = makeMockModel({
@@ -1158,7 +1163,10 @@ QUnit.test(
 	"rejects with a descriptive error when contextCreated rejects (no function import for the HTTP method)",
 	async (assert: Assert) => {
 		// V2 rejects contextCreated with undefined and never calls success/error.
-		const callFunctionImpl = (_name: string, _options: FunctionOptions): CallFunctionHandle => ({
+		const callFunctionImpl = (
+			_name: string,
+			_options: FunctionOptions,
+		): CallFunctionHandle => ({
 			abort: () => {},
 			contextCreated: () => Promise.reject(),
 		});
@@ -1545,7 +1553,11 @@ QUnit.test(
 		);
 
 		second.destroy();
-		assert.deepEqual(groups, ["existingGroup"], "destroying the last sibling removes the group");
+		assert.deepEqual(
+			groups,
+			["existingGroup"],
+			"destroying the last sibling removes the group",
+		);
 
 		// Re-creating after full teardown re-registers cleanly.
 		const third = new ODataV2ModelPromisifier(mockModel);
@@ -1611,7 +1623,10 @@ QUnit.test(
 			makeMockModel({
 				submitChanges: (options) => {
 					receivedGroupId = options.groupId;
-					options.success?.(batchPayload, { statusCode: 202, headers: { "sap-message": "{}" } });
+					options.success?.(batchPayload, {
+						statusCode: 202,
+						headers: { "sap-message": "{}" },
+					});
 				},
 			}),
 		);
@@ -1706,7 +1721,9 @@ QUnit.test(
 		};
 		const paramContext: ContextLike = { getObject: () => ({}) };
 		const respond = (_target: unknown, ...rest: unknown[]): { abort(): void } => {
-			const options = rest.at(-1) as { success?: (data: unknown, response?: unknown) => void };
+			const options = rest.at(-1) as {
+				success?: (data: unknown, response?: unknown) => void;
+			};
 			options.success?.({ id: "P-1" }, mockResponse);
 			return { abort: () => {} };
 		};
@@ -1832,15 +1849,22 @@ QUnit.test(
 			assert.deepEqual(plain, { id: "P-1" }, "includeResponse: false resolves raw payload");
 
 			const dynamicOpts: { parse?: (data: unknown) => { id: string } } = {};
-			const dynamicRes = await promisifier.read("/Products('P-1')", { parse: dynamicOpts.parse });
+			const dynamicRes = await promisifier.read("/Products('P-1')", {
+				parse: dynamicOpts.parse,
+			});
 			assert.deepEqual(dynamicRes, { id: "P-1" }, "optional parse compiles and resolves");
 
 			const asyncWrapped = await promisifier.read("/Products('P-1')", {
 				includeResponse: true,
-				parse: async (data: unknown) => Promise.resolve({ id: (data as { id: string }).id }),
+				parse: async (data: unknown) =>
+					Promise.resolve({ id: (data as { id: string }).id }),
 			});
 			const id: string = asyncWrapped.data.id;
-			assert.strictEqual(id, "P-1", "async function parser unwraps Promise in V2ResponseResult");
+			assert.strictEqual(
+				id,
+				"P-1",
+				"async function parser unwraps Promise in V2ResponseResult",
+			);
 			assert.strictEqual(asyncWrapped.response, mockResponse, "response metadata preserved");
 		} finally {
 			promisifier.destroy();

@@ -598,7 +598,9 @@ export default class GridvisCellGrid extends BaseController {
 		(this.byId("demoCellGridCustom") as CellGrid).setDropFilter(null);
 
 		const items = (cellGridModel.getProperty("/items") as CellGridItemSpec[] | undefined) ?? [];
-		const stripped = items.filter((it) => !it.key?.startsWith(GridvisCellGrid.NO_DROP_KEY_PREFIX));
+		const stripped = items.filter(
+			(it) => !it.key?.startsWith(GridvisCellGrid.NO_DROP_KEY_PREFIX),
+		);
 		if (stripped.length !== items.length) {
 			cellGridModel.setProperty("/items", stripped);
 		}
@@ -803,7 +805,9 @@ export default class GridvisCellGrid extends BaseController {
 				`${layout.columns}x${layout.rows}`,
 				`${playgroundModel.getProperty("/cellWidth")} x ${playgroundModel.getProperty("/cellHeight")}`,
 				playgroundModel.getProperty("/swapMode") as string,
-				this.text(playgroundModel.getProperty("/resizeEnabled") ? "cellGrid.on" : "cellGrid.off"),
+				this.text(
+					playgroundModel.getProperty("/resizeEnabled") ? "cellGrid.on" : "cellGrid.off",
+				),
 			]),
 		);
 	}

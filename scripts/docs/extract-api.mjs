@@ -127,7 +127,9 @@ function collectOverloadedMethodKeys(decl) {
 
 /** @param {string} name @param {Set<string>} generatedSet @param {boolean} isUi5Control */
 function shouldSkipMethod(name, generatedSet, isUi5Control) {
-	return name.startsWith("_") || generatedSet.has(name) || (isUi5Control && isUi5ControlHook(name));
+	return (
+		name.startsWith("_") || generatedSet.has(name) || (isUi5Control && isUi5ControlHook(name))
+	);
 }
 
 /** @param {ts.TypeChecker} checker @param {ts.ConstructorDeclaration} member @param {ReturnType<typeof readJSDocInfo>} doc @param {boolean} hasOverloadedCtor */
@@ -182,7 +184,15 @@ function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
 			if (prop) properties.push(prop);
 		} else if (ts.isMethodDeclaration(member) && member.name) {
 			if (!shouldSkipMethod(member.name.getText(), generatedSet, isUi5Control)) {
-				recordClassMethod(checker, member, visibility, doc, seenMethods, methods, overloadedKeys);
+				recordClassMethod(
+					checker,
+					member,
+					visibility,
+					doc,
+					seenMethods,
+					methods,
+					overloadedKeys,
+				);
 			}
 		}
 	}
@@ -483,7 +493,9 @@ function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
 			extractSymbol(checker, program, exp, moduleFqn, sf.fileName, srcDir, manifestSets),
 		)
 		.filter(Boolean)
-		.toSorted((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
+		.toSorted(
+			(a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name),
+		);
 
 	if (symbols.length === 0) return null;
 
@@ -545,10 +557,14 @@ export function extractApiWithProgram(options = {}) {
 		.filter((f) => {
 			const rel = toPosix(relative(srcDir, f));
 			return (
-				!rel.endsWith(".gen.d.ts") && !rel.endsWith("Renderer.ts") && !INTERNAL_SRC_PATHS.has(rel)
+				!rel.endsWith(".gen.d.ts") &&
+				!rel.endsWith("Renderer.ts") &&
+				!INTERNAL_SRC_PATHS.has(rel)
 			);
 		})
-		.toSorted((a, b) => toPosix(relative(srcDir, a)).localeCompare(toPosix(relative(srcDir, b))));
+		.toSorted((a, b) =>
+			toPosix(relative(srcDir, a)).localeCompare(toPosix(relative(srcDir, b))),
+		);
 
 	const modules = publicFiles
 		.map((filePath) => program.getSourceFile(filePath))

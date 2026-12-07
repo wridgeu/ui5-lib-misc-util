@@ -81,7 +81,9 @@ export function updatePagesTree(options) {
 	const distDir = resolve(options.distDir);
 	const version = options.version;
 	if (version !== "next" && parseSemverTag(version) === null) {
-		throw new Error(`Invalid version "${version}": expected "next" or a semver tag like "v0.1.0"`);
+		throw new Error(
+			`Invalid version "${version}": expected "next" or a semver tag like "v0.1.0"`,
+		);
 	}
 	const basePath = (options.basePath ?? "/ui5-lib-misc-util").replace(/\/$/, "");
 

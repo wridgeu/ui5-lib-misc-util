@@ -36,7 +36,10 @@ type TilesRowContext = TypedJSONContext<OverviewTilesData, `/items/${number}`>;
  */
 export default class Overview extends BaseController {
 	public onNavTo(event: ListItemBase$PressEvent): void {
-		const ctx = event.getSource().getBindingContext("tiles") as TilesRowContext | null | undefined;
+		const ctx = event.getSource().getBindingContext("tiles") as
+			| TilesRowContext
+			| null
+			| undefined;
 		if (!ctx) return;
 		this.getRouter().navTo(ctx.getProperty("target"));
 	}

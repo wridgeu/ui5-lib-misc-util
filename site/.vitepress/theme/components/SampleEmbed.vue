@@ -6,7 +6,10 @@ import type { DemoSample } from "../../demoRoutes";
 interface Ui5IframeWindow extends Window {
 	sap?: {
 		ui?: {
-			require?: (deps: string[], cb: (Theming: { setTheme: (t: string) => void }) => void) => void;
+			require?: (
+				deps: string[],
+				cb: (Theming: { setTheme: (t: string) => void }) => void,
+			) => void;
 		};
 	};
 }
@@ -88,7 +91,8 @@ watch(
 
 const activeLabel = computed(
 	() =>
-		normalizedSamples.value.find((s) => s.route === activeRoute.value)?.label ?? "Live Playground",
+		normalizedSamples.value.find((s) => s.route === activeRoute.value)?.label ??
+		"Live Playground",
 );
 const fullDemoHref = computed(() =>
 	activeRoute.value
@@ -224,16 +228,17 @@ onUnmounted(() => {
 	<div v-if="requiresBackend" class="custom-block info sdk-sample-notice">
 		<p class="custom-block-title">Local Mockserver Recommended</p>
 		<p>
-			This module's live demo uses a Node dev-server mock (OData / WebSocket) that is not available
-			on static GitHub Pages. Run <code>npm start</code> locally to exercise live backend calls.
+			This module's live demo uses a Node dev-server mock (OData / WebSocket) that is not
+			available on static GitHub Pages. Run <code>npm start</code> locally to exercise live
+			backend calls.
 		</p>
 	</div>
 	<div v-else-if="bundleMissing" class="custom-block warning sdk-sample-notice">
 		<p class="custom-block-title">Static Demo Bundle Not Built</p>
 		<p>
 			The embedded UI5 demo bundle (<code>site/public/demo/</code>) is missing. Run
-			<code>npm run build:demo-pages</code> (or restart <code>npm run dev:docs</code>) and reload
-			this page to interact with the live playground.
+			<code>npm run build:demo-pages</code> (or restart <code>npm run dev:docs</code>) and
+			reload this page to interact with the live playground.
 		</p>
 	</div>
 	<div

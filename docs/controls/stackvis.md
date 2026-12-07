@@ -115,8 +115,8 @@ For the full orientation transform table, 30Â° projection equations, worked nume
 - **`baseHeight`** is the carrier tare height (deck thickness below `z = 0`; `0` for deckless carriers with `hasDeck: false`).
 - **`carrierHeight`** optionally binds the physical wall/container height above the deck (`0` defers to `carrier.getWallHeight()`), keeping hardware height independent of the loading limit `maxHeight`. Deck-only carriers without walls ignore `carrierHeight`.
 - **`maxHeightMode`** (using the shared `StackLimitMode` enum, also used by `maxWeightMode`) controls whether `maxHeight` includes the carrier base:
-  - `"Load"` (default): `maxHeight` is measured from the deck top (`z = 0`). `effectiveMaxLoadHeight === maxHeight`.
-  - `"Total"`: `maxHeight` is measured from the floor (`z = -baseHeight`), matching rack bay clearances and overall HU limits. `effectiveMaxLoadHeight = max(0, maxHeight - baseHeight)`, and the default guide pill renders `Max N <unit> (total)` (set `maxHeightLabel` for custom text, or override `formatMaxHeightLabel` on the renderer to customize dynamically / return `""` to omit the pill).
+    - `"Load"` (default): `maxHeight` is measured from the deck top (`z = 0`). `effectiveMaxLoadHeight === maxHeight`.
+    - `"Total"`: `maxHeight` is measured from the floor (`z = -baseHeight`), matching rack bay clearances and overall HU limits. `effectiveMaxLoadHeight = max(0, maxHeight - baseHeight)`, and the default guide pill renders `Max N <unit> (total)` (set `maxHeightLabel` for custom text, or override `formatMaxHeightLabel` on the renderer to customize dynamically / return `""` to omit the pill).
 - **`StackSnapshot`** exposes both `totalHeight` (net **cargo** height above the deck, evaluated against `effectiveMaxLoadHeight`) and `overallHeight` (**floor-to-top** height = `totalHeight + baseHeight`). `checkPlacement()` evaluates candidates against `effectiveMaxLoadHeight`.
 
 #### Volume & Capacity Precedence
@@ -128,10 +128,10 @@ All volume fields use cubic linear units matching `unitLabel` (for example, `mmÂ
 - **`grossVolume`**: `tareVolume + usedVolume`.
 - **`boundingVolume`** and **`packingEfficiency`**: `baseLength * baseWidth * totalHeight` and `usedVolume / boundingVolume` (`null` when empty), measuring packing tightness regardless of whether a height limit is set.
 - **`capacityVolume`**, **`volumeUtilization`**, and **`exceedsMaxVolume`**: resolved in precedence order:
-  1. Explicit `maxVolume` property on the view (`> 0`).
-  2. Custom carrier hook `StackCarrierRenderer.getCapacityVolume?(geometry)` (`> 0`), for non-rectangular interiors such as sloped air-freight ULDs.
-  3. Rectangular envelope `baseLength * baseWidth * effectiveMaxLoadHeight` when `effectiveMaxLoadHeight > 0`.
-  4. `0` when unlimited (`volumeUtilization` is `null`).
+    1. Explicit `maxVolume` property on the view (`> 0`).
+    2. Custom carrier hook `StackCarrierRenderer.getCapacityVolume?(geometry)` (`> 0`), for non-rectangular interiors such as sloped air-freight ULDs.
+    3. Rectangular envelope `baseLength * baseWidth * effectiveMaxLoadHeight` when `effectiveMaxLoadHeight > 0`.
+    4. `0` when unlimited (`volumeUtilization` is `null`).
 - **Per-layer (`StackLayerSummary`):** `usedArea`, `areaUtilization`, and `usedVolume` include tall items continuing from lower layers; `weight` stays seat-based so summing across layers equals `netWeight`.
 
 #### Weight: Tare, Net & Gross
@@ -262,10 +262,10 @@ All CSS custom properties are inheritable from `:root`, an ancestor container, o
 ### Fill & Contour Precedence
 
 - **Fill cascade (lowest to highest):**
-  1. Default fallback: `var(--sapNeutralColor)`.
-  2. Consumer-defined category rule: define `.ui5MiscUtilStackItem--cat-<token>` to set `--ui5MiscUtilStackItem-categoryFill`. Tokens are trimmed and validated case-sensitively against `[A-Za-z0-9_-]+`.
-  3. Semantic `state` (`Success`, `Warning`, `Error`, `Information`) or custom state class `.ui5MiscUtilStackItem--<customState>` sets `--ui5MiscUtilStackItem-fill` and overrides category fill.
-  4. 3D isometric faces automatically derive left (`-12%`) and right (`-24%`) shading from the resolved fill via `color-mix(in srgb, ...)`.
+    1. Default fallback: `var(--sapNeutralColor)`.
+    2. Consumer-defined category rule: define `.ui5MiscUtilStackItem--cat-<token>` to set `--ui5MiscUtilStackItem-categoryFill`. Tokens are trimmed and validated case-sensitively against `[A-Za-z0-9_-]+`.
+    3. Semantic `state` (`Success`, `Warning`, `Error`, `Information`) or custom state class `.ui5MiscUtilStackItem--<customState>` sets `--ui5MiscUtilStackItem-fill` and overrides category fill.
+    4. 3D isometric faces automatically derive left (`-12%`) and right (`-24%`) shading from the resolved fill via `color-mix(in srgb, ...)`.
 - **Contour cascade (lowest to highest):**
   `--backRow` -> `--continued` (tinted dashed contour) -> `--overhang` / `--exceedsHeight` (dashed `--sapNegativeColor`) -> `--error.--overhang` / `--error.--exceedsHeight` (high-contrast label-color dash on red error fill) -> `--selected` (continuous solid contour) -> `:focus-visible` (keyboard focus always wins).
 

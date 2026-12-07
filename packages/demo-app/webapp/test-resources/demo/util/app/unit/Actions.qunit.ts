@@ -15,7 +15,10 @@ function setup(sandbox: sinon.SinonSandbox): { controller: Actions; internals: I
 	const internals = controller as unknown as Internals;
 	sandbox.stub(controller, "getView").returns({ setModel: () => undefined } as never);
 	sandbox
-		.stub(controller as unknown as { getResourceBundle(): Promise<unknown> }, "getResourceBundle")
+		.stub(
+			controller as unknown as { getResourceBundle(): Promise<unknown> },
+			"getResourceBundle",
+		)
 		.resolves({ getText: (key: string) => `T:${key}` });
 	controller.onInit();
 	// No latency in tests: the simulated round trip resolves at once.
@@ -115,7 +118,11 @@ QUnit.test(
 			"delivery packed: open blocked",
 		);
 		controller.onNewDelivery();
-		assert.strictEqual(internals.packing.getProperty("/packagingType"), "CRATE", "scenario kept");
+		assert.strictEqual(
+			internals.packing.getProperty("/packagingType"),
+			"CRATE",
+			"scenario kept",
+		);
 		assert.strictEqual(
 			internals.packing.getProperty("/deliveryType"),
 			"EXPRESS",
@@ -152,7 +159,11 @@ QUnit.test(
 			"T:actions.reason.openHuFirst",
 			"the translated reason is announced",
 		);
-		assert.strictEqual(announce.firstCall?.args[1], "Polite", "without interrupting the reader");
+		assert.strictEqual(
+			announce.firstCall?.args[1],
+			"Polite",
+			"without interrupting the reader",
+		);
 		await controller.onAction("openHu");
 		assert.strictEqual(announce.callCount, 1, "a press without a message announces nothing");
 		controller.onExit();
@@ -215,7 +226,10 @@ QUnit.test(
 	"printing a label confirms with a Success message",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, internals } = setup(this);
-		this.stub(controller as unknown as { announce(text: string, mode: string): void }, "announce");
+		this.stub(
+			controller as unknown as { announce(text: string, mode: string): void },
+			"announce",
+		);
 		await bundleLoaded();
 		internals.packing.setData({ ...internals.packing.getData(), step: "closed" });
 		controller.onScenarioChange();

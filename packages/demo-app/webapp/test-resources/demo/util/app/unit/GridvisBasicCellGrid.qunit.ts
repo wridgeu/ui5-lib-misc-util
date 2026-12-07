@@ -139,11 +139,18 @@ QUnit.test(
 			demoBasicCellGrid: new BasicCellGrid({ columns: 4, rows: 3 }),
 			demoBasicCellGridCustom: new BasicCellGrid({ columns: 4, rows: 3 }),
 		};
-		const { controller, playground } = stubController(this, { noDropZoneMode: "filter" }, grids);
+		const { controller, playground } = stubController(
+			this,
+			{ noDropZoneMode: "filter" },
+			grids,
+		);
 
 		controller.onNoDropZonesChange();
 
-		assert.ok(grids.demoBasicCellGridCustom.getDropFilter(), "The Content grid has a dropFilter");
+		assert.ok(
+			grids.demoBasicCellGridCustom.getDropFilter(),
+			"The Content grid has a dropFilter",
+		);
 
 		playground.setProperty("/noDropZoneMode", "");
 		controller.onNoDropZonesChange();
@@ -170,7 +177,9 @@ QUnit.test(
 				sparse: { columns: 5, rows: 4, items: [{ key: "item1", column: 1, row: 1 }] },
 			}),
 		};
-		this.stub(controller, "getView").returns({ getModel: (name: string) => models[name] } as never);
+		this.stub(controller, "getView").returns({
+			getModel: (name: string) => models[name],
+		} as never);
 		this.stub(controller as unknown as { applyNoDropMode(): void }, "applyNoDropMode");
 
 		controller.onLayoutPresetChange({
@@ -364,7 +373,10 @@ QUnit.test(
 			{},
 			{ basiccellgrid },
 		);
-		const parameters: Record<string, unknown> = { result: { success: true }, draggedItem: dragged };
+		const parameters: Record<string, unknown> = {
+			result: { success: true },
+			draggedItem: dragged,
+		};
 
 		controller.onCellDrop({
 			getParameter: (name: string) => parameters[name],
@@ -377,7 +389,9 @@ QUnit.test(
 		);
 		assert.strictEqual(playground.getProperty("/selectedItemColumn"), 3, "Its new column");
 		assert.ok(
-			(playground.getProperty("/eventLog") as string).includes("Model row item5: column=3, row=2"),
+			(playground.getProperty("/eventLog") as string).includes(
+				"Model row item5: column=3, row=2",
+			),
 			"Model row logged",
 		);
 		dragged.destroy();
@@ -405,7 +419,10 @@ QUnit.test(
 
 		playground.setProperty("/themed", false);
 		controller.onThemedChange();
-		assert.notOk(grids.demoBasicCellGrid.hasStyleClass("demoBasicCellGridThemed"), "Removed again");
+		assert.notOk(
+			grids.demoBasicCellGrid.hasStyleClass("demoBasicCellGridThemed"),
+			"Removed again",
+		);
 		Object.values(grids).forEach((grid) => grid.destroy());
 		controller.destroy();
 	},
@@ -464,13 +481,22 @@ QUnit.test(
 		} as never);
 
 		assert.ok(
-			(playground.getProperty("/eventLog") as string).includes("Press [g1]: cell (2, 3) - Tile"),
+			(playground.getProperty("/eventLog") as string).includes(
+				"Press [g1]: cell (2, 3) - Tile",
+			),
 			"Press logged",
 		);
 		assert.deepEqual(
-			["Key", "Column", "Row", "ColumnSpan", "RowSpan", "Movable", "Displaceable", "Visible"].map(
-				(name) => playground.getProperty(`/selectedItem${name}`),
-			),
+			[
+				"Key",
+				"Column",
+				"Row",
+				"ColumnSpan",
+				"RowSpan",
+				"Movable",
+				"Displaceable",
+				"Visible",
+			].map((name) => playground.getProperty(`/selectedItem${name}`)),
 			["k1", 2, 3, 2, 3, false, false, false],
 			"Item mirrored",
 		);
@@ -578,7 +604,10 @@ QUnit.test(
 			[true, false, false, true],
 			"Defaults restored",
 		);
-		assert.notOk(grids.demoBasicCellGrid.hasStyleClass("demoBasicCellGridThemed"), "Class removed");
+		assert.notOk(
+			grids.demoBasicCellGrid.hasStyleClass("demoBasicCellGridThemed"),
+			"Class removed",
+		);
 		Object.values(grids).forEach((grid) => grid.destroy());
 		controller.destroy();
 	},

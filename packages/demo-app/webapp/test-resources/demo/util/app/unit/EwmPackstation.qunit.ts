@@ -168,7 +168,10 @@ function setup(sandbox: sinon.SinonSandbox) {
 		getEwmPackstationService: () => ({ read, callFunction }),
 	} as never);
 	sandbox
-		.stub(controller as unknown as { getResourceBundle(): Promise<unknown> }, "getResourceBundle")
+		.stub(
+			controller as unknown as { getResourceBundle(): Promise<unknown> },
+			"getResourceBundle",
+		)
 		.resolves({ getText: (key: string, args: string[] = []) => [key, ...args].join("|") });
 	controller.onInit();
 	const focus = sandbox.stub(internals.focusHandler, "set");
@@ -238,7 +241,10 @@ QUnit.test(
 			getParameter: (name: string) => (name === "key" ? "22" : true),
 			preventDefault,
 		} as never);
-		assert.ok(preventDefault.calledOnce, "non-task compartment press is vetoed via preventDefault");
+		assert.ok(
+			preventDefault.calledOnce,
+			"non-task compartment press is vetoed via preventDefault",
+		);
 		assert.strictEqual(
 			env.internals.wsModel.getProperty("/selectedTaskId"),
 			"30000102",
@@ -290,7 +296,10 @@ QUnit.test(
 			false,
 			"re-enables background shortcuts after modal closes",
 		);
-		assert.ok(env.focus.calledWith("workstationScanInput"), "refocuses scanner after modal closes");
+		assert.ok(
+			env.focus.calledWith("workstationScanInput"),
+			"refocuses scanner after modal closes",
+		);
 		env.controller.onExit();
 	},
 );
@@ -311,7 +320,11 @@ QUnit.test(
 			sampleShipHu.etag,
 			"sends current ETag as If-Match",
 		);
-		assert.strictEqual(env.internals.wsModel.getProperty("/stale"), true, "marks HU stale on 412");
+		assert.strictEqual(
+			env.internals.wsModel.getProperty("/stale"),
+			true,
+			"marks HU stale on 412",
+		);
 		assert.strictEqual(
 			env.handleHttpError.firstCall.args[2].type,
 			MessageType.Warning,
@@ -365,7 +378,10 @@ QUnit.test(
 		await env.internals.actions.execute("scan", "4006381333948");
 
 		assert.strictEqual(env.callFunction.firstCall.args[0], "/ConfirmPickPackTask");
-		assert.strictEqual(env.callFunction.firstCall.args[1].urlParameters.WarehouseTask, "30000102");
+		assert.strictEqual(
+			env.callFunction.firstCall.args[1].urlParameters.WarehouseTask,
+			"30000102",
+		);
 		assert.strictEqual(env.callFunction.firstCall.args[1].urlParameters.Quantity, "1.000");
 		env.controller.onExit();
 	},
@@ -404,7 +420,9 @@ QUnit.test(
 
 		env.callFunction.resolves({ ...sampleShipHu, netWeight: 0, grossWeight: 0.45, items: [] });
 		env.read.onCall(2).resolves(sampleSourceHu);
-		env.read.onCall(3).resolves([{ ...sampleShipHu, netWeight: 0, grossWeight: 0.45, items: [] }]);
+		env.read
+			.onCall(3)
+			.resolves([{ ...sampleShipHu, netWeight: 0, grossWeight: 0.45, items: [] }]);
 		env.focus.resetHistory();
 
 		await env.internals.actions.execute("unpackItem", sampleShipHu.items[0]);

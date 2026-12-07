@@ -133,7 +133,11 @@ declare module "ui5/misc/util/example/Clean" {
 			);
 
 			assert.throws(
-				() => execFileSync(process.execPath, [CLI_PATH, root], { stdio: "pipe", encoding: "utf8" }),
+				() =>
+					execFileSync(process.execPath, [CLI_PATH, root], {
+						stdio: "pipe",
+						encoding: "utf8",
+					}),
 				(err) => {
 					const stderr = String(err.stderr ?? "");
 					return (
@@ -191,7 +195,8 @@ declare module "ui5/misc/util/example/Clean" {
 
 					const lines = [];
 					const expected = new Set();
-					if (wrapInDeclareModule) lines.push('declare module "ui5/misc/util/fuzz/Mod" {');
+					if (wrapInDeclareModule)
+						lines.push('declare module "ui5/misc/util/fuzz/Mod" {');
 
 					for (const d of normalized) {
 						if (EXPORTED_KINDS.has(d.kind) && d.type === "any") expected.add(d.name);

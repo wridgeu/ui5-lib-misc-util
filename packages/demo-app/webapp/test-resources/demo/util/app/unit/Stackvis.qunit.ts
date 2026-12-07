@@ -37,7 +37,9 @@ function assertSvgVisualInvariants(
 
 	for (const svg of svgs) {
 		const svgRect = svg.getBoundingClientRect();
-		const labels = Array.from(svg.querySelectorAll<SVGTextElement>(".ui5MiscUtilStackItem__label"));
+		const labels = Array.from(
+			svg.querySelectorAll<SVGTextElement>(".ui5MiscUtilStackItem__label"),
+		);
 
 		// 1. Max-height pill must stay inside SVG bounds and never cover any item label
 		const pill = svg.querySelector<SVGRectElement>(".ui5MiscUtilStackMaxHeight__pill");
@@ -77,7 +79,11 @@ function assertSvgVisualInvariants(
 		for (let i = 0; i < labels.length; i++) {
 			for (let j = i + 1; j < labels.length; j++) {
 				assert.strictEqual(
-					rectsOverlap(labels[i].getBoundingClientRect(), labels[j].getBoundingClientRect(), 1),
+					rectsOverlap(
+						labels[i].getBoundingClientRect(),
+						labels[j].getBoundingClientRect(),
+						1,
+					),
 					false,
 					`${contextLabel} (${svg.id}): Labels "${labels[i].textContent}" and "${labels[j].textContent}" do not overlap`,
 				);
@@ -122,7 +128,10 @@ async function runSequential<T>(
 	items: readonly T[],
 	fn: (item: T, index: number) => Promise<void>,
 ): Promise<void> {
-	await items.reduce((chain, item, index) => chain.then(() => fn(item, index)), Promise.resolve());
+	await items.reduce(
+		(chain, item, index) => chain.then(() => fn(item, index)),
+		Promise.resolve(),
+	);
 }
 
 QUnit.module("Stackvis Demo - E2E Rotation, Scenarios, Legend & Visual Invariants");
@@ -206,7 +215,11 @@ QUnit.test(
 			// Rotate once in Top 2D mode and verify visual invariants
 			rotateBtn.firePress();
 			await flushBindingAndRender();
-			assert.strictEqual(model.getProperty("/orientation"), "Right", "Top 2D rotates to Right");
+			assert.strictEqual(
+				model.getProperty("/orientation"),
+				"Right",
+				"Top 2D rotates to Right",
+			);
 			assertSvgVisualInvariants(assert, rootDom, "euro:Top2D:Right");
 
 			// Reset to All Layers via toolbar button
@@ -219,7 +232,11 @@ QUnit.test(
 			);
 
 			// Legend switches dynamically with color mode
-			assert.strictEqual(legendState.getVisible(), true, "State legend visible in state mode");
+			assert.strictEqual(
+				legendState.getVisible(),
+				true,
+				"State legend visible in state mode",
+			);
 			assert.strictEqual(
 				legendCategory.getVisible(),
 				false,
@@ -229,7 +246,11 @@ QUnit.test(
 			colorSelect.setSelectedKey("category");
 			colorSelect.fireChange({ selectedItem: colorSelect.getSelectedItem()! });
 			await flushBindingAndRender();
-			assert.strictEqual(legendState.getVisible(), false, "State legend hidden in category mode");
+			assert.strictEqual(
+				legendState.getVisible(),
+				false,
+				"State legend hidden in category mode",
+			);
 			assert.strictEqual(
 				legendCategory.getVisible(),
 				true,

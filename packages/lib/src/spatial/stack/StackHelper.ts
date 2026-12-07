@@ -418,7 +418,8 @@ export function isPointInPolygon(pt: Point2D, poly: readonly Point2D[]): boolean
 		const yi = poly[i].y;
 		const xj = poly[j].x;
 		const yj = poly[j].y;
-		const intersect = yi > pt.y !== yj > pt.y && pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi) + xi;
+		const intersect =
+			yi > pt.y !== yj > pt.y && pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi) + xi;
 		if (intersect) inside = !inside;
 	}
 	return inside;
@@ -595,10 +596,14 @@ function normalizeBoxInput(
 	}
 	const weight = sanitizeBoxWeight(it.weight, it.key, onWarning);
 	if (!Number.isFinite(it.layer) || it.layer < 0) {
-		onWarning(`StackView: invalid layer (${it.layer}) on item '${it.key}'; auto-inferring layer.`);
+		onWarning(
+			`StackView: invalid layer (${it.layer}) on item '${it.key}'; auto-inferring layer.`,
+		);
 	}
 	if (!Number.isFinite(it.sequence) || it.sequence < 0) {
-		onWarning(`StackView: invalid sequence (${it.sequence}) on item '${it.key}'; omitting badge.`);
+		onWarning(
+			`StackView: invalid sequence (${it.sequence}) on item '${it.key}'; omitting badge.`,
+		);
 	}
 
 	const overhang = isOverhanging(x, y, it.length, it.width, baseLength, baseWidth);
@@ -607,7 +612,9 @@ function normalizeBoxInput(
 		(hasHeightLimit && z + it.height > effectiveMaxLoadHeight + LAYER_Z_TOLERANCE);
 
 	if (overhang) {
-		onWarning(`StackView: item '${it.key}' overhangs carrier bounds (${baseLength}x${baseWidth}).`);
+		onWarning(
+			`StackView: item '${it.key}' overhangs carrier bounds (${baseLength}x${baseWidth}).`,
+		);
 	}
 	if (exceedsMaxHeight) {
 		onWarning(
@@ -720,7 +727,9 @@ export function checkStackPlacement(
 		(snapshot.maxHeight > 0 &&
 			candidate.z + height > snapshot.effectiveMaxLoadHeight + LAYER_Z_TOLERANCE);
 	const collidingKeys = snapshot.boxes
-		.filter((box) => (!excludeKey || box.key !== excludeKey) && checkBoxCollision(candidate, box))
+		.filter(
+			(box) => (!excludeKey || box.key !== excludeKey) && checkBoxCollision(candidate, box),
+		)
 		.map((box) => box.key);
 	return {
 		fits: !overhang && !exceedsMaxHeight && collidingKeys.length === 0,
@@ -741,7 +750,8 @@ function markTopCoverage(boxes: NormalizedStackBox[]): void {
 		const topZ = box.z + box.height;
 		const overlaps: Rect2D[] = [];
 		for (const other of boxes) {
-			if (other === box || other.shape === "Sheet" || other.z < topZ - LAYER_Z_TOLERANCE) continue;
+			if (other === box || other.shape === "Sheet" || other.z < topZ - LAYER_Z_TOLERANCE)
+				continue;
 			const x0 = Math.max(box.x, other.x);
 			const x1 = Math.min(box.x + box.length, other.x + other.length);
 			const y0 = Math.max(box.y, other.y);
@@ -794,7 +804,10 @@ function addLayerSegments(
 		const isSeat = layer === box.layer;
 		const isTopSegment = i === box.layers.length - 1;
 		const minZ = isSeat ? box.z : seats.get(layer)!;
-		const maxZ = Math.max(minZ, isTopSegment ? box.z + box.height : seats.get(box.layers[i + 1])!);
+		const maxZ = Math.max(
+			minZ,
+			isTopSegment ? box.z + box.height : seats.get(box.layers[i + 1])!,
+		);
 		const sliceVolume = footprint * (maxZ - minZ);
 		const seatedWeight = isSeat ? box.weight : 0;
 		const exceedsMaxHeight = isTopSegment && box.exceedsMaxHeight;
@@ -1526,7 +1539,10 @@ export function computeLayerLayout(
 		orientedLength,
 		orientedWidth,
 		toSvg: (x: number, y: number): Point2D => ({ x: ox + x * scale, y: oy + y * scale }),
-		fromSvg: (sx: number, sy: number): Point2D => ({ x: (sx - ox) / scale, y: (sy - oy) / scale }),
+		fromSvg: (sx: number, sy: number): Point2D => ({
+			x: (sx - ox) / scale,
+			y: (sy - oy) / scale,
+		}),
 	};
 }
 

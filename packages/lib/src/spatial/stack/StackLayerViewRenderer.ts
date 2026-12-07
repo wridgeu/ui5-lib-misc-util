@@ -64,7 +64,8 @@ const StackLayerViewRenderer = extendStackRenderer(
 				.toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
 
 			if (activeLayer > 1 && control.getShowUnderlay()) {
-				const supportLayer = snapshot.layers.findLast((l) => l.layer < activeLayer)?.layer ?? 0;
+				const supportLayer =
+					snapshot.layers.findLast((l) => l.layer < activeLayer)?.layer ?? 0;
 				if (supportLayer > 0) {
 					const underlayBoxes = allOriented.filter(
 						(ob) => isInLayer(ob.box, supportLayer) && !isInLayer(ob.box, activeLayer),
@@ -198,7 +199,12 @@ const StackLayerViewRenderer = extendStackRenderer(
 		): void {
 			const covers = coveringBoxes.map((ob) => {
 				const pt = layout.toSvg(ob.rx, ob.ry);
-				return { x: pt.x, y: pt.y, w: ob.rLength * layout.scale, h: ob.rWidth * layout.scale };
+				return {
+					x: pt.x,
+					y: pt.y,
+					w: ob.rLength * layout.scale,
+					h: ob.rWidth * layout.scale,
+				};
 			});
 			rm.openStart("g")
 				.class("ui5MiscUtilStackLayer__underlay")

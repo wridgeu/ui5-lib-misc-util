@@ -19,6 +19,7 @@ Every client-side recipe embeds an interactive **Live Playground** in the docs s
 | `actions`             | [Actions Recipes](actions.md)                           | [API](../modules/actions.md)               |
 | `scanner`             | [Scanner & GS1 Recipes](scanner.md)                     | [API](../modules/scanner.md)               |
 | `barcode`             | [Barcode Recipes](barcode.md)                           | [API](../modules/barcode.md)               |
+| `feedback`            | [AudioFeedback Recipes](feedback.md)                    | [API](../modules/feedback.md)              |
 
 ## `spatial` Controls
 

@@ -105,7 +105,10 @@ QUnit.test(
 		const written = callFunction
 			.getCalls()
 			.map((call) => (call.args[1] as FunctionImportCall).urlParameters)
-			.map((p) => `${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`);
+			.map(
+				(p) =>
+					`${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`,
+			);
 		assert.deepEqual(
 			written.toSorted(),
 			["HU-A@TRAY-1(3,1)", "HU-B@TRAY-1(1,2)"],
@@ -154,7 +157,10 @@ QUnit.test(
 		const written = callFunction
 			.getCalls()
 			.map((call) => (call.args[1] as FunctionImportCall).urlParameters)
-			.map((p) => `${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`);
+			.map(
+				(p) =>
+					`${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`,
+			);
 		assert.deepEqual(
 			written.toSorted(),
 			["PALLET@CARTON(2,1)", "TOTE@TRAY-1(3,1)"],
@@ -478,7 +484,11 @@ QUnit.test(
 
 		controller.onReset();
 
-		assert.strictEqual(callFunction.callCount, 9, "HU-4001 has no seeded cell, the other nine do");
+		assert.strictEqual(
+			callFunction.callCount,
+			9,
+			"HU-4001 has no seeded cell, the other nine do",
+		);
 		const written = callFunction
 			.getCalls()
 			.map((call) => (call.args[1] as FunctionImportCall).urlParameters)
@@ -722,7 +732,10 @@ QUnit.test(
 
 		controller.onReset();
 
-		assert.ok(loggedLines(model).includes("reset: Replaying the seeded positions"), "Reset logged");
+		assert.ok(
+			loggedLines(model).includes("reset: Replaying the seeded positions"),
+			"Reset logged",
+		);
 		controller.destroy();
 	},
 );

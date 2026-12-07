@@ -266,7 +266,9 @@ const ibcToteRenderer: StackShapeRenderer = {
 		}
 		rm.openStart("rect")
 			.class(
-				ctx.isUnderlay ? "ui5MiscUtilStackItem__underlayFace" : "ui5MiscUtilStackItem__faceTop",
+				ctx.isUnderlay
+					? "ui5MiscUtilStackItem__underlayFace"
+					: "ui5MiscUtilStackItem__faceTop",
 			)
 			.attr("x", ctx.x.toFixed(1))
 			.attr("y", ctx.y.toFixed(1))
@@ -443,7 +445,16 @@ export default class ExtendedIsoView extends StackIsoView {
 			vw: number,
 			vh: number,
 		): void {
-			StackIsoViewRenderer.renderOverlay.call(this, rm, control, snapshot, proj, scale, vw, vh);
+			StackIsoViewRenderer.renderOverlay.call(
+				this,
+				rm,
+				control,
+				snapshot,
+				proj,
+				scale,
+				vw,
+				vh,
+			);
 			// Additional overlay drawing or calls to sibling hooks via `this.*`
 		},
 	};
@@ -468,7 +479,10 @@ export default class CustomProjectionIsoView extends StackIsoView {
 
 ```js
 sap.ui.define(
-	["ui5/misc/util/spatial/stack/StackIsoView", "ui5/misc/util/spatial/stack/StackIsoViewRenderer"],
+	[
+		"ui5/misc/util/spatial/stack/StackIsoView",
+		"ui5/misc/util/spatial/stack/StackIsoViewRenderer",
+	],
 	(StackIsoView, StackIsoViewRenderer) => {
 		"use strict";
 

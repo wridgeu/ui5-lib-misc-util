@@ -147,7 +147,11 @@ QUnit.test("ui5.misc.util.spatial.cellgrid.Rotation: registered numeric type", (
 });
 
 QUnit.test("library.ts exposes typed named and default enum exports", (assert: Assert) => {
-	assert.strictEqual(library.StartCorner, StartCorner, "default.StartCorner matches named export");
+	assert.strictEqual(
+		library.StartCorner,
+		StartCorner,
+		"default.StartCorner matches named export",
+	);
 	assert.strictEqual(library.Rotation, Rotation, "default.Rotation matches named export");
 	assert.strictEqual(library.PlacementMode, PlacementMode, "default.PlacementMode matches named");
 	assert.strictEqual(library.SwapMode, SwapMode, "default.SwapMode matches named");
@@ -214,7 +218,11 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const errorSpy = this.spy(Log, "error");
 		const bundle = Lib.getResourceBundleFor("ui5.misc.util");
-		assert.strictEqual(bundle?.getText("CELLGRID_DROP_MOVE"), "Move", "base bundle text resolves");
+		assert.strictEqual(
+			bundle?.getText("CELLGRID_DROP_MOVE"),
+			"Move",
+			"base bundle text resolves",
+		);
 		assert.deepEqual(
 			errorSpy.getCalls().map((call) => call.args[0]),
 			[],

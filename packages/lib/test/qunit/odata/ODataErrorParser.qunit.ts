@@ -293,7 +293,9 @@ QUnit.test("preserves identical messages on distinct targets and reads response.
 
 	const datajsStyle = {
 		response: {
-			body: JSON.stringify({ error: { code: "E42", message: { value: "From response.body" } } }),
+			body: JSON.stringify({
+				error: { code: "E42", message: { value: "From response.body" } },
+			}),
 		},
 	};
 	assert.deepEqual(
@@ -385,7 +387,14 @@ QUnit.test(
 
 		assert.deepEqual(
 			extractODataErrorMessages(unwrappedV2),
-			[{ message: "Bin A-01-01 blocked", code: "/SCWM/001", severity: "error", target: "/Bin" }],
+			[
+				{
+					message: "Bin A-01-01 blocked",
+					code: "/SCWM/001",
+					severity: "error",
+					target: "/Bin",
+				},
+			],
 			"unwrapped V2 envelope preserves innererror.errordetails",
 		);
 	},
@@ -411,6 +420,10 @@ QUnit.test(
 		);
 
 		const withoutFallback: string | undefined = extractODataErrorText({});
-		assert.strictEqual(withoutFallback, undefined, "returns undefined when fallback is omitted");
+		assert.strictEqual(
+			withoutFallback,
+			undefined,
+			"returns undefined when fallback is omitted",
+		);
 	},
 );

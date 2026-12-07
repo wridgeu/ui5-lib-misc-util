@@ -173,7 +173,10 @@ QUnit.test(
 		const dom = await placeAndRender(t);
 		const shell = dom.querySelector(".ui5MiscUtilCompartmentGrid__shell") as HTMLElement;
 		assert.notOk(shell.hasAttribute("role"), "no role on shell when unlabelled");
-		assert.notOk(shell.hasAttribute("aria-labelledby"), "no aria-labelledby when no label source");
+		assert.notOk(
+			shell.hasAttribute("aria-labelledby"),
+			"no aria-labelledby when no label source",
+		);
 		assert.notOk(dom.hasAttribute("aria-label"), "outer wrapper has no aria-label");
 		t.destroy();
 	},
@@ -651,7 +654,10 @@ QUnit.test(
 
 		t.setSelectedKey("A");
 		await nextUIUpdate();
-		assert.ok(a.classList.contains("ui5MiscUtilCompartmentGridItem--selected"), "A is selected");
+		assert.ok(
+			a.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
+			"A is selected",
+		);
 		assert.notOk(
 			b.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
 			"B is not selected",
@@ -660,7 +666,10 @@ QUnit.test(
 
 		t.setSelectedKey("B");
 		await nextUIUpdate();
-		assert.notOk(a.classList.contains("ui5MiscUtilCompartmentGridItem--selected"), "A unselected");
+		assert.notOk(
+			a.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
+			"A unselected",
+		);
 		assert.ok(
 			b.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
 			"B is now selected",
@@ -1018,7 +1027,11 @@ QUnit.test(
 			for (const key of keys) {
 				field.focus();
 				assert.ok(keydown(field, key), `${input.getId()}: ${key} is not prevented`);
-				assert.strictEqual(document.activeElement, field, `${input.getId()}: ${key} keeps focus`);
+				assert.strictEqual(
+					document.activeElement,
+					field,
+					`${input.getId()}: ${key} keeps focus`,
+				);
 			}
 		}
 		t.destroy();
@@ -1214,7 +1227,9 @@ QUnit.test(
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
 		assert.ok(header, "header rendered");
-		const value = header.style.getPropertyValue("--ui5MiscUtilCompartmentGrid-headerAlign").trim();
+		const value = header.style
+			.getPropertyValue("--ui5MiscUtilCompartmentGrid-headerAlign")
+			.trim();
 		assert.strictEqual(value, "start", "Begin resolves to logical start");
 		t.destroy();
 	},
@@ -1229,7 +1244,8 @@ QUnit.test(
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
 		assert.ok(header, "header rendered");
 		assert.ok(
-			header.style.getPropertyValue("--ui5MiscUtilCompartmentGrid-headerAlign").trim() === "center",
+			header.style.getPropertyValue("--ui5MiscUtilCompartmentGrid-headerAlign").trim() ===
+				"center",
 			"CSS custom property is center for Center",
 		);
 		t.destroy();
@@ -1244,7 +1260,9 @@ QUnit.test(
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
 		assert.ok(header, "header rendered");
-		const value = header.style.getPropertyValue("--ui5MiscUtilCompartmentGrid-headerAlign").trim();
+		const value = header.style
+			.getPropertyValue("--ui5MiscUtilCompartmentGrid-headerAlign")
+			.trim();
 		assert.strictEqual(value, "end", "End resolves to logical end");
 		t.destroy();
 	},
@@ -1363,7 +1381,9 @@ QUnit.test(
 			null,
 			"no header when aggregation, title, and subtitle are all empty",
 		);
-		const shellEmpty = domEmpty.querySelector(".ui5MiscUtilCompartmentGrid__shell") as HTMLElement;
+		const shellEmpty = domEmpty.querySelector(
+			".ui5MiscUtilCompartmentGrid__shell",
+		) as HTMLElement;
 		assert.notOk(
 			shellEmpty.hasAttribute("aria-labelledby"),
 			"shell has no aria-labelledby without a header",
@@ -1407,7 +1427,10 @@ QUnit.test(
 		const labelledBy = shell.getAttribute("aria-labelledby") ?? "";
 		const ids = labelledBy.split(/\s+/);
 		assert.ok(ids.includes(header.id), "internal header id is part of aria-labelledby");
-		assert.ok(ids.includes(externalLabel.getId()), "external label id is part of aria-labelledby");
+		assert.ok(
+			ids.includes(externalLabel.getId()),
+			"external label id is part of aria-labelledby",
+		);
 		t.destroy();
 		externalLabel.destroy();
 	},
@@ -1623,12 +1646,20 @@ QUnit.test(
 			el1.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
 			"first placed duplicate gets --selected",
 		);
-		assert.strictEqual(el1.getAttribute("aria-current"), "true", "first placed gets aria-current");
+		assert.strictEqual(
+			el1.getAttribute("aria-current"),
+			"true",
+			"first placed gets aria-current",
+		);
 		assert.ok(
 			el2.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
 			"second placed duplicate gets --selected",
 		);
-		assert.strictEqual(el2.getAttribute("aria-current"), "true", "second placed gets aria-current");
+		assert.strictEqual(
+			el2.getAttribute("aria-current"),
+			"true",
+			"second placed gets aria-current",
+		);
 
 		t.setSelectedKey("OTHER");
 		assert.notOk(
@@ -1696,7 +1727,11 @@ QUnit.test(
 		await placeAndRender(t);
 		const keylessDom = keyless.getDomRef() as HTMLElement;
 		t.ontap({ target: keylessDom } as unknown as jQuery.Event);
-		assert.strictEqual(t.getSelectedKey(), "A", "selectedKey preserved when clicking keyless item");
+		assert.strictEqual(
+			t.getSelectedKey(),
+			"A",
+			"selectedKey preserved when clicking keyless item",
+		);
 		assert.strictEqual(pressEvent?.key, "", "itemPress still fires with empty key");
 		assert.strictEqual(pressEvent?.selectionChanged, false, "selectionChanged is false");
 		t.destroy();
@@ -1719,7 +1754,11 @@ QUnit.test(
 			_visualRect(item: CompartmentGridItem): unknown;
 			_focusedItem: CompartmentGridItem | null;
 		};
-		assert.strictEqual(internals._visualRect(oob), null, "out-of-bounds item has null visualRect");
+		assert.strictEqual(
+			internals._visualRect(oob),
+			null,
+			"out-of-bounds item has null visualRect",
+		);
 		const aDom = a.getDomRef() as HTMLElement;
 		aDom.focus();
 		t.onsapright({

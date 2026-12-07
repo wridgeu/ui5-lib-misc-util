@@ -552,7 +552,9 @@ export default class GridvisDynamicGrid extends BaseController {
 		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
 		if (selected.length < 2) return;
 		const items = this._items();
-		const selectedItems = items.filter((it) => selected.includes(GridvisDynamicGrid._keyOf(it)));
+		const selectedItems = items.filter((it) =>
+			selected.includes(GridvisDynamicGrid._keyOf(it)),
+		);
 		if (selectedItems.length < 2) return;
 
 		let minX = Infinity;
@@ -581,7 +583,9 @@ export default class GridvisDynamicGrid extends BaseController {
 			return;
 		}
 
-		const anchor = selectedItems.find((it) => it.present && it.gridX === minX && it.gridY === minY);
+		const anchor = selectedItems.find(
+			(it) => it.present && it.gridX === minX && it.gridY === minY,
+		);
 		if (!anchor) {
 			const topLeft = items.find((it) => it.gridX === minX && it.gridY === minY);
 			model.setProperty(

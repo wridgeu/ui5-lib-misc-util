@@ -127,9 +127,17 @@ describe("check-api", () => {
 				const res = checkJsDocLinks(prog, fakeModel, paths, tmp);
 				assert.equal(res.ok, false);
 				assert.ok(res.errors.some((e) => e.includes("DoesNotExist")));
-				assert.ok(res.errors.some((e) => e.includes("SecretHelper") && e.includes("@internal")));
-				assert.ok(res.errors.some((e) => e.includes("SecretMap") && e.includes("@internal")));
-				assert.ok(res.errors.some((e) => e.includes("StateText") && e.includes("internal module")));
+				assert.ok(
+					res.errors.some((e) => e.includes("SecretHelper") && e.includes("@internal")),
+				);
+				assert.ok(
+					res.errors.some((e) => e.includes("SecretMap") && e.includes("@internal")),
+				);
+				assert.ok(
+					res.errors.some(
+						(e) => e.includes("StateText") && e.includes("internal module"),
+					),
+				);
 				assert.ok(res.errors.some((e) => e.includes("nope/Missing")));
 				assert.ok(res.errors.some((e) => e.includes("MissingMetadataTarget")));
 				assert.ok(res.errors.some((e) => e.includes("#missingMethod")));
@@ -168,7 +176,9 @@ describe("check-api", () => {
 				assert.ok(res.errors.some((e) => e.includes("IBadDefault")));
 				assert.ok(res.errors.some((e) => e.includes("BadDefaultEnum")));
 				assert.ok(!res.errors.some((e) => e.includes("Rotation")));
-				assert.ok(res.errors.some((e) => e.includes("BadControl") && e.includes("@namespace")));
+				assert.ok(
+					res.errors.some((e) => e.includes("BadControl") && e.includes("@namespace")),
+				);
 				assert.ok(!res.errors.some((e) => e.includes("PlainHelper")));
 			},
 		);
@@ -239,10 +249,14 @@ describe("check-docs-symbols", () => {
 				),
 			);
 			assert.ok(!res.errors.some((e) => e.includes("architecture/internal.md")));
-			assert.ok(res.errors.some((e) => e.includes("MessageDisplayMode") && e.includes("BOX")));
+			assert.ok(
+				res.errors.some((e) => e.includes("MessageDisplayMode") && e.includes("BOX")),
+			);
 			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("bogus")));
 			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("nonExistent")));
-			assert.ok(res.errors.some((e) => e.includes("RetryStrategy") && e.includes("sample.md")));
+			assert.ok(
+				res.errors.some((e) => e.includes("RetryStrategy") && e.includes("sample.md")),
+			);
 			assert.ok(!res.errors.some((e) => e.includes("setValueState")));
 			assert.ok(!res.errors.some((e) => e.includes("CellGrid.ts")));
 			assert.ok(!res.errors.some((e) => e.includes("CellGrid.svg")));
@@ -250,7 +264,9 @@ describe("check-docs-symbols", () => {
 			// BasicCellGrid must not satisfy word-boundary check for CellGrid!
 			assert.ok(
 				res.errors.some(
-					(e) => e.includes("docs/README.md") && e.includes("missing public control `CellGrid`"),
+					(e) =>
+						e.includes("docs/README.md") &&
+						e.includes("missing public control `CellGrid`"),
 				),
 			);
 		} finally {
