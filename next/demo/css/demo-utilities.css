@@ -47,8 +47,16 @@
 	}
 }
 
+/*
+ * Centered content container for wide desktop and fullscreen views: fills 100% width on
+ * narrow viewports (inline docs embed, tablets, phones) and centers with comfortable
+ * margins on wide screens instead of sticking to the left edge.
+ */
 .demoMaxWidth {
-	max-inline-size: 60rem;
+	max-inline-size: 90rem;
+	margin-inline: auto;
+	padding: 1rem;
+	box-sizing: border-box;
 }
 
 .demoColumnMin {
