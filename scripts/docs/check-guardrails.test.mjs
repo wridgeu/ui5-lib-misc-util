@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -11,6 +11,11 @@ import {
 	checkJsDocLinks,
 	checkLibraryManifestParity,
 } from "./check-api.mjs";
+import {
+	collectExcludedFromResourcesJson,
+	createStaticDemoFilter,
+	pruneEmptyDirs,
+} from "./build-demo-pages.mjs";
 import { checkDocsSymbols } from "./check-docs-symbols.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
@@ -318,6 +323,134 @@ describe("check-site-build", () => {
 			assert.ok(
 				!res.errors.some((e) => e.includes("/next/images/feedback/gain-envelope.svg")),
 			);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("flags leaked debug, sourcemap, LESS, manifest, and mockdata artifacts in demo/", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "site-build-demo-test-"));
+		try {
+			mkdirSync(join(tmp, "demo/controller"), { recursive: true });
+			mkdirSync(join(tmp, "demo/mockdata/v2"), { recursive: true });
+			mkdirSync(join(tmp, "demo/resources/ui5/misc/util/themes/base"), { recursive: true });
+			writeFileSync(
+				join(tmp, "demo/index.html"),
+				'<script id="sap-ui-bootstrap" src="https://sdk.openui5.org/resources/sap-ui-core.js"></script>',
+				"utf8",
+			);
+			writeFileSync(join(tmp, "demo/resources/ui5/misc/util/library.js"), "", "utf8");
+			writeFileSync(join(tmp, "demo/controller/App-dbg.controller.js"), "", "utf8");
+			writeFileSync(join(tmp, "demo/Component.js.map"), "", "utf8");
+			writeFileSync(join(tmp, "demo/resources.json"), "{}", "utf8");
+			writeFileSync(join(tmp, "demo/mockdata/v2/data.json"), "[]", "utf8");
+			writeFileSync(
+				join(tmp, "demo/resources/ui5/misc/util/themes/base/library.less"),
+				"",
+				"utf8",
+			);
+
+			const res = checkSiteBuild(tmp, "/");
+			const leakError = res.errors.find((e) =>
+				e.includes("unexpected non-runtime artifact(s)"),
+			);
+			assert.ok(leakError, `Expected leakage error, got: ${res.errors.join("; ")}`);
+			assert.ok(leakError.includes("5 unexpected non-runtime artifact(s)"), leakError);
+			assert.ok(!leakError.includes("demo/index.html"), leakError);
+			assert.ok(!leakError.includes("library.js"), leakError);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("build-demo-pages helpers", () => {
+	it("filters UI5 resources.json isDebug entries, manifests, and non-runtime extensions", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "build-demo-filter-"));
+		try {
+			mkdirSync(join(tmp, "controller"), { recursive: true });
+			mkdirSync(join(tmp, "resources/ui5/misc/util/themes/base"), { recursive: true });
+			writeFileSync(
+				join(tmp, "resources.json"),
+				JSON.stringify({
+					resources: [
+						{ name: "Component.js" },
+						{ name: "Component-dbg.js", isDebug: true },
+						{ name: "controller/App.controller.js" },
+						{ name: "controller/App-dbg.controller.js", isDebug: true },
+						{ name: "Component.js.map", isDebug: true },
+					],
+				}),
+				"utf8",
+			);
+			writeFileSync(
+				join(tmp, "resources/ui5/misc/util/resources.json"),
+				JSON.stringify({
+					resources: [
+						{ name: "library.js" },
+						{ name: "library-dbg.js", isDebug: true },
+						{ name: "themes/base/library.css" },
+						{ name: "themes/base/library.source.less" },
+					],
+				}),
+				"utf8",
+			);
+			for (const rel of [
+				"Component.js",
+				"Component-dbg.js",
+				"Component.js.map",
+				"controller/App.controller.js",
+				"controller/App-dbg.controller.js",
+				"resources/ui5/misc/util/library.js",
+				"resources/ui5/misc/util/library-dbg.js",
+				"resources/ui5/misc/util/themes/base/library.css",
+				"resources/ui5/misc/util/themes/base/library.source.less",
+			]) {
+				writeFileSync(join(tmp, rel), "", "utf8");
+			}
+
+			const filter = createStaticDemoFilter(tmp);
+			assert.equal(filter(join(tmp, "Component.js")), true);
+			assert.equal(filter(join(tmp, "controller/App.controller.js")), true);
+			assert.equal(filter(join(tmp, "resources/ui5/misc/util/library.js")), true);
+			assert.equal(
+				filter(join(tmp, "resources/ui5/misc/util/themes/base/library.css")),
+				true,
+			);
+
+			assert.equal(filter(join(tmp, "resources.json")), false);
+			assert.equal(filter(join(tmp, "resources/ui5/misc/util/resources.json")), false);
+			assert.equal(filter(join(tmp, "Component-dbg.js")), false);
+			assert.equal(filter(join(tmp, "controller/App-dbg.controller.js")), false);
+			assert.equal(filter(join(tmp, "Component.js.map")), false);
+			assert.equal(filter(join(tmp, "resources/ui5/misc/util/library-dbg.js")), false);
+			assert.equal(
+				filter(join(tmp, "resources/ui5/misc/util/themes/base/library.source.less")),
+				false,
+			);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("throws when resources.json manifests are missing", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "build-demo-missing-manifest-"));
+		try {
+			assert.throws(() => collectExcludedFromResourcesJson(tmp), /no resources\.json/i);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("prunes empty nested directories while preserving non-empty ones", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "prune-empty-dirs-"));
+		try {
+			mkdirSync(join(tmp, "a/empty-leaf"), { recursive: true });
+			mkdirSync(join(tmp, "b/kept-leaf"), { recursive: true });
+			writeFileSync(join(tmp, "b/kept-leaf/file.css"), "", "utf8");
+			assert.equal(pruneEmptyDirs(tmp), false);
+			assert.equal(existsSync(join(tmp, "a")), false);
+			assert.equal(existsSync(join(tmp, "b/kept-leaf/file.css")), true);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

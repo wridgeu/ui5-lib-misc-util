@@ -110,6 +110,7 @@ interface ApiSymbol {
 	extends?: string[];
 	inheritanceChain?: InheritanceEntry[];
 	implements?: string[];
+	implementsChain?: InheritanceEntry[];
 	typeParameters?: string[];
 	typeText?: string;
 	typeTextHtml?: string;
@@ -271,6 +272,12 @@ const inheritanceChain = computed<InheritanceEntry[]>(
 	() => defaultSymbol.value?.inheritanceChain ?? [],
 );
 
+const implementsChain = computed<InheritanceEntry[]>(
+	() => defaultSymbol.value?.implementsChain ?? [],
+);
+
+const currentSlug = computed(() => props.moduleId.replace(/^ui5\/misc\/util\//, ""));
+
 const inheritanceNote = computed<string | null>(() => {
 	const direct = inheritanceChain.value[0];
 	if (!direct) return null;
@@ -280,6 +287,7 @@ const inheritanceNote = computed<string | null>(() => {
 /** Resolves a documentation link for an entry in the symbol's inheritance chain, if available. */
 function inheritanceHref(entry: InheritanceEntry): string | null {
 	if (entry.source === "library" && entry.apiSlug) {
+		if (entry.apiSlug === currentSlug.value) return null;
 		return withBase(`/api/${entry.apiSlug}`);
 	}
 	if (entry.source === "ui5") {
@@ -293,6 +301,15 @@ function inheritanceHref(entry: InheritanceEntry): string | null {
 
 function isExternalInheritance(entry: InheritanceEntry): boolean {
 	return entry.source === "ui5" || entry.source === "builtin";
+}
+
+function inheritanceDisplayLabel(entry: InheritanceEntry): string {
+	return entry.source === "ui5" ? entry.fqn : entry.name;
+}
+
+function reExportHref(moduleId: string): string | null {
+	if (!moduleId.startsWith("ui5/misc/util/")) return null;
+	return withBase(`/api/${moduleId.slice("ui5/misc/util/".length)}`);
 }
 
 /** Reads the initial active tab from `?tab=<id>` (or `#samples` legacy anchor) on the client. */
@@ -413,27 +430,42 @@ function formatDefault(val: unknown): string {
 				<span v-else-if="defaultSymbol?.extends?.length" class="sdk-badge">
 					extends {{ defaultSymbol.extends.join(", ") }}
 				</span>
+				<template v-for="impl in implementsChain" :key="impl.fqn">
+					<a
+						v-if="inheritanceHref(impl)"
+						:href="inheritanceHref(impl)!"
+						:target="isExternalInheritance(impl) ? '_blank' : undefined"
+						:rel="isExternalInheritance(impl) ? 'noreferrer' : undefined"
+						class="sdk-badge sdk-badge--link"
+					>
+						implements {{ inheritanceDisplayLabel(impl) }}
+					</a>
+					<span v-else class="sdk-badge">
+						implements {{ inheritanceDisplayLabel(impl) }}
+					</span>
+				</template>
+				<span class="sdk-badges-sep" aria-hidden="true" />
+				<a
+					v-if="resolvedGuideHref"
+					:href="resolvedGuideHref"
+					class="sdk-badge sdk-badge--link"
+				>
+					Guide
+				</a>
+				<a
+					v-if="resolvedRecipeHref"
+					:href="resolvedRecipeHref"
+					class="sdk-badge sdk-badge--link"
+				>
+					Recipes
+				</a>
 				<a
 					:href="sourceUrl"
 					target="_blank"
 					rel="noreferrer"
 					class="sdk-badge sdk-badge--link"
 				>
-					<span>View source</span>
-					<svg
-						class="sdk-ext-svg"
-						width="11"
-						height="11"
-						viewBox="0 0 12 12"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5" />
-					</svg>
+					View source
 				</a>
 			</div>
 			<div
@@ -475,22 +507,7 @@ function formatDefault(val: unknown): string {
 								:rel="isExternalInheritance(entry) ? 'noreferrer' : undefined"
 								class="sdk-inheritance-node sdk-inheritance-node--link"
 							>
-								<span>{{ entry.fqn }}</span>
-								<svg
-									v-if="isExternalInheritance(entry)"
-									class="sdk-ext-svg"
-									width="11"
-									height="11"
-									viewBox="0 0 12 12"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5" />
-								</svg>
+								{{ entry.fqn }}
 							</a>
 							<span v-else class="sdk-inheritance-node">{{ entry.fqn }}</span>
 						</li>
@@ -557,11 +574,6 @@ function formatDefault(val: unknown): string {
 					/>
 				</ul>
 			</div>
-			<p v-if="resolvedGuideHref || resolvedRecipeHref">
-				<a v-if="resolvedGuideHref" :href="resolvedGuideHref">Guide</a>
-				<template v-if="resolvedGuideHref && resolvedRecipeHref"> · </template>
-				<a v-if="resolvedRecipeHref" :href="resolvedRecipeHref">Recipes</a>
-			</p>
 		</section>
 
 		<section
@@ -938,7 +950,14 @@ function formatDefault(val: unknown): string {
 					<span v-if="sym.deprecated" class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
 						>Deprecated</span
 					>
-					<span v-if="sym.reExportedFrom" class="sdk-badge sdk-ml-sm">
+					<a
+						v-if="sym.reExportedFrom && reExportHref(sym.reExportedFrom)"
+						:href="reExportHref(sym.reExportedFrom)!"
+						class="sdk-badge sdk-badge--link sdk-ml-sm"
+					>
+						re-exported from {{ sym.reExportedFrom }}
+					</a>
+					<span v-else-if="sym.reExportedFrom" class="sdk-badge sdk-ml-sm">
 						re-exported from {{ sym.reExportedFrom }}
 					</span>
 					<a
@@ -956,23 +975,14 @@ function formatDefault(val: unknown): string {
 						"
 						class="sdk-badge sdk-badge--link sdk-ml-sm"
 					>
-						<span>extends {{ sym.inheritanceChain[0].fqn }}</span>
-						<svg
-							v-if="isExternalInheritance(sym.inheritanceChain[0])"
-							class="sdk-ext-svg"
-							width="11"
-							height="11"
-							viewBox="0 0 12 12"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.6"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<path d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5" />
-						</svg>
+						extends {{ inheritanceDisplayLabel(sym.inheritanceChain[0]) }}
 					</a>
+					<span v-else-if="sym.inheritanceChain?.length" class="sdk-badge sdk-ml-sm">
+						extends {{ inheritanceDisplayLabel(sym.inheritanceChain[0]) }}
+					</span>
+					<span v-else-if="sym.extends?.length" class="sdk-badge sdk-ml-sm">
+						extends {{ sym.extends.join(", ") }}
+					</span>
 				</div>
 				<p v-if="sym.deprecatedHtml" class="sdk-deprecated-note">
 					<strong>Deprecated:</strong> <span v-html="sym.deprecatedHtml" />
@@ -1063,7 +1073,7 @@ function formatDefault(val: unknown): string {
 				:samples="demoSamples"
 				:requires-backend="demoRequiresBackend"
 			/>
-			<p v-if="resolvedRecipeHref" class="sdk-mt-md">
+			<p v-else-if="resolvedRecipeHref" class="sdk-mt-md">
 				<a :href="resolvedRecipeHref">Recipes</a>
 			</p>
 		</section>

@@ -140,6 +140,42 @@ describe("extractApi", () => {
 		]);
 	});
 
+	it("extracts class implements chains and interface inheritance chains", () => {
+		const bwipMod = model.modules.find((m) => m.id === "ui5/misc/util/barcode/BwipJsEncoder");
+		const bwip = bwipMod?.symbols.find((s) => s.isDefault);
+		assert.deepEqual(bwip?.implementsChain, [
+			{
+				name: "BarcodeEncoder",
+				fqn: "ui5.misc.util.barcode.BarcodeEncoder",
+				source: "library",
+				apiSlug: "barcode/BarcodeEncoder",
+			},
+		]);
+
+		const wsMod = model.modules.find(
+			(m) => m.id === "ui5/misc/util/websocket/WebSocketService",
+		);
+		const wsOpts = wsMod?.symbols.find((s) => s.name === "WebSocketServiceOptions");
+		assert.deepEqual(wsOpts?.inheritanceChain, [
+			{
+				name: "RetryStrategyOptions",
+				fqn: "ui5.misc.util.websocket.RetryStrategy.RetryStrategyOptions",
+				source: "library",
+				apiSlug: "websocket/RetryStrategy",
+			},
+		]);
+
+		const mhMod = model.modules.find((m) => m.id === "ui5/misc/util/messaging/MessageHandler");
+		const showErrOpts = mhMod?.symbols.find((s) => s.name === "ShowErrorOptions");
+		assert.deepEqual(showErrOpts?.extends, ["ShowMethodOptions"]);
+		assert.equal(showErrOpts?.inheritanceChain?.[0]?.name, "ShowMethodOptions");
+
+		const httpErr = mhMod?.symbols.find((s) => s.name === "HttpError");
+		assert.deepEqual(httpErr?.inheritanceChain, [
+			{ name: "Error", fqn: "Error", source: "builtin" },
+		]);
+	});
+
 	it("extracts string-literal UI5 enums and numeric Rotation enum", () => {
 		const accentMod = model.modules.find((m) => m.id === "ui5/misc/util/spatial/Accent");
 		assert.ok(accentMod);
@@ -166,13 +202,38 @@ describe("extractApi", () => {
 		assert.equal(JSON.stringify(model), JSON.stringify(second));
 	});
 
-	it("never emits `default` in class extends heritage", () => {
+	it("never emits `default`, `__type`, or broken library slugs in heritage", () => {
+		const validSlugs = new Set(
+			model.modules.map((m) => m.id.replace(/^ui5\/misc\/util\//, "")),
+		);
 		for (const mod of model.modules) {
 			for (const sym of mod.symbols) {
 				assert.ok(
 					!(sym.extends ?? []).includes("default"),
 					`${sym.fqn} must not have extends=["default"]`,
 				);
+				assert.ok(
+					!(sym.extends ?? []).some((e) => e.startsWith("__")),
+					`${sym.fqn} must not have synthetic extends=${JSON.stringify(sym.extends)}`,
+				);
+				for (const entry of [
+					...(sym.inheritanceChain ?? []),
+					...(sym.implementsChain ?? []),
+				]) {
+					if (entry.source === "library") {
+						assert.ok(
+							validSlugs.has(entry.apiSlug),
+							`${sym.fqn} references non-public library slug "${entry.apiSlug}"`,
+						);
+					}
+				}
+				if (sym.reExportedFrom?.startsWith("ui5/misc/util/")) {
+					const reExportSlug = sym.reExportedFrom.slice("ui5/misc/util/".length);
+					assert.ok(
+						validSlugs.has(reExportSlug),
+						`${sym.fqn} reExportedFrom non-public library slug "${reExportSlug}"`,
+					);
+				}
 			}
 		}
 	});

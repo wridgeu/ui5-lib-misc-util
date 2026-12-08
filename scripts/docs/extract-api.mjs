@@ -242,29 +242,72 @@ function extractInterfaceMembers(checker, decl) {
 
 /** @param {ts.Node | undefined} node */
 function findAmbientModuleName(node) {
-	let parent = node?.parent;
-	while (parent) {
-		if (ts.isModuleDeclaration(parent) && ts.isStringLiteral(parent.name)) {
-			return parent.name.text;
-		}
-		parent = parent.parent;
+	const mod = node
+		? ts.findAncestor(node, (n) => ts.isModuleDeclaration(n) && ts.isStringLiteral(n.name))
+		: undefined;
+	return mod && ts.isModuleDeclaration(mod) && ts.isStringLiteral(mod.name)
+		? mod.name.text
+		: null;
+}
+
+/** @param {string | undefined} rawName @param {string} fallback */
+function normalizeSymbolName(rawName, fallback) {
+	return rawName && rawName !== "default" && !rawName.startsWith("__") ? rawName : fallback;
+}
+
+/**
+ * Resolves a symbol's public export name in its declaring source file using the
+ * TypeScript TypeChecker (`getExportsOfModule`), rather than inspecting AST
+ * modifier flags (which miss `export { Foo }` / `export default Foo`).
+ *
+ * @param {ts.TypeChecker} checker
+ * @param {ts.Symbol} sym
+ * @param {ts.SourceFile} sf
+ */
+function findModuleExportName(checker, sym, sf) {
+	const modSym = checker.getSymbolAtLocation(sf);
+	if (!modSym) return null;
+	for (const exp of checker.getExportsOfModule(modSym)) {
+		const target = exp.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exp) : exp;
+		if (target === sym) return exp.name;
 	}
 	return null;
 }
 
-/** @param {ts.Symbol | undefined} sym @param {string} fileName @param {string} srcDir */
-function resolveLibraryInheritanceEntry(sym, fileName, srcDir) {
-	const normSrc = `${toPosix(srcDir)}/`;
-	if (!fileName.startsWith(normSrc)) return null;
-	const slug = fileName.slice(normSrc.length).replace(/\.ts$/, "");
-	const fqn = `ui5.misc.util.${slug.replaceAll("/", ".")}`;
-	const symName = sym?.getName();
-	const name = symName && symName !== "default" ? symName : (slug.split("/").at(-1) ?? fqn);
-	return { name, fqn, source: "library", apiSlug: slug };
+/** @param {string} rel */
+function isPublicLibraryRelPath(rel) {
+	return (
+		Boolean(rel) &&
+		!rel.startsWith("../") &&
+		!INTERNAL_SRC_PATHS.has(rel) &&
+		!rel.endsWith(".d.ts") &&
+		!rel.endsWith("Renderer.ts")
+	);
 }
 
-/** @param {ts.Symbol | undefined} sym @param {string} srcDir */
-function resolveInheritanceEntry(sym, srcDir) {
+/** @param {ts.TypeChecker} checker @param {ts.Symbol | undefined} sym @param {ts.Declaration} decl @param {string} srcDir */
+function resolveLibraryInheritanceEntry(checker, sym, decl, srcDir) {
+	const sf = decl.getSourceFile();
+	const fileName = toPosix(sf.fileName);
+	const normSrc = `${toPosix(srcDir)}/`;
+	if (!fileName.startsWith(normSrc)) return null;
+	const rel = fileName.slice(normSrc.length);
+	const slug = rel.replace(/\.ts$/, "");
+	const fileStem = slug.split("/").at(-1) ?? slug;
+	const exportName = sym ? findModuleExportName(checker, sym, sf) : null;
+	if (!exportName || !isPublicLibraryRelPath(rel) || readJSDocInfo(decl).internal) {
+		const name = normalizeSymbolName(sym?.getName(), fileStem);
+		return { name, fqn: name, source: "external" };
+	}
+	const baseFqn = `ui5.misc.util.${slug.replaceAll("/", ".")}`;
+	if (exportName === "default" || exportName === fileStem) {
+		return { name: fileStem, fqn: baseFqn, source: "library", apiSlug: slug };
+	}
+	return { name: exportName, fqn: `${baseFqn}.${exportName}`, source: "library", apiSlug: slug };
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.Symbol | undefined} sym @param {string} srcDir @param {string} [fallbackName] */
+function resolveInheritanceEntry(checker, sym, srcDir, fallbackName) {
 	const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
 	const ambientMod = findAmbientModuleName(decl);
 	if (ambientMod?.startsWith("sap/")) {
@@ -272,30 +315,111 @@ function resolveInheritanceEntry(sym, srcDir) {
 		return { name: fqn.split(".").at(-1) ?? fqn, fqn, source: "ui5" };
 	}
 	if (decl) {
-		const libEntry = resolveLibraryInheritanceEntry(
-			sym,
-			toPosix(decl.getSourceFile().fileName),
-			srcDir,
-		);
+		const libEntry = resolveLibraryInheritanceEntry(checker, sym, decl, srcDir);
 		if (libEntry) return libEntry;
 	}
-	const symName = sym?.getName() ?? "unknown";
-	const source = symName === "Error" ? "builtin" : "external";
-	return { name: symName, fqn: symName, source };
+	const symName = normalizeSymbolName(sym?.getName(), fallbackName ?? "unknown");
+	return { name: symName, fqn: symName, source: symName === "Error" ? "builtin" : "external" };
 }
 
-/** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration} decl @param {string} srcDir */
-function extractInheritanceChain(checker, decl, srcDir) {
+/** @param {ts.TypeChecker} checker @param {ts.Type} type @param {ts.ExpressionWithTypeArguments} expr */
+function resolveHeritageTypeSymbol(checker, type, expr) {
+	const exprSym = checker.getSymbolAtLocation(expr.expression);
+	if (exprSym) {
+		const resolved =
+			exprSym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exprSym) : exprSym;
+		if (!resolved.getName().startsWith("__")) return resolved;
+	}
+	const sym = type.aliasSymbol ?? type.getSymbol();
+	return sym && !sym.getName().startsWith("__") ? sym : undefined;
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration} decl @param {string} srcDir @param {Set<string>} [seenFqns] */
+function extractClassInheritanceChain(checker, decl, srcDir, seenFqns = new Set()) {
 	const chain = [];
 	const seen = new Set();
 	let current = checker.getTypeAtLocation(decl);
 	while (current && typeof current.getBaseTypes === "function") {
-		const bases = current.getBaseTypes() ?? [];
-		const base = bases[0];
+		const base = (current.getBaseTypes() ?? [])[0];
 		if (!base || seen.has(base)) break;
 		seen.add(base);
-		chain.push(resolveInheritanceEntry(base.getSymbol(), srcDir));
+		const entry = resolveInheritanceEntry(checker, base.getSymbol(), srcDir);
+		if (!seenFqns.has(entry.fqn)) {
+			seenFqns.add(entry.fqn);
+			chain.push(entry);
+		}
 		current = base;
+	}
+	return chain;
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.InterfaceDeclaration} decl @param {string} srcDir */
+function extractInterfaceInheritanceChain(checker, decl, srcDir) {
+	const chain = [];
+	const seenFqns = new Set();
+	const seenDecls = new Set([decl]);
+	const queue = [decl];
+	while (queue.length > 0) {
+		const currentDecl = queue.shift();
+		const extClause = currentDecl.heritageClauses?.find(
+			(c) => c.token === ts.SyntaxKind.ExtendsKeyword,
+		);
+		for (const expr of extClause?.types ?? []) {
+			const exprSym = resolveHeritageTypeSymbol(
+				checker,
+				checker.getTypeAtLocation(expr),
+				expr,
+			);
+			const entry = resolveInheritanceEntry(
+				checker,
+				exprSym,
+				srcDir,
+				expr.expression.getText(),
+			);
+			if (seenFqns.has(entry.fqn)) continue;
+			seenFqns.add(entry.fqn);
+			chain.push(entry);
+			const allDecls = exprSym?.declarations ?? [];
+			const ifaceDecls = allDecls.filter((d) => ts.isInterfaceDeclaration(d));
+			if (ifaceDecls.length > 0) {
+				for (const nextIface of ifaceDecls) {
+					if (seenDecls.has(nextIface)) continue;
+					seenDecls.add(nextIface);
+					queue.push(nextIface);
+				}
+				continue;
+			}
+			const classDecl = allDecls.find((d) => ts.isClassDeclaration(d));
+			if (classDecl && !seenDecls.has(classDecl)) {
+				seenDecls.add(classDecl);
+				chain.push(...extractClassInheritanceChain(checker, classDecl, srcDir, seenFqns));
+			}
+		}
+	}
+	return chain;
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration | ts.InterfaceDeclaration} decl @param {string} srcDir */
+function extractInheritanceChain(checker, decl, srcDir) {
+	return ts.isInterfaceDeclaration(decl)
+		? extractInterfaceInheritanceChain(checker, decl, srcDir)
+		: extractClassInheritanceChain(checker, decl, srcDir);
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration} decl @param {string} srcDir */
+function extractImplementsChain(checker, decl, srcDir) {
+	const chain = [];
+	const seenFqns = new Set();
+	for (const clause of decl.heritageClauses ?? []) {
+		if (clause.token !== ts.SyntaxKind.ImplementsKeyword) continue;
+		for (const expr of clause.types) {
+			const type = checker.getTypeAtLocation(expr);
+			const sym = resolveHeritageTypeSymbol(checker, type, expr);
+			const entry = resolveInheritanceEntry(checker, sym, srcDir, expr.expression.getText());
+			if (seenFqns.has(entry.fqn)) continue;
+			seenFqns.add(entry.fqn);
+			chain.push(entry);
+		}
 	}
 	return chain;
 }
@@ -308,9 +432,13 @@ function readHeritage(checker, decl) {
 		const target = clause.token === ts.SyntaxKind.ExtendsKeyword ? extendsList : implementsList;
 		for (const expr of clause.types) {
 			const type = checker.getTypeAtLocation(expr);
-			const sym = type.getSymbol();
+			const sym = resolveHeritageTypeSymbol(checker, type, expr);
 			const symName = sym?.getName();
-			target.push(symName && symName !== "default" ? symName : expr.expression.getText());
+			target.push(
+				symName && symName !== "default" && !symName.startsWith("__")
+					? symName
+					: expr.expression.getText(),
+			);
 		}
 	}
 	return { extends: extendsList, implements: implementsList };
@@ -359,11 +487,13 @@ function extractClassSymbol(checker, program, primary, base, sourceFilePath, src
 		: null;
 	const generatedSet = new Set(genInfo?.generatedAccessors ?? []);
 	const inheritanceChain = extractInheritanceChain(checker, primary, srcDir);
+	const implementsChain = extractImplementsChain(checker, primary, srcDir);
 	return {
 		...base,
 		kind,
 		...readHeritage(checker, primary),
 		...(inheritanceChain.length > 0 ? { inheritanceChain } : {}),
+		...(implementsChain.length > 0 ? { implementsChain } : {}),
 		typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
 		members: extractClassMembers(checker, primary, generatedSet, isUi5Control),
 		ui5Metadata: ui5Meta ? { ...ui5Meta, ...genInfo } : null,
@@ -421,10 +551,12 @@ function extractDeclarationPayload(
 		);
 	}
 	if (ts.isInterfaceDeclaration(primary)) {
+		const inheritanceChain = extractInheritanceChain(checker, primary, srcDir);
 		return {
 			...base,
 			kind: "interface",
 			...readHeritage(checker, primary),
+			...(inheritanceChain.length > 0 ? { inheritanceChain } : {}),
 			typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
 			members: extractInterfaceMembers(checker, primary),
 		};
@@ -473,7 +605,9 @@ function extractDeclarationPayload(
 /** @param {string} primaryFile @param {string} sourceFilePath @param {string} srcDir @param {boolean} isExternal */
 function resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal) {
 	if (isExternal || primaryFile === toPosix(sourceFilePath)) return null;
-	return `ui5/misc/util/${toPosix(relative(srcDir, primaryFile)).replace(/\.ts$/, "")}`;
+	const rel = toPosix(relative(srcDir, primaryFile));
+	if (!isPublicLibraryRelPath(rel)) return null;
+	return `ui5/misc/util/${rel.replace(/\.ts$/, "")}`;
 }
 
 /**

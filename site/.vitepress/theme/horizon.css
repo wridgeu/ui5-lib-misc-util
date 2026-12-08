@@ -1,4 +1,9 @@
 /* SAP Horizon (sap_horizon / sap_horizon_dark) visual tokens for VitePress */
+html {
+	/* Reserve scrollbar gutter consistently so centered VitePress sidebar/layout never shifts horizontally between short and tall pages. */
+	scrollbar-gutter: stable;
+}
+
 :root {
 	--vp-c-brand-1: #0070f2;
 	--vp-c-brand-2: #0064d9;
@@ -62,8 +67,22 @@
 .sdk-badges {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: 0.5rem;
 	margin-top: 0.75rem;
+}
+
+.sdk-badges-sep {
+	width: 1px;
+	height: 1.1rem;
+	background: var(--vp-c-border);
+	margin: 0 0.1rem;
+}
+
+@media (max-width: 640px) {
+	.sdk-badges-sep {
+		display: none;
+	}
 }
 
 .sdk-badge {
@@ -111,8 +130,12 @@
 	background: var(--vp-c-brand-soft);
 }
 
-.sdk-badge--link {
+.vp-doc a.sdk-badge--link {
 	gap: 0.3rem;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	text-align: left;
+	font-weight: 600;
 	text-decoration: none;
 	color: var(--vp-c-text-1);
 	transition:
@@ -121,7 +144,7 @@
 		color 0.15s ease;
 }
 
-.sdk-badge--link:hover {
+.vp-doc a.sdk-badge--link:hover {
 	border-color: var(--vp-c-brand-1);
 	color: var(--vp-c-brand-1);
 	background: var(--vp-c-brand-soft);
@@ -137,16 +160,6 @@
 .sdk-badge--interactive[aria-expanded="true"] .sdk-badge-chevron {
 	transform: rotate(180deg);
 	color: var(--vp-c-brand-1);
-}
-
-.sdk-ext-svg {
-	flex-shrink: 0;
-	opacity: 0.65;
-	transition: opacity 0.15s ease;
-}
-
-a:hover > .sdk-ext-svg {
-	opacity: 1;
 }
 
 .sdk-inheritance-panel {

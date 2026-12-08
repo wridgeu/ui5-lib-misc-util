@@ -1,13 +1,29 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { basename, extname, join, resolve, sep } from "node:path";
+import { ALLOWED_STATIC_DEMO_EXTENSIONS } from "./build-demo-pages.mjs";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
 // Same normalization as `normalizeBase` in site/.vitepress/markdown.ts.
 const SITE_BASE = `/${process.env.DOCS_BASE?.trim() ?? ""}/`.replace(/\/+/g, "/");
 
+/** @param {string} rel */
+function isUnexpectedDemoArtifact(rel) {
+	const name = basename(rel);
+	if (
+		rel.startsWith("mockdata/") ||
+		rel.includes("/mockdata/") ||
+		name === "resources.json" ||
+		name.includes("-dbg.")
+	) {
+		return true;
+	}
+	return !ALLOWED_STATIC_DEMO_EXTENSIONS.has(extname(name).toLowerCase());
+}
+
 function checkDemoBundle(distDir, errors) {
-	const demoIndex = join(distDir, "demo/index.html");
-	const demoLib = join(distDir, "demo/resources/ui5/misc/util/library.js");
+	const demoDir = join(distDir, "demo");
+	const demoIndex = join(demoDir, "index.html");
+	const demoLib = join(demoDir, "resources/ui5/misc/util/library.js");
 	if (!existsSync(demoIndex)) {
 		errors.push("Missing static demo bundle entry: demo/index.html");
 	} else {
@@ -23,6 +39,21 @@ function checkDemoBundle(distDir, errors) {
 		errors.push(
 			"Missing bundled library in static demo: demo/resources/ui5/misc/util/library.js",
 		);
+	}
+	if (existsSync(demoDir)) {
+		const leaked = [];
+		for (const relPath of globSync("**/*", { cwd: demoDir })) {
+			if (!statSync(join(demoDir, relPath)).isFile()) continue;
+			const rel = relPath.replaceAll(sep, "/");
+			if (isUnexpectedDemoArtifact(rel)) {
+				leaked.push(rel);
+			}
+		}
+		if (leaked.length > 0) {
+			errors.push(
+				`Static demo bundle contains ${leaked.length} unexpected non-runtime artifact(s): ${leaked.slice(0, 5).join(", ")}`,
+			);
+		}
 	}
 }
 
