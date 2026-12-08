@@ -2,7 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { MarkdownRenderer } from "vitepress";
 import { getApiDemoConfig } from "../.vitepress/demoRoutes";
-import { getSiteMarkdownRenderer, withHtmlDisabled } from "../.vitepress/markdown";
+import {
+	getApiSlug,
+	getModuleDisplayName,
+	getSiteMarkdownRenderer,
+	withHtmlDisabled,
+} from "../.vitepress/markdown";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
 
@@ -141,7 +146,7 @@ function formatTypeSnippet(sym: RawApiSymbol): string {
 
 function preprocessJSDoc(text: string): string {
 	return text.replace(
-		/\{@link\s+([^}|\s]+)(?:[\s|]+([^}]+))?\}/g,
+		/\{@link(?:code|plain)?\s+([^}|\s]+)(?:[\s|]+([^}]+))?\}/g,
 		(_m, target: string, label?: string) => {
 			const cleanLabel = label?.trim();
 			if (/^https?:\/\//i.test(target)) {
@@ -341,12 +346,8 @@ export default {
 		const md = await getSiteMarkdownRenderer();
 
 		return model.modules.map((mod) => {
-			const slug = mod.id.replace(/^ui5\/misc\/util\//, "");
-			const defaultSym = mod.symbols.find((s) => s.isDefault);
-			const moduleName =
-				slug === "library"
-					? "ui5.misc.util"
-					: (defaultSym?.name ?? slug.split("/").at(-1) ?? slug);
+			const slug = getApiSlug(mod.id);
+			const moduleName = getModuleDisplayName(mod, slug);
 			const sample = getApiDemoConfig(mod.moduleGroup, slug);
 			const importSnippetHtml = renderCodeBlock(md, formatImportSnippet(mod), "ts");
 			const symbols = mod.symbols.map((sym) => enrichSymbol(md, sym));

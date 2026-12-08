@@ -159,10 +159,10 @@ npm test           # library QUnit, demo-app QUnit, and demo-app E2E suites via 
 
 Browser tests run in Playwright's pinned headless Chromium. Run `npx playwright install chromium` once on a fresh machine. Filter test suites with `UI5_TEST_FILTER` using comma-separated substrings (for example, `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
 
-Pure math and layout helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`) also run under Node without a browser for fast property-based and mutation testing:
+Pure math, layout, parser, and barcode helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`, `barcode/BarcodeGenerator.ts`, `barcode/BwipJsEncoder.ts`) also run under Node without a browser for fast property-based and mutation testing:
 
 ```bash
-npm run test:property  # fast-check property tests for spatial and scanner helpers
+npm run test:property  # fast-check property tests for spatial, scanner, and barcode helpers
 
 cd packages/lib
 npm run test:engine    # GridEngine QUnit files under Node (no browser)

@@ -4,7 +4,7 @@
 
 ## Validation and typing at boundaries
 
-This section covers two boundary concerns: runtime schema validation for external payloads and compile-time typing of OData entities from `$metadata`. UI5 covers per-field validation through bindings and types. The wider TypeScript ecosystem covers structural validation and OData codegen better than `ui5.misc.util` could.
+UI5 covers per-field validation through bindings and types. For runtime schema validation of external payloads and compile-time typing of OData entities from `$metadata`, pair `ui5.misc.util` with the wider TypeScript ecosystem.
 
 ### Schema validation at boundaries
 
@@ -18,7 +18,7 @@ Validate payloads at that boundary with a TypeScript schema-validator library. M
 | --------- | ----------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------- |
 | Zod       | [zod.dev](https://zod.dev/)         | [`zod`](https://www.npmjs.com/package/zod)         | [colinhacks/zod](https://github.com/colinhacks/zod)               | Mature, broad ecosystem, larger bundle.                        |
 | Valibot   | [valibot.dev](https://valibot.dev/) | [`valibot`](https://www.npmjs.com/package/valibot) | [fabian-hiller/valibot](https://github.com/fabian-hiller/valibot) | Modular pipelines, lean bundle.                                |
-| ArkType   | [arktype.io](https://arktype.io/)   | [`arktype`](https://www.npmjs.com/package/arktype) | [arktypeio/arktype](https://github.com/arktypeio/arktype)         | Schema-as-TypeScript-syntax, optimised for editor and runtime. |
+| ArkType   | [arktype.io](https://arktype.io/)   | [`arktype`](https://www.npmjs.com/package/arktype) | [arktypeio/arktype](https://github.com/arktypeio/arktype)         | Schema-as-TypeScript-syntax, optimized for editor and runtime. |
 
 Other Standard Schema-conformant validators exist. Check the spec repository for a current list, and pick one that fits your project and bundle budget. Their call-site shapes are similar. This library does not depend on any validator. `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, and `WebSocketActionRouter.registerAction` accept any conformant schema as their `parse` step (see [odata](../modules/odata.md) and [websocket](../modules/websocket.md)).
 

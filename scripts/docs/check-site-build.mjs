@@ -91,6 +91,59 @@ function checkLocalImageAssets(rel, html, errors, base, distDir) {
 	}
 }
 
+function isExistingFile(filePath) {
+	return statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+function resolveDistTarget(distDir, relTarget) {
+	if (!relTarget || relTarget === "/") return isExistingFile(join(distDir, "index.html"));
+	const trimmed = relTarget.replace(/^\/+|\/+$/g, "");
+	return (
+		isExistingFile(join(distDir, trimmed)) ||
+		isExistingFile(join(distDir, `${trimmed}.html`)) ||
+		isExistingFile(join(distDir, trimmed, "index.html"))
+	);
+}
+
+function checkNewTabBaseLinks(rel, html, errors, base, distDir) {
+	// The router adds the base on click, but not for new-tab links, so these must carry it already.
+	for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
+		if (!/\btarget="_blank"/i.test(tag)) continue;
+		const hrefMatch = /\bhref="(\/[^"]*)"/i.exec(tag);
+		if (!hrefMatch) continue;
+		const href = hrefMatch[1];
+		const parsed = URL.parse(href, "https://example.invalid");
+		if (!parsed || parsed.origin !== "https://example.invalid") continue;
+		if (!parsed.pathname.startsWith(base)) {
+			errors.push(`${rel}: new-tab link ${href} is missing the site base ${base}`);
+			continue;
+		}
+		const cleanPath = parsed.pathname.slice(base.length);
+		if (!resolveDistTarget(distDir, cleanPath)) {
+			errors.push(`${rel}: broken new-tab link ${href}`);
+		}
+	}
+}
+
+function checkBrokenRelativeSourceLinks(rel, html, errors) {
+	for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="((?:\.\.\/)+packages\/[^"]*)"/gi)) {
+		errors.push(`${rel}: unrewritten relative repo link ${href}`);
+	}
+}
+
+function checkLocalSearchIndex(distDir, errors) {
+	const indexFiles = globSync("assets/chunks/@localSearchIndexroot*.js", { cwd: distDir });
+	if (indexFiles.length === 0) return;
+	const raw = readFileSync(join(distDir, indexFiles[0]), "utf8");
+	const countMatch = /"documentCount":(\d+)/.exec(raw);
+	const docCount = countMatch ? Number(countMatch[1]) : 0;
+	if (docCount < 50) {
+		errors.push(
+			`Local search index (${indexFiles[0]}) has only ${docCount} documents; expected dynamic guides and API pages to be indexed`,
+		);
+	}
+}
+
 function checkHtmlFile(rel, html, errors, base, distDir) {
 	if (/class="[^"]*\blanguage-mermaid\b/.test(html)) {
 		errors.push(`${rel}: contains unrendered Mermaid code block (language-mermaid)`);
@@ -122,12 +175,8 @@ function checkHtmlFile(rel, html, errors, base, distDir) {
 		);
 	}
 
-	// The router adds the base on click, but not for new-tab links, so these must carry it already.
-	for (const [, href] of html.matchAll(/href="(\/[^"]*)"[^>]*target="_blank"/g)) {
-		if (!href.startsWith(base)) {
-			errors.push(`${rel}: new-tab link ${href} is missing the site base ${base}`);
-		}
-	}
+	checkNewTabBaseLinks(rel, html, errors, base, distDir);
+	checkBrokenRelativeSourceLinks(rel, html, errors);
 
 	// Verify local root-relative image assets exist in the built output (accounting for site base).
 	checkLocalImageAssets(rel, html, errors, base, distDir);
@@ -182,6 +231,7 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 	}
 
 	checkDemoBundle(distDir, errors);
+	checkLocalSearchIndex(distDir, errors);
 
 	return {
 		ok: errors.length === 0,

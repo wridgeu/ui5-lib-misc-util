@@ -4,7 +4,7 @@
 
 `GridEngine` ([`packages/lib/src/spatial/dynamicgrid/GridEngine.ts`](../../packages/lib/src/spatial/dynamicgrid/GridEngine.ts)) is the deterministic layout engine behind [`DynamicGrid`](../controls/dynamicgrid.md).
 
-Unlike CSS Grid (which sizes row and column tracks globally across the entire grid), `GridEngine` redistributes vertical space **per column** and horizontal space **per row**. Removing a cell in one column grows only the remaining cells in that column without distorting neighbouring columns.
+Unlike CSS Grid (which sizes row and column tracks globally across the entire grid), `GridEngine` redistributes vertical space **per column** and horizontal space **per row**. Removing a cell in one column grows only the remaining cells in that column without distorting neighboring columns.
 
 ---
 
@@ -16,7 +16,7 @@ Fixed-track grids use CSS Grid directly ([`CellGrid`](../controls/cellgrid.md), 
 | :------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **CSS Grid / Subgrid**                      | Global tracks across the container; mixing `4 × 25%` in Row 1 with `3 × 33.33%` in Row 2 requires LCM track subdivision (`lcm(1..12) = 27,720` exceeds browser limits and still needs JS); Subgrid inherits parent global tracks. |
 | **Nested Flexbox**                          | DOM nesting locks layout to one primary axis; cannot mix `fillDirection: "Row"` and `"Column"`, group flat `(gridX, gridY)` items, span across the perpendicular axis (`spanY > 1` or `spanX > 1`), or isolate `"None"` barriers. |
-| **`flex-grow` + `:has()`**                  | Cannot compute `fillScope: "Neighbors"` splits (edge 100% vs. interior 50/50), a cell flanked by two gaps, `spanX`-weighted neighbours, or the `spanY > 1` fallback to `"All"`.                                                   |
+| **`flex-grow` + `:has()`**                  | Cannot compute `fillScope: "Neighbors"` splits (edge 100% vs. interior 50/50), a cell flanked by two gaps, `spanX`-weighted neighbors, or the `spanY > 1` fallback to `"All"`.                                                    |
 | **CSS Grid Level 3 (Masonry / Grid Lanes)** | Single-axis waterfall packing only; does not stretch cells to fill `100% × 100%` on both axes; no barriers or `Neighbors` scope; behind browser flags, not cross-browser baseline.                                                |
 | **CSS Anchor Positioning**                  | Positions or stretches between named anchors only; no proportional redistribution across barrier-bounded segments or two-phase pass with rigid spans.                                                                             |
 | **CSS Layout API (Houdini)**                | Still requires JS; unimplemented in Gecko and WebKit.                                                                                                                                                                             |
@@ -58,7 +58,7 @@ Only `gridX` and `gridY` (1-based) are required. Phase 0 applies defaults for om
 
 - `item`: Reference-equal to the input `EngineItem`.
 - `layout`: `{ left, top, width, height }` in percentages `[0, 100]`, or `null` for invalid items, absent items, and unplaced present items.
-- `redistributed`: Meaningful only for absent items. Evaluates to `true` iff every grid cell in the absent item's footprint was absorbed by neighbouring present cells (no unabsorbed flag set).
+- `redistributed`: Meaningful only for absent items. Evaluates to `true` iff every grid cell in the absent item's footprint was absorbed by neighboring present cells (no unabsorbed flag set).
 
 ### Per-Cell Bitmask (`ctx.flags`)
 
@@ -216,7 +216,7 @@ D1's space goes only to E1 (right segment).
 
 ### F. `Neighbors` scope: adjacent-only redistribution
 
-`fillScope: "Neighbors"` sends a row gap's space only to its immediate left and right neighbours instead of every cell in the row. **Scope is row-wide:** a single `"Neighbors"` row gap switches every gap in that row (including explicit `"All"` gaps) to neighbours distribution. If a `spanY > 1` cell sits in or crosses the row, the row falls back to `"All"`:
+`fillScope: "Neighbors"` sends a row gap's space only to its immediate left and right neighbors instead of every cell in the row. **Scope is row-wide:** a single `"Neighbors"` row gap switches every gap in that row (including explicit `"All"` gaps) to neighbors distribution. If a `spanY > 1` cell sits in or crosses the row, the row falls back to `"All"`:
 
 ```text
 +----+----+----+----+----+        +----+------+------+----+
@@ -246,7 +246,7 @@ A spanning cell is **rigid** in the redistribution axis perpendicular to its spa
 - **Phase 1 (vertical)** keeps `spanX > 1` cells at their natural `top` / `height`.
 - **Phase 2 (horizontal)** keeps `spanY > 1` cells at their natural `left` / `width`.
 
-The perpendicular pass reuses each spanning cell's rect. Stretching it would leak geometry into that pass and overlap neighbouring tracks. Phase 1 (vertical) always runs before Phase 2 (horizontal) and locks vertically moved cells out of Phase 2. Keeping spanning cells rigid in the perpendicular pass prevents cross-track overlaps.
+The perpendicular pass reuses each spanning cell's rect. Stretching it would leak geometry into that pass and overlap neighboring tracks. Phase 1 (vertical) always runs before Phase 2 (horizontal) and locks vertically moved cells out of Phase 2. Keeping spanning cells rigid in the perpendicular pass prevents cross-track overlaps.
 
 If a row or column contains only a spanning cell and gap items, the engine renders the spanning cell at its natural rect. It flags those gaps as unabsorbed, and `showPlaceholders="true"` renders them as placeholders. Column-direction (Phase 1) gaps ignore `fillScope` entirely.
 

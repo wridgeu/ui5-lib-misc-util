@@ -484,17 +484,18 @@ function attachExpandableImages(): void {
 		const container = anchor.parentNode;
 		if (!container) continue;
 
-		const onClick = (): void => openImageFullscreen(img);
-		img.classList.add("sdk-zoomable-image");
-		img.addEventListener("click", onClick);
-		boundImages.push({ img, onClick });
-
-		// Avoid inserting a block <div> toolbar inside inline/phrasing containers like <p> with text or <span>.
+		// Avoid inserting a block <div> toolbar inside inline/phrasing containers like <p> with text or <span>,
+		// and skip binding mouse-only click handlers where no keyboard-focusable expand trigger can be added.
 		const isPhrasingParent =
 			parentEl !== null &&
 			/^(P|SPAN|EM|STRONG|SMALL|LABEL|TD|TH|LI)$/i.test(parentEl.tagName) &&
 			!isStandaloneParagraph;
 		if (isPhrasingParent) continue;
+
+		const onClick = (): void => openImageFullscreen(img);
+		img.classList.add("sdk-zoomable-image");
+		img.addEventListener("click", onClick);
+		boundImages.push({ img, onClick });
 
 		const alt = img.getAttribute("alt")?.trim();
 		const toolbar = createImageToolbar(alt ? `Expand image: ${alt}` : "Expand image", onClick);
@@ -604,6 +605,9 @@ onUnmounted(() => {
 		<template #nav-bar-content-after>
 			<VersionSwitcher />
 		</template>
+		<template #nav-screen-content-after>
+			<VersionSwitcher />
+		</template>
 	</DefaultTheme.Layout>
 
 	<Teleport v-if="inBrowser && fullscreenSvg" to="body">
@@ -615,28 +619,31 @@ onUnmounted(() => {
 			@click.self="closeFullscreen()"
 		>
 			<div ref="modalCardRef" class="sdk-mermaid-modal-card">
-				<button
-					ref="modalCloseRef"
-					type="button"
-					class="sdk-mermaid-modal-close"
-					aria-label="Close fullscreen"
-					title="Close (Esc)"
-					@click="closeFullscreen()"
-				>
-					<svg
-						width="14"
-						height="14"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
+				<div class="sdk-table-modal-header">
+					<strong class="sdk-table-modal-title">Diagram</strong>
+					<button
+						ref="modalCloseRef"
+						type="button"
+						class="sdk-table-modal-close"
+						aria-label="Close fullscreen"
+						title="Close (Esc)"
+						@click="closeFullscreen()"
 					>
-						<path d="M18 6L6 18M6 6l12 12" />
-					</svg>
-				</button>
+						<svg
+							width="14"
+							height="14"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M18 6L6 18M6 6l12 12" />
+						</svg>
+					</button>
+				</div>
 				<div ref="modalCanvasRef" class="sdk-mermaid-modal-canvas pele" />
 			</div>
 		</div>

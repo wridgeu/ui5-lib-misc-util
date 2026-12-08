@@ -150,10 +150,10 @@ Other mid-gesture changes end the gesture on the next render. Setting `dragDropE
 
 `CellGrid` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
 
-| Event       | Cancelable | Fires when                                                                                                                                       |
-| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `dragStart` | yes        | A drag begins: mouse drag-start, keyboard pickup via <kbd>Space</kbd>, or tap-move first tap (`tapMoveEnabled="true"`).                          |
-| `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (<kbd>Escape</kbd>, re-tap in tap-move, or drop denied by `dropRequested.preventDefault`). |
+| Event       | Cancelable | Fires when                                                                                                                                      |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dragStart` | yes        | A drag begins: mouse drag-start, keyboard pickup via <kbd>Space</kbd>, or tap-move first tap (`tapMoveEnabled="true"`).                         |
+| `dragEnd`   | no         | A drag ends, whether completed in a drop or canceled (<kbd>Escape</kbd>, re-tap in tap-move, or drop denied by `dropRequested.preventDefault`). |
 
 `dragStart` carries `draggedItem`, `sourceColumn`, `sourceRow`, and `browserEvent`. `dragEnd` carries `draggedItem` and `browserEvent`. `browserEvent` is the originating native event: `DragEvent` for mouse, `KeyboardEvent` for keyboard <kbd>Space</kbd> or <kbd>Escape</kbd>, `MouseEvent`/`TouchEvent` for tap-move, or `undefined` on implicit cancels such as focusout or dimension setters. On a completed drop (pointer, tap-move, or keyboard), events fire in the order `dropRequested` → `drop` → `dragEnd`.
 
@@ -182,7 +182,7 @@ Enable user-driven resize by setting `resizeEnabled="true"` on the control (defa
 
 Both gestures follow what the user sees rather than logical spans, with two independent transforms between them. Item `rotation` of 90 or 270 swaps which logical span renders horizontally, so a horizontal gesture drives `rowSpan`. Control-level `rotation` swaps the axes the same way and moves the cell's fixed corner: top-right at `rotation="90"`, bottom-right at `180`, and bottom-left at `270`. The grip renders on the opposite corner whose edges travel, and arrow keys move those same edges. At `rotation="90"`, the grip sits at bottom-left, so Left grows the cell and Right shrinks it. Under RTL, the grid mirrors horizontally and the grip and arrows mirror with it.
 
-Resize never displaces neighbours. Any collision with an existing item or the grid edge blocks the gesture. The indicator turns blocked, and releasing does not commit.
+Resize never displaces neighbors. Any collision with an existing item or the grid edge blocks the gesture. The indicator turns blocked, and releasing does not commit.
 
 | Event             | Cancelable | Fires when                                                                              |
 | ----------------- | ---------- | --------------------------------------------------------------------------------------- |
@@ -426,7 +426,7 @@ Custom cell content via aggregation:
 
 ## Accent (container visual style)
 
-The `accent` property switches the container between five visual styles. The three coloured variants are brand-coded gradients evoking industrial warehouse fixtures and do not track the active UI5 theme. `White` is fully theme-responsive. `None` is completely invisible.
+The `accent` property switches the container between five visual styles. The three colored variants are brand-coded gradients evoking industrial warehouse fixtures and do not track the active UI5 theme. `White` is fully theme-responsive. `None` is completely invisible.
 
 | Value     | Appearance                                                                    |
 | --------- | ----------------------------------------------------------------------------- |
@@ -529,7 +529,7 @@ rule at the same specificity wins by source order:
 | `--ui5MiscUtilCellGridCell-nestedHoverShadow`     | Hover shadow for cells inside a container's inner grid (see source)                                                                           |
 | `--ui5MiscUtilCellGridCell-nestedPadding`         | `0.25rem` (cells inside a container's inner grid)                                                                                             |
 
-Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` in consumer CSS to disable the focus indicator. To mute the cell drop-shadow, set **both** `-restingShadow` and `-hoverShadow` to `none`, and set `-nestedRestingShadow` and `-nestedHoverShadow` for nested cells. Each rule sets `box-shadow` directly, so muting only one leaves an asymmetric shadow artifact on hover. Library CSS loads first, so consumer overrides win by cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: Recipe: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
+Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` in consumer CSS to disable the focus indicator. To mute the cell drop-shadow, set **both** `-restingShadow` and `-hoverShadow` to `none`, and set `-nestedRestingShadow` and `-nestedHoverShadow` for nested cells. Each rule sets `box-shadow` directly, so muting only one leaves an asymmetric shadow artifact on hover. Library CSS loads first, so consumer overrides win by cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
 
 ## Binding against OData V4 (EWM)
 

@@ -210,11 +210,10 @@ async function playWaveform(card: WaveformCard): Promise<void> {
 		gain.gain.setValueAtTime(card.previewGain, end - RELEASE_S);
 		gain.gain.exponentialRampToValueAtTime(MIN_GAIN, end);
 
-		osc.connect(gain);
-		gain.connect(ctx.destination);
-
 		activeOsc = osc;
 		activeGain = gain;
+		osc.connect(gain);
+		gain.connect(ctx.destination);
 		activeType.value = card.type;
 
 		osc.addEventListener(
@@ -248,7 +247,9 @@ onUnmounted(() => {
 	if (audioCtx) {
 		const ctx = audioCtx;
 		audioCtx = null;
-		void ctx.close().catch(() => {});
+		if (typeof ctx.close === "function") {
+			void Promise.resolve(ctx.close()).catch(() => {});
+		}
 	}
 });
 </script>
@@ -445,6 +446,11 @@ onUnmounted(() => {
 	background: var(--vp-c-brand-soft);
 }
 
+.sdk-wf-play:focus-visible {
+	outline: 2px solid var(--vp-c-brand-1);
+	outline-offset: 2px;
+}
+
 .sdk-wf-play-icon {
 	flex-shrink: 0;
 }
@@ -500,6 +506,29 @@ onUnmounted(() => {
 
 .sdk-wf-curve--negative {
 	stroke: var(--ui5-badge-deprecated);
+}
+
+@media (forced-colors: active) {
+	.sdk-wf-play:focus-visible {
+		outline-color: Highlight;
+	}
+
+	.sdk-wf-axis {
+		fill: CanvasText;
+	}
+
+	.sdk-wf-gridline,
+	.sdk-wf-zero {
+		stroke: GrayText;
+	}
+
+	.sdk-wf-curve {
+		stroke: CanvasText;
+	}
+
+	.sdk-wf-card--active .sdk-wf-curve {
+		stroke: Highlight;
+	}
 }
 
 .sdk-wf-card .sdk-wf-caption {

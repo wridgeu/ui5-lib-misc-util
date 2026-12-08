@@ -239,7 +239,7 @@ function checkDocInventory(model, rootDir, errors) {
 		),
 	];
 
-	for (const rel of ["docs/README.md", "packages/lib/README.md"]) {
+	for (const rel of ["docs/README.md", "packages/lib/README.md", "site/api/index.md"]) {
 		const full = resolve(rootDir, rel);
 		if (!existsSync(full)) continue;
 		const content = readFileSync(full, "utf8");

@@ -63,7 +63,7 @@ The members and values that carried the same fixture framing moved with the cont
 | `DropAction` `"Move"` / `"Swap"` / `"Blocked"`                   | `"move"` / `"swap"` / `"blocked"`                                     | Relocate / exchange positions / no-drop                       |
 | `movable` + `displaceable` (item)                                | `locked`                                                              | Pinned, blocked for movement (EWM movement block), fixed slot |
 | `visible` (item)                                                 | `present`                                                             | Placed, has a position on the fixture                         |
-| `accent` / `Accent`                                              | `design` / `Design`                                                   | Fixture colour (grey steel, blue, red)                        |
+| `accent` / `Accent`                                              | `design` / `Design`                                                   | Fixture color (gray steel, blue, red)                         |
 | `showDebugGrid`                                                  | `showGrid`                                                            | none                                                          |
 | `items` / `itemPress` / `item` (on `CompartmentGrid`)            | `segments` / `segmentPress` / `segment`                               | Compartments / compartment pressed                            |
 

@@ -23,13 +23,13 @@ Every client-side recipe embeds an interactive **Live Playground** in the docs s
 
 ## `spatial` Controls
 
-| Control                   | Recipes                                                                                       | API Reference                         |
-| :------------------------ | :-------------------------------------------------------------------------------------------- | :------------------------------------ |
-| `spatial/cellgrid`        | [CellGrid, EWM V4 & Nesting Recipes](gridvis-cellgrid.md)                                     | [API](../controls/cellgrid.md)        |
-| `spatial/basiccellgrid`   | [BasicCellGrid Recipes](gridvis-basiccellgrid.md)                                             | [API](../controls/basiccellgrid.md)   |
-| `spatial/compartmentgrid` | [CompartmentGrid Recipes](gridvis-compartmentgrid.md)                                         | [API](../controls/compartmentgrid.md) |
-| `spatial/dynamicgrid`     | [DynamicGrid Recipes](gridvis-dynamicgrid.md)                                                 | [API](../controls/dynamicgrid.md)     |
-| `spatial/stack`           | [Stack Views (2D/3D Palletization)](stackvis.md) · [Customization](stackvis-customization.md) | [API](../controls/stackvis.md)        |
+| Control                   | Recipes                                                                                           | API Reference                         |
+| :------------------------ | :------------------------------------------------------------------------------------------------ | :------------------------------------ |
+| `spatial/cellgrid`        | [CellGrid, EWM V4 & Nesting Recipes](gridvis-cellgrid.md)                                         | [API](../controls/cellgrid.md)        |
+| `spatial/basiccellgrid`   | [BasicCellGrid Recipes](gridvis-basiccellgrid.md)                                                 | [API](../controls/basiccellgrid.md)   |
+| `spatial/compartmentgrid` | [CompartmentGrid Recipes](gridvis-compartmentgrid.md)                                             | [API](../controls/compartmentgrid.md) |
+| `spatial/dynamicgrid`     | [DynamicGrid Recipes](gridvis-dynamicgrid.md)                                                     | [API](../controls/dynamicgrid.md)     |
+| `spatial/stack`           | [`spatial/stack` (2D/3D Palletization)](stackvis.md) · [Customization](stackvis-customization.md) | [API](../controls/stackvis.md)        |
 
 ## End-to-End Showcases
 

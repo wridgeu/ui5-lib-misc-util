@@ -1,6 +1,8 @@
-> [Docs](../README.md) › [Recipes](./README.md) › `feedback`
+> [Docs](../README.md) › [Recipes](README.md) › `feedback`
 
 # feedback
+
+Component-scoped setup, built-in earcons, mute and volume controls, custom `ToneStep[]` profiles, and `AudioBuffer` recipes for `AudioFeedback`.
 
 API reference: [feedback](../modules/feedback.md) · Demo view: [`Feedback.view.xml`](../../packages/demo-app/webapp/view/Feedback.view.xml), [`Feedback.controller.ts`](../../packages/demo-app/webapp/controller/Feedback.controller.ts)
 

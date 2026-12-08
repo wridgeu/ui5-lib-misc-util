@@ -24,12 +24,9 @@ const currentPath = ref(site.value.base);
 
 /** Guards against protocol-relative (`//`) or backslash open-redirect paths in `versions.json`. */
 function isSafeRootRelativePath(path: unknown): path is string {
-	return (
-		typeof path === "string" &&
-		path.startsWith("/") &&
-		!path.startsWith("//") &&
-		!path.includes("\\")
-	);
+	if (typeof path !== "string" || !path.startsWith("/")) return false;
+	const resolved = URL.parse(path, window.location.origin);
+	return resolved !== null && resolved.origin === window.location.origin;
 }
 
 onMounted(async () => {
@@ -38,7 +35,11 @@ onMounted(async () => {
 		const res = await fetch(`${rootBase}versions.json`);
 		if (!res.ok) return;
 		const manifest = (await res.json()) as VersionsManifest;
-		versions.value = (manifest.versions ?? []).filter((v) => isSafeRootRelativePath(v?.path));
+		const valid = (manifest.versions ?? []).filter((v) => isSafeRootRelativePath(v?.path));
+		versions.value = valid;
+		if (valid.length > 0 && !valid.some((v) => v.path === currentPath.value)) {
+			currentPath.value = valid[0].path;
+		}
 	} catch {
 		// Local dev or pre-deployment without versions.json: stay silent.
 	}
@@ -52,9 +53,10 @@ async function onVersionChange(event: Event) {
 		? window.location.pathname.slice(site.value.base.length)
 		: "";
 	const candidate = `${targetBase}${relativeRoute}`;
+	const suffix = `${window.location.search}${window.location.hash}`;
 	try {
 		const probe = await fetch(candidate, { method: "HEAD" });
-		window.location.href = probe.ok ? candidate : targetBase;
+		window.location.href = probe.ok ? `${candidate}${suffix}` : targetBase;
 	} catch {
 		window.location.href = targetBase;
 	}

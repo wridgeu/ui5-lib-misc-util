@@ -281,17 +281,20 @@ describe("check-docs-symbols", () => {
 });
 
 describe("check-site-build", () => {
-	it("flags new-tab links that skip the site base", () => {
+	it("flags new-tab links that skip the site base or point to missing assets", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "site-build-test-"));
 		try {
 			mkdirSync(join(tmp, "guides"), { recursive: true });
+			mkdirSync(join(tmp, "interactive"), { recursive: true });
+			writeFileSync(join(tmp, "interactive/y.html"), "<html></html>", "utf8");
 			writeFileSync(
 				join(tmp, "guides/page.html"),
-				'<a href="/interactive/x.html" target="_blank"></a><a href="/next/interactive/y.html" target="_blank"></a>',
+				'<a href="/interactive/x.html" target="_blank"></a><a href="/next/interactive/y.html" target="_blank"></a><a target="_blank" href="/next/interactive/missing.html"></a>',
 				"utf8",
 			);
 			const res = checkSiteBuild(tmp, "/next/");
 			assert.ok(res.errors.some((e) => e.includes("/interactive/x.html")));
+			assert.ok(res.errors.some((e) => e.includes("/next/interactive/missing.html")));
 			assert.ok(!res.errors.some((e) => e.includes("/next/interactive/y.html")));
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });

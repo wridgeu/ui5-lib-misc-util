@@ -12,19 +12,19 @@ hero:
           text: Getting Started
           link: /guides/getting-started/installation
         - theme: alt
-          text: Recipes & Live Samples
+          text: Recipes & Playgrounds
           link: /guides/recipes/
 features:
     - title: Generated from Source
-      details: API reference generated from the TypeScript source.
+      details: API reference generated directly from the TypeScript source and UI5 metadata.
       link: /api/
-    - title: Live Samples
-      details: Try every control and module in the browser.
-      link: /api/spatial/cellgrid/CellGrid?tab=samples
+    - title: Live Playgrounds
+      details: Run interactive UI5 samples in the browser alongside copy-ready recipes.
+      link: /guides/recipes/
     - title: Independent Modules
-      details: No module imports another, so each one can be used from npm or copied out on its own.
+      details: Zero cross-module imports — install from npm or extract any single module standalone.
       link: /guides/getting-started/extraction-guide
     - title: OpenUI5 Compatibility
-      details: Use the library on OpenUI5 below 1.127 and check which newer UI5 APIs it relies on.
+      details: Consume on OpenUI5 1.120-1.126 and inspect the internal UI5 API compatibility table.
       link: /migration/
 ---

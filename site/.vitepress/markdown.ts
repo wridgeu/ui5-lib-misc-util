@@ -14,12 +14,24 @@ export function githubSlugify(heading: string): string {
 export function normalizeBase(raw: string | undefined): string {
 	const trimmed = raw?.trim();
 	if (!trimmed || trimmed === "/") return "/";
-	const withLeading = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
-	return withLeading.endsWith("/") ? withLeading : `${withLeading}/`;
+	return `/${trimmed}/`.replace(/\/+/g, "/");
 }
 
 export const SITE_ROOT = resolve(import.meta.dirname, "..");
 export const SITE_BASE = normalizeBase(process.env.DOCS_BASE);
+
+export function getApiSlug(moduleId: string): string {
+	return moduleId.replace(/^ui5\/misc\/util\//, "");
+}
+
+export function getModuleDisplayName(
+	mod: { symbols: ReadonlyArray<{ name: string; isDefault: boolean }> },
+	slug: string,
+): string {
+	if (slug === "library") return "ui5.misc.util";
+	const defaultSym = mod.symbols.find((s) => s.isDefault);
+	return defaultSym?.name ?? slug.split("/").at(-1) ?? slug;
+}
 
 export const siteMarkdownOptions: MarkdownOptions = {
 	anchor: {
@@ -29,7 +41,7 @@ export const siteMarkdownOptions: MarkdownOptions = {
 		const defaultFence = md.renderer.rules.fence;
 		md.renderer.rules.fence = (tokens, idx, options, env, self) => {
 			const token = tokens[idx];
-			if (token.info.trim() === "mermaid") {
+			if (token.info.trim().split(/\s+/, 1)[0] === "mermaid") {
 				const { svg } = renderMermaid(token.content);
 				return `<div class="sdk-mermaid pele" v-pre>${svg}</div>\n`;
 			}

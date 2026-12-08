@@ -13,9 +13,13 @@ export interface DemoGroupConfig {
 export interface ResolvedDemoConfig {
 	samples: DemoSample[];
 	requiresBackend: boolean;
-	recipe: string;
+	recipe: string | null;
 	guide: string;
 }
+
+const GUIDE_ONLY_GROUPS: Record<string, string> = {
+	spatial: "/guides/controls/contracts",
+};
 
 export const DEMO_GROUPS: Record<string, DemoGroupConfig> = {
 	actions: {
@@ -131,7 +135,10 @@ function orderSamples(samples: readonly DemoSample[], preferredRoute?: string): 
 
 export function getApiDemoConfig(moduleGroup: string, slug: string): ResolvedDemoConfig | null {
 	const config = DEMO_GROUPS[moduleGroup];
-	if (!config) return null;
+	if (!config) {
+		const guide = GUIDE_ONLY_GROUPS[moduleGroup];
+		return guide ? { samples: [], requiresBackend: false, recipe: null, guide } : null;
+	}
 	return {
 		samples: orderSamples(config.samples, API_SLUG_DEFAULT_ROUTE[slug]),
 		requiresBackend: Boolean(config.requiresBackend),

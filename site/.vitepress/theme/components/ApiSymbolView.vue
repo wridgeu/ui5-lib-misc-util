@@ -4,7 +4,7 @@
  * for Overview, Constructor/Settings, UI5 metadata, Methods/Functions, Types/Enums, and Samples.
  */
 import { inBrowser, withBase } from "vitepress";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
 import SampleEmbed from "./SampleEmbed.vue";
 
@@ -247,6 +247,33 @@ const activeTab = ref("overview");
 const showGenerated = ref(false);
 const showInheritance = ref(false);
 const tablistRef = ref<HTMLElement | null>(null);
+const tabsFadeLeft = ref(false);
+const tabsFadeRight = ref(false);
+let tablistResizeObserver: ResizeObserver | null = null;
+
+function syncTabsOverflow(): void {
+	const el = tablistRef.value;
+	if (!el) return;
+	tabsFadeLeft.value = el.scrollLeft > 4;
+	tabsFadeRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+}
+
+function scrollActiveTabIntoView(): void {
+	void nextTick(() => {
+		const el = tablistRef.value;
+		const tab = el?.querySelector<HTMLElement>(`#sdk-tab-${activeTab.value}`);
+		if (el && tab) {
+			const tabLeft = tab.offsetLeft;
+			const tabRight = tabLeft + tab.offsetWidth;
+			if (tabLeft < el.scrollLeft) {
+				el.scrollLeft = tabLeft;
+			} else if (tabRight > el.scrollLeft + el.clientWidth) {
+				el.scrollLeft = tabRight - el.clientWidth;
+			}
+		}
+		syncTabsOverflow();
+	});
+}
 
 const INHERITANCE_NOTES: Record<string, string> = {
 	"sap.ui.core.Control":
@@ -342,6 +369,16 @@ function setActiveTab(tabId: string): void {
 
 onMounted(() => {
 	activeTab.value = resolveUrlTab();
+	scrollActiveTabIntoView();
+	if (tablistRef.value && typeof ResizeObserver !== "undefined") {
+		tablistResizeObserver = new ResizeObserver(syncTabsOverflow);
+		tablistResizeObserver.observe(tablistRef.value);
+	}
+});
+
+onUnmounted(() => {
+	tablistResizeObserver?.disconnect();
+	tablistResizeObserver = null;
 });
 
 watch(
@@ -350,6 +387,7 @@ watch(
 		activeTab.value = resolveUrlTab();
 		showGenerated.value = false;
 		showInheritance.value = false;
+		scrollActiveTabIntoView();
 	},
 );
 
@@ -396,77 +434,80 @@ function formatDefault(val: unknown): string {
 			<h1>{{ title }}</h1>
 			<div v-if="headerSummaryHtml" class="sdk-md" v-html="headerSummaryHtml" />
 			<div class="sdk-badges">
-				<span class="sdk-badge sdk-badge--kind">{{ headerKind }}</span>
-				<span v-if="headerSince" class="sdk-badge sdk-badge--since"
-					>Since {{ headerSince }}</span
-				>
-				<span v-if="defaultSymbol?.deprecated" class="sdk-badge sdk-badge--deprecated"
-					>Deprecated</span
-				>
-				<button
-					v-if="inheritanceChain.length"
-					type="button"
-					class="sdk-badge sdk-badge--interactive"
-					:aria-expanded="showInheritance"
-					:aria-controls="showInheritance ? 'sdk-inheritance-panel' : undefined"
-					@click="showInheritance = !showInheritance"
-				>
-					<span>extends {{ inheritanceChain[0].fqn }}</span>
-					<svg
-						class="sdk-badge-chevron"
-						width="12"
-						height="12"
-						viewBox="0 0 12 12"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.75"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
+				<div class="sdk-badges-meta">
+					<span class="sdk-badge sdk-badge--kind">{{ headerKind }}</span>
+					<span v-if="headerSince" class="sdk-badge sdk-badge--since"
+						>Since {{ headerSince }}</span
 					>
-						<path d="M3 4.5L6 7.5L9 4.5" />
-					</svg>
-				</button>
-				<span v-else-if="defaultSymbol?.extends?.length" class="sdk-badge">
-					extends {{ defaultSymbol.extends.join(", ") }}
-				</span>
-				<template v-for="impl in implementsChain" :key="impl.fqn">
+					<span v-if="defaultSymbol?.deprecated" class="sdk-badge sdk-badge--deprecated"
+						>Deprecated</span
+					>
+					<button
+						v-if="inheritanceChain.length"
+						type="button"
+						class="sdk-badge sdk-badge--interactive"
+						:aria-expanded="showInheritance"
+						:aria-controls="showInheritance ? 'sdk-inheritance-panel' : undefined"
+						@click="showInheritance = !showInheritance"
+					>
+						<span>extends {{ inheritanceChain[0].fqn }}</span>
+						<svg
+							class="sdk-badge-chevron"
+							width="12"
+							height="12"
+							viewBox="0 0 12 12"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.75"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M3 4.5L6 7.5L9 4.5" />
+						</svg>
+					</button>
+					<span v-else-if="defaultSymbol?.extends?.length" class="sdk-badge">
+						extends {{ defaultSymbol.extends.join(", ") }}
+					</span>
+					<template v-for="impl in implementsChain" :key="impl.fqn">
+						<a
+							v-if="inheritanceHref(impl)"
+							:href="inheritanceHref(impl)!"
+							:target="isExternalInheritance(impl) ? '_blank' : undefined"
+							:rel="isExternalInheritance(impl) ? 'noreferrer' : undefined"
+							class="sdk-badge sdk-badge--link"
+						>
+							implements {{ inheritanceDisplayLabel(impl) }}
+						</a>
+						<span v-else class="sdk-badge">
+							implements {{ inheritanceDisplayLabel(impl) }}
+						</span>
+					</template>
+				</div>
+				<div class="sdk-badges-actions">
 					<a
-						v-if="inheritanceHref(impl)"
-						:href="inheritanceHref(impl)!"
-						:target="isExternalInheritance(impl) ? '_blank' : undefined"
-						:rel="isExternalInheritance(impl) ? 'noreferrer' : undefined"
+						v-if="resolvedGuideHref"
+						:href="resolvedGuideHref"
 						class="sdk-badge sdk-badge--link"
 					>
-						implements {{ inheritanceDisplayLabel(impl) }}
+						Guide
 					</a>
-					<span v-else class="sdk-badge">
-						implements {{ inheritanceDisplayLabel(impl) }}
-					</span>
-				</template>
-				<span class="sdk-badges-sep" aria-hidden="true" />
-				<a
-					v-if="resolvedGuideHref"
-					:href="resolvedGuideHref"
-					class="sdk-badge sdk-badge--link"
-				>
-					Guide
-				</a>
-				<a
-					v-if="resolvedRecipeHref"
-					:href="resolvedRecipeHref"
-					class="sdk-badge sdk-badge--link"
-				>
-					Recipes
-				</a>
-				<a
-					:href="sourceUrl"
-					target="_blank"
-					rel="noreferrer"
-					class="sdk-badge sdk-badge--link"
-				>
-					View source
-				</a>
+					<a
+						v-if="resolvedRecipeHref"
+						:href="resolvedRecipeHref"
+						class="sdk-badge sdk-badge--link"
+					>
+						Recipes
+					</a>
+					<a
+						:href="sourceUrl"
+						target="_blank"
+						rel="noreferrer"
+						class="sdk-badge sdk-badge--link"
+					>
+						View source
+					</a>
+				</div>
 			</div>
 			<div
 				v-if="showInheritance && inheritanceChain.length"
@@ -522,23 +563,37 @@ function formatDefault(val: unknown): string {
 			</p>
 		</div>
 
-		<div ref="tablistRef" class="sdk-tabs" role="tablist" aria-label="API sections">
-			<button
-				v-for="(tab, idx) in tabs"
-				:id="`sdk-tab-${tab.id}`"
-				:key="tab.id"
-				type="button"
-				role="tab"
-				:aria-selected="activeTab === tab.id"
-				:aria-controls="activeTab === tab.id ? `sdk-panel-${tab.id}` : undefined"
-				:tabindex="activeTab === tab.id ? 0 : -1"
-				class="sdk-tab"
-				:class="{ 'sdk-tab--active': activeTab === tab.id }"
-				@click="setActiveTab(tab.id)"
-				@keydown="onTabKeydown($event, idx)"
+		<div
+			class="sdk-tabs-wrap"
+			:class="{
+				'sdk-tabs-wrap--fade-left': tabsFadeLeft,
+				'sdk-tabs-wrap--fade-right': tabsFadeRight,
+			}"
+		>
+			<div
+				ref="tablistRef"
+				class="sdk-tabs"
+				role="tablist"
+				aria-label="API sections"
+				@scroll.passive="syncTabsOverflow"
 			>
-				{{ tab.label }}
-			</button>
+				<button
+					v-for="(tab, idx) in tabs"
+					:id="`sdk-tab-${tab.id}`"
+					:key="tab.id"
+					type="button"
+					role="tab"
+					:aria-selected="activeTab === tab.id"
+					:aria-controls="activeTab === tab.id ? `sdk-panel-${tab.id}` : undefined"
+					:tabindex="activeTab === tab.id ? 0 : -1"
+					class="sdk-tab"
+					:class="{ 'sdk-tab--active': activeTab === tab.id }"
+					@click="setActiveTab(tab.id)"
+					@keydown="onTabKeydown($event, idx)"
+				>
+					{{ tab.label }}
+				</button>
+			</div>
 		</div>
 
 		<section
@@ -553,10 +608,10 @@ function formatDefault(val: unknown): string {
 				class="sdk-md"
 				v-html="defaultSymbol.descriptionHtml"
 			/>
-			<h3>Import</h3>
+			<h2 class="sdk-section-heading">Import</h2>
 			<div class="sdk-code-block" v-html="importSnippetHtml" />
 			<div v-if="defaultSymbol?.examplesHtml?.length" class="sdk-mt-md">
-				<h3>Examples</h3>
+				<h2 class="sdk-section-heading">Examples</h2>
 				<div
 					v-for="(exampleHtml, idx) in defaultSymbol.examplesHtml"
 					:key="idx"
@@ -565,7 +620,7 @@ function formatDefault(val: unknown): string {
 				/>
 			</div>
 			<div v-if="defaultSymbol?.seeHtml?.length" class="sdk-mt-md">
-				<h3>See Also</h3>
+				<h2 class="sdk-section-heading">See Also</h2>
 				<ul class="sdk-jsdoc-list">
 					<li
 						v-for="(itemHtml, idx) in defaultSymbol.seeHtml"
@@ -591,7 +646,9 @@ function formatDefault(val: unknown): string {
 				:key="idx"
 				class="sdk-member-card"
 			>
-				<code class="sdk-code">new {{ title }}{{ ctor.signature }}</code>
+				<div class="sdk-signature">
+					<code class="sdk-code">new {{ title }}{{ ctor.signature }}</code>
+				</div>
 				<div
 					v-if="ctor.descriptionHtml || ctor.summaryHtml"
 					class="sdk-mt-sm sdk-md"
@@ -728,11 +785,9 @@ function formatDefault(val: unknown): string {
 			tabindex="0"
 		>
 			<div v-for="ev in meta.events" :key="ev.name" class="sdk-member-card">
-				<div>
+				<div class="sdk-member-head">
 					<strong><code class="sdk-code">{{ ev.name }}</code></strong>
-					<span v-if="ev.allowPreventDefault" class="sdk-badge sdk-ml-sm"
-						>cancelable</span
-					>
+					<span v-if="ev.allowPreventDefault" class="sdk-badge">cancelable</span>
 				</div>
 				<div v-if="ev.summaryHtml" class="sdk-mt-sm sdk-md" v-html="ev.summaryHtml" />
 				<div v-if="ev.parameters.length" class="sdk-table-wrap">
@@ -773,26 +828,24 @@ function formatDefault(val: unknown): string {
 				:key="(m.static ? 'static:' : '') + m.name"
 				class="sdk-member-card"
 			>
-				<div>
+				<div class="sdk-member-head">
 					<strong
 						><code class="sdk-code"
 							>{{ m.static ? "static " : "" }}{{ m.name }}</code
 						></strong
 					>
-					<span v-if="m.visibility === 'protected'" class="sdk-badge sdk-ml-sm"
-						>protected</span
-					>
-					<span v-if="m.since" class="sdk-badge sdk-badge--since sdk-ml-sm"
+					<span v-if="m.visibility === 'protected'" class="sdk-badge">protected</span>
+					<span v-if="m.since" class="sdk-badge sdk-badge--since"
 						>Since {{ m.since }}</span
 					>
-					<span v-if="m.deprecated" class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
+					<span v-if="m.deprecated" class="sdk-badge sdk-badge--deprecated"
 						>Deprecated</span
 					>
 				</div>
 				<p v-if="m.deprecatedHtml" class="sdk-deprecated-note">
 					<strong>Deprecated:</strong> <span v-html="m.deprecatedHtml" />
 				</p>
-				<div v-for="(ov, idx) in m.overloads" :key="idx" class="sdk-mt-sm">
+				<div v-for="(ov, idx) in m.overloads" :key="idx" class="sdk-signature">
 					<code class="sdk-code">{{ m.name }}{{ ov.signature }}</code>
 				</div>
 				<div
@@ -824,20 +877,20 @@ function formatDefault(val: unknown): string {
 			</div>
 
 			<div v-for="fn in exportedFunctions" :key="fn.fqn" class="sdk-member-card">
-				<div>
+				<div class="sdk-member-head">
 					<strong><code class="sdk-code">{{ fn.name }}</code></strong>
-					<span class="sdk-badge sdk-badge--kind sdk-ml-sm">function</span>
-					<span v-if="fn.since" class="sdk-badge sdk-badge--since sdk-ml-sm"
+					<span class="sdk-badge sdk-badge--kind">function</span>
+					<span v-if="fn.since" class="sdk-badge sdk-badge--since"
 						>Since {{ fn.since }}</span
 					>
-					<span v-if="fn.deprecated" class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
+					<span v-if="fn.deprecated" class="sdk-badge sdk-badge--deprecated"
 						>Deprecated</span
 					>
 				</div>
 				<p v-if="fn.deprecatedHtml" class="sdk-deprecated-note">
 					<strong>Deprecated:</strong> <span v-html="fn.deprecatedHtml" />
 				</p>
-				<div v-for="(ov, idx) in fn.overloads ?? []" :key="idx" class="sdk-mt-sm">
+				<div v-for="(ov, idx) in fn.overloads ?? []" :key="idx" class="sdk-signature">
 					<code class="sdk-code">{{ fn.name }}{{ ov.signature }}</code>
 				</div>
 				<div
@@ -915,7 +968,7 @@ function formatDefault(val: unknown): string {
 			tabindex="0"
 		>
 			<div v-if="defaultSymbol?.values?.length" class="sdk-member-card">
-				<h3>Values</h3>
+				<h2 class="sdk-section-heading">Values</h2>
 				<div class="sdk-table-wrap">
 					<table class="sdk-table">
 						<thead>
@@ -941,23 +994,23 @@ function formatDefault(val: unknown): string {
 				</div>
 			</div>
 			<div v-for="sym in secondarySymbols" :key="sym.fqn" class="sdk-member-card">
-				<div>
+				<div class="sdk-member-head">
 					<strong><code class="sdk-code">{{ sym.name }}</code></strong>
-					<span class="sdk-badge sdk-badge--kind sdk-ml-sm">{{ sym.kind }}</span>
-					<span v-if="sym.since" class="sdk-badge sdk-badge--since sdk-ml-sm"
+					<span class="sdk-badge sdk-badge--kind">{{ sym.kind }}</span>
+					<span v-if="sym.since" class="sdk-badge sdk-badge--since"
 						>Since {{ sym.since }}</span
 					>
-					<span v-if="sym.deprecated" class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
+					<span v-if="sym.deprecated" class="sdk-badge sdk-badge--deprecated"
 						>Deprecated</span
 					>
 					<a
 						v-if="sym.reExportedFrom && reExportHref(sym.reExportedFrom)"
 						:href="reExportHref(sym.reExportedFrom)!"
-						class="sdk-badge sdk-badge--link sdk-ml-sm"
+						class="sdk-badge sdk-badge--link"
 					>
 						re-exported from {{ sym.reExportedFrom }}
 					</a>
-					<span v-else-if="sym.reExportedFrom" class="sdk-badge sdk-ml-sm">
+					<span v-else-if="sym.reExportedFrom" class="sdk-badge">
 						re-exported from {{ sym.reExportedFrom }}
 					</span>
 					<a
@@ -973,14 +1026,14 @@ function formatDefault(val: unknown): string {
 								? 'noreferrer'
 								: undefined
 						"
-						class="sdk-badge sdk-badge--link sdk-ml-sm"
+						class="sdk-badge sdk-badge--link"
 					>
 						extends {{ inheritanceDisplayLabel(sym.inheritanceChain[0]) }}
 					</a>
-					<span v-else-if="sym.inheritanceChain?.length" class="sdk-badge sdk-ml-sm">
+					<span v-else-if="sym.inheritanceChain?.length" class="sdk-badge">
 						extends {{ inheritanceDisplayLabel(sym.inheritanceChain[0]) }}
 					</span>
-					<span v-else-if="sym.extends?.length" class="sdk-badge sdk-ml-sm">
+					<span v-else-if="sym.extends?.length" class="sdk-badge">
 						extends {{ sym.extends.join(", ") }}
 					</span>
 				</div>

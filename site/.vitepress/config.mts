@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type DefaultTheme } from "vitepress";
-import { SITE_BASE, siteMarkdownOptions } from "./markdown";
+import { getApiSlug, getModuleDisplayName, SITE_BASE, siteMarkdownOptions } from "./markdown";
+import { createDynamicSearchSplitter, type SearchApiModule } from "./searchIndex";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
 
@@ -12,10 +13,7 @@ interface ApiSymbol {
 	isDefault: boolean;
 }
 
-interface ApiModule {
-	id: string;
-	fqn: string;
-	moduleGroup: string;
+interface ApiModule extends SearchApiModule {
 	sourceFile: string;
 	symbols: ApiSymbol[];
 }
@@ -35,12 +33,6 @@ function loadApiModel(): ApiModel {
 	return JSON.parse(readFileSync(API_MODEL_PATH, "utf8")) as ApiModel;
 }
 
-function getModuleDisplayName(mod: ApiModule, slug: string): string {
-	if (slug === "library") return "ui5.misc.util";
-	const defaultSym = mod.symbols.find((s) => s.isDefault);
-	return defaultSym ? defaultSym.name : (slug.split("/").at(-1) ?? slug);
-}
-
 function buildApiSidebar(model: ApiModel): DefaultTheme.SidebarItem[] {
 	const grouped = Object.groupBy(model.modules, (mod) => mod.moduleGroup);
 
@@ -51,7 +43,7 @@ function buildApiSidebar(model: ApiModel): DefaultTheme.SidebarItem[] {
 			collapsed: false,
 			items: (mods ?? [])
 				.map((mod) => {
-					const slug = mod.id.replace(/^ui5\/misc\/util\//, "");
+					const slug = getApiSlug(mod.id);
 					return { text: getModuleDisplayName(mod, slug), link: `/api/${slug}` };
 				})
 				.toSorted((a, b) => a.text.localeCompare(b.text)),
@@ -89,13 +81,18 @@ export default defineConfig({
 		siteTitle: "ui5.misc.util",
 		search: {
 			provider: "local",
+			options: {
+				miniSearch: {
+					_splitIntoSections: createDynamicSearchSplitter(apiModel.modules),
+				},
+			},
 		},
 		nav: [
 			{ text: "Getting Started", link: "/guides/getting-started/installation" },
 			{ text: "API Reference", link: "/api/" },
-			{ text: "Recipes & Playgrounds", link: "/guides/recipes/" },
+			{ text: "Recipes", link: "/guides/recipes/" },
 			{
-				text: "Architecture & Patterns",
+				text: "Architecture",
 				items: [
 					{
 						text: "Architecture",
@@ -224,7 +221,7 @@ export default defineConfig({
 						},
 						{
 							text: "API Compatibility Table",
-							link: "/guides/getting-started/extraction-guide",
+							link: "/guides/getting-started/extraction-guide#api-compatibility-reference",
 						},
 					],
 				},

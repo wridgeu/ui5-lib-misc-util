@@ -1,6 +1,10 @@
 /** Focusable interactive elements considered when trapping Tab navigation inside a modal dialog. */
 const FOCUSABLE_SELECTOR =
-	'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
+	'button:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), iframe:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+
+function isVisibleFocusable(el: HTMLElement): boolean {
+	return el.checkVisibility({ visibilityProperty: true });
+}
 
 /**
  * Traps keyboard `Tab` / `Shift+Tab` focus cycling within `container` while a fullscreen modal is open.
@@ -10,8 +14,13 @@ const FOCUSABLE_SELECTOR =
  */
 export function trapModalTab(event: KeyboardEvent, container: HTMLElement | null): void {
 	if (!container) return;
-	const focusables = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
-	if (focusables.length === 0) return;
+	const focusables = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+		isVisibleFocusable,
+	);
+	if (focusables.length === 0) {
+		event.preventDefault();
+		return;
+	}
 	const first = focusables[0];
 	const last = focusables[focusables.length - 1];
 	const active = document.activeElement;
