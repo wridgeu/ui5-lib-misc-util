@@ -242,6 +242,40 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
   };
 
   /**
+   * Runtime enum values for `ui5.misc.util.actions.ConfirmMode`.
+   *
+   * @since 0.2.0
+   */
+  const ConfirmMode = {
+    Slide: "Slide",
+    Hold: "Hold"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.actions.ConfirmActionType`.
+   *
+   * @since 0.2.0
+   */
+  const ConfirmActionType = {
+    Default: "Default",
+    Emphasized: "Emphasized",
+    Accept: "Accept",
+    Reject: "Reject",
+    Attention: "Attention"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.actions.ConfirmHoldVariant`.
+   *
+   * @since 0.2.0
+   */
+  const ConfirmHoldVariant = {
+    Bar: "Bar",
+    CircleFill: "CircleFill",
+    CircleRing: "CircleRing"
+  };
+
+  /**
    * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
    *
    * @namespace ui5.misc.util
@@ -259,9 +293,9 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
     name: "ui5.misc.util",
     version: "0.1.0",
     dependencies: ["sap.ui.core", "sap.m"],
-    types: ["ui5.misc.util.spatial.CSSGridTrack", "ui5.misc.util.spatial.cellgrid.Rotation", "ui5.misc.util.spatial.cellgrid.PlacementMode", "ui5.misc.util.spatial.cellgrid.SwapMode", "ui5.misc.util.spatial.dynamicgrid.FillDirection", "ui5.misc.util.spatial.dynamicgrid.FillScope", "ui5.misc.util.spatial.compartmentgrid.StartCorner", "ui5.misc.util.spatial.Accent", "ui5.misc.util.spatial.CornerShape", "ui5.misc.util.spatial.DropAction", "ui5.misc.util.scanner.DebounceMode", "ui5.misc.util.spatial.stack.StackOrientation", "ui5.misc.util.spatial.stack.StackCarrier", "ui5.misc.util.spatial.stack.StackLabelMode", "ui5.misc.util.spatial.stack.StackLimitMode", "ui5.misc.util.spatial.stack.StackShape", "ui5.misc.util.barcode.BarcodeSymbology", "ui5.misc.util.barcode.BarcodeEmptyBehavior", "ui5.misc.util.barcode.BarcodeRotation", "ui5.misc.util.barcode.BarcodeErrorCode", "ui5.misc.util.barcode.BarcodeErrorCorrectionLevel"],
+    types: ["ui5.misc.util.spatial.CSSGridTrack", "ui5.misc.util.spatial.cellgrid.Rotation", "ui5.misc.util.spatial.cellgrid.PlacementMode", "ui5.misc.util.spatial.cellgrid.SwapMode", "ui5.misc.util.spatial.dynamicgrid.FillDirection", "ui5.misc.util.spatial.dynamicgrid.FillScope", "ui5.misc.util.spatial.compartmentgrid.StartCorner", "ui5.misc.util.spatial.Accent", "ui5.misc.util.spatial.CornerShape", "ui5.misc.util.spatial.DropAction", "ui5.misc.util.scanner.DebounceMode", "ui5.misc.util.spatial.stack.StackOrientation", "ui5.misc.util.spatial.stack.StackCarrier", "ui5.misc.util.spatial.stack.StackLabelMode", "ui5.misc.util.spatial.stack.StackLimitMode", "ui5.misc.util.spatial.stack.StackShape", "ui5.misc.util.barcode.BarcodeSymbology", "ui5.misc.util.barcode.BarcodeEmptyBehavior", "ui5.misc.util.barcode.BarcodeRotation", "ui5.misc.util.barcode.BarcodeErrorCode", "ui5.misc.util.barcode.BarcodeErrorCorrectionLevel", "ui5.misc.util.actions.ConfirmMode", "ui5.misc.util.actions.ConfirmActionType", "ui5.misc.util.actions.ConfirmHoldVariant"],
     interfaces: [],
-    controls: ["ui5.misc.util.spatial.cellgrid.CellGrid", "ui5.misc.util.spatial.dynamicgrid.DynamicGrid", "ui5.misc.util.spatial.basiccellgrid.BasicCellGrid", "ui5.misc.util.spatial.compartmentgrid.CompartmentGrid", "ui5.misc.util.scanner.ScannerInput", "ui5.misc.util.spatial.stack.StackViewBase", "ui5.misc.util.spatial.stack.StackIsoView", "ui5.misc.util.spatial.stack.StackElevationView", "ui5.misc.util.spatial.stack.StackLayerView", "ui5.misc.util.barcode.Barcode"],
+    controls: ["ui5.misc.util.spatial.cellgrid.CellGrid", "ui5.misc.util.spatial.dynamicgrid.DynamicGrid", "ui5.misc.util.spatial.basiccellgrid.BasicCellGrid", "ui5.misc.util.spatial.compartmentgrid.CompartmentGrid", "ui5.misc.util.scanner.ScannerInput", "ui5.misc.util.spatial.stack.StackViewBase", "ui5.misc.util.spatial.stack.StackIsoView", "ui5.misc.util.spatial.stack.StackElevationView", "ui5.misc.util.spatial.stack.StackLayerView", "ui5.misc.util.barcode.Barcode", "ui5.misc.util.actions.ConfirmAction"],
     elements: ["ui5.misc.util.spatial.cellgrid.CellGridItem", "ui5.misc.util.spatial.dynamicgrid.DynamicGridItem", "ui5.misc.util.spatial.basiccellgrid.BasicCellGridItem", "ui5.misc.util.spatial.compartmentgrid.CompartmentGridItem", "ui5.misc.util.spatial.stack.StackItem"],
     noLibraryCSS: false
   });
@@ -372,6 +406,12 @@ sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library",
       return typeof v === "string" ? v.trim().toUpperCase() : "";
     }
   }, DataType.getType("string"));
+  thisLib.ConfirmMode = ConfirmMode;
+  DataType.registerEnum("ui5.misc.util.actions.ConfirmMode", ConfirmMode);
+  thisLib.ConfirmActionType = ConfirmActionType;
+  DataType.registerEnum("ui5.misc.util.actions.ConfirmActionType", ConfirmActionType);
+  thisLib.ConfirmHoldVariant = ConfirmHoldVariant;
+  DataType.registerEnum("ui5.misc.util.actions.ConfirmHoldVariant", ConfirmHoldVariant);
   return thisLib;
 });
 //# sourceMappingURL=library-dbg.js.map

@@ -145,6 +145,15 @@
 			"startHere": false
 		},
 		{
+			"title": "ConfirmAction",
+			"description": "Slide or press-and-hold to confirm irreversible warehouse actions without a confirmation dialog.",
+			"target": "confirmAction",
+			"technical": "ConfirmAction (Slide & Hold modes, WCAG 2.5.7 Arm -> Confirm fallback, ActionState integration)",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
 			"title": "ScannerInput",
 			"description": "Type or scan into a field and try its autocomplete and clear options.",
 			"target": "scanner",

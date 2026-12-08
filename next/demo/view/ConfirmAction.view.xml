@@ -1,0 +1,186 @@
+<mvc:View controllerName="demo.util.app.controller.ConfirmAction"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:actions="ui5.misc.util.actions">
+	<Page id="confirmActionPage"
+		title="{i18n>confirmAction.pageTitle}"
+		titleLevel="H1"
+		showNavButton="{= !${app>/inShell} }"
+		navButtonPress=".onNavBack">
+		<content>
+			<VBox class="demoMaxWidth">
+				<MessageStrip
+					text="{i18n>confirmAction.intro}"
+					showIcon="true"
+					class="sapUiSmallMarginBottom" />
+
+				<MessageStrip
+					id="confirmActionMessage"
+					text="{actions>/message}"
+					visible="{= !!${actions>/message} }"
+					type="{actions>/messageType}"
+					showIcon="true"
+					class="sapUiSmallMarginBottom" />
+
+				<FlexBox class="demoColumns">
+					<VBox>
+						<Panel headerText="{i18n>confirmAction.preconditionsPanel}" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginBottom">
+									<CheckBox
+										id="cbHuWeighed"
+										text="{i18n>confirmAction.huWeighed}"
+										selected="{scenario>/huWeighed}"
+										select=".onScenarioChange"
+										editable="{= !${actions>/busy} }"
+										class="sapUiMediumMarginEnd" />
+									<CheckBox
+										id="cbBinVerified"
+										text="{i18n>confirmAction.binVerified}"
+										selected="{scenario>/binVerified}"
+										select=".onScenarioChange"
+										editable="{= !${actions>/busy} }"
+										class="sapUiMediumMarginEnd" />
+									<CheckBox
+										id="cbHuClosed"
+										text="{i18n>confirmAction.huClosed}"
+										selected="{scenario>/huClosed}"
+										select=".onScenarioChange"
+										editable="{= !${actions>/busy} }"
+										class="sapUiMediumMarginEnd" />
+									<CheckBox
+										id="cbWtOpen"
+										text="{i18n>confirmAction.wtOpen}"
+										selected="{scenario>/wtOpen}"
+										select=".onScenarioChange"
+										editable="{= !${actions>/busy} }"
+										class="sapUiMediumMarginEnd" />
+									<CheckBox
+										id="cbAsyncDelay"
+										text="{i18n>confirmAction.asyncDelay}"
+										selected="{playground>/asyncDelay}"
+										editable="{= !${actions>/busy} }"
+										class="sapUiMediumMarginEnd" />
+									<Button
+										id="btnResetScenario"
+										text="{i18n>confirmAction.resetScenario}"
+										press=".onResetScenario"
+										enabled="{= !${actions>/busy} }" />
+								</HBox>
+							</VBox>
+						</Panel>
+
+						<Panel headerText="{i18n>confirmAction.slidePanel}" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<!-- #region doc:confirm-slide-actionstate -->
+								<actions:ConfirmAction
+									id="confirmCloseHu"
+									text="{i18n>confirmAction.closeHu}"
+									mode="Slide"
+									type="Emphasized"
+									enabled="{actions>/closeHu/enabled}"
+									visible="{actions>/closeHu/visible}"
+									disabledReason="{actions>/closeHu/reason}"
+									busy="{= ${actions>/running} === 'closeHu' }"
+									busyIndicatorDelay="0"
+									confirm=".onConfirm('closeHu', $event)"
+									blockedPress=".onBlocked('closeHu', $event)"
+									class="sapUiSmallMarginBottom" />
+								<!-- #endregion doc:confirm-slide-actionstate -->
+
+								<actions:ConfirmAction
+									id="confirmZeroStock"
+									text="{i18n>confirmAction.zeroStock}"
+									mode="Slide"
+									type="Attention"
+									enabled="{actions>/zeroStock/enabled}"
+									visible="{actions>/zeroStock/visible}"
+									disabledReason="{actions>/zeroStock/reason}"
+									busy="{= ${actions>/running} === 'zeroStock' }"
+									busyIndicatorDelay="0"
+									confirm=".onConfirm('zeroStock', $event)" />
+							</VBox>
+						</Panel>
+
+						<Panel headerText="{i18n>confirmAction.holdPanel}" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<HBox wrap="Wrap" renderType="Bare" alignItems="Center" class="sapUiSmallMarginBottom">
+									<Label
+										id="holdVariantLabel"
+										text="{i18n>confirmAction.holdVariantLabel}"
+										labelFor="holdVariantSelector"
+										class="sapUiSmallMarginEnd" />
+									<SegmentedButton
+										id="holdVariantSelector"
+										selectedKey="{playground>/holdVariant}">
+										<items>
+											<SegmentedButtonItem key="Bar" text="{i18n>confirmAction.holdVariant.bar}" />
+											<SegmentedButtonItem
+												key="CircleFill"
+												text="{i18n>confirmAction.holdVariant.circleFill}" />
+											<SegmentedButtonItem
+												key="CircleRing"
+												text="{i18n>confirmAction.holdVariant.circleRing}" />
+										</items>
+									</SegmentedButton>
+								</HBox>
+								<Label
+									id="holdDurationLabel"
+									text="{i18n>confirmAction.holdDurationLabel}: {playground>/holdDurationMs} ms"
+									labelFor="holdDurationSlider" />
+								<Slider
+									id="holdDurationSlider"
+									value="{playground>/holdDurationMs}"
+									min="200"
+									max="2000"
+									step="100"
+									width="100%"
+									class="sapUiSmallMarginBottom" />
+								<HBox wrap="Wrap" renderType="Bare" alignItems="Start">
+									<!-- #region doc:confirm-hold-actionstate -->
+									<actions:ConfirmAction
+										id="confirmPostGi"
+										text="{= ${playground>/holdVariant} === 'Bar' ? ${i18n>confirmAction.postGi} : ${i18n>confirmAction.postGiShort} }"
+										mode="Hold"
+										holdVariant="{playground>/holdVariant}"
+										type="Accept"
+										icon="sap-icon://shipping-status"
+										holdDurationMs="{playground>/holdDurationMs}"
+										enabled="{actions>/postGi/enabled}"
+										visible="{actions>/postGi/visible}"
+										disabledReason="{actions>/postGi/reason}"
+										busy="{= ${actions>/running} === 'postGi' }"
+										busyIndicatorDelay="0"
+										confirm=".onConfirm('postGi', $event)"
+										class="sapUiSmallMarginEnd sapUiSmallMarginBottom" />
+									<!-- #endregion doc:confirm-hold-actionstate -->
+
+									<actions:ConfirmAction
+										id="confirmCancelWt"
+										text="{= ${playground>/holdVariant} === 'Bar' ? ${i18n>confirmAction.cancelWt} : ${i18n>confirmAction.cancelWtShort} }"
+										mode="Hold"
+										holdVariant="{playground>/holdVariant}"
+										type="Reject"
+										icon="sap-icon://decline"
+										holdDurationMs="{playground>/holdDurationMs}"
+										enabled="{actions>/cancelWt/enabled}"
+										visible="{actions>/cancelWt/visible}"
+										disabledReason="{actions>/cancelWt/reason}"
+										busy="{= ${actions>/running} === 'cancelWt' }"
+										busyIndicatorDelay="0"
+										confirm=".onConfirm('cancelWt', $event)"
+										class="sapUiSmallMarginBottom" />
+								</HBox>
+							</VBox>
+						</Panel>
+					</VBox>
+
+					<VBox>
+						<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+					</VBox>
+				</FlexBox>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

@@ -294,6 +294,11 @@
 					"target": "actions"
 				},
 				{
+					"name": "confirmAction",
+					"pattern": "confirm-action",
+					"target": "confirmAction"
+				},
+				{
 					"name": "messagingOData",
 					"pattern": "messaging-odata",
 					"target": "messagingOData"
@@ -409,6 +414,11 @@
 					"name": "Actions",
 					"level": 2,
 					"title": "{i18n>actions.title}"
+				},
+				"confirmAction": {
+					"name": "ConfirmAction",
+					"level": 2,
+					"title": "{i18n>confirmAction.pageTitle}"
 				},
 				"messagingOData": {
 					"name": "MessagingOData",
