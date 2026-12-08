@@ -31,6 +31,7 @@ sap.ui.define(["sap/ui/core/IconPool", "sap/ui/core/Renderer"], function (sap_ui
       const busy = control.getBusy();
       const blocked = Boolean(enabled && reason);
       const type = control.getType().toLowerCase();
+      const iconOnly = mode === "Hold" && control.getIcon().trim().length > 0 && control.getText().trim().length === 0;
       rm.class("ui5MiscUtilConfirmAction");
       rm.class(`ui5MiscUtilConfirmAction--mode-${mode.toLowerCase()}`);
       if (mode === "Hold") {
@@ -38,44 +39,29 @@ sap.ui.define(["sap/ui/core/IconPool", "sap/ui/core/Renderer"], function (sap_ui
         if (holdVariant !== "Bar") {
           rm.class("ui5MiscUtilConfirmAction--circular");
         }
+        if (iconOnly) {
+          rm.class("ui5MiscUtilConfirmAction--icon-only");
+        }
       }
       rm.class(`ui5MiscUtilConfirmAction--type-${type}`);
       if (!enabled) rm.class("ui5MiscUtilConfirmAction--disabled");
       if (blocked) rm.class("ui5MiscUtilConfirmAction--blocked");
       if (busy) rm.class("ui5MiscUtilConfirmAction--busy");
       const width = control.getWidth();
-      if (width) rm.style("width", width);
+      if (width) {
+        rm.style("width", width);
+        rm.style("min-width", "0");
+      }
     },
     /** Renders the focusable interactive track/button surface. */
     renderTrack(rm, control) {
       const mode = control.getMode();
-      const holdVariant = control.getHoldVariant();
-      const reason = control.getDisabledReason().trim();
-      const enabled = control.getEnabled();
-      const busy = control.getBusy();
       const id = control.getId();
-      const isRing = mode === "Hold" && holdVariant === "CircleRing";
+      const isRing = mode === "Hold" && control.getHoldVariant() === "CircleRing";
       rm.openStart("div", `${id}-track`);
       rm.class("ui5MiscUtilConfirmActionTrack");
-      rm.attr("tabindex", enabled ? "0" : "-1");
-      const hasText = control.getText().trim().length > 0;
-      const localDescribedBy = [];
-      if (reason) localDescribedBy.push(`${id}-reason`);
-      if (enabled && !reason && !busy) localDescribedBy.push(`${id}-hint`);
-      rm.accessibilityState(control, {
-        role: "button",
-        busy: busy || null,
-        labelledby: hasText ? {
-          value: `${id}-label`,
-          append: true
-        } : undefined,
-        describedby: localDescribedBy.length > 0 ? {
-          value: localDescribedBy.join(" "),
-          append: true
-        } : undefined
-      });
-      const tooltip = control.getTooltip_AsString();
-      if (tooltip) rm.attr("title", tooltip);
+      rm.attr("tabindex", control.getEnabled() ? "0" : "-1");
+      this.writeTrackAccessibility(rm, control);
       rm.openEnd();
       if (isRing) {
         this.renderProgressRing(rm, control);
@@ -90,6 +76,32 @@ sap.ui.define(["sap/ui/core/IconPool", "sap/ui/core/Renderer"], function (sap_ui
         this.renderThumb(rm, control);
       }
       rm.close("div");
+    },
+    /** Writes ARIA attributes and optional tooltip onto the track surface. */
+    writeTrackAccessibility(rm, control) {
+      const id = control.getId();
+      const reason = control.getDisabledReason().trim();
+      const enabled = control.getEnabled();
+      const busy = control.getBusy();
+      const hasText = control.getText().trim().length > 0;
+      const localDescribedBy = [];
+      if (reason) localDescribedBy.push(`${id}-reason`);
+      if (enabled && !reason && !busy) localDescribedBy.push(`${id}-hint`);
+      const tooltip = control.getTooltip_AsString()?.trim() ?? "";
+      rm.accessibilityState(control, {
+        role: "button",
+        busy: busy || null,
+        label: !hasText && tooltip ? tooltip : undefined,
+        labelledby: hasText ? {
+          value: `${id}-label`,
+          append: true
+        } : undefined,
+        describedby: localDescribedBy.length > 0 ? {
+          value: localDescribedBy.join(" "),
+          append: true
+        } : undefined
+      });
+      if (tooltip) rm.attr("title", tooltip);
     },
     /** Renders the perimeter SVG radial progress ring in `Hold` + `CircleRing` mode. */
     renderProgressRing(rm, control) {
@@ -125,7 +137,9 @@ sap.ui.define(["sap/ui/core/IconPool", "sap/ui/core/Renderer"], function (sap_ui
         });
       }
       rm.openStart("span", `${control.getId()}-${idSuffix}-text`).class("ui5MiscUtilConfirmActionLabelText").openEnd();
-      rm.text(displayText);
+      if (displayText.trim().length > 0) {
+        rm.text(displayText);
+      }
       rm.close("span");
       rm.close("span");
     },
