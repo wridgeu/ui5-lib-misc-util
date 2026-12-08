@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
 	existsSync,
 	globSync,
@@ -19,14 +19,18 @@ import {
 	filterQUnitTests,
 	formatQUnitFailure,
 	isLinkedWorktree,
+	quoteShellArg,
 	resolveSelectedProjects,
 	resolveSuiteServerConfig,
 } from "./playwright/qunit-shared.mjs";
 import { pruneIndexDts } from "./prune-index-dts.mjs";
 import {
 	isProcessAlive,
+	killProcessTree,
 	parseServerArgs,
+	prepareLaunch,
 	pruneStaleTempConfigs,
+	resolvePackageBin,
 	stripLivereloadMiddleware,
 } from "./run-server.mjs";
 import {
@@ -399,61 +403,110 @@ describe("playwright QUnit helpers", () => {
 		assert.match(msg, /Uncaught ReferenceError: boom/);
 	});
 
-	it("detects linked git worktrees and derives deterministic isolated ports", () => {
+	it("detects linked git worktrees (excluding submodules) and derives isolated ports", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "wt-detect-"));
 		try {
 			const mainDir = join(tmp, "main-checkout");
 			const linkedDir = join(tmp, "linked-worktree");
-			mkdirSync(join(mainDir, ".git"), { recursive: true });
+			const submoduleDir = join(tmp, "submod");
+			const separateDir = join(tmp, "separate-git");
+
+			mkdirSync(join(mainDir, ".git", "worktrees", "wt1"), { recursive: true });
+			writeFileSync(join(mainDir, ".git", "worktrees", "wt1", "commondir"), "../..\n");
+			mkdirSync(join(mainDir, ".git", "modules", "submod"), { recursive: true });
+			mkdirSync(join(tmp, "ext-gitdir"), { recursive: true });
+
 			mkdirSync(linkedDir, { recursive: true });
 			writeFileSync(join(linkedDir, ".git"), "gitdir: ../main-checkout/.git/worktrees/wt1\n");
+			mkdirSync(submoduleDir, { recursive: true });
+			writeFileSync(
+				join(submoduleDir, ".git"),
+				"gitdir: ../main-checkout/.git/modules/submod\n",
+			);
+			mkdirSync(separateDir, { recursive: true });
+			writeFileSync(join(separateDir, ".git"), "gitdir: ../ext-gitdir\n");
 
 			assert.strictEqual(isLinkedWorktree(mainDir), false);
 			assert.strictEqual(isLinkedWorktree(linkedDir), true);
+			assert.strictEqual(isLinkedWorktree(submoduleDir), false);
+			assert.strictEqual(isLinkedWorktree(separateDir), false);
 			assert.strictEqual(isLinkedWorktree(join(tmp, "missing")), false);
 
-			const baseA = computeWorktreePortBase(linkedDir);
-			assert.strictEqual(baseA, computeWorktreePortBase(linkedDir.toUpperCase()));
-			assert.ok(baseA >= 18_000 && baseA < 28_000 && baseA % 10 === 0);
-			assert.notStrictEqual(baseA, computeWorktreePortBase(join(tmp, "linked-worktree-2")));
+			// Fixed deterministic paths (no random mkdtempSync birthday-collision flake).
+			const winBase = computeWorktreePortBase("C:/worktrees/alpha", "win32");
+			assert.strictEqual(winBase, computeWorktreePortBase("c:\\WORKTREES\\ALPHA", "win32"));
+			assert.ok(winBase >= 10_000 && winBase < 32_000 && winBase % 5 === 0);
+			assert.notStrictEqual(winBase, computeWorktreePortBase("C:/worktrees/beta", "win32"));
+			assert.notStrictEqual(
+				computeWorktreePortBase("/worktrees/PR-1", "linux"),
+				computeWorktreePortBase("/worktrees/pr-1", "linux"),
+			);
 
 			const mainCfg = resolveSuiteServerConfig("demo", {
 				repoRoot: mainDir,
 				env: {},
 				watchParentPid: 4242,
+				nodeExecPath: "C:\\Program Files\\nodejs\\node.exe",
+				platform: "win32",
 			});
 			assert.strictEqual(mainCfg.baseUrl, "http://localhost:8082");
 			assert.strictEqual(mainCfg.reuseExistingServer, true);
-			assert.match(mainCfg.command ?? "", /--no-livereload --watch-parent 4242$/);
+			assert.match(mainCfg.command ?? "", /^"C:\\Program Files\\nodejs\\node\.exe" /);
+			assert.match(mainCfg.command ?? "", /--no-livereload --watch-pid 4242$/);
+
+			const libCfg = resolveSuiteServerConfig("lib", {
+				repoRoot: mainDir,
+				env: { PLAYWRIGHT_ISOLATED: "1" },
+				watchParentPid: 4242,
+				nodeExecPath: "/usr/bin/node",
+				platform: "linux",
+			});
+			assert.strictEqual(libCfg.reuseExistingServer, false);
+			assert.ok(!(libCfg.command ?? "").includes("--no-livereload"));
 
 			const ciCfg = resolveSuiteServerConfig("e2e-flp", {
 				repoRoot: mainDir,
 				env: { CI: "true" },
 				watchParentPid: 4242,
+				nodeExecPath: "/usr/bin/node",
+				platform: "linux",
 			});
 			assert.strictEqual(ciCfg.baseUrl, "http://localhost:8084");
 			assert.strictEqual(ciCfg.reuseExistingServer, false);
 			assert.match(ciCfg.command ?? "", /--config ui5-flp\.yaml --port 8084 --no-livereload/);
 
-			const wtDemo = resolveSuiteServerConfig("demo", {
-				repoRoot: linkedDir,
-				env: {},
-				watchParentPid: 4242,
-			});
-			const wtLib = resolveSuiteServerConfig("lib", {
-				repoRoot: linkedDir,
-				env: {},
-				watchParentPid: 4242,
-			});
-			const wtFlp = resolveSuiteServerConfig("e2e-flp", {
-				repoRoot: linkedDir,
-				env: {},
-				watchParentPid: 4242,
-			});
-			assert.strictEqual(wtDemo.port, baseA);
-			assert.strictEqual(wtLib.port, baseA + 1);
-			assert.strictEqual(wtFlp.port, baseA + 2);
+			const wtBase = computeWorktreePortBase(linkedDir);
+			const wtDemo = resolveSuiteServerConfig("demo", { repoRoot: linkedDir, env: {} });
+			const wtLib = resolveSuiteServerConfig("lib", { repoRoot: linkedDir, env: {} });
+			const wtFlp = resolveSuiteServerConfig("e2e-flp", { repoRoot: linkedDir, env: {} });
+			const wtE2e = resolveSuiteServerConfig("e2e", { repoRoot: linkedDir, env: {} });
+			assert.deepEqual(
+				[wtDemo.port, wtLib.port, wtFlp.port, wtE2e.port],
+				[wtBase, wtBase + 1, wtBase + 2, wtBase + 3],
+			);
 			assert.strictEqual(wtDemo.reuseExistingServer, false);
+
+			const optOutCfg = resolveSuiteServerConfig("demo", {
+				repoRoot: linkedDir,
+				env: { PLAYWRIGHT_ISOLATED: "0" },
+			});
+			assert.strictEqual(optOutCfg.port, 8082);
+			assert.strictEqual(optOutCfg.reuseExistingServer, true);
+
+			const portBaseCfg = resolveSuiteServerConfig("e2e", {
+				repoRoot: mainDir,
+				env: { PLAYWRIGHT_PORT_BASE: "22000" },
+			});
+			assert.strictEqual(portBaseCfg.port, 22003);
+			assert.strictEqual(portBaseCfg.reuseExistingServer, false);
+			assert.throws(
+				() =>
+					resolveSuiteServerConfig("demo", {
+						repoRoot: mainDir,
+						env: { PLAYWRIGHT_PORT_BASE: "80" },
+					}),
+				/PLAYWRIGHT_PORT_BASE must be between/,
+			);
 
 			const overrideCfg = resolveSuiteServerConfig("demo", {
 				repoRoot: linkedDir,
@@ -461,6 +514,17 @@ describe("playwright QUnit helpers", () => {
 			});
 			assert.strictEqual(overrideCfg.baseUrl, "http://localhost:9999");
 			assert.strictEqual(overrideCfg.command, null);
+
+			assert.strictEqual(quoteShellArg("plain-arg", "linux"), "plain-arg");
+			assert.strictEqual(quoteShellArg("a 'b' c", "linux"), "'a '\\''b'\\'' c'");
+			assert.strictEqual(
+				quoteShellArg("C:\\Program Files\\nodejs\\node.exe", "win32"),
+				'"C:\\Program Files\\nodejs\\node.exe"',
+			);
+			assert.throws(
+				() => quoteShellArg("bad%PATH%", "win32"),
+				/Unsafe Windows shell argument/,
+			);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
@@ -468,7 +532,7 @@ describe("playwright QUnit helpers", () => {
 });
 
 describe("run-server lifecycle wrapper", () => {
-	it("strips ui5-middleware-livereload from demo-app ui5 configs while keeping other middlewares", () => {
+	it("strips ui5-middleware-livereload via js-yaml across edge cases and protects dependents", () => {
 		for (const rel of ["packages/demo-app/ui5.yaml", "packages/demo-app/ui5-flp.yaml"]) {
 			const raw = readFileSync(resolve(ROOT, rel), "utf8");
 			const stripped = stripLivereloadMiddleware(raw);
@@ -487,45 +551,89 @@ describe("run-server lifecycle wrapper", () => {
 		const libYaml = readFileSync(resolve(ROOT, "packages/lib/ui5.yaml"), "utf8");
 		assert.strictEqual(stripLivereloadMiddleware(libYaml), libYaml);
 
-		const nestedYaml = [
+		// Sole middleware: must remove `customMiddleware` cleanly (no `null` value).
+		const soleMiddlewareYaml = [
+			'specVersion: "4.0"',
+			"metadata:",
+			"  name: minimal",
+			"type: application",
 			"server:",
 			"  customMiddleware:",
 			"    - name: ui5-middleware-livereload",
 			"      afterMiddleware: compression",
+		].join("\n");
+		const soleStripped = stripLivereloadMiddleware(soleMiddlewareYaml);
+		assert.ok(!soleStripped.includes("customMiddleware"));
+		assert.ok(!soleStripped.includes("ui5-middleware-livereload"));
+
+		// Column-0 comment + alternate key order + nested configuration.
+		const trickyYaml = [
+			"server:",
+			"  customMiddleware:",
+			"    - name: keep-first",
+			"      afterMiddleware: compression",
+			"    - afterMiddleware: keep-first",
+			"# column-0 comment inside block",
+			"      name: ui5-middleware-livereload",
 			"      configuration:",
 			"        port: 35729",
-			"    - name: keep-me",
-			"      afterMiddleware: compression",
+			"    - { name: keep-last, afterMiddleware: keep-first }",
 		].join("\n");
-		const cleaned = stripLivereloadMiddleware(nestedYaml);
+		const cleaned = stripLivereloadMiddleware(trickyYaml);
 		assert.ok(!cleaned.includes("ui5-middleware-livereload"));
 		assert.ok(!cleaned.includes("35729"));
-		assert.ok(cleaned.includes("- name: keep-me"));
+		assert.ok(cleaned.includes("keep-first"));
+		assert.ok(cleaned.includes("keep-last"));
 
 		assert.throws(
 			() =>
 				stripLivereloadMiddleware(
-					"  - name: other\n    afterMiddleware: ui5-middleware-livereload\n",
+					"server:\n  customMiddleware:\n    - name: other\n      afterMiddleware: ui5-middleware-livereload\n",
 				),
-			/another middleware depends on it/,
+			/depends on it/,
+		);
+		assert.throws(
+			() =>
+				stripLivereloadMiddleware(
+					"server:\n  customMiddleware:\n    - name: other\n      beforeMiddleware: ui5-middleware-livereload\n",
+				),
+			/depends on it/,
 		);
 	});
 
-	it("parses CLI arguments and validates errors", () => {
+	it("resolves package binaries via package.json#bin for both @ui5/cli and vitepress", () => {
+		const ui5Bin = resolvePackageBin("@ui5/cli", "ui5", resolve(ROOT, "packages/demo-app"));
+		const vpBin = resolvePackageBin("vitepress", "vitepress", resolve(ROOT, "site"));
+		assert.strictEqual(existsSync(ui5Bin), true, `missing ${ui5Bin}`);
+		assert.strictEqual(existsSync(vpBin), true, `missing ${vpBin}`);
+
+		const vpLaunch = prepareLaunch(
+			parseServerArgs(["vitepress", "--workspace=site", "--port=4173"]),
+			resolve(ROOT, "site"),
+		);
+		assert.strictEqual(vpLaunch.command, process.execPath);
+		assert.strictEqual(vpLaunch.useIpc, true);
+		assert.ok(vpLaunch.args.includes(vpBin));
+		assert.ok(vpLaunch.args.includes("4173"));
+
+		assert.throws(
+			() => resolvePackageBin("@nonexistent-scope/missing-pkg-xyz", "bin", ROOT),
+			/Could not resolve/,
+		);
+	});
+
+	it("parses CLI arguments via native util.parseArgs and validates bounds and modes", () => {
 		assert.deepEqual(
 			parseServerArgs([
 				"ui5",
-				"--workspace",
-				"packages/demo-app",
-				"--config",
-				"ui5-flp.yaml",
-				"--port",
+				"--workspace=packages/demo-app",
+				"--config=ui5-flp.yaml",
+				"-p",
 				"8084",
 				"--no-livereload",
-				"--watch-parent",
+				"--watch-pid",
 				"1234",
-				"--ttl",
-				"900",
+				"--ttl=900",
 			]),
 			{
 				mode: "ui5",
@@ -534,20 +642,49 @@ describe("run-server lifecycle wrapper", () => {
 				port: 8084,
 				noLivereload: true,
 				watchParentPid: 1234,
+				watchParentFromPpid: false,
 				ttlSeconds: 900,
 				extraArgs: [],
 			},
 		);
 
+		const bareWatch = parseServerArgs([
+			"vitepress",
+			"--workspace",
+			"site",
+			"--watch-parent",
+			"--ttl",
+			"60",
+		]);
+		assert.strictEqual(bareWatch.watchParentFromPpid, true);
+		assert.strictEqual(bareWatch.watchParentPid, process.ppid);
+		assert.strictEqual(bareWatch.ttlSeconds, 60);
+
+		const execParsed = parseServerArgs(["exec", "--ttl", "5", "--", "node", "-v"]);
+		assert.deepEqual(execParsed.extraArgs, ["node", "-v"]);
+
 		assert.throws(() => parseServerArgs(["badmode"]), /Expected mode/);
 		assert.throws(() => parseServerArgs(["ui5", "--port", "abc"]), /--port expects/);
-		assert.throws(() => parseServerArgs(["ui5", "--workspace"]), /--workspace requires/);
-		assert.throws(() => parseServerArgs(["exec"]), /requires a command/);
+		assert.throws(() => parseServerArgs(["ui5", "--port", "70000"]), /between 1 and 65535/);
+		assert.throws(() => parseServerArgs(["ui5", "--ttl", "99999999"]), /between 1 and 2147483/);
+		assert.throws(() => parseServerArgs(["ui5", "--workspace", ""]), /non-empty value/);
+		assert.throws(() => parseServerArgs(["ui5", "--config", ""]), /non-empty value/);
+		assert.throws(
+			() => parseServerArgs(["ui5", "--watch-parent", "--watch-pid", "123"]),
+			/not both/,
+		);
+		assert.throws(
+			() => parseServerArgs(["vitepress", "--no-livereload"]),
+			/only valid in "ui5" mode/,
+		);
+		assert.throws(() => parseServerArgs(["exec", "--port", "8080", "--", "node"]), /not valid/);
+		assert.throws(() => parseServerArgs(["exec"]), /requires a non-empty command/);
+		assert.throws(() => parseServerArgs(["exec", "--", ""]), /requires a non-empty command/);
 		assert.strictEqual(isProcessAlive(process.pid), true);
 		assert.strictEqual(isProcessAlive(-1), false);
 	});
 
-	it("prunes stale ui5-headless temp configs for dead PIDs without touching live ones", () => {
+	it("prunes stale ui5-headless temp configs with startup grace window and max-age cap", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "prune-ui5-tmp-"));
 		try {
 			const liveFile = join(tmp, `ui5-headless-${process.pid}-aabbccddeeff.yaml`);
@@ -557,32 +694,134 @@ describe("run-server lifecycle wrapper", () => {
 			writeFileSync(deadFile, "dead\n");
 			writeFileSync(otherFile, "other\n");
 
-			assert.strictEqual(pruneStaleTempConfigs(tmp), 1);
+			// Within 60s grace window: nothing deleted (prevents cross-namespace startup race).
+			assert.strictEqual(pruneStaleTempConfigs(tmp, { now: Date.now() + 5_000 }), 0);
+			assert.strictEqual(existsSync(deadFile), true);
+
+			// Past grace window: dead PID removed, live PID kept, unrelated kept.
+			assert.strictEqual(pruneStaleTempConfigs(tmp, { now: Date.now() + 120_000 }), 1);
 			assert.strictEqual(existsSync(liveFile), true);
 			assert.strictEqual(existsSync(deadFile), false);
+			assert.strictEqual(existsSync(otherFile), true);
+
+			// Past 24h max-age cap: even a live (possibly recycled) PID temp config is pruned.
+			assert.strictEqual(
+				pruneStaleTempConfigs(tmp, { now: Date.now() + 25 * 60 * 60 * 1000 }),
+				1,
+			);
+			assert.strictEqual(existsSync(liveFile), false);
 			assert.strictEqual(existsSync(otherFile), true);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
 	});
 
-	it("terminates a long-running child process automatically when --ttl expires", () => {
-		const res = spawnSync(
-			process.execPath,
-			[
-				resolve(ROOT, "scripts/run-server.mjs"),
-				"exec",
-				"--ttl",
-				"1",
-				"--",
+	it("terminates both child and grandchild processes when --ttl expires", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "ttl-tree-"));
+		const pidFile = join(tmp, "pids.json");
+		const pidsToReap = [];
+		try {
+			const childScript = [
+				'const { spawn } = require("node:child_process");',
+				'const { writeFileSync } = require("node:fs");',
+				'const gc = spawn(process.execPath, ["-e", "setInterval(() => {}, 10_000)"], { stdio: "ignore" });',
+				`writeFileSync(${JSON.stringify(pidFile)}, JSON.stringify({ child: process.pid, grandchild: gc.pid }));`,
+				"setInterval(() => {}, 10_000);",
+			].join(" ");
+
+			const res = spawnSync(
 				process.execPath,
-				"-e",
-				"setInterval(() => {}, 10_000)",
-			],
-			{ cwd: ROOT, encoding: "utf8", timeout: 10_000 },
-		);
-		assert.strictEqual(res.status, 0, res.stderr);
-		assert.match(res.stderr, /TTL 1s reached/);
+				[
+					resolve(ROOT, "scripts/run-server.mjs"),
+					"exec",
+					"--ttl",
+					"1",
+					"--",
+					process.execPath,
+					"-e",
+					childScript,
+				],
+				{ cwd: ROOT, encoding: "utf8", timeout: 15_000 },
+			);
+			assert.strictEqual(res.status, 0, res.stderr);
+			assert.match(res.stderr, /TTL 1s reached/);
+
+			const recorded = JSON.parse(readFileSync(pidFile, "utf8"));
+			pidsToReap.push(recorded.child, recorded.grandchild);
+			assert.strictEqual(isProcessAlive(recorded.child), false, "child still alive");
+			assert.strictEqual(
+				isProcessAlive(recorded.grandchild),
+				false,
+				"grandchild still alive",
+			);
+		} finally {
+			for (const pid of pidsToReap) {
+				killProcessTree(pid, { signal: "SIGKILL" });
+			}
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("terminates child automatically when --watch-pid target exits", async () => {
+		const tmp = mkdtempSync(join(tmpdir(), "watch-pid-"));
+		const childPidFile = join(tmp, "child.pid");
+		const dummyParent = spawn(process.execPath, ["-e", "setInterval(() => {}, 10_000)"], {
+			stdio: "ignore",
+		});
+		let runner = null;
+		let recordedChildPid = null;
+		try {
+			const childScript = [
+				`require("node:fs").writeFileSync(${JSON.stringify(childPidFile)}, String(process.pid));`,
+				"setInterval(() => {}, 10_000);",
+			].join(" ");
+			runner = spawn(
+				process.execPath,
+				[
+					resolve(ROOT, "scripts/run-server.mjs"),
+					"exec",
+					"--watch-pid",
+					String(dummyParent.pid),
+					"--",
+					process.execPath,
+					"-e",
+					childScript,
+				],
+				{ cwd: ROOT, stdio: ["ignore", "ignore", "pipe"] },
+			);
+
+			// Wait until child has started and written its PID.
+			const deadline = Date.now() + 8_000;
+			while (!existsSync(childPidFile) && Date.now() < deadline) {
+				await new Promise((r) => setTimeout(r, 50));
+			}
+			assert.strictEqual(existsSync(childPidFile), true, "child never started");
+			recordedChildPid = Number.parseInt(readFileSync(childPidFile, "utf8"), 10);
+
+			// Kill the watched parent and wait for run-server to self-terminate.
+			killProcessTree(dummyParent.pid, { signal: "SIGKILL" });
+			const exitCode = await new Promise((resolveCode, reject) => {
+				const timer = setTimeout(
+					() => reject(new Error("run-server did not exit")),
+					10_000,
+				);
+				runner.once("exit", (code) => {
+					clearTimeout(timer);
+					resolveCode(code);
+				});
+			});
+			assert.strictEqual(exitCode, 0);
+			assert.strictEqual(
+				isProcessAlive(recordedChildPid),
+				false,
+				"watched child still alive",
+			);
+		} finally {
+			killProcessTree(dummyParent.pid, { signal: "SIGKILL" });
+			if (runner?.pid) killProcessTree(runner.pid, { signal: "SIGKILL" });
+			if (recordedChildPid) killProcessTree(recordedChildPid, { signal: "SIGKILL" });
+			rmSync(tmp, { recursive: true, force: true });
+		}
 	});
 });
 

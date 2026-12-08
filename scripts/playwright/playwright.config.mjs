@@ -22,10 +22,12 @@ for (const name of selectedProjects) {
 	}
 	seenServerUrls.add(resolved.baseUrl);
 	webServer.push({
+		name,
 		command: resolved.command,
 		url: suite.readyPath ? `${resolved.baseUrl}${suite.readyPath}` : resolved.baseUrl,
 		cwd: REPO_ROOT,
 		reuseExistingServer: resolved.reuseExistingServer,
+		gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
 		timeout: suite.readyTimeoutMs ?? 60_000,
 	});
 }

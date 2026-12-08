@@ -49,7 +49,7 @@
 		"postbuild": "node ../../scripts/prune-index-dts.mjs && node ../../scripts/check-dist-dts.mjs",
 		"prepublishOnly": "npm run build",
 		"start": "ui5 serve",
-		"start:test": "node ../../scripts/run-server.mjs ui5 --workspace packages/lib --port 8083 --no-livereload",
+		"start:test": "node ../../scripts/run-server.mjs ui5 --workspace packages/lib --port 8083",
 		"typecheck": "tsc --noEmit",
 		"lint:ui5": "ui5lint",
 		"generate-interfaces": "ts-interface-generator",

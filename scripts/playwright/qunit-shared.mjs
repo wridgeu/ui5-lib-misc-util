@@ -3,13 +3,20 @@
  */
 
 import { createHash } from "node:crypto";
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 const TEST_STARTER = "resources/sap/ui/test/starter/Test.qunit.html";
-const WORKTREE_PORT_RANGE_START = 18_000;
-const WORKTREE_PORT_SLOTS = 1000;
-const WORKTREE_PORT_STRIDE = 10;
+// Stay below Linux's default ephemeral port range (32768-60999); 4400 slots of stride 5.
+const WORKTREE_PORT_RANGE_START = 10_000;
+const WORKTREE_PORT_SLOTS = 4400;
+const WORKTREE_PORT_STRIDE = 5;
+const MIN_PORT_BASE = 1024;
+const MAX_PORT_BASE = 65_535 - WORKTREE_PORT_STRIDE;
+
+// Matches the `gitdir: <path>` pointer inside a linked worktree's `.git` file.
+const GITDIR_POINTER_PATTERN = /^gitdir:\s*(.+)$/m;
+const SAFE_UNQUOTED_ARG_PATTERN = /^[A-Za-z0-9_./:=+-]+$/;
 
 export const SUITES = {
 	lib: {
@@ -31,7 +38,7 @@ export const SUITES = {
 	e2e: {
 		baseUrlEnv: "DEMO_TEST_BASE_URL",
 		defaultPort: 8082,
-		portOffset: 0,
+		portOffset: 3,
 		workspace: "packages/demo-app",
 		testMatch: "e2e/**/*.spec.mjs",
 		testIgnore: "e2e/flp-*.spec.mjs",
@@ -50,47 +57,121 @@ export const SUITES = {
 };
 
 /**
+ * Quote a single command argument for Playwright's `webServer.command` shell
+ * (`cmd.exe` on Windows, `/bin/sh` on POSIX).
+ *
+ * @param {string} arg
+ * @param {NodeJS.Platform} [platform]
+ * @returns {string}
+ */
+export function quoteShellArg(arg, platform = process.platform) {
+	if (SAFE_UNQUOTED_ARG_PATTERN.test(arg)) {
+		return arg;
+	}
+	if (platform === "win32") {
+		if (/[\r\n\0"%!]/.test(arg)) {
+			throw new Error(`Unsafe Windows shell argument: ${JSON.stringify(arg)}`);
+		}
+		return `"${arg}"`;
+	}
+	return `'${arg.replaceAll("'", "'\\''")}'`;
+}
+
+/**
  * Return true when `repoRoot` is a linked Git worktree (`.git` is a regular file
- * pointing to the common gitdir) rather than the primary checkout (`.git` is a directory).
+ * whose `gitdir:` points to a directory containing a `commondir` file, per
+ * `gitrepository-layout(5)`). Submodules and `--separate-git-dir` checkouts
+ * lack `commondir` and return false.
  *
  * @param {string} repoRoot
  * @returns {boolean}
  */
 export function isLinkedWorktree(repoRoot) {
+	const dotGitPath = resolve(repoRoot, ".git");
 	try {
-		return statSync(resolve(repoRoot, ".git")).isFile();
+		if (!statSync(dotGitPath).isFile()) {
+			return false;
+		}
+		const content = readFileSync(dotGitPath, "utf8");
+		const match = content.match(GITDIR_POINTER_PATTERN);
+		if (!match) {
+			return false;
+		}
+		const gitDir = resolve(repoRoot, match[1].trim());
+		return statSync(resolve(gitDir, "commondir")).isFile();
 	} catch {
 		return false;
 	}
 }
 
 /**
- * Derive a deterministic base port in `[18000, 27990]` (stride 10) from a worktree
- * path so Playwright's coordinator and every worker process agree on the exact
- * same isolated ports without colliding with the main checkout or sibling worktrees.
+ * Derive a deterministic base port in `[10000, 31995]` (stride 5, 4400 slots)
+ * from a worktree path so Playwright's coordinator and every worker process
+ * agree on identical isolated ports without colliding with the main checkout
+ * or sibling worktrees.
  *
  * @param {string} repoRoot
+ * @param {NodeJS.Platform} [platform]
  * @returns {number}
  */
-export function computeWorktreePortBase(repoRoot) {
-	const normalized = resolve(repoRoot).replaceAll("\\", "/").toLowerCase();
-	const digest = createHash("sha256").update(normalized).digest();
+export function computeWorktreePortBase(repoRoot, platform = process.platform) {
+	const slashNormalized = resolve(repoRoot).replaceAll("\\", "/");
+	const key = platform === "win32" ? slashNormalized.toLowerCase() : slashNormalized;
+	const digest = createHash("sha256").update(key).digest();
 	const slot = digest.readUInt32BE(0) % WORKTREE_PORT_SLOTS;
 	return WORKTREE_PORT_RANGE_START + slot * WORKTREE_PORT_STRIDE;
 }
 
+function parsePortBaseOverride(raw) {
+	if (raw === undefined || raw.trim() === "") {
+		return null;
+	}
+	const trimmed = raw.trim();
+	if (!/^\d+$/.test(trimmed)) {
+		throw new Error(`PLAYWRIGHT_PORT_BASE must be an integer (got "${raw}").`);
+	}
+	const base = Number.parseInt(trimmed, 10);
+	if (base < MIN_PORT_BASE || base > MAX_PORT_BASE) {
+		throw new Error(
+			`PLAYWRIGHT_PORT_BASE must be between ${MIN_PORT_BASE} and ${MAX_PORT_BASE} (got ${base}).`,
+		);
+	}
+	return base;
+}
+
+function shouldIsolatePorts(env, repoRoot, portBaseOverride) {
+	if (portBaseOverride !== null) return true;
+	if (env.PLAYWRIGHT_ISOLATED === "0") return false;
+	return env.PLAYWRIGHT_ISOLATED === "1" || isLinkedWorktree(repoRoot);
+}
+
 /**
  * Resolve the effective base URL, server launch command, and reuse policy for a
- * Playwright suite. Linked worktrees (or `PLAYWRIGHT_ISOLATED=1`) get isolated
- * deterministic ports and never reuse an external server on `:8082`-`:8084`.
+ * Playwright suite.
+ *
+ * Linked worktrees (or `PLAYWRIGHT_ISOLATED=1`, unless `PLAYWRIGHT_ISOLATED=0`)
+ * get isolated deterministic ports and disable server reuse. Setting
+ * `PLAYWRIGHT_PORT_BASE` overrides the isolated port base explicitly.
  *
  * @param {keyof typeof SUITES} suiteName
- * @param {{ repoRoot: string; env?: Record<string, string | undefined>; watchParentPid?: number; isolated?: boolean }} options
+ * @param {{
+ *   repoRoot: string;
+ *   env?: Record<string, string | undefined>;
+ *   watchParentPid?: number;
+ *   nodeExecPath?: string;
+ *   platform?: NodeJS.Platform;
+ * }} options
  * @returns {{ baseUrl: string; command: string | null; reuseExistingServer: boolean; port: number | null }}
  */
 export function resolveSuiteServerConfig(
 	suiteName,
-	{ repoRoot, env = process.env, watchParentPid = process.pid, isolated },
+	{
+		repoRoot,
+		env = process.env,
+		watchParentPid = process.pid,
+		nodeExecPath = process.execPath,
+		platform = process.platform,
+	},
 ) {
 	const suite = SUITES[suiteName];
 	const explicitBaseUrl = env[suite.baseUrlEnv];
@@ -103,14 +184,15 @@ export function resolveSuiteServerConfig(
 		};
 	}
 
-	const useIsolated = isolated ?? (env.PLAYWRIGHT_ISOLATED === "1" || isLinkedWorktree(repoRoot));
+	const portBaseOverride = parsePortBaseOverride(env.PLAYWRIGHT_PORT_BASE);
+	const useIsolated = shouldIsolatePorts(env, repoRoot, portBaseOverride);
 	const port = useIsolated
-		? computeWorktreePortBase(repoRoot) + suite.portOffset
+		? (portBaseOverride ?? computeWorktreePortBase(repoRoot, platform)) + suite.portOffset
 		: suite.defaultPort;
 	const baseUrl = `http://localhost:${port}`;
 
 	const cmdParts = [
-		"node",
+		nodeExecPath,
 		"./scripts/run-server.mjs",
 		"ui5",
 		"--workspace",
@@ -118,15 +200,15 @@ export function resolveSuiteServerConfig(
 		...(suite.ui5Config ? ["--config", suite.ui5Config] : []),
 		"--port",
 		String(port),
-		"--no-livereload",
+		...(suite.workspace === "packages/demo-app" ? ["--no-livereload"] : []),
 		...(Number.isInteger(watchParentPid) && watchParentPid > 0
-			? ["--watch-parent", String(watchParentPid)]
+			? ["--watch-pid", String(watchParentPid)]
 			: []),
 	];
 
 	return {
 		baseUrl,
-		command: cmdParts.join(" "),
+		command: cmdParts.map((part) => quoteShellArg(part, platform)).join(" "),
 		reuseExistingServer: !env.CI && !useIsolated,
 		port,
 	};
