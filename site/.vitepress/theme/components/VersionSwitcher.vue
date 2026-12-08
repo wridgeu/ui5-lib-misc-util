@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Navbar version dropdown that loads `versions.json` from the GitHub Pages root and navigates
+ * to the equivalent route in another published docs snapshot (falling back to its root on 404).
+ */
 import { useData } from "vitepress";
 import { onMounted, ref } from "vue";
 
@@ -18,6 +22,7 @@ const { site } = useData();
 const versions = ref<VersionEntry[]>([]);
 const currentPath = ref(site.value.base);
 
+/** Guards against protocol-relative (`//`) or backslash open-redirect paths in `versions.json`. */
 function isSafeRootRelativePath(path: unknown): path is string {
 	return (
 		typeof path === "string" &&
@@ -39,6 +44,7 @@ onMounted(async () => {
 	}
 });
 
+/** Probes whether the current route exists under the selected version snapshot before navigating. */
 async function onVersionChange(event: Event) {
 	const targetBase = (event.target as HTMLSelectElement).value;
 	if (!isSafeRootRelativePath(targetBase) || targetBase === site.value.base) return;

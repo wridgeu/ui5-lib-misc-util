@@ -1,7 +1,12 @@
 <script setup lang="ts">
+/**
+ * Embeds one or more live UI5 demo-app routes inside an interactive iframe with theme sync,
+ * sample switching, and a CSS-based fullscreen modal (avoiding iframe reloads on expand/collapse).
+ */
 import { inBrowser, useData, useRoute, withBase } from "vitepress";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
+import { trapModalTab } from "../modalTrap";
 
 interface Ui5IframeWindow extends Window {
 	sap?: {
@@ -14,15 +19,13 @@ interface Ui5IframeWindow extends Window {
 	};
 }
 
+/** Hides the demo app's top back-navigation button and empty header bar when embedded in docs. */
 const ROOT_PAGE = ".sapMApp > .sapUiView > .sapMPage";
 const EMBED_CHROME_CSS = [
 	`${ROOT_PAGE} > .sapMPageHeader .sapMBarLeft [id$="-navButton"] { display: none !important; }`,
 	`${ROOT_PAGE} > .sapMPageHeader:not(:has(.sapMBarRight > *)) { display: none !important; }`,
 	`${ROOT_PAGE}:not(:has(> .sapMPageSubHeader)) > .sapMPageHeader:not(:has(.sapMBarRight > *)) ~ section { top: 0 !important; }`,
 ].join("\n");
-
-const FOCUSABLE_SELECTOR =
-	'button:not([disabled]), [href], iframe, [tabindex]:not([tabindex="-1"])';
 
 const props = defineProps<{
 	samples?: DemoSample[];
@@ -94,6 +97,7 @@ const activeLabel = computed(
 		normalizedSamples.value.find((s) => s.route === activeRoute.value)?.label ??
 		"Live Playground",
 );
+/** Keeps SSR and initial hydration deterministic by deferring dark-theme URLs until mounted. */
 const fullDemoHref = computed(() =>
 	activeRoute.value
 		? buildDemoUrl(activeRoute.value, isMounted.value ? ui5Theme.value : "sap_horizon")
@@ -101,6 +105,7 @@ const fullDemoHref = computed(() =>
 );
 const iframeTitle = computed(() => `Interactive UI5 demo sample: ${activeLabel.value}`);
 
+/** Injects embed-only chrome overrides into the same-origin demo iframe once per document load. */
 function injectEmbedChromeStyle(doc: Document): void {
 	if (doc.getElementById("sdk-embed-chrome")) return;
 	const style = doc.createElement("style");
@@ -109,6 +114,7 @@ function injectEmbedChromeStyle(doc: Document): void {
 	doc.head?.appendChild(style);
 }
 
+/** Pushes the active VitePress Horizon light/dark theme into the running UI5 iframe without reloading. */
 function syncTheme(): void {
 	try {
 		const win = iframeRef.value?.contentWindow as Ui5IframeWindow | null;
@@ -136,6 +142,7 @@ function attachIframeKeyListener(win: Window | null): void {
 	}
 }
 
+/** Detects missing demo builds, injects embed chrome CSS, and binds iframe Escape handling. */
 function onIframeLoad(): void {
 	try {
 		const doc = iframeRef.value?.contentDocument;
@@ -156,6 +163,7 @@ function onIframeLoad(): void {
 	syncTheme();
 }
 
+/** Toggles fullscreen mode while locking body scroll and restoring trigger focus on exit. */
 function setFullscreen(next: boolean): void {
 	if (!inBrowser || isFullscreen.value === next) return;
 	isFullscreen.value = next;
@@ -168,29 +176,17 @@ function setFullscreen(next: boolean): void {
 	}
 }
 
-function trapModalTab(event: KeyboardEvent): void {
-	const container = cardRef.value;
-	if (!container) return;
-	const focusables = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
-	if (focusables.length === 0) return;
-	const first = focusables[0];
-	const last = focusables[focusables.length - 1];
-	const active = document.activeElement;
-	if (event.shiftKey && (active === first || !container.contains(active))) {
-		event.preventDefault();
-		last.focus();
-	} else if (!event.shiftKey && (active === last || !container.contains(active))) {
-		event.preventDefault();
-		first.focus();
-	}
-}
-
+/**
+ * Handles fullscreen keyboard shortcuts from both the host `window` and the embedded iframe's
+ * `contentWindow`. `Escape` closes from either window; `Tab` trapping runs only for host-window
+ * events so keyboard navigation inside the UI5 iframe remains unaffected.
+ */
 function onKeyDown(event: KeyboardEvent): void {
 	if (!isFullscreen.value) return;
 	if (event.key === "Escape") {
 		setFullscreen(false);
 	} else if (event.key === "Tab" && event.view === window) {
-		trapModalTab(event);
+		trapModalTab(event, cardRef.value);
 	}
 }
 

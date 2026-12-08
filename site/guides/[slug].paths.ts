@@ -75,25 +75,73 @@ function toPosix(p: string): string {
 	return p.replaceAll("\\", "/");
 }
 
+// Static SVGs in `site/public/` that GitHub renders as images but VitePress upgrades to interactive Vue components.
+const INTERACTIVE_IMAGE_COMPONENTS: Record<string, string> = {
+	"images/feedback/waveforms.svg": "<AudioWaveforms />",
+};
+
+/** Returns `true` when a POSIX `path.relative()` result stays strictly inside its base directory. */
+function isInsideDir(relPosixPath: string): boolean {
+	return relPosixPath !== ".." && !relPosixPath.startsWith("../") && !isAbsolute(relPosixPath);
+}
+
+/** Decodes percent-encoded URI segments, falling back to `rawPath` on malformed escapes. */
+function safeDecodeUriPath(rawPath: string): string {
+	try {
+		return decodeURIComponent(rawPath);
+	} catch {
+		return rawPath;
+	}
+}
+
+/**
+ * Rewrites relative Markdown images and links in a single non-fenced line for VitePress:
+ * validates local image existence, upgrades configured `site/public/` SVGs to Vue components,
+ * and maps repo-relative links to VitePress routes or GitHub blob URLs.
+ */
 function rewriteLineLinks(line: string, fileDir: string): string {
+	// Skip 4-space / tab indented CommonMark code blocks.
+	if (/^(?:\t| {4})/.test(line)) {
+		return line;
+	}
+	// Mask inline backtick code spans while rewriting Markdown images so literal examples like
+	// `` `![alt](./example.svg)` `` are never rewritten or treated as missing assets.
+	const codeSpans: string[] = [];
+	const masked = line.replace(/`+[^`]*`+/g, (span) => {
+		const idx = codeSpans.push(span) - 1;
+		return `@@SDK_CODE_SPAN_${idx}@@`;
+	});
 	// Rewrite relative Markdown image paths: files inside `site/public/` map to root-relative
 	// `/...` URLs, while `docs/`-local assets resolve from the virtual `site/guides/<subpath>` dir.
-	const withImages = line.replace(
-		/!\[([^\]]*)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
-		(full, alt: string, target: string, title: string | undefined) => {
-			if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) {
-				return full;
-			}
-			const absTarget = resolve(fileDir, target);
-			const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
-			if (!relFromPublic.startsWith("..") && !isAbsolute(relFromPublic)) {
-				return `![${alt}](/${relFromPublic}${title ?? ""})`;
-			}
-			const virtualDir = resolve(ROOT, "site/guides", relative(DOCS_DIR, fileDir));
-			const relFromVirtual = toPosix(relative(virtualDir, absTarget));
-			return `![${alt}](${relFromVirtual}${title ?? ""})`;
-		},
-	);
+	const withImages = masked
+		.replace(
+			/!\[([^\]]*)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
+			(full, alt: string, target: string, title: string | undefined) => {
+				if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) {
+					return full;
+				}
+				const cleanPath = target.split(/[?#]/, 1)[0];
+				const suffix = target.slice(cleanPath.length);
+				const absTarget = resolve(fileDir, safeDecodeUriPath(cleanPath));
+				if (!existsSync(absTarget)) {
+					throw new Error(`Markdown image target not found: ${target} (from ${fileDir})`);
+				}
+				const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
+				if (isInsideDir(relFromPublic)) {
+					if (
+						Object.hasOwn(INTERACTIVE_IMAGE_COMPONENTS, relFromPublic) &&
+						masked.trim() === full
+					) {
+						return INTERACTIVE_IMAGE_COMPONENTS[relFromPublic];
+					}
+					return `![${alt}](/${relFromPublic}${suffix}${title ?? ""})`;
+				}
+				const virtualDir = resolve(ROOT, "site/guides", relative(DOCS_DIR, fileDir));
+				const relFromVirtual = toPosix(relative(virtualDir, absTarget));
+				return `![${alt}](${relFromVirtual}${suffix}${title ?? ""})`;
+			},
+		)
+		.replace(/@@SDK_CODE_SPAN_(\d+)@@/g, (_, idx: string) => codeSpans[Number(idx)] ?? "");
 	return withImages.replace(
 		/(?<!!)\[([^\]]+)\]\(([^)\s]+)\)/g,
 		(full, label: string, target: string) => {
@@ -112,7 +160,7 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 			const hash = anchor ? `#${anchor}` : "";
 			const absTarget = resolve(fileDir, rawPath);
 			const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
-			if (!relFromPublic.startsWith("..") && !isAbsolute(relFromPublic)) {
+			if (isInsideDir(relFromPublic)) {
 				// New-tab links bypass the router, which would otherwise prepend the base.
 				return `[${label}](${SITE_BASE}${relFromPublic}${hash}){target="_blank"}`;
 			}

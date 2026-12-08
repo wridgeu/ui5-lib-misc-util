@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Renders a UI5 SDK-style API reference page for a single library module, with tabbed sections
+ * for Overview, Constructor/Settings, UI5 metadata, Methods/Functions, Types/Enums, and Samples.
+ */
 import { inBrowser, withBase } from "vitepress";
 import { computed, onMounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
@@ -176,6 +180,7 @@ const methodCount = computed(
 	() => (defaultSymbol.value?.members?.methods?.length ?? 0) + exportedFunctions.value.length,
 );
 
+/** Builds UI5 control metadata tabs (Properties, Aggregations, Associations, Events) for non-empty sections. */
 function buildMetadataTabs(
 	ui5Meta: ApiSymbol["ui5Metadata"] | null,
 ): Array<{ id: string; label: string }> {
@@ -191,6 +196,7 @@ function buildMetadataTabs(
 		.map(([id, title, count]) => ({ id, label: `${title} (${count})` }));
 }
 
+/** Builds the Methods / Functions tab header when the module exposes callables or generated UI5 accessors. */
 function buildMethodsTab(
 	totalMethods: number,
 	functionCount: number,
@@ -271,6 +277,7 @@ const inheritanceNote = computed<string | null>(() => {
 	return INHERITANCE_NOTES[direct.fqn] ?? null;
 });
 
+/** Resolves a documentation link for an entry in the symbol's inheritance chain, if available. */
 function inheritanceHref(entry: InheritanceEntry): string | null {
 	if (entry.source === "library" && entry.apiSlug) {
 		return withBase(`/api/${entry.apiSlug}`);
@@ -288,6 +295,7 @@ function isExternalInheritance(entry: InheritanceEntry): boolean {
 	return entry.source === "ui5" || entry.source === "builtin";
 }
 
+/** Reads the initial active tab from `?tab=<id>` (or `#samples` legacy anchor) on the client. */
 function resolveUrlTab(): string {
 	if (!inBrowser) return "overview";
 	const url = new URL(window.location.href);
@@ -299,6 +307,7 @@ function resolveUrlTab(): string {
 	return "overview";
 }
 
+/** Switches the active tab and syncs `?tab=` (clearing stale `#samples` hashes) via `history.replaceState`. */
 function setActiveTab(tabId: string): void {
 	activeTab.value = tabId;
 	if (!inBrowser) return;
@@ -307,6 +316,9 @@ function setActiveTab(tabId: string): void {
 		url.searchParams.delete("tab");
 	} else {
 		url.searchParams.set("tab", tabId);
+	}
+	if (url.hash === "#samples" && tabId !== "samples") {
+		url.hash = "";
 	}
 	window.history.replaceState(window.history.state, "", url.toString());
 }
@@ -324,6 +336,7 @@ watch(
 	},
 );
 
+/** Activates and focuses the tab at `index` with wrap-around modulo indexing for roving tabindex. */
 function selectTabAt(index: number): void {
 	const list = tabs.value;
 	if (list.length === 0) return;
@@ -333,6 +346,7 @@ function selectTabAt(index: number): void {
 	tablistRef.value?.querySelector<HTMLButtonElement>(`#sdk-tab-${nextId}`)?.focus();
 }
 
+/** Handles WAI-ARIA tablist keyboard navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`). */
 function onTabKeydown(event: KeyboardEvent, index: number): void {
 	const keyMap: Record<string, number> = {
 		ArrowRight: index + 1,
@@ -352,12 +366,9 @@ const sourceUrl = computed(
 const resolvedRecipeHref = computed(() => (props.recipeLink ? withBase(props.recipeLink) : null));
 const resolvedGuideHref = computed(() => (props.guideLink ? withBase(props.guideLink) : null));
 
+/** Formats a UI5 metadata default value for display, returning `"-"` when omitted. */
 function formatDefault(val: unknown): string {
 	return val === undefined ? "-" : JSON.stringify(val);
-}
-
-function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<[string, string]> {
-	return paramsDocHtml ? Object.entries(paramsDocHtml) : [];
 }
 </script>
 
@@ -383,44 +394,107 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					:aria-controls="showInheritance ? 'sdk-inheritance-panel' : undefined"
 					@click="showInheritance = !showInheritance"
 				>
-					extends {{ inheritanceChain[0].fqn }}
-					<span class="sdk-badge-caret" aria-hidden="true">{{
-						showInheritance ? "▴" : "▾"
-					}}</span>
+					<span>extends {{ inheritanceChain[0].fqn }}</span>
+					<svg
+						class="sdk-badge-chevron"
+						width="12"
+						height="12"
+						viewBox="0 0 12 12"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.75"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M3 4.5L6 7.5L9 4.5" />
+					</svg>
 				</button>
 				<span v-else-if="defaultSymbol?.extends?.length" class="sdk-badge">
 					extends {{ defaultSymbol.extends.join(", ") }}
 				</span>
-				<a :href="sourceUrl" target="_blank" rel="noreferrer" class="sdk-badge"
-					>View source</a
+				<a
+					:href="sourceUrl"
+					target="_blank"
+					rel="noreferrer"
+					class="sdk-badge sdk-badge--link"
 				>
+					<span>View source</span>
+					<svg
+						class="sdk-ext-svg"
+						width="11"
+						height="11"
+						viewBox="0 0 12 12"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5" />
+					</svg>
+				</a>
 			</div>
 			<div
 				v-if="showInheritance && inheritanceChain.length"
 				id="sdk-inheritance-panel"
 				class="sdk-inheritance-panel"
 			>
-				<nav class="sdk-inheritance-chain" aria-label="Inheritance chain">
-					<strong class="sdk-inheritance-self">{{ title }}</strong>
-					<template v-for="entry in inheritanceChain" :key="entry.fqn">
-						<span class="sdk-inheritance-arrow" aria-hidden="true">→</span>
-						<a
-							v-if="inheritanceHref(entry)"
-							:href="inheritanceHref(entry)!"
-							:target="isExternalInheritance(entry) ? '_blank' : undefined"
-							:rel="isExternalInheritance(entry) ? 'noreferrer' : undefined"
-							class="sdk-inheritance-link"
+				<div class="sdk-inheritance-label">Inheritance hierarchy</div>
+				<nav aria-label="Inheritance chain">
+					<ol class="sdk-inheritance-chain">
+						<li class="sdk-inheritance-item">
+							<span class="sdk-inheritance-node sdk-inheritance-node--self">{{
+								title
+							}}</span>
+						</li>
+						<li
+							v-for="entry in inheritanceChain"
+							:key="entry.fqn"
+							class="sdk-inheritance-item"
 						>
-							<code class="sdk-code">{{ entry.fqn }}</code>
-							<span
-								v-if="isExternalInheritance(entry)"
-								class="sdk-ext-icon"
+							<svg
+								class="sdk-inheritance-sep"
+								width="12"
+								height="12"
+								viewBox="0 0 12 12"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.6"
+								stroke-linecap="round"
+								stroke-linejoin="round"
 								aria-hidden="true"
-								>↗</span
 							>
-						</a>
-						<code v-else class="sdk-code">{{ entry.fqn }}</code>
-					</template>
+								<path d="M4.5 2.5L8 6L4.5 9.5" />
+							</svg>
+							<a
+								v-if="inheritanceHref(entry)"
+								:href="inheritanceHref(entry)!"
+								:target="isExternalInheritance(entry) ? '_blank' : undefined"
+								:rel="isExternalInheritance(entry) ? 'noreferrer' : undefined"
+								class="sdk-inheritance-node sdk-inheritance-node--link"
+							>
+								<span>{{ entry.fqn }}</span>
+								<svg
+									v-if="isExternalInheritance(entry)"
+									class="sdk-ext-svg"
+									width="11"
+									height="11"
+									viewBox="0 0 12 12"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.6"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5" />
+								</svg>
+							</a>
+							<span v-else class="sdk-inheritance-node">{{ entry.fqn }}</span>
+						</li>
+					</ol>
 				</nav>
 				<p v-if="inheritanceNote" class="sdk-inheritance-note">
 					{{ inheritanceNote }}
@@ -439,7 +513,7 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				type="button"
 				role="tab"
 				:aria-selected="activeTab === tab.id"
-				:aria-controls="`sdk-panel-${tab.id}`"
+				:aria-controls="activeTab === tab.id ? `sdk-panel-${tab.id}` : undefined"
 				:tabindex="activeTab === tab.id ? 0 : -1"
 				class="sdk-tab"
 				:class="{ 'sdk-tab--active': activeTab === tab.id }"
@@ -511,13 +585,13 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					class="sdk-mt-sm sdk-md"
 					v-html="ctor.descriptionHtml || ctor.summaryHtml"
 				/>
-				<div v-if="paramEntries(ctor.paramsDocHtml).length" class="sdk-jsdoc-section">
+				<div
+					v-if="ctor.paramsDocHtml && Object.keys(ctor.paramsDocHtml).length"
+					class="sdk-jsdoc-section"
+				>
 					<strong>Parameters:</strong>
 					<ul class="sdk-jsdoc-list">
-						<li
-							v-for="[pName, pDescHtml] in paramEntries(ctor.paramsDocHtml)"
-							:key="pName"
-						>
+						<li v-for="(pDescHtml, pName) in ctor.paramsDocHtml" :key="pName">
 							<code class="sdk-code">{{ pName }}</code
 							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
 						</li>
@@ -714,13 +788,13 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					class="sdk-mt-sm sdk-md"
 					v-html="m.descriptionHtml || m.summaryHtml"
 				/>
-				<div v-if="paramEntries(m.paramsDocHtml).length" class="sdk-jsdoc-section">
+				<div
+					v-if="m.paramsDocHtml && Object.keys(m.paramsDocHtml).length"
+					class="sdk-jsdoc-section"
+				>
 					<strong>Parameters:</strong>
 					<ul class="sdk-jsdoc-list">
-						<li
-							v-for="[pName, pDescHtml] in paramEntries(m.paramsDocHtml)"
-							:key="pName"
-						>
+						<li v-for="(pDescHtml, pName) in m.paramsDocHtml" :key="pName">
 							<code class="sdk-code">{{ pName }}</code
 							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
 						</li>
@@ -759,13 +833,13 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					class="sdk-mt-sm sdk-md"
 					v-html="fn.descriptionHtml || fn.summaryHtml"
 				/>
-				<div v-if="paramEntries(fn.paramsDocHtml).length" class="sdk-jsdoc-section">
+				<div
+					v-if="fn.paramsDocHtml && Object.keys(fn.paramsDocHtml).length"
+					class="sdk-jsdoc-section"
+				>
 					<strong>Parameters:</strong>
 					<ul class="sdk-jsdoc-list">
-						<li
-							v-for="[pName, pDescHtml] in paramEntries(fn.paramsDocHtml)"
-							:key="pName"
-						>
+						<li v-for="(pDescHtml, pName) in fn.paramsDocHtml" :key="pName">
 							<code class="sdk-code">{{ pName }}</code
 							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
 						</li>
@@ -802,7 +876,7 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					type="button"
 					class="sdk-badge sdk-clickable"
 					:aria-expanded="showGenerated"
-					aria-controls="sdk-generated-accessors"
+					:aria-controls="showGenerated ? 'sdk-generated-accessors' : undefined"
 					@click="showGenerated = !showGenerated"
 				>
 					{{ showGenerated ? "Hide" : "Show" }} generated UI5 accessors ({{
@@ -880,15 +954,24 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 								? 'noreferrer'
 								: undefined
 						"
-						class="sdk-badge sdk-ml-sm"
+						class="sdk-badge sdk-badge--link sdk-ml-sm"
 					>
-						extends {{ sym.inheritanceChain[0].fqn }}
-						<span
+						<span>extends {{ sym.inheritanceChain[0].fqn }}</span>
+						<svg
 							v-if="isExternalInheritance(sym.inheritanceChain[0])"
-							class="sdk-ext-icon"
+							class="sdk-ext-svg"
+							width="11"
+							height="11"
+							viewBox="0 0 12 12"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.6"
+							stroke-linecap="round"
+							stroke-linejoin="round"
 							aria-hidden="true"
-							>↗</span
 						>
+							<path d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5" />
+						</svg>
 					</a>
 				</div>
 				<p v-if="sym.deprecatedHtml" class="sdk-deprecated-note">

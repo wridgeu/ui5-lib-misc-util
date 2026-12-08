@@ -1,4 +1,4 @@
-import { existsSync, globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
@@ -28,14 +28,39 @@ function checkDemoBundle(distDir, errors) {
 
 const RAW_GFM_ALERT_RE = /\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/;
 
+const VUE_COMPONENT_NAMES = ["ApiSymbolView", "AudioWaveforms", "MigrationView", "SampleEmbed"];
+
 const LEAKED_VUE_TOKENS = [
-	"&lt;ApiSymbolView",
-	"&lt;MigrationView",
-	"&lt;SampleEmbed",
+	...VUE_COMPONENT_NAMES.map((name) => `&lt;${name}`),
 	"&lt;script setup&gt;",
 ];
 
-function checkHtmlFile(rel, html, errors, base) {
+const UNRENDERED_VUE_TAGS = VUE_COMPONENT_NAMES.map((name) => `<${name.toLowerCase()}`);
+
+/** Verifies that every root-relative `<img src>` carries `base` and resolves to a real file in `distDir`. */
+function checkLocalImageAssets(rel, html, errors, base, distDir) {
+	for (const [, src] of html.matchAll(/<img\b[^>]*\bsrc="(\/[^"]*)"/g)) {
+		if (src.startsWith("//")) continue;
+		const cleanSrc = src.split(/[?#]/, 1)[0];
+		if (!cleanSrc.startsWith(base)) {
+			errors.push(`${rel}: image src ${src} is missing the site base ${base}`);
+			continue;
+		}
+		const rawRel = cleanSrc.slice(base.length);
+		let assetRel = rawRel;
+		try {
+			assetRel = decodeURIComponent(rawRel);
+		} catch {
+			// Keep rawRel so malformed percent-escapes fail existence check below.
+		}
+		const absAsset = assetRel ? join(distDir, assetRel) : "";
+		if (!absAsset || !statSync(absAsset, { throwIfNoEntry: false })?.isFile()) {
+			errors.push(`${rel}: missing image asset ${src}`);
+		}
+	}
+}
+
+function checkHtmlFile(rel, html, errors, base, distDir) {
 	if (/class="[^"]*\blanguage-mermaid\b/.test(html)) {
 		errors.push(`${rel}: contains unrendered Mermaid code block (language-mermaid)`);
 	}
@@ -43,6 +68,13 @@ function checkHtmlFile(rel, html, errors, base) {
 	for (const leaked of LEAKED_VUE_TOKENS) {
 		if (html.includes(leaked)) {
 			errors.push(`${rel}: contains escaped Vue template syntax (${leaked})`);
+		}
+	}
+
+	const lowerHtml = html.toLowerCase();
+	for (const tag of UNRENDERED_VUE_TAGS) {
+		if (lowerHtml.includes(tag)) {
+			errors.push(`${rel}: contains unrendered Vue custom element (${tag}>)`);
 		}
 	}
 
@@ -65,6 +97,9 @@ function checkHtmlFile(rel, html, errors, base) {
 			errors.push(`${rel}: new-tab link ${href} is missing the site base ${base}`);
 		}
 	}
+
+	// Verify local root-relative image assets exist in the built output (accounting for site base).
+	checkLocalImageAssets(rel, html, errors, base, distDir);
 
 	const isApiPage = rel.startsWith("api/") && rel !== "api/index.html";
 	if (isApiPage && (!html.includes("sdk-code-block") || !html.includes('class="copy"'))) {
@@ -100,6 +135,7 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 			readFileSync(join(distDir, relPath), "utf8"),
 			errors,
 			base,
+			distDir,
 		);
 		mermaidRenderedCount += mermaidCount;
 		if (isApiPage) apiPagesChecked++;

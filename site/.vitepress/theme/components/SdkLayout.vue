@@ -1,31 +1,19 @@
 <script setup lang="ts">
+/**
+ * Custom VitePress layout wrapper that mounts the navbar `VersionSwitcher` and attaches
+ * progressive fullscreen/zoom viewers for Mermaid diagrams, overflowing tables, and guide images.
+ */
 import { enableZoom, type Zoom } from "pele/core";
 import { inBrowser, onContentUpdated, useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import { trapModalTab } from "../modalTrap";
 import VersionSwitcher from "./VersionSwitcher.vue";
 
 const EXPAND_ICON =
 	'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
-const FOCUSABLE_SELECTOR =
-	'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-function trapModalTab(e: KeyboardEvent, container: HTMLElement | null): void {
-	if (!container) return;
-	const focusables = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
-	if (focusables.length === 0) return;
-	const first = focusables[0];
-	const last = focusables[focusables.length - 1];
-	const active = document.activeElement;
-	if (e.shiftKey && (active === first || !container.contains(active))) {
-		e.preventDefault();
-		last.focus();
-	} else if (!e.shiftKey && (active === last || !container.contains(active))) {
-		e.preventDefault();
-		first.focus();
-	}
-}
-
+/** Derives a human-readable modal title from the nearest preceding heading, card, or tabpanel. */
 function findTableTitle(anchor: Element): string {
 	let prev = anchor.previousElementSibling;
 	for (let steps = 0; prev && steps < 5; steps++) {
@@ -51,6 +39,7 @@ function findTableTitle(anchor: Element): string {
 	return "Table";
 }
 
+/** Returns `true` when `table` (or its `.sdk-table-wrap` container) overflows horizontally. */
 function isTableOverflowing(table: HTMLTableElement): boolean {
 	const wrap = table.closest<HTMLElement>(".sdk-table-wrap");
 	return (
@@ -133,6 +122,7 @@ function resetImageTransform(): void {
 	imageDragState = null;
 }
 
+/** Fits the fullscreen image into the current modal canvas while preserving its aspect ratio. */
 function updateImageBaseSize(): void {
 	const canvas = imageCanvasRef.value;
 	const img = imageModalImgRef.value;
@@ -151,6 +141,7 @@ function updateImageBaseSize(): void {
 	};
 }
 
+/** Zooms the fullscreen image to `nextScale`, keeping `anchor` (pointer position) fixed in place. */
 function zoomImageTo(nextScale: number, anchor?: { x: number; y: number }): void {
 	const clamped = Math.min(IMAGE_MAX_SCALE, Math.max(IMAGE_MIN_SCALE, nextScale));
 	const prev = imageScale.value;
@@ -384,6 +375,7 @@ function cleanupExpandableImages(): void {
 	boundImages = [];
 }
 
+/** Returns `true` when every DOM mutation record only involves our injected expand toolbars. */
 function isToolbarMutation(records: MutationRecord[]): boolean {
 	return records.every((record) => {
 		const nodes = [...record.addedNodes, ...record.removedNodes];

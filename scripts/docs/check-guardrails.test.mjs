@@ -292,4 +292,34 @@ describe("check-site-build", () => {
 			rmSync(tmp, { recursive: true, force: true });
 		}
 	});
+
+	it("flags escaped or unrendered AudioWaveforms tags and missing image assets", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "site-build-test-"));
+		try {
+			mkdirSync(join(tmp, "guides"), { recursive: true });
+			mkdirSync(join(tmp, "images/feedback"), { recursive: true });
+			writeFileSync(join(tmp, "images/feedback/gain-envelope.svg"), "<svg/>", "utf8");
+			writeFileSync(
+				join(tmp, "guides/page.html"),
+				[
+					"&lt;AudioWaveforms /&gt;",
+					"<audiowaveforms></audiowaveforms>",
+					'<img src="/next/images/feedback/gain-envelope.svg" alt="ok">',
+					'<img src="/next/images/feedback/missing.svg" alt="missing">',
+					'<img src="/images/feedback/gain-envelope.svg" alt="bad-base">',
+				].join("\n"),
+				"utf8",
+			);
+			const res = checkSiteBuild(tmp, "/next/");
+			assert.ok(res.errors.some((e) => e.includes("&lt;AudioWaveforms")));
+			assert.ok(res.errors.some((e) => e.includes("<audiowaveforms>")));
+			assert.ok(res.errors.some((e) => e.includes("missing.svg")));
+			assert.ok(res.errors.some((e) => e.includes("/images/feedback/gain-envelope.svg")));
+			assert.ok(
+				!res.errors.some((e) => e.includes("/next/images/feedback/gain-envelope.svg")),
+			);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
 });

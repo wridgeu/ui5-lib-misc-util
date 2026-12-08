@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Interactive release-notes and breaking-changes range filter for the Migration / Compatibility page.
+ */
 import { computed, ref } from "vue";
 
 interface ReleaseEntry {
@@ -12,16 +15,25 @@ interface ReleaseEntry {
 }
 
 const props = defineProps<{
+	/** Releases ordered newest-first (index 0 is latest). */
 	releases: ReleaseEntry[];
 }>();
 
 const fromVersion = ref("");
 const toVersion = ref("");
 
+/**
+ * Resolves `[toIdx, fromIdx)` slice bounds against the newest-first `releases` array:
+ * `toIdx` is the newer release (smaller index) and `fromIdx` is the older release (larger index),
+ * so `fromIdx < toIdx` indicates an inverted range.
+ */
 const rangeBounds = computed(() => {
-	const versions = props.releases.map((r) => r.version);
-	const toIdx = toVersion.value ? versions.indexOf(toVersion.value) : 0;
-	const fromIdx = fromVersion.value ? versions.indexOf(fromVersion.value) : versions.length;
+	const toIdx = toVersion.value
+		? props.releases.findIndex((r) => r.version === toVersion.value)
+		: 0;
+	const fromIdx = fromVersion.value
+		? props.releases.findIndex((r) => r.version === fromVersion.value)
+		: props.releases.length;
 	return { toIdx, fromIdx };
 });
 
@@ -49,15 +61,7 @@ const filteredReleases = computed(() => {
 			</p>
 		</div>
 		<template v-else>
-			<div
-				style="
-					display: flex;
-					gap: 0.75rem;
-					align-items: center;
-					margin-bottom: 1.25rem;
-					flex-wrap: wrap;
-				"
-			>
+			<div class="sdk-migration-controls">
 				<label>
 					From:
 					<select v-model="fromVersion" class="sdk-version-select">
@@ -97,11 +101,9 @@ const filteredReleases = computed(() => {
 			</div>
 
 			<div v-for="rel in filteredReleases" :key="rel.version" class="sdk-member-card">
-				<h2 style="margin-top: 0">
+				<h2 class="sdk-release-heading">
 					v{{ rel.version }}
-					<span v-if="rel.date" style="font-size: 0.85rem; color: var(--vp-c-text-2)"
-						>({{ rel.date }})</span
-					>
+					<span v-if="rel.date" class="sdk-release-date">({{ rel.date }})</span>
 				</h2>
 				<div v-if="rel.hasBreakingChanges" class="custom-block warning">
 					<p class="custom-block-title">Breaking Changes</p>
@@ -110,20 +112,41 @@ const filteredReleases = computed(() => {
 						class="sdk-release-markdown"
 						v-html="rel.breakingChangesHtml"
 					/>
-					<pre v-else style="white-space: pre-wrap">{{ rel.breakingChanges }}</pre>
+					<pre v-else class="sdk-release-pre">{{ rel.breakingChanges }}</pre>
 				</div>
 				<details>
-					<summary style="cursor: pointer">Full release notes</summary>
+					<summary class="sdk-clickable">Full release notes</summary>
 					<div
 						v-if="rel.bodyHtml"
 						class="sdk-release-markdown sdk-mt-sm"
 						v-html="rel.bodyHtml"
 					/>
-					<pre v-else style="white-space: pre-wrap; margin-top: 0.5rem">{{
-						rel.body
-					}}</pre>
+					<pre v-else class="sdk-release-pre sdk-mt-sm">{{ rel.body }}</pre>
 				</details>
 			</div>
 		</template>
 	</div>
 </template>
+
+<style scoped>
+.sdk-migration-controls {
+	display: flex;
+	gap: 0.75rem;
+	align-items: center;
+	margin-bottom: 1.25rem;
+	flex-wrap: wrap;
+}
+
+.sdk-release-heading {
+	margin-top: 0;
+}
+
+.sdk-release-date {
+	font-size: 0.85rem;
+	color: var(--vp-c-text-2);
+}
+
+.sdk-release-pre {
+	white-space: pre-wrap;
+}
+</style>

@@ -14,7 +14,10 @@
 	--ui5-badge-element: #0a6ed1;
 	--ui5-badge-enum: #7858ff;
 	--ui5-badge-since: #256f3a;
+	--ui5-badge-warning: #b45309;
+	--ui5-badge-warning-border: #d97706;
 	--ui5-badge-deprecated: #aa0808;
+	--ui5-wf-play-hover: var(--vp-c-brand-3);
 }
 
 .dark {
@@ -32,7 +35,10 @@
 	--ui5-badge-element: #72c2ff;
 	--ui5-badge-enum: #b89cff;
 	--ui5-badge-since: #5dc122;
+	--ui5-badge-warning: #fbbf24;
+	--ui5-badge-warning-border: #f59e0b;
 	--ui5-badge-deprecated: #ff8cb2;
+	--ui5-wf-play-hover: var(--vp-c-brand-1);
 }
 
 .sdk-api-page {
@@ -95,7 +101,8 @@
 	color: var(--vp-c-text-1);
 	transition:
 		border-color 0.15s ease,
-		background-color 0.15s ease;
+		background-color 0.15s ease,
+		color 0.15s ease;
 }
 
 .sdk-badge--interactive:hover,
@@ -104,61 +111,136 @@
 	background: var(--vp-c-brand-soft);
 }
 
-.sdk-badge-caret {
-	font-size: 0.7rem;
-	line-height: 1;
+.sdk-badge--link {
+	gap: 0.3rem;
+	text-decoration: none;
+	color: var(--vp-c-text-1);
+	transition:
+		border-color 0.15s ease,
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+
+.sdk-badge--link:hover {
+	border-color: var(--vp-c-brand-1);
+	color: var(--vp-c-brand-1);
+	background: var(--vp-c-brand-soft);
+	text-decoration: none;
+}
+
+.sdk-badge-chevron {
+	flex-shrink: 0;
 	color: var(--vp-c-text-2);
+	transition: transform 0.16s ease;
+}
+
+.sdk-badge--interactive[aria-expanded="true"] .sdk-badge-chevron {
+	transform: rotate(180deg);
+	color: var(--vp-c-brand-1);
+}
+
+.sdk-ext-svg {
+	flex-shrink: 0;
+	opacity: 0.65;
+	transition: opacity 0.15s ease;
+}
+
+a:hover > .sdk-ext-svg {
+	opacity: 1;
 }
 
 .sdk-inheritance-panel {
-	margin-top: 0.75rem;
-	padding: 0.75rem 0.9rem;
+	margin-top: 0.85rem;
+	padding: 0.85rem 1rem;
 	border: 1px solid var(--vp-c-border);
+	border-left: 3px solid var(--vp-c-brand-1);
 	border-radius: 8px;
 	background: var(--vp-c-bg-soft);
 	font-size: 0.85rem;
 }
 
+.sdk-inheritance-label {
+	margin-bottom: 0.55rem;
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--vp-c-text-2);
+}
+
+.vp-doc ol.sdk-inheritance-chain,
 .sdk-inheritance-chain {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.35rem 0.45rem;
-	line-height: 1.5;
+	gap: 0.4rem 0.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
-.sdk-inheritance-self {
-	font-family: var(--vp-font-family-mono);
-	font-size: 0.82rem;
-	color: var(--vp-c-text-1);
-}
-
-.sdk-inheritance-arrow {
-	color: var(--vp-c-text-2);
-	font-size: 0.8rem;
-}
-
-.sdk-inheritance-panel a.sdk-inheritance-link {
+.vp-doc ol.sdk-inheritance-chain > li.sdk-inheritance-item,
+.sdk-inheritance-item {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.15rem;
+	gap: 0.25rem;
+	margin: 0;
+}
+
+.sdk-inheritance-sep {
+	flex-shrink: 0;
+	color: var(--vp-c-text-2);
+	opacity: 0.55;
+}
+
+.sdk-inheritance-node {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.2rem 0.55rem;
+	border: 1px solid var(--vp-c-border);
+	border-radius: 6px;
+	background: var(--vp-c-bg);
+	font-family: var(--vp-font-family-mono);
+	font-size: 0.78rem;
+	font-weight: 500;
+	line-height: 1.4;
+	color: var(--vp-c-text-1);
 	text-decoration: none;
+}
+
+.sdk-inheritance-node--self {
+	font-weight: 700;
 	color: var(--vp-c-brand-1);
+	border-color: var(--vp-c-brand-1);
+	background: var(--vp-c-brand-soft);
 }
 
-.sdk-inheritance-panel a.sdk-inheritance-link:hover {
-	text-decoration: underline;
+.vp-doc a.sdk-inheritance-node--link,
+.sdk-inheritance-panel a.sdk-inheritance-node--link {
+	color: var(--vp-c-text-1);
+	text-decoration: none;
+	transition:
+		border-color 0.15s ease,
+		background-color 0.15s ease,
+		color 0.15s ease;
 }
 
-.sdk-ext-icon {
-	font-size: 0.72rem;
-	line-height: 1;
+.vp-doc a.sdk-inheritance-node--link:hover,
+.sdk-inheritance-panel a.sdk-inheritance-node--link:hover {
+	border-color: var(--vp-c-brand-1);
+	background: var(--vp-c-brand-soft);
+	color: var(--vp-c-brand-1);
+	text-decoration: none;
 }
 
 .sdk-inheritance-note {
-	margin: 0.5rem 0 0;
+	margin: 0.7rem 0 0;
+	padding-top: 0.6rem;
+	border-top: 1px solid var(--vp-c-border);
+	font-size: 0.82rem;
 	color: var(--vp-c-text-2);
-	line-height: 1.5;
+	line-height: 1.55;
 }
 
 .sdk-tabs {

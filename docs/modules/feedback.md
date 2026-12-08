@@ -77,35 +77,7 @@ Designing earcons for an 8-hour warehouse shift differs from consumer UI sound e
 
 Different oscillator waveforms carry different harmonic overtones. Overtones help a sound cut through 65–85 dB conveyor/forklift noise, while harsh overtones cause fatigue over thousands of scans:
 
-```text
-sine      (pure fundamental, softest; can get masked in noisy halls)
-    . - .           . - .
-  .'     '.       .'     '.
--'---------'-----'---------'-
-             '._.'
-
-triangle  (odd harmonics, rolls off quickly; warm yet clear, best default for confirmations)
-     /\          /\
-    /  \        /  \
----/----\------/----\---
-         \    /
-          \  /
-           \/
-
-sawtooth  (all harmonics, buzzy; cuts through conveyor noise, use at lower gain for errors)
-      /|    /|    /|
-     / |   / |   / |
-----/--|--/--|--/--|----
-   /   | /   | /   |
-  /    |/    |/    |
-
-square    (strong odd harmonics, harshest; high shift fatigue, avoid for high-frequency scans)
-   +----+    +----+
-   |    |    |    |
----+----+----+----+---
-        |    |
-        +----+
-```
+![Web Audio oscillator waveforms: sine, triangle, sawtooth, and square](../../site/public/images/feedback/waveforms.svg)
 
 - Prefer **`triangle`** for frequent positive or neutral cues (`success`, `warning`, `complete`): clearer than `sine` on small speakers without the harshness of `square`.
 - Use **`sawtooth`** at reduced `gain` (`0.25–0.35`) for `error`: the harmonic density grabs attention over conveyor noise without startling the operator.
@@ -114,17 +86,7 @@ square    (strong odd harmonics, harshest; high shift fatigue, avoid for high-fr
 
 Starting or stopping an oscillator abruptly at full amplitude creates a broadband DC step that sounds like an audible **click** or **pop** on handheld/VMT speakers. `AudioFeedback` automatically shapes every `ToneStep` with a smooth envelope on `AudioContext.currentTime`:
 
-```text
-Gain
-peak |      +---------------------+
-     |     /|                     |\
-     |    / |      sustain        | \
-0.0001 + /  |                     |  \
-     +--+---+---------------------+---+--> Time
-        ^   ^                     ^   ^
-        t0  +attack (<=6 ms)   -rel  tEnd
-                              (<=15 ms)
-```
+![Click-free gain envelope: linear attack, sustain plateau, and exponential release](../../site/public/images/feedback/gain-envelope.svg)
 
 - **Attack:** Linear ramp from `0.0001` to `peakGain` over `min(6 ms, 25% of duration)`.
 - **Release:** Exponential ramp from `peakGain` down to `0.0001` over `min(15 ms, 40% of duration)` (never ramping to `0`, which throws `RangeError` in Web Audio).

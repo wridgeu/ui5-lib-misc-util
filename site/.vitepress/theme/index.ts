@@ -1,6 +1,7 @@
 import type { Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import ApiSymbolView from "./components/ApiSymbolView.vue";
+import AudioWaveforms from "./components/AudioWaveforms.vue";
 import MigrationView from "./components/MigrationView.vue";
 import SampleEmbed from "./components/SampleEmbed.vue";
 import SdkLayout from "./components/SdkLayout.vue";
@@ -11,6 +12,7 @@ const theme: Theme = {
 	Layout: SdkLayout,
 	enhanceApp({ app }) {
 		app.component("ApiSymbolView", ApiSymbolView);
+		app.component("AudioWaveforms", AudioWaveforms);
 		app.component("SampleEmbed", SampleEmbed);
 		app.component("MigrationView", MigrationView);
 	},
