@@ -1,23 +1,31 @@
 import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
-import { SUITES, resolveSelectedProjects } from "./qunit-shared.mjs";
+import { SUITES, resolveSelectedProjects, resolveSuiteServerConfig } from "./qunit-shared.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const selectedProjects = resolveSelectedProjects();
+
+const suiteServers = Object.fromEntries(
+	Object.keys(SUITES).map((name) => [
+		name,
+		resolveSuiteServerConfig(name, { repoRoot: REPO_ROOT }),
+	]),
+);
 
 const seenServerUrls = new Set();
 const webServer = [];
 for (const name of selectedProjects) {
 	const suite = SUITES[name];
-	if (process.env[suite.baseUrlEnv] || seenServerUrls.has(suite.defaultBaseUrl)) {
+	const resolved = suiteServers[name];
+	if (!resolved.command || seenServerUrls.has(resolved.baseUrl)) {
 		continue;
 	}
-	seenServerUrls.add(suite.defaultBaseUrl);
+	seenServerUrls.add(resolved.baseUrl);
 	webServer.push({
-		command: suite.serverCommand,
-		url: suite.readyPath ? `${suite.defaultBaseUrl}${suite.readyPath}` : suite.defaultBaseUrl,
+		command: resolved.command,
+		url: suite.readyPath ? `${resolved.baseUrl}${suite.readyPath}` : resolved.baseUrl,
 		cwd: REPO_ROOT,
-		reuseExistingServer: !process.env.CI,
+		reuseExistingServer: resolved.reuseExistingServer,
 		timeout: suite.readyTimeoutMs ?? 60_000,
 	});
 }
@@ -43,7 +51,7 @@ export default defineConfig({
 		testMatch: suite.testMatch,
 		...(suite.testIgnore ? { testIgnore: suite.testIgnore } : {}),
 		use: {
-			baseURL: process.env[suite.baseUrlEnv] || suite.defaultBaseUrl,
+			baseURL: suiteServers[name].baseUrl,
 			...(suite.flpMode ? { flpMode: true } : {}),
 		},
 	})),

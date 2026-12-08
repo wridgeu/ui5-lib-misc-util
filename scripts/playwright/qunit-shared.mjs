@@ -2,40 +2,135 @@
  * Shared Playwright QUnit runner configuration and helpers.
  */
 
+import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
+import { resolve } from "node:path";
+
 const TEST_STARTER = "resources/sap/ui/test/starter/Test.qunit.html";
+const WORKTREE_PORT_RANGE_START = 18_000;
+const WORKTREE_PORT_SLOTS = 1000;
+const WORKTREE_PORT_STRIDE = 10;
 
 export const SUITES = {
 	lib: {
 		baseUrlEnv: "UI5_TEST_BASE_URL",
-		defaultBaseUrl: "http://localhost:8083",
-		serverCommand: "npm run start:lib-test",
+		defaultPort: 8083,
+		portOffset: 1,
+		workspace: "packages/lib",
 		testSuite: "test-resources/ui5/misc/util/qunit/testsuite.qunit",
 		testMatch: "lib.spec.mjs",
 	},
 	demo: {
 		baseUrlEnv: "DEMO_TEST_BASE_URL",
-		defaultBaseUrl: "http://localhost:8082",
-		serverCommand: "npm run start:demo-test",
+		defaultPort: 8082,
+		portOffset: 0,
+		workspace: "packages/demo-app",
 		testSuite: "test-resources/demo/util/app/testsuite.qunit",
 		testMatch: "demo.spec.mjs",
 	},
 	e2e: {
 		baseUrlEnv: "DEMO_TEST_BASE_URL",
-		defaultBaseUrl: "http://localhost:8082",
-		serverCommand: "npm run start:demo-test",
+		defaultPort: 8082,
+		portOffset: 0,
+		workspace: "packages/demo-app",
 		testMatch: "e2e/**/*.spec.mjs",
 		testIgnore: "e2e/flp-*.spec.mjs",
 	},
 	"e2e-flp": {
 		baseUrlEnv: "DEMO_FLP_TEST_BASE_URL",
-		defaultBaseUrl: "http://localhost:8084",
+		defaultPort: 8084,
+		portOffset: 2,
+		workspace: "packages/demo-app",
+		ui5Config: "ui5-flp.yaml",
 		readyPath: "/test/flp.html",
 		readyTimeoutMs: 120_000,
-		serverCommand: "npm run start:flp-test",
 		testMatch: "e2e/**/*.spec.mjs",
 		flpMode: true,
 	},
 };
+
+/**
+ * Return true when `repoRoot` is a linked Git worktree (`.git` is a regular file
+ * pointing to the common gitdir) rather than the primary checkout (`.git` is a directory).
+ *
+ * @param {string} repoRoot
+ * @returns {boolean}
+ */
+export function isLinkedWorktree(repoRoot) {
+	try {
+		return statSync(resolve(repoRoot, ".git")).isFile();
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Derive a deterministic base port in `[18000, 27990]` (stride 10) from a worktree
+ * path so Playwright's coordinator and every worker process agree on the exact
+ * same isolated ports without colliding with the main checkout or sibling worktrees.
+ *
+ * @param {string} repoRoot
+ * @returns {number}
+ */
+export function computeWorktreePortBase(repoRoot) {
+	const normalized = resolve(repoRoot).replaceAll("\\", "/").toLowerCase();
+	const digest = createHash("sha256").update(normalized).digest();
+	const slot = digest.readUInt32BE(0) % WORKTREE_PORT_SLOTS;
+	return WORKTREE_PORT_RANGE_START + slot * WORKTREE_PORT_STRIDE;
+}
+
+/**
+ * Resolve the effective base URL, server launch command, and reuse policy for a
+ * Playwright suite. Linked worktrees (or `PLAYWRIGHT_ISOLATED=1`) get isolated
+ * deterministic ports and never reuse an external server on `:8082`-`:8084`.
+ *
+ * @param {keyof typeof SUITES} suiteName
+ * @param {{ repoRoot: string; env?: Record<string, string | undefined>; watchParentPid?: number; isolated?: boolean }} options
+ * @returns {{ baseUrl: string; command: string | null; reuseExistingServer: boolean; port: number | null }}
+ */
+export function resolveSuiteServerConfig(
+	suiteName,
+	{ repoRoot, env = process.env, watchParentPid = process.pid, isolated },
+) {
+	const suite = SUITES[suiteName];
+	const explicitBaseUrl = env[suite.baseUrlEnv];
+	if (explicitBaseUrl) {
+		return {
+			baseUrl: explicitBaseUrl,
+			command: null,
+			reuseExistingServer: true,
+			port: null,
+		};
+	}
+
+	const useIsolated = isolated ?? (env.PLAYWRIGHT_ISOLATED === "1" || isLinkedWorktree(repoRoot));
+	const port = useIsolated
+		? computeWorktreePortBase(repoRoot) + suite.portOffset
+		: suite.defaultPort;
+	const baseUrl = `http://localhost:${port}`;
+
+	const cmdParts = [
+		"node",
+		"./scripts/run-server.mjs",
+		"ui5",
+		"--workspace",
+		suite.workspace,
+		...(suite.ui5Config ? ["--config", suite.ui5Config] : []),
+		"--port",
+		String(port),
+		"--no-livereload",
+		...(Number.isInteger(watchParentPid) && watchParentPid > 0
+			? ["--watch-parent", String(watchParentPid)]
+			: []),
+	];
+
+	return {
+		baseUrl,
+		command: cmdParts.join(" "),
+		reuseExistingServer: !env.CI && !useIsolated,
+		port,
+	};
+}
 
 /**
  * Build the relative UI5 Test Starter URL for a single QUnit module.

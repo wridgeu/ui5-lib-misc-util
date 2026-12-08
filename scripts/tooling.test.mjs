@@ -15,11 +15,20 @@ import { describe, it } from "node:test";
 import ts from "typescript";
 import { discoverInternalSrcPaths } from "./internal-modules.mjs";
 import {
+	computeWorktreePortBase,
 	filterQUnitTests,
 	formatQUnitFailure,
+	isLinkedWorktree,
 	resolveSelectedProjects,
+	resolveSuiteServerConfig,
 } from "./playwright/qunit-shared.mjs";
 import { pruneIndexDts } from "./prune-index-dts.mjs";
+import {
+	isProcessAlive,
+	parseServerArgs,
+	pruneStaleTempConfigs,
+	stripLivereloadMiddleware,
+} from "./run-server.mjs";
 import {
 	checkGenInterfaceIntegrity,
 	findDrift,
@@ -388,6 +397,192 @@ describe("playwright QUnit helpers", () => {
 		assert.match(msg, /expected: "ABC"/);
 		assert.match(msg, /actual:\s+"XYZ"/);
 		assert.match(msg, /Uncaught ReferenceError: boom/);
+	});
+
+	it("detects linked git worktrees and derives deterministic isolated ports", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "wt-detect-"));
+		try {
+			const mainDir = join(tmp, "main-checkout");
+			const linkedDir = join(tmp, "linked-worktree");
+			mkdirSync(join(mainDir, ".git"), { recursive: true });
+			mkdirSync(linkedDir, { recursive: true });
+			writeFileSync(join(linkedDir, ".git"), "gitdir: ../main-checkout/.git/worktrees/wt1\n");
+
+			assert.strictEqual(isLinkedWorktree(mainDir), false);
+			assert.strictEqual(isLinkedWorktree(linkedDir), true);
+			assert.strictEqual(isLinkedWorktree(join(tmp, "missing")), false);
+
+			const baseA = computeWorktreePortBase(linkedDir);
+			assert.strictEqual(baseA, computeWorktreePortBase(linkedDir.toUpperCase()));
+			assert.ok(baseA >= 18_000 && baseA < 28_000 && baseA % 10 === 0);
+			assert.notStrictEqual(baseA, computeWorktreePortBase(join(tmp, "linked-worktree-2")));
+
+			const mainCfg = resolveSuiteServerConfig("demo", {
+				repoRoot: mainDir,
+				env: {},
+				watchParentPid: 4242,
+			});
+			assert.strictEqual(mainCfg.baseUrl, "http://localhost:8082");
+			assert.strictEqual(mainCfg.reuseExistingServer, true);
+			assert.match(mainCfg.command ?? "", /--no-livereload --watch-parent 4242$/);
+
+			const ciCfg = resolveSuiteServerConfig("e2e-flp", {
+				repoRoot: mainDir,
+				env: { CI: "true" },
+				watchParentPid: 4242,
+			});
+			assert.strictEqual(ciCfg.baseUrl, "http://localhost:8084");
+			assert.strictEqual(ciCfg.reuseExistingServer, false);
+			assert.match(ciCfg.command ?? "", /--config ui5-flp\.yaml --port 8084 --no-livereload/);
+
+			const wtDemo = resolveSuiteServerConfig("demo", {
+				repoRoot: linkedDir,
+				env: {},
+				watchParentPid: 4242,
+			});
+			const wtLib = resolveSuiteServerConfig("lib", {
+				repoRoot: linkedDir,
+				env: {},
+				watchParentPid: 4242,
+			});
+			const wtFlp = resolveSuiteServerConfig("e2e-flp", {
+				repoRoot: linkedDir,
+				env: {},
+				watchParentPid: 4242,
+			});
+			assert.strictEqual(wtDemo.port, baseA);
+			assert.strictEqual(wtLib.port, baseA + 1);
+			assert.strictEqual(wtFlp.port, baseA + 2);
+			assert.strictEqual(wtDemo.reuseExistingServer, false);
+
+			const overrideCfg = resolveSuiteServerConfig("demo", {
+				repoRoot: linkedDir,
+				env: { DEMO_TEST_BASE_URL: "http://localhost:9999" },
+			});
+			assert.strictEqual(overrideCfg.baseUrl, "http://localhost:9999");
+			assert.strictEqual(overrideCfg.command, null);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("run-server lifecycle wrapper", () => {
+	it("strips ui5-middleware-livereload from demo-app ui5 configs while keeping other middlewares", () => {
+		for (const rel of ["packages/demo-app/ui5.yaml", "packages/demo-app/ui5-flp.yaml"]) {
+			const raw = readFileSync(resolve(ROOT, rel), "utf8");
+			const stripped = stripLivereloadMiddleware(raw);
+			assert.ok(
+				!stripped.includes("ui5-middleware-livereload"),
+				`${rel} still contains livereload`,
+			);
+			assert.ok(
+				stripped.includes("ui5-tooling-modules-middleware"),
+				`${rel} lost modules middleware`,
+			);
+			assert.ok(stripped.includes("sap-fe-mockserver"), `${rel} lost mockserver`);
+			assert.ok(stripped.includes("resources:"), `${rel} lost resources section`);
+		}
+
+		const libYaml = readFileSync(resolve(ROOT, "packages/lib/ui5.yaml"), "utf8");
+		assert.strictEqual(stripLivereloadMiddleware(libYaml), libYaml);
+
+		const nestedYaml = [
+			"server:",
+			"  customMiddleware:",
+			"    - name: ui5-middleware-livereload",
+			"      afterMiddleware: compression",
+			"      configuration:",
+			"        port: 35729",
+			"    - name: keep-me",
+			"      afterMiddleware: compression",
+		].join("\n");
+		const cleaned = stripLivereloadMiddleware(nestedYaml);
+		assert.ok(!cleaned.includes("ui5-middleware-livereload"));
+		assert.ok(!cleaned.includes("35729"));
+		assert.ok(cleaned.includes("- name: keep-me"));
+
+		assert.throws(
+			() =>
+				stripLivereloadMiddleware(
+					"  - name: other\n    afterMiddleware: ui5-middleware-livereload\n",
+				),
+			/another middleware depends on it/,
+		);
+	});
+
+	it("parses CLI arguments and validates errors", () => {
+		assert.deepEqual(
+			parseServerArgs([
+				"ui5",
+				"--workspace",
+				"packages/demo-app",
+				"--config",
+				"ui5-flp.yaml",
+				"--port",
+				"8084",
+				"--no-livereload",
+				"--watch-parent",
+				"1234",
+				"--ttl",
+				"900",
+			]),
+			{
+				mode: "ui5",
+				cwd: "packages/demo-app",
+				config: "ui5-flp.yaml",
+				port: 8084,
+				noLivereload: true,
+				watchParentPid: 1234,
+				ttlSeconds: 900,
+				extraArgs: [],
+			},
+		);
+
+		assert.throws(() => parseServerArgs(["badmode"]), /Expected mode/);
+		assert.throws(() => parseServerArgs(["ui5", "--port", "abc"]), /--port expects/);
+		assert.throws(() => parseServerArgs(["ui5", "--workspace"]), /--workspace requires/);
+		assert.throws(() => parseServerArgs(["exec"]), /requires a command/);
+		assert.strictEqual(isProcessAlive(process.pid), true);
+		assert.strictEqual(isProcessAlive(-1), false);
+	});
+
+	it("prunes stale ui5-headless temp configs for dead PIDs without touching live ones", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "prune-ui5-tmp-"));
+		try {
+			const liveFile = join(tmp, `ui5-headless-${process.pid}-aabbccddeeff.yaml`);
+			const deadFile = join(tmp, "ui5-headless-99999999-112233445566.yaml");
+			const otherFile = join(tmp, "unrelated.yaml");
+			writeFileSync(liveFile, "live\n");
+			writeFileSync(deadFile, "dead\n");
+			writeFileSync(otherFile, "other\n");
+
+			assert.strictEqual(pruneStaleTempConfigs(tmp), 1);
+			assert.strictEqual(existsSync(liveFile), true);
+			assert.strictEqual(existsSync(deadFile), false);
+			assert.strictEqual(existsSync(otherFile), true);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("terminates a long-running child process automatically when --ttl expires", () => {
+		const res = spawnSync(
+			process.execPath,
+			[
+				resolve(ROOT, "scripts/run-server.mjs"),
+				"exec",
+				"--ttl",
+				"1",
+				"--",
+				process.execPath,
+				"-e",
+				"setInterval(() => {}, 10_000)",
+			],
+			{ cwd: ROOT, encoding: "utf8", timeout: 10_000 },
+		);
+		assert.strictEqual(res.status, 0, res.stderr);
+		assert.match(res.stderr, /TTL 1s reached/);
 	});
 });
 
