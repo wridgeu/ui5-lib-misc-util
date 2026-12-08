@@ -240,6 +240,20 @@ function readMetadataEventEntry(prop) {
 	};
 }
 
+/** @param {ts.Expression | undefined} expr */
+function unwrapExpression(expr) {
+	let current = expr;
+	while (
+		current &&
+		(ts.isAsExpression(current) ||
+			ts.isSatisfiesExpression(current) ||
+			ts.isParenthesizedExpression(current))
+	) {
+		current = current.expression;
+	}
+	return current;
+}
+
 /**
  * Parse `static readonly metadata: MetadataOptions = { ... }` on a UI5 class.
  *
@@ -247,16 +261,16 @@ function readMetadataEventEntry(prop) {
  */
 export function readControlMetadata(classDecl) {
 	const metaMember = classDecl.members.find(
-		(m) =>
-			ts.isPropertyDeclaration(m) &&
-			getPropertyNameText(m.name) === "metadata" &&
-			m.initializer &&
-			ts.isObjectLiteralExpression(m.initializer),
+		(m) => ts.isPropertyDeclaration(m) && getPropertyNameText(m.name) === "metadata",
 	);
-	if (!metaMember || !ts.isPropertyDeclaration(metaMember) || !metaMember.initializer) {
+	const initializer =
+		metaMember && ts.isPropertyDeclaration(metaMember)
+			? unwrapExpression(metaMember.initializer)
+			: undefined;
+	if (!initializer || !ts.isObjectLiteralExpression(initializer)) {
 		return null;
 	}
-	const obj = /** @type {ts.ObjectLiteralExpression} */ (metaMember.initializer);
+	const obj = initializer;
 	const defaultAggProp = findObjectProperty(obj, "defaultAggregation");
 	const defaultAggregation = defaultAggProp
 		? String(readLiteralValue(defaultAggProp.initializer) ?? "") || null
