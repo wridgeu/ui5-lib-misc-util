@@ -249,7 +249,7 @@ The pipeline-shaping callbacks `filter` and `transform` stay strictly synchronou
 
 If a consumer's `onClose` Promise rejects after the `MessageHandler` is destroyed, the rejection is suppressed (no log) so the rejection cannot trigger application logic against a torn-down component. Use `isDestroyed()` to check whether `destroy()` has already been called on the handler.
 
-## Scope: what this library does, and what it doesn't
+## Scope: what this library does, and what it does not
 
 | In scope                                                                                                                             | Out of scope (by design)                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |

@@ -5,7 +5,7 @@
 > [!TIP]
 > Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first. It is the SAP-standard control for barcode scanning and the right default for most apps. `ScannerInput` is _not_ a barcode detector: it performs no camera, image, or hardware decoding. It is a plain input field for HID-keyboard scanners (such as Zebra USB/Bluetooth devices) that emit the scanned value followed by <kbd>Enter</kbd>. Use it only when the standard control does not fit, such as desktop or kiosk scenarios with a hand scanner.
 
-A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners typically emit the scanned content followed by an <kbd>Enter</kbd> keypress. `ScannerInput` converts that gesture into a `submit` event and exposes a pluggable parser to normalize the scanned value. It also disables the browser's native autocomplete dropdown by default and optionally clears the field after submit for rapid repeat scans.
+A `sap.m.InputBase` subclass built for barcode-scanner workflows. Scanners typically emit the scanned content followed by an <kbd>Enter</kbd> keypress. `ScannerInput` converts that gesture into a `submit` event and exposes a pluggable parser to normalize the scanned value. It also disables the browser's native autocomplete dropdown by default and optionally clears the field after submit for rapid repeat scans.
 
 API: [`ScannerInput`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/ScannerInput) · [`parsers`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers) · Recipes: [scanner](../recipes/scanner.md)
 

@@ -74,6 +74,13 @@ interface Ui5MetaEvent {
 	summaryHtml?: string;
 }
 
+interface InheritanceEntry {
+	name: string;
+	fqn: string;
+	source: "library" | "ui5" | "builtin" | "external";
+	apiSlug?: string;
+}
+
 interface ApiSymbol {
 	name: string;
 	fqn: string;
@@ -97,6 +104,7 @@ interface ApiSymbol {
 	throws?: string[];
 	throwsHtml?: string[];
 	extends?: string[];
+	inheritanceChain?: InheritanceEntry[];
 	implements?: string[];
 	typeParameters?: string[];
 	typeText?: string;
@@ -230,7 +238,55 @@ const tabs = computed(() => {
 
 const activeTab = ref("overview");
 const showGenerated = ref(false);
+const showInheritance = ref(false);
 const tablistRef = ref<HTMLElement | null>(null);
+
+const INHERITANCE_NOTES: Record<string, string> = {
+	"sap.ui.core.Control":
+		"Inherits standard UI5 control rendering, data binding, visible, busy, busyIndicatorDelay, tooltip, customData, layoutData, fieldGroupIds, and destroy() lifecycle.",
+	"sap.m.InputBase":
+		"Inherits standard UI5 text-input properties (value, placeholder, editable, enabled, valueState, valueStateText, width), focus and keyboard handling, and form integration.",
+	"sap.ui.core.Element":
+		"Inherits UI5 element identity (id), tooltip, customData, data binding, and parent-managed destroy() lifecycle.",
+	"sap.ui.core.mvc.Controller":
+		"Inherits UI5 MVC controller lifecycle hooks (onInit, onBeforeRendering, onAfterRendering, onExit), getView(), byId(), and getOwnerComponent().",
+	"sap.ui.core.message.MessageProcessor":
+		"Registers with sap.ui.core.Messaging as a UI5 message processor, with EventProvider pub/sub and destroy() teardown.",
+	"sap.ui.base.EventProvider":
+		"Inherits UI5 attachEvent / detachEvent / fireEvent pub/sub and destroy() lifecycle.",
+	"sap.ui.base.Object":
+		"Inherits UI5 BaseObject metadata (getMetadata()) and destroy() teardown lifecycle.",
+	"ui5.misc.util.spatial.stack.StackViewBase":
+		"Inherits shared carrier and limit properties, the items aggregation, getStackSnapshot(), itemPress and layerSelect events, and accessibility support from StackViewBase.",
+	Error: "Standard JavaScript Error subclass with message, stack, and instanceof checks.",
+};
+
+const inheritanceChain = computed<InheritanceEntry[]>(
+	() => defaultSymbol.value?.inheritanceChain ?? [],
+);
+
+const inheritanceNote = computed<string | null>(() => {
+	const direct = inheritanceChain.value[0];
+	if (!direct) return null;
+	return INHERITANCE_NOTES[direct.fqn] ?? null;
+});
+
+function inheritanceHref(entry: InheritanceEntry): string | null {
+	if (entry.source === "library" && entry.apiSlug) {
+		return withBase(`/api/${entry.apiSlug}`);
+	}
+	if (entry.source === "ui5") {
+		return `https://sdk.openui5.org/api/${entry.fqn}`;
+	}
+	if (entry.source === "builtin" && entry.fqn === "Error") {
+		return "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error";
+	}
+	return null;
+}
+
+function isExternalInheritance(entry: InheritanceEntry): boolean {
+	return entry.source === "ui5" || entry.source === "builtin";
+}
 
 function resolveUrlTab(): string {
 	if (!inBrowser) return "overview";
@@ -264,6 +320,7 @@ watch(
 	() => {
 		activeTab.value = resolveUrlTab();
 		showGenerated.value = false;
+		showInheritance.value = false;
 	},
 );
 
@@ -318,12 +375,56 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 				<span v-if="defaultSymbol?.deprecated" class="sdk-badge sdk-badge--deprecated"
 					>Deprecated</span
 				>
-				<span v-if="defaultSymbol?.extends?.length" class="sdk-badge">
+				<button
+					v-if="inheritanceChain.length"
+					type="button"
+					class="sdk-badge sdk-badge--interactive"
+					:aria-expanded="showInheritance"
+					:aria-controls="showInheritance ? 'sdk-inheritance-panel' : undefined"
+					@click="showInheritance = !showInheritance"
+				>
+					extends {{ inheritanceChain[0].fqn }}
+					<span class="sdk-badge-caret" aria-hidden="true">{{
+						showInheritance ? "▴" : "▾"
+					}}</span>
+				</button>
+				<span v-else-if="defaultSymbol?.extends?.length" class="sdk-badge">
 					extends {{ defaultSymbol.extends.join(", ") }}
 				</span>
 				<a :href="sourceUrl" target="_blank" rel="noreferrer" class="sdk-badge"
 					>View source</a
 				>
+			</div>
+			<div
+				v-if="showInheritance && inheritanceChain.length"
+				id="sdk-inheritance-panel"
+				class="sdk-inheritance-panel"
+			>
+				<nav class="sdk-inheritance-chain" aria-label="Inheritance chain">
+					<strong class="sdk-inheritance-self">{{ title }}</strong>
+					<template v-for="entry in inheritanceChain" :key="entry.fqn">
+						<span class="sdk-inheritance-arrow" aria-hidden="true">→</span>
+						<a
+							v-if="inheritanceHref(entry)"
+							:href="inheritanceHref(entry)!"
+							:target="isExternalInheritance(entry) ? '_blank' : undefined"
+							:rel="isExternalInheritance(entry) ? 'noreferrer' : undefined"
+							class="sdk-inheritance-link"
+						>
+							<code class="sdk-code">{{ entry.fqn }}</code>
+							<span
+								v-if="isExternalInheritance(entry)"
+								class="sdk-ext-icon"
+								aria-hidden="true"
+								>↗</span
+							>
+						</a>
+						<code v-else class="sdk-code">{{ entry.fqn }}</code>
+					</template>
+				</nav>
+				<p v-if="inheritanceNote" class="sdk-inheritance-note">
+					{{ inheritanceNote }}
+				</p>
 			</div>
 			<p v-if="defaultSymbol?.deprecatedHtml" class="sdk-deprecated-note">
 				<strong>Deprecated:</strong> <span v-html="defaultSymbol.deprecatedHtml" />
@@ -766,6 +867,29 @@ function paramEntries(paramsDocHtml: Record<string, string> | undefined): Array<
 					<span v-if="sym.reExportedFrom" class="sdk-badge sdk-ml-sm">
 						re-exported from {{ sym.reExportedFrom }}
 					</span>
+					<a
+						v-if="
+							sym.inheritanceChain?.length && inheritanceHref(sym.inheritanceChain[0])
+						"
+						:href="inheritanceHref(sym.inheritanceChain[0])!"
+						:target="
+							isExternalInheritance(sym.inheritanceChain[0]) ? '_blank' : undefined
+						"
+						:rel="
+							isExternalInheritance(sym.inheritanceChain[0])
+								? 'noreferrer'
+								: undefined
+						"
+						class="sdk-badge sdk-ml-sm"
+					>
+						extends {{ sym.inheritanceChain[0].fqn }}
+						<span
+							v-if="isExternalInheritance(sym.inheritanceChain[0])"
+							class="sdk-ext-icon"
+							aria-hidden="true"
+							>↗</span
+						>
+					</a>
 				</div>
 				<p v-if="sym.deprecatedHtml" class="sdk-deprecated-note">
 					<strong>Deprecated:</strong> <span v-html="sym.deprecatedHtml" />

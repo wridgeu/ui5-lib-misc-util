@@ -27,7 +27,7 @@ SAPUI5 caches AMD module factories for the entire page lifetime. In an FLP launc
 
 UI5 control metadata references enums by fully qualified dotted string (for example, `"ui5.misc.util.spatial.cellgrid.PlacementMode"`). Because `@ui5/ts-interface-generator` derives an import path from each property's FQN (`import PlacementMode from "ui5/misc/util/.../PlacementMode"`), every enum has its own module file:
 
-- **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`, `StackOrientation`, `StackLabelMode`, `StackLimitMode`, `BarcodeEmptyBehavior`, `BarcodeErrorCode`, `ConfirmMode`, `ConfirmActionType`, `ConfirmHoldVariant`):
+- **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`, `StackOrientation`, `StackLabelMode`, `StackLimitMode`, `BarcodeEmptyBehavior`, `BarcodeErrorCode`, `ConfirmMode`, `ConfirmActionType`, `ConfirmHoldVariant`, `ConfirmMethod`):
     - The per-enum `.ts` file exports a **type-only string-literal union** (`type PlacementMode = "Strict" | "NearestFit"`), never a runtime TypeScript `enum`.
     - [`library.ts`](../../packages/lib/src/library.ts) defines the runtime plain object and attaches it to `thisLib.<Enum>` so XML `core:require` resolves it via the library namespace. It also calls `DataType.registerEnum("...", obj)` and lists the FQN in `Lib.init({ types: [...] })`.
     - Never `import` a string-enum file at runtime because UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).

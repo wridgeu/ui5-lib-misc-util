@@ -66,56 +66,6 @@ sequenceDiagram
   end
 ```
 
-## Glossary
-
-The terms in the order you meet them, and where you may already know them from. Examples come from the demo packing station, where a worker packs the items of a delivery into a handling unit (HU, a box or crate).
-
-### Core terms
-
-**Action.** Something the user can trigger: a button, a keyboard shortcut, a scan. Each action has a short id (`openHu`, `packItem`, `closeHu`). One action can have a button, a shortcut and a scanner command, and they all share one availability.
-
-**State.** One plain object of your own type (`PackingState`) that describes the current situation: `step: "packing"`, `itemsPacked: 2`, `packagingType: "CRATE"`, `stationHasPrinter: false`. It answers "what is true right now?", never "what may the user do?". Pass it as `state` at the start and update it with `setState(patch)`, which shallow-merges the patch like React's `setState`. Read it back with `getState()`.
-
-**Rule.** A function that takes the state and returns the availability of one action. It is pure: same state in, same result out, no UI5 calls, no requests, no side effects. That makes rules easy to test as tables. Example: "Close HU needs at least one packed item" is `(s) => (s.itemsPacked > 0 ? enabled() : disabled("actions.reason.huEmpty"))`. `all(ruleA, ruleB, ...)` combines several conditions into one rule.
-
-**Availability.** What a rule returns, one of three values:
-
-- `"enabled"` (or `enabled()`): the action can run.
-- `{ disabled: reasonKey }` (or `disabled(reasonKey)`): the action exists but cannot run right now, and `reasonKey` says why.
-- `"hidden"`: the action does not exist in this scenario, for example Print label on a station without a printer.
-
-`getAvailability(id)` returns it for one action.
-
-**Reason.** The i18n key in a disabled result (`actions.reason.weighCrateFirst`), translated through `i18n` or your `getText` callback. A disabled action always has one, so the user can be told what to do next.
-
-**Handler.** The function that does the work when an action runs: send the request, change the data, then call `setState`. One handler per action id, passed as `handlers`. A handler never sets availability.
-
-### What the library provides
-
-**View model.** The read-only JSONModel (`getModel()`) the view binds to, conventionally named `actions`. It is computed from the state and the rules, never written by hand, and it is rebuilt after every state change. For each action id it holds an `ActionStatus`: `/<id>/enabled`, `/<id>/visible` and `/<id>/reason`.
-
-**`execute(id)`.** The single entry point for every trigger. It waits in a queue for any running action to finish, checks the rule again on the current state, and then runs the handler or writes the reason to `/message`. It never rejects. It resolves with an `ExecuteResult`: `"executed"`, `"blocked"`, `"failed"`, or `"dropped"` (dropped after `destroy()`, by `dropWhileBusy`, or by `clearQueueOnError`).
-
-**`explainWhenDisabled`.** A list of action ids that stay pressable while disabled. Pressing one shows the reason instead of doing nothing. Use it for finalizing actions such as Close HU, Confirm, or Post, where a grey button would leave the user guessing.
-
-**`/busy` and `/running`.** `/busy` is `true` while any handler runs, like a UI5 control's `busy` flag. `/running` holds the id of that action (`"closeHu"`), or `""` when idle.
-
-**`/message` and `/messageType`.** `/message` holds the last disabled reason, handler error, or `setMessage(text, type)` text. The [actions API view-model table](../modules/actions.md) lists when it clears. `/messageType` holds its type (`Information`, `Success`, `Warning`, `Error`), ready to bind to a UI5 `MessageStrip`.
-
-### Process terms
-
-**Step.** Where the screen is in a process, stored as one value in the state: `step: "noHu"` (no HU open), `"packing"` (an HU is open), `"closed"` (the HU is closed). One `step` value replaces several booleans such as `huOpen` and `huClosed`, which could contradict each other.
-
-**Step table.** An optional `StateMachine<Step, Action>` object listing, for each step, the allowed actions and the next step each leads to. See [Process steps](#process-steps).
-
-### Scenario terms
-
-**Scenario.** The context the screen runs in: packaging type, delivery type, station hardware, user role. A scenario changes which rules disable what, not the code of the screen.
-
-**Session setting.** A value in the state that does not change while the user works: the station has no printer, the user's role, the warehouse profile.
-
-**Profile.** A session setting that enables extra rules. See [Where scenario variance goes](#where-scenario-variance-goes).
-
 ## How it fits a UI5 app
 
 The pattern needs nothing beyond a JSONModel, so it fits any UI5 app, JavaScript or TypeScript, freestyle or inside a Component. One `ActionState` belongs to one screen controller:
@@ -509,3 +459,21 @@ For MobX, Redux Toolkit, signals, XState, TanStack Query and what UI5 itself alr
 ## Use it without the library
 
 The code is two files with no dependency on the rest of the library: [`ActionState.ts`](../../packages/lib/src/actions/ActionState.ts) (`sap/base/Log`, `sap/ui/base/Object`, `sap/ui/core/Lib`, `sap/ui/model/json/JSONModel`, `sap/ui/model/BindingMode`) and [`StateMachine.ts`](../../packages/lib/src/actions/StateMachine.ts) (no imports). Copy both files into your app and update the `@namespace` JSDoc in `ActionState.ts` to your app's namespace. Update `libText` to read your app's bundle, because without the library it cannot load `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED` and shows the raw key instead. This copy requires UI5 1.118 or later (`sap/ui/core/Lib`), TypeScript 5.4 or later (`NoInfer`), and an ES2022 runtime (`Object.hasOwn`).
+
+## Glossary
+
+Pattern-specific terms used across `ActionState`, `StateMachine`, and the packing station demo:
+
+| Term                                     | Meaning in this pattern                                                                                                                                                                                                             |
+| :--------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Action**                               | A user-triggered operation (`openHu`, `packItem`, `closeHu`) shared by buttons, shortcuts, and scanner commands.                                                                                                                    |
+| **State**                                | One plain object (`PackingState`) describing what is true right now, updated via shallow-merging `setState(patch)` and read via `getState()`.                                                                                       |
+| **Rule**                                 | Pure function `(state) => Availability` for one action; `all(ruleA, ruleB)` combines multiple conditions.                                                                                                                           |
+| **Availability**                         | One of `"enabled"` (`enabled()`), `{ disabled: reasonKey }` (`disabled(reasonKey)`), or `"hidden"`, readable via `getAvailability(id)`.                                                                                             |
+| **Reason**                               | i18n key in a disabled result (`actions.reason.weighCrateFirst`) translated through `i18n` or `getText`.                                                                                                                            |
+| **Handler**                              | Function in `handlers` that performs the work and calls `setState()`; never writes availability directly.                                                                                                                           |
+| **View model**                           | Read-only `JSONModel` (`getModel()`, conventionally `actions`) holding `/<id>/enabled`, `/<id>/visible`, `/<id>/reason`, `/busy`, `/running`, `/message`, and `/messageType` (see [actions API](../modules/actions.md#view-model)). |
+| **`execute(id)`**                        | Single queued entry point for every trigger; re-checks the rule, runs the handler or writes `/message`, and resolves `"executed"`, `"blocked"`, `"failed"`, or `"dropped"`.                                                         |
+| **`explainWhenDisabled`**                | Action IDs that stay pressable while disabled so pressing shows the missing precondition in `/message`.                                                                                                                             |
+| **Step / Step table**                    | Single process phase in state (`"noHu"`, `"packing"`, `"closed"`) and optional `StateMachine<Step, Action>` mapping each step to allowed actions and next steps (see [Process steps](#process-steps)).                              |
+| **Scenario / Session setting / Profile** | Runtime context (packaging type, station hardware, user role) and session-level flags that change which rules apply without branching screen code (see [Where scenario variance goes](#where-scenario-variance-goes)).              |

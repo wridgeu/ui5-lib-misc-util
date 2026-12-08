@@ -124,6 +124,29 @@ QUnit.test("initializes ActionState rules and handles blockedPress / confirm", a
 		controller.onClearLog();
 		assert.strictEqual(playgroundModel.getProperty("/eventLog"), "", "onClearLog clears log");
 
+		// onEnableHoldActions enables both Post GI and Cancel WT immediately.
+		controller.onEnableHoldActions();
+		assert.strictEqual(actionsModel.getProperty("/postGi/enabled"), true, "postGi enabled");
+		assert.strictEqual(actionsModel.getProperty("/cancelWt/enabled"), true, "cancelWt enabled");
+
+		// When repeatable is true, confirming cancelWt does not lock it out.
+		playgroundModel.setProperty("/repeatable", true);
+		controller.onConfirm("cancelWt", {
+			getParameter: () => "hold",
+		} as unknown as ConfirmAction$ConfirmEvent);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		assert.strictEqual(
+			scenarioModel.getProperty("/wtOpen"),
+			true,
+			"repeatable mode keeps wtOpen true after confirm",
+		);
+		assert.strictEqual(
+			actionsModel.getProperty("/cancelWt/enabled"),
+			true,
+			"cancelWt stays enabled in repeatable mode",
+		);
+		playgroundModel.setProperty("/repeatable", false);
+
 		// onResetScenario restores initial state and clears /message.
 		controller.onResetScenario();
 		assert.strictEqual(

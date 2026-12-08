@@ -86,6 +86,81 @@
 	border-color: var(--ui5-badge-deprecated);
 }
 
+.sdk-badge--interactive {
+	cursor: pointer;
+	gap: 0.35rem;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	text-align: left;
+	color: var(--vp-c-text-1);
+	transition:
+		border-color 0.15s ease,
+		background-color 0.15s ease;
+}
+
+.sdk-badge--interactive:hover,
+.sdk-badge--interactive[aria-expanded="true"] {
+	border-color: var(--vp-c-brand-1);
+	background: var(--vp-c-brand-soft);
+}
+
+.sdk-badge-caret {
+	font-size: 0.7rem;
+	line-height: 1;
+	color: var(--vp-c-text-2);
+}
+
+.sdk-inheritance-panel {
+	margin-top: 0.75rem;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid var(--vp-c-border);
+	border-radius: 8px;
+	background: var(--vp-c-bg-soft);
+	font-size: 0.85rem;
+}
+
+.sdk-inheritance-chain {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.45rem;
+	line-height: 1.5;
+}
+
+.sdk-inheritance-self {
+	font-family: var(--vp-font-family-mono);
+	font-size: 0.82rem;
+	color: var(--vp-c-text-1);
+}
+
+.sdk-inheritance-arrow {
+	color: var(--vp-c-text-2);
+	font-size: 0.8rem;
+}
+
+.sdk-inheritance-panel a.sdk-inheritance-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.15rem;
+	text-decoration: none;
+	color: var(--vp-c-brand-1);
+}
+
+.sdk-inheritance-panel a.sdk-inheritance-link:hover {
+	text-decoration: underline;
+}
+
+.sdk-ext-icon {
+	font-size: 0.72rem;
+	line-height: 1;
+}
+
+.sdk-inheritance-note {
+	margin: 0.5rem 0 0;
+	color: var(--vp-c-text-2);
+	line-height: 1.5;
+}
+
 .sdk-tabs {
 	display: flex;
 	gap: 0.25rem;

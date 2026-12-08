@@ -10,7 +10,10 @@ import Lib from "sap/ui/core/Lib";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import ConfirmActionRenderer from "./ConfirmActionRenderer";
 import type ConfirmHoldVariant from "./ConfirmHoldVariant";
+import type ConfirmMethod from "./ConfirmMethod";
 import type ConfirmMode from "./ConfirmMode";
+
+export type { ConfirmMethod };
 
 const LOG_COMPONENT = "ui5.misc.util.actions.ConfirmAction";
 
@@ -29,15 +32,8 @@ const MAX_HOLD_DURATION_MS = 10_000;
 const ARMED_TIMEOUT_MS = 5000;
 /** Snap-back animation cleanup window in ms (matches LESS transition). */
 const SNAP_BACK_MS = 220;
-
-/**
- * How the operator completed confirmation (emitted as the `method` parameter
- * of the `confirm` event).
- *
- * @namespace ui5.misc.util.actions
- * @since 0.2.0
- */
-export type ConfirmMethod = "slide" | "hold" | "keyboard" | "tap";
+/** Brief completion beat duration in ms for synchronous confirm handlers (matches LESS pulse). */
+const CONFIRM_PULSE_MS = 280;
 
 interface SlideSession {
 	pointerId: number;
@@ -49,6 +45,7 @@ interface SlideSession {
 	trackWidth: number;
 	thumbWidth: number;
 	padStart: number;
+	padEnd: number;
 	progress: number;
 }
 
@@ -129,7 +126,10 @@ function hasKeyModifier(event: KeyboardEvent): boolean {
  *
  * Fires `confirm` and resets its gesture state cleanly so the consumer owns
  * post-confirm feedback (`busy`, `enabled`, `MessageStrip`, `MessageToast`, or
- * `AudioFeedback`).
+ * `AudioFeedback`). When the `confirm` handler sets `busy="true"` synchronously,
+ * the control holds its committed filled state under UI5's native `BusyIndicator`
+ * until `setBusy(false)`; for synchronous handlers, it plays a brief 280 ms
+ * confirmation pulse (skipped under reduced motion).
  *
  * @namespace ui5.misc.util.actions
  * @since 0.2.0
@@ -250,12 +250,13 @@ export default class ConfirmAction extends Control {
 			/**
 			 * Fired when the operator completes the slide, completes the hold, or
 			 * completes the two-step Arm -> Confirm fallback. Gesture progress resets
-			 * cleanly immediately before firing.
+			 * before firing; if the handler sets `busy="true"` synchronously, committed
+			 * visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
 			 */
 			confirm: {
 				parameters: {
-					/** Interaction method used to confirm (see `ConfirmMethod`: `"slide"`, `"hold"`, `"keyboard"`, or `"tap"`). */
-					method: { type: "string" },
+					/** Interaction method used to confirm (`"slide"`, `"hold"`, `"keyboard"`, or `"tap"`). */
+					method: { type: "ui5.misc.util.actions.ConfirmMethod" },
 				},
 			},
 
@@ -290,6 +291,10 @@ export default class ConfirmAction extends Control {
 	private _armed = false;
 	private _armedTimer: ReturnType<typeof setTimeout> | undefined;
 	private _snapTimer: ReturnType<typeof setTimeout> | undefined;
+	private _confirmTimer: ReturnType<typeof setTimeout> | undefined;
+	private _confirmed = false;
+	private _confirmedBySlide = false;
+	private _committing = false;
 
 	/**
 	 * Sets `text` and synchronously aborts any active gesture or armed state when
@@ -373,18 +378,22 @@ export default class ConfirmAction extends Control {
 	}
 
 	/**
-	 * Sets `busy`, aborts any active gesture or armed state while busy, and syncs
-	 * the live DOM busy class and `aria-busy` attribute (since `Control.setBusy`
+	 * Sets `busy`, aborts any active gesture or armed state while busy (preserving
+	 * committed visuals when set synchronously inside `confirm` until `setBusy(false)`),
+	 * and syncs the live DOM busy class and `aria-busy` attribute (since `Control.setBusy`
 	 * suppresses invalidation).
 	 *
 	 * @override
 	 */
 	override setBusy(busy: boolean): this {
-		if (busy) {
+		if (busy && !this._committing) {
 			this._abortAllInteractions();
 		}
 		super.setBusy(busy);
 		const isBusy = this.getBusy();
+		if (!isBusy) {
+			this._clearConfirmTimer();
+		}
 		this.getDomRef()?.classList.toggle("ui5MiscUtilConfirmAction--busy", isBusy);
 		const track = this._getTrackEl();
 		if (track && ControlBehavior.isAccessibilityEnabled()) {
@@ -450,7 +459,13 @@ export default class ConfirmAction extends Control {
 	 */
 	onBeforeRendering(): void {
 		this._teardownDomListeners();
+		const keepConfirmed = this._confirmed && this.getBusy();
+		const keepConfirmedBySlide = this._confirmedBySlide;
 		this._abortAllInteractions();
+		if (keepConfirmed) {
+			this._confirmed = true;
+			this._confirmedBySlide = keepConfirmedBySlide;
+		}
 	}
 
 	/**
@@ -508,7 +523,18 @@ export default class ConfirmAction extends Control {
 	override exit(): void {
 		this._teardownDomListeners();
 		this._abortAllInteractions();
+		this._clearConfirmTimer();
 		super.exit();
+	}
+
+	/** @internal Used by `ConfirmActionRenderer`. */
+	_isConfirmed(): boolean {
+		return this._confirmed;
+	}
+
+	/** @internal Used by `ConfirmActionRenderer`. */
+	_isConfirmedBySlide(): boolean {
+		return this._confirmed && this._confirmedBySlide;
 	}
 
 	/** @internal Used by `ConfirmActionRenderer`. */
@@ -583,6 +609,7 @@ export default class ConfirmAction extends Control {
 		if (!this._checkInteractiveOrFireBlocked()) return;
 
 		this._clearSnapTimer();
+		this._clearConfirmTimer();
 		if (this.getMode() === "Hold") {
 			this._startHold(event);
 		} else {
@@ -714,6 +741,7 @@ export default class ConfirmAction extends Control {
 			trackWidth: 0,
 			thumbWidth: 0,
 			padStart: 0,
+			padEnd: 0,
 			progress: 0,
 		};
 		this._recomputeSlideMetrics(session);
@@ -734,6 +762,7 @@ export default class ConfirmAction extends Control {
 		session.trackWidth = clientWidth;
 		session.thumbWidth = thumbWidth;
 		session.padStart = session.rtl ? padRight : padLeft;
+		session.padEnd = session.rtl ? padLeft : padRight;
 		session.maxTravel = Math.max(0, innerWidth - thumbWidth);
 	}
 
@@ -801,6 +830,7 @@ export default class ConfirmAction extends Control {
 			session.trackWidth,
 			session.thumbWidth,
 			session.padStart,
+			session.padEnd,
 		);
 	}
 
@@ -852,7 +882,7 @@ export default class ConfirmAction extends Control {
 			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
-			startTime: performance.now(),
+			startTime: globalThis.performance.now(),
 			durationMs,
 			rafId: 0,
 		};
@@ -903,6 +933,7 @@ export default class ConfirmAction extends Control {
 	}
 
 	private _arm(): void {
+		this._clearConfirmTimer();
 		this._armed = true;
 		clearTimeout(this._armedTimer);
 		this._armedTimer = setTimeout(() => {
@@ -956,7 +987,50 @@ export default class ConfirmAction extends Control {
 			? getBundleText("CONFIRMACTION_A11Y_CONFIRMED", `Confirmed: ${label}`, [label])
 			: getBundleText("CONFIRMACTION_A11Y_CONFIRMED_GENERIC", "Confirmed");
 		announce(announcement);
-		this.fireConfirm({ method });
+		this._committing = true;
+		try {
+			this.fireConfirm({ method });
+		} finally {
+			this._committing = false;
+		}
+		if (this.isDestroyed() || !this.getEnabled() || Boolean(this.getDisabledReason().trim())) {
+			return;
+		}
+		const bySlide = method === "slide";
+		if (this.getBusy()) {
+			// Keep committed visuals under UI5's native BusyIndicator until setBusy(false).
+			this._clearConfirmTimer();
+			this._confirmed = true;
+			this._confirmedBySlide = bySlide;
+			this._syncConfirmedDom();
+		} else {
+			this._triggerConfirmPulse(bySlide);
+		}
+	}
+
+	private _triggerConfirmPulse(bySlide: boolean): void {
+		const root = this.getDomRef();
+		if (!root || prefersReducedMotion()) return;
+		this._clearConfirmTimer();
+		this._confirmed = true;
+		this._confirmedBySlide = bySlide;
+		this._syncConfirmedDom();
+		this._confirmTimer = setTimeout(() => {
+			this._confirmTimer = undefined;
+			this._confirmed = false;
+			this._confirmedBySlide = false;
+			this._syncConfirmedDom();
+		}, CONFIRM_PULSE_MS);
+	}
+
+	private _syncConfirmedDom(): void {
+		const root = this.getDomRef();
+		if (!root) return;
+		root.classList.toggle("ui5MiscUtilConfirmAction--confirmed", this._confirmed);
+		root.classList.toggle(
+			"ui5MiscUtilConfirmAction--confirmed-slide",
+			this._confirmed && this._confirmedBySlide,
+		);
 	}
 
 	private _applySlideVisuals(
@@ -965,13 +1039,19 @@ export default class ConfirmAction extends Control {
 		trackWidth: number,
 		thumbWidth: number,
 		padStart: number,
+		padEnd: number,
 	): void {
+		const root = this.getDomRef();
 		const track = this._getTrackEl();
 		if (!track) return;
-		const fillRatio =
+		const thresholdReached = progress >= SLIDE_CONFIRM_THRESHOLD;
+		root?.classList.toggle("ui5MiscUtilConfirmAction--threshold", thresholdReached);
+		const tailExtension = progress * (thumbWidth * 0.5 + padEnd);
+		const rawFillRatio =
 			trackWidth > 0
-				? Math.min(1, (offset + thumbWidth * 0.5 + padStart) / trackWidth)
+				? Math.min(1, (offset + thumbWidth * 0.5 + padStart + tailExtension) / trackWidth)
 				: progress;
+		const fillRatio = thresholdReached ? 1 : rawFillRatio;
 		track.style.setProperty("--ui5MiscUtilConfirmAction-thumbOffset", `${offset}px`);
 		track.style.setProperty("--ui5MiscUtilConfirmAction-fillRatio", `${fillRatio}`);
 	}
@@ -998,7 +1078,10 @@ export default class ConfirmAction extends Control {
 
 		this._clearSnapTimer();
 		const shouldAnimate = animate && !prefersReducedMotion();
-		root.classList.remove("ui5MiscUtilConfirmAction--active");
+		root.classList.remove(
+			"ui5MiscUtilConfirmAction--active",
+			"ui5MiscUtilConfirmAction--threshold",
+		);
 		root.classList.toggle("ui5MiscUtilConfirmAction--snapping", shouldAnimate);
 
 		track.style.removeProperty("--ui5MiscUtilConfirmAction-thumbOffset");
@@ -1041,6 +1124,9 @@ export default class ConfirmAction extends Control {
 		this._cancelHold(withFeedback, withFeedback);
 		if (!withFeedback) {
 			this._clearSnapTimer();
+			if (!this.getBusy()) {
+				this._clearConfirmTimer();
+			}
 		}
 		if (withFeedback && hadArmed) {
 			announceCancelled();
@@ -1051,6 +1137,14 @@ export default class ConfirmAction extends Control {
 		clearTimeout(this._snapTimer);
 		this._snapTimer = undefined;
 		this.getDomRef()?.classList.remove("ui5MiscUtilConfirmAction--snapping");
+	}
+
+	private _clearConfirmTimer(): void {
+		clearTimeout(this._confirmTimer);
+		this._confirmTimer = undefined;
+		this._confirmed = false;
+		this._confirmedBySlide = false;
+		this._syncConfirmedDom();
 	}
 
 	private _disconnectResizeObserver(): void {

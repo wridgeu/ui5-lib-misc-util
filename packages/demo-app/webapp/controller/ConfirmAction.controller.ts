@@ -40,6 +40,7 @@ export default class ConfirmActionController extends BaseController {
 			holdDurationMs: 800,
 			holdVariant: "Bar",
 			asyncDelay: false,
+			repeatable: false,
 			eventLog: "",
 		});
 		const view = this.getView()!;
@@ -87,6 +88,19 @@ export default class ConfirmActionController extends BaseController {
 		const data = this._scenarioModel()?.getData() as ConfirmScenarioState | undefined;
 		if (!data) return;
 		this._actionState?.setState({ ...data });
+	}
+
+	public onEnableHoldActions(): void {
+		const model = this._scenarioModel();
+		if (!model) return;
+		const next: ConfirmScenarioState = {
+			...(model.getData() as ConfirmScenarioState),
+			huClosed: true,
+			wtOpen: true,
+		};
+		model.setData(next);
+		this._actionState?.setState(next);
+		this.logEvent("enableHoldActions()");
 	}
 
 	public onResetScenario(): void {
@@ -162,10 +176,13 @@ export default class ConfirmActionController extends BaseController {
 			return;
 		}
 
-		const next: ConfirmScenarioState = {
-			...(model.getData() as ConfirmScenarioState),
-			...patch,
-		};
+		const repeatable = Boolean(playground?.getProperty("/repeatable"));
+		const next: ConfirmScenarioState = repeatable
+			? { ...(model.getData() as ConfirmScenarioState) }
+			: {
+					...(model.getData() as ConfirmScenarioState),
+					...patch,
+				};
 		model.setData(next);
 		this._actionState.setState(next);
 		this._actionState.setMessage(await this._formatSuccessMessage(id), "Success");

@@ -250,7 +250,7 @@ test.describe("Utility modules end-to-end", () => {
 		await expect(logBox).toHaveValue(/play\("customTone":/);
 		await expect(logBox).toHaveValue(/play\("customWav": AudioBuffer/);
 
-		// Long test tone schedules 10 oscillators; Stop fades out and cancels remaining active/future ones
+		// Long test tone schedules 10 oscillators; Mute silences without stopping them, Unmute restores gain, Stop cancels them
 		const oscBeforeLong = spy.oscillators.length;
 		await page
 			.getByRole("button", { name: t("feedback.playLongTestBtn"), exact: true })
@@ -258,6 +258,17 @@ test.describe("Utility modules end-to-end", () => {
 		await ui5.waitForUI5();
 		spy = await ui5.readWebAudioSpy();
 		expect(spy.oscillators.length).toBe(oscBeforeLong + 10);
+		const muteBtn = page.getByRole("button", { name: t("feedback.muteBtn"), exact: true });
+		await muteBtn.click();
+		await ui5.waitForUI5();
+		spy = await ui5.readWebAudioSpy();
+		expect(spy.masterGainValues.at(-1)).toBe(0);
+		// Scheduled oscillators were not aborted by mute (still only their initial scheduled stop)
+		expect(spy.oscillators.at(-1)?.stopCalls).toBe(1);
+		await muteBtn.click();
+		await ui5.waitForUI5();
+		spy = await ui5.readWebAudioSpy();
+		expect(spy.masterGainValues.at(-1)).toBeGreaterThan(0);
 		await page.getByRole("button", { name: t("feedback.stopBtn"), exact: true }).click();
 		await ui5.waitForUI5();
 		spy = await ui5.readWebAudioSpy();
@@ -276,7 +287,6 @@ test.describe("Utility modules end-to-end", () => {
 		await expect(page.getByText(t("feedback.unlockedYes"), { exact: true })).toBeVisible();
 
 		// Muting drops master gain to 0 and prevents new oscillators from being scheduled
-		const muteBtn = page.getByRole("button", { name: t("feedback.muteBtn"), exact: true });
 		await muteBtn.click();
 		await ui5.waitForUI5();
 		await expect(muteBtn).toHaveAttribute("aria-pressed", "true");

@@ -1,6 +1,6 @@
 > [Docs](../README.md) › [Recipes](./README.md) › `feedback`
 
-# feedback — Recipes
+# feedback
 
 API reference: [feedback](../modules/feedback.md) · Demo view: [`Feedback.view.xml`](../../packages/demo-app/webapp/view/Feedback.view.xml), [`Feedback.controller.ts`](../../packages/demo-app/webapp/controller/Feedback.controller.ts)
 
@@ -105,6 +105,6 @@ public async onDecodeAndPlayWav(): Promise<void> {
 
 - **First play before any user gesture:** Browsers start `AudioContext` in `"suspended"` until the user interacts with the page (unless the kiosk launches with `--autoplay-policy=no-user-gesture-required`). Keep `autoUnlock: true` (the default) so the first tap or HID scanner keystroke unlocks audio automatically before async OData calls return.
 - **Relative URLs for `.mp3`/`.wav` files in FLP:** Never pass `"/sounds/beep.mp3"` to `window.fetch()`. Always resolve app-bundled assets through `sap.ui.require.toUrl("<app/namespace>/sounds/beep.mp3")`.
-- **Decode once and reuse:** Decode each custom audio file once (for example on startup or first use) and call `registerProfile()` — do not re-fetch or re-decode on every scan.
+- **Decode once and reuse:** Decode each custom audio file once (for example on startup or first use) and call `registerProfile()`; do not re-fetch or re-decode on every scan.
 - **Cached views and async teardown:** Because UI5's `TargetCache` caches routed views across in-app navigation, sync `isUnlocked()` / `isMuted()` inside `route.attachPatternMatched` and detach with `this.getRouter()?.getRoute(...)?.detachPatternMatched(...)` in `onExit()`. After any `await`, check `this.getView()?.isDestroyed() === false` rather than `Boolean(this.getView())` because `Controller.destroy()` does not clear `oView`.
 - **Pair with declarative UI5 state:** Keep visual scan feedback in normal UI5 bindings (`valueState`, `ObjectStatus`, `MessageStrip`) rather than imperative DOM flashes. Wire `AudioFeedback` into `ScannerInput` or `MessageHandler`'s `dispatcher` callback from your controller or `Component`.

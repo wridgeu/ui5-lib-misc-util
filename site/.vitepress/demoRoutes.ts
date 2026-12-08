@@ -115,6 +115,7 @@ export const API_SLUG_DEFAULT_ROUTE: Record<string, string> = {
 	"actions/ConfirmMode": "confirm-action",
 	"actions/ConfirmActionType": "confirm-action",
 	"actions/ConfirmHoldVariant": "confirm-action",
+	"actions/ConfirmMethod": "confirm-action",
 	"scanner/parsers": "scanner-gs1",
 };
 

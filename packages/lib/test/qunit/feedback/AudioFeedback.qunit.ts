@@ -508,12 +508,19 @@ QUnit.test(
 		assert.strictEqual(feedback.getVolume(), 0, "NaN volume ignored");
 
 		feedback.setVolume(0.8);
+		const activeOscs = mockCtx.oscillators.slice();
+		const stopCountsBeforeMute = activeOscs.map((osc) => osc.stoppedAt.length);
 		feedback.setMuted(true);
 		assert.strictEqual(feedback.isMuted(), true, "muted state updated");
 		assert.strictEqual(
 			masterGain.gain.calls.at(-1)?.value,
 			0,
 			"master gain set to 0 when muted",
+		);
+		assert.deepEqual(
+			activeOscs.map((osc) => osc.stoppedAt.length),
+			stopCountsBeforeMute,
+			"muting silences master gain without stopping active voices",
 		);
 		assert.strictEqual(
 			feedback.play(FeedbackProfile.Error),
@@ -525,7 +532,22 @@ QUnit.test(
 		assert.strictEqual(
 			masterGain.gain.calls.at(-1)?.value,
 			0.8,
-			"unmuting restores configured volume",
+			"unmuting restores configured volume for active playback",
+		);
+
+		// Changing volume while muted keeps masterGain at 0 until unmuted
+		feedback.setMuted(true);
+		feedback.setVolume(0.2);
+		assert.strictEqual(
+			masterGain.gain.calls.at(-1)?.value,
+			0,
+			"master gain stays 0 when setVolume() is called while muted",
+		);
+		feedback.setMuted(false);
+		assert.strictEqual(
+			masterGain.gain.calls.at(-1)?.value,
+			0.2,
+			"unmuting applies volume updated while muted",
 		);
 
 		feedback.destroy();

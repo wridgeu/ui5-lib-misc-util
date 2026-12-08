@@ -43,7 +43,7 @@ this.getOwnerComponent().getAudioFeedback().play(FeedbackProfile.Success);
 | `muted`              | `boolean`                      | `false`               | Initial mute state. While muted, `play()` returns `false`.                                                                                                |
 | `volume`             | `number`                       | `0.7`                 | Master volume in `[0, 1]`. Out-of-range values clamp; non-finite values warn and keep the default/previous value.                                         |
 | `autoUnlock`         | `boolean`                      | `true`                | Attaches passive capture `window` gesture listeners until `AudioContext` runs, and re-arms via `"statechange"` if suspended or interrupted.               |
-| `profiles`           | `Record<string, SoundProfile>` | —                     | Custom or overridden named profiles registered at construction time.                                                                                      |
+| `profiles`           | `Record<string, SoundProfile>` | `-`                   | Custom or overridden named profiles registered at construction time.                                                                                      |
 | `minInterval`        | `number`                       | `0`                   | Minimum interval in ms between repeated plays of the same named profile (`0` disables throttling). Negative or non-finite values warn and default to `0`. |
 | `createAudioContext` | `() => AudioContext \| null`   | `window.AudioContext` | Optional DI factory for deterministic unit tests.                                                                                                         |
 
@@ -63,8 +63,8 @@ Each `ToneStep` defines one note in a profile:
 
 | Field       | Type             | Default  | Constraints & purpose                                                                                                                                               |
 | :---------- | :--------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `frequency` | `number`         | —        | Pitch in Hz (finite, `> 0`). Stay in `300–2200 Hz` for rugged VMT/handheld speakers.                                                                                |
-| `duration`  | `number`         | —        | Note length in ms (finite, `> 0`). Keep confirmations short (`60–160 ms`) for rapid scanning.                                                                       |
+| `frequency` | `number`         | `-`      | Pitch in Hz (finite, `> 0`). Stay in `300–2200 Hz` for rugged VMT/handheld speakers.                                                                                |
+| `duration`  | `number`         | `-`      | Note length in ms (finite, `> 0`). Keep confirmations short (`60–160 ms`) for rapid scanning.                                                                       |
 | `type`      | `OscillatorType` | `"sine"` | Waveform shape (`"sine"`, `"triangle"`, `"sawtooth"`, `"square"`). Controls harmonic richness.                                                                      |
 | `delay`     | `number`         | `0`      | Start offset in ms from `play()` (finite, `>= 0`). Lets you sequence multi-note chimes or chords.                                                                   |
 | `gain`      | `number`         | `0.5`    | Per-note peak gain in `[0, 1]` before master volume (`0` produces silence without allocating nodes). Lower this for harmonic-rich waveforms (`sawtooth`, `square`). |
@@ -78,13 +78,13 @@ Designing earcons for an 8-hour warehouse shift differs from consumer UI sound e
 Different oscillator waveforms carry different harmonic overtones. Overtones help a sound cut through 65–85 dB conveyor/forklift noise, while harsh overtones cause fatigue over thousands of scans:
 
 ```text
-sine      (pure fundamental, softest — can get masked in noisy halls)
+sine      (pure fundamental, softest; can get masked in noisy halls)
     . - .           . - .
   .'     '.       .'     '.
 -'---------'-----'---------'-
              '._.'
 
-triangle  (odd harmonics, rolls off quickly — warm yet clear; best default for confirmations)
+triangle  (odd harmonics, rolls off quickly; warm yet clear, best default for confirmations)
      /\          /\
     /  \        /  \
 ---/----\------/----\---
@@ -92,14 +92,14 @@ triangle  (odd harmonics, rolls off quickly — warm yet clear; best default for
           \  /
            \/
 
-sawtooth  (all harmonics, buzzy — cuts through conveyor noise; use at lower gain for errors)
+sawtooth  (all harmonics, buzzy; cuts through conveyor noise, use at lower gain for errors)
       /|    /|    /|
      / |   / |   / |
 ----/--|--/--|--/--|----
    /   | /   | /   |
   /    |/    |/    |
 
-square    (strong odd harmonics, harshest — high shift fatigue; avoid for high-frequency scans)
+square    (strong odd harmonics, harshest; high shift fatigue, avoid for high-frequency scans)
    +----+    +----+
    |    |    |    |
 ---+----+----+----+---

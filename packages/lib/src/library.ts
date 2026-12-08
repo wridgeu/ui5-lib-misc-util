@@ -276,6 +276,18 @@ export const ConfirmHoldVariant = {
 } as const;
 
 /**
+ * Runtime enum values for `ui5.misc.util.actions.ConfirmMethod`.
+ *
+ * @since 0.2.0
+ */
+export const ConfirmMethod = {
+	Slide: "slide",
+	Hold: "hold",
+	Keyboard: "keyboard",
+	Tap: "tap",
+} as const;
+
+/**
  * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
  *
  * @namespace ui5.misc.util
@@ -305,6 +317,7 @@ export interface LibraryNamespace {
 	ConfirmMode: typeof ConfirmMode;
 	ConfirmActionType: typeof ConfirmActionType;
 	ConfirmHoldVariant: typeof ConfirmHoldVariant;
+	ConfirmMethod: typeof ConfirmMethod;
 }
 
 /**
@@ -343,6 +356,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.actions.ConfirmMode",
 		"ui5.misc.util.actions.ConfirmActionType",
 		"ui5.misc.util.actions.ConfirmHoldVariant",
+		"ui5.misc.util.actions.ConfirmMethod",
 	],
 	interfaces: [],
 	controls: [
@@ -539,5 +553,8 @@ DataType.registerEnum("ui5.misc.util.actions.ConfirmActionType", ConfirmActionTy
 
 thisLib.ConfirmHoldVariant = ConfirmHoldVariant;
 DataType.registerEnum("ui5.misc.util.actions.ConfirmHoldVariant", ConfirmHoldVariant);
+
+thisLib.ConfirmMethod = ConfirmMethod;
+DataType.registerEnum("ui5.misc.util.actions.ConfirmMethod", ConfirmMethod);
 
 export default thisLib;

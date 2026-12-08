@@ -15,12 +15,14 @@ QUnit.test(
 		let stopCalls = 0;
 		let resolveUnlock!: (ok: boolean) => void;
 
+		let muted = false;
 		const fakeAudio = {
 			isSupported: () => true,
 			isUnlocked: () => false,
-			isMuted: () => false,
+			isMuted: () => muted,
 			getVolume: () => 0.7,
 			setMuted: (m: boolean) => {
+				muted = m;
 				mutedCalls.push(m);
 			},
 			setVolume: (v: number) => {
@@ -37,6 +39,9 @@ QUnit.test(
 				registered.push({ name, profile });
 			},
 			play: (name: unknown) => {
+				if (muted) {
+					return false;
+				}
 				played.push(name);
 				return true;
 			},
@@ -73,6 +78,8 @@ QUnit.test(
 		boundModel?.setProperty("/muted", true);
 		controller.onToggleMute();
 		assert.deepEqual(mutedCalls, [true], "onToggleMute forwards model state");
+		boundModel?.setProperty("/muted", false);
+		controller.onToggleMute();
 
 		controller.onVolumeChange({
 			getParameter: () => 45,
@@ -94,6 +101,29 @@ QUnit.test(
 		assert.ok(
 			Array.isArray(played.at(-1)) && (played.at(-1) as unknown[]).length === 10,
 			"onPlayLongTest schedules a 10-step tone sequence",
+		);
+		// Muting and unmuting during the long test silences master gain without aborting active playback
+		boundModel?.setProperty("/muted", true);
+		controller.onToggleMute();
+		assert.strictEqual(
+			boundModel?.getProperty("/longTestActive"),
+			true,
+			"muting keeps longTestActive true so unmuting resumes audible playback",
+		);
+		// Triggering a skipped play() while muted must not clear longTestActive either
+		controller.onPlayCustomTone();
+		controller.onPlayLongTest();
+		assert.strictEqual(
+			boundModel?.getProperty("/longTestActive"),
+			true,
+			"skipped play() while muted preserves longTestActive",
+		);
+		boundModel?.setProperty("/muted", false);
+		controller.onToggleMute();
+		assert.strictEqual(
+			boundModel?.getProperty("/longTestActive"),
+			true,
+			"unmuting keeps longTestActive true until stop or completion",
 		);
 		controller.onStop();
 		assert.strictEqual(stopCalls, 1, "onStop forwards to AudioFeedback.stop()");

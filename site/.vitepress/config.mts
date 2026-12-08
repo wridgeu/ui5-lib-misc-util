@@ -117,7 +117,7 @@ export default defineConfig({
 					text: "Recipes & Playgrounds",
 					items: [
 						{ text: "Overview", link: "/guides/recipes/" },
-						{ text: "Actions", link: "/guides/recipes/actions" },
+						{ text: "Actions & ConfirmAction", link: "/guides/recipes/actions" },
 						{ text: "Barcode", link: "/guides/recipes/barcode" },
 						{ text: "Dialog", link: "/guides/recipes/dialog" },
 						{ text: "Feedback", link: "/guides/recipes/feedback" },
@@ -174,7 +174,7 @@ export default defineConfig({
 				{
 					text: "Modules",
 					items: [
-						{ text: "Actions", link: "/guides/modules/actions" },
+						{ text: "Actions & ConfirmAction", link: "/guides/modules/actions" },
 						{ text: "Barcode", link: "/guides/modules/barcode" },
 						{ text: "Dialog", link: "/guides/modules/dialog" },
 						{ text: "Feedback", link: "/guides/modules/feedback" },

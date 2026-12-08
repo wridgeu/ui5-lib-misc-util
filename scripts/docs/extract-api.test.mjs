@@ -105,6 +105,41 @@ describe("extractApi", () => {
 		assert.equal(msgType?.kind, "enum");
 	});
 
+	it("extracts full inheritance chains with UI5 and internal library links", () => {
+		const scannerMod = model.modules.find((m) => m.id === "ui5/misc/util/scanner/ScannerInput");
+		const scanner = scannerMod?.symbols.find((s) => s.isDefault);
+		assert.deepEqual(
+			scanner?.inheritanceChain?.map((e) => e.fqn),
+			[
+				"sap.m.InputBase",
+				"sap.ui.core.Control",
+				"sap.ui.core.Element",
+				"sap.ui.base.ManagedObject",
+				"sap.ui.base.EventProvider",
+				"sap.ui.base.Object",
+			],
+		);
+		assert.equal(scanner?.inheritanceChain?.[0]?.source, "ui5");
+
+		const isoMod = model.modules.find(
+			(m) => m.id === "ui5/misc/util/spatial/stack/StackIsoView",
+		);
+		const iso = isoMod?.symbols.find((s) => s.isDefault);
+		assert.deepEqual(iso?.inheritanceChain?.[0], {
+			name: "StackViewBase",
+			fqn: "ui5.misc.util.spatial.stack.StackViewBase",
+			source: "library",
+			apiSlug: "spatial/stack/StackViewBase",
+		});
+		assert.equal(iso?.inheritanceChain?.[1]?.fqn, "sap.ui.core.Control");
+
+		const audioMod = model.modules.find((m) => m.id === "ui5/misc/util/feedback/AudioFeedback");
+		const audio = audioMod?.symbols.find((s) => s.isDefault);
+		assert.deepEqual(audio?.inheritanceChain, [
+			{ name: "Object", fqn: "sap.ui.base.Object", source: "ui5" },
+		]);
+	});
+
 	it("extracts string-literal UI5 enums and numeric Rotation enum", () => {
 		const accentMod = model.modules.find((m) => m.id === "ui5/misc/util/spatial/Accent");
 		assert.ok(accentMod);

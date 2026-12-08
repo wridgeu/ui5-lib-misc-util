@@ -1,3 +1,4 @@
+import ConfirmMethod from "ui5/misc/util/actions/ConfirmMethod";
 import Event from "sap/ui/base/Event";
 import ConfirmMode from "ui5/misc/util/actions/ConfirmMode";
 import ConfirmActionType from "ui5/misc/util/actions/ConfirmActionType";
@@ -109,7 +110,8 @@ declare module "./ConfirmAction" {
         /**
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        cleanly immediately before firing.
+        before firing; if the handler sets `busy="true"` synchronously, committed
+        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
          */
         confirm?: (event: ConfirmAction$ConfirmEvent) => void;
 
@@ -519,7 +521,8 @@ declare module "./ConfirmAction" {
          *
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        cleanly immediately before firing.
+        before firing; if the handler sets `busy="true"` synchronously, committed
+        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ConfirmAction" itself.
@@ -536,7 +539,8 @@ declare module "./ConfirmAction" {
          *
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        cleanly immediately before firing.
+        before firing; if the handler sets `busy="true"` synchronously, committed
+        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ConfirmAction" itself.
@@ -554,7 +558,8 @@ declare module "./ConfirmAction" {
          *
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        cleanly immediately before firing.
+        before firing; if the handler sets `busy="true"` synchronously, committed
+        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -569,10 +574,11 @@ declare module "./ConfirmAction" {
          *
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        cleanly immediately before firing.
+        before firing; if the handler sets `busy="true"` synchronously, committed
+        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.method] Interaction method used to confirm (see `ConfirmMethod`: `"slide"`, `"hold"`, `"keyboard"`, or `"tap"`).
+         * @param [mParameters.method] Interaction method used to confirm (`"slide"`, `"hold"`, `"keyboard"`, or `"tap"`).
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -653,14 +659,15 @@ declare module "./ConfirmAction" {
      * Interface describing the parameters of ConfirmAction's 'confirm' event.
      * Fired when the operator completes the slide, completes the hold, or
     completes the two-step Arm -> Confirm fallback. Gesture progress resets
-    cleanly immediately before firing.
+    before firing; if the handler sets `busy="true"` synchronously, committed
+    visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
      */
     export interface ConfirmAction$ConfirmEventParameters {
 
         /**
-         * Interaction method used to confirm (see `ConfirmMethod`: `"slide"`, `"hold"`, `"keyboard"`, or `"tap"`).
+         * Interaction method used to confirm (`"slide"`, `"hold"`, `"keyboard"`, or `"tap"`).
          */
-        method?: string;
+        method?: ConfirmMethod;
     }
 
     /**
@@ -682,7 +689,8 @@ declare module "./ConfirmAction" {
      * Type describing the ConfirmAction's 'confirm' event.
      * Fired when the operator completes the slide, completes the hold, or
     completes the two-step Arm -> Confirm fallback. Gesture progress resets
-    cleanly immediately before firing.
+    before firing; if the handler sets `busy="true"` synchronously, committed
+    visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
      */
     export type ConfirmAction$ConfirmEvent = Event<ConfirmAction$ConfirmEventParameters>;
 

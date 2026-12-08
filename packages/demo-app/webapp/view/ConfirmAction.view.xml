@@ -62,6 +62,18 @@
 										selected="{playground>/asyncDelay}"
 										editable="{= !${actions>/busy} }"
 										class="sapUiMediumMarginEnd" />
+									<CheckBox
+										id="cbRepeatable"
+										text="{i18n>confirmAction.repeatable}"
+										selected="{playground>/repeatable}"
+										editable="{= !${actions>/busy} }"
+										class="sapUiMediumMarginEnd" />
+									<Button
+										id="btnEnableHoldActions"
+										text="{i18n>confirmAction.enableHoldActions}"
+										press=".onEnableHoldActions"
+										enabled="{= !${actions>/busy} }"
+										class="sapUiSmallMarginEnd" />
 									<Button
 										id="btnResetScenario"
 										text="{i18n>confirmAction.resetScenario}"
@@ -105,15 +117,14 @@
 
 						<Panel headerText="{i18n>confirmAction.holdPanel}" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMargin">
-								<HBox wrap="Wrap" renderType="Bare" alignItems="Center" class="sapUiSmallMarginBottom">
-									<Label
-										id="holdVariantLabel"
-										text="{i18n>confirmAction.holdVariantLabel}"
-										labelFor="holdVariantSelector"
-										class="sapUiSmallMarginEnd" />
-									<SegmentedButton
-										id="holdVariantSelector"
-										selectedKey="{playground>/holdVariant}">
+								<Label
+									id="holdVariantLabel"
+									text="{i18n>confirmAction.holdVariantLabel}"
+									labelFor="holdVariantSelector" />
+								<SegmentedButton
+									id="holdVariantSelector"
+									selectedKey="{playground>/holdVariant}"
+									class="sapUiSmallMarginBottom">
 										<items>
 											<SegmentedButtonItem key="Bar" text="{i18n>confirmAction.holdVariant.bar}" />
 											<SegmentedButtonItem
@@ -123,8 +134,7 @@
 												key="CircleRing"
 												text="{i18n>confirmAction.holdVariant.circleRing}" />
 										</items>
-									</SegmentedButton>
-								</HBox>
+								</SegmentedButton>
 								<Label
 									id="holdDurationLabel"
 									text="{i18n>confirmAction.holdDurationLabel}: {playground>/holdDurationMs} ms"
@@ -144,6 +154,7 @@
 										text="{= ${playground>/holdVariant} === 'Bar' ? ${i18n>confirmAction.postGi} : ${i18n>confirmAction.postGiShort} }"
 										mode="Hold"
 										holdVariant="{playground>/holdVariant}"
+										width="{= ${playground>/holdVariant} === 'Bar' ? '' : '12rem' }"
 										type="Accept"
 										icon="sap-icon://shipping-status"
 										holdDurationMs="{playground>/holdDurationMs}"
@@ -161,6 +172,7 @@
 										text="{= ${playground>/holdVariant} === 'Bar' ? ${i18n>confirmAction.cancelWt} : ${i18n>confirmAction.cancelWtShort} }"
 										mode="Hold"
 										holdVariant="{playground>/holdVariant}"
+										width="{= ${playground>/holdVariant} === 'Bar' ? '' : '12rem' }"
 										type="Reject"
 										icon="sap-icon://decline"
 										holdDurationMs="{playground>/holdDurationMs}"

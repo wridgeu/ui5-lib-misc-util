@@ -240,6 +240,66 @@ function extractInterfaceMembers(checker, decl) {
 	return { properties, methods };
 }
 
+/** @param {ts.Node | undefined} node */
+function findAmbientModuleName(node) {
+	let parent = node?.parent;
+	while (parent) {
+		if (ts.isModuleDeclaration(parent) && ts.isStringLiteral(parent.name)) {
+			return parent.name.text;
+		}
+		parent = parent.parent;
+	}
+	return null;
+}
+
+/** @param {ts.Symbol | undefined} sym @param {string} fileName @param {string} srcDir */
+function resolveLibraryInheritanceEntry(sym, fileName, srcDir) {
+	const normSrc = `${toPosix(srcDir)}/`;
+	if (!fileName.startsWith(normSrc)) return null;
+	const slug = fileName.slice(normSrc.length).replace(/\.ts$/, "");
+	const fqn = `ui5.misc.util.${slug.replaceAll("/", ".")}`;
+	const symName = sym?.getName();
+	const name = symName && symName !== "default" ? symName : (slug.split("/").at(-1) ?? fqn);
+	return { name, fqn, source: "library", apiSlug: slug };
+}
+
+/** @param {ts.Symbol | undefined} sym @param {string} srcDir */
+function resolveInheritanceEntry(sym, srcDir) {
+	const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
+	const ambientMod = findAmbientModuleName(decl);
+	if (ambientMod?.startsWith("sap/")) {
+		const fqn = ambientMod.replaceAll("/", ".");
+		return { name: fqn.split(".").at(-1) ?? fqn, fqn, source: "ui5" };
+	}
+	if (decl) {
+		const libEntry = resolveLibraryInheritanceEntry(
+			sym,
+			toPosix(decl.getSourceFile().fileName),
+			srcDir,
+		);
+		if (libEntry) return libEntry;
+	}
+	const symName = sym?.getName() ?? "unknown";
+	const source = symName === "Error" ? "builtin" : "external";
+	return { name: symName, fqn: symName, source };
+}
+
+/** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration} decl @param {string} srcDir */
+function extractInheritanceChain(checker, decl, srcDir) {
+	const chain = [];
+	const seen = new Set();
+	let current = checker.getTypeAtLocation(decl);
+	while (current && typeof current.getBaseTypes === "function") {
+		const bases = current.getBaseTypes() ?? [];
+		const base = bases[0];
+		if (!base || seen.has(base)) break;
+		seen.add(base);
+		chain.push(resolveInheritanceEntry(base.getSymbol(), srcDir));
+		current = base;
+	}
+	return chain;
+}
+
 /** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration | ts.InterfaceDeclaration} decl */
 function readHeritage(checker, decl) {
 	const extendsList = [];
@@ -284,8 +344,8 @@ function readEnumValues(decl) {
 	});
 }
 
-/** @param {ts.TypeChecker} checker @param {ts.Program} program @param {ts.ClassDeclaration} primary @param {Record<string, unknown>} base @param {string} sourceFilePath @param {{ controls: Set<string>, elements: Set<string> }} manifestSets */
-function extractClassSymbol(checker, program, primary, base, sourceFilePath, manifestSets) {
+/** @param {ts.TypeChecker} checker @param {ts.Program} program @param {ts.ClassDeclaration} primary @param {Record<string, unknown>} base @param {string} sourceFilePath @param {string} srcDir @param {{ controls: Set<string>, elements: Set<string> }} manifestSets */
+function extractClassSymbol(checker, program, primary, base, sourceFilePath, srcDir, manifestSets) {
 	const isControl = manifestSets.controls.has(/** @type {string} */ (base.fqn));
 	const isElement = manifestSets.elements.has(/** @type {string} */ (base.fqn));
 	const isUi5Control = isControl || isElement;
@@ -298,10 +358,12 @@ function extractClassSymbol(checker, program, primary, base, sourceFilePath, man
 		? readGeneratedInterfaceInfo(genSf, /** @type {string} */ (base.name))
 		: null;
 	const generatedSet = new Set(genInfo?.generatedAccessors ?? []);
+	const inheritanceChain = extractInheritanceChain(checker, primary, srcDir);
 	return {
 		...base,
 		kind,
 		...readHeritage(checker, primary),
+		...(inheritanceChain.length > 0 ? { inheritanceChain } : {}),
 		typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
 		members: extractClassMembers(checker, primary, generatedSet, isUi5Control),
 		ui5Metadata: ui5Meta ? { ...ui5Meta, ...genInfo } : null,
@@ -334,7 +396,7 @@ function detectKind(decl) {
 	return "const";
 }
 
-/** @param {ts.TypeChecker} checker @param {ts.Program} program @param {ts.Declaration} primary @param {ts.Declaration[]} decls @param {Record<string, unknown>} base @param {ReturnType<typeof readJSDocInfo>} doc @param {string} sourceFilePath @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets */
+/** @param {ts.TypeChecker} checker @param {ts.Program} program @param {ts.Declaration} primary @param {ts.Declaration[]} decls @param {Record<string, unknown>} base @param {ReturnType<typeof readJSDocInfo>} doc @param {string} sourceFilePath @param {string} srcDir @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets */
 function extractDeclarationPayload(
 	checker,
 	program,
@@ -343,11 +405,20 @@ function extractDeclarationPayload(
 	base,
 	doc,
 	sourceFilePath,
+	srcDir,
 	manifestSets,
 ) {
 	const fqn = /** @type {string} */ (base.fqn);
 	if (ts.isClassDeclaration(primary)) {
-		return extractClassSymbol(checker, program, primary, base, sourceFilePath, manifestSets);
+		return extractClassSymbol(
+			checker,
+			program,
+			primary,
+			base,
+			sourceFilePath,
+			srcDir,
+			manifestSets,
+		);
 	}
 	if (ts.isInterfaceDeclaration(primary)) {
 		return {
@@ -461,6 +532,7 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 		base,
 		doc,
 		sourceFilePath,
+		srcDir,
 		manifestSets,
 	);
 }

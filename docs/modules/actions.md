@@ -2,7 +2,12 @@
 
 # actions
 
-Computes button availability from the app state instead of storing it. Each action has one pure rule that maps the state to an availability: `"enabled"`, `{ disabled: reasonKey }`, or `"hidden"`. `ActionState` runs every rule after each state change. It writes the results into one OneWay `JSONModel` (the view model), so nothing else writes availability. Every trigger (button press, keyboard shortcut, or scanner submit) calls `execute(id)`, described under Methods. Like `FocusHandler`, `ActionState` is controller-scoped.
+This module provides two complementary building blocks:
+
+- **`ActionState`** (plus optional `StateMachine`): computes button availability from app state instead of storing it. Each action has one pure rule that maps state to `"enabled"`, `{ disabled: reasonKey }`, or `"hidden"`. `ActionState` writes the results into one OneWay `JSONModel`, and every trigger (button press, shortcut, scanner submit) calls `execute(id)`.
+- **[`ConfirmAction`](#confirmaction-ui5miscutilactionsconfirmaction)**: standalone Slide-to-Confirm and Hold-to-Confirm UI5 control (`Bar`, `CircleFill`, `CircleRing`) for irreversible warehouse actions without modal confirmation dialogs.
+
+Like `FocusHandler`, `ActionState` is controller-scoped.
 
 API: [`ActionState`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ActionState) · [`ConfirmAction`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ConfirmAction) · [`StateMachine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/StateMachine) · Recipes: [actions](../recipes/actions.md) · Pattern: [Derived Action State](../patterns/derived-action-state.md)
 
@@ -122,12 +127,14 @@ Bind OneWay (for example `actions>/pack/enabled`). Each action id holds an `Acti
 
 `ConfirmAction` is a standalone UI5 control for irreversible warehouse actions (for example, _Close HU_, _Confirm Zero Stock_, _Post Goods Issue_, or _Cancel Warehouse Task_) without a modal confirmation dialog. It has zero runtime imports from `ActionState` and binds declaratively to `ActionState`'s view model (`enabled`, `visible`, `disabledReason`, `busy`).
 
+![ConfirmAction Slide-to-Confirm and Hold-to-Confirm CircleRing controls in the demo playground](../recipes/assets/confirm-action-controls.png)
+
 ### Modes and semantics
 
-- **`mode="Slide"` (default):** Operator drags a thumb across the track past an internal `85%` threshold. `touch-action: pan-y` plus an `8 px` directional deadzone lets vertical scrolling win over accidental swipes while pointer capture keeps gloved horizontal drags locked. Releasing early snaps back cleanly.
+- **`mode="Slide"` (default):** Operator drags a thumb across the track past an internal `85%` threshold. `touch-action: pan-y` plus an `8 px` directional deadzone lets vertical scrolling win over accidental swipes while pointer capture keeps gloved horizontal drags locked. Crossing `85%` snaps the fill to `100%` and elevates the thumb as a commit cue; releasing early snaps back cleanly.
 - **`mode="Hold"`:** Operator presses and holds for `holdDurationMs` (default `800`, clamped to `[200, 10000]`) with a `12 px` tremor tolerance. Supports three visual variants via **`holdVariant` (`ConfirmHoldVariant`)**: `"Bar"` (default linear fill), `"CircleFill"` (circular button with outward-growing radial fill), and `"CircleRing"` (circular button with a perimeter SVG progress ring). Configure circular diameter for both `CircleFill` and `CircleRing` via `--ui5MiscUtilConfirmAction-circleSize` (default `6rem` Cozy / `5rem` Compact).
 - **`type` (`ConfirmActionType`):** `"Default"`, `"Emphasized"`, `"Accept"`, `"Reject"`, or `"Attention"`.
-- **Honest event-only lifecycle:** `ConfirmAction` resets its gesture progress and fires `confirm({ method })` (`"slide" | "hold" | "keyboard" | "tap"`). Bind `busy` and surface outcomes through `ActionState` / `MessageStrip` so the control never shows a premature checkmark before the backend confirms.
+- **Honest event-only lifecycle:** `ConfirmAction` resets its gesture progress and fires `confirm({ method })` (`"slide" | "hold" | "keyboard" | "tap"`). When the `confirm` handler sets `busy="true"` synchronously, the control holds its committed filled state (thumb seated at the end in `Slide` mode, full fill/ring in `Hold` mode) under UI5's native `BusyIndicator` until `setBusy(false)`. For synchronous handlers, it plays a brief `280 ms` confirmation pulse (skipped under reduced motion) before returning to idle. Bind `busy` and surface outcomes through `ActionState` / `MessageStrip` so the control never shows a premature checkmark before the backend confirms.
 
 ### Accessibility (WCAG 2.2 SC 2.5.7) and `ActionState` binding
 

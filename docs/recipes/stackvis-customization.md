@@ -2,7 +2,7 @@
 
 # Recipes: `spatial/stack` Customization
 
-Customization recipes for the [`spatial/stack` control family](../controls/stackvis.md) — custom load carriers, handling unit shapes, CSS custom property theming, height-guide escape hatches, and view renderer subclassing.
+Customization recipes for the [`spatial/stack` control family](../controls/stackvis.md): custom load carriers, handling unit shapes, CSS custom property theming, height-guide escape hatches, and view renderer subclassing.
 
 For core multi-view setup, event handling, placement validation, pointer hit-testing, and progressive EWM configuration, see [Recipes: `spatial/stack`](stackvis.md).
 
@@ -340,7 +340,7 @@ See the [Complete CSS Custom Property Reference](../controls/stackvis.md#complet
 
 ## 4. Height-Guide Customizations
 
-By design, `spatial/stack` ships **one** `maxHeight` guide with **automatic collision-avoiding pill placement** so the default view stays clean and legible. Every piece follows the open/closed principle — pick the lightest lever for what you want to change:
+By design, `spatial/stack` ships **one** `maxHeight` guide with **automatic collision-avoiding pill placement** so the default view stays legible. Pick the lightest extension point for what you want to change:
 
 | What you want to change                                                                                   | Recommended approach                                                                                                                                                                            |
 | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -352,7 +352,7 @@ By design, `spatial/stack` ships **one** `maxHeight` guide with **automatic coll
 
 ### Dynamic pill text (`formatMaxHeightLabel`)
 
-For static or bound wording, set `maxHeightLabel` directly in XML (see [Progressive Configuration](stackvis.md#selective-floor-to-top-height-limit--custom-pill-wording)). To format the pill dynamically — or return `""` to keep only the dashed guide line — override `formatMaxHeightLabel` on a view subclass renderer:
+For static or bound wording, set `maxHeightLabel` directly in XML (see [Progressive Configuration](stackvis.md#selective-floor-to-top-height-limit--custom-pill-wording)). To format the pill dynamically (or return `""` to keep only the dashed guide line), override `formatMaxHeightLabel` on a view subclass renderer:
 
 ```ts
 import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
@@ -375,7 +375,7 @@ export default class ClearanceStackIsoView extends StackIsoView {
 
 ### Adding a second height guide (`renderOverlay`)
 
-Example — adding a soft target height line in `StackElevationView` via `renderOverlay`:
+Example: adding a soft target height line in `StackElevationView` via `renderOverlay`:
 
 ```ts
 import type RenderManager from "sap/ui/core/RenderManager";

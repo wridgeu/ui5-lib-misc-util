@@ -104,7 +104,7 @@ export default class Scan extends Controller {
 
 The [scanner workflow recipe](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/scanner.md#recipe-scanner-workflow-scan-odata-read-dialog-refocus) extends this into a scan-to-confirm loop: OData read, detail dialog, ETag-guarded write, and error handling.
 
-## What's Included
+## Included Modules and Controls
 
 ### Utility Modules
 

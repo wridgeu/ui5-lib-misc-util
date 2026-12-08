@@ -7,7 +7,12 @@ import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
-import { ConfirmActionType, ConfirmHoldVariant, ConfirmMode } from "ui5/misc/util/library";
+import {
+	ConfirmActionType,
+	ConfirmHoldVariant,
+	ConfirmMethod,
+	ConfirmMode,
+} from "ui5/misc/util/library";
 
 function pointerEvent(
 	type: string,
@@ -249,15 +254,103 @@ QUnit.test(
 		track.dispatchEvent(
 			pointerEvent("pointermove", { clientX: rect.right, clientY: rect.top + 10 }),
 		);
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--threshold"),
+			"applies --threshold class once drag crosses confirm threshold",
+		);
+		assert.strictEqual(
+			track.style.getPropertyValue("--ui5MiscUtilConfirmAction-fillRatio"),
+			"1",
+			"fill reaches 100% at end of track with no right-edge gap",
+		);
 		track.dispatchEvent(
 			pointerEvent("pointerup", { clientX: rect.right, clientY: rect.top + 10 }),
 		);
 
 		assert.deepEqual(methods, ["slide"], "full slide fires confirm with method 'slide'");
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--threshold"),
+			"clears --threshold class after confirm",
+		);
 		assert.strictEqual(
 			track.style.getPropertyValue("--ui5MiscUtilConfirmAction-fillRatio"),
 			"",
 			"resets fillRatio CSS variable cleanly after confirm",
+		);
+
+		// Async confirm handler setting busy="true" holds --confirmed until setBusy(false).
+		control.destroy();
+		control = new ConfirmAction({
+			text: "Close HU",
+			width: "300px",
+			confirm: () => {
+				control?.setBusy(true);
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const asyncTrack = control.getDomRef("track") as HTMLElement;
+		const asyncRect = asyncTrack.getBoundingClientRect();
+		asyncTrack.dispatchEvent(
+			pointerEvent("pointerdown", {
+				clientX: asyncRect.left + 10,
+				clientY: asyncRect.top + 10,
+			}),
+		);
+		asyncTrack.dispatchEvent(
+			pointerEvent("pointermove", {
+				clientX: asyncRect.right,
+				clientY: asyncRect.top + 10,
+			}),
+		);
+		asyncTrack.dispatchEvent(
+			pointerEvent("pointerup", {
+				clientX: asyncRect.right,
+				clientY: asyncRect.top + 10,
+			}),
+		);
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--confirmed"),
+			"holds --confirmed visual state while async busy is active",
+		);
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--confirmed-slide"),
+			"pins Slide thumb via --confirmed-slide for slide confirmations",
+		);
+		// Re-rendering while busy="true" preserves --confirmed and --confirmed-slide.
+		control.invalidate();
+		await nextUIUpdate();
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--confirmed"),
+			"preserves --confirmed across re-render while busy is true",
+		);
+		control.setBusy(false);
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--confirmed"),
+			"clears --confirmed once setBusy(false) finishes",
+		);
+
+		// Synchronous setDisabledReason inside confirm handler must not leak --confirmed.
+		control.destroy();
+		control = new ConfirmAction({
+			text: "Close HU",
+			width: "300px",
+			confirm: () => {
+				control?.setDisabledReason("Already closed.");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const blockedTrack = control.getDomRef("track") as HTMLElement;
+		blockedTrack.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		blockedTrack.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--confirmed"),
+			"does not apply --confirmed when handler disables/blocks the control",
+		);
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--confirmed-slide"),
+			"keyboard confirm never sets --confirmed-slide",
 		);
 	},
 );
@@ -942,6 +1035,10 @@ QUnit.test(
 			"CircleRing",
 			"ConfirmHoldVariant.CircleRing registered",
 		);
+		assert.strictEqual(ConfirmMethod.Slide, "slide", "ConfirmMethod.Slide registered");
+		assert.strictEqual(ConfirmMethod.Hold, "hold", "ConfirmMethod.Hold registered");
+		assert.strictEqual(ConfirmMethod.Keyboard, "keyboard", "ConfirmMethod.Keyboard registered");
+		assert.strictEqual(ConfirmMethod.Tap, "tap", "ConfirmMethod.Tap registered");
 
 		const methods: string[] = [];
 		control = new ConfirmAction({

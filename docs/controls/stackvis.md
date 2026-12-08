@@ -108,7 +108,7 @@ For the full orientation transform table, 30° projection equations, worked nume
 `getStackSnapshot()` computes tare, load (net), and total (gross) metrics for height, volume, and weight in a single cached pass, plus per-layer area, volume, and seated weight on `StackLayerSummary`.
 
 > [!IMPORTANT] Opposite defaults on `maxHeightMode` vs. `maxWeightMode`
-> `maxHeightMode` defaults to `"Load"` (deck-relative cargo height), whereas `maxWeightMode` defaults to `"Total"` (gross weight = tare + net, matching forklift/rack load limits). When binding SAP EWM header limits (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001`), set both modes explicitly — typically `maxHeightMode="Total"` (floor-to-top HU height) and `maxWeightMode="Load"` (allowed loading weight).
+> `maxHeightMode` defaults to `"Load"` (deck-relative cargo height), whereas `maxWeightMode` defaults to `"Total"` (gross weight = tare + net, matching forklift/rack load limits). When binding SAP EWM header limits (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001`), set both modes explicitly: typically `maxHeightMode="Total"` (floor-to-top HU height) and `maxWeightMode="Load"` (allowed loading weight).
 
 #### Height: Load vs. Total Reference
 

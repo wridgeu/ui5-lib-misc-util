@@ -54,6 +54,7 @@
 									<ToggleButton
 										id="muteToggleBtn"
 										text="{i18n>feedback.muteBtn}"
+										tooltip="{i18n>feedback.muteBtnTooltip}"
 										icon="{= ${playground>/muted} ? 'sap-icon://sound-off' : 'sap-icon://sound-loud' }"
 										pressed="{playground>/muted}"
 										press=".onToggleMute"

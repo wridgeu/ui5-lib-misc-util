@@ -196,9 +196,6 @@ export default class Feedback extends BaseController {
 
 	public onToggleMute(): void {
 		const muted = Boolean(this.playground()?.getProperty("/muted"));
-		if (muted) {
-			this.clearLongTestIndicator();
-		}
 		this.getAudioFeedback().setMuted(muted);
 		this.logEvent(`setMuted(${String(muted)})`);
 	}
@@ -211,10 +208,10 @@ export default class Feedback extends BaseController {
 	}
 
 	public onPlayLongTest(): void {
-		this.clearLongTestIndicator();
 		const scheduled = this.getAudioFeedback().play(LONG_TEST_STEPS);
 		this.syncStatusAfterPlay(scheduled);
 		if (scheduled) {
+			this.clearLongTestIndicator();
 			this.playground()?.setProperty("/longTestActive", true);
 			this._longTestTimer = window.setTimeout(() => {
 				this._longTestTimer = null;
@@ -231,17 +228,21 @@ export default class Feedback extends BaseController {
 	}
 
 	public onPlayProfile(event: Button$PressEvent): void {
-		this.clearLongTestIndicator();
 		const profile = event.getSource().data("profile") as string;
 		const scheduled = this.getAudioFeedback().play(profile);
+		if (scheduled) {
+			this.clearLongTestIndicator();
+		}
 		this.syncStatusAfterPlay(scheduled);
 		this.logEvent(`play("${profile}") -> ${String(scheduled)}`);
 	}
 
 	public onSimulateRapidScan(): void {
-		this.clearLongTestIndicator();
 		const audioFeedback = this.getAudioFeedback();
 		const first = audioFeedback.play(FeedbackProfile.Success);
+		if (first) {
+			this.clearLongTestIndicator();
+		}
 		this.syncStatusAfterPlay(first);
 		this.logEvent(`rapid scan: play("success") -> ${String(first)}`);
 		const timerId = window.setTimeout(() => {
@@ -250,6 +251,9 @@ export default class Feedback extends BaseController {
 				return;
 			}
 			const second = audioFeedback.play(FeedbackProfile.Error);
+			if (second) {
+				this.clearLongTestIndicator();
+			}
 			this.syncStatusAfterPlay(second);
 			this.logEvent(`rapid scan (+40ms): play("error") -> ${String(second)} (preempted)`);
 		}, 40);
@@ -257,7 +261,6 @@ export default class Feedback extends BaseController {
 	}
 
 	public onPlayCustomTone(): void {
-		this.clearLongTestIndicator();
 		const model = this.playground();
 		if (!model) {
 			return;
@@ -273,6 +276,9 @@ export default class Feedback extends BaseController {
 		const audioFeedback = this.getAudioFeedback();
 		audioFeedback.registerProfile("customTone", steps);
 		const scheduled = audioFeedback.play("customTone");
+		if (scheduled) {
+			this.clearLongTestIndicator();
+		}
 		this.syncStatusAfterPlay(scheduled);
 		this.logEvent(
 			`play("customTone": ${steps[0].frequency}Hz ${steps[0].type} ${steps[0].duration}ms) -> ${String(scheduled)}`,
@@ -280,7 +286,6 @@ export default class Feedback extends BaseController {
 	}
 
 	public async onDecodeAndPlayWav(): Promise<void> {
-		this.clearLongTestIndicator();
 		const audioFeedback = this.getAudioFeedback();
 		const url = sap.ui.require.toUrl("demo/util/app/sounds/sample-chime.wav");
 		let arrayBuffer: ArrayBuffer;
@@ -310,6 +315,9 @@ export default class Feedback extends BaseController {
 		}
 		audioFeedback.registerProfile("customWav", buffer);
 		const scheduled = audioFeedback.play("customWav");
+		if (scheduled) {
+			this.clearLongTestIndicator();
+		}
 		this.syncStatusAfterPlay(scheduled);
 		this.logEvent(
 			`play("customWav": AudioBuffer ${buffer.duration.toFixed(2)}s) -> ${String(scheduled)}`,
