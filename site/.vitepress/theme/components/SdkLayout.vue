@@ -503,23 +503,35 @@ function attachExpandableImages(): void {
 	}
 }
 
+function configureZoomToolbar(container: HTMLElement, svgEl?: SVGSVGElement | null): void {
+	const toolbar = container.querySelector<HTMLElement>(".pele-zoom");
+	if (!toolbar) return;
+	// Render controls as a compact horizontal row so short diagrams never clip or overlap them.
+	toolbar.style.flexDirection = "row";
+	toolbar.style.alignItems = "center";
+	toolbar.style.zIndex = "1";
+	// Clear pele's inline button background so CSS hover/focus states in horizon.css apply cleanly.
+	for (const button of toolbar.querySelectorAll<HTMLButtonElement>("button")) {
+		button.style.background = "";
+	}
+	if (svgEl && !toolbar.querySelector(".pele-zoom-fullscreen")) {
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "pele-zoom-fullscreen";
+		btn.setAttribute("aria-label", "Open fullscreen");
+		btn.title = "Open fullscreen";
+		btn.innerHTML = EXPAND_ICON;
+		btn.addEventListener("click", () => openFullscreen(svgEl));
+		toolbar.append(btn);
+	}
+}
+
 function attachMermaidZoom(): void {
 	if (!inBrowser) return;
 	destroyZooms();
 	for (const el of document.querySelectorAll<HTMLElement>(".sdk-mermaid.pele")) {
 		activeZooms.push(enableZoom(el, { always: true, maxScale: 4 }));
-		const toolbar = el.querySelector<HTMLElement>(".pele-zoom");
-		const svgEl = el.querySelector<SVGSVGElement>("svg");
-		if (toolbar && svgEl && !toolbar.querySelector(".pele-zoom-fullscreen")) {
-			const btn = document.createElement("button");
-			btn.type = "button";
-			btn.className = "pele-zoom-fullscreen";
-			btn.setAttribute("aria-label", "Open fullscreen");
-			btn.title = "Open fullscreen";
-			btn.innerHTML = EXPAND_ICON;
-			btn.addEventListener("click", () => openFullscreen(svgEl));
-			toolbar.append(btn);
-		}
+		configureZoomToolbar(el, el.querySelector<SVGSVGElement>("svg"));
 	}
 }
 
@@ -536,6 +548,7 @@ watch(fullscreenSvg, (svgClone) => {
 		if (modalCanvasRef.value) {
 			modalCanvasRef.value.replaceChildren(svgClone);
 			modalZoom = enableZoom(modalCanvasRef.value, { always: true, maxScale: 6 });
+			configureZoomToolbar(modalCanvasRef.value);
 		}
 		modalCloseRef.value?.focus();
 	});

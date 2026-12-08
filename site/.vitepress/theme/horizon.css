@@ -546,12 +546,15 @@ a:hover > .sdk-ext-svg {
 .sdk-mermaid {
 	position: relative;
 	margin: 1.25rem 0;
-	padding: 1rem;
+	/* Reserve top band for the horizontal 30px `.pele-zoom` toolbar so short diagrams never clip or overlap controls. */
+	padding: 3rem 1rem 1rem;
+	min-height: 5.5rem;
 	border: 1px solid var(--vp-c-border);
 	border-radius: 8px;
 	background: var(--vp-c-bg-soft);
 	overflow: hidden;
 	display: flex;
+	align-items: center;
 	justify-content: center;
 	--pele-bg: var(--vp-c-bg-soft);
 	--pele-fg: var(--vp-c-text-1);
@@ -570,6 +573,31 @@ a:hover > .sdk-ext-svg {
 	height: auto;
 }
 
+.sdk-mermaid .pele-zoom,
+.sdk-mermaid-modal-canvas .pele-zoom {
+	--pele-bg: var(--vp-c-bg);
+}
+
+.sdk-mermaid .pele-zoom button,
+.sdk-mermaid-modal-canvas .pele-zoom button {
+	background: transparent;
+	transition:
+		background-color 0.15s,
+		color 0.15s;
+}
+
+.sdk-mermaid .pele-zoom button:hover,
+.sdk-mermaid-modal-canvas .pele-zoom button:hover {
+	background: var(--vp-c-bg-mute);
+	color: var(--vp-c-brand-1);
+}
+
+.sdk-mermaid .pele-zoom button:focus-visible,
+.sdk-mermaid-modal-canvas .pele-zoom button:focus-visible {
+	outline: 2px solid var(--vp-c-brand-1);
+	outline-offset: -1px;
+}
+
 .pele-zoom-fullscreen {
 	appearance: none;
 	display: grid;
@@ -583,6 +611,26 @@ a:hover > .sdk-ext-svg {
 	background: transparent;
 	color: inherit;
 	cursor: pointer;
+}
+
+@media (max-width: 640px) {
+	.sdk-mermaid {
+		padding: 2.75rem 0.625rem 0.75rem;
+	}
+}
+
+@media (forced-colors: active) {
+	.sdk-mermaid .pele-zoom,
+	.sdk-mermaid-modal-canvas .pele-zoom {
+		border-color: ButtonText;
+		background: Canvas;
+		color: ButtonText;
+	}
+
+	.sdk-mermaid .pele-zoom button:focus-visible,
+	.sdk-mermaid-modal-canvas .pele-zoom button:focus-visible {
+		outline: 2px solid Highlight;
+	}
 }
 
 .sdk-mermaid-modal {
@@ -630,7 +678,7 @@ a:hover > .sdk-ext-svg {
 	flex: 1;
 	width: 100%;
 	height: 100%;
-	padding: 2rem;
+	padding: 3.5rem 2rem 2rem;
 	display: flex;
 	align-items: center;
 	justify-content: center;
