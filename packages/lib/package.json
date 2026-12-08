@@ -52,7 +52,7 @@
 		"start:test": "ui5 serve --port 8083",
 		"typecheck": "tsc --noEmit",
 		"lint:ui5": "ui5lint",
-		"generate-interfaces": "npx @ui5/ts-interface-generator",
+		"generate-interfaces": "ts-interface-generator",
 		"verify:gen-interfaces": "node ../../scripts/verify-gen-interfaces.mjs",
 		"pack:check": "npm pack --dry-run",
 		"test:fuzz": "node --import ./test/fuzz/register.mjs ./test/fuzz/engine-fuzz.mjs",

@@ -52,7 +52,7 @@ All UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`,
 
 ## 5. Theme CSS & OpenUI5 1.127 Baseline
 
-- `spatial` controls style their defaults using SAP theme CSS custom properties (`var(--sap*)`).
+- Themed controls (`spatial/*`, `barcode/Barcode`, `actions/ConfirmAction`) style their defaults using SAP theme CSS custom properties (`var(--sap*)`).
 - OpenUI5 1.127 ships these variables natively on `:root` for the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) theme families without any bootstrap flag (`data-sap-ui-xx-css-variables` was removed in 1.127).
 - Each themed control ships LESS sources under its module `themes/base/` directory (for example, `src/spatial/<control>/themes/base/`, `src/barcode/themes/base/`, `src/actions/themes/base/`) and per-control HCB/HCW overrides under `themes/sap_horizon_{hcb,hcw}/`. The library-root entry points under `src/themes/{base,sap_horizon*,sap_fiori_3*}/library.source.less` aggregate them.
 - All `spatial` controls share a single `state` CSS-class suffix contract documented in [`controls/contracts.md`](../controls/contracts.md#state-styling-contract).

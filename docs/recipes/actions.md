@@ -62,7 +62,7 @@ See: [`manifest.json` `sap.ui5/commands`](../../packages/demo-app/webapp/manifes
 
 ## Recipe: Slide-to-Confirm and Hold-to-Confirm with `ActionState`
 
-Bind `ConfirmAction` directly to an `ActionState` view model. `disabledReason` renders inline for touch operators without tooltips, and `blockedPress` lets `explainWhenDisabled` actions report the missing precondition on a single tap instead of forcing a full drag. In `mode="Hold"`, set `holdVariant` to `"Bar"` (default linear fill), `"CircleFill"` (outward-growing radial fill), or `"CircleRing"` (perimeter SVG progress ring); customize circular diameter with `--ui5MiscUtilConfirmAction-circleSize` (default `6rem` Cozy / `5rem` Compact).
+Bind `ConfirmAction` directly to an `ActionState` view model. `disabledReason` renders inline for touch operators without tooltips, and `blockedPress` lets `explainWhenDisabled` actions report the missing precondition on a single tap instead of forcing a full drag. In `mode="Hold"`, set `holdVariant` to `"Bar"` (default linear fill), `"CircleFill"` (outward-growing radial fill), or `"CircleRing"` (perimeter SVG progress ring); omit `icon` for text-only buttons or omit `text` (with `tooltip` or `ariaLabelledBy`) for compact icon-only buttons, and customize sizing or colors via the [CSS Custom Properties](../modules/actions.md#css-custom-properties) (`--ui5MiscUtilConfirmAction-circleSize`, colors, height, and border radius).
 
 <<< ../../packages/demo-app/webapp/view/ConfirmAction.view.xml#doc:confirm-slide-actionstate
 
@@ -84,3 +84,4 @@ See: [`ConfirmAction.view.xml`](../../packages/demo-app/webapp/view/ConfirmActio
 - **Any non-empty trimmed `disabledReason` blocks `ConfirmAction` gestures even when `enabled="true"`.** With `enabled="true"` (`explainWhenDisabled`), a tap or <kbd>Space</kbd>/<kbd>Enter</kbd> fires `blockedPress({ reason })` instead of arming or confirming; with `enabled="false"`, neither event fires.
 - **Import runtime enum objects from `ui5/misc/util/library`.** `ConfirmMode.ts`, `ConfirmActionType.ts`, and `ConfirmHoldVariant.ts` are type-only modules (`import type`); importing them at runtime resolves to `undefined` in UI5. Compare with string literals (`"Slide"`, `"Hold"`, `"CircleRing"`) or import `{ ConfirmMode, ConfirmActionType, ConfirmHoldVariant } from "ui5/misc/util/library"`.
 - **Set `busyIndicatorDelay="0"` on `ConfirmAction` when binding `busy`.** Gestures block immediately when `busy="true"`, while UI5 delays the busy spinner by `1000 ms` unless `busyIndicatorDelay="0"` is set.
+- **Provide `tooltip` (or `ariaLabelledBy` / `<Label labelFor>`) on icon-only `ConfirmAction` controls.** When `text` is empty in `Hold` mode, `tooltip` supplies `aria-label`, `title`, and screen-reader armed/confirmed announcements.

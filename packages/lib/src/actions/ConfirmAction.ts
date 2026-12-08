@@ -139,7 +139,12 @@ export default class ConfirmAction extends Control {
 		library: "ui5.misc.util",
 		interfaces: ["sap.ui.core.ILabelable", "sap.ui.core.IFormContent"],
 		properties: {
-			/** Primary action label shown inside the track or button. */
+			/**
+			 * Primary action label shown inside the track or button.
+			 * May be left empty in `Hold` mode for icon-only buttons when `icon` is set;
+			 * when empty, provide an accessible name via `tooltip` (which also populates
+			 * `aria-label` and screen-reader announcements) or `ariaLabelledBy` / `<Label labelFor>`.
+			 */
 			text: { type: "string", group: "Appearance", defaultValue: "" },
 
 			/**
@@ -165,6 +170,9 @@ export default class ConfirmAction extends Control {
 			/**
 			 * Optional SAP icon URI for the slide thumb or hold button leading icon.
 			 * When empty in `Slide` mode, a directional chevron is rendered.
+			 * In `Hold` mode, leave `icon` empty for text-only buttons, or leave `text`
+			 * empty for compact centered icon-only buttons (`Bar`, `CircleFill`,
+			 * `CircleRing`) paired with `tooltip` or `ariaLabelledBy`.
 			 */
 			icon: { type: "sap.ui.core.URI", group: "Appearance", defaultValue: "" },
 
@@ -206,18 +214,21 @@ export default class ConfirmAction extends Control {
 
 			/**
 			 * Optional custom prompt shown while armed in the two-step Arm -> Confirm
-			 * fallback. Defaults to a localized `"Press again to confirm: <text>"`.
+			 * fallback. Defaults to a localized `"Press again to confirm: <text>"`
+			 * (shortened visually to `"Confirm: <text>"` / `"Confirm?"` on circular
+			 * `Hold` variants). On icon-only `Hold` buttons, the visual label stays
+			 * hidden unless `armedText` is explicitly set, while screen readers announce
+			 * the full prompt (falling back to `tooltip`).
 			 */
 			armedText: { type: "string", group: "Appearance", defaultValue: "" },
 
 			/**
 			 * Optional explicit CSS width for the outer control container. Defaults
-			 * to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS. For
-			 * circular `Hold` variants (`CircleFill`, `CircleRing`), the circle
-			 * diameter is controlled separately via the
-			 * `--ui5MiscUtilConfirmAction-circleSize` CSS custom property so
-			 * `width` can still constrain the outer wrapper (for example, wrapping
-			 * `disabledReason` text).
+			 * to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS (`min-width: 8rem`
+			 * for text `Bar`, square `height × height` for icon-only `Bar`). On circular
+			 * `Hold` variants (`CircleFill`, `CircleRing`), `width` constrains both the
+			 * circle (`max-width: 100%`) and any wrapped `disabledReason`; to grow a circle
+			 * above its default diameter, override `--ui5MiscUtilConfirmAction-circleSize`.
 			 */
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 		},
@@ -290,6 +301,18 @@ export default class ConfirmAction extends Control {
 			this._abortAllInteractions();
 		}
 		return this.setProperty("text", text);
+	}
+
+	/**
+	 * Sets `icon` and synchronously aborts any active gesture or armed state when
+	 * the icon changes so an in-flight confirmation on an icon-only button cannot
+	 * commit against a newly bound target.
+	 */
+	setIcon(icon?: string | null): this {
+		if ((icon ?? "") !== this.getIcon()) {
+			this._abortAllInteractions();
+		}
+		return this.setProperty("icon", icon);
 	}
 
 	/**
@@ -511,7 +534,9 @@ export default class ConfirmAction extends Control {
 		if (this._armed) {
 			const custom = this.getArmedText().trim();
 			if (custom) return custom;
-			const label = this.getText().trim();
+			const label =
+				this.getText().trim() ||
+				(forAnnouncement ? (this.getTooltip_AsString()?.trim() ?? "") : "");
 			if (!forAnnouncement && this.getMode() === "Hold" && this.getHoldVariant() !== "Bar") {
 				return label
 					? getBundleText("CONFIRMACTION_ARMED_PROMPT_CIRCULAR", `Confirm: ${label}`, [
@@ -901,16 +926,32 @@ export default class ConfirmAction extends Control {
 		const root = this.getDomRef();
 		if (!root) return;
 
-		const displayText = this._getDisplayText();
+		const hasText = this.getText().trim().length > 0;
+		const showVisualPrompt =
+			hasText || this.getArmedText().trim().length > 0 || this.getMode() === "Slide";
+		const displayText = showVisualPrompt ? this._getDisplayText() : "";
 		root.classList.toggle("ui5MiscUtilConfirmAction--armed", this._armed);
 		for (const suffix of ["label", "labelFill"] as const) {
 			const textSpan = this.getDomRef(`${suffix}-text`);
 			if (textSpan) textSpan.textContent = displayText;
 		}
+		if (!hasText) {
+			const track = this._getTrackEl();
+			const tooltip = this.getTooltip_AsString()?.trim() ?? "";
+			if (track) {
+				if (this._armed) {
+					track.setAttribute("aria-label", this._getDisplayText(true));
+				} else if (tooltip) {
+					track.setAttribute("aria-label", tooltip);
+				} else {
+					track.removeAttribute("aria-label");
+				}
+			}
+		}
 	}
 
 	private _commitConfirm(method: ConfirmMethod): void {
-		const label = this.getText().trim();
+		const label = this.getText().trim() || (this.getTooltip_AsString()?.trim() ?? "");
 		const announcement = label
 			? getBundleText("CONFIRMACTION_A11Y_CONFIRMED", `Confirmed: ${label}`, [label])
 			: getBundleText("CONFIRMACTION_A11Y_CONFIRMED_GENERIC", "Confirmed");

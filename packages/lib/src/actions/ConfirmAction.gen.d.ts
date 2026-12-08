@@ -17,6 +17,9 @@ declare module "./ConfirmAction" {
 
         /**
          * Primary action label shown inside the track or button.
+        May be left empty in `Hold` mode for icon-only buttons when `icon` is set;
+        when empty, provide an accessible name via `tooltip` (which also populates
+        `aria-label` and screen-reader announcements) or `ariaLabelledBy` / `<Label labelFor>`.
          */
         text?: string | PropertyBindingInfo;
 
@@ -35,6 +38,9 @@ declare module "./ConfirmAction" {
         /**
          * Optional SAP icon URI for the slide thumb or hold button leading icon.
         When empty in `Slide` mode, a directional chevron is rendered.
+        In `Hold` mode, leave `icon` empty for text-only buttons, or leave `text`
+        empty for compact centered icon-only buttons (`Bar`, `CircleFill`,
+        `CircleRing`) paired with `tooltip` or `ariaLabelledBy`.
          */
         icon?: URI | PropertyBindingInfo | `{${string}}`;
 
@@ -72,18 +78,21 @@ declare module "./ConfirmAction" {
 
         /**
          * Optional custom prompt shown while armed in the two-step Arm -> Confirm
-        fallback. Defaults to a localized `"Press again to confirm: <text>"`.
+        fallback. Defaults to a localized `"Press again to confirm: <text>"`
+        (shortened visually to `"Confirm: <text>"` / `"Confirm?"` on circular
+        `Hold` variants). On icon-only `Hold` buttons, the visual label stays
+        hidden unless `armedText` is explicitly set, while screen readers announce
+        the full prompt (falling back to `tooltip`).
          */
         armedText?: string | PropertyBindingInfo;
 
         /**
          * Optional explicit CSS width for the outer control container. Defaults
-        to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS. For
-        circular `Hold` variants (`CircleFill`, `CircleRing`), the circle
-        diameter is controlled separately via the
-        `--ui5MiscUtilConfirmAction-circleSize` CSS custom property so
-        `width` can still constrain the outer wrapper (for example, wrapping
-        `disabledReason` text).
+        to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS (`min-width: 8rem`
+        for text `Bar`, square `height × height` for icon-only `Bar`). On circular
+        `Hold` variants (`CircleFill`, `CircleRing`), `width` constrains both the
+        circle (`max-width: 100%`) and any wrapped `disabledReason`; to grow a circle
+        above its default diameter, override `--ui5MiscUtilConfirmAction-circleSize`.
          */
         width?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
@@ -121,6 +130,9 @@ declare module "./ConfirmAction" {
          * Gets current value of property "text".
          *
          * Primary action label shown inside the track or button.
+        May be left empty in `Hold` mode for icon-only buttons when `icon` is set;
+        when empty, provide an accessible name via `tooltip` (which also populates
+        `aria-label` and screen-reader announcements) or `ariaLabelledBy` / `<Label labelFor>`.
          *
          * Default value is: ""
          * @returns Value of property "text"
@@ -131,6 +143,9 @@ declare module "./ConfirmAction" {
          * Sets a new value for property "text".
          *
          * Primary action label shown inside the track or button.
+        May be left empty in `Hold` mode for icon-only buttons when `icon` is set;
+        when empty, provide an accessible name via `tooltip` (which also populates
+        `aria-label` and screen-reader announcements) or `ariaLabelledBy` / `<Label labelFor>`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -201,6 +216,9 @@ declare module "./ConfirmAction" {
          *
          * Optional SAP icon URI for the slide thumb or hold button leading icon.
         When empty in `Slide` mode, a directional chevron is rendered.
+        In `Hold` mode, leave `icon` empty for text-only buttons, or leave `text`
+        empty for compact centered icon-only buttons (`Bar`, `CircleFill`,
+        `CircleRing`) paired with `tooltip` or `ariaLabelledBy`.
          *
          * Default value is: ""
          * @returns Value of property "icon"
@@ -212,6 +230,9 @@ declare module "./ConfirmAction" {
          *
          * Optional SAP icon URI for the slide thumb or hold button leading icon.
         When empty in `Slide` mode, a directional chevron is rendered.
+        In `Hold` mode, leave `icon` empty for text-only buttons, or leave `text`
+        empty for compact centered icon-only buttons (`Bar`, `CircleFill`,
+        `CircleRing`) paired with `tooltip` or `ariaLabelledBy`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -351,7 +372,11 @@ declare module "./ConfirmAction" {
          * Gets current value of property "armedText".
          *
          * Optional custom prompt shown while armed in the two-step Arm -> Confirm
-        fallback. Defaults to a localized `"Press again to confirm: <text>"`.
+        fallback. Defaults to a localized `"Press again to confirm: <text>"`
+        (shortened visually to `"Confirm: <text>"` / `"Confirm?"` on circular
+        `Hold` variants). On icon-only `Hold` buttons, the visual label stays
+        hidden unless `armedText` is explicitly set, while screen readers announce
+        the full prompt (falling back to `tooltip`).
          *
          * Default value is: ""
          * @returns Value of property "armedText"
@@ -362,7 +387,11 @@ declare module "./ConfirmAction" {
          * Sets a new value for property "armedText".
          *
          * Optional custom prompt shown while armed in the two-step Arm -> Confirm
-        fallback. Defaults to a localized `"Press again to confirm: <text>"`.
+        fallback. Defaults to a localized `"Press again to confirm: <text>"`
+        (shortened visually to `"Confirm: <text>"` / `"Confirm?"` on circular
+        `Hold` variants). On icon-only `Hold` buttons, the visual label stays
+        hidden unless `armedText` is explicitly set, while screen readers announce
+        the full prompt (falling back to `tooltip`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -378,12 +407,11 @@ declare module "./ConfirmAction" {
          * Gets current value of property "width".
          *
          * Optional explicit CSS width for the outer control container. Defaults
-        to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS. For
-        circular `Hold` variants (`CircleFill`, `CircleRing`), the circle
-        diameter is controlled separately via the
-        `--ui5MiscUtilConfirmAction-circleSize` CSS custom property so
-        `width` can still constrain the outer wrapper (for example, wrapping
-        `disabledReason` text).
+        to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS (`min-width: 8rem`
+        for text `Bar`, square `height × height` for icon-only `Bar`). On circular
+        `Hold` variants (`CircleFill`, `CircleRing`), `width` constrains both the
+        circle (`max-width: 100%`) and any wrapped `disabledReason`; to grow a circle
+        above its default diameter, override `--ui5MiscUtilConfirmAction-circleSize`.
          *
          * Default value is: ""
          * @returns Value of property "width"
@@ -394,12 +422,11 @@ declare module "./ConfirmAction" {
          * Sets a new value for property "width".
          *
          * Optional explicit CSS width for the outer control container. Defaults
-        to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS. For
-        circular `Hold` variants (`CircleFill`, `CircleRing`), the circle
-        diameter is controlled separately via the
-        `--ui5MiscUtilConfirmAction-circleSize` CSS custom property so
-        `width` can still constrain the outer wrapper (for example, wrapping
-        `disabledReason` text).
+        to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS (`min-width: 8rem`
+        for text `Bar`, square `height × height` for icon-only `Bar`). On circular
+        `Hold` variants (`CircleFill`, `CircleRing`), `width` constrains both the
+        circle (`max-width: 100%`) and any wrapped `disabledReason`; to grow a circle
+        above its default diameter, override `--ui5MiscUtilConfirmAction-circleSize`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

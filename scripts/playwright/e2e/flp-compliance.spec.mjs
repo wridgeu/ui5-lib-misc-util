@@ -26,11 +26,9 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 
 		// Verify FLP container is active and density class is owned by document.body,
 		// not duplicated by the component's getContentDensityClass().
+		await expect(page.locator("body")).toHaveClass(/\bsapUiSize(Compact|Cozy)\b/);
 		const flpState = await page.evaluate(async () => {
 			const hasUshell = Boolean(globalThis.sap?.ushell?.Container);
-			const bodyHasDensity =
-				document.body.classList.contains("sapUiSizeCompact") ||
-				document.body.classList.contains("sapUiSizeCozy");
 			const componentDensity = await new Promise((resolve, reject) => {
 				globalThis.sap.ui.require(
 					["sap/ui/core/ComponentRegistry"],
@@ -43,10 +41,9 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 					reject,
 				);
 			});
-			return { hasUshell, bodyHasDensity, componentDensity };
+			return { hasUshell, componentDensity };
 		});
 		expect(flpState.hasUshell).toBe(true);
-		expect(flpState.bodyHasDensity).toBe(true);
 		expect(flpState.componentDensity).toBe("");
 
 		// Navigate into a sub-route: page-level Back button must be hidden (app>/inShell),
@@ -64,8 +61,7 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 			page.locator(".sapMPageHeader").getByRole("button", { name: "Back", exact: true }),
 		).toHaveCount(0);
 
-		await page.locator("#backBtn").click();
-		await ui5.waitForUI5();
+		await ui5.goBack();
 		await ui5.expectPageTitle(t("appTitle"));
 	});
 
@@ -83,12 +79,7 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 		await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
-		const bodyStillHasDensity = await page.evaluate(
-			() =>
-				document.body.classList.contains("sapUiSizeCompact") ||
-				document.body.classList.contains("sapUiSizeCozy"),
-		);
-		expect(bodyStillHasDensity).toBe(true);
+		await expect(page.locator("body")).toHaveClass(/\bsapUiSize(Compact|Cozy)\b/);
 
 		// Restart the app in the same page (AMD modules remain cached across FLP restarts).
 		await ui5.open("dialog");
@@ -219,11 +210,10 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 		).toBeVisible();
 
 		// Page-global Messaging must not retain leaked messages from the destroyed demo app.
-		expect(await getGlobalMessageCount(page)).toBe(0);
+		await expect.poll(() => getGlobalMessageCount(page)).toBe(0);
 
 		// Cross-app navigate from the companion app directly to a deep inner-app route in demo-app.
 		await page.getByRole("button", { name: "Open Demo CellGrid", exact: true }).click();
-		await ui5.waitForUI5();
 		const cells = ui5.byId("demoCellGrid").getByRole("listitem");
 		await expect(cells.first()).toBeVisible();
 
@@ -237,8 +227,7 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 			page.getByText("Companion active (from=cellgrid, item=HU-99)", { exact: true }),
 		).toBeVisible();
 
-		await page.locator("#backBtn").click();
-		await ui5.waitForUI5();
+		await ui5.goBack();
 		await expect(cells.first()).toBeVisible();
 	});
 
@@ -249,44 +238,39 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 		await ui5.open("confirm-action");
 		await ui5.expectPageTitle(t("confirmAction.pageTitle"));
 
-		const cancelWtTrack = ui5.byId("confirmCancelWt-track");
-		await cancelWtTrack.scrollIntoViewIfNeeded();
-		await cancelWtTrack.focus();
-		await expect(cancelWtTrack).toBeFocused();
-		await page.keyboard.press("Enter");
-		await expect(ui5.byId("confirmCancelWt")).toHaveClass(/ui5MiscUtilConfirmAction--armed/);
+		await test.step("Arm and start Hold gesture before leaving to #Shell-home", async () => {
+			const cancelWtTrack = ui5.byId("confirmCancelWt-track");
+			await cancelWtTrack.press("Enter");
+			await expect(ui5.byId("confirmCancelWt")).toHaveClass(
+				/ui5MiscUtilConfirmAction--armed/,
+			);
 
-		// Also start an active Hold gesture before leaving to #Shell-home.
-		const box = await cancelWtTrack.boundingBox();
-		expect(box).not.toBeNull();
-		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-		await page.mouse.down();
-		try {
-			await ui5.openFlpHash("Shell-home");
-		} finally {
-			await page.mouse.up();
-		}
+			await cancelWtTrack.hover();
+			await page.mouse.down();
+			try {
+				await ui5.openFlpHash("Shell-home");
+			} finally {
+				await page.mouse.up();
+			}
 
-		// Verify window blur on #Shell-home triggers no leaked listeners or errors.
-		await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+			// Verify window blur on #Shell-home triggers no leaked listeners or errors.
+			await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+		});
 
-		// Re-enter the app: ConfirmAction starts cleanly un-armed and operable.
-		await ui5.open("confirm-action");
-		await ui5.expectPageTitle(t("confirmAction.pageTitle"));
-		await expect(ui5.byId("confirmCancelWt")).not.toHaveClass(
-			/ui5MiscUtilConfirmAction--armed/,
-		);
+		await test.step("Re-enter app and verify clean un-armed state + keyboard confirm", async () => {
+			await ui5.open("confirm-action");
+			await ui5.expectPageTitle(t("confirmAction.pageTitle"));
+			await expect(ui5.byId("confirmCancelWt")).not.toHaveClass(
+				/ui5MiscUtilConfirmAction--armed/,
+			);
 
-		const restartedTrack = ui5.byId("confirmCancelWt-track");
-		await restartedTrack.scrollIntoViewIfNeeded();
-		await restartedTrack.focus();
-		await expect(restartedTrack).toBeFocused();
-		await page.keyboard.press("Enter");
-		await expect(ui5.byId("confirmCancelWt")).toHaveClass(/ui5MiscUtilConfirmAction--armed/);
-		await page.keyboard.press("Space");
-		await ui5.waitForUI5();
-		await expect(page.getByRole("textbox", { name: t("eventLog.eventLog") })).toHaveValue(
-			/confirm\("cancelWt", method="keyboard"\)/,
-		);
+			const restartedTrack = ui5.byId("confirmCancelWt-track");
+			await restartedTrack.press("Enter");
+			await expect(ui5.byId("confirmCancelWt")).toHaveClass(
+				/ui5MiscUtilConfirmAction--armed/,
+			);
+			await restartedTrack.press("Space");
+			await expect(ui5.eventLog()).toHaveValue(/confirm\("cancelWt", method="keyboard"\)/);
+		});
 	});
 });

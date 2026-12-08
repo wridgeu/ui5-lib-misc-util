@@ -1138,3 +1138,363 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"Public CSS custom properties override semantic type defaults across Slide, CircleFill, and CircleRing",
+	async (assert) => {
+		const fixture = document.getElementById("qunit-fixture") as HTMLElement;
+		fixture.style.setProperty("--ui5MiscUtilConfirmAction-height", "64px");
+		fixture.style.setProperty("--ui5MiscUtilConfirmAction-thumbWidth", "56px");
+		fixture.style.setProperty("--ui5MiscUtilConfirmAction-circleSize", "112px");
+		fixture.style.setProperty("--ui5MiscUtilConfirmAction-borderRadius", "12px");
+		fixture.style.setProperty("--ui5MiscUtilConfirmAction-trackBackground", "rgb(10, 20, 30)");
+		fixture.style.setProperty("--ui5MiscUtilConfirmAction-trackBorderColor", "rgb(70, 80, 90)");
+		fixture.style.setProperty(
+			"--ui5MiscUtilConfirmAction-trackTextColor",
+			"rgb(240, 241, 242)",
+		);
+		fixture.style.setProperty("--ui5MiscUtilConfirmAction-fillBackground", "rgb(110, 40, 180)");
+		fixture.style.setProperty("--ui5MiscUtilConfirmAction-fillTextColor", "rgb(255, 255, 255)");
+
+		try {
+			control = new ConfirmAction({
+				mode: "Slide",
+				type: "Accept",
+				text: "Custom Brand",
+			});
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
+			const track = control.getDomRef("track") as HTMLElement;
+			const fill = control.getDomRef("fill") as HTMLElement;
+			const thumb = control.getDomRef("thumb") as HTMLElement;
+			const labelBase = control.getDomRef("label") as HTMLElement;
+			const labelFill = control.getDomRef("labelFill") as HTMLElement;
+			assert.strictEqual(
+				window.getComputedStyle(track).minHeight,
+				"64px",
+				"--ui5MiscUtilConfirmAction-height controls track min-height",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(track).borderTopLeftRadius,
+				"12px",
+				"--ui5MiscUtilConfirmAction-borderRadius controls track radius",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(thumb).width,
+				"56px",
+				"--ui5MiscUtilConfirmAction-thumbWidth controls Slide thumb width",
+			);
+			const trackStyle = window.getComputedStyle(track);
+			const expectedThumbRadius = Math.max(
+				0,
+				Number.parseFloat(trackStyle.borderTopLeftRadius) -
+					Number.parseFloat(trackStyle.paddingTop) -
+					Number.parseFloat(trackStyle.borderTopWidth),
+			);
+			assert.ok(
+				Math.abs(
+					Number.parseFloat(window.getComputedStyle(thumb).borderTopLeftRadius) -
+						expectedThumbRadius,
+				) < 0.5,
+				"Slide thumb border-radius is concentric with track radius minus padding and border",
+			);
+			// Verify concentric square thumb geometry across multiple heights, radii, and densities
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-thumbWidth");
+			for (const compact of [false, true]) {
+				fixture.classList.toggle("sapUiSizeCompact", compact);
+				for (const h of ["2rem", "2.5rem", "3rem", "3.5rem", "4.5rem"]) {
+					fixture.style.setProperty("--ui5MiscUtilConfirmAction-height", h);
+					for (const r of ["0px", "4px", "8px", "16px", "9999px"]) {
+						fixture.style.setProperty("--ui5MiscUtilConfirmAction-borderRadius", r);
+						const trRect = track.getBoundingClientRect();
+						const thRect = thumb.getBoundingClientRect();
+						const trCss = window.getComputedStyle(track);
+						const thCss = window.getComputedStyle(thumb);
+						const inset =
+							Number.parseFloat(trCss.paddingTop) +
+							Number.parseFloat(trCss.borderTopWidth);
+						assert.ok(
+							Math.abs(thRect.width - thRect.height) < 0.5,
+							`default thumb is square at height=${h}, radius=${r}, compact=${compact}`,
+						);
+						assert.ok(
+							Math.abs(thRect.left - trRect.left - inset) < 0.5 &&
+								Math.abs(thRect.top - trRect.top - inset) < 0.5 &&
+								Math.abs(trRect.bottom - thRect.bottom - inset) < 0.5,
+							`uniform inset (${inset}px) around thumb at height=${h}, radius=${r}, compact=${compact}`,
+						);
+						const expectedR = Math.max(
+							0,
+							Number.parseFloat(trCss.borderTopLeftRadius) - inset,
+						);
+						assert.ok(
+							Math.abs(Number.parseFloat(thCss.borderTopLeftRadius) - expectedR) <
+								0.5,
+							`concentric thumb radius (${expectedR}px) at height=${h}, radius=${r}, compact=${compact}`,
+						);
+					}
+				}
+			}
+			fixture.classList.remove("sapUiSizeCompact");
+			fixture.style.setProperty("--ui5MiscUtilConfirmAction-height", "64px");
+			fixture.style.setProperty("--ui5MiscUtilConfirmAction-borderRadius", "12px");
+			fixture.style.setProperty("--ui5MiscUtilConfirmAction-thumbWidth", "56px");
+			assert.strictEqual(
+				window.getComputedStyle(track).backgroundColor,
+				"rgb(10, 20, 30)",
+				"--ui5MiscUtilConfirmAction-trackBackground wins over semantic type",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(track).borderTopColor,
+				"rgb(70, 80, 90)",
+				"--ui5MiscUtilConfirmAction-trackBorderColor wins over semantic type",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(labelBase).color,
+				"rgb(240, 241, 242)",
+				"--ui5MiscUtilConfirmAction-trackTextColor wins over semantic type",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(fill).backgroundColor,
+				"rgb(110, 40, 180)",
+				"--ui5MiscUtilConfirmAction-fillBackground drives fill background",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(labelFill).color,
+				"rgb(255, 255, 255)",
+				"--ui5MiscUtilConfirmAction-fillTextColor drives inverse label color",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(thumb).backgroundColor,
+				"rgb(110, 40, 180)",
+				"--ui5MiscUtilConfirmAction-fillBackground drives Slide thumb background",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(thumb).color,
+				"rgb(255, 255, 255)",
+				"--ui5MiscUtilConfirmAction-fillTextColor drives Slide thumb icon color",
+			);
+
+			// Armed track border uses fillBackground.
+			track.dispatchEvent(keyEvent("Enter"));
+			assert.strictEqual(
+				window.getComputedStyle(track).borderTopColor,
+				"rgb(110, 40, 180)",
+				"armed track border uses --ui5MiscUtilConfirmAction-fillBackground",
+			);
+			track.dispatchEvent(keyEvent("Escape"));
+
+			// Blocked thumb uses trackBackground and trackTextColor.
+			control.setDisabledReason("Weigh first");
+			await nextUIUpdate();
+			const blockedThumb = control.getDomRef("thumb") as HTMLElement;
+			assert.strictEqual(
+				window.getComputedStyle(blockedThumb).backgroundColor,
+				"rgb(10, 20, 30)",
+				"blocked thumb uses --ui5MiscUtilConfirmAction-trackBackground",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(blockedThumb).color,
+				"rgb(240, 241, 242)",
+				"blocked thumb uses --ui5MiscUtilConfirmAction-trackTextColor",
+			);
+			control.setDisabledReason("");
+
+			// CircleFill inherits circleSize, fillBackground, and fillTextColor across re-render.
+			control.setMode("Hold");
+			control.setHoldVariant("CircleFill");
+			await nextUIUpdate();
+			assert.strictEqual(
+				window.getComputedStyle(control.getDomRef("track") as HTMLElement).width,
+				"112px",
+				"--ui5MiscUtilConfirmAction-circleSize controls circular Hold diameter",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(control.getDomRef("fill") as HTMLElement).backgroundColor,
+				"rgb(110, 40, 180)",
+				"CircleFill disc uses --ui5MiscUtilConfirmAction-fillBackground",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(control.getDomRef("labelFill") as HTMLElement).color,
+				"rgb(255, 255, 255)",
+				"CircleFill inverse label uses --ui5MiscUtilConfirmAction-fillTextColor",
+			);
+
+			// CircleRing inherits trackBorderColor (idle) and fillBackground (progress).
+			control.setHoldVariant("CircleRing");
+			await nextUIUpdate();
+			const ringEl = control.getDomRef("ring") as SVGElement;
+			const ringTrack = ringEl.querySelector(
+				".ui5MiscUtilConfirmActionRingTrack",
+			) as SVGElement;
+			const ringProgress = ringEl.querySelector(
+				".ui5MiscUtilConfirmActionRingProgress",
+			) as SVGElement;
+			assert.strictEqual(
+				window.getComputedStyle(ringTrack).stroke,
+				"rgb(70, 80, 90)",
+				"CircleRing idle track uses --ui5MiscUtilConfirmAction-trackBorderColor",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(ringProgress).stroke,
+				"rgb(110, 40, 180)",
+				"CircleRing active progress uses --ui5MiscUtilConfirmAction-fillBackground",
+			);
+		} finally {
+			fixture.classList.remove("sapUiSizeCompact");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-height");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-thumbWidth");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-circleSize");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-borderRadius");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-trackBackground");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-trackBorderColor");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-trackTextColor");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-fillBackground");
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-fillTextColor");
+		}
+	},
+);
+
+QUnit.test(
+	"Hold variants support text-only and compact icon-only sizing with centered icons and accessible labels",
+	async (assert) => {
+		const fixture = document.getElementById("qunit-fixture") as HTMLElement;
+		try {
+			// 1. Text-only Hold Bar & CircleFill
+			control = new ConfirmAction({
+				mode: "Hold",
+				holdVariant: "Bar",
+				text: "Confirm",
+			});
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			assert.strictEqual(
+				control.getDomRef("label-icon"),
+				null,
+				"text-only Hold Bar omits icon element",
+			);
+			assert.strictEqual(
+				control.getDomRef("label-text")?.textContent,
+				"Confirm",
+				"text-only Hold Bar renders label text",
+			);
+
+			// 2. Icon-only Hold Bar: compact square, centered icon, aria-label from tooltip, no empty text span
+			control.setText("");
+			control.setIcon("sap-icon://delete");
+			control.setTooltip("Delete item");
+			await nextUIUpdate();
+
+			const root = control.getDomRef() as HTMLElement;
+			const track = control.getDomRef("track") as HTMLElement;
+			const icon = control.getDomRef("label-icon") as HTMLElement;
+			assert.ok(
+				root.classList.contains("ui5MiscUtilConfirmAction--icon-only"),
+				"icon-only Hold sets --icon-only modifier class",
+			);
+			assert.strictEqual(
+				control.getDomRef("label-text")?.textContent,
+				"",
+				"icon-only Hold renders empty label-text span (hidden via :empty so flex gap does not shift icon off-center)",
+			);
+			assert.strictEqual(
+				window.getComputedStyle(control.getDomRef("label-text") as HTMLElement).display,
+				"none",
+				"empty label-text span is display:none on icon-only Hold",
+			);
+			assert.strictEqual(
+				track.getAttribute("aria-label"),
+				"Delete item",
+				"icon-only Hold exposes tooltip as aria-label",
+			);
+			const barTrackRect = track.getBoundingClientRect();
+			const barIconRect = icon.getBoundingClientRect();
+			assert.ok(
+				Math.abs(barTrackRect.width - barTrackRect.height) < 1,
+				"icon-only Hold Bar defaults to a compact square instead of 8rem min-width",
+			);
+			const barCenterDx = Math.abs(
+				barIconRect.left +
+					barIconRect.width / 2 -
+					(barTrackRect.left + barTrackRect.width / 2),
+			);
+			const barCenterDy = Math.abs(
+				barIconRect.top +
+					barIconRect.height / 2 -
+					(barTrackRect.top + barTrackRect.height / 2),
+			);
+			assert.ok(
+				barCenterDx < 1 && barCenterDy < 1,
+				"icon-only Hold Bar icon is dead-centered",
+			);
+
+			// 2b. Adding disabledReason does not stretch an icon-only Hold Bar
+			control.setDisabledReason("Cannot delete while handling unit is open.");
+			await nextUIUpdate();
+			const blockedBarRect = (
+				control.getDomRef("track") as HTMLElement
+			).getBoundingClientRect();
+			assert.ok(
+				Math.abs(blockedBarRect.width - blockedBarRect.height) < 1,
+				"disabledReason wraps underneath without stretching icon-only Hold Bar",
+			);
+			control.setDisabledReason("");
+			await nextUIUpdate();
+
+			// 2c. Keyboard arming updates aria-label while keeping visual label hidden unless armedText is set
+			const activeTrack = control.getDomRef("track") as HTMLElement;
+			activeTrack.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+			);
+			assert.strictEqual(
+				control.getDomRef("label-text")?.textContent,
+				"",
+				"icon-only Hold keeps visual label empty while armed without explicit armedText",
+			);
+			assert.ok(
+				(activeTrack.getAttribute("aria-label") ?? "").includes("Delete item"),
+				"icon-only Hold updates aria-label with tooltip-based armed prompt",
+			);
+			control.setArmedText("?");
+			assert.strictEqual(
+				control.getDomRef("label-text")?.textContent,
+				"?",
+				"explicit armedText is rendered visually on armed icon-only Hold",
+			);
+			activeTrack.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+			);
+			assert.strictEqual(
+				activeTrack.getAttribute("aria-label"),
+				"Delete item",
+				"disarming restores tooltip aria-label on icon-only Hold",
+			);
+			control.setArmedText("");
+
+			// 3. Compact 3rem icon-only CircleFill and CircleRing via UI5 width property (no CSS override required)
+			control.setWidth("3rem");
+			for (const variant of ["CircleFill", "CircleRing"] as const) {
+				control.setHoldVariant(variant);
+				await nextUIUpdate();
+				const cTrack = control.getDomRef("track") as HTMLElement;
+				const cIcon = control.getDomRef("label-icon") as HTMLElement;
+				const cTrackRect = cTrack.getBoundingClientRect();
+				const cIconRect = cIcon.getBoundingClientRect();
+				assert.ok(
+					Math.abs(cTrackRect.width - 48) < 1 && Math.abs(cTrackRect.height - 48) < 1,
+					`icon-only ${variant} shrinks cleanly to 3rem (48px) via UI5 width property without overflow`,
+				);
+				const dx = Math.abs(
+					cIconRect.left + cIconRect.width / 2 - (cTrackRect.left + cTrackRect.width / 2),
+				);
+				const dy = Math.abs(
+					cIconRect.top + cIconRect.height / 2 - (cTrackRect.top + cTrackRect.height / 2),
+				);
+				assert.ok(dx < 1 && dy < 1, `icon-only ${variant} icon is dead-centered at 3rem`);
+			}
+		} finally {
+			fixture.style.removeProperty("--ui5MiscUtilConfirmAction-circleSize");
+		}
+	},
+);

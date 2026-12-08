@@ -93,21 +93,92 @@ async function waitForUI5(page) {
 	);
 }
 
+function isBenignFlpSandboxProbe(url) {
+	return (
+		url.includes("library-preload.") ||
+		url.includes("Component-preload.") ||
+		url.includes("flexibility-bundle.json") ||
+		url.includes("changes-bundle.json") ||
+		url.includes("fioriSandboxConfig.json") ||
+		url.includes("SAP-icons-TNT") ||
+		url.includes("/sap/bc/lrep/") ||
+		url.includes("/resources/sap/ushell/") ||
+		url.includes("/test/i18n/i18n.properties") ||
+		url.includes("/i18n/i18n_")
+	);
+}
+
 /**
  * Extended Playwright `test` fixture for OpenUI5 E2E specs:
- * - Automatically fails the test in teardown if any uncaught `pageerror` fired.
+ * - Auto-fixture fails teardown if any uncaught `pageerror` fired (preserving stacks).
  * - Exposes `ui5` helpers for route navigation, `RecordReplay.waitForUI5()`,
- *   view-scoped ID lookup, and `sap.m.Select` interaction.
+ *   view-scoped ID lookup, `sap.m.Select` interaction, touch gestures, and console tracking.
  */
 export const test = base.extend({
 	flpMode: [false, { option: true }],
-	ui5: async ({ page, flpMode }, use) => {
-		const pageErrors = [];
-		const onPageError = (err) => {
-			pageErrors.push(err.message);
-		};
-		page.on("pageerror", onPageError);
+	pageErrorGuard: [
+		async ({ page }, use, testInfo) => {
+			const pageErrors = [];
+			const onPageError = (err) => {
+				pageErrors.push(err.stack || err.message);
+			};
+			page.on("pageerror", onPageError);
 
+			await use();
+
+			page.off("pageerror", onPageError);
+			if (pageErrors.length > 0) {
+				await testInfo.attach("page-errors.txt", {
+					body: pageErrors.join("\n\n"),
+					contentType: "text/plain",
+				});
+				if (testInfo.status === testInfo.expectedStatus) {
+					expect(pageErrors, `Uncaught page errors:\n${pageErrors.join("\n")}`).toEqual(
+						[],
+					);
+				}
+			}
+		},
+		{ auto: true },
+	],
+	consoleErrors: async ({ page, flpMode }, use) => {
+		const errors = [];
+		const onResponse = (res) => {
+			if (res.status() === 404 && !isBenignFlpSandboxProbe(res.url())) {
+				errors.push(`HTTP 404: ${res.url()}`);
+			}
+		};
+		const onConsole = (msg) => {
+			if (msg.type() !== "error") return;
+			const text = msg.text();
+			if (text.includes("Permissions policy violation: unload")) return;
+			if (
+				flpMode &&
+				(text.includes("library-preload.") ||
+					text.includes("LrepConnector") ||
+					text.includes("flexibility-bundle.json") ||
+					text.includes("changes-bundle.json") ||
+					text.includes("SAP-icons-TNT") ||
+					text ===
+						"Failed to load resource: the server responded with a status of 404 (Not Found)")
+			) {
+				return;
+			}
+			errors.push(text);
+		};
+		if (flpMode) {
+			page.on("response", onResponse);
+		}
+		page.on("console", onConsole);
+
+		await use(errors);
+
+		if (flpMode) {
+			page.off("response", onResponse);
+		}
+		page.off("console", onConsole);
+	},
+	ui5: async ({ page, flpMode }, use) => {
 		const byId = (localId) => page.locator(`[id$="--${localId}"]`);
 
 		const waitForComponentPresence = async (componentName, shouldExist) => {
@@ -245,8 +316,89 @@ export const test = base.extend({
 			},
 			async selectOption(selectLocalId, exactLabel) {
 				await byId(selectLocalId).click();
-				await page.getByRole("option", { name: exactLabel, exact: true }).click();
+				await page
+					.locator("[role='listbox'].sapMSelectList")
+					.getByRole("option", { name: exactLabel, exact: true })
+					.click();
 				await waitForUI5(page);
+			},
+			eventLog() {
+				return page.getByRole("textbox", { name: t("eventLog.eventLog"), exact: true });
+			},
+			async goBack() {
+				if (flpMode) {
+					await page.locator("#backBtn").click();
+				} else {
+					await page.getByRole("button", { name: "Back", exact: true }).click();
+				}
+				await waitForUI5(page);
+			},
+			/**
+			 * Dispatches a real Chromium touch drag via CDP `Input.dispatchTouchEvent`
+			 * (Playwright's `page.touchscreen` only provides `tap()`).
+			 */
+			async touchDrag(fromX, fromY, toX, toY, steps = 10) {
+				const cdp = await page.context().newCDPSession(page);
+				try {
+					await cdp.send("Input.dispatchTouchEvent", {
+						type: "touchStart",
+						touchPoints: [{ x: fromX, y: fromY, id: 1 }],
+					});
+					try {
+						for (let i = 1; i <= steps; i++) {
+							const ratio = i / steps;
+							await cdp.send("Input.dispatchTouchEvent", {
+								type: "touchMove",
+								touchPoints: [
+									{
+										x: fromX + (toX - fromX) * ratio,
+										y: fromY + (toY - fromY) * ratio,
+										id: 1,
+									},
+								],
+							});
+						}
+					} finally {
+						await cdp
+							.send("Input.dispatchTouchEvent", {
+								type: "touchEnd",
+								touchPoints: [],
+							})
+							.catch(() => {});
+					}
+				} finally {
+					await cdp.detach().catch(() => {});
+				}
+			},
+			/**
+			 * Holds a real Chromium touch point on the center of `locator` until `untilFn()`
+			 * resolves, guaranteeing `touchEnd` and CDP detach in `finally`.
+			 */
+			async touchHold(locator, untilFn) {
+				await locator.scrollIntoViewIfNeeded();
+				const box = await locator.boundingBox();
+				expect(box, "touchHold target must have a visible bounding box").not.toBeNull();
+				const cdp = await page.context().newCDPSession(page);
+				try {
+					await cdp.send("Input.dispatchTouchEvent", {
+						type: "touchStart",
+						touchPoints: [
+							{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 },
+						],
+					});
+					try {
+						await untilFn();
+					} finally {
+						await cdp
+							.send("Input.dispatchTouchEvent", {
+								type: "touchEnd",
+								touchPoints: [],
+							})
+							.catch(() => {});
+					}
+				} finally {
+					await cdp.detach().catch(() => {});
+				}
 			},
 			/**
 			 * Transparently wraps Chromium's real `window.AudioContext` before page scripts run so
@@ -358,9 +510,6 @@ export const test = base.extend({
 		};
 
 		await use(ui5);
-
-		page.off("pageerror", onPageError);
-		expect(pageErrors, `Uncaught page errors:\n${pageErrors.join("\n")}`).toEqual([]);
 	},
 });
 

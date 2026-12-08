@@ -133,7 +133,32 @@ Bind OneWay (for example `actions>/pack/enabled`). Each action id holds an `Acti
 
 - **Two-step Arm -> Confirm fallback:** Pressing <kbd>Space</kbd> or <kbd>Enter</kbd> once (or tapping once without dragging in `Slide` mode) arms the control for `5000 ms` (`armedText` or localized `"Press again to confirm: <text>"`, shortened to `"Confirm: <text>"` inside circular Hold buttons while announcing the full prompt to screen readers). A second activation fires `confirm`; <kbd>Escape</kbd> or `blur` cancels. The control ignores held-key auto-repeat.
 - **`disabledReason` & `blockedPress`:** Displays the translated reason inline below the track and wires it into `aria-describedby` (touch devices have no hover tooltips). When `enabled="true"`, `busy="false"`, and trimmed `disabledReason` is non-empty (`explainWhenDisabled`), the control blocks slide/hold gestures and fires `blockedPress({ reason })` on a single tap or <kbd>Space</kbd>/<kbd>Enter</kbd>.
-- **Theming & RTL:** Full support across `sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`, `sap_fiori_3*`, `@media (forced-colors: active)`, `@media (prefers-reduced-motion: reduce)`, and RTL (`Localization.getRTL()`). Dual-layer clipped labels maintain text contrast over both unfilled and filled portions.
+- **Text-only & icon-only (`Hold` mode):** Driven by standard UI5 `sap.m.Button`-style properties (`text` and `icon`) rather than a CSS-only toggle. Leave `icon` empty for text-only buttons, or leave `text` empty with `icon` set for compact centered icon-only buttons (`Bar` defaults to a square `height × height`; `CircleFill` / `CircleRing` drop inner padding and shrink cleanly with UI5 `width` or `--ui5MiscUtilConfirmAction-circleSize`). Always provide `tooltip` (sets `aria-label`, `title`, and `InvisibleMessage` armed/confirmed announcements) or `ariaLabelledBy` / `<Label labelFor>` on icon-only controls.
+- **Theming & RTL:** Full support across `sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb` / `sap_horizon_hcw` (**21:1** contrast via `--sapButton_TextColor` / `--sapButton_Background` inversion), `sap_fiori_3*`, `@media (forced-colors: active)`, `@media (prefers-reduced-motion: reduce)`, and RTL (`Localization.getRTL()`). Dual-layer clipped labels maintain text contrast over both unfilled and filled portions. See [Slide-to-Confirm and Hold-to-Confirm with `ActionState`](../recipes/actions.md#recipe-slide-to-confirm-and-hold-to-confirm-with-actionstate) for full XMLView and controller wiring.
+
+### CSS Custom Properties
+
+Override on `:root`, a container, or an individual `.ui5MiscUtilConfirmAction` instance. Color overrides win over the semantic `type` defaults while `@media (forced-colors: active)` continues to enforce system colors.
+
+| Property                                      | Default                                                                              | Controls                                                                       |
+| :-------------------------------------------- | :----------------------------------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| `--ui5MiscUtilConfirmAction-height`           | `3rem` Cozy, `2.5rem` Compact                                                        | Track/button height (`Slide` and `Hold` `Bar`)                                 |
+| `--ui5MiscUtilConfirmAction-thumbWidth`       | Inner track height (`height - 2 * (padding + border)`)                               | Draggable thumb width in `Slide` mode (square & concentric by default)         |
+| `--ui5MiscUtilConfirmAction-circleSize`       | `6rem` Cozy, `5rem` Compact                                                          | Circle diameter for `CircleFill` and `CircleRing`                              |
+| `--ui5MiscUtilConfirmAction-borderRadius`     | `var(--sapButton_BorderCornerRadius, var(--sapElement_BorderCornerRadius, 0.5rem))`  | Track corner radius (thumb derives concentric `max(0px, R - pad - border)`)    |
+| `--ui5MiscUtilConfirmAction-trackBackground`  | Semantic `--sapButton_*_Background`                                                  | Unfilled track/button background (and blocked thumb background)                |
+| `--ui5MiscUtilConfirmAction-trackBorderColor` | Semantic `--sapButton_*_BorderColor` (`CircleRing` idle ring defaults to track text) | Unfilled track border, `CircleRing` idle ring stroke, and HCB/HCW thumb border |
+| `--ui5MiscUtilConfirmAction-trackTextColor`   | Semantic `--sapButton_*_TextColor`                                                   | Unfilled label and icon color (and blocked thumb icon/border color)            |
+| `--ui5MiscUtilConfirmAction-fillBackground`   | Semantic fill accent (`--sapButton_Emphasized_Background` / inverted role)           | Progress fill, `Slide` thumb, armed border, and `CircleRing` active arc        |
+| `--ui5MiscUtilConfirmAction-fillTextColor`    | Semantic inverted fill text color                                                    | Filled-region label and `Slide` thumb icon color                               |
+
+```css
+.myEmergencyConfirm.ui5MiscUtilConfirmAction {
+	--ui5MiscUtilConfirmAction-circleSize: 7rem;
+	--ui5MiscUtilConfirmAction-fillBackground: #6f2da8;
+	--ui5MiscUtilConfirmAction-fillTextColor: #ffffff;
+}
+```
 
 ## Requirements & design notes
 

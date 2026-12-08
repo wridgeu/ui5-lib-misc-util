@@ -115,10 +115,10 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 
 	test.describe(suiteTitle, () => {
 		for (const name of tests) {
-			test(name, async ({ page }) => {
+			test(name, async ({ page }, testInfo) => {
 				const pageErrors = [];
 				page.on("pageerror", (err) => {
-					pageErrors.push(err.message);
+					pageErrors.push(err.stack || err.message);
 				});
 
 				await page.addInitScript(installQUnitBridge);
@@ -154,6 +154,10 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 					throw new Error(`QUnit suite "${name}" executed 0 assertions.`);
 				}
 				if (summary.failed > 0) {
+					await testInfo.attach("qunit-summary.json", {
+						body: JSON.stringify({ summary, pageErrors }, null, 2),
+						contentType: "application/json",
+					});
 					throw new Error(formatQUnitFailure(name, summary, pageErrors));
 				}
 			});

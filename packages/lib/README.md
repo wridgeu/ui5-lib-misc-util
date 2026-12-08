@@ -17,7 +17,7 @@ Reusable UI5 utility patterns and spatial visualization controls (`spatial/*`) f
 Full documentation, per-module API references, working recipes, and architecture deep dives live in the [GitHub Documentation Hub](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/README.md).
 
 > **UI5 compatibility:** Supported package baseline is **OpenUI5 1.127.0**.
-> The `spatial` controls reference SAP theme CSS custom properties (`var(--sap*)`), which SAP themes ship natively on `:root` starting in 1.127. The library ships theme CSS for both the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) families.
+> The themed controls (`spatial/*`, `Barcode`, `ConfirmAction`) reference SAP theme CSS custom properties (`var(--sap*)`), which SAP themes ship natively on `:root` starting in 1.127. The library ships theme CSS for both the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) families.
 > For OpenUI5 1.120-1.126 consumption options, see [Using the library on OpenUI5 1.120-1.126](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md#using-the-library-on-openui5-1120-1126).
 
 ## Installation

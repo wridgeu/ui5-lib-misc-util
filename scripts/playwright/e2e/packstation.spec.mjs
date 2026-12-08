@@ -29,6 +29,7 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 
 			const dialog = page.getByRole("dialog", {
 				name: t("ewmPackstation.createDialogTitle"),
+				exact: true,
 			});
 			await expect(dialog).toBeVisible();
 			await dialog
@@ -49,9 +50,9 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 			await ui5.waitForUI5();
 		}
 		await expect(destGrid.getByRole("listitem").first()).toBeVisible();
-		expect(await destGrid.getByRole("listitem").count()).toBeGreaterThanOrEqual(
-			Math.max(1, beforeCount),
-		);
+		await expect
+			.poll(() => destGrid.getByRole("listitem").count())
+			.toBeGreaterThanOrEqual(Math.max(1, beforeCount));
 
 		// Switch destination panel between Summary and Layout modes (SegmentedButton uses role="option").
 		await page
@@ -73,7 +74,7 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 		const errorDialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
 		await expect(errorDialog.first()).toBeVisible();
 		await page.keyboard.press("Escape");
-		await ui5.waitForUI5();
+		await expect(errorDialog).toHaveCount(0);
 	});
 
 	test("Packstation: open, locked, and unknown warehouse orders against live OData V2 mockserver", async ({

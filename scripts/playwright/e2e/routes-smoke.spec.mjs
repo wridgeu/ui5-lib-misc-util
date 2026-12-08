@@ -40,12 +40,7 @@ test.describe("demo-app routes and navigation", () => {
 		await ui5.waitForUI5();
 		await ui5.expectPageTitle(barcodeTitle);
 
-		if (ui5.isFlp) {
-			await page.locator("#backBtn").click();
-		} else {
-			await page.getByRole("button", { name: "Back", exact: true }).click();
-		}
-		await ui5.waitForUI5();
+		await ui5.goBack();
 		await expect(barcodeItem).toBeVisible();
 
 		// Unknown hash falls back to Overview (bypassed target) and replaces the hash.

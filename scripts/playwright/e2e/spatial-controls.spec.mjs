@@ -46,7 +46,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 
 		const cells = ui5.byId("huGrid").getByRole("listitem");
 		await expect(cells.first()).toBeVisible();
-		expect(await cells.count()).toBeGreaterThan(0);
+		await expect(cells).not.toHaveCount(0);
 	});
 
 	test("CellGrid Nesting: renders live OData V2 trays and nested boxes", async ({ ui5 }) => {
@@ -54,7 +54,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 
 		const cells = ui5.byId("nestingCellGrid").getByRole("listitem");
 		await expect(cells.first()).toBeVisible();
-		expect(await cells.count()).toBeGreaterThan(0);
+		await expect(cells).not.toHaveCount(0);
 	});
 
 	test("BasicCellGrid: renders tiles and updates selection toolbar on click", async ({
@@ -104,10 +104,12 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await cells.first().click();
 		await ui5.waitForUI5();
 
-		const presentSwitch = ui5.byId("presentSwitch");
+		const presentSwitch = page.getByRole("switch", {
+			name: t("dynamicGrid.present"),
+			exact: true,
+		});
 		await expect(presentSwitch).toBeVisible();
 		await presentSwitch.click();
-		await ui5.waitForUI5();
 		await expect(page.getByText(t("dynamicgrid.absentNote"), { exact: true })).toBeVisible();
 	});
 
@@ -125,61 +127,11 @@ test.describe("Spatial custom controls end-to-end", () => {
 		}
 	}
 
-	function isBenignFlpSandboxProbe(url) {
-		return (
-			url.includes("library-preload.") ||
-			url.includes("Component-preload.") ||
-			url.includes("flexibility-bundle.json") ||
-			url.includes("changes-bundle.json") ||
-			url.includes("fioriSandboxConfig.json") ||
-			url.includes("SAP-icons-TNT") ||
-			url.includes("/sap/bc/lrep/") ||
-			url.includes("/resources/sap/ushell/") ||
-			url.includes("/test/i18n/i18n.properties") ||
-			url.includes("/i18n/i18n_")
-		);
-	}
-
-	function trackConsoleErrors(page, isFlp = false) {
-		const errors = [];
-		if (isFlp) {
-			// Verify HTTP 404s against their actual request URL (Chromium's console
-			// `msg.location().url` reports the XHR initiator like jquery.js, not the 404 URL).
-			page.on("response", (res) => {
-				if (res.status() === 404 && !isBenignFlpSandboxProbe(res.url())) {
-					errors.push(`HTTP 404: ${res.url()}`);
-				}
-			});
-		}
-		page.on("console", (msg) => {
-			if (msg.type() !== "error") return;
-			const text = msg.text();
-			// OpenUI5 registers an unload handler that Chromium 140+ flags as a permissions policy message.
-			if (text.includes("Permissions policy violation: unload")) return;
-			// In the local FLP dev sandbox (`ui5 serve`), SAPUI5 probes optional preload/flex/icon
-			// resources that only exist in production builds; unexpected 404s are caught above via `response`.
-			if (
-				isFlp &&
-				(text.includes("library-preload.") ||
-					text.includes("LrepConnector") ||
-					text.includes("flexibility-bundle.json") ||
-					text.includes("changes-bundle.json") ||
-					text.includes("SAP-icons-TNT") ||
-					text ===
-						"Failed to load resource: the server responded with a status of 404 (Not Found)")
-			) {
-				return;
-			}
-			errors.push(text);
-		});
-		return errors;
-	}
-
 	test("Stackvis: 4-way synchronized rotation across Iso, Elevation, and Layer views", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -189,6 +141,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		const elevBaseLabel = elevationView.locator(
 			".ui5MiscUtilStackBase .ui5MiscUtilStackView__annotation",
 		);
+		const rotateBtn = ui5.byId("stackvisRotateBtn");
 
 		await expect(isoView.locator("svg")).toBeVisible();
 		await expect(layerView).toBeHidden();
@@ -199,23 +152,15 @@ test.describe("Spatial custom controls end-to-end", () => {
 			["View: Right", "Right (800 mm)"],
 			["View: Back", "Back (1200 mm)"],
 			["View: Left", "Left (800 mm)"],
-			["View: Front", "Front (1200 mm)"],
 		]) {
 			await expect(isoBadge).toHaveText(badge);
 			await expect(elevBaseLabel).toHaveText(elevLabel);
-			await ui5.byId("stackvisRotateBtn").click();
-			await ui5.waitForUI5();
-		}
-
-		// Reset back to Front (we rotated 5 times -> currently Right, click 3 more times)
-		for (let i = 0; i < 3; i++) {
-			await ui5.byId("stackvisRotateBtn").click();
-			await ui5.waitForUI5();
+			await rotateBtn.click();
 		}
 		await expect(isoBadge).toHaveText("View: Front");
+		await expect(elevBaseLabel).toHaveText("Front (1200 mm)");
 
 		await page.getByRole("option", { name: t("stackvis.modeLayer"), exact: true }).click();
-		await ui5.waitForUI5();
 		await expect(isoView).toBeHidden();
 		await expect(layerView.locator("svg")).toBeVisible();
 
@@ -224,18 +169,19 @@ test.describe("Spatial custom controls end-to-end", () => {
 		);
 		await expect(layerBaseLabels).toHaveText(["Back", "Front (1200x800 mm)"]);
 
-		await ui5.byId("stackvisRotateBtn").click();
-		await ui5.waitForUI5();
+		await rotateBtn.click();
 		await expect(layerBaseLabels).toHaveText(["Left", "Right (800x1200 mm)"]);
 		await expect(elevBaseLabel).toHaveText("Right (800 mm)");
-		expect(consoleErrors).toEqual([]);
+		expect(consoleErrors, `Unexpected console errors:\n${consoleErrors.join("\n")}`).toEqual(
+			[],
+		);
 	});
 
 	test("Stackvis: demo carriers z-order across all three views and unobstructed RollCage 2D elevation", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 		const isoView = ui5.byId("stackIsoView");
 		const layerView = ui5.byId("stackLayerView");
@@ -333,8 +279,8 @@ test.describe("Spatial custom controls end-to-end", () => {
 	test("Stackvis: scenario switching updates SVG shapes, visual alerts, and height/volume/weight KPIs", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -393,8 +339,8 @@ test.describe("Spatial custom controls end-to-end", () => {
 	test("Stackvis: maxHeightMode Load vs Total flips threshold violation contours in MeshBox", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -448,8 +394,8 @@ test.describe("Spatial custom controls end-to-end", () => {
 	test("Stackvis: layer focus sync via elevation band click and keyboard roving tabindex", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -495,8 +441,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		const band2 = elevationView.locator('[data-stackvis-band-layer="2"]');
 		const band3 = elevationView.locator('[data-stackvis-band-layer="3"]');
 		await expect(band1).toHaveAttribute("tabindex", "0");
-		await band1.focus();
-		await page.keyboard.press("ArrowUp");
+		await band1.press("ArrowUp");
 		await expect(band2).toHaveAttribute("tabindex", "0");
 		await expect(band1).toHaveAttribute("tabindex", "-1");
 		await expect(band2).toBeFocused();
@@ -537,8 +482,8 @@ test.describe("Spatial custom controls end-to-end", () => {
 	test("Stackvis: item selection syncs across all views via pointer click and keyboard navigation", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
@@ -582,19 +527,15 @@ test.describe("Spatial custom controls end-to-end", () => {
 
 		// Keyboard roving tabindex + Enter selection + Space toggle-off
 		await page.getByRole("option", { name: t("stackvis.modeIso"), exact: true }).click();
-		await ui5.waitForUI5();
 		const c301 = isoView.locator('[data-stackvis-key="C-301"]');
-		await c301.focus();
-		await page.keyboard.press("ArrowRight");
+		await c301.press("ArrowRight");
 
-		const nextKey = await isoView
-			.locator('[data-stackvis-key][tabindex="0"]')
-			.getAttribute("data-stackvis-key");
+		const activeItem = isoView.locator('[data-stackvis-key][tabindex="0"]');
+		await expect(activeItem).not.toHaveAttribute("data-stackvis-key", "C-301");
+		const nextKey = await activeItem.getAttribute("data-stackvis-key");
 		expect(nextKey).toBeTruthy();
-		expect(nextKey).not.toBe("C-301");
 
 		await page.keyboard.press("Enter");
-		await ui5.waitForUI5();
 		await expect(isoView.locator(`[data-stackvis-key="${nextKey}"]`)).toHaveAttribute(
 			"aria-selected",
 			"true",
@@ -605,17 +546,18 @@ test.describe("Spatial custom controls end-to-end", () => {
 		);
 
 		await page.keyboard.press("Space");
-		await ui5.waitForUI5();
 		await expect(isoView.locator(".ui5MiscUtilStackItem--selected")).toHaveCount(0);
 		await expect(elevationView.locator(".ui5MiscUtilStackItem--selected")).toHaveCount(0);
-		expect(consoleErrors).toEqual([]);
+		expect(consoleErrors, `Unexpected console errors:\n${consoleErrors.join("\n")}`).toEqual(
+			[],
+		);
 	});
 
 	test("Stackvis: label modes, category coloring, ULD spanning-layer continuation, and pill bounds", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
-		const consoleErrors = trackConsoleErrors(page, ui5.isFlp);
 		await ui5.open("stackvis");
 
 		const isoView = ui5.byId("stackIsoView");
