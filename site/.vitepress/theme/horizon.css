@@ -130,8 +130,12 @@ html {
 	background: var(--vp-c-brand-soft);
 }
 
-.sdk-badge--link {
+.vp-doc a.sdk-badge--link {
 	gap: 0.3rem;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	text-align: left;
+	font-weight: 600;
 	text-decoration: none;
 	color: var(--vp-c-text-1);
 	transition:
@@ -140,7 +144,7 @@ html {
 		color 0.15s ease;
 }
 
-.sdk-badge--link:hover {
+.vp-doc a.sdk-badge--link:hover {
 	border-color: var(--vp-c-brand-1);
 	color: var(--vp-c-brand-1);
 	background: var(--vp-c-brand-soft);

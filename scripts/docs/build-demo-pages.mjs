@@ -15,7 +15,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { execSync } from "node:child_process";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -68,8 +68,15 @@ export function collectExcludedFromResourcesJson(distDir) {
 		excluded.add(manifestPath);
 		const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
 		for (const entry of parsed.resources ?? []) {
-			if (entry.isDebug && typeof entry.name === "string") {
-				excluded.add(resolve(manifestDir, entry.name));
+			if (entry?.isDebug && typeof entry.name === "string") {
+				const target = resolve(manifestDir, entry.name);
+				const rel = relative(manifestDir, target);
+				if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+					throw new Error(
+						`build-demo-pages: resources.json entry "${entry.name}" escapes ${manifestDir}`,
+					);
+				}
+				excluded.add(target);
 			}
 		}
 	}
@@ -95,22 +102,23 @@ export function createStaticDemoFilter(distDir) {
 }
 
 /**
- * Recursively remove empty directories left behind after filtering out `.less`-only
- * theme subdirectories during `cpSync`.
+ * Recursively remove empty subdirectories left behind after filtering out `.less`-only
+ * theme folders during `cpSync` (never removes the root `dir` itself).
  *
  * @param {string} dir
+ * @param {boolean} [isRoot=true]
  * @returns {boolean} `true` if `dir` was empty and removed
  */
-export function pruneEmptyDirs(dir) {
+export function pruneEmptyDirs(dir, isRoot = true) {
 	let remaining = 0;
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
 		if (entry.isDirectory()) {
-			if (!pruneEmptyDirs(join(dir, entry.name))) remaining += 1;
+			if (!pruneEmptyDirs(join(dir, entry.name), false)) remaining += 1;
 		} else {
 			remaining += 1;
 		}
 	}
-	if (remaining === 0) {
+	if (!isRoot && remaining === 0) {
 		rmdirSync(dir);
 		return true;
 	}

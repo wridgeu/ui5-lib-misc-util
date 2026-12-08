@@ -328,12 +328,12 @@ describe("check-site-build", () => {
 		}
 	});
 
-	it("flags leaked debug, sourcemap, LESS, TS, and mockdata artifacts in demo/", () => {
+	it("flags leaked debug, sourcemap, LESS, manifest, and mockdata artifacts in demo/", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "site-build-demo-test-"));
 		try {
 			mkdirSync(join(tmp, "demo/controller"), { recursive: true });
 			mkdirSync(join(tmp, "demo/mockdata/v2"), { recursive: true });
-			mkdirSync(join(tmp, "demo/resources/ui5/misc/util"), { recursive: true });
+			mkdirSync(join(tmp, "demo/resources/ui5/misc/util/themes/base"), { recursive: true });
 			writeFileSync(
 				join(tmp, "demo/index.html"),
 				'<script id="sap-ui-bootstrap" src="https://sdk.openui5.org/resources/sap-ui-core.js"></script>',
@@ -342,13 +342,22 @@ describe("check-site-build", () => {
 			writeFileSync(join(tmp, "demo/resources/ui5/misc/util/library.js"), "", "utf8");
 			writeFileSync(join(tmp, "demo/controller/App-dbg.controller.js"), "", "utf8");
 			writeFileSync(join(tmp, "demo/Component.js.map"), "", "utf8");
-			writeFileSync(join(tmp, "demo/mockdata/v2/EntityContainer.ts"), "", "utf8");
+			writeFileSync(join(tmp, "demo/resources.json"), "{}", "utf8");
+			writeFileSync(join(tmp, "demo/mockdata/v2/data.json"), "[]", "utf8");
+			writeFileSync(
+				join(tmp, "demo/resources/ui5/misc/util/themes/base/library.less"),
+				"",
+				"utf8",
+			);
 
 			const res = checkSiteBuild(tmp, "/");
-			assert.ok(
-				res.errors.some((e) => e.includes("unexpected non-runtime artifact(s)")),
-				`Expected leakage error, got: ${res.errors.join("; ")}`,
+			const leakError = res.errors.find((e) =>
+				e.includes("unexpected non-runtime artifact(s)"),
 			);
+			assert.ok(leakError, `Expected leakage error, got: ${res.errors.join("; ")}`);
+			assert.ok(leakError.includes("5 unexpected non-runtime artifact(s)"), leakError);
+			assert.ok(!leakError.includes("demo/index.html"), leakError);
+			assert.ok(!leakError.includes("library.js"), leakError);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

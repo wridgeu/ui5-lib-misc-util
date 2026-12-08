@@ -9,7 +9,12 @@ const SITE_BASE = `/${process.env.DOCS_BASE?.trim() ?? ""}/`.replace(/\/+/g, "/"
 /** @param {string} rel */
 function isUnexpectedDemoArtifact(rel) {
 	const name = basename(rel);
-	if (rel.startsWith("mockdata/") || name === "resources.json" || name.includes("-dbg.")) {
+	if (
+		rel.startsWith("mockdata/") ||
+		rel.includes("/mockdata/") ||
+		name === "resources.json" ||
+		name.includes("-dbg.")
+	) {
 		return true;
 	}
 	return !ALLOWED_STATIC_DEMO_EXTENSIONS.has(extname(name).toLowerCase());

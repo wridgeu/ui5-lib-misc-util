@@ -274,6 +274,17 @@ function findModuleExportName(checker, sym, sf) {
 	return null;
 }
 
+/** @param {string} rel */
+function isPublicLibraryRelPath(rel) {
+	return (
+		Boolean(rel) &&
+		!rel.startsWith("../") &&
+		!INTERNAL_SRC_PATHS.has(rel) &&
+		!rel.endsWith(".d.ts") &&
+		!rel.endsWith("Renderer.ts")
+	);
+}
+
 /** @param {ts.TypeChecker} checker @param {ts.Symbol | undefined} sym @param {ts.Declaration} decl @param {string} srcDir */
 function resolveLibraryInheritanceEntry(checker, sym, decl, srcDir) {
 	const sf = decl.getSourceFile();
@@ -284,7 +295,7 @@ function resolveLibraryInheritanceEntry(checker, sym, decl, srcDir) {
 	const slug = rel.replace(/\.ts$/, "");
 	const fileStem = slug.split("/").at(-1) ?? slug;
 	const exportName = sym ? findModuleExportName(checker, sym, sf) : null;
-	if (!exportName || INTERNAL_SRC_PATHS.has(rel) || readJSDocInfo(decl).internal) {
+	if (!exportName || !isPublicLibraryRelPath(rel) || readJSDocInfo(decl).internal) {
 		const name = normalizeSymbolName(sym?.getName(), fileStem);
 		return { name, fqn: name, source: "external" };
 	}
@@ -368,13 +379,20 @@ function extractInterfaceInheritanceChain(checker, decl, srcDir) {
 			if (seenFqns.has(entry.fqn)) continue;
 			seenFqns.add(entry.fqn);
 			chain.push(entry);
-			const nextDecl = exprSym?.valueDeclaration ?? exprSym?.declarations?.[0];
-			if (!nextDecl || seenDecls.has(nextDecl)) continue;
-			seenDecls.add(nextDecl);
-			if (ts.isInterfaceDeclaration(nextDecl)) {
-				queue.push(nextDecl);
-			} else if (ts.isClassDeclaration(nextDecl)) {
-				chain.push(...extractClassInheritanceChain(checker, nextDecl, srcDir, seenFqns));
+			const allDecls = exprSym?.declarations ?? [];
+			const ifaceDecls = allDecls.filter((d) => ts.isInterfaceDeclaration(d));
+			if (ifaceDecls.length > 0) {
+				for (const nextIface of ifaceDecls) {
+					if (seenDecls.has(nextIface)) continue;
+					seenDecls.add(nextIface);
+					queue.push(nextIface);
+				}
+				continue;
+			}
+			const classDecl = allDecls.find((d) => ts.isClassDeclaration(d));
+			if (classDecl && !seenDecls.has(classDecl)) {
+				seenDecls.add(classDecl);
+				chain.push(...extractClassInheritanceChain(checker, classDecl, srcDir, seenFqns));
 			}
 		}
 	}
@@ -391,12 +409,16 @@ function extractInheritanceChain(checker, decl, srcDir) {
 /** @param {ts.TypeChecker} checker @param {ts.ClassDeclaration} decl @param {string} srcDir */
 function extractImplementsChain(checker, decl, srcDir) {
 	const chain = [];
+	const seenFqns = new Set();
 	for (const clause of decl.heritageClauses ?? []) {
 		if (clause.token !== ts.SyntaxKind.ImplementsKeyword) continue;
 		for (const expr of clause.types) {
 			const type = checker.getTypeAtLocation(expr);
 			const sym = resolveHeritageTypeSymbol(checker, type, expr);
-			chain.push(resolveInheritanceEntry(checker, sym, srcDir, expr.expression.getText()));
+			const entry = resolveInheritanceEntry(checker, sym, srcDir, expr.expression.getText());
+			if (seenFqns.has(entry.fqn)) continue;
+			seenFqns.add(entry.fqn);
+			chain.push(entry);
 		}
 	}
 	return chain;
@@ -583,7 +605,9 @@ function extractDeclarationPayload(
 /** @param {string} primaryFile @param {string} sourceFilePath @param {string} srcDir @param {boolean} isExternal */
 function resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal) {
 	if (isExternal || primaryFile === toPosix(sourceFilePath)) return null;
-	return `ui5/misc/util/${toPosix(relative(srcDir, primaryFile)).replace(/\.ts$/, "")}`;
+	const rel = toPosix(relative(srcDir, primaryFile));
+	if (!isPublicLibraryRelPath(rel)) return null;
+	return `ui5/misc/util/${rel.replace(/\.ts$/, "")}`;
 }
 
 /**

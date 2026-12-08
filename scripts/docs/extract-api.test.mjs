@@ -227,6 +227,13 @@ describe("extractApi", () => {
 						);
 					}
 				}
+				if (sym.reExportedFrom?.startsWith("ui5/misc/util/")) {
+					const reExportSlug = sym.reExportedFrom.slice("ui5/misc/util/".length);
+					assert.ok(
+						validSlugs.has(reExportSlug),
+						`${sym.fqn} reExportedFrom non-public library slug "${reExportSlug}"`,
+					);
+				}
 			}
 		}
 	});

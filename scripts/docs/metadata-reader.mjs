@@ -261,7 +261,10 @@ function unwrapExpression(expr) {
  */
 export function readControlMetadata(classDecl) {
 	const metaMember = classDecl.members.find(
-		(m) => ts.isPropertyDeclaration(m) && getPropertyNameText(m.name) === "metadata",
+		(m) =>
+			ts.isPropertyDeclaration(m) &&
+			Boolean(ts.getCombinedModifierFlags(m) & ts.ModifierFlags.Static) &&
+			getPropertyNameText(m.name) === "metadata",
 	);
 	const initializer =
 		metaMember && ts.isPropertyDeclaration(metaMember)
