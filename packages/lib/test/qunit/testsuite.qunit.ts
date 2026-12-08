@@ -29,6 +29,9 @@ export default {
 		"actions/ActionState": {
 			title: "QUnit Tests for ui5.misc.util.actions.ActionState",
 		},
+		"actions/ConfirmAction": {
+			title: "QUnit Tests for ui5.misc.util.actions.ConfirmAction",
+		},
 		"actions/StateMachine": {
 			title: "QUnit Tests for ui5.misc.util.actions.StateMachine",
 		},

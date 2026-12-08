@@ -27,7 +27,7 @@ SAPUI5 caches AMD module factories for the entire page lifetime. In an FLP launc
 
 UI5 control metadata references enums by fully qualified dotted string (for example, `"ui5.misc.util.spatial.cellgrid.PlacementMode"`). Because `@ui5/ts-interface-generator` derives an import path from each property's FQN (`import PlacementMode from "ui5/misc/util/.../PlacementMode"`), every enum has its own module file:
 
-- **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`, `StackOrientation`, `StackLabelMode`):
+- **String enums** (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `DebounceMode`, `StackOrientation`, `StackLabelMode`, `StackLimitMode`, `BarcodeEmptyBehavior`, `BarcodeErrorCode`, `ConfirmMode`, `ConfirmActionType`, `ConfirmHoldVariant`):
     - The per-enum `.ts` file exports a **type-only string-literal union** (`type PlacementMode = "Strict" | "NearestFit"`), never a runtime TypeScript `enum`.
     - [`library.ts`](../../packages/lib/src/library.ts) defines the runtime plain object and attaches it to `thisLib.<Enum>` so XML `core:require` resolves it via the library namespace. It also calls `DataType.registerEnum("...", obj)` and lists the FQN in `Lib.init({ types: [...] })`.
     - Never `import` a string-enum file at runtime because UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).
@@ -42,7 +42,7 @@ UI5 control metadata references enums by fully qualified dotted string (for exam
 
 ## 4. Control Authoring & `.gen.d.ts` Interfaces
 
-All UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`, `StackViewBase`, `StackIsoView`, `StackElevationView`, `StackLayerView`, `ScannerInput`) and their item elements use strict TypeScript. `@ui5/ts-interface-generator` generates their getter, setter, and event overloads into sibling `*.gen.d.ts` files:
+All UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`, `StackViewBase`, `StackIsoView`, `StackElevationView`, `StackLayerView`, `ScannerInput`, `Barcode`, `ConfirmAction`) and their item elements use strict TypeScript. `@ui5/ts-interface-generator` generates their getter, setter, and event overloads into sibling `*.gen.d.ts` files:
 
 - Regenerate with `npm run generate-interfaces -w packages/lib`.
 - CI checks drift via `npm run verify:gen-interfaces -w packages/lib` (part of `npm run check`).
@@ -54,7 +54,7 @@ All UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`,
 
 - `spatial` controls style their defaults using SAP theme CSS custom properties (`var(--sap*)`).
 - OpenUI5 1.127 ships these variables natively on `:root` for the Horizon (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and Quartz (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`) theme families without any bootstrap flag (`data-sap-ui-xx-css-variables` was removed in 1.127).
-- Each control ships LESS sources under `src/spatial/<control>/themes/base/` and per-control dark/HCB/HCW overrides under `themes/sap_horizon_{dark,hcb,hcw}/`. The library-root entry points under `src/themes/{base,sap_horizon*,sap_fiori_3*}/library.source.less` aggregate them.
+- Each themed control ships LESS sources under its module `themes/base/` directory (for example, `src/spatial/<control>/themes/base/`, `src/barcode/themes/base/`, `src/actions/themes/base/`) and per-control HCB/HCW overrides under `themes/sap_horizon_{hcb,hcw}/`. The library-root entry points under `src/themes/{base,sap_horizon*,sap_fiori_3*}/library.source.less` aggregate them.
 - All `spatial` controls share a single `state` CSS-class suffix contract documented in [`controls/contracts.md`](../controls/contracts.md#state-styling-contract).
 
 ---

@@ -54,7 +54,7 @@ Every demo page has a matching recipe guide in `docs/recipes/` and an API refere
 | `websocket`                                 | [Recipes](../../docs/recipes/websocket.md)                                                                | [API](../../docs/modules/websocket.md)             |
 | `odata` (V2 & V4)                           | [Recipes](../../docs/recipes/odata.md)                                                                    | [API](../../docs/modules/odata.md)                 |
 | `focus`                                     | [Recipes](../../docs/recipes/focus.md)                                                                    | [API](../../docs/modules/focus.md)                 |
-| `actions`                                   | [Recipes](../../docs/recipes/actions.md)                                                                  | [API](../../docs/modules/actions.md)               |
+| `actions` (& `ConfirmAction`)               | [Recipes](../../docs/recipes/actions.md)                                                                  | [API](../../docs/modules/actions.md)               |
 | `scanner` (& GS1, packstation)              | [Recipes](../../docs/recipes/scanner.md)                                                                  | [API](../../docs/modules/scanner.md)               |
 | `barcode`                                   | [Recipes](../../docs/recipes/barcode.md)                                                                  | [API](../../docs/modules/barcode.md)               |
 | `feedback`                                  | [Recipes](../../docs/recipes/feedback.md)                                                                 | [API](../../docs/modules/feedback.md)              |

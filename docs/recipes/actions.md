@@ -2,9 +2,9 @@
 
 # actions
 
-`ActionState` computes button availability from the screen state and runs every trigger through one entry point, `execute()`. The demo simulates a packing station: open a handling unit (HU), pack items, weigh crates, close the HU, and print a label. Button states depend on the packaging type, the delivery type, and printer availability. Nothing in the controller sets `enabled` directly. See [Derived Action State](../patterns/derived-action-state.md) for the full pattern, diagrams, and anti-patterns. If you are new to the terms (state, rule, availability, step, `execute()`), start with the [Glossary](../patterns/derived-action-state.md#glossary).
+`ActionState` computes button availability from the screen state and runs every trigger through one entry point, `execute()`. `ConfirmAction` pairs with `ActionState` (or standalone) to protect irreversible warehouse actions with Slide-to-Confirm and Hold-to-Confirm gestures. The packing station demo opens a handling unit (HU), packs items, weighs crates, closes the HU, and prints a label; the `ConfirmAction` demo exercises Slide/Hold gestures, `disabledReason`, and `blockedPress`. Nothing in either controller sets `enabled` directly. See [Derived Action State](../patterns/derived-action-state.md) for the full pattern, diagrams, and anti-patterns. If you are new to the terms (state, rule, availability, step, `execute()`), start with the [Glossary](../patterns/derived-action-state.md#glossary).
 
-**Demo view:** [`view/Actions.view.xml`](../../packages/demo-app/webapp/view/Actions.view.xml) · [`controller/Actions.controller.ts`](../../packages/demo-app/webapp/controller/Actions.controller.ts) · [`model/packingActions.ts`](../../packages/demo-app/webapp/model/packingActions.ts)
+**Demo views:** [`view/Actions.view.xml`](../../packages/demo-app/webapp/view/Actions.view.xml) · [`controller/Actions.controller.ts`](../../packages/demo-app/webapp/controller/Actions.controller.ts) · [`model/packingActions.ts`](../../packages/demo-app/webapp/model/packingActions.ts) · [`view/ConfirmAction.view.xml`](../../packages/demo-app/webapp/view/ConfirmAction.view.xml) · [`controller/ConfirmAction.controller.ts`](../../packages/demo-app/webapp/controller/ConfirmAction.controller.ts)
 
 **Lib reference:** [actions](../modules/actions.md)
 
@@ -60,6 +60,18 @@ See: [`Actions.view.xml`](../../packages/demo-app/webapp/view/Actions.view.xml).
 
 See: [`manifest.json` `sap.ui5/commands`](../../packages/demo-app/webapp/manifest.json) and [`Actions.view.xml`](../../packages/demo-app/webapp/view/Actions.view.xml).
 
+## Recipe: Slide-to-Confirm and Hold-to-Confirm with `ActionState`
+
+Bind `ConfirmAction` directly to an `ActionState` view model. `disabledReason` renders inline for touch operators without tooltips, and `blockedPress` lets `explainWhenDisabled` actions report the missing precondition on a single tap instead of forcing a full drag. In `mode="Hold"`, set `holdVariant` to `"Bar"` (default linear fill), `"CircleFill"` (outward-growing radial fill), or `"CircleRing"` (perimeter SVG progress ring); customize circular diameter with `--ui5MiscUtilConfirmAction-circleSize` (default `6rem` Cozy / `5rem` Compact).
+
+<<< ../../packages/demo-app/webapp/view/ConfirmAction.view.xml#doc:confirm-slide-actionstate
+
+<<< ../../packages/demo-app/webapp/view/ConfirmAction.view.xml#doc:confirm-hold-actionstate
+
+<<< ../../packages/demo-app/webapp/controller/ConfirmAction.controller.ts#doc:confirm-handlers
+
+See: [`ConfirmAction.view.xml`](../../packages/demo-app/webapp/view/ConfirmAction.view.xml) and [`ConfirmAction.controller.ts`](../../packages/demo-app/webapp/controller/ConfirmAction.controller.ts).
+
 ## Known gotchas
 
 - **Close HU never goes grey.** It is listed in `explainWhenDisabled`, so it stays pressable. Pressing it writes the missing precondition to the MessageStrip. This behavior is intended for finalizing actions. The Availability panel also shows the reason before you press.
@@ -68,3 +80,7 @@ See: [`manifest.json` `sap.ui5/commands`](../../packages/demo-app/webapp/manifes
 - **Controls that change state outside `execute()` go read-only, not disabled, while an action runs.** Disabling a focused Select or CheckBox drops focus out of the view, which stops the view's `CommandExecution` shortcuts. The Scenario controls bind `editable` instead. Disabling a focused button (New delivery while busy, or Open HU once an HU is open) does not break shortcuts. UI5 1.140 moves focus to a neighboring control in the view.
 - **Unticking the printer hides Print label.** Temporary conditions disable an action with a reason instead.
 - **Every reason is an i18n key** under `actions.reason.*`.
+- **`ConfirmAction` does not implement `sap.m.IOverflowToolbarContent`.** Inside an `OverflowToolbar`, it cannot move into the overflow popover, and `Slide` mode defaults to `width: 100%` (`min-width: min(14rem, 100%)`). Set an explicit `width` in toolbars or place `Slide` controls in a dedicated action container.
+- **Any non-empty trimmed `disabledReason` blocks `ConfirmAction` gestures even when `enabled="true"`.** With `enabled="true"` (`explainWhenDisabled`), a tap or <kbd>Space</kbd>/<kbd>Enter</kbd> fires `blockedPress({ reason })` instead of arming or confirming; with `enabled="false"`, neither event fires.
+- **Import runtime enum objects from `ui5/misc/util/library`.** `ConfirmMode.ts`, `ConfirmActionType.ts`, and `ConfirmHoldVariant.ts` are type-only modules (`import type`); importing them at runtime resolves to `undefined` in UI5. Compare with string literals (`"Slide"`, `"Hold"`, `"CircleRing"`) or import `{ ConfirmMode, ConfirmActionType, ConfirmHoldVariant } from "ui5/misc/util/library"`.
+- **Set `busyIndicatorDelay="0"` on `ConfirmAction` when binding `busy`.** Gestures block immediately when `busy="true"`, while UI5 delays the busy spinner by `1000 ms` unless `busyIndicatorDelay="0"` is set.

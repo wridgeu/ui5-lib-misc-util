@@ -1,0 +1,1026 @@
+import Log from "sap/base/Log";
+import Localization from "sap/base/i18n/Localization";
+import AnimationMode from "sap/ui/core/AnimationMode";
+import Control from "sap/ui/core/Control";
+import ControlBehavior from "sap/ui/core/ControlBehavior";
+import type { MetadataOptions } from "sap/ui/core/Element";
+import EnabledPropagator from "sap/ui/core/EnabledPropagator";
+import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import Lib from "sap/ui/core/Lib";
+import { InvisibleMessageMode } from "sap/ui/core/library";
+import ConfirmActionRenderer from "./ConfirmActionRenderer";
+import type ConfirmHoldVariant from "./ConfirmHoldVariant";
+import type ConfirmMode from "./ConfirmMode";
+
+const LOG_COMPONENT = "ui5.misc.util.actions.ConfirmAction";
+
+/** Fraction of thumb travel required to fire `confirm` in `Slide` mode. */
+const SLIDE_CONFIRM_THRESHOLD = 0.85;
+/** Pointer movement in px before locking horizontal slide vs. vertical scroll. */
+const SLIDE_DEADZONE_PX = 8;
+/** Minimum horizontal-to-vertical ratio required to claim a horizontal slide. */
+const SLIDE_AXIS_RATIO = 1.2;
+/** Maximum pointer drift in px tolerated during a `Hold` gesture. */
+const HOLD_SLOP_PX = 12;
+/** Minimum and maximum clamped `holdDurationMs` bounds. */
+const MIN_HOLD_DURATION_MS = 200;
+const MAX_HOLD_DURATION_MS = 10_000;
+/** Duration in ms that the two-step Arm -> Confirm fallback stays armed. */
+const ARMED_TIMEOUT_MS = 5000;
+/** Snap-back animation cleanup window in ms (matches LESS transition). */
+const SNAP_BACK_MS = 220;
+
+/**
+ * How the operator completed confirmation (emitted as the `method` parameter
+ * of the `confirm` event).
+ *
+ * @namespace ui5.misc.util.actions
+ * @since 0.2.0
+ */
+export type ConfirmMethod = "slide" | "hold" | "keyboard" | "tap";
+
+interface SlideSession {
+	pointerId: number;
+	startX: number;
+	startY: number;
+	rtl: boolean;
+	locked: boolean;
+	maxTravel: number;
+	trackWidth: number;
+	thumbWidth: number;
+	padStart: number;
+	progress: number;
+}
+
+interface HoldSession {
+	pointerId: number;
+	startX: number;
+	startY: number;
+	startTime: number;
+	durationMs: number;
+	rafId: number;
+}
+
+function getBundleText(key: string, fallback: string, args?: unknown[]): string {
+	return Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args, true) ?? fallback;
+}
+
+function clampHoldDuration(raw: number): number {
+	if (!Number.isFinite(raw)) {
+		Log.warning(
+			`ConfirmAction: non-finite holdDurationMs (${String(raw)}) clamped to ${MIN_HOLD_DURATION_MS}.`,
+			undefined,
+			LOG_COMPONENT,
+		);
+		return MIN_HOLD_DURATION_MS;
+	}
+	if (raw < MIN_HOLD_DURATION_MS) {
+		Log.warning(
+			`ConfirmAction: holdDurationMs (${raw}) below minimum; clamped to ${MIN_HOLD_DURATION_MS}.`,
+			undefined,
+			LOG_COMPONENT,
+		);
+		return MIN_HOLD_DURATION_MS;
+	}
+	if (raw > MAX_HOLD_DURATION_MS) {
+		Log.warning(
+			`ConfirmAction: holdDurationMs (${raw}) above maximum; clamped to ${MAX_HOLD_DURATION_MS}.`,
+			undefined,
+			LOG_COMPONENT,
+		);
+		return MAX_HOLD_DURATION_MS;
+	}
+	return Math.round(raw);
+}
+
+function prefersReducedMotion(): boolean {
+	const animMode = ControlBehavior.getAnimationMode();
+	if (animMode === AnimationMode.none || animMode === AnimationMode.minimal) return true;
+	return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function announce(text: string): void {
+	if (!text) return;
+	InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Polite);
+}
+
+function announceCancelled(): void {
+	announce(getBundleText("CONFIRMACTION_A11Y_CANCELLED", "Confirmation canceled"));
+}
+
+function hasKeyModifier(event: KeyboardEvent): boolean {
+	return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+}
+
+/**
+ * Slide-to-confirm and hold-to-confirm action control for irreversible
+ * warehouse and touch workflows (for example, Close HU, Confirm Zero Stock,
+ * Post Goods Issue, or Cancel Warehouse Task) without a modal confirmation
+ * dialog.
+ *
+ * Supports two interaction modes (`Slide` and `Hold`, with `Bar`, `CircleFill`,
+ * and `CircleRing` hold variants via `holdVariant`), glove-friendly touch
+ * ergonomics with vertical-scroll disambiguation (`touch-action: pan-y` plus a
+ * directional deadzone), a WCAG 2.2 SC 2.5.7 two-step Arm -> Confirm fallback
+ * for keyboard and single-pointer users, `ILabelable` and `IFormContent` form
+ * integration, full 5-mode SAP theming, and zero-coupling declarative binding
+ * to `ActionState` (`enabled`, `visible`, `disabledReason`, `busy`, `confirm`,
+ * `blockedPress`).
+ *
+ * Fires `confirm` and resets its gesture state cleanly so the consumer owns
+ * post-confirm feedback (`busy`, `enabled`, `MessageStrip`, `MessageToast`, or
+ * `AudioFeedback`).
+ *
+ * @namespace ui5.misc.util.actions
+ * @since 0.2.0
+ */
+export default class ConfirmAction extends Control {
+	static readonly metadata: MetadataOptions = {
+		library: "ui5.misc.util",
+		interfaces: ["sap.ui.core.ILabelable", "sap.ui.core.IFormContent"],
+		properties: {
+			/** Primary action label shown inside the track or button. */
+			text: { type: "string", group: "Appearance", defaultValue: "" },
+
+			/**
+			 * Interaction mode: `"Slide"` (drag thumb horizontally across the track)
+			 * or `"Hold"` (press and hold for `holdDurationMs`).
+			 */
+			mode: {
+				type: "ui5.misc.util.actions.ConfirmMode",
+				group: "Behavior",
+				defaultValue: "Slide",
+			},
+
+			/**
+			 * Fiori semantic button style: `"Default"`, `"Emphasized"`, `"Accept"`,
+			 * `"Reject"`, or `"Attention"`.
+			 */
+			type: {
+				type: "ui5.misc.util.actions.ConfirmActionType",
+				group: "Appearance",
+				defaultValue: "Default",
+			},
+
+			/**
+			 * Optional SAP icon URI for the slide thumb or hold button leading icon.
+			 * When empty in `Slide` mode, a directional chevron is rendered.
+			 */
+			icon: { type: "sap.ui.core.URI", group: "Appearance", defaultValue: "" },
+
+			/**
+			 * Whether the control is enabled. When `false` (or when an ancestor
+			 * control is disabled via `EnabledPropagator`), gestures and activation
+			 * are blocked.
+			 */
+			enabled: { type: "boolean", group: "Behavior", defaultValue: true },
+
+			/**
+			 * Optional inline explanation of why the action is unavailable (binds
+			 * directly to `ActionState`'s `/{id}/reason`). Trimmed before evaluation:
+			 * whitespace-only strings are treated as empty. When non-empty, displayed
+			 * inline below the track, wired into `aria-describedby`, and blocks slide
+			 * and hold gestures; if `enabled` is `true` and `busy` is `false`
+			 * (`explainWhenDisabled`), a single tap or `Space`/`Enter` fires
+			 * `blockedPress`.
+			 */
+			disabledReason: { type: "string", group: "Data", defaultValue: "" },
+
+			/**
+			 * Visual presentation in `Hold` mode: `"Bar"` (default rectangular
+			 * button with linear fill), `"CircleFill"` (circular button with
+			 * outward-growing fill), or `"CircleRing"` (circular button with a
+			 * perimeter SVG progress ring). Ignored when `mode` is `"Slide"`.
+			 */
+			holdVariant: {
+				type: "ui5.misc.util.actions.ConfirmHoldVariant",
+				group: "Appearance",
+				defaultValue: "Bar",
+			},
+
+			/**
+			 * Required press duration in milliseconds in `Hold` mode. Clamped to
+			 * `[200, 10000]` with a warning on out-of-range or non-finite values.
+			 */
+			holdDurationMs: { type: "int", group: "Behavior", defaultValue: 800 },
+
+			/**
+			 * Optional custom prompt shown while armed in the two-step Arm -> Confirm
+			 * fallback. Defaults to a localized `"Press again to confirm: <text>"`.
+			 */
+			armedText: { type: "string", group: "Appearance", defaultValue: "" },
+
+			/**
+			 * Optional explicit CSS width for the outer control container. Defaults
+			 * to `100%` in `Slide` mode and `auto` in `Hold` mode via CSS. For
+			 * circular `Hold` variants (`CircleFill`, `CircleRing`), the circle
+			 * diameter is controlled separately via the
+			 * `--ui5MiscUtilConfirmAction-circleSize` CSS custom property so
+			 * `width` can still constrain the outer wrapper (for example, wrapping
+			 * `disabledReason` text).
+			 */
+			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+		},
+		associations: {
+			/** Controls or IDs that label this control (`aria-labelledby`). */
+			ariaLabelledBy: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "ariaLabelledBy",
+			},
+			/** Controls or IDs that describe this control (`aria-describedby`). */
+			ariaDescribedBy: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "ariaDescribedBy",
+			},
+		},
+		events: {
+			/**
+			 * Fired when the operator completes the slide, completes the hold, or
+			 * completes the two-step Arm -> Confirm fallback. Gesture progress resets
+			 * cleanly immediately before firing.
+			 */
+			confirm: {
+				parameters: {
+					/** Interaction method used to confirm (see `ConfirmMethod`: `"slide"`, `"hold"`, `"keyboard"`, or `"tap"`). */
+					method: { type: "string" },
+				},
+			},
+
+			/**
+			 * Fired when `enabled` is `true`, `busy` is `false`, trimmed
+			 * `disabledReason` is non-empty, and the operator taps or presses
+			 * `Space`/`Enter`. Enables `ActionState` `explainWhenDisabled` wiring
+			 * without requiring a full slide or hold.
+			 */
+			blockedPress: {
+				parameters: {
+					/** Trimmed `disabledReason` string active at press time. */
+					reason: { type: "string" },
+				},
+			},
+		},
+	};
+
+	static readonly renderer: Partial<typeof ConfirmActionRenderer> = ConfirmActionRenderer;
+
+	// The following three lines were generated and should remain as-is to make TypeScript aware of the constructor signatures
+	constructor(idOrSettings?: string | $ConfirmActionSettings);
+	constructor(id?: string, settings?: $ConfirmActionSettings);
+	constructor(id?: string, settings?: $ConfirmActionSettings) {
+		super(id, settings);
+	}
+
+	private _listenerAbort: AbortController | null = null;
+	private _resizeObserver: ResizeObserver | null = null;
+	private _slideSession: SlideSession | null = null;
+	private _holdSession: HoldSession | null = null;
+	private _armed = false;
+	private _armedTimer: ReturnType<typeof setTimeout> | undefined;
+	private _snapTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/**
+	 * Sets `text` and synchronously aborts any active gesture or armed state when
+	 * the label changes so an in-flight confirmation cannot commit against a
+	 * newly bound target.
+	 */
+	setText(text?: string | null): this {
+		if ((text ?? "") !== this.getText()) {
+			this._abortAllInteractions();
+		}
+		return this.setProperty("text", text);
+	}
+
+	/**
+	 * Sets `armedText` without invalidating the control DOM, updating the live
+	 * armed prompt in place if currently armed.
+	 */
+	setArmedText(armedText?: string | null): this {
+		this.setProperty("armedText", armedText, true);
+		if (this._armed) {
+			this._syncArmedDom();
+		}
+		return this;
+	}
+
+	/**
+	 * Sets `mode` and synchronously aborts any active gesture or armed state
+	 * before re-rendering.
+	 */
+	setMode(mode?: ConfirmMode | null): this {
+		if ((mode ?? "Slide") !== this.getMode()) {
+			this._abortAllInteractions();
+		}
+		return this.setProperty("mode", mode);
+	}
+
+	/**
+	 * Sets `holdVariant` and synchronously aborts any active gesture or armed
+	 * state before re-rendering when changing variants in `Hold` mode.
+	 */
+	setHoldVariant(holdVariant?: ConfirmHoldVariant | null): this {
+		if (this.getMode() === "Hold" && (holdVariant ?? "Bar") !== this.getHoldVariant()) {
+			this._abortAllInteractions();
+		}
+		return this.setProperty("holdVariant", holdVariant);
+	}
+
+	/**
+	 * Sets `holdDurationMs` without invalidating the control DOM. Passing `null`
+	 * or `undefined` restores the default (`800`); numeric values are clamped to
+	 * `[200, 10000]`.
+	 */
+	setHoldDurationMs(holdDurationMs?: number | null): this {
+		if (holdDurationMs == null) {
+			return this.setProperty("holdDurationMs", holdDurationMs, true);
+		}
+		return this.setProperty("holdDurationMs", clampHoldDuration(holdDurationMs), true);
+	}
+
+	/**
+	 * Sets `enabled` and aborts any active gesture or armed state when explicitly
+	 * set to `false`. Passing `null` or `undefined` restores the default (`true`).
+	 */
+	setEnabled(enabled?: boolean | null): this {
+		if (enabled === false) {
+			this._abortAllInteractions();
+		}
+		return this.setProperty("enabled", enabled);
+	}
+
+	/**
+	 * Sets `busy`, aborts any active gesture or armed state while busy, and syncs
+	 * the live DOM busy class and `aria-busy` attribute (since `Control.setBusy`
+	 * suppresses invalidation).
+	 *
+	 * @override
+	 */
+	override setBusy(busy: boolean): this {
+		if (busy) {
+			this._abortAllInteractions();
+		}
+		super.setBusy(busy);
+		const isBusy = this.getBusy();
+		this.getDomRef()?.classList.toggle("ui5MiscUtilConfirmAction--busy", isBusy);
+		const track = this._getTrackEl();
+		if (track && ControlBehavior.isAccessibilityEnabled()) {
+			if (isBusy) track.setAttribute("aria-busy", "true");
+			else track.removeAttribute("aria-busy");
+			if (this.getEnabled() && !this.getDisabledReason().trim()) {
+				const hintId = `${this.getId()}-hint`;
+				const ids = (track.getAttribute("aria-describedby") ?? "")
+					.split(/\s+/)
+					.filter((token) => token && token !== hintId);
+				if (!isBusy) ids.push(hintId);
+				if (ids.length > 0) track.setAttribute("aria-describedby", ids.join(" "));
+				else track.removeAttribute("aria-describedby");
+			}
+		}
+		return this;
+	}
+
+	/**
+	 * Sets `disabledReason` and aborts any active gesture or armed state when a
+	 * reason becomes active.
+	 */
+	setDisabledReason(disabledReason?: string | null): this {
+		if (disabledReason?.trim()) {
+			this._abortAllInteractions();
+		}
+		return this.setProperty("disabledReason", disabledReason);
+	}
+
+	/**
+	 * Returns the interactive track element so `control.focus()` focuses the
+	 * `role="button"` surface directly.
+	 *
+	 * @override
+	 */
+	override getFocusDomRef(): Element | null {
+		return this._getTrackEl() ?? this.getDomRef();
+	}
+
+	/**
+	 * Implements `sap.ui.core.ILabelable`: returns the ID of the interactive
+	 * track element for `<Label labelFor="...">`.
+	 *
+	 * @override
+	 */
+	override getIdForLabel(): string {
+		return `${this.getId()}-track`;
+	}
+
+	/**
+	 * Implements `sap.ui.core.ILabelable`: returns `false` because the track is
+	 * a `<div role="button">` (not an HTML5 labelable element); external labels
+	 * are wired via `aria-labelledby`.
+	 */
+	hasLabelableHTMLElement(): boolean {
+		return false;
+	}
+
+	/**
+	 * Aborts active gestures, timers, and DOM listeners prior to re-rendering.
+	 *
+	 * @override
+	 */
+	onBeforeRendering(): void {
+		this._teardownDomListeners();
+		this._abortAllInteractions();
+	}
+
+	/**
+	 * Attaches pointer, keyboard, and blur listeners to the rendered track.
+	 *
+	 * @override
+	 */
+	onAfterRendering(): void {
+		this._teardownDomListeners();
+		const track = this._getTrackEl();
+		if (!track) return;
+
+		const abort = new AbortController();
+		this._listenerAbort = abort;
+		const { signal } = abort;
+
+		track.addEventListener("pointerdown", (e) => this._onPointerDown(e), { signal });
+		track.addEventListener("pointermove", (e) => this._onPointerMove(e), { signal });
+		track.addEventListener("pointerup", (e) => this._onPointerUp(e), { signal });
+		track.addEventListener("pointercancel", (e) => this._onPointerCancel(e), { signal });
+		track.addEventListener("pointerleave", (e) => this._onPointerLeave(e), { signal });
+		track.addEventListener("lostpointercapture", (e) => this._onLostPointerCapture(e), {
+			signal,
+		});
+		track.addEventListener("keydown", (e) => this._onKeyDown(e), { signal });
+		track.addEventListener("blur", () => this._onBlur(), { signal });
+		window.addEventListener("blur", () => this._abortAllInteractions(), { signal });
+		document.addEventListener(
+			"visibilitychange",
+			() => {
+				if (document.visibilityState === "hidden") {
+					this._abortAllInteractions();
+				}
+			},
+			{ signal },
+		);
+	}
+
+	/**
+	 * Invalidates active gesture geometry if the active theme changes mid-gesture.
+	 *
+	 * @override
+	 */
+	onThemeChanged(): void {
+		if (this._slideSession) {
+			this._recomputeSlideMetrics(this._slideSession);
+		}
+	}
+
+	/**
+	 * Cleans up all listeners, observers, animation frames, and timers on destroy.
+	 *
+	 * @override
+	 */
+	override exit(): void {
+		this._teardownDomListeners();
+		this._abortAllInteractions();
+		super.exit();
+	}
+
+	/** @internal Used by `ConfirmActionRenderer`. */
+	_getHintText(): string {
+		if (this.getMode() === "Hold") {
+			return getBundleText(
+				"CONFIRMACTION_A11Y_HINT_HOLD",
+				"Press and hold to confirm, or press Space or Enter twice.",
+			);
+		}
+		return Localization.getRTL()
+			? getBundleText(
+					"CONFIRMACTION_A11Y_HINT_SLIDE_RTL",
+					"Slide left to confirm, or press Space or Enter twice.",
+				)
+			: getBundleText(
+					"CONFIRMACTION_A11Y_HINT_SLIDE_LTR",
+					"Slide right to confirm, or press Space or Enter twice.",
+				);
+	}
+
+	private _getDisplayText(forAnnouncement = false): string {
+		if (this._armed) {
+			const custom = this.getArmedText().trim();
+			if (custom) return custom;
+			const label = this.getText().trim();
+			if (!forAnnouncement && this.getMode() === "Hold" && this.getHoldVariant() !== "Bar") {
+				return label
+					? getBundleText("CONFIRMACTION_ARMED_PROMPT_CIRCULAR", `Confirm: ${label}`, [
+							label,
+						])
+					: getBundleText("CONFIRMACTION_ARMED_PROMPT_CIRCULAR_GENERIC", "Confirm?");
+			}
+			return label
+				? getBundleText("CONFIRMACTION_ARMED_PROMPT", `Press again to confirm: ${label}`, [
+						label,
+					])
+				: getBundleText("CONFIRMACTION_ARMED_PROMPT_GENERIC", "Press again to confirm");
+		}
+		return this.getText();
+	}
+
+	private _getTrackEl(): HTMLElement | null {
+		return this.getDomRef("track") as HTMLElement | null;
+	}
+
+	private _isUnavailable(): boolean {
+		return this.isDestroyed() || !this.getEnabled() || this.getBusy();
+	}
+
+	/**
+	 * Returns `true` when interactive. If enabled and not busy but `disabledReason`
+	 * is non-empty (`explainWhenDisabled`), announces the reason, fires
+	 * `blockedPress`, and returns `false`.
+	 */
+	private _checkInteractiveOrFireBlocked(): boolean {
+		if (this._isUnavailable()) return false;
+		const reason = this.getDisabledReason().trim();
+		if (reason) {
+			announce(reason);
+			this.fireBlockedPress({ reason });
+			return false;
+		}
+		return true;
+	}
+
+	private _onPointerDown(event: PointerEvent): void {
+		if (!event.isPrimary || event.button !== 0) return;
+		if (this._slideSession || this._holdSession) return;
+		if (!this._checkInteractiveOrFireBlocked()) return;
+
+		this._clearSnapTimer();
+		if (this.getMode() === "Hold") {
+			this._startHold(event);
+		} else {
+			this._startSlide(event);
+		}
+	}
+
+	private _onPointerMove(event: PointerEvent): void {
+		if (event.pointerType === "mouse" && (event.buttons & 1) === 0) {
+			if (this._slideSession?.pointerId === event.pointerId) {
+				this._cancelSlide(false, false);
+			} else if (this._holdSession?.pointerId === event.pointerId) {
+				this._cancelHold(false, false);
+			}
+			return;
+		}
+		if (this._slideSession && this._slideSession.pointerId === event.pointerId) {
+			this._updateSlide(event, this._slideSession);
+			return;
+		}
+		if (this._holdSession && this._holdSession.pointerId === event.pointerId) {
+			const dx = event.clientX - this._holdSession.startX;
+			const dy = event.clientY - this._holdSession.startY;
+			if (Math.hypot(dx, dy) > HOLD_SLOP_PX) {
+				this._cancelHold(true, true);
+			}
+		}
+	}
+
+	private _onPointerUp(event: PointerEvent): void {
+		if (this._slideSession && this._slideSession.pointerId === event.pointerId) {
+			this._finishSlide(event, this._slideSession);
+			return;
+		}
+		if (this._holdSession && this._holdSession.pointerId === event.pointerId) {
+			this._cancelHold(true, true);
+		}
+	}
+
+	private _onPointerCancel(event: PointerEvent): void {
+		if (this._slideSession && this._slideSession.pointerId === event.pointerId) {
+			this._cancelSlide(true, true);
+			return;
+		}
+		if (this._holdSession && this._holdSession.pointerId === event.pointerId) {
+			this._cancelHold(true, true);
+		}
+	}
+
+	private _onPointerLeave(event: PointerEvent): void {
+		if (
+			this._slideSession &&
+			!this._slideSession.locked &&
+			this._slideSession.pointerId === event.pointerId
+		) {
+			this._cancelSlide(false, false);
+			return;
+		}
+		if (
+			this._holdSession?.pointerId === event.pointerId &&
+			!this._getTrackEl()?.hasPointerCapture?.(event.pointerId)
+		) {
+			this._cancelHold(true, true);
+		}
+	}
+
+	private _onLostPointerCapture(event: PointerEvent): void {
+		if (this._holdSession?.pointerId === event.pointerId) {
+			this._cancelHold(true, true);
+			return;
+		}
+		if (this._slideSession?.locked && this._slideSession.pointerId === event.pointerId) {
+			this._cancelSlide(true, true);
+		}
+	}
+
+	private _onKeyDown(event: KeyboardEvent): void {
+		if (event.key === "Escape") {
+			if (this._armed || this._slideSession || this._holdSession) {
+				event.preventDefault();
+				event.stopPropagation();
+				(
+					event as KeyboardEvent & { _sapui_handledByControl?: boolean }
+				)._sapui_handledByControl = true;
+				this._abortAllInteractions(true);
+			}
+			return;
+		}
+
+		if (hasKeyModifier(event)) return;
+		if (event.key !== " " && event.key !== "Enter") return;
+		if (event.key === " ") {
+			event.preventDefault();
+		}
+		if (this._isUnavailable()) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.repeat) return;
+		if (this._slideSession || this._holdSession) return;
+		if (!this._checkInteractiveOrFireBlocked()) return;
+
+		this._handleTwoStepTrigger("keyboard");
+	}
+
+	private _onBlur(): void {
+		if (this._armed) {
+			this._clearArmed();
+		}
+		if (this._slideSession) {
+			this._cancelSlide(false, true);
+		}
+		if (this._holdSession) {
+			this._cancelHold(false, true);
+		}
+	}
+
+	private _startSlide(event: PointerEvent): void {
+		const track = this._getTrackEl();
+		const thumb = this.getDomRef("thumb");
+		if (!track || !thumb) return;
+
+		const session: SlideSession = {
+			pointerId: event.pointerId,
+			startX: event.clientX,
+			startY: event.clientY,
+			rtl: Localization.getRTL(),
+			locked: false,
+			maxTravel: 0,
+			trackWidth: 0,
+			thumbWidth: 0,
+			padStart: 0,
+			progress: 0,
+		};
+		this._recomputeSlideMetrics(session);
+		this._slideSession = session;
+	}
+
+	private _recomputeSlideMetrics(session: SlideSession): void {
+		const track = this._getTrackEl();
+		const thumb = this.getDomRef("thumb");
+		if (!track || !thumb) return;
+
+		const style = window.getComputedStyle(track);
+		const padLeft = Number.parseFloat(style.paddingLeft) || 0;
+		const padRight = Number.parseFloat(style.paddingRight) || 0;
+		const clientWidth = track.clientWidth;
+		const thumbWidth = thumb.getBoundingClientRect().width;
+		const innerWidth = Math.max(0, clientWidth - padLeft - padRight);
+		session.trackWidth = clientWidth;
+		session.thumbWidth = thumbWidth;
+		session.padStart = session.rtl ? padRight : padLeft;
+		session.maxTravel = Math.max(0, innerWidth - thumbWidth);
+	}
+
+	private _lockSlideSession(event: PointerEvent, session: SlideSession): boolean {
+		if (session.maxTravel <= 0) {
+			this._recomputeSlideMetrics(session);
+			if (session.maxTravel <= 0) return false;
+		}
+		session.locked = true;
+		this._clearArmed();
+		this._capturePointer(event.pointerId);
+		this._setVisualActive(true);
+		const track = this._getTrackEl();
+		if (track) {
+			this._disconnectResizeObserver();
+			const observer = new ResizeObserver(() => {
+				if (this._slideSession) {
+					this._recomputeSlideMetrics(this._slideSession);
+					if (this._slideSession.maxTravel <= 0) {
+						this._cancelSlide(false, false);
+					}
+				}
+			});
+			observer.observe(track);
+			this._resizeObserver = observer;
+		}
+		return true;
+	}
+
+	private _updateSlide(event: PointerEvent, session: SlideSession): void {
+		if (this._isUnavailable()) {
+			this._cancelSlide(false, false);
+			return;
+		}
+		const signedDx = session.rtl
+			? session.startX - event.clientX
+			: event.clientX - session.startX;
+		const absDx = Math.abs(signedDx);
+		const absDy = Math.abs(event.clientY - session.startY);
+
+		if (!session.locked) {
+			if (signedDx > SLIDE_DEADZONE_PX && absDx > absDy * SLIDE_AXIS_RATIO) {
+				if (!this._lockSlideSession(event, session)) {
+					this._cancelSlide(false, false);
+					return;
+				}
+			} else if (
+				(absDy > SLIDE_DEADZONE_PX && absDy > absDx) ||
+				signedDx < -SLIDE_DEADZONE_PX ||
+				Math.hypot(absDx, absDy) > SLIDE_DEADZONE_PX * 2
+			) {
+				this._cancelSlide(false, false);
+				return;
+			} else {
+				return;
+			}
+		}
+
+		const offset = Math.max(0, Math.min(session.maxTravel, signedDx));
+		const progress = session.maxTravel > 0 ? offset / session.maxTravel : 0;
+		session.progress = progress;
+		this._applySlideVisuals(
+			offset,
+			progress,
+			session.trackWidth,
+			session.thumbWidth,
+			session.padStart,
+		);
+	}
+
+	private _finishSlide(event: PointerEvent, session: SlideSession): void {
+		const wasLocked = session.locked;
+		const reached =
+			wasLocked && session.maxTravel > 0 && session.progress >= SLIDE_CONFIRM_THRESHOLD;
+		this._releasePointer(event.pointerId);
+		this._disconnectResizeObserver();
+		this._slideSession = null;
+
+		if (this._isUnavailable()) {
+			this._resetVisuals(false);
+			return;
+		}
+
+		if (!wasLocked) {
+			// Single non-drag tap in Slide mode: WCAG 2.2 SC 2.5.7 two-step Arm -> Confirm fallback.
+			this._handleTwoStepTrigger("tap");
+			return;
+		}
+
+		if (reached) {
+			this._resetVisuals(false);
+			this._commitConfirm("slide");
+			return;
+		}
+
+		this._resetVisuals(true);
+		announceCancelled();
+	}
+
+	private _cancelSlide(announceCancel: boolean, animate: boolean): void {
+		const session = this._slideSession;
+		if (!session) return;
+		this._releasePointer(session.pointerId);
+		this._disconnectResizeObserver();
+		this._slideSession = null;
+		this._resetVisuals(animate && session.locked);
+		if (announceCancel && session.locked) {
+			announceCancelled();
+		}
+	}
+
+	private _startHold(event: PointerEvent): void {
+		this._clearArmed();
+		const durationMs = this.getHoldDurationMs();
+		const session: HoldSession = {
+			pointerId: event.pointerId,
+			startX: event.clientX,
+			startY: event.clientY,
+			startTime: performance.now(),
+			durationMs,
+			rafId: 0,
+		};
+		this._holdSession = session;
+		this._capturePointer(event.pointerId);
+		this._setVisualActive(true);
+
+		const step = (now: number): void => {
+			if (this._holdSession !== session) return;
+			if (this._isUnavailable()) {
+				this._cancelHold(false, false);
+				return;
+			}
+			const elapsed = Math.max(0, now - session.startTime);
+			const progress = Math.min(1, elapsed / session.durationMs);
+			this._applyHoldVisuals(progress);
+			if (progress >= 1) {
+				this._releasePointer(session.pointerId);
+				this._holdSession = null;
+				this._resetVisuals(false);
+				this._commitConfirm("hold");
+				return;
+			}
+			session.rafId = window.requestAnimationFrame(step);
+		};
+		session.rafId = window.requestAnimationFrame(step);
+	}
+
+	private _cancelHold(announceCancel: boolean, animate: boolean): void {
+		const session = this._holdSession;
+		if (!session) return;
+		window.cancelAnimationFrame(session.rafId);
+		this._releasePointer(session.pointerId);
+		this._holdSession = null;
+		this._resetVisuals(animate);
+		if (announceCancel) {
+			announceCancelled();
+		}
+	}
+
+	private _handleTwoStepTrigger(method: "keyboard" | "tap"): void {
+		if (this._armed) {
+			this._clearArmed();
+			this._commitConfirm(method);
+			return;
+		}
+		this._arm();
+	}
+
+	private _arm(): void {
+		this._armed = true;
+		clearTimeout(this._armedTimer);
+		this._armedTimer = setTimeout(() => {
+			this._armedTimer = undefined;
+			this._clearArmed();
+			announceCancelled();
+		}, ARMED_TIMEOUT_MS);
+		this._syncArmedDom();
+		announce(this._getDisplayText(true));
+	}
+
+	private _clearArmed(): void {
+		clearTimeout(this._armedTimer);
+		this._armedTimer = undefined;
+		if (!this._armed) return;
+		this._armed = false;
+		this._syncArmedDom();
+	}
+
+	private _syncArmedDom(): void {
+		const root = this.getDomRef();
+		if (!root) return;
+
+		const displayText = this._getDisplayText();
+		root.classList.toggle("ui5MiscUtilConfirmAction--armed", this._armed);
+		for (const suffix of ["label", "labelFill"] as const) {
+			const textSpan = this.getDomRef(`${suffix}-text`);
+			if (textSpan) textSpan.textContent = displayText;
+		}
+	}
+
+	private _commitConfirm(method: ConfirmMethod): void {
+		const label = this.getText().trim();
+		const announcement = label
+			? getBundleText("CONFIRMACTION_A11Y_CONFIRMED", `Confirmed: ${label}`, [label])
+			: getBundleText("CONFIRMACTION_A11Y_CONFIRMED_GENERIC", "Confirmed");
+		announce(announcement);
+		this.fireConfirm({ method });
+	}
+
+	private _applySlideVisuals(
+		offset: number,
+		progress: number,
+		trackWidth: number,
+		thumbWidth: number,
+		padStart: number,
+	): void {
+		const track = this._getTrackEl();
+		if (!track) return;
+		const fillRatio =
+			trackWidth > 0
+				? Math.min(1, (offset + thumbWidth * 0.5 + padStart) / trackWidth)
+				: progress;
+		track.style.setProperty("--ui5MiscUtilConfirmAction-thumbOffset", `${offset}px`);
+		track.style.setProperty("--ui5MiscUtilConfirmAction-fillRatio", `${fillRatio}`);
+	}
+
+	private _applyHoldVisuals(progress: number): void {
+		const track = this._getTrackEl();
+		if (!track) return;
+		track.style.setProperty("--ui5MiscUtilConfirmAction-fillRatio", `${progress}`);
+	}
+
+	private _setVisualActive(active: boolean): void {
+		const root = this.getDomRef();
+		if (!root) return;
+		root.classList.toggle("ui5MiscUtilConfirmAction--active", active);
+		if (active) {
+			root.classList.remove("ui5MiscUtilConfirmAction--snapping");
+		}
+	}
+
+	private _resetVisuals(animate: boolean): void {
+		const root = this.getDomRef();
+		const track = this._getTrackEl();
+		if (!root || !track) return;
+
+		this._clearSnapTimer();
+		const shouldAnimate = animate && !prefersReducedMotion();
+		root.classList.remove("ui5MiscUtilConfirmAction--active");
+		root.classList.toggle("ui5MiscUtilConfirmAction--snapping", shouldAnimate);
+
+		track.style.removeProperty("--ui5MiscUtilConfirmAction-thumbOffset");
+		track.style.removeProperty("--ui5MiscUtilConfirmAction-fillRatio");
+
+		if (shouldAnimate) {
+			this._snapTimer = setTimeout(() => {
+				this._snapTimer = undefined;
+				this.getDomRef()?.classList.remove("ui5MiscUtilConfirmAction--snapping");
+			}, SNAP_BACK_MS);
+		}
+	}
+
+	private _capturePointer(pointerId: number): void {
+		const track = this._getTrackEl();
+		if (!track || typeof track.setPointerCapture !== "function") return;
+		try {
+			track.setPointerCapture(pointerId);
+		} catch {
+			// Synthetic or already-ended pointers can throw InvalidStateError.
+		}
+	}
+
+	private _releasePointer(pointerId: number): void {
+		const track = this._getTrackEl();
+		if (!track || typeof track.releasePointerCapture !== "function") return;
+		try {
+			if (track.hasPointerCapture?.(pointerId)) {
+				track.releasePointerCapture(pointerId);
+			}
+		} catch {
+			// Ignore if capture was already released by the browser.
+		}
+	}
+
+	private _abortAllInteractions(withFeedback = false): void {
+		const hadArmed = this._armed;
+		this._clearArmed();
+		this._cancelSlide(withFeedback, withFeedback);
+		this._cancelHold(withFeedback, withFeedback);
+		if (!withFeedback) {
+			this._clearSnapTimer();
+		}
+		if (withFeedback && hadArmed) {
+			announceCancelled();
+		}
+	}
+
+	private _clearSnapTimer(): void {
+		clearTimeout(this._snapTimer);
+		this._snapTimer = undefined;
+		this.getDomRef()?.classList.remove("ui5MiscUtilConfirmAction--snapping");
+	}
+
+	private _disconnectResizeObserver(): void {
+		this._resizeObserver?.disconnect();
+		this._resizeObserver = null;
+	}
+
+	private _teardownDomListeners(): void {
+		this._listenerAbort?.abort();
+		this._listenerAbort = null;
+	}
+}
+
+EnabledPropagator.apply(ConfirmAction.prototype, [true]);

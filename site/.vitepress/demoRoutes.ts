@@ -19,7 +19,10 @@ export interface ResolvedDemoConfig {
 
 export const DEMO_GROUPS: Record<string, DemoGroupConfig> = {
 	actions: {
-		samples: [{ route: "actions", label: "ActionState & Commands" }],
+		samples: [
+			{ route: "actions", label: "ActionState & Commands" },
+			{ route: "confirm-action", label: "ConfirmAction (Slide & Hold)" },
+		],
 		recipe: "/guides/recipes/actions",
 		guide: "/guides/modules/actions",
 	},
@@ -108,6 +111,10 @@ export const DEMO_GROUPS: Record<string, DemoGroupConfig> = {
  * live views (e.g. `scanner/parsers` opens on the GS1 parser demo first).
  */
 export const API_SLUG_DEFAULT_ROUTE: Record<string, string> = {
+	"actions/ConfirmAction": "confirm-action",
+	"actions/ConfirmMode": "confirm-action",
+	"actions/ConfirmActionType": "confirm-action",
+	"actions/ConfirmHoldVariant": "confirm-action",
 	"scanner/parsers": "scanner-gs1",
 };
 

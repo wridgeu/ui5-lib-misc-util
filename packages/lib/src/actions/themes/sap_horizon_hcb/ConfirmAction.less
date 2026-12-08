@@ -1,0 +1,62 @@
+// High Contrast Black (sap_horizon_hcb / sap_fiori_3_hcb) overrides for ConfirmAction.
+// Keep >= 7:1 contrast across all semantic types and distinct fill/thumb/disabled/armed cues.
+
+.ui5MiscUtilConfirmAction,
+.ui5MiscUtilConfirmAction--type-emphasized,
+.ui5MiscUtilConfirmAction--type-accept,
+.ui5MiscUtilConfirmAction--type-reject,
+.ui5MiscUtilConfirmAction--type-attention {
+	--_ca-fill-bg: var(--sapButton_Selected_Background);
+	--_ca-fill-text: var(--sapButton_Selected_TextColor);
+}
+
+.ui5MiscUtilConfirmActionTrack {
+	border-width: 2px;
+}
+
+.ui5MiscUtilConfirmActionThumb {
+	border-width: 2px;
+	box-shadow: none;
+}
+
+.ui5MiscUtilConfirmAction--disabled .ui5MiscUtilConfirmActionTrack,
+.ui5MiscUtilConfirmAction--blocked .ui5MiscUtilConfirmActionTrack {
+	opacity: 1;
+	border-style: dashed;
+}
+
+@media (forced-colors: none) {
+	.ui5MiscUtilConfirmAction--disabled .ui5MiscUtilConfirmActionThumb,
+	.ui5MiscUtilConfirmAction--blocked .ui5MiscUtilConfirmActionThumb {
+		background: var(--sapButton_Background);
+		color: var(--sapButton_TextColor);
+		border-style: dashed;
+	}
+}
+
+.ui5MiscUtilConfirmAction--armed .ui5MiscUtilConfirmActionTrack {
+	border-style: double;
+	border-width: 3px;
+}
+
+.ui5MiscUtilConfirmAction--hold-circlering .ui5MiscUtilConfirmActionTrack {
+	border: 0;
+}
+
+.ui5MiscUtilConfirmAction--hold-circlering .ui5MiscUtilConfirmActionRingTrack {
+	opacity: 1;
+}
+
+.ui5MiscUtilConfirmAction--hold-circlering.ui5MiscUtilConfirmAction--disabled
+	.ui5MiscUtilConfirmActionRingTrack {
+	stroke-dasharray: 6 4;
+	opacity: 0.65;
+}
+
+.ui5MiscUtilConfirmAction--hold-circlering.ui5MiscUtilConfirmAction--armed
+	.ui5MiscUtilConfirmActionRingTrack {
+	stroke: var(--sapContent_FocusColor);
+	stroke-width: 6;
+	stroke-dasharray: 8 4;
+	opacity: 1;
+}

@@ -46,6 +46,9 @@ export default {
 		Actions: {
 			title: "QUnit Tests for demo.util.app.controller.Actions",
 		},
+		ConfirmAction: {
+			title: "QUnit Tests for demo.util.app.controller.ConfirmAction",
+		},
 		packingActions: {
 			title: "QUnit Tests for demo.util.app.model.packingActions",
 		},

@@ -6,7 +6,7 @@ Browse `ui5.misc.util` modules and `spatial` controls in the sidebar, or jump st
 
 | Module                | Primary Entry                                                                                                                                                | Recipes                                          |
 | :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------- |
-| `actions`             | [ActionState](/api/actions/ActionState) · [StateMachine](/api/actions/StateMachine)                                                                          | [Recipes](/guides/recipes/actions)               |
+| `actions`             | [ActionState](/api/actions/ActionState) · [StateMachine](/api/actions/StateMachine) · [ConfirmAction](/api/actions/ConfirmAction)                            | [Recipes](/guides/recipes/actions)               |
 | `barcode`             | [Barcode](/api/barcode/Barcode) · [BarcodeGenerator](/api/barcode/BarcodeGenerator) · [BwipJsEncoder](/api/barcode/BwipJsEncoder)                            | [Recipes](/guides/recipes/barcode)               |
 | `dialog`              | [DialogManager](/api/dialog/DialogManager) · [DialogProvider](/api/dialog/DialogProvider) · [AbstractDialogController](/api/dialog/AbstractDialogController) | [Recipes](/guides/recipes/dialog)                |
 | `focus`               | [FocusHandler](/api/focus/FocusHandler)                                                                                                                      | [Recipes](/guides/recipes/focus)                 |

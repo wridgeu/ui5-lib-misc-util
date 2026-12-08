@@ -286,4 +286,101 @@ test.describe("Utility modules end-to-end", () => {
 		expect(spy.masterGainValues.at(-1)).toBe(0);
 		expect(spy.oscillators.length).toBe(oscBeforeMutedPlay);
 	});
+
+	test("ConfirmAction: blockedPress, Slide drag, Hold press, and keyboard two-step confirm", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("confirm-action");
+		await ui5.expectPageTitle(t("confirmAction.pageTitle"));
+
+		const closeHuTrack = ui5.byId("confirmCloseHu-track");
+		await expect(closeHuTrack).toBeVisible();
+
+		// 1. Blocked tap on explainWhenDisabled Close HU surfaces warning in MessageStrip and logs blockedPress.
+		const logBox = page.getByRole("textbox", { name: t("eventLog.eventLog") });
+		await closeHuTrack.click();
+		await ui5.waitForUI5();
+		await expect(ui5.byId("confirmActionMessage")).toContainText(
+			t("confirmAction.reason.weighHuFirst"),
+		);
+		await expect(logBox).toHaveValue(/blockedPress\("closeHu"/);
+
+		// 2. Enable HU weighed -> drag Slide track across threshold -> closes HU & enables Post GI.
+		await page.getByRole("checkbox", { name: t("confirmAction.huWeighed") }).click();
+		await ui5.waitForUI5();
+
+		await closeHuTrack.scrollIntoViewIfNeeded();
+		const box = await closeHuTrack.boundingBox();
+		expect(box).not.toBeNull();
+		await page.mouse.move(box.x + 16, box.y + box.height / 2);
+		await page.mouse.down();
+		try {
+			await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2, { steps: 10 });
+		} finally {
+			await page.mouse.up();
+		}
+		await ui5.waitForUI5();
+
+		await expect(logBox).toHaveValue(/confirm\("closeHu", method="slide"\)/);
+
+		// 3. Hold-to-confirm on now-enabled Post Goods Issue (Bar variant).
+		const postGiTrack = ui5.byId("confirmPostGi-track");
+		await postGiTrack.scrollIntoViewIfNeeded();
+		const giBox = await postGiTrack.boundingBox();
+		expect(giBox).not.toBeNull();
+		await page.mouse.move(giBox.x + giBox.width / 2, giBox.y + giBox.height / 2);
+		await page.mouse.down();
+		try {
+			await expect(logBox).toHaveValue(/confirm\("postGi", method="hold"\)/);
+		} finally {
+			await page.mouse.up();
+		}
+		await ui5.waitForUI5();
+
+		// 3b. Switch Hold visual variant to CircleFill and CircleRing and hold-to-confirm on CircleRing.
+		const variantSelector = ui5.byId("holdVariantSelector");
+		await variantSelector
+			.getByRole("option", { name: t("confirmAction.holdVariant.circleFill"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(ui5.byId("confirmPostGi")).toHaveClass(
+			/ui5MiscUtilConfirmAction--hold-circlefill/,
+		);
+		await variantSelector
+			.getByRole("option", { name: t("confirmAction.holdVariant.circleRing"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(ui5.byId("confirmPostGi")).toHaveClass(
+			/ui5MiscUtilConfirmAction--hold-circlering/,
+		);
+		await expect(ui5.byId("confirmPostGi-ring")).toBeVisible();
+
+		// Clear log and perform a real hold-to-confirm on CircleRing.
+		await page.getByRole("button", { name: t("eventLog.clear"), exact: true }).click();
+		await ui5.waitForUI5();
+		await postGiTrack.scrollIntoViewIfNeeded();
+		const ringBox = await postGiTrack.boundingBox();
+		expect(ringBox).not.toBeNull();
+		await page.mouse.move(ringBox.x + ringBox.width / 2, ringBox.y + ringBox.height / 2);
+		await page.mouse.down();
+		try {
+			await expect(logBox).toHaveValue(/confirm\("postGi", method="hold"\)/);
+		} finally {
+			await page.mouse.up();
+		}
+		await ui5.waitForUI5();
+
+		// 4. Keyboard two-step Arm -> Confirm on Cancel WT (CircleRing variant).
+		const cancelWtTrack = ui5.byId("confirmCancelWt-track");
+		await cancelWtTrack.scrollIntoViewIfNeeded();
+		await cancelWtTrack.focus();
+		await expect(cancelWtTrack).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(ui5.byId("confirmCancelWt")).toHaveClass(/ui5MiscUtilConfirmAction--armed/);
+		await page.keyboard.press("Space");
+		await ui5.waitForUI5();
+
+		await expect(logBox).toHaveValue(/confirm\("cancelWt", method="keyboard"\)/);
+	});
 });

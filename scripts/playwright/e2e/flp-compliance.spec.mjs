@@ -241,4 +241,52 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 		await ui5.waitForUI5();
 		await expect(cells.first()).toBeVisible();
 	});
+
+	test("App restart cleans up ConfirmAction armed/gesture state across #Shell-home", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("confirm-action");
+		await ui5.expectPageTitle(t("confirmAction.pageTitle"));
+
+		const cancelWtTrack = ui5.byId("confirmCancelWt-track");
+		await cancelWtTrack.scrollIntoViewIfNeeded();
+		await cancelWtTrack.focus();
+		await expect(cancelWtTrack).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(ui5.byId("confirmCancelWt")).toHaveClass(/ui5MiscUtilConfirmAction--armed/);
+
+		// Also start an active Hold gesture before leaving to #Shell-home.
+		const box = await cancelWtTrack.boundingBox();
+		expect(box).not.toBeNull();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		try {
+			await ui5.openFlpHash("Shell-home");
+		} finally {
+			await page.mouse.up();
+		}
+
+		// Verify window blur on #Shell-home triggers no leaked listeners or errors.
+		await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+
+		// Re-enter the app: ConfirmAction starts cleanly un-armed and operable.
+		await ui5.open("confirm-action");
+		await ui5.expectPageTitle(t("confirmAction.pageTitle"));
+		await expect(ui5.byId("confirmCancelWt")).not.toHaveClass(
+			/ui5MiscUtilConfirmAction--armed/,
+		);
+
+		const restartedTrack = ui5.byId("confirmCancelWt-track");
+		await restartedTrack.scrollIntoViewIfNeeded();
+		await restartedTrack.focus();
+		await expect(restartedTrack).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(ui5.byId("confirmCancelWt")).toHaveClass(/ui5MiscUtilConfirmAction--armed/);
+		await page.keyboard.press("Space");
+		await ui5.waitForUI5();
+		await expect(page.getByRole("textbox", { name: t("eventLog.eventLog") })).toHaveValue(
+			/confirm\("cancelWt", method="keyboard"\)/,
+		);
+	});
 });

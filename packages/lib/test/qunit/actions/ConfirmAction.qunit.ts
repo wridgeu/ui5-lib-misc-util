@@ -1,0 +1,1140 @@
+import Localization from "sap/base/i18n/Localization";
+import Label from "sap/m/Label";
+import Toolbar from "sap/m/Toolbar";
+import AnimationMode from "sap/ui/core/AnimationMode";
+import ControlBehavior from "sap/ui/core/ControlBehavior";
+import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
+import { ConfirmActionType, ConfirmHoldVariant, ConfirmMode } from "ui5/misc/util/library";
+
+function pointerEvent(
+	type: string,
+	init: {
+		pointerId?: number;
+		pointerType?: string;
+		clientX?: number;
+		clientY?: number;
+		button?: number;
+		buttons?: number;
+		isPrimary?: boolean;
+	} = {},
+): PointerEvent {
+	return new PointerEvent(type, {
+		bubbles: true,
+		cancelable: true,
+		pointerId: init.pointerId ?? 1,
+		pointerType: init.pointerType ?? "touch",
+		clientX: init.clientX ?? 0,
+		clientY: init.clientY ?? 0,
+		button: init.button ?? 0,
+		buttons: init.buttons ?? (type === "pointerup" ? 0 : 1),
+		isPrimary: init.isPrimary ?? true,
+	});
+}
+
+function keyEvent(
+	key: string,
+	init: { repeat?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {},
+): KeyboardEvent {
+	return new KeyboardEvent("keydown", {
+		bubbles: true,
+		cancelable: true,
+		key,
+		repeat: init.repeat ?? false,
+		ctrlKey: init.ctrlKey ?? false,
+		altKey: init.altKey ?? false,
+		shiftKey: init.shiftKey ?? false,
+	});
+}
+
+let control: ConfirmAction | null = null;
+let auxLabel: Label | null = null;
+
+QUnit.module("ui5.misc.util.actions.ConfirmAction", {
+	afterEach() {
+		control?.destroy();
+		control = null;
+		auxLabel?.destroy();
+		auxLabel = null;
+	},
+});
+
+QUnit.test("renders defaults, semantic types, enums, icon, and ARIA attributes", async (assert) => {
+	assert.strictEqual(ConfirmMode.Slide, "Slide", "ConfirmMode.Slide registered on library");
+	assert.strictEqual(ConfirmMode.Hold, "Hold", "ConfirmMode.Hold registered on library");
+	assert.strictEqual(
+		ConfirmActionType.Emphasized,
+		"Emphasized",
+		"ConfirmActionType.Emphasized registered on library",
+	);
+
+	control = new ConfirmAction({
+		text: "Close HU",
+		type: "Emphasized",
+		width: "20rem",
+	});
+	auxLabel = new Label({
+		text: "Finalize handling unit",
+		labelFor: control,
+	});
+	// Explicitly also adding auxLabel to ariaLabelledBy verifies deduplication by rm.accessibilityState.
+	control.addAriaLabelledBy(auxLabel);
+	control.addAriaDescribedBy("external-desc-id");
+	auxLabel.placeAt("qunit-fixture");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const root = control.getDomRef();
+	const track = control.getDomRef("track");
+	assert.ok(
+		root?.classList.contains("ui5MiscUtilConfirmAction--mode-slide"),
+		"defaults to Slide",
+	);
+	assert.ok(
+		root?.classList.contains("ui5MiscUtilConfirmAction--type-emphasized"),
+		"applies semantic type modifier",
+	);
+	assert.strictEqual(track?.getAttribute("role"), "button", "track has button role");
+	assert.strictEqual(track?.getAttribute("tabindex"), "0", "enabled track is focusable");
+	assert.strictEqual(
+		control.hasLabelableHTMLElement(),
+		false,
+		"non-labelable <div> returns false for ILabelable.hasLabelableHTMLElement()",
+	);
+	assert.strictEqual(
+		control.isA("sap.ui.core.IFormContent"),
+		true,
+		"implements sap.ui.core.IFormContent for Form/SimpleForm placement",
+	);
+	assert.strictEqual(
+		control.getDomRef("hint")?.getAttribute("aria-hidden"),
+		"true",
+		"interaction hint carries aria-hidden=true to avoid double reading in browse mode",
+	);
+	assert.strictEqual(
+		track?.getAttribute("aria-labelledby"),
+		`${auxLabel.getId()} ${control.getId()}-label`,
+		"ILabelable + ariaLabelledBy deduplicates external Label and appends internal label",
+	);
+	const describedBy = track?.getAttribute("aria-describedby") ?? "";
+	assert.ok(
+		describedBy.includes("external-desc-id") && describedBy.includes(`${control.getId()}-hint`),
+		"merges consumer ariaDescribedBy with internal interaction hint",
+	);
+	assert.strictEqual(
+		control.getFocusDomRef(),
+		track,
+		"getFocusDomRef returns the interactive track element",
+	);
+});
+
+QUnit.test(
+	"renders decorative icon with deterministic ID and without title/aria-label",
+	async (assert) => {
+		control = new ConfirmAction({
+			text: "Close HU",
+			icon: "sap-icon://accept",
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const thumbIcon = control
+			.getDomRef("thumb")
+			?.querySelector(".ui5MiscUtilConfirmActionThumbIcon");
+		assert.ok(thumbIcon, "renders custom icon inside Slide thumb");
+		assert.strictEqual(
+			thumbIcon?.getAttribute("id"),
+			`${control.getId()}-thumb-icon`,
+			"Slide thumb icon has deterministic id",
+		);
+		assert.strictEqual(
+			thumbIcon?.getAttribute("title"),
+			null,
+			"Slide thumb icon suppresses title",
+		);
+		assert.strictEqual(
+			thumbIcon?.getAttribute("aria-label"),
+			null,
+			"Slide thumb icon suppresses aria-label",
+		);
+
+		control.setMode("Hold");
+		await nextUIUpdate();
+		const holdIcon = control.getDomRef("label")?.querySelector(".ui5MiscUtilConfirmActionIcon");
+		assert.ok(holdIcon, "renders custom icon inside Hold label");
+		assert.strictEqual(
+			holdIcon?.getAttribute("id"),
+			`${control.getId()}-label-icon`,
+			"Hold icon has deterministic id",
+		);
+		assert.strictEqual(holdIcon?.getAttribute("title"), null, "Hold icon suppresses title");
+		assert.strictEqual(
+			holdIcon?.getAttribute("aria-label"),
+			null,
+			"Hold icon suppresses aria-label",
+		);
+	},
+);
+
+QUnit.test(
+	"clamps holdDurationMs to [200, 10000] and restores default on null/undefined",
+	(assert) => {
+		control = new ConfirmAction({ mode: "Hold", text: "Post GI" });
+		control.setHoldDurationMs(50);
+		assert.strictEqual(control.getHoldDurationMs(), 200, "clamps below minimum to 200ms");
+
+		control.setHoldDurationMs(25_000);
+		assert.strictEqual(control.getHoldDurationMs(), 10_000, "clamps above maximum to 10000ms");
+
+		control.setHoldDurationMs(Number.NaN);
+		assert.strictEqual(control.getHoldDurationMs(), 200, "clamps non-finite to 200ms");
+
+		control.setHoldDurationMs(650);
+		assert.strictEqual(control.getHoldDurationMs(), 650, "keeps valid value");
+
+		control.setHoldDurationMs(null);
+		assert.strictEqual(control.getHoldDurationMs(), 800, "null restores default 800ms");
+
+		control.setHoldDurationMs(undefined);
+		assert.strictEqual(control.getHoldDurationMs(), 800, "undefined restores default 800ms");
+	},
+);
+
+QUnit.test(
+	"Slide mode: full drag confirms, partial drag snaps back without confirming",
+	async (assert) => {
+		const methods: string[] = [];
+		control = new ConfirmAction({
+			text: "Close HU",
+			width: "300px",
+			confirm: (ev) => {
+				methods.push(ev.getParameter("method") ?? "");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+		const rect = track.getBoundingClientRect();
+
+		// Non-primary pointer and secondary mouse button are ignored.
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { isPrimary: false, clientX: rect.left + 10 }),
+		);
+		track.dispatchEvent(pointerEvent("pointerdown", { button: 2, clientX: rect.left + 10 }));
+		track.dispatchEvent(pointerEvent("pointerup", { button: 2, clientX: rect.left + 10 }));
+		assert.deepEqual(methods, [], "non-primary / right-click pointers are ignored");
+
+		// Partial drag (~40%): should snap back and NOT fire confirm.
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { clientX: rect.left + 10, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointermove", { clientX: rect.left + 100, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointerup", { clientX: rect.left + 100, clientY: rect.top + 10 }),
+		);
+		assert.deepEqual(methods, [], "partial slide does not fire confirm");
+
+		// Full drag (>= 85%): should fire confirm({ method: "slide" }) and reset progress.
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { clientX: rect.left + 10, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointermove", { clientX: rect.left + 40, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointermove", { clientX: rect.right, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointerup", { clientX: rect.right, clientY: rect.top + 10 }),
+		);
+
+		assert.deepEqual(methods, ["slide"], "full slide fires confirm with method 'slide'");
+		assert.strictEqual(
+			track.style.getPropertyValue("--ui5MiscUtilConfirmAction-fillRatio"),
+			"",
+			"resets fillRatio CSS variable cleanly after confirm",
+		);
+	},
+);
+
+QUnit.test("Slide mode: RTL leftward drag confirms and rightward drag cancels", async (assert) => {
+	const rtlStub = sinon.stub(Localization, "getRTL").returns(true);
+	const methods: string[] = [];
+	try {
+		control = new ConfirmAction({
+			text: "Close HU",
+			width: "300px",
+			confirm: (ev) => {
+				methods.push(ev.getParameter("method") ?? "");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+		const rect = track.getBoundingClientRect();
+
+		// Rightward drag in RTL cancels instead of confirming or arming.
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { clientX: rect.left + 20, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointermove", { clientX: rect.left + 80, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointerup", { clientX: rect.left + 80, clientY: rect.top + 10 }),
+		);
+		assert.deepEqual(methods, [], "rightward drag in RTL does not confirm");
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"rightward drag in RTL does not arm",
+		);
+
+		// Leftward drag in RTL confirms.
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { clientX: rect.right - 10, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointermove", { clientX: rect.right - 40, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointermove", { clientX: rect.left, clientY: rect.top + 10 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointerup", { clientX: rect.left, clientY: rect.top + 10 }),
+		);
+		assert.deepEqual(methods, ["slide"], "leftward drag in RTL fires confirm");
+	} finally {
+		rtlStub.restore();
+	}
+});
+
+QUnit.test(
+	"Slide mode: vertical swipe, reverse drag, pointerleave, and pointercancel abort cleanly",
+	async (assert) => {
+		let confirmed = 0;
+		control = new ConfirmAction({
+			text: "Close HU",
+			width: "300px",
+			confirm: () => {
+				confirmed++;
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+
+		// Vertical swipe
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 20, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointermove", { clientX: 22, clientY: 60 }));
+		track.dispatchEvent(pointerEvent("pointerup", { clientX: 22, clientY: 60 }));
+
+		// Reverse (leftward) drag in LTR cancels instead of locking or arming
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 120, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointermove", { clientX: 40, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointerup", { clientX: 40, clientY: 20 }));
+
+		// Mouse button released outside without prior pointerleave (buttons === 0 on pointermove)
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { pointerType: "mouse", clientX: 20, clientY: 20 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointermove", {
+				pointerType: "mouse",
+				buttons: 0,
+				clientX: 280,
+				clientY: 20,
+			}),
+		);
+
+		// Pointer leaves before locking
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { pointerType: "mouse", clientX: 20, clientY: 20 }),
+		);
+		track.dispatchEvent(
+			pointerEvent("pointerleave", { pointerType: "mouse", clientX: 20, clientY: 20 }),
+		);
+
+		// Locked drag interrupted by pointercancel
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 20, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointermove", { clientX: 120, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointercancel", { clientX: 120, clientY: 20 }));
+
+		assert.strictEqual(confirmed, 0, "aborted gestures never fire confirm");
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"aborted gestures never arm",
+		);
+	},
+);
+
+QUnit.test(
+	"Slide mode: single non-drag tap uses two-step Arm -> Confirm fallback with custom armedText",
+	async (assert) => {
+		const methods: string[] = [];
+		control = new ConfirmAction({
+			text: "Confirm Zero Stock",
+			armedText: "Tap again to confirm zero stock",
+			width: "300px",
+			confirm: (ev) => {
+				methods.push(ev.getParameter("method") ?? "");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+
+		// First stationary tap arms the control with custom armedText.
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 30, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointerup", { clientX: 30, clientY: 20 }));
+		assert.deepEqual(methods, [], "first tap only arms");
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"control enters armed visual state",
+		);
+		assert.strictEqual(
+			control.getDomRef("label")?.textContent,
+			"Tap again to confirm zero stock",
+			"displays custom armedText while armed",
+		);
+
+		// Second tap confirms.
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 30, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointerup", { clientX: 30, clientY: 20 }));
+		assert.deepEqual(methods, ["tap"], "second tap fires confirm with method 'tap'");
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"armed state clears after confirm",
+		);
+	},
+);
+
+QUnit.test(
+	"Hold mode: completes after holdDurationMs and cancels on early release, drift, or blur",
+	async (assert) => {
+		const methods: string[] = [];
+		control = new ConfirmAction({
+			mode: "Hold",
+			text: "Post Goods Issue",
+			holdDurationMs: 200,
+			confirm: (ev) => {
+				methods.push(ev.getParameter("method") ?? "");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+
+		// Early release should not confirm.
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointerup", { clientX: 40, clientY: 20 }));
+		assert.deepEqual(methods, [], "immediate release does not confirm");
+
+		// Excessive drift (> 12px) should cancel hold.
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointermove", { clientX: 70, clientY: 20 }));
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.deepEqual(methods, [], "drifting beyond slop cancels hold");
+
+		// Blur mid-hold cancels hold.
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+		track.dispatchEvent(new FocusEvent("blur"));
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.deepEqual(methods, [], "blur cancels active hold");
+
+		// Full hold completes and fires confirm({ method: "hold" }).
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.deepEqual(methods, ["hold"], "sustained hold fires confirm with method 'hold'");
+	},
+);
+
+QUnit.test(
+	"Keyboard parity: Space/Enter two-step confirm, modifier/repeat guards, Escape & blur cancel",
+	async (assert) => {
+		const methods: string[] = [];
+		control = new ConfirmAction({
+			mode: "Hold",
+			text: "Cancel WT",
+			confirm: (ev) => {
+				methods.push(ev.getParameter("method") ?? "");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+
+		// Key repeat and modified shortcuts (Ctrl+Enter) are ignored.
+		track.dispatchEvent(keyEvent("Enter", { repeat: true }));
+		track.dispatchEvent(keyEvent("Enter", { ctrlKey: true }));
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"auto-repeat and modified keys do not arm",
+		);
+
+		// First Space arms; Escape cancels.
+		track.dispatchEvent(keyEvent(" "));
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"first Space arms control",
+		);
+		track.dispatchEvent(keyEvent("Escape"));
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"Escape cancels armed state",
+		);
+
+		// Blur cancels armed state.
+		track.dispatchEvent(keyEvent("Enter"));
+		assert.ok(control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"));
+		track.dispatchEvent(new FocusEvent("blur"));
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"blur cancels armed state",
+		);
+
+		// Space + Enter confirms with method 'keyboard'.
+		track.dispatchEvent(keyEvent(" "));
+		track.dispatchEvent(keyEvent("Enter"));
+		assert.deepEqual(methods, ["keyboard"], "two-step keyboard activation fires confirm");
+	},
+);
+
+QUnit.test(
+	"ActionState binding: disabledReason inline text and explainWhenDisabled blockedPress",
+	async (assert) => {
+		const confirmed: string[] = [];
+		const blocked: string[] = [];
+		const model = new JSONModel({
+			closeHu: {
+				enabled: true,
+				visible: true,
+				reason: "Weigh the crate before closing.",
+			},
+		});
+
+		control = new ConfirmAction({
+			text: "Close HU",
+			enabled: "{actions>/closeHu/enabled}",
+			visible: "{actions>/closeHu/visible}",
+			disabledReason: "{actions>/closeHu/reason}",
+			confirm: (ev) => {
+				confirmed.push(ev.getParameter("method") ?? "");
+			},
+			blockedPress: (ev) => {
+				blocked.push(ev.getParameter("reason") ?? "");
+			},
+		});
+		control.setModel(model, "actions");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const root = control.getDomRef();
+		const track = control.getDomRef("track") as HTMLElement;
+		const reasonEl = control.getDomRef("reason");
+
+		assert.ok(
+			root?.classList.contains("ui5MiscUtilConfirmAction--blocked"),
+			"renders blocked state when enabled=true and disabledReason is set",
+		);
+		assert.strictEqual(
+			track.getAttribute("aria-disabled"),
+			null,
+			"blocked (explainWhenDisabled) remains pressable without aria-disabled",
+		);
+		assert.strictEqual(
+			reasonEl?.textContent,
+			"Weigh the crate before closing.",
+			"displays disabledReason inline",
+		);
+		assert.strictEqual(
+			track.getAttribute("aria-describedby"),
+			`${control.getId()}-reason`,
+			"aria-describedby points to reason (omitting slide hint while blocked)",
+		);
+
+		// Single tap fires blockedPress instead of arming/confirming.
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 20, clientY: 20 }));
+		track.dispatchEvent(pointerEvent("pointerup", { clientX: 20, clientY: 20 }));
+		assert.deepEqual(confirmed, [], "does not fire confirm while blocked");
+		assert.deepEqual(
+			blocked,
+			["Weigh the crate before closing."],
+			"single tap fires blockedPress with reason",
+		);
+
+		// Enter also fires blockedPress.
+		track.dispatchEvent(keyEvent("Enter"));
+		assert.strictEqual(blocked.length, 2, "Enter fires blockedPress while blocked");
+
+		// When enabled=false, neither blockedPress nor confirm fires.
+		model.setProperty("/closeHu/enabled", false);
+		await nextUIUpdate();
+		const disabledTrack = control.getDomRef("track") as HTMLElement;
+		assert.strictEqual(
+			disabledTrack.getAttribute("aria-disabled"),
+			"true",
+			"sets aria-disabled",
+		);
+		disabledTrack.dispatchEvent(pointerEvent("pointerdown", { clientX: 20, clientY: 20 }));
+		disabledTrack.dispatchEvent(keyEvent("Enter"));
+		assert.strictEqual(blocked.length, 2, "disabled control ignores blockedPress");
+		assert.strictEqual(confirmed.length, 0, "disabled control ignores confirm");
+	},
+);
+
+QUnit.test(
+	"Mid-gesture setBusy (live DOM sync) and destroy cleanly abort without confirming",
+	async (assert) => {
+		let confirmed = 0;
+		control = new ConfirmAction({
+			mode: "Hold",
+			text: "Post GI",
+			holdDurationMs: 200,
+			confirm: () => {
+				confirmed++;
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+		control.setBusy(true);
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--busy"),
+			"setBusy(true) syncs --busy class on live DOM without re-render",
+		);
+		assert.strictEqual(
+			track.getAttribute("aria-busy"),
+			"true",
+			"setBusy(true) syncs aria-busy on track",
+		);
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.strictEqual(confirmed, 0, "setBusy(true) aborts active hold cleanly");
+
+		control.setBusy(false);
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--busy"),
+			"setBusy(false) clears --busy class on live DOM",
+		);
+		assert.strictEqual(
+			track.getAttribute("aria-busy"),
+			null,
+			"setBusy(false) removes aria-busy",
+		);
+
+		// Mid-hold destroy() cleans up rAF without firing confirm.
+		track.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+		control.destroy();
+		control = null;
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.strictEqual(
+			confirmed,
+			0,
+			"destroy() mid-hold aborts cleanly without firing confirm",
+		);
+	},
+);
+
+QUnit.test(
+	"Concurrency guards: setMode mid-hold, Enter mid-hold, and re-entrant pointerdown do not double-confirm",
+	async (assert) => {
+		const methods: string[] = [];
+		control = new ConfirmAction({
+			mode: "Hold",
+			text: "Post GI",
+			holdDurationMs: 200,
+			confirm: (ev) => {
+				methods.push(ev.getParameter("method") ?? "");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+
+		// Enter/Space pressed mid-hold must not arm or double-confirm.
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { pointerId: 1, clientX: 40, clientY: 20 }),
+		);
+		track.dispatchEvent(keyEvent("Enter"));
+		track.dispatchEvent(keyEvent("Enter"));
+		// Re-entrant second primary pointerdown is ignored while active.
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { pointerId: 2, clientX: 50, clientY: 20 }),
+		);
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.deepEqual(methods, ["hold"], "only the active hold confirms once");
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+			"not left armed after hold confirm",
+		);
+
+		// Calling setMode("Slide") mid-hold synchronously aborts the hold rAF before re-render.
+		track.dispatchEvent(
+			pointerEvent("pointerdown", { pointerId: 3, clientX: 40, clientY: 20 }),
+		);
+		control.setMode("Slide");
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.deepEqual(methods, ["hold"], "setMode() mid-hold aborts cleanly without confirming");
+	},
+);
+
+QUnit.test(
+	"Lifecycle & native UI5 APIs: setEnabled(false/null), setDisabledReason mid-hold, EnabledPropagator, and tooltip",
+	async (assert) => {
+		let confirmed = 0;
+		const toolbar = new Toolbar({ enabled: true });
+		const action = new ConfirmAction({
+			mode: "Hold",
+			text: "Post GI",
+			tooltip: "Confirm goods issue",
+			holdDurationMs: 200,
+			confirm: () => {
+				confirmed++;
+			},
+		});
+		toolbar.addContent(action);
+		toolbar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			const track = action.getDomRef("track") as HTMLElement;
+			assert.strictEqual(
+				track.getAttribute("title"),
+				"Confirm goods issue",
+				"renders explicit tooltip on title",
+			);
+
+			// setEnabled(false) mid-hold aborts cleanly; setEnabled(null) restores default true.
+			track.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+			action.setEnabled(false);
+			await new Promise((resolve) => setTimeout(resolve, 240));
+			assert.strictEqual(confirmed, 0, "setEnabled(false) mid-hold aborts cleanly");
+
+			action.setEnabled(null);
+			assert.strictEqual(action.getEnabled(), true, "setEnabled(null) restores default true");
+			await nextUIUpdate();
+
+			// setDisabledReason mid-hold aborts cleanly.
+			const track2 = action.getDomRef("track") as HTMLElement;
+			track2.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+			action.setDisabledReason("Weigh HU first");
+			await new Promise((resolve) => setTimeout(resolve, 240));
+			assert.strictEqual(confirmed, 0, "setDisabledReason mid-hold aborts cleanly");
+			action.setDisabledReason("");
+			await nextUIUpdate();
+
+			// EnabledPropagator: disabling parent Toolbar mid-hold aborts active hold before re-render.
+			const track3 = action.getDomRef("track") as HTMLElement;
+			track3.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 20 }));
+			toolbar.setEnabled(false);
+			await new Promise((resolve) => setTimeout(resolve, 240));
+			assert.strictEqual(
+				confirmed,
+				0,
+				"parent Toolbar.setEnabled(false) mid-hold aborts cleanly",
+			);
+			await nextUIUpdate();
+			assert.strictEqual(
+				action.getEnabled(),
+				false,
+				"EnabledPropagator inherits disabled state from parent Toolbar",
+			);
+			assert.strictEqual(
+				action.getDomRef("track")?.getAttribute("aria-disabled"),
+				"true",
+				"inherited disabled sets aria-disabled via accessibilityState",
+			);
+		} finally {
+			toolbar.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"Armed timeout, visibilitychange, Escape/Enter propagation, setText/setArmedText, reduced motion, and maxTravel <= 0",
+	async (assert) => {
+		const announceSpy = sinon.spy(InvisibleMessage.getInstance(), "announce");
+		const animStub = sinon
+			.stub(ControlBehavior, "getAnimationMode")
+			.returns(AnimationMode.none);
+		const origVisibilityDescriptor = Object.getOwnPropertyDescriptor(
+			document,
+			"visibilityState",
+		);
+		let clock: sinon.SinonFakeTimers | null = null;
+		let confirmed = 0;
+
+		try {
+			control = new ConfirmAction({
+				mode: "Slide",
+				text: "Close HU",
+				width: "40px",
+				confirm: () => {
+					confirmed++;
+				},
+			});
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
+			const track = control.getDomRef("track") as HTMLElement;
+
+			// Narrow track (maxTravel <= 0): horizontal drag cancels instead of arming/confirming.
+			track.dispatchEvent(pointerEvent("pointerdown", { clientX: 5, clientY: 10 }));
+			track.dispatchEvent(pointerEvent("pointermove", { clientX: 45, clientY: 10 }));
+			track.dispatchEvent(pointerEvent("pointerup", { clientX: 45, clientY: 10 }));
+			assert.notOk(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+				"maxTravel <= 0 drag does not arm",
+			);
+
+			// Arm via keyboard, then let 5000ms timeout expire under fake timers.
+			clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			track.dispatchEvent(keyEvent("Enter"));
+			assert.ok(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+				"armed on first Enter",
+			);
+			clock.tick(5000);
+			clock.restore();
+			clock = null;
+			assert.notOk(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+				"armed state clears after 5000ms timeout",
+			);
+			assert.ok(
+				announceSpy.callCount >= 2,
+				"announces both armed prompt and timeout cancellation via InvisibleMessage",
+			);
+
+			// Consumed Escape and Enter do not bubble past the control (prevents closing parent Dialog).
+			let parentKeyDownCount = 0;
+			const onParentKeyDown = () => {
+				parentKeyDownCount++;
+			};
+			const fixture = document.getElementById("qunit-fixture")!;
+			fixture.addEventListener("keydown", onParentKeyDown);
+			try {
+				track.dispatchEvent(keyEvent("Enter"));
+				assert.strictEqual(parentKeyDownCount, 0, "consumed Enter stops propagation");
+				track.dispatchEvent(keyEvent("Escape"));
+				assert.strictEqual(
+					parentKeyDownCount,
+					0,
+					"consumed Escape stops propagation while armed",
+				);
+				assert.notOk(
+					control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+					"Escape disarms",
+				);
+			} finally {
+				fixture.removeEventListener("keydown", onParentKeyDown);
+			}
+
+			// setArmedText updates live armed label; setText aborts armed state cleanly.
+			track.dispatchEvent(keyEvent("Enter"));
+			control.setArmedText("Confirm HU now");
+			assert.strictEqual(
+				control.getDomRef("label")?.textContent,
+				"Confirm HU now",
+				"setArmedText updates live label while armed without re-render",
+			);
+			control.setText("Scrap HU");
+			assert.notOk(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+				"setText aborts armed state synchronously so user cannot confirm a changed action",
+			);
+
+			// visibilitychange (hidden) clears armed state cleanly.
+			await nextUIUpdate();
+			const refreshedTrack = control.getDomRef("track") as HTMLElement;
+			refreshedTrack.dispatchEvent(keyEvent("Enter"));
+			assert.ok(control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"));
+			Object.defineProperty(document, "visibilityState", {
+				value: "hidden",
+				configurable: true,
+			});
+			document.dispatchEvent(new Event("visibilitychange"));
+			assert.notOk(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--armed"),
+				"visibilitychange hidden clears armed state",
+			);
+
+			// ControlBehavior.getAnimationMode(): none and minimal skip --snapping; full applies --snapping.
+			control.setWidth("300px");
+			await nextUIUpdate();
+			const wideTrack = control.getDomRef("track") as HTMLElement;
+			const rect = wideTrack.getBoundingClientRect();
+			const doPartialDrag = () => {
+				wideTrack.dispatchEvent(
+					pointerEvent("pointerdown", {
+						clientX: rect.left + 10,
+						clientY: rect.top + 10,
+					}),
+				);
+				wideTrack.dispatchEvent(
+					pointerEvent("pointermove", {
+						clientX: rect.left + 90,
+						clientY: rect.top + 10,
+					}),
+				);
+				wideTrack.dispatchEvent(
+					pointerEvent("pointerup", { clientX: rect.left + 90, clientY: rect.top + 10 }),
+				);
+			};
+
+			doPartialDrag();
+			assert.notOk(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--snapping"),
+				"AnimationMode.none skips snap-back transition class",
+			);
+
+			animStub.returns(AnimationMode.minimal);
+			doPartialDrag();
+			assert.notOk(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--snapping"),
+				"AnimationMode.minimal skips snap-back transition class",
+			);
+
+			animStub.returns(AnimationMode.full);
+			doPartialDrag();
+			assert.ok(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--snapping"),
+				"AnimationMode.full applies snap-back transition class",
+			);
+
+			assert.strictEqual(confirmed, 0, "no unintended confirm fired");
+		} finally {
+			if (origVisibilityDescriptor) {
+				Object.defineProperty(document, "visibilityState", origVisibilityDescriptor);
+			} else {
+				delete (document as unknown as Record<string, unknown>).visibilityState;
+			}
+			clock?.restore();
+			animStub.restore();
+			announceSpy.restore();
+		}
+	},
+);
+
+QUnit.test(
+	"Hold mode circular variants (CircleFill and CircleRing): rendering, confirm, setHoldVariant abort, and Slide ignore",
+	async (assert) => {
+		assert.strictEqual(ConfirmHoldVariant.Bar, "Bar", "ConfirmHoldVariant.Bar registered");
+		assert.strictEqual(
+			ConfirmHoldVariant.CircleFill,
+			"CircleFill",
+			"ConfirmHoldVariant.CircleFill registered",
+		);
+		assert.strictEqual(
+			ConfirmHoldVariant.CircleRing,
+			"CircleRing",
+			"ConfirmHoldVariant.CircleRing registered",
+		);
+
+		const methods: string[] = [];
+		control = new ConfirmAction({
+			mode: "Hold",
+			holdVariant: "CircleFill",
+			text: "Post GI",
+			icon: "sap-icon://shipping-status",
+			holdDurationMs: 200,
+			confirm: (ev) => {
+				methods.push(ev.getParameter("method") ?? "");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--hold-circlefill"),
+			"applies --hold-circlefill modifier",
+		);
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--circular"),
+			"applies --circular modifier",
+		);
+		assert.ok(control.getDomRef("fill"), "CircleFill renders fill disc element");
+		assert.ok(control.getDomRef("labelFill"), "CircleFill renders inverse label layer");
+		assert.notOk(control.getDomRef("ring"), "CircleFill does not render SVG ring");
+
+		// Holding CircleFill completes confirmation.
+		const fillTrack = control.getDomRef("track") as HTMLElement;
+		fillTrack.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 40 }));
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.deepEqual(methods, ["hold"], "CircleFill fires confirm({ method: 'hold' })");
+
+		// Switching to CircleRing mid-hold aborts cleanly and renders SVG progress ring without linear fill.
+		fillTrack.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 40 }));
+		control.setHoldVariant("CircleRing");
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.deepEqual(methods, ["hold"], "setHoldVariant mid-hold aborts without confirming");
+		await nextUIUpdate();
+
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--hold-circlering"),
+			"applies --hold-circlering modifier",
+		);
+		assert.ok(control.getDomRef("ring"), "CircleRing renders SVG progress ring");
+		assert.notOk(control.getDomRef("fill"), "CircleRing omits linear fill element");
+		assert.notOk(
+			control.getDomRef("labelFill"),
+			"CircleRing omits clipped inverse label layer",
+		);
+
+		// Holding CircleRing completes confirmation.
+		const ringTrack = control.getDomRef("track") as HTMLElement;
+		ringTrack.dispatchEvent(pointerEvent("pointerdown", { clientX: 40, clientY: 40 }));
+		await new Promise((resolve) => setTimeout(resolve, 260));
+		assert.deepEqual(methods, ["hold", "hold"], "CircleRing fires confirm({ method: 'hold' })");
+
+		// Slide mode ignores holdVariant.
+		control.setMode("Slide");
+		await nextUIUpdate();
+		assert.notOk(
+			control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--circular"),
+			"Slide mode ignores holdVariant and omits --circular",
+		);
+		assert.notOk(control.getDomRef("ring"), "Slide mode does not render SVG progress ring");
+	},
+);
+
+QUnit.test(
+	"Batch 1-3 hardening: lostpointercapture, window/track blur, no-op setters, Space scroll guard, circular armed prompt, and busy hint sync",
+	async (assert) => {
+		const announceSpy = sinon.spy(InvisibleMessage.getInstance(), "announce");
+		const methods: string[] = [];
+		try {
+			control = new ConfirmAction({
+				mode: "Hold",
+				holdVariant: "CircleRing",
+				text: "Post GI",
+				holdDurationMs: 200,
+				confirm: (ev) => {
+					methods.push(ev.getParameter("method") ?? "");
+				},
+			});
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
+			const track = control.getDomRef("track") as HTMLElement;
+
+			// Circular Hold armed prompt is concise in DOM while InvisibleMessage announces full prompt.
+			track.dispatchEvent(keyEvent("Enter"));
+			assert.strictEqual(
+				control.getDomRef("label-text")?.textContent,
+				"Confirm: Post GI",
+				"circular armed DOM label uses concise Confirm: <label>",
+			);
+			assert.strictEqual(
+				announceSpy.lastCall.args[0],
+				"Press again to confirm: Post GI",
+				"InvisibleMessage still announces full armed prompt",
+			);
+			track.dispatchEvent(keyEvent("Escape"));
+
+			// Idle Escape does NOT preventDefault or stopPropagation.
+			let parentEscapes = 0;
+			const onParentKey = () => {
+				parentEscapes++;
+			};
+			const fixture = document.getElementById("qunit-fixture")!;
+			fixture.addEventListener("keydown", onParentKey);
+			try {
+				const idleEsc = keyEvent("Escape");
+				track.dispatchEvent(idleEsc);
+				assert.strictEqual(idleEsc.defaultPrevented, false, "idle Escape not prevented");
+				assert.strictEqual(parentEscapes, 1, "idle Escape bubbles to parent");
+			} finally {
+				fixture.removeEventListener("keydown", onParentKey);
+			}
+
+			// lostpointercapture cancels active Hold (ignoring wrong pointerId).
+			track.dispatchEvent(
+				pointerEvent("pointerdown", { pointerId: 1, clientX: 40, clientY: 40 }),
+			);
+			track.dispatchEvent(pointerEvent("lostpointercapture", { pointerId: 2 }));
+			assert.ok(
+				control.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--active"),
+				"wrong pointerId lostpointercapture ignored",
+			);
+			track.dispatchEvent(pointerEvent("lostpointercapture", { pointerId: 1 }));
+			await new Promise((resolve) => setTimeout(resolve, 240));
+			assert.deepEqual(methods, [], "matching lostpointercapture cancels Hold");
+
+			// window blur cancels active Hold.
+			track.dispatchEvent(
+				pointerEvent("pointerdown", { pointerId: 1, clientX: 40, clientY: 40 }),
+			);
+			window.dispatchEvent(new Event("blur"));
+			await new Promise((resolve) => setTimeout(resolve, 240));
+			assert.deepEqual(methods, [], "window blur cancels active Hold");
+
+			// No-op setters do NOT abort active Hold.
+			track.dispatchEvent(
+				pointerEvent("pointerdown", { pointerId: 1, clientX: 40, clientY: 40 }),
+			);
+			control.setMode("Hold");
+			control.setHoldVariant("CircleRing");
+			control.setText("Post GI");
+			await new Promise((resolve) => setTimeout(resolve, 250));
+			assert.deepEqual(methods, ["hold"], "no-op setters preserve active Hold");
+
+			// Dynamic setBusy(true) removes -hint from aria-describedby and Space still prevents scroll.
+			control.setBusy(true);
+			assert.notOk(
+				track.getAttribute("aria-describedby")?.includes(`${control.getId()}-hint`),
+				"setBusy(true) removes -hint from aria-describedby",
+			);
+			const busySpace = keyEvent(" ");
+			track.dispatchEvent(busySpace);
+			assert.strictEqual(
+				busySpace.defaultPrevented,
+				true,
+				"Space on busy track prevents scroll",
+			);
+			control.setBusy(false);
+			assert.ok(
+				track.getAttribute("aria-describedby")?.includes(`${control.getId()}-hint`),
+				"setBusy(false) restores -hint in aria-describedby",
+			);
+
+			// Disabled control omits #hint from DOM.
+			control.setEnabled(false);
+			await nextUIUpdate();
+			assert.strictEqual(control.getDomRef("hint"), null, "disabled control omits #hint");
+
+			// Track blur cancels locked Slide drag.
+			control.setEnabled(true);
+			control.setMode("Slide");
+			control.setWidth("300px");
+			await nextUIUpdate();
+			const slideTrack = control.getDomRef("track") as HTMLElement;
+			const rect = slideTrack.getBoundingClientRect();
+			slideTrack.dispatchEvent(
+				pointerEvent("pointerdown", { clientX: rect.left + 10, clientY: rect.top + 10 }),
+			);
+			slideTrack.dispatchEvent(
+				pointerEvent("pointermove", { clientX: rect.left + 80, clientY: rect.top + 10 }),
+			);
+			slideTrack.dispatchEvent(new FocusEvent("blur"));
+			slideTrack.dispatchEvent(
+				pointerEvent("pointerup", { clientX: rect.right, clientY: rect.top + 10 }),
+			);
+			assert.deepEqual(methods, ["hold"], "track blur cancels locked Slide drag");
+		} finally {
+			announceSpy.restore();
+		}
+	},
+);

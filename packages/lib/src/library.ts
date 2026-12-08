@@ -242,6 +242,40 @@ export const BarcodeErrorCorrectionLevel = {
 } as const;
 
 /**
+ * Runtime enum values for `ui5.misc.util.actions.ConfirmMode`.
+ *
+ * @since 0.2.0
+ */
+export const ConfirmMode = {
+	Slide: "Slide",
+	Hold: "Hold",
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.actions.ConfirmActionType`.
+ *
+ * @since 0.2.0
+ */
+export const ConfirmActionType = {
+	Default: "Default",
+	Emphasized: "Emphasized",
+	Accept: "Accept",
+	Reject: "Reject",
+	Attention: "Attention",
+} as const;
+
+/**
+ * Runtime enum values for `ui5.misc.util.actions.ConfirmHoldVariant`.
+ *
+ * @since 0.2.0
+ */
+export const ConfirmHoldVariant = {
+	Bar: "Bar",
+	CircleFill: "CircleFill",
+	CircleRing: "CircleRing",
+} as const;
+
+/**
  * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
  *
  * @namespace ui5.misc.util
@@ -268,6 +302,9 @@ export interface LibraryNamespace {
 	BarcodeRotation: typeof BarcodeRotation;
 	BarcodeErrorCode: typeof BarcodeErrorCode;
 	BarcodeErrorCorrectionLevel: typeof BarcodeErrorCorrectionLevel;
+	ConfirmMode: typeof ConfirmMode;
+	ConfirmActionType: typeof ConfirmActionType;
+	ConfirmHoldVariant: typeof ConfirmHoldVariant;
 }
 
 /**
@@ -303,6 +340,9 @@ const thisLib = Lib.init({
 		"ui5.misc.util.barcode.BarcodeRotation",
 		"ui5.misc.util.barcode.BarcodeErrorCode",
 		"ui5.misc.util.barcode.BarcodeErrorCorrectionLevel",
+		"ui5.misc.util.actions.ConfirmMode",
+		"ui5.misc.util.actions.ConfirmActionType",
+		"ui5.misc.util.actions.ConfirmHoldVariant",
 	],
 	interfaces: [],
 	controls: [
@@ -316,6 +356,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.spatial.stack.StackElevationView",
 		"ui5.misc.util.spatial.stack.StackLayerView",
 		"ui5.misc.util.barcode.Barcode",
+		"ui5.misc.util.actions.ConfirmAction",
 	],
 	elements: [
 		"ui5.misc.util.spatial.cellgrid.CellGridItem",
@@ -489,5 +530,14 @@ DataType.createType(
 	},
 	DataType.getType("string"),
 );
+
+thisLib.ConfirmMode = ConfirmMode;
+DataType.registerEnum("ui5.misc.util.actions.ConfirmMode", ConfirmMode);
+
+thisLib.ConfirmActionType = ConfirmActionType;
+DataType.registerEnum("ui5.misc.util.actions.ConfirmActionType", ConfirmActionType);
+
+thisLib.ConfirmHoldVariant = ConfirmHoldVariant;
+DataType.registerEnum("ui5.misc.util.actions.ConfirmHoldVariant", ConfirmHoldVariant);
 
 export default thisLib;

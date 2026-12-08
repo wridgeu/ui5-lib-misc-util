@@ -27,6 +27,7 @@ const UI5_CONTROL_HOOKS = new Set([
 	"exit",
 	"onBeforeRendering",
 	"onAfterRendering",
+	"onThemeChanged",
 	"onfocusin",
 	"onkeydown",
 	"ontap",

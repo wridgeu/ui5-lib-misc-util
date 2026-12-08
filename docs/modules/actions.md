@@ -4,7 +4,7 @@
 
 Computes button availability from the app state instead of storing it. Each action has one pure rule that maps the state to an availability: `"enabled"`, `{ disabled: reasonKey }`, or `"hidden"`. `ActionState` runs every rule after each state change. It writes the results into one OneWay `JSONModel` (the view model), so nothing else writes availability. Every trigger (button press, keyboard shortcut, or scanner submit) calls `execute(id)`, described under Methods. Like `FocusHandler`, `ActionState` is controller-scoped.
 
-API: [`ActionState`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ActionState) · [`StateMachine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/StateMachine) · Recipes: [actions](../recipes/actions.md) · Pattern: [Derived Action State](../patterns/derived-action-state.md)
+API: [`ActionState`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ActionState) · [`ConfirmAction`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ConfirmAction) · [`StateMachine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/StateMachine) · Recipes: [actions](../recipes/actions.md) · Pattern: [Derived Action State](../patterns/derived-action-state.md)
 
 New to the terms (state, rule, availability, step)? See the [Glossary](../patterns/derived-action-state.md#glossary).
 
@@ -117,6 +117,23 @@ Bind OneWay (for example `actions>/pack/enabled`). Each action id holds an `Acti
 - **Error text (`getErrorText`):** A failed handler writes `error.message` (or `"The action failed."`) to `/message`. Override this with `getErrorText(error, id)`. Return a string, `""` to write nothing (when `Messaging` already owns the error), or `undefined` to keep the default. If `getErrorText` throws, `ActionState` falls back to the default. Programming errors (unknown ID or throwing rule) bypass `getErrorText` and write `ACTIONS_FAILED`. For OData errors, see [Data sources](../patterns/derived-action-state.md#data-sources-json-odata-rest).
 - **Throwing rules:** `ActionState` logs throwing rules and treats them as disabled so other actions and `/busy` keep updating.
 - **Translations (`getText`, `i18n`, `hiddenReason`):** Pass `i18n` (`ResourceModel | ResourceBundle | Promise<ResourceBundle>`) to refresh action reasons automatically when async bundles resolve. Auto-refresh does not re-translate an already-shown `/message`. Pass `getText` for synchronous lookup; throws from `getText` always fall back to the key. If you pass both, `getText` wins. Pressing a hidden action shows `"This action is not available here."` unless `hiddenReason` overrides the key.
+
+## ConfirmAction (`ui5.misc.util.actions.ConfirmAction`)
+
+`ConfirmAction` is a standalone UI5 control for irreversible warehouse actions (for example, _Close HU_, _Confirm Zero Stock_, _Post Goods Issue_, or _Cancel Warehouse Task_) without a modal confirmation dialog. It has zero runtime imports from `ActionState` and binds declaratively to `ActionState`'s view model (`enabled`, `visible`, `disabledReason`, `busy`).
+
+### Modes and semantics
+
+- **`mode="Slide"` (default):** Operator drags a thumb across the track past an internal `85%` threshold. `touch-action: pan-y` plus an `8 px` directional deadzone lets vertical scrolling win over accidental swipes while pointer capture keeps gloved horizontal drags locked. Releasing early snaps back cleanly.
+- **`mode="Hold"`:** Operator presses and holds for `holdDurationMs` (default `800`, clamped to `[200, 10000]`) with a `12 px` tremor tolerance. Supports three visual variants via **`holdVariant` (`ConfirmHoldVariant`)**: `"Bar"` (default linear fill), `"CircleFill"` (circular button with outward-growing radial fill), and `"CircleRing"` (circular button with a perimeter SVG progress ring). Configure circular diameter for both `CircleFill` and `CircleRing` via `--ui5MiscUtilConfirmAction-circleSize` (default `6rem` Cozy / `5rem` Compact).
+- **`type` (`ConfirmActionType`):** `"Default"`, `"Emphasized"`, `"Accept"`, `"Reject"`, or `"Attention"`.
+- **Honest event-only lifecycle:** `ConfirmAction` resets its gesture progress and fires `confirm({ method })` (`"slide" | "hold" | "keyboard" | "tap"`). Bind `busy` and surface outcomes through `ActionState` / `MessageStrip` so the control never shows a premature checkmark before the backend confirms.
+
+### Accessibility (WCAG 2.2 SC 2.5.7) and `ActionState` binding
+
+- **Two-step Arm -> Confirm fallback:** Pressing <kbd>Space</kbd> or <kbd>Enter</kbd> once (or tapping once without dragging in `Slide` mode) arms the control for `5000 ms` (`armedText` or localized `"Press again to confirm: <text>"`, shortened to `"Confirm: <text>"` inside circular Hold buttons while announcing the full prompt to screen readers). A second activation fires `confirm`; <kbd>Escape</kbd> or `blur` cancels. The control ignores held-key auto-repeat.
+- **`disabledReason` & `blockedPress`:** Displays the translated reason inline below the track and wires it into `aria-describedby` (touch devices have no hover tooltips). When `enabled="true"`, `busy="false"`, and trimmed `disabledReason` is non-empty (`explainWhenDisabled`), the control blocks slide/hold gestures and fires `blockedPress({ reason })` on a single tap or <kbd>Space</kbd>/<kbd>Enter</kbd>.
+- **Theming & RTL:** Full support across `sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`, `sap_fiori_3*`, `@media (forced-colors: active)`, `@media (prefers-reduced-motion: reduce)`, and RTL (`Localization.getRTL()`). Dual-layer clipped labels maintain text contrast over both unfilled and filled portions.
 
 ## Requirements & design notes
 

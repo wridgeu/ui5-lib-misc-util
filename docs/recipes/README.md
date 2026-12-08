@@ -16,7 +16,7 @@ Every client-side recipe embeds an interactive **Live Playground** in the docs s
 | `websocket`           | [WebSocket Recipes](websocket.md)                       | [API](../modules/websocket.md)             |
 | `odata`               | [OData V2 & V4 Recipes](odata.md)                       | [API](../modules/odata.md)                 |
 | `focus`               | [Focus Recipes](focus.md)                               | [API](../modules/focus.md)                 |
-| `actions`             | [Actions Recipes](actions.md)                           | [API](../modules/actions.md)               |
+| `actions`             | [Actions & ConfirmAction Recipes](actions.md)           | [API](../modules/actions.md)               |
 | `scanner`             | [Scanner & GS1 Recipes](scanner.md)                     | [API](../modules/scanner.md)               |
 | `barcode`             | [Barcode Recipes](barcode.md)                           | [API](../modules/barcode.md)               |
 | `feedback`            | [AudioFeedback Recipes](feedback.md)                    | [API](../modules/feedback.md)              |
