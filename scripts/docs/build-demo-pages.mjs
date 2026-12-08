@@ -6,14 +6,16 @@
 import {
 	cpSync,
 	existsSync,
+	globSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	rmdirSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { execSync } from "node:child_process";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -24,15 +26,72 @@ const TARGET_DIR = resolve(ROOT, "site/public/demo");
 // from sdk.openui5.org over time and return 404.
 const OPENUI5_CDN = "https://sdk.openui5.org/resources/sap-ui-core.js";
 
-// Omit debug copies (including compound UI5 suffixes like `*-dbg.controller.js`),
-// sourcemaps, and raw LESS sources from the static GitHub Pages bundle — they are
-// never loaded by embedded docs iframes and account for ~70% of the build output
-// copied into every versioned gh-pages snapshot.
-const EXCLUDED_STATIC_ASSET_RE = /(?:-dbg(?:\.[^./\\]+)*\.js|\.map|\.less)$/;
+/**
+ * Runtime file extensions allowed in the static GitHub Pages demo bundle.
+ * Everything else (`.map`, `.less`, `.ts`, `.d.ts`, etc.) is excluded by default.
+ */
+export const ALLOWED_STATIC_DEMO_EXTENSIONS = new Set([
+	".html",
+	".js",
+	".css",
+	".xml",
+	".json",
+	".properties",
+	".wav",
+	".svg",
+	".png",
+	".ico",
+	".woff2",
+]);
 
-/** @param {string} filePath */
-export function isExcludedStaticDemoAsset(filePath) {
-	return EXCLUDED_STATIC_ASSET_RE.test(filePath);
+/**
+ * Read every UI5 `resources.json` manifest emitted by `--include-task=generateResourcesJson`
+ * under `distDir` and return the set of resolved file paths to exclude from the static
+ * bundle: every entry UI5 itself marks `isDebug: true` (including `-dbg.js`,
+ * `-dbg.controller.js`, `-dbg.js.map`, etc.) plus the `resources.json` manifests themselves.
+ *
+ * @param {string} distDir
+ * @returns {Set<string>}
+ */
+export function collectExcludedFromResourcesJson(distDir) {
+	const root = resolve(distDir);
+	const manifests = globSync("**/resources.json", { cwd: root });
+	if (manifests.length === 0) {
+		throw new Error(
+			`build-demo-pages: no resources.json manifests found in ${root} (expected --include-task=generateResourcesJson)`,
+		);
+	}
+	const excluded = new Set();
+	for (const relManifest of manifests) {
+		const manifestPath = resolve(root, relManifest);
+		const manifestDir = dirname(manifestPath);
+		excluded.add(manifestPath);
+		const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
+		for (const entry of parsed.resources ?? []) {
+			if (entry.isDebug && typeof entry.name === "string") {
+				excluded.add(resolve(manifestDir, entry.name));
+			}
+		}
+	}
+	return excluded;
+}
+
+/**
+ * Build a `cpSync` filter for `distDir` that keeps only runtime assets:
+ * skips UI5 `isDebug: true` files and `resources.json` manifests, and enforces
+ * `ALLOWED_STATIC_DEMO_EXTENSIONS` on all files.
+ *
+ * @param {string} distDir
+ * @returns {(src: string) => boolean}
+ */
+export function createStaticDemoFilter(distDir) {
+	const excluded = collectExcludedFromResourcesJson(distDir);
+	return (src) => {
+		const resolved = resolve(src);
+		if (statSync(resolved).isDirectory()) return true;
+		if (excluded.has(resolved)) return false;
+		return ALLOWED_STATIC_DEMO_EXTENSIONS.has(extname(resolved).toLowerCase());
+	};
 }
 
 /**
@@ -81,17 +140,21 @@ function main() {
 
 	// ui5 build with --include-dependency ui5.misc.util builds ui5.misc.util directly
 	// from packages/lib/src (ignoring packages/lib/dist), so no separate library
-	// prebuild is needed.
-	execSync("npx ui5 build --clean-dest --include-dependency ui5.misc.util --loglevel warn", {
-		cwd: DEMO_DIR,
-		stdio: "inherit",
-	});
+	// prebuild is needed. Including generateResourcesJson lets us read UI5's own
+	// `isDebug: true` classification instead of hand-rolling filename regexes.
+	execSync(
+		"npx ui5 build --clean-dest --include-dependency ui5.misc.util --include-task=generateResourcesJson --loglevel warn",
+		{
+			cwd: DEMO_DIR,
+			stdio: "inherit",
+		},
+	);
 
 	rmSync(TARGET_DIR, { recursive: true, force: true });
 	mkdirSync(TARGET_DIR, { recursive: true });
 	cpSync(DEMO_DIST, TARGET_DIR, {
 		recursive: true,
-		filter: (src) => !isExcludedStaticDemoAsset(src),
+		filter: createStaticDemoFilter(DEMO_DIST),
 	});
 	pruneEmptyDirs(TARGET_DIR);
 

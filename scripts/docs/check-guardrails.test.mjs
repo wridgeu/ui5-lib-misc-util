@@ -11,7 +11,11 @@ import {
 	checkJsDocLinks,
 	checkLibraryManifestParity,
 } from "./check-api.mjs";
-import { isExcludedStaticDemoAsset, pruneEmptyDirs } from "./build-demo-pages.mjs";
+import {
+	collectExcludedFromResourcesJson,
+	createStaticDemoFilter,
+	pruneEmptyDirs,
+} from "./build-demo-pages.mjs";
 import { checkDocsSymbols } from "./check-docs-symbols.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
@@ -352,28 +356,80 @@ describe("check-site-build", () => {
 });
 
 describe("build-demo-pages helpers", () => {
-	it("excludes debug, compound-debug, sourcemap, and LESS assets on POSIX and Windows paths", () => {
-		for (const excluded of [
-			"Component-dbg.js",
-			"controller/App-dbg.controller.js",
-			"C:\\dist\\controller\\Focus-dbg.controller.js",
-			"view/Main-dbg.view.js",
-			"Component.js.map",
-			"controller/App-dbg.controller.js.map",
-			"resources/ui5/misc/util/actions/themes/base/ConfirmAction.less",
-		]) {
-			assert.equal(isExcludedStaticDemoAsset(excluded), true, `should exclude ${excluded}`);
+	it("filters UI5 resources.json isDebug entries, manifests, and non-runtime extensions", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "build-demo-filter-"));
+		try {
+			mkdirSync(join(tmp, "controller"), { recursive: true });
+			mkdirSync(join(tmp, "resources/ui5/misc/util/themes/base"), { recursive: true });
+			writeFileSync(
+				join(tmp, "resources.json"),
+				JSON.stringify({
+					resources: [
+						{ name: "Component.js" },
+						{ name: "Component-dbg.js", isDebug: true },
+						{ name: "controller/App.controller.js" },
+						{ name: "controller/App-dbg.controller.js", isDebug: true },
+						{ name: "Component.js.map", isDebug: true },
+					],
+				}),
+				"utf8",
+			);
+			writeFileSync(
+				join(tmp, "resources/ui5/misc/util/resources.json"),
+				JSON.stringify({
+					resources: [
+						{ name: "library.js" },
+						{ name: "library-dbg.js", isDebug: true },
+						{ name: "themes/base/library.css" },
+						{ name: "themes/base/library.source.less" },
+					],
+				}),
+				"utf8",
+			);
+			for (const rel of [
+				"Component.js",
+				"Component-dbg.js",
+				"Component.js.map",
+				"controller/App.controller.js",
+				"controller/App-dbg.controller.js",
+				"resources/ui5/misc/util/library.js",
+				"resources/ui5/misc/util/library-dbg.js",
+				"resources/ui5/misc/util/themes/base/library.css",
+				"resources/ui5/misc/util/themes/base/library.source.less",
+			]) {
+				writeFileSync(join(tmp, rel), "", "utf8");
+			}
+
+			const filter = createStaticDemoFilter(tmp);
+			assert.equal(filter(join(tmp, "Component.js")), true);
+			assert.equal(filter(join(tmp, "controller/App.controller.js")), true);
+			assert.equal(filter(join(tmp, "resources/ui5/misc/util/library.js")), true);
+			assert.equal(
+				filter(join(tmp, "resources/ui5/misc/util/themes/base/library.css")),
+				true,
+			);
+
+			assert.equal(filter(join(tmp, "resources.json")), false);
+			assert.equal(filter(join(tmp, "resources/ui5/misc/util/resources.json")), false);
+			assert.equal(filter(join(tmp, "Component-dbg.js")), false);
+			assert.equal(filter(join(tmp, "controller/App-dbg.controller.js")), false);
+			assert.equal(filter(join(tmp, "Component.js.map")), false);
+			assert.equal(filter(join(tmp, "resources/ui5/misc/util/library-dbg.js")), false);
+			assert.equal(
+				filter(join(tmp, "resources/ui5/misc/util/themes/base/library.source.less")),
+				false,
+			);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
 		}
-		for (const kept of [
-			"Component.js",
-			"Component-preload.js",
-			"controller/App.controller.js",
-			"thirdparty/bwip-js/browser.js",
-			"resources/ui5/misc/util/themes/sap_horizon/library.css",
-			"resources/ui5/misc/util/themes/sap_horizon/library-parameters.json",
-			"view/Focus.view.xml",
-		]) {
-			assert.equal(isExcludedStaticDemoAsset(kept), false, `should keep ${kept}`);
+	});
+
+	it("throws when resources.json manifests are missing", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "build-demo-missing-manifest-"));
+		try {
+			assert.throws(() => collectExcludedFromResourcesJson(tmp), /no resources\.json/i);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
 		}
 	});
 

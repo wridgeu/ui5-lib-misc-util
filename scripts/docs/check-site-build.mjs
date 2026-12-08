@@ -1,12 +1,19 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
-import { isExcludedStaticDemoAsset } from "./build-demo-pages.mjs";
+import { basename, extname, join, resolve, sep } from "node:path";
+import { ALLOWED_STATIC_DEMO_EXTENSIONS } from "./build-demo-pages.mjs";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
 // Same normalization as `normalizeBase` in site/.vitepress/markdown.ts.
 const SITE_BASE = `/${process.env.DOCS_BASE?.trim() ?? ""}/`.replace(/\/+/g, "/");
 
-const DEMO_FORBIDDEN_RE = /(?:^mockdata\/|\.ts$)/;
+/** @param {string} rel */
+function isUnexpectedDemoArtifact(rel) {
+	const name = basename(rel);
+	if (rel.startsWith("mockdata/") || name === "resources.json" || name.includes("-dbg.")) {
+		return true;
+	}
+	return !ALLOWED_STATIC_DEMO_EXTENSIONS.has(extname(name).toLowerCase());
+}
 
 function checkDemoBundle(distDir, errors) {
 	const demoDir = join(distDir, "demo");
@@ -31,8 +38,9 @@ function checkDemoBundle(distDir, errors) {
 	if (existsSync(demoDir)) {
 		const leaked = [];
 		for (const relPath of globSync("**/*", { cwd: demoDir })) {
+			if (!statSync(join(demoDir, relPath)).isFile()) continue;
 			const rel = relPath.replaceAll(sep, "/");
-			if (isExcludedStaticDemoAsset(rel) || DEMO_FORBIDDEN_RE.test(rel)) {
+			if (isUnexpectedDemoArtifact(rel)) {
 				leaked.push(rel);
 			}
 		}
