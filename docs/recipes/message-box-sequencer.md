@@ -44,5 +44,5 @@ See: [`MessageBoxSequencer.controller.ts`](../../packages/demo-app/webapp/contro
 
 ## Known gotchas
 
-- `handleMessage(text, options?)` accepts the second `MessageBox` options argument, so you can set `icon: MessageBox.Icon.WARNING` and other per-box overrides. Defaults match `MessageBox.show`.
-- The sequencer takes plain strings, not i18n keys. Resolve first, pass the resolved string.
+- **Per-box `MessageBox` options.** `handleMessage(text, options?)` forwards the second `MessageBox` options argument, so you can pass `icon: MessageBox.Icon.WARNING` and other overrides; defaults match `MessageBox.show`.
+- **Plain strings only.** The sequencer takes resolved strings, not i18n keys. Resolve keys from your resource bundle before calling `handleMessage`.

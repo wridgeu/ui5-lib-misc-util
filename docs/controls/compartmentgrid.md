@@ -96,7 +96,7 @@ Every property binds directly. This is the shape the demo app exercises.
 </compartmentgrid:CompartmentGrid>
 ```
 
-The fragment owns the EWM-flavoured rendering (matnr, batch, SLED, stock quantity). Consumers copy the fragment and style it to match their application's typography.
+The fragment owns the EWM-flavored rendering (matnr, batch, SLED, stock quantity). Consumers copy the fragment and style it to match their application's typography.
 
 ## Quick-start
 
@@ -185,7 +185,7 @@ This three-layer pattern matches the precedent used by `CompartmentGridItem` (st
 
 ## Keyboard and ARIA
 
-Key behaviour:
+Key behavior:
 
 | Key                                 | Action                                                                                                                                |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -198,7 +198,7 @@ Key behaviour:
 | <kbd>End</kbd>                      | Moves focus to the last compartment in visual reading order.                                                                          |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Activates the focused compartment: fires `itemPress` and, if not default-prevented, updates `selectedKey`.                            |
 
-Arrow navigation is span-aware. From a spanning compartment, <kbd>ArrowRight</kbd> targets the compartment whose leftmost visual column is past the current compartment's rightmost column and whose row range overlaps. When no neighbour exists in that direction, focus stays put.
+Arrow navigation is span-aware. From a spanning compartment, <kbd>ArrowRight</kbd> targets the compartment whose leftmost visual column is past the current compartment's rightmost column and whose row range overlaps. When no neighbor exists in that direction, focus stays put.
 
 ARIA roles:
 
@@ -249,7 +249,7 @@ described in the [CellGrid theming overrides](cellgrid.md#theming-overrides) sec
 
 Names follow `--ui5MiscUtilCompartmentGrid-*` for shell-level rules and `--ui5MiscUtilCompartmentGridItem-*` for per-compartment rules. Set `--ui5MiscUtilCompartmentGridItem-focusOutline` to `none` in consumer CSS to disable the focus indicator without changing focus behavior.
 
-Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: Recipe: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
+Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
 
 ## Binding against OData V4 (EWM)
 

@@ -109,7 +109,7 @@ SAP Fiori guidance on [UI element states](https://www.sap.com/design-system/fior
 
 - **Hide** only for session settings: station, role, profile, or missing hardware. A hidden element gives up its space and shifts the controls after it. Moving buttons while someone works breaks muscle memory.
 - **Disable with a reason** for preconditions the user can see and fix: nothing selected, no HU open.
-- **Keep pressable and show the reason** (`explainWhenDisabled`) for finalizing actions such as Close, Confirm or Post. The press says what is missing. A grey button with a tooltip is no help on a touch screen or a scanner device, where there is no hover.
+- **Keep pressable and show the reason** (`explainWhenDisabled`) for finalizing actions such as Close, Confirm or Post. The press says what is missing. A gray button with a tooltip is no help on a touch screen or a scanner device, where there is no hover.
 
 When several rules disable an action at once, `all()` keeps the most restrictive result and, between two disabled results, the first reason. List the preconditions in the order the user has to fix them.
 
@@ -194,7 +194,7 @@ The reverse also happens. A TwoWay binding writes into a nested JSONModel object
 
 ```ts
 this.actions = new ActionState({
-	// state, rules, explainWhenDisabled, text as in the quick start
+	// state, rules, explainWhenDisabled, getText as in the quick start
 	handlers: {
 		closeHu: async () => {
 			// MERGE answers 204 without a body, so the new state comes from what was sent

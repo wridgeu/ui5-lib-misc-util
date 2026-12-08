@@ -1,5 +1,5 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { dirname, extname, isAbsolute, posix, relative, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, posix, relative, resolve } from "node:path";
 import { getGuideDemoConfig } from "../.vitepress/demoRoutes";
 import { SITE_BASE } from "../.vitepress/markdown";
 
@@ -100,8 +100,8 @@ function safeDecodeUriPath(rawPath: string): string {
  * and maps repo-relative links to VitePress routes or GitHub blob URLs.
  */
 function rewriteLineLinks(line: string, fileDir: string): string {
-	// Skip 4-space / tab indented CommonMark code blocks.
-	if (/^(?:\t| {4})/.test(line)) {
+	// Skip 4-space / tab indented CommonMark code blocks, while still rewriting 4-space-indented nested list items.
+	if (/^(?:\t| {4})/.test(line) && !/^\s*(?:[-*+]|\d+\.)\s/.test(line)) {
 		return line;
 	}
 	// Mask inline backtick code spans while rewriting Markdown images so literal examples like
@@ -113,47 +113,42 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 	});
 	// Rewrite relative Markdown image paths: files inside `site/public/` map to root-relative
 	// `/...` URLs, while `docs/`-local assets resolve from the virtual `site/guides/<subpath>` dir.
-	const withImages = masked
-		.replace(
-			/!\[([^\]]*)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
-			(full, alt: string, target: string, title: string | undefined) => {
-				if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) {
-					return full;
+	const withImages = masked.replace(
+		/!\[([^\]]*)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
+		(full, alt: string, target: string, title: string | undefined) => {
+			if (URL.canParse(target) || target.startsWith("/")) {
+				return full;
+			}
+			const cleanPath = target.split(/[?#]/, 1)[0];
+			const suffix = target.slice(cleanPath.length);
+			const absTarget = resolve(fileDir, safeDecodeUriPath(cleanPath));
+			if (!existsSync(absTarget)) {
+				throw new Error(`Markdown image target not found: ${target} (from ${fileDir})`);
+			}
+			const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
+			if (isInsideDir(relFromPublic)) {
+				if (
+					Object.hasOwn(INTERACTIVE_IMAGE_COMPONENTS, relFromPublic) &&
+					masked.trim() === full
+				) {
+					return INTERACTIVE_IMAGE_COMPONENTS[relFromPublic];
 				}
-				const cleanPath = target.split(/[?#]/, 1)[0];
-				const suffix = target.slice(cleanPath.length);
-				const absTarget = resolve(fileDir, safeDecodeUriPath(cleanPath));
-				if (!existsSync(absTarget)) {
-					throw new Error(`Markdown image target not found: ${target} (from ${fileDir})`);
-				}
-				const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
-				if (isInsideDir(relFromPublic)) {
-					if (
-						Object.hasOwn(INTERACTIVE_IMAGE_COMPONENTS, relFromPublic) &&
-						masked.trim() === full
-					) {
-						return INTERACTIVE_IMAGE_COMPONENTS[relFromPublic];
-					}
-					return `![${alt}](/${relFromPublic}${suffix}${title ?? ""})`;
-				}
-				const virtualDir = resolve(ROOT, "site/guides", relative(DOCS_DIR, fileDir));
-				const relFromVirtual = toPosix(relative(virtualDir, absTarget));
-				return `![${alt}](${relFromVirtual}${suffix}${title ?? ""})`;
-			},
-		)
-		.replace(/@@SDK_CODE_SPAN_(\d+)@@/g, (_, idx: string) => codeSpans[Number(idx)] ?? "");
-	return withImages.replace(
-		/(?<!!)\[([^\]]+)\]\(([^)\s]+)\)/g,
-		(full, label: string, target: string) => {
+				return `![${alt}](/${relFromPublic}${suffix}${title ?? ""})`;
+			}
+			const virtualDir = resolve(ROOT, "site/guides", relative(DOCS_DIR, fileDir));
+			const relFromVirtual = toPosix(relative(virtualDir, absTarget));
+			return `![${alt}](${relFromVirtual}${suffix}${title ?? ""})`;
+		},
+	);
+	const withLinks = withImages.replace(
+		/(?<!!)\[([^\]]+)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
+		(full, label: string, target: string, title: string | undefined) => {
+			const titleSuffix = title ?? "";
 			if (target.startsWith(SITE_API_PREFIX)) {
 				const apiSlug = target.slice(SITE_API_PREFIX.length);
-				return `[${label}](/api/${apiSlug})`;
+				return `[${label}](/api/${apiSlug}${titleSuffix})`;
 			}
-			if (
-				/^[a-z][a-z0-9+.-]*:\/\//i.test(target) ||
-				target.startsWith("#") ||
-				target.startsWith("mailto:")
-			) {
+			if (URL.canParse(target) || target.startsWith("/") || target.startsWith("#")) {
 				return full;
 			}
 			const [rawPath, anchor] = target.split("#");
@@ -162,29 +157,33 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 			const relFromPublic = toPosix(relative(SITE_PUBLIC_DIR, absTarget));
 			if (isInsideDir(relFromPublic)) {
 				// New-tab links bypass the router, which would otherwise prepend the base.
-				return `[${label}](${SITE_BASE}${relFromPublic}${hash}){target="_blank"}`;
+				return `[${label}](${SITE_BASE}${relFromPublic}${hash}${titleSuffix}){target="_blank"}`;
 			}
 			const relFromDocs = toPosix(relative(DOCS_DIR, absTarget));
 
 			// Link outside `docs/` (e.g. packages/demo-app/webapp/..., packages/lib/...) -> GitHub blob URL
 			if (relFromDocs.startsWith("..") || relFromDocs.startsWith("archive/")) {
 				const relFromRoot = toPosix(relative(ROOT, absTarget));
-				return `[${label}](${GITHUB_BLOB}${relFromRoot}${hash})`;
+				return `[${label}](${GITHUB_BLOB}${relFromRoot}${hash}${titleSuffix})`;
 			}
 			if (relFromDocs === "README.md") {
-				return `[${label}](/guides/getting-started/installation)`;
+				return `[${label}](/guides/getting-started/installation${hash}${titleSuffix})`;
 			}
 			if (relFromDocs.endsWith("/README.md")) {
 				const folder = relFromDocs.slice(0, -"/README.md".length);
-				return `[${label}](/guides/${folder}/${hash})`;
+				return `[${label}](/guides/${folder}/${hash}${titleSuffix})`;
 			}
 			if (relFromDocs.endsWith(".md")) {
 				const route = relFromDocs.slice(0, -".md".length);
-				return `[${label}](/guides/${route}${hash})`;
+				return `[${label}](/guides/${route}${hash}${titleSuffix})`;
 			}
 			const relFromRoot = toPosix(relative(ROOT, absTarget));
-			return `[${label}](${GITHUB_BLOB}${relFromRoot}${hash})`;
+			return `[${label}](${GITHUB_BLOB}${relFromRoot}${hash}${titleSuffix})`;
 		},
+	);
+	return withLinks.replace(
+		/@@SDK_CODE_SPAN_(\d+)@@/g,
+		(_, idx: string) => codeSpans[Number(idx)] ?? "",
 	);
 }
 
@@ -193,8 +192,8 @@ function expandSnippetInclude(line: string, fileDir: string): string | null {
 	if (!match) return null;
 	const [, relTarget, regionId] = match;
 	const absTarget = resolve(fileDir, relTarget);
-	const relFromRoot = relative(ROOT, absTarget);
-	if (relFromRoot === ".." || relFromRoot.startsWith(`..${sep}`) || isAbsolute(relFromRoot)) {
+	const relFromRoot = toPosix(relative(ROOT, absTarget));
+	if (!isInsideDir(relFromRoot)) {
 		throw new Error(`Snippet target escapes repository root: ${relTarget} (from ${fileDir})`);
 	}
 	if (!existsSync(absTarget)) {
@@ -228,6 +227,13 @@ function rewriteMarkdownLinks(md: string, absFile: string): string {
 
 const PLAYGROUND_SECTION = [
 	"## Live Playground",
+	"",
+	'<SampleEmbed :samples="params.demoSamples" :requires-backend="params.demoRequiresBackend" />',
+	"",
+].join("\n");
+
+const LOCAL_DEMO_SECTION = [
+	"## Local Demo",
 	"",
 	'<SampleEmbed :samples="params.demoSamples" :requires-backend="params.demoRequiresBackend" />',
 	"",
@@ -267,14 +273,16 @@ export default {
 			const cleaned = raw.replace(/^>\s+\[Docs\]\([^\n]+\n+/, "");
 			const demo = getGuideDemoConfig(slug);
 			const rewritten = rewriteMarkdownLinks(cleaned, absFile);
-			const content = demo
-				? injectLivePlayground(
-						rewritten,
-						demo.isRecipe
-							? PLAYGROUND_SECTION
-							: `Try it live: [Live Playground](${demo.recipe}#live-playground)\n`,
-					)
-				: rewritten;
+			const demoSection = demo
+				? demo.isRecipe
+					? demo.requiresBackend
+						? LOCAL_DEMO_SECTION
+						: PLAYGROUND_SECTION
+					: demo.requiresBackend
+						? `Demo harness: [Local Demo](${demo.recipe}#local-demo)\n`
+						: `Try it live: [Live Playground](${demo.recipe}#live-playground)\n`
+				: null;
+			const content = demoSection ? injectLivePlayground(rewritten, demoSection) : rewritten;
 			return {
 				params: {
 					slug,

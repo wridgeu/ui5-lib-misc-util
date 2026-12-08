@@ -39,6 +39,6 @@ Use `CellGrid` if you need any of these features. Use `CompartmentGrid` if you n
 
 ## Known gotchas
 
-- `BasicCellGrid` auto-commits position changes on drop while `autoUpdate` is `true` (the default). Observe changes through the `drop` event or two-way binding propagation.
-- The `dropFilter` signature differs from `CellGrid`: `(draggedItem, col, row, occupyingItems) => boolean`. `BasicCellGrid` has no swap cascade, so it omits the `displacedPlacements` parameter.
-- The CSS variable namespace is `--ui5MiscUtilBasicCellGrid-*` and `--ui5MiscUtilBasicCellGridCell-*`. This is separate from `CellGrid`'s `--ui5MiscUtilCellGrid-*`.
+- **`autoUpdate` defaults to `true`.** `BasicCellGrid` auto-commits position changes on drop while `autoUpdate` is `true`. Observe changes through the `drop` event or two-way binding propagation.
+- **No `displacedPlacements` parameter in `dropFilter`.** The `dropFilter` signature is `(draggedItem, col, row, occupyingItems) => boolean` because `BasicCellGrid` has no swap cascade.
+- **Separate CSS custom-property namespace.** Override `--ui5MiscUtilBasicCellGrid-*` and `--ui5MiscUtilBasicCellGridCell-*`, not `CellGrid`'s `--ui5MiscUtilCellGrid-*`.

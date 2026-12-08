@@ -82,7 +82,12 @@ const filteredReleases = computed(() => {
 				</label>
 			</div>
 
-			<div v-if="isInvertedRange" class="custom-block warning">
+			<div
+				v-if="isInvertedRange"
+				class="custom-block warning"
+				role="status"
+				aria-live="polite"
+			>
 				<p class="custom-block-title">Inverted version range</p>
 				<p>
 					The selected <strong>From</strong> version (<code>v{{ fromVersion }}</code>) is
@@ -92,7 +97,12 @@ const filteredReleases = computed(() => {
 				</p>
 			</div>
 
-			<div v-else-if="filteredReleases.length === 0" class="custom-block info">
+			<div
+				v-else-if="filteredReleases.length === 0"
+				class="custom-block info"
+				role="status"
+				aria-live="polite"
+			>
 				<p class="custom-block-title">No releases in range</p>
 				<p>
 					The selected <strong>From</strong> and <strong>To</strong> versions resolve to
@@ -101,10 +111,10 @@ const filteredReleases = computed(() => {
 			</div>
 
 			<div v-for="rel in filteredReleases" :key="rel.version" class="sdk-member-card">
-				<h2 class="sdk-release-heading">
+				<h3 class="sdk-release-heading">
 					v{{ rel.version }}
 					<span v-if="rel.date" class="sdk-release-date">({{ rel.date }})</span>
-				</h2>
+				</h3>
 				<div v-if="rel.hasBreakingChanges" class="custom-block warning">
 					<p class="custom-block-title">Breaking Changes</p>
 					<div
@@ -131,10 +141,20 @@ const filteredReleases = computed(() => {
 <style scoped>
 .sdk-migration-controls {
 	display: flex;
-	gap: 0.75rem;
+	gap: 1rem;
 	align-items: center;
 	margin-bottom: 1.25rem;
 	flex-wrap: wrap;
+}
+
+.sdk-migration-controls label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.sdk-migration-controls .sdk-version-select {
+	margin-left: 0;
 }
 
 .sdk-release-heading {

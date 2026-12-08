@@ -16,9 +16,7 @@ The package ships:
 - the prebuilt distributable under `dist/resources/ui5/misc/util/`
 - build metadata under `dist/.ui5/build-manifest.json`
 
-Pick one of three setups:
-
-Before choosing a mode, declare the library in your app `manifest.json`:
+First, declare the library in your app `manifest.json`:
 
 ```json
 {
@@ -31,6 +29,8 @@ Before choosing a mode, declare the library in your app `manifest.json`:
 	}
 }
 ```
+
+Then pick one of three setups:
 
 ### 1. Installed package + UI5 Tooling (default)
 

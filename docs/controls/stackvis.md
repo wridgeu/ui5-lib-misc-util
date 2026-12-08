@@ -41,7 +41,7 @@ API: [`StackViewBase`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spat
 
 All three concrete views extend `StackViewBase` and bind to the same `items`, `selectedKey`, `activeLayer`, and `orientation` properties in a shared model:
 
-- **Two-way sync:** Activating an item updates `selectedKey` when `selectionEnabled="true"`, and tapping a `StackElevationView` band updates `activeLayer` independently; both updates can be cancelled via `oEvent.preventDefault()`.
+- **Two-way sync:** Activating an item updates `selectedKey` when `selectionEnabled="true"`, and tapping a `StackElevationView` band updates `activeLayer` independently; both updates can be canceled via `oEvent.preventDefault()`.
 - **In-place selection updates:** `setSelectedKey()` toggles `.ui5MiscUtilStackItem--selected` and `aria-selected` (or `aria-current="true"` when `selectionEnabled="false"`) directly on the SVG `<g>` without a full re-render.
 
 ```mermaid
@@ -107,7 +107,7 @@ For the full orientation transform table, 30° projection equations, worked nume
 
 `getStackSnapshot()` computes tare, load (net), and total (gross) metrics for height, volume, and weight in a single cached pass, plus per-layer area, volume, and seated weight on `StackLayerSummary`.
 
-> [!IMPORTANT] Opposite defaults on `maxHeightMode` vs. `maxWeightMode`
+> [!IMPORTANT] Opposite defaults on maxHeightMode vs. maxWeightMode
 > `maxHeightMode` defaults to `"Load"` (deck-relative cargo height), whereas `maxWeightMode` defaults to `"Total"` (gross weight = tare + net, matching forklift/rack load limits). When binding SAP EWM header limits (`I_EWM_HandlingUnitHdr_2` / `OP_HANDLINGUNIT_0001`), set both modes explicitly: typically `maxHeightMode="Total"` (floor-to-top HU height) and `maxWeightMode="Load"` (allowed loading weight).
 
 #### Height: Load vs. Total Reference
@@ -181,7 +181,7 @@ A tall item also occupies each higher layer whose start height is inside the ite
 
 - **`itemPress`** (cancelable via `oEvent.preventDefault()`, fired by all three views): fires on click, `Enter`, or `Space` on a `StackItem`. Payload: `item`, `key`, `layer`, `selected`, `previousSelectedKey`, `nextSelectedKey`, `selectionChanged`, `browserEvent`.
 - **`layerSelect`** (cancelable via `oEvent.preventDefault()`, fired by `StackElevationView` layer bands): Payload: `layer` (`0` when toggled back to all), `previousLayer`, `layerChanged`, `browserEvent`.
-- **Aggregations & Associations on `StackViewBase`:** `items` (default aggregation of `StackItem`), `header` (optional custom header controls overriding `title`/`subtitle`), `ariaLabelledBy` (external labelling controls merged onto the shell region).
+- **Aggregations & Associations on `StackViewBase`:** `items` (default aggregation of `StackItem`), `header` (optional custom header controls overriding `title`/`subtitle`), `ariaLabelledBy` (external labeling controls merged onto the shell region).
 - **Methods on `StackViewBase`:** `getStackSnapshot()`, `checkPlacement(x, y, z, length, width, height, excludeKey?)`, `rotateClockwise()`, `rotateCounterClockwise()`, `resolveShapeRenderer(shape)`, `resolveCarrierRenderer(carrier)`, `getCarrierWallHeight()`, `buildItemAriaLabel(box)`, `clientToSvg(clientX, clientY)`.
 - **Runtime enum imports (TypeScript):** Import runtime enum constants (`StackLimitMode`, `StackOrientation`, `StackLabelMode`, `StackCarrier`, `StackShape`) from `ui5/misc/util/library`; the per-enum modules under `ui5/misc/util/spatial/stack/<Enum>` export TypeScript types only.
 - **View layout, hit-testing & projection hooks:** `StackIsoView#createProjection(orientedLength, orientedWidth, maxVisualZ, baseDepth, viewWidth, viewHeight, orientedBoxes?)` (renderer extension hook), `StackElevationView#computeLayout()`, and `StackLayerView#computeLayout()` (with `fromSvg(sx, sy)`), plus `StackLayerView#clientToCarrier(clientX, clientY)` and `orientPoint()` / `unorientPoint()` / `convertStackVolume()` in `StackHelper`.

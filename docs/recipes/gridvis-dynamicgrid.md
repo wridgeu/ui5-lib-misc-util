@@ -24,7 +24,7 @@ A merge requires the selection to form a **filled rectangle**. Every present ite
 
 The `MessageStrip` binds `visible="{= !!${/mergeError} }"` so rejections appear next to the Merge button. After a merge succeeds, the Merge button disables itself. The handler then moves focus to the merged cell instead of letting focus drop to the next input. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` as soon as the user changes the selection.
 
-Toggling **Present** off resets the cell's `fillDirection` to `"None"` so a grey-hatched placeholder appears at that position. Set **Fill Direction** back to `"Row"` or `"Column"` to let neighbors reclaim that space instead. Cells absorbed by a merge also reset to `fillDirection: "None"` so they stay clean placeholders if the anchor unmerges later (`GridEngine` ignores absent rules on cells already occupied by a present anchor).
+Toggling **Present** off resets the cell's `fillDirection` to `"None"` so a gray-hatched placeholder appears at that position. Set **Fill Direction** back to `"Row"` or `"Column"` to let neighbors reclaim that space instead. Cells absorbed by a merge also reset to `fillDirection: "None"` so they stay clean placeholders if the anchor unmerges later (`GridEngine` ignores absent rules on cells already occupied by a present anchor).
 
 See: [`GridvisDynamicGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisDynamicGrid.controller.ts) (`onMerge`) and [`GridvisDynamicGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml) for the `MessageStrip` binding.
 

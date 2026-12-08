@@ -182,7 +182,7 @@ function setFullscreen(next: boolean): void {
  * events so keyboard navigation inside the UI5 iframe remains unaffected.
  */
 function onKeyDown(event: KeyboardEvent): void {
-	if (!isFullscreen.value) return;
+	if (!isFullscreen.value || event.defaultPrevented) return;
 	if (event.key === "Escape") {
 		setFullscreen(false);
 	} else if (event.key === "Tab" && event.view === window) {

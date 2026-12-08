@@ -1,6 +1,6 @@
-> [Docs](../README.md) › Modules › Barcode
+> [Docs](../README.md) › Modules › `barcode`
 
-# Barcode (`ui5.misc.util.barcode`)
+# barcode
 
 Headless barcode generation (`BarcodeGenerator`, `BarcodeEncoder`, `BwipJsEncoder`) and an atomic UI5 display control (`Barcode`) for 1D, GS1, and 2D logistics symbologies.
 
@@ -68,11 +68,11 @@ flowchart TB
 - **Sharing a generator with `Barcode`**: By default, `Barcode` lazily creates an internal `BarcodeGenerator` and destroys it in `exit()`. Because there is no global registry, a standalone generator affects `Barcode` only if you inject it with `barcode.setGenerator(sharedGenerator)` (or register directly on `barcode.getGenerator()`). When injected via `setGenerator()`, `Barcode` does **not** destroy the generator in `exit()`. The caller remains responsible for calling `sharedGenerator.destroy()`.
 - **Customizing markup**: Subclass `Barcode` and extend `BarcodeRenderer` to override `writeRootAttributes`, `renderSurface`, or `renderStatus` without duplicating the core control lifecycle.
 
-## Dependency Setup
+## Dependency setup
 
 `bwip-js` (`^4.0.0`) is an **optional peer dependency** of `ui5-lib-misc-util`. Apps that do not use `barcode` pay zero bundle cost. If your app uses `BwipJsEncoder` or `Barcode` with the default encoder, install `bwip-js` and `ui5-tooling-modules` (see [Installation](../getting-started/installation.md#optional-peer-dependency-for-barcode)). Alternatively, pass a `bwip-js/browser` runtime to `new BwipJsEncoder({ bwipjs })`.
 
-## Control Usage (XMLView)
+## Control usage (XMLView)
 
 ```xml
 <mvc:View
@@ -94,7 +94,7 @@ flowchart TB
 </mvc:View>
 ```
 
-## Headless Generator Usage
+## Headless generator usage
 
 ```ts
 import BarcodeGenerator from "ui5/misc/util/barcode/BarcodeGenerator";
@@ -109,7 +109,7 @@ const pngDataUrl = await generator.toDataURL({
 });
 ```
 
-## Canonical Symbologies
+## Canonical symbologies
 
 Registered as `ui5.misc.util.barcode.BarcodeSymbology` (runtime constants exposed on `ui5/misc/util/library` as `BarcodeSymbology`):
 
@@ -132,7 +132,7 @@ Registered as `ui5.misc.util.barcode.BarcodeSymbology` (runtime constants expose
 
 Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also forwards raw lowercase `bwip-js` `bcid` identifiers unless `allowRawBcid: false` is set.
 
-## Visual States & Theming
+## Visual states & theming
 
 - **`Empty`**: Blank `value` (such as an unbound OData model). Renders a dashed placeholder (`emptyBehavior="Placeholder"`, default) or hides (`emptyBehavior="Collapse"`), logs at `debug`, and does not fire `error`.
 - **`Loading`**: Preserves `width` and `height` while async encoding runs. Stale completions are discarded via an internal render epoch.
@@ -147,18 +147,15 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 | `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG                    |
 | `press`    | Yes (`preventDefault()`) | `{}`                                  | On click, Enter, or Space. Calling `event.preventDefault()` cancels the built-in enlarge dialog when `enlargeable="true"`. |
 
-## Property Interactions
+## Property interactions
 
 - **`foregroundColor` / `backgroundColor` vs. `preserveLightSurface`**: Explicit color properties always override `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars inherit the control's computed theme text color over the container background.
 - **`emptyBehavior` vs. `value`**: Applies only while `value` is blank (`Empty` state). When `emptyBehavior="Collapse"`, the empty control hides with `display: none` and `aria-hidden="true"` regardless of `width` and `height`.
 - **`errorCorrectionLevel` vs. `symbology`**: Applies only to QR symbologies (`QR`, `GS1_QR`). Other symbologies ignore this property.
-- **`enlargeable` vs. `press` vs. `tooltip`**: `enlargeable="true"` makes the control interactive (`role="button"`, `tabindex="0"`) and defaults `title` to `"Enlarge barcode"` when `tooltip` is unset. `press` fires first and can call `event.preventDefault()` to suppress the built-in dialog. `enlargeable` is inactive in `Empty`, `Loading`, and `Error` states.
+- **`enlargeable` vs. `press` vs. `tooltip`**: `enlargeable="true"` makes the control interactive (`role="button"`, `tabindex="0"`) and defaults `title` to `"Enlarge barcode"` when `tooltip` is unset. `press` fires first and can call `event.preventDefault()` to suppress the built-in dialog. `enlargeable` is inactive in `Empty`, `Loading`, and `Error` states. For toolbar affordance tips with `openEnlargeDialog()`, see [Recipes: barcode](../recipes/barcode.md).
 - **`scale` and `quietZone`**: `scale` must be `> 0` and `quietZone` must be `>= 0`. Invalid values enter `Error` state and fire `error` with `code: "ENCODING_FAILED"`.
 
-> [!TIP] Visualizing the enlarge action
-> `enlargeable="true"` intentionally omits an overlay icon on the barcode's quiet zone so it never interferes with scanning or forces a corner position. For a visible affordance, place a standard `sap.m.Button` (`icon="sap-icon://zoom-in"`) in your card or panel header toolbar or beside the barcode. Call `barcode.openEnlargeDialog()` from its `press` handler.
-
-## CSS Custom Properties
+## CSS custom properties
 
 - `--ui5MiscUtilBarcode-padding` (default `0.5rem`)
 - `--ui5MiscUtilBarcode-borderRadius` (default `var(--sapElement_BorderCornerRadius)`)

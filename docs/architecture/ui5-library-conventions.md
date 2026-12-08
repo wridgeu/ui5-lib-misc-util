@@ -8,9 +8,9 @@ Architectural conventions used across `packages/lib` (`ui5.misc.util`).
 
 ## 1. Module Independence vs. `spatial` Family
 
-- **Non-`spatial` utility modules** (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`) have **zero cross-module imports**. You can extract any one standalone ([Extraction Guide](../getting-started/extraction-guide.md)).
+- **Non-`spatial` utility modules** (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`, `barcode`, `feedback`) have **zero cross-module imports**. You can extract any one standalone ([Extraction Guide](../getting-started/extraction-guide.md)).
     - Within `odata`, `ODataV2ModelPromisifier` and `ODataV4ModelHelper` share `Parser`, `ParserOutput`, `SchemaValidationError`, and `runParser` through [`odata/Parse.ts`](../../packages/lib/src/odata/Parse.ts). As a result, V4 never loads V2 and the module exposes a single `SchemaValidationError` class.
-- **`spatial/*` controls** (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) share family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `StateText.ts`, `TextAlign.ts`). They also share the `library.ts` type registrations and the library-root theme entry points.
+- **`spatial/*` controls** (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) share family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `GridShellRender.ts`, `SpatialNavigation.ts`, `StateText.ts`, `TextAlign.ts`). They also share the `library.ts` type registrations and the library-root theme entry points.
 
 ---
 
@@ -18,7 +18,7 @@ Architectural conventions used across `packages/lib` (`ui5.misc.util`).
 
 SAPUI5 caches AMD module factories for the entire page lifetime. In an FLP launchpad, switching apps destroys the component but preserves module-level closures. Therefore, **no module keeps mutable state at module scope**:
 
-- **Component-scoped** (created in `Component.init()`, destroyed in `Component.exit()`): `DialogManager`, `MessageHandler`, `MessageBoxSequencer`, `WebSocketService`, `WebSocketActionRouter`, `ODataV2ModelPromisifier`, `ODataV4ModelHelper`.
+- **Component-scoped** (created in `Component.init()`, destroyed in `Component.exit()`): `DialogManager`, `MessageHandler`, `MessageBoxSequencer`, `WebSocketService`, `WebSocketActionRouter`, `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, `AudioFeedback`, `BarcodeGenerator`.
 - **Controller-scoped** (created in `onInit()`, destroyed in `onExit()`): `FocusHandler`, `ActionState`.
 
 ---
@@ -31,12 +31,14 @@ UI5 control metadata references enums by fully qualified dotted string (for exam
     - The per-enum `.ts` file exports a **type-only string-literal union** (`type PlacementMode = "Strict" | "NearestFit"`), never a runtime TypeScript `enum`.
     - [`library.ts`](../../packages/lib/src/library.ts) defines the runtime plain object and attaches it to `thisLib.<Enum>` so XML `core:require` resolves it via the library namespace. It also calls `DataType.registerEnum("...", obj)` and lists the FQN in `Lib.init({ types: [...] })`.
     - Never `import` a string-enum file at runtime because UI5 treats type-only pseudo-modules as `undefined` at runtime. Compare with string literals (`=== "NearestFit"`).
-- **Numeric enum (`Rotation`)**:
-    - Registered via `DataType.createType("ui5.misc.util.spatial.cellgrid.Rotation", { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`. The module imports the TS `enum` type-only and attaches `thisLib.Rotation = Rotation` to the library namespace.
-- **String subtypes (`CSSGridTrack`, `StackShape`, `StackCarrier`)**:
+- **Numeric enums (`Rotation`, `BarcodeRotation`)**:
+    - Registered via `DataType.createType(..., { isValid: ... }, DataType.getType("int"))` accepting `0 | 90 | 180 | 270`. `library.ts` defines the runtime constant objects and attaches `thisLib.Rotation` / `thisLib.BarcodeRotation`; consumers import `Rotation` (TS `enum`) or `BarcodeRotation` (numeric-literal union) type-only.
+- **String subtypes (`CSSGridTrack`, `StackShape`, `StackCarrier`, `BarcodeSymbology`, `BarcodeErrorCorrectionLevel`)**:
     - `CSSGridTrack` is registered via `DataType.createType("ui5.misc.util.spatial.CSSGridTrack", { isValid: ... }, DataType.getType("string"))` for validated CSS Grid track lists (`CellGrid` / `BasicCellGrid`). It replaces `sap.ui.layout.cssgrid.CSSGridTrack` so the library does not depend on `sap.ui.layout`.
     - `StackShape` is registered via `DataType.createType("ui5.misc.util.spatial.stack.StackShape", { isValid: ..., parseValue: ... }, DataType.getType("string"))`. As a result, `StackItem.shape` accepts built-in presets (`thisLib.StackShape`: `Box`, `OpenCrate`, `Cylinder`, `Sheet`) and custom consumer-registered shape names.
     - `StackCarrier` follows the same pattern for `StackViewBase.carrier` (`thisLib.StackCarrier`: `Pallet`, `Platform`, `None`, plus names registered via `registerStackCarrier`).
+    - `BarcodeSymbology` registers built-in preset constants on `thisLib` and accepts any non-empty string (trimming whitespace and falling back to `"Code128"` in `parseValue`) so custom encoders and raw `bwip-js` `bcid` values pass validation.
+    - `BarcodeErrorCorrectionLevel` registers `L`/`M`/`Q`/`H` constants on `thisLib` and validates `""` (encoder default) or `"L" | "M" | "Q" | "H"` case-insensitively (uppercased by `parseValue`).
 
 ---
 

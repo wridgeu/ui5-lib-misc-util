@@ -298,4 +298,4 @@ this.dialogManager.openPopover(
 
 Throws if `owner` cannot be derived and is not provided, or if the `DialogManager` has been destroyed.
 
-> For the demo-app walkthrough see [Recipes: Recipe: `openPopover` sugar for an anchored popover](../recipes/dialog.md#recipe-openpopover-sugar-for-an-anchored-popover).
+> For the demo walkthrough see [Recipes: `openPopover` sugar for an anchored popover](../recipes/dialog.md#recipe-openpopover-sugar-for-an-anchored-popover).
