@@ -23,15 +23,8 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
   const ARMED_TIMEOUT_MS = 5000;
   /** Snap-back animation cleanup window in ms (matches LESS transition). */
   const SNAP_BACK_MS = 220;
-
-  /**
-   * How the operator completed confirmation (emitted as the `method` parameter
-   * of the `confirm` event).
-   *
-   * @namespace ui5.misc.util.actions
-   * @since 0.2.0
-   */
-
+  /** Brief completion beat duration in ms for synchronous confirm handlers (matches LESS pulse). */
+  const CONFIRM_PULSE_MS = 280;
   function getBundleText(key, fallback, args) {
     return Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args, true) ?? fallback;
   }
@@ -83,7 +76,10 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
    *
    * Fires `confirm` and resets its gesture state cleanly so the consumer owns
    * post-confirm feedback (`busy`, `enabled`, `MessageStrip`, `MessageToast`, or
-   * `AudioFeedback`).
+   * `AudioFeedback`). When the `confirm` handler sets `busy="true"` synchronously,
+   * the control holds its committed filled state under UI5's native `BusyIndicator`
+   * until `setBusy(false)`; for synchronous handlers, it plays a brief 280 ms
+   * confirmation pulse (skipped under reduced motion).
    *
    * @namespace ui5.misc.util.actions
    * @since 0.2.0
@@ -224,13 +220,14 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
         /**
          * Fired when the operator completes the slide, completes the hold, or
          * completes the two-step Arm -> Confirm fallback. Gesture progress resets
-         * cleanly immediately before firing.
+         * before firing; if the handler sets `busy="true"` synchronously, committed
+         * visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
          */
         confirm: {
           parameters: {
-            /** Interaction method used to confirm (see `ConfirmMethod`: `"slide"`, `"hold"`, `"keyboard"`, or `"tap"`). */
+            /** Interaction method used to confirm (`"slide"`, `"hold"`, `"keyboard"`, or `"tap"`). */
             method: {
-              type: "string"
+              type: "ui5.misc.util.actions.ConfirmMethod"
             }
           }
         },
@@ -257,6 +254,9 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       this._slideSession = null;
       this._holdSession = null;
       this._armed = false;
+      this._confirmed = false;
+      this._confirmedBySlide = false;
+      this._committing = false;
     },
     /**
      * Sets `text` and synchronously aborts any active gesture or armed state when
@@ -333,18 +333,22 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       return this.setProperty("enabled", enabled);
     },
     /**
-     * Sets `busy`, aborts any active gesture or armed state while busy, and syncs
-     * the live DOM busy class and `aria-busy` attribute (since `Control.setBusy`
+     * Sets `busy`, aborts any active gesture or armed state while busy (preserving
+     * committed visuals when set synchronously inside `confirm` until `setBusy(false)`),
+     * and syncs the live DOM busy class and `aria-busy` attribute (since `Control.setBusy`
      * suppresses invalidation).
      *
      * @override
      */
     setBusy: function _setBusy(busy) {
-      if (busy) {
+      if (busy && !this._committing) {
         this._abortAllInteractions();
       }
       Control.prototype.setBusy.call(this, busy);
       const isBusy = this.getBusy();
+      if (!isBusy) {
+        this._clearConfirmTimer();
+      }
       this.getDomRef()?.classList.toggle("ui5MiscUtilConfirmAction--busy", isBusy);
       const track = this._getTrackEl();
       if (track && ControlBehavior.isAccessibilityEnabled()) {
@@ -401,7 +405,13 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
      */
     onBeforeRendering: function _onBeforeRendering() {
       this._teardownDomListeners();
+      const keepConfirmed = this._confirmed && this.getBusy();
+      const keepConfirmedBySlide = this._confirmedBySlide;
       this._abortAllInteractions();
+      if (keepConfirmed) {
+        this._confirmed = true;
+        this._confirmedBySlide = keepConfirmedBySlide;
+      }
     },
     /**
      * Attaches pointer, keyboard, and blur listeners to the rendered track.
@@ -470,7 +480,14 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
     exit: function _exit() {
       this._teardownDomListeners();
       this._abortAllInteractions();
+      this._clearConfirmTimer();
       Control.prototype.exit.call(this);
+    },
+    /** @internal Used by `ConfirmActionRenderer`. */_isConfirmed: function _isConfirmed() {
+      return this._confirmed;
+    },
+    /** @internal Used by `ConfirmActionRenderer`. */_isConfirmedBySlide: function _isConfirmedBySlide() {
+      return this._confirmed && this._confirmedBySlide;
     },
     /** @internal Used by `ConfirmActionRenderer`. */_getHintText: function _getHintText() {
       if (this.getMode() === "Hold") {
@@ -518,6 +535,7 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       if (this._slideSession || this._holdSession) return;
       if (!this._checkInteractiveOrFireBlocked()) return;
       this._clearSnapTimer();
+      this._clearConfirmTimer();
       if (this.getMode() === "Hold") {
         this._startHold(event);
       } else {
@@ -629,6 +647,7 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
         trackWidth: 0,
         thumbWidth: 0,
         padStart: 0,
+        padEnd: 0,
         progress: 0
       };
       this._recomputeSlideMetrics(session);
@@ -647,6 +666,7 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       session.trackWidth = clientWidth;
       session.thumbWidth = thumbWidth;
       session.padStart = session.rtl ? padRight : padLeft;
+      session.padEnd = session.rtl ? padLeft : padRight;
       session.maxTravel = Math.max(0, innerWidth - thumbWidth);
     },
     _lockSlideSession: function _lockSlideSession(event, session) {
@@ -698,7 +718,7 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       const offset = Math.max(0, Math.min(session.maxTravel, signedDx));
       const progress = session.maxTravel > 0 ? offset / session.maxTravel : 0;
       session.progress = progress;
-      this._applySlideVisuals(offset, progress, session.trackWidth, session.thumbWidth, session.padStart);
+      this._applySlideVisuals(offset, progress, session.trackWidth, session.thumbWidth, session.padStart, session.padEnd);
     },
     _finishSlide: function _finishSlide(event, session) {
       const wasLocked = session.locked;
@@ -741,7 +761,7 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
-        startTime: performance.now(),
+        startTime: globalThis.performance.now(),
         durationMs,
         rafId: 0
       };
@@ -788,6 +808,7 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       this._arm();
     },
     _arm: function _arm() {
+      this._clearConfirmTimer();
       this._armed = true;
       clearTimeout(this._armedTimer);
       this._armedTimer = setTimeout(() => {
@@ -834,14 +855,57 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       const label = this.getText().trim() || (this.getTooltip_AsString()?.trim() ?? "");
       const announcement = label ? getBundleText("CONFIRMACTION_A11Y_CONFIRMED", `Confirmed: ${label}`, [label]) : getBundleText("CONFIRMACTION_A11Y_CONFIRMED_GENERIC", "Confirmed");
       announce(announcement);
-      this.fireConfirm({
-        method
-      });
+      this._committing = true;
+      try {
+        this.fireConfirm({
+          method
+        });
+      } finally {
+        this._committing = false;
+      }
+      if (this.isDestroyed() || !this.getEnabled() || Boolean(this.getDisabledReason().trim())) {
+        return;
+      }
+      const bySlide = method === "slide";
+      if (this.getBusy()) {
+        // Keep committed visuals under UI5's native BusyIndicator until setBusy(false).
+        this._clearConfirmTimer();
+        this._confirmed = true;
+        this._confirmedBySlide = bySlide;
+        this._syncConfirmedDom();
+      } else {
+        this._triggerConfirmPulse(bySlide);
+      }
     },
-    _applySlideVisuals: function _applySlideVisuals(offset, progress, trackWidth, thumbWidth, padStart) {
+    _triggerConfirmPulse: function _triggerConfirmPulse(bySlide) {
+      const root = this.getDomRef();
+      if (!root || prefersReducedMotion()) return;
+      this._clearConfirmTimer();
+      this._confirmed = true;
+      this._confirmedBySlide = bySlide;
+      this._syncConfirmedDom();
+      this._confirmTimer = setTimeout(() => {
+        this._confirmTimer = undefined;
+        this._confirmed = false;
+        this._confirmedBySlide = false;
+        this._syncConfirmedDom();
+      }, CONFIRM_PULSE_MS);
+    },
+    _syncConfirmedDom: function _syncConfirmedDom() {
+      const root = this.getDomRef();
+      if (!root) return;
+      root.classList.toggle("ui5MiscUtilConfirmAction--confirmed", this._confirmed);
+      root.classList.toggle("ui5MiscUtilConfirmAction--confirmed-slide", this._confirmed && this._confirmedBySlide);
+    },
+    _applySlideVisuals: function _applySlideVisuals(offset, progress, trackWidth, thumbWidth, padStart, padEnd) {
+      const root = this.getDomRef();
       const track = this._getTrackEl();
       if (!track) return;
-      const fillRatio = trackWidth > 0 ? Math.min(1, (offset + thumbWidth * 0.5 + padStart) / trackWidth) : progress;
+      const thresholdReached = progress >= SLIDE_CONFIRM_THRESHOLD;
+      root?.classList.toggle("ui5MiscUtilConfirmAction--threshold", thresholdReached);
+      const tailExtension = progress * (thumbWidth * 0.5 + padEnd);
+      const rawFillRatio = trackWidth > 0 ? Math.min(1, (offset + thumbWidth * 0.5 + padStart + tailExtension) / trackWidth) : progress;
+      const fillRatio = thresholdReached ? 1 : rawFillRatio;
       track.style.setProperty("--ui5MiscUtilConfirmAction-thumbOffset", `${offset}px`);
       track.style.setProperty("--ui5MiscUtilConfirmAction-fillRatio", `${fillRatio}`);
     },
@@ -864,7 +928,7 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       if (!root || !track) return;
       this._clearSnapTimer();
       const shouldAnimate = animate && !prefersReducedMotion();
-      root.classList.remove("ui5MiscUtilConfirmAction--active");
+      root.classList.remove("ui5MiscUtilConfirmAction--active", "ui5MiscUtilConfirmAction--threshold");
       root.classList.toggle("ui5MiscUtilConfirmAction--snapping", shouldAnimate);
       track.style.removeProperty("--ui5MiscUtilConfirmAction-thumbOffset");
       track.style.removeProperty("--ui5MiscUtilConfirmAction-fillRatio");
@@ -902,6 +966,9 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       this._cancelHold(withFeedback, withFeedback);
       if (!withFeedback) {
         this._clearSnapTimer();
+        if (!this.getBusy()) {
+          this._clearConfirmTimer();
+        }
       }
       if (withFeedback && hadArmed) {
         announceCancelled();
@@ -911,6 +978,13 @@ sap.ui.define(["sap/base/Log", "sap/base/i18n/Localization", "sap/ui/core/Animat
       clearTimeout(this._snapTimer);
       this._snapTimer = undefined;
       this.getDomRef()?.classList.remove("ui5MiscUtilConfirmAction--snapping");
+    },
+    _clearConfirmTimer: function _clearConfirmTimer() {
+      clearTimeout(this._confirmTimer);
+      this._confirmTimer = undefined;
+      this._confirmed = false;
+      this._confirmedBySlide = false;
+      this._syncConfirmedDom();
     },
     _disconnectResizeObserver: function _disconnectResizeObserver() {
       this._resizeObserver?.disconnect();

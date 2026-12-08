@@ -47,6 +47,8 @@ sap.ui.define(["sap/ui/core/IconPool", "sap/ui/core/Renderer"], function (sap_ui
       if (!enabled) rm.class("ui5MiscUtilConfirmAction--disabled");
       if (blocked) rm.class("ui5MiscUtilConfirmAction--blocked");
       if (busy) rm.class("ui5MiscUtilConfirmAction--busy");
+      if (control._isConfirmed()) rm.class("ui5MiscUtilConfirmAction--confirmed");
+      if (control._isConfirmedBySlide()) rm.class("ui5MiscUtilConfirmAction--confirmed-slide");
       const width = control.getWidth();
       if (width) {
         rm.style("width", width);

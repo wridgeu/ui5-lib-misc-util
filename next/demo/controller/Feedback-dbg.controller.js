@@ -176,9 +176,6 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/feedback/AudioFeedb
     },
     onToggleMute: function _onToggleMute() {
       const muted = Boolean(this.playground()?.getProperty("/muted"));
-      if (muted) {
-        this.clearLongTestIndicator();
-      }
       this.getAudioFeedback().setMuted(muted);
       this.logEvent(`setMuted(${String(muted)})`);
     },
@@ -189,10 +186,10 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/feedback/AudioFeedb
       this.logEvent(`setVolume(${volume.toFixed(2)})`);
     },
     onPlayLongTest: function _onPlayLongTest() {
-      this.clearLongTestIndicator();
       const scheduled = this.getAudioFeedback().play(LONG_TEST_STEPS);
       this.syncStatusAfterPlay(scheduled);
       if (scheduled) {
+        this.clearLongTestIndicator();
         this.playground()?.setProperty("/longTestActive", true);
         this._longTestTimer = window.setTimeout(() => {
           this._longTestTimer = null;
@@ -207,16 +204,20 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/feedback/AudioFeedb
       this.logEvent("stop()");
     },
     onPlayProfile: function _onPlayProfile(event) {
-      this.clearLongTestIndicator();
       const profile = event.getSource().data("profile");
       const scheduled = this.getAudioFeedback().play(profile);
+      if (scheduled) {
+        this.clearLongTestIndicator();
+      }
       this.syncStatusAfterPlay(scheduled);
       this.logEvent(`play("${profile}") -> ${String(scheduled)}`);
     },
     onSimulateRapidScan: function _onSimulateRapidScan() {
-      this.clearLongTestIndicator();
       const audioFeedback = this.getAudioFeedback();
       const first = audioFeedback.play(FeedbackProfile.Success);
+      if (first) {
+        this.clearLongTestIndicator();
+      }
       this.syncStatusAfterPlay(first);
       this.logEvent(`rapid scan: play("success") -> ${String(first)}`);
       const timerId = window.setTimeout(() => {
@@ -225,13 +226,15 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/feedback/AudioFeedb
           return;
         }
         const second = audioFeedback.play(FeedbackProfile.Error);
+        if (second) {
+          this.clearLongTestIndicator();
+        }
         this.syncStatusAfterPlay(second);
         this.logEvent(`rapid scan (+40ms): play("error") -> ${String(second)} (preempted)`);
       }, 40);
       this._timers.add(timerId);
     },
     onPlayCustomTone: function _onPlayCustomTone() {
-      this.clearLongTestIndicator();
       const model = this.playground();
       if (!model) {
         return;
@@ -245,11 +248,13 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/feedback/AudioFeedb
       const audioFeedback = this.getAudioFeedback();
       audioFeedback.registerProfile("customTone", steps);
       const scheduled = audioFeedback.play("customTone");
+      if (scheduled) {
+        this.clearLongTestIndicator();
+      }
       this.syncStatusAfterPlay(scheduled);
       this.logEvent(`play("customTone": ${steps[0].frequency}Hz ${steps[0].type} ${steps[0].duration}ms) -> ${String(scheduled)}`);
     },
     onDecodeAndPlayWav: async function _onDecodeAndPlayWav() {
-      this.clearLongTestIndicator();
       const audioFeedback = this.getAudioFeedback();
       const url = sap.ui.require.toUrl("demo/util/app/sounds/sample-chime.wav");
       let arrayBuffer;
@@ -279,6 +284,9 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/feedback/AudioFeedb
       }
       audioFeedback.registerProfile("customWav", buffer);
       const scheduled = audioFeedback.play("customWav");
+      if (scheduled) {
+        this.clearLongTestIndicator();
+      }
       this.syncStatusAfterPlay(scheduled);
       this.logEvent(`play("customWav": AudioBuffer ${buffer.duration.toFixed(2)}s) -> ${String(scheduled)}`);
     }

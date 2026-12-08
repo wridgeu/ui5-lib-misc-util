@@ -143,7 +143,7 @@
 			.ui5MiscUtilConfirmAction--blocked
 		):not(.ui5MiscUtilConfirmAction--busy):not(.ui5MiscUtilConfirmAction--active):not(
 			.ui5MiscUtilConfirmAction--armed
-		)
+		):not(.ui5MiscUtilConfirmAction--confirmed)
 		.ui5MiscUtilConfirmActionTrack:hover {
 		background: var(--ui5MiscUtilConfirmAction-trackBackground, var(--_ca-track-hover-bg));
 		border-color: var(
@@ -178,6 +178,10 @@
 	transition: width @snapDuration cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.ui5MiscUtilConfirmAction--confirmed .ui5MiscUtilConfirmActionFill {
+	width: 100%;
+}
+
 .ui5MiscUtilConfirmAction--mode-hold.ui5MiscUtilConfirmAction--active
 	.ui5MiscUtilConfirmActionFill {
 	width: ~"calc(var(--ui5MiscUtilConfirmAction-fillRatio, 0) * 100%)";
@@ -185,7 +189,13 @@
 
 .ui5MiscUtilConfirmAction--mode-slide.ui5MiscUtilConfirmAction--active
 	.ui5MiscUtilConfirmActionFill {
-	width: ~"calc(var(--ui5MiscUtilConfirmAction-thumbOffset, 0px) + (var(--_ca-thumb-width) / 2) + var(--_ca-pad))";
+	width: ~"calc(var(--ui5MiscUtilConfirmAction-fillRatio, 0) * 100%)";
+}
+
+.ui5MiscUtilConfirmAction--mode-slide.ui5MiscUtilConfirmAction--threshold
+	.ui5MiscUtilConfirmActionFill {
+	width: 100%;
+	transition: width 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 // --- Dual-layer label for guaranteed contrast over unfilled and filled regions ---
@@ -228,9 +238,17 @@
 	transition: clip-path @snapDuration cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.ui5MiscUtilConfirmAction--confirmed .ui5MiscUtilConfirmActionLabel--fill {
+	clip-path: inset(0);
+}
+
 .ui5MiscUtilConfirmAction--mode-slide .ui5MiscUtilConfirmActionLabel--fill {
 	padding-inline-start: ~"calc(var(--_ca-thumb-width) + 0.5rem + var(--_ca-pad))";
 	padding-inline-end: ~"calc(0.75rem + var(--_ca-pad))";
+}
+
+.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionLabel--fill {
+	transition: clip-path 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .ui5MiscUtilConfirmAction--mode-hold .ui5MiscUtilConfirmActionLabel--fill {
@@ -323,12 +341,29 @@
 	border-style: dashed;
 }
 
+.ui5MiscUtilConfirmAction--confirmed .ui5MiscUtilConfirmActionTrack {
+	animation: ui5MiscUtilConfirmActionPulse 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 .ui5MiscUtilConfirmAction--blocked .ui5MiscUtilConfirmActionThumb {
 	background: var(--ui5MiscUtilConfirmAction-trackBackground, var(--_ca-track-bg));
 	color: var(--ui5MiscUtilConfirmAction-trackTextColor, var(--_ca-track-text));
 	border-color: var(--ui5MiscUtilConfirmAction-trackTextColor, var(--_ca-track-text));
 	border-style: dashed;
 	box-shadow: none;
+}
+
+.ui5MiscUtilConfirmAction--confirmed-slide .ui5MiscUtilConfirmActionThumb {
+	inset-inline-start: ~"calc(100% - var(--_ca-thumb-width) - var(--_ca-pad))";
+}
+
+.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionThumb {
+	transform: ~"translateX(var(--ui5MiscUtilConfirmAction-thumbOffset, 0px)) scale(1.04)";
+	box-shadow: var(--sapContent_Shadow1, var(--sapContent_Shadow0));
+}
+
+[dir="rtl"] .ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionThumb {
+	transform: ~"translateX(calc(var(--ui5MiscUtilConfirmAction-thumbOffset, 0px) * -1)) scale(1.04)";
 }
 
 .ui5MiscUtilConfirmActionReason {
@@ -517,12 +552,55 @@
 			.ui5MiscUtilConfirmAction--blocked
 		):not(.ui5MiscUtilConfirmAction--busy):not(.ui5MiscUtilConfirmAction--active):not(
 			.ui5MiscUtilConfirmAction--armed
-		)
+		):not(.ui5MiscUtilConfirmAction--confirmed)
 		.ui5MiscUtilConfirmActionTrack:hover
 		.ui5MiscUtilConfirmActionRingTrack {
 		opacity: 1;
 		stroke-width: 3.5;
 	}
+}
+
+// --- Confirmed completion pulse ---
+
+@keyframes ui5MiscUtilConfirmActionPulse {
+	0% {
+		transform: scale(1);
+		box-shadow: 0 0 0 0 var(--ui5MiscUtilConfirmAction-fillBackground, var(--_ca-fill-bg));
+	}
+
+	40% {
+		transform: scale(1.012);
+		box-shadow: 0 0 0 4px
+			color-mix(
+				in srgb,
+				var(--ui5MiscUtilConfirmAction-fillBackground, var(--_ca-fill-bg)) 35%,
+				transparent
+			);
+	}
+
+	100% {
+		transform: scale(1);
+		box-shadow: 0 0 0 0 transparent;
+	}
+}
+
+[dir="rtl"] .ui5MiscUtilConfirmAction--confirmed .ui5MiscUtilConfirmActionLabel--fill {
+	clip-path: inset(0);
+}
+
+.ui5MiscUtilConfirmAction--hold-circlefill.ui5MiscUtilConfirmAction--confirmed
+	.ui5MiscUtilConfirmActionFill {
+	transform: scale(1);
+}
+
+.ui5MiscUtilConfirmAction--hold-circlefill.ui5MiscUtilConfirmAction--confirmed
+	.ui5MiscUtilConfirmActionLabel--fill {
+	clip-path: circle(50% at 50% 50%);
+}
+
+.ui5MiscUtilConfirmAction--confirmed .ui5MiscUtilConfirmActionRingProgress {
+	opacity: 1;
+	stroke-dashoffset: 0;
 }
 
 // --- Reduced motion ---
@@ -531,17 +609,30 @@
 	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionThumb,
 	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionFill,
 	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionLabel--fill,
-	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionRingProgress {
+	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionRingProgress,
+	.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionFill,
+	.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionLabel--fill {
 		transition: none;
+	}
+
+	.ui5MiscUtilConfirmAction--confirmed .ui5MiscUtilConfirmActionTrack {
+		animation: none;
 	}
 }
 
-html[data-sap-ui-animation="off"] {
+html[data-sap-ui-animation="off"],
+html[data-sap-ui-animation="minimal"] {
 	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionThumb,
 	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionFill,
 	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionLabel--fill,
-	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionRingProgress {
+	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionRingProgress,
+	.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionFill,
+	.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionLabel--fill {
 		transition: none;
+	}
+
+	.ui5MiscUtilConfirmAction--confirmed .ui5MiscUtilConfirmActionTrack {
+		animation: none;
 	}
 }
 
@@ -638,7 +729,9 @@ html[data-sap-ui-animation="off"] {
 
 	.ui5MiscUtilConfirmAction:not(.ui5MiscUtilConfirmAction--disabled):not(
 			.ui5MiscUtilConfirmAction--blocked
-		):not(.ui5MiscUtilConfirmAction--busy):not(.ui5MiscUtilConfirmAction--active)
+		):not(.ui5MiscUtilConfirmAction--busy):not(.ui5MiscUtilConfirmAction--active):not(
+			.ui5MiscUtilConfirmAction--confirmed
+		)
 		.ui5MiscUtilConfirmActionTrack:hover {
 		background: ButtonFace;
 		border-color: Highlight;
@@ -646,14 +739,18 @@ html[data-sap-ui-animation="off"] {
 
 	.ui5MiscUtilConfirmAction--hold-circlering:not(.ui5MiscUtilConfirmAction--disabled):not(
 			.ui5MiscUtilConfirmAction--blocked
-		):not(.ui5MiscUtilConfirmAction--busy):not(.ui5MiscUtilConfirmAction--active)
+		):not(.ui5MiscUtilConfirmAction--busy):not(.ui5MiscUtilConfirmAction--active):not(
+			.ui5MiscUtilConfirmAction--confirmed
+		)
 		.ui5MiscUtilConfirmActionTrack:hover {
 		border: 0;
 	}
 
 	.ui5MiscUtilConfirmAction--hold-circlering:not(.ui5MiscUtilConfirmAction--disabled):not(
 			.ui5MiscUtilConfirmAction--blocked
-		):not(.ui5MiscUtilConfirmAction--busy):not(.ui5MiscUtilConfirmAction--active)
+		):not(.ui5MiscUtilConfirmAction--busy):not(.ui5MiscUtilConfirmAction--active):not(
+			.ui5MiscUtilConfirmAction--confirmed
+		)
 		.ui5MiscUtilConfirmActionTrack:hover
 		.ui5MiscUtilConfirmActionRingTrack {
 		stroke: Highlight;

@@ -34,6 +34,7 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/actions/ActionState
         holdDurationMs: 800,
         holdVariant: "Bar",
         asyncDelay: false,
+        repeatable: false,
         eventLog: ""
       });
       const view = this.getView();
@@ -83,6 +84,18 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/actions/ActionState
       this._actionState?.setState({
         ...data
       });
+    },
+    onEnableHoldActions: function _onEnableHoldActions() {
+      const model = this._scenarioModel();
+      if (!model) return;
+      const next = {
+        ...model.getData(),
+        huClosed: true,
+        wtOpen: true
+      };
+      model.setData(next);
+      this._actionState?.setState(next);
+      this.logEvent("enableHoldActions()");
     },
     onResetScenario: function _onResetScenario() {
       this._cancelPendingDelay();
@@ -147,7 +160,10 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/actions/ActionState
       if (epoch !== this._delayEpoch || !model || !this._actionState || this._actionState.isDestroyed()) {
         return;
       }
-      const next = {
+      const repeatable = Boolean(playground?.getProperty("/repeatable"));
+      const next = repeatable ? {
+        ...model.getData()
+      } : {
         ...model.getData(),
         ...patch
       };

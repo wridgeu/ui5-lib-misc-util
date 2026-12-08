@@ -419,9 +419,11 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/Log"], function (BaseObject, Log)
       return running;
     },
     /**
-     * Mutes or unmutes playback immediately without losing the configured volume level.
+     * Mutes or unmutes playback immediately without losing the configured volume level
+     * or stopping active voices. While muted, {@link play} returns `false`; unmuting
+     * restores volume for any voices still playing.
      *
-     * @param muted - `true` to mute playback and stop active voices, `false` to restore volume
+     * @param muted - `true` to silence master output, `false` to restore configured volume
      */
     setMuted: function _setMuted(muted) {
       if (this._destroyed) {
@@ -429,9 +431,6 @@ sap.ui.define(["sap/ui/base/Object", "sap/base/Log"], function (BaseObject, Log)
       }
       this._muted = Boolean(muted);
       this._applyMasterGain();
-      if (this._muted) {
-        this._stopActiveVoices(REPLACE_FADE_SECONDS);
-      }
     },
     /**
      * Checks whether playback is muted.
