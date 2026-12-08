@@ -66,6 +66,10 @@ builder:
   resources:
     excludes:
       - "/test-resources/**"
+      - "/resources/demo/util/app/mockdata/**"
+  componentPreload:
+    excludes:
+      - "demo/util/app/thirdparty/"
   customTasks:
     - name: ui5-tooling-transpile-task
       afterTask: replaceVersion
