@@ -916,6 +916,8 @@ export default class CellGrid extends Control {
 	static readonly renderer: Partial<typeof CellGridRenderer> = CellGridRenderer;
 
 	private _dndConfigured!: boolean;
+	private _internalDragInfo!: DragInfo | null;
+	private _internalDropInfo!: DropInfo | null;
 	/**
 	 * Reference to the item that currently owns the roving tabindex.
 	 * `null` before any cell has been focused (initial render) - the
@@ -955,6 +957,8 @@ export default class CellGrid extends Control {
 	init(): void {
 		super.init();
 		this._dndConfigured = false;
+		this._internalDragInfo = null;
+		this._internalDropInfo = null;
 		this._focusedItem = null;
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
@@ -1603,16 +1607,20 @@ export default class CellGrid extends Control {
 		// cannot commit any more; end it instead of leaving it to a later Space/tap.
 		this._pruneStaleGesturesBeforeRender();
 
-		// Only recreate DnD config when the enabled state changes.
-		// `destroyDragDropConfig` wipes the DragInfo's EventProvider registry,
+		// Only recreate internal DnD config when the enabled state changes.
+		// Destroying `_internalDragInfo` wipes its EventProvider registry,
 		// so an in-flight mouse drag never reaches its `dragEnd`; keyboard
 		// drags are cancelled below while their config still exists.
+		// Consumer-attached `dragDropConfig` entries are preserved untouched.
 		const shouldEnable = this.getDragDropEnabled();
 		if (shouldEnable !== this._dndConfigured) {
 			if (!shouldEnable && this._keyboardDragState) {
 				this._cancelKeyboardDrag();
 			}
-			this.destroyDragDropConfig();
+			this._internalDragInfo?.destroy();
+			this._internalDragInfo = null;
+			this._internalDropInfo?.destroy();
+			this._internalDropInfo = null;
 			if (shouldEnable) {
 				// The group keeps another CellGrid's DropInfo from accepting
 				// this control's items (a DropInfo without a group accepts any drag).
@@ -1624,6 +1632,7 @@ export default class CellGrid extends Control {
 					this._onDragStart(event),
 				);
 				dragInfo.attachDragEnd((event) => this._onDragEnd(event));
+				this._internalDragInfo = dragInfo;
 				this.addDragDropConfig(dragInfo);
 
 				const dropInfo = new DropInfo({ groupName: this.getId() });
@@ -1636,6 +1645,7 @@ export default class CellGrid extends Control {
 				});
 				dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
 				dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
+				this._internalDropInfo = dropInfo;
 				this.addDragDropConfig(dropInfo);
 			}
 			this._dndConfigured = shouldEnable;
@@ -4002,6 +4012,8 @@ export default class CellGrid extends Control {
 		this._nestIndex = null;
 		this._focusedItem = null;
 		this._dndConfigured = false;
+		this._internalDragInfo = null;
+		this._internalDropInfo = null;
 		this._rendererApi = null;
 		super.exit();
 	}

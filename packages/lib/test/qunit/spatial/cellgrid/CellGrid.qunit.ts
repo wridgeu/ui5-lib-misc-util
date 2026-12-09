@@ -9,6 +9,7 @@ import Input from "sap/m/Input";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
+import DropInfo from "sap/ui/core/dnd/DropInfo";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
 import type RenderManager from "sap/ui/core/RenderManager";
@@ -3871,6 +3872,54 @@ QUnit.test("setDragDropEnabled(false) cancels an active keyboard drag", async (a
 	);
 	assert.ok(dragEndFired, "dragEnd fired");
 });
+
+QUnit.test(
+	"setDragDropEnabled preserves consumer-attached dragDropConfig entries",
+	async (assert: Assert) => {
+		const consumerDropInfo = new DropInfo({ groupName: "externalTransfer" });
+		rerenderCellGrid = new CellGrid({
+			columns: 2,
+			rows: 2,
+			dragDropEnabled: true,
+			dragDropConfig: [consumerDropInfo],
+		});
+		rerenderCellGrid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			rerenderCellGrid.getDragDropConfig().length,
+			3,
+			"consumer DropInfo coexists with internal DragInfo and DropInfo",
+		);
+		assert.ok(
+			rerenderCellGrid.getDragDropConfig().includes(consumerDropInfo),
+			"consumer DropInfo present after initial render",
+		);
+
+		rerenderCellGrid.setDragDropEnabled(false);
+		await nextUIUpdate();
+
+		assert.deepEqual(
+			rerenderCellGrid.getDragDropConfig(),
+			[consumerDropInfo],
+			"disabling internal DnD removes only internal configs",
+		);
+		assert.notOk(consumerDropInfo.isDestroyed(), "consumer DropInfo is not destroyed");
+
+		rerenderCellGrid.setDragDropEnabled(true);
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			rerenderCellGrid.getDragDropConfig().length,
+			3,
+			"re-enabling internal DnD restores 2 internal configs without duplicating",
+		);
+		assert.ok(
+			rerenderCellGrid.getDragDropConfig().includes(consumerDropInfo),
+			"consumer DropInfo survives false -> true toggle",
+		);
+	},
+);
 
 QUnit.test(
 	"opting out or disabling resize cancels an active keyboard resize",

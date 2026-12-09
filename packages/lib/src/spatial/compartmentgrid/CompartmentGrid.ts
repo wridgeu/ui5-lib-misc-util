@@ -183,6 +183,7 @@ export default class CompartmentGrid extends Control {
 				type: "ui5.misc.util.spatial.compartmentgrid.CompartmentGridItem",
 				multiple: true,
 				singularName: "item",
+				dnd: { draggable: true, droppable: false },
 			},
 		},
 		defaultAggregation: "items",
