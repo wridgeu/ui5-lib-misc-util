@@ -113,12 +113,12 @@ contract is identical.
 | `--ui5MiscUtilBasicCellGridCell-focusOutline`          | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                  |
 | `--ui5MiscUtilBasicCellGridCell-restingShadow`         | Always-on two-layer `color-mix` drop-shadow stack (see source)                                                            |
 | `--ui5MiscUtilBasicCellGridCell-hoverShadow`           | Two-layer `color-mix` drop-shadow stack on hover (see source)                                                             |
-| `--ui5MiscUtilBasicCellGridCell-immovableOpacity`      | `0.7` (`1` under forced colors)                                                                                           |
+| `--ui5MiscUtilBasicCellGridCell-immovableOpacity`      | `0.7` (`1` in HCB/HCW/forced-colors)                                                                                      |
 | `--ui5MiscUtilBasicCellGridCell-immovableCursor`       | `default`                                                                                                                 |
 | `--ui5MiscUtilBasicCellGridCell-immovableMarker`       | `"\e153"` (SAP-icons lock); `none` hides it                                                                               |
 | `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker` | `"\e0a0"` (SAP-icons pin); `none` hides it                                                                                |
 
-Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` in consumer CSS to disable the focus indicator. To mute the cell drop-shadow, set **both** `-restingShadow` and `-hoverShadow` to `none`. Each rule sets `box-shadow` directly, so muting only one leaves an asymmetric shadow artifact on hover. Library CSS loads first, so consumer overrides win by cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
+Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` in consumer CSS to disable the focus indicator. To mute the cell drop-shadow, set **both** `-restingShadow` and `-hoverShadow` to `none`. Each rule sets `box-shadow` directly, so muting only one leaves an asymmetric shadow artifact on hover. For custom state rules (e.g. `.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--myState`), compound with the block class (`(0,2,0)`) so consumer styles survive runtime theme switches when UI5 re-appends `library.css` without `!important`. For the override recipe and a runnable demo, see [Recipes: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
 
 ## Usage example
 

@@ -55,10 +55,7 @@
 						max="{ws>/selectedTaskRemaining}"
 						step="1"
 						validationMode="LiveChange"
-						valueState="{= ${ws>/dialog/transferQtyInvalid} ? 'Error' : 'None' }"
 						valueStateText="{parts: ['i18n>ewmPackstation.transferQtyRangeError', 'ws>/selectedTaskRemaining'], formatter: 'formatMessage'}"
-						change=".onTransferQtyChange"
-						validationError=".onTransferQtyValidationError"
 						width="8rem"
 						class="sapUiTinyMarginEnd"
 					/>
@@ -70,7 +67,7 @@
 			<Button id="transferQtyConfirmBtn"
 				text="{parts: ['i18n>ewmPackstation.transferDialogConfirm', 'ws>/dialog/transferQty', 'ws>/selectedTask/unitOfMeasure'], formatter: 'formatMessage'}"
 				type="Emphasized"
-				enabled="{parts: ['actions>/busy', 'ws>/dialog/transferQty', 'ws>/selectedTaskRemaining', 'ws>/dialog/transferQtyInvalid'], formatter: 'formatter.ewmPackstation.isTransferConfirmEnabled'}"
+				enabled="{parts: ['actions>/busy', 'ws>/dialog/transferQty', 'ws>/selectedTaskRemaining'], formatter: 'formatter.ewmPackstation.isTransferConfirmEnabled'}"
 				press=".onConfirmTransferDialog" />
 			<Button text="{i18n>ewmPackstation.cancel}"
 				press=".onCloseActiveDialog"

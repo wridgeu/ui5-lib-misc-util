@@ -277,13 +277,12 @@ QUnit.test("canDragTransfer, dragReadyAttr, and transfer dialog formatters", (as
 	assert.strictEqual(ewmPackstation.isPartialTransferMode("partial"), true);
 	assert.strictEqual(ewmPackstation.isPartialTransferMode("full"), false);
 
-	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 2, 3, false), true);
-	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(true, 2, 3, false), false);
-	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 2, 3, true), false);
-	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 1.5, 3, false), false);
-	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 0, 3, false), false);
-	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 4, 3, false), false);
-	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, Number.NaN, 3, false), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 2, 3), true);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(true, 2, 3), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 1.5, 3), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 0, 3), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 4, 3), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, Number.NaN, 3), false);
 });
 
 QUnit.module("formatter - lightBar");

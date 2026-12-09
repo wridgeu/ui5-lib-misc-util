@@ -88,7 +88,6 @@ interface WorkstationViewData {
 		exceptionNote: string;
 		transferMode: "full" | "partial";
 		transferQty: number;
-		transferQtyInvalid: boolean;
 	};
 }
 
@@ -120,7 +119,6 @@ function emptyViewData(): WorkstationViewData {
 			exceptionNote: "",
 			transferMode: "full",
 			transferQty: 1,
-			transferQtyInvalid: false,
 		},
 	};
 }
@@ -358,7 +356,6 @@ export default class EwmPackstation extends BaseController {
 			...currentDialog,
 			transferMode: "full",
 			transferQty: remaining,
-			transferQtyInvalid: false,
 		});
 		this.openModal("ewmTransferQuantity", "EwmTransferQuantity");
 	}
@@ -366,7 +363,6 @@ export default class EwmPackstation extends BaseController {
 	public onTransferModeChange(event: SegmentedButton$SelectionChangeEvent): void {
 		const mode = (event.getParameter("item")?.getKey() ?? "full") as "full" | "partial";
 		const maxQty = Number(this.wsModel.getProperty("/selectedTaskRemaining") ?? 1);
-		this.wsModel.setProperty("/dialog/transferQtyInvalid", false);
 		if (mode === "full") {
 			this.focusHandler.cancel();
 			this.wsModel.setProperty("/dialog/transferQty", maxQty);
@@ -380,16 +376,7 @@ export default class EwmPackstation extends BaseController {
 		this.focusHandler.set("ewmTransferQuantity--transferQtyStepInput");
 	}
 
-	public onTransferQtyChange(): void {
-		this.wsModel.setProperty("/dialog/transferQtyInvalid", false);
-	}
-
-	public onTransferQtyValidationError(): void {
-		this.wsModel.setProperty("/dialog/transferQtyInvalid", true);
-	}
-
 	public onConfirmTransferDialog(): void {
-		if (this.wsModel.getProperty("/dialog/transferQtyInvalid")) return;
 		const mode = String(this.wsModel.getProperty("/dialog/transferMode") ?? "full");
 		const maxQty = Number(this.wsModel.getProperty("/selectedTaskRemaining") ?? 1);
 		const requested =

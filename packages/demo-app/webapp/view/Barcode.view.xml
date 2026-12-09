@@ -327,6 +327,7 @@
 									</VBox>
 									<Text
 										text="{parts: ['view>/label/format', 'i18n>barcode.labelFormat4x6', 'i18n>barcode.labelFormatA6'], formatter: 'formatter.barcodeLabel.formatLabel'}"
+										wrapping="false"
 										class="demoShippingLabel__badge"
 									/>
 								</HBox>
@@ -353,6 +354,7 @@
 
 								<VBox
 									renderType="Bare"
+									alignItems="Center"
 									visible="{path: 'view>/label/handling', formatter: 'formatter.barcodeLabel.hasText'}"
 									class="demoShippingLabel__handling sapUiTinyMarginBottom"
 								>

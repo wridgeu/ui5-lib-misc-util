@@ -266,11 +266,9 @@ export const ewmPackstation = {
 		busy: boolean | null | undefined,
 		qty: number | null | undefined,
 		maxQty: number | null | undefined,
-		invalid?: boolean | null,
 	): boolean {
 		return (
 			!busy &&
-			!invalid &&
 			typeof qty === "number" &&
 			typeof maxQty === "number" &&
 			Number.isInteger(qty) &&

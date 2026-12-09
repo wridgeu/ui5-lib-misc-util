@@ -460,10 +460,10 @@ Three customization paths, from lightest to heaviest:
 The `cornerShape` property controls the border-radius of the CellGrid shell and
 all of its cells.
 
-| Value       | Default | Description                                                       |
-| ----------- | ------- | ----------------------------------------------------------------- |
-| `"Rounded"` | yes     | Uses `var(--sapElement_BorderCornerRadius)`. Tracks active theme. |
-| `"Sharp"`   | no      | Forces zero border-radius on the shell and every cell.            |
+| Value       | Default | Description                                                                   |
+| ----------- | ------- | ----------------------------------------------------------------------------- |
+| `"Rounded"` | yes     | Uses `var(--sapElement_BorderCornerRadius)`. Tracks active theme.             |
+| `"Sharp"`   | no      | Forces zero border-radius on the shell, every cell, and drop/swap indicators. |
 
 ```xml
 <cellgrid:CellGrid cornerShape="Sharp" ... />
@@ -520,7 +520,7 @@ rule at the same specificity wins by source order:
 | `--ui5MiscUtilCellGridCell-focusOutline`          | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                                                                                        |
 | `--ui5MiscUtilCellGridCell-restingShadow`         | Always-on two-layer `color-mix` drop-shadow stack (see source)                                                                                                                                  |
 | `--ui5MiscUtilCellGridCell-hoverShadow`           | Two-layer `color-mix` drop-shadow stack on hover (see source)                                                                                                                                   |
-| `--ui5MiscUtilCellGridCell-immovableOpacity`      | `0.7` (`1` under forced colors)                                                                                                                                                                 |
+| `--ui5MiscUtilCellGridCell-immovableOpacity`      | `0.7` (`1` in HCB/HCW/forced-colors)                                                                                                                                                            |
 | `--ui5MiscUtilCellGridCell-immovableCursor`       | `default`                                                                                                                                                                                       |
 | `--ui5MiscUtilCellGridCell-immovableMarker`       | `"\e153"` (SAP-icons lock); `none` hides it                                                                                                                                                     |
 | `--ui5MiscUtilCellGridCell-nonDisplaceableMarker` | `"\e0a0"` (SAP-icons pin); `none` hides it                                                                                                                                                      |
