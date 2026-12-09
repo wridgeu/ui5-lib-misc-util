@@ -8,18 +8,18 @@
  * the rule. This file shows that pattern.
  */
 
-.ui5MiscUtilCellGridCell--occupied,
-.ui5MiscUtilBasicCellGridCell--occupied {
+.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--occupied,
+.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--occupied {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
-.ui5MiscUtilCellGridCell--active,
-.ui5MiscUtilBasicCellGridCell--active {
+.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--active,
+.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--active {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
-.ui5MiscUtilCellGridCell--blocked,
-.ui5MiscUtilBasicCellGridCell--blocked {
+.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--blocked,
+.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--blocked {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
@@ -32,8 +32,8 @@
  * background and red border communicate the restriction; the two flags keep
  * it from being dragged, swapped or displaced.
  */
-.ui5MiscUtilCellGridCell--noDropZone,
-.ui5MiscUtilBasicCellGridCell--noDropZone {
+.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--noDropZone,
+.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--noDropZone {
 	background: repeating-linear-gradient(
 		45deg,
 		transparent,
@@ -44,10 +44,6 @@
 	border-color: var(--sapErrorBorderColor);
 	/* Reserve room for the no-entry icon so the title never runs under it. */
 	padding-inline-end: 1.75rem;
-}
-.ui5MiscUtilCellGridCell--noDropZone .ui5MiscUtilCellGridCell__subtitle,
-.ui5MiscUtilBasicCellGridCell--noDropZone .ui5MiscUtilBasicCellGridCell__subtitle {
-	color: var(--sapContent_LabelColor);
 }
 
 /* When a cell is both immovable AND noDropZone (the placeholder pattern), swap
@@ -115,10 +111,7 @@
  * non-square span would clip. Size the wrapper to the swapped dimensions via
  * container units; browsers without them keep the clipping fallback above. */
 @supports (container-type: size) {
-	:is(.ui5MiscUtilCellGridCell, .ui5MiscUtilBasicCellGridCell):has(
-		[data-rotation-aware="90"],
-		[data-rotation-aware="270"]
-	) {
+	.ui5MiscUtilCellGridCell:has([data-rotation-aware="90"], [data-rotation-aware="270"]) {
 		container-type: size;
 	}
 	[data-rotation-aware="90"],
@@ -161,7 +154,7 @@
  * Classes bound by the spatial demo pages. The --ui5MiscUtil* variables are
  * the documented overrides read by the library's own styles.
  */
-.ui5MiscUtilCompartmentGridItem--picked {
+.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--picked {
 	border-color: var(--sapContent_FocusColor);
 	background: var(--sapList_SelectionBackgroundColor, var(--sapInformationBackground));
 }
@@ -283,9 +276,13 @@
 	color: var(--sapCriticalTextColor, var(--sapCriticalElementColor));
 }
 
-.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA:hover,
-.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB:hover {
-	box-shadow: var(--sapContent_Shadow1, 0 4px 12px rgb(0 0 0 / 14%));
+@media (hover: hover) {
+	.demoLightBar
+		.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA:hover,
+	.demoLightBar
+		.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB:hover {
+		box-shadow: var(--sapContent_Shadow1, 0 4px 12px rgb(0 0 0 / 14%));
+	}
 }
 
 .demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-done {
@@ -310,6 +307,21 @@
 	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
 		transition: none;
 	}
+}
+
+html[data-sap-ui-animation="off"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+html[data-sap-ui-animation="minimal"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+html[data-sap-ui-animation="off"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB,
+html[data-sap-ui-animation="minimal"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+	transition: none;
 }
 
 @media (forced-colors: active) {
