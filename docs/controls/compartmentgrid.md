@@ -16,7 +16,7 @@ In warehouse terms, it models a tote, divided bin, or put-wall cubby. See [Vocab
 - **Supervisor dashboards.** Static occupancy overviews for compartmentalized containers (dividers, tote trays) show fill state across multiple HUs at a glance.
 - **Packing screens.** Consolidation flows place picked items into shipping containers, and each compartment tracks a quantity or material.
 
-Use `CellGrid` or `BasicCellGrid` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
+Use `CellGrid` or `BasicCellGrid` instead when items are individually addressable and the user rearranges them via drag-and-drop. (`CompartmentGrid`'s `items` aggregation declares `dnd: { draggable: true, droppable: false }`, so consumers can opt in to outbound dragging via `sap.ui.core.dnd.DragInfo` — for example dragging source compartments onto a `CellGrid` in the [EWM Pick & Pack Workstation](../recipes/ewm-packstation.md) — while keeping `CompartmentGrid` itself non-droppable.) Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
 
 <a id="compartmentgrid-domain-context"></a>
 

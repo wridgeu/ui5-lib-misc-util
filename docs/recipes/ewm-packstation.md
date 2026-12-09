@@ -2,7 +2,7 @@
 
 # EWM Pick & Pack Workstation Showcase
 
-**Demo:** [`EwmPackstation.view.xml`](../../packages/demo-app/webapp/view/EwmPackstation.view.xml) · [`EwmPackstation.controller.ts`](../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts) · [`ewmPackstation.ts`](../../packages/demo-app/webapp/model/ewmPackstation.ts)
+**Demo:** [`EwmPackstation.view.xml`](../../packages/demo-app/webapp/view/EwmPackstation.view.xml) · [`EwmPackstation.controller.ts`](../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts) · [`ewmPackstation.ts`](../../packages/demo-app/webapp/model/ewmPackstation.ts) · [`formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts)
 
 **Fragments:** [`EwmPackstationCompartment.fragment.xml`](../../packages/demo-app/webapp/fragment/EwmPackstationCompartment.fragment.xml) · [`EwmCreateShippingHu.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmCreateShippingHu.fragment.xml) · [`EwmReportException.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmReportException.fragment.xml) · [`EwmTransferQuantity.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmTransferQuantity.fragment.xml)
 

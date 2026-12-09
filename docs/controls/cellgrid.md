@@ -174,7 +174,7 @@ onDragEnd(): void {
 }
 ```
 
-Drags stay within one control. `DragInfo` and `DropInfo` use the control ID as `groupName`, so users cannot drop an item into another `CellGrid`. A mouse drop released outside the grid tracks (over the header, or over empty background around fixed-size tracks) fires neither `dropRequested` nor `drop`.
+Drags stay within one control. Internal `DragInfo` and `DropInfo` use the control ID as `groupName`, so built-in drags do not drop items into another `CellGrid`. Consumer-attached `dragDropConfig` entries (such as a `sap.ui.core.dnd.DropInfo` with a custom `groupName` for cross-control drops from a `CompartmentGrid`) are preserved untouched across `dragDropEnabled` toggles and re-renders (see [EWM Pick & Pack Workstation](../recipes/ewm-packstation.md)). A mouse drop released outside the grid tracks (over the header, or over empty background around fixed-size tracks) fires neither `dropRequested` nor `drop`.
 
 ## Resize
 

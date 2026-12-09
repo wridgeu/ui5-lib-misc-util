@@ -4,7 +4,7 @@
 
 `CompartmentGrid` renders a handling unit as a divided grid of compartments. Each `CompartmentGridItem` is placed by its `logPos`, a 2-digit SAP EWM coordinate where the tens digit is the row and the ones digit is the column. `selectedKey` tracks selection, and pressing an already-selected compartment toggles it off. The demo includes three sections: a property-bound generic playground, an EWM grid with a custom header and four-corner content fragment, and a 1×N virtual pick/put light bar. See [API reference § Vocabulary](../controls/README.md#vocabulary) for warehouse terminology.
 
-**Demo:** [`GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml) · [`GridvisCompartmentGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts) · [`CompartmentGridItemMaterialContent.fragment.xml`](../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml) · [`CompartmentGridLightBarSlot.fragment.xml`](../../packages/demo-app/webapp/fragment/CompartmentGridLightBarSlot.fragment.xml)
+**Demo:** [`GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml) · [`GridvisCompartmentGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts) · [`CompartmentGridItemMaterialContent.fragment.xml`](../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml) · [`CompartmentGridLightBarSlot.fragment.xml`](../../packages/demo-app/webapp/fragment/CompartmentGridLightBarSlot.fragment.xml) · [`formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts)
 
 **Lib reference:** [spatial/compartmentgrid](../controls/compartmentgrid.md)
 

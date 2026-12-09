@@ -2,7 +2,7 @@
 
 # Barcode Recipes
 
-**Demo:** [`Barcode.view.xml`](../../packages/demo-app/webapp/view/Barcode.view.xml) · [`Barcode.controller.ts`](../../packages/demo-app/webapp/controller/Barcode.controller.ts) · [`barcode-label.css`](../../packages/demo-app/webapp/css/barcode-label.css)
+**Demo:** [`Barcode.view.xml`](../../packages/demo-app/webapp/view/Barcode.view.xml) · [`Barcode.controller.ts`](../../packages/demo-app/webapp/controller/Barcode.controller.ts) · [`barcode-label.css`](../../packages/demo-app/webapp/css/barcode-label.css) · [`formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts)
 
 **Lib reference:** [barcode](../modules/barcode.md)
 
