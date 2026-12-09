@@ -18,7 +18,7 @@ Every client-side recipe embeds an interactive **Live Playground** in the docs s
 | `focus`               | [Focus Recipes](focus.md)                               | [API](../modules/focus.md)                 |
 | `actions`             | [Actions & ConfirmAction Recipes](actions.md)           | [API](../modules/actions.md)               |
 | `scanner`             | [Scanner & GS1 Recipes](scanner.md)                     | [API](../modules/scanner.md)               |
-| `barcode`             | [Barcode Recipes](barcode.md)                           | [API](../modules/barcode.md)               |
+| `barcode`             | [Barcode & SSCC Label Recipes](barcode.md)              | [API](../modules/barcode.md)               |
 | `feedback`            | [AudioFeedback Recipes](feedback.md)                    | [API](../modules/feedback.md)              |
 
 ## `spatial` Controls
@@ -27,7 +27,7 @@ Every client-side recipe embeds an interactive **Live Playground** in the docs s
 | :------------------------ | :------------------------------------------------------------------------------------------------ | :------------------------------------ |
 | `spatial/cellgrid`        | [CellGrid, EWM V4 & Nesting Recipes](gridvis-cellgrid.md)                                         | [API](../controls/cellgrid.md)        |
 | `spatial/basiccellgrid`   | [BasicCellGrid Recipes](gridvis-basiccellgrid.md)                                                 | [API](../controls/basiccellgrid.md)   |
-| `spatial/compartmentgrid` | [CompartmentGrid Recipes](gridvis-compartmentgrid.md)                                             | [API](../controls/compartmentgrid.md) |
+| `spatial/compartmentgrid` | [CompartmentGrid & 1×N Light Bar Recipes](gridvis-compartmentgrid.md)                             | [API](../controls/compartmentgrid.md) |
 | `spatial/dynamicgrid`     | [DynamicGrid Recipes](gridvis-dynamicgrid.md)                                                     | [API](../controls/dynamicgrid.md)     |
 | `spatial/stack`           | [`spatial/stack` (2D/3D Palletization)](stackvis.md) · [Customization](stackvis-customization.md) | [API](../controls/stackvis.md)        |
 
