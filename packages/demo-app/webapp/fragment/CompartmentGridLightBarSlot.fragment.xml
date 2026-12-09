@@ -25,7 +25,7 @@
 				text="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorTag'}"
 				state="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorState'}"
 				inverted="true"
-				visible="{= Boolean(${lightBar>operator}) }"
+				visible="{path: 'lightBar>operator', formatter: 'formatter.lightBar.hasOperator'}"
 			/>
 		</HBox>
 
@@ -38,7 +38,7 @@
 				class="demoLightBarArrow sapUiTinyMarginEnd"
 			/>
 			<ObjectNumber
-				number="{= '×' + ${lightBar>qty} }"
+				number="{path: 'lightBar>qty', formatter: 'formatter.lightBar.quantityCue'}"
 				state="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorState'}"
 				emphasized="true"
 				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"

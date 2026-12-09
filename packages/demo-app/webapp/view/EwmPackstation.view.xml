@@ -107,7 +107,7 @@
 					visible="{= !${ws>/sourceHu} }" />
 
 				<HBox class="demoColumns sapUiSmallMarginBottom" visible="{= !!${ws>/sourceHu} }">
-					<Panel>
+					<Panel class="sapUiSmallMarginBottom">
 						<headerToolbar>
 							<OverflowToolbar>
 								<Title id="sourceHuPanelTitle"
@@ -378,6 +378,7 @@
 							count="{= String((${ws>/activeShipHu/items} || []).length) }">
 							<Table id="packedItemsTable"
 								ariaLabelledBy="shippingHuPanelTitle"
+								autoPopinMode="true"
 								items="{ws>/activeShipHu/items}"
 								noDataText="{i18n>ewmPackstation.packedEmpty}">
 								<columns>

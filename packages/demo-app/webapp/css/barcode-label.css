@@ -13,7 +13,7 @@
 	border-radius: 0.25rem;
 	padding: 0.75rem;
 	box-sizing: border-box;
-	box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+	box-shadow: var(--sapContent_Shadow0, 0 2px 8px rgb(0 0 0 / 12%));
 }
 
 .demoShippingLabel[data-format="A6"] {

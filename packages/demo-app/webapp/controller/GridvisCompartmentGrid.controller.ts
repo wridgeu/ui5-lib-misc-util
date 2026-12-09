@@ -429,6 +429,10 @@ export default class GridvisCompartmentGrid extends BaseController {
 		this._setupLightBarModel();
 	}
 
+	public override onExit(): void {
+		this._lightBarModel?.destroy();
+	}
+
 	public onScenarioChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
@@ -634,7 +638,6 @@ export default class GridvisCompartmentGrid extends BaseController {
 			columns: LIGHTBAR_SLOT_COUNT,
 			mode: "opA" as LightBarMode,
 			step: 0,
-			stepDisplay: 1,
 			totalSteps: GridvisCompartmentGrid.LIGHTBAR_STEPS.length,
 			instruction: "",
 			instructionState: ValueState.Information,
@@ -755,7 +758,6 @@ export default class GridvisCompartmentGrid extends BaseController {
 
 		this._lightBarModel.setProperty("/mode", mode);
 		this._lightBarModel.setProperty("/step", step);
-		this._lightBarModel.setProperty("/stepDisplay", step + 1);
 		this._syncLightBarInstruction();
 	}
 

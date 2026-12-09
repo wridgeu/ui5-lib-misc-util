@@ -252,7 +252,7 @@
 
 .demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-dim {
 	border-style: dashed;
-	border-color: var(--sapList_BorderColor, var(--sapNeutralBorderColor));
+	border-color: var(--sapNeutralBorderColor);
 	background: var(--sapBackgroundColor);
 }
 
@@ -260,7 +260,7 @@
 .demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
 	border-width: 4px 2px 2px;
 	border-style: solid;
-	box-shadow: 0 2px 6px rgb(0 0 0 / 8%);
+	box-shadow: var(--sapContent_Shadow0, 0 2px 6px rgb(0 0 0 / 8%));
 	cursor: pointer;
 	transition: box-shadow 0.15s ease;
 }
@@ -271,7 +271,7 @@
 }
 
 .demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-opA .demoLightBarArrow {
-	color: var(--sapInformativeTextColor, var(--sapInformationColor));
+	color: var(--sapInformativeTextColor, var(--sapInformativeElementColor));
 }
 
 .demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
@@ -280,12 +280,12 @@
 }
 
 .demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-opB .demoLightBarArrow {
-	color: var(--sapCriticalTextColor, var(--sapWarningColor));
+	color: var(--sapCriticalTextColor, var(--sapCriticalElementColor));
 }
 
 .demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA:hover,
 .demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB:hover {
-	box-shadow: 0 4px 12px rgb(0 0 0 / 14%);
+	box-shadow: var(--sapContent_Shadow1, 0 4px 12px rgb(0 0 0 / 14%));
 }
 
 .demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-done {
@@ -303,6 +303,13 @@
 [data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--information:active,
 [data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--warning:active {
 	cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+		transition: none;
+	}
 }
 
 @media (forced-colors: active) {

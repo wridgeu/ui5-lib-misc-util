@@ -1,11 +1,13 @@
 import NumberFormat from "sap/ui/core/format/NumberFormat";
 import Message from "sap/ui/core/message/Message";
 import {
+	barcodeLabel,
 	decimal2,
 	ewmPackstation,
 	gs1FieldValue,
 	huItem,
 	huState,
+	lightBar,
 	messageButtonIcon,
 	messageButtonType,
 	normalizeBarcode,
@@ -257,4 +259,91 @@ QUnit.test("the most severe message picks the button type and icon", (assert: As
 	assert.strictEqual(messageButtonType(of("Information")), "Neutral");
 	assert.strictEqual(messageButtonIcon(of("Information")), "sap-icon://information");
 	assert.strictEqual(messageButtonType(undefined), "Neutral", "formatters run with undefined");
+});
+
+QUnit.module("formatter - ewmPackstation transfer & DnD");
+
+QUnit.test("canDragTransfer, dragReadyAttr, and transfer dialog formatters", (assert: Assert) => {
+	assert.strictEqual(ewmPackstation.canDragTransfer({ id: "HU-1" }, false, "layout"), true);
+	assert.strictEqual(ewmPackstation.canDragTransfer(null, false, "layout"), false);
+	assert.strictEqual(ewmPackstation.canDragTransfer({ id: "HU-1" }, true, "layout"), false);
+	assert.strictEqual(ewmPackstation.canDragTransfer({ id: "HU-1" }, false, "summary"), false);
+	assert.strictEqual(ewmPackstation.dragReadyAttr({ id: "HU-1" }, false, "layout"), "true");
+	assert.strictEqual(ewmPackstation.dragReadyAttr({ id: "HU-1" }, false, "summary"), "false");
+
+	assert.strictEqual(ewmPackstation.canPartialTransfer(2), true);
+	assert.strictEqual(ewmPackstation.canPartialTransfer(1), false);
+	assert.strictEqual(ewmPackstation.canPartialTransfer(undefined), false);
+	assert.strictEqual(ewmPackstation.isPartialTransferMode("partial"), true);
+	assert.strictEqual(ewmPackstation.isPartialTransferMode("full"), false);
+
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 2, 3, false), true);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(true, 2, 3, false), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 2, 3, true), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 1.5, 3, false), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 0, 3, false), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, 4, 3, false), false);
+	assert.strictEqual(ewmPackstation.isTransferConfirmEnabled(false, Number.NaN, 3, false), false);
+});
+
+QUnit.module("formatter - lightBar");
+
+QUnit.test(
+	"derives slot visibility, operator badges, quantity cues, and step text",
+	(assert: Assert) => {
+		assert.strictEqual(lightBar.isActive("lightbar-opA"), true);
+		assert.strictEqual(lightBar.isActive("lightbar-opB"), true);
+		assert.strictEqual(lightBar.isActive("lightbar-done"), false);
+		assert.strictEqual(lightBar.isActive("lightbar-dim"), false);
+		assert.strictEqual(lightBar.isDone("lightbar-done"), true);
+		assert.strictEqual(lightBar.isDone("lightbar-opA"), false);
+
+		assert.strictEqual(lightBar.hasOperator("opA"), true);
+		assert.strictEqual(lightBar.hasOperator("opB"), true);
+		assert.strictEqual(lightBar.hasOperator(""), false);
+		assert.strictEqual(lightBar.operatorTag("opA"), "OP-A");
+		assert.strictEqual(lightBar.operatorTag("opB"), "OP-B");
+		assert.strictEqual(lightBar.operatorTag(""), "");
+		assert.strictEqual(lightBar.operatorState("opA"), "Information");
+		assert.strictEqual(lightBar.operatorState("opB"), "Warning");
+		assert.strictEqual(lightBar.operatorState(""), "None");
+
+		assert.strictEqual(lightBar.quantityCue(4), "×4");
+		assert.strictEqual(lightBar.quantityCue(0), "");
+		assert.strictEqual(lightBar.nextStepButtonType("Success"), "Emphasized");
+		assert.strictEqual(lightBar.nextStepButtonType("Information"), "Default");
+		assert.strictEqual(
+			lightBar.stationStepText("{0} · Step {1} / {2}", "Put-Wall Lane A", 0, 5),
+			"Put-Wall Lane A · Step 1 / 5",
+		);
+	},
+);
+
+QUnit.module("formatter - barcodeLabel");
+
+QUnit.test("derives text visibility, format badge, and SSCC validation state", (assert: Assert) => {
+	assert.strictEqual(barcodeLabel.hasText("FRAGILE"), true);
+	assert.strictEqual(barcodeLabel.hasText("   "), false);
+	assert.strictEqual(barcodeLabel.hasText(undefined), false);
+
+	assert.strictEqual(barcodeLabel.formatLabel("A6", "4×6 in", "A6"), "A6");
+	assert.strictEqual(barcodeLabel.formatLabel("4x6", "4×6 in", "A6"), "4×6 in");
+
+	assert.strictEqual(barcodeLabel.ssccValueState("", ""), "Warning");
+	assert.strictEqual(barcodeLabel.ssccValueState("(00)123", "Bad length"), "Error");
+	assert.strictEqual(barcodeLabel.ssccValueState("(00)006141411234567890", ""), "None");
+
+	assert.strictEqual(barcodeLabel.ssccValueStateText("", "", "Required"), "Required");
+	assert.strictEqual(
+		barcodeLabel.ssccValueStateText("(00)123", "Bad length", "Required"),
+		"Bad length",
+	);
+	assert.strictEqual(
+		barcodeLabel.ssccValueStateText("(00)006141411234567890", "", "Required"),
+		"",
+	);
+
+	assert.strictEqual(barcodeLabel.isExportable("(00)006141411234567890", ""), true);
+	assert.strictEqual(barcodeLabel.isExportable("   ", ""), false);
+	assert.strictEqual(barcodeLabel.isExportable("(00)123", "Bad length"), false);
 });

@@ -88,10 +88,7 @@ interface WorkstationViewData {
 		exceptionNote: string;
 		transferMode: "full" | "partial";
 		transferQty: number;
-		transferMaxQty: number;
-		transferProduct: string;
-		transferLogPos: number;
-		transferUom: string;
+		transferQtyInvalid: boolean;
 	};
 }
 
@@ -123,10 +120,7 @@ function emptyViewData(): WorkstationViewData {
 			exceptionNote: "",
 			transferMode: "full",
 			transferQty: 1,
-			transferMaxQty: 1,
-			transferProduct: "",
-			transferLogPos: 0,
-			transferUom: "PC",
+			transferQtyInvalid: false,
 		},
 	};
 }
@@ -334,7 +328,7 @@ export default class EwmPackstation extends BaseController {
 			event.preventDefault();
 			return;
 		}
-		event.getParameter("dragSession")?.setComplexData("ewmTask", task);
+		event.getParameter("dragSession")?.setComplexData("ewmTaskId", task.warehouseTask);
 	}
 
 	public onShippingHuExternalDragEnter(event: DropInfo$DragEnterEvent): void {
@@ -345,7 +339,13 @@ export default class EwmPackstation extends BaseController {
 
 	public onShippingHuExternalDrop(event: DropInfo$DropEvent): void {
 		const task = this.getDraggedTask(event.getParameter("dragSession"));
-		if (!this.canTransferTask(task) || this.activeDialog) return;
+		if (
+			!this.canTransferTask(task) ||
+			this.activeDialog ||
+			this.actions.getModel().getProperty("/busy")
+		) {
+			return;
+		}
 
 		const remaining = Math.max(0, task.targetQuantity - task.packedQuantity);
 		if (remaining <= 0) return;
@@ -357,19 +357,18 @@ export default class EwmPackstation extends BaseController {
 		this.wsModel.setProperty("/dialog", {
 			...currentDialog,
 			transferMode: "full",
-			transferMaxQty: remaining,
 			transferQty: remaining,
-			transferProduct: task.product,
-			transferLogPos: task.sourceLogPos,
-			transferUom: task.unitOfMeasure,
+			transferQtyInvalid: false,
 		});
 		this.openModal("ewmTransferQuantity", "EwmTransferQuantity");
 	}
 
 	public onTransferModeChange(event: SegmentedButton$SelectionChangeEvent): void {
 		const mode = (event.getParameter("item")?.getKey() ?? "full") as "full" | "partial";
-		const maxQty = Number(this.wsModel.getProperty("/dialog/transferMaxQty") ?? 1);
+		const maxQty = Number(this.wsModel.getProperty("/selectedTaskRemaining") ?? 1);
+		this.wsModel.setProperty("/dialog/transferQtyInvalid", false);
 		if (mode === "full") {
+			this.focusHandler.cancel();
 			this.wsModel.setProperty("/dialog/transferQty", maxQty);
 			return;
 		}
@@ -381,9 +380,18 @@ export default class EwmPackstation extends BaseController {
 		this.focusHandler.set("ewmTransferQuantity--transferQtyStepInput");
 	}
 
+	public onTransferQtyChange(): void {
+		this.wsModel.setProperty("/dialog/transferQtyInvalid", false);
+	}
+
+	public onTransferQtyValidationError(): void {
+		this.wsModel.setProperty("/dialog/transferQtyInvalid", true);
+	}
+
 	public onConfirmTransferDialog(): void {
+		if (this.wsModel.getProperty("/dialog/transferQtyInvalid")) return;
 		const mode = String(this.wsModel.getProperty("/dialog/transferMode") ?? "full");
-		const maxQty = Number(this.wsModel.getProperty("/dialog/transferMaxQty") ?? 1);
+		const maxQty = Number(this.wsModel.getProperty("/selectedTaskRemaining") ?? 1);
 		const requested =
 			mode === "full" ? maxQty : Number(this.wsModel.getProperty("/dialog/transferQty") ?? 1);
 		if (!Number.isInteger(requested) || requested < 1 || requested > maxQty) return;
@@ -391,14 +399,20 @@ export default class EwmPackstation extends BaseController {
 	}
 
 	private getDraggedTask(session?: DragSession): PickPackTask | undefined {
-		return session?.getComplexData("ewmTask") as PickPackTask | undefined;
+		const taskId = session?.getComplexData("ewmTaskId");
+		if (typeof taskId !== "string") return undefined;
+		return this.sourceHu?.tasks.find((t) => t.warehouseTask === taskId);
 	}
 
 	private canTransferTask(task: PickPackTask | undefined): task is PickPackTask {
 		const shipHu = this.getActiveShipHu();
+		const comp = task
+			? this.sourceHu?.compartments.find((c) => c.logPos === task.sourceLogPos)
+			: undefined;
 		return Boolean(
 			task &&
 			isTaskOpen(task) &&
+			!comp?.stockBlocked &&
 			shipHu &&
 			!shipHu.isClosed &&
 			this.wsModel.getProperty("/destViewMode") === "layout",
@@ -637,11 +651,11 @@ export default class EwmPackstation extends BaseController {
 					},
 				});
 				if (this.isStaleVisit(epoch)) return;
-				await this.refreshWorkstation(epoch);
-				if (this.isStaleVisit(epoch)) return;
 				if (closeDialog) {
 					this.activeDialog?.close();
 				}
+				await this.refreshWorkstation(epoch);
+				if (this.isStaleVisit(epoch)) return;
 				this.messages.showSuccess(
 					this.text(
 						"ewmPackstation.msgPacked",

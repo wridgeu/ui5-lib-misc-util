@@ -4,7 +4,7 @@
 	xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid"
 	core:require="{
 		lib: 'ui5/misc/util/library',
-		formatMessage: 'sap/base/strings/formatMessage'
+		formatter: 'demo/util/app/model/formatter'
 	}">
 	<Page id="compartmentgrid-page" title="{i18n>compartmentgrid.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
@@ -246,7 +246,7 @@
 								id="lightBarNextStepBtn"
 								text="{i18n>compartmentgrid.lightBarNextStep}"
 								icon="sap-icon://navigation-right-arrow"
-								type="{= ${lightBar>/instructionState} === 'Success' ? 'Emphasized' : 'Default' }"
+								type="{path: 'lightBar>/instructionState', formatter: 'formatter.lightBar.nextStepButtonType'}"
 								press=".onLightBarNextStep"
 								class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
 							/>
@@ -278,9 +278,9 @@
 											text="{parts: [
 												'i18n>compartmentgrid.lightBarStationStep',
 												'i18n>compartmentgrid.lightBarStationTitle',
-												'lightBar>/stepDisplay',
+												'lightBar>/step',
 												'lightBar>/totalSteps'
-											], formatter: 'formatMessage'}"
+											], formatter: 'formatter.lightBar.stationStepText'}"
 											level="H3"
 											titleStyle="H5"
 										/>

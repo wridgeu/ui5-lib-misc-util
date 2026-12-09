@@ -35,8 +35,7 @@ interface ShippingLabelData {
 	shipFrom: string;
 	shipTo: string;
 	sscc: string;
-	ssccValueState: ValueState;
-	ssccValueStateText: string;
+	ssccError: string;
 	material: string;
 	batch: string;
 	weight: string;
@@ -52,6 +51,9 @@ interface ShippingLabelCaptions {
 	batch: string;
 	weight: string;
 	sscc: string;
+	formatBadge: string;
+	htmlTitle: string;
+	htmlBarcodeAlt: string;
 }
 
 interface ExportedShippingLabel {
@@ -82,11 +84,6 @@ type ShippingLabelPreset = Pick<
 	"format" | "shipFrom" | "shipTo" | "sscc" | "material" | "batch" | "weight" | "handling"
 >;
 
-const LABEL_FORMAT_BADGE: Readonly<Record<ShippingLabelFormat, string>> = {
-	"4x6": "4×6 in",
-	A6: "A6",
-};
-
 const SHIPPING_LABEL_PRESETS: Readonly<Record<string, ShippingLabelPreset>> = {
 	pallet: {
 		format: "4x6",
@@ -115,8 +112,7 @@ const VALID_IMAGE_DATA_URL = /^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0
 function createShippingLabelData(preset: ShippingLabelPreset): ShippingLabelData {
 	return {
 		...preset,
-		ssccValueState: ValueState.None,
-		ssccValueStateText: "",
+		ssccError: "",
 		exportStatus: "",
 		exportState: ValueState.None,
 	};
@@ -324,39 +320,31 @@ export default class BarcodeController extends BaseController {
 		this._setLabelExportStatus("", ValueState.None);
 	}
 
-	public async onLabelSsccLiveChange(): Promise<void> {
+	public onLabelSsccLiveChange(): void {
 		this._setLabelExportStatus("", ValueState.None);
-		const sscc = String(this._viewModel.getProperty("/label/sscc") ?? "").trim();
-		if (!sscc) {
-			this._viewModel.setProperty("/label/ssccValueState", ValueState.Warning);
-			const bundle = await this.getResourceBundle();
-			if (this.getView()?.isDestroyed()) return;
-			this._viewModel.setProperty(
-				"/label/ssccValueStateText",
-				bundle.getText("barcode.labelSsccRequired") ?? "",
-			);
-		}
+		this._viewModel.setProperty("/label/ssccError", "");
 	}
 
 	public onShippingLabelBarcodeRendered(): void {
-		this._viewModel.setProperty("/label/ssccValueState", ValueState.None);
-		this._viewModel.setProperty("/label/ssccValueStateText", "");
+		this._viewModel.setProperty("/label/ssccError", "");
 	}
 
 	public onShippingLabelBarcodeError(event: Barcode$ErrorEvent): void {
 		const message = event.getParameter("message") ?? "Invalid SSCC-18 value";
-		this._viewModel.setProperty("/label/ssccValueState", ValueState.Error);
-		this._viewModel.setProperty("/label/ssccValueStateText", message);
+		this._viewModel.setProperty("/label/ssccError", message);
 		this.announce(message, InvisibleMessageMode.Assertive);
 	}
 
-	public onApplyLabelPreset(event: Event): void {
+	public async onApplyLabelPreset(event: Event): Promise<void> {
 		const presetKey = (event.getSource() as Button).data("preset") as string | null;
 		const preset = presetKey ? SHIPPING_LABEL_PRESETS[presetKey] : undefined;
 		if (!preset) return;
 		this._viewModel.setProperty("/label", createShippingLabelData(preset));
+		const bundle = await this.getResourceBundle();
+		if (this.getView()?.isDestroyed()) return;
+		const formatLabel = this._getFormatLabel(bundle, preset.format);
 		this.announce(
-			`Applied ${LABEL_FORMAT_BADGE[preset.format]} shipping label preset`,
+			bundle.getText("barcode.labelPresetApplied", [formatLabel]) ?? "",
 			InvisibleMessageMode.Polite,
 		);
 	}
@@ -367,45 +355,52 @@ export default class BarcodeController extends BaseController {
 		// Open synchronously during user gesture so popup blockers do not reject it after await.
 		const printWindow = window.open("", "_blank");
 		if (!printWindow) {
-			const bundle = await this.getResourceBundle();
-			if (this.getView()?.isDestroyed()) return;
-			this._reportLabelStatus(
-				bundle.getText("barcode.labelPrintBlocked") ?? "",
-				ValueState.Warning,
-				{ toast: true, assertive: true },
-			);
+			await this._reportPopupBlocked();
 			return;
 		}
 		printWindow.opener = null;
 
-		const exported = await this._exportShippingLabelHtml();
-		if (!exported) {
+		this._isExportingLabel = true;
+		try {
+			const exported = await this._exportShippingLabelHtml();
+			if (!exported || !(await this._writeAndPrintHtml(printWindow, exported.html))) {
+				if (!printWindow.closed) printWindow.close();
+				return;
+			}
+			if (this.getView()?.isDestroyed()) return;
+			this._reportLabelStatus(
+				exported.bundle.getText("barcode.labelPrintReady", [
+					exported.formatLabel,
+					String(exported.sizeKb),
+				]) ?? "",
+				ValueState.Success,
+			);
+		} catch (err) {
 			if (!printWindow.closed) printWindow.close();
-			return;
+			this._reportLabelError(err);
+		} finally {
+			this._isExportingLabel = false;
 		}
-		if (!(await this._writeAndPrintHtml(printWindow, exported.html))) return;
-		this._reportLabelStatus(
-			exported.bundle.getText("barcode.labelPrintReady", [
-				exported.formatLabel,
-				String(exported.sizeKb),
-			]) ?? "",
-			ValueState.Success,
-		);
 	}
 
 	public async onExportLabelHtml(): Promise<void> {
 		if (this._isExportingLabel) return;
-		const exported = await this._exportShippingLabelHtml();
-		if (!exported) return;
+		this._isExportingLabel = true;
+		try {
+			const exported = await this._exportShippingLabelHtml();
+			if (!exported) return;
 
-		File.save(exported.html, exported.filename, "html", "text/html", "utf-8");
-		this._reportLabelStatus(
-			exported.bundle.getText("barcode.labelExportReady", [
-				exported.formatLabel,
-				String(exported.sizeKb),
-			]) ?? "",
-			ValueState.Success,
-		);
+			File.save(exported.html, exported.filename, "html", "text/html", "utf-8");
+			this._reportLabelStatus(
+				exported.bundle.getText("barcode.labelExportReady", [
+					exported.formatLabel,
+					String(exported.sizeKb),
+				]) ?? "",
+				ValueState.Success,
+			);
+		} finally {
+			this._isExportingLabel = false;
+		}
 	}
 
 	private async _exportShippingLabelHtml(): Promise<ExportedShippingLabel | null> {
@@ -415,7 +410,6 @@ export default class BarcodeController extends BaseController {
 		const label: ShippingLabelData = {
 			...(this._viewModel.getProperty("/label") as ShippingLabelData),
 		};
-		this._isExportingLabel = true;
 		try {
 			const [barcodeDataUrl, bundle] = await Promise.all([
 				barcode.exportDataURL({ mimeType: "image/png" }),
@@ -423,20 +417,21 @@ export default class BarcodeController extends BaseController {
 			]);
 			if (this.getView()?.isDestroyed() || barcode.isDestroyed()) return null;
 			if (!VALID_IMAGE_DATA_URL.test(barcodeDataUrl)) {
-				throw new Error("Barcode export did not produce a valid image data URL.");
+				throw new Error(bundle.getText("barcode.labelExportInvalidUrl") ?? "");
 			}
 
+			const formatLabel = this._getFormatLabel(bundle, label.format);
 			const html = this._buildShippingLabelHtml(
 				label,
 				barcodeDataUrl,
-				this._readLabelCaptions(bundle),
+				this._readLabelCaptions(bundle, label, formatLabel),
 			);
 			const sizeKb = Math.max(1, Math.round((barcodeDataUrl.length * 0.75) / 1024));
 			const safeSscc = label.sscc.replaceAll(/[^0-9A-Za-z_-]/g, "") || "shipping-label";
 			return {
 				html,
 				filename: `label-${safeSscc}`,
-				formatLabel: LABEL_FORMAT_BADGE[label.format],
+				formatLabel,
 				sizeKb,
 				bundle,
 			};
@@ -449,11 +444,30 @@ export default class BarcodeController extends BaseController {
 				});
 			}
 			return null;
-		} finally {
-			this._isExportingLabel = false;
 		}
 	}
 	// #endregion doc:barcode-shipping-label-print
+
+	private async _reportPopupBlocked(): Promise<void> {
+		const bundle = await this.getResourceBundle();
+		if (this.getView()?.isDestroyed()) return;
+		this._reportLabelStatus(
+			bundle.getText("barcode.labelPrintBlocked") ?? "",
+			ValueState.Warning,
+			{ toast: true, assertive: true },
+		);
+	}
+
+	private _reportLabelError(err: unknown): void {
+		if (this.getView()?.isDestroyed()) return;
+		const message = err instanceof Error ? err.message : String(err);
+		this._reportLabelStatus(message, ValueState.Error, { toast: true, assertive: true });
+	}
+
+	private _getFormatLabel(bundle: ResourceBundle, format: ShippingLabelFormat): string {
+		const key = format === "A6" ? "barcode.labelFormatA6" : "barcode.labelFormat4x6";
+		return bundle.getText(key) ?? (format === "A6" ? "A6" : "4×6 in");
+	}
 
 	private async _writeAndPrintHtml(printWindow: Window, html: string): Promise<boolean> {
 		if (printWindow.closed) return false;
@@ -485,7 +499,11 @@ export default class BarcodeController extends BaseController {
 		);
 	}
 
-	private _readLabelCaptions(bundle: ResourceBundle): ShippingLabelCaptions {
+	private _readLabelCaptions(
+		bundle: ResourceBundle,
+		label: ShippingLabelData,
+		formatBadge: string,
+	): ShippingLabelCaptions {
 		return {
 			shipFrom: bundle.getText("barcode.labelCaptionShipFrom") ?? "SHIP FROM",
 			shipTo: bundle.getText("barcode.labelCaptionShipTo") ?? "SHIP TO",
@@ -493,6 +511,10 @@ export default class BarcodeController extends BaseController {
 			batch: bundle.getText("barcode.labelCaptionBatch") ?? "BATCH",
 			weight: bundle.getText("barcode.labelCaptionWeight") ?? "GROSS WT",
 			sscc: bundle.getText("barcode.labelCaptionSscc") ?? "SSCC (00)",
+			formatBadge,
+			htmlTitle: bundle.getText("barcode.labelHtmlTitle", [label.sscc]) ?? label.sscc,
+			htmlBarcodeAlt:
+				bundle.getText("barcode.labelHtmlBarcodeAlt", [label.sscc]) ?? label.sscc,
 		};
 	}
 
@@ -509,7 +531,6 @@ export default class BarcodeController extends BaseController {
 		const isA6 = label.format === "A6";
 		const pageSize = isA6 ? "105mm 148mm" : "4in 6in";
 		const labelMinHeight = isA6 ? "calc(148mm - 12mm)" : "calc(6in - 12mm)";
-		const formatBadge = LABEL_FORMAT_BADGE[label.format];
 		const handlingBlock = label.handling.trim()
 			? `<div class="handling">${encodeXML(label.handling)}</div>`
 			: "";
@@ -517,7 +538,7 @@ export default class BarcodeController extends BaseController {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Shipping Label ${encodeXML(label.sscc)}</title>
+<title>${encodeXML(captions.htmlTitle)}</title>
 <style>
 @page { size: ${pageSize}; margin: 0; }
 * { box-sizing: border-box; }
@@ -539,7 +560,7 @@ body { margin: 0; padding: 6mm; font-family: Arial, Helvetica, sans-serif; color
 <div class="label">
   <div class="section row">
     <div><div class="caption">${encodeXML(captions.shipFrom)}</div><div>${encodeXML(label.shipFrom)}</div></div>
-    <div class="badge">${encodeXML(formatBadge)}</div>
+    <div class="badge">${encodeXML(captions.formatBadge)}</div>
   </div>
   <div class="section">
     <div class="caption">${encodeXML(captions.shipTo)}</div>
@@ -553,7 +574,7 @@ body { margin: 0; padding: 6mm; font-family: Arial, Helvetica, sans-serif; color
   ${handlingBlock}
   <div class="barcode">
     <div class="caption">${encodeXML(captions.sscc)}</div>
-    <img src="${barcodeDataUrl}" alt="SSCC-18 barcode ${encodeXML(label.sscc)}" />
+    <img src="${barcodeDataUrl}" alt="${encodeXML(captions.htmlBarcodeAlt)}" />
   </div>
 </div>
 </body>

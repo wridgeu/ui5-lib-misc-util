@@ -110,7 +110,7 @@
 
 				<VBox>
 					<Panel headerText="{i18n>barcode.controlPanel}" class="sapUiSmallMarginBottom">
-						<VBox alignItems="Center" class="sapUiSmallMargin">
+						<VBox alignItems="Center" renderType="Bare" class="sapUiSmallMargin">
 							<barcode:Barcode
 								id="liveBarcode"
 								value="{view>/value}"
@@ -222,8 +222,8 @@
 								placeholder="(00)006141411234567890"
 								valueLiveUpdate="true"
 								liveChange=".onLabelSsccLiveChange"
-								valueState="{view>/label/ssccValueState}"
-								valueStateText="{view>/label/ssccValueStateText}"
+								valueState="{parts: ['view>/label/sscc', 'view>/label/ssccError'], formatter: 'formatter.barcodeLabel.ssccValueState'}"
+								valueStateText="{parts: ['view>/label/sscc', 'view>/label/ssccError', 'i18n>barcode.labelSsccRequired'], formatter: 'formatter.barcodeLabel.ssccValueStateText'}"
 								class="sapUiTinyMarginBottom"
 							/>
 
@@ -281,7 +281,7 @@
 									text="{i18n>barcode.labelPrintBtn}"
 									icon="sap-icon://print"
 									type="Emphasized"
-									enabled="{parts: ['view>/label/sscc', 'view>/label/ssccValueState'], formatter: 'formatter.barcodeLabel.isExportable'}"
+									enabled="{parts: ['view>/label/sscc', 'view>/label/ssccError'], formatter: 'formatter.barcodeLabel.isExportable'}"
 									press=".onPrintShippingLabel"
 									class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
 								/>
@@ -289,7 +289,7 @@
 									id="exportLabelHtmlBtn"
 									text="{i18n>barcode.labelExportHtmlBtn}"
 									icon="sap-icon://download"
-									enabled="{parts: ['view>/label/sscc', 'view>/label/ssccValueState'], formatter: 'formatter.barcodeLabel.isExportable'}"
+									enabled="{parts: ['view>/label/sscc', 'view>/label/ssccError'], formatter: 'formatter.barcodeLabel.isExportable'}"
 									press=".onExportLabelHtml"
 									class="sapUiTinyMarginBottom"
 								/>
@@ -298,7 +298,7 @@
 								id="labelExportStatus"
 								text="{view>/label/exportStatus}"
 								state="{view>/label/exportState}"
-								visible="{= Boolean(${view>/label/exportStatus}) }"
+								visible="{path: 'view>/label/exportStatus', formatter: 'formatter.barcodeLabel.hasText'}"
 								class="sapUiTinyMarginTop"
 							/>
 						</VBox>
@@ -326,7 +326,7 @@
 										<Text text="{view>/label/shipFrom}" />
 									</VBox>
 									<Text
-										text="{= ${view>/label/format} === 'A6' ? ${i18n>barcode.labelFormatA6} : ${i18n>barcode.labelFormat4x6} }"
+										text="{parts: ['view>/label/format', 'i18n>barcode.labelFormat4x6', 'i18n>barcode.labelFormatA6'], formatter: 'formatter.barcodeLabel.formatLabel'}"
 										class="demoShippingLabel__badge"
 									/>
 								</HBox>
@@ -385,6 +385,7 @@
 
 			<Panel
 				headerText="{i18n>barcode.routingPanel}"
+				width="auto"
 				class="sapUiSmallMargin"
 			>
 				<VBox>

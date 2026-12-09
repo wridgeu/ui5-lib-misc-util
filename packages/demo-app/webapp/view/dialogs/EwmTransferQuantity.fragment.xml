@@ -5,6 +5,7 @@
 	}">
 	<Dialog id="transferQtyDialog"
 		title="{i18n>ewmPackstation.transferDialogTitle}"
+		contentWidth="26rem"
 		class="sapUiContentPadding"
 		initialFocus="transferQtyConfirmBtn"
 		busy="{= ${actions>/running} === 'pickQty' }"
@@ -14,8 +15,8 @@
 			<Text
 				text="{parts: [
 					'i18n>ewmPackstation.transferDialogIntro',
-					'ws>/dialog/transferLogPos',
-					'ws>/dialog/transferProduct',
+					'ws>/selectedTask/sourceLogPos',
+					'ws>/selectedTask/product',
 					'ws>/activeShipHuId'
 				], formatter: 'formatMessage'}"
 				class="sapUiSmallMarginBottom" />
@@ -31,38 +32,45 @@
 				<items>
 					<SegmentedButtonItem
 						key="full"
-						text="{parts: ['i18n>ewmPackstation.transferModeFull', 'ws>/dialog/transferMaxQty', 'ws>/dialog/transferUom'], formatter: 'formatMessage'}"
+						text="{parts: ['i18n>ewmPackstation.transferModeFull', 'ws>/selectedTaskRemaining', 'ws>/selectedTask/unitOfMeasure'], formatter: 'formatMessage'}"
 					/>
 					<SegmentedButtonItem
 						key="partial"
 						text="{i18n>ewmPackstation.transferModePartial}"
-						enabled="{= ${ws>/dialog/transferMaxQty} > 1 }"
+						enabled="{path: 'ws>/selectedTaskRemaining', formatter: 'formatter.ewmPackstation.canPartialTransfer'}"
 					/>
 				</items>
 			</SegmentedButton>
 
-			<VBox visible="{= ${ws>/dialog/transferMode} === 'partial' }" renderType="Bare">
+			<VBox
+				visible="{path: 'ws>/dialog/transferMode', formatter: 'formatter.ewmPackstation.isPartialTransferMode'}"
+				renderType="Bare"
+			>
 				<Label text="{i18n>ewmPackstation.transferQtyLabel}" labelFor="transferQtyStepInput" />
-				<HBox alignItems="Center" renderType="Bare">
+				<HBox alignItems="Center" wrap="Wrap" renderType="Bare">
 					<StepInput
 						id="transferQtyStepInput"
 						value="{ws>/dialog/transferQty}"
 						min="1"
-						max="{ws>/dialog/transferMaxQty}"
+						max="{ws>/selectedTaskRemaining}"
 						step="1"
 						validationMode="LiveChange"
+						valueState="{= ${ws>/dialog/transferQtyInvalid} ? 'Error' : 'None' }"
+						valueStateText="{parts: ['i18n>ewmPackstation.transferQtyRangeError', 'ws>/selectedTaskRemaining'], formatter: 'formatMessage'}"
+						change=".onTransferQtyChange"
+						validationError=".onTransferQtyValidationError"
 						width="8rem"
 						class="sapUiTinyMarginEnd"
 					/>
-					<Text text="{parts: ['i18n>ewmPackstation.transferQtyOfMax', 'ws>/dialog/transferMaxQty', 'ws>/dialog/transferUom'], formatter: 'formatMessage'}" />
+					<Text text="{parts: ['i18n>ewmPackstation.transferQtyOfMax', 'ws>/selectedTaskRemaining', 'ws>/selectedTask/unitOfMeasure'], formatter: 'formatMessage'}" />
 				</HBox>
 			</VBox>
 		</VBox>
 		<buttons>
 			<Button id="transferQtyConfirmBtn"
-				text="{parts: ['i18n>ewmPackstation.transferDialogConfirm', 'ws>/dialog/transferQty', 'ws>/dialog/transferUom'], formatter: 'formatMessage'}"
+				text="{parts: ['i18n>ewmPackstation.transferDialogConfirm', 'ws>/dialog/transferQty', 'ws>/selectedTask/unitOfMeasure'], formatter: 'formatMessage'}"
 				type="Emphasized"
-				enabled="{parts: ['actions>/busy', 'ws>/dialog/transferQty', 'ws>/dialog/transferMaxQty'], formatter: 'formatter.ewmPackstation.isTransferConfirmEnabled'}"
+				enabled="{parts: ['actions>/busy', 'ws>/dialog/transferQty', 'ws>/selectedTaskRemaining', 'ws>/dialog/transferQtyInvalid'], formatter: 'formatter.ewmPackstation.isTransferConfirmEnabled'}"
 				press=".onConfirmTransferDialog" />
 			<Button text="{i18n>ewmPackstation.cancel}"
 				press=".onCloseActiveDialog"
