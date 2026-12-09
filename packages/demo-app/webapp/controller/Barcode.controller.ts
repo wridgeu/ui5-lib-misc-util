@@ -35,7 +35,6 @@ interface ShippingLabelData {
 	shipFrom: string;
 	shipTo: string;
 	sscc: string;
-	ssccValid: boolean;
 	ssccValueState: ValueState;
 	ssccValueStateText: string;
 	material: string;
@@ -116,7 +115,6 @@ const VALID_IMAGE_DATA_URL = /^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0
 function createShippingLabelData(preset: ShippingLabelPreset): ShippingLabelData {
 	return {
 		...preset,
-		ssccValid: true,
 		ssccValueState: ValueState.None,
 		ssccValueStateText: "",
 		exportStatus: "",
@@ -330,7 +328,6 @@ export default class BarcodeController extends BaseController {
 		this._setLabelExportStatus("", ValueState.None);
 		const sscc = String(this._viewModel.getProperty("/label/sscc") ?? "").trim();
 		if (!sscc) {
-			this._viewModel.setProperty("/label/ssccValid", false);
 			this._viewModel.setProperty("/label/ssccValueState", ValueState.Warning);
 			const bundle = await this.getResourceBundle();
 			if (this.getView()?.isDestroyed()) return;
@@ -342,14 +339,12 @@ export default class BarcodeController extends BaseController {
 	}
 
 	public onShippingLabelBarcodeRendered(): void {
-		this._viewModel.setProperty("/label/ssccValid", true);
 		this._viewModel.setProperty("/label/ssccValueState", ValueState.None);
 		this._viewModel.setProperty("/label/ssccValueStateText", "");
 	}
 
 	public onShippingLabelBarcodeError(event: Barcode$ErrorEvent): void {
 		const message = event.getParameter("message") ?? "Invalid SSCC-18 value";
-		this._viewModel.setProperty("/label/ssccValid", false);
 		this._viewModel.setProperty("/label/ssccValueState", ValueState.Error);
 		this._viewModel.setProperty("/label/ssccValueStateText", message);
 		this.announce(message, InvisibleMessageMode.Assertive);

@@ -1,5 +1,8 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
-	core:require="{ formatMessage: 'sap/base/strings/formatMessage' }">
+	core:require="{
+		formatMessage: 'sap/base/strings/formatMessage',
+		formatter: 'demo/util/app/model/formatter'
+	}">
 	<Dialog id="transferQtyDialog"
 		title="{i18n>ewmPackstation.transferDialogTitle}"
 		class="sapUiContentPadding"
@@ -59,7 +62,7 @@
 			<Button id="transferQtyConfirmBtn"
 				text="{parts: ['i18n>ewmPackstation.transferDialogConfirm', 'ws>/dialog/transferQty', 'ws>/dialog/transferUom'], formatter: 'formatMessage'}"
 				type="Emphasized"
-				enabled="{parts: ['actions>/busy', 'ws>/dialog/transferQty', 'ws>/dialog/transferMaxQty'], formatter: '.isTransferConfirmEnabled'}"
+				enabled="{parts: ['actions>/busy', 'ws>/dialog/transferQty', 'ws>/dialog/transferMaxQty'], formatter: 'formatter.ewmPackstation.isTransferConfirmEnabled'}"
 				press=".onConfirmTransferDialog" />
 			<Button text="{i18n>ewmPackstation.cancel}"
 				press=".onCloseActiveDialog"

@@ -1,4 +1,11 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+<core:FragmentDefinition
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	core:require="{
+		formatMessage: 'sap/base/strings/formatMessage',
+		formatter: 'demo/util/app/model/formatter'
+	}"
+>
 	<!--
 		1×N Virtual Pick/Put Light Bar slot template.
 		Built with native SAP Horizon controls (Title, ObjectStatus, ObjectNumber, Icon)
@@ -15,10 +22,10 @@
 		<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" renderType="Bare" class="demoLightBarHeader">
 			<Title text="{lightBar>slotLabel}" level="H4" titleStyle="H6" />
 			<ObjectStatus
-				text="{lightBar>operatorTag}"
-				state="{lightBar>operatorState}"
+				text="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorTag'}"
+				state="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorState'}"
 				inverted="true"
-				visible="{= Boolean(${lightBar>operatorTag}) }"
+				visible="{= Boolean(${lightBar>operator}) }"
 			/>
 		</HBox>
 
@@ -26,22 +33,22 @@
 			<core:Icon
 				src="sap-icon://arrow-down"
 				decorative="false"
-				alt="{= 'Put ' + ${lightBar>qty} + ' into ' + ${lightBar>slotLabel} }"
-				visible="{= ${lightBar>state} === 'lightbar-opA' || ${lightBar>state} === 'lightbar-opB' }"
+				alt="{parts: ['i18n>compartmentgrid.lightBarCueAlt', 'lightBar>qty', 'lightBar>slotLabel'], formatter: 'formatMessage'}"
+				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
 				class="demoLightBarArrow sapUiTinyMarginEnd"
 			/>
 			<ObjectNumber
 				number="{= '×' + ${lightBar>qty} }"
-				state="{lightBar>operatorState}"
+				state="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorState'}"
 				emphasized="true"
-				visible="{= ${lightBar>state} === 'lightbar-opA' || ${lightBar>state} === 'lightbar-opB' }"
+				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
 				class="demoLightBarQty"
 			/>
 			<ObjectStatus
 				icon="sap-icon://accept"
 				text="{i18n>compartmentgrid.lightBarDone}"
 				state="Success"
-				visible="{= ${lightBar>state} === 'lightbar-done' }"
+				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isDone'}"
 			/>
 		</HBox>
 
@@ -49,7 +56,7 @@
 			<Text text="{lightBar>toteId}" maxLines="1" class="demoLightBarTote" />
 			<Text
 				text="{i18n>compartmentgrid.lightBarConfirmHint}"
-				visible="{= ${lightBar>state} === 'lightbar-opA' || ${lightBar>state} === 'lightbar-opB' }"
+				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
 				maxLines="1"
 				class="demoLightBarHint"
 			/>

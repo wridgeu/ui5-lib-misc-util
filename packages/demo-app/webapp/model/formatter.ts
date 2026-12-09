@@ -229,6 +229,87 @@ export const ewmPackstation = {
 		if (taskId) return "Information";
 		return "None";
 	},
+
+	/** Whether Source HU compartments can currently be dragged into the Shipping HU. */
+	canDragTransfer(
+		activeShipHu: unknown,
+		isClosed: boolean | null | undefined,
+		destViewMode: string | null | undefined,
+	): boolean {
+		return Boolean(activeShipHu) && !isClosed && destViewMode === "layout";
+	},
+
+	/** DOM attribute value ("true" | "false") for `data-dnd-ready` on the Source HU grid. */
+	dragReadyAttr(
+		activeShipHu: unknown,
+		isClosed: boolean | null | undefined,
+		destViewMode: string | null | undefined,
+	): string {
+		return ewmPackstation.canDragTransfer(activeShipHu, isClosed, destViewMode)
+			? "true"
+			: "false";
+	},
+
+	/** Whether the drag-and-drop transfer dialog confirm button should be enabled. */
+	isTransferConfirmEnabled(
+		busy: boolean | null | undefined,
+		qty: number | null | undefined,
+		maxQty: number | null | undefined,
+	): boolean {
+		return (
+			!busy &&
+			typeof qty === "number" &&
+			typeof maxQty === "number" &&
+			Number.isInteger(qty) &&
+			qty >= 1 &&
+			qty <= maxQty
+		);
+	},
+};
+
+/**
+ * Pure XML formatters for the 1×N Virtual Pick/Put Light Bar recipe
+ * (`GridvisCompartmentGrid.view.xml` and `CompartmentGridLightBarSlot.fragment.xml`).
+ */
+export const lightBar = {
+	/** True when a slot is actively illuminated for an operator. */
+	isActive(state: string | null | undefined): boolean {
+		return state === "lightbar-opA" || state === "lightbar-opB";
+	},
+
+	/** True when a slot's put has been confirmed. */
+	isDone(state: string | null | undefined): boolean {
+		return state === "lightbar-done";
+	},
+
+	/** Operator badge text derived from the domain operator key. */
+	operatorTag(operator: string | null | undefined): string {
+		if (operator === "opA") return "OP-A";
+		if (operator === "opB") return "OP-B";
+		return "";
+	},
+
+	/** Semantic ValueState for an operator badge and quantity cue. */
+	operatorState(operator: string | null | undefined): string {
+		if (operator === "opA") return "Information";
+		if (operator === "opB") return "Warning";
+		return "None";
+	},
+};
+
+/**
+ * Pure XML formatters for the SSCC / Shipping Label preview recipe (`Barcode.view.xml`).
+ */
+export const barcodeLabel = {
+	/** True when a non-blank text value should render its label block. */
+	hasText(value: string | null | undefined): boolean {
+		return Boolean(value?.trim());
+	},
+
+	/** True when SSCC-18 is non-blank and has no encoding error. */
+	isExportable(sscc: string | null | undefined, valueState: string | null | undefined): boolean {
+		return Boolean(sscc?.trim()) && valueState !== "Error";
+	},
 };
 
 /** Message types by descending severity, with the Fiori message button type and icon for each. */

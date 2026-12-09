@@ -381,10 +381,6 @@ export default class EwmPackstation extends BaseController {
 		this.focusHandler.set("ewmTransferQuantity--transferQtyStepInput");
 	}
 
-	public isTransferConfirmEnabled(busy: boolean, qty: number, maxQty: number): boolean {
-		return !busy && Number.isInteger(qty) && qty >= 1 && qty <= maxQty;
-	}
-
 	public onConfirmTransferDialog(): void {
 		const mode = String(this.wsModel.getProperty("/dialog/transferMode") ?? "full");
 		const maxQty = Number(this.wsModel.getProperty("/dialog/transferMaxQty") ?? 1);

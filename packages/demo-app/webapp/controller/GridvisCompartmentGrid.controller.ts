@@ -9,6 +9,7 @@ import type Control from "sap/ui/core/Control";
 import { InvisibleMessageMode, ValueState } from "sap/ui/core/library";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { CompartmentGrid$ItemPressEvent } from "ui5/misc/util/spatial/compartmentgrid/CompartmentGrid";
+import { lightBar as lightBarFormatter } from "../model/formatter";
 import BaseController from "./BaseController";
 
 interface CompartmentGridItemData {
@@ -38,8 +39,6 @@ interface LightBarSlotData {
 	toteId: string;
 	state: string;
 	operator: LightBarOperator;
-	operatorTag: string;
-	operatorState: ValueState;
 	qty: number;
 }
 
@@ -55,11 +54,9 @@ interface LightBarStep {
 
 const LIGHTBAR_SLOT_COUNT = 5;
 
-const LIGHTBAR_OPERATOR_META: Readonly<
-	Record<Exclude<LightBarOperator, "">, { state: string; tag: string; valueState: ValueState }>
-> = {
-	opA: { state: "lightbar-opA", tag: "OP-A", valueState: ValueState.Information },
-	opB: { state: "lightbar-opB", tag: "OP-B", valueState: ValueState.Warning },
+const LIGHTBAR_OPERATOR_STATE: Readonly<Record<Exclude<LightBarOperator, "">, string>> = {
+	opA: "lightbar-opA",
+	opB: "lightbar-opB",
 };
 
 /**
@@ -630,8 +627,6 @@ export default class GridvisCompartmentGrid extends BaseController {
 				toteId: `TOTE-10${idx + 1}`,
 				state: "lightbar-dim",
 				operator: "",
-				operatorTag: "",
-				operatorState: ValueState.None,
 				qty: 0,
 			}),
 		);
@@ -639,6 +634,7 @@ export default class GridvisCompartmentGrid extends BaseController {
 			columns: LIGHTBAR_SLOT_COUNT,
 			mode: "opA" as LightBarMode,
 			step: 0,
+			stepDisplay: 1,
 			totalSteps: GridvisCompartmentGrid.LIGHTBAR_STEPS.length,
 			instruction: "",
 			instructionState: ValueState.Information,
@@ -714,14 +710,15 @@ export default class GridvisCompartmentGrid extends BaseController {
 		this._lightBarModel.setProperty(`/slots/${index}/state`, "lightbar-done");
 		this._syncLightBarInstruction();
 
-		const toast = `${slot.operatorTag} confirmed: ${slot.qty} into ${slot.slotLabel}`;
+		const operatorTag = lightBarFormatter.operatorTag(slot.operator);
+		const toast = `${operatorTag} confirmed: ${slot.qty} into ${slot.slotLabel}`;
 		const announcement =
 			this._lightBarModel.getProperty("/instructionState") === ValueState.Success
 				? `${toast}. ${this._lightBarModel.getProperty("/instruction") as string}`
 				: toast;
 		MessageToast.show(toast);
 		this.announce(announcement, InvisibleMessageMode.Polite);
-		this.logEvent(`Light bar confirmed: ${slot.slotLabel} (${slot.operatorTag}, ×${slot.qty})`);
+		this.logEvent(`Light bar confirmed: ${slot.slotLabel} (${operatorTag}, ×${slot.qty})`);
 	}
 	// #endregion doc:compartmentgrid-lightbar-press
 
@@ -740,37 +737,31 @@ export default class GridvisCompartmentGrid extends BaseController {
 						: "";
 			const base = `/slots/${idx}`;
 			if (operator) {
-				const meta = LIGHTBAR_OPERATOR_META[operator];
 				const done =
 					operator === "opA" ? this._lightBarConfirmedA : this._lightBarConfirmedB;
 				const qty = operator === "opA" ? opA.qty : opB.qty;
 				this._lightBarModel.setProperty(
 					`${base}/state`,
-					done ? "lightbar-done" : meta.state,
+					done ? "lightbar-done" : LIGHTBAR_OPERATOR_STATE[operator],
 				);
 				this._lightBarModel.setProperty(`${base}/operator`, operator);
-				this._lightBarModel.setProperty(`${base}/operatorTag`, meta.tag);
-				this._lightBarModel.setProperty(`${base}/operatorState`, meta.valueState);
 				this._lightBarModel.setProperty(`${base}/qty`, qty);
 			} else {
 				this._lightBarModel.setProperty(`${base}/state`, "lightbar-dim");
 				this._lightBarModel.setProperty(`${base}/operator`, "");
-				this._lightBarModel.setProperty(`${base}/operatorTag`, "");
-				this._lightBarModel.setProperty(`${base}/operatorState`, ValueState.None);
 				this._lightBarModel.setProperty(`${base}/qty`, 0);
 			}
 		});
 
 		this._lightBarModel.setProperty("/mode", mode);
 		this._lightBarModel.setProperty("/step", step);
+		this._lightBarModel.setProperty("/stepDisplay", step + 1);
 		this._syncLightBarInstruction();
 	}
 
 	private _syncLightBarInstruction(): void {
 		const slots = this._lightBarModel.getProperty("/slots") as LightBarSlotData[];
-		const active = slots.filter(
-			(s) => s.state === "lightbar-opA" || s.state === "lightbar-opB",
-		);
+		const active = slots.filter((s) => lightBarFormatter.isActive(s.state));
 		if (active.length === 0) {
 			this._lightBarModel.setProperty(
 				"/instruction",
@@ -780,7 +771,10 @@ export default class GridvisCompartmentGrid extends BaseController {
 			return;
 		}
 		const text = active
-			.map((s) => `${s.operatorTag}: Put ${s.qty} into ${s.slotLabel}`)
+			.map(
+				(s) =>
+					`${lightBarFormatter.operatorTag(s.operator)}: Put ${s.qty} into ${s.slotLabel}`,
+			)
 			.join(" · ");
 		this._lightBarModel.setProperty("/instruction", text);
 		this._lightBarModel.setProperty("/instructionState", ValueState.Information);

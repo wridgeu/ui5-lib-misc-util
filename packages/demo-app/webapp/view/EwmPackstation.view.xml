@@ -141,7 +141,7 @@
 							<compartmentgrid:customData>
 								<core:CustomData
 									key="dnd-ready"
-									value="{= !!${ws>/activeShipHu} &amp;&amp; !${ws>/activeShipHu/isClosed} &amp;&amp; ${ws>/destViewMode} === 'layout' ? 'true' : 'false' }"
+									value="{parts: ['ws>/activeShipHu', 'ws>/activeShipHu/isClosed', 'ws>/destViewMode'], formatter: 'formatter.ewmPackstation.dragReadyAttr'}"
 									writeToDom="true" />
 							</compartmentgrid:customData>
 							<compartmentgrid:dragDropConfig>
@@ -164,7 +164,7 @@
 						<!-- #endregion doc:ewm-packstation-grid -->
 						<Text
 							text="{i18n>ewmPackstation.dragHint}"
-							visible="{= !!${ws>/activeShipHu} &amp;&amp; !${ws>/activeShipHu/isClosed} &amp;&amp; ${ws>/destViewMode} === 'layout' }"
+							visible="{parts: ['ws>/activeShipHu', 'ws>/activeShipHu/isClosed', 'ws>/destViewMode'], formatter: 'formatter.ewmPackstation.canDragTransfer'}"
 							class="sapUiTinyMarginTop" />
 					</Panel>
 

@@ -4,6 +4,7 @@
 	xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:barcode="ui5.misc.util.barcode"
+	core:require="{ formatter: 'demo/util/app/model/formatter' }"
 >
 	<Page
 		id="barcodePage"
@@ -280,7 +281,7 @@
 									text="{i18n>barcode.labelPrintBtn}"
 									icon="sap-icon://print"
 									type="Emphasized"
-									enabled="{view>/label/ssccValid}"
+									enabled="{parts: ['view>/label/sscc', 'view>/label/ssccValueState'], formatter: 'formatter.barcodeLabel.isExportable'}"
 									press=".onPrintShippingLabel"
 									class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
 								/>
@@ -288,7 +289,7 @@
 									id="exportLabelHtmlBtn"
 									text="{i18n>barcode.labelExportHtmlBtn}"
 									icon="sap-icon://download"
-									enabled="{view>/label/ssccValid}"
+									enabled="{parts: ['view>/label/sscc', 'view>/label/ssccValueState'], formatter: 'formatter.barcodeLabel.isExportable'}"
 									press=".onExportLabelHtml"
 									class="sapUiTinyMarginBottom"
 								/>
@@ -352,7 +353,7 @@
 
 								<VBox
 									renderType="Bare"
-									visible="{= Boolean((${view>/label/handling} || '').trim()) }"
+									visible="{path: 'view>/label/handling', formatter: 'formatter.barcodeLabel.hasText'}"
 									class="demoShippingLabel__handling sapUiTinyMarginBottom"
 								>
 									<Text text="{view>/label/handling}" />
