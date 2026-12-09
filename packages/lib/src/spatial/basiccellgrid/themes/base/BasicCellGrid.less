@@ -80,11 +80,12 @@
  */
 
 // Consumers override these defaults by declaring their own CSS via
-// manifest.json > sap.ui5.resources.css. Because UI5 re-appends library.css
-// after app CSS on a runtime theme switch, compound custom state selectors
-// with the block class (`.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--{state}`,
-// specificity (0,2,0)) so consumer overrides beat the library's (0,1,0) base rule
-// across runtime theme switches without `!important`.
+// manifest.json > sap.ui5.resources.css. Because late-loaded `library.css`
+// or `sap-ui-core-customcss` can append to `<head>` after app CSS, compound
+// custom state selectors with the block class
+// (`.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--{state}`,
+// specificity (0,2,0)) so consumer overrides beat the library's (0,1,0) base
+// rule without `!important`.
 //
 // Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
 // than LESS variables (@sapX), so the compiled CSS responds to runtime theme

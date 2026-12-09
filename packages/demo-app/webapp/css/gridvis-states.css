@@ -289,13 +289,19 @@
 html[data-sap-ui-animation="off"]
 	.demoLightBar
 	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
-html[data-sap-ui-animation="minimal"]
+html[data-sap-ui-animation-mode="none"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+html[data-sap-ui-animation-mode="minimal"]
 	.demoLightBar
 	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
 html[data-sap-ui-animation="off"]
 	.demoLightBar
 	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB,
-html[data-sap-ui-animation="minimal"]
+html[data-sap-ui-animation-mode="none"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB,
+html[data-sap-ui-animation-mode="minimal"]
 	.demoLightBar
 	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
 	transition: none;

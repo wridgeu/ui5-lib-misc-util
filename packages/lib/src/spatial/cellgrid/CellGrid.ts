@@ -4015,10 +4015,14 @@ export default class CellGrid extends Control {
 		);
 	}
 
-	public override clone(sIdSuffix?: string, aLocalIds?: string[]): this {
+	public override clone(
+		sIdSuffix?: string,
+		aLocalIds?: string[],
+		oOptions?: { cloneChildren?: boolean; cloneBindings?: boolean },
+	): this {
 		// Temporarily detach internal DnD configs so clones do not inherit
 		// DragInfo/DropInfo bound to this instance's ID and event closures,
-		// recording original indices so the source aggregation order is preserved.
+		// recording original indices before any removal so source order is preserved.
 		const toDetach: Array<{ item: DragInfo | DropInfo; index: number }> = [];
 		for (const candidate of [this._internalDragInfo, this._internalDropInfo]) {
 			if (candidate && !candidate.isDestroyed() && candidate.getParent() === this) {
@@ -4038,8 +4042,16 @@ export default class CellGrid extends Control {
 				detached.push({ item: removed, index: entry.index });
 			}
 		}
+		let cloned: this;
 		try {
-			return super.clone(sIdSuffix, aLocalIds);
+			// Forward optional 3rd `oOptions` arg accepted by ManagedObject#clone at runtime.
+			const baseClone = Control.prototype.clone as (
+				this: Control,
+				suffix?: string,
+				localIds?: string[],
+				options?: { cloneChildren?: boolean; cloneBindings?: boolean },
+			) => this;
+			cloned = baseClone.call(this, sIdSuffix, aLocalIds, oOptions);
 		} finally {
 			// Restore in ascending index order so each item returns to its original slot.
 			detached.sort((a, b) => a.index - b.index);
@@ -4047,6 +4059,13 @@ export default class CellGrid extends Control {
 				this.insertAggregation("dragDropConfig", entry.item, entry.index, true);
 			}
 		}
+		// Element#addEventDelegate registers with bClone=true, so Element#clone copies
+		// this instance's internal collaborators onto the clone (which already created
+		// its own in init()). Strip source delegates so the clone is fully independent.
+		cloned.removeEventDelegate(this._dropIndicator);
+		cloned.removeEventDelegate(this._flipAnimator);
+		cloned.removeEventDelegate(this._resizeController);
+		return cloned;
 	}
 
 	exit(): void {

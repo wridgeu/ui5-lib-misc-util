@@ -3919,6 +3919,8 @@ QUnit.test(
 			"consumer DropInfo survives false -> true toggle",
 		);
 
+		const consumerDropAfter = new DropInfo({ groupName: "externalTransferAfter" });
+		rerenderCellGrid.addDragDropConfig(consumerDropAfter);
 		const beforeOrder = rerenderCellGrid.getDragDropConfig().map((c) => c.getId());
 		const cloned = rerenderCellGrid.clone("copy");
 		try {
@@ -3927,22 +3929,79 @@ QUnit.test(
 			assert.deepEqual(
 				rerenderCellGrid.getDragDropConfig().map((c) => c.getId()),
 				beforeOrder,
-				"clone() preserves the source CellGrid's dragDropConfig aggregation order",
+				"clone() preserves [consumerA, internalDrag, internalDrop, consumerB] order on source",
 			);
 			const clonedConfigs = cloned.getDragDropConfig();
 			assert.strictEqual(
 				clonedConfigs.length,
-				3,
-				"cloned CellGrid keeps cloned consumer DropInfo plus its own 2 internal DnD configs (no leaked originals)",
+				4,
+				"cloned CellGrid keeps both cloned consumer DropInfos plus its own 2 internal DnD configs",
 			);
 			assert.strictEqual(
 				clonedConfigs.filter((c) => c.getGroupName() === cloned.getId()).length,
 				2,
 				"cloned CellGrid's internal DnD configs bind to the clone's own ID",
 			);
+			const sourceDelegates = (
+				rerenderCellGrid as unknown as { aDelegates: Array<{ oDelegate: object }> }
+			).aDelegates.map((d) => d.oDelegate);
+			const clonedDelegates = (
+				cloned as unknown as { aDelegates: Array<{ oDelegate: object }> }
+			).aDelegates.map((d) => d.oDelegate);
+			assert.strictEqual(
+				clonedDelegates.filter((d) => sourceDelegates.includes(d)).length,
+				0,
+				"cloned CellGrid shares zero internal event delegates with the source instance",
+			);
+			assert.strictEqual(
+				clonedDelegates.length,
+				sourceDelegates.length,
+				"cloned CellGrid has the exact same delegate count as source (no duplicated delegates)",
+			);
 		} finally {
 			cloned.destroy();
 		}
+
+		// Partial removal followed by disabling dragDropEnabled must tear down surviving internal config
+		const gridId = rerenderCellGrid.getId();
+		const internalBeforeDisable = rerenderCellGrid
+			.getDragDropConfig()
+			.filter((c) => c.getGroupName() === gridId);
+		assert.strictEqual(internalBeforeDisable.length, 2, "two internal configs present");
+		rerenderCellGrid.removeDragDropConfig(internalBeforeDisable[0]);
+		rerenderCellGrid.setDragDropEnabled(false);
+		await nextUIUpdate();
+		assert.ok(
+			internalBeforeDisable[0].isDestroyed(),
+			"detached internal config is destroyed on dragDropEnabled=false teardown",
+		);
+		assert.ok(
+			internalBeforeDisable[1].isDestroyed(),
+			"surviving internal config is torn down and destroyed on dragDropEnabled=false",
+		);
+		assert.strictEqual(
+			rerenderCellGrid.getDragDropConfig().length,
+			2,
+			"both consumer DropInfos remain intact after partial-removal teardown",
+		);
+
+		// removeAllDragDropConfig() followed by destroy() without re-render must not leak orphans
+		const orphanGrid = createCellGrid({
+			columns: 2,
+			rows: 2,
+			dragDropEnabled: true,
+			items: [createItem({ key: "O1", column: 1, row: 1 })],
+		});
+		orphanGrid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const internals = orphanGrid.getDragDropConfig().slice();
+		assert.strictEqual(internals.length, 2, "orphanGrid created 2 internal configs");
+		orphanGrid.removeAllDragDropConfig();
+		orphanGrid.destroy();
+		assert.ok(
+			internals.every((c) => c.isDestroyed()),
+			"exit() destroys orphaned internal DnD configs removed via removeAllDragDropConfig()",
+		);
 	},
 );
 
