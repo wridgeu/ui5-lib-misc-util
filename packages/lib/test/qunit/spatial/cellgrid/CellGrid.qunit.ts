@@ -3918,6 +3918,16 @@ QUnit.test(
 			rerenderCellGrid.getDragDropConfig().includes(consumerDropInfo),
 			"consumer DropInfo survives false -> true toggle",
 		);
+
+		const cloned = rerenderCellGrid.clone("copy");
+		cloned.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		assert.strictEqual(
+			cloned.getDragDropConfig().length,
+			3,
+			"cloned CellGrid keeps cloned consumer DropInfo plus its own 2 internal DnD configs (no leaked originals)",
+		);
+		cloned.destroy();
 	},
 );
 

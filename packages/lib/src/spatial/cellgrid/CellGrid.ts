@@ -1607,13 +1607,19 @@ export default class CellGrid extends Control {
 		// cannot commit any more; end it instead of leaving it to a later Space/tap.
 		this._pruneStaleGesturesBeforeRender();
 
-		// Only recreate internal DnD config when the enabled state changes.
+		// Only recreate internal DnD config when the enabled state changes
+		// (or if a consumer removed/destroyed our internal configs).
 		// Destroying `_internalDragInfo` wipes its EventProvider registry,
 		// so an in-flight mouse drag never reaches its `dragEnd`; keyboard
 		// drags are cancelled below while their config still exists.
 		// Consumer-attached `dragDropConfig` entries are preserved untouched.
 		const shouldEnable = this.getDragDropEnabled();
-		if (shouldEnable !== this._dndConfigured) {
+		const internalsAlive =
+			Boolean(this._internalDragInfo && !this._internalDragInfo.isDestroyed()) &&
+			Boolean(this._internalDropInfo && !this._internalDropInfo.isDestroyed()) &&
+			this._internalDragInfo?.getParent() === this &&
+			this._internalDropInfo?.getParent() === this;
+		if (shouldEnable !== (this._dndConfigured && internalsAlive)) {
 			if (!shouldEnable && this._keyboardDragState) {
 				this._cancelKeyboardDrag();
 			}
@@ -3996,6 +4002,33 @@ export default class CellGrid extends Control {
 			newRow: newRow,
 			browserEvent,
 		});
+	}
+
+	public override clone(sIdSuffix?: string, aLocalIds?: string[]): this {
+		// Temporarily detach internal DnD configs so clones do not inherit
+		// DragInfo/DropInfo bound to this instance's ID and event closures.
+		const internalDrag =
+			this._internalDragInfo && this._internalDragInfo.getParent() === this
+				? (this.removeAggregation(
+						"dragDropConfig",
+						this._internalDragInfo,
+						true,
+					) as DragInfo | null)
+				: null;
+		const internalDrop =
+			this._internalDropInfo && this._internalDropInfo.getParent() === this
+				? (this.removeAggregation(
+						"dragDropConfig",
+						this._internalDropInfo,
+						true,
+					) as DropInfo | null)
+				: null;
+		try {
+			return super.clone(sIdSuffix, aLocalIds);
+		} finally {
+			if (internalDrag) this.addAggregation("dragDropConfig", internalDrag, true);
+			if (internalDrop) this.addAggregation("dragDropConfig", internalDrop, true);
+		}
 	}
 
 	exit(): void {
