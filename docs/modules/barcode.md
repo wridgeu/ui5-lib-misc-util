@@ -163,3 +163,5 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 - `--ui5MiscUtilBarcode-surfaceBg` (default `#fff`)
 - `--ui5MiscUtilBarcode-minWidth` (default `8rem`)
 - `--ui5MiscUtilBarcode-minHeight` (default `3.5rem`)
+
+The stylesheet respects `@media (prefers-reduced-motion: reduce)`, `html[data-sap-ui-animation="off"|"minimal"]`, `@media (hover: hover)`, and `@media (forced-colors: active)` (preserving the scannable light quiet-zone surface with `forced-color-adjust: none` when `preserveLightSurface="true"`).
