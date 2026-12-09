@@ -2,7 +2,6 @@
 // Achieve 21:1 contrast (>= 7:1 WCAG AAA) across all semantic types and distinct fill/thumb/disabled/armed cues.
 
 .ui5MiscUtilConfirmAction,
-.ui5MiscUtilConfirmAction--type-emphasized,
 .ui5MiscUtilConfirmAction--type-accept,
 .ui5MiscUtilConfirmAction--type-reject,
 .ui5MiscUtilConfirmAction--type-attention {
@@ -11,29 +10,25 @@
 	--_ca-fill-text: var(--sapButton_Background);
 }
 
-.ui5MiscUtilConfirmActionTrack {
-	border-width: var(--_ca-border-width);
-}
-
-.ui5MiscUtilConfirmActionThumb {
-	border-width: 2px;
-	border-color: var(--ui5MiscUtilConfirmAction-trackBorderColor, var(--_ca-track-border));
-	box-shadow: none;
+@media (forced-colors: none) {
+	.ui5MiscUtilConfirmActionThumb {
+		border-width: 2px;
+		border-color: var(--ui5MiscUtilConfirmAction-trackBorderColor, var(--_ca-track-border));
+		box-shadow: none;
+	}
 }
 
 .ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionThumb {
 	box-shadow: none;
 }
 
-.ui5MiscUtilConfirmAction--disabled .ui5MiscUtilConfirmActionTrack,
-.ui5MiscUtilConfirmAction--blocked .ui5MiscUtilConfirmActionTrack {
+.ui5MiscUtilConfirmAction--disabled .ui5MiscUtilConfirmActionTrack {
 	opacity: 1;
 	border-style: dashed;
 }
 
 @media (forced-colors: none) {
-	.ui5MiscUtilConfirmAction--disabled .ui5MiscUtilConfirmActionThumb,
-	.ui5MiscUtilConfirmAction--blocked .ui5MiscUtilConfirmActionThumb {
+	.ui5MiscUtilConfirmAction--disabled .ui5MiscUtilConfirmActionThumb {
 		background: var(--ui5MiscUtilConfirmAction-trackBackground, var(--_ca-track-bg));
 		color: var(--ui5MiscUtilConfirmAction-trackTextColor, var(--_ca-track-text));
 		border-color: var(--ui5MiscUtilConfirmAction-trackTextColor, var(--_ca-track-text));
@@ -62,8 +57,6 @@
 .ui5MiscUtilConfirmAction--hold-circlering.ui5MiscUtilConfirmAction--armed
 	.ui5MiscUtilConfirmActionRingTrack {
 	stroke-width: 6;
-	stroke-dasharray: 8 4;
-	opacity: 1;
 }
 
 @media (forced-colors: none) {

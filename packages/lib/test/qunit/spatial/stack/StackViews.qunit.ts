@@ -1,5 +1,6 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import ElementRegistry from "sap/ui/core/ElementRegistry";
+import Theming from "sap/ui/core/Theming";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
 import StackElevationView from "ui5/misc/util/spatial/stack/StackElevationView";
@@ -1631,6 +1632,85 @@ QUnit.test(
 			);
 		} finally {
 			extIso.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"CSS regression: ancestor --ui5MiscUtilStackItem-* custom properties inherit without shadowing in dark theme",
+	async (assert) => {
+		const prevTheme = Theming.getTheme();
+		const waitForTheme = (themeName: string) =>
+			new Promise<void>((resolve) => {
+				if (Theming.getTheme() === themeName) {
+					resolve();
+					return;
+				}
+				const onApplied = (ev: { theme: string }) => {
+					if (ev.theme === themeName) {
+						Theming.detachApplied(onApplied);
+						resolve();
+					}
+				};
+				Theming.attachApplied(onApplied);
+				Theming.setTheme(themeName);
+			});
+
+		const fixture = document.getElementById("qunit-fixture")!;
+		fixture.style.setProperty("--ui5MiscUtilStackItem-sheetFillOpacity", "0.42");
+		fixture.style.setProperty("--ui5MiscUtilStackItem-labelShadow", "rgb(1, 2, 3) 1px 2px 3px");
+		const sheetIso = new StackIsoView({
+			items: [
+				new StackItem({
+					key: "SHEET-1",
+					title: "Slip Sheet",
+					shape: "Sheet",
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 800,
+					width: 600,
+					height: 10,
+					layer: 1,
+				}),
+				new StackItem({
+					key: "BOX-1",
+					title: "Carton",
+					shape: "Box",
+					x: 0,
+					y: 0,
+					z: 10,
+					length: 400,
+					width: 400,
+					height: 300,
+					layer: 2,
+				}),
+			],
+		});
+		sheetIso.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			await waitForTheme("sap_horizon_dark");
+			const dom = sheetIso.getDomRef()!;
+			const sheetTop = dom.querySelector(".ui5MiscUtilStackItem__sheetTop") as SVGElement;
+			const boxLabel = dom.querySelector(
+				'[data-stackvis-key="BOX-1"] .ui5MiscUtilStackItem__label',
+			) as SVGElement;
+			assert.strictEqual(
+				Number.parseFloat(window.getComputedStyle(sheetTop).fillOpacity).toFixed(2),
+				"0.42",
+				"ancestor --ui5MiscUtilStackItem-sheetFillOpacity inherits cleanly in sap_horizon_dark",
+			);
+			assert.ok(
+				window.getComputedStyle(boxLabel).textShadow.includes("1px 2px 3px"),
+				"ancestor --ui5MiscUtilStackItem-labelShadow inherits cleanly in sap_horizon_dark",
+			);
+		} finally {
+			sheetIso.destroy();
+			fixture.style.removeProperty("--ui5MiscUtilStackItem-sheetFillOpacity");
+			fixture.style.removeProperty("--ui5MiscUtilStackItem-labelShadow");
+			await waitForTheme(prevTheme);
 		}
 	},
 );

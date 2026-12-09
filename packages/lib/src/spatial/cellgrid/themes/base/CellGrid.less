@@ -138,6 +138,10 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.125rem;
+}
+
+.ui5MiscUtilCellGrid__title,
+.ui5MiscUtilCellGrid__subtitle {
 	text-align: var(--ui5MiscUtilCellGrid-headerAlign, start);
 }
 
@@ -280,7 +284,11 @@
 	position: relative;
 	contain: layout style;
 	background: var(--sapTile_Background);
-	border: 1px solid var(--ui5MiscUtilCellGridCell-borderColor, var(--sapTile_BorderColor));
+	border: 1px solid
+		var(
+			--ui5MiscUtilCellGridCell-borderColor,
+			var(--_cg-cellBorderColor, var(--sapTile_BorderColor))
+		);
 	border-radius: var(
 		--ui5MiscUtilCellGridCell-borderRadius,
 		var(--ui5MiscUtilCellGrid-cellRadiusDefault)
@@ -351,7 +359,9 @@
 // each other and from the inner-grid background, and tighten the padding
 // so the shrunken cells reserve more space for content.
 @media (hover: hover) {
-	.ui5MiscUtilCellGridCell:hover {
+	.ui5MiscUtilCellGridCell:not(.ui5MiscUtilCellGridCell--selected):not(
+			.ui5MiscUtilCellGridCell--tapPicked
+		):hover {
 		box-shadow: var(
 			--ui5MiscUtilCellGridCell-hoverShadow,
 			0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
@@ -373,11 +383,11 @@
 }
 
 .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell {
-	// Set the variable the base cell rule resolves, not `border-color`
-	// itself: this selector is a descendant pair and would otherwise
-	// outrank the single-class state modifiers, dropping a nested
-	// cell's state border.
-	--ui5MiscUtilCellGridCell-borderColor: var(--sapList_BorderColor);
+	// Set a private fallback variable rather than `border-color` or the public
+	// `--ui5MiscUtilCellGridCell-borderColor` directly: this descendant selector
+	// would otherwise outrank single-class state modifiers or clobber a consumer's
+	// `:root`/`.ui5MiscUtilCellGrid` borderColor override on nested cells.
+	--_cg-cellBorderColor: var(--sapList_BorderColor);
 	box-shadow: var(
 		--ui5MiscUtilCellGridCell-nestedRestingShadow,
 		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 25%, transparent),
@@ -387,7 +397,10 @@
 }
 
 @media (hover: hover) {
-	.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell:hover {
+	.ui5MiscUtilCellGridCell__inner
+		.ui5MiscUtilCellGridCell:not(.ui5MiscUtilCellGridCell--selected):not(
+			.ui5MiscUtilCellGridCell--tapPicked
+		):hover {
 		box-shadow: var(
 			--ui5MiscUtilCellGridCell-nestedHoverShadow,
 			0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 35%, transparent),
@@ -396,38 +409,45 @@
 	}
 }
 
-.ui5MiscUtilCellGridCell--success {
+// Selection cue declared before ValueState modifiers so semantic state tints remain
+// visible on selected cells while the inset box-shadow preserves the selection ring
+// without colliding with :focus-visible outline.
+.ui5MiscUtilCellGridCell--selected,
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--selected {
+	background: var(--sapList_SelectionBackgroundColor);
+	border-color: var(--sapSelectedColor);
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
+}
+
+.ui5MiscUtilCellGridCell--success,
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--success {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
 
-.ui5MiscUtilCellGridCell--error {
+.ui5MiscUtilCellGridCell--error,
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--error {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
 
-.ui5MiscUtilCellGridCell--warning {
+.ui5MiscUtilCellGridCell--warning,
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--warning {
 	border-color: var(--sapWarningBorderColor);
 	background: var(--sapWarningBackground);
 }
 
-.ui5MiscUtilCellGridCell--information {
+.ui5MiscUtilCellGridCell--information,
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--information {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
 
-.ui5MiscUtilCellGridCell--selected {
-	background: var(--sapList_SelectionBackgroundColor);
-	border-color: var(--sapSelectedColor);
-	outline: 2px solid var(--sapSelectedColor);
-	outline-offset: -2px;
-}
-
-.ui5MiscUtilCellGridCell--tapPicked {
+.ui5MiscUtilCellGridCell--tapPicked,
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--tapPicked {
 	border-color: var(--sapSelectedColor);
 	border-style: dashed;
-	outline: 2px solid var(--sapSelectedColor);
-	outline-offset: -2px;
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
 }
 
 .ui5MiscUtilCellGridCell--keyboardDragging {
@@ -464,6 +484,7 @@
 	margin: -1px;
 	overflow: hidden;
 	clip: rect(0, 0, 0, 0);
+	clip-path: inset(50%);
 	white-space: nowrap;
 	border: 0;
 }
@@ -498,7 +519,6 @@
 	transition:
 		border-color 0.15s ease,
 		background 0.15s ease;
-	display: flex;
 	align-items: center;
 	justify-content: center;
 	padding: 0 0.25rem;
@@ -536,7 +556,6 @@
 	border-color: var(--sapInformativeColor);
 	background: var(--sapInformationBackground);
 	color: var(--sapInformativeTextColor);
-	border-style: dashed;
 }
 
 // Cross-frame drop out of a container back to the root frame (unpack)
@@ -553,18 +572,14 @@
 	color: var(--sapNegativeTextColor);
 }
 
+.ui5MiscUtilCellGridDropIndicator {
+	display: flex;
+}
+
 // Default state: indicator is renderer-owned and always present in the DOM.
 // Toggled to display:none until a drag pickup writes the position/state.
 .ui5MiscUtilCellGridDropIndicator--hidden {
 	display: none;
-}
-
-.ui5MiscUtilCellGrid__shell--sharp {
-	border-radius: 0;
-}
-
-.ui5MiscUtilCellGridCell--sharp {
-	border-radius: 0;
 }
 
 // Swap destination: where the displaced item will land
@@ -573,6 +588,16 @@
 	border-color: var(--sapInformationBorderColor);
 	background: color-mix(in srgb, var(--sapInformativeColor) 10%, transparent);
 	color: var(--sapInformativeTextColor);
+}
+
+.ui5MiscUtilCellGrid__shell--sharp {
+	border-radius: 0;
+}
+
+.ui5MiscUtilCellGridCell--sharp,
+.ui5MiscUtilCellGrid--sharp .ui5MiscUtilCellGridDropIndicator,
+.ui5MiscUtilCellGrid--sharp .ui5MiscUtilCellGridSwapDestination {
+	border-radius: 0;
 }
 
 // Resize grip (Issue #58)
@@ -714,8 +739,6 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell--resizeAxisY > .ui5MiscUtilCellGridCell
 	}
 }
 
-html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell,
-html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell,
 html[data-sap-ui-animation="off"] .ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
 html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
 html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridDropIndicator,
@@ -791,15 +814,15 @@ html[data-sap-ui-animation="minimal"]
 		color: CanvasText;
 	}
 
-	.ui5MiscUtilCellGridCell--tapPicked {
-		border-color: Highlight;
-		border-style: dashed;
-		border-width: 2px;
-	}
-
 	.ui5MiscUtilCellGridCell--selected {
 		border-color: Highlight;
 		border-style: double;
 		border-width: 3px;
+	}
+
+	.ui5MiscUtilCellGridCell--tapPicked {
+		border-color: Highlight;
+		border-style: dashed;
+		border-width: 2px;
 	}
 }

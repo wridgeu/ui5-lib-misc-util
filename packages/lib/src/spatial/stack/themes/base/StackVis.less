@@ -70,6 +70,10 @@
 	flex-direction: column;
 	gap: 0.125rem;
 	padding: var(--ui5MiscUtilStackView-headerPadding, 0);
+}
+
+.ui5MiscUtilStackView__title,
+.ui5MiscUtilStackView__subtitle {
 	text-align: var(--ui5MiscUtilStackView-headerAlign, start);
 }
 
@@ -105,7 +109,6 @@
 	overflow: hidden;
 }
 
-.ui5MiscUtilStackView--sharp .ui5MiscUtilStackView__shell,
 .ui5MiscUtilStackView__shell--sharp {
 	border-radius: 0;
 }
@@ -330,14 +333,27 @@
 .ui5MiscUtilStackItem {
 	--_fill: var(
 		--ui5MiscUtilStackItem-fill,
-		var(--ui5MiscUtilStackItem-categoryFill, var(--sapNeutralColor))
+		var(--ui5MiscUtilStackItem-categoryFill, var(--_sv-categoryFill, var(--sapNeutralColor)))
 	);
-	--_stroke: var(--ui5MiscUtilStackItem-stroke, var(--sapGroup_ContentBackground));
-	--_strokeWidth: var(--ui5MiscUtilStackItem-strokeWidth, 1.1);
+	--_stroke: var(
+		--ui5MiscUtilStackItem-stroke,
+		var(--_sv-stroke, var(--sapGroup_ContentBackground))
+	);
+	--_strokeWidth: var(--ui5MiscUtilStackItem-strokeWidth, var(--_sv-strokeWidth, 1.1));
 	--_strokeDasharray: none;
 	--_sheetStroke: var(--sapContent_LabelColor);
 	--_sheetStrokeWidth: 0.9;
-	--_labelColor: var(--ui5MiscUtilStackItem-labelColor, var(--sapContent_ContrastTextColor));
+	--_labelColor: var(
+		--ui5MiscUtilStackItem-labelColor,
+		var(--_sv-labelColor, var(--sapContent_ContrastTextColor))
+	);
+	--_labelShadow: var(
+		--ui5MiscUtilStackItem-labelShadow,
+		var(
+			--_sv-labelShadow,
+			0 1px 1px color-mix(in srgb, var(--sapContent_ShadowColor) 22%, transparent)
+		)
+	);
 
 	cursor: pointer;
 	outline: none;
@@ -400,15 +416,24 @@
 // Faces fade over the opaque backing rather than the whole item, so nothing behind shows through.
 // Uses surface text color and tinted stroke so labels meet WCAG AA contrast and dashes stay visible.
 .ui5MiscUtilStackItem--continued {
-	--_stroke: var(--ui5MiscUtilStackItem-continuedStroke, var(--_fill));
+	--_stroke: var(
+		--ui5MiscUtilStackItem-continuedStroke,
+		var(--_sv-continuedStroke, var(--_fill))
+	);
 	--_strokeDasharray: var(--ui5MiscUtilStackItem-continuedDasharray, 4 3);
-	--_labelColor: var(--ui5MiscUtilStackItem-continuedLabelColor, var(--sapTextColor));
-	--ui5MiscUtilStackItem-labelShadow: none;
+	--_labelColor: var(
+		--ui5MiscUtilStackItem-continuedLabelColor,
+		var(--_sv-continuedLabelColor, var(--sapTextColor))
+	);
+	--_labelShadow: none;
 
 	.ui5MiscUtilStackItem__faceTop,
 	.ui5MiscUtilStackItem__faceLeft,
 	.ui5MiscUtilStackItem__faceRight {
-		fill-opacity: var(--ui5MiscUtilStackItem-continuedFillOpacity, 0.25);
+		fill-opacity: var(
+			--ui5MiscUtilStackItem-continuedFillOpacity,
+			var(--_sv-continuedFillOpacity, 0.25)
+		);
 	}
 }
 
@@ -437,33 +462,42 @@
 
 // Back-row depth separation in side elevation view (placed before overhang/selection/focus)
 .ui5MiscUtilStackItem--backRow {
-	opacity: var(--ui5MiscUtilStackItem-backRowOpacity, 0.45);
-	filter: var(--ui5MiscUtilStackItem-backRowFilter, saturate(0.55));
+	opacity: var(--ui5MiscUtilStackItem-backRowOpacity, var(--_sv-backRowOpacity, 0.45));
+	filter: var(--ui5MiscUtilStackItem-backRowFilter, var(--_sv-backRowFilter, saturate(0.55)));
 	transition:
 		opacity 120ms ease,
 		filter 120ms ease;
 
 	&:where(:not(.ui5MiscUtilStackItem--continued)) {
-		--_strokeDasharray: var(--ui5MiscUtilStackItem-backRowDasharray, none);
+		--_strokeDasharray: var(
+			--ui5MiscUtilStackItem-backRowDasharray,
+			var(--_sv-backRowDasharray, none)
+		);
 	}
 
 	@media (hover: hover) {
 		&:hover {
-			opacity: var(--ui5MiscUtilStackItem-backRowActiveOpacity, 0.96);
+			opacity: var(
+				--ui5MiscUtilStackItem-backRowActiveOpacity,
+				var(--_sv-backRowActiveOpacity, 0.96)
+			);
 			filter: none;
 		}
 	}
 
 	&:focus-visible,
 	&.ui5MiscUtilStackItem--selected {
-		opacity: var(--ui5MiscUtilStackItem-backRowActiveOpacity, 0.96);
+		opacity: var(
+			--ui5MiscUtilStackItem-backRowActiveOpacity,
+			var(--_sv-backRowActiveOpacity, 0.96)
+		);
 		filter: none;
 	}
 }
 
 .ui5MiscUtilStackItem__sheetTop {
 	fill: var(--_fill);
-	fill-opacity: var(--ui5MiscUtilStackItem-sheetFillOpacity, 0.65);
+	fill-opacity: var(--ui5MiscUtilStackItem-sheetFillOpacity, var(--_sv-sheetFillOpacity, 0.65));
 	stroke: var(--_sheetStroke);
 	stroke-width: var(--_sheetStrokeWidth);
 	stroke-dasharray: var(--_strokeDasharray);
@@ -490,10 +524,7 @@
 	font-size: 9.5px;
 	font-weight: 600;
 	fill: var(--_labelColor);
-	text-shadow: var(
-		--ui5MiscUtilStackItem-labelShadow,
-		0 1px 1px color-mix(in srgb, var(--sapContent_ShadowColor) 22%, transparent)
-	);
+	text-shadow: var(--_labelShadow);
 	pointer-events: none;
 }
 
@@ -548,11 +579,23 @@
 
 // Selection cue (placed after overhang/error so selection keeps a continuous contour)
 .ui5MiscUtilStackItem.ui5MiscUtilStackItem--selected {
-	filter: var(--ui5MiscUtilStackItem-selectedFilter, none);
-	--_stroke: var(--ui5MiscUtilStackItem-selectedColor, var(--sapTextColor));
-	--_sheetStroke: var(--ui5MiscUtilStackItem-selectedColor, var(--sapTextColor));
-	--_strokeWidth: var(--ui5MiscUtilStackItem-selectedStrokeWidth, 2);
-	--_sheetStrokeWidth: var(--ui5MiscUtilStackItem-selectedStrokeWidth, 2);
+	filter: var(--ui5MiscUtilStackItem-selectedFilter, var(--_sv-selectedFilter, none));
+	--_stroke: var(
+		--ui5MiscUtilStackItem-selectedColor,
+		var(--_sv-selectedColor, var(--sapTextColor))
+	);
+	--_sheetStroke: var(
+		--ui5MiscUtilStackItem-selectedColor,
+		var(--_sv-selectedColor, var(--sapTextColor))
+	);
+	--_strokeWidth: var(
+		--ui5MiscUtilStackItem-selectedStrokeWidth,
+		var(--_sv-selectedStrokeWidth, 2)
+	);
+	--_sheetStrokeWidth: var(
+		--ui5MiscUtilStackItem-selectedStrokeWidth,
+		var(--_sv-selectedStrokeWidth, 2)
+	);
 	--_strokeDasharray: none;
 }
 
@@ -561,8 +604,11 @@
 	opacity: 1;
 	--_stroke: var(--ui5MiscUtilStackItem-focusColor, var(--sapContent_FocusColor));
 	--_sheetStroke: var(--ui5MiscUtilStackItem-focusColor, var(--sapContent_FocusColor));
-	--_strokeWidth: var(--ui5MiscUtilStackItem-focusStrokeWidth, 2.6);
-	--_sheetStrokeWidth: var(--ui5MiscUtilStackItem-focusStrokeWidth, 2.6);
+	--_strokeWidth: var(--ui5MiscUtilStackItem-focusStrokeWidth, var(--_sv-focusStrokeWidth, 2.6));
+	--_sheetStrokeWidth: var(
+		--ui5MiscUtilStackItem-focusStrokeWidth,
+		var(--_sv-focusStrokeWidth, 2.6)
+	);
 	--_strokeDasharray: none;
 }
 
@@ -669,7 +715,10 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 		opacity: 1;
 	}
 
-	.ui5MiscUtilStackItem--backRow {
+	.ui5MiscUtilStackItem--backRow,
+	.ui5MiscUtilStackItem--backRow:hover,
+	.ui5MiscUtilStackItem--backRow:focus-visible,
+	.ui5MiscUtilStackItem--backRow.ui5MiscUtilStackItem--selected {
 		opacity: 1;
 		filter: none;
 	}
@@ -720,5 +769,11 @@ html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
 	.ui5MiscUtilStackElevation__band:focus-visible {
 		outline: 2px solid Highlight;
 		outline-offset: 2px;
+	}
+
+	@media (hover: hover) {
+		.ui5MiscUtilStackElevation__band:hover .ui5MiscUtilStackElevation__bandPill {
+			stroke: Highlight;
+		}
 	}
 }

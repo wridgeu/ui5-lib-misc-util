@@ -9994,3 +9994,81 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.test(
+	"CSS regression: selected cell preserves ValueState tint, nested cells honor consumer borderColor, and Sharp squares drop indicator",
+	async (assert: Assert) => {
+		const errSelected = createItem({ key: "ERR_SEL", column: 1, row: 1, state: "Error" });
+		const errPlain = createItem({ key: "ERR_PLAIN", column: 2, row: 1, state: "Error" });
+		const box = createItem({
+			key: "BOX",
+			column: 1,
+			row: 2,
+			columnSpan: 2,
+			rowSpan: 1,
+			innerColumns: 2,
+			innerRows: 1,
+		});
+		const nested = createItem({ key: "NESTED", parentKey: "BOX", column: 1, row: 1 });
+		const grid = createCellGrid({
+			columns: 2,
+			rows: 2,
+			cornerShape: "Sharp",
+			selectedKey: "ERR_SEL",
+			items: [errSelected, errPlain, box, nested],
+		});
+		grid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			const rootDom = grid.getDomRef() as HTMLElement;
+			const selEl = errSelected.getDomRef() as HTMLElement;
+			const plainEl = errPlain.getDomRef() as HTMLElement;
+			const selStyle = window.getComputedStyle(selEl);
+			const plainStyle = window.getComputedStyle(plainEl);
+
+			assert.strictEqual(
+				selStyle.backgroundColor,
+				plainStyle.backgroundColor,
+				"selected Error cell keeps Error ValueState background instead of being clobbered",
+			);
+			assert.strictEqual(
+				selStyle.borderTopColor,
+				plainStyle.borderTopColor,
+				"selected Error cell keeps Error ValueState border color",
+			);
+			assert.ok(
+				selStyle.boxShadow.includes("inset"),
+				"selected cell uses inset box-shadow instead of colliding with :focus-visible outline",
+			);
+
+			rootDom.style.setProperty("--ui5MiscUtilCellGridCell-borderColor", "rgb(18, 52, 86)");
+			const nestedEl = nested.getDomRef() as HTMLElement;
+			assert.strictEqual(
+				window.getComputedStyle(nestedEl).borderTopColor,
+				"rgb(18, 52, 86)",
+				"nested cell honors consumer --ui5MiscUtilCellGridCell-borderColor override",
+			);
+
+			grid.setSelectedKey("NESTED");
+			await nextUIUpdate();
+			assert.ok(
+				window
+					.getComputedStyle(nested.getDomRef() as HTMLElement)
+					.boxShadow.includes("inset"),
+				"selected nested cell keeps inset box-shadow selection ring at rest",
+			);
+
+			const dropIndicatorDom = rootDom.querySelector(
+				".ui5MiscUtilCellGridDropIndicator",
+			) as HTMLElement;
+			assert.strictEqual(
+				window.getComputedStyle(dropIndicatorDom).borderTopLeftRadius,
+				"0px",
+				"Sharp cornerShape squares the drop indicator",
+			);
+		} finally {
+			grid.destroy();
+		}
+	},
+);

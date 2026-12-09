@@ -120,6 +120,10 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.125rem;
+}
+
+.ui5MiscUtilBasicCellGrid__title,
+.ui5MiscUtilBasicCellGrid__subtitle {
 	text-align: var(--ui5MiscUtilBasicCellGrid-headerAlign, start);
 }
 
@@ -364,6 +368,7 @@
 	margin: -1px;
 	overflow: hidden;
 	clip: rect(0, 0, 0, 0);
+	clip-path: inset(50%);
 	white-space: nowrap;
 	border: 0;
 }
@@ -447,11 +452,8 @@
 	border-radius: 0;
 }
 
-.ui5MiscUtilBasicCellGridCell--sharp {
-	border-radius: 0;
-}
-
-.ui5MiscUtilBasicCellGrid--sharp .ui5MiscUtilBasicCellGridDebugGrid__cell {
+.ui5MiscUtilBasicCellGridCell--sharp,
+.ui5MiscUtilBasicCellGrid--sharp .ui5MiscUtilBasicCellGridDropIndicator {
 	border-radius: 0;
 }
 

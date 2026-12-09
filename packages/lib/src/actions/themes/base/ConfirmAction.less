@@ -125,7 +125,7 @@
 	border-radius: var(--_ca-radius);
 	background: var(--ui5MiscUtilConfirmAction-trackBackground, var(--_ca-track-bg));
 	color: var(--ui5MiscUtilConfirmAction-trackTextColor, var(--_ca-track-text));
-	font-weight: var(--sapButton_FontWeight, 600);
+	font-weight: 600;
 	overflow: clip;
 	user-select: none;
 	-webkit-user-select: none;
@@ -182,11 +182,7 @@
 	width: 100%;
 }
 
-.ui5MiscUtilConfirmAction--mode-hold.ui5MiscUtilConfirmAction--active
-	.ui5MiscUtilConfirmActionFill {
-	width: ~"calc(var(--ui5MiscUtilConfirmAction-fillRatio, 0) * 100%)";
-}
-
+.ui5MiscUtilConfirmAction--mode-hold.ui5MiscUtilConfirmAction--active .ui5MiscUtilConfirmActionFill,
 .ui5MiscUtilConfirmAction--mode-slide.ui5MiscUtilConfirmAction--active
 	.ui5MiscUtilConfirmActionFill {
 	width: ~"calc(var(--ui5MiscUtilConfirmAction-fillRatio, 0) * 100%)";
@@ -611,7 +607,11 @@
 	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionLabel--fill,
 	.ui5MiscUtilConfirmAction--snapping .ui5MiscUtilConfirmActionRingProgress,
 	.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionFill,
-	.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionLabel--fill {
+	.ui5MiscUtilConfirmAction--threshold .ui5MiscUtilConfirmActionLabel--fill,
+	.ui5MiscUtilConfirmAction--hold-circlefill.ui5MiscUtilConfirmAction--snapping
+		.ui5MiscUtilConfirmActionFill,
+	.ui5MiscUtilConfirmAction--mode-slide.ui5MiscUtilConfirmAction--threshold
+		.ui5MiscUtilConfirmActionFill {
 		transition: none;
 	}
 
