@@ -3919,15 +3919,30 @@ QUnit.test(
 			"consumer DropInfo survives false -> true toggle",
 		);
 
+		const beforeOrder = rerenderCellGrid.getDragDropConfig().map((c) => c.getId());
 		const cloned = rerenderCellGrid.clone("copy");
-		cloned.placeAt("qunit-fixture");
-		await nextUIUpdate();
-		assert.strictEqual(
-			cloned.getDragDropConfig().length,
-			3,
-			"cloned CellGrid keeps cloned consumer DropInfo plus its own 2 internal DnD configs (no leaked originals)",
-		);
-		cloned.destroy();
+		try {
+			cloned.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			assert.deepEqual(
+				rerenderCellGrid.getDragDropConfig().map((c) => c.getId()),
+				beforeOrder,
+				"clone() preserves the source CellGrid's dragDropConfig aggregation order",
+			);
+			const clonedConfigs = cloned.getDragDropConfig();
+			assert.strictEqual(
+				clonedConfigs.length,
+				3,
+				"cloned CellGrid keeps cloned consumer DropInfo plus its own 2 internal DnD configs (no leaked originals)",
+			);
+			assert.strictEqual(
+				clonedConfigs.filter((c) => c.getGroupName() === cloned.getId()).length,
+				2,
+				"cloned CellGrid's internal DnD configs bind to the clone's own ID",
+			);
+		} finally {
+			cloned.destroy();
+		}
 	},
 );
 

@@ -424,42 +424,47 @@
 
 // Selection cue declared before ValueState modifiers so semantic state tints remain
 // visible on selected cells while the inset box-shadow preserves the selection ring
-// without colliding with :focus-visible outline.
-.ui5MiscUtilCellGridCell--selected,
-.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--selected {
+// without colliding with :focus-visible outline. Only `box-shadow` is elevated for
+// nested cells (to beat nested resting shadow at (0,2,0)); `background` and
+// `border-color` stay at (0,1,0) so ValueState and consumer (0,2,0) custom states
+// remain intact on nested selected cells too.
+.ui5MiscUtilCellGridCell--selected {
 	background: var(--sapList_SelectionBackgroundColor);
 	border-color: var(--sapSelectedColor);
 	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
 }
 
-.ui5MiscUtilCellGridCell--success,
-.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--success {
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--selected {
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
+}
+
+.ui5MiscUtilCellGridCell--success {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
 
-.ui5MiscUtilCellGridCell--error,
-.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--error {
+.ui5MiscUtilCellGridCell--error {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
 
-.ui5MiscUtilCellGridCell--warning,
-.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--warning {
+.ui5MiscUtilCellGridCell--warning {
 	border-color: var(--sapWarningBorderColor);
 	background: var(--sapWarningBackground);
 }
 
-.ui5MiscUtilCellGridCell--information,
-.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--information {
+.ui5MiscUtilCellGridCell--information {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
 
-.ui5MiscUtilCellGridCell--tapPicked,
-.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--tapPicked {
+.ui5MiscUtilCellGridCell--tapPicked {
 	border-color: var(--sapSelectedColor);
 	border-style: dashed;
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
+}
+
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--tapPicked {
 	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
 }
 
@@ -813,8 +818,7 @@ html[data-sap-ui-animation="minimal"]
 }
 
 @media (forced-colors: active) {
-	.ui5MiscUtilCellGridCell,
-	.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell {
+	.ui5MiscUtilCellGridCell {
 		border-color: CanvasText;
 	}
 
@@ -828,15 +832,13 @@ html[data-sap-ui-animation="minimal"]
 		color: CanvasText;
 	}
 
-	.ui5MiscUtilCellGridCell--selected,
-	.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--selected {
+	.ui5MiscUtilCellGridCell--selected {
 		border-color: Highlight;
 		border-style: double;
 		border-width: 3px;
 	}
 
-	.ui5MiscUtilCellGridCell--tapPicked,
-	.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--tapPicked {
+	.ui5MiscUtilCellGridCell--tapPicked {
 		border-color: Highlight;
 		border-style: dashed;
 		border-width: 2px;

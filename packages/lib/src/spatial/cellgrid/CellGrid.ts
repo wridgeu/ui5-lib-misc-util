@@ -1614,12 +1614,12 @@ export default class CellGrid extends Control {
 		// drags are cancelled below while their config still exists.
 		// Consumer-attached `dragDropConfig` entries are preserved untouched.
 		const shouldEnable = this.getDragDropEnabled();
-		const internalsAlive =
-			Boolean(this._internalDragInfo && !this._internalDragInfo.isDestroyed()) &&
-			Boolean(this._internalDropInfo && !this._internalDropInfo.isDestroyed()) &&
-			this._internalDragInfo?.getParent() === this &&
-			this._internalDropInfo?.getParent() === this;
-		if (shouldEnable !== (this._dndConfigured && internalsAlive)) {
+		const needsTeardown =
+			!shouldEnable &&
+			Boolean(this._dndConfigured || this._internalDragInfo || this._internalDropInfo);
+		const needsSetup =
+			shouldEnable && (!this._dndConfigured || !this._areInternalDndConfigsAlive());
+		if (needsTeardown || needsSetup) {
 			if (!shouldEnable && this._keyboardDragState) {
 				this._cancelKeyboardDrag();
 			}
@@ -4004,30 +4004,48 @@ export default class CellGrid extends Control {
 		});
 	}
 
+	private _areInternalDndConfigsAlive(): boolean {
+		return (
+			this._internalDragInfo !== null &&
+			!this._internalDragInfo.isDestroyed() &&
+			this._internalDragInfo.getParent() === this &&
+			this._internalDropInfo !== null &&
+			!this._internalDropInfo.isDestroyed() &&
+			this._internalDropInfo.getParent() === this
+		);
+	}
+
 	public override clone(sIdSuffix?: string, aLocalIds?: string[]): this {
 		// Temporarily detach internal DnD configs so clones do not inherit
-		// DragInfo/DropInfo bound to this instance's ID and event closures.
-		const internalDrag =
-			this._internalDragInfo && this._internalDragInfo.getParent() === this
-				? (this.removeAggregation(
-						"dragDropConfig",
-						this._internalDragInfo,
-						true,
-					) as DragInfo | null)
-				: null;
-		const internalDrop =
-			this._internalDropInfo && this._internalDropInfo.getParent() === this
-				? (this.removeAggregation(
-						"dragDropConfig",
-						this._internalDropInfo,
-						true,
-					) as DropInfo | null)
-				: null;
+		// DragInfo/DropInfo bound to this instance's ID and event closures,
+		// recording original indices so the source aggregation order is preserved.
+		const toDetach: Array<{ item: DragInfo | DropInfo; index: number }> = [];
+		for (const candidate of [this._internalDragInfo, this._internalDropInfo]) {
+			if (candidate && !candidate.isDestroyed() && candidate.getParent() === this) {
+				const index = this.indexOfAggregation("dragDropConfig", candidate);
+				if (index >= 0) {
+					toDetach.push({ item: candidate, index });
+				}
+			}
+		}
+		const detached: Array<{ item: DragInfo | DropInfo; index: number }> = [];
+		for (const entry of toDetach) {
+			const removed = this.removeAggregation("dragDropConfig", entry.item, true) as
+				| DragInfo
+				| DropInfo
+				| null;
+			if (removed) {
+				detached.push({ item: removed, index: entry.index });
+			}
+		}
 		try {
 			return super.clone(sIdSuffix, aLocalIds);
 		} finally {
-			if (internalDrag) this.addAggregation("dragDropConfig", internalDrag, true);
-			if (internalDrop) this.addAggregation("dragDropConfig", internalDrop, true);
+			// Restore in ascending index order so each item returns to its original slot.
+			detached.sort((a, b) => a.index - b.index);
+			for (const entry of detached) {
+				this.insertAggregation("dragDropConfig", entry.item, entry.index, true);
+			}
 		}
 	}
 
@@ -4045,6 +4063,20 @@ export default class CellGrid extends Control {
 		this._nestIndex = null;
 		this._focusedItem = null;
 		this._dndConfigured = false;
+		if (
+			this._internalDragInfo &&
+			!this._internalDragInfo.isDestroyed() &&
+			this._internalDragInfo.getParent() === null
+		) {
+			this._internalDragInfo.destroy();
+		}
+		if (
+			this._internalDropInfo &&
+			!this._internalDropInfo.isDestroyed() &&
+			this._internalDropInfo.getParent() === null
+		) {
+			this._internalDropInfo.destroy();
+		}
 		this._internalDragInfo = null;
 		this._internalDropInfo = null;
 		this._rendererApi = null;

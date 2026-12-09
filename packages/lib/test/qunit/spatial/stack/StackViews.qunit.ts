@@ -1657,40 +1657,44 @@ QUnit.test(
 			});
 
 		const fixture = document.getElementById("qunit-fixture")!;
-		fixture.style.setProperty("--ui5MiscUtilStackItem-sheetFillOpacity", "0.42");
-		fixture.style.setProperty("--ui5MiscUtilStackItem-labelShadow", "rgb(1, 2, 3) 1px 2px 3px");
-		const sheetIso = new StackIsoView({
-			items: [
-				new StackItem({
-					key: "SHEET-1",
-					title: "Slip Sheet",
-					shape: "Sheet",
-					x: 0,
-					y: 0,
-					z: 0,
-					length: 800,
-					width: 600,
-					height: 10,
-					layer: 1,
-				}),
-				new StackItem({
-					key: "BOX-1",
-					title: "Carton",
-					shape: "Box",
-					x: 0,
-					y: 0,
-					z: 10,
-					length: 400,
-					width: 400,
-					height: 300,
-					layer: 2,
-				}),
-			],
-		});
-		sheetIso.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
+		let sheetIso: StackIsoView | undefined;
 		try {
+			fixture.style.setProperty("--ui5MiscUtilStackItem-sheetFillOpacity", "0.42");
+			fixture.style.setProperty(
+				"--ui5MiscUtilStackItem-labelShadow",
+				"rgb(1, 2, 3) 1px 2px 3px",
+			);
+			sheetIso = new StackIsoView({
+				items: [
+					new StackItem({
+						key: "SHEET-1",
+						title: "Slip Sheet",
+						shape: "Sheet",
+						x: 0,
+						y: 0,
+						z: 0,
+						length: 800,
+						width: 600,
+						height: 10,
+						layer: 1,
+					}),
+					new StackItem({
+						key: "BOX-1",
+						title: "Carton",
+						shape: "Box",
+						x: 0,
+						y: 0,
+						z: 10,
+						length: 400,
+						width: 400,
+						height: 300,
+						layer: 2,
+					}),
+				],
+			});
+			sheetIso.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
 			await waitForTheme("sap_horizon_dark");
 			const dom = sheetIso.getDomRef()!;
 			const sheetTop = dom.querySelector(".ui5MiscUtilStackItem__sheetTop") as SVGElement;
@@ -1707,7 +1711,7 @@ QUnit.test(
 				"ancestor --ui5MiscUtilStackItem-labelShadow inherits cleanly in sap_horizon_dark",
 			);
 		} finally {
-			sheetIso.destroy();
+			sheetIso?.destroy();
 			fixture.style.removeProperty("--ui5MiscUtilStackItem-sheetFillOpacity");
 			fixture.style.removeProperty("--ui5MiscUtilStackItem-labelShadow");
 			await waitForTheme(prevTheme);
