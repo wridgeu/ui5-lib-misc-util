@@ -1,7 +1,11 @@
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type { Button$PressEvent } from "sap/m/Button";
 import type { ListBase$SelectionChangeEvent } from "sap/m/ListBase";
+import type { SegmentedButton$SelectionChangeEvent } from "sap/m/SegmentedButton";
 import type { Select$ChangeEvent } from "sap/m/Select";
+import type { DragSession } from "sap/ui/core/dnd/DragAndDrop";
+import type { DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
+import type { DropInfo$DragEnterEvent, DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import MessageType from "sap/ui/core/message/MessageType";
 import type View from "sap/ui/core/mvc/View";
@@ -82,6 +86,12 @@ interface WorkstationViewData {
 		packagingMaterial: string;
 		exceptionCode: string;
 		exceptionNote: string;
+		transferMode: "full" | "partial";
+		transferQty: number;
+		transferMaxQty: number;
+		transferProduct: string;
+		transferLogPos: number;
+		transferUom: string;
 	};
 }
 
@@ -111,6 +121,12 @@ function emptyViewData(): WorkstationViewData {
 			packagingMaterial: "CART-M",
 			exceptionCode: "BIDP",
 			exceptionNote: "",
+			transferMode: "full",
+			transferQty: 1,
+			transferMaxQty: 1,
+			transferProduct: "",
+			transferLogPos: 0,
+			transferUom: "PC",
 		},
 	};
 }
@@ -156,6 +172,10 @@ export default class EwmPackstation extends BaseController {
 				createShippingHu: () => this.createShippingHu(),
 				pickOne: () => this.confirmSelectedTask(1),
 				pickAll: () => this.confirmSelectedTask("all"),
+				pickQty: (qty) =>
+					typeof qty === "number" && qty >= 1
+						? this.confirmSelectedTask(qty, { closeDialog: true })
+						: undefined,
 				moveItem: (payload) =>
 					typeof payload === "object" && payload !== null
 						? this.movePackedItem(payload as MoveItemPayload)
@@ -299,6 +319,94 @@ export default class EwmPackstation extends BaseController {
 		) {
 			void this.onAction("moveItem", { itemKey, col, row } satisfies MoveItemPayload);
 		}
+	}
+
+	public onSourceCompartmentDragStart(event: DragInfo$DragStartEvent): void {
+		const logPos = Number(
+			event.getParameter("target")?.getBindingContext("ws")?.getProperty("logPos"),
+		);
+		const task = this.sourceHu?.tasks.find((t) => t.sourceLogPos === logPos);
+		if (
+			!this.canTransferTask(task) ||
+			this.activeDialog ||
+			this.actions.getModel().getProperty("/busy")
+		) {
+			event.preventDefault();
+			return;
+		}
+		event.getParameter("dragSession")?.setComplexData("ewmTask", task);
+	}
+
+	public onShippingHuExternalDragEnter(event: DropInfo$DragEnterEvent): void {
+		if (!this.canTransferTask(this.getDraggedTask(event.getParameter("dragSession")))) {
+			event.preventDefault();
+		}
+	}
+
+	public onShippingHuExternalDrop(event: DropInfo$DropEvent): void {
+		const task = this.getDraggedTask(event.getParameter("dragSession"));
+		if (!this.canTransferTask(task) || this.activeDialog) return;
+
+		const remaining = Math.max(0, task.targetQuantity - task.packedQuantity);
+		if (remaining <= 0) return;
+
+		this.selectedTaskId = task.warehouseTask;
+		this.syncViewModel();
+
+		const currentDialog = this.wsModel.getProperty("/dialog") as WorkstationViewData["dialog"];
+		this.wsModel.setProperty("/dialog", {
+			...currentDialog,
+			transferMode: "full",
+			transferMaxQty: remaining,
+			transferQty: remaining,
+			transferProduct: task.product,
+			transferLogPos: task.sourceLogPos,
+			transferUom: task.unitOfMeasure,
+		});
+		this.openModal("ewmTransferQuantity", "EwmTransferQuantity");
+	}
+
+	public onTransferModeChange(event: SegmentedButton$SelectionChangeEvent): void {
+		const mode = (event.getParameter("item")?.getKey() ?? "full") as "full" | "partial";
+		const maxQty = Number(this.wsModel.getProperty("/dialog/transferMaxQty") ?? 1);
+		if (mode === "full") {
+			this.wsModel.setProperty("/dialog/transferQty", maxQty);
+			return;
+		}
+		const current = Number(this.wsModel.getProperty("/dialog/transferQty") ?? 1);
+		this.wsModel.setProperty(
+			"/dialog/transferQty",
+			current >= maxQty ? Math.max(1, maxQty - 1) : Math.max(1, current),
+		);
+		this.focusHandler.set("ewmTransferQuantity--transferQtyStepInput");
+	}
+
+	public isTransferConfirmEnabled(busy: boolean, qty: number, maxQty: number): boolean {
+		return !busy && Number.isInteger(qty) && qty >= 1 && qty <= maxQty;
+	}
+
+	public onConfirmTransferDialog(): void {
+		const mode = String(this.wsModel.getProperty("/dialog/transferMode") ?? "full");
+		const maxQty = Number(this.wsModel.getProperty("/dialog/transferMaxQty") ?? 1);
+		const requested =
+			mode === "full" ? maxQty : Number(this.wsModel.getProperty("/dialog/transferQty") ?? 1);
+		if (!Number.isInteger(requested) || requested < 1 || requested > maxQty) return;
+		void this.onAction("pickQty", requested);
+	}
+
+	private getDraggedTask(session?: DragSession): PickPackTask | undefined {
+		return session?.getComplexData("ewmTask") as PickPackTask | undefined;
+	}
+
+	private canTransferTask(task: PickPackTask | undefined): task is PickPackTask {
+		const shipHu = this.getActiveShipHu();
+		return Boolean(
+			task &&
+			isTaskOpen(task) &&
+			shipHu &&
+			!shipHu.isClosed &&
+			this.wsModel.getProperty("/destViewMode") === "layout",
+		);
 	}
 
 	public onUnpackItem(event: Button$PressEvent): void {
@@ -508,37 +616,48 @@ export default class EwmPackstation extends BaseController {
 		);
 	}
 
-	private async confirmSelectedTask(mode: 1 | "all"): Promise<void> {
+	private async confirmSelectedTask(
+		mode: number | "all",
+		opts?: { closeDialog?: boolean },
+	): Promise<void> {
+		const closeDialog = opts?.closeDialog ?? false;
 		const task = this.getSelectedTask();
 		const shipHu = this.getActiveShipHu();
 		if (!this.sourceHu || !task || !shipHu) return;
 		const remaining = Math.max(0, task.targetQuantity - task.packedQuantity);
-		const qty = mode === "all" ? remaining : Math.min(1, remaining);
+		const qty = mode === "all" ? remaining : Math.min(mode, remaining);
 		if (qty <= 0) return;
 
-		await this.runAsync(task.warehouseTask, async (epoch) => {
-			await this.odata.callFunction("/ConfirmPickPackTask", {
-				httpMethod: HTTPMethod.POST,
-				urlParameters: {
-					Warehouse: WAREHOUSE,
-					WarehouseTask: task.warehouseTask,
-					ShippingHU: shipHu.shippingHu,
-					Quantity: qty.toFixed(3),
-				},
-			});
-			if (this.isStaleVisit(epoch)) return;
-			await this.refreshWorkstation(epoch);
-			if (this.isStaleVisit(epoch)) return;
-			this.messages.showSuccess(
-				this.text(
-					"ewmPackstation.msgPacked",
-					String(qty),
-					task.unitOfMeasure,
-					task.product,
-					shipHu.shippingHu,
-				),
-			);
-		});
+		await this.runAsync(
+			task.warehouseTask,
+			async (epoch) => {
+				await this.odata.callFunction("/ConfirmPickPackTask", {
+					httpMethod: HTTPMethod.POST,
+					urlParameters: {
+						Warehouse: WAREHOUSE,
+						WarehouseTask: task.warehouseTask,
+						ShippingHU: shipHu.shippingHu,
+						Quantity: qty.toFixed(3),
+					},
+				});
+				if (this.isStaleVisit(epoch)) return;
+				await this.refreshWorkstation(epoch);
+				if (this.isStaleVisit(epoch)) return;
+				if (closeDialog) {
+					this.activeDialog?.close();
+				}
+				this.messages.showSuccess(
+					this.text(
+						"ewmPackstation.msgPacked",
+						String(qty),
+						task.unitOfMeasure,
+						task.product,
+						shipHu.shippingHu,
+					),
+				);
+			},
+			{ refocus: !closeDialog },
+		);
 	}
 
 	private async movePackedItem(payload: MoveItemPayload): Promise<void> {

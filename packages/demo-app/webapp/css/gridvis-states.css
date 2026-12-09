@@ -195,3 +195,127 @@
 	--ui5MiscUtilCompartmentGridItem-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
 	--ui5MiscUtilDynamicGrid-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
 }
+
+/*
+ * 1×N Virtual Pick/Put Light Bar (CompartmentGrid consumer recipe).
+ * Uses custom `state` modifiers (`lightbar-dim`, `lightbar-opA`, `lightbar-opB`,
+ * `lightbar-done`) on a `rows="1" selectionEnabled="false"` CompartmentGrid with
+ * native SAP Horizon surfaces and a 4px top-edge LED accent bar so active slots
+ * read clearly from 1–2 m away while blending cleanly with the rest of the app.
+ */
+.demoLightBar {
+	--ui5MiscUtilCompartmentGrid-gap: 0.625rem;
+	--ui5MiscUtilCompartmentGrid-padding: 0.5rem;
+	--ui5MiscUtilCompartmentGridItem-minHeight: 7.25rem;
+	--ui5MiscUtilCompartmentGridItem-padding: 0.625rem;
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGrid__grid {
+	min-inline-size: 36rem;
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem:focus-visible {
+	outline-offset: 2px;
+}
+
+.demoLightBarSlot {
+	gap: 0.25rem;
+}
+
+.demoLightBarHeader {
+	gap: 0.25rem 0.75rem;
+}
+
+.demoLightBarFooter {
+	gap: 0.125rem 0.25rem;
+}
+
+.demoLightBarCue {
+	margin-block: 0.25rem;
+}
+
+.demoLightBarArrow {
+	font-size: 1.25rem;
+}
+
+.demoLightBarQty .sapMObjectNumberText {
+	font-size: 1.625rem;
+	font-weight: 700;
+	line-height: 1.1;
+}
+
+.demoLightBarTote,
+.demoLightBarHint {
+	font-size: var(--sapFontSmallSize, 0.75rem);
+	color: var(--sapContent_LabelColor);
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-dim {
+	border-style: dashed;
+	border-color: var(--sapList_BorderColor, var(--sapNeutralBorderColor));
+	background: var(--sapBackgroundColor);
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+	border-width: 4px 2px 2px;
+	border-style: solid;
+	box-shadow: 0 2px 6px rgb(0 0 0 / 8%);
+	cursor: pointer;
+	transition: box-shadow 0.15s ease;
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-opA .demoLightBarArrow {
+	color: var(--sapInformativeTextColor, var(--sapInformationColor));
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+	border-color: var(--sapWarningBorderColor);
+	background: var(--sapWarningBackground);
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-opB .demoLightBarArrow {
+	color: var(--sapCriticalTextColor, var(--sapWarningColor));
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA:hover,
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB:hover {
+	box-shadow: 0 4px 12px rgb(0 0 0 / 14%);
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-done {
+	border: 1px solid var(--sapSuccessBorderColor);
+	border-block-start-width: 4px;
+	background: var(--sapSuccessBackground);
+}
+
+/* EWM Packstation: grab cursor on draggable open/partial source compartments when an open Shipping HU is in Layout mode. */
+[data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--information,
+[data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--warning {
+	cursor: grab;
+}
+
+[data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--information:active,
+[data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--warning:active {
+	cursor: grabbing;
+}
+
+@media (forced-colors: active) {
+	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+		border-style: double;
+		border-width: 4px;
+		border-color: Highlight;
+	}
+
+	.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-done {
+		border-style: solid;
+		border-width: 3px;
+		border-color: CanvasText;
+	}
+}

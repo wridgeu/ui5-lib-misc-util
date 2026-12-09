@@ -1,0 +1,59 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!--
+		1×N Virtual Pick/Put Light Bar slot template.
+		Built with native SAP Horizon controls (Title, ObjectStatus, ObjectNumber, Icon)
+		and top-edge LED accents so active slots read clearly from 1–2 m away.
+	-->
+	<!-- #region doc:compartmentgrid-lightbar-slot -->
+	<FlexBox
+		direction="Column"
+		justifyContent="SpaceBetween"
+		height="100%"
+		renderType="Bare"
+		class="demoLightBarSlot"
+	>
+		<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" renderType="Bare" class="demoLightBarHeader">
+			<Title text="{lightBar>slotLabel}" level="H4" titleStyle="H6" />
+			<ObjectStatus
+				text="{lightBar>operatorTag}"
+				state="{lightBar>operatorState}"
+				inverted="true"
+				visible="{= Boolean(${lightBar>operatorTag}) }"
+			/>
+		</HBox>
+
+		<HBox alignItems="Center" justifyContent="Center" renderType="Bare" class="demoLightBarCue">
+			<core:Icon
+				src="sap-icon://arrow-down"
+				decorative="false"
+				alt="{= 'Put ' + ${lightBar>qty} + ' into ' + ${lightBar>slotLabel} }"
+				visible="{= ${lightBar>state} === 'lightbar-opA' || ${lightBar>state} === 'lightbar-opB' }"
+				class="demoLightBarArrow sapUiTinyMarginEnd"
+			/>
+			<ObjectNumber
+				number="{= '×' + ${lightBar>qty} }"
+				state="{lightBar>operatorState}"
+				emphasized="true"
+				visible="{= ${lightBar>state} === 'lightbar-opA' || ${lightBar>state} === 'lightbar-opB' }"
+				class="demoLightBarQty"
+			/>
+			<ObjectStatus
+				icon="sap-icon://accept"
+				text="{i18n>compartmentgrid.lightBarDone}"
+				state="Success"
+				visible="{= ${lightBar>state} === 'lightbar-done' }"
+			/>
+		</HBox>
+
+		<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" renderType="Bare" class="demoLightBarFooter">
+			<Text text="{lightBar>toteId}" maxLines="1" class="demoLightBarTote" />
+			<Text
+				text="{i18n>compartmentgrid.lightBarConfirmHint}"
+				visible="{= ${lightBar>state} === 'lightbar-opA' || ${lightBar>state} === 'lightbar-opB' }"
+				maxLines="1"
+				class="demoLightBarHint"
+			/>
+		</HBox>
+	</FlexBox>
+	<!-- #endregion doc:compartmentgrid-lightbar-slot -->
+</core:FragmentDefinition>

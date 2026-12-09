@@ -73,8 +73,10 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(hint).toBeHidden();
 	});
 
-	test("CompartmentGrid: renders compartments, selects on click, and switches scenario", async ({
+	test("CompartmentGrid: renders compartments, selects on click, switches scenario, and drives 1x5 virtual light bar", async ({
+		page,
 		ui5,
+		consoleErrors,
 	}) => {
 		await ui5.open("gridvis-compartmentgrid");
 
@@ -90,6 +92,91 @@ test.describe("Spatial custom controls end-to-end", () => {
 			t("compartmentgrid.scenario.plain3x3"),
 		);
 		await expect(items).toHaveCount(9);
+
+		// 1xN Virtual Pick/Put Light Bar: 5 slots, dual-operator mode, keyboard Enter confirm preserving focus, mode switch preserving state, and next step.
+		const lightBar = ui5.byId("demo-compartmentgrid-lightbar");
+		const lightBarItems = lightBar.getByRole("listitem");
+		await expect(lightBarItems).toHaveCount(5);
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-opA"),
+		).toHaveAttribute("data-compartmentgrid-key", "SLOT-3");
+
+		// Clicking a dimmed slot leaves states untouched.
+		await lightBar.locator('[data-compartmentgrid-key="SLOT-1"]').click();
+		await ui5.waitForUI5();
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-done"),
+		).toHaveCount(0);
+
+		const modeSeg = ui5.byId("lightBarModeSegmented");
+		await modeSeg
+			.getByRole("option", { name: t("compartmentgrid.lightBarModeBoth"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-opA"),
+		).toHaveAttribute("data-compartmentgrid-key", "SLOT-3");
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-opB"),
+		).toHaveAttribute("data-compartmentgrid-key", "SLOT-5");
+
+		// Confirm OP-A via keyboard Enter and verify focus stays on SLOT-3 and aria-current is NOT set.
+		const slot3 = lightBar.locator('[data-compartmentgrid-key="SLOT-3"]');
+		await slot3.focus();
+		await page.keyboard.press("Enter");
+		await ui5.waitForUI5();
+		await expect(slot3).toHaveClass(/ui5MiscUtilCompartmentGridItem--lightbar-done/);
+		await expect(slot3).not.toHaveAttribute("aria-current", "true");
+		await expect(slot3).toBeFocused();
+
+		// Switching mode to OP-A and back to Both preserves SLOT-3 confirmation.
+		await modeSeg
+			.getByRole("option", { name: t("compartmentgrid.lightBarModeOpA"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(slot3).toHaveClass(/ui5MiscUtilCompartmentGridItem--lightbar-done/);
+		await modeSeg
+			.getByRole("option", { name: t("compartmentgrid.lightBarModeBoth"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+
+		// Confirm OP-B via click -> both slots done and status reports all confirmed.
+		const slot5 = lightBar.locator('[data-compartmentgrid-key="SLOT-5"]');
+		await slot5.click();
+		await ui5.waitForUI5();
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-done"),
+		).toHaveCount(2);
+		await expect(ui5.byId("lightBarStatus")).toContainText("All active puts confirmed");
+
+		// Advancing to next step illuminates fresh slots (SLOT-1 for OP-A, SLOT-3 for OP-B).
+		await page
+			.getByRole("button", { name: t("compartmentgrid.lightBarNextStep"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-done"),
+		).toHaveCount(0);
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-opA"),
+		).toHaveAttribute("data-compartmentgrid-key", "SLOT-1");
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-opB"),
+		).toHaveAttribute("data-compartmentgrid-key", "SLOT-3");
+
+		// Reset returns to step 0 (SLOT-3 for OP-A, SLOT-5 for OP-B).
+		await page
+			.getByRole("button", { name: t("compartmentgrid.lightBarReset"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-opA"),
+		).toHaveAttribute("data-compartmentgrid-key", "SLOT-3");
+		await expect(
+			lightBar.locator(".ui5MiscUtilCompartmentGridItem--lightbar-opB"),
+		).toHaveAttribute("data-compartmentgrid-key", "SLOT-5");
+
+		expect(consoleErrors).toEqual([]);
 	});
 
 	test("DynamicGrid: renders cells, opens cell editor on click, and toggles present switch", async ({
