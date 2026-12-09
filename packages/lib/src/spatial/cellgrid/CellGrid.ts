@@ -916,6 +916,8 @@ export default class CellGrid extends Control {
 	static readonly renderer: Partial<typeof CellGridRenderer> = CellGridRenderer;
 
 	private _dndConfigured!: boolean;
+	private _internalDragInfo!: DragInfo | null;
+	private _internalDropInfo!: DropInfo | null;
 	/**
 	 * Reference to the item that currently owns the roving tabindex.
 	 * `null` before any cell has been focused (initial render) - the
@@ -955,6 +957,8 @@ export default class CellGrid extends Control {
 	init(): void {
 		super.init();
 		this._dndConfigured = false;
+		this._internalDragInfo = null;
+		this._internalDropInfo = null;
 		this._focusedItem = null;
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
@@ -1603,16 +1607,26 @@ export default class CellGrid extends Control {
 		// cannot commit any more; end it instead of leaving it to a later Space/tap.
 		this._pruneStaleGesturesBeforeRender();
 
-		// Only recreate DnD config when the enabled state changes.
-		// `destroyDragDropConfig` wipes the DragInfo's EventProvider registry,
+		// Only recreate internal DnD config when the enabled state changes
+		// (or if a consumer removed/destroyed our internal configs).
+		// Destroying `_internalDragInfo` wipes its EventProvider registry,
 		// so an in-flight mouse drag never reaches its `dragEnd`; keyboard
 		// drags are cancelled below while their config still exists.
+		// Consumer-attached `dragDropConfig` entries are preserved untouched.
 		const shouldEnable = this.getDragDropEnabled();
-		if (shouldEnable !== this._dndConfigured) {
+		const needsTeardown =
+			!shouldEnable &&
+			Boolean(this._dndConfigured || this._internalDragInfo || this._internalDropInfo);
+		const needsSetup =
+			shouldEnable && (!this._dndConfigured || !this._areInternalDndConfigsAlive());
+		if (needsTeardown || needsSetup) {
 			if (!shouldEnable && this._keyboardDragState) {
 				this._cancelKeyboardDrag();
 			}
-			this.destroyDragDropConfig();
+			this._internalDragInfo?.destroy();
+			this._internalDragInfo = null;
+			this._internalDropInfo?.destroy();
+			this._internalDropInfo = null;
 			if (shouldEnable) {
 				// The group keeps another CellGrid's DropInfo from accepting
 				// this control's items (a DropInfo without a group accepts any drag).
@@ -1624,6 +1638,7 @@ export default class CellGrid extends Control {
 					this._onDragStart(event),
 				);
 				dragInfo.attachDragEnd((event) => this._onDragEnd(event));
+				this._internalDragInfo = dragInfo;
 				this.addDragDropConfig(dragInfo);
 
 				const dropInfo = new DropInfo({ groupName: this.getId() });
@@ -1636,6 +1651,7 @@ export default class CellGrid extends Control {
 				});
 				dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
 				dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
+				this._internalDropInfo = dropInfo;
 				this.addDragDropConfig(dropInfo);
 			}
 			this._dndConfigured = shouldEnable;
@@ -3988,6 +4004,70 @@ export default class CellGrid extends Control {
 		});
 	}
 
+	private _areInternalDndConfigsAlive(): boolean {
+		return (
+			this._internalDragInfo !== null &&
+			!this._internalDragInfo.isDestroyed() &&
+			this._internalDragInfo.getParent() === this &&
+			this._internalDropInfo !== null &&
+			!this._internalDropInfo.isDestroyed() &&
+			this._internalDropInfo.getParent() === this
+		);
+	}
+
+	public override clone(
+		sIdSuffix?: string,
+		aLocalIds?: string[],
+		oOptions?: { cloneChildren?: boolean; cloneBindings?: boolean },
+	): this {
+		// Temporarily detach internal DnD configs so clones do not inherit
+		// DragInfo/DropInfo bound to this instance's ID and event closures,
+		// recording original indices before any removal so source order is preserved.
+		const toDetach: Array<{ item: DragInfo | DropInfo; index: number }> = [];
+		for (const candidate of [this._internalDragInfo, this._internalDropInfo]) {
+			if (candidate && !candidate.isDestroyed() && candidate.getParent() === this) {
+				const index = this.indexOfAggregation("dragDropConfig", candidate);
+				if (index >= 0) {
+					toDetach.push({ item: candidate, index });
+				}
+			}
+		}
+		const detached: Array<{ item: DragInfo | DropInfo; index: number }> = [];
+		for (const entry of toDetach) {
+			const removed = this.removeAggregation("dragDropConfig", entry.item, true) as
+				| DragInfo
+				| DropInfo
+				| null;
+			if (removed) {
+				detached.push({ item: removed, index: entry.index });
+			}
+		}
+		let cloned: this;
+		try {
+			// Forward optional 3rd `oOptions` arg accepted by ManagedObject#clone at runtime.
+			const baseClone = Control.prototype.clone as (
+				this: Control,
+				suffix?: string,
+				localIds?: string[],
+				options?: { cloneChildren?: boolean; cloneBindings?: boolean },
+			) => this;
+			cloned = baseClone.call(this, sIdSuffix, aLocalIds, oOptions);
+		} finally {
+			// Restore in ascending index order so each item returns to its original slot.
+			detached.sort((a, b) => a.index - b.index);
+			for (const entry of detached) {
+				this.insertAggregation("dragDropConfig", entry.item, entry.index, true);
+			}
+		}
+		// Element#addEventDelegate registers with bClone=true, so Element#clone copies
+		// this instance's internal collaborators onto the clone (which already created
+		// its own in init()). Strip source delegates so the clone is fully independent.
+		cloned.removeEventDelegate(this._dropIndicator);
+		cloned.removeEventDelegate(this._flipAnimator);
+		cloned.removeEventDelegate(this._resizeController);
+		return cloned;
+	}
+
 	exit(): void {
 		this._domListenerController?.abort();
 		this._domListenerController = undefined;
@@ -4002,6 +4082,22 @@ export default class CellGrid extends Control {
 		this._nestIndex = null;
 		this._focusedItem = null;
 		this._dndConfigured = false;
+		if (
+			this._internalDragInfo &&
+			!this._internalDragInfo.isDestroyed() &&
+			this._internalDragInfo.getParent() === null
+		) {
+			this._internalDragInfo.destroy();
+		}
+		if (
+			this._internalDropInfo &&
+			!this._internalDropInfo.isDestroyed() &&
+			this._internalDropInfo.getParent() === null
+		) {
+			this._internalDropInfo.destroy();
+		}
+		this._internalDragInfo = null;
+		this._internalDropInfo = null;
 		this._rendererApi = null;
 		super.exit();
 	}

@@ -1,0 +1,77 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
+	core:require="{
+		formatMessage: 'sap/base/strings/formatMessage',
+		formatter: 'demo/util/app/model/formatter'
+	}">
+	<Dialog id="transferQtyDialog"
+		title="{i18n>ewmPackstation.transferDialogTitle}"
+		contentWidth="26rem"
+		class="sapUiContentPadding"
+		initialFocus="transferQtyConfirmBtn"
+		busy="{= ${actions>/running} === 'pickQty' }"
+		busyIndicatorDelay="0"
+		escapeHandler=".onEscapeDialog">
+		<VBox renderType="Bare">
+			<Text
+				text="{parts: [
+					'i18n>ewmPackstation.transferDialogIntro',
+					'ws>/selectedTask/sourceLogPos',
+					'ws>/selectedTask/product',
+					'ws>/activeShipHuId'
+				], formatter: 'formatMessage'}"
+				class="sapUiSmallMarginBottom" />
+
+			<Label text="{i18n>ewmPackstation.transferModeLabel}" labelFor="transferModeSegmented" />
+			<SegmentedButton
+				id="transferModeSegmented"
+				selectedKey="{ws>/dialog/transferMode}"
+				selectionChange=".onTransferModeChange"
+				width="100%"
+				class="sapUiSmallMarginBottom"
+			>
+				<items>
+					<SegmentedButtonItem
+						key="full"
+						text="{parts: ['i18n>ewmPackstation.transferModeFull', 'ws>/selectedTaskRemaining', 'ws>/selectedTask/unitOfMeasure'], formatter: 'formatMessage'}"
+					/>
+					<SegmentedButtonItem
+						key="partial"
+						text="{i18n>ewmPackstation.transferModePartial}"
+						enabled="{path: 'ws>/selectedTaskRemaining', formatter: 'formatter.ewmPackstation.canPartialTransfer'}"
+					/>
+				</items>
+			</SegmentedButton>
+
+			<VBox
+				visible="{path: 'ws>/dialog/transferMode', formatter: 'formatter.ewmPackstation.isPartialTransferMode'}"
+				renderType="Bare"
+			>
+				<Label text="{i18n>ewmPackstation.transferQtyLabel}" labelFor="transferQtyStepInput" />
+				<HBox alignItems="Center" wrap="Wrap" renderType="Bare">
+					<StepInput
+						id="transferQtyStepInput"
+						value="{ws>/dialog/transferQty}"
+						min="1"
+						max="{ws>/selectedTaskRemaining}"
+						step="1"
+						validationMode="LiveChange"
+						valueStateText="{parts: ['i18n>ewmPackstation.transferQtyRangeError', 'ws>/selectedTaskRemaining'], formatter: 'formatMessage'}"
+						width="8rem"
+						class="sapUiTinyMarginEnd"
+					/>
+					<Text text="{parts: ['i18n>ewmPackstation.transferQtyOfMax', 'ws>/selectedTaskRemaining', 'ws>/selectedTask/unitOfMeasure'], formatter: 'formatMessage'}" />
+				</HBox>
+			</VBox>
+		</VBox>
+		<buttons>
+			<Button id="transferQtyConfirmBtn"
+				text="{parts: ['i18n>ewmPackstation.transferDialogConfirm', 'ws>/dialog/transferQty', 'ws>/selectedTask/unitOfMeasure'], formatter: 'formatMessage'}"
+				type="Emphasized"
+				enabled="{parts: ['actions>/busy', 'ws>/dialog/transferQty', 'ws>/selectedTaskRemaining'], formatter: 'formatter.ewmPackstation.isTransferConfirmEnabled'}"
+				press=".onConfirmTransferDialog" />
+			<Button text="{i18n>ewmPackstation.cancel}"
+				press=".onCloseActiveDialog"
+				enabled="{= !${actions>/busy} }" />
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

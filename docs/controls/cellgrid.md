@@ -174,7 +174,7 @@ onDragEnd(): void {
 }
 ```
 
-Drags stay within one control. `DragInfo` and `DropInfo` use the control ID as `groupName`, so users cannot drop an item into another `CellGrid`. A mouse drop released outside the grid tracks (over the header, or over empty background around fixed-size tracks) fires neither `dropRequested` nor `drop`.
+Drags stay within one control. Internal `DragInfo` and `DropInfo` use the control ID as `groupName`, so built-in drags do not drop items into another `CellGrid`. Consumer-attached `dragDropConfig` entries (such as a `sap.ui.core.dnd.DropInfo` with a custom `groupName` for cross-control drops from a `CompartmentGrid`) are preserved untouched across `dragDropEnabled` toggles and re-renders (see [EWM Pick & Pack Workstation](../recipes/ewm-packstation.md)). A mouse drop released outside the grid tracks (over the header, or over empty background around fixed-size tracks) fires neither `dropRequested` nor `drop`.
 
 ## Resize
 
@@ -460,10 +460,10 @@ Three customization paths, from lightest to heaviest:
 The `cornerShape` property controls the border-radius of the CellGrid shell and
 all of its cells.
 
-| Value       | Default | Description                                                       |
-| ----------- | ------- | ----------------------------------------------------------------- |
-| `"Rounded"` | yes     | Uses `var(--sapElement_BorderCornerRadius)`. Tracks active theme. |
-| `"Sharp"`   | no      | Forces zero border-radius on the shell and every cell.            |
+| Value       | Default | Description                                                                   |
+| ----------- | ------- | ----------------------------------------------------------------------------- |
+| `"Rounded"` | yes     | Uses `var(--sapElement_BorderCornerRadius)`. Tracks active theme.             |
+| `"Sharp"`   | no      | Forces zero border-radius on the shell, every cell, and drop/swap indicators. |
 
 ```xml
 <cellgrid:CellGrid cornerShape="Sharp" ... />
@@ -500,36 +500,36 @@ rule at the same specificity wins by source order:
 }
 ```
 
-| Custom property                                   | Default                                                                                                                                       |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilCellGrid-background`                | Variant-dependent (see Accent above)                                                                                                          |
-| `--ui5MiscUtilCellGrid-borderColor`               | Variant-dependent (see Accent above)                                                                                                          |
-| `--ui5MiscUtilCellGrid-borderWidth`               | `2px`                                                                                                                                         |
-| `--ui5MiscUtilCellGrid-borderRadius`              | `var(--sapElement_BorderCornerRadius)`                                                                                                        |
-| `--ui5MiscUtilCellGrid-padding`                   | `0.25rem`                                                                                                                                     |
-| `--ui5MiscUtilCellGrid-width`                     | `auto` (or `fit-content` for fixed tracks)                                                                                                    |
-| `--ui5MiscUtilCellGrid-height`                    | `auto` (or `fit-content` for fixed tracks)                                                                                                    |
-| `--ui5MiscUtilCellGrid-headerAlign`               | `start` (flow-relative)                                                                                                                       |
-| `--ui5MiscUtilCellGrid-headerGap`                 | `0.5rem` (between header and shell)                                                                                                           |
-| `--ui5MiscUtilCellGrid-headerPadding`             | `0` (inside the header block)                                                                                                                 |
-| `--ui5MiscUtilCellGrid-titleFontSize`             | `var(--sapFontHeader6Size)`                                                                                                                   |
-| `--ui5MiscUtilCellGrid-subtitleFontSize`          | `var(--sapFontSmallSize)`                                                                                                                     |
-| `--ui5MiscUtilCellGridCell-borderColor`           | `var(--sapTile_BorderColor)`; `var(--sapList_BorderColor)` for cells inside a container's inner grid. Overridden by the four state modifiers. |
-| `--ui5MiscUtilCellGridCell-borderRadius`          | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)`                                                     |
-| `--ui5MiscUtilCellGridCell-padding`               | `0.5rem`                                                                                                                                      |
-| `--ui5MiscUtilCellGridCell-focusOutline`          | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                                      |
-| `--ui5MiscUtilCellGridCell-restingShadow`         | Always-on two-layer `color-mix` drop-shadow stack (see source)                                                                                |
-| `--ui5MiscUtilCellGridCell-hoverShadow`           | Two-layer `color-mix` drop-shadow stack on hover (see source)                                                                                 |
-| `--ui5MiscUtilCellGridCell-immovableOpacity`      | `0.7` (`1` under forced colors)                                                                                                               |
-| `--ui5MiscUtilCellGridCell-immovableCursor`       | `default`                                                                                                                                     |
-| `--ui5MiscUtilCellGridCell-immovableMarker`       | `"\e153"` (SAP-icons lock); `none` hides it                                                                                                   |
-| `--ui5MiscUtilCellGridCell-nonDisplaceableMarker` | `"\e0a0"` (SAP-icons pin); `none` hides it                                                                                                    |
-| `--ui5MiscUtilCellGridCell-innerBackground`       | Faint `color-mix` tint behind a container's inner grid (see source)                                                                           |
-| `--ui5MiscUtilCellGridCell-nestedRestingShadow`   | Resting shadow for cells inside a container's inner grid; stronger than the root-cell stack (see source)                                      |
-| `--ui5MiscUtilCellGridCell-nestedHoverShadow`     | Hover shadow for cells inside a container's inner grid (see source)                                                                           |
-| `--ui5MiscUtilCellGridCell-nestedPadding`         | `0.25rem` (cells inside a container's inner grid)                                                                                             |
+| Custom property                                   | Default                                                                                                                                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilCellGrid-background`                | Variant-dependent (see Accent above)                                                                                                                                                            |
+| `--ui5MiscUtilCellGrid-borderColor`               | Variant-dependent (see Accent above; unused under `accent="None"`, which sets `border: 0`)                                                                                                      |
+| `--ui5MiscUtilCellGrid-borderWidth`               | `2px` (unused under `accent="None"`)                                                                                                                                                            |
+| `--ui5MiscUtilCellGrid-borderRadius`              | `var(--sapElement_BorderCornerRadius)`                                                                                                                                                          |
+| `--ui5MiscUtilCellGrid-padding`                   | `0.25rem`                                                                                                                                                                                       |
+| `--ui5MiscUtilCellGrid-width`                     | `auto` (or `fit-content` for fixed tracks)                                                                                                                                                      |
+| `--ui5MiscUtilCellGrid-height`                    | `auto` (or `fit-content` for fixed tracks)                                                                                                                                                      |
+| `--ui5MiscUtilCellGrid-headerAlign`               | Written inline from `headerTextAlign` (default `start`), so an ancestor override has no effect; set the property instead.                                                                       |
+| `--ui5MiscUtilCellGrid-headerGap`                 | `0.5rem` (between header and shell)                                                                                                                                                             |
+| `--ui5MiscUtilCellGrid-headerPadding`             | `0` (inside the header block)                                                                                                                                                                   |
+| `--ui5MiscUtilCellGrid-titleFontSize`             | `var(--sapFontHeader6Size)`                                                                                                                                                                     |
+| `--ui5MiscUtilCellGrid-subtitleFontSize`          | `var(--sapFontSmallSize)`                                                                                                                                                                       |
+| `--ui5MiscUtilCellGridCell-borderColor`           | `var(--sapTile_BorderColor)` (root) / `var(--sapList_BorderColor)` (nested); consumer overrides apply to both root and nested cells, while the four built-in state modifiers override per-cell. |
+| `--ui5MiscUtilCellGridCell-borderRadius`          | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)`                                                                                                       |
+| `--ui5MiscUtilCellGridCell-padding`               | `0.5rem`                                                                                                                                                                                        |
+| `--ui5MiscUtilCellGridCell-focusOutline`          | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                                                                                        |
+| `--ui5MiscUtilCellGridCell-restingShadow`         | Always-on two-layer `color-mix` drop-shadow stack (see source)                                                                                                                                  |
+| `--ui5MiscUtilCellGridCell-hoverShadow`           | Two-layer `color-mix` drop-shadow stack on hover (see source)                                                                                                                                   |
+| `--ui5MiscUtilCellGridCell-immovableOpacity`      | `0.7` (`1` in HCB/HCW/forced-colors)                                                                                                                                                            |
+| `--ui5MiscUtilCellGridCell-immovableCursor`       | `default`                                                                                                                                                                                       |
+| `--ui5MiscUtilCellGridCell-immovableMarker`       | `"\e153"` (SAP-icons lock); `none` hides it                                                                                                                                                     |
+| `--ui5MiscUtilCellGridCell-nonDisplaceableMarker` | `"\e0a0"` (SAP-icons pin); `none` hides it                                                                                                                                                      |
+| `--ui5MiscUtilCellGridCell-innerBackground`       | Faint `color-mix` tint behind a container's inner grid (see source)                                                                                                                             |
+| `--ui5MiscUtilCellGridCell-nestedRestingShadow`   | Resting shadow for cells inside a container's inner grid; stronger than the root-cell stack (see source)                                                                                        |
+| `--ui5MiscUtilCellGridCell-nestedHoverShadow`     | Hover shadow for cells inside a container's inner grid (see source)                                                                                                                             |
+| `--ui5MiscUtilCellGridCell-nestedPadding`         | `0.25rem` (cells inside a container's inner grid)                                                                                                                                               |
 
-Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` in consumer CSS to disable the focus indicator. To mute the cell drop-shadow, set **both** `-restingShadow` and `-hoverShadow` to `none`, and set `-nestedRestingShadow` and `-nestedHoverShadow` for nested cells. Each rule sets `box-shadow` directly, so muting only one leaves an asymmetric shadow artifact on hover. Library CSS loads first, so consumer overrides win by cascade order without `!important`. For the override recipe and a runnable demo, see [Recipes: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
+Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` in consumer CSS to disable the focus indicator (selection rings use an inset `box-shadow`, so muting focus outlines never hides selection). To mute the cell drop-shadow, set **both** `-restingShadow` and `-hoverShadow` to `none`, and set `-nestedRestingShadow` and `-nestedHoverShadow` for nested cells. Each rule sets `box-shadow` directly, so muting only one leaves an asymmetric shadow artifact on hover. For custom state rules (e.g. `.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--myState`), compound with the block class (`(0,2,0)`) so consumer styles beat the library's `(0,1,0)` base rule even when `library.css` or `sap-ui-core-customcss` loads late without `!important`. For the override recipe and a runnable demo, see [Recipes: mute focus and hover](../recipes/gridvis-cellgrid.md#recipe-mute-focus-and-hover).
 
 ## Binding against OData V4 (EWM)
 

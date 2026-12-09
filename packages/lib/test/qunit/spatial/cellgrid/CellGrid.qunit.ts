@@ -9,6 +9,7 @@ import Input from "sap/m/Input";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
+import DropInfo from "sap/ui/core/dnd/DropInfo";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
 import type RenderManager from "sap/ui/core/RenderManager";
@@ -3871,6 +3872,138 @@ QUnit.test("setDragDropEnabled(false) cancels an active keyboard drag", async (a
 	);
 	assert.ok(dragEndFired, "dragEnd fired");
 });
+
+QUnit.test(
+	"setDragDropEnabled preserves consumer-attached dragDropConfig entries",
+	async (assert: Assert) => {
+		const consumerDropInfo = new DropInfo({ groupName: "externalTransfer" });
+		rerenderCellGrid = new CellGrid({
+			columns: 2,
+			rows: 2,
+			dragDropEnabled: true,
+			dragDropConfig: [consumerDropInfo],
+		});
+		rerenderCellGrid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			rerenderCellGrid.getDragDropConfig().length,
+			3,
+			"consumer DropInfo coexists with internal DragInfo and DropInfo",
+		);
+		assert.ok(
+			rerenderCellGrid.getDragDropConfig().includes(consumerDropInfo),
+			"consumer DropInfo present after initial render",
+		);
+
+		rerenderCellGrid.setDragDropEnabled(false);
+		await nextUIUpdate();
+
+		assert.deepEqual(
+			rerenderCellGrid.getDragDropConfig(),
+			[consumerDropInfo],
+			"disabling internal DnD removes only internal configs",
+		);
+		assert.notOk(consumerDropInfo.isDestroyed(), "consumer DropInfo is not destroyed");
+
+		rerenderCellGrid.setDragDropEnabled(true);
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			rerenderCellGrid.getDragDropConfig().length,
+			3,
+			"re-enabling internal DnD restores 2 internal configs without duplicating",
+		);
+		assert.ok(
+			rerenderCellGrid.getDragDropConfig().includes(consumerDropInfo),
+			"consumer DropInfo survives false -> true toggle",
+		);
+
+		const consumerDropAfter = new DropInfo({ groupName: "externalTransferAfter" });
+		rerenderCellGrid.addDragDropConfig(consumerDropAfter);
+		const beforeOrder = rerenderCellGrid.getDragDropConfig().map((c) => c.getId());
+		const cloned = rerenderCellGrid.clone("copy");
+		try {
+			cloned.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			assert.deepEqual(
+				rerenderCellGrid.getDragDropConfig().map((c) => c.getId()),
+				beforeOrder,
+				"clone() preserves [consumerA, internalDrag, internalDrop, consumerB] order on source",
+			);
+			const clonedConfigs = cloned.getDragDropConfig();
+			assert.strictEqual(
+				clonedConfigs.length,
+				4,
+				"cloned CellGrid keeps both cloned consumer DropInfos plus its own 2 internal DnD configs",
+			);
+			assert.strictEqual(
+				clonedConfigs.filter((c) => c.getGroupName() === cloned.getId()).length,
+				2,
+				"cloned CellGrid's internal DnD configs bind to the clone's own ID",
+			);
+			const sourceDelegates = (
+				rerenderCellGrid as unknown as { aDelegates: Array<{ oDelegate: object }> }
+			).aDelegates.map((d) => d.oDelegate);
+			const clonedDelegates = (
+				cloned as unknown as { aDelegates: Array<{ oDelegate: object }> }
+			).aDelegates.map((d) => d.oDelegate);
+			assert.strictEqual(
+				clonedDelegates.filter((d) => sourceDelegates.includes(d)).length,
+				0,
+				"cloned CellGrid shares zero internal event delegates with the source instance",
+			);
+			assert.strictEqual(
+				clonedDelegates.length,
+				sourceDelegates.length,
+				"cloned CellGrid has the exact same delegate count as source (no duplicated delegates)",
+			);
+		} finally {
+			cloned.destroy();
+		}
+
+		// Partial removal followed by disabling dragDropEnabled must tear down surviving internal config
+		const gridId = rerenderCellGrid.getId();
+		const internalBeforeDisable = rerenderCellGrid
+			.getDragDropConfig()
+			.filter((c) => c.getGroupName() === gridId);
+		assert.strictEqual(internalBeforeDisable.length, 2, "two internal configs present");
+		rerenderCellGrid.removeDragDropConfig(internalBeforeDisable[0]);
+		rerenderCellGrid.setDragDropEnabled(false);
+		await nextUIUpdate();
+		assert.ok(
+			internalBeforeDisable[0].isDestroyed(),
+			"detached internal config is destroyed on dragDropEnabled=false teardown",
+		);
+		assert.ok(
+			internalBeforeDisable[1].isDestroyed(),
+			"surviving internal config is torn down and destroyed on dragDropEnabled=false",
+		);
+		assert.strictEqual(
+			rerenderCellGrid.getDragDropConfig().length,
+			2,
+			"both consumer DropInfos remain intact after partial-removal teardown",
+		);
+
+		// removeAllDragDropConfig() followed by destroy() without re-render must not leak orphans
+		const orphanGrid = createCellGrid({
+			columns: 2,
+			rows: 2,
+			dragDropEnabled: true,
+			items: [createItem({ key: "O1", column: 1, row: 1 })],
+		});
+		orphanGrid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const internals = orphanGrid.getDragDropConfig().slice();
+		assert.strictEqual(internals.length, 2, "orphanGrid created 2 internal configs");
+		orphanGrid.removeAllDragDropConfig();
+		orphanGrid.destroy();
+		assert.ok(
+			internals.every((c) => c.isDestroyed()),
+			"exit() destroys orphaned internal DnD configs removed via removeAllDragDropConfig()",
+		);
+	},
+);
 
 QUnit.test(
 	"opting out or disabling resize cancels an active keyboard resize",
@@ -9933,5 +10066,83 @@ QUnit.test(
 		assert.strictEqual(placement.parent, null, "placement.parent is null (root frame)");
 		assert.strictEqual(placement.parentKey, "TRAY-1", "placement.parentKey is root grid key");
 		t.destroy();
+	},
+);
+
+QUnit.test(
+	"CSS regression: selected cell preserves ValueState tint, nested cells honor consumer borderColor, and Sharp squares drop indicator",
+	async (assert: Assert) => {
+		const errSelected = createItem({ key: "ERR_SEL", column: 1, row: 1, state: "Error" });
+		const errPlain = createItem({ key: "ERR_PLAIN", column: 2, row: 1, state: "Error" });
+		const box = createItem({
+			key: "BOX",
+			column: 1,
+			row: 2,
+			columnSpan: 2,
+			rowSpan: 1,
+			innerColumns: 2,
+			innerRows: 1,
+		});
+		const nested = createItem({ key: "NESTED", parentKey: "BOX", column: 1, row: 1 });
+		const grid = createCellGrid({
+			columns: 2,
+			rows: 2,
+			cornerShape: "Sharp",
+			selectedKey: "ERR_SEL",
+			items: [errSelected, errPlain, box, nested],
+		});
+		grid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		try {
+			const rootDom = grid.getDomRef() as HTMLElement;
+			const selEl = errSelected.getDomRef() as HTMLElement;
+			const plainEl = errPlain.getDomRef() as HTMLElement;
+			const selStyle = window.getComputedStyle(selEl);
+			const plainStyle = window.getComputedStyle(plainEl);
+
+			assert.strictEqual(
+				selStyle.backgroundColor,
+				plainStyle.backgroundColor,
+				"selected Error cell keeps Error ValueState background instead of being clobbered",
+			);
+			assert.strictEqual(
+				selStyle.borderTopColor,
+				plainStyle.borderTopColor,
+				"selected Error cell keeps Error ValueState border color",
+			);
+			assert.ok(
+				selStyle.boxShadow.includes("inset"),
+				"selected cell uses inset box-shadow instead of colliding with :focus-visible outline",
+			);
+
+			rootDom.style.setProperty("--ui5MiscUtilCellGridCell-borderColor", "rgb(18, 52, 86)");
+			const nestedEl = nested.getDomRef() as HTMLElement;
+			assert.strictEqual(
+				window.getComputedStyle(nestedEl).borderTopColor,
+				"rgb(18, 52, 86)",
+				"nested cell honors consumer --ui5MiscUtilCellGridCell-borderColor override",
+			);
+
+			grid.setSelectedKey("NESTED");
+			await nextUIUpdate();
+			assert.ok(
+				window
+					.getComputedStyle(nested.getDomRef() as HTMLElement)
+					.boxShadow.includes("inset"),
+				"selected nested cell keeps inset box-shadow selection ring at rest",
+			);
+
+			const dropIndicatorDom = rootDom.querySelector(
+				".ui5MiscUtilCellGridDropIndicator",
+			) as HTMLElement;
+			assert.strictEqual(
+				window.getComputedStyle(dropIndicatorDom).borderTopLeftRadius,
+				"0px",
+				"Sharp cornerShape squares the drop indicator",
+			);
+		} finally {
+			grid.destroy();
+		}
 	},
 );

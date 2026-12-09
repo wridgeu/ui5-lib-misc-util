@@ -66,6 +66,30 @@ test.describe("Packstation & Actions end-to-end scenarios", () => {
 		await ui5.waitForUI5();
 		await expect(destGrid).toBeVisible();
 
+		// Drag an open source compartment onto the Shipping HU CellGrid -> opens full/partial removal dialog in PC.
+		const openComp = sourceGrid.locator('[data-compartmentgrid-key="11"]');
+		await expect(openComp).toContainText("PC");
+		await expect(destGrid.getByRole("listitem").first()).toContainText("1 PC");
+		await openComp.dragTo(destGrid);
+		await ui5.waitForUI5();
+		const transferDialog = page.getByRole("dialog", {
+			name: t("ewmPackstation.transferDialogTitle"),
+			exact: true,
+		});
+		await expect(transferDialog).toBeVisible();
+		const partialOpt = transferDialog.getByRole("option", {
+			name: t("ewmPackstation.transferModePartial"),
+			exact: true,
+		});
+		await expect(partialOpt).toBeEnabled();
+		await partialOpt.click();
+		await ui5.waitForUI5();
+		await expect(ui5.byId("transferQtyStepInput")).toBeVisible();
+		await transferDialog.getByRole("button", { name: "Pack 1 PC", exact: true }).click();
+		await ui5.waitForUI5();
+		await expect(transferDialog).toBeHidden();
+		await expect(destGrid.getByRole("listitem").first()).toContainText("2 PC");
+
 		// Scanning an unknown HU surfaces an error dialog without crashing.
 		await page
 			.getByRole("button", { name: t("ewmPackstation.tryMissing"), exact: true })

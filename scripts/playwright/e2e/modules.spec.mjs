@@ -1,10 +1,12 @@
+import { readFileSync } from "node:fs";
 import { devices } from "@playwright/test";
 import { expect, t, test } from "./ui5-fixtures.mjs";
 
 test.describe("Utility modules end-to-end", () => {
-	test("Barcode: renders live SVG, switches encoders, opens enlarge dialog, and exports PNG Base64", async ({
+	test("Barcode: renders live SVG, switches encoders, opens enlarge dialog, exports PNG, and previews/exports SSCC shipping label", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
 		await ui5.open("barcode");
 
@@ -35,6 +37,83 @@ test.describe("Utility modules end-to-end", () => {
 		await page.getByRole("button", { name: t("barcode.sampleClear"), exact: true }).click();
 		await ui5.waitForUI5();
 		await expect(barcode.locator("svg")).toHaveCount(0);
+
+		// SSCC / shipping label preview: renders live SSCC-18 SVG, toggles format directly, escapes HTML in downloaded print sheet, and validates invalid SSCC.
+		const labelBarcode = ui5.byId("shippingLabelBarcode");
+		await expect(labelBarcode.locator("svg")).toBeVisible();
+		const labelPreview = ui5.byId("shippingLabelPreview");
+		await expect(labelPreview).toHaveAttribute("data-format", "4x6");
+
+		// Direct SegmentedButton format toggle to A6 and back to 4x6.
+		const formatSeg = ui5.byId("labelFormatSegmented");
+		await formatSeg
+			.getByRole("option", { name: t("barcode.labelFormatA6"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(labelPreview).toHaveAttribute("data-format", "A6");
+		await formatSeg
+			.getByRole("option", { name: t("barcode.labelFormat4x6"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(labelPreview).toHaveAttribute("data-format", "4x6");
+
+		await page
+			.getByRole("button", { name: t("barcode.labelPresetParcel"), exact: true })
+			.click();
+		await ui5.waitForUI5();
+		await expect(labelPreview).toHaveAttribute("data-format", "A6");
+		await expect(labelPreview).toContainText("MAT-8820");
+		await expect(labelBarcode.locator("svg")).toBeVisible();
+
+		// Inject HTML metacharacters into Ship To to verify XSS escaping in downloaded HTML.
+		const shipToInput = ui5.byId("labelShipToInput").locator("input");
+		await shipToInput.fill('Acme <script>alert("xss")</script> & Sons');
+		await ui5.waitForUI5();
+
+		// Clearing Handling hides the black handling banner.
+		const handlingInput = ui5.byId("labelHandlingInput").locator("input");
+		await handlingInput.fill("   ");
+		await ui5.waitForUI5();
+		await expect(labelPreview.locator(".demoShippingLabel__handling")).toBeHidden();
+
+		const downloadPromise = page.waitForEvent("download");
+		await page
+			.getByRole("button", { name: t("barcode.labelExportHtmlBtn"), exact: true })
+			.click();
+		const download = await downloadPromise;
+		expect(download.suggestedFilename()).toMatch(/^label-.*\.html$/);
+		const downloadedPath = await download.path();
+		expect(downloadedPath).toBeTruthy();
+		const html = readFileSync(downloadedPath, "utf8");
+		expect(html).toContain("@page { size: 105mm 148mm; margin: 0; }");
+		expect(html).toContain('src="data:image/png;base64,');
+		expect(html).toContain("&lt;script&gt;");
+		expect(html).toContain("&quot;xss&quot;");
+		expect(html).not.toContain("<script>");
+
+		await ui5.waitForUI5();
+		await expect(ui5.byId("labelExportStatus")).toContainText("A6");
+		expect(consoleErrors).toEqual([]);
+
+		// Invalid SSCC-18 disables both Print and Download buttons, flags input, and recovers on valid input.
+		const ssccInput = ui5.byId("labelSsccInput").locator("input");
+		await ssccInput.fill("INVALID-SSCC");
+		await ui5.waitForUI5();
+		const exportBtn = page.getByRole("button", {
+			name: t("barcode.labelExportHtmlBtn"),
+			exact: true,
+		});
+		const printBtn = page.getByRole("button", {
+			name: t("barcode.labelPrintBtn"),
+			exact: true,
+		});
+		await expect(exportBtn).toBeDisabled();
+		await expect(printBtn).toBeDisabled();
+
+		await ssccInput.fill("(00)006141411234567890");
+		await ui5.waitForUI5();
+		await expect(exportBtn).toBeEnabled();
+		await expect(printBtn).toBeEnabled();
 	});
 
 	test("Scanner: submits parsed input on Enter and clears clearOnSubmit field", async ({

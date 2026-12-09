@@ -2,7 +2,7 @@
 
 # Barcode Recipes
 
-**Demo:** [`Barcode.view.xml`](../../packages/demo-app/webapp/view/Barcode.view.xml) · [`Barcode.controller.ts`](../../packages/demo-app/webapp/controller/Barcode.controller.ts)
+**Demo:** [`Barcode.view.xml`](../../packages/demo-app/webapp/view/Barcode.view.xml) · [`Barcode.controller.ts`](../../packages/demo-app/webapp/controller/Barcode.controller.ts) · [`barcode-label.css`](../../packages/demo-app/webapp/css/barcode-label.css) · [`formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts)
 
 **Lib reference:** [barcode](../modules/barcode.md)
 
@@ -63,6 +63,21 @@ this._generator = new BarcodeGenerator({
 	encoders: [new DemoCode39Encoder(), new BwipJsEncoder({ bwipjs })],
 });
 ```
+
+## SSCC / Shipping Label Preview & Print Export
+
+When your backend already returns a rendered PDF or PNG label (for example from SAP Adobe Forms or Smart Forms), display it directly with `sap.m.PDFViewer` or `sap.m.Image`. When your backend sends structured OData fields instead, compose a thermal-label preview from standard UI5 layout controls and `<barcode:Barcode>`.
+
+Give the card a fixed physical aspect ratio (`4 / 6` for 4×6 in thermal stock, or `105 / 148` for A6 via `data-format="A6"`) and a light paper surface (`background: #fff; color: #111`) in [`barcode-label.css`](../../packages/demo-app/webapp/css/barcode-label.css) so the preview matches print output even in dark or High Contrast themes. Set `scale="3"` and `preserveLightSurface="true"` on `<barcode:Barcode>`, then call `exportDataURL({ mimeType: "image/png" })` to embed the barcode in a self-contained HTML print sheet with a matching `@page` size (`4in 6in` or `105mm 148mm`; see `_buildShippingLabelHtml` in [`Barcode.controller.ts`](../../packages/demo-app/webapp/controller/Barcode.controller.ts)).
+
+<<< ../../packages/demo-app/webapp/view/Barcode.view.xml#doc:barcode-shipping-label-xml
+
+<<< ../../packages/demo-app/webapp/controller/Barcode.controller.ts#doc:barcode-shipping-label-print
+
+See: [`Barcode.view.xml`](../../packages/demo-app/webapp/view/Barcode.view.xml), [`Barcode.controller.ts`](../../packages/demo-app/webapp/controller/Barcode.controller.ts), [`barcode-label.css`](../../packages/demo-app/webapp/css/barcode-label.css).
+
+> [!NOTE] Security and popup handling
+> Encode all OData and user-entered fields with `sap/base/security/encodeXML` and validate the exported data URL before building the print HTML. Open the print window synchronously before `await` so popup blockers allow it, and populate it via `DOMParser` + `importNode` instead of `document.write()`. Keep a `sap/ui/core/util/File.save()` download fallback for kiosk browsers that block popups.
 
 ## Consumer Tips
 

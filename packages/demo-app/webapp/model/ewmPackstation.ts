@@ -16,6 +16,7 @@ export type EwmPackAction =
 	| "createShippingHu"
 	| "pickOne"
 	| "pickAll"
+	| "pickQty"
 	| "moveItem"
 	| "unpackItem"
 	| "reportException"
@@ -223,7 +224,7 @@ function parseTask(raw: Record<string, unknown>): PickPackTask {
 		batch: str(raw.Batch),
 		targetQuantity: num(raw.TargetQuantity),
 		packedQuantity: num(raw.PackedQuantity),
-		unitOfMeasure: str(raw.UnitOfMeasure, "EA"),
+		unitOfMeasure: str(raw.UnitOfMeasure, "PC"),
 		unitWeight: num(raw.UnitWeight),
 		weightUnit: str(raw.WeightUnit, "KG"),
 		footprintX: Math.max(1, num(raw.FootprintX, 1)),
@@ -261,7 +262,7 @@ function parseShippingItem(raw: Record<string, unknown>): ShippingHUItem {
 		productDescription: str(raw.ProductDescription),
 		batch: str(raw.Batch),
 		quantity: num(raw.Quantity),
-		unitOfMeasure: str(raw.UnitOfMeasure, "EA"),
+		unitOfMeasure: str(raw.UnitOfMeasure, "PC"),
 		netWeight: num(raw.NetWeight),
 		weightUnit: str(raw.WeightUnit, "KG"),
 		gridColumn: Math.max(1, num(raw.GridColumn, 1)),
@@ -443,6 +444,7 @@ export const ewmPackstationRules: Record<EwmPackAction, Rule<EwmPackstationState
 	createShippingHu: hasSourceHu,
 	pickOne: canPickPack,
 	pickAll: canPickPack,
+	pickQty: canPickPack,
 	moveItem: hasOpenShipHu,
 	unpackItem: hasPackedItems,
 	reportException: hasOpenTask,

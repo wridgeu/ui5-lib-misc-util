@@ -9,24 +9,27 @@
  *                                        paths below). This custom property always
  *                                        wins over the variant default regardless of
  *                                        which enum value is active.
- *   --ui5MiscUtilCellGrid-borderColor      Shell border color. Same override
- *                                        semantics as background.
- *   --ui5MiscUtilCellGrid-borderWidth      Shell border width (default: 2px)
+ *   --ui5MiscUtilCellGrid-borderColor      Shell border color. Wins over built-in
+ *                                        colored/white variants (unused under accent="None",
+ *                                        which sets border: 0).
+ *   --ui5MiscUtilCellGrid-borderWidth      Shell border width (default: 2px; unused under
+ *                                        accent="None")
  *   --ui5MiscUtilCellGrid-borderRadius     Shell border radius (default: var(--sapElement_BorderCornerRadius))
  *   --ui5MiscUtilCellGrid-padding          Shell inner padding (default: 0.25rem)
- *   --ui5MiscUtilCellGrid-width            Outer width. Unset by default so the
- *                                        CellGrid inherits block-level sizing from
- *                                        its parent. For a container-hugs-grid
- *                                        look (only sensible when `cellWidth` is
- *                                        a fixed unit like `8rem`; `1fr` and
- *                                        `%` track sizes require a known parent
- *                                        width to distribute into), set this to
- *                                        `fit-content`.
- *   --ui5MiscUtilCellGrid-height           Outer height. Same semantics as
- *                                        width; unset by default.
- *   --ui5MiscUtilCellGrid-headerAlign      Header text alignment (default: start)
+ *   --ui5MiscUtilCellGrid-width            Outer width. Defaults to auto, or fit-content when
+ *                                        smart-sizing applies (--fitWidth with fixed cellWidth).
+ *   --ui5MiscUtilCellGrid-height           Outer height. Defaults to auto, or fit-content when
+ *                                        smart-sizing applies (--fitHeight with fixed cellHeight).
+ *   --ui5MiscUtilCellGrid-headerAlign      Header text alignment (default: start). Written inline
+ *                                        from `headerTextAlign`, so set the property rather than
+ *                                        an ancestor CSS override.
  *   --ui5MiscUtilCellGrid-headerGap        Gap between the header block and the shell (default: 0.5rem)
  *   --ui5MiscUtilCellGrid-headerPadding    Padding inside the header block above the shell (default: 0)
+ *   --ui5MiscUtilCellGrid-titleFontSize    Header title font size (default: var(--sapFontHeader6Size))
+ *   --ui5MiscUtilCellGrid-subtitleFontSize Header subtitle font size (default: var(--sapFontSmallSize))
+ *   --ui5MiscUtilCellGridCell-borderColor  Item border color (default: var(--sapTile_BorderColor)
+ *                                        on root cells, var(--sapList_BorderColor) on nested cells;
+ *                                        overridden by the four built-in ValueState modifiers).
  *   --ui5MiscUtilCellGridCell-borderRadius Item border radius. Defaults to the
  *                                        concentric-inner value derived from the
  *                                        shell radius minus the combined shell
@@ -48,6 +51,14 @@
  *   --ui5MiscUtilCellGridCell-hoverShadow  Cell hover drop-shadow. Default is a two-layer
  *                                        color-mix shadow stack (see source). Pair with `-restingShadow`
  *                                        (see above) to mute hover feedback consistently.
+ *   --ui5MiscUtilCellGridCell-innerBackground Faint background tint behind a container's inner grid.
+ *   --ui5MiscUtilCellGridCell-nestedPadding Inner padding for nested cells (default: 0.25rem).
+ *   --ui5MiscUtilCellGridCell-nestedRestingShadow Resting drop-shadow for nested cells.
+ *   --ui5MiscUtilCellGridCell-nestedHoverShadow   Hover drop-shadow for nested cells.
+ *   --ui5MiscUtilCellGridCell-immovableCursor     Cursor for movable=false cells (default: default).
+ *   --ui5MiscUtilCellGridCell-immovableOpacity    Opacity for movable=false cells (default: 0.7; 1 in HCB/HCW/forced-colors).
+ *   --ui5MiscUtilCellGridCell-immovableMarker     Lock glyph content for movable=false cells (default: "\e153"; `none` hides).
+ *   --ui5MiscUtilCellGridCell-nonDisplaceableMarker Pin glyph content for displaceable=false cells (default: "\e0a0"; `none` hides).
  *
  * Typography inside cells uses UI5 theme font-size tokens
  * (var(--sapFontHeader6Size) for titles, var(--sapFontSmallSize) for
@@ -89,9 +100,12 @@
  */
 
 // Consumers override these defaults by declaring their own CSS via
-// manifest.json > sap.ui5.resources.css. UI5 injects manifest-declared
-// stylesheets after the library's own CSS, so a consumer rule at the same
-// specificity wins by source order without !important or elevated selectors.
+// manifest.json > sap.ui5.resources.css. Because late-loaded `library.css`
+// or `sap-ui-core-customcss` can append to `<head>` after app CSS, compound
+// custom state selectors with the block class
+// (`.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--{state}`, specificity
+// (0,2,0)) so consumer overrides beat the library's (0,1,0) base rule without
+// `!important`.
 //
 // Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
 // than LESS variables (@sapX), so the compiled CSS responds to runtime theme
@@ -138,6 +152,10 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.125rem;
+}
+
+.ui5MiscUtilCellGrid__title,
+.ui5MiscUtilCellGrid__subtitle {
 	text-align: var(--ui5MiscUtilCellGrid-headerAlign, start);
 }
 
@@ -280,7 +298,11 @@
 	position: relative;
 	contain: layout style;
 	background: var(--sapTile_Background);
-	border: 1px solid var(--ui5MiscUtilCellGridCell-borderColor, var(--sapTile_BorderColor));
+	border: 1px solid
+		var(
+			--ui5MiscUtilCellGridCell-borderColor,
+			var(--_cg-cellBorderColor, var(--sapTile_BorderColor))
+		);
 	border-radius: var(
 		--ui5MiscUtilCellGridCell-borderRadius,
 		var(--ui5MiscUtilCellGrid-cellRadiusDefault)
@@ -351,7 +373,9 @@
 // each other and from the inner-grid background, and tighten the padding
 // so the shrunken cells reserve more space for content.
 @media (hover: hover) {
-	.ui5MiscUtilCellGridCell:hover {
+	.ui5MiscUtilCellGridCell:not(.ui5MiscUtilCellGridCell--selected):not(
+			.ui5MiscUtilCellGridCell--tapPicked
+		):hover {
 		box-shadow: var(
 			--ui5MiscUtilCellGridCell-hoverShadow,
 			0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
@@ -373,11 +397,11 @@
 }
 
 .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell {
-	// Set the variable the base cell rule resolves, not `border-color`
-	// itself: this selector is a descendant pair and would otherwise
-	// outrank the single-class state modifiers, dropping a nested
-	// cell's state border.
-	--ui5MiscUtilCellGridCell-borderColor: var(--sapList_BorderColor);
+	// Set a private fallback variable rather than `border-color` or the public
+	// `--ui5MiscUtilCellGridCell-borderColor` directly: this descendant selector
+	// would otherwise outrank single-class state modifiers or clobber a consumer's
+	// `:root`/`.ui5MiscUtilCellGrid` borderColor override on nested cells.
+	--_cg-cellBorderColor: var(--sapList_BorderColor);
 	box-shadow: var(
 		--ui5MiscUtilCellGridCell-nestedRestingShadow,
 		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 25%, transparent),
@@ -387,13 +411,32 @@
 }
 
 @media (hover: hover) {
-	.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell:hover {
+	.ui5MiscUtilCellGridCell__inner
+		.ui5MiscUtilCellGridCell:not(.ui5MiscUtilCellGridCell--selected):not(
+			.ui5MiscUtilCellGridCell--tapPicked
+		):hover {
 		box-shadow: var(
 			--ui5MiscUtilCellGridCell-nestedHoverShadow,
 			0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 35%, transparent),
 			0 2px 4px color-mix(in srgb, var(--sapContent_ShadowColor) 28%, transparent)
 		);
 	}
+}
+
+// Selection cue declared before ValueState modifiers so semantic state tints remain
+// visible on selected cells while the inset box-shadow preserves the selection ring
+// without colliding with :focus-visible outline. Only `box-shadow` is elevated for
+// nested cells (to beat nested resting shadow at (0,2,0)); `background` and
+// `border-color` stay at (0,1,0) so ValueState and consumer (0,2,0) custom states
+// remain intact on nested selected cells too.
+.ui5MiscUtilCellGridCell--selected {
+	background: var(--sapList_SelectionBackgroundColor);
+	border-color: var(--sapSelectedColor);
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
+}
+
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--selected {
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
 }
 
 .ui5MiscUtilCellGridCell--success {
@@ -416,18 +459,14 @@
 	background: var(--sapInformationBackground);
 }
 
-.ui5MiscUtilCellGridCell--selected {
-	background: var(--sapList_SelectionBackgroundColor);
-	border-color: var(--sapSelectedColor);
-	outline: 2px solid var(--sapSelectedColor);
-	outline-offset: -2px;
-}
-
 .ui5MiscUtilCellGridCell--tapPicked {
 	border-color: var(--sapSelectedColor);
 	border-style: dashed;
-	outline: 2px solid var(--sapSelectedColor);
-	outline-offset: -2px;
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
+}
+
+.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--tapPicked {
+	box-shadow: inset 0 0 0 2px var(--sapSelectedColor);
 }
 
 .ui5MiscUtilCellGridCell--keyboardDragging {
@@ -464,6 +503,7 @@
 	margin: -1px;
 	overflow: hidden;
 	clip: rect(0, 0, 0, 0);
+	clip-path: inset(50%);
 	white-space: nowrap;
 	border: 0;
 }
@@ -498,7 +538,6 @@
 	transition:
 		border-color 0.15s ease,
 		background 0.15s ease;
-	display: flex;
 	align-items: center;
 	justify-content: center;
 	padding: 0 0.25rem;
@@ -536,7 +575,6 @@
 	border-color: var(--sapInformativeColor);
 	background: var(--sapInformationBackground);
 	color: var(--sapInformativeTextColor);
-	border-style: dashed;
 }
 
 // Cross-frame drop out of a container back to the root frame (unpack)
@@ -553,18 +591,14 @@
 	color: var(--sapNegativeTextColor);
 }
 
+.ui5MiscUtilCellGridDropIndicator {
+	display: flex;
+}
+
 // Default state: indicator is renderer-owned and always present in the DOM.
 // Toggled to display:none until a drag pickup writes the position/state.
 .ui5MiscUtilCellGridDropIndicator--hidden {
 	display: none;
-}
-
-.ui5MiscUtilCellGrid__shell--sharp {
-	border-radius: 0;
-}
-
-.ui5MiscUtilCellGridCell--sharp {
-	border-radius: 0;
 }
 
 // Swap destination: where the displaced item will land
@@ -573,6 +607,16 @@
 	border-color: var(--sapInformationBorderColor);
 	background: color-mix(in srgb, var(--sapInformativeColor) 10%, transparent);
 	color: var(--sapInformativeTextColor);
+}
+
+.ui5MiscUtilCellGrid__shell--sharp {
+	border-radius: 0;
+}
+
+.ui5MiscUtilCellGridCell--sharp,
+.ui5MiscUtilCellGrid--sharp .ui5MiscUtilCellGridDropIndicator,
+.ui5MiscUtilCellGrid--sharp .ui5MiscUtilCellGridSwapDestination {
+	border-radius: 0;
 }
 
 // Resize grip (Issue #58)
@@ -714,8 +758,6 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell--resizeAxisY > .ui5MiscUtilCellGridCell
 	}
 }
 
-html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell,
-html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell,
 html[data-sap-ui-animation="off"] .ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
 html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
 html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridDropIndicator,
@@ -791,15 +833,15 @@ html[data-sap-ui-animation="minimal"]
 		color: CanvasText;
 	}
 
-	.ui5MiscUtilCellGridCell--tapPicked {
-		border-color: Highlight;
-		border-style: dashed;
-		border-width: 2px;
-	}
-
 	.ui5MiscUtilCellGridCell--selected {
 		border-color: Highlight;
 		border-style: double;
 		border-width: 3px;
+	}
+
+	.ui5MiscUtilCellGridCell--tapPicked {
+		border-color: Highlight;
+		border-style: dashed;
+		border-width: 2px;
 	}
 }

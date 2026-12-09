@@ -5,7 +5,7 @@
 //   --ui5MiscUtilBarcode-padding          Inner quiet-zone frame padding (default: 0.5rem)
 //   --ui5MiscUtilBarcode-borderRadius     Container border radius (default: var(--sapElement_BorderCornerRadius))
 //   --ui5MiscUtilBarcode-borderColor      Container border color (default: var(--sapField_BorderColor))
-//   --ui5MiscUtilBarcode-surfaceBg        Light scannable surface background (default: #ffffff)
+//   --ui5MiscUtilBarcode-surfaceBg        Light scannable surface background (default: #fff)
 //   --ui5MiscUtilBarcode-minWidth         Minimum width in Empty/Loading/Error states (default: 8rem)
 //   --ui5MiscUtilBarcode-minHeight        Minimum height in Empty/Loading/Error states (default: 3.5rem)
 // ============================================================================
@@ -38,9 +38,11 @@
 		border-color 0.15s ease,
 		box-shadow 0.15s ease;
 
-	&:hover {
-		border-color: var(--sapField_Hover_BorderColor, var(--sapHighlightColor));
-		box-shadow: var(--sapContent_Shadow0);
+	@media (hover: hover) {
+		&:not(.ui5MiscUtilBarcode--error):hover {
+			border-color: var(--sapField_Hover_BorderColor, var(--sapHighlightColor));
+			box-shadow: var(--sapContent_Shadow0);
+		}
 	}
 
 	&:focus-visible {
@@ -108,4 +110,38 @@
 
 .ui5MiscUtilBarcode--ready .ui5MiscUtilBarcodeStatus {
 	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ui5MiscUtilBarcode--interactive {
+		transition: none;
+	}
+}
+
+html[data-sap-ui-animation="off"] .ui5MiscUtilBarcode--interactive,
+html[data-sap-ui-animation-mode="none"] .ui5MiscUtilBarcode--interactive,
+html[data-sap-ui-animation-mode="minimal"] .ui5MiscUtilBarcode--interactive {
+	transition: none;
+}
+
+@media (forced-colors: active) {
+	// Keep the light scannable quiet-zone and dark bars intact so handheld/optical
+	// scanners can still read the rendered symbol under Windows Dark High Contrast.
+	.ui5MiscUtilBarcode--lightSurface.ui5MiscUtilBarcode--ready {
+		forced-color-adjust: none;
+		background: var(--ui5MiscUtilBarcode-surfaceBg, #fff);
+		color: #000;
+		border-color: CanvasText;
+	}
+
+	.ui5MiscUtilBarcode--interactive:focus-visible {
+		outline: 2px solid Highlight;
+	}
+
+	@media (hover: hover) {
+		.ui5MiscUtilBarcode--interactive:not(.ui5MiscUtilBarcode--error):hover {
+			border-color: Highlight;
+			box-shadow: none;
+		}
+	}
 }

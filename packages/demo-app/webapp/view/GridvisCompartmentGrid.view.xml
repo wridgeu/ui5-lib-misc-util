@@ -2,7 +2,10 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid"
-	core:require="{ lib: 'ui5/misc/util/library' }">
+	core:require="{
+		lib: 'ui5/misc/util/library',
+		formatter: 'demo/util/app/model/formatter'
+	}">
 	<Page id="compartmentgrid-page" title="{i18n>compartmentgrid.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -58,10 +61,9 @@
 							class="sapUiTinyMarginBottom" />
 
 						<!--
-							Group: applies to BOTH CompartmentGrid instances on this page (the
-							generic playground below and the EWM variant). Narrow widths truncate
-							the one-line EWM texts; the concentric-corner radius follows the outer
-							dimensions.
+							Group: applies to the Generic and EWM CompartmentGrid instances on this
+							page (not the 1xN light bar). Narrow widths truncate the one-line EWM
+							texts; the concentric-corner radius follows the outer dimensions.
 						-->
 						<Title text="{i18n>compartmentgrid.group.shared}" level="H3" titleStyle="H5" />
 						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
@@ -216,6 +218,91 @@
 
 						<!-- Selected indicator -->
 						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['ewm>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'ewm>/items'], formatter: '.formatSelected'}" />
+					</VBox>
+				</Panel>
+
+				<!-- Section 3: 1xN Virtual Pick/Put Light Bar -->
+				<Panel id="lightBarPanel" headerText="{i18n>compartmentgrid.lightBarTitle}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiTinyMargin">
+						<Text text="{i18n>compartmentgrid.lightBarIntro}" class="sapUiSmallMarginBottom" />
+
+						<HBox alignItems="End" wrap="Wrap" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+								<Label text="{i18n>compartmentgrid.lightBarModeLabel}" labelFor="lightBarModeSegmented" />
+								<SegmentedButton
+									id="lightBarModeSegmented"
+									selectedKey="{lightBar>/mode}"
+									selectionChange=".onLightBarModeChange"
+									width="auto"
+								>
+									<items>
+										<SegmentedButtonItem key="opA" text="{i18n>compartmentgrid.lightBarModeOpA}" />
+										<SegmentedButtonItem key="opB" text="{i18n>compartmentgrid.lightBarModeOpB}" />
+										<SegmentedButtonItem key="both" text="{i18n>compartmentgrid.lightBarModeBoth}" />
+									</items>
+								</SegmentedButton>
+							</VBox>
+							<Button
+								id="lightBarNextStepBtn"
+								text="{i18n>compartmentgrid.lightBarNextStep}"
+								icon="sap-icon://navigation-right-arrow"
+								type="{path: 'lightBar>/instructionState', formatter: 'formatter.lightBar.nextStepButtonType'}"
+								press=".onLightBarNextStep"
+								class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
+							/>
+							<Button
+								id="lightBarResetBtn"
+								text="{i18n>compartmentgrid.lightBarReset}"
+								icon="sap-icon://reset"
+								press=".onLightBarReset"
+								class="sapUiTinyMarginBottom"
+							/>
+						</HBox>
+
+						<HBox width="100%" renderType="Bare" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+							<!-- #region doc:compartmentgrid-lightbar-xml -->
+							<compartmentgrid:CompartmentGrid
+								id="demo-compartmentgrid-lightbar"
+								class="demoLightBar"
+								columns="{lightBar>/columns}"
+								rows="1"
+								selectionEnabled="false"
+								cornerShape="Rounded"
+								width="100%"
+								itemPress=".onLightBarItemPress"
+								items="{lightBar>/slots}"
+							>
+								<compartmentgrid:header>
+									<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" width="100%" class="demoLightBarHeader">
+										<Title
+											text="{parts: [
+												'i18n>compartmentgrid.lightBarStationStep',
+												'i18n>compartmentgrid.lightBarStationTitle',
+												'lightBar>/step',
+												'lightBar>/totalSteps'
+											], formatter: 'formatter.lightBar.stationStepText'}"
+											level="H3"
+											titleStyle="H5"
+										/>
+										<ObjectStatus
+											id="lightBarStatus"
+											text="{lightBar>/instruction}"
+											state="{lightBar>/instructionState}"
+										/>
+									</HBox>
+								</compartmentgrid:header>
+								<compartmentgrid:CompartmentGridItem
+									key="{lightBar>key}"
+									logPos="{lightBar>logPos}"
+									state="{lightBar>state}"
+								>
+									<compartmentgrid:content>
+										<core:Fragment fragmentName="demo.util.app.fragment.CompartmentGridLightBarSlot" type="XML" />
+									</compartmentgrid:content>
+								</compartmentgrid:CompartmentGridItem>
+							</compartmentgrid:CompartmentGrid>
+							<!-- #endregion doc:compartmentgrid-lightbar-xml -->
+						</HBox>
 					</VBox>
 				</Panel>
 

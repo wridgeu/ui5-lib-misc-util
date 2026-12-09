@@ -1,7 +1,7 @@
 // Dark themes (Evening Horizon & Quartz Dark):
-// Contrast labels on bright fills are dark, so disable the light-theme dark text shadow
-// and lower Sheet fill opacity so dark-theme surface labels maintain WCAG AA contrast.
+// Override private --_sv-* theme defaults so consumer :root / ancestor overrides
+// of public --ui5MiscUtilStackItem-* custom properties still win cleanly.
 .ui5MiscUtilStackView {
-	--ui5MiscUtilStackItem-labelShadow: none;
-	--ui5MiscUtilStackItem-sheetFillOpacity: 0.25;
+	--_sv-labelShadow: none;
+	--_sv-sheetFillOpacity: 0.25;
 }

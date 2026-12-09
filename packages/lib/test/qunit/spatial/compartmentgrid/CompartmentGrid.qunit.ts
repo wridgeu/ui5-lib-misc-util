@@ -2,6 +2,7 @@ import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
 import qutils from "sap/ui/qunit/QUnitUtils";
 import InvisibleText from "sap/ui/core/InvisibleText";
+import DragInfo from "sap/ui/core/dnd/DragInfo";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
 import Input from "sap/m/Input";
@@ -1783,5 +1784,57 @@ QUnit.test(
 			"warning distinguishes span < 1 underflow from grid overflow",
 		);
 		t.destroy();
+	},
+);
+
+QUnit.test(
+	"items aggregation supports opt-in consumer DragInfo without affecting default grids",
+	async (assert: Assert) => {
+		const itemsAggr = CompartmentGrid.getMetadata().getAggregation("items") as
+			| { dnd?: { draggable?: boolean; droppable?: boolean } }
+			| undefined;
+		assert.strictEqual(
+			itemsAggr?.dnd?.draggable,
+			true,
+			"items aggregation exposes draggable DnD metadata",
+		);
+		assert.strictEqual(
+			itemsAggr?.dnd?.droppable,
+			false,
+			"items aggregation is not droppable by default",
+		);
+
+		const plain = new CompartmentGrid({
+			columns: 2,
+			rows: 1,
+			items: [new CompartmentGridItem({ key: "A", logPos: 11, title: "A" })],
+		});
+		await placeAndRender(plain);
+		assert.notStrictEqual(
+			plain
+				.getDomRef()
+				?.querySelector('[data-compartmentgrid-key="A"]')
+				?.getAttribute("draggable"),
+			"true",
+			"items are not draggable when no DragInfo is attached",
+		);
+		plain.destroy();
+
+		const draggable = new CompartmentGrid({
+			columns: 2,
+			rows: 1,
+			dragDropConfig: [new DragInfo({ sourceAggregation: "items", groupName: "transfer" })],
+			items: [new CompartmentGridItem({ key: "A", logPos: 11, title: "A" })],
+		});
+		await placeAndRender(draggable);
+		assert.strictEqual(
+			draggable
+				.getDomRef()
+				?.querySelector('[data-compartmentgrid-key="A"]')
+				?.getAttribute("draggable"),
+			"true",
+			"items render draggable=true when consumer attaches DragInfo",
+		);
+		draggable.destroy();
 	},
 );

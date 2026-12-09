@@ -302,6 +302,16 @@ QUnit.test("closeHu enforces weight, label (for Express), and ETag freshness", (
 		{ disabled: "ewmPackstation.reason.shipHuClosed" },
 		"closed Shipping HU cannot be closed again",
 	);
+	assert.strictEqual(
+		ewmPackstationRules.pickQty(readyToCloseState),
+		"enabled",
+		"pickQty is enabled when Source HU, open task, and open Shipping HU are ready",
+	);
+	assert.deepEqual(
+		ewmPackstationRules.pickQty({ ...readyToCloseState, activeShipHuClosed: true }),
+		{ disabled: "ewmPackstation.reason.shipHuClosed" },
+		"pickQty is blocked on a closed Shipping HU",
+	);
 });
 
 QUnit.test("packstationErrorKey maps HTTP status codes", (assert) => {

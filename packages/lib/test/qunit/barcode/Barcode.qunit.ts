@@ -418,3 +418,51 @@ QUnit.test("caches failed key to avoid re-encoding on unrelated re-renders", asy
 		gen.destroy();
 	}
 });
+
+QUnit.test(
+	"CSS regression: interactive Barcode disables transitions under data-sap-ui-animation='off' and data-sap-ui-animation-mode='minimal'",
+	async (assert) => {
+		const prevAnim = document.documentElement.getAttribute("data-sap-ui-animation");
+		const prevAnimMode = document.documentElement.getAttribute("data-sap-ui-animation-mode");
+		control = new Barcode({
+			value: "ANIM-OFF-01",
+			symbology: "Code128",
+			enlargeable: true,
+		});
+		try {
+			document.documentElement.setAttribute("data-sap-ui-animation", "off");
+			const renderedPromise = waitForEvent(control, "rendered");
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			await renderedPromise;
+
+			const dom = control.getDomRef() as HTMLElement;
+			assert.strictEqual(
+				window.getComputedStyle(dom).transitionDuration,
+				"0s",
+				"interactive Barcode transition is disabled when data-sap-ui-animation='off'",
+			);
+
+			document.documentElement.setAttribute("data-sap-ui-animation", "on");
+			document.documentElement.setAttribute("data-sap-ui-animation-mode", "minimal");
+			assert.strictEqual(
+				window.getComputedStyle(dom).transitionDuration,
+				"0s",
+				"interactive Barcode transition is disabled when data-sap-ui-animation-mode='minimal'",
+			);
+		} finally {
+			if (prevAnim === null) {
+				document.documentElement.removeAttribute("data-sap-ui-animation");
+			} else {
+				document.documentElement.setAttribute("data-sap-ui-animation", prevAnim);
+			}
+			if (prevAnimMode === null) {
+				document.documentElement.removeAttribute("data-sap-ui-animation-mode");
+			} else {
+				document.documentElement.setAttribute("data-sap-ui-animation-mode", prevAnimMode);
+			}
+			control?.destroy();
+			control = null;
+		}
+	},
+);

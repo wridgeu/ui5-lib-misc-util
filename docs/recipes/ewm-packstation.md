@@ -2,9 +2,9 @@
 
 # EWM Pick & Pack Workstation Showcase
 
-**Demo:** [`EwmPackstation.view.xml`](../../packages/demo-app/webapp/view/EwmPackstation.view.xml) · [`EwmPackstation.controller.ts`](../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts) · [`ewmPackstation.ts`](../../packages/demo-app/webapp/model/ewmPackstation.ts)
+**Demo:** [`EwmPackstation.view.xml`](../../packages/demo-app/webapp/view/EwmPackstation.view.xml) · [`EwmPackstation.controller.ts`](../../packages/demo-app/webapp/controller/EwmPackstation.controller.ts) · [`ewmPackstation.ts`](../../packages/demo-app/webapp/model/ewmPackstation.ts) · [`formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts)
 
-**Fragments:** [`EwmPackstationCompartment.fragment.xml`](../../packages/demo-app/webapp/fragment/EwmPackstationCompartment.fragment.xml) · [`EwmCreateShippingHu.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmCreateShippingHu.fragment.xml) · [`EwmReportException.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmReportException.fragment.xml)
+**Fragments:** [`EwmPackstationCompartment.fragment.xml`](../../packages/demo-app/webapp/fragment/EwmPackstationCompartment.fragment.xml) · [`EwmCreateShippingHu.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmCreateShippingHu.fragment.xml) · [`EwmReportException.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmReportException.fragment.xml) · [`EwmTransferQuantity.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmTransferQuantity.fragment.xml)
 
 **Lib references:** [`CompartmentGrid`](../controls/compartmentgrid.md) · [`CellGrid`](../controls/cellgrid.md) · [`ScannerInput`](../modules/scanner.md) · [`FocusHandler`](../modules/focus.md) · [`ActionState`](../modules/actions.md) · [`DialogManager`](../modules/dialog.md) · [`MessageHandler`](../modules/messaging.md) · [`OData`](../modules/odata.md)
 
@@ -56,7 +56,7 @@ A pure prefix classifier routes each scan to the right workflow branch:
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-grid
 
-On the Shipping HU side, a `SegmentedButton` toggles between **Layout** and **Summary**. **Layout** renders a `CellGrid` where packed items occupy footprints derived from product dimensions. Operators can drag or tap-move items via `MovePackedItem`. **Summary** shows packaging material, weight breakdown, label status, ETag, and staging task. A pinned `subHeader` `OverflowToolbar` keeps work center, bins, WO/ODO, delivery type, customer, and progress visible at the top. **Warehouse Tasks** and **Packed Contents** sit inside a collapsed-by-default expandable `Panel` (`workstationDetailsPanel`) with live counts in its header. Keeping the panel collapsed lets both grids fit on screen without scrolling until opened:
+On the Shipping HU side, a `SegmentedButton` toggles between **Layout** and **Summary**. **Layout** renders a `CellGrid` where packed items occupy footprints derived from product dimensions. Operators can drag or tap-move items via `MovePackedItem`, or drag an open source compartment onto the Shipping HU `CellGrid` (`sap.ui.core.dnd.DragInfo` / `DropInfo` sharing `groupName="ewmPackstationTransfer"`) to open [`EwmTransferQuantity.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/EwmTransferQuantity.fragment.xml) and confirm a full or partial removal via `ConfirmPickPackTask`. **Summary** shows packaging material, weight breakdown, label status, ETag, and staging task. A pinned `subHeader` `OverflowToolbar` keeps work center, bins, WO/ODO, delivery type, customer, and progress visible at the top. **Warehouse Tasks** and **Packed Contents** sit inside a collapsed-by-default expandable `Panel` (`workstationDetailsPanel`) with live counts in its header. Keeping the panel collapsed lets both grids fit on screen without scrolling until opened:
 
 <<< ../../packages/demo-app/webapp/view/EwmPackstation.view.xml#doc:ewm-packstation-dest-grid
 

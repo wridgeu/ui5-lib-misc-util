@@ -1,0 +1,66 @@
+<core:FragmentDefinition
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	core:require="{
+		formatMessage: 'sap/base/strings/formatMessage',
+		formatter: 'demo/util/app/model/formatter'
+	}"
+>
+	<!--
+		1×N Virtual Pick/Put Light Bar slot template.
+		Built with native SAP Horizon controls (Title, ObjectStatus, ObjectNumber, Icon)
+		and top-edge LED accents so active slots read clearly from 1–2 m away.
+	-->
+	<!-- #region doc:compartmentgrid-lightbar-slot -->
+	<FlexBox
+		direction="Column"
+		justifyContent="SpaceBetween"
+		height="100%"
+		renderType="Bare"
+		class="demoLightBarSlot"
+	>
+		<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" renderType="Bare" class="demoLightBarHeader">
+			<Title text="{lightBar>slotLabel}" level="H4" titleStyle="H6" />
+			<ObjectStatus
+				text="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorTag'}"
+				state="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorState'}"
+				inverted="true"
+				visible="{path: 'lightBar>operator', formatter: 'formatter.lightBar.hasOperator'}"
+			/>
+		</HBox>
+
+		<HBox alignItems="Center" justifyContent="Center" renderType="Bare" class="sapUiTinyMarginTopBottom">
+			<core:Icon
+				src="sap-icon://arrow-down"
+				size="1.25rem"
+				decorative="false"
+				alt="{parts: ['i18n>compartmentgrid.lightBarCueAlt', 'lightBar>qty', 'lightBar>slotLabel'], formatter: 'formatMessage'}"
+				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
+				class="demoLightBarArrow sapUiTinyMarginEnd"
+			/>
+			<ObjectNumber
+				number="{path: 'lightBar>qty', formatter: 'formatter.lightBar.quantityCue'}"
+				state="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorState'}"
+				emphasized="true"
+				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
+				class="sapMObjectNumberLarge"
+			/>
+			<ObjectStatus
+				icon="sap-icon://accept"
+				text="{i18n>compartmentgrid.lightBarDone}"
+				state="Success"
+				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isDone'}"
+			/>
+		</HBox>
+
+		<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" renderType="Bare" class="demoLightBarFooter">
+			<Text text="{lightBar>toteId}" maxLines="1" />
+			<Text
+				text="{i18n>compartmentgrid.lightBarConfirmHint}"
+				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
+				maxLines="1"
+			/>
+		</HBox>
+	</FlexBox>
+	<!-- #endregion doc:compartmentgrid-lightbar-slot -->
+</core:FragmentDefinition>

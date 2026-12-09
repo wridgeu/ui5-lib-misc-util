@@ -13,11 +13,17 @@
 // the library.
 //
 // CSS Custom Properties:
-//   --ui5MiscUtilDynamicGrid-focusOutline    Focus-visible outline shared by cells and placeholders.
-//                                            Default chains through var(--sapContent_FocusWidth)
-//                                            var(--sapContent_FocusStyle) var(--sapContent_FocusColor).
-//                                            Set to `none` on any ancestor to mute the focus
-//                                            indicator on both cell and placeholder rules at once.
+//   --ui5MiscUtilDynamicGrid-focusOutline           Focus-visible outline shared by cells and placeholders.
+//                                                   Default chains through var(--sapContent_FocusWidth)
+//                                                   var(--sapContent_FocusStyle) var(--sapContent_FocusColor).
+//                                                   Set to `none` on any ancestor to mute the focus
+//                                                   indicator on both cell and placeholder rules at once.
+//   --ui5MiscUtilDynamicGridCell-background         Cell background (default: var(--sapTile_Background))
+//   --ui5MiscUtilDynamicGridCell-color              Cell text color (default: var(--sapTextColor))
+//   --ui5MiscUtilDynamicGridCell-borderColor        Cell border color (default: var(--sapGroup_ContentBorderColor))
+//   --ui5MiscUtilDynamicGridCell-borderRadius       Cell & placeholder border radius (default: var(--sapElement_BorderCornerRadius))
+//   --ui5MiscUtilDynamicGridPlaceholder-background  Placeholder background (default: 45deg diagonal hatch repeating-linear-gradient)
+//   --ui5MiscUtilDynamicGridPlaceholder-borderColor Placeholder dashed border color (default: var(--sapField_BorderColor))
 
 .ui5MiscUtilDynamicGrid {
 	position: relative;

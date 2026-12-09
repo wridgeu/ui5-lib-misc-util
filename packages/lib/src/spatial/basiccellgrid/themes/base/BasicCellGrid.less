@@ -9,19 +9,24 @@
  *                                             paths below). This custom property always
  *                                             wins over the variant default regardless of
  *                                             which enum value is active.
- *   --ui5MiscUtilBasicCellGrid-borderColor      Shell border color. Same override
- *                                             semantics as background.
- *   --ui5MiscUtilBasicCellGrid-borderWidth      Shell border width (default: 2px)
+ *   --ui5MiscUtilBasicCellGrid-borderColor      Shell border color. Wins over built-in
+ *                                             colored/white variants (unused under accent="None",
+ *                                             which sets border: 0).
+ *   --ui5MiscUtilBasicCellGrid-borderWidth      Shell border width (default: 2px; unused under
+ *                                             accent="None")
  *   --ui5MiscUtilBasicCellGrid-borderRadius     Shell border radius (default: var(--sapElement_BorderCornerRadius))
  *   --ui5MiscUtilBasicCellGrid-padding          Shell inner padding (default: 0.25rem)
- *   --ui5MiscUtilBasicCellGrid-width            Outer width. Unset by default so the
- *                                             BasicCellGrid inherits block-level sizing
- *                                             from its parent.
- *   --ui5MiscUtilBasicCellGrid-height           Outer height. Same semantics as
- *                                             width; unset by default.
- *   --ui5MiscUtilBasicCellGrid-headerAlign      Header text alignment (default: start)
+ *   --ui5MiscUtilBasicCellGrid-width            Outer width. Defaults to auto, or fit-content when
+ *                                             smart-sizing applies (--fitWidth with fixed cellWidth).
+ *   --ui5MiscUtilBasicCellGrid-height           Outer height. Defaults to auto, or fit-content when
+ *                                             smart-sizing applies (--fitHeight with fixed cellHeight).
+ *   --ui5MiscUtilBasicCellGrid-headerAlign      Header text alignment (default: start). Written inline
+ *                                             from `headerTextAlign`, so set the property rather than
+ *                                             an ancestor CSS override.
  *   --ui5MiscUtilBasicCellGrid-headerGap        Gap between the header block and the shell (default: 0.5rem)
  *   --ui5MiscUtilBasicCellGrid-headerPadding    Padding inside the header block above the shell (default: 0)
+ *   --ui5MiscUtilBasicCellGrid-titleFontSize    Header title font size (default: var(--sapFontHeader6Size))
+ *   --ui5MiscUtilBasicCellGrid-subtitleFontSize Header subtitle font size (default: var(--sapFontSmallSize))
  *   --ui5MiscUtilBasicCellGridCell-borderRadius Item border radius. Defaults to the
  *                                             concentric-inner value derived from the
  *                                             shell radius minus the combined shell
@@ -44,6 +49,10 @@
  *   --ui5MiscUtilBasicCellGridCell-hoverShadow  Cell hover drop-shadow. Default is a two-layer
  *                                             color-mix shadow stack (see source). Pair with `-restingShadow`
  *                                             (see above) to mute hover feedback consistently.
+ *   --ui5MiscUtilBasicCellGridCell-immovableCursor       Cursor for movable=false cells (default: default).
+ *   --ui5MiscUtilBasicCellGridCell-immovableOpacity      Opacity for movable=false cells (default: 0.7; 1 in HCB/HCW/forced-colors).
+ *   --ui5MiscUtilBasicCellGridCell-immovableMarker       Lock glyph content for movable=false cells (default: "\e153"; `none` hides).
+ *   --ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker Pin glyph content for displaceable=false cells (default: "\e0a0"; `none` hides).
  *
  * Typography inside cells uses UI5 theme font-size tokens
  * (var(--sapFontHeader6Size) for titles, var(--sapFontSmallSize) for
@@ -71,9 +80,12 @@
  */
 
 // Consumers override these defaults by declaring their own CSS via
-// manifest.json > sap.ui5.resources.css. UI5 injects manifest-declared
-// stylesheets after the library's own CSS, so a consumer rule at the same
-// specificity wins by source order without !important or elevated selectors.
+// manifest.json > sap.ui5.resources.css. Because late-loaded `library.css`
+// or `sap-ui-core-customcss` can append to `<head>` after app CSS, compound
+// custom state selectors with the block class
+// (`.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--{state}`,
+// specificity (0,2,0)) so consumer overrides beat the library's (0,1,0) base
+// rule without `!important`.
 //
 // Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
 // than LESS variables (@sapX), so the compiled CSS responds to runtime theme
@@ -120,6 +132,10 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.125rem;
+}
+
+.ui5MiscUtilBasicCellGrid__title,
+.ui5MiscUtilBasicCellGrid__subtitle {
 	text-align: var(--ui5MiscUtilBasicCellGrid-headerAlign, start);
 }
 
@@ -364,6 +380,7 @@
 	margin: -1px;
 	overflow: hidden;
 	clip: rect(0, 0, 0, 0);
+	clip-path: inset(50%);
 	white-space: nowrap;
 	border: 0;
 }
@@ -447,11 +464,8 @@
 	border-radius: 0;
 }
 
-.ui5MiscUtilBasicCellGridCell--sharp {
-	border-radius: 0;
-}
-
-.ui5MiscUtilBasicCellGrid--sharp .ui5MiscUtilBasicCellGridDebugGrid__cell {
+.ui5MiscUtilBasicCellGridCell--sharp,
+.ui5MiscUtilBasicCellGrid--sharp .ui5MiscUtilBasicCellGridDropIndicator {
 	border-radius: 0;
 }
 

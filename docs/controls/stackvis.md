@@ -257,7 +257,7 @@ See [Recipes: Subclassing a View Renderer](../recipes/stackvis-customization.md#
 
 ## Theming & CSS Custom Properties
 
-All CSS custom properties are inheritable from `:root`, an ancestor container, or `.ui5MiscUtilStackView` without shadowing.
+All CSS custom properties are inheritable from `:root`, an ancestor container, or `.ui5MiscUtilStackView` without shadowing across Light, Dark, HCB, and HCW themes (except `--ui5MiscUtilStackView-headerAlign` and `--ui5MiscUtilStackItem-dimmedOpacity`, which are written inline from `headerTextAlign` and `dimmedLayerOpacity`; set those control properties instead).
 
 ### Fill & Contour Precedence
 

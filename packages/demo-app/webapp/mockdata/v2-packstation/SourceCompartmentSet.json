@@ -10,7 +10,7 @@
 		"Batch": "B2604A",
 		"SLED": "2028-06-30",
 		"AvailableQuantity": "12.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": false
 	},
 	{
@@ -24,7 +24,7 @@
 		"Batch": "B2605C",
 		"SLED": "2027-11-30",
 		"AvailableQuantity": "20.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": false
 	},
 	{
@@ -38,7 +38,7 @@
 		"Batch": "B2601X",
 		"SLED": "2030-12-31",
 		"AvailableQuantity": "50.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": false
 	},
 	{
@@ -52,7 +52,7 @@
 		"Batch": "B2606G",
 		"SLED": "2029-03-31",
 		"AvailableQuantity": "6.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": false
 	},
 	{
@@ -80,7 +80,7 @@
 		"Batch": "B2603F",
 		"SLED": "2031-01-31",
 		"AvailableQuantity": "8.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": false
 	},
 	{
@@ -94,7 +94,7 @@
 		"Batch": "B2607P",
 		"SLED": "2029-09-30",
 		"AvailableQuantity": "4.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": false
 	},
 	{
@@ -108,7 +108,7 @@
 		"Batch": "B2607H",
 		"SLED": "2028-08-31",
 		"AvailableQuantity": "10.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": false
 	},
 	{
@@ -122,7 +122,7 @@
 		"Batch": "B2602Q",
 		"SLED": "2027-05-31",
 		"AvailableQuantity": "5.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": true
 	},
 	{
@@ -136,7 +136,7 @@
 		"Batch": "B2604K",
 		"SLED": "2030-04-30",
 		"AvailableQuantity": "16.000",
-		"UnitOfMeasure": "EA",
+		"UnitOfMeasure": "PC",
 		"StockBlocked": false
 	}
 ]
