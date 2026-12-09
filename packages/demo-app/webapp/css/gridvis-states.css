@@ -183,9 +183,6 @@
 	--ui5MiscUtilDynamicGridPlaceholder-background: var(--sapInformationBackground);
 }
 .demoHighContrastFocus {
-	--ui5MiscUtilCellGridCell-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
-	--ui5MiscUtilBasicCellGridCell-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
-	--ui5MiscUtilCompartmentGridItem-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
 	--ui5MiscUtilDynamicGrid-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
 }
 
@@ -221,26 +218,6 @@
 
 .demoLightBarFooter {
 	gap: 0.125rem 0.25rem;
-}
-
-.demoLightBarCue {
-	margin-block: 0.25rem;
-}
-
-.demoLightBarArrow {
-	font-size: 1.25rem;
-}
-
-.demoLightBarQty .sapMObjectNumberText {
-	font-size: 1.625rem;
-	font-weight: 700;
-	line-height: 1.1;
-}
-
-.demoLightBarTote,
-.demoLightBarHint {
-	font-size: var(--sapFontSmallSize, 0.75rem);
-	color: var(--sapContent_LabelColor);
 }
 
 .demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-dim {

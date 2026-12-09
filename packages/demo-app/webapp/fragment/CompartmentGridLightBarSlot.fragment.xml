@@ -29,9 +29,10 @@
 			/>
 		</HBox>
 
-		<HBox alignItems="Center" justifyContent="Center" renderType="Bare" class="demoLightBarCue">
+		<HBox alignItems="Center" justifyContent="Center" renderType="Bare" class="sapUiTinyMarginTopBottom">
 			<core:Icon
 				src="sap-icon://arrow-down"
+				size="1.25rem"
 				decorative="false"
 				alt="{parts: ['i18n>compartmentgrid.lightBarCueAlt', 'lightBar>qty', 'lightBar>slotLabel'], formatter: 'formatMessage'}"
 				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
@@ -42,7 +43,7 @@
 				state="{path: 'lightBar>operator', formatter: 'formatter.lightBar.operatorState'}"
 				emphasized="true"
 				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
-				class="demoLightBarQty"
+				class="sapMObjectNumberLarge"
 			/>
 			<ObjectStatus
 				icon="sap-icon://accept"
@@ -53,12 +54,11 @@
 		</HBox>
 
 		<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" renderType="Bare" class="demoLightBarFooter">
-			<Text text="{lightBar>toteId}" maxLines="1" class="demoLightBarTote" />
+			<Text text="{lightBar>toteId}" maxLines="1" />
 			<Text
 				text="{i18n>compartmentgrid.lightBarConfirmHint}"
 				visible="{path: 'lightBar>state', formatter: 'formatter.lightBar.isActive'}"
 				maxLines="1"
-				class="demoLightBarHint"
 			/>
 		</HBox>
 	</FlexBox>

@@ -813,7 +813,8 @@ html[data-sap-ui-animation="minimal"]
 }
 
 @media (forced-colors: active) {
-	.ui5MiscUtilCellGridCell {
+	.ui5MiscUtilCellGridCell,
+	.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell {
 		border-color: CanvasText;
 	}
 
@@ -827,13 +828,15 @@ html[data-sap-ui-animation="minimal"]
 		color: CanvasText;
 	}
 
-	.ui5MiscUtilCellGridCell--selected {
+	.ui5MiscUtilCellGridCell--selected,
+	.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--selected {
 		border-color: Highlight;
 		border-style: double;
 		border-width: 3px;
 	}
 
-	.ui5MiscUtilCellGridCell--tapPicked {
+	.ui5MiscUtilCellGridCell--tapPicked,
+	.ui5MiscUtilCellGridCell__inner .ui5MiscUtilCellGridCell--tapPicked {
 		border-color: Highlight;
 		border-style: dashed;
 		border-width: 2px;
