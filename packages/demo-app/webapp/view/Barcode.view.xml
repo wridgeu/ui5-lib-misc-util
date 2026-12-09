@@ -165,7 +165,7 @@
 							<SegmentedButton
 								id="labelFormatSegmented"
 								selectedKey="{view>/label/format}"
-								selectionChange=".onLabelFormatChange"
+								selectionChange=".onClearLabelExportStatus"
 								width="14rem"
 								class="sapUiSmallMarginBottom"
 							>
@@ -202,7 +202,7 @@
 								id="labelShipFromInput"
 								value="{view>/label/shipFrom}"
 								valueLiveUpdate="true"
-								liveChange=".onLabelFieldLiveChange"
+								liveChange=".onClearLabelExportStatus"
 								class="sapUiTinyMarginBottom"
 							/>
 
@@ -211,7 +211,7 @@
 								id="labelShipToInput"
 								value="{view>/label/shipTo}"
 								valueLiveUpdate="true"
-								liveChange=".onLabelFieldLiveChange"
+								liveChange=".onClearLabelExportStatus"
 								class="sapUiTinyMarginBottom"
 							/>
 
@@ -237,7 +237,7 @@
 										id="labelMaterialInput"
 										value="{view>/label/material}"
 										valueLiveUpdate="true"
-										liveChange=".onLabelFieldLiveChange"
+										liveChange=".onClearLabelExportStatus"
 									/>
 								</VBox>
 								<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
@@ -249,7 +249,7 @@
 										id="labelBatchInput"
 										value="{view>/label/batch}"
 										valueLiveUpdate="true"
-										liveChange=".onLabelFieldLiveChange"
+										liveChange=".onClearLabelExportStatus"
 									/>
 								</VBox>
 								<VBox class="sapUiTinyMarginBottom">
@@ -261,7 +261,7 @@
 										id="labelWeightInput"
 										value="{view>/label/weight}"
 										valueLiveUpdate="true"
-										liveChange=".onLabelFieldLiveChange"
+										liveChange=".onClearLabelExportStatus"
 									/>
 								</VBox>
 							</HBox>
@@ -271,7 +271,7 @@
 								id="labelHandlingInput"
 								value="{view>/label/handling}"
 								valueLiveUpdate="true"
-								liveChange=".onLabelFieldLiveChange"
+								liveChange=".onClearLabelExportStatus"
 								class="sapUiSmallMarginBottom"
 							/>
 

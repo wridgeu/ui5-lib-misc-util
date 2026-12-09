@@ -312,11 +312,7 @@ export default class BarcodeController extends BaseController {
 		}
 	}
 
-	public onLabelFormatChange(): void {
-		this._setLabelExportStatus("", ValueState.None);
-	}
-
-	public onLabelFieldLiveChange(): void {
+	public onClearLabelExportStatus(): void {
 		this._setLabelExportStatus("", ValueState.None);
 	}
 
@@ -436,13 +432,7 @@ export default class BarcodeController extends BaseController {
 				bundle,
 			};
 		} catch (err) {
-			if (!this.getView()?.isDestroyed()) {
-				const message = err instanceof Error ? err.message : String(err);
-				this._reportLabelStatus(message, ValueState.Error, {
-					toast: true,
-					assertive: true,
-				});
-			}
+			this._reportLabelError(err);
 			return null;
 		}
 	}
@@ -478,6 +468,7 @@ export default class BarcodeController extends BaseController {
 		);
 		const img = printWindow.document.querySelector("img");
 		if (img && !img.complete) {
+			// Proceed to print even if decode() rejects on an imported data-URL image.
 			await img.decode().catch(() => undefined);
 		}
 		if (printWindow.closed) return false;
