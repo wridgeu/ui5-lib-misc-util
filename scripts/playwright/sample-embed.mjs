@@ -135,15 +135,20 @@ try {
 		.locator(".vp-doc table")
 		.first()
 		.evaluate((el) => {
-			el.insertRow().insertCell().innerHTML =
+			const cell = el.insertRow().insertCell();
+			cell.style.minWidth = "200vw";
+			cell.innerHTML =
 				'<a href="#tail">Tail link</a><details><summary>Tail summary</summary></details>';
 		});
-	await page
-		.getByLabel("Expand table", { exact: true })
-		.first()
-		.evaluate((el) => el.click());
+	const expandTable = page.getByLabel("Expand table", { exact: true }).first();
+	await expandTable.focus();
+	await page.keyboard.press("Enter");
 	const table = page.locator(".sdk-table-modal-body");
 	await table.getByText("Tail link").focus();
+	assert.ok(
+		await background.evaluate((el) => !!el.closest("[inert]")),
+		"table isolates background",
+	);
 	await page.keyboard.press("Tab");
 	hostChecks.push(
 		await table
@@ -183,6 +188,22 @@ try {
 		await background.evaluate((el) => !el.closest("[inert]")),
 		"table restores background",
 	);
+	assert.ok(
+		await expandTable.evaluate((el) => el === document.activeElement),
+		"Escape returns focus to the table trigger",
+	);
+	await expandTable.evaluate((el) => el.click());
+	await close.waitFor();
+	await expandTable.evaluate((el) => {
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+		el.click();
+	});
+	await close.waitFor();
+	assert.ok(
+		await background.evaluate((el) => !!el.closest("[inert]")),
+		"same-tick reopen keeps the background inert",
+	);
+	await page.keyboard.press("Escape");
 } finally {
 	await browser.close();
 }

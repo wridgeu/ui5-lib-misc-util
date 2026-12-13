@@ -79,9 +79,11 @@ function restoreBackground(): void {
 
 // Teleported dialogs share the document's tab order, including positive indices.
 watch(
-	modalCardRef,
-	(card) => {
+	// Vue may reuse the card if the same viewer closes and reopens in one tick.
+	[fullscreenSvg, fullscreenTable, fullscreenImage],
+	() => {
 		restoreBackground();
+		const card = modalCardRef.value;
 		if (!card) return;
 		for (const sibling of document.body.children) {
 			if (sibling instanceof HTMLElement && !sibling.contains(card) && !sibling.inert) {

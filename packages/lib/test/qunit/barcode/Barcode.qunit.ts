@@ -186,6 +186,13 @@ for (const value of ["A", "NOT-A-VALID-EAN13"]) {
 				preserveLightSurface: false,
 			});
 			let errors = 0;
+			let attempts = 0;
+			const generator = control.getGenerator();
+			const encode = generator.toSVG.bind(generator);
+			generator.toSVG = (request) => {
+				attempts++;
+				return encode(request);
+			};
 			control.attachError(() => {
 				errors++;
 			});
@@ -196,25 +203,35 @@ for (const value of ["A", "NOT-A-VALID-EAN13"]) {
 			control.getDomRef()!.setAttribute("style", "color: red");
 			if (valid) control.setValue("   ");
 			await nextUIUpdate();
-			await new Promise((resolve) => setTimeout(resolve, 0));
+			assert.strictEqual(attempts, 1, "color mutation did not start a second encode");
 			assert.strictEqual(errors, valid ? 0 : 1);
 			if (!valid) {
 				const message = control.getDomRef("status")?.textContent;
 				control.setWidth("12rem");
 				await nextUIUpdate();
-				assert.strictEqual(errors, 1, "discarded inline color does not retry the failure");
+				assert.strictEqual(
+					attempts,
+					1,
+					"discarded inline color does not retry the failure",
+				);
 				const style = document.createElement("style");
 				style.textContent = ".ui5MiscUtilBarcode.failedTint { color: red; }";
 				document.getElementById("qunit-fixture")!.appendChild(style);
 				control.addStyleClass("failedTint");
 				control.setWidth("13rem");
 				await nextUIUpdate();
-				assert.strictEqual(errors, 1, "persistent class changes do not retry the failure");
+				assert.strictEqual(
+					attempts,
+					1,
+					"persistent class changes do not retry the failure",
+				);
 				assert.strictEqual(control.getDomRef("status")?.textContent, message);
 				const recovered = waitForEvent(control, "rendered");
 				control.setValue("4006381333931");
 				await nextUIUpdate();
 				await recovered;
+				assert.strictEqual(attempts, 2, "correcting the data starts a new encode");
+				assert.strictEqual(errors, 1);
 				assert.ok(control.getDomRef("surface")?.querySelector("svg"));
 			}
 		},
@@ -246,6 +263,15 @@ for (const failed of [false, true]) {
 					live.delete(this);
 					disconnect.call(this);
 				};
+				if (failed) {
+					barcode.attachError(() => {
+						assert.strictEqual(
+							live.size,
+							0,
+							"observer disconnected before error delivery",
+						);
+					});
+				}
 				const done = waitForEvent(barcode, failed ? "error" : "rendered");
 				host.placeAt("qunit-fixture");
 				await nextUIUpdate();
