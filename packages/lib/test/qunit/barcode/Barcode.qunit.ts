@@ -328,6 +328,10 @@ QUnit.test("significant spaces survive rendering, export and enlargement", async
 	await ready;
 	const label = () => control?.getDomRef()?.getAttribute("aria-label");
 	const originalLabel = label();
+	const mountedViewBox = (barcode: Barcode) =>
+		barcode.getDomRef("surface")!.querySelector("svg")!.getAttribute("viewBox");
+	const originalViewBox = mountedViewBox(control);
+	const originalExport = await control.exportSVG();
 	const updated = waitForEvent(control, "rendered");
 	control.setValue(value);
 	await nextUIUpdate();
@@ -337,7 +341,7 @@ QUnit.test("significant spaces survive rendering, export and enlargement", async
 		originalLabel,
 		"the default accessible label ignores edge whitespace",
 	);
-	const expected = await control.getGenerator().toSVG({
+	const request: BarcodeRenderRequest = {
 		value,
 		symbology: "Code128",
 		scale: control.getScale(),
@@ -346,24 +350,36 @@ QUnit.test("significant spaces survive rendering, export and enlargement", async
 		showText: control.getShowText(),
 		foregroundColor: "#000000",
 		backgroundColor: "#ffffff",
-	});
-	assert.strictEqual(
-		await control.exportSVG(),
-		expected,
-		"matches the unmodified generator request",
+	};
+	const expected = await control.getGenerator().toSVG(request);
+	const exported = await control.exportSVG();
+	assert.notStrictEqual(exported, originalExport, "padding changes the exported barcode");
+	assert.notStrictEqual(
+		mountedViewBox(control),
+		originalViewBox,
+		"padding changes the mounted Code128 width",
 	);
-	assert.strictEqual(
-		control.getDomRef("surface")?.querySelector("svg")?.getAttribute("viewBox"),
+	assert.strictEqual(exported, expected, "matches the unmodified generator request");
+	const viewBox = (svg: string) =>
 		new DOMParser()
-			.parseFromString(expected, "image/svg+xml")
-			.documentElement.getAttribute("viewBox"),
-	);
+			.parseFromString(svg, "image/svg+xml")
+			.documentElement.getAttribute("viewBox");
+	assert.strictEqual(mountedViewBox(control), viewBox(expected));
 	control.openEnlargeDialog();
 	const enlarged = control
 		.getDependents()[0]
 		.findAggregatedObjects(true, (o) => o instanceof Barcode)[0] as Barcode;
 	assert.strictEqual(enlarged.getValue(), value);
 	assert.strictEqual(enlarged.getAlt(), label());
+	await waitForEvent(enlarged, "rendered");
+	const enlargedSvg = await control
+		.getGenerator()
+		.toSVG({ ...request, scale: enlarged.getScale() });
+	assert.strictEqual(
+		mountedViewBox(enlarged),
+		viewBox(enlargedSvg),
+		"dialog renders the padded barcode at its own scale",
+	);
 });
 
 QUnit.test(
