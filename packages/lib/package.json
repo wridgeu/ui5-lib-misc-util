@@ -54,7 +54,7 @@
 		"lint:ui5": "ui5lint",
 		"generate-interfaces": "ts-interface-generator",
 		"verify:gen-interfaces": "node ../../scripts/verify-gen-interfaces.mjs",
-		"pack:check": "npm pack --dry-run",
+		"pack:check": "node ../../scripts/check-lib-pack.mjs",
 		"test:fuzz": "node --import ./test/fuzz/register.mjs ./test/fuzz/engine-fuzz.mjs",
 		"test:engine": "node --import ./test/fuzz/register.mjs --no-warnings ./test/fuzz/run-engine-qunit.mjs",
 		"test:property": "node --import ./test/fuzz/register.mjs --no-warnings --test test/property/*.property.test.mjs",
