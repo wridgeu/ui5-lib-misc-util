@@ -28,7 +28,7 @@ UI5 dispatches `onAfterRendering` through event delegates. `attachEventOnce()` l
 
 UI5 copies delegates when cloning a template. Rendering a clone leaves the original focus request pending. Call `cancel()` when the request becomes obsolete and `destroy()` in the controller's `onExit()` for immediate cleanup.
 
-A pending render delegate lets an unchanged `apiVersion: 4` child receive focus when a parent re-renders to reveal it, for example when a panel expands. A CSS change alone does not trigger a render.
+A pending render delegate lets an unchanged `apiVersion: 4` child receive focus when a parent re-renders to reveal it. The retry runs in a microtask after parent rendering hooks finish. Updating a collapsed panel's header therefore leaves the request pending until the panel expands. A CSS change alone does not trigger a render.
 
 `sap.m.semantic.SemanticControl`, `sap.f.semantic.SemanticControl` and `sap.m.MenuItem` can forward delegates with an unexpected receiver. For these proxies `FocusHandler` logs a warning and skips deferral. Request focus once the target is focusable.
 

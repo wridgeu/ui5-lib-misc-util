@@ -90,6 +90,12 @@ interface FakeClockContext {
 // ============================================================
 // Module: FocusHandler
 // ============================================================
+// QUnit needs real timers to resume async tests after the render microtask.
+function finishTimerPhase(clock: FakeClockContext["clock"], ms: number): void {
+	clock.tick(ms);
+	clock.restore();
+}
+
 QUnit.module("FocusHandler");
 
 QUnit.test("resolves string element via view.byId", (assert: Assert) => {
@@ -513,7 +519,7 @@ QUnit.test(
 
 QUnit.test(
 	"delayed set() on non-focusable element: delay elapses, then render delegate takes over",
-	function (this: FakeClockContext, assert: Assert) {
+	async function (this: FakeClockContext, assert: Assert) {
 		// Stacking semantics: explicit delay handles environment timing;
 		// when that elapses but the element STILL isn't focusable (DOM
 		// not ready), the automatic render delegate picks up the slack.
@@ -529,12 +535,13 @@ QUnit.test(
 		const handler = new FocusHandler(asView(mockView));
 		handler.set("late", { delay: 200 });
 
-		this.clock.tick(200);
+		finishTimerPhase(this.clock, 200);
 		assertNotFocused(assert, el, "delay elapsed, but element still not focusable");
 		assert.ok(captured, "render delegate attached after the delay");
 
 		el.isFocusable = () => true;
 		captured?.onAfterRendering.call(el);
+		await Promise.resolve();
 		assertFocused(assert, el, "focus applied once the render completes");
 
 		handler.destroy();
@@ -596,7 +603,7 @@ QUnit.test(
 
 QUnit.test(
 	"render delegate fires once the element becomes focusable and then focuses it",
-	function (this: FakeClockContext, assert: Assert) {
+	async function (this: FakeClockContext, assert: Assert) {
 		let captured: RenderDelegate | undefined;
 		const el = makeMockElement("late", {
 			focusable: false,
@@ -608,7 +615,7 @@ QUnit.test(
 
 		const handler = new FocusHandler(asView(mockView));
 		handler.set("late");
-		this.clock.tick(0);
+		finishTimerPhase(this.clock, 0);
 
 		// Public addEventDelegate may also invoke the callback on a clone.
 		el.isFocusable = () => true;
@@ -620,6 +627,7 @@ QUnit.test(
 			"clone drops its callback",
 		);
 		captured?.onAfterRendering.call(el, { srcControl: el });
+		await Promise.resolve();
 
 		assertFocused(assert, el, "focus applied after render completion");
 		assert.ok(
@@ -688,8 +696,31 @@ QUnit.test(
 );
 
 QUnit.test(
+	"cancel during a parent render suppresses the queued focus retry",
+	async function (this: FakeClockContext, assert: Assert) {
+		let delegate: RenderDelegate | undefined;
+		const el = makeMockElement("late", {
+			focusable: false,
+			captureDelegate: (d) => {
+				delegate = d;
+			},
+		});
+		const handler = new FocusHandler(asView({ byId: () => el }));
+		handler.set("late");
+		finishTimerPhase(this.clock, 0);
+		el.isFocusable = () => true;
+		assert.ok(delegate, "retry was armed");
+		delegate?.onAfterRendering.call(el);
+		handler.cancel();
+		await Promise.resolve();
+		assertNotFocused(assert, el, "cancelled before the render cycle finished");
+		handler.destroy();
+	},
+);
+
+QUnit.test(
 	"consecutive render cycles on a still-non-focusable element: each cycle removes the previous delegate before attaching a new one",
-	function (this: FakeClockContext, assert: Assert) {
+	async function (this: FakeClockContext, assert: Assert) {
 		// Verifies the no-accumulation invariant. If the element keeps
 		// rendering but stays non-focusable (e.g. long CSS transition),
 		// re-entering `_attachRenderDelegate` must remove its predecessor
@@ -712,12 +743,13 @@ QUnit.test(
 
 		const handler = new FocusHandler(asView(mockView));
 		handler.set("slow");
-		this.clock.tick(0);
+		finishTimerPhase(this.clock, 0);
 
 		assert.strictEqual(attachedDelegates.length, 1, "first delegate attached after flush");
 
 		// Simulate render: element still not focusable → re-attach.
 		attachedDelegates[0].onAfterRendering.call(el);
+		await Promise.resolve();
 		assert.strictEqual(
 			attachedDelegates.length,
 			2,
@@ -736,6 +768,7 @@ QUnit.test(
 
 		// Simulate another render: still not focusable → re-attach again.
 		attachedDelegates[1].onAfterRendering.call(el);
+		await Promise.resolve();
 		assert.strictEqual(attachedDelegates.length, 3, "third delegate attached");
 		assert.strictEqual(
 			removedDelegates.length,
@@ -751,6 +784,7 @@ QUnit.test(
 		// Now the element becomes focusable and the next render completes.
 		el.isFocusable = () => true;
 		attachedDelegates[2].onAfterRendering.call(el);
+		await Promise.resolve();
 		assertFocused(assert, el, "focus applied once the element becomes focusable");
 		assert.strictEqual(
 			removedDelegates.length,
@@ -916,6 +950,53 @@ function nextTick(): Promise<void> {
 }
 
 QUnit.module("FocusHandler - public render delegates");
+
+for (const Target of [Input, ConfirmAction]) {
+	QUnit.test(
+		Target.getMetadata().getName() + " waits through a collapsed panel header update",
+		async (assert) => {
+			const host = document.body.appendChild(document.createElement("div"));
+			const target = new Target();
+			const other = new Input();
+			const panel = new Panel({
+				expandable: true,
+				expanded: false,
+				expandAnimation: false,
+				content: [target],
+			});
+			const handler = new FocusHandler(asView({ byId: () => undefined }));
+			try {
+				panel.placeAt(host);
+				other.placeAt(host);
+				await nextUIUpdate();
+				other.focus();
+				handler.set(target);
+				await nextTick();
+				panel.setHeaderText("Updated");
+				await nextUIUpdate();
+				assert.notOk(target.isFocusable(), "panel stayed collapsed");
+				assert.strictEqual(
+					document.activeElement,
+					other.getFocusDomRef(),
+					"header update leaves focus alone",
+				);
+				other.focus();
+				panel.setExpanded(true);
+				await nextUIUpdate();
+				assert.strictEqual(
+					document.activeElement,
+					target.getFocusDomRef(),
+					"expansion satisfies the request",
+				);
+			} finally {
+				handler.destroy();
+				panel.destroy();
+				other.destroy();
+				host.remove();
+			}
+		},
+	);
+}
 
 QUnit.test(
 	"a parent reveal satisfies deferred v4 focus without stealing it later",

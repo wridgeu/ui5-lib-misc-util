@@ -502,9 +502,13 @@ export default class FocusHandler extends BaseObject {
 	private _attachRenderDelegate(element: Element): void {
 		this._cancelPendingRender();
 		const cancel = addEventDelegateOnce(element, "onAfterRendering", () => {
-			if (this._cancelRenderDelegate !== cancel) return;
-			this._cancelRenderDelegate = null;
-			this._applyFocusDeferred(element);
+			// Parent hooks run after their children. A collapsed Panel can still
+			// expose its content until its own onAfterRendering hides it.
+			queueMicrotask(() => {
+				if (this._cancelRenderDelegate !== cancel) return;
+				this._cancelRenderDelegate = null;
+				this._applyFocusDeferred(element);
+			});
 		});
 		if (!cancel) {
 			logger.warning(
