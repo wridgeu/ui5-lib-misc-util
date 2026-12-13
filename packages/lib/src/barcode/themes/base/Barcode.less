@@ -66,17 +66,11 @@
 
 .ui5MiscUtilBarcode--empty {
 	border-style: dashed;
-	color: var(--sapContent_LabelColor);
-}
-
-.ui5MiscUtilBarcode--loading {
-	color: var(--sapContent_LabelColor);
 }
 
 .ui5MiscUtilBarcode--error {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
-	color: var(--sapNegativeTextColor);
 }
 
 .ui5MiscUtilBarcodeSurface {
@@ -106,6 +100,16 @@
 .ui5MiscUtilBarcodeStatus {
 	padding: 0.25rem 0.5rem;
 	word-break: break-word;
+}
+
+// The encoder reads the root text color before the control reaches Ready.
+.ui5MiscUtilBarcode--empty .ui5MiscUtilBarcodeStatus,
+.ui5MiscUtilBarcode--loading .ui5MiscUtilBarcodeStatus {
+	color: var(--sapContent_LabelColor);
+}
+
+.ui5MiscUtilBarcode--error .ui5MiscUtilBarcodeStatus {
+	color: var(--sapNegativeTextColor);
 }
 
 .ui5MiscUtilBarcode--ready .ui5MiscUtilBarcodeStatus {

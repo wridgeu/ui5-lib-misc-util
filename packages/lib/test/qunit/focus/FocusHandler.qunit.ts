@@ -1051,7 +1051,9 @@ QUnit.test(
 		try {
 			handler.set(target);
 			await nextTick();
-			assert.ok(warn.calledWithMatch(sinon.match(/cannot defer focus on delegate proxy/)));
+			assert.ok(
+				warn.calledWithMatch(sinon.match(/cannot defer focus on non-control element/)),
+			);
 			assert.ok(register.notCalled);
 		} finally {
 			handler.destroy();

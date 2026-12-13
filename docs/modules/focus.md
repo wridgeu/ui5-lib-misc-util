@@ -30,7 +30,7 @@ UI5 copies delegates when cloning a template. Rendering a clone leaves the origi
 
 A pending render delegate lets an unchanged `apiVersion: 4` child receive focus when a parent re-renders to reveal it. The retry runs in a microtask after parent rendering hooks finish. Updating a collapsed panel's header therefore leaves the request pending until the panel expands. A CSS change alone does not trigger a render.
 
-`sap.m.semantic.SemanticControl`, `sap.f.semantic.SemanticControl` and `sap.m.MenuItem` can forward delegates with an unexpected receiver. For these proxies `FocusHandler` logs a warning and skips deferral. Request focus once the target is focusable.
+Only `sap.ui.core.Control` instances receive their own rendering hooks. For other elements, including semantic proxies in `sap.m` and `sap.f`, `FocusHandler` logs a warning and skips deferral. Request focus once the target is focusable. This also applies to legacy `sap.m.MenuItem` implementations derived from `sap.ui.core.Item`. Newer `MenuItem` implementations that extend `Control` support deferral.
 
 ## Usage
 

@@ -1,5 +1,7 @@
 import Input from "sap/m/Input";
 import MenuItem from "sap/m/MenuItem";
+import Control from "sap/ui/core/Control";
+import Item from "sap/ui/core/Item";
 import VBox from "sap/m/VBox";
 import SaveAction from "sap/m/semantic/SaveAction";
 import JSONModel from "sap/ui/model/json/JSONModel";
@@ -9,17 +11,54 @@ import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
 
 QUnit.module("addEventDelegateOnce");
 
-QUnit.test("a menu item cannot safely forward the delegate receiver", (assert) => {
-	const item = new MenuItem();
+QUnit.test("only legacy proxy menu items reject one-shot delegates", async (assert) => {
+	const item = new MenuItem({ text: "Save" });
+	let keys = 0;
+	let renders = 0;
 	try {
-		assert.strictEqual(
-			addEventDelegateOnce(item, "onkeydown", () => {}),
-			null,
-		);
+		const key = addEventDelegateOnce(item, "onkeydown", () => keys++);
+		const render = addEventDelegateOnce(item, "onAfterRendering", () => renders++);
+		if (!(item instanceof Control)) {
+			assert.strictEqual(key, null);
+			assert.strictEqual(render, null);
+			return;
+		}
+		assert.ok(key && render, "a self-rendering MenuItem is supported");
+		item.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		for (let i = 0; i < 2; i++) {
+			item.getDomRef()!.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "a", bubbles: true }),
+			);
+		}
+		assert.strictEqual(renders, 1);
+		assert.strictEqual(keys, 1);
 	} finally {
 		item.destroy();
 	}
 });
+
+QUnit.test(
+	"non-control elements can handle browser events but have no rendering hook",
+	(assert) => {
+		const item = new Item();
+		try {
+			assert.strictEqual(
+				addEventDelegateOnce(item, "onAfterRendering", () => {}),
+				null,
+			);
+			assert.strictEqual(
+				addEventDelegateOnce(item, "onBeforeRendering", () => {}),
+				null,
+			);
+			const cancel = addEventDelegateOnce(item, "onkeydown", () => {});
+			assert.ok(cancel);
+			cancel?.();
+		} finally {
+			item.destroy();
+		}
+	},
+);
 
 for (const method of ["onBeforeRendering", "onAfterRendering"] as const) {
 	QUnit.test(
@@ -72,6 +111,10 @@ QUnit.test("a semantic proxy cannot register a clone-bound callback", (assert) =
 	try {
 		assert.strictEqual(
 			addEventDelegateOnce(action, "onAfterRendering", () => {}),
+			null,
+		);
+		assert.strictEqual(
+			addEventDelegateOnce(action, "onkeydown", () => {}),
 			null,
 		);
 	} finally {

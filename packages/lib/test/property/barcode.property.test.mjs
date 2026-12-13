@@ -23,6 +23,9 @@ for (const foregroundColor of [
 	"rgba(0, 128, 255, 100.00%)",
 	"rgb(0, 127.5, 255)",
 	"rgb(.4 128 255)",
+	"rgb(+0 128 255 / 01)",
+	"rgb(0 1.28e2 255 / +100%)",
+	"rgb(0\t128\n255 / 100%)",
 ]) {
 	it(`renders opaque decimal channels and alpha in ${foregroundColor}`, async () => {
 		const encoder = new BwipJsEncoder({ bwipjs: bwipjsNode });
@@ -195,6 +198,15 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			"rgb(255 0 0, 1)",
 			"rgb(255, 0, 0 / 1)",
 			"rgb(255 0, 0)",
+			"rgb(0\u00a0128\u00a0255)",
+			"rgb(0,\u2003128, 255)",
+			"rgb(0 128 255 / 0.9999)",
+			"rgb(0 128 255 / 0.99999999999999999999)",
+			"rgb(0 128 255 /)",
+			"rgb(0 128 255 / 1 / 1)",
+			"rgb(0 1e3 255)",
+			"f00f",
+			"0080ffff",
 			"not-a-color",
 			"#12345680",
 			"rgba(0,0,0,0.5)",

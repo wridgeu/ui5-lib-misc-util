@@ -8,6 +8,13 @@ import type jQuery from "sap/ui/thirdparty/jquery";
 /** @internal */
 type Handler<T extends Element> = (this: T, event: jQuery.Event) => void;
 
+/** @internal */
+const DELEGATE_PROXIES = [
+	"sap.m.MenuItem",
+	"sap.m.semantic.SemanticControl",
+	"sap.f.semantic.SemanticControl",
+];
+
 /**
  * Keep the copied delegate's closure separate from the caller's element and callback.
  * @internal
@@ -52,7 +59,7 @@ function createDelegate<T extends Element>(
  * Each registration is independent, even on the same element. Returns an
  * idempotent cancellation function. Detach before invoking user code so a
  * synchronous nested dispatch cannot run the callback twice. Returns null for
- * proxies that forward delegates without preserving the receiving element.
+ * rendering hooks on non-controls and proxies that lose the receiving element.
  * @internal
  */
 export default function addEventDelegateOnce<T extends Element>(
@@ -60,14 +67,13 @@ export default function addEventDelegateOnce<T extends Element>(
 	method: `on${string}`,
 	callback: Handler<T>,
 ): (() => void) | null {
-	if (
-		element.isA?.([
-			"sap.m.semantic.SemanticControl",
-			"sap.f.semantic.SemanticControl",
-			"sap.m.MenuItem",
-		])
-	)
-		return null;
+	if (element.isA?.("sap.ui.core.Control") === false) {
+		// Only controls receive rendering hooks. Other elements can still
+		// receive browser events unless a proxy rewrites the delegate context.
+		if (method === "onBeforeRendering" || method === "onAfterRendering") return null;
+		// Newer MenuItem implementations are controls and bypass this check.
+		if (element.isA(DELEGATE_PROXIES)) return null;
+	}
 	const requests = new WeakMap<T, Handler<T>>();
 	requests.set(element, callback);
 	const delegate = createDelegate(method, requests);

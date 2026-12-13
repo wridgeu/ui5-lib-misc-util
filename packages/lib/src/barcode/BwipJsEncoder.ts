@@ -89,21 +89,31 @@ const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
 
 const RAW_BCID_PATTERN = /^[a-z0-9-]+$/;
 
-const HEX_COLOR_PATTERN = /^([0-9a-f]{3}(?:[0-9a-f]{3})?)$/i;
+const HEX_COLOR_PATTERN = /^[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
+const RGB_CHANNEL = /^\+?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?%?$/i;
+// Compare the spelling so a nearly opaque decimal cannot round up to 1.
+const OPAQUE_ALPHA = /^\+?0*(?:1(?:\.0+)?|100(?:\.0+)?%)$/;
+// JS trim and \s also accept non-breaking spaces, which CSS treats as data.
+const NON_CSS_WHITESPACE = /[^\S \t\n\r\f]/;
 
 function rgbChannels(color: string): string[] | undefined {
 	const body = /^rgba?\(([^()]*)\)$/i.exec(color)?.[1]?.trim();
 	if (!body) return undefined;
 	// Comma syntax requires matching units. Space syntax permits mixed units and slash alpha.
-	const legacy = body.includes(",");
-	const parts = body.split(legacy ? /\s*,\s*/ : /\s*\/\s*/);
-	const channels = legacy ? parts.splice(0, 3) : parts.shift()!.split(/\s+/);
-	if (parts.length > 1 || (parts.length && !/^(?:1(?:\.0+)?|100(?:\.0+)?%)$/.test(parts[0])))
-		return undefined;
-	if (channels.length !== 3 || !channels.every((c) => /^(?:\d+|\d*\.\d+)%?$/.test(c)))
-		return undefined;
-	if (legacy && channels.some((c) => c.endsWith("%") !== channels[0].endsWith("%")))
-		return undefined;
+	let channels: string[];
+	let alpha: string | undefined;
+	if (body.includes(",")) {
+		channels = body.split(",").map((part) => part.trim());
+		if (channels.length === 4) alpha = channels.pop();
+		if (channels.some((c) => c.endsWith("%") !== channels[0].endsWith("%"))) return undefined;
+	} else {
+		const parts = body.split("/");
+		if (parts.length > 2) return undefined;
+		channels = parts[0].trim().split(/\s+/);
+		alpha = parts[1]?.trim();
+	}
+	if (alpha !== undefined && !OPAQUE_ALPHA.test(alpha)) return undefined;
+	if (channels.length !== 3 || !channels.every((c) => RGB_CHANNEL.test(c))) return undefined;
 	return channels;
 }
 
@@ -112,6 +122,13 @@ function normalizeHexColor(
 	symbology: BarcodeSymbology,
 ): string | undefined {
 	if (!color) return undefined;
+	if (NON_CSS_WHITESPACE.test(color)) {
+		throw new BarcodeError(
+			"ENCODING_FAILED",
+			"Invalid whitespace in barcode color.",
+			symbology,
+		);
+	}
 	const trimmed = color.trim();
 	if (!trimmed) return undefined;
 	const rgbMatch = rgbChannels(trimmed);
@@ -124,9 +141,12 @@ function normalizeHexColor(
 		}
 	}
 	// bwip-js treats eight digits as CMYK. Only pass opaque six-digit RGB.
-	let hex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
-	if (hex.length === 8 && /ff$/i.test(hex)) hex = hex.slice(0, 6);
-	if (hex.length === 4 && /f$/i.test(hex)) hex = hex.slice(0, 3);
+	let hex = trimmed;
+	if (hex.startsWith("#")) {
+		hex = hex.slice(1);
+		if (hex.length === 8 && /ff$/i.test(hex)) hex = hex.slice(0, 6);
+		if (hex.length === 4 && /f$/i.test(hex)) hex = hex.slice(0, 3);
+	}
 	if (!HEX_COLOR_PATTERN.test(hex)) {
 		throw new BarcodeError(
 			"ENCODING_FAILED",
@@ -186,6 +206,11 @@ function mapEncodingError(err: unknown, symbology: BarcodeSymbology): BarcodeErr
  * and loads `"bwip-js/browser"` lazily via `sap.ui.require` on first use so
  * `library-preload.js` stays free of the `bwip-js` payload for consumers that
  * do not use barcodes.
+ *
+ * Colors accept three or six hex digits with an optional `#`, or opaque
+ * `#RGBA` and `#RRGGBBAA`. RGB functions accept in-range numbers or percentages
+ * with comma or space separators and optional fully opaque decimal alpha.
+ * Unsupported colors fail with `ENCODING_FAILED`.
  *
  * @namespace ui5.misc.util.barcode
  * @since 0.2.0

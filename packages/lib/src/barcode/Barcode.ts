@@ -215,7 +215,7 @@ export default class Barcode extends Control {
 			 */
 			preserveLightSurface: { type: "boolean", group: "Appearance", defaultValue: true },
 			/**
-			 * Optional explicit bar foreground color override (hex or `rgb(...)`).
+			 * Bar color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
 			 * Takes precedence over `preserveLightSurface`.
 			 */
 			foregroundColor: {
@@ -224,7 +224,7 @@ export default class Barcode extends Control {
 				defaultValue: "",
 			},
 			/**
-			 * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+			 * Quiet-zone color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
 			 * Takes precedence over `preserveLightSurface`.
 			 */
 			backgroundColor: {

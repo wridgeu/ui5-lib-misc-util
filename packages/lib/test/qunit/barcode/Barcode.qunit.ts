@@ -42,6 +42,40 @@ QUnit.module("ui5.misc.util.barcode.Barcode", {
 	},
 });
 
+for (const [textColor, expected] of [
+	["#123456", "#123456"],
+	["rgba(0, 128, 255, 0)", "#0080ff"],
+	["color(display-p3 1 0 0)", "#000000"],
+]) {
+	QUnit.test(
+		"mounted and exported bars use the same theme text color for " + textColor,
+		async (assert) => {
+			control = new Barcode({
+				value: "A",
+				symbology: "Code128",
+				preserveLightSurface: false,
+			});
+			const host = document.createElement("div");
+			host.style.setProperty("--sapTextColor", textColor);
+			host.style.setProperty("--sapContent_LabelColor", "#abcdef");
+			document.getElementById("qunit-fixture")!.appendChild(host);
+			const ready = waitForEvent(control, "rendered");
+			control.placeAt(host);
+			await nextUIUpdate();
+			await ready;
+			const stroke = control
+				.getDomRef("surface")
+				?.querySelector("[stroke]")
+				?.getAttribute("stroke");
+			assert.strictEqual(stroke?.toLowerCase(), expected, "initial bars use the text color");
+			assert.ok(
+				(await control.exportSVG()).toLowerCase().includes('stroke="' + expected + '"'),
+				"export matches",
+			);
+		},
+	);
+}
+
 QUnit.test("translucent theme text does not break barcode rendering", async (assert) => {
 	control = new Barcode({ value: "A", symbology: "Code128", preserveLightSurface: false });
 	const host = document.createElement("div");
