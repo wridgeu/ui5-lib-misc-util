@@ -64,35 +64,37 @@ function isStaticMember(node) {
 
 /** @param {ts.TypeChecker} checker @param {ts.Signature} sig */
 function formatSignature(checker, sig) {
-	const params = sig.parameters.map((p) => {
-		const decl = p.valueDeclaration;
-		const optional =
-			decl && ts.isParameter(decl) && Boolean(decl.questionToken || decl.initializer);
-		const rest = decl && ts.isParameter(decl) && Boolean(decl.dotDotDotToken);
-		const type = checker.typeToString(
-			checker.getTypeOfSymbolAtLocation(p, decl ?? sig.declaration),
-		);
-		return { name: p.name, type, optional, rest };
-	});
-	const returnType = checker.typeToString(sig.getReturnType());
-	// Preserve the declared names in overloads. The checker can expand a short
-	// alias into a truncated union such as "onclick" | ... 29 more ...
+	// Use the written overload types in both the signature and its parameter list.
 	const declaration = sig.declaration;
-	let signature = checker.signatureToString(sig);
-	if (
+	const overload =
 		declaration &&
 		ts.isFunctionDeclaration(declaration) &&
 		!declaration.body &&
 		declaration.type
-	) {
+			? declaration
+			: undefined;
+	const params = sig.parameters.map((p) => {
+		const decl = p.valueDeclaration;
+		const param = decl && ts.isParameter(decl) ? decl : undefined;
+		const optional = Boolean(param?.questionToken || param?.initializer);
+		const rest = Boolean(param?.dotDotDotToken);
+		const type =
+			(overload ? param?.type?.getText() : undefined) ??
+			checker.typeToString(checker.getTypeOfSymbolAtLocation(p, decl ?? declaration));
+		return { name: p.name, type, optional, rest };
+	});
+	const returnType = overload?.type?.getText() ?? checker.typeToString(sig.getReturnType());
+	let signature = checker.signatureToString(sig);
+	if (overload) {
 		const call = ts.factory.createCallSignature(
-			declaration.typeParameters,
-			declaration.parameters,
-			declaration.type,
+			overload.typeParameters,
+			overload.parameters,
+			overload.type,
 		);
 		signature = ts
 			.createPrinter({ removeComments: true })
-			.printNode(ts.EmitHint.Unspecified, call, declaration.getSourceFile());
+			.printNode(ts.EmitHint.Unspecified, call, overload.getSourceFile())
+			.replace(/;$/, "");
 	}
 	return { signature, params, returnType };
 }

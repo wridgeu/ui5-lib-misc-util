@@ -18,6 +18,21 @@ import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
 describe("extractApi", () => {
 	const model = extractApi();
 
+	it("preserves delegate overload aliases in signatures and parameter metadata", () => {
+		const fn = model.modules
+			.flatMap((m) => m.symbols)
+			.find((s) => s.name === "addEventDelegateOnce");
+		assert.deepEqual(
+			fn.overloads.map((o) => o.params[1].type),
+			["ControlDelegateMethod", "ElementDelegateMethod"],
+		);
+		for (const { signature, params } of fn.overloads) {
+			assert.ok(signature.includes("method: " + params[1].type));
+			assert.equal(params[2].type, "DelegateHandler<T>");
+			assert.doesNotMatch(signature, /;$/);
+		}
+	});
+
 	it("extracts library manifest with controls, elements, and registered types in parity", () => {
 		assert.equal(model.schemaVersion, 1);
 		assert.equal(model.library, "ui5.misc.util");

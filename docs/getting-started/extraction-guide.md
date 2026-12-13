@@ -60,7 +60,7 @@ resources:
 See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
 > [!IMPORTANT]
-> Use `type: module` for standalone utilities such as `event`, `focus`, `ActionState` and `StateMachine`. For UI5 controls, use path 3 so the library registers metadata, enum types and theme styles. You can copy `BarcodeGenerator` and `BwipJsEncoder` without the `Barcode` control.
+> Use `type: module` for utilities such as `event`, `ActionState` and `StateMachine`. To extract `focus`, copy `event/addEventDelegateOnce.ts` alongside it. For UI5 controls, use path 3 so the library registers metadata, enum types and theme styles. You can copy `BarcodeGenerator` and `BwipJsEncoder` without the `Barcode` control.
 
 If you copy `ActionState` using path 1, 2 or 4, point `libText` at your app’s resource bundle for `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED`. See [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library).
 
