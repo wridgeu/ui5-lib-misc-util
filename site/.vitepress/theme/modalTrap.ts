@@ -3,7 +3,12 @@ const FOCUSABLE_SELECTOR =
 	'button:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), iframe:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
 function isVisibleFocusable(el: HTMLElement): boolean {
-	return !el.hasAttribute("data-focus-wrap") && el.checkVisibility({ visibilityProperty: true });
+	return (
+		!el.hasAttribute("data-focus-wrap") &&
+		!el.closest("[inert]") &&
+		!el.matches(":disabled") &&
+		el.checkVisibility({ visibilityProperty: true })
+	);
 }
 
 /**

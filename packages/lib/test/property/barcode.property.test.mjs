@@ -172,6 +172,10 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 		});
 		for (const foregroundColor of [
 			"rgb(300, 0, 0)",
+			"rgb(100%, 0, 0)",
+			"rgb(255 0 0, 1)",
+			"rgb(255, 0, 0 / 1)",
+			"rgb(255 0, 0)",
 			"not-a-color",
 			"#12345680",
 			"rgba(0,0,0,0.5)",
@@ -181,6 +185,12 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 				{ code: "ENCODING_FAILED" },
 			);
 		}
+		await encoder.toSVG({
+			value: "123",
+			symbology: "Code128",
+			foregroundColor: "rgb(100% 0 0 / 1)",
+		});
+		assert.equal(captured.barcolor, "ff0000");
 		await encoder.toSVG({ value: "123", symbology: "Code128" });
 		assert.equal(captured.scale, 2);
 		assert.equal(captured.padding, 10);

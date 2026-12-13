@@ -1205,12 +1205,14 @@ const rootFrame = (t: InstanceType<typeof CellGrid>): SwapFrame => ({
 // Behavior-driven rotation trigger: focus the item DOM (sets _focusedItemIndex
 // via the focusin listener), then dispatch a real keydown that bubbles through
 // UI5's event delegation to onkeydown on the CellGrid. No internals access.
-async function pressRotate(item: CellGridItem): Promise<void> {
+async function pressRotate(item: CellGridItem, repeat = false): Promise<void> {
 	const dom = item.getDomRef() as HTMLElement | null;
 	if (!dom) throw new Error("Item not rendered; call placeAt + nextUIUpdate first");
 	dom.focus();
 	await nextUIUpdate();
-	dom.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true, cancelable: true }));
+	dom.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "r", bubbles: true, cancelable: true, repeat }),
+	);
 	await nextUIUpdate();
 }
 
@@ -1275,6 +1277,8 @@ QUnit.test(
 		);
 		const dist = Math.abs(item.getColumn() - 3) + Math.abs(item.getRow() - 1);
 		assert.ok(dist <= 2, "Shift within cap 2");
+		await pressRotate(item, true);
+		assert.strictEqual(item.getRotation(), 90, "holding R does not rotate a second time");
 	},
 );
 

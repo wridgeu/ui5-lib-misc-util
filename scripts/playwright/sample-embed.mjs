@@ -13,7 +13,10 @@ try {
 		if (url.pathname.startsWith("/demo/"))
 			return route.fulfill({
 				contentType: "text/html",
-				body: '<script id="sap-ui-bootstrap"></script><button>First</button><button>Last</button>',
+				body: `<script id="sap-ui-bootstrap"></script>
+					<div role="dialog"><button>First</button><button>Last</button></div>
+					<div inert><button>Background</button></div>
+					<fieldset disabled><button>Disabled</button></fieldset>`,
 			});
 		const path = resolve(dist, "." + url.pathname);
 		return existsSync(path) && statSync(path).isFile()
@@ -41,8 +44,24 @@ try {
 	);
 	await page.keyboard.press("Shift+Tab");
 	assert.ok(
+		await sample.locator("iframe").evaluate((el) => el === document.activeElement),
+		"Shift+Tab moves focus out of the toolbar",
+	);
+	assert.ok(
 		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
 		"Shift+Tab wraps into the frame",
+	);
+	await page.keyboard.press("Shift+Tab");
+	await page.keyboard.press("Shift+Tab");
+	assert.ok(
+		await sample
+			.locator(".sdk-sample-actions a")
+			.evaluate((el) => el === document.activeElement),
+		"Shift+Tab from the first iframe control returns to the toolbar link",
+	);
+	await page.keyboard.press("Tab");
+	assert.ok(
+		await frame.getByText("First").evaluate((el) => el === el.ownerDocument.activeElement),
 	);
 	await page.keyboard.press("Escape");
 	assert.ok(

@@ -469,8 +469,18 @@ QUnit.test(
 			fireEnter(ctrl);
 			clock.tick(40);
 			assert.strictEqual(submits, 0, "no submit yet inside the window");
-			clock.tick(80);
-			assert.strictEqual(submits, 1, "single trailing submit after the window expires");
+			ctrl.getFocusDomRef()!.dispatchEvent(
+				new KeyboardEvent("keydown", {
+					key: "Enter",
+					bubbles: true,
+					cancelable: true,
+					repeat: true,
+				}),
+			);
+			clock.tick(60);
+			assert.strictEqual(submits, 1, "held Enter did not postpone the trailing submit");
+			clock.tick(100);
+			assert.strictEqual(submits, 1, "no extra submit from auto-repeat");
 		} finally {
 			clock.restore();
 			ctrl.destroy();

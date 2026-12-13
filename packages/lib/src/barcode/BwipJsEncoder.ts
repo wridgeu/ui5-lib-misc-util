@@ -91,8 +91,21 @@ const RAW_BCID_PATTERN = /^[a-z0-9-]+$/;
 
 const HEX_COLOR_PATTERN = /^([0-9a-f]{3}(?:[0-9a-f]{3})?)$/i;
 
-const RGB_COLOR_PATTERN =
-	/^rgba?\(\s*(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:\s*[,/]\s*(?:1(?:\.0+)?|100%))?\s*\)$/i;
+function rgbChannels(color: string): string[] | undefined {
+	const body = /^rgba?\(([^()]*)\)$/i.exec(color)?.[1]?.trim();
+	if (!body) return undefined;
+	// Comma syntax requires matching units. Space syntax permits mixed units and slash alpha.
+	const legacy = body.includes(",");
+	const parts = body.split(legacy ? /\s*,\s*/ : /\s*\/\s*/);
+	const channels = legacy ? parts.splice(0, 3) : parts.shift()!.split(/\s+/);
+	if (parts.length > 1 || (parts.length && !/^(?:1(?:\.0+)?|100%)$/.test(parts[0])))
+		return undefined;
+	if (channels.length !== 3 || !channels.every((c) => /^\d+(?:\.\d+)?%?$/.test(c)))
+		return undefined;
+	if (legacy && channels.some((c) => c.endsWith("%") !== channels[0].endsWith("%")))
+		return undefined;
+	return channels;
+}
 
 function normalizeHexColor(
 	color: string | undefined,
@@ -101,15 +114,11 @@ function normalizeHexColor(
 	if (!color) return undefined;
 	const trimmed = color.trim();
 	if (!trimmed) return undefined;
-	const rgbMatch = RGB_COLOR_PATTERN.exec(trimmed);
+	const rgbMatch = rgbChannels(trimmed);
 	if (rgbMatch) {
-		const channels = rgbMatch
-			.slice(1)
-			.map((channel) =>
-				channel.endsWith("%")
-					? (Number(channel.slice(0, -1)) * 255) / 100
-					: Number(channel),
-			);
+		const channels = rgbMatch.map((channel) =>
+			channel.endsWith("%") ? (Number(channel.slice(0, -1)) * 255) / 100 : Number(channel),
+		);
 		if (channels.every((c) => c >= 0 && c <= 255)) {
 			return channels.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("");
 		}

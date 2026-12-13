@@ -18,7 +18,7 @@ import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 // FocusHandler calls these methods on the resolved element. Mocks below
 // implement just this surface; everything else is routed through typed
 // helpers so test bodies stay strictly typed.
-type RenderDelegate = { onAfterRendering(): void };
+type RenderDelegate = { onAfterRendering(event?: { srcControl: MockElement }): void };
 
 interface MockElement {
 	getId(): string;
@@ -637,9 +637,16 @@ QUnit.test(
 		handler.set("late");
 		this.clock.tick(0);
 
-		// Simulate a render cycle that makes the element focusable.
+		// Public addEventDelegate may also invoke the callback on a clone.
 		el.isFocusable = () => true;
-		captured?.onAfterRendering();
+		const clone = makeMockElement("clone");
+		captured?.onAfterRendering({ srcControl: clone });
+		assertNotFocused(assert, el, "clone rendering cannot consume the original request");
+		assert.ok(
+			(clone.removeEventDelegate as sinon.SinonSpy).calledOnceWith(captured),
+			"clone drops its callback",
+		);
+		captured?.onAfterRendering({ srcControl: el });
 
 		assertFocused(assert, el, "focus applied after render completion");
 		assert.ok(

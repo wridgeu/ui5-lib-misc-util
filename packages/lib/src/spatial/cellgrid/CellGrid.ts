@@ -3901,6 +3901,7 @@ export default class CellGrid extends Control {
 		// Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
 		if (this._keyboardResizeState) return;
 		event.stopPropagation();
+		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		if (this._keyboardDragState) {
 			this._rotateKeyboardDragItem();
 		} else {

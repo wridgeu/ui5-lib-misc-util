@@ -12,7 +12,7 @@ const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
  * new `set()`/`force()` supersedes the focus target, or on
  * `cancel()`/`clear()`/`destroy()`.
  */
-type RenderDelegate = { onAfterRendering(): void };
+type RenderDelegate = { onAfterRendering(event?: { srcControl?: Element }): void };
 
 /**
  * Returns the control's current text value if it looks like an
@@ -506,7 +506,12 @@ export default class FocusHandler extends BaseObject {
 	private _attachRenderDelegate(element: Element): void {
 		this._cancelPendingRender();
 		const delegate: RenderDelegate = {
-			onAfterRendering: () => {
+			onAfterRendering: (event) => {
+				// The public fallback copies delegates to clones. Only the original owns this request.
+				if (event?.srcControl && event.srcControl !== element) {
+					event.srcControl.removeEventDelegate(delegate);
+					return;
+				}
 				// OpenUI5 snapshots aDelegates before invoking; guard against same-cycle cancellation.
 				if (this._pendingRenderDelegate?.delegate !== delegate) return;
 				this._cancelPendingRender();
