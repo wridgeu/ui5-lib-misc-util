@@ -140,6 +140,7 @@ jobs:
           test -f packages/lib/dist/resources/ui5/misc/util/library.js
           test -f packages/lib/dist/index.d.ts
           npm run pack:check --workspace=packages/lib
+          npm run test:consumer
 
       - name: Library QUnit tests
         if: matrix.lane == 'test-qunit'

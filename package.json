@@ -32,6 +32,7 @@
 		"build:docs": "npm run docs:extract && npm run build:demo-pages && npm run build --workspace=site && npm run check:site",
 		"test:docs-scripts": "node --test scripts/*.test.mjs scripts/docs/*.test.mjs",
 		"test:docs-embed": "node scripts/playwright/sample-embed.mjs",
+		"test:consumer": "node scripts/test-packed-consumer.mjs",
 		"test:property": "npm run test:property --workspace=packages/lib",
 		"check": "concurrently --kill-others-on-fail --group npm:fmt:check npm:lint npm:lint:generics npm:lint:ui5 npm:lint:css npm:typecheck npm:check:links npm:check:xml-controls \"npm run check:api -- --with-docs\" npm:test:docs-scripts npm:test:property && npm run verify:gen-interfaces --workspace=packages/lib",
 		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json && npm run typecheck --workspace=site",

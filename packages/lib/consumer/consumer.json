@@ -1,6 +1,13 @@
 {
-	"extends": "../../../tsconfig.base.json",
 	"compilerOptions": {
+		"target": "ES2024",
+		"module": "ES2022",
+		"moduleResolution": "Bundler",
+		"strict": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noImplicitReturns": true,
+		"forceConsistentCasingInFileNames": true,
 		"noEmit": true,
 		"skipLibCheck": false,
 		"rootDir": ".",

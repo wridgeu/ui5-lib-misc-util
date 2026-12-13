@@ -184,9 +184,12 @@ npm run check              # fmt:check + lint + lint:generics + lint:ui5 + lint:
 ### Build
 
 ```bash
-npm run build       # build the library
-npm run build:docs  # extract API model, build static demo bundle, and build VitePress docs site
+npm run build          # build the library and type-check the emitted declarations
+npm run test:consumer  # install and type-check the built npm tarball in isolated projects
+npm run build:docs     # extract API model, build static demo bundle, and build VitePress docs site
 ```
+
+Run `npm run test:consumer` after `npm run build`. It checks the library's minimum OpenUI5 typings and a pinned newer release of both OpenUI5 and SAPUI5. Each temporary project resolves the published package by name. npm needs registry access unless the dependencies are cached.
 
 ### Dependency audit
 

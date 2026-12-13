@@ -1,6 +1,10 @@
 import type Barcode from "ui5/misc/util/barcode/Barcode";
 import type DialogManager from "ui5/misc/util/dialog/DialogManager";
 import type View from "sap/ui/core/mvc/View";
+// Prove these modules resolve before checking that particular names are absent.
+export type { default as Encoder } from "ui5/misc/util/barcode/BwipJsEncoder";
+export type { default as FocusHandler } from "ui5/misc/util/focus/FocusHandler";
+export type { MarkedEvent } from "ui5/misc/util/spatial/GridDomUtils";
 // @ts-expect-error Local helpers in default-class modules are not AMD exports.
 export { themeBarColor } from "ui5/misc/util/barcode/Barcode";
 // @ts-expect-error The same boundary applies to internal parsing helpers.
@@ -13,8 +17,8 @@ export { parseTracks } from "ui5/misc/util/spatial/GridDomUtils";
 export { parsePx } from "ui5/misc/util/spatial/GridDomUtils";
 // @ts-expect-error Only the event type is needed in the public signatures.
 export type { KeyedDomItem } from "ui5/misc/util/spatial/GridDomUtils";
-// @ts-expect-error Animation constants are not runtime exports.
-export { SWAP_ANIMATION_DURATION_MS } from "ui5/misc/util/spatial/cellgrid/FlipAnimator";
+// @ts-expect-error The entire internal animation module must be absent.
+export * as InternalAnimation from "ui5/misc/util/spatial/cellgrid/FlipAnimator";
 
 declare const barcode: Barcode;
 declare const dialogs: DialogManager;
