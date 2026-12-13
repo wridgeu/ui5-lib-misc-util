@@ -407,7 +407,6 @@ export default class CompartmentGrid extends Control {
 		if (!this._isItemEvent(event)) return;
 		if (event.isMarked?.()) return;
 		event.preventDefault();
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateItemFromEvent(event);
 	}
 

@@ -32,6 +32,7 @@ import {
 	mapPhysicalToLogical,
 } from "./CellGridHelper";
 import {
+	markAndCheckRepeat,
 	readGridGeometry,
 	syncSelectedKeyDom,
 	toGridX,
@@ -2794,15 +2795,13 @@ export default class CellGrid extends Control {
 		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		event.preventDefault();
 		const keyboardEvent = event.originalEvent as KeyboardEvent | undefined;
-		// A held Space auto-repeats keydown; act on the first press only.
-		if (keyboardEvent?.repeat) return;
 
 		// Plain Space inside resize mode commits the proposed spans. Shift+Space
 		// is routed to `onsapspacemodifiers` and handles the toggle / commit
 		// itself; this branch covers the no-modifier commit path.
 		if (this._keyboardResizeState) {
-			event.setMarked?.();
-			this._resizeController.commitKeyboardResize(keyboardEvent);
+			if (!markAndCheckRepeat(event, keyboardEvent))
+				this._resizeController.commitKeyboardResize(keyboardEvent);
 			return;
 		}
 
@@ -2813,15 +2812,13 @@ export default class CellGrid extends Control {
 
 		// Space toggles: pick up if idle, drop if dragging
 		if (this._keyboardDragState) {
-			event.setMarked?.();
-			this._executeKeyboardDrop(keyboardEvent);
+			if (!markAndCheckRepeat(event, keyboardEvent)) this._executeKeyboardDrop(keyboardEvent);
 			return;
 		}
 
 		const item = this._getTabStopItem();
 		if (!item || !item.getMovable()) return;
-		event.setMarked?.();
-		this._beginKeyboardDrag(item, keyboardEvent);
+		if (!markAndCheckRepeat(event, keyboardEvent)) this._beginKeyboardDrag(item, keyboardEvent);
 	}
 
 	/**
@@ -2885,18 +2882,15 @@ export default class CellGrid extends Control {
 		if (!CellGrid._isPlainShiftSpace(original)) return;
 		if (!this.getResizeEnabled()) return;
 		event.preventDefault();
-		if (original?.repeat) return;
-
 		if (this._keyboardResizeState) {
-			event.setMarked?.();
-			this._resizeController.commitKeyboardResize(original);
+			if (!markAndCheckRepeat(event, original))
+				this._resizeController.commitKeyboardResize(original);
 			return;
 		}
 		const item = this._getTabStopItem();
 		if (!item) return;
 		if (!item.getResizable()) return;
-		event.setMarked?.();
-		this._resizeController.enterKeyboardResize(item);
+		if (!markAndCheckRepeat(event, original)) this._resizeController.enterKeyboardResize(item);
 	}
 
 	/** Shift+Space with no other modifier; anything else is someone else's shortcut. */
@@ -3613,26 +3607,19 @@ export default class CellGrid extends Control {
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
 		if (!this._isCellEvent(event)) return;
+		event.setMarked?.();
 		if (this._keyboardResizeState) return;
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) {
-			event.setMarked?.();
-			if (this._keyboardDragState) {
-				event.preventDefault();
-				event.stopPropagation();
-			}
-			return;
-		}
+		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
 		if (this._keyboardDragState) {
-			if (this._enterKeyboardNestTarget()) {
-				event.preventDefault();
-				event.stopPropagation();
-			}
+			event.preventDefault();
+			event.stopPropagation();
+			if (!repeat) this._enterKeyboardNestTarget();
 			return;
 		}
+		if (repeat) return;
 		const item = this._itemFromEventTarget(event.target as HTMLElement);
 		if (!item) return;
 
-		event.setMarked?.();
 		this.firePress({
 			column: item.getColumn(),
 			row: item.getRow(),
@@ -3905,9 +3892,9 @@ export default class CellGrid extends Control {
 		if (this._handleKeyboardDragNestKey(event)) return;
 		if ((event.key !== "r" && event.key !== "R") || !this.getRotateEnabled()) return;
 		event.preventDefault();
+		event.stopPropagation();
 		// Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
 		if (this._keyboardResizeState) return;
-		event.stopPropagation();
 		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		if (this._keyboardDragState) {
 			this._rotateKeyboardDragItem();

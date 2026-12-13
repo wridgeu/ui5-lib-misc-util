@@ -28,6 +28,9 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 	const parent = new VBox({ items: controls });
 	let unhandled = 0;
 	parent.addEventDelegate({
+		onsapspace(event: { isMarked(): boolean }) {
+			if (!event.isMarked()) unhandled++;
+		},
 		onsapenter(event: { isMarked(): boolean }) {
 			if (!event.isMarked()) unhandled++;
 		},
@@ -59,7 +62,7 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 								);
 			assert.ok(target, label);
 			if (!target) continue;
-			for (const key of control === barcode ? ["Enter", " "] : ["Enter"]) {
+			for (const key of control === scanner ? ["Enter"] : ["Enter", " "]) {
 				count = 0;
 				const send = (repeat: boolean) =>
 					target.dispatchEvent(
@@ -77,7 +80,7 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 					assert.strictEqual(
 						unhandled,
 						0,
-						label + " marks both Enter events for the parent",
+						label + " marks both events for the parent, key " + key,
 					);
 				assert.strictEqual(count, 1, label + " fires once on held " + key);
 				if (key === " ") assert.notOk(allowed, "repeat cannot scroll");
@@ -92,3 +95,83 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 		parent.destroy();
 	}
 });
+
+QUnit.test(
+	"active grid gestures consume Enter and reserve rotation during resize",
+	async (assert) => {
+		const grid = new CellGrid({
+			dragDropEnabled: true,
+			resizeEnabled: true,
+			rotateEnabled: true,
+			items: [new CellGridItem({ key: "A", column: 1, row: 1 })],
+		});
+		const basic = new BasicCellGrid({
+			dragDropEnabled: true,
+			items: [new BasicCellGridItem({ key: "B", column: 1, row: 1 })],
+		});
+		const parent = new VBox({ items: [grid, basic] });
+		let rotations = 0;
+		let drags = 0;
+		const unmarked: string[] = [];
+		const record = (event: { isMarked(): boolean; type: string }) => {
+			if (!event.isMarked()) unmarked.push(event.type);
+		};
+		parent.addEventDelegate({
+			onsapenter: record,
+			onsapspacemodifiers: record,
+			onkeydown(event: { key: string }) {
+				if (event.key === "r") rotations++;
+			},
+		});
+		for (const control of [grid, basic]) {
+			control.attachDragStart(() => {
+				drags++;
+			});
+			control.addEventDelegate({ onsapenter: record });
+		}
+		try {
+			parent.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			for (const control of [basic, grid]) {
+				const cell = control.getItems()[0].getDomRef() as HTMLElement;
+				cell.focus();
+				const send = (key: string, repeat = false, shiftKey = false) =>
+					cell.dispatchEvent(
+						new KeyboardEvent("keydown", {
+							key,
+							repeat,
+							shiftKey,
+							bubbles: true,
+							cancelable: true,
+						}),
+					);
+				send(" ");
+				send("Enter");
+				send("Enter", true);
+				assert.deepEqual(
+					unmarked.splice(0),
+					[],
+					control.getMetadata().getName() + " owns Enter during drag",
+				);
+				send("Escape");
+				if (control === grid) {
+					send(" ", false, true);
+					send(" ", true, true);
+					send("Enter");
+					send("Enter", true);
+					assert.deepEqual(unmarked, [], "resize owns Shift+Space and Enter");
+					assert.notOk(send("r"), "resize suppresses rotation");
+					assert.strictEqual(rotations, 0, "rotation cannot escape to parent");
+					assert.strictEqual(
+						grid.getItems()[0].getRotation(),
+						0,
+						"resize remains active",
+					);
+				}
+			}
+			assert.strictEqual(drags, 2, "both grids entered drag");
+		} finally {
+			parent.destroy();
+		}
+	},
+);

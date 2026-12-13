@@ -11,6 +11,15 @@ export type MarkedEvent = {
 	setMarked?(key?: string): void;
 };
 
+/**
+ * Mark every owned keydown for cooperating parents, but activate only on the first.
+ * @internal
+ */
+export function markAndCheckRepeat(event: MarkedEvent, key: KeyboardEvent | undefined): boolean {
+	event.setMarked?.();
+	return key?.repeat === true;
+}
+
 /** @internal */
 interface KeyedDomItem {
 	getKey(): string;

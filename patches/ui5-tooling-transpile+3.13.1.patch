@@ -25,3 +25,7 @@ diff --git a/node_modules/ui5-tooling-transpile/lib/task.js b/node_modules/ui5-t
 +							const qualified = path.posix.join(moduleName, "..", fileName);
 +							source = source.slice(0, pos + 1) + qualified + source.slice(end + 1);
 +						}
+@@ -253,1 +251,2 @@
+-							sourcesMap[resourcePath] = `declare module "${moduleName}" {\n${source}\n}`;
++							// Explicit exports keep file-local declarations private in ambient modules.
++							sourcesMap[resourcePath] = `declare module "${moduleName}" {\n${source}\nexport {};\n}`;

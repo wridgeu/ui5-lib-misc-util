@@ -17,6 +17,7 @@ import DropInfo, {
 import Lib from "sap/ui/core/Lib";
 import type DropAction from "../DropAction";
 import {
+	markAndCheckRepeat,
 	readGridGeometry,
 	toGridX,
 	type GridTrackGeometry,
@@ -1577,8 +1578,6 @@ export default class BasicCellGrid extends Control {
 		event.preventDefault();
 		// A held Space auto-repeats keydown; act on the first press only, or
 		// the repeats alternate drop and pick-up (or fire press repeatedly).
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
-
 		if (!this.getDragDropEnabled()) {
 			this.onsapenter(event);
 			return;
@@ -1586,8 +1585,7 @@ export default class BasicCellGrid extends Control {
 
 		const keyboardEvent = event.originalEvent as KeyboardEvent | undefined;
 		if (this._keyboardDragState) {
-			event.setMarked?.();
-			this._executeKeyboardDrop(keyboardEvent);
+			if (!markAndCheckRepeat(event, keyboardEvent)) this._executeKeyboardDrop(keyboardEvent);
 			return;
 		}
 
@@ -1595,7 +1593,7 @@ export default class BasicCellGrid extends Control {
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
 		if (!focused.getMovable()) return;
-		event.setMarked?.();
+		if (markAndCheckRepeat(event, keyboardEvent)) return;
 
 		const allowed = this.fireDragStart({
 			draggedItem: focused,
@@ -1644,14 +1642,14 @@ export default class BasicCellGrid extends Control {
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
-		if (this._keyboardDragState) return;
 		const target = event.target as HTMLElement | undefined;
 		if (!target) return;
 		const item = this._getVisibleItems().find((it) => it.getDomRef() === target);
 		if (!item) return;
 
 		event.setMarked?.();
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
+		if (this._keyboardDragState || (event.originalEvent as KeyboardEvent | undefined)?.repeat)
+			return;
 		this.firePress({
 			column: item.getColumn(),
 			row: item.getRow(),
