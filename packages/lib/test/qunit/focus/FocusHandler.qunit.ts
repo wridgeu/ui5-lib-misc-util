@@ -5,6 +5,7 @@ import Input from "sap/m/Input";
 import Page from "sap/m/Page";
 import Panel from "sap/m/Panel";
 import VBox from "sap/m/VBox";
+import SaveAction from "sap/m/semantic/SaveAction";
 import ComponentContainer from "sap/ui/core/ComponentContainer";
 import Control from "sap/ui/core/Control";
 import Element from "sap/ui/core/Element";
@@ -914,6 +915,25 @@ function nextTick(): Promise<void> {
 }
 
 QUnit.module("FocusHandler - public render delegates");
+
+QUnit.test(
+	"semantic proxy deferral warns without registering on its inner control",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const target = new SaveAction();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		const register = this.spy(target, "addEventDelegate");
+		const warn = this.stub(Log, "warning");
+		try {
+			handler.set(target);
+			await nextTick();
+			assert.ok(warn.calledWithMatch(sinon.match(/semantic proxy/)));
+			assert.ok(register.notCalled);
+		} finally {
+			handler.destroy();
+			target.destroy();
+		}
+	},
+);
 
 QUnit.test(
 	"template clones cannot consume a deferred request",

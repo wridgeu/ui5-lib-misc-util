@@ -503,6 +503,12 @@ export default class FocusHandler extends BaseObject {
 			this._cancelRenderDelegate = null;
 			this._applyFocusDeferred(element);
 		});
+		if (!cancel) {
+			logger.warning(
+				`FocusHandler.set: cannot defer focus on semantic proxy "${element.getId()}"`,
+			);
+			return;
+		}
 		this._cancelRenderDelegate = cancel;
 	}
 

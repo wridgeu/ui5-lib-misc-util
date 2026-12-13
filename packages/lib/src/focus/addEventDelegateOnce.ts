@@ -13,11 +13,15 @@ function createDelegate<T extends Element>(
 	requests: WeakMap<T, Handler<T>>,
 ) {
 	const delegate = {
+		// Observe the next actual render without forcing a v4 child to render.
+		// UI5 copies delegates to clones without counting them as render blockers.
+		canSkipRendering: true,
 		[method](this: T, event: jQuery.Event) {
 			// UI5 rebinds the element context on clones. A bubbling event's
 			// srcControl can be a child, so use the receiver for ownership.
 			const callback = requests.get(this);
 			requests.delete(this);
+			if (this.isDestroyed?.()) return;
 			this.removeEventDelegate(delegate);
 			callback?.call(this, event);
 		},
@@ -31,14 +35,16 @@ function createDelegate<T extends Element>(
  * clones, which detach themselves without consuming the original request.
  * Each registration is independent, even on the same element. Returns an
  * idempotent cancellation function. Detach before invoking user code so a
- * synchronous nested dispatch cannot run the callback twice.
+ * synchronous nested dispatch cannot run the callback twice. Returns null for
+ * semantic proxies, which bind the original receiver even on clones.
  * @internal
  */
 export default function addEventDelegateOnce<T extends Element>(
 	element: T,
 	method: `on${string}`,
 	callback: Handler<T>,
-): () => void {
+): (() => void) | null {
+	if (element.isA?.("sap.m.semantic.SemanticControl")) return null;
 	const requests = new WeakMap<T, Handler<T>>();
 	requests.set(element, callback);
 	const delegate = createDelegate(method, requests);

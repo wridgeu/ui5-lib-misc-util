@@ -1,10 +1,73 @@
 import Input from "sap/m/Input";
 import VBox from "sap/m/VBox";
+import SaveAction from "sap/m/semantic/SaveAction";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import addEventDelegateOnce from "ui5/misc/util/focus/addEventDelegateOnce";
+import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
 
 QUnit.module("addEventDelegateOnce");
+
+for (const method of ["onBeforeRendering", "onAfterRendering"] as const) {
+	QUnit.test(
+		method + " on a template preserves subsequent rendering delegates on v4 clones",
+		async (assert) => {
+			const template = new ConfirmAction({ text: "Save" });
+			const cancel = addEventDelegateOnce(template, method, () =>
+				assert.ok(false, "clone invoked original"),
+			);
+			const clone = template.clone();
+			const parent = new VBox({ items: [clone] });
+			try {
+				parent.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				let renders = 0;
+				clone.addEventDelegate({
+					onAfterRendering() {
+						renders++;
+					},
+				});
+				parent.invalidate();
+				await nextUIUpdate();
+				assert.strictEqual(
+					renders,
+					1,
+					"normal rendering delegate prevents skipping the clone",
+				);
+			} finally {
+				cancel?.();
+				parent.destroy();
+				template.destroy();
+			}
+		},
+	);
+}
+
+QUnit.test("a semantic proxy cannot register a clone-bound callback", (assert) => {
+	const action = new SaveAction();
+	try {
+		assert.strictEqual(
+			addEventDelegateOnce(action, "onAfterRendering", () => {}),
+			null,
+		);
+	} finally {
+		action.destroy();
+	}
+});
+
+QUnit.test("destroy during dispatch suppresses a queued callback", async (assert) => {
+	const input = new Input();
+	let calls = 0;
+	input.addEventDelegate({
+		onAfterRendering() {
+			input.destroy();
+		},
+	});
+	addEventDelegateOnce(input, "onAfterRendering", () => calls++);
+	input.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	assert.strictEqual(calls, 0);
+});
 
 QUnit.test(
 	"aggregation binding clones do not consume their template's rendering request",
@@ -56,7 +119,7 @@ QUnit.test(
 			});
 			assert.notOk(send(), "callback can cancel the original browser event");
 			assert.ok(send(), "later dispatches are unaffected");
-			cancel();
+			cancel?.();
 			assert.strictEqual(calls, 1);
 		} finally {
 			parent.destroy();
@@ -74,8 +137,8 @@ QUnit.test(
 		addEventDelegateOnce(original, "onsapenter", () => calls.push("second"));
 		const clone = original.clone();
 		try {
-			cancel();
-			cancel();
+			cancel?.();
+			cancel?.();
 			original.placeAt("qunit-fixture");
 			clone.placeAt("qunit-fixture");
 			await nextUIUpdate();
@@ -99,7 +162,7 @@ QUnit.test("a cancelled delegate already queued for dispatch stays inert", async
 	const input = new Input();
 	try {
 		let calls = 0;
-		addEventDelegateOnce(input, "onAfterRendering", () => cancel());
+		addEventDelegateOnce(input, "onAfterRendering", () => cancel?.());
 		const cancel = addEventDelegateOnce(input, "onAfterRendering", () => calls++);
 		input.placeAt("qunit-fixture");
 		await nextUIUpdate();

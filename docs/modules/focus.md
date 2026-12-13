@@ -28,6 +28,8 @@ UI5 dispatches `onAfterRendering` through event delegates. `attachEventOnce()` l
 
 UI5 copies delegates when cloning a template. Each registration keeps its callback in a separate `WeakMap` keyed by the original element. A clone drops its copy on first delivery without consuming the request. The cancellation function holds a `WeakRef` to the target. Call `cancel()` when the request becomes obsolete and `destroy()` in the controller's `onExit()` for immediate cleanup.
 
+The delegate uses `canSkipRendering: true`, so a parent update that skips an unchanged child leaves its request pending until the child actually renders. `sap.m.semantic.SemanticControl` proxies bind copied delegates to the original instance. For these proxies the helper returns `null` and `FocusHandler` logs a warning if deferral is needed. Request focus after the proxy has rendered instead.
+
 ## Usage
 
 ```ts
