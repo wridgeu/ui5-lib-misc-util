@@ -6,24 +6,41 @@ import VBox from "sap/m/VBox";
 import SaveAction from "sap/m/semantic/SaveAction";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
-import addEventDelegateOnce from "ui5/misc/util/focus/addEventDelegateOnce";
+import addEventDelegateOnce from "ui5/misc/util/event/addEventDelegateOnce";
 import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
 
 QUnit.module("addEventDelegateOnce");
+
+QUnit.test("rejects misspelled methods, invalid callbacks and destroyed controls", (assert) => {
+	const input = new Input();
+	try {
+		for (const method of ["onChange", "onPress", "onAfterRender"]) {
+			assert.throws(
+				() => Reflect.apply(addEventDelegateOnce, undefined, [input, method, () => {}]),
+				TypeError,
+			);
+		}
+		assert.throws(
+			() => Reflect.apply(addEventDelegateOnce, undefined, [input, "onclick", null]),
+			TypeError,
+		);
+	} finally {
+		input.destroy();
+	}
+	assert.throws(() => addEventDelegateOnce(input, "onclick", () => {}), TypeError);
+});
 
 QUnit.test("only legacy proxy menu items reject one-shot delegates", async (assert) => {
 	const item = new MenuItem({ text: "Save" });
 	let keys = 0;
 	let renders = 0;
 	try {
-		const key = addEventDelegateOnce(item, "onkeydown", () => keys++);
-		const render = addEventDelegateOnce(item, "onAfterRendering", () => renders++);
 		if (!(item instanceof Control)) {
-			assert.strictEqual(key, null);
-			assert.strictEqual(render, null);
+			assert.throws(() => addEventDelegateOnce(item, "onkeydown", () => {}), TypeError);
 			return;
 		}
-		assert.ok(key && render, "a self-rendering MenuItem is supported");
+		addEventDelegateOnce(item, "onkeydown", () => keys++);
+		addEventDelegateOnce(item, "onAfterRendering", () => renders++);
 		item.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		for (let i = 0; i < 2; i++) {
@@ -43,17 +60,27 @@ QUnit.test(
 	(assert) => {
 		const item = new Item();
 		try {
-			assert.strictEqual(
-				addEventDelegateOnce(item, "onAfterRendering", () => {}),
-				null,
+			assert.throws(
+				() =>
+					Reflect.apply(addEventDelegateOnce, undefined, [
+						item,
+						"onAfterRendering",
+						() => {},
+					]),
+				TypeError,
 			);
-			assert.strictEqual(
-				addEventDelegateOnce(item, "onBeforeRendering", () => {}),
-				null,
+			assert.throws(
+				() =>
+					Reflect.apply(addEventDelegateOnce, undefined, [
+						item,
+						"onBeforeRendering",
+						() => {},
+					]),
+				TypeError,
 			);
 			const cancel = addEventDelegateOnce(item, "onkeydown", () => {});
 			assert.ok(cancel);
-			cancel?.();
+			cancel();
 		} finally {
 			item.destroy();
 		}
@@ -74,7 +101,7 @@ for (const method of ["onBeforeRendering", "onAfterRendering"] as const) {
 			try {
 				parent.placeAt("qunit-fixture");
 				await nextUIUpdate();
-				cancel?.();
+				cancel();
 				originalParent.placeAt("qunit-fixture");
 				await nextUIUpdate();
 				const originalRender = sinon.spy(template, "onAfterRendering");
@@ -98,7 +125,7 @@ for (const method of ["onBeforeRendering", "onAfterRendering"] as const) {
 					"normal rendering delegate prevents skipping the clone",
 				);
 			} finally {
-				cancel?.();
+				cancel();
 				parent.destroy();
 				originalParent.destroy();
 			}
@@ -109,13 +136,18 @@ for (const method of ["onBeforeRendering", "onAfterRendering"] as const) {
 QUnit.test("a semantic proxy cannot register a clone-bound callback", (assert) => {
 	const action = new SaveAction();
 	try {
-		assert.strictEqual(
-			addEventDelegateOnce(action, "onAfterRendering", () => {}),
-			null,
+		assert.throws(
+			() =>
+				Reflect.apply(addEventDelegateOnce, undefined, [
+					action,
+					"onAfterRendering",
+					() => {},
+				]),
+			TypeError,
 		);
-		assert.strictEqual(
-			addEventDelegateOnce(action, "onkeydown", () => {}),
-			null,
+		assert.throws(
+			() => Reflect.apply(addEventDelegateOnce, undefined, [action, "onkeydown", () => {}]),
+			TypeError,
 		);
 	} finally {
 		action.destroy();
@@ -186,7 +218,7 @@ QUnit.test(
 			});
 			assert.notOk(send(), "callback can cancel the original browser event");
 			assert.ok(send(), "later dispatches are unaffected");
-			cancel?.();
+			cancel();
 			assert.strictEqual(calls, 1);
 		} finally {
 			parent.destroy();
@@ -204,8 +236,8 @@ QUnit.test(
 		addEventDelegateOnce(original, "onsapenter", () => calls.push("second"));
 		const clone = original.clone();
 		try {
-			cancel?.();
-			cancel?.();
+			cancel();
+			cancel();
 			original.placeAt("qunit-fixture");
 			clone.placeAt("qunit-fixture");
 			await nextUIUpdate();
@@ -229,7 +261,7 @@ QUnit.test("a cancelled delegate already queued for dispatch stays inert", async
 	const input = new Input();
 	try {
 		let calls = 0;
-		addEventDelegateOnce(input, "onAfterRendering", () => cancel?.());
+		addEventDelegateOnce(input, "onAfterRendering", () => cancel());
 		const cancel = addEventDelegateOnce(input, "onAfterRendering", () => calls++);
 		input.placeAt("qunit-fixture");
 		await nextUIUpdate();

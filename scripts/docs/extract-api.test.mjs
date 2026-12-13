@@ -3,7 +3,11 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
-import { API_SLUG_DEFAULT_ROUTE, DEMO_GROUPS } from "../../site/.vitepress/demoRoutes.ts";
+import {
+	API_SLUG_DEFAULT_ROUTE,
+	DEMO_GROUPS,
+	getApiDemoConfig,
+} from "../../site/.vitepress/demoRoutes.ts";
 import { checkSince } from "./check-since.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { checkSnippets, extractRegion } from "./check-snippets.mjs";
@@ -597,13 +601,12 @@ describe("demoRoutes registry drift check", () => {
 	});
 
 	it("covers every public moduleGroup extracted from packages/lib", () => {
-		const NON_DEMO_GROUPS = new Set(["library", "spatial"]);
 		const model = extractApi();
 		const groups = new Set(model.modules.map((m) => m.moduleGroup));
 		for (const group of groups) {
-			if (NON_DEMO_GROUPS.has(group)) continue;
+			if (group === "library") continue;
 			assert.ok(
-				Object.hasOwn(DEMO_GROUPS, group),
+				getApiDemoConfig(group, "")?.guide,
 				`Public moduleGroup "${group}" is missing from site/.vitepress/demoRoutes.ts`,
 			);
 		}

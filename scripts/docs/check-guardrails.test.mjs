@@ -230,7 +230,7 @@ describe("check-docs-symbols", () => {
 				join(tmp, "docs/modules/sample.md"),
 				[
 					"Import ui5/misc/util/does/NotExist. Also `ui5/misc/util/spatial/StateText`.",
-					"Use `addEventDelegateOnce(element, method, callback)`.",
+					"Use `parseTracks(raw)`.",
 					"Use `MessageDisplayMode.BOX`, `CellGrid.bogus`, `CellGrid.nonExistent / 2`, and `new RetryStrategy()`.",
 					"Valid: `ScannerInput#setValueState`, `CellGrid.ts`, `CellGrid.svg`, `packages/lib/src/spatial/CellGrid.ts`.",
 					"````ts",
@@ -255,11 +255,7 @@ describe("check-docs-symbols", () => {
 				),
 			);
 			assert.ok(!res.errors.some((e) => e.includes("architecture/internal.md")));
-			assert.ok(
-				res.errors.some(
-					(e) => e.includes("addEventDelegateOnce") && e.includes("sample.md"),
-				),
-			);
+			assert.ok(res.errors.some((e) => e.includes("parseTracks") && e.includes("sample.md")));
 			assert.ok(
 				res.errors.some((e) => e.includes("MessageDisplayMode") && e.includes("BOX")),
 			);

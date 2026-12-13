@@ -18,6 +18,7 @@ export interface ResolvedDemoConfig {
 }
 
 const GUIDE_ONLY_GROUPS: Record<string, string> = {
+	event: "/guides/modules/focus#one-shot-delegates-and-cloned-controls",
 	spatial: "/guides/controls/contracts",
 };
 

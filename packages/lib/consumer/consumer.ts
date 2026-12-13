@@ -1,6 +1,8 @@
 import type Barcode from "ui5/misc/util/barcode/Barcode";
 import type DialogManager from "ui5/misc/util/dialog/DialogManager";
 import type View from "sap/ui/core/mvc/View";
+import type Item from "sap/ui/core/Item";
+import addEventDelegateOnce from "ui5/misc/util/event/addEventDelegateOnce";
 // Prove these modules resolve before checking that particular names are absent.
 export type { default as Encoder } from "ui5/misc/util/barcode/BwipJsEncoder";
 export type { default as FocusHandler } from "ui5/misc/util/focus/FocusHandler";
@@ -19,10 +21,27 @@ export { parsePx } from "ui5/misc/util/spatial/GridDomUtils";
 export type { KeyedDomItem } from "ui5/misc/util/spatial/GridDomUtils";
 // @ts-expect-error The entire internal animation module must be absent.
 export * as InternalAnimation from "ui5/misc/util/spatial/cellgrid/FlipAnimator";
-// @ts-expect-error The one-shot delegate is an internal runtime dependency.
-export * as InternalDelegate from "ui5/misc/util/focus/addEventDelegateOnce";
 
+declare const item: Item;
 declare const barcode: Barcode;
+declare const mixed: Item | Barcode;
+const cancel = addEventDelegateOnce(barcode, "onAfterRendering", function (event) {
+	this.getValue();
+	event.preventDefault();
+	// @ts-expect-error The receiver must retain its concrete type.
+	this.notARealMethod();
+});
+cancel();
+addEventDelegateOnce(item, "onsapenter", function () {
+	this.getKey();
+});
+// @ts-expect-error A non-control cannot receive rendering hooks.
+addEventDelegateOnce(item, "onAfterRendering", () => {});
+// @ts-expect-error Narrow the target to a control first.
+addEventDelegateOnce(mixed, "onBeforeRendering", () => {});
+// @ts-expect-error Use attachEventOnce for named UI5 events.
+addEventDelegateOnce(barcode, "onChange", () => {});
+
 declare const dialogs: DialogManager;
 declare const owner: View;
 

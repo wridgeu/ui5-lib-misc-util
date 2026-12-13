@@ -3,7 +3,8 @@ import BaseObject from "sap/ui/base/Object";
 import Element from "sap/ui/core/Element";
 import type { FocusInfo } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
-import addEventDelegateOnce from "./addEventDelegateOnce";
+import type Control from "sap/ui/core/Control";
+import addEventDelegateOnce from "../event/addEventDelegateOnce";
 
 const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
 
@@ -501,7 +502,13 @@ export default class FocusHandler extends BaseObject {
 
 	private _attachRenderDelegate(element: Element): void {
 		this._cancelPendingRender();
-		const cancel = addEventDelegateOnce(element, "onAfterRendering", () => {
+		if (element.isA?.("sap.ui.core.Control") === false) {
+			logger.warning(
+				`FocusHandler.set: cannot defer focus on non-control element "${element.getId()}"`,
+			);
+			return;
+		}
+		const cancel = addEventDelegateOnce(element as Control, "onAfterRendering", () => {
 			// Parent hooks run after their children. A collapsed Panel can still
 			// expose its content until its own onAfterRendering hides it.
 			queueMicrotask(() => {
@@ -510,12 +517,6 @@ export default class FocusHandler extends BaseObject {
 				this._applyFocusDeferred(element);
 			});
 		});
-		if (!cancel) {
-			logger.warning(
-				`FocusHandler.set: cannot defer focus on non-control element "${element.getId()}"`,
-			);
-			return;
-		}
 		this._cancelRenderDelegate = cancel;
 	}
 
