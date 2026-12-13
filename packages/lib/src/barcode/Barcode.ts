@@ -568,8 +568,7 @@ export default class Barcode extends Control {
 				// Re-encode in place. A UI5 rerender would discard an inline override.
 				void this._generateAndMount();
 			});
-			// Contrast classes and theme variables can be inherited. Observe only
-			// the ancestor chain, never unrelated descendants or sibling mutations.
+			// Inherited theme variables can change on any ancestor.
 			for (let node: Element | null = root; node; node = node.parentElement) {
 				this._colorObserver.observe(node, {
 					// Aggregation removal can detach the root without a rendering hook.

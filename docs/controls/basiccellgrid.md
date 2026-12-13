@@ -31,6 +31,8 @@ Keyboard drag uses <kbd>Space</kbd> to pick up the focused item and arrow keys t
 
 ### Keyboard shortcuts
 
+Release <kbd>Space</kbd> after pickup and press it again to drop. Holding <kbd>Enter</kbd> or <kbd>Space</kbd> never repeats an action.
+
 | Key                                                                                      | Action                                                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | <kbd>Tab</kbd>                                                                           | Moves focus into the grid onto the active roving tab stop.                                                                                                                                                |

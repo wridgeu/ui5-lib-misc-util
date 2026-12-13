@@ -24,31 +24,11 @@ API: [`FocusHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/focus
 
 ### One-shot delegates and cloned controls
 
-UI5 dispatches `onAfterRendering` through event delegates. `attachEventOnce()` listens to events fired through `EventProvider`, so it cannot replace a rendering delegate. `FocusHandler` uses the public `addEventDelegate()` and `removeEventDelegate()` APIs to retry focus once per render.
+[FocusHandler uses a one-shot delegate](event.md) to retry focus after the target renders. Rendering a clone leaves the request on the original control. Call `focusHandler.cancel()` to drop a pending request and `focusHandler.destroy()` in your controller's `onExit()`.
 
-Applications can import `addEventDelegateOnce` independently. Use a regular function to receive the original element as `this`. Store the returned cancel function and call it in the controller's `onExit` if the request is still pending.
+The retry runs in a microtask after the parent’s rendering hooks finish. For example, updating a collapsed panel’s header leaves focus where it is. Expanding the panel then focuses the target, even if the child uses `apiVersion: 4` and its own properties did not change. A CSS change alone does not trigger a render.
 
-```ts
-import addEventDelegateOnce from "ui5/misc/util/event/addEventDelegateOnce";
-import type Input from "sap/m/Input";
-
-function selectOnNextEnter(input: Input): () => void {
-	return addEventDelegateOnce(input, "onsapenter", function (event) {
-		event.preventDefault();
-		this.selectText(0, this.getValue().length);
-	});
-}
-```
-
-Each registration runs at most once and detaches before calling your handler. Repeated cancellation is safe. Browser events can bubble from a child. For a UI5 control event such as `change`, use `input.attachEventOnce("change", handler)`. The lowercase delegate `onchange` observes a browser event.
-
-TypeScript suggests supported method names. Rendering hooks require a control. Unsupported names, legacy menu and semantic proxies, destroyed targets and invalid callbacks throw `TypeError`. The helper runs during the hook itself. Only `FocusHandler` schedules a later focus retry.
-
-UI5 copies delegates when cloning a template. Rendering a clone leaves the original focus request pending. Call `cancel()` when the request becomes obsolete and `destroy()` in the controller's `onExit()` for immediate cleanup.
-
-A pending render delegate lets an unchanged `apiVersion: 4` child receive focus when a parent re-renders to reveal it. The retry runs in a microtask after parent rendering hooks finish. Updating a collapsed panel's header therefore leaves the request pending until the panel expands. A CSS change alone does not trigger a render.
-
-Only `sap.ui.core.Control` instances receive their own rendering hooks. For other elements, including semantic proxies in `sap.m` and `sap.f`, `FocusHandler` logs a warning and skips deferral. Request focus once the target is focusable. This also applies to legacy `sap.m.MenuItem` implementations derived from `sap.ui.core.Item`. Newer `MenuItem` implementations that extend `Control` support deferral.
+Only controls receive rendering hooks. If a non-control element needs deferred focus, `FocusHandler` logs a warning. Request focus once the element is focusable.
 
 ## Usage
 
@@ -140,8 +120,10 @@ flowchart TD
   Blocked -- "Yes" --> Skip["Log warning & skip<br/>(no dormant render delegate)"]
   Blocked -- "No" --> Focusable{"target.isFocusable()?"}
   Focusable -- "Yes" --> Apply["target.applyFocusInfo({ selectionStart: 0, selectionEnd })"]
-  Focusable -- "No (unrendered or enabled=false)" --> Defer["Attach one-shot onAfterRendering delegate"]
-  Defer --> Render["Next render of target"]
+  Focusable -- "No (unrendered or enabled=false)" --> CanRender{"Is the target a Control?"}
+  CanRender -- "No" --> Skip
+  CanRender -- "Yes" --> Defer["Wait for onAfterRendering"]
+  Defer --> Render["Retry in a microtask after parent hooks"]
   Render --> Blocked
 ```
 

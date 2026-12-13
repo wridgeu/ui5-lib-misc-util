@@ -44,7 +44,8 @@ Key details:
 
 - **Rendered-DOM walk:** The check walks the rendered DOM rather than `getParent()`. A `ScannerInput` in a dependent `Dialog`/`Popover` (`#sap-ui-static`), a `Page` subheader under `contentOnlyBusy`, or a list header toolbar while items load still submits. One inside a busy `ComponentContainer` does not.
 - **Standard busy delay:** Because UI5's `busyIndicatorDelay` defaults to `1000 ms`, the DOM block layer is not mounted immediately on `setBusy(true)`. Guarding at the control level lets you keep UI5's default delay on enclosing panels/pages instead of forcing `busyIndicatorDelay="0"`.
-- **Superseded scans:** A suppressed <kbd>Enter</kbd> still cancels an older armed `Trailing` commit so a stale scan never submits after the guard lifts.
+- **Held Enter:** Holding <kbd>Enter</kbd> submits once. Browser key repeats leave a pending `Trailing` submission and its timer untouched.
+- **New scans:** A fresh <kbd>Enter</kbd> cancels the previous pending submission even when a busy or read-only input blocks the new scan.
 
 ### Debounce modes
 

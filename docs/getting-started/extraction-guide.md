@@ -60,7 +60,9 @@ resources:
 See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
 > [!IMPORTANT]
-> `type: module` projects have no `library-preload` and no `library.ts` entry point. They cannot call `Lib.init()` or `DataType.registerEnum()` at framework startup. Use this path only for **non-control utilities**: `dialog`, `odata`, `feedback`, `event`, `focus`, `messageBoxSequencer`, `websocket`, `messaging`, and the headless `ActionState` / `StateMachine` classes in `actions`. Note that `ActionState` reads `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED` via `Lib.getResourceBundleFor("ui5.misc.util")`. In paths 1, 2, or 4, point `libText` in `ActionState.ts` at your app's bundle (see [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library)). Do **not** use this path for modules that ship UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`, `StackIsoView`, `StackElevationView`, `StackLayerView`, `ScannerInput`, `Barcode`, `ConfirmAction`). Use path 3 (UI5 library) so their metadata, enum types, and themed CSS register correctly. The headless `BarcodeGenerator` and `BwipJsEncoder` classes can use path 1 without the `Barcode` control.
+> Use `type: module` for standalone utilities such as `event`, `focus`, `ActionState` and `StateMachine`. For UI5 controls, use path 3 so the library registers metadata, enum types and theme styles. You can copy `BarcodeGenerator` and `BwipJsEncoder` without the `Barcode` control.
+
+If you copy `ActionState` using path 1, 2 or 4, point `libText` at your app’s resource bundle for `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED`. See [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library).
 
 ### 2. TypeScript consumption
 

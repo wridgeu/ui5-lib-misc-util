@@ -60,6 +60,8 @@ The accent variants (`accent="Grey" | "Blue" | "Red" | "White" | "None"`) live o
 
 ## Keyboard shortcuts
 
+Hold an arrow key to keep moving. Activation, pickup, drop, resize and rotation shortcuts run once per keypress. Release the key and press it again to repeat the action.
+
 | Key                                                                                      | Context                                     | Action                                                                                                                                                                                                 |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | <kbd>Tab</kbd>                                                                           | Grid                                        | Moves focus into the grid onto the active roving tab stop.                                                                                                                                             |

@@ -97,18 +97,17 @@ function createDelegate<T extends Element>(
 }
 
 /**
- * Run once when the original element next handles the named delegate method
- * (e.g. onAfterRendering, onkeydown or onsapenter). UI5 copies public delegates to
- * clones, which detach themselves without consuming the original request.
- * Each registration is independent, even on the same element. The delegate detaches
- * before calling user code, including during synchronous nested dispatch.
- * Use attachEventOnce for control events such as press or change.
+ * Call a handler once on the original element. For example, use `onAfterRendering`
+ * for a control's next render or `onsapenter` for the next Enter keypress.
+ * Each registration detaches before the callback runs. Events on clones leave
+ * the original registration pending. For UI5 control events such as `press`
+ * or `change`, use `attachEventOnce`.
  *
  * @param element Original UI5 element. Rendering hooks require a Control.
- * @param method Supported delegate method, including the on prefix.
+ * @param method Delegate method name, including the `on` prefix.
  * @param callback Receives the UI5 event with the original element as this.
- * @returns An idempotent cancel function. Call it when the owning controller exits.
- * @throws TypeError for an unsupported method, target or callback.
+ * @returns A cancel function that is safe to call more than once.
+ * @throws TypeError for unsupported methods, delegate proxies, destroyed targets or invalid callbacks.
  * @since 0.2.0
  * @public
  */

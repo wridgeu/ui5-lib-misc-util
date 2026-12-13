@@ -134,29 +134,43 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 ## Visual states & theming
 
-- **`Empty`**: Blank `value` (such as an unbound OData model). Renders a dashed placeholder (`emptyBehavior="Placeholder"`, default) or hides (`emptyBehavior="Collapse"`), logs at `debug`, and does not fire `error`.
-- **`Loading`**: Preserves `width` and `height` while async encoding runs. Stale completions are discarded via an internal render epoch.
-- **`Ready`**: Mounts the parsed inline `<svg>` with `role="img"`, or `role="button"` and `tabindex="0"` when `enlargeable="true"` or a `press` listener is attached. `preserveLightSurface="true"` (default) paints dark bars on a white surface even in dark and High Contrast Black themes.
-- **`Error`**: Non-empty invalid input renders an error frame, logs via `sap/base/Log.error`, and fires `error` with `{ code, message, symbology, value }`.
+- **`Empty`** shows a dashed placeholder for blank values without firing `error`. Set `emptyBehavior="Collapse"` to hide the control instead.
+- **`Loading`** keeps the configured dimensions while encoding. Only the latest request can update the barcode.
+- **`Ready`** displays the SVG. The control has `role="img"` unless it has a `press` listener or `enlargeable="true"`, in which case it becomes a keyboard-accessible button.
+- **`Error`** shows the error message and fires `error` once for the failed request. Changing the theme or width leaves the error in place. Correct the data or encoding options to retry.
 
 ## Events
 
-| Event      | Cancelable               | Parameters                            | When fired                                                                                                                 |
-| ---------- | ------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `rendered` | No                       | `{ symbology, value, encoderId }`     | After SVG generation succeeds and the SVG mounts into the DOM                                                              |
-| `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG                    |
-| `press`    | Yes (`preventDefault()`) | `{}`                                  | On click, Enter, or Space. Calling `event.preventDefault()` cancels the built-in enlarge dialog when `enlargeable="true"`. |
+| Event      | Cancelable               | Parameters                            | When fired                                                                                               |
+| ---------- | ------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `rendered` | No                       | `{ symbology, value, encoderId }`     | After SVG generation succeeds and the SVG mounts into the DOM                                            |
+| `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG  |
+| `press`    | Yes (`preventDefault()`) | `{}`                                  | Once per click or keypress (Enter or Space). Call `event.preventDefault()` to cancel the enlarge dialog. |
 
 ## Property interactions
 
-- Encoding, export, events and enlargement preserve leading and trailing whitespace for nonblank values. The default accessible label trims the displayed value. Use `alt` or `ariaLabelledBy` when padding distinguishes two barcodes.
-- For the control's UI5 `CSSColor` properties, use `#RGB`, `#RRGGBB` or opaque comma-separated RGB with the default encoder. Explicit named colors, HSL and partial transparency produce `ENCODING_FAILED`.
-- Direct generator requests also accept bare three- or six-digit hex, `#RGBA` or `#RRGGBBAA` with alpha `F` or `FF`, and space-separated RGB. Four or eight digits require the `#` prefix to distinguish CSS alpha from raw encoder formats. RGB channels must be in range (0–255 or 0–100%). Use matching units with commas. Space-separated channels may mix units. Optional decimal alpha must equal 1 or 100%.
-- Explicit `foregroundColor` and `backgroundColor` override `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars use the computed theme text RGB over the container background. Changing a class or inline style on the control or an ancestor refreshes the bars if the text color changes. Bars remain opaque even when text is translucent. Other computed color spaces fall back to black.
-- **`emptyBehavior` vs. `value`**: Applies only while `value` is blank (`Empty` state). When `emptyBehavior="Collapse"`, the empty control hides with `display: none` and `aria-hidden="true"` regardless of `width` and `height`.
-- **`errorCorrectionLevel` vs. `symbology`**: Applies only to QR symbologies (`QR`, `GS1_QR`). Other symbologies ignore this property.
-- **`enlargeable` vs. `press` vs. `tooltip`**: `enlargeable="true"` makes the control interactive (`role="button"`, `tabindex="0"`) and defaults `title` to `"Enlarge barcode"` when `tooltip` is unset. `press` fires first and can call `event.preventDefault()` to suppress the built-in dialog. `enlargeable` is inactive in `Empty`, `Loading`, and `Error` states. For toolbar affordance tips with `openEnlargeDialog()`, see [Recipes: barcode](../recipes/barcode.md).
-- **`scale` and `quietZone`**: `scale` must be `> 0` and `quietZone` must be `>= 0`. Invalid values enter `Error` state and fire `error` with `code: "ENCODING_FAILED"`.
+### Whitespace and accessible labels
+
+Encoding, export, events and enlargement preserve spaces and tabs around nonblank values. The default accessible label trims them, so `" A "` and `"A"` sound the same. Use `alt` or `ariaLabelledBy` when padding matters.
+
+### Colors
+
+By default, the control draws black bars on white, even in dark themes. With `preserveLightSurface="false"`, it uses the computed text color over the container background. Changes to a class or inline style on the control or an ancestor refresh the bars when the text color changes. The bars stay opaque. Computed colors outside `rgb()` and `rgba()` fall back to black.
+
+Explicit `foregroundColor` and `backgroundColor` override their respective defaults. The default encoder accepts these formats.
+
+| Input                                         | Supported examples                                            |
+| --------------------------------------------- | ------------------------------------------------------------- |
+| UI5 control properties                        | `#123`, `#112233`, `rgb(17, 34, 51)`, `rgba(17, 34, 51, 1)`   |
+| Additional formats for direct generator calls | `123`, `112233`, `#123F`, `#112233FF`, `rgb(17 34 51 / 100%)` |
+
+RGB channels must be in range (0–255 or 0–100%). Comma-separated channels must use the same units. Space-separated channels can mix units. Alpha must be fully opaque (1 or 100%). Four- and eight-digit hex values require a leading `#`. The encoder reports `ENCODING_FAILED` for named colors, HSL and partial transparency.
+
+### Display and encoding options
+
+- `errorCorrectionLevel` applies only to `QR` and `GS1_QR`.
+- With `enlargeable="true"`, activating a ready barcode opens the enlarge dialog. The default tooltip is “Enlarge barcode”. For a separate toolbar button, see [Open the dialog from a toolbar](../recipes/barcode.md).
+- Set `scale` above zero and `quietZone` to zero or greater. Invalid values trigger `ENCODING_FAILED`.
 
 ## CSS custom properties
 
