@@ -121,6 +121,62 @@ QUnit.test("style class changes refresh mounted bars and exports together", asyn
 	await recolored;
 	assert.strictEqual(stroke(), "#1e140a", "inline color changes reach the rendered barcode");
 	assert.ok((await control.exportSVG()).includes('stroke="#1e140a"'));
+	control.setWidth("15rem");
+	await nextUIUpdate();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.ok(
+		(await control.exportSVG()).includes('stroke="' + stroke() + '"'),
+		"cache matches the patched DOM",
+	);
+});
+
+for (const value of ["A", "NOT-A-VALID-EAN13"]) {
+	QUnit.test(
+		"a color change cannot encode an empty or failed value after " + value,
+		async (assert) => {
+			const valid = value === "A";
+			control = new Barcode({
+				value,
+				symbology: valid ? "Code128" : "EAN13",
+				preserveLightSurface: false,
+			});
+			let errors = 0;
+			control.attachError(() => {
+				errors++;
+			});
+			const settled = waitForEvent(control, valid ? "rendered" : "error");
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			await settled;
+			control.getDomRef()!.setAttribute("style", "color: red");
+			if (valid) control.setValue("   ");
+			await nextUIUpdate();
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			assert.strictEqual(errors, valid ? 0 : 1);
+		},
+	);
+}
+
+QUnit.test("a theme change retires an in-flight render immediately", async (assert) => {
+	control = new Barcode({ value: "A", preserveLightSurface: false });
+	let complete!: (svg: string) => void;
+	const generator = control.getGenerator();
+	const original = generator.toSVG.bind(generator);
+	generator.toSVG = () =>
+		new Promise((resolve) => {
+			complete = resolve;
+		});
+	let events = 0;
+	control.attachRendered(() => {
+		events++;
+	});
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	control.onThemeChanged();
+	generator.toSVG = original;
+	complete('<svg viewBox="0 0 1 1"></svg>');
+	await Promise.resolve();
+	assert.strictEqual(events, 0);
 });
 
 QUnit.test("significant spaces survive rendering, export and enlargement", async (assert) => {

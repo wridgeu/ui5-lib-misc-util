@@ -360,6 +360,7 @@ export default class ScannerInput extends InputBase {
 	static readonly renderer: Partial<typeof ScannerInputRenderer> = ScannerInputRenderer;
 
 	private _debounceTimer?: ReturnType<typeof setTimeout>;
+	private _ownsEnter = false;
 	private _leadingBlockedUntil = 0;
 	private _dedupeUntil = 0;
 	private _lastSubmittedValue: string | undefined;
@@ -456,9 +457,12 @@ export default class ScannerInput extends InputBase {
 	 */
 	onsapenter(event: jQuery.Event): void {
 		const key = event as jQuery.Event & { isMarked?(): boolean; setMarked?(): void };
+		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
+		if (!repeat) this._ownsEnter = false;
 		if (key.isMarked?.()) return;
 		// Ignore held-key repeats before touching an armed trailing submission.
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) {
+		if (repeat) {
+			if (!this._ownsEnter && !this._canSubmit()) return;
 			key.setMarked?.();
 			event.preventDefault();
 			return;
@@ -467,6 +471,7 @@ export default class ScannerInput extends InputBase {
 		clearTimeout(this._debounceTimer);
 		this._debounceTimer = undefined;
 		if (!this._canSubmit()) return;
+		this._ownsEnter = true;
 		key.setMarked?.();
 		// @ts-expect-error: UI5 keyboard delegate methods are not declared on the InputBase TS type.
 		super.onsapenter(event);
@@ -535,6 +540,16 @@ export default class ScannerInput extends InputBase {
 			this._debounceTimer = undefined;
 			this._commit(rawValue, true);
 		}, debounceMs);
+	}
+
+	onkeyup(event: jQuery.Event): void {
+		if (event.key === "Enter") this._ownsEnter = false;
+	}
+
+	onfocusout(event: jQuery.Event): void {
+		this._ownsEnter = false;
+		// @ts-expect-error: InputBase's focus handler is absent from the UI5 types.
+		super.onfocusout(event);
 	}
 
 	/**

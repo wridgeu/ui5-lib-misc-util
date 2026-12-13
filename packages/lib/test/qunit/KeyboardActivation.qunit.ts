@@ -12,6 +12,58 @@ import CompartmentGrid from "ui5/misc/util/spatial/compartmentgrid/CompartmentGr
 import CompartmentGridItem from "ui5/misc/util/spatial/compartmentgrid/CompartmentGridItem";
 
 QUnit.module("Keyboard activation");
+QUnit.test(
+	"activation ownership follows the original press through listener changes",
+	async (assert) => {
+		const barcode = new Barcode({ value: "A" });
+		const scanner = new ScannerInput({ value: "A", editable: false });
+		const parent = new VBox({ items: [barcode, scanner] });
+		const marks: boolean[] = [];
+		const record = (event: { isMarked(): boolean }) => {
+			marks.push(event.isMarked());
+		};
+		parent.addEventDelegate({ onsapenter: record, onsapspace: record, onclick: record });
+		const once = () => {
+			barcode.detachPress(once);
+		};
+		try {
+			parent.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const send = (target: Element, key: string, repeat = false, type = "keydown") =>
+				target.dispatchEvent(
+					new KeyboardEvent(type, { bubbles: true, cancelable: true, key, repeat }),
+				);
+			for (const key of ["Enter", " "]) {
+				barcode.attachPress(once);
+				const target = barcode.getDomRef()!;
+				assert.notOk(send(target, key));
+				assert.notOk(send(target, key, true));
+				send(target, key, false, "keyup");
+				assert.ok(send(target, key, true));
+			}
+			barcode.attachPress(once);
+			barcode.getDomRef()!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+			assert.deepEqual(marks, [true, true, false, true, true, false, true]);
+			marks.length = 0;
+			const input = scanner.getFocusDomRef()!;
+			send(input, "Enter");
+			assert.ok(send(input, "Enter", true));
+			scanner.setEditable(true);
+			await nextUIUpdate();
+			scanner.attachSubmit(() => {
+				scanner.setBusy(true);
+			});
+			const field = scanner.getFocusDomRef()!;
+			send(field, "Enter");
+			assert.notOk(send(field, "Enter", true));
+			send(field, "Enter", false, "keyup");
+			assert.ok(send(field, "Enter", true));
+			assert.deepEqual(marks, [false, false, true, true, false]);
+		} finally {
+			parent.destroy();
+		}
+	},
+);
 for (const autoUpdate of [true, false]) {
 	QUnit.test(
 		"rotation disabled by its listener keeps held R until release, autoUpdate=" + autoUpdate,

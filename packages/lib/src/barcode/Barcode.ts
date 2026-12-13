@@ -324,6 +324,7 @@ export default class Barcode extends Control {
 	private _lastErrorMessage = "";
 	private _renderEpoch = 0;
 	private _colorObserver?: MutationObserver;
+	private readonly _activationKeys = new Set<string>();
 	private _enlargeDialog: Dialog | null = null;
 
 	/** Implements `sap.ui.core.ILabelable`: root element is a `<div>`, not a form input. */
@@ -563,17 +564,22 @@ export default class Barcode extends Control {
 		}
 	}
 
-	public override onAfterRendering(): void {
-		const root = this.getDomRef();
-		if (
-			root &&
+	private _usesThemeColor(): boolean {
+		return (
 			!this.getPreserveLightSurface() &&
 			!this.getForegroundColor().trim() &&
-			this._visualState !== "Empty"
-		) {
+			!!this.getValue().trim() &&
+			this._visualState !== "Error"
+		);
+	}
+
+	public override onAfterRendering(): void {
+		const root = this.getDomRef();
+		if (root && this._usesThemeColor()) {
 			// addStyleClass and inline styles can change color without invalidating UI5.
 			let color = themeBarColor(root);
 			this._colorObserver = new MutationObserver(() => {
+				if (!root.isConnected || this.isDestroyed() || !this._usesThemeColor()) return;
 				const next = themeBarColor(root);
 				if (next === color) return;
 				color = next;
@@ -590,14 +596,22 @@ export default class Barcode extends Control {
 			return;
 		}
 		if (this._visualState === "Ready" && this._lastSvg) {
-			this._mountSvg(this._lastSvg);
-			return;
+			// UI5 can replace inline styles between onBeforeRendering and this hook.
+			const request = this._buildRequest();
+			if (
+				buildRequestKey(request, this._resolveCurrentEncoderId(request.symbology)) ===
+				this._renderedKey
+			) {
+				this._mountSvg(this._lastSvg);
+				return;
+			}
 		}
 		void this._generateAndMount();
 	}
 
 	public onThemeChanged(): void {
 		if (!this.getPreserveLightSurface()) {
+			this._renderEpoch++;
 			this._renderedKey = "";
 			this._failedKey = "";
 			this._lastSvg = null;
@@ -605,25 +619,40 @@ export default class Barcode extends Control {
 		}
 	}
 
-	public onclick(): void {
+	public onclick(event?: jQuery.Event & { isMarked?(): boolean; setMarked?(): void }): void {
+		if (event?.isMarked?.() || !this._isInteractive()) return;
+		event?.setMarked?.();
 		this._activate();
 	}
 
 	public onsapenter(event: jQuery.Event): void {
-		this._activateByKey(event);
+		this._activateByKey(event, "Enter");
 	}
 
 	public onsapspace(event: jQuery.Event): void {
-		this._activateByKey(event);
+		this._activateByKey(event, " ");
+	}
+
+	public onkeyup(event: jQuery.Event): void {
+		this._activationKeys.delete(event.key);
+	}
+
+	public onfocusout(): void {
+		this._activationKeys.clear();
 	}
 
 	private _activateByKey(
 		event: jQuery.Event & { isMarked?(): boolean; setMarked?(): void },
+		key: string,
 	): void {
-		if (!this._isInteractive() || event.isMarked?.()) return;
+		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
+		if (!repeat) this._activationKeys.delete(key);
+		if (event.isMarked?.() || (!this._isInteractive() && !this._activationKeys.has(key)))
+			return;
+		if (!repeat) this._activationKeys.add(key);
 		event.setMarked?.();
 		event.preventDefault();
-		if (!(event.originalEvent as KeyboardEvent | undefined)?.repeat) this._activate();
+		if (!repeat) this._activate();
 	}
 
 	private _activate(): void {
