@@ -5,12 +5,15 @@ import { resolve } from "node:path";
 import { chromium } from "@playwright/test";
 
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
+const base = ("/" + (process.env.DOCS_BASE?.trim() ?? "") + "/").replace(/\/+/g, "/");
 const browser = await chromium.launch();
 try {
 	const page = await browser.newPage();
 	await page.route("**/*", (route) => {
 		const url = new URL(route.request().url());
-		if (url.pathname.startsWith("/demo/"))
+		if (!url.pathname.startsWith(base)) return route.fulfill({ status: 404 });
+		const relative = url.pathname.slice(base.length);
+		if (relative.startsWith("demo/"))
 			return route.fulfill({
 				contentType: "text/html",
 				body: `<script id="sap-ui-bootstrap"></script>
@@ -18,12 +21,12 @@ try {
 					<div inert><button>Background</button></div>
 					<fieldset disabled><button>Disabled</button></fieldset>`,
 			});
-		const path = resolve(dist, "." + url.pathname);
+		const path = resolve(dist, relative);
 		return existsSync(path) && statSync(path).isFile()
 			? route.fulfill({ path })
 			: route.fulfill({ status: 404 });
 	});
-	await page.goto("https://docs.test/guides/recipes/scanner.html");
+	await page.goto("https://docs.test" + base + "guides/recipes/scanner.html");
 	const sample = page.locator(".sdk-sample-wrap").first();
 	const frame = sample.frameLocator("iframe");
 	const button = sample.locator(".sdk-sample-actions button");
@@ -63,6 +66,22 @@ try {
 	assert.ok(
 		await frame.getByText("First").evaluate((el) => el === el.ownerDocument.activeElement),
 	);
+	await first.evaluate((el) => {
+		el.disabled = true;
+	});
+	await frame.getByText("Last").focus();
+	await page.keyboard.press("Tab");
+	assert.ok(
+		await sample
+			.locator("button:enabled, a[href]")
+			.first()
+			.evaluate((el) => el === document.activeElement),
+		"wrap skips a disabled first action",
+	);
+	await first.evaluate((el) => {
+		el.disabled = false;
+	});
+	await frame.getByText("First").focus();
 	await page.keyboard.press("Escape");
 	assert.ok(
 		await button.evaluate((el) => el === document.activeElement),

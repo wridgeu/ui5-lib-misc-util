@@ -11,6 +11,13 @@ function isVisibleFocusable(el: HTMLElement): boolean {
 	);
 }
 
+export function focusFirstModalElement(container: HTMLElement | null): void {
+	if (!container) return;
+	[...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)]
+		.find(isVisibleFocusable)
+		?.focus();
+}
+
 /**
  * Traps keyboard `Tab` / `Shift+Tab` focus cycling within `container` while a fullscreen modal is open.
  *

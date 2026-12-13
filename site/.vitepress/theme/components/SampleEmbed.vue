@@ -6,7 +6,7 @@
 import { inBrowser, useData, useRoute, withBase } from "vitepress";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
-import { trapModalTab } from "../modalTrap";
+import { focusFirstModalElement, trapModalTab } from "../modalTrap";
 
 interface Ui5IframeWindow extends Window {
 	sap?: {
@@ -49,10 +49,6 @@ const inertSiblings: HTMLElement[] = [];
 function restorePage(): void {
 	for (const el of inertSiblings.splice(0)) el.inert = false;
 	document.body.style.overflow = previousBodyOverflow;
-}
-
-function focusFirstAction(): void {
-	cardRef.value?.querySelector("button")?.focus();
 }
 
 const normalizedSamples = computed<DemoSample[]>(() => {
@@ -322,7 +318,12 @@ onUnmounted(() => {
 				/>
 			</div>
 			<!-- Tab from a frame does not bubble to the host window. -->
-			<span v-if="isFullscreen" tabindex="0" data-focus-wrap @focus="focusFirstAction" />
+			<span
+				v-if="isFullscreen"
+				tabindex="0"
+				data-focus-wrap
+				@focus="focusFirstModalElement(cardRef)"
+			/>
 		</div>
 	</div>
 </template>

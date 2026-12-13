@@ -20,6 +20,15 @@ import type BarcodeSymbology from "./BarcodeSymbology";
 const LOG_COMPONENT = "ui5.misc.util.barcode.Barcode";
 const DEFAULT_LIGHT_FG = "#000000";
 const DEFAULT_LIGHT_BG = "#ffffff";
+
+// Keep theme RGB channels opaque. Other color spaces fall back to black.
+function themeBarColor(root: Element): string {
+	const color = window.getComputedStyle(root).color;
+	if (color.startsWith("rgb(")) return color;
+	const rgba = /^rgba\((\d+, \d+, \d+), [\d.]+\)$/.exec(color);
+	return rgba ? "rgb(" + rgba[1] + ")" : DEFAULT_LIGHT_FG;
+}
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 const VALID_EC_LEVELS = new Set<string>(["L", "M", "Q", "H"]);
 const FORBIDDEN_SVG_TAGS = new Set([
@@ -576,8 +585,7 @@ export default class Barcode extends Control {
 		const explicitFg = this.getForegroundColor().trim();
 		const explicitBg = this.getBackgroundColor().trim();
 		const root = this.getDomRef();
-		const themeFg =
-			!light && !explicitFg && root ? window.getComputedStyle(root).color : undefined;
+		const themeFg = !light && !explicitFg && root ? themeBarColor(root) : undefined;
 		const fg = explicitFg || (light ? DEFAULT_LIGHT_FG : themeFg);
 		const bg = explicitBg || (light ? DEFAULT_LIGHT_BG : undefined);
 		return {

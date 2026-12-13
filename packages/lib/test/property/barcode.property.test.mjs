@@ -18,6 +18,25 @@ it("renders CSS opaque white and percentage RGB without interpreting alpha as CM
 	assert.match(svg, /stroke="#ff0000"/i);
 });
 
+for (const foregroundColor of [
+	"rgb(0 128 255 / 100.0%)",
+	"rgba(0, 128, 255, 100.00%)",
+	"rgb(0, 127.5, 255)",
+	"rgb(.4 128 255)",
+]) {
+	it(`renders opaque decimal channels and alpha in ${foregroundColor}`, async () => {
+		const encoder = new BwipJsEncoder({ bwipjs: bwipjsNode });
+		const svg = await encoder.toSVG({
+			value: "A",
+			symbology: "Code128",
+			foregroundColor,
+			backgroundColor: "#FFFF",
+		});
+		assert.match(svg, /stroke="#0080ff"/i);
+		assert.match(svg, /fill="#ffffff"/i);
+	});
+}
+
 const CANONICAL_PRESETS = [
 	"QR",
 	"GS1_QR",

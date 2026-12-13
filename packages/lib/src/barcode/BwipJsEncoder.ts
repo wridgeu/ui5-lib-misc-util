@@ -98,9 +98,9 @@ function rgbChannels(color: string): string[] | undefined {
 	const legacy = body.includes(",");
 	const parts = body.split(legacy ? /\s*,\s*/ : /\s*\/\s*/);
 	const channels = legacy ? parts.splice(0, 3) : parts.shift()!.split(/\s+/);
-	if (parts.length > 1 || (parts.length && !/^(?:1(?:\.0+)?|100%)$/.test(parts[0])))
+	if (parts.length > 1 || (parts.length && !/^(?:1(?:\.0+)?|100(?:\.0+)?%)$/.test(parts[0])))
 		return undefined;
-	if (channels.length !== 3 || !channels.every((c) => /^\d+(?:\.\d+)?%?$/.test(c)))
+	if (channels.length !== 3 || !channels.every((c) => /^(?:\d+|\d*\.\d+)%?$/.test(c)))
 		return undefined;
 	if (legacy && channels.some((c) => c.endsWith("%") !== channels[0].endsWith("%")))
 		return undefined;

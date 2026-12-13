@@ -1643,7 +1643,6 @@ export default class BasicCellGrid extends Control {
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		if (event.isMarked?.()) return;
 		if (this._keyboardDragState) return;
 		const target = event.target as HTMLElement | undefined;
@@ -1652,6 +1651,7 @@ export default class BasicCellGrid extends Control {
 		if (!item) return;
 
 		event.setMarked?.();
+		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this.firePress({
 			column: item.getColumn(),
 			row: item.getRow(),

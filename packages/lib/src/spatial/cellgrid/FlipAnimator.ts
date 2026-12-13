@@ -1,3 +1,7 @@
+/**
+ * @file CellGrid swap animation delegate.
+ * @internal
+ */
 import BaseObject from "sap/ui/base/Object";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
 import type CellGridItem from "./CellGridItem";

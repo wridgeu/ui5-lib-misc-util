@@ -1,4 +1,5 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import VBox from "sap/m/VBox";
 import Barcode from "ui5/misc/util/barcode/Barcode";
 import ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import CellGrid from "ui5/misc/util/spatial/cellgrid/CellGrid";
@@ -24,8 +25,15 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
 	const controls = [barcode, scanner, grid, basic, dynamic, compartments];
+	const parent = new VBox({ items: controls });
+	let unhandled = 0;
+	parent.addEventDelegate({
+		onsapenter(event: { isMarked(): boolean }) {
+			if (!event.isMarked()) unhandled++;
+		},
+	});
 	try {
-		for (const control of controls) control.placeAt("qunit-fixture");
+		parent.placeAt("qunit-fixture");
 		let count = 0;
 		const record = () => {
 			count++;
@@ -62,8 +70,15 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 							repeat,
 						}),
 					);
+				unhandled = 0;
 				send(false);
 				const allowed = send(true);
+				if (control !== scanner && control !== barcode)
+					assert.strictEqual(
+						unhandled,
+						0,
+						label + " marks both Enter events for the parent",
+					);
 				assert.strictEqual(count, 1, label + " fires once on held " + key);
 				if (key === " ") assert.notOk(allowed, "repeat cannot scroll");
 				if (control === compartments)
@@ -74,6 +89,6 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 			}
 		}
 	} finally {
-		for (const control of controls) control.destroy();
+		parent.destroy();
 	}
 });

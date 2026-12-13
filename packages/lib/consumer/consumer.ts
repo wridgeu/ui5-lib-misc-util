@@ -1,6 +1,14 @@
 import type Barcode from "ui5/misc/util/barcode/Barcode";
 import type DialogManager from "ui5/misc/util/dialog/DialogManager";
 import type View from "sap/ui/core/mvc/View";
+// @ts-expect-error Private helpers must not become ambient module exports.
+export { parseTracks } from "ui5/misc/util/spatial/GridDomUtils";
+// @ts-expect-error This parser is also private.
+export { parsePx } from "ui5/misc/util/spatial/GridDomUtils";
+// @ts-expect-error Only the event type is needed in the public signatures.
+export type { KeyedDomItem } from "ui5/misc/util/spatial/GridDomUtils";
+// @ts-expect-error Animation constants are not runtime exports.
+export { SWAP_ANIMATION_DURATION_MS } from "ui5/misc/util/spatial/cellgrid/FlipAnimator";
 
 declare const barcode: Barcode;
 declare const dialogs: DialogManager;

@@ -11,6 +11,7 @@ export type MarkedEvent = {
 	setMarked?(key?: string): void;
 };
 
+/** @internal */
 interface KeyedDomItem {
 	getKey(): string;
 	getDomRef(): Element | null;
@@ -81,6 +82,7 @@ const EMPTY_GEOMETRY: GridTrackGeometry = {
 	rtl: false,
 };
 
+/** @internal */
 function parseTracks(raw: string): number[] {
 	return raw
 		.split(/\s+/)
@@ -89,6 +91,7 @@ function parseTracks(raw: string): number[] {
 		.filter((n) => Number.isFinite(n));
 }
 
+/** @internal */
 function parsePx(raw: string): number {
 	const n = Number.parseFloat(raw);
 	return Number.isFinite(n) ? n : 0;

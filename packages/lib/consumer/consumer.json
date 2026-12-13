@@ -1,10 +1,10 @@
 {
-	"extends": "../../tsconfig.base.json",
+	"extends": "../../../tsconfig.base.json",
 	"compilerOptions": {
 		"noEmit": true,
 		"skipLibCheck": false,
 		"rootDir": ".",
 		"types": ["@openui5/types", "jquery", "qunit"]
 	},
-	"files": ["../../packages/lib/dist/index.d.ts", "consumer.ts"]
+	"files": ["../dist/index.d.ts", "consumer.ts"]
 }

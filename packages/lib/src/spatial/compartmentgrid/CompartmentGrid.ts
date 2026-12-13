@@ -339,6 +339,7 @@ export default class CompartmentGrid extends Control {
 		const item = this._itemFromElement(event.target as HTMLElement | null);
 		if (!item) return;
 		event.setMarked?.();
+		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateItem(item);
 	}
 
@@ -397,7 +398,6 @@ export default class CompartmentGrid extends Control {
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		if (!this._isItemEvent(event)) return;
 		if (event.isMarked?.()) return;
 		this._activateItemFromEvent(event);

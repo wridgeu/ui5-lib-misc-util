@@ -3611,10 +3611,17 @@ export default class CellGrid extends Control {
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		if (event.isMarked?.()) return;
 		if (!this._isCellEvent(event)) return;
 		if (this._keyboardResizeState) return;
+		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) {
+			event.setMarked?.();
+			if (this._keyboardDragState) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
+			return;
+		}
 		if (this._keyboardDragState) {
 			if (this._enterKeyboardNestTarget()) {
 				event.preventDefault();

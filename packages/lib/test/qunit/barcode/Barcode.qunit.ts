@@ -42,13 +42,34 @@ QUnit.module("ui5.misc.util.barcode.Barcode", {
 	},
 });
 
+QUnit.test("translucent theme text does not break barcode rendering", async (assert) => {
+	control = new Barcode({ value: "A", symbology: "Code128", preserveLightSurface: false });
+	const host = document.createElement("div");
+	const style = document.createElement("style");
+	style.textContent = ".testTranslucentTheme { color: rgba(0, 128, 255, 0.87) !important; }";
+	host.appendChild(style);
+	control.addStyleClass("testTranslucentTheme");
+	document.getElementById("qunit-fixture")!.appendChild(host);
+	const ready = waitForEvent(control, "rendered");
+	control.placeAt(host);
+	await nextUIUpdate();
+	await ready;
+	assert.strictEqual(getComputedStyle(control.getDomRef()!).color, "rgba(0, 128, 255, 0.87)");
+	assert.ok((await control.exportSVG()).includes("#0080ff"));
+	assert.ok(control.getDomRef("surface")?.querySelector("svg"));
+});
+
 QUnit.test("significant spaces survive rendering, export and enlargement", async (assert) => {
 	const value = " A ";
-	control = new Barcode({ value, symbology: "Code128", enlargeable: true });
+	control = new Barcode({ value: "A", symbology: "Code128", enlargeable: true });
 	const ready = waitForEvent(control, "rendered");
 	control.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	await ready;
+	const updated = waitForEvent(control, "rendered");
+	control.setValue(value);
+	await nextUIUpdate();
+	assert.strictEqual((await updated).value, value);
 	const expected = await control.getGenerator().toSVG({
 		value,
 		symbology: "Code128",
