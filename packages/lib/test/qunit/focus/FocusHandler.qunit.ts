@@ -18,7 +18,9 @@ import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 // FocusHandler calls these methods on the resolved element. Mocks below
 // implement just this surface; everything else is routed through typed
 // helpers so test bodies stay strictly typed.
-type RenderDelegate = { onAfterRendering(event?: { srcControl: MockElement }): void };
+type RenderDelegate = {
+	onAfterRendering(this: MockElement, event?: { srcControl: MockElement }): void;
+};
 
 interface MockElement {
 	getId(): string;
@@ -530,7 +532,7 @@ QUnit.test(
 		assert.ok(captured, "render delegate attached after the delay");
 
 		el.isFocusable = () => true;
-		captured?.onAfterRendering();
+		captured?.onAfterRendering.call(el);
 		assertFocused(assert, el, "focus applied once the render completes");
 
 		handler.destroy();
@@ -566,37 +568,6 @@ QUnit.module("FocusHandler - defer until focusable", {
 		this.clock.restore();
 	},
 });
-
-QUnit.test(
-	"cloning a deferred focus target does not copy its delegate",
-	function (this: FakeClockContext, assert: Assert) {
-		const original = new Input();
-		const handler = new FocusHandler(asView({ byId: () => undefined }));
-		handler.set(original);
-		this.clock.tick(0);
-		const clone = original.clone();
-		try {
-			const pending = (
-				handler as unknown as {
-					_pendingRenderDelegate: { delegate: RenderDelegate };
-				}
-			)._pendingRenderDelegate.delegate;
-			const hasPending = (el: Element) =>
-				(el as unknown as { aDelegates: { oDelegate: object }[] }).aDelegates.some(
-					(entry) => entry.oDelegate === pending,
-				);
-			assert.ok(hasPending(original), "focus is pending on the original");
-			assert.notOk(hasPending(clone), "focus callback was not cloned");
-			handler.destroy();
-			assert.notOk(hasPending(original), "destroy detaches the pending callback");
-			assert.notOk(hasPending(clone), "clone cannot retain handler after destroy");
-		} finally {
-			handler.destroy();
-			clone.destroy();
-			original.destroy();
-		}
-	},
-);
 
 QUnit.test(
 	"set() on a non-focusable element attaches an onAfterRendering delegate instead of focusing",
@@ -640,13 +611,13 @@ QUnit.test(
 		// Public addEventDelegate may also invoke the callback on a clone.
 		el.isFocusable = () => true;
 		const clone = makeMockElement("clone");
-		captured?.onAfterRendering({ srcControl: clone });
+		captured?.onAfterRendering.call(clone, { srcControl: clone });
 		assertNotFocused(assert, el, "clone rendering cannot consume the original request");
 		assert.ok(
 			(clone.removeEventDelegate as sinon.SinonSpy).calledOnceWith(captured),
 			"clone drops its callback",
 		);
-		captured?.onAfterRendering({ srcControl: el });
+		captured?.onAfterRendering.call(el, { srcControl: el });
 
 		assertFocused(assert, el, "focus applied after render completion");
 		assert.ok(
@@ -686,7 +657,9 @@ QUnit.test(
 			(el1.removeEventDelegate as sinon.SinonSpy).calledOnce,
 			"el1 render delegate removed when superseded",
 		);
-		assertNotFocused(assert, el1, "el1 never received focus");
+		el1.isFocusable = () => true;
+		el1Delegate?.onAfterRendering.call(el1); // already queued by UI5 before cancellation
+		assertNotFocused(assert, el1, "stale render cannot restore a cancelled request");
 		assertFocused(assert, el2, "el2 (the last call) was focused instead");
 
 		handler.destroy();
@@ -742,7 +715,7 @@ QUnit.test(
 		assert.strictEqual(attachedDelegates.length, 1, "first delegate attached after flush");
 
 		// Simulate render: element still not focusable → re-attach.
-		attachedDelegates[0].onAfterRendering();
+		attachedDelegates[0].onAfterRendering.call(el);
 		assert.strictEqual(
 			attachedDelegates.length,
 			2,
@@ -760,7 +733,7 @@ QUnit.test(
 		);
 
 		// Simulate another render: still not focusable → re-attach again.
-		attachedDelegates[1].onAfterRendering();
+		attachedDelegates[1].onAfterRendering.call(el);
 		assert.strictEqual(attachedDelegates.length, 3, "third delegate attached");
 		assert.strictEqual(
 			removedDelegates.length,
@@ -775,7 +748,7 @@ QUnit.test(
 
 		// Now the element becomes focusable and the next render completes.
 		el.isFocusable = () => true;
-		attachedDelegates[2].onAfterRendering();
+		attachedDelegates[2].onAfterRendering.call(el);
 		assertFocused(assert, el, "focus applied once the element becomes focusable");
 		assert.strictEqual(
 			removedDelegates.length,
@@ -939,6 +912,81 @@ QUnit.test("clear() after destroy() does not blur the active element", (assert: 
 function nextTick(): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, 0));
 }
+
+QUnit.module("FocusHandler - public render delegates");
+
+QUnit.test(
+	"template clones cannot consume a deferred request",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const original = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		const register = this.spy(original, "addEventDelegate");
+		const apply = this.spy(original, "applyFocusInfo");
+		const clones: Input[] = [];
+		try {
+			handler.set(original);
+			await nextTick();
+			assert.ok(register.calledOnce, "registered through the public delegate API");
+			const delegate = register.firstCall.args[0];
+			const first = original.clone();
+			const last = original.clone();
+			clones.push(first, last);
+			const detach = this.spy(first, "removeEventDelegate");
+			first.placeAt(host);
+			await nextUIUpdate();
+			assert.ok(detach.calledWith(delegate), "the rendered clone detaches the copy");
+			assert.ok(apply.notCalled, "the original is still waiting");
+			original.placeAt(host);
+			await nextUIUpdate();
+			assert.ok(apply.calledOnce, "original receives focus exactly once");
+			assert.strictEqual(document.activeElement, original.getFocusDomRef());
+			// Move focus away so UI5's normal focus restoration cannot mask a replay.
+			first.focus();
+			last.placeAt(host);
+			await nextUIUpdate();
+			assert.ok(apply.calledOnce, "late clone cannot replay the request");
+			assert.strictEqual(document.activeElement, first.getFocusDomRef());
+		} finally {
+			handler.destroy();
+			for (const clone of clones) clone.destroy();
+			original.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"destroy cancels a request before the original or its clone renders",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const original = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		let clone: Input | undefined;
+		try {
+			handler.set(original);
+			await nextTick();
+			clone = original.clone();
+			const originalFocus = this.spy(original, "applyFocusInfo");
+			const cloneFocus = this.spy(clone, "applyFocusInfo");
+			handler.destroy();
+			clone.placeAt(host);
+			original.placeAt(host);
+			await nextUIUpdate();
+			assert.ok(
+				originalFocus.notCalled && cloneFocus.notCalled,
+				"neither instance receives stale focus",
+			);
+		} finally {
+			handler.destroy();
+			clone?.destroy();
+			original.destroy();
+			host.remove();
+		}
+	},
+);
 
 QUnit.module("FocusHandler - non-invalidating blockers");
 
@@ -1627,10 +1675,6 @@ function openDialog(dialog: Dialog): Promise<void> {
 	});
 }
 
-function pendingRenderDelegate(handler: FocusHandler): unknown {
-	return (handler as unknown as { _pendingRenderDelegate: unknown })._pendingRenderDelegate;
-}
-
 QUnit.test(
 	"Page with contentOnlyBusy keeps a subHeader field focusable",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
@@ -1721,6 +1765,7 @@ QUnit.test(
 					window.innerHeight,
 				`precondition: target is below the viewport (top=${(target.getDomRef() as HTMLElement).getBoundingClientRect().top}, vh=${window.innerHeight})`,
 			);
+			const register = this.spy(target, "addEventDelegate");
 			handler.set(target);
 			await nextTick();
 
@@ -1728,7 +1773,7 @@ QUnit.test(
 				warn.calledWithMatch(sinon.match(/blocked/)),
 				"covered target is reported as blocked",
 			);
-			assert.ok(pendingRenderDelegate(handler) === null, "no dormant render delegate parked");
+			assert.ok(register.notCalled, "no dormant render delegate parked");
 		} finally {
 			handler.destroy();
 			upper.destroy();
@@ -1791,6 +1836,7 @@ QUnit.test(
 		try {
 			target.placeAt(wrapper);
 			await nextUIUpdate();
+			const register = this.spy(target, "addEventDelegate");
 			handler.set(target);
 			await nextTick();
 
@@ -1798,7 +1844,7 @@ QUnit.test(
 				warn.calledWithMatch(sinon.match(/blocked/)),
 				"inert applied through the slot is detected",
 			);
-			assert.ok(pendingRenderDelegate(handler) === null, "no dormant render delegate parked");
+			assert.ok(register.notCalled, "no dormant render delegate parked");
 		} finally {
 			handler.destroy();
 			target.destroy();
@@ -1824,6 +1870,7 @@ QUnit.test(
 				"precondition: HTML root has id but no data-sap-ui",
 			);
 			html.setBusy(true);
+			const register = this.spy(html, "addEventDelegate");
 			handler.set(html);
 			await nextTick();
 
@@ -1831,7 +1878,7 @@ QUnit.test(
 				warn.calledWithMatch(sinon.match(/blocked/)),
 				"busy HTML control is reported as blocked",
 			);
-			assert.ok(pendingRenderDelegate(handler) === null, "no dormant render delegate parked");
+			assert.ok(register.notCalled, "no dormant render delegate parked");
 		} finally {
 			handler.destroy();
 			html.destroy();

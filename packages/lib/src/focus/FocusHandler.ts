@@ -3,16 +3,9 @@ import BaseObject from "sap/ui/base/Object";
 import Element from "sap/ui/core/Element";
 import type { FocusInfo } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
+import addEventDelegateOnce from "./addEventDelegateOnce";
 
 const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
-
-/**
- * Pending render delegate: a one-shot `onAfterRendering` hook attached to
- * an element that wasn't focusable yet at flush time. Cleared whenever a
- * new `set()`/`force()` supersedes the focus target, or on
- * `cancel()`/`clear()`/`destroy()`.
- */
-type RenderDelegate = { onAfterRendering(event?: { srcControl?: Element }): void };
 
 /**
  * Returns the control's current text value if it looks like an
@@ -244,7 +237,7 @@ export default class FocusHandler extends BaseObject {
 	private _stack: Element[] = [];
 	private _traceCall = false;
 	private _timeoutId: ReturnType<typeof setTimeout> | null = null;
-	private _pendingRenderDelegate: { element: Element; delegate: RenderDelegate } | null = null;
+	private _cancelRenderDelegate: (() => void) | null = null;
 	private _destroyed = false;
 
 	/**
@@ -505,43 +498,18 @@ export default class FocusHandler extends BaseObject {
 
 	private _attachRenderDelegate(element: Element): void {
 		this._cancelPendingRender();
-		const delegate: RenderDelegate = {
-			onAfterRendering: (event) => {
-				// The public fallback copies delegates to clones. Only the original owns this request.
-				if (event?.srcControl && event.srcControl !== element) {
-					event.srcControl.removeEventDelegate(delegate);
-					return;
-				}
-				// OpenUI5 snapshots aDelegates before invoking; guard against same-cycle cancellation.
-				if (this._pendingRenderDelegate?.delegate !== delegate) return;
-				this._cancelPendingRender();
-				// Re-enter the deferred path: if the element is now focusable
-				// we focus; if still not (unlikely, but possible if the render
-				// produced a hidden DOM), we re-attach for the next cycle.
-				this._applyFocusDeferred(element);
-			},
-		};
-		this._pendingRenderDelegate = { element, delegate };
-		// UI5's public addEventDelegate always copies the callback to clones.
-		// Use Element's non-cloning registration when available (1.127+).
-		const target = element as Element & {
-			addDelegate?: (
-				d: RenderDelegate,
-				before: boolean,
-				context: object,
-				clone: boolean,
-			) => void;
-		};
-		if (target.addDelegate) target.addDelegate(delegate, false, delegate, false);
-		else element.addEventDelegate(delegate);
+		const cancel = addEventDelegateOnce(element, "onAfterRendering", () => {
+			if (this._cancelRenderDelegate !== cancel) return;
+			this._cancelRenderDelegate = null;
+			this._applyFocusDeferred(element);
+		});
+		this._cancelRenderDelegate = cancel;
 	}
 
 	private _cancelPendingRender(): void {
-		const pending = this._pendingRenderDelegate;
-		if (!pending) return;
-		// Cleared first so a re-entrant call sees no pending delegate; safe on a destroyed element.
-		this._pendingRenderDelegate = null;
-		pending.element.removeEventDelegate(pending.delegate);
+		const cancel = this._cancelRenderDelegate;
+		this._cancelRenderDelegate = null;
+		cancel?.();
 	}
 
 	private _resolveElement(element: string | Element): Element | undefined {

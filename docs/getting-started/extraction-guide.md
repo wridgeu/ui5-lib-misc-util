@@ -8,7 +8,7 @@ Extract individual modules from `ui5-lib-misc-util` for standalone use, or adapt
 
 ## Extraction paths
 
-Each non-`spatial` module has **zero imports of other modules** in this library. To extract one, copy its directory:
+Each non-`spatial` module has **zero imports of other modules** in this library. Copy its entire directory. For example, `focus/FocusHandler.ts` needs the internal `focus/addEventDelegateOnce.ts` helper. The helper also works on its own with UI5 delegate methods such as `onkeydown` and `onsapenter`.
 
 | Module                                                            | Ships                                                               | Extra Files / Dependencies                                                                                                                             |
 | :---------------------------------------------------------------- | :------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -22,6 +22,12 @@ API: [`FocusHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/focus
 > [!NOTE]
 > Both mechanisms stack: the explicit delay elapses first, and if the target is still not focusable, the one-shot render delegate takes over. Rendered targets behind a non-invalidating blocker (`busy`, `inert`, `.sapUiBLy`) are skipped instead of deferred (see [below](#how-ui5-busy-and-modal-blocking-interacts-with-focushandler)). For a real-world Fiori scan-input example of `{ delay }`, see Holger Schäfer's UI5Con 2025 talk "UI5 & Fiori Enhancement" ([timestamped segment](https://youtu.be/0D0_M4RDiZY?t=11373)).
 
+### One-shot delegates and cloned controls
+
+UI5 dispatches `onAfterRendering` through event delegates. `attachEventOnce()` listens to events fired through `EventProvider`, so it cannot replace a rendering delegate. The internal `addEventDelegateOnce(element, method, callback)` helper registers through `addEventDelegate()` and detaches through `removeEventDelegate()` before running the callback.
+
+UI5 copies delegates when cloning a template. Each registration keeps its callback in a separate `WeakMap` keyed by the original element. A clone drops its copy on first delivery without consuming the request. The cancellation function holds a `WeakRef` to the target. Call `cancel()` when the request becomes obsolete and `destroy()` in the controller's `onExit()` for immediate cleanup.
+
 ## Usage
 
 ```ts
