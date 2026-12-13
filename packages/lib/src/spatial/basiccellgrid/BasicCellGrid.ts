@@ -1584,8 +1584,9 @@ export default class BasicCellGrid extends Control {
 		}
 
 		const keyboardEvent = event.originalEvent as KeyboardEvent | undefined;
+		if (markAndCheckRepeat(event, keyboardEvent)) return;
 		if (this._keyboardDragState) {
-			if (!markAndCheckRepeat(event, keyboardEvent)) this._executeKeyboardDrop(keyboardEvent);
+			this._executeKeyboardDrop(keyboardEvent);
 			return;
 		}
 
@@ -1593,7 +1594,6 @@ export default class BasicCellGrid extends Control {
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
 		if (!focused.getMovable()) return;
-		if (markAndCheckRepeat(event, keyboardEvent)) return;
 
 		const allowed = this.fireDragStart({
 			draggedItem: focused,

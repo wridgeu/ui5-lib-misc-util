@@ -12,6 +12,99 @@ import CompartmentGrid from "ui5/misc/util/spatial/compartmentgrid/CompartmentGr
 import CompartmentGridItem from "ui5/misc/util/spatial/compartmentgrid/CompartmentGridItem";
 
 QUnit.module("Keyboard activation");
+QUnit.test("locked cells and resize commits retain keyboard ownership", async (assert) => {
+	const item = new CellGridItem({
+		key: "A",
+		column: 1,
+		row: 1,
+		movable: false,
+		rotatable: false,
+	});
+	const grid = new CellGrid({
+		columns: 3,
+		rows: 2,
+		dragDropEnabled: true,
+		resizeEnabled: true,
+		rotateEnabled: true,
+		items: [item],
+	});
+	const basic = new BasicCellGrid({
+		dragDropEnabled: true,
+		items: [new BasicCellGridItem({ key: "B", column: 1, row: 1, movable: false })],
+	});
+	const parent = new VBox({ items: [grid, basic] });
+	const unmarked: string[] = [];
+	const record = (event: { isMarked(): boolean; type: string }) => {
+		if (!event.isMarked()) unmarked.push(event.type);
+	};
+	const delegate = { onsapspace: record, onsapspacemodifiers: record };
+	for (const control of [parent, grid, basic]) control.addEventDelegate(delegate);
+	grid.addEventDelegate({
+		onkeydown(event: { key: string; type: string; isMarked(): boolean }) {
+			if (event.key.toLowerCase() === "r") record(event);
+		},
+	});
+	let commits = 0;
+	grid.attachResize(() => {
+		commits++;
+		if (commits === 2) grid.setResizeEnabled(false);
+	});
+	try {
+		parent.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		for (const control of [basic, grid]) {
+			const cell = control.getItems()[0].getDomRef() as HTMLElement;
+			cell.focus();
+			const send = (key: string, shiftKey = false, repeat = false, type = "keydown") =>
+				cell.dispatchEvent(
+					new KeyboardEvent(type, {
+						key,
+						shiftKey,
+						repeat,
+						bubbles: true,
+						cancelable: true,
+					}),
+				);
+			send(" ");
+			send(" ", false, true);
+			assert.deepEqual(unmarked.splice(0), [], "locked cell consumes Space");
+			if (control === basic) continue;
+			send("r");
+			send("R", true, true);
+			assert.deepEqual(
+				unmarked.splice(0),
+				[],
+				"rotation is marked for same-control delegates",
+			);
+			for (const shift of [false, true]) {
+				send(" ", true);
+				send("ArrowRight");
+				send(" ", shift);
+				send(" ", shift, true);
+				assert.deepEqual(
+					unmarked.splice(0),
+					[],
+					"held commit key stays marked, shift=" + shift,
+				);
+				send(" ", shift, false, "keyup");
+			}
+			assert.strictEqual(commits, 2, "each gesture commits once");
+			assert.ok(send(" ", true), "fresh Shift+Space remains free when resize is disabled");
+			assert.strictEqual(
+				unmarked.splice(0).length,
+				2,
+				"both delegates see the free shortcut",
+			);
+			grid.setResizeEnabled(true);
+			item.setResizable(false);
+			send(" ", true);
+			assert.deepEqual(unmarked, [], "non-resizable cell consumes the enabled shortcut");
+		}
+	} finally {
+		parent.destroy();
+	}
+});
+
 QUnit.test("a held key activates once and a fresh press still works", async (assert) => {
 	const barcode = new Barcode({ value: "A", enlargeable: false });
 	const scanner = new ScannerInput({ value: "ABC" });

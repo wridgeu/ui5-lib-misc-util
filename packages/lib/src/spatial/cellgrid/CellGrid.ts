@@ -946,6 +946,7 @@ export default class CellGrid extends Control {
 	private _dropIndicator!: CellGridDropIndicator;
 	private _resizeController!: CellGridResizeController;
 	private _keyboardResizeState!: KeyboardResizeState | undefined;
+	private _ownsResizeShortcut = false;
 	private _pointerResizeState!: PointerResizeState | undefined;
 	/** Monotonic render counter used to invalidate mid-drag session caches after a re-render. */
 	private _renderEpoch!: number;
@@ -1691,6 +1692,7 @@ export default class CellGrid extends Control {
 	}
 
 	onfocusout(event: jQuery.Event): void {
+		this._ownsResizeShortcut = false;
 		const domRef = this.getDomRef() as HTMLElement | null;
 		const related = event.relatedTarget as HTMLElement | null;
 		const focusLeftControl = !domRef || !related || !domRef.contains(related);
@@ -2799,26 +2801,25 @@ export default class CellGrid extends Control {
 		// Plain Space inside resize mode commits the proposed spans. Shift+Space
 		// is routed to `onsapspacemodifiers` and handles the toggle / commit
 		// itself; this branch covers the no-modifier commit path.
-		if (this._keyboardResizeState) {
-			if (!markAndCheckRepeat(event, keyboardEvent))
-				this._resizeController.commitKeyboardResize(keyboardEvent);
+		if (!this._keyboardResizeState && !this.getDragDropEnabled()) {
+			this.onsapenter(event);
 			return;
 		}
-
-		if (!this.getDragDropEnabled()) {
-			this.onsapenter(event);
+		if (markAndCheckRepeat(event, keyboardEvent)) return;
+		if (this._keyboardResizeState) {
+			this._resizeController.commitKeyboardResize(keyboardEvent);
 			return;
 		}
 
 		// Space toggles: pick up if idle, drop if dragging
 		if (this._keyboardDragState) {
-			if (!markAndCheckRepeat(event, keyboardEvent)) this._executeKeyboardDrop(keyboardEvent);
+			this._executeKeyboardDrop(keyboardEvent);
 			return;
 		}
 
 		const item = this._getTabStopItem();
 		if (!item || !item.getMovable()) return;
-		if (!markAndCheckRepeat(event, keyboardEvent)) this._beginKeyboardDrag(item, keyboardEvent);
+		this._beginKeyboardDrag(item, keyboardEvent);
 	}
 
 	/**
@@ -2880,17 +2881,23 @@ export default class CellGrid extends Control {
 		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		const original = event.originalEvent as KeyboardEvent | undefined;
 		if (!CellGrid._isPlainShiftSpace(original)) return;
-		if (!this.getResizeEnabled()) return;
+		// A resize listener can disable the shortcut while its commit key is still held.
+		if (!original?.repeat) this._ownsResizeShortcut = this.getResizeEnabled();
+		if (!this._ownsResizeShortcut && !this.getResizeEnabled()) return;
 		event.preventDefault();
+		if (markAndCheckRepeat(event, original)) return;
 		if (this._keyboardResizeState) {
-			if (!markAndCheckRepeat(event, original))
-				this._resizeController.commitKeyboardResize(original);
+			this._resizeController.commitKeyboardResize(original);
 			return;
 		}
 		const item = this._getTabStopItem();
 		if (!item) return;
 		if (!item.getResizable()) return;
-		if (!markAndCheckRepeat(event, original)) this._resizeController.enterKeyboardResize(item);
+		this._resizeController.enterKeyboardResize(item);
+	}
+
+	onkeyup(event: jQuery.Event): void {
+		if (event.key === " ") this._ownsResizeShortcut = false;
 	}
 
 	/** Shift+Space with no other modifier; anything else is someone else's shortcut. */
@@ -3885,17 +3892,18 @@ export default class CellGrid extends Control {
 		return true;
 	}
 
-	onkeydown(event: jQuery.Event): void {
+	onkeydown(event: jQuery.Event & MarkedEvent): void {
 		// Ctrl/Cmd/Alt shortcuts belong to the browser, and keys typed into a
 		// nested control belong to that control.
 		if (event.ctrlKey || event.metaKey || event.altKey || !this._isCellEvent(event)) return;
 		if (this._handleKeyboardDragNestKey(event)) return;
 		if ((event.key !== "r" && event.key !== "R") || !this.getRotateEnabled()) return;
+		if (event.isMarked?.()) return;
 		event.preventDefault();
 		event.stopPropagation();
+		if (markAndCheckRepeat(event, event.originalEvent as KeyboardEvent | undefined)) return;
 		// Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
 		if (this._keyboardResizeState) return;
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		if (this._keyboardDragState) {
 			this._rotateKeyboardDragItem();
 		} else {
