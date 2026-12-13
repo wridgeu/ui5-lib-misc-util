@@ -29,6 +29,10 @@ describe("extractApi", () => {
 
 	it("excludes internal helper modules and renderer files", () => {
 		const files = model.modules.map((m) => m.sourceFile);
+		assert.ok(
+			!model.modules.some((m) => m.symbols.some((s) => s.name === "MarkedEvent")),
+			"@private handler types belong in emitted signatures only",
+		);
 		assert.ok(!files.some((f) => f.endsWith("Renderer.ts")), "Renderer files must be excluded");
 		assert.ok(
 			!files.some((f) => f.endsWith("BasicCellGridHelper.ts")),

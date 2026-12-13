@@ -149,7 +149,7 @@ export default class Barcode extends Control {
 		interfaces: ["sap.ui.core.ILabelable"],
 		properties: {
 			/**
-			 * Text payload to encode. Empty or whitespace-only values place the
+			 * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
 			 * control in the `Empty` state (without firing `error`).
 			 */
 			value: { type: "string", group: "Data", defaultValue: "" },
@@ -339,8 +339,8 @@ export default class Barcode extends Control {
 	 * No-op when destroyed, when `value` is empty, or when the control is not in `Ready` state.
 	 */
 	public openEnlargeDialog(): void {
-		const value = this.getValue().trim();
-		if (this.isDestroyed() || !value || this._visualState !== "Ready") return;
+		const value = this.getValue();
+		if (this.isDestroyed() || !value.trim() || this._visualState !== "Ready") return;
 
 		this._enlargeDialog?.destroy();
 		const enlarged = new Barcode({
@@ -546,6 +546,7 @@ export default class Barcode extends Control {
 	public onsapenter(event: jQuery.Event): void {
 		if (this._isInteractive()) {
 			event.preventDefault();
+			if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 			this._activate();
 		}
 	}
@@ -553,6 +554,7 @@ export default class Barcode extends Control {
 	public onsapspace(event: jQuery.Event): void {
 		if (this._isInteractive()) {
 			event.preventDefault();
+			if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 			this._activate();
 		}
 	}
@@ -579,7 +581,7 @@ export default class Barcode extends Control {
 		const fg = explicitFg || (light ? DEFAULT_LIGHT_FG : themeFg);
 		const bg = explicitBg || (light ? DEFAULT_LIGHT_BG : undefined);
 		return {
-			value: this.getValue().trim(),
+			value: this.getValue(),
 			symbology: this.getSymbology() as BarcodeSymbology,
 			showText: this.getShowText(),
 			scale: this.getScale(),

@@ -18,7 +18,7 @@ declare module "./Barcode" {
     interface $BarcodeSettings extends $ControlSettings {
 
         /**
-         * Text payload to encode. Empty or whitespace-only values place the
+         * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
         control in the `Empty` state (without firing `error`).
          */
         value?: string | PropertyBindingInfo;
@@ -141,7 +141,7 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "value".
          *
-         * Text payload to encode. Empty or whitespace-only values place the
+         * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
         control in the `Empty` state (without firing `error`).
          *
          * Default value is: ""
@@ -152,7 +152,7 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "value".
          *
-         * Text payload to encode. Empty or whitespace-only values place the
+         * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
         control in the `Empty` state (without firing `error`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.

@@ -568,6 +568,37 @@ QUnit.module("FocusHandler - defer until focusable", {
 });
 
 QUnit.test(
+	"cloning a deferred focus target does not copy its delegate",
+	function (this: FakeClockContext, assert: Assert) {
+		const original = new Input();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		handler.set(original);
+		this.clock.tick(0);
+		const clone = original.clone();
+		try {
+			const pending = (
+				handler as unknown as {
+					_pendingRenderDelegate: { delegate: RenderDelegate };
+				}
+			)._pendingRenderDelegate.delegate;
+			const hasPending = (el: Element) =>
+				(el as unknown as { aDelegates: { oDelegate: object }[] }).aDelegates.some(
+					(entry) => entry.oDelegate === pending,
+				);
+			assert.ok(hasPending(original), "focus is pending on the original");
+			assert.notOk(hasPending(clone), "focus callback was not cloned");
+			handler.destroy();
+			assert.notOk(hasPending(original), "destroy detaches the pending callback");
+			assert.notOk(hasPending(clone), "clone cannot retain handler after destroy");
+		} finally {
+			handler.destroy();
+			clone.destroy();
+			original.destroy();
+		}
+	},
+);
+
+QUnit.test(
 	"set() on a non-focusable element attaches an onAfterRendering delegate instead of focusing",
 	function (this: FakeClockContext, assert: Assert) {
 		let captured: RenderDelegate | undefined;

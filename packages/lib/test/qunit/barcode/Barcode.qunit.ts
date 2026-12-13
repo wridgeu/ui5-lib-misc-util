@@ -42,6 +42,41 @@ QUnit.module("ui5.misc.util.barcode.Barcode", {
 	},
 });
 
+QUnit.test("significant spaces survive rendering, export and enlargement", async (assert) => {
+	const value = " A ";
+	control = new Barcode({ value, symbology: "Code128", enlargeable: true });
+	const ready = waitForEvent(control, "rendered");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	await ready;
+	const expected = await control.getGenerator().toSVG({
+		value,
+		symbology: "Code128",
+		scale: control.getScale(),
+		rotation: control.getRotation(),
+		quietZone: control.getQuietZone(),
+		showText: control.getShowText(),
+		foregroundColor: "#000000",
+		backgroundColor: "#ffffff",
+	});
+	assert.strictEqual(
+		await control.exportSVG(),
+		expected,
+		"matches the unmodified generator request",
+	);
+	assert.strictEqual(
+		control.getDomRef("surface")?.querySelector("svg")?.getAttribute("viewBox"),
+		new DOMParser()
+			.parseFromString(expected, "image/svg+xml")
+			.documentElement.getAttribute("viewBox"),
+	);
+	control.openEnlargeDialog();
+	const enlarged = control
+		.getDependents()[0]
+		.findAggregatedObjects(true, (o) => o instanceof Barcode)[0] as Barcode;
+	assert.strictEqual(enlarged.getValue(), value);
+});
+
 QUnit.test("renders Empty state for blank values without firing error", async (assert) => {
 	let errorCount = 0;
 	control = new Barcode({

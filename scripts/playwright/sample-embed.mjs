@@ -1,0 +1,56 @@
+// Exercise the built VitePress page using a deterministic same-origin sample.
+import assert from "node:assert/strict";
+import { existsSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import { chromium } from "@playwright/test";
+
+const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
+const browser = await chromium.launch();
+try {
+	const page = await browser.newPage();
+	await page.route("**/*", (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname.startsWith("/demo/"))
+			return route.fulfill({
+				contentType: "text/html",
+				body: '<script id="sap-ui-bootstrap"></script><button>First</button><button>Last</button>',
+			});
+		const path = resolve(dist, "." + url.pathname);
+		return existsSync(path) && statSync(path).isFile()
+			? route.fulfill({ path })
+			: route.fulfill({ status: 404 });
+	});
+	await page.goto("https://docs.test/guides/recipes/scanner.html");
+	const sample = page.locator(".sdk-sample-wrap").first();
+	const frame = sample.frameLocator("iframe");
+	const button = sample.locator(".sdk-sample-actions button");
+	const background = page.locator("a.header-anchor").first();
+	await frame.getByText("First").waitFor();
+	await button.click();
+	assert.ok(await background.evaluate((el) => !!el.closest("[inert]")), "page is inert");
+	const first = sample.locator("button").first();
+	await frame.getByText("First").focus();
+	await page.keyboard.press("Tab");
+	assert.ok(
+		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
+	);
+	await page.keyboard.press("Tab");
+	assert.ok(
+		await first.evaluate((el) => el === document.activeElement),
+		"Tab from the last iframe control wraps inside the modal",
+	);
+	await page.keyboard.press("Shift+Tab");
+	assert.ok(
+		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
+		"Shift+Tab wraps into the frame",
+	);
+	await page.keyboard.press("Escape");
+	assert.ok(
+		await button.evaluate((el) => el === document.activeElement),
+		"Escape restores focus",
+	);
+	assert.equal(await sample.getAttribute("aria-modal"), null);
+	assert.ok(await background.evaluate((el) => !el.closest("[inert]")), "page is restored");
+} finally {
+	await browser.close();
+}

@@ -16,7 +16,7 @@ import type CompartmentGridItem from "./CompartmentGridItem";
  * Per-render placement record for one item. Exported only so declaration
  * emit can name it in `CompartmentGrid.renderer`'s type.
  *
- * @internal Renderer-internal; signature may change without a semver major bump.
+ * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface PlacedRect {
 	col: number;

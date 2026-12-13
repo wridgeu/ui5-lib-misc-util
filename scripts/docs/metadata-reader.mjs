@@ -51,7 +51,8 @@ function applyJSDocTag(info, tag) {
 	}
 	if (tagName === "since") info.since = tagText;
 	else if (tagName === "deprecated") info.deprecated = tagText || true;
-	else if (tagName === "internal") info.internal = true;
+	// @private keeps signature dependencies in .d.ts when stripInternal is enabled.
+	else if (tagName === "internal" || tagName === "private") info.internal = true;
 	else if (tagName === "returns" || tagName === "return") info.returns = tagText;
 }
 

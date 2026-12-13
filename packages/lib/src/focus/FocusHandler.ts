@@ -517,7 +517,18 @@ export default class FocusHandler extends BaseObject {
 			},
 		};
 		this._pendingRenderDelegate = { element, delegate };
-		element.addEventDelegate(delegate);
+		// UI5's public addEventDelegate always copies the callback to clones.
+		// Use Element's non-cloning registration when available (1.127+).
+		const target = element as Element & {
+			addDelegate?: (
+				d: RenderDelegate,
+				before: boolean,
+				context: object,
+				clone: boolean,
+			) => void;
+		};
+		if (target.addDelegate) target.addDelegate(delegate, false, delegate, false);
+		else element.addEventDelegate(delegate);
 	}
 
 	private _cancelPendingRender(): void {

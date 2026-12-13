@@ -149,6 +149,7 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 ## Property interactions
 
+- The control preserves leading and trailing whitespace for nonblank values. The default encoder accepts opaque hex and RGB colors, including percentage RGB. It rejects unsupported colors and partial transparency with `ENCODING_FAILED`. For generator requests, an eight-digit hex color uses CSS RGBA order and must end in `FF`.
 - **`foregroundColor` / `backgroundColor` vs. `preserveLightSurface`**: Explicit color properties always override `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars inherit the control's computed theme text color over the container background.
 - **`emptyBehavior` vs. `value`**: Applies only while `value` is blank (`Empty` state). When `emptyBehavior="Collapse"`, the empty control hides with `display: none` and `aria-hidden="true"` regardless of `width` and `height`.
 - **`errorCorrectionLevel` vs. `symbology`**: Applies only to QR symbologies (`QR`, `GS1_QR`). Other symbologies ignore this property.

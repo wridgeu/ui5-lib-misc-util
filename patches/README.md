@@ -92,6 +92,8 @@ In `lib/task.js` (line 210), `ui5-tooling-transpile` reads `tsconfig.json` as ra
 
 **`lib/task.js`**: Forwards `stripInternal: true` into the `ts.createProgram()` options object when `tsOptions.compilerOptions?.stripInternal` is truthy. Only `stripInternal` is forwarded (rather than raw `tsOptions.compilerOptions`) so path/rootDir settings in `tsconfig.json` do not interfere with the task's virtual `/resources/` compiler host.
 
+The second hunk uses TypeScript's module scanner to qualify relative imports and re-exports, including multiline declarations. Relative module names are invalid inside the generated ambient modules.
+
 ### When to remove
 
-Remove this patch when `ui5-tooling-transpile` forwards `compilerOptions.stripInternal` (or properly parses `tsconfig.json` `compilerOptions`) into `ts.createProgram()` during `.d.ts` generation. Track upstream at https://github.com/ui5-community/ui5-ecosystem-showcase.
+Remove each hunk when upstream handles the corresponding case. Run the library build to compile the consumer fixture with library checking enabled. Track upstream at https://github.com/ui5-community/ui5-ecosystem-showcase.

@@ -21,6 +21,7 @@ export interface NestIndex {
 /**
  * The owning grid's index accessor, reached structurally so an item
  * never imports the control that aggregates it.
+ * @internal
  */
 type NestIndexHost = { _getNestIndex?: () => NestIndex };
 

@@ -455,6 +455,11 @@ export default class ScannerInput extends InputBase {
 	 * @protected
 	 */
 	onsapenter(event: jQuery.Event): void {
+		// Ignore held-key repeats before touching an armed trailing submission.
+		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) {
+			event.preventDefault();
+			return;
+		}
 		// A newer Enter supersedes an armed Trailing commit even when the guard suppresses it.
 		clearTimeout(this._debounceTimer);
 		this._debounceTimer = undefined;

@@ -39,7 +39,7 @@ import {
 	type MarkedEvent,
 } from "../GridDomUtils";
 import { buildNestIndex, rejectsNest } from "./NestIndex";
-import { FlipAnimator, SWAP_ANIMATION_ID } from "./FlipAnimator";
+import { FlipAnimator } from "./FlipAnimator";
 import { CellGridDropIndicator } from "./CellGridDropIndicator";
 import {
 	CellGridResizeController,
@@ -51,7 +51,8 @@ import type CellGridDragResult from "./CellGridDragResult";
 import type DisplacementPlacement from "./DisplacementPlacement";
 import type Rotation from "./Rotation";
 
-export { SWAP_ANIMATION_ID };
+/** @internal */
+export { SWAP_ANIMATION_ID } from "./FlipAnimator";
 
 export type { default as CellGridDragResult } from "./CellGridDragResult";
 export type { default as DisplacementPlacement } from "./DisplacementPlacement";
@@ -3610,6 +3611,7 @@ export default class CellGrid extends Control {
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
+		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		if (event.isMarked?.()) return;
 		if (!this._isCellEvent(event)) return;
 		if (this._keyboardResizeState) return;

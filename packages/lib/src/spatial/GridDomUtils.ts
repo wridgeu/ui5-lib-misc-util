@@ -4,7 +4,7 @@
  * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
  * so the grids read and set the same mark to interoperate with them.
  *
- * @internal
+ * @private Kept in declarations for the UI5 event handler signatures.
  */
 export type MarkedEvent = {
 	isMarked?(key?: string): boolean;
@@ -69,6 +69,7 @@ export interface GridTrackGeometry {
 	rtl: boolean;
 }
 
+/** @internal */
 const EMPTY_GEOMETRY: GridTrackGeometry = {
 	columnTracks: [],
 	rowTracks: [],

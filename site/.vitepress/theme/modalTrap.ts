@@ -3,7 +3,7 @@ const FOCUSABLE_SELECTOR =
 	'button:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), iframe:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
 function isVisibleFocusable(el: HTMLElement): boolean {
-	return el.checkVisibility({ visibilityProperty: true });
+	return !el.hasAttribute("data-focus-wrap") && el.checkVisibility({ visibilityProperty: true });
 }
 
 /**
@@ -26,7 +26,13 @@ export function trapModalTab(event: KeyboardEvent, container: HTMLElement | null
 	const active = document.activeElement;
 	if (event.shiftKey && (active === first || !container.contains(active))) {
 		event.preventDefault();
-		last.focus();
+		// Shift+Tab at the first toolbar action should enter the sample at its last stop.
+		if (last instanceof HTMLIFrameElement && last.contentDocument) {
+			const inside = [
+				...last.contentDocument.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+			].filter(isVisibleFocusable);
+			(inside.at(-1) ?? last).focus();
+		} else last.focus();
 	} else if (!event.shiftKey && (active === last || !container.contains(active))) {
 		event.preventDefault();
 		first.focus();

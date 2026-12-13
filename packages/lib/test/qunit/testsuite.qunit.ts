@@ -26,6 +26,7 @@ export default {
 		module: "./{name}.qunit",
 	},
 	tests: {
+		KeyboardActivation: { title: "Keyboard activation across controls" },
 		"actions/ActionState": {
 			title: "QUnit Tests for ui5.misc.util.actions.ActionState",
 		},

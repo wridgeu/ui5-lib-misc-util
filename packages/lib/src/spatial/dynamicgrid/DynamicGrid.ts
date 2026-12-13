@@ -384,6 +384,7 @@ export default class DynamicGrid extends Control {
 	}
 
 	onsapenter(oEvent: jQuery.Event & MarkedEvent): void {
+		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
 		this._dispatchActivation(oEvent);
 	}

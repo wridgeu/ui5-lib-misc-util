@@ -38,7 +38,9 @@ function isPrivateMember(node) {
 
 /** @param {ts.Node} node */
 function hasInternalTag(node) {
-	return ts.getJSDocTags(node).some((t) => t.tagName.text === "internal");
+	return ts
+		.getJSDocTags(node)
+		.some((t) => t.tagName.text === "internal" || t.tagName.text === "private");
 }
 
 /** @param {ts.Node} node */

@@ -89,26 +89,41 @@ const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
 
 const RAW_BCID_PATTERN = /^[a-z0-9-]+$/;
 
-const HEX_COLOR_PATTERN = /^(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const HEX_COLOR_PATTERN = /^([0-9a-f]{3}(?:[0-9a-f]{3})?)$/i;
 
 const RGB_COLOR_PATTERN =
-	/^rgba?\(\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*(?:,|\/)\s*(?:0|1|0?\.\d+))?\s*\)$/i;
+	/^rgba?\(\s*(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:\s*[,/]\s*(?:1(?:\.0+)?|100%))?\s*\)$/i;
 
-function normalizeHexColor(color: string | undefined): string | undefined {
+function normalizeHexColor(
+	color: string | undefined,
+	symbology: BarcodeSymbology,
+): string | undefined {
 	if (!color) return undefined;
 	const trimmed = color.trim();
 	if (!trimmed) return undefined;
 	const rgbMatch = RGB_COLOR_PATTERN.exec(trimmed);
 	if (rgbMatch) {
-		const channels = [Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3])];
+		const channels = rgbMatch
+			.slice(1)
+			.map((channel) =>
+				channel.endsWith("%")
+					? (Number(channel.slice(0, -1)) * 255) / 100
+					: Number(channel),
+			);
 		if (channels.every((c) => c >= 0 && c <= 255)) {
-			return channels.map((c) => c.toString(16).padStart(2, "0")).join("");
+			return channels.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("");
 		}
-		return undefined;
 	}
-	const hex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
+	// bwip-js treats eight digits as CMYK. Only pass opaque six-digit RGB.
+	let hex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
+	if (hex.length === 8 && /ff$/i.test(hex)) hex = hex.slice(0, 6);
+	if (hex.length === 4 && /f$/i.test(hex)) hex = hex.slice(0, 3);
 	if (!HEX_COLOR_PATTERN.test(hex)) {
-		return undefined;
+		throw new BarcodeError(
+			"ENCODING_FAILED",
+			"Expected an opaque hex or RGB barcode color.",
+			symbology,
+		);
 	}
 	return hex.length === 3 ? `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}` : hex;
 }
@@ -281,12 +296,12 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		if (request.errorCorrectionLevel && QR_BCIDS.has(bcid)) {
 			opts.eclevel = request.errorCorrectionLevel;
 		}
-		const barcolor = normalizeHexColor(request.foregroundColor);
+		const barcolor = normalizeHexColor(request.foregroundColor, request.symbology);
 		if (barcolor) {
 			opts.barcolor = barcolor;
 			opts.textcolor = barcolor;
 		}
-		const backgroundcolor = normalizeHexColor(request.backgroundColor);
+		const backgroundcolor = normalizeHexColor(request.backgroundColor, request.symbology);
 		if (backgroundcolor) {
 			opts.backgroundcolor = backgroundcolor;
 		}
