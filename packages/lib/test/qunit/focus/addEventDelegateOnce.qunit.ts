@@ -1,4 +1,5 @@
 import Input from "sap/m/Input";
+import MenuItem from "sap/m/MenuItem";
 import VBox from "sap/m/VBox";
 import SaveAction from "sap/m/semantic/SaveAction";
 import JSONModel from "sap/ui/model/json/JSONModel";
@@ -7,6 +8,18 @@ import addEventDelegateOnce from "ui5/misc/util/focus/addEventDelegateOnce";
 import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
 
 QUnit.module("addEventDelegateOnce");
+
+QUnit.test("a menu item cannot safely forward the delegate receiver", (assert) => {
+	const item = new MenuItem();
+	try {
+		assert.strictEqual(
+			addEventDelegateOnce(item, "onkeydown", () => {}),
+			null,
+		);
+	} finally {
+		item.destroy();
+	}
+});
 
 for (const method of ["onBeforeRendering", "onAfterRendering"] as const) {
 	QUnit.test(
@@ -18,9 +31,20 @@ for (const method of ["onBeforeRendering", "onAfterRendering"] as const) {
 			);
 			const clone = template.clone();
 			const parent = new VBox({ items: [clone] });
+			const originalParent = new VBox({ items: [template] });
 			try {
 				parent.placeAt("qunit-fixture");
 				await nextUIUpdate();
+				cancel?.();
+				originalParent.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				const originalRender = sinon.spy(template, "onAfterRendering");
+				originalParent.invalidate();
+				await nextUIUpdate();
+				assert.ok(
+					originalRender.notCalled,
+					"cancel after clone render restores original skipping",
+				);
 				let renders = 0;
 				clone.addEventDelegate({
 					onAfterRendering() {
@@ -37,7 +61,7 @@ for (const method of ["onBeforeRendering", "onAfterRendering"] as const) {
 			} finally {
 				cancel?.();
 				parent.destroy();
-				template.destroy();
+				originalParent.destroy();
 			}
 		},
 	);

@@ -17,17 +17,29 @@ function createDelegate<T extends Element>(
 	requests: WeakMap<T, Handler<T>>,
 ) {
 	const delegate = {
-		// Observe the next actual render without forcing a v4 child to render.
-		// UI5 copies delegates to clones without counting them as render blockers.
-		canSkipRendering: true,
+		// A parent update can reveal an unchanged v4 child. Keep the original
+		// rendering hook blocking until it runs or is cancelled.
+		canSkipRendering: false,
 		[method](this: T, event: jQuery.Event) {
 			// UI5 rebinds the element context on clones. A bubbling event's
 			// srcControl can be a child, so use the receiver for ownership.
 			const callback = requests.get(this);
 			requests.delete(this);
 			if (this.isDestroyed?.()) return;
+			if (!callback) {
+				// UI5 1.127 and 1.154 copy delegates without counting them as
+				// render blockers. Removing a copy must not decrement that count.
+				// The same delegate object is shared with the original.
+				delegate.canSkipRendering = true;
+				try {
+					this.removeEventDelegate(delegate);
+				} finally {
+					delegate.canSkipRendering = false;
+				}
+				return;
+			}
 			this.removeEventDelegate(delegate);
-			callback?.call(this, event);
+			callback.call(this, event);
 		},
 	};
 	return delegate;
@@ -40,7 +52,7 @@ function createDelegate<T extends Element>(
  * Each registration is independent, even on the same element. Returns an
  * idempotent cancellation function. Detach before invoking user code so a
  * synchronous nested dispatch cannot run the callback twice. Returns null for
- * semantic proxies, which bind the original receiver even on clones.
+ * proxies that forward delegates without preserving the receiving element.
  * @internal
  */
 export default function addEventDelegateOnce<T extends Element>(
@@ -48,7 +60,14 @@ export default function addEventDelegateOnce<T extends Element>(
 	method: `on${string}`,
 	callback: Handler<T>,
 ): (() => void) | null {
-	if (element.isA?.("sap.m.semantic.SemanticControl")) return null;
+	if (
+		element.isA?.([
+			"sap.m.semantic.SemanticControl",
+			"sap.f.semantic.SemanticControl",
+			"sap.m.MenuItem",
+		])
+	)
+		return null;
 	const requests = new WeakMap<T, Handler<T>>();
 	requests.set(element, callback);
 	const delegate = createDelegate(method, requests);

@@ -4,6 +4,7 @@ import Dialog from "sap/m/Dialog";
 import Input from "sap/m/Input";
 import Page from "sap/m/Page";
 import Panel from "sap/m/Panel";
+import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
 import VBox from "sap/m/VBox";
 import SaveAction from "sap/m/semantic/SaveAction";
 import ComponentContainer from "sap/ui/core/ComponentContainer";
@@ -917,6 +918,47 @@ function nextTick(): Promise<void> {
 QUnit.module("FocusHandler - public render delegates");
 
 QUnit.test(
+	"a parent reveal satisfies deferred v4 focus without stealing it later",
+	async (assert) => {
+		const host = document.body.appendChild(document.createElement("div"));
+		const target = new ConfirmAction({ text: "Save" });
+		const other = new Input();
+		const panel = new Panel({
+			expandable: true,
+			expanded: false,
+			expandAnimation: false,
+			content: [target],
+		});
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		try {
+			panel.placeAt(host);
+			other.placeAt(host);
+			await nextUIUpdate();
+			assert.ok(target.getDomRef(), "collapsed panel already rendered its child");
+			assert.notOk(target.isFocusable());
+			handler.set(target);
+			await nextTick();
+			panel.setExpanded(true);
+			await nextUIUpdate();
+			assert.strictEqual(
+				document.activeElement,
+				target.getFocusDomRef(),
+				"focused on reveal",
+			);
+			other.focus();
+			target.setText("Changed");
+			await nextUIUpdate();
+			assert.strictEqual(document.activeElement, other.getFocusDomRef(), "request consumed");
+		} finally {
+			handler.destroy();
+			panel.destroy();
+			other.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
 	"semantic proxy deferral warns without registering on its inner control",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const target = new SaveAction();
@@ -926,7 +968,7 @@ QUnit.test(
 		try {
 			handler.set(target);
 			await nextTick();
-			assert.ok(warn.calledWithMatch(sinon.match(/semantic proxy/)));
+			assert.ok(warn.calledWithMatch(sinon.match(/cannot defer focus on delegate proxy/)));
 			assert.ok(register.notCalled);
 		} finally {
 			handler.destroy();

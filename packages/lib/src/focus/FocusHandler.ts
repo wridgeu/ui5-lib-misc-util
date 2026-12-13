@@ -278,6 +278,9 @@ export default class FocusHandler extends BaseObject {
 	 *    dormant render delegate that could hijack focus on a later
 	 *    unrelated render. Call `set()` after removing the blocker (e.g.
 	 *    in the popup's `afterClose`, or in the same tick as `setBusy(false)`).
+	 *    Semantic control proxies in sap.m and sap.f and sap.m.MenuItem
+	 *    cannot reliably forward delegate context. Deferral logs a warning
+	 *    for these proxies. Request focus once the target is focusable.
 	 *
 	 * 2. **Explicit delay** (opt-in via `options.delay`). Shifts the flush
 	 *    itself by N milliseconds. Negative numbers are clamped to `0`;
@@ -505,7 +508,7 @@ export default class FocusHandler extends BaseObject {
 		});
 		if (!cancel) {
 			logger.warning(
-				`FocusHandler.set: cannot defer focus on semantic proxy "${element.getId()}"`,
+				`FocusHandler.set: cannot defer focus on delegate proxy "${element.getId()}"`,
 			);
 			return;
 		}
