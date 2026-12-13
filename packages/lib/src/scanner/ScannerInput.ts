@@ -462,7 +462,7 @@ export default class ScannerInput extends InputBase {
 		if (key.isMarked?.()) return;
 		// Ignore held-key repeats before touching an armed trailing submission.
 		if (repeat) {
-			if (!this._ownsEnter && !this._canSubmit()) return;
+			if (!this._ownsEnter) return;
 			key.setMarked?.();
 			event.preventDefault();
 			return;

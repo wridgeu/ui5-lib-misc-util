@@ -162,6 +162,27 @@ try {
 		[true, true, true, true, true],
 		"negative tab index, positive reverse and forward wrap, table summary and wrap",
 	);
+	await table.getByText("Tail link").evaluate((el) => {
+		el.tabIndex = 1;
+	});
+	const close = page.locator(".sdk-table-modal-close");
+	await close.focus();
+	await page.keyboard.press("Shift+Tab");
+	const backward = await table
+		.getByText("Tail link")
+		.evaluate((el) => el === document.activeElement);
+	await table.getByText("Tail link").focus();
+	await page.keyboard.press("Tab");
+	assert.deepEqual(
+		[backward, await close.evaluate((el) => el === document.activeElement)],
+		[true, true],
+		"positive indices stay inside the table modal",
+	);
+	await page.keyboard.press("Escape");
+	assert.ok(
+		await background.evaluate((el) => !el.closest("[inert]")),
+		"table restores background",
+	);
 } finally {
 	await browser.close();
 }

@@ -351,8 +351,7 @@ export default class Barcode extends Control {
 	}
 
 	public override exit(): void {
-		this._colorObserver?.disconnect();
-		this._colorObserver = undefined;
+		this._stopWatchingColor();
 		this._renderEpoch++;
 		this._lastSvg = null;
 		this._renderedKey = "";
@@ -534,9 +533,24 @@ export default class Barcode extends Control {
 		return "";
 	}
 
-	public override onBeforeRendering(): void {
+	private _stopWatchingColor(): void {
 		this._colorObserver?.disconnect();
 		this._colorObserver = undefined;
+	}
+
+	// A theme tint is presentation state. Only explicit color changes should
+	// retry failed data during an otherwise unrelated rerender.
+	private _failureKey(request: BarcodeRenderRequest, encoderId: string): string {
+		return buildRequestKey(
+			this.getPreserveLightSurface() || this.getForegroundColor().trim()
+				? request
+				: { ...request, foregroundColor: undefined },
+			encoderId,
+		);
+	}
+
+	public override onBeforeRendering(): void {
+		this._stopWatchingColor();
 		const value = this.getValue().trim();
 		if (!value) {
 			this._renderEpoch++;
@@ -555,7 +569,7 @@ export default class Barcode extends Control {
 		if (key === this._renderedKey && this._lastSvg) {
 			this._renderEpoch++;
 			this._visualState = "Ready";
-		} else if (key === this._failedKey) {
+		} else if (this._failedKey && this._failureKey(request, encoderId) === this._failedKey) {
 			this._renderEpoch++;
 			this._visualState = "Error";
 		} else {
@@ -578,8 +592,12 @@ export default class Barcode extends Control {
 		if (root && this._usesThemeColor()) {
 			// addStyleClass and inline styles can change color without invalidating UI5.
 			let color = themeBarColor(root);
-			this._colorObserver = new MutationObserver(() => {
-				if (!root.isConnected || this.isDestroyed() || !this._usesThemeColor()) return;
+			this._colorObserver = new MutationObserver((records) => {
+				if (!root.isConnected || this.isDestroyed() || !this._usesThemeColor()) {
+					this._stopWatchingColor();
+					return;
+				}
+				if (!records.some((record) => record.type === "attributes")) return;
 				const next = themeBarColor(root);
 				if (next === color) return;
 				color = next;
@@ -590,6 +608,8 @@ export default class Barcode extends Control {
 			// the ancestor chain, never unrelated descendants or sibling mutations.
 			for (let node: Element | null = root; node; node = node.parentElement) {
 				this._colorObserver.observe(node, {
+					// Aggregation removal can detach the root without a rendering hook.
+					childList: node !== root,
 					attributes: true,
 					attributeFilter: ["class", "style"],
 				});
@@ -609,6 +629,7 @@ export default class Barcode extends Control {
 				this._mountSvg(this._lastSvg);
 				return;
 			}
+			this._applyDomState("Loading");
 		}
 		void this._generateAndMount();
 	}
@@ -651,7 +672,7 @@ export default class Barcode extends Control {
 	): void {
 		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
 		if (!repeat) this._activationKeys.delete(key);
-		if (event.isMarked?.() || (!this._isInteractive() && !this._activationKeys.has(key)))
+		if (event.isMarked?.() || !(repeat ? this._activationKeys.has(key) : this._isInteractive()))
 			return;
 		if (!repeat) this._activationKeys.add(key);
 		event.setMarked?.();
@@ -696,12 +717,14 @@ export default class Barcode extends Control {
 		const request = this._buildRequest();
 		const epoch = ++this._renderEpoch;
 		let encoderId = "";
+		let failureKey = "";
 		let rendered = false;
 
 		try {
 			const generator = this.getGenerator();
 			encoderId = generator.resolveEncoder(request.symbology)?.id ?? "";
 			const key = buildRequestKey(request, encoderId);
+			failureKey = this._failureKey(request, encoderId);
 			const svg = await generator.toSVG(request);
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
 			const parsed = parseSvgElement(svg);
@@ -727,7 +750,8 @@ export default class Barcode extends Control {
 			const code = extractErrorCode(err);
 			const message = err instanceof Error ? err.message : String(err);
 			this._renderedKey = "";
-			this._failedKey = buildRequestKey(request, encoderId);
+			this._stopWatchingColor();
+			this._failedKey = failureKey || this._failureKey(request, encoderId);
 			this._lastSvg = null;
 			this._lastErrorMessage = message;
 			this._clearSurface();

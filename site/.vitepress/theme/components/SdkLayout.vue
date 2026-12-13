@@ -70,6 +70,28 @@ const tableModalBodyRef = ref<HTMLElement | null>(null);
 const imageCanvasRef = ref<HTMLElement | null>(null);
 const imageModalImgRef = ref<HTMLImageElement | null>(null);
 const modalCardRef = ref<HTMLElement | null>(null);
+const inertBackground = new Set<HTMLElement>();
+
+function restoreBackground(): void {
+	for (const sibling of inertBackground) sibling.inert = false;
+	inertBackground.clear();
+}
+
+// Teleported dialogs share the document's tab order, including positive indices.
+watch(
+	modalCardRef,
+	(card) => {
+		restoreBackground();
+		if (!card) return;
+		for (const sibling of document.body.children) {
+			if (sibling instanceof HTMLElement && !sibling.contains(card) && !sibling.inert) {
+				sibling.inert = true;
+				inertBackground.add(sibling);
+			}
+		}
+	},
+	{ flush: "post" },
+);
 const modalCloseRef = ref<HTMLButtonElement | null>(null);
 
 let activeZooms: Zoom[] = [];
@@ -230,6 +252,7 @@ function closeFullscreen(options?: { restoreFocus?: boolean }): void {
 	imageBaseSize.value = null;
 	resetImageTransform();
 	unlockScroll();
+	restoreBackground();
 	const target = previouslyFocused;
 	previouslyFocused = null;
 	if (options?.restoreFocus !== false && target?.isConnected) {
@@ -589,6 +612,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+	restoreBackground();
 	window.removeEventListener("keydown", onKeyDown);
 	window.removeEventListener("hashchange", onHashChange);
 	window.removeEventListener("resize", onWindowResize);

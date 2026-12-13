@@ -34,8 +34,11 @@ QUnit.test(
 					new KeyboardEvent(type, { bubbles: true, cancelable: true, key, repeat }),
 				);
 			for (const key of ["Enter", " "]) {
-				barcode.attachPress(once);
 				const target = barcode.getDomRef()!;
+				assert.ok(send(target, key));
+				barcode.attachPress(once);
+				assert.ok(send(target, key, true), "new listener cannot claim an existing hold");
+				send(target, key, false, "keyup");
 				assert.notOk(send(target, key));
 				assert.notOk(send(target, key, true));
 				send(target, key, false, "keyup");
@@ -43,7 +46,19 @@ QUnit.test(
 			}
 			barcode.attachPress(once);
 			barcode.getDomRef()!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-			assert.deepEqual(marks, [true, true, false, true, true, false, true]);
+			assert.deepEqual(marks, [
+				false,
+				false,
+				true,
+				true,
+				false,
+				false,
+				false,
+				true,
+				true,
+				false,
+				true,
+			]);
 			marks.length = 0;
 			const input = scanner.getFocusDomRef()!;
 			send(input, "Enter");
@@ -54,11 +69,18 @@ QUnit.test(
 				scanner.setBusy(true);
 			});
 			const field = scanner.getFocusDomRef()!;
+			assert.ok(
+				send(field, "Enter", true),
+				"becoming editable cannot claim an existing hold",
+			);
+			send(field, "Enter", false, "keyup");
 			send(field, "Enter");
 			assert.notOk(send(field, "Enter", true));
 			send(field, "Enter", false, "keyup");
 			assert.ok(send(field, "Enter", true));
-			assert.deepEqual(marks, [false, false, true, true, false]);
+			send(field, "Enter");
+			assert.ok(send(field, "Enter", true), "an already busy scanner leaves Enter alone");
+			assert.deepEqual(marks, [false, false, false, true, true, false, false, false]);
 		} finally {
 			parent.destroy();
 		}

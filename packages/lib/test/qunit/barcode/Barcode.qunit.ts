@@ -1,4 +1,5 @@
 import Element from "sap/ui/core/Element";
+import VBox from "sap/m/VBox";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import Barcode from "ui5/misc/util/barcode/Barcode";
@@ -115,7 +116,12 @@ QUnit.test(
 );
 
 QUnit.test("style class changes refresh mounted bars and exports together", async (assert) => {
-	control = new Barcode({ value: "A", symbology: "Code128", preserveLightSurface: false });
+	control = new Barcode({
+		value: "A",
+		symbology: "Code128",
+		preserveLightSurface: false,
+		enlargeable: true,
+	});
 	const style = document.createElement("style");
 	style.textContent = ".ui5MiscUtilBarcode.testDynamicColor { color: rgb(10, 20, 30); }";
 	document.getElementById("qunit-fixture")!.appendChild(style);
@@ -142,9 +148,27 @@ QUnit.test("style class changes refresh mounted bars and exports together", asyn
 	await recolored;
 	assert.strictEqual(stroke(), "#1e140a", "inline color changes reach the rendered barcode");
 	assert.ok((await control.exportSVG()).includes('stroke="#1e140a"'));
+	const generator = control.getGenerator();
+	const encode = generator.toSVG.bind(generator);
+	let resume!: () => void;
+	const gate = new Promise<void>((resolve) => {
+		resume = resolve;
+	});
+	generator.toSVG = async (request) => {
+		await gate;
+		return encode(request);
+	};
+	const restored = waitForEvent(control, "rendered");
 	control.setWidth("15rem");
 	await nextUIUpdate();
-	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.ok(control.getDomRef()?.classList.contains("ui5MiscUtilBarcode--loading"));
+	assert.strictEqual(control.getDomRef()?.getAttribute("role"), "img");
+	assert.notOk(control.getDomRef()?.hasAttribute("tabindex"));
+	assert.ok(control.getDomRef("status")?.textContent);
+	resume();
+	await restored;
+	assert.strictEqual(stroke(), initial);
+	assert.strictEqual(control.getDomRef()?.getAttribute("role"), "button");
 	assert.ok(
 		(await control.exportSVG()).includes('stroke="' + stroke() + '"'),
 		"cache matches the patched DOM",
@@ -174,6 +198,71 @@ for (const value of ["A", "NOT-A-VALID-EAN13"]) {
 			await nextUIUpdate();
 			await new Promise((resolve) => setTimeout(resolve, 0));
 			assert.strictEqual(errors, valid ? 0 : 1);
+			if (!valid) {
+				const message = control.getDomRef("status")?.textContent;
+				control.setWidth("12rem");
+				await nextUIUpdate();
+				assert.strictEqual(errors, 1, "discarded inline color does not retry the failure");
+				const style = document.createElement("style");
+				style.textContent = ".ui5MiscUtilBarcode.failedTint { color: red; }";
+				document.getElementById("qunit-fixture")!.appendChild(style);
+				control.addStyleClass("failedTint");
+				control.setWidth("13rem");
+				await nextUIUpdate();
+				assert.strictEqual(errors, 1, "persistent class changes do not retry the failure");
+				assert.strictEqual(control.getDomRef("status")?.textContent, message);
+				const recovered = waitForEvent(control, "rendered");
+				control.setValue("4006381333931");
+				await nextUIUpdate();
+				await recovered;
+				assert.ok(control.getDomRef("surface")?.querySelector("svg"));
+			}
+		},
+	);
+}
+
+for (const failed of [false, true]) {
+	QUnit.test(
+		"ancestor observation ends on " + (failed ? "failure" : "aggregation removal"),
+		async (assert) => {
+			const barcode = new Barcode({
+				value: "A",
+				symbology: failed ? "EAN13" : "Code128",
+				preserveLightSurface: false,
+			});
+			const host = new VBox({ items: [barcode] });
+			const live = new Set<MutationObserver>();
+			const { observe, disconnect } = MutationObserver.prototype;
+			try {
+				MutationObserver.prototype.observe = function (target, options) {
+					if (
+						target === barcode.getDomRef() &&
+						options?.attributeFilter?.includes("style")
+					)
+						live.add(this);
+					observe.call(this, target, options);
+				};
+				MutationObserver.prototype.disconnect = function () {
+					live.delete(this);
+					disconnect.call(this);
+				};
+				const done = waitForEvent(barcode, failed ? "error" : "rendered");
+				host.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				await done;
+				if (!failed) {
+					assert.strictEqual(live.size, 1);
+					host.removeItem(barcode);
+					await nextUIUpdate();
+				}
+				await Promise.resolve();
+				assert.strictEqual(live.size, 0);
+			} finally {
+				MutationObserver.prototype.observe = observe;
+				MutationObserver.prototype.disconnect = disconnect;
+				host.destroy();
+				barcode.destroy();
+			}
 		},
 	);
 }
