@@ -1,3 +1,39 @@
+diff --git a/node_modules/ui5-tooling-transpile/lib/qualifyModulePaths.js b/node_modules/ui5-tooling-transpile/lib/qualifyModulePaths.js
+new file mode 100644
+index 0000000..6c8e4bc
+--- /dev/null
++++ b/node_modules/ui5-tooling-transpile/lib/qualifyModulePaths.js
+@@ -0,0 +1,30 @@
++const path = require("node:path");
++
++// Parse actual module specifiers. preProcessFile misses namespace re-exports.
++module.exports = function qualifyModulePaths(ts, source, resourcePath, moduleName) {
++	const file = ts.createSourceFile(resourcePath, source, ts.ScriptTarget.Latest);
++	const imports = [];
++	function visit(node) {
++		let specifier;
++		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
++			specifier = node.moduleSpecifier;
++		} else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
++			specifier = node.argument.literal;
++		} else if (ts.isExternalModuleReference(node)) {
++			specifier = node.expression;
++		} else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
++			specifier = node.arguments[0];
++		}
++		if (specifier && ts.isStringLiteralLike(specifier) && /^\.{1,2}\//.test(specifier.text)) {
++			imports.push(specifier);
++		}
++		ts.forEachChild(node, visit);
++	}
++	visit(file);
++	// Replace from the end so offsets in the original source stay valid.
++	for (const specifier of imports.reverse()) {
++		const qualified = path.posix.join(moduleName, "..", specifier.text);
++		source = source.slice(0, specifier.getStart(file)) + JSON.stringify(qualified) + source.slice(specifier.end);
++	}
++	return source;
++};
 diff --git a/node_modules/ui5-tooling-transpile/lib/task.js b/node_modules/ui5-tooling-transpile/lib/task.js
 --- a/node_modules/ui5-tooling-transpile/lib/task.js
 +++ b/node_modules/ui5-tooling-transpile/lib/task.js
@@ -9,7 +45,7 @@ diff --git a/node_modules/ui5-tooling-transpile/lib/task.js b/node_modules/ui5-t
  					allowJs: true,
  					declaration: true,
  					declarationMap: true,
-@@ -229,9 +230,6 @@
+@@ -229,9 +230,1 @@
 -						// rewrite all imports with their fully qualified name
 -						const relativeModulePaths = [...source.matchAll(/import.+("\.{1,2}[^"]+"|'\.{1,2}[^']+')/g)];
 -						relativeModulePaths.forEach((reModPath) => {
@@ -19,13 +55,8 @@ diff --git a/node_modules/ui5-tooling-transpile/lib/task.js b/node_modules/ui5-t
 -								reModPath[0].replaceAll(relativePath, path.posix.join(moduleName, "..", relativePath))
 -							);
 -						});
-+						// Rewrite multiline imports and re-exports too. Work backwards to keep source offsets stable.
-+						for (const { fileName, pos, end } of ts.preProcessFile(source).importedFiles.reverse()) {
-+							if (!fileName.startsWith("./") && !fileName.startsWith("../")) continue;
-+							const qualified = path.posix.join(moduleName, "..", fileName);
-+							source = source.slice(0, pos + 1) + qualified + source.slice(end + 1);
-+						}
-@@ -253,1 +251,2 @@
++						source = require("./qualifyModulePaths")(ts, source, resourcePath, moduleName);
+@@ -253,1 +246,2 @@
 -							sourcesMap[resourcePath] = `declare module "${moduleName}" {\n${source}\n}`;
 +							// Explicit exports keep file-local declarations private in ambient modules.
 +							sourcesMap[resourcePath] = `declare module "${moduleName}" {\n${source}\nexport {};\n}`;

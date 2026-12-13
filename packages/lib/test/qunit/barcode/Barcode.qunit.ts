@@ -93,6 +93,36 @@ QUnit.test("translucent theme text does not break barcode rendering", async (ass
 	assert.ok(control.getDomRef("surface")?.querySelector("svg"));
 });
 
+QUnit.test("style class changes refresh mounted bars and exports together", async (assert) => {
+	control = new Barcode({ value: "A", symbology: "Code128", preserveLightSurface: false });
+	const style = document.createElement("style");
+	style.textContent = ".ui5MiscUtilBarcode.testDynamicColor { color: rgb(10, 20, 30); }";
+	document.getElementById("qunit-fixture")!.appendChild(style);
+	const ready = waitForEvent(control, "rendered");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	await ready;
+	const stroke = () =>
+		control?.getDomRef("surface")?.querySelector("[stroke]")?.getAttribute("stroke");
+	const initial = stroke();
+	for (const enabled of [true, false]) {
+		const updated = waitForEvent(control, "rendered");
+		control.toggleStyleClass("testDynamicColor", enabled);
+		await Promise.resolve();
+		await nextUIUpdate();
+		await updated;
+		assert.strictEqual(stroke(), enabled ? "#0a141e" : initial);
+		assert.ok((await control.exportSVG()).includes('stroke="' + stroke() + '"'));
+	}
+	const recolored = waitForEvent(control, "rendered");
+	control.getDomRef()!.setAttribute("style", "color: rgb(30, 20, 10)");
+	await Promise.resolve();
+	await nextUIUpdate();
+	await recolored;
+	assert.strictEqual(stroke(), "#1e140a", "inline color changes reach the rendered barcode");
+	assert.ok((await control.exportSVG()).includes('stroke="#1e140a"'));
+});
+
 QUnit.test("significant spaces survive rendering, export and enlargement", async (assert) => {
 	const value = " A ";
 	control = new Barcode({ value: "A", symbology: "Code128", enlargeable: true });
@@ -100,10 +130,18 @@ QUnit.test("significant spaces survive rendering, export and enlargement", async
 	control.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	await ready;
+	const label = () => control?.getDomRef()?.getAttribute("aria-label");
+	const originalLabel = label();
 	const updated = waitForEvent(control, "rendered");
 	control.setValue(value);
 	await nextUIUpdate();
 	assert.strictEqual((await updated).value, value);
+	assert.notStrictEqual(
+		label(),
+		originalLabel,
+		"different payloads have distinct accessible names",
+	);
+	assert.ok(label()?.includes("space, A, space"), "both edges are described");
 	const expected = await control.getGenerator().toSVG({
 		value,
 		symbology: "Code128",
@@ -130,6 +168,19 @@ QUnit.test("significant spaces survive rendering, export and enlargement", async
 		.getDependents()[0]
 		.findAggregatedObjects(true, (o) => o instanceof Barcode)[0] as Barcode;
 	assert.strictEqual(enlarged.getValue(), value);
+	assert.strictEqual(enlarged.getAlt(), label());
+});
+
+QUnit.test("padding descriptions preserve counts and respect explicit alt text", async (assert) => {
+	control = new Barcode({ value: "  A\t", symbology: "Code128" });
+	const ready = waitForEvent(control, "rendered");
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	await ready;
+	assert.ok(control.getDomRef()?.getAttribute("aria-label")?.includes("2 times space, A, tab"));
+	control.setAlt("Shipping label");
+	await nextUIUpdate();
+	assert.strictEqual(control.getDomRef()?.getAttribute("aria-label"), "Shipping label");
 });
 
 QUnit.test("renders Empty state for blank values without firing error", async (assert) => {

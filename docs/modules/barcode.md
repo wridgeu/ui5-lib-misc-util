@@ -149,10 +149,10 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 ## Property interactions
 
-- The control preserves leading and trailing whitespace for nonblank values.
+- The control preserves leading and trailing whitespace for nonblank values. The default accessible label describes the padding, including repeated spaces and tabs. Set `alt` to supply a custom description.
 - For the control's UI5 `CSSColor` properties, use `#RGB`, `#RRGGBB` or opaque comma-separated RGB with the default encoder. Explicit named colors, HSL and partial transparency produce `ENCODING_FAILED`.
 - Direct generator requests also accept bare three- or six-digit hex, `#RGBA` or `#RRGGBBAA` with alpha `F` or `FF`, and space-separated RGB. Four or eight digits require the `#` prefix to distinguish CSS alpha from raw encoder formats. RGB channels must be in range (0–255 or 0–100%). Use matching units with commas. Space-separated channels may mix units. Optional decimal alpha must equal 1 or 100%.
-- Explicit `foregroundColor` and `backgroundColor` override `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars use the computed theme text RGB over the container background. Bars remain opaque even when text is translucent. Other computed color spaces fall back to black.
+- Explicit `foregroundColor` and `backgroundColor` override `preserveLightSurface`. When `preserveLightSurface="false"` and no colors are set, bars use the computed theme text RGB over the container background. Changing the control's style class or inline style refreshes the bars if the text color changes. Bars remain opaque even when text is translucent. Other computed color spaces fall back to black.
 - **`emptyBehavior` vs. `value`**: Applies only while `value` is blank (`Empty` state). When `emptyBehavior="Collapse"`, the empty control hides with `display: none` and `aria-hidden="true"` regardless of `width` and `height`.
 - **`errorCorrectionLevel` vs. `symbology`**: Applies only to QR symbologies (`QR`, `GS1_QR`). Other symbologies ignore this property.
 - **`enlargeable` vs. `press` vs. `tooltip`**: `enlargeable="true"` makes the control interactive (`role="button"`, `tabindex="0"`) and defaults `title` to `"Enlarge barcode"` when `tooltip` is unset. `press` fires first and can call `event.preventDefault()` to suppress the built-in dialog. `enlargeable` is inactive in `Empty`, `Loading`, and `Error` states. For toolbar affordance tips with `openEnlargeDialog()`, see [Recipes: barcode](../recipes/barcode.md).

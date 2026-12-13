@@ -317,6 +317,8 @@ onUnmounted(() => {
 					@load="onIframeLoad"
 				/>
 			</div>
+			<!-- Start native backward traversal just after the iframe. -->
+			<span v-if="isFullscreen" tabindex="-1" data-focus-reverse />
 			<!-- Tab from a frame does not bubble to the host window. -->
 			<span
 				v-if="isFullscreen"

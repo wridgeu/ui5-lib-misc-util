@@ -92,7 +92,9 @@ In `lib/task.js` (line 210), `ui5-tooling-transpile` reads `tsconfig.json` as ra
 
 **`lib/task.js`**: Forwards `stripInternal: true` into the `ts.createProgram()` options object when `tsOptions.compilerOptions?.stripInternal` is truthy. Only `stripInternal` is forwarded (rather than raw `tsOptions.compilerOptions`) so path/rootDir settings in `tsconfig.json` do not interfere with the task's virtual `/resources/` compiler host.
 
-The second hunk uses TypeScript's module scanner to qualify relative imports and re-exports, including multiline declarations. Relative module names are invalid inside the generated ambient modules.
+The patch walks the TypeScript syntax tree to qualify relative imports, import types and re-exports. The lightweight module scanner misses namespace re-exports such as `export * as values from "./values"`. Relative module names are invalid inside the generated ambient modules.
+
+An explicit `export {};` keeps file-local declarations private in ordinary ambient modules. Generated settings interfaces rely on implicit exports, so the patch leaves their wrappers alone.
 
 ### When to remove
 

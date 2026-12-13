@@ -224,12 +224,11 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 				unhandled = 0;
 				send(false);
 				const allowed = send(true);
-				if (control !== scanner && control !== barcode)
-					assert.strictEqual(
-						unhandled,
-						0,
-						label + " marks both events for the parent, key " + key,
-					);
+				assert.strictEqual(
+					unhandled,
+					0,
+					label + " marks both events for the parent, key " + key,
+				);
 				assert.strictEqual(count, 1, label + " fires once on held " + key);
 				if (key === " ") assert.notOk(allowed, "repeat cannot scroll");
 				if (control === compartments)

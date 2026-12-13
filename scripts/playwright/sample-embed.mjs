@@ -66,6 +66,26 @@ try {
 	assert.ok(
 		await frame.getByText("First").evaluate((el) => el === el.ownerDocument.activeElement),
 	);
+	await frame.getByText("Last").evaluate((el) => {
+		el.insertAdjacentHTML(
+			"afterend",
+			'<div contenteditable="true">Editor</div><button tabindex="-2">Skip</button><button tabindex="1">Early</button>',
+		);
+	});
+	await first.focus();
+	await page.keyboard.press("Shift+Tab");
+	assert.ok(
+		await frame.getByText("Editor").evaluate((el) => el === el.ownerDocument.activeElement),
+		"native reverse navigation respects editable, negative and positive tab stops",
+	);
+	await page.keyboard.press("Tab");
+	assert.ok(
+		await first.evaluate((el) => el === document.activeElement),
+		"Tab returns to the toolbar",
+	);
+	await frame.getByText("Last").evaluate((el) => {
+		while (el.nextElementSibling) el.nextElementSibling.remove();
+	});
 	await first.evaluate((el) => {
 		el.disabled = true;
 	});

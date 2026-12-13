@@ -455,8 +455,11 @@ export default class ScannerInput extends InputBase {
 	 * @protected
 	 */
 	onsapenter(event: jQuery.Event): void {
+		const key = event as jQuery.Event & { isMarked?(): boolean; setMarked?(): void };
+		if (key.isMarked?.()) return;
 		// Ignore held-key repeats before touching an armed trailing submission.
 		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) {
+			key.setMarked?.();
 			event.preventDefault();
 			return;
 		}
@@ -464,6 +467,7 @@ export default class ScannerInput extends InputBase {
 		clearTimeout(this._debounceTimer);
 		this._debounceTimer = undefined;
 		if (!this._canSubmit()) return;
+		key.setMarked?.();
 		// @ts-expect-error: UI5 keyboard delegate methods are not declared on the InputBase TS type.
 		super.onsapenter(event);
 		if (!this._canSubmit()) return;

@@ -37,14 +37,15 @@ export function trapModalTab(event: KeyboardEvent, container: HTMLElement | null
 	const last = focusables[focusables.length - 1];
 	const active = document.activeElement;
 	if (event.shiftKey && (active === first || !container.contains(active))) {
+		// Move the starting point, then let the browser perform Shift+Tab.
+		// It knows the frame's tab order, including shadow DOM and radio groups.
+		const reverse = container.querySelector<HTMLElement>("[data-focus-reverse]");
+		if (last instanceof HTMLIFrameElement && reverse) {
+			reverse.focus({ preventScroll: true });
+			if (document.activeElement === reverse) return;
+		}
 		event.preventDefault();
-		// Shift+Tab at the first toolbar action should enter the sample at its last stop.
-		if (last instanceof HTMLIFrameElement && last.contentDocument) {
-			const inside = [
-				...last.contentDocument.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-			].filter(isVisibleFocusable);
-			(inside.at(-1) ?? last).focus();
-		} else last.focus();
+		last.focus();
 	} else if (!event.shiftKey && (active === last || !container.contains(active))) {
 		event.preventDefault();
 		first.focus();

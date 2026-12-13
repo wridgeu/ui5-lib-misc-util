@@ -113,6 +113,26 @@ function getBundleText(key: string, fallback: string, args?: unknown[]): string 
 	return getLibBundle()?.getText(key, args) ?? fallback;
 }
 
+// Accessible names collapse whitespace. Describe significant padding out loud.
+function describePadding(padding: string): string {
+	return (padding.match(/(\s)\1*/gu) ?? [])
+		.map((run) => {
+			const name =
+				run[0] === " "
+					? getBundleText("BARCODE_A11Y_SPACE", "space")
+					: run[0] === "\t"
+						? getBundleText("BARCODE_A11Y_TAB", "tab")
+						: "U+" + run.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0");
+			return run.length === 1
+				? name
+				: getBundleText("BARCODE_A11Y_PADDING", run.length + " times " + name, [
+						run.length,
+						name,
+					]);
+		})
+		.join(", ");
+}
+
 function parseErrorCorrectionLevel(raw: string): BarcodeErrorCorrectionLevel | undefined {
 	const upper = raw.trim().toUpperCase();
 	return VALID_EC_LEVELS.has(upper) ? (upper as BarcodeErrorCorrectionLevel) : undefined;
@@ -303,6 +323,7 @@ export default class Barcode extends Control {
 	private _lastSvg: string | null = null;
 	private _lastErrorMessage = "";
 	private _renderEpoch = 0;
+	private _colorObserver?: MutationObserver;
 	private _enlargeDialog: Dialog | null = null;
 
 	/** Implements `sap.ui.core.ILabelable`: root element is a `<div>`, not a form input. */
@@ -329,6 +350,8 @@ export default class Barcode extends Control {
 	}
 
 	public override exit(): void {
+		this._colorObserver?.disconnect();
+		this._colorObserver = undefined;
 		this._renderEpoch++;
 		this._lastSvg = null;
 		this._renderedKey = "";
@@ -472,10 +495,21 @@ export default class Barcode extends Control {
 		}
 		const alt = this.getAlt().trim();
 		if (alt) return alt;
-		const value = this.getValue().trim();
-		if (!value) {
+		const raw = this.getValue();
+		const trimmed = raw.trim();
+		if (!trimmed) {
 			return getBundleText("BARCODE_EMPTY_PLACEHOLDER", "No barcode value");
 		}
+		const value =
+			raw === trimmed
+				? raw
+				: [
+						describePadding(raw.slice(0, raw.length - raw.trimStart().length)),
+						trimmed,
+						describePadding(raw.slice(raw.trimEnd().length)),
+					]
+						.filter(Boolean)
+						.join(", ");
 		return getBundleText("BARCODE_A11Y_LABEL", `${this.getSymbology()} barcode: ${value}`, [
 			this.getSymbology(),
 			value,
@@ -500,6 +534,8 @@ export default class Barcode extends Control {
 	}
 
 	public override onBeforeRendering(): void {
+		this._colorObserver?.disconnect();
+		this._colorObserver = undefined;
 		const value = this.getValue().trim();
 		if (!value) {
 			this._renderEpoch++;
@@ -528,6 +564,27 @@ export default class Barcode extends Control {
 	}
 
 	public override onAfterRendering(): void {
+		const root = this.getDomRef();
+		if (
+			root &&
+			!this.getPreserveLightSurface() &&
+			!this.getForegroundColor().trim() &&
+			this._visualState !== "Empty"
+		) {
+			// addStyleClass and inline styles can change color without invalidating UI5.
+			let color = themeBarColor(root);
+			this._colorObserver = new MutationObserver(() => {
+				const next = themeBarColor(root);
+				if (next === color) return;
+				color = next;
+				// Re-encode in place. A UI5 rerender would discard an inline override.
+				void this._generateAndMount();
+			});
+			this._colorObserver.observe(root, {
+				attributes: true,
+				attributeFilter: ["class", "style"],
+			});
+		}
 		if (this._visualState === "Empty" || this._visualState === "Error") {
 			this._clearSurface();
 			return;
@@ -553,19 +610,20 @@ export default class Barcode extends Control {
 	}
 
 	public onsapenter(event: jQuery.Event): void {
-		if (this._isInteractive()) {
-			event.preventDefault();
-			if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
-			this._activate();
-		}
+		this._activateByKey(event);
 	}
 
 	public onsapspace(event: jQuery.Event): void {
-		if (this._isInteractive()) {
-			event.preventDefault();
-			if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
-			this._activate();
-		}
+		this._activateByKey(event);
+	}
+
+	private _activateByKey(
+		event: jQuery.Event & { isMarked?(): boolean; setMarked?(): void },
+	): void {
+		if (!this._isInteractive() || event.isMarked?.()) return;
+		event.setMarked?.();
+		event.preventDefault();
+		if (!(event.originalEvent as KeyboardEvent | undefined)?.repeat) this._activate();
 	}
 
 	private _activate(): void {
