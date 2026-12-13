@@ -24,11 +24,11 @@ API: [`FocusHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/focus
 
 ### One-shot delegates and cloned controls
 
-UI5 dispatches `onAfterRendering` through event delegates. `attachEventOnce()` listens to events fired through `EventProvider`, so it cannot replace a rendering delegate. The internal `addEventDelegateOnce(element, method, callback)` helper registers through `addEventDelegate()` and detaches through `removeEventDelegate()` before running the callback.
+UI5 dispatches `onAfterRendering` through event delegates. `attachEventOnce()` listens to events fired through `EventProvider`, so it cannot replace a rendering delegate. `FocusHandler` uses the public `addEventDelegate()` and `removeEventDelegate()` APIs to retry focus once per render.
 
-UI5 copies delegates when cloning a template. Each registration keeps its callback in a separate `WeakMap` keyed by the original element. A clone drops its copy on first delivery without consuming the request. The cancellation function holds a `WeakRef` to the target. Call `cancel()` when the request becomes obsolete and `destroy()` in the controller's `onExit()` for immediate cleanup.
+UI5 copies delegates when cloning a template. Rendering a clone leaves the original focus request pending. Call `cancel()` when the request becomes obsolete and `destroy()` in the controller's `onExit()` for immediate cleanup.
 
-The delegate uses `canSkipRendering: true`, so a parent update that skips an unchanged child leaves its request pending until the child actually renders. `sap.m.semantic.SemanticControl` proxies bind copied delegates to the original instance. For these proxies the helper returns `null` and `FocusHandler` logs a warning if deferral is needed. Request focus after the proxy has rendered instead.
+If UI5 skips an unchanged child during a parent update, the request stays pending until the child renders. `sap.m.semantic.SemanticControl` proxies bind copied delegates to the original instance. For these proxies `FocusHandler` logs a warning and skips deferral. Request focus after the proxy has rendered instead.
 
 ## Usage
 

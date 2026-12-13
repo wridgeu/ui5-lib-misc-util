@@ -19,6 +19,8 @@ export { parsePx } from "ui5/misc/util/spatial/GridDomUtils";
 export type { KeyedDomItem } from "ui5/misc/util/spatial/GridDomUtils";
 // @ts-expect-error The entire internal animation module must be absent.
 export * as InternalAnimation from "ui5/misc/util/spatial/cellgrid/FlipAnimator";
+// @ts-expect-error The one-shot delegate is an internal runtime dependency.
+export * as InternalDelegate from "ui5/misc/util/focus/addEventDelegateOnce";
 
 declare const barcode: Barcode;
 declare const dialogs: DialogManager;

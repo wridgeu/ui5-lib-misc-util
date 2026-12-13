@@ -5,9 +5,13 @@
 import type Element from "sap/ui/core/Element";
 import type jQuery from "sap/ui/thirdparty/jquery";
 
+/** @internal */
 type Handler<T extends Element> = (this: T, event: jQuery.Event) => void;
 
-// Keep the copied delegate's closure separate from the caller's element and callback.
+/**
+ * Keep the copied delegate's closure separate from the caller's element and callback.
+ * @internal
+ */
 function createDelegate<T extends Element>(
 	method: `on${string}`,
 	requests: WeakMap<T, Handler<T>>,

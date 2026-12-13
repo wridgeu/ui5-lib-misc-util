@@ -25,7 +25,7 @@ const INTERNAL_DOCS_ALLOWED = [
 const MODULE_PATH_RE = /\bui5\/misc\/util\/([A-Za-z0-9_/-]+)/g;
 const INLINE_CODE_RE = /`([^`\r\n]+)`/g;
 const SYMBOL_MEMBER_RE = /\b([A-Z][A-Za-z0-9_]*)[.#]([A-Za-z_][A-Za-z0-9_]*)\b/g;
-const IDENTIFIER_RE = /\b([A-Z][A-Za-z0-9_]*)\b/g;
+const IDENTIFIER_RE = /\b([A-Za-z][A-Za-z0-9_]*)\b/g;
 const BARE_FILENAME_RE =
 	/^[A-Za-z0-9_.-]+\.(?:[cm]?[jt]sx?|d\.ts|json|md|less|css|xml|html|ya?ml|properties|svg|png|txt|sh)$/i;
 const PATH_LIKE_RE = /^(?:\.{0,2}\/)?[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+$/;
