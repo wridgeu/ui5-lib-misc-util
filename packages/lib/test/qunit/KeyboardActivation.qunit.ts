@@ -11,33 +11,40 @@ import DynamicGridItem from "ui5/misc/util/spatial/dynamicgrid/DynamicGridItem";
 import CompartmentGrid from "ui5/misc/util/spatial/compartmentgrid/CompartmentGrid";
 import CompartmentGridItem from "ui5/misc/util/spatial/compartmentgrid/CompartmentGridItem";
 
+function sendKey(
+	target: Element,
+	key: string,
+	{ type = "keydown", ...options }: KeyboardEventInit & { type?: "keydown" | "keyup" } = {},
+): boolean {
+	return target.dispatchEvent(
+		new KeyboardEvent(type, { bubbles: true, cancelable: true, key, ...options }),
+	);
+}
+
 QUnit.module("Keyboard activation");
+
 QUnit.test("enabling grid shortcuts cannot claim a key already held", async (assert) => {
 	const item = new CellGridItem({ key: "A", column: 1, row: 1 });
 	const grid = new CellGrid({ items: [item], rotateEnabled: false, resizeEnabled: false });
 	try {
 		grid.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		const send = (key: string, repeat = false, type = "keydown") =>
-			item.getDomRef()!.dispatchEvent(
-				new KeyboardEvent(type, {
-					key,
-					repeat,
-					shiftKey: key === " ",
-					bubbles: true,
-					cancelable: true,
-				}),
-			);
-		assert.ok(send("r"));
-		assert.ok(send(" "));
+
+		assert.ok(sendKey(item.getDomRef()!, "r"));
+		assert.ok(sendKey(item.getDomRef()!, " ", { shiftKey: true }));
 		grid.setRotateEnabled(true);
 		grid.setResizeEnabled(true);
 		await nextUIUpdate();
 		for (const key of ["r", " "]) {
-			assert.ok(send(key, true), "repeat remains unhandled for " + key);
-			send(key, false, "keyup");
-			assert.notOk(send(key), "next press is handled for " + key);
-			send(key, false, "keyup");
+			const cell = item.getDomRef()!;
+			const shiftKey = key === " ";
+			assert.ok(
+				sendKey(cell, key, { shiftKey, repeat: true }),
+				"repeat remains unhandled for " + key,
+			);
+			sendKey(cell, key, { shiftKey, type: "keyup" });
+			assert.notOk(sendKey(cell, key, { shiftKey }), "next press is handled for " + key);
+			sendKey(cell, key, { shiftKey, type: "keyup" });
 		}
 	} finally {
 		grid.destroy();
@@ -60,20 +67,20 @@ QUnit.test(
 		try {
 			parent.placeAt("qunit-fixture");
 			await nextUIUpdate();
-			const send = (target: Element, key: string, repeat = false, type = "keydown") =>
-				target.dispatchEvent(
-					new KeyboardEvent(type, { bubbles: true, cancelable: true, key, repeat }),
-				);
+
 			for (const key of ["Enter", " "]) {
 				const target = barcode.getDomRef()!;
-				assert.ok(send(target, key));
+				assert.ok(sendKey(target, key));
 				barcode.attachPress(once);
-				assert.ok(send(target, key, true), "new listener cannot claim an existing hold");
-				send(target, key, false, "keyup");
-				assert.notOk(send(target, key));
-				assert.notOk(send(target, key, true));
-				send(target, key, false, "keyup");
-				assert.ok(send(target, key, true));
+				assert.ok(
+					sendKey(target, key, { repeat: true }),
+					"new listener cannot claim an existing hold",
+				);
+				sendKey(target, key, { type: "keyup" });
+				assert.notOk(sendKey(target, key));
+				assert.notOk(sendKey(target, key, { repeat: true }));
+				sendKey(target, key, { type: "keyup" });
+				assert.ok(sendKey(target, key, { repeat: true }));
 			}
 			barcode.attachPress(once);
 			barcode.getDomRef()!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -92,8 +99,8 @@ QUnit.test(
 			]);
 			marks.length = 0;
 			const input = scanner.getFocusDomRef()!;
-			send(input, "Enter");
-			assert.ok(send(input, "Enter", true));
+			sendKey(input, "Enter");
+			assert.ok(sendKey(input, "Enter", { repeat: true }));
 			scanner.setEditable(true);
 			await nextUIUpdate();
 			scanner.attachSubmit(() => {
@@ -101,16 +108,19 @@ QUnit.test(
 			});
 			const field = scanner.getFocusDomRef()!;
 			assert.ok(
-				send(field, "Enter", true),
+				sendKey(field, "Enter", { repeat: true }),
 				"becoming editable cannot claim an existing hold",
 			);
-			send(field, "Enter", false, "keyup");
-			send(field, "Enter");
-			assert.notOk(send(field, "Enter", true));
-			send(field, "Enter", false, "keyup");
-			assert.ok(send(field, "Enter", true));
-			send(field, "Enter");
-			assert.ok(send(field, "Enter", true), "an already busy scanner leaves Enter alone");
+			sendKey(field, "Enter", { type: "keyup" });
+			sendKey(field, "Enter");
+			assert.notOk(sendKey(field, "Enter", { repeat: true }));
+			sendKey(field, "Enter", { type: "keyup" });
+			assert.ok(sendKey(field, "Enter", { repeat: true }));
+			sendKey(field, "Enter");
+			assert.ok(
+				sendKey(field, "Enter", { repeat: true }),
+				"an already busy scanner leaves Enter alone",
+			);
 			assert.deepEqual(marks, [false, false, false, true, true, false, false, false]);
 		} finally {
 			parent.destroy();
@@ -148,22 +158,17 @@ for (const autoUpdate of [true, false]) {
 				await nextUIUpdate();
 				const cell = item.getDomRef() as HTMLElement;
 				cell.focus();
-				const send = (key: string, repeat = false, type = "keydown") =>
-					cell.dispatchEvent(
-						new KeyboardEvent(type, {
-							key,
-							repeat,
-							bubbles: true,
-							cancelable: true,
-						}),
-					);
-				assert.notOk(send("r"));
-				assert.notOk(send("R", true), "repeat stays consumed after disable");
+
+				assert.notOk(sendKey(cell, "r"));
+				assert.notOk(
+					sendKey(cell, "R", { repeat: true }),
+					"repeat stays consumed after disable",
+				);
 				assert.strictEqual(rotations, 1);
 				assert.strictEqual(escaped, 0);
 				assert.deepEqual(marks, [true, true]);
-				send("r", false, "keyup");
-				assert.ok(send("r"), "disabled shortcut is free on the next press");
+				sendKey(cell, "r", { type: "keyup" });
+				assert.ok(sendKey(cell, "r"), "disabled shortcut is free on the next press");
 				assert.strictEqual(escaped, 1);
 			} finally {
 				parent.destroy();
@@ -215,41 +220,35 @@ QUnit.test("locked cells and resize commits retain keyboard ownership", async (a
 		for (const control of [basic, grid]) {
 			const cell = control.getItems()[0].getDomRef() as HTMLElement;
 			cell.focus();
-			const send = (key: string, shiftKey = false, repeat = false, type = "keydown") =>
-				cell.dispatchEvent(
-					new KeyboardEvent(type, {
-						key,
-						shiftKey,
-						repeat,
-						bubbles: true,
-						cancelable: true,
-					}),
-				);
-			send(" ");
-			send(" ", false, true);
+
+			sendKey(cell, " ");
+			sendKey(cell, " ", { repeat: true });
 			assert.deepEqual(unmarked.splice(0), [], "locked cell consumes Space");
 			if (control === basic) continue;
-			send("r");
-			send("R", true, true);
+			sendKey(cell, "r");
+			sendKey(cell, "R", { shiftKey: true, repeat: true });
 			assert.deepEqual(
 				unmarked.splice(0),
 				[],
 				"rotation is marked for same-control delegates",
 			);
-			for (const shift of [false, true]) {
-				send(" ", true);
-				send("ArrowRight");
-				send(" ", shift);
-				send(" ", shift, true);
+			for (const shiftKey of [false, true]) {
+				sendKey(cell, " ", { shiftKey: true });
+				sendKey(cell, "ArrowRight");
+				sendKey(cell, " ", { shiftKey });
+				sendKey(cell, " ", { shiftKey, repeat: true });
 				assert.deepEqual(
 					unmarked.splice(0),
 					[],
-					"held commit key stays marked, shift=" + shift,
+					"held commit key stays marked, shift=" + shiftKey,
 				);
-				send(" ", shift, false, "keyup");
+				sendKey(cell, " ", { shiftKey, type: "keyup" });
 			}
 			assert.strictEqual(commits, 2, "each gesture commits once");
-			assert.ok(send(" ", true), "fresh Shift+Space remains free when resize is disabled");
+			assert.ok(
+				sendKey(cell, " ", { shiftKey: true }),
+				"fresh Shift+Space remains free when resize is disabled",
+			);
 			assert.strictEqual(
 				unmarked.splice(0).length,
 				2,
@@ -257,7 +256,7 @@ QUnit.test("locked cells and resize commits retain keyboard ownership", async (a
 			);
 			grid.setResizeEnabled(true);
 			item.setResizable(false);
-			send(" ", true);
+			sendKey(cell, " ", { shiftKey: true });
 			assert.deepEqual(unmarked, [], "non-resizable cell consumes the enabled shortcut");
 		}
 	} finally {
@@ -317,18 +316,10 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 			if (!target) continue;
 			for (const key of control === scanner ? ["Enter"] : ["Enter", " "]) {
 				count = 0;
-				const send = (repeat: boolean) =>
-					target.dispatchEvent(
-						new KeyboardEvent("keydown", {
-							bubbles: true,
-							cancelable: true,
-							key,
-							repeat,
-						}),
-					);
+
 				unhandled = 0;
-				send(false);
-				const allowed = send(true);
+				sendKey(target, key);
+				const allowed = sendKey(target, key, { repeat: true });
 				assert.strictEqual(
 					unhandled,
 					0,
@@ -338,8 +329,8 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 				if (key === " ") assert.notOk(allowed, "repeat cannot scroll");
 				if (control === compartments)
 					assert.strictEqual(compartments.getSelectedKey(), "A");
-				target.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true }));
-				send(false);
+				sendKey(target, key, { type: "keyup", cancelable: false });
+				sendKey(target, key);
 				assert.strictEqual(count, 2, label + " accepts a new key press");
 			}
 		}
@@ -387,32 +378,23 @@ QUnit.test(
 			for (const control of [basic, grid]) {
 				const cell = control.getItems()[0].getDomRef() as HTMLElement;
 				cell.focus();
-				const send = (key: string, repeat = false, shiftKey = false) =>
-					cell.dispatchEvent(
-						new KeyboardEvent("keydown", {
-							key,
-							repeat,
-							shiftKey,
-							bubbles: true,
-							cancelable: true,
-						}),
-					);
-				send(" ");
-				send("Enter");
-				send("Enter", true);
+
+				sendKey(cell, " ");
+				sendKey(cell, "Enter");
+				sendKey(cell, "Enter", { repeat: true });
 				assert.deepEqual(
 					unmarked.splice(0),
 					[],
 					control.getMetadata().getName() + " owns Enter during drag",
 				);
-				send("Escape");
+				sendKey(cell, "Escape");
 				if (control === grid) {
-					send(" ", false, true);
-					send(" ", true, true);
-					send("Enter");
-					send("Enter", true);
+					sendKey(cell, " ", { shiftKey: true });
+					sendKey(cell, " ", { shiftKey: true, repeat: true });
+					sendKey(cell, "Enter");
+					sendKey(cell, "Enter", { repeat: true });
 					assert.deepEqual(unmarked, [], "resize owns Shift+Space and Enter");
-					assert.notOk(send("r"), "resize suppresses rotation");
+					assert.notOk(sendKey(cell, "r"), "resize suppresses rotation");
 					assert.strictEqual(rotations, 0, "rotation cannot escape to parent");
 					assert.strictEqual(
 						grid.getItems()[0].getRotation(),

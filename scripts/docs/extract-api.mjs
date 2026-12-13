@@ -84,18 +84,17 @@ function formatSignature(checker, sig) {
 		return { name: p.name, type, optional, rest };
 	});
 	const returnType = overload?.type?.getText() ?? checker.typeToString(sig.getReturnType());
-	let signature = checker.signatureToString(sig);
-	if (overload) {
-		const call = ts.factory.createCallSignature(
-			overload.typeParameters,
-			overload.parameters,
-			overload.type,
-		);
-		signature = ts
-			.createPrinter({ removeComments: true })
-			.printNode(ts.EmitHint.Unspecified, call, overload.getSourceFile())
-			.replace(/;$/, "");
-	}
+	if (!overload) return { signature: checker.signatureToString(sig), params, returnType };
+
+	const call = ts.factory.createCallSignature(
+		overload.typeParameters,
+		overload.parameters,
+		overload.type,
+	);
+	const signature = ts
+		.createPrinter({ removeComments: true })
+		.printNode(ts.EmitHint.Unspecified, call, overload.getSourceFile())
+		.replace(/;$/, "");
 	return { signature, params, returnType };
 }
 

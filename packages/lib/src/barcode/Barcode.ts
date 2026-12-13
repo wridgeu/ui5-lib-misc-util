@@ -515,8 +515,7 @@ export default class Barcode extends Control {
 
 	public override onBeforeRendering(): void {
 		this._stopWatchingColor();
-		const value = this.getValue().trim();
-		if (!value) {
+		if (!this.getValue().trim()) {
 			this._renderEpoch++;
 			this._visualState = "Empty";
 			this._renderedKey = "";
@@ -634,8 +633,9 @@ export default class Barcode extends Control {
 	): void {
 		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
 		if (!repeat) this._activationKeys.delete(key);
-		if (event.isMarked?.() || !(repeat ? this._activationKeys.has(key) : this._isInteractive()))
-			return;
+		if (event.isMarked?.()) return;
+		const ownsKey = repeat ? this._activationKeys.has(key) : this._isInteractive();
+		if (!ownsKey) return;
 		if (!repeat) this._activationKeys.add(key);
 		event.setMarked?.();
 		event.preventDefault();

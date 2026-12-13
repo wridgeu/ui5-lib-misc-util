@@ -66,12 +66,11 @@ const DELEGATE_PROXIES = [
  * @internal
  */
 function createDelegate<T extends Element>(
-	method: `on${string}`,
+	method: ControlDelegateMethod,
 	requests: WeakMap<T, DelegateHandler<T>>,
 ) {
 	const delegate = {
-		// A parent update can reveal an unchanged v4 child. Keep the original
-		// rendering hook blocking until it runs or is cancelled.
+		// A parent render can reveal an unchanged v4 child. Keep its rendering hook active.
 		canSkipRendering: false,
 		[method](this: T, event: jQuery.Event) {
 			// UI5 rebinds the element context on clones. A bubbling event's
@@ -80,9 +79,8 @@ function createDelegate<T extends Element>(
 			requests.delete(this);
 			if (this.isDestroyed?.()) return;
 			if (!callback) {
-				// UI5 1.127 and 1.154 copy delegates without counting them as
-				// render blockers. Removing a copy must not decrement that count.
-				// The same delegate object is shared with the original.
+				// UI5 1.127 and 1.154 copy delegates without counting them as render
+				// blockers. Skip the decrement only while removing the shared copy.
 				delegate.canSkipRendering = true;
 				try {
 					this.removeEventDelegate(delegate);

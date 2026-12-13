@@ -6,6 +6,11 @@ import { chromium } from "@playwright/test";
 
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
 const base = ("/" + (process.env.DOCS_BASE?.trim() ?? "") + "/").replace(/\/+/g, "/");
+
+async function assertFocused(locator, message) {
+	assert.ok(await locator.evaluate((el) => el === el.ownerDocument.activeElement), message);
+}
+
 const browser = await chromium.launch();
 try {
 	const page = await browser.newPage();
@@ -53,66 +58,49 @@ try {
 	await page.goto("https://docs.test" + base + "guides/recipes/scanner.html");
 	const sample = page.locator(".sdk-sample-wrap").first();
 	const frame = sample.frameLocator("iframe");
+	const frameFirst = frame.getByText("First");
+	const frameLast = frame.getByText("Last");
 	const button = sample.locator(".sdk-sample-actions button");
 	const background = page.locator("a.header-anchor").first();
-	await frame.getByText("First").waitFor();
+	await frameFirst.waitFor();
 	await button.click();
 	assert.ok(await background.evaluate((el) => !!el.closest("[inert]")), "page is inert");
 	const first = sample.locator("button").first();
-	const hostChecks = [];
+
 	const link = sample.locator(".sdk-sample-actions a");
 	await sample.locator(".sdk-sample-card").evaluate((el) => {
 		el.insertAdjacentHTML("afterbegin", '<div tabindex="-2">Skip</div>');
 	});
 	await first.focus();
 	await page.keyboard.press("Shift+Tab");
-	hostChecks.push(
-		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
-	);
+	await assertFocused(frameLast, "Reverse wrap skips negative tab indices");
 	await sample.locator('[tabindex="-2"]').evaluate((el) => el.remove());
 	await link.evaluate((el) => {
 		el.tabIndex = 1;
 	});
 	await link.focus();
 	await page.keyboard.press("Shift+Tab");
-	hostChecks.push(
-		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
-	);
+	await assertFocused(frameLast, "Shift+Tab from the positive tab stop wraps into the frame");
 	await page.keyboard.press("Tab");
-	hostChecks.push(await link.evaluate((el) => el === document.activeElement));
+	await assertFocused(link, "Tab wraps to the positive tab stop");
 	await link.evaluate((el) => el.removeAttribute("tabindex"));
-	await frame.getByText("First").focus();
+	await frameFirst.focus();
 	await page.keyboard.press("Tab");
-	assert.ok(
-		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
-	);
+	await assertFocused(frameLast, "Tab reaches the last enabled button in the frame");
 	await page.keyboard.press("Tab");
-	assert.ok(
-		await first.evaluate((el) => el === document.activeElement),
-		"Tab from the last iframe control wraps inside the modal",
-	);
+	await assertFocused(first, "Tab from the last iframe control wraps inside the modal");
 	await page.keyboard.press("Shift+Tab");
-	assert.ok(
-		await sample.locator("iframe").evaluate((el) => el === document.activeElement),
-		"Shift+Tab moves focus out of the toolbar",
-	);
-	assert.ok(
-		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
-		"Shift+Tab wraps into the frame",
-	);
+	await assertFocused(sample.locator("iframe"), "Shift+Tab moves focus out of the toolbar");
+	await assertFocused(frameLast, "Shift+Tab wraps into the frame");
 	await page.keyboard.press("Shift+Tab");
 	await page.keyboard.press("Shift+Tab");
-	assert.ok(
-		await sample
-			.locator(".sdk-sample-actions a")
-			.evaluate((el) => el === document.activeElement),
+	await assertFocused(
+		link,
 		"Shift+Tab from the first iframe control returns to the toolbar link",
 	);
 	await page.keyboard.press("Tab");
-	assert.ok(
-		await frame.getByText("First").evaluate((el) => el === el.ownerDocument.activeElement),
-	);
-	await frame.getByText("Last").evaluate((el) => {
+	await assertFocused(frameFirst, "Tab enters the frame from the toolbar link");
+	await frameLast.evaluate((el) => {
 		el.insertAdjacentHTML(
 			"afterend",
 			'<div contenteditable="true">Editor</div><button tabindex="-2">Skip</button><button tabindex="1">Early</button>',
@@ -120,39 +108,30 @@ try {
 	});
 	await first.focus();
 	await page.keyboard.press("Shift+Tab");
-	assert.ok(
-		await frame.getByText("Editor").evaluate((el) => el === el.ownerDocument.activeElement),
+	await assertFocused(
+		frame.getByText("Editor"),
 		"native reverse navigation respects editable, negative and positive tab stops",
 	);
 	await page.keyboard.press("Tab");
-	assert.ok(
-		await first.evaluate((el) => el === document.activeElement),
-		"Tab returns to the toolbar",
-	);
-	await frame.getByText("Last").evaluate((el) => {
+	await assertFocused(first, "Tab returns to the toolbar");
+	await frameLast.evaluate((el) => {
 		while (el.nextElementSibling) el.nextElementSibling.remove();
 	});
 	await first.evaluate((el) => {
 		el.disabled = true;
 	});
-	await frame.getByText("Last").focus();
+	await frameLast.focus();
 	await page.keyboard.press("Tab");
-	assert.ok(
-		await sample
-			.locator("button:enabled, a[href]")
-			.first()
-			.evaluate((el) => el === document.activeElement),
+	await assertFocused(
+		sample.locator("button:enabled, a[href]").first(),
 		"wrap skips a disabled first action",
 	);
 	await first.evaluate((el) => {
 		el.disabled = false;
 	});
-	await frame.getByText("First").focus();
+	await frameFirst.focus();
 	await page.keyboard.press("Escape");
-	assert.ok(
-		await button.evaluate((el) => el === document.activeElement),
-		"Escape restores focus",
-	);
+	await assertFocused(button, "Escape restores focus");
 	assert.equal(await sample.getAttribute("aria-modal"), null);
 	assert.ok(await background.evaluate((el) => !el.closest("[inert]")), "page is restored");
 	await page
@@ -168,45 +147,24 @@ try {
 	await expandTable.focus();
 	await page.keyboard.press("Enter");
 	const table = page.locator(".sdk-table-modal-body");
-	await table.getByText("Tail link").focus();
+	const tailLink = table.getByText("Tail link");
+	await tailLink.focus();
 	assert.ok(
 		await background.evaluate((el) => !!el.closest("[inert]")),
 		"table isolates background",
 	);
 	await page.keyboard.press("Tab");
-	hostChecks.push(
-		await table
-			.locator("summary")
-			.last()
-			.evaluate((el) => el === document.activeElement),
-	);
+	await assertFocused(table.locator("summary").last(), "Tab reaches the disclosure summary");
 	await page.keyboard.press("Tab");
-	hostChecks.push(
-		await page
-			.locator(".sdk-table-modal-close")
-			.evaluate((el) => el === document.activeElement),
-	);
-	assert.deepEqual(
-		hostChecks,
-		[true, true, true, true, true],
-		"negative tab index, positive reverse and forward wrap, table summary and wrap",
-	);
-	await table.getByText("Tail link").evaluate((el) => {
+	const close = page.locator(".sdk-table-modal-close");
+	await assertFocused(close, "Tab from the summary wraps to Close");
+	await tailLink.evaluate((el) => {
 		el.tabIndex = 1;
 	});
-	const close = page.locator(".sdk-table-modal-close");
-	await close.focus();
 	await page.keyboard.press("Shift+Tab");
-	const backward = await table
-		.getByText("Tail link")
-		.evaluate((el) => el === document.activeElement);
-	await table.getByText("Tail link").focus();
+	await assertFocused(tailLink, "Shift+Tab from Close reaches the positive tab stop");
 	await page.keyboard.press("Tab");
-	assert.deepEqual(
-		[backward, await close.evaluate((el) => el === document.activeElement)],
-		[true, true],
-		"positive indices stay inside the table modal",
-	);
+	await assertFocused(close, "Tab from the positive tab stop returns to Close");
 	await table.evaluate((el) => {
 		const tail = document.createElement("div");
 		tail.tabIndex = -1;
@@ -214,8 +172,8 @@ try {
 		tail.focus();
 	});
 	await page.keyboard.press("Tab");
-	assert.ok(
-		await table.getByText("Tail link").evaluate((el) => el === document.activeElement),
+	await assertFocused(
+		tailLink,
 		"Tab from a programmatically focused tail wraps to the first stop",
 	);
 	await page.keyboard.press("Escape");
@@ -223,10 +181,7 @@ try {
 		await background.evaluate((el) => !el.closest("[inert]")),
 		"table restores background",
 	);
-	assert.ok(
-		await expandTable.evaluate((el) => el === document.activeElement),
-		"Escape returns focus to the table trigger",
-	);
+	await assertFocused(expandTable, "Escape returns focus to the table trigger");
 	await expandTable.evaluate((el) => el.click());
 	await close.waitFor();
 	await expandTable.evaluate((el) => {
