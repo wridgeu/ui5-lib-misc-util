@@ -1,5 +1,4 @@
 import Log from "sap/base/Log";
-import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import VBox from "sap/m/VBox";
@@ -105,32 +104,8 @@ function parseSvgElement(svgMarkup: string): SVGSVGElement | null {
 	return svg;
 }
 
-function getLibBundle(): ResourceBundle | undefined {
-	return Lib.getResourceBundleFor("ui5.misc.util");
-}
-
 function getBundleText(key: string, fallback: string, args?: unknown[]): string {
-	return getLibBundle()?.getText(key, args) ?? fallback;
-}
-
-// Accessible names collapse whitespace. Describe significant padding out loud.
-function describePadding(padding: string): string {
-	return (padding.match(/(\s)\1*/gu) ?? [])
-		.map((run) => {
-			const name =
-				run[0] === " "
-					? getBundleText("BARCODE_A11Y_SPACE", "space")
-					: run[0] === "\t"
-						? getBundleText("BARCODE_A11Y_TAB", "tab")
-						: "U+" + run.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0");
-			return run.length === 1
-				? name
-				: getBundleText("BARCODE_A11Y_PADDING", run.length + " times " + name, [
-						run.length,
-						name,
-					]);
-		})
-		.join(", ");
+	return Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args, true) ?? fallback;
 }
 
 function parseErrorCorrectionLevel(raw: string): BarcodeErrorCorrectionLevel | undefined {
@@ -495,21 +470,10 @@ export default class Barcode extends Control {
 		}
 		const alt = this.getAlt().trim();
 		if (alt) return alt;
-		const raw = this.getValue();
-		const trimmed = raw.trim();
-		if (!trimmed) {
+		const value = this.getValue().trim();
+		if (!value) {
 			return getBundleText("BARCODE_EMPTY_PLACEHOLDER", "No barcode value");
 		}
-		const value =
-			raw === trimmed
-				? raw
-				: [
-						describePadding(raw.slice(0, raw.length - raw.trimStart().length)),
-						trimmed,
-						describePadding(raw.slice(raw.trimEnd().length)),
-					]
-						.filter(Boolean)
-						.join(", ");
 		return getBundleText("BARCODE_A11Y_LABEL", `${this.getSymbology()} barcode: ${value}`, [
 			this.getSymbology(),
 			value,

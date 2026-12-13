@@ -1,3 +1,4 @@
+import Lib from "sap/ui/core/Lib";
 import Element from "sap/ui/core/Element";
 import VBox from "sap/m/VBox";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
@@ -331,12 +332,11 @@ QUnit.test("significant spaces survive rendering, export and enlargement", async
 	control.setValue(value);
 	await nextUIUpdate();
 	assert.strictEqual((await updated).value, value);
-	assert.notStrictEqual(
+	assert.strictEqual(
 		label(),
 		originalLabel,
-		"different payloads have distinct accessible names",
+		"the default accessible label ignores edge whitespace",
 	);
-	assert.ok(label()?.includes("space, A, space"), "both edges are described");
 	const expected = await control.getGenerator().toSVG({
 		value,
 		symbology: "Code128",
@@ -366,16 +366,34 @@ QUnit.test("significant spaces survive rendering, export and enlargement", async
 	assert.strictEqual(enlarged.getAlt(), label());
 });
 
-QUnit.test("padding descriptions preserve counts and respect explicit alt text", async (assert) => {
-	control = new Barcode({ value: "  A\t", symbology: "Code128" });
-	const ready = waitForEvent(control, "rendered");
-	control.placeAt("qunit-fixture");
-	await nextUIUpdate();
-	await ready;
-	assert.ok(control.getDomRef()?.getAttribute("aria-label")?.includes("2 times space, A, tab"));
-	control.setAlt("Shipping label");
-	await nextUIUpdate();
-	assert.strictEqual(control.getDomRef()?.getAttribute("aria-label"), "Shipping label");
+QUnit.test(
+	"default accessible labels trim spaces and tabs and respect explicit alt text",
+	async (assert) => {
+		control = new Barcode({ value: "  A\t", symbology: "Code128" });
+		const ready = waitForEvent(control, "rendered");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await ready;
+		assert.strictEqual(control.getDomRef()?.getAttribute("aria-label"), "Code128 barcode: A");
+		control.setAlt("Shipping label");
+		await nextUIUpdate();
+		assert.strictEqual(control.getDomRef()?.getAttribute("aria-label"), "Shipping label");
+	},
+);
+
+QUnit.test("a missing translation falls back to readable label text", (assert) => {
+	control = new Barcode({ value: " A ", symbology: "Code128" });
+	const bundle = Lib.getResourceBundleFor("ui5.misc.util")!;
+	const text = sinon
+		.stub(bundle, "getText")
+		.callsFake((key: string, _args?: unknown[], ignoreKeyFallback?: boolean) =>
+			ignoreKeyFallback ? undefined : key,
+		);
+	try {
+		assert.strictEqual(control._getAccessibleLabel(), "Code128 barcode: A");
+	} finally {
+		text.restore();
+	}
 });
 
 QUnit.test("renders Empty state for blank values without firing error", async (assert) => {
