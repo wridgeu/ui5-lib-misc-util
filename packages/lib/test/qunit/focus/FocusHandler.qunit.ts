@@ -621,6 +621,7 @@ QUnit.test(
 		el.isFocusable = () => true;
 		const clone = makeMockElement("clone");
 		captured?.onAfterRendering.call(clone, { srcControl: clone });
+		await Promise.resolve();
 		assertNotFocused(assert, el, "clone rendering cannot consume the original request");
 		assert.ok(
 			(clone.removeEventDelegate as sinon.SinonSpy).calledOnceWith(captured),
@@ -641,7 +642,7 @@ QUnit.test(
 
 QUnit.test(
 	"a new set() cancels a pending render delegate from an earlier non-focusable set()",
-	function (this: FakeClockContext, assert: Assert) {
+	async function (this: FakeClockContext, assert: Assert) {
 		let el1Delegate: RenderDelegate | undefined;
 		const el1 = makeMockElement("el1", {
 			focusable: false,
@@ -661,7 +662,7 @@ QUnit.test(
 		assert.ok(el1Delegate, "el1 non-focusable: delegate attached");
 
 		handler.set("el2");
-		this.clock.tick(0);
+		finishTimerPhase(this.clock, 0);
 
 		assert.ok(
 			(el1.removeEventDelegate as sinon.SinonSpy).calledOnce,
@@ -669,6 +670,7 @@ QUnit.test(
 		);
 		el1.isFocusable = () => true;
 		el1Delegate?.onAfterRendering.call(el1); // already queued by UI5 before cancellation
+		await Promise.resolve();
 		assertNotFocused(assert, el1, "stale render cannot restore a cancelled request");
 		assertFocused(assert, el2, "el2 (the last call) was focused instead");
 
