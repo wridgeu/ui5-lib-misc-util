@@ -6,6 +6,7 @@
 import { inBrowser, withBase } from "vitepress";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
+import ApiCallable from "./ApiCallable.vue";
 import SampleEmbed from "./SampleEmbed.vue";
 
 interface ParamInfo {
@@ -610,6 +611,10 @@ function formatDefault(val: unknown): string {
 			/>
 			<h2 class="sdk-section-heading">Import</h2>
 			<div class="sdk-code-block" v-html="importSnippetHtml" />
+			<template v-if="defaultSymbol?.kind === 'function'">
+				<h2 class="sdk-section-heading">Signature</h2>
+				<ApiCallable :fn="defaultSymbol" overview />
+			</template>
 			<div v-if="defaultSymbol?.examplesHtml?.length" class="sdk-mt-md">
 				<h2 class="sdk-section-heading">Examples</h2>
 				<div
@@ -845,35 +850,7 @@ function formatDefault(val: unknown): string {
 				<p v-if="m.deprecatedHtml" class="sdk-deprecated-note">
 					<strong>Deprecated:</strong> <span v-html="m.deprecatedHtml" />
 				</p>
-				<div v-for="(ov, idx) in m.overloads" :key="idx" class="sdk-signature">
-					<code class="sdk-code">{{ m.name }}{{ ov.signature }}</code>
-				</div>
-				<div
-					v-if="m.descriptionHtml || m.summaryHtml"
-					class="sdk-mt-sm sdk-md"
-					v-html="m.descriptionHtml || m.summaryHtml"
-				/>
-				<div
-					v-if="m.paramsDocHtml && Object.keys(m.paramsDocHtml).length"
-					class="sdk-jsdoc-section"
-				>
-					<strong>Parameters:</strong>
-					<ul class="sdk-jsdoc-list">
-						<li v-for="(pDescHtml, pName) in m.paramsDocHtml" :key="pName">
-							<code class="sdk-code">{{ pName }}</code
-							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
-						</li>
-					</ul>
-				</div>
-				<p v-if="m.returnsHtml" class="sdk-jsdoc-section">
-					<strong>Returns:</strong> <span v-html="m.returnsHtml" />
-				</p>
-				<div v-if="m.throwsHtml?.length" class="sdk-jsdoc-section">
-					<strong>Throws:</strong>
-					<ul class="sdk-jsdoc-list">
-						<li v-for="(itemHtml, idx) in m.throwsHtml" :key="idx" v-html="itemHtml" />
-					</ul>
-				</div>
+				<ApiCallable :fn="m" />
 			</div>
 
 			<div v-for="fn in exportedFunctions" :key="fn.fqn" class="sdk-member-card">
@@ -890,35 +867,7 @@ function formatDefault(val: unknown): string {
 				<p v-if="fn.deprecatedHtml" class="sdk-deprecated-note">
 					<strong>Deprecated:</strong> <span v-html="fn.deprecatedHtml" />
 				</p>
-				<div v-for="(ov, idx) in fn.overloads ?? []" :key="idx" class="sdk-signature">
-					<code class="sdk-code">{{ fn.name }}{{ ov.signature }}</code>
-				</div>
-				<div
-					v-if="fn.descriptionHtml || fn.summaryHtml"
-					class="sdk-mt-sm sdk-md"
-					v-html="fn.descriptionHtml || fn.summaryHtml"
-				/>
-				<div
-					v-if="fn.paramsDocHtml && Object.keys(fn.paramsDocHtml).length"
-					class="sdk-jsdoc-section"
-				>
-					<strong>Parameters:</strong>
-					<ul class="sdk-jsdoc-list">
-						<li v-for="(pDescHtml, pName) in fn.paramsDocHtml" :key="pName">
-							<code class="sdk-code">{{ pName }}</code
-							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
-						</li>
-					</ul>
-				</div>
-				<p v-if="fn.returnsHtml" class="sdk-jsdoc-section">
-					<strong>Returns:</strong> <span v-html="fn.returnsHtml" />
-				</p>
-				<div v-if="fn.throwsHtml?.length" class="sdk-jsdoc-section">
-					<strong>Throws:</strong>
-					<ul class="sdk-jsdoc-list">
-						<li v-for="(itemHtml, idx) in fn.throwsHtml" :key="idx" v-html="itemHtml" />
-					</ul>
-				</div>
+				<ApiCallable :fn="fn" />
 				<div v-if="fn.examplesHtml?.length" class="sdk-jsdoc-section">
 					<strong>Examples:</strong>
 					<div

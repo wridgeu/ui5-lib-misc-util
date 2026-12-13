@@ -75,7 +75,25 @@ function formatSignature(checker, sig) {
 		return { name: p.name, type, optional, rest };
 	});
 	const returnType = checker.typeToString(sig.getReturnType());
-	const signature = checker.signatureToString(sig);
+	// Preserve the declared names in overloads. The checker can expand a short
+	// alias into a truncated union such as "onclick" | ... 29 more ...
+	const declaration = sig.declaration;
+	let signature = checker.signatureToString(sig);
+	if (
+		declaration &&
+		ts.isFunctionDeclaration(declaration) &&
+		!declaration.body &&
+		declaration.type
+	) {
+		const call = ts.factory.createCallSignature(
+			declaration.typeParameters,
+			declaration.parameters,
+			declaration.type,
+		);
+		signature = ts
+			.createPrinter({ removeComments: true })
+			.printNode(ts.EmitHint.Unspecified, call, declaration.getSourceFile());
+	}
 	return { signature, params, returnType };
 }
 
@@ -571,12 +589,27 @@ function extractDeclarationPayload(
 	}
 	if (ts.isTypeAliasDeclaration(primary)) {
 		const unionValues = readUnionValues(primary);
+		// Tuple-backed literal unions may refer to private constants unavailable to readers.
+		const parts = ts.isUnionTypeNode(primary.type) ? primary.type.types : [primary.type];
+		const fromTuple = parts.some(
+			(part) =>
+				ts.isIndexedAccessTypeNode(part) &&
+				part.indexType.kind === ts.SyntaxKind.NumberKeyword &&
+				ts.isParenthesizedTypeNode(part.objectType) &&
+				ts.isTypeQueryNode(part.objectType.type),
+		);
 		return {
 			...base,
 			kind: manifestSets.types.has(fqn) && unionValues ? "enum" : "type",
 			isUi5Type: manifestSets.types.has(fqn),
 			typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
-			typeText: primary.type.getText(),
+			typeText: fromTuple
+				? checker.typeToString(
+						checker.getTypeFromTypeNode(primary.type),
+						primary,
+						ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias,
+					)
+				: primary.type.getText(),
 			values: unionValues,
 		};
 	}

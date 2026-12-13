@@ -2,7 +2,12 @@ import type Barcode from "ui5/misc/util/barcode/Barcode";
 import type DialogManager from "ui5/misc/util/dialog/DialogManager";
 import type View from "sap/ui/core/mvc/View";
 import type Item from "sap/ui/core/Item";
-import addEventDelegateOnce from "ui5/misc/util/event/addEventDelegateOnce";
+import type Control from "sap/ui/core/Control";
+import addEventDelegateOnce, {
+	type ControlDelegateMethod,
+	type ElementDelegateMethod,
+	type DelegateHandler,
+} from "ui5/misc/util/event/addEventDelegateOnce";
 // Prove these modules resolve before checking that particular names are absent.
 export type { default as Encoder } from "ui5/misc/util/barcode/BwipJsEncoder";
 export type { default as FocusHandler } from "ui5/misc/util/focus/FocusHandler";
@@ -22,6 +27,11 @@ export type { KeyedDomItem } from "ui5/misc/util/spatial/GridDomUtils";
 // @ts-expect-error The entire internal animation module must be absent.
 export * as InternalAnimation from "ui5/misc/util/spatial/cellgrid/FlipAnimator";
 
+export function afterNextRender<T extends Control>(control: T, fn: DelegateHandler<T>): () => void {
+	const method: ControlDelegateMethod = "onAfterRendering";
+	return addEventDelegateOnce(control, method, fn);
+}
+
 declare const item: Item;
 declare const barcode: Barcode;
 declare const mixed: Item | Barcode;
@@ -32,7 +42,8 @@ const cancel = addEventDelegateOnce(barcode, "onAfterRendering", function (event
 	this.notARealMethod();
 });
 cancel();
-addEventDelegateOnce(item, "onsapenter", function () {
+const keyMethod: ElementDelegateMethod = "onsapenter";
+addEventDelegateOnce(item, keyMethod, function () {
 	this.getKey();
 });
 // @ts-expect-error A non-control cannot receive rendering hooks.

@@ -35,7 +35,7 @@ Working snippets lifted from [`packages/demo-app`](../packages/demo-app/README.m
 
 ## Utility Modules (API Reference)
 
-Each utility module below has zero cross-module imports. You can consume it from the library or [extract it standalone](getting-started/extraction-guide.md).
+Use the library directly or [extract individual utilities](getting-started/extraction-guide.md). When copying `focus`, include `event/addEventDelegateOnce.ts`.
 
 | Module                | API Reference                           | Recipes                                     | Summary                                                                                                                            |
 | :-------------------- | :-------------------------------------- | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- |

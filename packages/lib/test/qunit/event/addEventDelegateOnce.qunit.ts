@@ -11,6 +11,15 @@ import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
 
 QUnit.module("addEventDelegateOnce");
 
+QUnit.test("invalid targets fail at registration", (assert) => {
+	for (const target of [null, undefined, "myInput", document.body, { addEventDelegate() {} }]) {
+		assert.throws(
+			() => Reflect.apply(addEventDelegateOnce, undefined, [target, "onclick", () => {}]),
+			/Expected a live UI5 element/,
+		);
+	}
+});
+
 QUnit.test("rejects misspelled methods, invalid callbacks and destroyed controls", (assert) => {
 	const input = new Input();
 	try {

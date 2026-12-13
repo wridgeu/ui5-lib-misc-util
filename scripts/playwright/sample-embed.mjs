@@ -26,6 +26,30 @@ try {
 			? route.fulfill({ path })
 			: route.fulfill({ status: 404 });
 	});
+	await page.goto("https://docs.test" + base + "api/event/addEventDelegateOnce.html");
+	const overview = page.locator("#sdk-panel-overview");
+	const signatures = await overview.locator(".sdk-signature").allTextContents();
+	assert.equal(signatures.length, 2);
+	assert.match(signatures.join(" "), /ControlDelegateMethod/);
+	assert.match(signatures.join(" "), /ElementDelegateMethod/);
+	const details = await overview.innerText();
+	for (const text of [
+		"Parameters:",
+		"callback",
+		"Returns:",
+		"cancel function",
+		"Throws:",
+		"TypeError",
+	]) {
+		assert.ok(details.includes(text), "Missing delegate API detail: " + text);
+	}
+
+	await page.locator("#sdk-tab-types").click();
+	const types = await page.locator("#sdk-panel-types").innerText();
+	assert.match(types, /onsapenter/);
+	assert.match(types, /onAfterRendering/);
+	assert.doesNotMatch(types, /ELEMENT_METHODS|RENDER_METHODS/);
+
 	await page.goto("https://docs.test" + base + "guides/recipes/scanner.html");
 	const sample = page.locator(".sdk-sample-wrap").first();
 	const frame = sample.frameLocator("iframe");

@@ -21,8 +21,8 @@ features:
     - title: Live Playgrounds
       details: Run interactive UI5 samples in the browser alongside copy-ready recipes.
       link: /guides/recipes/
-    - title: Independent Modules
-      details: Zero cross-module imports — install from npm or extract any single module standalone.
+    - title: Module Extraction
+      details: Install from npm or copy individual utilities with the dependencies listed in the extraction guide.
       link: /guides/getting-started/extraction-guide
     - title: OpenUI5 Compatibility
       details: Consume on OpenUI5 1.120-1.126 and inspect the internal UI5 API compatibility table.

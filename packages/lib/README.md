@@ -108,7 +108,7 @@ The [scanner workflow recipe](https://github.com/wridgeu/ui5-lib-misc-util/blob/
 
 ### Utility Modules
 
-Every utility module below has zero cross-module imports and can be consumed from the library or [extracted standalone](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md).
+Use the library directly or [extract individual utilities](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md). When copying `focus`, include `event/addEventDelegateOnce.ts`.
 
 | Module                | API Reference                                                                                       | Recipes                                                                                                 | Summary                                                                                                                          |
 | :-------------------- | :-------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------- |

@@ -47,10 +47,12 @@ const ELEMENT_METHODS = [
 	"onThemeChanged",
 ] as const;
 const RENDER_METHODS = ["onBeforeRendering", "onAfterRendering"] as const;
-type DelegateMethod<T extends Element> =
-	| (typeof ELEMENT_METHODS)[number]
-	| ([T] extends [Control] ? (typeof RENDER_METHODS)[number] : never);
-type Handler<T extends Element> = (this: T, event: jQuery.Event) => void;
+/** Browser events, UI5 keyboard shortcuts and theme changes on elements. @public */
+export type ElementDelegateMethod = (typeof ELEMENT_METHODS)[number];
+/** Controls also receive rendering hooks. @public */
+export type ControlDelegateMethod = ElementDelegateMethod | (typeof RENDER_METHODS)[number];
+/** A delegate callback bound to the original element. @public */
+export type DelegateHandler<T extends Element> = (this: T, event: jQuery.Event) => void;
 
 /** @internal */
 const DELEGATE_PROXIES = [
@@ -65,7 +67,7 @@ const DELEGATE_PROXIES = [
  */
 function createDelegate<T extends Element>(
 	method: `on${string}`,
-	requests: WeakMap<T, Handler<T>>,
+	requests: WeakMap<T, DelegateHandler<T>>,
 ) {
 	const delegate = {
 		// A parent update can reveal an unchanged v4 child. Keep the original
@@ -111,12 +113,29 @@ function createDelegate<T extends Element>(
  * @since 0.2.0
  * @public
  */
+export default function addEventDelegateOnce<T extends Control>(
+	element: T,
+	method: ControlDelegateMethod,
+	callback: DelegateHandler<T>,
+): () => void;
 export default function addEventDelegateOnce<T extends Element>(
 	element: T,
-	method: DelegateMethod<T>,
-	callback: Handler<T>,
+	method: ElementDelegateMethod,
+	callback: DelegateHandler<T>,
+): () => void;
+export default function addEventDelegateOnce<T extends Element>(
+	element: T,
+	method: ControlDelegateMethod,
+	callback: DelegateHandler<T>,
 ): () => void {
-	if (typeof callback !== "function" || element.isDestroyed?.()) {
+	if (
+		!element ||
+		typeof element !== "object" ||
+		typeof element.addEventDelegate !== "function" ||
+		typeof element.removeEventDelegate !== "function" ||
+		element.isDestroyed?.() ||
+		typeof callback !== "function"
+	) {
 		throw new TypeError("Expected a live UI5 element and a callback.");
 	}
 	const control = element.isA?.("sap.ui.core.Control") !== false;
@@ -129,7 +148,7 @@ export default function addEventDelegateOnce<T extends Element>(
 	) {
 		throw new TypeError("Unsupported delegate method for this element: " + method);
 	}
-	const requests = new WeakMap<T, Handler<T>>();
+	const requests = new WeakMap<T, DelegateHandler<T>>();
 	requests.set(element, callback);
 	const delegate = createDelegate(method, requests);
 	const target = new WeakRef(element);

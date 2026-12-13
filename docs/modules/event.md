@@ -36,7 +36,9 @@ Registering a delegate does not trigger a render. If the input never renders, th
 | Observe a browser event               | `addEventDelegateOnce(input, "onkeydown", handler)` or `"onchange"`                 |
 | Listen for a UI5 control event        | `input.attachEventOnce("change", handler)`                                          |
 
-TypeScript suggests supported method names. Each registration detaches before invoking its callback, so even a nested event cannot run it twice. A regular function receives the registered element as `this` and the UI5 event as its argument. Browser events can bubble from a child. Cloning a template leaves its callback with the original element.
+TypeScript suggests supported method names. Wrappers can import the types `ControlDelegateMethod`, `ElementDelegateMethod` and `DelegateHandler<T>` from the same module.
+
+Each registration detaches before invoking its callback, so even a nested event cannot run it twice. A regular function receives the registered element as `this` and the UI5 event as its argument. Browser events can bubble from a child. Cloning a template leaves its callback with the original element.
 
 ## Target restrictions
 
