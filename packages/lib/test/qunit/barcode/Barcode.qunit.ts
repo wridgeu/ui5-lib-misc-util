@@ -226,6 +226,9 @@ for (const value of ["A", "NOT-A-VALID-EAN13"]) {
 					"persistent class changes do not retry the failure",
 				);
 				assert.strictEqual(control.getDomRef("status")?.textContent, message);
+				control.onThemeChanged();
+				await nextUIUpdate();
+				assert.strictEqual(attempts, 1, "theme switches do not retry failed data");
 				const recovered = waitForEvent(control, "rendered");
 				control.setValue("4006381333931");
 				await nextUIUpdate();

@@ -12,6 +12,37 @@ import CompartmentGrid from "ui5/misc/util/spatial/compartmentgrid/CompartmentGr
 import CompartmentGridItem from "ui5/misc/util/spatial/compartmentgrid/CompartmentGridItem";
 
 QUnit.module("Keyboard activation");
+QUnit.test("enabling grid shortcuts cannot claim a key already held", async (assert) => {
+	const item = new CellGridItem({ key: "A", column: 1, row: 1 });
+	const grid = new CellGrid({ items: [item], rotateEnabled: false, resizeEnabled: false });
+	try {
+		grid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const send = (key: string, repeat = false, type = "keydown") =>
+			item.getDomRef()!.dispatchEvent(
+				new KeyboardEvent(type, {
+					key,
+					repeat,
+					shiftKey: key === " ",
+					bubbles: true,
+					cancelable: true,
+				}),
+			);
+		assert.ok(send("r"));
+		assert.ok(send(" "));
+		grid.setRotateEnabled(true);
+		grid.setResizeEnabled(true);
+		await nextUIUpdate();
+		for (const key of ["r", " "]) {
+			assert.ok(send(key, true), "repeat remains unhandled for " + key);
+			send(key, false, "keyup");
+			assert.notOk(send(key), "next press is handled for " + key);
+			send(key, false, "keyup");
+		}
+	} finally {
+		grid.destroy();
+	}
+});
 QUnit.test(
 	"activation ownership follows the original press through listener changes",
 	async (assert) => {

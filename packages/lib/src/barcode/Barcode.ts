@@ -638,7 +638,6 @@ export default class Barcode extends Control {
 		if (!this.getPreserveLightSurface()) {
 			this._renderEpoch++;
 			this._renderedKey = "";
-			this._failedKey = "";
 			this._lastSvg = null;
 			this.invalidate();
 		}

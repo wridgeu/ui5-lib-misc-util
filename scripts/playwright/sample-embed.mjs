@@ -183,6 +183,17 @@ try {
 		[true, true],
 		"positive indices stay inside the table modal",
 	);
+	await table.evaluate((el) => {
+		const tail = document.createElement("div");
+		tail.tabIndex = -1;
+		el.append(tail);
+		tail.focus();
+	});
+	await page.keyboard.press("Tab");
+	assert.ok(
+		await table.getByText("Tail link").evaluate((el) => el === document.activeElement),
+		"Tab from a programmatically focused tail wraps to the first stop",
+	);
 	await page.keyboard.press("Escape");
 	assert.ok(
 		await background.evaluate((el) => !el.closest("[inert]")),

@@ -44,7 +44,23 @@ export function trapModalTab(event: KeyboardEvent, container: HTMLElement | null
 	const first = focusables[0];
 	const last = focusables[focusables.length - 1];
 	const active = document.activeElement;
-	if (event.shiftKey && (active === first || !container.contains(active))) {
+	let wrap = !container.contains(active) || active === (event.shiftKey ? first : last);
+	// A scripted focus target outside the tab order can sit past either boundary.
+	if (
+		!wrap &&
+		active instanceof HTMLElement &&
+		active.tabIndex < 0 &&
+		!focusables.includes(active)
+	) {
+		const direction = event.shiftKey
+			? Node.DOCUMENT_POSITION_PRECEDING
+			: Node.DOCUMENT_POSITION_FOLLOWING;
+		wrap = !focusables.some(
+			(el) => el.tabIndex <= 0 && (active.compareDocumentPosition(el) & direction) !== 0,
+		);
+	}
+	if (!wrap) return;
+	if (event.shiftKey) {
 		// Move the starting point, then let the browser perform Shift+Tab.
 		// It knows the frame's tab order, including shadow DOM and radio groups.
 		const reverse = container.querySelector<HTMLElement>("[data-focus-reverse]");
@@ -54,7 +70,7 @@ export function trapModalTab(event: KeyboardEvent, container: HTMLElement | null
 		}
 		event.preventDefault();
 		last.focus();
-	} else if (!event.shiftKey && (active === last || !container.contains(active))) {
+	} else {
 		event.preventDefault();
 		first.focus();
 	}

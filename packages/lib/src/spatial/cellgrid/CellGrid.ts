@@ -2885,7 +2885,7 @@ export default class CellGrid extends Control {
 		if (!CellGrid._isPlainShiftSpace(original)) return;
 		// A resize listener can disable the shortcut while its commit key is still held.
 		if (!original?.repeat) this._ownsResizeShortcut = this.getResizeEnabled();
-		if (!this._ownsResizeShortcut && !this.getResizeEnabled()) return;
+		if (!this._ownsResizeShortcut) return;
 		event.preventDefault();
 		if (markAndCheckRepeat(event, original)) return;
 		if (this._keyboardResizeState) {
@@ -3908,7 +3908,7 @@ export default class CellGrid extends Control {
 		// A rotate listener may disable rotation before the browser repeats the key.
 		const original = event.originalEvent as KeyboardEvent | undefined;
 		if (!original?.repeat) this._ownsRotateShortcut = this.getRotateEnabled();
-		if (!this._ownsRotateShortcut && !this.getRotateEnabled()) return;
+		if (!this._ownsRotateShortcut) return;
 		event.preventDefault();
 		event.stopPropagation();
 		if (markAndCheckRepeat(event, original)) return;
