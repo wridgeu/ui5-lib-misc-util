@@ -947,6 +947,7 @@ export default class CellGrid extends Control {
 	private _resizeController!: CellGridResizeController;
 	private _keyboardResizeState!: KeyboardResizeState | undefined;
 	private _ownsResizeShortcut = false;
+	private _ownsRotateShortcut = false;
 	private _pointerResizeState!: PointerResizeState | undefined;
 	/** Monotonic render counter used to invalidate mid-drag session caches after a re-render. */
 	private _renderEpoch!: number;
@@ -1693,6 +1694,7 @@ export default class CellGrid extends Control {
 
 	onfocusout(event: jQuery.Event): void {
 		this._ownsResizeShortcut = false;
+		this._ownsRotateShortcut = false;
 		const domRef = this.getDomRef() as HTMLElement | null;
 		const related = event.relatedTarget as HTMLElement | null;
 		const focusLeftControl = !domRef || !related || !domRef.contains(related);
@@ -2898,6 +2900,7 @@ export default class CellGrid extends Control {
 
 	onkeyup(event: jQuery.Event): void {
 		if (event.key === " ") this._ownsResizeShortcut = false;
+		if (event.key === "r" || event.key === "R") this._ownsRotateShortcut = false;
 	}
 
 	/** Shift+Space with no other modifier; anything else is someone else's shortcut. */
@@ -3897,11 +3900,18 @@ export default class CellGrid extends Control {
 		// nested control belong to that control.
 		if (event.ctrlKey || event.metaKey || event.altKey || !this._isCellEvent(event)) return;
 		if (this._handleKeyboardDragNestKey(event)) return;
-		if ((event.key !== "r" && event.key !== "R") || !this.getRotateEnabled()) return;
+		if (event.key === "r" || event.key === "R") this._handleRotateShortcut(event);
+	}
+
+	private _handleRotateShortcut(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
+		// A rotate listener may disable rotation before the browser repeats the key.
+		const original = event.originalEvent as KeyboardEvent | undefined;
+		if (!original?.repeat) this._ownsRotateShortcut = this.getRotateEnabled();
+		if (!this._ownsRotateShortcut && !this.getRotateEnabled()) return;
 		event.preventDefault();
 		event.stopPropagation();
-		if (markAndCheckRepeat(event, event.originalEvent as KeyboardEvent | undefined)) return;
+		if (markAndCheckRepeat(event, original)) return;
 		// Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
 		if (this._keyboardResizeState) return;
 		if (this._keyboardDragState) {

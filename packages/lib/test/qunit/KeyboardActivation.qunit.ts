@@ -12,6 +12,61 @@ import CompartmentGrid from "ui5/misc/util/spatial/compartmentgrid/CompartmentGr
 import CompartmentGridItem from "ui5/misc/util/spatial/compartmentgrid/CompartmentGridItem";
 
 QUnit.module("Keyboard activation");
+for (const autoUpdate of [true, false]) {
+	QUnit.test(
+		"rotation disabled by its listener keeps held R until release, autoUpdate=" + autoUpdate,
+		async (assert) => {
+			const item = new CellGridItem({ key: "A", column: 1, row: 1 });
+			const grid = new CellGrid({ rotateEnabled: true, autoUpdate, items: [item] });
+			const parent = new VBox({ items: [grid] });
+			let rotations = 0;
+			let escaped = 0;
+			const disable = () => {
+				rotations++;
+				grid.setRotateEnabled(false);
+			};
+			if (autoUpdate) grid.attachRotate(disable);
+			else grid.attachRotateRequested(disable);
+			parent.addEventDelegate({
+				onkeydown() {
+					escaped++;
+				},
+			});
+			const marks: boolean[] = [];
+			grid.addEventDelegate({
+				onkeydown(event: { isMarked(): boolean }) {
+					marks.push(event.isMarked());
+				},
+			});
+			try {
+				parent.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				const cell = item.getDomRef() as HTMLElement;
+				cell.focus();
+				const send = (key: string, repeat = false, type = "keydown") =>
+					cell.dispatchEvent(
+						new KeyboardEvent(type, {
+							key,
+							repeat,
+							bubbles: true,
+							cancelable: true,
+						}),
+					);
+				assert.notOk(send("r"));
+				assert.notOk(send("R", true), "repeat stays consumed after disable");
+				assert.strictEqual(rotations, 1);
+				assert.strictEqual(escaped, 0);
+				assert.deepEqual(marks, [true, true]);
+				send("r", false, "keyup");
+				assert.ok(send("r"), "disabled shortcut is free on the next press");
+				assert.strictEqual(escaped, 1);
+			} finally {
+				parent.destroy();
+			}
+		},
+	);
+}
+
 QUnit.test("locked cells and resize commits retain keyboard ownership", async (assert) => {
 	const item = new CellGridItem({
 		key: "A",

@@ -4,6 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
 
 const lib = resolve(import.meta.dirname, "../packages/lib");
 const fixture = join(lib, "consumer");
@@ -11,10 +12,7 @@ const manifest = JSON.parse(readFileSync(join(lib, "package.json"), "utf8"));
 const config = JSON.parse(readFileSync(join(fixture, "consumer.json"), "utf8"));
 const cli = process.env.npm_execpath;
 assert.ok(cli, "Run npm run test:consumer from the repository root.");
-const env = { ...process.env };
-for (const key of Object.keys(env)) {
-	if (/^npm_config_workspaces?$/i.test(key)) delete env[key];
-}
+const env = withoutWorkspaceSelectors(process.env);
 const tsc = fileURLToPath(
 	new URL("./bin/tsc", import.meta.resolve("@typescript/native/package.json")),
 );

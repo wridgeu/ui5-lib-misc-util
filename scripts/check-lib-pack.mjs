@@ -2,17 +2,14 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
 
 // Run through the same npm CLI as the workspace script, including on Windows.
 const cwd = resolve(import.meta.dirname, "../packages/lib");
 const { name, main, types } = JSON.parse(readFileSync(resolve(cwd, "package.json"), "utf8"));
 const npm = process.env.npm_execpath;
 assert.ok(npm, "Run npm run pack:check --workspace=packages/lib");
-// Inherited selectors can redirect the nested pack to a sibling workspace.
-const env = { ...process.env };
-for (const key of Object.keys(env)) {
-	if (/^npm_config_workspaces?$/i.test(key)) delete env[key];
-}
+const env = withoutWorkspaceSelectors(process.env);
 const packages = JSON.parse(
 	execFileSync(process.execPath, [npm, "pack", "--dry-run", "--json"], {
 		cwd,
