@@ -93,6 +93,27 @@ QUnit.test("translucent theme text does not break barcode rendering", async (ass
 	assert.ok(control.getDomRef("surface")?.querySelector("svg"));
 });
 
+QUnit.test(
+	"ancestor contrast changes refresh mounted bars and exports together",
+	async (assert) => {
+		const host = document.createElement("div");
+		host.style.setProperty("--sapTextColor", "#112233");
+		document.getElementById("qunit-fixture")!.appendChild(host);
+		control = new Barcode({ value: "A", symbology: "Code128", preserveLightSurface: false });
+		const ready = waitForEvent(control, "rendered");
+		control.placeAt(host);
+		await nextUIUpdate();
+		await ready;
+		host.style.setProperty("--sapTextColor", "#cc2244");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		assert.strictEqual(
+			control.getDomRef("surface")?.querySelector("[stroke]")?.getAttribute("stroke"),
+			"#cc2244",
+		);
+		assert.ok((await control.exportSVG()).includes('stroke="#cc2244"'));
+	},
+);
+
 QUnit.test("style class changes refresh mounted bars and exports together", async (assert) => {
 	control = new Barcode({ value: "A", symbology: "Code128", preserveLightSurface: false });
 	const style = document.createElement("style");

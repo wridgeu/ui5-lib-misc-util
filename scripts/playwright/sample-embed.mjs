@@ -35,6 +35,28 @@ try {
 	await button.click();
 	assert.ok(await background.evaluate((el) => !!el.closest("[inert]")), "page is inert");
 	const first = sample.locator("button").first();
+	const hostChecks = [];
+	const link = sample.locator(".sdk-sample-actions a");
+	await sample.locator(".sdk-sample-card").evaluate((el) => {
+		el.insertAdjacentHTML("afterbegin", '<div tabindex="-2">Skip</div>');
+	});
+	await first.focus();
+	await page.keyboard.press("Shift+Tab");
+	hostChecks.push(
+		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
+	);
+	await sample.locator('[tabindex="-2"]').evaluate((el) => el.remove());
+	await link.evaluate((el) => {
+		el.tabIndex = 1;
+	});
+	await link.focus();
+	await page.keyboard.press("Shift+Tab");
+	hostChecks.push(
+		await frame.getByText("Last").evaluate((el) => el === el.ownerDocument.activeElement),
+	);
+	await page.keyboard.press("Tab");
+	hostChecks.push(await link.evaluate((el) => el === document.activeElement));
+	await link.evaluate((el) => el.removeAttribute("tabindex"));
 	await frame.getByText("First").focus();
 	await page.keyboard.press("Tab");
 	assert.ok(
@@ -109,6 +131,37 @@ try {
 	);
 	assert.equal(await sample.getAttribute("aria-modal"), null);
 	assert.ok(await background.evaluate((el) => !el.closest("[inert]")), "page is restored");
+	await page
+		.locator(".vp-doc table")
+		.first()
+		.evaluate((el) => {
+			el.insertRow().insertCell().innerHTML =
+				'<a href="#tail">Tail link</a><details><summary>Tail summary</summary></details>';
+		});
+	await page
+		.getByLabel("Expand table", { exact: true })
+		.first()
+		.evaluate((el) => el.click());
+	const table = page.locator(".sdk-table-modal-body");
+	await table.getByText("Tail link").focus();
+	await page.keyboard.press("Tab");
+	hostChecks.push(
+		await table
+			.locator("summary")
+			.last()
+			.evaluate((el) => el === document.activeElement),
+	);
+	await page.keyboard.press("Tab");
+	hostChecks.push(
+		await page
+			.locator(".sdk-table-modal-close")
+			.evaluate((el) => el === document.activeElement),
+	);
+	assert.deepEqual(
+		hostChecks,
+		[true, true, true, true, true],
+		"negative tab index, positive reverse and forward wrap, table summary and wrap",
+	);
 } finally {
 	await browser.close();
 }

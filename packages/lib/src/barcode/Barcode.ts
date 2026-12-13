@@ -586,10 +586,14 @@ export default class Barcode extends Control {
 				// Re-encode in place. A UI5 rerender would discard an inline override.
 				void this._generateAndMount();
 			});
-			this._colorObserver.observe(root, {
-				attributes: true,
-				attributeFilter: ["class", "style"],
-			});
+			// Contrast classes and theme variables can be inherited. Observe only
+			// the ancestor chain, never unrelated descendants or sibling mutations.
+			for (let node: Element | null = root; node; node = node.parentElement) {
+				this._colorObserver.observe(node, {
+					attributes: true,
+					attributeFilter: ["class", "style"],
+				});
+			}
 		}
 		if (this._visualState === "Empty" || this._visualState === "Error") {
 			this._clearSurface();

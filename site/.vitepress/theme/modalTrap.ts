@@ -1,9 +1,13 @@
 /** Focusable interactive elements considered when trapping Tab navigation inside a modal dialog. */
 const FOCUSABLE_SELECTOR =
-	'button:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), iframe:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+	'button, a[href], input, select, textarea, iframe, details > summary:first-of-type, [contenteditable]:not([contenteditable="false"]), [tabindex]';
 
 function isVisibleFocusable(el: HTMLElement): boolean {
 	return (
+		(el.tabIndex >= 0 ||
+			(el.isContentEditable &&
+				!el.hasAttribute("tabindex") &&
+				!el.parentElement?.isContentEditable)) &&
 		!el.hasAttribute("data-focus-wrap") &&
 		!el.closest("[inert]") &&
 		!el.matches(":disabled") &&
@@ -11,11 +15,17 @@ function isVisibleFocusable(el: HTMLElement): boolean {
 	);
 }
 
+function modalTabOrder(container: HTMLElement): HTMLElement[] {
+	// Positive indices come first. Stable sorting preserves DOM order within each group.
+	const rank = (el: HTMLElement) => (el.tabIndex > 0 ? el.tabIndex : Number.MAX_SAFE_INTEGER);
+	return [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)]
+		.filter(isVisibleFocusable)
+		.toSorted((a, b) => rank(a) - rank(b));
+}
+
 export function focusFirstModalElement(container: HTMLElement | null): void {
 	if (!container) return;
-	[...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)]
-		.find(isVisibleFocusable)
-		?.focus();
+	modalTabOrder(container)[0]?.focus();
 }
 
 /**
@@ -26,9 +36,7 @@ export function focusFirstModalElement(container: HTMLElement | null): void {
  */
 export function trapModalTab(event: KeyboardEvent, container: HTMLElement | null): void {
 	if (!container) return;
-	const focusables = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
-		isVisibleFocusable,
-	);
+	const focusables = modalTabOrder(container);
 	if (focusables.length === 0) {
 		event.preventDefault();
 		return;
