@@ -23,10 +23,6 @@ function asView(mock: {
 	return mock as unknown as View;
 }
 
-function pendingRenderDelegate(handler: FocusHandler): unknown {
-	return (handler as unknown as { _pendingRenderDelegate: unknown })._pendingRenderDelegate;
-}
-
 /**
  * Waits for OpenUI5 rendering AND the UI5 Web Component's asynchronous ShadowRoot render
  * so the inner `<input>` exists before assertions run.
@@ -594,6 +590,7 @@ QUnit.test(
 			const innerInput = await waitForWcInput(wcInput);
 
 			panel.setBusy(true);
+			const register = this.spy(wcInput, "addEventDelegate");
 			handler.set(wcInput);
 			await nextTick();
 
@@ -601,11 +598,7 @@ QUnit.test(
 				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
 				"busy Panel wrapping Web Component skips focus with warning",
 			);
-			assert.strictEqual(
-				pendingRenderDelegate(handler),
-				null,
-				"no dormant render delegate parked",
-			);
+			assert.ok(register.notCalled, "no render delegate registered while busy");
 			assert.notStrictEqual(
 				wcInput.getDomRef()?.shadowRoot?.activeElement,
 				innerInput,
@@ -648,6 +641,7 @@ QUnit.test(
 			other.placeAt(host);
 			const innerInput = await waitForWcInput(wcInput);
 
+			const register = this.spy(wcInput, "addEventDelegate");
 			handler.set(wcInput);
 			await nextTick();
 
@@ -655,11 +649,7 @@ QUnit.test(
 				warn.calledWithMatch(sinon.match(/blocked by a busy, inert, or modal layer/)),
 				"inert ancestor wrapping Web Component skips focus with warning",
 			);
-			assert.strictEqual(
-				pendingRenderDelegate(handler),
-				null,
-				"no dormant render delegate parked",
-			);
+			assert.ok(register.notCalled, "no render delegate registered while inert");
 			assert.notStrictEqual(
 				wcInput.getDomRef()?.shadowRoot?.activeElement,
 				innerInput,
