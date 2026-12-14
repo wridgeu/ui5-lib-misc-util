@@ -9,6 +9,7 @@ import {
 	huState,
 	lightBar,
 	lastEvent,
+	selectedCompartment,
 	messageButtonIcon,
 	messageButtonType,
 	normalizeBarcode,
@@ -352,4 +353,39 @@ QUnit.test("derives text visibility, format badge, and SSCC validation state", (
 	assert.strictEqual(barcodeLabel.isExportable("(00)006141411234567890", ""), true);
 	assert.strictEqual(barcodeLabel.isExportable("   ", ""), false);
 	assert.strictEqual(barcodeLabel.isExportable("(00)123", "Bad length"), false);
+});
+
+QUnit.module("formatter - selected compartment");
+QUnit.test(
+	"selectedCompartment tolerates missing inputs and prefers the item title",
+	function (assert: Assert) {
+		const items = [{ key: "A", title: "Bin A" }, { huident: "HU-1" }];
+
+		assert.strictEqual(selectedCompartment(undefined, "none"), "none", "No key shows the hint");
+		assert.strictEqual(selectedCompartment("", undefined, undefined), "", "No hint, no throw");
+		assert.strictEqual(selectedCompartment("A", "none", items), "Bin A (A)", "Title and key");
+		assert.strictEqual(
+			selectedCompartment("HU-1", "none", items),
+			"HU-1",
+			"EWM item without title",
+		);
+		assert.strictEqual(
+			selectedCompartment("zzz", "none", items),
+			"zzz",
+			"Unmatched key stays visible",
+		);
+		assert.strictEqual(
+			selectedCompartment("A", "none", undefined),
+			"A",
+			"Items not loaded yet",
+		);
+	},
+);
+
+QUnit.test("selectedCompartment matches an empty key only by that key", function (assert: Assert) {
+	assert.strictEqual(
+		selectedCompartment("HU-1", "none", [{ key: "", huident: "HU-1", title: "Wrong" }]),
+		"HU-1",
+		"An empty key does not fall through to huident",
+	);
 });

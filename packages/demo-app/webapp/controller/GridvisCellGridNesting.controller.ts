@@ -11,7 +11,6 @@ import type {
 	CellGrid$PressEvent,
 } from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import BaseController from "./BaseController";
-import * as formatter from "../model/formatter";
 
 /** One unit's destination, captured before any await. */
 interface PackMove {
@@ -93,8 +92,6 @@ const SEED_MOVES: PackMove[] = [
  */
 export default class GridvisCellGridNesting extends BaseController {
 	private static readonly MAX_LOG_ENTRIES = 50;
-
-	public formatter = formatter;
 
 	public onInit(): void {
 		this.getView()!.setModel(

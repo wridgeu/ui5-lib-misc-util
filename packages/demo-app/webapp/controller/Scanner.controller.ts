@@ -3,8 +3,8 @@ import type InputBase from "sap/m/InputBase";
 import MessageToast from "sap/m/MessageToast";
 import type ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
-import { alphaInput, pipe, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
-import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
+import { visibleWhitespace } from "../model/formatter";
 import BaseController from "./BaseController";
 
 interface SubmitLogEntry {
@@ -12,16 +12,6 @@ interface SubmitLogEntry {
 	controlId: string;
 	rawValue: string;
 	value: string;
-}
-
-const digitsOnly = (raw: string) => raw.replace(/\D/g, "");
-
-/**
- * Quotes a log value so whitespace-only differences between the raw and
- * parsed value are visible; an empty string reads "(empty)".
- */
-export function visibleWhitespace(value: string | null | undefined): string {
-	return value ? JSON.stringify(value) : "(empty)";
 }
 
 /**
@@ -36,29 +26,11 @@ export function visibleWhitespace(value: string | null | undefined): string {
  * @namespace demo.util.app.controller
  */
 export default class Scanner extends BaseController {
+	private readonly logModel = new TypedJSONModel<{ entries: SubmitLogEntry[] }>({ entries: [] });
+
 	public onInit(): void {
-		const model = new JSONModel({ entries: [] as SubmitLogEntry[] });
-		this.getView()!.setModel(model, "scannerLog");
+		this.getView()!.setModel(this.logModel, "scannerLog");
 	}
-
-	// #region doc:scanner-parse-digits
-	public onParseDigits(rawValue: string): string {
-		return digitsOnly(rawValue);
-	}
-	// #endregion doc:scanner-parse-digits
-
-	/** Pads the extracted digits to eight characters using SAP ALPHA conversion. */
-	public onParsePadded = pipe(digitsOnly, (digits: string) => alphaInput(digits, 8));
-
-	/** Throws for inputs starting with "FAIL"; ScannerInput then falls back to the raw value. */
-	public onParseFailing(rawValue: string): string {
-		if (rawValue.startsWith("FAIL")) {
-			throw new Error("Demo parser rejected the scan");
-		}
-		return rawValue.toUpperCase();
-	}
-
-	public formatVisible = visibleWhitespace;
 
 	/** Fills the input named by the button's `target` custom data with its `sample`, then focuses it. */
 	public onTry(event: Button$PressEvent): void {
@@ -68,18 +40,13 @@ export default class Scanner extends BaseController {
 		input.focus();
 	}
 
+	public onExit(): void {
+		this.logModel.destroy();
+	}
+
 	public onOpenGs1(): void {
 		this.getRouter().navTo("scannerGs1");
 	}
-
-	/**
-	 * Piped parser that strips non-digit characters, then strips
-	 * leading zeros. Demonstrates piping library helpers with an
-	 * inline consumer-defined step.
-	 */
-	// #region doc:scanner-compose
-	public onParseDigitsThenStrip = pipe(digitsOnly, stripLeadingZeros);
-	// #endregion doc:scanner-compose
 
 	// #region doc:scanner-submit
 	public onSubmit(event: ScannerInput$SubmitEvent): void {
@@ -90,10 +57,9 @@ export default class Scanner extends BaseController {
 			rawValue: event.getParameter("rawValue") ?? "",
 			value: event.getParameter("value") ?? "",
 		};
-		const model = this.getView()!.getModel("scannerLog") as JSONModel;
-		const current = (model.getProperty("/entries") as SubmitLogEntry[]) ?? [];
+		const current = this.logModel.getProperty("/entries");
 		// Arrays go through setProperty: setData(..., true) cannot shrink them.
-		model.setProperty("/entries", [entry, ...current]);
+		this.logModel.setProperty("/entries", [entry, ...current]);
 		// On a phone the log sits below every panel; the toast shows the result in place.
 		MessageToast.show(
 			`${visibleWhitespace(entry.rawValue)} -> ${visibleWhitespace(entry.value)}`,
@@ -102,7 +68,6 @@ export default class Scanner extends BaseController {
 	// #endregion doc:scanner-submit
 
 	public onClearLog(): void {
-		const model = this.getView()!.getModel("scannerLog") as JSONModel;
-		model.setProperty("/entries", []);
+		this.logModel.setProperty("/entries", []);
 	}
 }

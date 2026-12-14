@@ -22,7 +22,6 @@ import type {
 import type CellGrid from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import type CellGridItem from "ui5/misc/util/spatial/cellgrid/CellGridItem";
 import BaseController from "./BaseController";
-import * as formatter from "../model/formatter";
 
 interface RoundTripEntry {
 	label: string;
@@ -92,8 +91,6 @@ function name(item: Pick<CellGridItem, "getTitle" | "getKey">): string {
  * @namespace demo.util.app.controller
  */
 export default class GridvisCellGridV4 extends BaseController {
-	public formatter = formatter;
-
 	/** True when `onHuDropRequested` already logged the veto of the drop in flight. */
 	private _vetoLogged = false;
 

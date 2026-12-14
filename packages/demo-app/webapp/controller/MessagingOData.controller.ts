@@ -477,16 +477,6 @@ export default class MessagingOData extends BaseController {
 	public onClearMessages(): void {
 		Messaging.removeAllMessages();
 	}
-
-	/**
-	 * Formatter for the BadgeCustomData on the Messages buttons. Returns the
-	 * count as a string when there are messages, empty string otherwise so
-	 * the badge bubble disappears when the model is empty.
-	 */
-	public formatMessageCount(messages: unknown[] | undefined): string {
-		const count = messages?.length ?? 0;
-		return count > 0 ? String(count) : "";
-	}
 }
 
 // #region doc:odata-v2-header-parser

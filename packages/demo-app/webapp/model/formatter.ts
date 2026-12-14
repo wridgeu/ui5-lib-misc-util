@@ -9,9 +9,11 @@ import type Message from "sap/ui/core/message/Message";
 const GS1_DATE_FORMAT = DateFormat.getDateInstance({ pattern: "yyyy-MM-dd", UTC: false });
 
 /** Strips non-digit characters from scanned order/identifier inputs. */
+// #region doc:scanner-parse-digits
 export function digitsOnly(raw: string): string {
 	return raw.replace(/\D/g, "");
 }
+// #endregion doc:scanner-parse-digits
 
 /** Canonicalizes workstation barcodes (trim + uppercase) before dedupe/routing. */
 export function normalizeBarcode(raw: string): string {
@@ -89,7 +91,7 @@ export function huState(
  * HU-item tile formatters. Title, subtitle, and the movable-flag map all
  * branch on `HandlingUnitTypeOfContent` ("1" = material item, "2" = nested
  * HU) and the subtitle flows through `quantityWithUnit` for locale-aware
- * numbers. Grouped so a view can bind through a single `.formatter.huItem.*`
+ * numbers. Grouped so a view can bind through a single `formatter.huItem.*`
  * namespace and the related JSDoc stays adjacent.
  */
 export const huItem = {
@@ -401,4 +403,23 @@ export function messageButtonIcon(messages: Message[] | null | undefined): strin
 
 export function lastEvent(log?: string): string {
 	return log?.split("\n", 1)[0] ?? "";
+}
+
+/** "Title (key)" for a known key, the bare key otherwise, `noneText` when nothing is selected. */
+export function selectedCompartment(
+	key?: string,
+	noneText?: string,
+	items?: { key?: string; huident?: string; title?: string }[],
+): string {
+	if (!key) return noneText ?? "";
+	const title = items?.find((i) => (i.key ?? i.huident) === key)?.title;
+	return title && title !== key ? `${title} (${key})` : key;
+}
+
+/**
+ * Quotes a log value so whitespace-only differences between the raw and
+ * parsed value are visible; an empty string reads "(empty)".
+ */
+export function visibleWhitespace(value: string | null | undefined): string {
+	return value ? JSON.stringify(value) : "(empty)";
 }

@@ -9,6 +9,7 @@ import type {
 	WebSocketService$RetryMaxAttemptsReachedEvent,
 	WebSocketService$RetryScheduledEvent,
 } from "ui5/misc/util/websocket/WebSocketService";
+import { parsePayload } from "../model/webSocket";
 import BaseController from "./BaseController";
 
 /** The mock server's greeting frame (see wsmock/wsdata/notifications.ts). */
@@ -320,17 +321,7 @@ export default class WebSocketDemo extends BaseController<
 		const model = this.playground();
 		const action = model.getProperty("/sendAction") ?? "";
 		const payloadRaw = model.getProperty("/sendPayload") ?? "";
-		let data: unknown;
-		if (payloadRaw.trim() === "") {
-			data = undefined;
-		} else {
-			try {
-				data = JSON.parse(payloadRaw);
-			} catch {
-				data = payloadRaw;
-			}
-		}
-		this._sendAction(action, data);
+		this._sendAction(action, parsePayload(payloadRaw));
 	}
 
 	// ---- Layer-1 (raw transport) action ----
@@ -404,63 +395,6 @@ export default class WebSocketDemo extends BaseController<
 		const current = model.getProperty("/rawFeed") || [];
 		const next = [entry, ...current].slice(0, MAX_FEED_ENTRIES);
 		model.setProperty("/rawFeed", next);
-	}
-
-	/**
-	 * Formatter for the per-entry wire-format row in the action feed. Re-derives
-	 * the on-the-wire display string from the entry's `mode`, `action`, and
-	 * already-stringified `summary`, so the model does not have to carry a
-	 * pre-computed `wire` field.
-	 */
-	public formatActionWire(
-		mode: "pcp" | "plain" | undefined,
-		action: string | undefined,
-		summary: string | undefined,
-	): string {
-		const body = summary || "(empty)";
-		if (mode === "pcp") {
-			return `wire: PCP headers [pcp-action:MESSAGE · pcp-body-type:text]  +  custom field [action:${action ?? ""}]  +  body ${body}`;
-		}
-		let envelope: string;
-		try {
-			const parsedData: unknown = summary ? JSON.parse(summary) : undefined;
-			envelope = JSON.stringify({ action: action ?? "", data: parsedData });
-		} catch {
-			envelope = `{ "action": ${JSON.stringify(action ?? "")}, "data": ${JSON.stringify(summary)} }`;
-		}
-		return `wire: body ${envelope}`;
-	}
-
-	/**
-	 * Formatter for the wire-format preview under the action-router Send
-	 * panel. Shows the difference between PCP (action in custom header,
-	 * payload in body) and plain (envelope in body) before the user clicks
-	 * Send. Mirrors the parse-then-fallback semantics of `onSendCustom`, so
-	 * a non-JSON payload previews as a JSON string literal rather than an
-	 * error: the frame still sends with the raw text as `data`.
-	 */
-	public formatWirePreview(usePcp: boolean, action: string, payload: string): string {
-		const rawAction = typeof action === "string" ? action : "";
-		const rawPayload = typeof payload === "string" && payload.trim() ? payload : "";
-		const emptyActionNote =
-			rawAction.length === 0
-				? " (empty action: dispatches only if a handler is registered for the empty string)"
-				: "";
-		let parsedData: unknown;
-		if (rawPayload.length === 0) {
-			parsedData = undefined;
-		} else {
-			try {
-				parsedData = JSON.parse(rawPayload);
-			} catch {
-				parsedData = rawPayload;
-			}
-		}
-		if (usePcp) {
-			const body = parsedData === undefined ? "(empty)" : JSON.stringify(parsedData);
-			return `PCP wire: header action:${rawAction}, body ${body}${emptyActionNote}`;
-		}
-		return `Plain wire: ${JSON.stringify({ action: rawAction, data: parsedData })}${emptyActionNote}`;
 	}
 
 	/**

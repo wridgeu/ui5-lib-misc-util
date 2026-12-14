@@ -1,7 +1,8 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisCellGridV4"
 	xmlns:mvc="sap.ui.core.mvc"
 	xmlns="sap.m"
-xmlns:core="sap.ui.core"
+	xmlns:core="sap.ui.core"
+	core:require="{ formatter: 'demo/util/app/model/formatter' }"
 	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid">
 	<Page id="cellGridV4Page"
 		title="{i18n>cellGridV4.cellGridBoundToODataV4}"
@@ -92,6 +93,7 @@ xmlns:core="sap.ui.core"
 					showIcon="true"
 					class="sapUiSmallMarginBottom" />
 
+				<!-- #region doc:cellgrid-v4-binding -->
 				<Panel
 					class="sapUiSmallMarginBottom"
 					binding="{
@@ -150,7 +152,7 @@ xmlns:core="sap.ui.core"
 											'v4hu>HandlingUnitNestedExternalID',
 											'v4hu>Material'
 										],
-										formatter: '.formatter.huItem.title'
+										formatter: 'formatter.huItem.title'
 									}"
 									subtitle="{
 										parts: [
@@ -160,7 +162,7 @@ xmlns:core="sap.ui.core"
 											{ path: 'v4hu>HandlingUnitQuantity', targetType: 'any' },
 											'v4hu>HandlingUnitQuantityUnit'
 										],
-										formatter: '.formatter.huItem.subtitle'
+										formatter: 'formatter.huItem.subtitle'
 									}"
 									state="{
 										parts: [
@@ -170,26 +172,27 @@ xmlns:core="sap.ui.core"
 											{ path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
 											{ path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
 										],
-										formatter: '.formatter.huState'
+										formatter: 'formatter.huState'
 									}"
 									movable="{
 										parts: [
 											{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
 											{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
 										],
-										formatter: '.formatter.huItem.movable'
+										formatter: 'formatter.huItem.movable'
 									}"
 									displaceable="{
 										parts: [
 											{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
 											{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
 										],
-										formatter: '.formatter.huItem.movable'
+										formatter: 'formatter.huItem.movable'
 									}" />
 							</cellgrid:items>
 						</cellgrid:CellGrid>
 					</ScrollContainer>
 				</Panel>
+				<!-- #endregion doc:cellgrid-v4-binding -->
 
 				<Panel headerText="{i18n>cellGridV4.v4RoundTripLog}" expandable="true" expanded="true">
 					<List items="{round>/entries}" growing="true" growingThreshold="10" noDataText="{i18n>cellGridV4.noRoundTripsYetDrag}">

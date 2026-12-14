@@ -36,46 +36,6 @@ function pressEvent(state: string, preventDefault: () => void): CompartmentGrid$
 
 QUnit.module("GridvisCompartmentGrid - selected label");
 
-QUnit.test(
-	"formatSelected tolerates missing inputs and prefers the item title",
-	function (assert: Assert) {
-		const controller = new GridvisCompartmentGrid(CONTROLLER_NAME);
-		const items = [{ key: "A", title: "Bin A" }, { huident: "HU-1" }];
-
-		assert.strictEqual(
-			controller.formatSelected(undefined, "none"),
-			"none",
-			"No key shows the hint",
-		);
-		assert.strictEqual(
-			controller.formatSelected("", undefined, undefined),
-			"",
-			"No hint, no throw",
-		);
-		assert.strictEqual(
-			controller.formatSelected("A", "none", items),
-			"Bin A (A)",
-			"Title and key",
-		);
-		assert.strictEqual(
-			controller.formatSelected("HU-1", "none", items),
-			"HU-1",
-			"EWM item without title",
-		);
-		assert.strictEqual(
-			controller.formatSelected("zzz", "none", items),
-			"zzz",
-			"Unmatched key stays visible",
-		);
-		assert.strictEqual(
-			controller.formatSelected("A", "none", undefined),
-			"A",
-			"Items not loaded yet",
-		);
-		controller.destroy();
-	},
-);
-
 QUnit.module("GridvisCompartmentGrid - reset");
 
 QUnit.test("reset clears the EWM selection", function (this: sinon.SinonSandbox, assert: Assert) {
@@ -199,17 +159,6 @@ QUnit.test(
 		controller.destroy();
 	},
 );
-
-QUnit.test("formatSelected matches an empty key only by that key", function (assert: Assert) {
-	const controller = new GridvisCompartmentGrid(CONTROLLER_NAME);
-
-	assert.strictEqual(
-		controller.formatSelected("HU-1", "none", [{ key: "", huident: "HU-1", title: "Wrong" }]),
-		"HU-1",
-		"An empty key does not fall through to huident",
-	);
-	controller.destroy();
-});
 
 QUnit.test("a vetoed press is logged", function (this: sinon.SinonSandbox, assert: Assert) {
 	const { controller, models } = stubController(this);

@@ -2,7 +2,8 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
-	xmlns:app="demo.util.app.control">
+	xmlns:app="demo.util.app.control"
+	core:require="{ formatter: 'demo/util/app/model/formatter', parsers: 'demo/util/app/model/scannerParsers' }">
 	<Page id="scannerPage" title="{i18n>scanner.scannerModuleDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -40,9 +41,11 @@
 							<Text text="{i18n>scanner.p2Prop}" class="demoMono" />
 							<Label text="{i18n>scanner.p2Label}" labelFor="digitsOnlyInput" />
 							<HBox alignItems="Center">
-								<scanner:ScannerInput id="digitsOnlyInput" width="100%" placeholder="{i18n>scanner.eGAbc123def123}" parser=".onParseDigits" submit=".onSubmit" ariaDescribedBy="p2Hint">
+								<!-- #region doc:scanner-digits-input -->
+								<scanner:ScannerInput id="digitsOnlyInput" width="100%" placeholder="{i18n>scanner.eGAbc123def123}" parser="formatter.digitsOnly" submit=".onSubmit" ariaDescribedBy="p2Hint">
 									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
 								</scanner:ScannerInput>
+								<!-- #endregion doc:scanner-digits-input -->
 								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
 									<customData>
 										<core:CustomData key="target" value="digitsOnlyInput" />
@@ -97,7 +100,7 @@
 							<Text text="{i18n>scanner.p5Prop}" class="demoMono" />
 							<Label text="{i18n>scanner.p5Label}" labelFor="digitsThenStripInput" />
 							<HBox alignItems="Center">
-								<scanner:ScannerInput id="digitsThenStripInput" width="100%" placeholder="{i18n>scanner.eGAbc00042xyz42}" parser=".onParseDigitsThenStrip" submit=".onSubmit" ariaDescribedBy="p5Hint">
+								<scanner:ScannerInput id="digitsThenStripInput" width="100%" placeholder="{i18n>scanner.eGAbc00042xyz42}" parser="parsers.digitsThenStrip" submit=".onSubmit" ariaDescribedBy="p5Hint">
 									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
 								</scanner:ScannerInput>
 								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
@@ -157,7 +160,7 @@
 							<Text text="{i18n>scanner.p8Prop}" class="demoMono" />
 							<Label text="{i18n>scanner.p8Label}" labelFor="paddedInput" />
 							<HBox alignItems="Center">
-								<scanner:ScannerInput id="paddedInput" width="100%" parser=".onParsePadded" submit=".onSubmit" ariaDescribedBy="p8Hint">
+								<scanner:ScannerInput id="paddedInput" width="100%" parser="parsers.padded" submit=".onSubmit" ariaDescribedBy="p8Hint">
 									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
 								</scanner:ScannerInput>
 								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
@@ -195,7 +198,7 @@
 							<Text text="{i18n>scanner.p10Prop}" class="demoMono" />
 							<Label text="{i18n>scanner.p10Label}" labelFor="failingInput" />
 							<HBox alignItems="Center">
-								<scanner:ScannerInput id="failingInput" width="100%" parser=".onParseFailing" submit=".onSubmit" ariaDescribedBy="p10Hint">
+								<scanner:ScannerInput id="failingInput" width="100%" parser="parsers.rejectFail" submit=".onSubmit" ariaDescribedBy="p10Hint">
 									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
 								</scanner:ScannerInput>
 								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
@@ -208,7 +211,7 @@
 							<Text id="p10Hint" text="{i18n>scanner.p10Hint}" class="sapUiTinyMarginTop" />
 							<Label text="{i18n>scanner.p10LabelCancel}" labelFor="failingCancelInput" class="sapUiSmallMarginTop" />
 							<HBox alignItems="Center">
-								<scanner:ScannerInput id="failingCancelInput" width="100%" parser=".onParseFailing" cancelOnParseError="true" submit=".onSubmit" ariaDescribedBy="p10HintCancel">
+								<scanner:ScannerInput id="failingCancelInput" width="100%" parser="parsers.rejectFail" cancelOnParseError="true" submit=".onSubmit" ariaDescribedBy="p10HintCancel">
 									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
 								</scanner:ScannerInput>
 								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
@@ -227,7 +230,7 @@
 							<Text text="{i18n>scanner.p11Prop}" class="demoMono" />
 							<Label text="{i18n>scanner.p11Label}" labelFor="precedenceInput" />
 							<HBox alignItems="Center">
-								<app:TrimmedInput id="precedenceInput" width="100%" parser=".onParseDigits" submit=".onSubmit" ariaDescribedBy="p11Hint">
+								<app:TrimmedInput id="precedenceInput" width="100%" parser="formatter.digitsOnly" submit=".onSubmit" ariaDescribedBy="p11Hint">
 									<app:layoutData><FlexItemData growFactor="1" /></app:layoutData>
 								</app:TrimmedInput>
 								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
@@ -274,8 +277,8 @@
 										<cells>
 											<Text text="{scannerLog>timestamp}" />
 											<Text text="{scannerLog>controlId}" />
-											<Text text="{path: 'scannerLog>rawValue', formatter: '.formatVisible'}" class="demoMono" />
-											<Text text="{path: 'scannerLog>value', formatter: '.formatVisible'}" class="demoMono" />
+											<Text text="{path: 'scannerLog>rawValue', formatter: 'formatter.visibleWhitespace'}" class="demoMono" />
+											<Text text="{path: 'scannerLog>value', formatter: 'formatter.visibleWhitespace'}" class="demoMono" />
 										</cells>
 									</ColumnListItem>
 								</items>

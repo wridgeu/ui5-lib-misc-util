@@ -1,10 +1,6 @@
 <core:FragmentDefinition
 	xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	core:require="{
-		formatMessage: 'sap/base/strings/formatMessage',
-		formatter: 'demo/util/app/model/formatter'
-	}"
 >
 	<!--
 		1×N Virtual Pick/Put Light Bar slot template.
@@ -13,6 +9,10 @@
 	-->
 	<!-- #region doc:compartmentgrid-lightbar-slot -->
 	<FlexBox
+		core:require="{
+			formatMessage: 'sap/base/strings/formatMessage',
+			formatter: 'demo/util/app/model/formatter'
+		}"
 		direction="Column"
 		justifyContent="SpaceBetween"
 		height="100%"

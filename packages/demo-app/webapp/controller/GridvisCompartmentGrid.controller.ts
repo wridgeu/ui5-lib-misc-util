@@ -188,17 +188,6 @@ export default class GridvisCompartmentGrid extends BaseController<
 		}
 	}
 
-	/** "Title (key)" for a known key, the bare key otherwise, `noneText` when nothing is selected. */
-	public formatSelected(
-		key?: string,
-		noneText?: string,
-		items?: { key?: string; huident?: string; title?: string }[],
-	): string {
-		if (!key) return noneText ?? "";
-		const title = items?.find((i) => (i.key ?? i.huident) === key)?.title;
-		return title && title !== key ? `${title} (${key})` : key;
-	}
-
 	// #region doc:compartmentgrid-item-press
 	public onItemPress(event: CompartmentGrid$ItemPressEvent): void {
 		const key = event.getParameter("key");

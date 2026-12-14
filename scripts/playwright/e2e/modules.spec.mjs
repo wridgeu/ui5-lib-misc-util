@@ -130,6 +130,19 @@ test.describe("Utility modules end-to-end", () => {
 		await ui5.waitForUI5();
 		await expect(logGrid.getByRole("gridcell", { name: '"123"', exact: true })).toBeVisible();
 
+		for (const [id, expected] of [
+			["digitsThenStripInput", "42"],
+			["paddedInput", "00000042"],
+		]) {
+			const field = ui5.byId(id).locator("input");
+			await field.fill("abc00042");
+			await field.press("Enter");
+			await ui5.waitForUI5();
+			await expect(
+				logGrid.getByRole("gridcell", { name: JSON.stringify(expected), exact: true }),
+			).toBeVisible();
+		}
+
 		const clearInput = ui5.byId("clearInput").locator("input");
 		await clearInput.fill("B-200");
 		await clearInput.press("Enter");

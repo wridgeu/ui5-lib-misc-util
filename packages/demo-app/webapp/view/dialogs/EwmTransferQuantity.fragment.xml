@@ -1,9 +1,10 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
-	core:require="{
-		formatMessage: 'sap/base/strings/formatMessage',
-		formatter: 'demo/util/app/model/formatter'
-	}">
-	<Dialog id="transferQtyDialog"
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog
+		core:require="{
+			formatMessage: 'sap/base/strings/formatMessage',
+			formatter: 'demo/util/app/model/formatter'
+		}"
+		id="transferQtyDialog"
 		title="{i18n>ewmPackstation.transferDialogTitle}"
 		contentWidth="26rem"
 		class="sapUiContentPadding"

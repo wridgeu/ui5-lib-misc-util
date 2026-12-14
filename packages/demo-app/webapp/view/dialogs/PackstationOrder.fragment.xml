@@ -1,7 +1,8 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
-	core:require="{ formatter: 'demo/util/app/model/formatter' }">
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
 	<!-- No controller: the handlers run against the Packstation view's controller. -->
-	<Dialog id="packstationOrder" title="{i18n>packstation.dialogTitle} {order>/orderId}" contentWidth="24rem"
+	<Dialog
+		core:require="{ formatter: 'demo/util/app/model/formatter' }"
+		id="packstationOrder" title="{i18n>packstation.dialogTitle} {order>/orderId}" contentWidth="24rem"
 		initialFocus="closeOrderButton" escapeHandler=".onEscapeOrder">
 		<content>
 			<VBox class="sapUiSmallMargin">
