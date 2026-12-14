@@ -4,21 +4,15 @@
 
 ## Installation
 
-Install from npm:
+For an application outside this repository, install the library from npm.
 
 ```bash
 npm install ui5-lib-misc-util
 ```
 
-The package ships:
+The demo in this repository uses the local workspace dependency. It can run before the first library build.
 
-- TypeScript sources under `src/` for reference and extraction
-- the prebuilt distributable under `resources/ui5/misc/util/`
-- a package-root `.ui5/build-manifest.json` that points UI5 CLI to the built resources
-
-If you previously mapped `ui5-lib-misc-util/dist/resources/` in middleware or a copy script, change it to `ui5-lib-misc-util/resources/`. The declaration entry point is now `index.d.ts`. UI5 module imports and the TypeScript `types` entry stay the same.
-
-First, declare the library in your app `manifest.json`:
+In both cases, declare the library in your application's `webapp/manifest.json`. UI5 CLI handles the separate `.ui5/build-manifest.json` file automatically.
 
 ```json
 {
@@ -32,13 +26,23 @@ First, declare the library in your app `manifest.json`:
 }
 ```
 
-Then pick one of three setups:
+### Where UI5 CLI finds the library
+
+**The library's build directory becomes the npm package root.** The build manifest stays beside `resources/` in the same relative location throughout packaging.
+
+| Context               | UI5 configuration                                         | Library files                               |
+| --------------------- | --------------------------------------------------------- | ------------------------------------------- |
+| Workspace demo        | `packages/lib/ui5.yaml`                                   | `packages/lib/src/`                         |
+| Library build output  | `packages/lib/dist/.ui5/build-manifest.json`              | `packages/lib/dist/resources/`              |
+| Installed npm package | `node_modules/ui5-lib-misc-util/.ui5/build-manifest.json` | `node_modules/ui5-lib-misc-util/resources/` |
+
+For maintainers, `npm run build` runs [`ui5 build --create-build-manifest`](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build) in the library. Running `npm pack ./packages/lib/dist` from the repository root packages that directory's contents. The generated manifest's `paths.src` stays set to `resources`. No path rewrite is needed.
+
+Keep the generated manifest under `dist/`. Copying it to `packages/lib/.ui5/` would make UI5 CLI prefer the build manifest over the workspace's `ui5.yaml`, so the demo could miss source edits. Application developers never need to copy it into their app or `src/`.
 
 ### 1. Installed package + UI5 Tooling (default)
 
-Recommended for published/runtime usage.
-
-Keep the library in `manifest.json` and let UI5 Tooling resolve it from `node_modules`.
+Run `ui5 serve` in your app. UI5 CLI 4 serves the prebuilt JavaScript and CSS from the installed package. The library needs no TypeScript transpiler in a JavaScript app. For editor navigation, the package includes `index.d.ts` and declaration maps pointing to the shipped TypeScript files under `src/`.
 
 If your app build should copy the library resources into the app `dist/`, add the UI5 project name to [`builder.settings.includeDependency`](https://ui5.github.io/cli/v4/pages/Configuration/#include-dependencies):
 
@@ -49,11 +53,9 @@ builder:
             - ui5.misc.util
 ```
 
-Notes:
+With this setting, `ui5 build` copies the library into your application's `dist/resources/ui5/misc/util/`. The development server works without `includeDependency`.
 
-- Use the UI5 project name `ui5.misc.util` here, not the npm package name `ui5-lib-misc-util`.
-- `includeDependency` is a build concern. `ui5 serve` can resolve the installed UI5 dependency without it.
-- UI5 CLI 4 reuses the prebuilt library. A JavaScript app can serve and build it without installing `ui5-tooling-transpile`.
+If you previously mapped `ui5-lib-misc-util/dist/resources/` in middleware or a copy script, change it to `ui5-lib-misc-util/resources/`. UI5 module imports and the TypeScript `types` entry stay the same.
 
 If you deploy the built app to a plain static server while bootstrapping UI5 from CDN, also map the library namespace to the copied `resources/` folder:
 
