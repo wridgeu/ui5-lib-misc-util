@@ -92,7 +92,6 @@ const huItem = {
 	 * description as well; the demo keeps the tile compact and surfaces the
 	 * description elsewhere (tooltip, side pane).
 	 */
-	// #region doc:cellgrid-hu-title
 	title(
 		typeOfContent: string | null | undefined,
 		nestedExternalID: string | null | undefined,
@@ -102,7 +101,6 @@ const huItem = {
 		if (typeOfContent === "1") return material ?? "";
 		return "";
 	},
-	// #endregion doc:cellgrid-hu-title
 
 	/**
 	 * Tile subtitle. Nested-HU items show their gross weight (read through
@@ -149,6 +147,7 @@ const huItem = {
  * looks overloaded and its real value domain is unconfirmed. The mock uses
  * the explicit set below; pointing it at the real one is a one-line change.
  */
+// #region doc:cellgrid-tray-rotation
 const TRAY_ORIENTATIONS: Record<string, number> = {
 	ROT000: 0,
 	ROT090: 90,
@@ -169,6 +168,7 @@ function trayRotation(orientation: string | null | undefined): number {
 	const key = orientation ?? "";
 	return Object.hasOwn(TRAY_ORIENTATIONS, key) ? TRAY_ORIENTATIONS[key] : 0;
 }
+// #endregion doc:cellgrid-tray-rotation
 
 const TASK_STATUS_STATES: Record<string, string> = {
 	CONF: "Success",

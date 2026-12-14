@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
+	globSync,
 	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
@@ -11,8 +12,9 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { resolvePackageBin } from "./run-server.mjs";
 import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
 
@@ -103,6 +105,58 @@ function checkAppBuild(cwd) {
 	}
 }
 
+function checkNavigation(cwd) {
+	const root = join(cwd, "node_modules", manifest.name);
+	const resources = join(root, "resources/ui5/misc/util");
+	for (const file of globSync("**/*.d.ts.map", { cwd: resources })) {
+		const path = join(resources, file);
+		const map = JSON.parse(readFileSync(path, "utf8"));
+		const source = resolve(dirname(path), map.sourceRoot, map.sources[0]);
+		const expected = resolve(root, "src", file.replace(/\.d\.ts\.map$/, ".ts"));
+		assert.equal(source, expected, file);
+		assert.ok(existsSync(source), source);
+	}
+
+	// Follow the same two steps as the editor: definition, then declaration map.
+	const file = join(cwd, "consumer.ts");
+	const text = readFileSync(file, "utf8");
+	const installedConfig = JSON.parse(readFileSync(join(cwd, "consumer.json"), "utf8"));
+	const { options } = ts.parseJsonConfigFileContent(installedConfig, ts.sys, cwd);
+	const service = ts.createLanguageService({
+		...ts.sys,
+		getCurrentDirectory: () => cwd,
+		getCompilationSettings: () => options,
+		getScriptFileNames: () => [file],
+		getScriptVersion: () => "0",
+		getScriptSnapshot(path) {
+			const source = ts.sys.readFile(path);
+			return source === undefined ? undefined : ts.ScriptSnapshot.fromString(source);
+		},
+		getDefaultLibFileName: ts.getDefaultLibFilePath,
+	});
+	try {
+		for (const [symbol, module] of [
+			["exportBlob", "barcode/Barcode.ts"],
+			["addEventDelegateOnce", "event/addEventDelegateOnce.ts"],
+			["open", "dialog/DialogManager.ts"],
+		]) {
+			const position = text.indexOf(symbol + "(");
+			assert.ok(position >= 0, "Missing consumer call to " + symbol);
+			const [definition] = service.getDefinitionAtPosition(file, position) ?? [];
+			assert.ok(definition, "No definition for " + symbol);
+			const source = service.getSourceMapper().tryGetSourcePosition({
+				fileName: definition.fileName,
+				pos: definition.textSpan.start,
+			});
+			assert.ok(source && source.pos >= 0, "No source location for " + symbol);
+			assert.equal(resolve(source.fileName), resolve(root, "src", module));
+			assert.ok(readFileSync(source.fileName, "utf8").startsWith(symbol, source.pos), symbol);
+		}
+	} finally {
+		service.dispose();
+	}
+}
+
 function checkDemo(cwd, tarball) {
 	process.stdout.write("Checking the demo against the installed package\n");
 	const demo = resolve(lib, "../demo-app");
@@ -170,7 +224,10 @@ try {
 			}),
 		);
 		execFileSync(process.execPath, [tsc, "-p", "consumer.json"], { cwd, stdio: "inherit" });
-		if (index === 0) checkAppBuild(cwd);
+		if (index === 0) {
+			checkNavigation(cwd);
+			checkAppBuild(cwd);
+		}
 	}
 	checkDemo(join(temp, "demo"), pack.filename);
 } finally {

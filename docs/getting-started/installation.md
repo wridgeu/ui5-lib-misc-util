@@ -102,7 +102,7 @@ Notes:
 
 ### 3. Static middleware escape hatch
 
-Use static middleware only when you need to serve the prebuilt files from a separate mount. A regular npm dependency already participates in UI5 dependency resolution. To keep it out of that graph, install the library as a dev dependency instead.
+Use static middleware only when you need to serve the prebuilt files from a separate mount. UI5 CLI also discovers libraries in the root app’s `devDependencies`. Moving the library there does not exclude it from the UI5 dependency graph.
 
 ```bash
 npm install -D ui5-middleware-servestatic

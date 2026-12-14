@@ -297,9 +297,7 @@ The view binds the tile state to `formatter.grid.huState`.
 
 <<< ../../packages/demo-app/webapp/model/formatter.ts#doc:cellgrid-hu-state
 
-The `formatter.grid.huItem.title` method selects the identifier to display.
-
-<<< ../../packages/demo-app/webapp/model/formatter.ts#doc:cellgrid-hu-title
+[`formatter.grid.huItem.title`](../../packages/demo-app/webapp/model/formatter.ts) displays the external HU identifier for nested units and the material number for material lines.
 
 ### `_LayoutPosition` is a demo-only side-store
 
@@ -468,22 +466,7 @@ Two assumptions await confirmation against live data:
 - **Coordinate origin.** `StartPositionX` and `StartPositionY` carry no `sap:label` or annotation specifying 0-based or 1-based indexing. The mock is 1-based to match `LogPos`, so the view binds with no offset. For a 0-based service, bind `column="{= ${StartPositionX} + 1 }"` instead.
 - **Orientation domain.** `HandlingUnitOrientation` is `Edm.String(40)`, and its `sap:label` and `sap:quickinfo` describe an HU identifier instead of an orientation. The mock uses explicit codes (`ROT000`, `ROT090`, `ROT180`, `ROT270`) in a single lookup table, so adapting to live values is a one-line change:
 
-```ts
-const TRAY_ORIENTATIONS: Record<string, number> = {
-	ROT000: 0,
-	ROT090: 90,
-	ROT180: 180,
-	ROT270: 270,
-};
-
-export function trayRotation(orientation: string | null | undefined): number {
-	// Own keys only. The field is backend-supplied `Edm.String(40)`, so a
-	// value like "toString" would otherwise resolve to the inherited
-	// prototype member and reach a numeric property as a function.
-	const key = orientation ?? "";
-	return Object.hasOwn(TRAY_ORIENTATIONS, key) ? TRAY_ORIENTATIONS[key] : 0;
-}
-```
+<<< ../../packages/demo-app/webapp/model/formatter.ts#doc:cellgrid-tray-rotation
 
 An unknown value defaults to unrotated instead of throwing. Formatters run with undefined inputs during binding setup, and a bad orientation should not break the grid. The `Object.hasOwn` check prevents prototype-key collisions: a plain lookup for `"toString"` or `"constructor"` returns an inherited function, which bypasses a `?? 0` fallback.
 
