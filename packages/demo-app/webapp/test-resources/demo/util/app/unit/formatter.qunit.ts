@@ -1,21 +1,19 @@
 import NumberFormat from "sap/ui/core/format/NumberFormat";
 import Message from "sap/ui/core/message/Message";
 import {
+	grid,
+	messaging,
+	scanner,
 	barcodeLabel,
 	decimal2,
 	ewmPackstation,
-	gs1FieldValue,
-	huItem,
-	huState,
 	lightBar,
-	lastEvent,
-	selectedCompartment,
-	messageButtonIcon,
-	messageButtonType,
-	normalizeBarcode,
 	quantityWithUnit,
-	trayRotation,
 } from "demo/util/app/model/formatter";
+import { normalizeBarcode } from "demo/util/app/model/parsers";
+const { huItem, huState, trayRotation, lastEvent, selectedCompartment } = grid;
+const { messageButtonIcon, messageButtonType } = messaging;
+const { gs1FieldValue } = scanner;
 
 QUnit.module("formatter - event log");
 QUnit.test("returns the newest log line", (assert) => {
@@ -388,4 +386,10 @@ QUnit.test("selectedCompartment matches an empty key only by that key", function
 		"HU-1",
 		"An empty key does not fall through to huident",
 	);
+});
+
+QUnit.test("message count hides an empty message list", (assert: Assert) => {
+	assert.strictEqual(messaging.messageCount(undefined), "");
+	assert.strictEqual(messaging.messageCount([]), "");
+	assert.strictEqual(messaging.messageCount([new Message()]), "1");
 });

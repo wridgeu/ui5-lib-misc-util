@@ -152,7 +152,7 @@
 											'v4hu>HandlingUnitNestedExternalID',
 											'v4hu>Material'
 										],
-										formatter: 'formatter.huItem.title'
+										formatter: 'formatter.grid.huItem.title'
 									}"
 									subtitle="{
 										parts: [
@@ -162,7 +162,7 @@
 											{ path: 'v4hu>HandlingUnitQuantity', targetType: 'any' },
 											'v4hu>HandlingUnitQuantityUnit'
 										],
-										formatter: 'formatter.huItem.subtitle'
+										formatter: 'formatter.grid.huItem.subtitle'
 									}"
 									state="{
 										parts: [
@@ -172,21 +172,21 @@
 											{ path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
 											{ path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
 										],
-										formatter: 'formatter.huState'
+										formatter: 'formatter.grid.huState'
 									}"
 									movable="{
 										parts: [
 											{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
 											{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
 										],
-										formatter: 'formatter.huItem.movable'
+										formatter: 'formatter.grid.huItem.movable'
 									}"
 									displaceable="{
 										parts: [
 											{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
 											{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
 										],
-										formatter: 'formatter.huItem.movable'
+										formatter: 'formatter.grid.huItem.movable'
 									}" />
 							</cellgrid:items>
 						</cellgrid:CellGrid>

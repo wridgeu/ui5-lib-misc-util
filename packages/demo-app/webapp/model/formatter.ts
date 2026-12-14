@@ -1,3 +1,4 @@
+import { parsePayload } from "./parsers";
 import formatMessage from "sap/base/strings/formatMessage";
 import DateFormat from "sap/ui/core/format/DateFormat";
 import NumberFormat from "sap/ui/core/format/NumberFormat";
@@ -7,18 +8,6 @@ import type Message from "sap/ui/core/message/Message";
 // semantics. toISOString() would convert to UTC and shift the displayed
 // day at boundaries.
 const GS1_DATE_FORMAT = DateFormat.getDateInstance({ pattern: "yyyy-MM-dd", UTC: false });
-
-/** Strips non-digit characters from scanned order/identifier inputs. */
-// #region doc:scanner-parse-digits
-export function digitsOnly(raw: string): string {
-	return raw.replace(/\D/g, "");
-}
-// #endregion doc:scanner-parse-digits
-
-/** Canonicalizes workstation barcodes (trim + uppercase) before dedupe/routing. */
-export function normalizeBarcode(raw: string): string {
-	return raw.trim().toUpperCase();
-}
 
 /** Formats a decimal weight/measurement with 2 locale-aware fraction digits. */
 export function decimal2(amount: number | string | null | undefined): string {
@@ -37,7 +26,7 @@ export function decimal2(amount: number | string | null | undefined): string {
  * branch routes through `DateFormat` to keep the symbol's calendar day
  * intact.
  */
-export function gs1FieldValue(value: string | number | Date | null | undefined): string {
+function gs1FieldValue(value: string | number | Date | null | undefined): string {
 	if (value === null || value === undefined) return "";
 	if (value instanceof Date) return GS1_DATE_FORMAT.format(value);
 	return String(value);
@@ -72,7 +61,8 @@ export function quantityWithUnit(
  * default in-stock case last. Material (HandlingUnitTypeOfContent="1")
  * items short-circuit to "Material" before the lock flags are read.
  */
-export function huState(
+// #region doc:cellgrid-hu-state
+function huState(
 	typeOfContent: string | null | undefined,
 	movementBlocked: boolean | null | undefined,
 	contentBlocked: boolean | null | undefined,
@@ -86,21 +76,23 @@ export function huState(
 	if (inStock) return "InStock";
 	return "";
 }
+// #endregion doc:cellgrid-hu-state
 
 /**
  * HU-item tile formatters. Title, subtitle, and the movable-flag map all
  * branch on `HandlingUnitTypeOfContent` ("1" = material item, "2" = nested
  * HU) and the subtitle flows through `quantityWithUnit` for locale-aware
- * numbers. Grouped so a view can bind through a single `formatter.huItem.*`
+ * numbers. Grouped so a view can bind through a single `formatter.grid.huItem.*`
  * namespace and the related JSDoc stays adjacent.
  */
-export const huItem = {
+const huItem = {
 	/**
 	 * Tile title. Nested-HU items show the nested HU's external ID; material
 	 * items show the material number. Real EWM tiles often show the material
 	 * description as well; the demo keeps the tile compact and surfaces the
 	 * description elsewhere (tooltip, side pane).
 	 */
+	// #region doc:cellgrid-hu-title
 	title(
 		typeOfContent: string | null | undefined,
 		nestedExternalID: string | null | undefined,
@@ -110,6 +102,7 @@ export const huItem = {
 		if (typeOfContent === "1") return material ?? "";
 		return "";
 	},
+	// #endregion doc:cellgrid-hu-title
 
 	/**
 	 * Tile subtitle. Nested-HU items show their gross weight (read through
@@ -169,7 +162,7 @@ const TRAY_ORIENTATIONS: Record<string, number> = {
  * throwing, because a formatter runs with undefined inputs during binding
  * setup and a bad orientation should not cost the whole grid.
  */
-export function trayRotation(orientation: string | null | undefined): number {
+function trayRotation(orientation: string | null | undefined): number {
 	// Own keys only. The field is backend-supplied `Edm.String(40)`, so a
 	// value like "toString" would otherwise resolve to the inherited
 	// prototype member and reach a numeric property as a function.
@@ -392,21 +385,21 @@ function highestSeverity(messages: Message[] | null | undefined) {
 }
 
 /** Fiori message button: the most severe message picks the button type. */
-export function messageButtonType(messages: Message[] | null | undefined): string {
+function messageButtonType(messages: Message[] | null | undefined): string {
 	return highestSeverity(messages)?.[1] ?? "Neutral";
 }
 
 /** Fiori message button: the most severe message picks the icon. */
-export function messageButtonIcon(messages: Message[] | null | undefined): string {
+function messageButtonIcon(messages: Message[] | null | undefined): string {
 	return highestSeverity(messages)?.[2] ?? "sap-icon://information";
 }
 
-export function lastEvent(log?: string): string {
+function lastEvent(log?: string): string {
 	return log?.split("\n", 1)[0] ?? "";
 }
 
 /** "Title (key)" for a known key, the bare key otherwise, `noneText` when nothing is selected. */
-export function selectedCompartment(
+function selectedCompartment(
 	key?: string,
 	noneText?: string,
 	items?: { key?: string; huident?: string; title?: string }[],
@@ -420,6 +413,52 @@ export function selectedCompartment(
  * Quotes a log value so whitespace-only differences between the raw and
  * parsed value are visible; an empty string reads "(empty)".
  */
-export function visibleWhitespace(value: string | null | undefined): string {
+function visibleWhitespace(value: string | null | undefined): string {
 	return value ? JSON.stringify(value) : "(empty)";
 }
+
+function formatActionWire(
+	mode: "pcp" | "plain" | undefined,
+	action: string | undefined,
+	summary: string | undefined,
+): string {
+	const body = summary || "(empty)";
+	if (mode === "pcp") {
+		return `wire: PCP headers [pcp-action:MESSAGE · pcp-body-type:text]  +  custom field [action:${action ?? ""}]  +  body ${body}`;
+	}
+	let envelope: string;
+	try {
+		const parsedData: unknown = summary ? JSON.parse(summary) : undefined;
+		envelope = JSON.stringify({ action: action ?? "", data: parsedData });
+	} catch {
+		envelope = `{ "action": ${JSON.stringify(action ?? "")}, "data": ${JSON.stringify(summary)} }`;
+	}
+	return `wire: body ${envelope}`;
+}
+
+function formatWirePreview(usePcp: boolean, action: string, payload: string): string {
+	const rawAction = typeof action === "string" ? action : "";
+	const rawPayload = typeof payload === "string" && payload.trim() ? payload : "";
+	const emptyActionNote =
+		rawAction.length === 0
+			? " (empty action: dispatches only if a handler is registered for the empty string)"
+			: "";
+	const parsedData = parsePayload(rawPayload);
+	if (usePcp) {
+		const body = parsedData === undefined ? "(empty)" : JSON.stringify(parsedData);
+		return `PCP wire: header action:${rawAction}, body ${body}${emptyActionNote}`;
+	}
+	return `Plain wire: ${JSON.stringify({ action: rawAction, data: parsedData })}${emptyActionNote}`;
+}
+
+function messageCount(messages: Message[] | null | undefined): string {
+	return messages?.length ? String(messages.length) : "";
+}
+
+export const grid = { huItem, huState, trayRotation, lastEvent, selectedCompartment };
+
+export const messaging = { messageButtonIcon, messageButtonType, messageCount };
+
+export const scanner = { gs1FieldValue, visibleWhitespace };
+
+export const websocket = { formatActionWire, formatWirePreview };

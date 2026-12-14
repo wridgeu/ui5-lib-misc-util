@@ -270,7 +270,7 @@
 
 				<HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginTop sapUiSmallMarginBottom">
 					<Label text="{i18n>cellGrid.lastEvent}" class="sapUiTinyMarginEnd" />
-					<Text text="{path: 'playground>/eventLog', formatter: 'formatter.lastEvent'}" class="sapUiSmallMarginEnd" />
+					<Text text="{path: 'playground>/eventLog', formatter: 'formatter.grid.lastEvent'}" class="sapUiSmallMarginEnd" />
 				</HBox>
 
 				<Panel headerText="{i18n>basicCellGrid.playground}" expandable="true" expanded="true" class="sapUiSmallMarginBottom">

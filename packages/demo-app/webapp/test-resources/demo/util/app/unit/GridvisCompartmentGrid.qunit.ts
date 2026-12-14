@@ -1,4 +1,4 @@
-import { lastEvent } from "demo/util/app/model/formatter";
+import { grid } from "demo/util/app/model/formatter";
 import MessageToast from "sap/m/MessageToast";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
@@ -178,7 +178,7 @@ QUnit.test("a vetoed press is logged", function (this: sinon.SinonSandbox, asser
 
 /** The newest event-log entry without its timestamp prefix. */
 function lastLogEntry(model: JSONModel): string {
-	return lastEvent(model.getProperty("/eventLog") as string).replace(/^\[[^\]]*\]\s*/, "");
+	return grid.lastEvent(model.getProperty("/eventLog") as string).replace(/^\[[^\]]*\]\s*/, "");
 }
 
 QUnit.test(

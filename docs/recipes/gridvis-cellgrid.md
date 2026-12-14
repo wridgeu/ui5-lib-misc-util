@@ -293,37 +293,13 @@ Lifted from [`webapp/css/gridvis-ewm-status.css`](../../packages/demo-app/webapp
 
 `HandlingUnitTypeOfContent` distinguishes nested-HU lines (`"2"`) from material lines (`"1"`). Branching inside each formatter keeps the binding fully declarative without two `CellGridItem` templates or an `items` factory function.
 
-```ts
-export function huState(
-	typeOfContent: string | null | undefined,
-	movementBlocked: boolean | null | undefined,
-	contentBlocked: boolean | null | undefined,
-	isClosed: boolean | null | undefined,
-	inStock: boolean | null | undefined,
-): string {
-	if (typeOfContent === "1") return "Material";
-	if (movementBlocked) return "MovementBlocked";
-	if (contentBlocked) return "ContentBlocked";
-	if (isClosed) return "Closed";
-	if (inStock) return "InStock";
-	return "";
-}
+The view binds the tile state to `formatter.grid.huState`.
 
-export const huItem = {
-	title(
-		typeOfContent: string | null | undefined,
-		nestedExternalID: string | null | undefined,
-		material: string | null | undefined,
-	): string {
-		if (typeOfContent === "2") return nestedExternalID ?? "";
-		if (typeOfContent === "1") return material ?? "";
-		return "";
-	},
-	// subtitle(...) and movable(...) follow the same branching
-};
-```
+<<< ../../packages/demo-app/webapp/model/formatter.ts#doc:cellgrid-hu-state
 
-Lifted from [`webapp/model/formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts).
+The `formatter.grid.huItem.title` method selects the identifier to display.
+
+<<< ../../packages/demo-app/webapp/model/formatter.ts#doc:cellgrid-hu-title
 
 ### `_LayoutPosition` is a demo-only side-store
 
@@ -358,7 +334,7 @@ Keyboard gestures work inside containers. Press <kbd>Tab</kbd> to reach the pall
 
 One `BoxSet` read supplies the entire tree. Nesting uses a self-referential foreign key on that flat collection, which `parentKey` consumes directly with no post-processing:
 
-The view loads `formatter.trayRotation` with the same `core:require` declaration as the V4 example.
+The view loads `formatter.grid.trayRotation` with the same `core:require` declaration as the V4 example.
 
 <<< ../../packages/demo-app/webapp/view/GridvisCellGridNesting.view.xml#doc:cellgrid-nested-binding
 

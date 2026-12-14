@@ -1,5 +1,5 @@
-import { visibleWhitespace } from "demo/util/app/model/formatter";
-import { padded, rejectFail, digitsThenStrip } from "demo/util/app/model/scannerParsers";
+import { scanner } from "demo/util/app/model/formatter";
+import { padded, rejectFail, digitsThenStrip } from "demo/util/app/model/parsers";
 import Scanner from "demo/util/app/controller/Scanner.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.Scanner";
@@ -8,21 +8,21 @@ QUnit.module("Scanner - visibleWhitespace");
 
 QUnit.test("whitespace-only differences stay visible", (assert: Assert) => {
 	assert.strictEqual(
-		visibleWhitespace("  42 "),
+		scanner.visibleWhitespace("  42 "),
 		'"  42 "',
 		"surrounding spaces are inside quotes",
 	);
 	assert.notStrictEqual(
-		visibleWhitespace(" 42"),
-		visibleWhitespace("42"),
+		scanner.visibleWhitespace(" 42"),
+		scanner.visibleWhitespace("42"),
 		"padded differs from bare",
 	);
 });
 
 QUnit.test("an empty or absent value reads (empty)", (assert: Assert) => {
-	assert.strictEqual(visibleWhitespace(""), "(empty)", "empty string");
-	assert.strictEqual(visibleWhitespace(undefined), "(empty)", "undefined");
-	assert.strictEqual(visibleWhitespace(null), "(empty)", "null");
+	assert.strictEqual(scanner.visibleWhitespace(""), "(empty)", "empty string");
+	assert.strictEqual(scanner.visibleWhitespace(undefined), "(empty)", "undefined");
+	assert.strictEqual(scanner.visibleWhitespace(null), "(empty)", "null");
 });
 
 QUnit.module("Scanner - parsers");

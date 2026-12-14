@@ -173,8 +173,8 @@
 						</HBox>
 
 						<!-- Selected indicator and newest event -->
-						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['playground>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'compartmentgrid>/items'], formatter: 'formatter.selectedCompartment'}" />
-						<Text text="{path: 'playground>/eventLog', formatter: 'formatter.lastEvent'}" />
+						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['playground>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'compartmentgrid>/items'], formatter: 'formatter.grid.selectedCompartment'}" />
+						<Text text="{path: 'playground>/eventLog', formatter: 'formatter.grid.lastEvent'}" />
 					</VBox>
 				</Panel>
 
@@ -217,7 +217,7 @@
 						</HBox>
 
 						<!-- Selected indicator -->
-						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['ewm>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'ewm>/items'], formatter: 'formatter.selectedCompartment'}" />
+						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['ewm>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'ewm>/items'], formatter: 'formatter.grid.selectedCompartment'}" />
 					</VBox>
 				</Panel>
 

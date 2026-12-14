@@ -17,7 +17,7 @@ The simplest form. Any scanned or typed value followed by <kbd>Enter</kbd> fires
 <scanner:ScannerInput id="passThroughInput" width="100%" placeholder="Scan or type, then Enter" submit=".onSubmit" />
 ```
 
-The [scanner controller](../../packages/demo-app/webapp/controller/Scanner.controller.ts) stores each scan in a typed JSON model (`this.logModel`). The toast uses [`visibleWhitespace`](../../packages/demo-app/webapp/model/formatter.ts) to show spaces and tabs.
+The [scanner controller](../../packages/demo-app/webapp/controller/Scanner.controller.ts) stores each scan in a typed JSON model (`this.logModel`). The toast uses [`scanner.visibleWhitespace`](../../packages/demo-app/webapp/model/formatter.ts) to show spaces and tabs.
 
 <<< ../../packages/demo-app/webapp/controller/Scanner.controller.ts#doc:scanner-submit
 
@@ -27,11 +27,11 @@ The [scanner controller](../../packages/demo-app/webapp/controller/Scanner.contr
 
 Attach a `parser` function. Its return value replaces the control value before `submit` fires. The event payload still provides the original scan as `rawValue`:
 
-Declare `xmlns:core="sap.ui.core"` on the view and load both modules with `core:require="{ formatter: 'demo/util/app/model/formatter', parsers: 'demo/util/app/model/scannerParsers' }"`. The parser is a pure function. The controller handles the submit event.
+Declare `xmlns:core="sap.ui.core"` on the view and load both modules with `core:require="{ formatter: 'demo/util/app/model/formatter', parsers: 'demo/util/app/model/parsers' }"`. The parser is a pure function. The controller handles the submit event.
 
 <<< ../../packages/demo-app/webapp/view/Scanner.view.xml#doc:scanner-digits-input
 
-<<< ../../packages/demo-app/webapp/model/formatter.ts#doc:scanner-parse-digits
+<<< ../../packages/demo-app/webapp/model/parsers.ts#doc:scanner-parse-digits
 
 ## Recipe: clearOnSubmit for rapid repeat-scan workflows
 
@@ -57,9 +57,9 @@ See: [`TrimmedInput.ts`](../../packages/demo-app/webapp/control/TrimmedInput.ts)
 
 The library provides `stripLeadingZeros`, `alphaInput`, and `pipe` for common scanner pre-processing. For unconditional leading-zero padding, use JavaScript's `(raw) => raw.padStart(width, "0")`. Combine these helpers with inline consumer functions in left-to-right order. The demo uses this pattern to strip non-digits and then strip leading zeros in one parser:
 
-<<< ../../packages/demo-app/webapp/model/scannerParsers.ts#doc:scanner-compose
+<<< ../../packages/demo-app/webapp/model/parsers.ts#doc:scanner-compose
 
-Set `parser="parsers.digitsThenStrip"` on the input. The [parser module](../../packages/demo-app/webapp/model/scannerParsers.ts) combines the app’s digit filter with the library’s leading-zero parser.
+Set `parser="parsers.digitsThenStrip"` on the input. Import `alphaInput`, `pipe` and `stripLeadingZeros` from `ui5/misc/util/scanner/parsers`. The [parser module](../../packages/demo-app/webapp/model/parsers.ts) combines the app’s digit filter with the library’s leading-zero parser.
 
 ## Recipe: scanner workflow (scan, OData read, dialog, refocus)
 
@@ -175,7 +175,7 @@ The wiring contract stays the same for any parser. Swap the import and adapt the
 - **Control bytes round-trip through `setValue` cleanly.** Verified on UI5 1.127 and 1.140, `InputBase.setValue` writes to `<input>.value` via `updateDomValue` without stripping characters beyond HTML5's newline strip for `type=text`. FNC1 (`\x1D`) and other GS1 separators survive end-to-end. The demo's preset buttons call `setValue` and run the same submit path as real scans. A regression test in `packages/lib/test/qunit/scanner/ScannerInput.qunit.ts` pins this behavior.
 - **End users never see FNC1 or `<GS>`.** The demo displays FNC1 bytes as `<GS>` in the raw readout and "Technical view" panel for inspection only. Production apps should render structured fields and discard raw delimiters.
 - **Configure FNC1 emission on the scanner device.** Set the hardware to emit GS (ASCII 29) for FNC1. If FNC1 is suppressed, variable-length AIs consume the rest of the string under every parser. This common production issue fails silently in JavaScript.
-- **`mod2` returns `Date` for date AIs; format using local time.** `parsed.parsedCodeItems[i].data` is a JavaScript `Date` for AIs `11`, `13`, `15`, and `17`. Calling `toISOString()` converts to UTC and can shift the calendar day. Use `DateFormat.getDateInstance({ pattern: 'yyyy-MM-dd', UTC: false })` (or another local-time formatter). The demo formats values through `gs1FieldValue` in [`webapp/model/formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts) because `data` is heterogeneous (`string | number | Date`), which rules out `sap.ui.model.type.Date`.
+- **`mod2` returns `Date` for date AIs; format using local time.** `parsed.parsedCodeItems[i].data` is a JavaScript `Date` for AIs `11`, `13`, `15`, and `17`. Calling `toISOString()` converts to UTC and can shift the calendar day. Use `DateFormat.getDateInstance({ pattern: 'yyyy-MM-dd', UTC: false })` (or another local-time formatter). The demo formats values through `scanner.gs1FieldValue` in [`webapp/model/formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts) because `data` is heterogeneous (`string | number | Date`), which rules out `sap.ui.model.type.Date`.
 - **TypeScript declarations** — The parser ships without types. The [demo declaration](../../packages/demo-app/webapp/types/gs1-barcode-parser-mod2.d.ts) describes the fields the app reads. Check those fields when upgrading the parser.
 
 ## Known gotchas

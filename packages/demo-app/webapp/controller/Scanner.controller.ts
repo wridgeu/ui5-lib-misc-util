@@ -4,7 +4,7 @@ import MessageToast from "sap/m/MessageToast";
 import type ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
-import { visibleWhitespace } from "../model/formatter";
+import { scanner } from "../model/formatter";
 import BaseController from "./BaseController";
 
 interface SubmitLogEntry {
@@ -62,7 +62,7 @@ export default class Scanner extends BaseController {
 		this.logModel.setProperty("/entries", [entry, ...current]);
 		// On a phone the log sits below every panel; the toast shows the result in place.
 		MessageToast.show(
-			`${visibleWhitespace(entry.rawValue)} -> ${visibleWhitespace(entry.value)}`,
+			`${scanner.visibleWhitespace(entry.rawValue)} -> ${scanner.visibleWhitespace(entry.value)}`,
 		);
 	}
 	// #endregion doc:scanner-submit

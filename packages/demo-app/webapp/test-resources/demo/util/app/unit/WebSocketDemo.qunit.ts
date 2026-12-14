@@ -1,4 +1,4 @@
-import { formatActionWire, formatWirePreview } from "demo/util/app/model/webSocket";
+import { websocket } from "demo/util/app/model/formatter";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import WebSocketDemo from "demo/util/app/controller/WebSocketDemo.controller";
@@ -317,13 +317,13 @@ QUnit.module("WebSocketDemo - formatActionWire");
 QUnit.test("unresolved bindings preview as empty, not as 'undefined'", (assert: Assert) => {
 	// Formatters run before every part resolves.
 
-	const pcp = formatActionWire("pcp", undefined, undefined);
-	const plain = formatActionWire("plain", undefined, undefined);
+	const pcp = websocket.formatActionWire("pcp", undefined, undefined);
+	const plain = websocket.formatActionWire("plain", undefined, undefined);
 
 	assert.notOk(pcp.includes("undefined"), `PCP preview: ${pcp}`);
 	assert.notOk(plain.includes("undefined"), `Plain preview: ${plain}`);
 	assert.strictEqual(
-		formatWirePreview(false, "PING", "hello"),
+		websocket.formatWirePreview(false, "PING", "hello"),
 		'Plain wire: {"action":"PING","data":"hello"}',
 	);
 });

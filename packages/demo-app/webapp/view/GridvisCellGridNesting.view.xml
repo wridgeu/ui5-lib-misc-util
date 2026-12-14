@@ -40,7 +40,7 @@
 									key="{v2hu>HandlingUnitUUID}"
 									columns="{v2hu>SizeX}"
 									rows="{v2hu>SizeY}"
-									rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: 'formatter.trayRotation' }"
+									rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: 'formatter.grid.trayRotation' }"
 									cellWidth="7.5rem"
 									cellHeight="11.5rem"
 									gap="0.25rem"

@@ -3,7 +3,7 @@
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
 	xmlns:app="demo.util.app.control"
-	core:require="{ formatter: 'demo/util/app/model/formatter', parsers: 'demo/util/app/model/scannerParsers' }">
+	core:require="{ formatter: 'demo/util/app/model/formatter', parsers: 'demo/util/app/model/parsers' }">
 	<Page id="scannerPage" title="{i18n>scanner.scannerModuleDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -42,7 +42,7 @@
 							<Label text="{i18n>scanner.p2Label}" labelFor="digitsOnlyInput" />
 							<HBox alignItems="Center">
 								<!-- #region doc:scanner-digits-input -->
-								<scanner:ScannerInput id="digitsOnlyInput" width="100%" placeholder="{i18n>scanner.eGAbc123def123}" parser="formatter.digitsOnly" submit=".onSubmit" ariaDescribedBy="p2Hint">
+								<scanner:ScannerInput id="digitsOnlyInput" width="100%" placeholder="{i18n>scanner.eGAbc123def123}" parser="parsers.digitsOnly" submit=".onSubmit" ariaDescribedBy="p2Hint">
 									<scanner:layoutData><FlexItemData growFactor="1" /></scanner:layoutData>
 								</scanner:ScannerInput>
 								<!-- #endregion doc:scanner-digits-input -->
@@ -230,7 +230,7 @@
 							<Text text="{i18n>scanner.p11Prop}" class="demoMono" />
 							<Label text="{i18n>scanner.p11Label}" labelFor="precedenceInput" />
 							<HBox alignItems="Center">
-								<app:TrimmedInput id="precedenceInput" width="100%" parser="formatter.digitsOnly" submit=".onSubmit" ariaDescribedBy="p11Hint">
+								<app:TrimmedInput id="precedenceInput" width="100%" parser="parsers.digitsOnly" submit=".onSubmit" ariaDescribedBy="p11Hint">
 									<app:layoutData><FlexItemData growFactor="1" /></app:layoutData>
 								</app:TrimmedInput>
 								<Button text="{i18n>scanner.try}" press=".onTry" class="sapUiTinyMarginBegin">
@@ -277,8 +277,8 @@
 										<cells>
 											<Text text="{scannerLog>timestamp}" />
 											<Text text="{scannerLog>controlId}" />
-											<Text text="{path: 'scannerLog>rawValue', formatter: 'formatter.visibleWhitespace'}" class="demoMono" />
-											<Text text="{path: 'scannerLog>value', formatter: 'formatter.visibleWhitespace'}" class="demoMono" />
+											<Text text="{path: 'scannerLog>rawValue', formatter: 'formatter.scanner.visibleWhitespace'}" class="demoMono" />
+											<Text text="{path: 'scannerLog>value', formatter: 'formatter.scanner.visibleWhitespace'}" class="demoMono" />
 										</cells>
 									</ColumnListItem>
 								</items>

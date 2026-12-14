@@ -9,6 +9,7 @@
 		lib: 'ui5/misc/util/library',
 		FloatType: 'sap/ui/model/type/Float',
 		formatMessage: 'sap/base/strings/formatMessage',
+		parsers: 'demo/util/app/model/parsers',
 		formatter: 'demo/util/app/model/formatter'
 	}">
 	<Page id="ewmPackstationPage" title="{i18n>ewmPackstation.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
@@ -67,7 +68,7 @@
 					<scanner:ScannerInput id="workstationScanInput"
 						width="100%"
 						placeholder="{i18n>ewmPackstation.scanPlaceholder}"
-						parser="formatter.normalizeBarcode"
+						parser="parsers.normalizeBarcode"
 						clearOnSubmit="true"
 						debounceMs="300"
 						debounceMode="{:= lib.DebounceMode.Dedupe }"

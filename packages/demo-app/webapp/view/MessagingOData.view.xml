@@ -128,8 +128,8 @@
 		</content>
 		<footer>
 			<OverflowToolbar>
-				<Button text="{= %{message>/} &amp;&amp; %{message>/}.length || ''}" tooltip="{i18n>messagingOData.messagesToggle}" press=".onOpenMessagePopover"
-					type="{path: 'message>/', formatter: 'formatter.messageButtonType'}" icon="{path: 'message>/', formatter: 'formatter.messageButtonIcon'}" />
+				<Button text="{path: 'message>/', formatter: 'formatter.messaging.messageCount'}" tooltip="{i18n>messagingOData.messagesToggle}" press=".onOpenMessagePopover"
+					type="{path: 'message>/', formatter: 'formatter.messaging.messageButtonType'}" icon="{path: 'message>/', formatter: 'formatter.messaging.messageButtonIcon'}" />
 				<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" />
 			</OverflowToolbar>
 		</footer>

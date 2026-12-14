@@ -251,11 +251,21 @@ test.describe("Utility modules end-to-end", () => {
 		).toBeVisible();
 	});
 
+	test("Messaging: the footer counts messages added through the view", async ({ page, ui5 }) => {
+		await ui5.open("messaging");
+		const add = page.getByRole("button", { name: t("messaging.addMessage"), exact: true });
+		await add.click();
+		await expect(ui5.byId("messagesButton")).toHaveAccessibleName("1");
+		await add.click();
+		await expect(ui5.byId("messagesButton")).toHaveAccessibleName("2");
+	});
+
 	test("WebSocketDemo: connects to mock WebSocket server, exchanges a message, and disconnects cleanly", async ({
 		page,
 		ui5,
 	}) => {
 		await ui5.open("websocket");
+		await expect(page.getByText(/^Plain wire: .*PING/)).toBeVisible();
 
 		const connectBtn = page.getByRole("button", {
 			name: t("websocket.connectButton"),

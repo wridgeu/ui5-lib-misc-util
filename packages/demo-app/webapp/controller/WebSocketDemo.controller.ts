@@ -9,7 +9,7 @@ import type {
 	WebSocketService$RetryMaxAttemptsReachedEvent,
 	WebSocketService$RetryScheduledEvent,
 } from "ui5/misc/util/websocket/WebSocketService";
-import { parsePayload } from "../model/webSocket";
+import { parsePayload } from "../model/parsers";
 import BaseController from "./BaseController";
 
 /** The mock server's greeting frame (see wsmock/wsdata/notifications.ts). */
