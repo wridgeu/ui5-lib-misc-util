@@ -48,7 +48,7 @@ All UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`,
 
 - Regenerate with `npm run generate-interfaces -w packages/lib`.
 - CI checks drift via `npm run verify:gen-interfaces -w packages/lib` (part of `npm run check`).
-- Our [interface generator patch](../../patches/README.md) handles nested namespace types and event parameter JSDoc.
+- Our [interface generator patch](../../patches/README.md) handles event parameter JSDoc propagation.
 - UI5 builds JavaScript and themes. TypeScript emits declarations and maps directly from the packaged sources. The package index exposes the public UI5 module names through private `#types/*` aliases.
 
 ---

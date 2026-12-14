@@ -2,65 +2,7 @@ diff --git a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.j
 index dbdef95..15c0e86 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
 +++ b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
-@@ -432,14 +432,25 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
-             // UI5 type
-             if (typeName.endsWith("[]")) {
-                 // rare case: an array thereof, something like "sap.ui.core.CSSSize[]"
--                return factory.createArrayTypeNode(factory.createTypeReferenceNode(uniqueImport(typeName.slice(0, -2).trim(), requiredImports, knownGlobals, currentClassName), typeArguments));
-+                return factory.createArrayTypeNode(createTypeRefNode(uniqueImport(typeName.slice(0, -2).trim(), requiredImports, knownGlobals, currentClassName), typeArguments));
-             }
-             else {
-                 // common case: something like "sap.ui.core.CSSSize"
--                return factory.createTypeReferenceNode(uniqueImport(typeName, requiredImports, knownGlobals, currentClassName), typeArguments);
-+                return createTypeRefNode(uniqueImport(typeName, requiredImports, knownGlobals, currentClassName), typeArguments);
-             }
-     }
- }
-+function createTypeRefNode(name, typeArguments) {
-+    if (name.includes(".")) {
-+        const parts = name.split(".");
-+        let entityName = factory.createIdentifier(parts[0]);
-+        for (let i = 1; i < parts.length; i++) {
-+            entityName = factory.createQualifiedName(entityName, factory.createIdentifier(parts[i]));
-+        }
-+        return factory.createTypeReferenceNode(entityName, typeArguments);
-+    }
-+    return factory.createTypeReferenceNode(name, typeArguments);
-+}
- function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName) {
-     if (typeName === currentClassName) {
-         // this is the class we are currently dealing with; no import and no name uniqueness check required
-@@ -449,13 +460,28 @@ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName)
-     if (requiredImports[typeName]) {
-         return requiredImports[typeName].localName;
-     }
-+    let moduleInfo = knownGlobals[typeName];
-+    if (moduleInfo && moduleInfo.nestedName) {
-+        const nsGlobalName = typeName.slice(0, typeName.lastIndexOf("."));
-+        if (!requiredImports[nsGlobalName]) {
-+            let nsLocalName = moduleInfo.exportName;
-+            while (nameIsUsed(nsLocalName, requiredImports)) {
-+                nsLocalName += "_";
-+            }
-+            requiredImports[nsGlobalName] = {
-+                localName: nsLocalName,
-+                moduleName: moduleInfo.moduleName,
-+                exportName: moduleInfo.exportName,
-+            };
-+        }
-+        return requiredImports[nsGlobalName].localName + "." + moduleInfo.nestedName;
-+    }
-     const parts = typeName.split(".");
-     let localName = parts[parts.length - 1];
-     // ensure uniqueness
-     while (nameIsUsed(localName, requiredImports)) {
-         localName += "_";
-     }
--    let moduleInfo = knownGlobals[typeName];
-     if (!moduleInfo) {
-         // FIXME  e.g. a local module within the app
-         const match = typeName.match(/"([^"]+)"\.(.*)/);
-@@ -573,14 +599,7 @@ function generateEventParameterInterfaces(events, className, requiredImports, kn
+@@ -573,14 +573,7 @@ function generateEventParameterInterfaces(events, className, requiredImports, kn
              for (const parameterName in event.parameters) {
                  const parameter = event.parameters[parameterName];
                  const property = factory.createPropertySignature(undefined, factory.createIdentifier(parameter.name), factory.createToken(typescript_1.default.SyntaxKind.QuestionToken), createTSTypeNode(parameter.type, requiredImports, knownGlobals, className));
@@ -143,32 +85,3 @@ index 8ed5f5f..d24d70c 100644
      }
      return member;
  }
-diff --git a/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js b/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
-index d9c9a3f..823288b 100644
---- a/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
-+++ b/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
-@@ -160,6 +160,24 @@ function getAllKnownGlobals(typeChecker) {
-                 entry.exportName = exp.name;
-             }
-             allKnownGlobals[globalName] = entry;
-+            if (exp.exports && exp.exports.size > 0) {
-+                const topLevelGlobalName = globalName;
-+                const indexNestedExports = function (parentSymbol, parentGlobalName, topLevelExportName) {
-+                    parentSymbol.exports.forEach((nested) => {
-+                        const nestedGlobalName = parentGlobalName + "." + nested.name;
-+                        const nestedPath = nestedGlobalName.slice(topLevelGlobalName.length + 1);
-+                        allKnownGlobals[nestedGlobalName] = {
-+                            moduleName: moduleName,
-+                            exportName: topLevelExportName,
-+                            nestedName: nestedPath,
-+                        };
-+                        if (nested.exports && nested.exports.size > 0) {
-+                            indexNestedExports(nested, nestedGlobalName, topLevelExportName);
-+                        }
-+                    });
-+                };
-+                indexNestedExports(exp, globalName, exp.name);
-+            }
-         });
-     });
-     return allKnownGlobals;
