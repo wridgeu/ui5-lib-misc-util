@@ -101,6 +101,9 @@
 				},
 				{
 					"uri": "css/stackvis-categories.css"
+				},
+				{
+					"uri": "css/barcode-label.css"
 				}
 			]
 		},

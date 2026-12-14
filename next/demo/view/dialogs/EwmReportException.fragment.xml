@@ -1,6 +1,7 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
-	core:require="{ formatMessage: 'sap/base/strings/formatMessage' }">
-	<Dialog id="reportExceptionDialog"
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog
+		core:require="{ formatMessage: 'sap/base/strings/formatMessage' }"
+		id="reportExceptionDialog"
 		title="{i18n>ewmPackstation.exceptionDialogTitle}"
 		class="sapUiContentPadding"
 		initialFocus="reportExceptionConfirmBtn"

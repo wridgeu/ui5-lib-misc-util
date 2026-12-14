@@ -400,6 +400,34 @@
 			.pulse-ring {
 				animation: pulseRing 1.4s ease-in-out infinite;
 			}
+			svg.canvas {
+				height: auto;
+			}
+			a:focus-visible,
+			input:focus-visible {
+				outline: 2px solid var(--accent);
+				outline-offset: 2px;
+			}
+			@media (max-width: 480px) {
+				.order-grid {
+					grid-template-columns: 1fr;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.pulse-ring {
+					animation: none;
+				}
+			}
+			@media (forced-colors: active) {
+				.tab-btn.active,
+				.btn.active {
+					outline: 2px solid Highlight;
+					outline-offset: -1px;
+				}
+				.swatch {
+					forced-color-adjust: none;
+				}
+			}
 		</style>
 	</head>
 	<body>
@@ -578,7 +606,7 @@
 							aria-label="Occlusion graph: B-0 before B-1, B-1 before B-2, B-2 before B-0"
 						></svg>
 
-						<div id="p-explain" class="callout err"></div>
+						<div id="p-explain" class="callout err" aria-live="polite"></div>
 					</div>
 				</div>
 			</section>
@@ -661,7 +689,7 @@
 					</div>
 				</div>
 
-				<div id="c-explain" class="callout err"></div>
+				<div id="c-explain" class="callout err" aria-live="polite"></div>
 			</section>
 
 			<!-- ================================================================= -->
@@ -1051,27 +1079,43 @@
 					}
 				}
 
+				let penroseOrderButtons = null;
+
 				function renderPenroseOrderButtons() {
 					const wrap = document.getElementById("p-orders");
-					wrap.innerHTML = "";
-					ALL_PERMS.forEach((perm) => {
-						const v = getViolations(perm);
+					if (!penroseOrderButtons) {
+						wrap.innerHTML = "";
+						penroseOrderButtons = ALL_PERMS.map((perm) => {
+							const v = getViolations(perm);
+							const btn = document.createElement("button");
+							btn.type = "button";
+							btn.className = "btn order-btn";
+							const labelSpan = document.createElement("span");
+							labelSpan.textContent = perm.join(" → ");
+							const countSpan = document.createElement("span");
+							countSpan.textContent = `${v.length}✗`;
+							btn.append(labelSpan, countSpan);
+							btn.addEventListener("click", () => {
+								stopPenroseAnim();
+								pState.order = perm;
+								pState.true3d = false;
+								pState.visibleCount = 3;
+								renderPenrose();
+							});
+							wrap.appendChild(btn);
+							return { perm, btn, countSpan };
+						});
+					}
+					for (const { perm, btn, countSpan } of penroseOrderButtons) {
 						const isActive =
 							!pState.true3d && perm.join(",") === pState.order.join(",");
-						const btn = document.createElement("button");
-						btn.type = "button";
-						btn.className = "btn order-btn" + (isActive ? " active" : "");
-						btn.innerHTML = `<span>${perm.join(" → ")}</span><span style="color:${isActive ? "inherit" : "var(--danger)"}">${v.length}✗</span>`;
-						btn.addEventListener("click", () => {
-							stopPenroseAnim();
-							pState.order = perm;
-							pState.true3d = false;
-							pState.visibleCount = 3;
-							renderPenrose();
-						});
-						wrap.appendChild(btn);
-					});
-					document.getElementById("p-true3d").classList.toggle("active", pState.true3d);
+						btn.classList.toggle("active", isActive);
+						btn.setAttribute("aria-pressed", String(isActive));
+						countSpan.style.color = isActive ? "inherit" : "var(--danger)";
+					}
+					const true3dBtn = document.getElementById("p-true3d");
+					true3dBtn.classList.toggle("active", pState.true3d);
+					true3dBtn.setAttribute("aria-pressed", String(pState.true3d));
 				}
 
 				function renderPenrose() {

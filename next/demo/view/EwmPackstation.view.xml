@@ -1,6 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.EwmPackstation"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
+	xmlns:dnd="sap.ui.core.dnd"
 	xmlns:scanner="ui5.misc.util.scanner"
 	xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid"
 	xmlns:cellgrid="ui5.misc.util.spatial.cellgrid"
@@ -8,6 +9,7 @@
 		lib: 'ui5/misc/util/library',
 		FloatType: 'sap/ui/model/type/Float',
 		formatMessage: 'sap/base/strings/formatMessage',
+		parsers: 'demo/util/app/model/parsers',
 		formatter: 'demo/util/app/model/formatter'
 	}">
 	<Page id="ewmPackstationPage" title="{i18n>ewmPackstation.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
@@ -66,7 +68,7 @@
 					<scanner:ScannerInput id="workstationScanInput"
 						width="100%"
 						placeholder="{i18n>ewmPackstation.scanPlaceholder}"
-						parser="formatter.normalizeBarcode"
+						parser="parsers.normalizeBarcode"
 						clearOnSubmit="true"
 						debounceMs="300"
 						debounceMode="{:= lib.DebounceMode.Dedupe }"
@@ -106,7 +108,7 @@
 					visible="{= !${ws>/sourceHu} }" />
 
 				<HBox class="demoColumns sapUiSmallMarginBottom" visible="{= !!${ws>/sourceHu} }">
-					<Panel>
+					<Panel class="sapUiSmallMarginBottom">
 						<headerToolbar>
 							<OverflowToolbar>
 								<Title id="sourceHuPanelTitle"
@@ -137,6 +139,18 @@
 							items="{ws>/compartments}"
 							width="100%"
 							height="16rem">
+							<compartmentgrid:customData>
+								<core:CustomData
+									key="dnd-ready"
+									value="{parts: ['ws>/activeShipHu', 'ws>/activeShipHu/isClosed', 'ws>/destViewMode'], formatter: 'formatter.ewmPackstation.dragReadyAttr'}"
+									writeToDom="true" />
+							</compartmentgrid:customData>
+							<compartmentgrid:dragDropConfig>
+								<dnd:DragInfo
+									groupName="ewmPackstationTransfer"
+									sourceAggregation="items"
+									dragStart=".onSourceCompartmentDragStart" />
+							</compartmentgrid:dragDropConfig>
 							<compartmentgrid:CompartmentGridItem
 								key="{ws>key}"
 								logPos="{ws>logPos}"
@@ -149,6 +163,10 @@
 							</compartmentgrid:CompartmentGridItem>
 						</compartmentgrid:CompartmentGrid>
 						<!-- #endregion doc:ewm-packstation-grid -->
+						<Text
+							text="{i18n>ewmPackstation.dragHint}"
+							visible="{parts: ['ws>/activeShipHu', 'ws>/activeShipHu/isClosed', 'ws>/destViewMode'], formatter: 'formatter.ewmPackstation.canDragTransfer'}"
+							class="sapUiTinyMarginTop" />
 					</Panel>
 
 					<Panel busy="{= ${actions>/running} === 'weighHu' || ${actions>/running} === 'printLabel' || ${actions>/running} === 'closeHu' || ${actions>/running} === 'reloadHu' || ${actions>/running} === 'moveItem' }">
@@ -235,6 +253,12 @@
 								items="{ws>/activeShipHu/items}"
 								width="100%"
 								height="13.5rem">
+								<cellgrid:dragDropConfig>
+									<dnd:DropInfo
+										groupName="ewmPackstationTransfer"
+										dragEnter=".onShippingHuExternalDragEnter"
+										drop=".onShippingHuExternalDrop" />
+								</cellgrid:dragDropConfig>
 								<cellgrid:CellGridItem
 									key="{ws>itemNumber}"
 									column="{ws>gridColumn}"
@@ -355,6 +379,7 @@
 							count="{= String((${ws>/activeShipHu/items} || []).length) }">
 							<Table id="packedItemsTable"
 								ariaLabelledBy="shippingHuPanelTitle"
+								autoPopinMode="true"
 								items="{ws>/activeShipHu/items}"
 								noDataText="{i18n>ewmPackstation.packedEmpty}">
 								<columns>

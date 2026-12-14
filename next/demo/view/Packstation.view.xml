@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
-	core:require="{ formatter: 'demo/util/app/model/formatter' }">
+	core:require="{ parsers: 'demo/util/app/model/parsers' }">
 	<Page id="packstationPage" title="{i18n>packstation.title}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -22,7 +22,7 @@
 						<!-- #region doc:packstation-scanner -->
 						<scanner:ScannerInput id="scanInput" width="100%"
 							placeholder="{i18n>packstation.scanPlaceholder}"
-							parser="formatter.digitsOnly" clearOnSubmit="true" submit=".onScan"
+							parser="parsers.digitsOnly" clearOnSubmit="true" submit=".onScan"
 							valueState="{= ${scan>/error} ? 'Error' : 'None' }" valueStateText="{scan>/error}" />
 						<!-- #endregion doc:packstation-scanner -->
 						<Label text="{i18n>packstation.samplesLabel}" class="sapUiSmallMarginTop" />

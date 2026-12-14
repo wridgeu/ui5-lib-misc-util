@@ -59,11 +59,6 @@
 	box-sizing: border-box;
 }
 
-.demoColumnMin {
-	flex: 1 1 20rem;
-	min-inline-size: 0;
-}
-
 .demoCenterSafe {
 	margin-inline: auto;
 	overflow-x: auto;

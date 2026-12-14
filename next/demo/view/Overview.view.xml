@@ -13,9 +13,13 @@
 				<FlexBox class="demoColumns">
 					<VBox>
 						<List
-							headerText="{i18n>overviewGroupDialogs}"
 							class="sapUiSmallMarginBottom"
 							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'dialogs'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupDialogs}" level="H2" />
+								</Toolbar>
+							</headerToolbar>
 							<StandardListItem
 								title="{tiles>title}"
 								description="{tiles>description}"
@@ -27,9 +31,13 @@
 								press=".onNavTo" />
 						</List>
 						<List
-							headerText="{i18n>overviewGroupInput}"
 							class="sapUiSmallMarginBottom"
 							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'input'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupInput}" level="H2" />
+								</Toolbar>
+							</headerToolbar>
 							<StandardListItem
 								title="{tiles>title}"
 								description="{tiles>description}"
@@ -46,7 +54,7 @@
 							class="sapUiSmallMarginBottom"
 							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'grids'}]}">
 							<headerToolbar>
-								<Toolbar>
+								<Toolbar design="Solid">
 									<Title text="{i18n>overviewGroupGrids}" level="H2" />
 									<ToolbarSpacer />
 									<Link text="{i18n>overviewLinkChooseGrid}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/README.md#choosing-a-2d-grid-control" target="_blank" />
@@ -63,9 +71,13 @@
 								press=".onNavTo" />
 						</List>
 						<List
-							headerText="{i18n>overviewGroupData}"
 							class="sapUiSmallMarginBottom"
 							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'data'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupData}" level="H2" />
+								</Toolbar>
+							</headerToolbar>
 							<StandardListItem
 								title="{tiles>title}"
 								description="{tiles>description}"
@@ -77,9 +89,13 @@
 								press=".onNavTo" />
 						</List>
 						<List
-							headerText="{i18n>overviewGroupScenarios}"
 							class="sapUiSmallMarginBottom"
 							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'scenarios'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupScenarios}" level="H2" />
+								</Toolbar>
+							</headerToolbar>
 							<StandardListItem
 								title="{tiles>title}"
 								description="{tiles>description}"

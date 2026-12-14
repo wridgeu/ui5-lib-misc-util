@@ -1,6 +1,7 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
-	core:require="{ formatter: 'demo/util/app/model/formatter' }">
-	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare">
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<FlexBox
+		core:require="{ formatter: 'demo/util/app/model/formatter' }"
+		direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare">
 		<VBox renderType="Bare">
 			<HBox justifyContent="SpaceBetween" alignItems="Center" renderType="Bare">
 				<Title text="#{ws>logPos}" level="H3" titleStyle="H6" />

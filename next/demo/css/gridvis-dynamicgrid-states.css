@@ -12,36 +12,10 @@
 	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapSuccessBorderColor, #a5d6a7);
 }
 
-.ui5MiscUtilDynamicGridCell--occupied {
-	--ui5MiscUtilDynamicGridCell-background: var(--sapSuccessBackground, #c8e6c9);
-	--ui5MiscUtilDynamicGridCell-color: var(--sapPositiveTextColor, #1b5e20);
-	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapPositiveElementColor, #81c784);
-	/* Same family as active; the element-colour border and heavier inset ring keep it distinct. */
-	box-shadow: inset 0 0 0 1px var(--sapPositiveElementColor, #81c784);
-}
-
-.ui5MiscUtilDynamicGridCell--full {
-	--ui5MiscUtilDynamicGridCell-background: var(--sapErrorBackground, #ffcdd2);
-	--ui5MiscUtilDynamicGridCell-color: var(--sapNegativeTextColor, #b71c1c);
-	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapErrorBorderColor, #ef9a9a);
-}
-
 .ui5MiscUtilDynamicGridCell--blocked {
 	--ui5MiscUtilDynamicGridCell-background: var(--sapWarningBackground, #ffe0b2);
 	--ui5MiscUtilDynamicGridCell-color: var(--sapCriticalTextColor, #e65100);
 	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapWarningBorderColor, #ffb74d);
-}
-
-/* Hover lift on cells (preserve --selected inset ring) */
-.ui5MiscUtilDynamicGridCell:hover {
-	box-shadow: 0 2px 8px color-mix(in srgb, var(--sapContent_ShadowColor) 15%, transparent);
-	cursor: pointer;
-}
-
-.ui5MiscUtilDynamicGridCell--selected:hover {
-	box-shadow:
-		inset 0 0 0 2px var(--sapSelectedColor),
-		0 2px 8px color-mix(in srgb, var(--sapContent_ShadowColor) 15%, transparent);
 }
 
 /* Playground selection highlight (consumer modifier on the lib block).
@@ -50,10 +24,26 @@
 	box-shadow: inset 0 0 0 4px var(--sapSelectedColor);
 }
 
-.ui5MiscUtilDynamicGridCell--playgroundSelected:hover {
-	box-shadow:
-		inset 0 0 0 4px var(--sapSelectedColor),
-		0 2px 8px color-mix(in srgb, var(--sapContent_ShadowColor) 15%, transparent);
+/* Hover lift on cells (preserve playground selection inset ring) */
+@media (hover: hover) {
+	.ui5MiscUtilDynamicGridCell:hover {
+		box-shadow: 0 2px 8px color-mix(in srgb, var(--sapContent_ShadowColor) 15%, transparent);
+		cursor: pointer;
+	}
+
+	.ui5MiscUtilDynamicGridCell--playgroundSelected:hover {
+		box-shadow:
+			inset 0 0 0 4px var(--sapSelectedColor),
+			0 2px 8px color-mix(in srgb, var(--sapContent_ShadowColor) 15%, transparent);
+	}
+}
+
+@media (forced-colors: active) {
+	.ui5MiscUtilDynamicGridCell.ui5MiscUtilDynamicGridCell--playgroundSelected {
+		border-color: Highlight;
+		border-style: double;
+		border-width: 3px;
+	}
 }
 
 /* ── Preset bar ── */

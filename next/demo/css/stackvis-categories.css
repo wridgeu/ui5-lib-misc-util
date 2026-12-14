@@ -163,4 +163,8 @@
 	.demoCarrier__mask {
 		fill: Canvas;
 	}
+
+	.demoStackvisShrinkStrap {
+		stroke: CanvasText;
+	}
 }
