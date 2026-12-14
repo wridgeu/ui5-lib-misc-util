@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
 
 const lib = resolve(import.meta.dirname, "../packages/lib");
-const fixture = join(lib, "consumer");
+const fixture = join(lib, "test", "consumer");
 const manifest = JSON.parse(readFileSync(join(lib, "package.json"), "utf8"));
 const config = JSON.parse(readFileSync(join(fixture, "consumer.json"), "utf8"));
 const cli = process.env.npm_execpath;

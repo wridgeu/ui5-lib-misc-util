@@ -13,5 +13,5 @@
 		"rootDir": ".",
 		"types": ["@openui5/types", "jquery", "qunit"]
 	},
-	"files": ["../dist/index.d.ts", "consumer.ts"]
+	"files": ["../../dist/index.d.ts", "consumer.ts"]
 }

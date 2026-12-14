@@ -4,5 +4,6 @@
 		"allowUmdGlobalAccess": true,
 		"types": ["@openui5/types", "@types/qunit", "@types/sinon"]
 	},
-	"include": ["src/**/*.ts", "test/**/*.ts"]
+	"include": ["src/**/*.ts", "test/**/*.ts"],
+	"exclude": ["test/consumer"]
 }

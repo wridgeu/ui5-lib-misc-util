@@ -57,7 +57,7 @@ resources:
 
 `dist` is the folder holding the compiled `.js` files. Without the `paths` mapping, UI5 Tooling serves the project root at `/`, not under the namespace.
 
-See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
+See [UI5 Tooling Configuration](https://ui5.github.io/cli/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
 > [!IMPORTANT]
 > Use `type: module` for utilities such as `event`, `ActionState` and `StateMachine`. To extract `focus`, copy `event/addEventDelegateOnce.ts` alongside it. For UI5 controls, use path 3 so the library registers metadata, enum types and theme styles. You can copy `BarcodeGenerator` and `BwipJsEncoder` without the `Barcode` control.

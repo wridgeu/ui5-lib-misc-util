@@ -38,7 +38,7 @@ Recommended for published/runtime usage.
 
 Keep the library in `manifest.json` and let UI5 Tooling resolve it from `node_modules`.
 
-If your app build should copy the library resources into the app `dist/`, add the UI5 project name to `builder.settings.includeDependency`:
+If your app build should copy the library resources into the app `dist/`, add the UI5 project name to [`builder.settings.includeDependency`](https://ui5.github.io/cli/v4/pages/Configuration/#include-dependencies):
 
 ```yaml
 builder:
@@ -159,3 +159,5 @@ Add the package to your `tsconfig.json` types:
 ```
 
 `@sapui5/types` works as well.
+
+[`skipLibCheck`](https://www.typescriptlang.org/tsconfig/skipLibCheck.html) is optional. For faster local type checks, set it to `true` as in [SAP’s UI5 TypeScript walkthrough](https://github.com/SAP-samples/ui5-typescript-walkthrough/blob/main/packages/databinding/steps/01/tsconfig.json). TypeScript still checks how your app uses the library, but it can miss conflicts between declaration files. We recommend `skipLibCheck: false` in CI, especially when upgrading UI5 or TypeScript.
