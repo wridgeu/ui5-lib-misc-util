@@ -72,6 +72,21 @@ If you deploy the built app to a plain static server while bootstrapping UI5 fro
 ></script>
 ```
 
+#### Keeping production deployments small
+
+If your deployment already provides `ui5.misc.util` at a shared URL, omit it from `includeDependency` and configure the runtime resource root for that URL. Otherwise, include the library and keep its runtime files with the app.
+
+UI5 CLI [selects dependencies by project](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build). In UI5 CLI 4.0.71 and 4.1.0, the app's `builder.resources.excludes` filtered the app's own files but left the included prebuilt library's files intact. The library's separate `src/` directory stayed out of the build, though JavaScript source maps can embed the original source.
+
+To omit editor and debugging files, apply these exclusion patterns **when packaging the deployment**, relative to the app's `dist/` directory. Use your deployment tool's glob syntax.
+
+```text
+resources/ui5/misc/util/**/*.d.ts
+resources/ui5/misc/util/**/*.map
+```
+
+Keep the files in `node_modules` for type checking and Go to Definition. If you use source maps for production debugging, archive them privately or retain the maps you need. Check the final archive for maps elsewhere, especially for self-contained bundles. Test the deployed app with its actual resource roots and theme. A smaller archive does not necessarily reduce browser downloads.
+
 ### 2. Local source checkout + UI5 Tooling transpilation
 
 Use this setup when your app resolves a workspace checkout of the library, as the demo does. The checkout has a source `ui5.yaml`. The published package uses the prebuilt resources described above.
