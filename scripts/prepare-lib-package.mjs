@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, globSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { INTERNAL_SRC_PATHS } from "./internal-modules.mjs";
+import { discoverDefaultExports, INTERNAL_SRC_PATHS } from "./internal-modules.mjs";
 
 const resources = "resources/ui5/misc/util";
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
@@ -39,11 +39,14 @@ for (const file of globSync("**/*.gen.d.ts", { cwd: "dist/src" }).toSorted()) {
 }
 
 // Ambient modules require non-relative specifiers. #types is private to this package.
-for (const file of globSync("**/*.d.ts", { cwd: dir }).toSorted()) {
-	if (file.endsWith(".gen.d.ts")) continue;
+const declarations = globSync("**/*.d.ts", { cwd: dir })
+	.filter((file) => !file.endsWith(".gen.d.ts"))
+	.toSorted();
+const defaults = discoverDefaultExports(declarations.map((file) => dir + "/" + file));
+for (const file of declarations) {
 	const id = file.replaceAll("\\", "/").slice(0, -".d.ts".length);
 	index.push(`declare module "ui5/misc/util/${id}" {`, `  export * from "#types/${id}";`);
-	if (/^export default /m.test(readFileSync(dir + "/" + file, "utf8"))) {
+	if (defaults.has(dir + "/" + file)) {
 		index.push(`  export { default } from "#types/${id}";`);
 	}
 	index.push("}");

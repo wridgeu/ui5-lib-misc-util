@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
-import { discoverInternalSrcPaths } from "./internal-modules.mjs";
+import { discoverDefaultExports, discoverInternalSrcPaths } from "./internal-modules.mjs";
 import {
 	computeWorktreePortBase,
 	filterQUnitTests,
@@ -61,6 +61,24 @@ it("documents the type lists used for strict npm consumers", () => {
 			file,
 		);
 	}
+});
+
+it("detects default exports by their public name in declarations", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "declaration-exports-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const files = [
+		"export default class Foo {}",
+		"declare class Foo {}\nexport { Foo as default };",
+		'export { default } from "./0";',
+		'export { default as Foo } from "./0";',
+		'export * from "./0";',
+		"/*\nexport default class Foo {}\n*/\nexport interface Bar {}",
+	].map((source, i) => {
+		const file = join(dir, i + ".d.ts");
+		writeFileSync(file, source);
+		return file;
+	});
+	assert.deepEqual(discoverDefaultExports(files), new Set(files.slice(0, 3)));
 });
 
 describe("internal modules", () => {

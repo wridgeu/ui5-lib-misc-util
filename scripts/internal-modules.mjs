@@ -9,6 +9,20 @@ import ts from "typescript";
 
 const LIB_SRC_DIR = resolve(import.meta.dirname, "../packages/lib/src");
 
+// Only inspect each module's own exports. export * cannot forward a default.
+export function discoverDefaultExports(files) {
+	const program = ts.createProgram(files, { noLib: true, noResolve: true, types: [] });
+	const checker = program.getTypeChecker();
+	return new Set(
+		files.filter((file) => {
+			const symbol = checker.getSymbolAtLocation(program.getSourceFile(file));
+			return (
+				symbol && checker.getExportsOfModule(symbol).some((item) => item.name === "default")
+			);
+		}),
+	);
+}
+
 /**
  * Inspect the leading JSDoc AST node of a TypeScript file using the TypeScript compiler API.
  *
