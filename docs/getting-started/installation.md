@@ -42,7 +42,9 @@ Keep the generated manifest under `dist/`. Copying it to `packages/lib/.ui5/` wo
 
 ### 1. Installed package + UI5 Tooling (default)
 
-Run `ui5 serve` in your app. UI5 CLI 4 serves the prebuilt JavaScript and CSS from the installed package. The library needs no TypeScript transpiler in a JavaScript app. For editor navigation, the package includes `index.d.ts` and declaration maps pointing to the shipped TypeScript files under `src/`.
+Run `ui5 serve` in your app. UI5 CLI 4 serves the prebuilt JavaScript and CSS from the installed package. JavaScript apps need no TypeScript transpiler for this library.
+
+TypeScript reads `index.d.ts`, which references declarations under `types/`. Their declaration maps point to the original files in `src/`. Both directories stay outside `resources/`, so including the library in an app build leaves the editor files in `node_modules`. No declaration filters are needed.
 
 If your app build should copy the library resources into the app `dist/`, add the UI5 project name to [`builder.settings.includeDependency`](https://ui5.github.io/cli/v4/pages/Configuration/#include-dependencies):
 
@@ -76,16 +78,9 @@ If you deploy the built app to a plain static server while bootstrapping UI5 fro
 
 If your deployment already provides `ui5.misc.util` at a shared URL, omit it from `includeDependency` and configure the runtime resource root for that URL. Otherwise, include the library and keep its runtime files with the app.
 
-UI5 CLI [selects dependencies by project](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build). In UI5 CLI 4.0.71 and 4.1.0, the app's `builder.resources.excludes` filtered the app's own files but left the included prebuilt library's files intact. The library's separate `src/` directory stayed out of the build, though JavaScript source maps can embed the original source.
+JavaScript source maps in `resources/` support browser debugging and can embed source text. To keep them private, exclude `resources/ui5/misc/util/**/*.map` from the deployment archive relative to the app's `dist/` directory. Check for additional bundle maps elsewhere, especially in self-contained builds.
 
-To omit editor and debugging files, apply these exclusion patterns **when packaging the deployment**, relative to the app's `dist/` directory. Use your deployment tool's glob syntax.
-
-```text
-resources/ui5/misc/util/**/*.d.ts
-resources/ui5/misc/util/**/*.map
-```
-
-Keep the files in `node_modules` for type checking and Go to Definition. If you use source maps for production debugging, archive them privately or retain the maps you need. Check the final archive for maps elsewhere, especially for self-contained bundles. Test the deployed app with its actual resource roots and theme. A smaller archive does not necessarily reduce browser downloads.
+UI5 CLI [selects dependencies by project](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build). In UI5 CLI 4.0.71 and 4.1.0, the app's `builder.resources.excludes` filtered the app's own files but left the included prebuilt library's files intact.
 
 ### 2. Local source checkout + UI5 Tooling transpilation
 

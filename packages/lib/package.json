@@ -40,7 +40,7 @@
 		"clean": "rimraf dist .ui5",
 		"prebuild": "npm run clean",
 		"build": "ui5 build --create-build-manifest",
-		"postbuild": "node ../../scripts/prune-index-dts.mjs && node ../../scripts/check-dist-dts.mjs && tsc -p test/consumer/consumer.json && node ../../scripts/prepare-lib-package.mjs",
+		"postbuild": "node ../../scripts/prune-index-dts.mjs && node ../../scripts/prepare-lib-package.mjs && node ../../scripts/check-dist-dts.mjs && tsc -p test/consumer/consumer.json",
 		"start": "ui5 serve",
 		"start:test": "node ../../scripts/run-server.mjs ui5 --workspace packages/lib --port 8083",
 		"typecheck": "tsc --noEmit",

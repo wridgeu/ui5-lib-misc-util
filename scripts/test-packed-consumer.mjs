@@ -95,6 +95,7 @@ function checkAppBuild(cwd) {
 	);
 	const cliPath = resolvePackageBin("@ui5/cli", "ui5", lib);
 	execFileSync(process.execPath, [cliPath, "build"], { cwd, stdio: "inherit" });
+	assert.deepEqual(globSync("dist/resources/ui5/misc/util/**/*.d.ts{,.map}", { cwd }), []);
 	for (const resource of [
 		"library.js",
 		"event/addEventDelegateOnce.js",
@@ -107,9 +108,9 @@ function checkAppBuild(cwd) {
 
 function checkNavigation(cwd) {
 	const root = join(cwd, "node_modules", manifest.name);
-	const resources = join(root, "resources/ui5/misc/util");
-	for (const file of globSync("**/*.d.ts.map", { cwd: resources })) {
-		const path = join(resources, file);
+	const types = join(root, "types/ui5/misc/util");
+	for (const file of globSync("**/*.d.ts.map", { cwd: types })) {
+		const path = join(types, file);
 		const map = JSON.parse(readFileSync(path, "utf8"));
 		const source = resolve(dirname(path), map.sourceRoot, map.sources[0]);
 		const expected = resolve(root, "src", file.replace(/\.d\.ts\.map$/, ".ts"));

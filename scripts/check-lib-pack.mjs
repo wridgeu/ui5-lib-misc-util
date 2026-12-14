@@ -32,9 +32,15 @@ assert.deepEqual(
 const [pack] = packages;
 const paths = pack.files.map((file) => file.path);
 assert.ok(!paths.some((path) => path.startsWith("dist/")));
+assert.deepEqual(
+	paths.filter((path) => /^resources\/.*\.d\.ts(?:\.map)?$/.test(path)),
+	[],
+);
 for (const entry of [
 	pkg.main,
 	pkg.types,
+	"types/ui5/misc/util/event/addEventDelegateOnce.d.ts",
+	"types/ui5/misc/util/event/addEventDelegateOnce.d.ts.map",
 	".ui5/build-manifest.json",
 	"src/library.ts",
 	"README.md",
