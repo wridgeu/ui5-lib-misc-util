@@ -174,6 +174,7 @@ export default defineConfig({
 						{ text: "Actions & ConfirmAction", link: "/guides/modules/actions" },
 						{ text: "Barcode", link: "/guides/modules/barcode" },
 						{ text: "Dialog", link: "/guides/modules/dialog" },
+						{ text: "Event delegates", link: "/guides/modules/event" },
 						{ text: "Feedback", link: "/guides/modules/feedback" },
 						{ text: "Focus", link: "/guides/modules/focus" },
 						{

@@ -1,6 +1,7 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
-	core:require="{ formatMessage: 'sap/base/strings/formatMessage' }">
-	<Dialog id="createShipHuDialog"
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog
+		core:require="{ formatMessage: 'sap/base/strings/formatMessage' }"
+		id="createShipHuDialog"
 		title="{i18n>ewmPackstation.createDialogTitle}"
 		class="sapUiContentPadding"
 		initialFocus="createShipHuConfirmBtn"

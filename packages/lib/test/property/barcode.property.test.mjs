@@ -6,6 +6,40 @@ import BarcodeError from "../../src/barcode/BarcodeError.ts";
 import BarcodeGenerator from "../../src/barcode/BarcodeGenerator.ts";
 import BwipJsEncoder from "../../src/barcode/BwipJsEncoder.ts";
 
+it("renders CSS opaque white and percentage RGB without interpreting alpha as CMYK", async () => {
+	const encoder = new BwipJsEncoder({ bwipjs: bwipjsNode });
+	const svg = await encoder.toSVG({
+		value: "A",
+		symbology: "Code128",
+		foregroundColor: "rgb(100%, 0%, 0%)",
+		backgroundColor: "#FFFFFFFF",
+	});
+	assert.match(svg, /fill="#ffffff"/i);
+	assert.match(svg, /stroke="#ff0000"/i);
+});
+
+for (const foregroundColor of [
+	"rgb(0 128 255 / 100.0%)",
+	"rgba(0, 128, 255, 100.00%)",
+	"rgb(0, 127.5, 255)",
+	"rgb(.4 128 255)",
+	"rgb(+0 128 255 / 01)",
+	"rgb(0 1.28e2 255 / +100%)",
+	"rgb(0\t128\n255 / 100%)",
+]) {
+	it(`renders opaque decimal channels and alpha in ${foregroundColor}`, async () => {
+		const encoder = new BwipJsEncoder({ bwipjs: bwipjsNode });
+		const svg = await encoder.toSVG({
+			value: "A",
+			symbology: "Code128",
+			foregroundColor,
+			backgroundColor: "#FFFF",
+		});
+		assert.match(svg, /stroke="#0080ff"/i);
+		assert.match(svg, /fill="#ffffff"/i);
+	});
+}
+
 const CANONICAL_PRESETS = [
 	"QR",
 	"GS1_QR",
@@ -151,19 +185,44 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 		);
 	});
 
-	it("ignores invalid colors, preserves option defaults, and maps runtime errors to typed BarcodeError codes", async () => {
+	it("rejects unsupported colors, preserves option defaults, and maps runtime errors to typed BarcodeError codes", async () => {
 		let captured = null;
 		const encoder = new BwipJsEncoder({
 			bwipjs: createMockRuntime((opts) => {
 				captured = opts;
 			}),
 		});
+		for (const foregroundColor of [
+			"rgb(300, 0, 0)",
+			"rgb(100%, 0, 0)",
+			"rgb(255 0 0, 1)",
+			"rgb(255, 0, 0 / 1)",
+			"rgb(255 0, 0)",
+			"rgb(0\u00a0128\u00a0255)",
+			"rgb(0,\u2003128, 255)",
+			"rgb(0 128 255 / 0.9999)",
+			"rgb(0 128 255 / 0.99999999999999999999)",
+			"rgb(0 128 255 /)",
+			"rgb(0 128 255 / 1 / 1)",
+			"rgb(0 1e3 255)",
+			"f00f",
+			"0080ffff",
+			"not-a-color",
+			"#12345680",
+			"rgba(0,0,0,0.5)",
+		]) {
+			await assert.rejects(
+				encoder.toSVG({ value: "123", symbology: "Code128", foregroundColor }),
+				{ code: "ENCODING_FAILED" },
+			);
+		}
 		await encoder.toSVG({
 			value: "123",
 			symbology: "Code128",
-			foregroundColor: "rgb(300, 0, 0)",
-			backgroundColor: "not-a-color",
+			foregroundColor: "rgb(100% 0 0 / 1)",
 		});
+		assert.equal(captured.barcolor, "ff0000");
+		await encoder.toSVG({ value: "123", symbology: "Code128" });
 		assert.equal(captured.scale, 2);
 		assert.equal(captured.padding, 10);
 		assert.equal(captured.rotate, "N");

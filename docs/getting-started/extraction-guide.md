@@ -8,16 +8,18 @@ Extract individual modules from `ui5-lib-misc-util` for standalone use, or adapt
 
 ## Extraction paths
 
-Each non-`spatial` module has **zero imports of other modules** in this library. To extract one, copy its directory:
+Copy the module directory together with the dependencies listed below. Keep the relative paths intact.
 
-| Module                                                            | Ships                                                               | Extra Files / Dependencies                                                                                                                             |
-| :---------------------------------------------------------------- | :------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dialog`, `feedback`, `focus`, `messageBoxSequencer`, `messaging` | Helper / orchestration classes                                      | None                                                                                                                                                   |
-| `actions`                                                         | `ActionState`, `StateMachine`, `ConfirmAction` control              | `ConfirmActionRenderer`, `ConfirmAction.less` (base/HCB/HCW), `ACTIONS_*` & `CONFIRMACTION_*` i18n keys (`ActionState`/`StateMachine` are headless)    |
-| `odata`                                                           | `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, `ODataErrorParser` | Both helpers import `odata/Parse.ts` + `@standard-schema/spec` (types-only). `ODataErrorParser.ts` is fully standalone (`sap/ui/util/XMLHelper` only). |
-| `websocket`                                                       | `WebSocketService`, `WebSocketActionRouter`                         | `@standard-schema/spec` (types-only)                                                                                                                   |
-| `scanner`                                                         | `ScannerInput` control + parsers                                    | Control renderer (`ScannerInputRenderer`)                                                                                                              |
-| `barcode`                                                         | `BarcodeGenerator`, `BwipJsEncoder`, `Barcode` control              | `Barcode.less`, `BARCODE_*` i18n keys, optional `bwip-js` peer dependency                                                                              |
+| Module                                                   | Ships                                                               | Extra Files / Dependencies                                                                                                                             |
+| :------------------------------------------------------- | :------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dialog`, `feedback`, `messageBoxSequencer`, `messaging` | Helper / orchestration classes                                      | None                                                                                                                                                   |
+| `event`                                                  | `addEventDelegateOnce`                                              | Standalone. Cancellation uses `WeakRef`.                                                                                                               |
+| `focus`                                                  | `FocusHandler`                                                      | Include `event/addEventDelegateOnce.ts`.                                                                                                               |
+| `actions`                                                | `ActionState`, `StateMachine`, `ConfirmAction` control              | `ConfirmActionRenderer`, `ConfirmAction.less` (base/HCB/HCW), `ACTIONS_*` & `CONFIRMACTION_*` i18n keys (`ActionState`/`StateMachine` are headless)    |
+| `odata`                                                  | `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, `ODataErrorParser` | Both helpers import `odata/Parse.ts` + `@standard-schema/spec` (types-only). `ODataErrorParser.ts` is fully standalone (`sap/ui/util/XMLHelper` only). |
+| `websocket`                                              | `WebSocketService`, `WebSocketActionRouter`                         | `@standard-schema/spec` (types-only)                                                                                                                   |
+| `scanner`                                                | `ScannerInput` control + parsers                                    | Control renderer (`ScannerInputRenderer`)                                                                                                              |
+| `barcode`                                                | `BarcodeGenerator`, `BwipJsEncoder`, `Barcode` control              | `Barcode.less`, `BARCODE_*` i18n keys, optional `bwip-js` peer dependency                                                                              |
 
 The `spatial/*` sub-modules form a **family**, not independent units. Ten shared files live at the family level:
 
@@ -55,10 +57,12 @@ resources:
 
 `dist` is the folder holding the compiled `.js` files. Without the `paths` mapping, UI5 Tooling serves the project root at `/`, not under the namespace.
 
-See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
+See [UI5 Tooling Configuration](https://ui5.github.io/cli/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
 > [!IMPORTANT]
-> `type: module` projects have no `library-preload` and no `library.ts` entry point. They cannot call `Lib.init()` or `DataType.registerEnum()` at framework startup. Use this path only for **non-control utilities**: `dialog`, `odata`, `feedback`, `focus`, `messageBoxSequencer`, `websocket`, `messaging`, and the headless `ActionState` / `StateMachine` classes in `actions`. Note that `ActionState` reads `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED` via `Lib.getResourceBundleFor("ui5.misc.util")`. In paths 1, 2, or 4, point `libText` in `ActionState.ts` at your app's bundle (see [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library)). Do **not** use this path for modules that ship UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`, `StackIsoView`, `StackElevationView`, `StackLayerView`, `ScannerInput`, `Barcode`, `ConfirmAction`). Use path 3 (UI5 library) so their metadata, enum types, and themed CSS register correctly. The headless `BarcodeGenerator` and `BwipJsEncoder` classes can use path 1 without the `Barcode` control.
+> Use `type: module` for utilities such as `event`, `ActionState` and `StateMachine`. To extract `focus`, copy `event/addEventDelegateOnce.ts` alongside it. For UI5 controls, use path 3 so the library registers metadata, enum types and theme styles. You can copy `BarcodeGenerator` and `BwipJsEncoder` without the `Barcode` control.
+
+If you copy `ActionState` using path 1, 2 or 4, point `libText` at your app’s resource bundle for `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED`. See [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library).
 
 ### 2. TypeScript consumption
 
@@ -92,7 +96,7 @@ Import the module's TypeScript source files directly into your project. Configur
     { "sap.ui5": { "resourceRoots": { "my.util.dialog": "./src/my/util/dialog/" } } }
     ```
 
-3. **Transpilation.** Add `ui5-tooling-transpile-middleware` (dev server) and `ui5-tooling-transpile-task` (build) to your `ui5.yaml`. Set `transpileDependencies: true` if the source sits in `node_modules`. See [Mode 2 of Installation](installation.md#2-source-package--ui5-tooling-transpilation) for a ready-to-copy snippet.
+3. **Transpilation.** Add `ui5-tooling-transpile-middleware` (dev server) and `ui5-tooling-transpile-task` (build) to your `ui5.yaml`. Set `transpileDependencies: true` if the source sits in `node_modules`. See [Mode 2 of Installation](installation.md#2-local-source-checkout--ui5-tooling-transpilation) for a ready-to-copy snippet.
 
 ### 3. UI5 library extraction
 
@@ -118,11 +122,11 @@ Copy the module's built resources into the application's `webapp/` folder and ex
 ></script>
 ```
 
-What to copy:
+These paths are relative to the installed npm package or to `packages/lib/dist/` in a local build.
 
-- All transpiled `.js` files under the module's namespace path (e.g. `dist/resources/ui5/misc/util/dialog/*.js`).
-- **For themed controls (`spatial/*`, `barcode`, `ConfirmAction`), also copy the theme output**: `dist/resources/ui5/misc/util/themes/base/{library.css, library-RTL.css, library-parameters.json}`, plus the matching files under `themes/sap_horizon*` (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and `themes/sap_fiori_3*` (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`). Without them, the controls render unstyled.
-- **For all `spatial` controls (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) and `barcode`, also copy** `dist/resources/ui5/misc/util/messagebundle*.properties`.
+- All transpiled `.js` files under the module's namespace path (e.g. `resources/ui5/misc/util/dialog/*.js`).
+- **For themed controls (`spatial/*`, `barcode`, `ConfirmAction`), also copy the theme output**: `resources/ui5/misc/util/themes/base/{library.css, library-RTL.css, library-parameters.json}`, plus the matching files under `themes/sap_horizon*` (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and `themes/sap_fiori_3*` (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`). Without them, the controls render unstyled.
+- **For all `spatial` controls (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) and `barcode`, also copy** `resources/ui5/misc/util/messagebundle*.properties`.
 - **For `actions`**, `ActionState` reads `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED` via `Lib.getResourceBundleFor("ui5.misc.util")`. A non-library copy lacks this bundle: point `libText` in `ActionState.ts` at your app's bundle and add those keys there, or users will see the raw key. `ConfirmAction` reads `CONFIRMACTION_*` through `getBundleText` in `ConfirmAction.ts` with English fallbacks (point `getBundleText` at your app's bundle for localization). Because manual integration skips `library.js`, UI5 does not auto-load `themes/<theme>/library.css`: load the compiled `themes/<theme>/library.css` (or `library-RTL.css`) explicitly via `manifest.json` `sap.ui5.resources.css` or `sap/ui/dom/includeStylesheet`, or use Path 3. See [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library).
 - Skip `library-preload.js`, `library.js`, `manifest.json`, and `.library`. These files are library-scoped and clash with the consuming app. Load the individual module files directly, or build a fresh preload if request count matters.
 

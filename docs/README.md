@@ -35,7 +35,7 @@ Working snippets lifted from [`packages/demo-app`](../packages/demo-app/README.m
 
 ## Utility Modules (API Reference)
 
-Each utility module below has zero cross-module imports. You can consume it from the library or [extract it standalone](getting-started/extraction-guide.md).
+Use the library directly or [extract individual utilities](getting-started/extraction-guide.md). When copying `focus`, include `event/addEventDelegateOnce.ts`.
 
 | Module                | API Reference                           | Recipes                                     | Summary                                                                                                                            |
 | :-------------------- | :-------------------------------------- | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,6 +44,7 @@ Each utility module below has zero cross-module imports. You can consume it from
 | `messageBoxSequencer` | [API](modules/message-box-sequencer.md) | [Recipes](recipes/message-box-sequencer.md) | FIFO queue around `sap.m.MessageBox`                                                                                               |
 | `websocket`           | [API](modules/websocket.md)             | [Recipes](recipes/websocket.md)             | Layered WebSocket transport (`WebSocketService`, exponential-backoff reconnection, PCP headers) and opt-in `WebSocketActionRouter` |
 | `odata`               | [API](modules/odata.md)                 | [Recipes](recipes/odata.md)                 | `ODataV2ModelPromisifier` and `ODataV4ModelHelper` with optional Standard Schema `parse` validation                                |
+| `event`               | [One-shot delegates](modules/event.md)  | —                                           | Cancellable rendering, browser and keyboard delegates                                                                              |
 | `focus`               | [API](modules/focus.md)                 | [Recipes](recipes/focus.md)                 | Controller-scoped focus queueing, post-render deferral, and explicit delay                                                         |
 | `actions`             | [API](modules/actions.md)               | [Recipes](recipes/actions.md)               | Derived action availability (`ActionState`), optional process `StateMachine`, and `ConfirmAction` (Slide/Hold)                     |
 | `scanner`             | [API](modules/scanner.md)               | [Recipes](recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) and composable parser utilities                                                        |

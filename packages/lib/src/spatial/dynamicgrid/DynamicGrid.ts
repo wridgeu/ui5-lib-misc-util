@@ -392,7 +392,6 @@ export default class DynamicGrid extends Control {
 		if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
 		// Suppress page-scroll default before firing activation.
 		oEvent.preventDefault();
-		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._dispatchActivation(oEvent);
 	}
 
@@ -431,6 +430,7 @@ export default class DynamicGrid extends Control {
 		const nearest = cell && focusable === cell ? UI5Element.closestTo(cell) : undefined;
 		if (nearest instanceof DynamicGridItem && nearest.getParent() === this) {
 			oEvent.setMarked?.();
+			if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 			this.fireItemPress({
 				item: nearest,
 				browserEvent: oEvent,
@@ -446,6 +446,7 @@ export default class DynamicGrid extends Control {
 			const key = phEl.getAttribute("data-grid-placeholder-key")!;
 			const [gxStr, gyStr] = key.split("-");
 			oEvent.setMarked?.();
+			if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 			this.firePlaceholderPress({
 				gridX: Number(gxStr),
 				gridY: Number(gyStr),

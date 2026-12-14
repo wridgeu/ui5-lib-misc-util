@@ -3,16 +3,10 @@ import BaseObject from "sap/ui/base/Object";
 import Element from "sap/ui/core/Element";
 import type { FocusInfo } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
+import type Control from "sap/ui/core/Control";
+import addEventDelegateOnce from "../event/addEventDelegateOnce";
 
 const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
-
-/**
- * Pending render delegate: a one-shot `onAfterRendering` hook attached to
- * an element that wasn't focusable yet at flush time. Cleared whenever a
- * new `set()`/`force()` supersedes the focus target, or on
- * `cancel()`/`clear()`/`destroy()`.
- */
-type RenderDelegate = { onAfterRendering(): void };
 
 /**
  * Returns the control's current text value if it looks like an
@@ -244,7 +238,7 @@ export default class FocusHandler extends BaseObject {
 	private _stack: Element[] = [];
 	private _traceCall = false;
 	private _timeoutId: ReturnType<typeof setTimeout> | null = null;
-	private _pendingRenderDelegate: { element: Element; delegate: RenderDelegate } | null = null;
+	private _cancelRenderDelegate: (() => void) | null = null;
 	private _destroyed = false;
 
 	/**
@@ -285,6 +279,9 @@ export default class FocusHandler extends BaseObject {
 	 *    dormant render delegate that could hijack focus on a later
 	 *    unrelated render. Call `set()` after removing the blocker (e.g.
 	 *    in the popup's `afterClose`, or in the same tick as `setBusy(false)`).
+	 *    Only controls receive rendering hooks. For other elements, including
+	 *    semantic proxies and legacy MenuItem instances, deferral logs a
+	 *    warning. Request focus once the target is focusable.
 	 *
 	 * 2. **Explicit delay** (opt-in via `options.delay`). Shifts the flush
 	 *    itself by N milliseconds. Negative numbers are clamped to `0`;
@@ -505,27 +502,28 @@ export default class FocusHandler extends BaseObject {
 
 	private _attachRenderDelegate(element: Element): void {
 		this._cancelPendingRender();
-		const delegate: RenderDelegate = {
-			onAfterRendering: () => {
-				// OpenUI5 snapshots aDelegates before invoking; guard against same-cycle cancellation.
-				if (this._pendingRenderDelegate?.delegate !== delegate) return;
-				this._cancelPendingRender();
-				// Re-enter the deferred path: if the element is now focusable
-				// we focus; if still not (unlikely, but possible if the render
-				// produced a hidden DOM), we re-attach for the next cycle.
+		if (element.isA?.("sap.ui.core.Control") === false) {
+			logger.warning(
+				`FocusHandler.set: cannot defer focus on non-control element "${element.getId()}"`,
+			);
+			return;
+		}
+		const cancel = addEventDelegateOnce(element as Control, "onAfterRendering", () => {
+			// Parent hooks run after their children. A collapsed Panel can still
+			// expose its content until its own onAfterRendering hides it.
+			queueMicrotask(() => {
+				if (this._cancelRenderDelegate !== cancel) return;
+				this._cancelRenderDelegate = null;
 				this._applyFocusDeferred(element);
-			},
-		};
-		this._pendingRenderDelegate = { element, delegate };
-		element.addEventDelegate(delegate);
+			});
+		});
+		this._cancelRenderDelegate = cancel;
 	}
 
 	private _cancelPendingRender(): void {
-		const pending = this._pendingRenderDelegate;
-		if (!pending) return;
-		// Cleared first so a re-entrant call sees no pending delegate; safe on a destroyed element.
-		this._pendingRenderDelegate = null;
-		pending.element.removeEventDelegate(pending.delegate);
+		const cancel = this._cancelRenderDelegate;
+		this._cancelRenderDelegate = null;
+		cancel?.();
 	}
 
 	private _resolveElement(element: string | Element): Element | undefined {

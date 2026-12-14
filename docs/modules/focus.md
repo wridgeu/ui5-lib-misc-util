@@ -22,6 +22,14 @@ API: [`FocusHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/focus
 > [!NOTE]
 > Both mechanisms stack: the explicit delay elapses first, and if the target is still not focusable, the one-shot render delegate takes over. Rendered targets behind a non-invalidating blocker (`busy`, `inert`, `.sapUiBLy`) are skipped instead of deferred (see [below](#how-ui5-busy-and-modal-blocking-interacts-with-focushandler)). For a real-world Fiori scan-input example of `{ delay }`, see Holger Schäfer's UI5Con 2025 talk "UI5 & Fiori Enhancement" ([timestamped segment](https://youtu.be/0D0_M4RDiZY?t=11373)).
 
+### One-shot delegates and cloned controls
+
+[FocusHandler uses a one-shot delegate](event.md) to retry focus after the target renders. Rendering a clone leaves the request on the original control. Call `focusHandler.cancel()` to drop a pending request and `focusHandler.destroy()` in your controller's `onExit()`.
+
+The retry runs in a microtask after the parent’s rendering hooks finish. For example, updating a collapsed panel’s header leaves focus where it is. Expanding the panel then focuses the target, even if the child uses `apiVersion: 4` and its own properties did not change. A CSS change alone does not trigger a render.
+
+Only controls receive rendering hooks. If a non-control element needs deferred focus, `FocusHandler` logs a warning. Request focus once the element is focusable.
+
 ## Usage
 
 ```ts
@@ -112,8 +120,10 @@ flowchart TD
   Blocked -- "Yes" --> Skip["Log warning & skip<br/>(no dormant render delegate)"]
   Blocked -- "No" --> Focusable{"target.isFocusable()?"}
   Focusable -- "Yes" --> Apply["target.applyFocusInfo({ selectionStart: 0, selectionEnd })"]
-  Focusable -- "No (unrendered or enabled=false)" --> Defer["Attach one-shot onAfterRendering delegate"]
-  Defer --> Render["Next render of target"]
+  Focusable -- "No (unrendered or enabled=false)" --> CanRender{"Is the target a Control?"}
+  CanRender -- "No" --> Skip
+  CanRender -- "Yes" --> Defer["Wait for onAfterRendering"]
+  Defer --> Render["Retry in a microtask after parent hooks"]
   Render --> Blocked
 ```
 

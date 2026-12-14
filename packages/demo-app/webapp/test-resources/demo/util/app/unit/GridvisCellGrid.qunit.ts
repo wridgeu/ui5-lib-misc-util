@@ -1,3 +1,4 @@
+import { nextRotation, spanLabel, shortcutRows, tryItPatch } from "demo/util/app/model/cellGrid";
 import MessageToast from "sap/m/MessageToast";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { Select$ChangeEvent } from "sap/m/Select";
@@ -399,7 +400,7 @@ QUnit.test(
 QUnit.module("GridvisCellGrid - Try this");
 
 QUnit.test("each button patches the settings it names", function (assert: Assert) {
-	const patch = (key: string) => GridvisCellGrid.tryItPatch(key)!;
+	const patch = (key: string) => tryItPatch(key)!;
 
 	assert.strictEqual(patch("swap").activePreset, "default", "swap preset");
 	assert.strictEqual(patch("multiSwap").swapMode, "Multi", "multi-swap mode");
@@ -412,7 +413,7 @@ QUnit.test("each button patches the settings it names", function (assert: Assert
 	assert.strictEqual(patch("block").noDropZoneMode, "placeholder", "block uses placeholders");
 	assert.strictEqual(patch("swap").noDropZoneMode, "", "others clear the no-drop mode");
 	assert.strictEqual(patch("content").activePreset, "content", "content preset");
-	assert.strictEqual(GridvisCellGrid.tryItPatch("nope"), undefined, "unknown key");
+	assert.strictEqual(tryItPatch("nope"), undefined, "unknown key");
 });
 
 QUnit.test(
@@ -436,17 +437,17 @@ QUnit.test(
 QUnit.module("GridvisCellGrid - rotate the selected item");
 
 QUnit.test("a quarter turn swaps the spans only at 90 and 270", function (assert: Assert) {
-	assert.deepEqual(GridvisCellGrid.nextRotation(0, 2, 1), {
+	assert.deepEqual(nextRotation(0, 2, 1), {
 		rotation: 90,
 		columnSpan: 1,
 		rowSpan: 2,
 	});
-	assert.deepEqual(GridvisCellGrid.nextRotation(90, 2, 1), {
+	assert.deepEqual(nextRotation(90, 2, 1), {
 		rotation: 180,
 		columnSpan: 2,
 		rowSpan: 1,
 	});
-	assert.strictEqual(GridvisCellGrid.nextRotation(270, 2, 1).rotation, 0, "wraps to 0");
+	assert.strictEqual(nextRotation(270, 2, 1).rotation, 0, "wraps to 0");
 });
 
 QUnit.test(
@@ -518,11 +519,7 @@ QUnit.test(
 QUnit.test("an unrotated span is named once", function (assert: Assert) {
 	const text = (key: string, args: Array<string | number> = []) => [key, ...args].join("|");
 	assert.strictEqual(
-		GridvisCellGrid.spanLabel(
-			text,
-			{ columnSpan: 2, rowSpan: 1 },
-			{ columnSpan: 2, rowSpan: 1 },
-		),
+		spanLabel(text, { columnSpan: 2, rowSpan: 1 }, { columnSpan: 2, rowSpan: 1 }),
 		"2x1",
 	);
 });
@@ -530,7 +527,7 @@ QUnit.test("an unrotated span is named once", function (assert: Assert) {
 QUnit.module("GridvisCellGrid - shortcuts and selection");
 
 QUnit.test("the shortcut rows cover rotate-focused and resize commit", function (assert: Assert) {
-	const rows = GridvisCellGrid.shortcutRows((key) => key);
+	const rows = shortcutRows((key) => key);
 	const has = (key: string) => rows.some((row) => row.description === key);
 
 	assert.ok(has("cellGrid.shortcutRotate"), "R rotates the focused item");
@@ -559,13 +556,6 @@ QUnit.test(
 		controller.destroy();
 	},
 );
-
-QUnit.test("the last event is the newest log line", function (assert: Assert) {
-	const controller = new GridvisCellGrid(CONTROLLER_NAME);
-	assert.strictEqual(controller.formatLastEvent("[1] new\n[0] old\n"), "[1] new");
-	assert.strictEqual(controller.formatLastEvent(undefined), "", "tolerates undefined");
-	controller.destroy();
-});
 
 QUnit.module("GridvisCellGrid - drop veto and backend-gated moves");
 

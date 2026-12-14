@@ -1,5 +1,4 @@
 import Log from "sap/base/Log";
-import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import VBox from "sap/m/VBox";
@@ -20,6 +19,15 @@ import type BarcodeSymbology from "./BarcodeSymbology";
 const LOG_COMPONENT = "ui5.misc.util.barcode.Barcode";
 const DEFAULT_LIGHT_FG = "#000000";
 const DEFAULT_LIGHT_BG = "#ffffff";
+
+// Keep theme RGB channels opaque. Other color spaces fall back to black.
+function themeBarColor(root: Element): string {
+	const color = window.getComputedStyle(root).color;
+	if (color.startsWith("rgb(")) return color;
+	const rgba = /^rgba\((\d+, \d+, \d+), [\d.]+\)$/.exec(color);
+	return rgba ? "rgb(" + rgba[1] + ")" : DEFAULT_LIGHT_FG;
+}
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 const VALID_EC_LEVELS = new Set<string>(["L", "M", "Q", "H"]);
 const FORBIDDEN_SVG_TAGS = new Set([
@@ -96,12 +104,8 @@ function parseSvgElement(svgMarkup: string): SVGSVGElement | null {
 	return svg;
 }
 
-function getLibBundle(): ResourceBundle | undefined {
-	return Lib.getResourceBundleFor("ui5.misc.util");
-}
-
 function getBundleText(key: string, fallback: string, args?: unknown[]): string {
-	return getLibBundle()?.getText(key, args) ?? fallback;
+	return Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args, true) ?? fallback;
 }
 
 function parseErrorCorrectionLevel(raw: string): BarcodeErrorCorrectionLevel | undefined {
@@ -149,7 +153,7 @@ export default class Barcode extends Control {
 		interfaces: ["sap.ui.core.ILabelable"],
 		properties: {
 			/**
-			 * Text payload to encode. Empty or whitespace-only values place the
+			 * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
 			 * control in the `Empty` state (without firing `error`).
 			 */
 			value: { type: "string", group: "Data", defaultValue: "" },
@@ -206,7 +210,7 @@ export default class Barcode extends Control {
 			 */
 			preserveLightSurface: { type: "boolean", group: "Appearance", defaultValue: true },
 			/**
-			 * Optional explicit bar foreground color override (hex or `rgb(...)`).
+			 * Bar color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
 			 * Takes precedence over `preserveLightSurface`.
 			 */
 			foregroundColor: {
@@ -215,7 +219,7 @@ export default class Barcode extends Control {
 				defaultValue: "",
 			},
 			/**
-			 * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+			 * Quiet-zone color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
 			 * Takes precedence over `preserveLightSurface`.
 			 */
 			backgroundColor: {
@@ -294,6 +298,8 @@ export default class Barcode extends Control {
 	private _lastSvg: string | null = null;
 	private _lastErrorMessage = "";
 	private _renderEpoch = 0;
+	private _colorObserver?: MutationObserver;
+	private readonly _activationKeys = new Set<string>();
 	private _enlargeDialog: Dialog | null = null;
 
 	/** Implements `sap.ui.core.ILabelable`: root element is a `<div>`, not a form input. */
@@ -320,6 +326,7 @@ export default class Barcode extends Control {
 	}
 
 	public override exit(): void {
+		this._stopWatchingColor();
 		this._renderEpoch++;
 		this._lastSvg = null;
 		this._renderedKey = "";
@@ -339,8 +346,8 @@ export default class Barcode extends Control {
 	 * No-op when destroyed, when `value` is empty, or when the control is not in `Ready` state.
 	 */
 	public openEnlargeDialog(): void {
-		const value = this.getValue().trim();
-		if (this.isDestroyed() || !value || this._visualState !== "Ready") return;
+		const value = this.getValue();
+		if (this.isDestroyed() || !value.trim() || this._visualState !== "Ready") return;
 
 		this._enlargeDialog?.destroy();
 		const enlarged = new Barcode({
@@ -490,9 +497,25 @@ export default class Barcode extends Control {
 		return "";
 	}
 
+	private _stopWatchingColor(): void {
+		this._colorObserver?.disconnect();
+		this._colorObserver = undefined;
+	}
+
+	// A theme tint is presentation state. Only explicit color changes should
+	// retry failed data during an otherwise unrelated rerender.
+	private _failureKey(request: BarcodeRenderRequest, encoderId: string): string {
+		return buildRequestKey(
+			this.getPreserveLightSurface() || this.getForegroundColor().trim()
+				? request
+				: { ...request, foregroundColor: undefined },
+			encoderId,
+		);
+	}
+
 	public override onBeforeRendering(): void {
-		const value = this.getValue().trim();
-		if (!value) {
+		this._stopWatchingColor();
+		if (!this.getValue().trim()) {
 			this._renderEpoch++;
 			this._visualState = "Empty";
 			this._renderedKey = "";
@@ -509,7 +532,7 @@ export default class Barcode extends Control {
 		if (key === this._renderedKey && this._lastSvg) {
 			this._renderEpoch++;
 			this._visualState = "Ready";
-		} else if (key === this._failedKey) {
+		} else if (this._failedKey && this._failureKey(request, encoderId) === this._failedKey) {
 			this._renderEpoch++;
 			this._visualState = "Error";
 		} else {
@@ -518,43 +541,105 @@ export default class Barcode extends Control {
 		}
 	}
 
+	private _usesThemeColor(): boolean {
+		return (
+			!this.getPreserveLightSurface() &&
+			!this.getForegroundColor().trim() &&
+			!!this.getValue().trim() &&
+			this._visualState !== "Error"
+		);
+	}
+
 	public override onAfterRendering(): void {
+		const root = this.getDomRef();
+		if (root && this._usesThemeColor()) {
+			// addStyleClass and inline styles can change color without invalidating UI5.
+			let color = themeBarColor(root);
+			this._colorObserver = new MutationObserver((records) => {
+				if (!root.isConnected || this.isDestroyed() || !this._usesThemeColor()) {
+					this._stopWatchingColor();
+					return;
+				}
+				if (!records.some((record) => record.type === "attributes")) return;
+				const next = themeBarColor(root);
+				if (next === color) return;
+				color = next;
+				// Re-encode in place. A UI5 rerender would discard an inline override.
+				void this._generateAndMount();
+			});
+			// Inherited theme variables can change on any ancestor.
+			for (let node: Element | null = root; node; node = node.parentElement) {
+				this._colorObserver.observe(node, {
+					// Aggregation removal can detach the root without a rendering hook.
+					childList: node !== root,
+					attributes: true,
+					attributeFilter: ["class", "style"],
+				});
+			}
+		}
 		if (this._visualState === "Empty" || this._visualState === "Error") {
 			this._clearSurface();
 			return;
 		}
 		if (this._visualState === "Ready" && this._lastSvg) {
-			this._mountSvg(this._lastSvg);
-			return;
+			// UI5 can replace inline styles between onBeforeRendering and this hook.
+			const request = this._buildRequest();
+			if (
+				buildRequestKey(request, this._resolveCurrentEncoderId(request.symbology)) ===
+				this._renderedKey
+			) {
+				this._mountSvg(this._lastSvg);
+				return;
+			}
+			this._applyDomState("Loading");
 		}
 		void this._generateAndMount();
 	}
 
 	public onThemeChanged(): void {
 		if (!this.getPreserveLightSurface()) {
+			this._renderEpoch++;
 			this._renderedKey = "";
-			this._failedKey = "";
 			this._lastSvg = null;
 			this.invalidate();
 		}
 	}
 
-	public onclick(): void {
+	public onclick(event?: jQuery.Event & { isMarked?(): boolean; setMarked?(): void }): void {
+		if (event?.isMarked?.() || !this._isInteractive()) return;
+		event?.setMarked?.();
 		this._activate();
 	}
 
 	public onsapenter(event: jQuery.Event): void {
-		if (this._isInteractive()) {
-			event.preventDefault();
-			this._activate();
-		}
+		this._activateByKey(event, "Enter");
 	}
 
 	public onsapspace(event: jQuery.Event): void {
-		if (this._isInteractive()) {
-			event.preventDefault();
-			this._activate();
-		}
+		this._activateByKey(event, " ");
+	}
+
+	public onkeyup(event: jQuery.Event): void {
+		this._activationKeys.delete(event.key);
+	}
+
+	public onfocusout(): void {
+		this._activationKeys.clear();
+	}
+
+	private _activateByKey(
+		event: jQuery.Event & { isMarked?(): boolean; setMarked?(): void },
+		key: string,
+	): void {
+		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
+		if (!repeat) this._activationKeys.delete(key);
+		if (event.isMarked?.()) return;
+		const ownsKey = repeat ? this._activationKeys.has(key) : this._isInteractive();
+		if (!ownsKey) return;
+		if (!repeat) this._activationKeys.add(key);
+		event.setMarked?.();
+		event.preventDefault();
+		if (!repeat) this._activate();
 	}
 
 	private _activate(): void {
@@ -574,12 +659,11 @@ export default class Barcode extends Control {
 		const explicitFg = this.getForegroundColor().trim();
 		const explicitBg = this.getBackgroundColor().trim();
 		const root = this.getDomRef();
-		const themeFg =
-			!light && !explicitFg && root ? window.getComputedStyle(root).color : undefined;
+		const themeFg = !light && !explicitFg && root ? themeBarColor(root) : undefined;
 		const fg = explicitFg || (light ? DEFAULT_LIGHT_FG : themeFg);
 		const bg = explicitBg || (light ? DEFAULT_LIGHT_BG : undefined);
 		return {
-			value: this.getValue().trim(),
+			value: this.getValue(),
 			symbology: this.getSymbology() as BarcodeSymbology,
 			showText: this.getShowText(),
 			scale: this.getScale(),
@@ -595,12 +679,14 @@ export default class Barcode extends Control {
 		const request = this._buildRequest();
 		const epoch = ++this._renderEpoch;
 		let encoderId = "";
+		let failureKey = "";
 		let rendered = false;
 
 		try {
 			const generator = this.getGenerator();
 			encoderId = generator.resolveEncoder(request.symbology)?.id ?? "";
 			const key = buildRequestKey(request, encoderId);
+			failureKey = this._failureKey(request, encoderId);
 			const svg = await generator.toSVG(request);
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
 			const parsed = parseSvgElement(svg);
@@ -626,7 +712,8 @@ export default class Barcode extends Control {
 			const code = extractErrorCode(err);
 			const message = err instanceof Error ? err.message : String(err);
 			this._renderedKey = "";
-			this._failedKey = buildRequestKey(request, encoderId);
+			this._stopWatchingColor();
+			this._failedKey = failureKey || this._failureKey(request, encoderId);
 			this._lastSvg = null;
 			this._lastErrorMessage = message;
 			this._clearSurface();

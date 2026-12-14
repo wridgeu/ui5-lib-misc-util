@@ -464,3 +464,104 @@ export const ewmPackstationRules: Record<EwmPackAction, Rule<EwmPackstationState
 	simulateConflict: hasOpenShipHu,
 };
 // #endregion doc:ewm-packstation-rules
+
+export interface WorkstationViewData {
+	warehouse: string;
+	workCenter: string;
+	defaultSourceBin: string;
+	defaultStagingBin: string;
+	sourceHu: SourceHandlingUnit | null;
+	compartments: CompartmentViewItem[];
+	selectedTaskId: string;
+	selectedTask: PickPackTask | null;
+	selectedTaskRemaining: number;
+	selectedCompartmentKey: string;
+	shippingHus: ShippingHandlingUnit[];
+	activeShipHuId: string;
+	activeShipHu: ShippingHandlingUnit | null;
+	weightGauge: { percent: number; state: "Warning" | "Error" | "None" };
+	spaceGauge: { usedCells: number; totalCells: number };
+	destViewMode: "layout" | "summary";
+	dialogOpen: boolean;
+	stale: boolean;
+	deliveryProgressText: string;
+	deliveryComplete: boolean;
+	dialog: {
+		packagingMaterial: string;
+		exceptionCode: string;
+		exceptionNote: string;
+		transferMode: "full" | "partial";
+		transferQty: number;
+	};
+}
+
+export function emptyViewData(): WorkstationViewData {
+	return {
+		warehouse: WAREHOUSE,
+		workCenter: WORK_CENTER,
+		defaultSourceBin: DEFAULT_SOURCE_BIN,
+		defaultStagingBin: DEFAULT_STAGING_BIN,
+		sourceHu: null,
+		compartments: [],
+		selectedTaskId: "",
+		selectedTask: null,
+		selectedTaskRemaining: 0,
+		selectedCompartmentKey: "",
+		shippingHus: [],
+		activeShipHuId: "",
+		activeShipHu: null,
+		weightGauge: { percent: 0, state: "None" },
+		spaceGauge: { usedCells: 0, totalCells: 0 },
+		destViewMode: "layout",
+		dialogOpen: false,
+		stale: false,
+		deliveryProgressText: "",
+		deliveryComplete: false,
+		dialog: {
+			packagingMaterial: "CART-M",
+			exceptionCode: "BIDP",
+			exceptionNote: "",
+			transferMode: "full",
+			transferQty: 1,
+		},
+	};
+}
+
+export function projectWorkstation(
+	current: WorkstationViewData,
+	selection: Pick<
+		WorkstationViewData,
+		"sourceHu" | "shippingHus" | "selectedTaskId" | "activeShipHuId"
+	>,
+	staleHuIds: ReadonlySet<string>,
+): WorkstationViewData {
+	const { sourceHu, shippingHus, selectedTaskId, activeShipHuId } = selection;
+	const selectedTask = sourceHu?.tasks.find((t) => t.warehouseTask === selectedTaskId) ?? null;
+	const activeShipHu = shippingHus.find((h) => h.shippingHu === activeShipHuId) ?? null;
+	const isStale = !!activeShipHu && staleHuIds.has(activeShipHuId);
+	const tasks = sourceHu?.tasks ?? [];
+	const compartments = sourceHu
+		? projectCompartments(sourceHu.compartments, tasks, selectedTaskId)
+		: [];
+	const doneCount = tasks.filter((t) => t.status === "CONF" || t.status === "EXCP").length;
+
+	return {
+		...current,
+		sourceHu,
+		compartments,
+		selectedTaskId,
+		selectedTask,
+		selectedTaskRemaining: selectedTask
+			? Math.max(0, selectedTask.targetQuantity - selectedTask.packedQuantity)
+			: 0,
+		selectedCompartmentKey: selectedTask ? String(selectedTask.sourceLogPos) : "",
+		shippingHus,
+		activeShipHuId,
+		activeShipHu,
+		weightGauge: computeWeightGauge(activeShipHu),
+		spaceGauge: computeSpaceGauge(activeShipHu),
+		stale: isStale,
+		deliveryProgressText: `${doneCount} / ${tasks.length}`,
+		deliveryComplete: tasks.length > 0 && doneCount === tasks.length,
+	};
+}

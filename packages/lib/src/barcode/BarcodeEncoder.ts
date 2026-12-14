@@ -33,9 +33,9 @@ export interface BarcodeRenderRequest {
 	readonly rotation?: BarcodeRotation;
 	/** Optional error correction level for 2D symbologies such as QR. */
 	readonly errorCorrectionLevel?: BarcodeErrorCorrectionLevel;
-	/** Bar / module foreground color (hex string, e.g. `"#000000"`). */
+	/** Bar color. The default encoder accepts opaque hex or RGB, e.g. `"#000000"`. */
 	readonly foregroundColor?: string;
-	/** Quiet-zone background color (hex string, e.g. `"#ffffff"`). */
+	/** Quiet-zone color. The default encoder accepts opaque hex or RGB, e.g. `"#ffffff"`. */
 	readonly backgroundColor?: string;
 	/**
 	 * Optional escape hatch for encoder-specific parameters. Ignored by encoders

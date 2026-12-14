@@ -156,88 +156,9 @@ This recipe binds `CellGrid` to an OData V4 EWM handling-unit service. One paren
 
 Bind the parent HU as the Panel's context. The `CellGrid` `items` binding follows `_HandlingUnitItem` from that context. This keeps the HU key in one place and resolves both the Panel header and grid items against the same entity.
 
-```xml
-<Panel
-    class="sapUiSmallMarginBottom"
-    binding="{
-        path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')',
-        events: { patchCompleted: '.onPatchCompleted' }
-    }">
-    <headerToolbar>
-        <Toolbar>
-            <Title id="huGridTitle" text="Top HU HU-T-1710-001: sub-handling units" level="H2" />
-            <ToolbarSpacer />
-            <Button text="Reset Layout" icon="sap-icon://reset" press=".onResetLayout" />
-        </Toolbar>
-    </headerToolbar>
-    <!-- Fixed 9rem tracks (minmax opts out of shrinking) scroll sideways on a phone. -->
-    <ScrollContainer horizontal="true" vertical="false" width="100%">
-    <cellgrid:CellGrid
-        id="huGrid"
-        ariaLabelledBy="huGridTitle"
-        columns="4"
-        rows="2"
-        cellWidth="minmax(9rem, 9rem)"
-        cellHeight="6.5rem"
-        gap="0.4rem"
-        accent="{viewState>/options/accent}"
-        dragDropEnabled="true"
-        autoUpdate="true"
-        items="{
-            path: 'v4hu>_HandlingUnitItem',
-            parameters: {
-                '$expand': '_NestedHandlingUnit,_LayoutPosition',
-                '$orderby': '_LayoutPosition/Row,_LayoutPosition/Column'
-            }
-        }"
-        drop=".onHuDrop"
-        dropRequested=".onHuDropRequested">
-        <cellgrid:items>
-            <cellgrid:CellGridItem
-                key="{v4hu>StockItemUUID}"
-                column="{ path: 'v4hu>_LayoutPosition/Column', mode: 'TwoWay' }"
-                row="{ path: 'v4hu>_LayoutPosition/Row', mode: 'TwoWay' }"
-                columnSpan="{ path: 'v4hu>_LayoutPosition/ColumnSpan', mode: 'TwoWay' }"
-                rowSpan="{ path: 'v4hu>_LayoutPosition/RowSpan', mode: 'TwoWay' }"
-                title="{
-                    parts: [
-                        'v4hu>HandlingUnitTypeOfContent',
-                        'v4hu>HandlingUnitNestedExternalID',
-                        'v4hu>Material'
-                    ],
-                    formatter: '.formatter.huItem.title'
-                }"
-                state="{
-                    parts: [
-                        { path: 'v4hu>HandlingUnitTypeOfContent' },
-                        { path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' },
-                        { path: 'v4hu>_NestedHandlingUnit/EWMHUContentChangeIsBlocked', targetType: 'any' },
-                        { path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
-                        { path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
-                    ],
-                    formatter: '.formatter.huState'
-                }"
-                movable="{
-                    parts: [
-                        { path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
-                        { path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
-                    ],
-                    formatter: '.formatter.huItem.movable'
-                }"
-                displaceable="{
-                    parts: [
-                        { path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
-                        { path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
-                    ],
-                    formatter: '.formatter.huItem.movable'
-                }" />
-        </cellgrid:items>
-    </cellgrid:CellGrid>
-    </ScrollContainer>
-</Panel>
-```
+Declare `xmlns:core="sap.ui.core"` and `core:require="{ formatter: 'demo/util/app/model/formatter' }"` on the view. UI5 resolves the formatter functions directly from the module.
 
-Lifted from [`view/GridvisCellGridV4.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGridV4.view.xml) (the `cornerShape`, `rotateEnabled`, swap, placement and resize option bindings, the `press` / `dragStart` / `dragEnd` / `rotateRequested` / `resize` handlers and the `subtitle` binding are omitted for brevity, see file).
+<<< ../../packages/demo-app/webapp/view/GridvisCellGridV4.view.xml#doc:cellgrid-v4-binding
 
 ### `targetType: 'any'` on composite binding parts over `Edm.Boolean` and `Edm.Decimal`
 
@@ -372,37 +293,11 @@ Lifted from [`webapp/css/gridvis-ewm-status.css`](../../packages/demo-app/webapp
 
 `HandlingUnitTypeOfContent` distinguishes nested-HU lines (`"2"`) from material lines (`"1"`). Branching inside each formatter keeps the binding fully declarative without two `CellGridItem` templates or an `items` factory function.
 
-```ts
-export function huState(
-	typeOfContent: string | null | undefined,
-	movementBlocked: boolean | null | undefined,
-	contentBlocked: boolean | null | undefined,
-	isClosed: boolean | null | undefined,
-	inStock: boolean | null | undefined,
-): string {
-	if (typeOfContent === "1") return "Material";
-	if (movementBlocked) return "MovementBlocked";
-	if (contentBlocked) return "ContentBlocked";
-	if (isClosed) return "Closed";
-	if (inStock) return "InStock";
-	return "";
-}
+The view binds the tile state to `formatter.grid.huState`.
 
-export const huItem = {
-	title(
-		typeOfContent: string | null | undefined,
-		nestedExternalID: string | null | undefined,
-		material: string | null | undefined,
-	): string {
-		if (typeOfContent === "2") return nestedExternalID ?? "";
-		if (typeOfContent === "1") return material ?? "";
-		return "";
-	},
-	// subtitle(...) and movable(...) follow the same branching
-};
-```
+<<< ../../packages/demo-app/webapp/model/formatter.ts#doc:cellgrid-hu-state
 
-Lifted from [`webapp/model/formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts).
+[`formatter.grid.huItem.title`](../../packages/demo-app/webapp/model/formatter.ts) displays the external HU identifier for nested units and the material number for material lines.
 
 ### `_LayoutPosition` is a demo-only side-store
 
@@ -437,37 +332,9 @@ Keyboard gestures work inside containers. Press <kbd>Tab</kbd> to reach the pall
 
 One `BoxSet` read supplies the entire tree. Nesting uses a self-referential foreign key on that flat collection, which `parentKey` consumes directly with no post-processing:
 
-```xml
-<cellgrid:CellGrid id="nestingCellGrid"
-	key="{v2hu>HandlingUnitUUID}"
-	columns="{v2hu>SizeX}"
-	rows="{v2hu>SizeY}"
-	rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: '.formatter.trayRotation' }"
-	cellWidth="7.5rem"
-	cellHeight="11.5rem"
-	gap="0.25rem"
-	dragDropEnabled="true"
-	swapMode="Single"
-	autoUpdate="false"
-	placementMode="NearestFit"
-	dropRequested=".onDropRequested"
-	drop=".onDrop"
-	items="{v2hu>/BoxSet}">
-	<cellgrid:CellGridItem
-		key="{v2hu>HandlingUnitUUID}"
-		parentKey="{v2hu>EWMHghstLvlHandlingUnitUUID}"
-		column="{v2hu>StartPositionX}"
-		row="{v2hu>StartPositionY}"
-		columnSpan="{v2hu>SizeX}"
-		rowSpan="{v2hu>SizeY}"
-		innerColumns="{v2hu>InnerSizeX}"
-		innerRows="{v2hu>InnerSizeY}"
-		visible="{= ${v2hu>StartPositionX} !== null }"
-		title="{v2hu>HandlingUnitExternalID}"
-		subtitle="{v2hu>Product}"
-		tooltip="{v2hu>HandlingUnitExternalID} {v2hu>Product}" />
-</cellgrid:CellGrid>
-```
+The view loads `formatter.grid.trayRotation` with the same `core:require` declaration as the V4 example.
+
+<<< ../../packages/demo-app/webapp/view/GridvisCellGridNesting.view.xml#doc:cellgrid-nested-binding
 
 Nested frames split their parent's footprint, so cartons and totes get a fraction of a cell. Their labels truncate quickly or hide completely. Binding `tooltip` gives every cell its full label on hover at any depth. It also serves as the accessible name, which `listitem` does not inherit from its content.
 
@@ -599,22 +466,7 @@ Two assumptions await confirmation against live data:
 - **Coordinate origin.** `StartPositionX` and `StartPositionY` carry no `sap:label` or annotation specifying 0-based or 1-based indexing. The mock is 1-based to match `LogPos`, so the view binds with no offset. For a 0-based service, bind `column="{= ${StartPositionX} + 1 }"` instead.
 - **Orientation domain.** `HandlingUnitOrientation` is `Edm.String(40)`, and its `sap:label` and `sap:quickinfo` describe an HU identifier instead of an orientation. The mock uses explicit codes (`ROT000`, `ROT090`, `ROT180`, `ROT270`) in a single lookup table, so adapting to live values is a one-line change:
 
-```ts
-const TRAY_ORIENTATIONS: Record<string, number> = {
-	ROT000: 0,
-	ROT090: 90,
-	ROT180: 180,
-	ROT270: 270,
-};
-
-export function trayRotation(orientation: string | null | undefined): number {
-	// Own keys only. The field is backend-supplied `Edm.String(40)`, so a
-	// value like "toString" would otherwise resolve to the inherited
-	// prototype member and reach a numeric property as a function.
-	const key = orientation ?? "";
-	return Object.hasOwn(TRAY_ORIENTATIONS, key) ? TRAY_ORIENTATIONS[key] : 0;
-}
-```
+<<< ../../packages/demo-app/webapp/model/formatter.ts#doc:cellgrid-tray-rotation
 
 An unknown value defaults to unrotated instead of throwing. Formatters run with undefined inputs during binding setup, and a bad orientation should not break the grid. The `Object.hasOwn` check prevents prototype-key collisions: a plain lookup for `"toString"` or `"constructor"` returns an inherited function, which bypasses a `?? 0` fallback.
 

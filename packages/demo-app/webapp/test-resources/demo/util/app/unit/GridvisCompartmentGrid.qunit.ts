@@ -1,3 +1,4 @@
+import { grid } from "demo/util/app/model/formatter";
 import MessageToast from "sap/m/MessageToast";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
@@ -32,55 +33,6 @@ function pressEvent(state: string, preventDefault: () => void): CompartmentGrid$
 		preventDefault,
 	} as unknown as CompartmentGrid$ItemPressEvent;
 }
-
-QUnit.module("GridvisCompartmentGrid - selected label");
-
-QUnit.test(
-	"formatSelected tolerates missing inputs and prefers the item title",
-	function (assert: Assert) {
-		const controller = new GridvisCompartmentGrid(CONTROLLER_NAME);
-		const items = [{ key: "A", title: "Bin A" }, { huident: "HU-1" }];
-
-		assert.strictEqual(
-			controller.formatSelected(undefined, "none"),
-			"none",
-			"No key shows the hint",
-		);
-		assert.strictEqual(
-			controller.formatSelected("", undefined, undefined),
-			"",
-			"No hint, no throw",
-		);
-		assert.strictEqual(
-			controller.formatSelected("A", "none", items),
-			"Bin A (A)",
-			"Title and key",
-		);
-		assert.strictEqual(
-			controller.formatSelected("HU-1", "none", items),
-			"HU-1",
-			"EWM item without title",
-		);
-		assert.strictEqual(
-			controller.formatSelected("zzz", "none", items),
-			"zzz",
-			"Unmatched key stays visible",
-		);
-		assert.strictEqual(
-			controller.formatSelected("A", "none", undefined),
-			"A",
-			"Items not loaded yet",
-		);
-		controller.destroy();
-	},
-);
-
-QUnit.test("formatLastEvent returns the newest log line only", function (assert: Assert) {
-	const controller = new GridvisCompartmentGrid(CONTROLLER_NAME);
-	assert.strictEqual(controller.formatLastEvent("[1] new\n[0] old\n"), "[1] new");
-	assert.strictEqual(controller.formatLastEvent(undefined), "");
-	controller.destroy();
-});
 
 QUnit.module("GridvisCompartmentGrid - reset");
 
@@ -206,17 +158,6 @@ QUnit.test(
 	},
 );
 
-QUnit.test("formatSelected matches an empty key only by that key", function (assert: Assert) {
-	const controller = new GridvisCompartmentGrid(CONTROLLER_NAME);
-
-	assert.strictEqual(
-		controller.formatSelected("HU-1", "none", [{ key: "", huident: "HU-1", title: "Wrong" }]),
-		"HU-1",
-		"An empty key does not fall through to huident",
-	);
-	controller.destroy();
-});
-
 QUnit.test("a vetoed press is logged", function (this: sinon.SinonSandbox, assert: Assert) {
 	const { controller, models } = stubController(this);
 	this.stub(MessageToast, "show");
@@ -234,10 +175,8 @@ QUnit.test("a vetoed press is logged", function (this: sinon.SinonSandbox, asser
 });
 
 /** The newest event-log entry without its timestamp prefix. */
-function lastLogEntry(controller: GridvisCompartmentGrid, model: JSONModel): string {
-	return controller
-		.formatLastEvent(model.getProperty("/eventLog") as string)
-		.replace(/^\[[^\]]*\]\s*/, "");
+function lastLogEntry(model: JSONModel): string {
+	return grid.lastEvent(model.getProperty("/eventLog") as string).replace(/^\[[^\]]*\]\s*/, "");
 }
 
 QUnit.test(
@@ -260,14 +199,14 @@ QUnit.test(
 
 		controller.onItemPress(press("HU-B1", "", ""));
 		assert.strictEqual(
-			lastLogEntry(controller, models.playground),
+			lastLogEntry(models.playground),
 			"Item pressed: HU-B1",
 			"EWM item: key only",
 		);
 
 		controller.onItemPress(press("A", "Bin A", "B"));
 		assert.strictEqual(
-			lastLogEntry(controller, models.playground),
+			lastLogEntry(models.playground),
 			"Item pressed: Bin A (A), previous selection: B",
 			"Title, key and previous key",
 		);

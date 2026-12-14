@@ -1,3 +1,5 @@
+import { parsePayload } from "demo/util/app/model/parsers";
+import { websocket } from "demo/util/app/model/formatter";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import WebSocketDemo from "demo/util/app/controller/WebSocketDemo.controller";
@@ -263,7 +265,7 @@ QUnit.test(
 		assert.deepEqual(model.getProperty("/feed"), [], "action cleared");
 		assert.strictEqual(model.getProperty("/eventLog"), "x", "log kept");
 
-		controller.onClearEventLog();
+		controller.onClearLog();
 		assert.strictEqual(model.getProperty("/eventLog"), "", "log cleared");
 		controller.destroy();
 	},
@@ -311,18 +313,34 @@ QUnit.test(
 	},
 );
 
-QUnit.module("WebSocketDemo - formatActionWire");
+QUnit.module("WebSocketDemo - payloads and wire previews");
 
 QUnit.test("unresolved bindings preview as empty, not as 'undefined'", (assert: Assert) => {
 	// Formatters run before every part resolves.
-	const controller = new WebSocketDemo(CONTROLLER_NAME);
 
-	const pcp = controller.formatActionWire("pcp", undefined, undefined);
-	const plain = controller.formatActionWire("plain", undefined, undefined);
+	const pcp = websocket.formatActionWire("pcp", undefined, undefined);
+	const plain = websocket.formatActionWire("plain", undefined, undefined);
 
 	assert.notOk(pcp.includes("undefined"), `PCP preview: ${pcp}`);
 	assert.notOk(plain.includes("undefined"), `Plain preview: ${plain}`);
-	controller.destroy();
+});
+
+QUnit.test("parsePayload distinguishes empty, JSON and plain input", (assert: Assert) => {
+	assert.strictEqual(parsePayload(" "), undefined);
+	assert.deepEqual(parsePayload('{"id":42}'), { id: 42 });
+	assert.strictEqual(parsePayload("hello"), "hello");
+});
+
+QUnit.test("wire preview shows the protocol and warns about empty actions", (assert: Assert) => {
+	assert.strictEqual(
+		websocket.formatWirePreview(true, "PING", '{"id":42}'),
+		'PCP wire: header action:PING, body {"id":42}',
+	);
+	assert.ok(websocket.formatWirePreview(false, "", "").includes("empty action"));
+	assert.strictEqual(
+		websocket.formatWirePreview(false, "PING", "hello"),
+		'Plain wire: {"action":"PING","data":"hello"}',
+	);
 });
 
 QUnit.module("WebSocketDemo - retry and error state");

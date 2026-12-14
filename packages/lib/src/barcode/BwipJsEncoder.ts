@@ -89,26 +89,70 @@ const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
 
 const RAW_BCID_PATTERN = /^[a-z0-9-]+$/;
 
-const HEX_COLOR_PATTERN = /^(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const HEX_COLOR_PATTERN = /^[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
+const RGB_CHANNEL = /^\+?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?%?$/i;
+// Compare the spelling so a nearly opaque decimal cannot round up to 1.
+const OPAQUE_ALPHA = /^\+?0*(?:1(?:\.0+)?|100(?:\.0+)?%)$/;
+// JS trim and \s also accept non-breaking spaces, which CSS treats as data.
+const NON_CSS_WHITESPACE = /[^\S \t\n\r\f]/;
 
-const RGB_COLOR_PATTERN =
-	/^rgba?\(\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*(?:,|\/)\s*(?:0|1|0?\.\d+))?\s*\)$/i;
+function rgbChannels(color: string): string[] | undefined {
+	const body = /^rgba?\(([^()]*)\)$/i.exec(color)?.[1]?.trim();
+	if (!body) return undefined;
+	// Comma syntax requires matching units. Space syntax permits mixed units and slash alpha.
+	let channels: string[];
+	let alpha: string | undefined;
+	if (body.includes(",")) {
+		channels = body.split(",").map((part) => part.trim());
+		if (channels.length === 4) alpha = channels.pop();
+		if (channels.some((c) => c.endsWith("%") !== channels[0].endsWith("%"))) return undefined;
+	} else {
+		const parts = body.split("/");
+		if (parts.length > 2) return undefined;
+		channels = parts[0].trim().split(/\s+/);
+		alpha = parts[1]?.trim();
+	}
+	if (alpha !== undefined && !OPAQUE_ALPHA.test(alpha)) return undefined;
+	if (channels.length !== 3 || !channels.every((c) => RGB_CHANNEL.test(c))) return undefined;
+	return channels;
+}
 
-function normalizeHexColor(color: string | undefined): string | undefined {
+function normalizeHexColor(
+	color: string | undefined,
+	symbology: BarcodeSymbology,
+): string | undefined {
 	if (!color) return undefined;
+	if (NON_CSS_WHITESPACE.test(color)) {
+		throw new BarcodeError(
+			"ENCODING_FAILED",
+			"Invalid whitespace in barcode color.",
+			symbology,
+		);
+	}
 	const trimmed = color.trim();
 	if (!trimmed) return undefined;
-	const rgbMatch = RGB_COLOR_PATTERN.exec(trimmed);
+	const rgbMatch = rgbChannels(trimmed);
 	if (rgbMatch) {
-		const channels = [Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3])];
+		const channels = rgbMatch.map((channel) =>
+			channel.endsWith("%") ? (Number(channel.slice(0, -1)) * 255) / 100 : Number(channel),
+		);
 		if (channels.every((c) => c >= 0 && c <= 255)) {
-			return channels.map((c) => c.toString(16).padStart(2, "0")).join("");
+			return channels.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("");
 		}
-		return undefined;
 	}
-	const hex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
+	// bwip-js treats eight digits as CMYK. Only pass opaque six-digit RGB.
+	let hex = trimmed;
+	if (hex.startsWith("#")) {
+		hex = hex.slice(1);
+		if (hex.length === 8 && /ff$/i.test(hex)) hex = hex.slice(0, 6);
+		if (hex.length === 4 && /f$/i.test(hex)) hex = hex.slice(0, 3);
+	}
 	if (!HEX_COLOR_PATTERN.test(hex)) {
-		return undefined;
+		throw new BarcodeError(
+			"ENCODING_FAILED",
+			"Expected an opaque hex or RGB barcode color.",
+			symbology,
+		);
 	}
 	return hex.length === 3 ? `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}` : hex;
 }
@@ -162,6 +206,11 @@ function mapEncodingError(err: unknown, symbology: BarcodeSymbology): BarcodeErr
  * and loads `"bwip-js/browser"` lazily via `sap.ui.require` on first use so
  * `library-preload.js` stays free of the `bwip-js` payload for consumers that
  * do not use barcodes.
+ *
+ * Colors accept three or six hex digits with an optional `#`, or opaque
+ * `#RGBA` and `#RRGGBBAA`. RGB functions accept in-range numbers or percentages
+ * with comma or space separators and optional fully opaque decimal alpha.
+ * Unsupported colors fail with `ENCODING_FAILED`.
  *
  * @namespace ui5.misc.util.barcode
  * @since 0.2.0
@@ -281,12 +330,12 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		if (request.errorCorrectionLevel && QR_BCIDS.has(bcid)) {
 			opts.eclevel = request.errorCorrectionLevel;
 		}
-		const barcolor = normalizeHexColor(request.foregroundColor);
+		const barcolor = normalizeHexColor(request.foregroundColor, request.symbology);
 		if (barcolor) {
 			opts.barcolor = barcolor;
 			opts.textcolor = barcolor;
 		}
-		const backgroundcolor = normalizeHexColor(request.backgroundColor);
+		const backgroundcolor = normalizeHexColor(request.backgroundColor, request.symbology);
 		if (backgroundcolor) {
 			opts.backgroundcolor = backgroundcolor;
 		}

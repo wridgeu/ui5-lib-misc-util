@@ -16,7 +16,7 @@ Before extracting a helper, weigh the shared code against: a new file, a new imp
 
 Hoist when the shared code is non-trivial (several lines, not a regex/ternary), the duplicates risk diverging incorrectly (different test coverage or bug fixes), or a third call site appears. Otherwise duplicate. Never add "keep byte-identical" comments: if the duplication is small enough you considered hoisting and chose not to, no comment is needed.
 
-Avoid single-function or single-type internal micro-files (except UI5 enum/DataType modules, which require one file per FQN). Group small related `@internal` helpers into a cohesive module (e.g. `spatial/GridDomUtils.ts`) and mark internal modules with a leading `/** @file ... @internal */` JSDoc block so `scripts/internal-modules.mjs` auto-discovers them for `prune-index-dts.mjs` to exclude from `dist/index.d.ts`.
+Avoid single-function or single-type internal micro-files (except UI5 enum/DataType modules, which require one file per FQN). Group small related `@internal` helpers into a cohesive module (e.g. `spatial/GridDomUtils.ts`) and mark internal modules with a leading `/** @file ... @internal */` JSDoc block so `scripts/internal-modules.mjs` auto-discovers them for `prepare-lib-package.mjs` to exclude from `dist/index.d.ts`.
 
 ## 3. Bug fixes ship with regression tests
 
@@ -65,7 +65,7 @@ note: <one-line> # optional, including post-shipping retrospective
 
 npm workspaces monorepo:
 
-- `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). Modules under `packages/lib/src/<module>/` (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`, `barcode`, `spatial/cellgrid`, `spatial/basiccellgrid`, `spatial/dynamicgrid`, `spatial/compartmentgrid`, `spatial/stack`) are independent and individually extractable.
+- `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). See the [extraction guide](docs/getting-started/extraction-guide.md) for module dependencies. Copy `event` with `focus` and include the shared files for `spatial` controls.
 - `packages/demo-app`: UI5 app consuming the built library; manual harness for every module.
 - `site`: VitePress documentation site (`npm run dev:docs` / `npm run build:docs`, typechecked via `vue-tsc`).
 
@@ -164,7 +164,7 @@ Snippets in `docs/recipes/` must trace to a real file in `packages/demo-app/weba
 
 ## Toolchain
 
-- Node ≥ 24, npm ≥ 10. TypeScript `~7.0.2` via `@typescript/native` (`tsc` CLI) + `@typescript/typescript6` (`^6.0.2`, aliased as `typescript` for tools requiring the JS compiler API such as `ui5-tooling-transpile-task` `.d.ts` emit) (strict, ES2024, Bundler resolution).
+- Node ≥ 24, npm ≥ 10. Use `@typescript/native` for type checking and declaration emit (strict, ES2024, Bundler resolution). Packaging, consumer tests and API extraction use the JavaScript compiler API from `@typescript/typescript6`, aliased as `typescript`. UI5 uses `ui5-tooling-transpile` for JavaScript.
 - Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via native git hooks (`.githooks/`, configured via `core.hooksPath` in `prepare`); commitlint enforces conventional commits.
 - Lint rules live in `.oxlintrc.json` (JSONC; every rule that is off or relaxed carries the reason inline). `complexity` caps every function at 15 and is enforced everywhere with no exemptions; the whole repo was brought under the cap when the rule went in. The `overrides` at the bottom relax other rules for `packages/lib/test/**` and `scripts/**` only. Split the function rather than adding a `complexity` entry there, and prefer fixing a finding over adding an exemption.
 - `patch-package` runs on `postinstall`; patches in `patches/`. Investigate before regenerating.

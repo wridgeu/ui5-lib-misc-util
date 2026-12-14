@@ -48,18 +48,11 @@ export default class MessageBoxSequencer extends BaseController {
 
 	public onTemplateChange(event: Input$LiveChangeEvent): void {
 		const value = event.getParameter("value") ?? "";
-		(this.getView()!.getModel("playground") as JSONModel).setProperty(
-			"/canQueue",
-			value.trim() !== "",
-		);
+		this.playground().setProperty("/canQueue", value.trim() !== "");
 	}
 
 	private later(callback: () => void, delay: number): void {
 		this._timers.push(setTimeout(callback, delay));
-	}
-
-	private playground(): JSONModel {
-		return this.getView()!.getModel("playground") as JSONModel;
 	}
 
 	/** The template with its blank check, or undefined when nothing may be queued. */

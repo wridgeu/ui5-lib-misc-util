@@ -8,7 +8,7 @@ Architectural conventions used across `packages/lib` (`ui5.misc.util`).
 
 ## 1. Module Independence vs. `spatial` Family
 
-- **Non-`spatial` utility modules** (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`, `barcode`, `feedback`) have **zero cross-module imports**. You can extract any one standalone ([Extraction Guide](../getting-started/extraction-guide.md)).
+- Most utilities can be copied independently. `focus/FocusHandler.ts` imports `event/addEventDelegateOnce.ts`, so copy both directories when extracting `focus`. The `event` utility works on its own. See the [extraction guide](../getting-started/extraction-guide.md).
     - Within `odata`, `ODataV2ModelPromisifier` and `ODataV4ModelHelper` share `Parser`, `ParserOutput`, `SchemaValidationError`, and `runParser` through [`odata/Parse.ts`](../../packages/lib/src/odata/Parse.ts). As a result, V4 never loads V2 and the module exposes a single `SchemaValidationError` class.
 - **`spatial/*` controls** (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) share family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `GridShellRender.ts`, `SpatialNavigation.ts`, `StateText.ts`, `TextAlign.ts`). They also share the `library.ts` type registrations and the library-root theme entry points.
 
@@ -48,7 +48,8 @@ All UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`,
 
 - Regenerate with `npm run generate-interfaces -w packages/lib`.
 - CI checks drift via `npm run verify:gen-interfaces -w packages/lib` (part of `npm run check`).
-- We apply three upstream tooling patches via `patch-package` (see [`patches/README.md`](../../patches/README.md)). Two patches fix nested namespace type resolution (for which `ui5.misc.util.spatial.CSSGridTrack` has since replaced `sap.ui.layout.cssgrid.CSSGridTrack` in our controls) and event-parameter JSDoc propagation in `@ui5/ts-interface-generator`. The third forwards `compilerOptions.stripInternal` in `ui5-tooling-transpile+3.13.1`.
+- Our [interface generator patch](../../patches/README.md) handles nested namespace types and event parameter JSDoc.
+- UI5 builds JavaScript and themes. TypeScript emits declarations and maps directly from the packaged sources. The package index exposes the public UI5 module names through private `#types/*` aliases.
 
 ---
 

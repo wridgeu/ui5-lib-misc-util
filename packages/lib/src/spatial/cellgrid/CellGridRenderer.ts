@@ -53,7 +53,7 @@ function safeTrack(value: string): string {
  * Track geometry passed to `renderDebugGrid`. Exported so declaration emit
  * can name it in `CellGridRenderer`'s public method signature.
  *
- * @internal Renderer-internal; signature may change without a semver major bump.
+ * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface DebugGridTracks {
 	cols: number;
@@ -128,7 +128,7 @@ function clampItemRect(
  * read once in `renderGrid` instead of per item. Shared by every frame.
  * Exported so declaration emit can name it in `CellGridRenderer`'s methods.
  *
- * @internal Renderer-internal; signature may change without a semver major bump.
+ * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface CellRenderContext {
 	gap: string;
@@ -151,7 +151,7 @@ export interface CellRenderContext {
  * grid, sized by its `innerColumns` / `innerRows`, and never rotates.
  * Exported so declaration emit can name it in `CellGridRenderer`'s methods.
  *
- * @internal Renderer-internal; signature may change without a semver major bump.
+ * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface FrameRenderContext {
 	frame: "root" | "inner";

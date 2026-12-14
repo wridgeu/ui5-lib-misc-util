@@ -4,13 +4,23 @@
  * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
  * so the grids read and set the same mark to interoperate with them.
  *
- * @internal
+ * @private Kept in declarations for the UI5 event handler signatures.
  */
 export type MarkedEvent = {
 	isMarked?(key?: string): boolean;
 	setMarked?(key?: string): void;
 };
 
+/**
+ * Mark every owned keydown for cooperating parents, but activate only on the first.
+ * @internal
+ */
+export function markAndCheckRepeat(event: MarkedEvent, key: KeyboardEvent | undefined): boolean {
+	event.setMarked?.();
+	return key?.repeat === true;
+}
+
+/** @internal */
 interface KeyedDomItem {
 	getKey(): string;
 	getDomRef(): Element | null;
@@ -69,6 +79,7 @@ export interface GridTrackGeometry {
 	rtl: boolean;
 }
 
+/** @internal */
 const EMPTY_GEOMETRY: GridTrackGeometry = {
 	columnTracks: [],
 	rowTracks: [],
@@ -80,6 +91,7 @@ const EMPTY_GEOMETRY: GridTrackGeometry = {
 	rtl: false,
 };
 
+/** @internal */
 function parseTracks(raw: string): number[] {
 	return raw
 		.split(/\s+/)
@@ -88,6 +100,7 @@ function parseTracks(raw: string): number[] {
 		.filter((n) => Number.isFinite(n));
 }
 
+/** @internal */
 function parsePx(raw: string): number {
 	const n = Number.parseFloat(raw);
 	return Number.isFinite(n) ? n : 0;

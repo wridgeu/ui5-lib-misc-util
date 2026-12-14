@@ -68,10 +68,6 @@ export default class Focus extends BaseController {
 		return this.bundle?.getText(key, args.length ? args : undefined) ?? key;
 	}
 
-	private playground(): JSONModel {
-		return this.getView()!.getModel("playground") as JSONModel;
-	}
-
 	/** Runs `fn` after `ms`; pending runs are dropped in `onExit`. */
 	private later(fn: () => void, ms: number): void {
 		this.timers.push(window.setTimeout(fn, ms));

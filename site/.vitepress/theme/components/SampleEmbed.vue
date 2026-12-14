@@ -6,7 +6,7 @@
 import { inBrowser, useData, useRoute, withBase } from "vitepress";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
-import { trapModalTab } from "../modalTrap";
+import { focusFirstModalElement, trapModalTab } from "../modalTrap";
 
 interface Ui5IframeWindow extends Window {
 	sap?: {
@@ -44,6 +44,12 @@ const isLoading = ref(true);
 const bundleMissing = ref(false);
 let previousBodyOverflow = "";
 let attachedIframeWindow: Window | null = null;
+const inertSiblings: HTMLElement[] = [];
+
+function restorePage(): void {
+	for (const el of inertSiblings.splice(0)) el.inert = false;
+	document.body.style.overflow = previousBodyOverflow;
+}
 
 const normalizedSamples = computed<DemoSample[]>(() => {
 	if (props.samples?.length) return props.samples;
@@ -170,8 +176,22 @@ function setFullscreen(next: boolean): void {
 	if (next) {
 		previousBodyOverflow = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
+		// The iframe stays mounted. Make content outside the sample unavailable to
+		// keyboard and assistive technology while the fullscreen card is modal.
+		for (
+			let el = cardRef.value?.parentElement;
+			el && el !== document.body;
+			el = el.parentElement
+		) {
+			for (const sibling of el.parentElement?.children ?? []) {
+				if (sibling instanceof HTMLElement && sibling !== el && !sibling.inert) {
+					sibling.inert = true;
+					inertSiblings.push(sibling);
+				}
+			}
+		}
 	} else {
-		document.body.style.overflow = previousBodyOverflow;
+		restorePage();
 		expandBtnRef.value?.focus();
 	}
 }
@@ -215,7 +235,7 @@ onUnmounted(() => {
 	window.removeEventListener("keydown", onKeyDown);
 	detachIframeKeyListener();
 	if (isFullscreen.value && inBrowser) {
-		document.body.style.overflow = previousBodyOverflow;
+		restorePage();
 	}
 });
 </script>
@@ -297,6 +317,15 @@ onUnmounted(() => {
 					@load="onIframeLoad"
 				/>
 			</div>
+			<!-- Start native backward traversal just after the iframe. -->
+			<span v-if="isFullscreen" tabindex="-1" data-focus-reverse />
+			<!-- Tab from a frame does not bubble to the host window. -->
+			<span
+				v-if="isFullscreen"
+				tabindex="0"
+				data-focus-wrap
+				@focus="focusFirstModalElement(cardRef)"
+			/>
 		</div>
 	</div>
 </template>

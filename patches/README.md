@@ -75,23 +75,3 @@ Two independent bugs:
 ### When to remove
 
 Remove this part of the patch when `@ui5/ts-interface-generator` ships a fix for event parameter JSDoc. Track upstream at https://github.com/SAP/ui5-typescript.
-
----
-
-## ui5-tooling-transpile+3.13.1
-
-### Problem
-
-Setting `"stripInternal": true` in `packages/lib/tsconfig.json` has no effect during `ui5 build`: `@internal`-tagged methods, helpers, and types (such as `AbstractDialogController.setOwnerComponent`, `DialogProvider.isContentProps`, and `CompartmentGridHelper` functions) are still emitted into `packages/lib/dist/resources/**/*.d.ts`.
-
-### Root cause
-
-In `lib/task.js` (line 210), `ui5-tooling-transpile` reads `tsconfig.json` as raw JSON into `tsOptions` and merges the **root** JSON object (`{ extends, compilerOptions, include }`) into the options passed to `ts.createProgram()`, instead of reading from `tsOptions.compilerOptions`. TypeScript ignores the nested `compilerOptions` key, so `stripInternal: true` never reaches the declaration emitter.
-
-### What the patch does
-
-**`lib/task.js`**: Forwards `stripInternal: true` into the `ts.createProgram()` options object when `tsOptions.compilerOptions?.stripInternal` is truthy. Only `stripInternal` is forwarded (rather than raw `tsOptions.compilerOptions`) so path/rootDir settings in `tsconfig.json` do not interfere with the task's virtual `/resources/` compiler host.
-
-### When to remove
-
-Remove this patch when `ui5-tooling-transpile` forwards `compilerOptions.stripInternal` (or properly parses `tsconfig.json` `compilerOptions`) into `ts.createProgram()` during `.d.ts` generation. Track upstream at https://github.com/ui5-community/ui5-ecosystem-showcase.

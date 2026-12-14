@@ -1,8 +1,9 @@
-import type { Select$ChangeEvent } from "sap/m/Select";
 import type Popover from "sap/m/Popover";
+import type { Select$ChangeEvent } from "sap/m/Select";
 import type Control from "sap/ui/core/Control";
 import Device from "sap/ui/Device";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import type {
 	default as BasicCellGrid,
 	BasicCellGrid$PressEvent,
@@ -36,7 +37,14 @@ interface BasicCellGridItemSpec {
 /**
  * @namespace demo.util.app.controller
  */
-export default class GridvisBasicCellGrid extends BaseController {
+export default class GridvisBasicCellGrid extends BaseController<
+	TypedJSONModel<
+		typeof GridvisBasicCellGrid.PLAYGROUND_DEFAULTS & {
+			eventLog: string;
+			playgroundExpanded: boolean;
+		}
+	>
+> {
 	private static readonly NO_DROP_CELLS: ReadonlyArray<{ col: number; row: number }> = [
 		{ col: 3, row: 3 },
 		{ col: 4, row: 3 },
@@ -87,7 +95,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 		this.getView()!.setModel(basicCellGridModel, "basiccellgrid");
 
 		// The log and the panel state stay out of the defaults: Reset must not wipe them.
-		const playgroundModel = new JSONModel({
+		const playgroundModel = new TypedJSONModel({
 			...GridvisBasicCellGrid.PLAYGROUND_DEFAULTS,
 			eventLog: "",
 			playgroundExpanded: !Device.system.phone,
@@ -151,7 +159,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 
 	/** Empties the selected-item bar, including the disabled span steppers and their error state. */
 	private _clearSelection(): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		playgroundModel.setProperty("/selectedItemKey", "");
 		playgroundModel.setProperty("/selectedItemColumnSpan", 1);
 		playgroundModel.setProperty("/selectedItemRowSpan", 1);
@@ -160,13 +168,13 @@ export default class GridvisBasicCellGrid extends BaseController {
 
 	/** Shows `text` as the span steppers' error, or clears it for an empty `text`. */
 	private _setSpanError(text: string): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		playgroundModel.setProperty("/spanValueState", text ? "Error" : "None");
 		playgroundModel.setProperty("/spanValueStateText", text);
 	}
 
 	private _selectItem(item: BasicCellGridItem): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		this._setSpanError("");
 		playgroundModel.setProperty("/selectedItemKey", item.getKey() || "");
 		playgroundModel.setProperty("/selectedItemColumn", item.getColumn());
@@ -181,9 +189,9 @@ export default class GridvisBasicCellGrid extends BaseController {
 	public onSelectedItemSpanChange(): void {
 		const item = this._selectedItem();
 		if (!item) return;
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const columnSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
-		const rowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
+		const playgroundModel = this.playground();
+		const columnSpan = playgroundModel.getProperty("/selectedItemColumnSpan");
+		const rowSpan = playgroundModel.getProperty("/selectedItemRowSpan");
 		// The control accepts any span and lets tiles stack, so refuse one that
 		// leaves the grid or overlaps another tile instead of applying it.
 		const { fits, collidingItems } = this._activeBasicCellGrid().checkPlacement(
@@ -209,8 +217,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 	public onSelectedItemVisibleChange(): void {
 		const item = this._selectedItem();
 		if (!item) return;
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const newVisible = playgroundModel.getProperty("/selectedItemVisible") as boolean;
+		const playgroundModel = this.playground();
+		const newVisible = playgroundModel.getProperty("/selectedItemVisible");
 		GridvisBasicCellGrid._applyToItem(item, { visible: newVisible });
 		this.logEvent(`Visible changed: ${item.getKey()} -> ${newVisible}`);
 	}
@@ -218,8 +226,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 	public onSelectedItemMovableChange(): void {
 		const item = this._selectedItem();
 		if (!item) return;
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const newMovable = playgroundModel.getProperty("/selectedItemMovable") as boolean;
+		const playgroundModel = this.playground();
+		const newMovable = playgroundModel.getProperty("/selectedItemMovable");
 		GridvisBasicCellGrid._applyToItem(item, { movable: newMovable });
 		this.logEvent(`Movable changed: ${item.getKey()} -> ${newMovable}`);
 	}
@@ -227,8 +235,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 	public onSelectedItemDisplaceableChange(): void {
 		const item = this._selectedItem();
 		if (!item) return;
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const newDisplaceable = playgroundModel.getProperty("/selectedItemDisplaceable") as boolean;
+		const playgroundModel = this.playground();
+		const newDisplaceable = playgroundModel.getProperty("/selectedItemDisplaceable");
 		GridvisBasicCellGrid._applyToItem(item, { displaceable: newDisplaceable });
 		this.logEvent(`Displaceable changed: ${item.getKey()} -> ${newDisplaceable}`);
 	}
@@ -247,7 +255,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 	}
 
 	private _activeBasicCellGrid(): BasicCellGrid {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		return this.byId(
 			playgroundModel.getProperty("/activePreset") === "content"
 				? "demoBasicCellGridCustom"
@@ -256,8 +264,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 	}
 
 	private _selectedItem(): BasicCellGridItem | undefined {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const key = playgroundModel.getProperty("/selectedItemKey") as string;
+		const playgroundModel = this.playground();
+		const key = playgroundModel.getProperty("/selectedItemKey");
 		if (!key) return undefined;
 		return this._activeBasicCellGrid()
 			.getItems()
@@ -280,9 +288,9 @@ export default class GridvisBasicCellGrid extends BaseController {
 		const action = event.getParameter("action");
 		const col = event.getParameter("targetColumn");
 		const row = event.getParameter("targetRow");
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		const vetoed =
-			(playgroundModel.getProperty("/vetoDrops") as boolean) &&
+			playgroundModel.getProperty("/vetoDrops") &&
 			GridvisBasicCellGrid.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
 		if (vetoed) event.preventDefault();
 		this.logEvent(
@@ -305,7 +313,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 	 * does not duplicate them. `verbose` controls whether the change is logged.
 	 */
 	private applyNoDropMode(verbose: boolean): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
 		const mode = (playgroundModel.getProperty("/noDropZoneMode") as NoDropZoneMode) || "";
 
@@ -343,10 +351,10 @@ export default class GridvisBasicCellGrid extends BaseController {
 	 * outside the current grid or already taken are skipped and reported.
 	 */
 	private insertNoDropPlaceholders(stripped: BasicCellGridItemSpec[], verbose: boolean): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
-		const cols = playgroundModel.getProperty("/columns") as number;
-		const rows = playgroundModel.getProperty("/rows") as number;
+		const cols = playgroundModel.getProperty("/columns");
+		const rows = playgroundModel.getProperty("/rows");
 		const occupied = new Set<string>();
 		for (const it of stripped) {
 			for (let c = it.column; c < it.column + (it.columnSpan || 1); c++) {
@@ -438,11 +446,9 @@ export default class GridvisBasicCellGrid extends BaseController {
 		if (!selectedItem) return;
 		const patch = sizingScenarios[selectedItem.getKey()];
 		if (!patch) return;
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		const entries = Object.entries(patch);
-		for (const [prop, value] of entries) {
-			playgroundModel.setProperty(`/${prop}`, value);
-		}
+		playgroundModel.setData({ ...playgroundModel.getData(), ...patch });
 		const summary = entries
 			.map(([prop, value]) => `${prop}=${JSON.stringify(value)}`)
 			.join(", ");
@@ -456,8 +462,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 
 	/** Applies the demo class that overrides the documented --ui5MiscUtilBasicCellGrid-* variables. */
 	private _syncThemed(): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const themed = playgroundModel.getProperty("/themed") as boolean;
+		const playgroundModel = this.playground();
+		const themed = playgroundModel.getProperty("/themed");
 		for (const id of ["demoBasicCellGrid", "demoBasicCellGridCustom"]) {
 			(this.byId(id) as BasicCellGrid).toggleStyleClass("demoBasicCellGridThemed", themed);
 		}
@@ -468,7 +474,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 		if (!selectedItem) return;
 		const key = selectedItem.getKey();
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 
 		const layoutsModel = this.getView()!.getModel("basicCellGridLayouts") as JSONModel;
 		const layouts = layoutsModel.getData() as Record<
@@ -516,9 +522,12 @@ export default class GridvisBasicCellGrid extends BaseController {
 			sap.ui.require.toUrl("demo/util/app/model/basicCellGridData.json"),
 		);
 
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		// The merge leaves /eventLog alone, so the lines leading up to the reset stay readable.
-		playgroundModel.setData({ ...GridvisBasicCellGrid.PLAYGROUND_DEFAULTS }, true);
+		playgroundModel.setData({
+			...playgroundModel.getData(),
+			...GridvisBasicCellGrid.PLAYGROUND_DEFAULTS,
+		});
 		this._syncThemed();
 
 		// Clear any active dropFilter and strip stale placeholders.

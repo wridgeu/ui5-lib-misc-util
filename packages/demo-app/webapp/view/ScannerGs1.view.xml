@@ -85,7 +85,7 @@
 										<cells>
 											<Text text="{result>ai}" />
 											<Text text="{result>dataTitle}" />
-											<Text text="{ path: 'result>data', formatter: 'formatter.gs1FieldValue' }" class="demoMono" />
+											<Text text="{ path: 'result>data', formatter: 'formatter.scanner.gs1FieldValue' }" class="demoMono" />
 										</cells>
 									</ColumnListItem>
 								</items>

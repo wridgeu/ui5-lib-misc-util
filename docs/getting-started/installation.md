@@ -4,19 +4,15 @@
 
 ## Installation
 
-Install from npm:
+Use Node.js 24 or newer. For an application outside this repository, install the library from npm.
 
 ```bash
 npm install ui5-lib-misc-util
 ```
 
-The package ships:
+The demo in this repository uses the local workspace dependency. It can run before the first library build.
 
-- the UI5 source project (`src/`, `ui5.yaml`) for source-first development
-- the prebuilt distributable under `dist/resources/ui5/misc/util/`
-- build metadata under `dist/.ui5/build-manifest.json`
-
-First, declare the library in your app `manifest.json`:
+In both cases, declare the library in your application's `webapp/manifest.json`. UI5 CLI handles the separate `.ui5/build-manifest.json` file automatically.
 
 ```json
 {
@@ -30,15 +26,27 @@ First, declare the library in your app `manifest.json`:
 }
 ```
 
-Then pick one of three setups:
+### Where UI5 CLI finds the library
+
+**The library's build directory becomes the npm package root.** The build manifest stays beside `resources/` in the same relative location throughout packaging.
+
+| Context               | UI5 configuration                                         | Library files                               |
+| --------------------- | --------------------------------------------------------- | ------------------------------------------- |
+| Workspace demo        | `packages/lib/ui5.yaml`                                   | `packages/lib/src/`                         |
+| Library build output  | `packages/lib/dist/.ui5/build-manifest.json`              | `packages/lib/dist/resources/`              |
+| Installed npm package | `node_modules/ui5-lib-misc-util/.ui5/build-manifest.json` | `node_modules/ui5-lib-misc-util/resources/` |
+
+For maintainers, `npm run build` runs [`ui5 build --create-build-manifest`](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build) in the library. Running `npm pack ./packages/lib/dist` from the repository root packages that directory's contents. The generated manifest's `paths.src` stays set to `resources`. No path rewrite is needed.
+
+Keep the generated manifest under `dist/`. Copying it to `packages/lib/.ui5/` would make UI5 CLI prefer the build manifest over the workspace's `ui5.yaml`, so the demo could miss source edits. Application developers never need to copy it into their app or `src/`.
 
 ### 1. Installed package + UI5 Tooling (default)
 
-Recommended for published/runtime usage.
+Run `ui5 serve` in your app. UI5 CLI 4 serves the prebuilt JavaScript and CSS from the installed package. JavaScript apps need no TypeScript transpiler for this library.
 
-Keep the library in `manifest.json` and let UI5 Tooling resolve it from `node_modules`.
+TypeScript reads `index.d.ts`, which exposes the UI5 module names. Declarations sit beside the JavaScript in `resources/`. Their maps point to the original TypeScript files in `src/` for editor navigation.
 
-If your app build should copy the library resources into the app `dist/`, add the UI5 project name to `builder.settings.includeDependency`:
+If your app build should copy the library resources into the app `dist/`, add the UI5 project name to [`builder.settings.includeDependency`](https://ui5.github.io/cli/v4/pages/Configuration/#include-dependencies):
 
 ```yaml
 builder:
@@ -47,11 +55,9 @@ builder:
             - ui5.misc.util
 ```
 
-Notes:
+With this setting, `ui5 build` copies the library into your application's `dist/resources/ui5/misc/util/`. The development server works without `includeDependency`.
 
-- Use the UI5 project name `ui5.misc.util` here, not the npm package name `ui5-lib-misc-util`.
-- `includeDependency` is a build concern. `ui5 serve` can resolve the installed UI5 dependency without it.
-- The packaged build manifest lets dist-based setups reuse the prebuilt distributable instead of rebuilding from source.
+If you previously mapped `ui5-lib-misc-util/dist/resources/` in middleware or a copy script, change it to `ui5-lib-misc-util/resources/`. UI5 module imports and the TypeScript `types` entry stay the same.
 
 If you deploy the built app to a plain static server while bootstrapping UI5 from CDN, also map the library namespace to the copied `resources/` folder:
 
@@ -68,9 +74,25 @@ If you deploy the built app to a plain static server while bootstrapping UI5 fro
 ></script>
 ```
 
-### 2. Source package + UI5 Tooling transpilation
+#### Keeping production deployments small
 
-Recommended for monorepos and local development when you want to work against the library source instead of the prebuilt distributable.
+If your deployment already provides `ui5.misc.util` at a shared URL, omit it from `includeDependency` and configure the runtime resource root for that URL. Otherwise, include the library and keep its runtime files with the app.
+
+Declaration maps are separate files. They are already absent from `library-preload.js`. [Preload filters](https://ui5.github.io/cli/v4/pages/Configuration/#library-preload-generation) control bundle contents. When you [include a dependency](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build), UI5 CLI also copies its prebuilt resources into `dist/`. In UI5 CLI 4.0.71 and 4.1.0, the app's `builder.resources.excludes` filtered the app's own files and left the prebuilt library intact.
+
+To reduce the deployed files, apply the following exclusions in your archive or deployment tool, relative to the app's `dist/`. Choose only the rows you need.
+
+| Exclude                                 | Effect                                                                |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `resources/ui5/misc/util/**/*.d.ts.map` | Omit TypeScript declaration maps only.                                |
+| `resources/ui5/misc/util/**/*.d.ts`     | Omit type declarations, including generated control types.            |
+| `resources/ui5/misc/util/**/*.js.map`   | Omit JavaScript source maps if you don't need browser source mapping. |
+
+Keep the installed package in `node_modules` intact for editor navigation. The original TypeScript in `src/` stays outside the app build.
+
+### 2. Local source checkout + UI5 Tooling transpilation
+
+Use this setup when your app resolves a workspace checkout of the library, as the demo does. The checkout has a source `ui5.yaml`. The published package uses the prebuilt resources described above.
 
 Enable dependency transpilation in the dev server middleware (the build task ignores `transpileDependencies`):
 
@@ -100,7 +122,7 @@ Notes:
 
 ### 3. Static middleware escape hatch
 
-Use this mode to serve the prebuilt distributable directly at runtime without adding it to UI5 dependency resolution.
+Use static middleware only when you need to serve the prebuilt files from a separate mount. UI5 CLI also discovers libraries in the root app’s `devDependencies`. Moving the library there does not exclude it from the UI5 dependency graph.
 
 ```bash
 npm install -D ui5-middleware-servestatic
@@ -113,7 +135,7 @@ server:
           afterMiddleware: compression
           mountPath: /resources/ui5/misc/util/
           configuration:
-              npmPackagePath: ui5-lib-misc-util/dist/resources/ui5/misc/util
+              npmPackagePath: ui5-lib-misc-util/resources/ui5/misc/util
 ```
 
 Notes:
@@ -148,14 +170,30 @@ Add `ui5-tooling-modules-middleware` and `ui5-tooling-modules-task` to your app'
 
 ## TypeScript
 
-Add the package to your `tsconfig.json` types:
+Use TypeScript 5 or newer with `moduleResolution` set to `bundler`, `node16` or `nodenext`. The library uses [package imports](https://www.typescriptlang.org/tsconfig/resolvePackageJsonImports.html) internally to connect UI5 names to their declarations. Leave `resolvePackageJsonImports` enabled. If your app uses legacy `"node"` or `"node10"` resolution, switch to `"bundler"` with `"module": "ESNext"` for a UI5 app. Keep importing modules by their UI5 names.
+
+Merge the entries for your UI5 distribution into `compilerOptions.types` in `tsconfig.json`. Keep any other types your app needs. Choose one UI5 distribution.
+
+**OpenUI5**
 
 ```json
 {
 	"compilerOptions": {
-		"types": ["@openui5/types", "ui5-lib-misc-util"]
+		"types": ["@openui5/types", "jquery", "qunit", "ui5-lib-misc-util"]
 	}
 }
 ```
 
-`@sapui5/types` works as well.
+**SAPUI5**
+
+```json
+{
+	"compilerOptions": {
+		"types": ["@sapui5/types", "jquery", "qunit", "three", "ui5-lib-misc-util"]
+	}
+}
+```
+
+An explicit `types` list must include the globals that UI5 declarations reference when `skipLibCheck` is false. Both distributions use jQuery and QUnit. SAPUI5 also uses Three.js in `sap.ui.vk`. These entries load types only.
+
+[`skipLibCheck`](https://www.typescriptlang.org/tsconfig/skipLibCheck.html) is optional. For faster local type checks, set it to `true` as in [SAP’s UI5 TypeScript walkthrough](https://github.com/SAP-samples/ui5-typescript-walkthrough/blob/main/packages/databinding/steps/01/tsconfig.json). TypeScript still checks how your app uses the library, but it can miss conflicts between declaration files. We recommend `skipLibCheck: false` in CI, especially when upgrading UI5 or TypeScript.

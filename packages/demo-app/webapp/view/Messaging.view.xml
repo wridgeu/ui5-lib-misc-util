@@ -123,8 +123,8 @@
 		</content>
 		<footer>
 			<OverflowToolbar>
-				<Button id="messagesButton" text="{= ${message>/}.length }" tooltip="{i18n>messaging.popoverToggle}" press=".onOpenMessagePopover"
-					type="{path: 'message>/', formatter: 'formatter.messageButtonType'}" icon="{path: 'message>/', formatter: 'formatter.messageButtonIcon'}" />
+				<Button id="messagesButton" text="{path: 'message>/', formatter: 'formatter.messaging.messageCount'}" tooltip="{i18n>messaging.popoverToggle}" press=".onOpenMessagePopover"
+					type="{path: 'message>/', formatter: 'formatter.messaging.messageButtonType'}" icon="{path: 'message>/', formatter: 'formatter.messaging.messageButtonIcon'}" />
 			</OverflowToolbar>
 		</footer>
 	</Page>

@@ -64,18 +64,37 @@ function isStaticMember(node) {
 
 /** @param {ts.TypeChecker} checker @param {ts.Signature} sig */
 function formatSignature(checker, sig) {
+	// Use the written overload types in both the signature and its parameter list.
+	const declaration = sig.declaration;
+	const overload =
+		declaration &&
+		ts.isFunctionDeclaration(declaration) &&
+		!declaration.body &&
+		declaration.type
+			? declaration
+			: undefined;
 	const params = sig.parameters.map((p) => {
 		const decl = p.valueDeclaration;
-		const optional =
-			decl && ts.isParameter(decl) && Boolean(decl.questionToken || decl.initializer);
-		const rest = decl && ts.isParameter(decl) && Boolean(decl.dotDotDotToken);
-		const type = checker.typeToString(
-			checker.getTypeOfSymbolAtLocation(p, decl ?? sig.declaration),
-		);
+		const param = decl && ts.isParameter(decl) ? decl : undefined;
+		const optional = Boolean(param?.questionToken || param?.initializer);
+		const rest = Boolean(param?.dotDotDotToken);
+		const type =
+			(overload ? param?.type?.getText() : undefined) ??
+			checker.typeToString(checker.getTypeOfSymbolAtLocation(p, decl ?? declaration));
 		return { name: p.name, type, optional, rest };
 	});
-	const returnType = checker.typeToString(sig.getReturnType());
-	const signature = checker.signatureToString(sig);
+	const returnType = overload?.type?.getText() ?? checker.typeToString(sig.getReturnType());
+	if (!overload) return { signature: checker.signatureToString(sig), params, returnType };
+
+	const call = ts.factory.createCallSignature(
+		overload.typeParameters,
+		overload.parameters,
+		overload.type,
+	);
+	const signature = ts
+		.createPrinter({ removeComments: true })
+		.printNode(ts.EmitHint.Unspecified, call, overload.getSourceFile())
+		.replace(/;$/, "");
 	return { signature, params, returnType };
 }
 
@@ -571,12 +590,27 @@ function extractDeclarationPayload(
 	}
 	if (ts.isTypeAliasDeclaration(primary)) {
 		const unionValues = readUnionValues(primary);
+		// Tuple-backed literal unions may refer to private constants unavailable to readers.
+		const parts = ts.isUnionTypeNode(primary.type) ? primary.type.types : [primary.type];
+		const fromTuple = parts.some(
+			(part) =>
+				ts.isIndexedAccessTypeNode(part) &&
+				part.indexType.kind === ts.SyntaxKind.NumberKeyword &&
+				ts.isParenthesizedTypeNode(part.objectType) &&
+				ts.isTypeQueryNode(part.objectType.type),
+		);
 		return {
 			...base,
 			kind: manifestSets.types.has(fqn) && unionValues ? "enum" : "type",
 			isUi5Type: manifestSets.types.has(fqn),
 			typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
-			typeText: primary.type.getText(),
+			typeText: fromTuple
+				? checker.typeToString(
+						checker.getTypeFromTypeNode(primary.type),
+						primary,
+						ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias,
+					)
+				: primary.type.getText(),
 			values: unionValues,
 		};
 	}

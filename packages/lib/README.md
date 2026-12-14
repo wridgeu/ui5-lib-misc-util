@@ -40,27 +40,39 @@ Declare the library in your app `manifest.json`:
 }
 ```
 
-The package ships both the UI5 source project (`src/`, `ui5.yaml`) and the prebuilt distributable (`dist/resources/ui5/misc/util/` + `dist/.ui5/build-manifest.json`), supporting three consumption modes:
+Use Node.js 24 or newer. UI5 loads prebuilt files from `resources/ui5/misc/util/`. TypeScript reads `index.d.ts` and the declarations beside the JavaScript. For editor navigation to `src/`, use modern module resolution (`bundler`, `node16` or `nodenext`).
 
-1. **Installed package + UI5 Tooling (default):** let UI5 Tooling resolve `ui5.misc.util` from `node_modules` (add `builder.settings.includeDependency: [ui5.misc.util]` to bundle into your app `dist/`).
-2. **Source package + UI5 Tooling transpilation:** for monorepos and local development with `ui5-tooling-transpile-middleware` (`transpileDependencies: true`).
-3. **Static middleware escape hatch:** serve `ui5-lib-misc-util/dist/resources/ui5/misc/util` directly via `ui5-middleware-servestatic`.
+1. **Installed package + UI5 Tooling (default)** — UI5 CLI 4 reads `.ui5/build-manifest.json` at the package root. JavaScript apps need no transpiler for this library. Add `builder.settings.includeDependency: [ui5.misc.util]` to copy it into your build.
+2. **Local source checkout** — use the workspace library’s `ui5.yaml` and enable `transpileDependencies: true` in the app’s `ui5-tooling-transpile-middleware`.
+3. **Static middleware escape hatch:** serve `ui5-lib-misc-util/resources/ui5/misc/util` directly via `ui5-middleware-servestatic`.
 
-See [Installation & TypeScript Setup](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md) for complete copy-pasteable `ui5.yaml` and bootstrap snippets.
+See [Installation & TypeScript Setup](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md) for `ui5.yaml` and bootstrap examples. If you include the prebuilt library, you can [omit declarations and maps from the deployment archive](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md#keeping-production-deployments-small) while retaining editor navigation.
 
 ## TypeScript
 
-Add the package to `tsconfig.json`:
+Merge the entries for your UI5 distribution into `compilerOptions.types` in `tsconfig.json`. Keep any other types your app needs. Choose one UI5 distribution.
+
+**OpenUI5**
 
 ```json
 {
 	"compilerOptions": {
-		"types": ["@openui5/types", "ui5-lib-misc-util"]
+		"types": ["@openui5/types", "jquery", "qunit", "ui5-lib-misc-util"]
 	}
 }
 ```
 
-`@sapui5/types` works as well.
+**SAPUI5**
+
+```json
+{
+	"compilerOptions": {
+		"types": ["@sapui5/types", "jquery", "qunit", "three", "ui5-lib-misc-util"]
+	}
+}
+```
+
+An explicit `types` list must include the globals that UI5 declarations reference when `skipLibCheck` is false. Both distributions use jQuery and QUnit. SAPUI5 also uses Three.js in `sap.ui.vk`. These entries load types only.
 
 ## Quick Start
 
@@ -108,7 +120,7 @@ The [scanner workflow recipe](https://github.com/wridgeu/ui5-lib-misc-util/blob/
 
 ### Utility Modules
 
-Every utility module below has zero cross-module imports and can be consumed from the library or [extracted standalone](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md).
+Use the library directly or [extract individual utilities](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md). When copying `focus`, include `event/addEventDelegateOnce.ts`.
 
 | Module                | API Reference                                                                                       | Recipes                                                                                                 | Summary                                                                                                                          |
 | :-------------------- | :-------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------- |
@@ -118,6 +130,7 @@ Every utility module below has zero cross-module imports and can be consumed fro
 | `messageBoxSequencer` | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/message-box-sequencer.md) | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/message-box-sequencer.md) | FIFO queue around `sap.m.MessageBox`                                                                                             |
 | `websocket`           | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/websocket.md)             | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/websocket.md)             | Layered WebSocket transport (`WebSocketService`, exponential-backoff reconnection, PCP headers) + opt-in `WebSocketActionRouter` |
 | `odata`               | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/odata.md)                 | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/odata.md)                 | Promise-based `ODataV2ModelPromisifier` & `ODataV4ModelHelper` with optional Standard Schema `parse`                             |
+| `event`               | [One-shot delegates](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/event.md)  | —                                                                                                       | Cancellable rendering, browser and keyboard delegates                                                                            |
 | `focus`               | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/focus.md)                 | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/focus.md)                 | Controller-scoped focus queueing, post-render deferral, and explicit delay                                                       |
 | `actions`             | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/actions.md)               | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/actions.md)               | Derived action availability (`ActionState`), optional `StateMachine`, and `ConfirmAction` (Slide/Hold)                           |
 | `scanner`             | [API](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/scanner.md)               | [Recipes](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) + composable parser utilities                                                        |

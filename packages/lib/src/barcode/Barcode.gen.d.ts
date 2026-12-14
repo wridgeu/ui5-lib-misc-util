@@ -18,7 +18,7 @@ declare module "./Barcode" {
     interface $BarcodeSettings extends $ControlSettings {
 
         /**
-         * Text payload to encode. Empty or whitespace-only values place the
+         * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
         control in the `Empty` state (without firing `error`).
          */
         value?: string | PropertyBindingInfo;
@@ -82,13 +82,13 @@ declare module "./Barcode" {
         preserveLightSurface?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional explicit bar foreground color override (hex or `rgb(...)`).
+         * Bar color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
         Takes precedence over `preserveLightSurface`.
          */
         foregroundColor?: CSSColor | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+         * Quiet-zone color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
         Takes precedence over `preserveLightSurface`.
          */
         backgroundColor?: CSSColor | PropertyBindingInfo | `{${string}}`;
@@ -141,7 +141,7 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "value".
          *
-         * Text payload to encode. Empty or whitespace-only values place the
+         * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
         control in the `Empty` state (without firing `error`).
          *
          * Default value is: ""
@@ -152,7 +152,7 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "value".
          *
-         * Text payload to encode. Empty or whitespace-only values place the
+         * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
         control in the `Empty` state (without firing `error`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
@@ -434,7 +434,7 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "foregroundColor".
          *
-         * Optional explicit bar foreground color override (hex or `rgb(...)`).
+         * Bar color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
         Takes precedence over `preserveLightSurface`.
          *
          * Default value is: ""
@@ -445,7 +445,7 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "foregroundColor".
          *
-         * Optional explicit bar foreground color override (hex or `rgb(...)`).
+         * Bar color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
         Takes precedence over `preserveLightSurface`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
@@ -461,7 +461,7 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "backgroundColor".
          *
-         * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+         * Quiet-zone color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
         Takes precedence over `preserveLightSurface`.
          *
          * Default value is: ""
@@ -472,7 +472,7 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "backgroundColor".
          *
-         * Optional explicit quiet-zone background color override (hex or `rgb(...)`).
+         * Quiet-zone color. Use opaque `#RGB`, `#RRGGBB` or comma-separated RGB with the default encoder.
         Takes precedence over `preserveLightSurface`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.

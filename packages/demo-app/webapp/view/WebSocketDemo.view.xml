@@ -1,5 +1,6 @@
 <mvc:View controllerName="demo.util.app.controller.WebSocketDemo"
-	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core"
+	core:require="{ formatter: 'demo/util/app/model/formatter' }">
 	<Page id="websocketPage" title="{i18n>websocket.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -96,7 +97,7 @@
 						<OverflowToolbar>
 							<Title text="{i18n>websocket.eventLogPanel}" level="H2" />
 							<ToolbarSpacer />
-							<Button text="{i18n>websocket.clear}" press=".onClearEventLog" />
+							<Button text="{i18n>websocket.clear}" press=".onClearLog" />
 						</OverflowToolbar>
 					</headerToolbar>
 					<VBox>
@@ -216,7 +217,7 @@
 									'playground>/sendAction',
 									'playground>/sendPayload'
 								],
-								formatter: '.formatWirePreview'
+								formatter: 'formatter.websocket.formatWirePreview'
 							}" />
 						<Label text="{i18n>websocket.roundTripGroup}" class="sapUiSmallMarginTop" />
 						<HBox wrap="Wrap">
@@ -270,7 +271,7 @@
 												{ path: 'playground>action' },
 												{ path: 'playground>summary' }
 											],
-											formatter: '.formatActionWire'
+											formatter: 'formatter.websocket.formatActionWire'
 										}"
 										class="sapUiTinyMarginTop demoMono" />
 								</VBox>

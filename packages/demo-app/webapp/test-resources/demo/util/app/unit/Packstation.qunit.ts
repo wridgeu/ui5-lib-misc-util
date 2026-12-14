@@ -1,7 +1,7 @@
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import MessageType from "sap/ui/core/message/MessageType";
 import Packstation from "demo/util/app/controller/Packstation.controller";
-import { digitsOnly } from "demo/util/app/model/formatter";
+import { digitsOnly } from "demo/util/app/model/parsers";
 import type { Order, PackstationAction } from "demo/util/app/model/packstation";
 import type { ExecuteResult } from "ui5/misc/util/actions/ActionState";
 
@@ -246,7 +246,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"formatter.digitsOnly strips non-digits; onScan ignores empty Enter and flags scans without digits",
+	"parsers.digitsOnly strips non-digits; onScan ignores empty Enter and flags scans without digits",
 	async function (this: sinon.SinonSandbox & { controller?: Packstation }, assert: Assert) {
 		const t = setup(this);
 		this.controller = t.controller;

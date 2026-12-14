@@ -130,6 +130,19 @@ test.describe("Utility modules end-to-end", () => {
 		await ui5.waitForUI5();
 		await expect(logGrid.getByRole("gridcell", { name: '"123"', exact: true })).toBeVisible();
 
+		for (const [id, expected] of [
+			["digitsThenStripInput", "42"],
+			["paddedInput", "00000042"],
+		]) {
+			const field = ui5.byId(id).locator("input");
+			await field.fill("abc00042");
+			await field.press("Enter");
+			await ui5.waitForUI5();
+			await expect(
+				logGrid.getByRole("gridcell", { name: JSON.stringify(expected), exact: true }),
+			).toBeVisible();
+		}
+
 		const clearInput = ui5.byId("clearInput").locator("input");
 		await clearInput.fill("B-200");
 		await clearInput.press("Enter");
@@ -238,11 +251,21 @@ test.describe("Utility modules end-to-end", () => {
 		).toBeVisible();
 	});
 
+	test("Messaging: the footer counts messages added through the view", async ({ page, ui5 }) => {
+		await ui5.open("messaging");
+		const add = page.getByRole("button", { name: t("messaging.addMessage"), exact: true });
+		await add.click();
+		await expect(ui5.byId("messagesButton")).toHaveAccessibleName("1");
+		await add.click();
+		await expect(ui5.byId("messagesButton")).toHaveAccessibleName("2");
+	});
+
 	test("WebSocketDemo: connects to mock WebSocket server, exchanges a message, and disconnects cleanly", async ({
 		page,
 		ui5,
 	}) => {
 		await ui5.open("websocket");
+		await expect(page.getByText(/^Plain wire: .*PING/)).toBeVisible();
 
 		const connectBtn = page.getByRole("button", {
 			name: t("websocket.connectButton"),

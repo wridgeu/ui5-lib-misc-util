@@ -26,6 +26,7 @@ export default {
 		module: "./{name}.qunit",
 	},
 	tests: {
+		KeyboardActivation: { title: "Keyboard activation across controls" },
 		"actions/ActionState": {
 			title: "QUnit Tests for ui5.misc.util.actions.ActionState",
 		},
@@ -59,6 +60,9 @@ export default {
 		},
 		"focus/FocusHandler": {
 			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
+		},
+		"event/addEventDelegateOnce": {
+			title: "One-shot UI5 event delegates",
 		},
 		"spatial/StateText": {
 			title: "QUnit Tests for ui5.misc.util.spatial.StateText and TextAlign",
