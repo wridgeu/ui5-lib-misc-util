@@ -16,7 +16,7 @@ Before extracting a helper, weigh the shared code against: a new file, a new imp
 
 Hoist when the shared code is non-trivial (several lines, not a regex/ternary), the duplicates risk diverging incorrectly (different test coverage or bug fixes), or a third call site appears. Otherwise duplicate. Never add "keep byte-identical" comments: if the duplication is small enough you considered hoisting and chose not to, no comment is needed.
 
-Avoid single-function or single-type internal micro-files (except UI5 enum/DataType modules, which require one file per FQN). Group small related `@internal` helpers into a cohesive module (e.g. `spatial/GridDomUtils.ts`) and mark internal modules with a leading `/** @file ... @internal */` JSDoc block so `scripts/internal-modules.mjs` auto-discovers them for `prune-index-dts.mjs` to exclude from `dist/index.d.ts`.
+Avoid single-function or single-type internal micro-files (except UI5 enum/DataType modules, which require one file per FQN). Group small related `@internal` helpers into a cohesive module (e.g. `spatial/GridDomUtils.ts`) and mark internal modules with a leading `/** @file ... @internal */` JSDoc block so `scripts/internal-modules.mjs` auto-discovers them for `prepare-lib-package.mjs` to exclude from `dist/index.d.ts`.
 
 ## 3. Bug fixes ship with regression tests
 

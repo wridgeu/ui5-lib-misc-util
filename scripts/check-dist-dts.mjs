@@ -3,7 +3,10 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const DEFAULT_DIST_DIR = resolve(import.meta.dirname, "../packages/lib/dist/types/ui5/misc/util");
+const DEFAULT_DIST_DIR = resolve(
+	import.meta.dirname,
+	"../packages/lib/dist/resources/ui5/misc/util",
+);
 
 function hasModifier(node, kind) {
 	return Boolean(node.modifiers?.some((m) => m.kind === kind));

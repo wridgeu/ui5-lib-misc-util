@@ -48,7 +48,8 @@ All UI5 controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`, `DynamicGrid`,
 
 - Regenerate with `npm run generate-interfaces -w packages/lib`.
 - CI checks drift via `npm run verify:gen-interfaces -w packages/lib` (part of `npm run check`).
-- We apply three upstream tooling patches via `patch-package` (see [`patches/README.md`](../../patches/README.md)). Two patches fix nested namespace type resolution (for which `ui5.misc.util.spatial.CSSGridTrack` has since replaced `sap.ui.layout.cssgrid.CSSGridTrack` in our controls) and event-parameter JSDoc propagation in `@ui5/ts-interface-generator`. The third forwards `compilerOptions.stripInternal` in `ui5-tooling-transpile+3.13.1`.
+- Our [interface generator patch](../../patches/README.md) handles nested namespace types and event parameter JSDoc.
+- UI5 builds JavaScript and themes. TypeScript emits declarations and maps directly from the packaged sources. The package index exposes the public UI5 module names through private `#types/*` aliases.
 
 ---
 

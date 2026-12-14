@@ -9,6 +9,7 @@
 		"noImplicitReturns": true,
 		"forceConsistentCasingInFileNames": true,
 		"noEmit": true,
+		"noUncheckedSideEffectImports": true,
 		"skipLibCheck": false,
 		"rootDir": ".",
 		"types": ["@openui5/types", "jquery", "qunit"]

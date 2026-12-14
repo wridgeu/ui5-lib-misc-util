@@ -67,12 +67,3 @@ export function discoverInternalSrcPaths(srcDir = LIB_SRC_DIR) {
  * @type {ReadonlySet<string>}
  */
 export const INTERNAL_SRC_PATHS = discoverInternalSrcPaths();
-
-/**
- * Matching `.d.ts` reference paths in `packages/lib/dist/index.d.ts`.
- *
- * @type {ReadonlySet<string>}
- */
-export const INTERNAL_DTS_PATHS = new Set(
-	[...INTERNAL_SRC_PATHS].map((p) => `./resources/ui5/misc/util/${p.replace(/\.ts$/, ".d.ts")}`),
-);

@@ -23,7 +23,6 @@ import {
 	resolveSelectedProjects,
 	resolveSuiteServerConfig,
 } from "./playwright/qunit-shared.mjs";
-import { pruneIndexDts } from "./prune-index-dts.mjs";
 import {
 	isProcessAlive,
 	killProcessTree,
@@ -64,89 +63,7 @@ it("documents the type lists used for strict npm consumers", () => {
 	}
 });
 
-describe("pruneIndexDts", () => {
-	it("prunes internal references and allows clean public declarations", () => {
-		const tmp = mkdtempSync(join(tmpdir(), "prune-dts-ok-"));
-		try {
-			const resDir = join(tmp, "resources/ui5/misc/util/spatial");
-			mkdirSync(resDir, { recursive: true });
-			writeFileSync(
-				join(tmp, "index.d.ts"),
-				[
-					'/// <reference path="./resources/ui5/misc/util/spatial/Public.d.ts" />',
-					'/// <reference path="./resources/ui5/misc/util/spatial/Internal.d.ts" />',
-				].join("\n"),
-			);
-			writeFileSync(join(resDir, "Public.d.ts"), "export const x: number;\n");
-			writeFileSync(join(resDir, "Internal.d.ts"), "export const secret: number;\n");
-
-			const result = pruneIndexDts(
-				tmp,
-				new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"]),
-			);
-			assert.deepEqual(result, { prunedCount: 1, keptCount: 1 });
-			const updated = readFileSync(join(tmp, "index.d.ts"), "utf8");
-			assert.ok(updated.includes("Public.d.ts"));
-			assert.ok(!updated.includes("Internal.d.ts"));
-		} finally {
-			rmSync(tmp, { recursive: true, force: true });
-		}
-	});
-
-	it("rejects both module-ID and relative references to pruned declarations", () => {
-		const tmp = mkdtempSync(join(tmpdir(), "prune-dts-leak-"));
-		try {
-			const resDir = join(tmp, "resources/ui5/misc/util/spatial");
-			mkdirSync(resDir, { recursive: true });
-			writeFileSync(
-				join(tmp, "index.d.ts"),
-				[
-					'/// <reference path="./resources/ui5/misc/util/spatial/Public.d.ts" />',
-					'/// <reference path="./resources/ui5/misc/util/spatial/Internal.d.ts" />',
-				].join("\n"),
-			);
-			writeFileSync(join(resDir, "Internal.d.ts"), "export type Secret = string;\n");
-
-			writeFileSync(
-				join(resDir, "Public.d.ts"),
-				'export type { Secret } from "ui5/misc/util/spatial/Internal";\n',
-			);
-			assert.throws(
-				() =>
-					pruneIndexDts(
-						tmp,
-						new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"]),
-					),
-				/references pruned module "ui5\/misc\/util\/spatial\/Internal"/,
-			);
-
-			writeFileSync(
-				join(resDir, "Public.d.ts"),
-				'export type { Secret } from "./Internal";\n',
-			);
-			assert.throws(
-				() =>
-					pruneIndexDts(
-						tmp,
-						new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"]),
-					),
-				/references pruned module via relative path "\.\/Internal"/,
-			);
-
-			writeFileSync(join(resDir, "Public.d.ts"), 'import "./Internal";\n');
-			assert.throws(
-				() =>
-					pruneIndexDts(
-						tmp,
-						new Set(["./resources/ui5/misc/util/spatial/Internal.d.ts"]),
-					),
-				/references pruned module via relative path "\.\/Internal"/,
-			);
-		} finally {
-			rmSync(tmp, { recursive: true, force: true });
-		}
-	});
-
+describe("internal modules", () => {
 	it("discovers only files with @file + @internal in the single leading JSDoc block", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "internal-mod-"));
 		try {
@@ -179,27 +96,6 @@ describe("pruneIndexDts", () => {
 
 			const found = discoverInternalSrcPaths(tmp);
 			assert.deepEqual([...found], ["sub/InternalHelper.ts"]);
-		} finally {
-			rmSync(tmp, { recursive: true, force: true });
-		}
-	});
-
-	it("fails loudly when INTERNAL_DTS_PATHS contains a stale entry", () => {
-		const tmp = mkdtempSync(join(tmpdir(), "prune-dts-stale-"));
-		try {
-			const resDir = join(tmp, "resources/ui5/misc/util/spatial");
-			mkdirSync(resDir, { recursive: true });
-			writeFileSync(
-				join(tmp, "index.d.ts"),
-				'/// <reference path="./resources/ui5/misc/util/spatial/Public.d.ts" />\n',
-			);
-			writeFileSync(join(resDir, "Public.d.ts"), "export const x: number;\n");
-
-			assert.throws(
-				() =>
-					pruneIndexDts(tmp, new Set(["./resources/ui5/misc/util/spatial/Removed.d.ts"])),
-				/stale INTERNAL_DTS_PATHS/,
-			);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

@@ -75,27 +75,3 @@ Two independent bugs:
 ### When to remove
 
 Remove this part of the patch when `@ui5/ts-interface-generator` ships a fix for event parameter JSDoc. Track upstream at https://github.com/SAP/ui5-typescript.
-
----
-
-## ui5-tooling-transpile+3.13.1
-
-### Problem
-
-Setting `"stripInternal": true` in `packages/lib/tsconfig.json` has no effect during `ui5 build`: `@internal`-tagged methods, helpers, and types (such as `AbstractDialogController.setOwnerComponent`, `DialogProvider.isContentProps`, and `CompartmentGridHelper` functions) are still emitted into `packages/lib/dist/resources/**/*.d.ts`.
-
-### Root cause
-
-In `lib/task.js` (line 210), `ui5-tooling-transpile` reads `tsconfig.json` as raw JSON into `tsOptions` and merges the **root** JSON object (`{ extends, compilerOptions, include }`) into the options passed to `ts.createProgram()`, instead of reading from `tsOptions.compilerOptions`. TypeScript ignores the nested `compilerOptions` key, so `stripInternal: true` never reaches the declaration emitter.
-
-### What the patch does
-
-**`lib/task.js`**: Forwards `stripInternal: true` into the `ts.createProgram()` options object when `tsOptions.compilerOptions?.stripInternal` is truthy. Only `stripInternal` is forwarded (rather than raw `tsOptions.compilerOptions`) so path/rootDir settings in `tsconfig.json` do not interfere with the task's virtual `/resources/` compiler host.
-
-The patch walks the TypeScript syntax tree to qualify relative imports, import types and re-exports. The lightweight module scanner misses namespace re-exports such as `export * as values from "./values"`. Relative module names are invalid inside the generated ambient modules.
-
-An explicit `export {};` keeps file-local declarations private in ordinary ambient modules. Generated settings interfaces rely on implicit exports, so the patch leaves their wrappers alone.
-
-### When to remove
-
-Remove each hunk when upstream handles the corresponding case. Run the library build to compile the consumer fixture with library checking enabled. Track upstream at https://github.com/ui5-community/ui5-ecosystem-showcase.

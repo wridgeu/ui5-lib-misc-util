@@ -4,7 +4,7 @@
 
 ## Installation
 
-For an application outside this repository, install the library from npm.
+Use Node.js 24 or newer. For an application outside this repository, install the library from npm.
 
 ```bash
 npm install ui5-lib-misc-util
@@ -44,7 +44,7 @@ Keep the generated manifest under `dist/`. Copying it to `packages/lib/.ui5/` wo
 
 Run `ui5 serve` in your app. UI5 CLI 4 serves the prebuilt JavaScript and CSS from the installed package. JavaScript apps need no TypeScript transpiler for this library.
 
-TypeScript reads `index.d.ts`, which references declarations under `types/`. Their declaration maps point to the original files in `src/`. Both directories stay outside `resources/`, so including the library in an app build leaves the editor files in `node_modules`. No declaration filters are needed.
+TypeScript reads `index.d.ts`, which exposes the UI5 module names. Declarations sit beside the JavaScript in `resources/`. Their maps point to the original TypeScript files in `src/` for editor navigation.
 
 If your app build should copy the library resources into the app `dist/`, add the UI5 project name to [`builder.settings.includeDependency`](https://ui5.github.io/cli/v4/pages/Configuration/#include-dependencies):
 
@@ -78,7 +78,7 @@ If you deploy the built app to a plain static server while bootstrapping UI5 fro
 
 If your deployment already provides `ui5.misc.util` at a shared URL, omit it from `includeDependency` and configure the runtime resource root for that URL. Otherwise, include the library and keep its runtime files with the app.
 
-JavaScript source maps in `resources/` support browser debugging and can embed source text. To keep them private, exclude `resources/ui5/misc/util/**/*.map` from the deployment archive relative to the app's `dist/` directory. Check for additional bundle maps elsewhere, especially in self-contained builds.
+Including the library copies declarations and maps into the build. To omit them from your deployment archive, exclude `resources/ui5/misc/util/**/*.d.ts` and `resources/ui5/misc/util/**/*.map` relative to the app's `dist/`. Keep the installed package intact for editor navigation. The published library uses readable debug JavaScript for browser debugging. The original TypeScript in `src/` stays outside the app build.
 
 UI5 CLI [selects dependencies by project](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build). In UI5 CLI 4.0.71 and 4.1.0, the app's `builder.resources.excludes` filtered the app's own files but left the included prebuilt library's files intact.
 
@@ -161,6 +161,8 @@ Add `ui5-tooling-modules-middleware` and `ui5-tooling-modules-task` to your app'
 3. **Centrally hosted runtime (`providedDependencies`):** For FLP landscapes that host `bwip-js` centrally, list `providedDependencies: ["bwip-js"]` in `ui5-tooling-modules-task`. Map `"bwip-js"` via `sap.ui.loader.config({ paths: { "bwip-js": "/shared/bwip-js" } })`.
 
 ## TypeScript
+
+Use TypeScript 5 or newer with `moduleResolution` set to `bundler`, `node16` or `nodenext`. The library uses [package imports](https://www.typescriptlang.org/tsconfig/resolvePackageJsonImports.html) internally to connect UI5 names to their declarations. Leave `resolvePackageJsonImports` enabled. If your app uses legacy `"node"` or `"node10"` resolution, switch to `"bundler"` with `"module": "ESNext"` for a UI5 app. Keep importing modules by their UI5 names.
 
 Merge the entries for your UI5 distribution into `compilerOptions.types` in `tsconfig.json`. Keep any other types your app needs. Choose one UI5 distribution.
 

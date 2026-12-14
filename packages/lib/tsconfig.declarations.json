@@ -1,0 +1,12 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"rootDir": "dist/src",
+		"outDir": "dist/resources/ui5/misc/util",
+		"emitDeclarationOnly": true,
+		"paths": {
+			"ui5/misc/util/*": ["./dist/src/*"]
+		}
+	},
+	"include": ["dist/src/**/*.ts"]
+}

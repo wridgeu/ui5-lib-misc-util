@@ -6,7 +6,7 @@ import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
 
 // Run through the same npm CLI as the workspace script, including on Windows.
 const cwd = resolve(import.meta.dirname, "../packages/lib");
-const { name, version } = JSON.parse(readFileSync(resolve(cwd, "package.json"), "utf8"));
+const { name, version, engines } = JSON.parse(readFileSync(resolve(cwd, "package.json"), "utf8"));
 const npm = process.env.npm_execpath;
 assert.ok(npm, "Run npm run pack:check --workspace=packages/lib");
 const env = withoutWorkspaceSelectors(process.env);
@@ -32,15 +32,12 @@ assert.deepEqual(
 const [pack] = packages;
 const paths = pack.files.map((file) => file.path);
 assert.ok(!paths.some((path) => path.startsWith("dist/")));
-assert.deepEqual(
-	paths.filter((path) => /^resources\/.*\.d\.ts(?:\.map)?$/.test(path)),
-	[],
-);
+assert.deepEqual(pkg.engines, engines);
 for (const entry of [
 	pkg.main,
 	pkg.types,
-	"types/ui5/misc/util/event/addEventDelegateOnce.d.ts",
-	"types/ui5/misc/util/event/addEventDelegateOnce.d.ts.map",
+	"resources/ui5/misc/util/event/addEventDelegateOnce.d.ts",
+	"resources/ui5/misc/util/event/addEventDelegateOnce.d.ts.map",
 	".ui5/build-manifest.json",
 	"src/library.ts",
 	"README.md",

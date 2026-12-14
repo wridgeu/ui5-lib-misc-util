@@ -1,4 +1,5 @@
 import type Barcode from "ui5/misc/util/barcode/Barcode";
+export type { $BarcodeSettings, Barcode$RenderedEvent } from "ui5/misc/util/barcode/Barcode";
 import type DialogManager from "ui5/misc/util/dialog/DialogManager";
 import type View from "sap/ui/core/mvc/View";
 import type Item from "sap/ui/core/Item";
@@ -35,6 +36,10 @@ export function afterNextRender<T extends Control>(control: T, fn: DelegateHandl
 declare const item: Item;
 declare const barcode: Barcode;
 declare const mixed: Item | Barcode;
+const value: string = barcode.getValue();
+barcode.setValue(value);
+// @ts-expect-error Generated UI5 accessors must retain their property type.
+barcode.setValue(42);
 const cancel = addEventDelegateOnce(barcode, "onAfterRendering", function (event) {
 	this.getValue();
 	event.preventDefault();

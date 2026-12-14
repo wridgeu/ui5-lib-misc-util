@@ -40,7 +40,7 @@ Declare the library in your app `manifest.json`:
 }
 ```
 
-UI5 loads prebuilt files from `resources/ui5/misc/util/`. TypeScript uses `index.d.ts`, declarations in `types/` and original sources in `src/`. These editor files stay out of the app build.
+Use Node.js 24 or newer. UI5 loads prebuilt files from `resources/ui5/misc/util/`. TypeScript reads `index.d.ts` and the declarations beside the JavaScript. For editor navigation to `src/`, use modern module resolution (`bundler`, `node16` or `nodenext`).
 
 1. **Installed package + UI5 Tooling (default)** — UI5 CLI 4 reads `.ui5/build-manifest.json` at the package root. JavaScript apps need no transpiler for this library. Add `builder.settings.includeDependency: [ui5.misc.util]` to copy it into your build.
 2. **Local source checkout** — use the workspace library’s `ui5.yaml` and enable `transpileDependencies: true` in the app’s `ui5-tooling-transpile-middleware`.

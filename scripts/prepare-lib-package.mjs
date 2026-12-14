@@ -1,56 +1,52 @@
-import { cpSync, globSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import ts from "typescript";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, cpSync, globSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { INTERNAL_SRC_PATHS } from "./internal-modules.mjs";
 
-// Publish the UI5 build directory so its native manifest stays at the package root.
+const resources = "resources/ui5/misc/util";
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 delete pkg.private;
 delete pkg.scripts;
 delete pkg.devDependencies;
-pkg.main = "resources/ui5/misc/util/library.js";
+pkg.main = resources + "/library.js";
 pkg.types = "index.d.ts";
-pkg.files = [
-	"resources",
-	"types",
-	"index.d.ts",
-	".ui5/build-manifest.json",
-	"src",
-	"README.md",
-	"LICENSE",
-];
+pkg.imports = { "#types/*": { types: "./" + resources + "/*.d.ts" } };
+pkg.files = ["resources", "index.d.ts", ".ui5/build-manifest.json", "src", "README.md", "LICENSE"];
 
 for (const path of ["README.md", "LICENSE", "src"]) {
 	cpSync(path, "dist/" + path, { recursive: true });
 }
 
-// UI5 copies the entire resources tree into applications that include the library.
-for (const file of globSync("**/*.d.ts{,.map}", { cwd: "dist/resources" })) {
-	const target = join("dist/types", file);
-	mkdirSync(dirname(target), { recursive: true });
-	renameSync(join("dist/resources", file), target);
-}
-const index = readFileSync("dist/index.d.ts", "utf8");
-writeFileSync("dist/index.d.ts", index.replaceAll('path="./resources/', 'path="./types/'));
+// Compile the shipped sources so declaration maps point to the installed files.
+const tsc = fileURLToPath(
+	new URL("./bin/tsc", import.meta.resolve("@typescript/native/package.json")),
+);
+execFileSync(process.execPath, [tsc, "-p", "tsconfig.declarations.json"], { stdio: "inherit" });
 
-// ui5-tooling-transpile maps against the workspace and prepends a synthetic
-// "declare module" line. Editors need positions in the unwrapped, shipped source.
-const host = ts.createCompilerHost({});
-for (const path of globSync("dist/types/**/*.d.ts.map")) {
-	const map = JSON.parse(readFileSync(path, "utf8"));
-	if (!map.sourceRoot) continue;
-	const output = ts.createSourceMapGenerator(host, map.file, "", resolve(dirname(path)), {});
-	const source = output.addSource(resolve("dist", map.sources[0]));
-	for (const point of ts.decodeMappings(map.mappings)) {
-		if (point.sourceLine > 0) {
-			output.addMapping(
-				point.generatedLine,
-				point.generatedCharacter,
-				source,
-				point.sourceLine - 1,
-				point.sourceCharacter,
-			);
-		}
-	}
-	writeFileSync(path, output.toString());
+const dir = "dist/" + resources;
+for (const source of INTERNAL_SRC_PATHS) {
+	const declaration = dir + "/" + source.replace(/\.ts$/, ".d.ts");
+	unlinkSync(declaration);
+	unlinkSync(declaration + ".map");
 }
+
+// TypeScript doesn't emit input declarations. Include UI5's control augmentations
+// before the ambient modules so generated getters, settings and events are visible.
+const index = [];
+for (const file of globSync("**/*.gen.d.ts", { cwd: "dist/src" }).toSorted()) {
+	copyFileSync("dist/src/" + file, dir + "/" + file);
+	index.push(`/// <reference path="./${resources}/${file.replaceAll("\\", "/")}"/>`);
+}
+
+// Ambient modules require non-relative specifiers. #types is private to this package.
+for (const file of globSync("**/*.d.ts", { cwd: dir }).toSorted()) {
+	if (file.endsWith(".gen.d.ts")) continue;
+	const id = file.replaceAll("\\", "/").slice(0, -".d.ts".length);
+	index.push(`declare module "ui5/misc/util/${id}" {`, `  export * from "#types/${id}";`);
+	if (/^export default /m.test(readFileSync(dir + "/" + file, "utf8"))) {
+		index.push(`  export { default } from "#types/${id}";`);
+	}
+	index.push("}");
+}
+writeFileSync("dist/index.d.ts", index.join("\n") + "\n");
 writeFileSync("dist/package.json", JSON.stringify(pkg, null, 2) + "\n");
