@@ -126,6 +126,7 @@ function checkNavigation(cwd) {
 	const { options } = ts.parseJsonConfigFileContent(installedConfig, ts.sys, cwd);
 	const service = ts.createLanguageService({
 		...ts.sys,
+		useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
 		getCurrentDirectory: () => cwd,
 		getCompilationSettings: () => options,
 		getScriptFileNames: () => [file],
