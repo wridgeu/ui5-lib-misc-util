@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
 	cpSync,
+	existsSync,
 	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
@@ -130,13 +131,19 @@ function checkDemo(cwd, tarball) {
 // Each install has its own node_modules outside the monorepo. Only the compiler and UI5 CLI are shared.
 const temp = mkdtempSync(join(tmpdir(), "ui5-packed-consumer-"));
 try {
-	const packs = JSON.parse(npm(lib, "pack", "--json", "--pack-destination", temp));
+	const stage = join(lib, "dist");
+	assert.ok(existsSync(join(stage, "package.json")), "Run npm run build before packing.");
+	const packs = JSON.parse(npm(stage, "pack", "--json", "--pack-destination", temp));
 	assert.deepEqual(
 		packs.map((pkg) => pkg.name),
 		[manifest.name],
 	);
 	const [pack] = packs;
-	for (const entry of [manifest.main, manifest.types, ".ui5/build-manifest.json"]) {
+	for (const entry of [
+		"resources/ui5/misc/util/library.js",
+		"index.d.ts",
+		".ui5/build-manifest.json",
+	]) {
 		assert.ok(
 			pack.files.some((file) => file.path === entry),
 			"Missing " + entry + ". Run npm run build first.",

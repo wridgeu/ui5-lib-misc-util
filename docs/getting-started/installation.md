@@ -13,8 +13,10 @@ npm install ui5-lib-misc-util
 The package ships:
 
 - TypeScript sources under `src/` for reference and extraction
-- the prebuilt distributable under `dist/resources/ui5/misc/util/`
+- the prebuilt distributable under `resources/ui5/misc/util/`
 - a package-root `.ui5/build-manifest.json` that points UI5 CLI to the built resources
+
+If you previously mapped `ui5-lib-misc-util/dist/resources/` in middleware or a copy script, change it to `ui5-lib-misc-util/resources/`. The declaration entry point is now `index.d.ts`. UI5 module imports and the TypeScript `types` entry stay the same.
 
 First, declare the library in your app `manifest.json`:
 
@@ -100,7 +102,7 @@ Notes:
 
 ### 3. Static middleware escape hatch
 
-Use this mode to serve the prebuilt distributable directly at runtime without adding it to UI5 dependency resolution.
+Use static middleware only when you need to serve the prebuilt files from a separate mount. A regular npm dependency already participates in UI5 dependency resolution. To keep it out of that graph, install the library as a dev dependency instead.
 
 ```bash
 npm install -D ui5-middleware-servestatic
@@ -113,7 +115,7 @@ server:
           afterMiddleware: compression
           mountPath: /resources/ui5/misc/util/
           configuration:
-              npmPackagePath: ui5-lib-misc-util/dist/resources/ui5/misc/util
+              npmPackagePath: ui5-lib-misc-util/resources/ui5/misc/util
 ```
 
 Notes:

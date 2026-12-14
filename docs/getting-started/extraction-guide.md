@@ -122,11 +122,11 @@ Copy the module's built resources into the application's `webapp/` folder and ex
 ></script>
 ```
 
-What to copy:
+These paths are relative to the installed npm package or to `packages/lib/dist/` in a local build.
 
-- All transpiled `.js` files under the module's namespace path (e.g. `dist/resources/ui5/misc/util/dialog/*.js`).
-- **For themed controls (`spatial/*`, `barcode`, `ConfirmAction`), also copy the theme output**: `dist/resources/ui5/misc/util/themes/base/{library.css, library-RTL.css, library-parameters.json}`, plus the matching files under `themes/sap_horizon*` (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and `themes/sap_fiori_3*` (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`). Without them, the controls render unstyled.
-- **For all `spatial` controls (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) and `barcode`, also copy** `dist/resources/ui5/misc/util/messagebundle*.properties`.
+- All transpiled `.js` files under the module's namespace path (e.g. `resources/ui5/misc/util/dialog/*.js`).
+- **For themed controls (`spatial/*`, `barcode`, `ConfirmAction`), also copy the theme output**: `resources/ui5/misc/util/themes/base/{library.css, library-RTL.css, library-parameters.json}`, plus the matching files under `themes/sap_horizon*` (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`) and `themes/sap_fiori_3*` (`sap_fiori_3`, `sap_fiori_3_dark`, `sap_fiori_3_hcb`, `sap_fiori_3_hcw`). Without them, the controls render unstyled.
+- **For all `spatial` controls (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) and `barcode`, also copy** `resources/ui5/misc/util/messagebundle*.properties`.
 - **For `actions`**, `ActionState` reads `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED` via `Lib.getResourceBundleFor("ui5.misc.util")`. A non-library copy lacks this bundle: point `libText` in `ActionState.ts` at your app's bundle and add those keys there, or users will see the raw key. `ConfirmAction` reads `CONFIRMACTION_*` through `getBundleText` in `ConfirmAction.ts` with English fallbacks (point `getBundleText` at your app's bundle for localization). Because manual integration skips `library.js`, UI5 does not auto-load `themes/<theme>/library.css`: load the compiled `themes/<theme>/library.css` (or `library-RTL.css`) explicitly via `manifest.json` `sap.ui5.resources.css` or `sap/ui/dom/includeStylesheet`, or use Path 3. See [Use it without the library](../patterns/derived-action-state.md#use-it-without-the-library).
 - Skip `library-preload.js`, `library.js`, `manifest.json`, and `.library`. These files are library-scoped and clash with the consuming app. Load the individual module files directly, or build a fresh preload if request count matters.
 
