@@ -4,7 +4,15 @@
  * (`cellWidth` / `cellHeight`), container size (`width` / `height`), and
  * `columns` / `rows` where it changes the picture.
  */
-const sizingScenarios: Record<string, Record<string, unknown>> = {
+interface SizingScenario {
+	columns?: number;
+	rows?: number;
+	cellWidth: string;
+	cellHeight: string;
+	width: string;
+	height: string;
+}
+const sizingScenarios: Record<string, SizingScenario> = {
 	fluid: {
 		columns: 4,
 		rows: 3,

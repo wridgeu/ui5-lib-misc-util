@@ -12,7 +12,9 @@ import type Component from "../Component";
 /**
  * @namespace demo.util.app.controller
  */
-export default abstract class BaseController extends Controller {
+export default abstract class BaseController<
+	Playground extends JSONModel = JSONModel,
+> extends Controller {
 	public getOwnerComponent(): Component {
 		return super.getOwnerComponent() as Component;
 	}
@@ -48,12 +50,22 @@ export default abstract class BaseController extends Controller {
 		}
 	}
 
+	protected findPlaygroundModel(): Playground | undefined {
+		return this.getView()?.getModel("playground") as Playground | undefined;
+	}
+
+	protected playground(): Playground {
+		const model = this.findPlaygroundModel();
+		if (!model) throw new Error("Missing playground model");
+		return model;
+	}
+
 	/**
 	 * Prepends a timestamped entry to `playground>/eventLog` on the view's
 	 * `playground` JSONModel. Pairs with the `EventLog` fragment.
 	 */
 	protected logEvent(entry: string): void {
-		const model = this.getView()?.getModel("playground") as JSONModel | undefined;
+		const model = this.findPlaygroundModel();
 		if (!model) return;
 		const current = (model.getProperty("/eventLog") as string) || "";
 		const timestamp = new Date().toLocaleTimeString();
@@ -62,10 +74,7 @@ export default abstract class BaseController extends Controller {
 
 	/** Empties `playground>/eventLog`; bound to the `EventLog` fragment's Clear button. */
 	public onClearLog(): void {
-		(this.getView()?.getModel("playground") as JSONModel | undefined)?.setProperty(
-			"/eventLog",
-			"",
-		);
+		this.findPlaygroundModel()?.setProperty("/eventLog", "");
 	}
 
 	/** Announces `text` to screen readers via the shared InvisibleMessage live region. */

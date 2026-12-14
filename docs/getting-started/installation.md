@@ -12,9 +12,9 @@ npm install ui5-lib-misc-util
 
 The package ships:
 
-- the UI5 source project (`src/`, `ui5.yaml`) for source-first development
+- TypeScript sources under `src/` for reference and extraction
 - the prebuilt distributable under `dist/resources/ui5/misc/util/`
-- build metadata under `dist/.ui5/build-manifest.json`
+- a package-root `.ui5/build-manifest.json` that points UI5 CLI to the built resources
 
 First, declare the library in your app `manifest.json`:
 
@@ -51,7 +51,7 @@ Notes:
 
 - Use the UI5 project name `ui5.misc.util` here, not the npm package name `ui5-lib-misc-util`.
 - `includeDependency` is a build concern. `ui5 serve` can resolve the installed UI5 dependency without it.
-- The packaged build manifest lets dist-based setups reuse the prebuilt distributable instead of rebuilding from source.
+- UI5 CLI 4 reuses the prebuilt library. A JavaScript app can serve and build it without installing `ui5-tooling-transpile`.
 
 If you deploy the built app to a plain static server while bootstrapping UI5 from CDN, also map the library namespace to the copied `resources/` folder:
 
@@ -68,9 +68,9 @@ If you deploy the built app to a plain static server while bootstrapping UI5 fro
 ></script>
 ```
 
-### 2. Source package + UI5 Tooling transpilation
+### 2. Local source checkout + UI5 Tooling transpilation
 
-Recommended for monorepos and local development when you want to work against the library source instead of the prebuilt distributable.
+Use this setup when your app resolves a workspace checkout of the library, as the demo does. The checkout has a source `ui5.yaml`. The published package uses the prebuilt resources described above.
 
 Enable dependency transpilation in the dev server middleware (the build task ignores `transpileDependencies`):
 

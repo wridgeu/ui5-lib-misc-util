@@ -96,7 +96,7 @@
 						<OverflowToolbar>
 							<Title text="{i18n>websocket.eventLogPanel}" level="H2" />
 							<ToolbarSpacer />
-							<Button text="{i18n>websocket.clear}" press=".onClearEventLog" />
+							<Button text="{i18n>websocket.clear}" press=".onClearLog" />
 						</OverflowToolbar>
 					</headerToolbar>
 					<VBox>

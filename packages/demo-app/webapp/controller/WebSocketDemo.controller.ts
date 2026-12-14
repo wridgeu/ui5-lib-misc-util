@@ -1,5 +1,7 @@
+import { z } from "zod";
 import { InvisibleMessageMode } from "sap/ui/core/library";
-import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
+import type WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 import type WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 import type {
 	WebSocketService$CloseEvent,
@@ -7,8 +9,6 @@ import type {
 	WebSocketService$RetryMaxAttemptsReachedEvent,
 	WebSocketService$RetryScheduledEvent,
 } from "ui5/misc/util/websocket/WebSocketService";
-import type WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
-import { z } from "zod";
 import BaseController from "./BaseController";
 
 /** The mock server's greeting frame (see wsmock/wsdata/notifications.ts). */
@@ -33,28 +33,30 @@ const MAX_FEED_ENTRIES = 100;
 const URL_NORMAL = "/ws/notifications";
 const URL_FAILING = "/ws/notifications-broken";
 
-const INITIAL_STATE = {
-	usePcp: false,
-	connected: false,
-	statusText: "Disconnected",
-	statusState: "None",
-	retryStatus: "idle",
-	retryExhausted: false,
-	/** idle | stopped | scheduled | exhausted; the view binds this, not the display text. */
-	retryState: "idle",
-	lastEvent: "—",
-	svcState: "isConnected: false, isPCP: false",
-	forcePcpFields: false,
-	/** A retry is scheduled and not yet exhausted. */
-	retrying: false,
-	sendAction: "PING",
-	sendPayload: '{"t":1}',
-	feed: [] as ActionFeedEntry[],
-	rawPayload: "hello",
-	rawPcpFields: "action:HELLO",
-	rawFeed: [] as RawFeedEntry[],
-	eventLog: "",
-};
+function initialState() {
+	return {
+		usePcp: false,
+		connected: false,
+		statusText: "Disconnected",
+		statusState: "None",
+		retryStatus: "idle",
+		retryExhausted: false,
+		/** idle | stopped | scheduled | exhausted; the view binds this, not the display text. */
+		retryState: "idle",
+		lastEvent: "—",
+		svcState: "isConnected: false, isPCP: false",
+		forcePcpFields: false,
+		/** A retry is scheduled and not yet exhausted. */
+		retrying: false,
+		sendAction: "PING",
+		sendPayload: '{"t":1}',
+		feed: [] as ActionFeedEntry[],
+		rawPayload: "hello",
+		rawPcpFields: "action:HELLO",
+		rawFeed: [] as RawFeedEntry[],
+		eventLog: "",
+	};
+}
 
 /**
  * Controller for the WebSocket demo view. Exercises both layers of the
@@ -70,7 +72,9 @@ const INITIAL_STATE = {
  *
  * @namespace demo.util.app.controller
  */
-export default class WebSocketDemo extends BaseController {
+export default class WebSocketDemo extends BaseController<
+	TypedJSONModel<ReturnType<typeof initialState>>
+> {
 	private wsService!: WebSocketService;
 	private wsRouter!: WebSocketActionRouter;
 	private currentUrl: string = URL_NORMAL;
@@ -94,7 +98,7 @@ export default class WebSocketDemo extends BaseController {
 		this._recordAction("recv", "ORDER_UPDATE_ACK", data);
 
 	public onInit(): void {
-		const model = new JSONModel({ ...INITIAL_STATE });
+		const model = new TypedJSONModel(initialState());
 		this.getView()!.setModel(model, "playground");
 
 		this.wsService = this.getOwnerComponent().getWebSocketService();
@@ -144,7 +148,7 @@ export default class WebSocketDemo extends BaseController {
 	// #endregion doc:ws-raw-message
 
 	private _handleOpen(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		// Ground truth for the connection mode is the service; the model's
 		// /usePcp is the toggle for the *next* setupConnection and may drift
 		// from reality if the user toggles during a retry, so resync it here.
@@ -167,7 +171,7 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	private _handleClose(event: WebSocketService$CloseEvent): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		const code = event.getParameter("code");
 		model.setProperty("/connected", false);
 		model.setProperty("/statusText", `Disconnected (${code ?? "manual"})`);
@@ -186,14 +190,14 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	private _handleError(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		this.logEvent("error event");
 		model.setProperty("/statusState", "Error");
 		model.setProperty("/lastEvent", "Error event");
 	}
 
 	private _handleRetryScheduled(event: WebSocketService$RetryScheduledEvent): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		const attempt = event.getParameter("attempt");
 		const delay = event.getParameter("delay");
 		model.setProperty("/retryStatus", `attempt #${attempt} in ${Math.round(delay)} ms`);
@@ -204,7 +208,7 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	private _handleRetryReset(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		model.setProperty("/retryStatus", "idle");
 		model.setProperty("/retryExhausted", false);
 		model.setProperty("/retrying", false);
@@ -214,7 +218,7 @@ export default class WebSocketDemo extends BaseController {
 	private _handleRetryMaxAttemptsReached(
 		event: WebSocketService$RetryMaxAttemptsReachedEvent,
 	): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		const attempts = event.getParameter("attempts");
 		model.setProperty("/retryStatus", `max attempts reached (${attempts})`);
 		model.setProperty("/retryExhausted", true);
@@ -247,8 +251,8 @@ export default class WebSocketDemo extends BaseController {
 	 */
 	private _connect(url: string): void {
 		this.currentUrl = url;
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const usePcp = model.getProperty("/usePcp") as boolean;
+		const model = this.playground();
+		const usePcp = model.getProperty("/usePcp");
 		this.logEvent(`setupConnection ${url} usePCP=${usePcp}`);
 		if (this.wsService.isConnected() || this.wsService.isConnecting()) this.wsService.close();
 		this._resetRetryRow();
@@ -256,7 +260,7 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	private _resetRetryRow(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		model.setProperty("/retryExhausted", false);
 		model.setProperty("/retrying", false);
 		model.setProperty("/retryState", "idle");
@@ -265,26 +269,22 @@ export default class WebSocketDemo extends BaseController {
 
 	/** Advanced: setupConnection while a socket is bound; the library warns and keeps the socket. */
 	public onConnectAgain(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const usePcp = model.getProperty("/usePcp") as boolean;
+		const model = this.playground();
+		const usePcp = model.getProperty("/usePcp");
 		this.wsService.setupConnection(this.currentUrl, usePcp);
 		this.logEvent("setupConnection while connected: the library warned and kept the socket");
 	}
 
 	public onClearRawFeed(): void {
-		(this.getView()!.getModel("playground") as JSONModel).setProperty("/rawFeed", []);
+		this.playground().setProperty("/rawFeed", []);
 	}
 
 	public onClearFeed(): void {
-		(this.getView()!.getModel("playground") as JSONModel).setProperty("/feed", []);
-	}
-
-	public onClearEventLog(): void {
-		(this.getView()!.getModel("playground") as JSONModel).setProperty("/eventLog", "");
+		this.playground().setProperty("/feed", []);
 	}
 
 	private _refreshSvcState(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		model.setProperty(
 			"/svcState",
 			`isConnected: ${this.wsService.isConnected()}, isPCP: ${this.wsService.isPCP()}`,
@@ -317,9 +317,9 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	public onSendCustom(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const action = (model.getProperty("/sendAction") as string | undefined) ?? "";
-		const payloadRaw = (model.getProperty("/sendPayload") as string) ?? "";
+		const model = this.playground();
+		const action = model.getProperty("/sendAction") ?? "";
+		const payloadRaw = model.getProperty("/sendPayload") ?? "";
 		let data: unknown;
 		if (payloadRaw.trim() === "") {
 			data = undefined;
@@ -337,11 +337,11 @@ export default class WebSocketDemo extends BaseController {
 
 	// #region doc:ws-raw-send
 	public onSendRaw(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const payload = (model.getProperty("/rawPayload") as string) ?? "";
-		const pcpFieldsRaw = (model.getProperty("/rawPcpFields") as string) ?? "";
-		const usePcp = model.getProperty("/usePcp") as boolean;
-		const force = model.getProperty("/forcePcpFields") as boolean;
+		const model = this.playground();
+		const payload = model.getProperty("/rawPayload") ?? "";
+		const pcpFieldsRaw = model.getProperty("/rawPcpFields") ?? "";
+		const usePcp = model.getProperty("/usePcp");
+		const force = model.getProperty("/forcePcpFields");
 		const pcpFields = usePcp || force ? this._parsePcpFields(pcpFieldsRaw) : undefined;
 		try {
 			this.wsService.send(payload, pcpFields);
@@ -363,14 +363,14 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	private _recordAction(direction: "send" | "recv", action: string, data: unknown): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		let summary: string;
 		try {
 			summary = data === undefined ? "" : JSON.stringify(data);
 		} catch {
 			summary = String(data);
 		}
-		const mode: "pcp" | "plain" = (model.getProperty("/usePcp") as boolean) ? "pcp" : "plain";
+		const mode: "pcp" | "plain" = model.getProperty("/usePcp") ? "pcp" : "plain";
 		const entry: ActionFeedEntry = {
 			at: new Date().toLocaleTimeString(),
 			direction,
@@ -378,7 +378,7 @@ export default class WebSocketDemo extends BaseController {
 			summary,
 			mode,
 		};
-		const current = (model.getProperty("/feed") as ActionFeedEntry[]) || [];
+		const current = model.getProperty("/feed") || [];
 		const next = [entry, ...current].slice(0, MAX_FEED_ENTRIES);
 		model.setProperty("/feed", next);
 	}
@@ -388,7 +388,7 @@ export default class WebSocketDemo extends BaseController {
 		data: string,
 		pcpFields: Record<string, string> | undefined,
 	): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		const fieldsStr =
 			pcpFields === undefined || Object.keys(pcpFields).length === 0
 				? "(none)"
@@ -401,7 +401,7 @@ export default class WebSocketDemo extends BaseController {
 			data,
 			pcpFields: fieldsStr,
 		};
-		const current = (model.getProperty("/rawFeed") as RawFeedEntry[]) || [];
+		const current = model.getProperty("/rawFeed") || [];
 		const next = [entry, ...current].slice(0, MAX_FEED_ENTRIES);
 		model.setProperty("/rawFeed", next);
 	}

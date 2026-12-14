@@ -1,22 +1,30 @@
 import bwipjs from "bwip-js/browser";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
-import encodeXML from "sap/base/security/encodeXML";
 import type Button from "sap/m/Button";
 import MessageToast from "sap/m/MessageToast";
 import type Event from "sap/ui/base/Event";
 import { InvisibleMessageMode, ValueState } from "sap/ui/core/library";
 import File from "sap/ui/core/util/File";
-import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import Barcode, {
 	type Barcode$ErrorEvent,
 	type Barcode$RenderedEvent,
 } from "ui5/misc/util/barcode/Barcode";
-import type { BarcodeRenderRequest } from "ui5/misc/util/barcode/BarcodeEncoder";
 import type BarcodeEmptyBehavior from "ui5/misc/util/barcode/BarcodeEmptyBehavior";
+import type { BarcodeRenderRequest } from "ui5/misc/util/barcode/BarcodeEncoder";
 import BarcodeGenerator from "ui5/misc/util/barcode/BarcodeGenerator";
-import BwipJsEncoder from "ui5/misc/util/barcode/BwipJsEncoder";
 import type BarcodeRotation from "ui5/misc/util/barcode/BarcodeRotation";
 import type BarcodeSymbology from "ui5/misc/util/barcode/BarcodeSymbology";
+import BwipJsEncoder from "ui5/misc/util/barcode/BwipJsEncoder";
+import {
+	type ShippingLabelFormat,
+	type ShippingLabelData,
+	type ShippingLabelCaptions,
+	SHIPPING_LABEL_PRESETS,
+	VALID_IMAGE_DATA_URL,
+	createShippingLabelData,
+	buildShippingLabelHtml,
+} from "../model/shippingLabel";
 import DemoCode39Encoder from "../util/DemoCode39Encoder";
 import BaseController from "./BaseController";
 
@@ -26,34 +34,6 @@ interface ShowcaseItem {
 	value: string;
 	encoderLabel: string;
 	encoderState: ValueState;
-}
-
-type ShippingLabelFormat = "4x6" | "A6";
-
-interface ShippingLabelData {
-	format: ShippingLabelFormat;
-	shipFrom: string;
-	shipTo: string;
-	sscc: string;
-	ssccError: string;
-	material: string;
-	batch: string;
-	weight: string;
-	handling: string;
-	exportStatus: string;
-	exportState: ValueState;
-}
-
-interface ShippingLabelCaptions {
-	shipFrom: string;
-	shipTo: string;
-	material: string;
-	batch: string;
-	weight: string;
-	sscc: string;
-	formatBadge: string;
-	htmlTitle: string;
-	htmlBarcodeAlt: string;
 }
 
 interface ExportedShippingLabel {
@@ -79,45 +59,6 @@ interface BarcodeViewData {
 	showcaseItems: ShowcaseItem[];
 }
 
-type ShippingLabelPreset = Pick<
-	ShippingLabelData,
-	"format" | "shipFrom" | "shipTo" | "sscc" | "material" | "batch" | "weight" | "handling"
->;
-
-const SHIPPING_LABEL_PRESETS: Readonly<Record<string, ShippingLabelPreset>> = {
-	pallet: {
-		format: "4x6",
-		shipFrom: "DC Frankfurt South · Plant 1010",
-		shipTo: "Acme Logistics GmbH · Dock 04, 80331 Munich",
-		sscc: "(00)006141411234567890",
-		material: "MAT-4711 · Hydraulic Valve",
-		batch: "LOT-2026-42",
-		weight: "42.5 KG",
-		handling: "FRAGILE · THIS SIDE UP",
-	},
-	parcel: {
-		format: "A6",
-		shipFrom: "Hub Hamburg North · Gate 12",
-		shipTo: "Nordic Parts AB · Bay 07, 41104 Gothenburg",
-		sscc: "(00)340123450000098762",
-		material: "MAT-8820 · Sensor Kit (×12)",
-		batch: "LOT-2026-88",
-		weight: "6.8 KG",
-		handling: "PRIORITY EXPRESS · KEEP DRY",
-	},
-};
-
-const VALID_IMAGE_DATA_URL = /^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
-
-function createShippingLabelData(preset: ShippingLabelPreset): ShippingLabelData {
-	return {
-		...preset,
-		ssccError: "",
-		exportStatus: "",
-		exportState: ValueState.None,
-	};
-}
-
 const DEFAULT_SAMPLE_BY_SYMBOLOGY: Readonly<Record<string, string>> = {
 	Code128: "HU-000184920",
 	GS1_128: "(00)123456789012345675(10)LOT42",
@@ -141,7 +82,7 @@ const DEFAULT_SAMPLE_BY_SYMBOLOGY: Readonly<Record<string, string>> = {
  * @namespace demo.util.app.controller
  */
 export default class BarcodeController extends BaseController {
-	private _viewModel!: JSONModel;
+	private _viewModel!: TypedJSONModel<BarcodeViewData>;
 	private _generator!: BarcodeGenerator;
 	private _isExportingLabel = false;
 
@@ -200,7 +141,7 @@ export default class BarcodeController extends BaseController {
 				},
 			],
 		};
-		this._viewModel = new JSONModel(initial);
+		this._viewModel = new TypedJSONModel(initial);
 		this.getView()?.setModel(this._viewModel, "view");
 	}
 
@@ -217,7 +158,7 @@ export default class BarcodeController extends BaseController {
 	}
 
 	public onSymbologyChange(): void {
-		const symbology = this._viewModel.getProperty("/symbology") as string;
+		const symbology = this._viewModel.getProperty("/symbology");
 		const sample = DEFAULT_SAMPLE_BY_SYMBOLOGY[symbology];
 		if (sample) {
 			this._viewModel.setProperty("/value", sample);
@@ -241,7 +182,7 @@ export default class BarcodeController extends BaseController {
 
 	public onValueLiveChange(): void {
 		this._viewModel.setProperty("/dataUrl", "");
-		const value = (this._viewModel.getProperty("/value") as string).trim();
+		const value = this._viewModel.getProperty("/value").trim();
 		if (!value) {
 			this._viewModel.setProperty("/statusText", "");
 			this._viewModel.setProperty("/statusState", ValueState.None);
@@ -267,7 +208,7 @@ export default class BarcodeController extends BaseController {
 		const ctx = src.getBindingContext("view");
 		if (!ctx) return;
 		const encoderId = event.getParameter("encoderId") ?? "unknown";
-		const path = ctx.getPath();
+		const path = ctx.getPath() as `/showcaseItems/${number}`;
 		this._viewModel.setProperty(`${path}/encoderLabel`, `Encoder: ${encoderId}`);
 		this._viewModel.setProperty(
 			`${path}/encoderState`,
@@ -279,7 +220,7 @@ export default class BarcodeController extends BaseController {
 		const src = event.getSource() as Barcode;
 		const ctx = src.getBindingContext("view");
 		if (!ctx) return;
-		const path = ctx.getPath();
+		const path = ctx.getPath() as `/showcaseItems/${number}`;
 		this._viewModel.setProperty(
 			`${path}/encoderLabel`,
 			event.getParameter("message") ?? "Encoding failed",
@@ -404,7 +345,7 @@ export default class BarcodeController extends BaseController {
 		if (!barcode || barcode.isDestroyed()) return null;
 
 		const label: ShippingLabelData = {
-			...(this._viewModel.getProperty("/label") as ShippingLabelData),
+			...this._viewModel.getProperty("/label"),
 		};
 		try {
 			const [barcodeDataUrl, bundle] = await Promise.all([
@@ -417,7 +358,7 @@ export default class BarcodeController extends BaseController {
 			}
 
 			const formatLabel = this._getFormatLabel(bundle, label.format);
-			const html = this._buildShippingLabelHtml(
+			const html = buildShippingLabelHtml(
 				label,
 				barcodeDataUrl,
 				this._readLabelCaptions(bundle, label, formatLabel),
@@ -514,70 +455,12 @@ export default class BarcodeController extends BaseController {
 		this._viewModel.setProperty("/label/exportState", state);
 	}
 
-	private _buildShippingLabelHtml(
-		label: ShippingLabelData,
-		barcodeDataUrl: string,
-		captions: ShippingLabelCaptions,
-	): string {
-		const isA6 = label.format === "A6";
-		const pageSize = isA6 ? "105mm 148mm" : "4in 6in";
-		const labelMinHeight = isA6 ? "calc(148mm - 12mm)" : "calc(6in - 12mm)";
-		const handlingBlock = label.handling.trim()
-			? `<div class="handling">${encodeXML(label.handling)}</div>`
-			: "";
-		return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>${encodeXML(captions.htmlTitle)}</title>
-<style>
-@page { size: ${pageSize}; margin: 0; }
-* { box-sizing: border-box; }
-body { margin: 0; padding: 6mm; font-family: Arial, Helvetica, sans-serif; color: #111; background: #fff; }
-.label { display: flex; flex-direction: column; min-height: ${labelMinHeight}; border: 2px solid #111; padding: 4mm; break-inside: avoid; }
-.section { border-bottom: 1px solid #111; padding-bottom: 3mm; margin-bottom: 3mm; }
-.row { display: flex; justify-content: space-between; gap: 4mm; }
-.meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5mm 4mm; }
-.meta > :first-child { grid-column: 1 / -1; }
-.caption { font-size: 8pt; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #444; margin-bottom: 1mm; }
-.strong { font-weight: 700; font-size: 11pt; }
-.badge { border: 1px solid #111; padding: 1mm 2mm; font-size: 8pt; font-weight: 700; text-transform: uppercase; white-space: nowrap; align-self: flex-start; }
-.handling { background: #111; color: #fff; border: 2px solid #111; text-align: center; font-weight: 700; padding: 2mm; margin-bottom: 3mm; letter-spacing: 0.05em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-.barcode { margin-top: auto; padding-top: 3mm; text-align: center; }
-.barcode img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-</style>
-</head>
-<body>
-<div class="label">
-  <div class="section row">
-    <div><div class="caption">${encodeXML(captions.shipFrom)}</div><div>${encodeXML(label.shipFrom)}</div></div>
-    <div class="badge">${encodeXML(captions.formatBadge)}</div>
-  </div>
-  <div class="section">
-    <div class="caption">${encodeXML(captions.shipTo)}</div>
-    <div class="strong">${encodeXML(label.shipTo)}</div>
-  </div>
-  <div class="section meta">
-    <div><div class="caption">${encodeXML(captions.material)}</div><div class="strong">${encodeXML(label.material)}</div></div>
-    <div><div class="caption">${encodeXML(captions.batch)}</div><div>${encodeXML(label.batch)}</div></div>
-    <div><div class="caption">${encodeXML(captions.weight)}</div><div class="strong">${encodeXML(label.weight)}</div></div>
-  </div>
-  ${handlingBlock}
-  <div class="barcode">
-    <div class="caption">${encodeXML(captions.sscc)}</div>
-    <img src="${barcodeDataUrl}" alt="${encodeXML(captions.htmlBarcodeAlt)}" />
-  </div>
-</div>
-</body>
-</html>`;
-	}
-
 	private _buildExportRequest(): BarcodeRenderRequest {
 		return {
-			value: this._viewModel.getProperty("/value") as string,
-			symbology: this._viewModel.getProperty("/symbology") as BarcodeSymbology,
-			showText: this._viewModel.getProperty("/showText") as boolean,
-			rotation: this._viewModel.getProperty("/rotation") as BarcodeRotation,
+			value: this._viewModel.getProperty("/value"),
+			symbology: this._viewModel.getProperty("/symbology"),
+			showText: this._viewModel.getProperty("/showText"),
+			rotation: this._viewModel.getProperty("/rotation"),
 			foregroundColor: "#000000",
 			backgroundColor: "#ffffff",
 		};

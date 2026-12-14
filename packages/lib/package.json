@@ -33,7 +33,7 @@
 	"files": [
 		"dist/**/*",
 		"src/**/*",
-		"ui5.yaml",
+		".ui5/build-manifest.json",
 		"README.md",
 		"LICENSE"
 	],
@@ -59,7 +59,9 @@
 		"test:engine": "node --import ./test/fuzz/register.mjs --no-warnings ./test/fuzz/run-engine-qunit.mjs",
 		"test:property": "node --import ./test/fuzz/register.mjs --no-warnings --test test/property/*.property.test.mjs",
 		"test:mutation": "stryker run",
-		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs ./test/fuzz/regen-snapshots.mjs"
+		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs ./test/fuzz/regen-snapshots.mjs",
+		"prepack": "node ../../scripts/package-ui5-manifest.mjs",
+		"postpack": "node ../../scripts/package-ui5-manifest.mjs"
 	},
 	"dependencies": {
 		"@standard-schema/spec": "^1.1.0"

@@ -111,10 +111,6 @@ export default class Messaging extends BaseController {
 		return (await this.getResourceBundle()).getText(key) ?? key;
 	}
 
-	private playground(): JSONModel {
-		return this.getView()!.getModel("playground") as JSONModel;
-	}
-
 	/** Builder title/type/mode as per-call options; the title is omitted when empty. */
 	private builderOptions(): ShowMethodOptions & { type: MessageType } {
 		const model = this.playground();

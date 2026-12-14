@@ -40,10 +40,10 @@ Declare the library in your app `manifest.json`:
 }
 ```
 
-The package ships both the UI5 source project (`src/`, `ui5.yaml`) and the prebuilt distributable (`dist/resources/ui5/misc/util/` + `dist/.ui5/build-manifest.json`), supporting three consumption modes:
+The package includes TypeScript sources for reference and prebuilt resources under `dist/resources/ui5/misc/util/`.
 
-1. **Installed package + UI5 Tooling (default):** let UI5 Tooling resolve `ui5.misc.util` from `node_modules` (add `builder.settings.includeDependency: [ui5.misc.util]` to bundle into your app `dist/`).
-2. **Source package + UI5 Tooling transpilation:** for monorepos and local development with `ui5-tooling-transpile-middleware` (`transpileDependencies: true`).
+1. **Installed package + UI5 Tooling (default)** — UI5 CLI 4 reads `.ui5/build-manifest.json` at the package root. JavaScript apps need no transpiler for this library. Add `builder.settings.includeDependency: [ui5.misc.util]` to copy it into your build.
+2. **Local source checkout** — use the workspace library’s `ui5.yaml` and enable `transpileDependencies: true` in the app’s `ui5-tooling-transpile-middleware`.
 3. **Static middleware escape hatch:** serve `ui5-lib-misc-util/dist/resources/ui5/misc/util` directly via `ui5-middleware-servestatic`.
 
 See [Installation & TypeScript Setup](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md) for complete copy-pasteable `ui5.yaml` and bootstrap snippets.

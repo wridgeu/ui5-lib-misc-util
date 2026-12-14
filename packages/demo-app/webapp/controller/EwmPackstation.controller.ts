@@ -12,24 +12,23 @@ import type View from "sap/ui/core/mvc/View";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
-import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import ActionState from "ui5/misc/util/actions/ActionState";
 import type { DialogHandle } from "ui5/misc/util/dialog/DialogProvider";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
-import type { CellGrid$DropEvent } from "ui5/misc/util/spatial/cellgrid/CellGrid";
-import type { CompartmentGrid$ItemPressEvent } from "ui5/misc/util/spatial/compartmentgrid/CompartmentGrid";
 import type MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import { extractODataErrorText } from "ui5/misc/util/odata/ODataErrorParser";
 import type ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
+import type { CellGrid$DropEvent } from "ui5/misc/util/spatial/cellgrid/CellGrid";
+import type { CompartmentGrid$ItemPressEvent } from "ui5/misc/util/spatial/compartmentgrid/CompartmentGrid";
 import {
 	classifyScan,
-	computeSpaceGauge,
-	computeWeightGauge,
-	DEFAULT_SOURCE_BIN,
-	DEFAULT_STAGING_BIN,
+	emptyViewData,
+	projectWorkstation,
+	type WorkstationViewData,
 	derivePackstationState,
 	ewmPackstationRules,
 	findOpenTaskByScan,
@@ -39,12 +38,9 @@ import {
 	parseShippingHu,
 	parseShippingHuList,
 	parseSourceHu,
-	projectCompartments,
 	shippingHuPath,
 	sourceHuPath,
 	WAREHOUSE,
-	WORK_CENTER,
-	type CompartmentViewItem,
 	type EwmPackAction,
 	type EwmPackstationState,
 	type PickPackTask,
@@ -61,68 +57,6 @@ interface MoveItemPayload {
 	row: number;
 }
 
-interface WorkstationViewData {
-	warehouse: string;
-	workCenter: string;
-	defaultSourceBin: string;
-	defaultStagingBin: string;
-	sourceHu: SourceHandlingUnit | null;
-	compartments: CompartmentViewItem[];
-	selectedTaskId: string;
-	selectedTask: PickPackTask | null;
-	selectedTaskRemaining: number;
-	selectedCompartmentKey: string;
-	shippingHus: ShippingHandlingUnit[];
-	activeShipHuId: string;
-	activeShipHu: ShippingHandlingUnit | null;
-	weightGauge: { percent: number; state: "Warning" | "Error" | "None" };
-	spaceGauge: { usedCells: number; totalCells: number };
-	destViewMode: "layout" | "summary";
-	dialogOpen: boolean;
-	stale: boolean;
-	deliveryProgressText: string;
-	deliveryComplete: boolean;
-	dialog: {
-		packagingMaterial: string;
-		exceptionCode: string;
-		exceptionNote: string;
-		transferMode: "full" | "partial";
-		transferQty: number;
-	};
-}
-
-function emptyViewData(): WorkstationViewData {
-	return {
-		warehouse: WAREHOUSE,
-		workCenter: WORK_CENTER,
-		defaultSourceBin: DEFAULT_SOURCE_BIN,
-		defaultStagingBin: DEFAULT_STAGING_BIN,
-		sourceHu: null,
-		compartments: [],
-		selectedTaskId: "",
-		selectedTask: null,
-		selectedTaskRemaining: 0,
-		selectedCompartmentKey: "",
-		shippingHus: [],
-		activeShipHuId: "",
-		activeShipHu: null,
-		weightGauge: { percent: 0, state: "None" },
-		spaceGauge: { usedCells: 0, totalCells: 0 },
-		destViewMode: "layout",
-		dialogOpen: false,
-		stale: false,
-		deliveryProgressText: "",
-		deliveryComplete: false,
-		dialog: {
-			packagingMaterial: "CART-M",
-			exceptionCode: "BIDP",
-			exceptionNote: "",
-			transferMode: "full",
-			transferQty: 1,
-		},
-	};
-}
-
 /**
  * Goods-to-Person Pick & Pack Workstation (PK01) showcase controller.
  *
@@ -133,7 +67,7 @@ export default class EwmPackstation extends BaseController {
 	private odata!: ODataV2ModelPromisifier;
 	private messages!: MessageHandler;
 	private focusHandler!: FocusHandler;
-	private wsModel!: JSONModel;
+	private wsModel!: TypedJSONModel<WorkstationViewData>;
 	private activeDialog?: DialogHandle;
 	private bundle?: ResourceBundle;
 	private destroyed = false;
@@ -152,7 +86,7 @@ export default class EwmPackstation extends BaseController {
 		this.odata = owner.getEwmPackstationService();
 		this.messages = owner.getMessageHandler();
 		this.focusHandler = new FocusHandler(view);
-		this.wsModel = new JSONModel(emptyViewData());
+		this.wsModel = new TypedJSONModel(emptyViewData());
 		this.actions = new ActionState({
 			state: { ...initialEwmPackstationState },
 			rules: ewmPackstationRules,
@@ -351,7 +285,7 @@ export default class EwmPackstation extends BaseController {
 		this.selectedTaskId = task.warehouseTask;
 		this.syncViewModel();
 
-		const currentDialog = this.wsModel.getProperty("/dialog") as WorkstationViewData["dialog"];
+		const currentDialog = this.wsModel.getProperty("/dialog");
 		this.wsModel.setProperty("/dialog", {
 			...currentDialog,
 			transferMode: "full",
@@ -877,37 +811,24 @@ export default class EwmPackstation extends BaseController {
 	}
 
 	private syncViewModel(): void {
-		const selectedTask = this.getSelectedTask();
-		const activeShipHu = this.getActiveShipHu();
-		const isStale = Boolean(activeShipHu && this.staleHuIds.has(activeShipHu.shippingHu));
-		const tasks = this.sourceHu?.tasks ?? [];
-		const compartments = this.sourceHu
-			? projectCompartments(this.sourceHu.compartments, tasks, this.selectedTaskId)
-			: [];
-		const doneCount = tasks.filter((t) => t.status === "CONF" || t.status === "EXCP").length;
-		const current = this.wsModel.getData() as WorkstationViewData;
-
-		this.wsModel.setData({
-			...current,
-			sourceHu: this.sourceHu,
-			compartments,
-			selectedTaskId: this.selectedTaskId,
-			selectedTask,
-			selectedTaskRemaining: selectedTask
-				? Math.max(0, selectedTask.targetQuantity - selectedTask.packedQuantity)
-				: 0,
-			selectedCompartmentKey: selectedTask ? String(selectedTask.sourceLogPos) : "",
-			shippingHus: this.shippingHus,
-			activeShipHuId: this.activeShipHuId,
-			activeShipHu,
-			weightGauge: computeWeightGauge(activeShipHu),
-			spaceGauge: computeSpaceGauge(activeShipHu),
-			stale: isStale,
-			deliveryProgressText: `${doneCount} / ${tasks.length}`,
-			deliveryComplete: tasks.length > 0 && doneCount === tasks.length,
-		});
+		const state = projectWorkstation(
+			this.wsModel.getData(),
+			{
+				sourceHu: this.sourceHu,
+				shippingHus: this.shippingHus,
+				selectedTaskId: this.selectedTaskId,
+				activeShipHuId: this.activeShipHuId,
+			},
+			this.staleHuIds,
+		);
+		this.wsModel.setData(state);
 		this.actions.setState(
-			derivePackstationState(this.sourceHu, selectedTask, activeShipHu, isStale),
+			derivePackstationState(
+				state.sourceHu,
+				state.selectedTask,
+				state.activeShipHu,
+				state.stale,
+			),
 		);
 	}
 

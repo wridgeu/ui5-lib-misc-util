@@ -1,3 +1,4 @@
+import { lastEvent } from "demo/util/app/model/formatter";
 import MessageToast from "sap/m/MessageToast";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
@@ -74,13 +75,6 @@ QUnit.test(
 		controller.destroy();
 	},
 );
-
-QUnit.test("formatLastEvent returns the newest log line only", function (assert: Assert) {
-	const controller = new GridvisCompartmentGrid(CONTROLLER_NAME);
-	assert.strictEqual(controller.formatLastEvent("[1] new\n[0] old\n"), "[1] new");
-	assert.strictEqual(controller.formatLastEvent(undefined), "");
-	controller.destroy();
-});
 
 QUnit.module("GridvisCompartmentGrid - reset");
 
@@ -234,10 +228,8 @@ QUnit.test("a vetoed press is logged", function (this: sinon.SinonSandbox, asser
 });
 
 /** The newest event-log entry without its timestamp prefix. */
-function lastLogEntry(controller: GridvisCompartmentGrid, model: JSONModel): string {
-	return controller
-		.formatLastEvent(model.getProperty("/eventLog") as string)
-		.replace(/^\[[^\]]*\]\s*/, "");
+function lastLogEntry(model: JSONModel): string {
+	return lastEvent(model.getProperty("/eventLog") as string).replace(/^\[[^\]]*\]\s*/, "");
 }
 
 QUnit.test(
@@ -260,14 +252,14 @@ QUnit.test(
 
 		controller.onItemPress(press("HU-B1", "", ""));
 		assert.strictEqual(
-			lastLogEntry(controller, models.playground),
+			lastLogEntry(models.playground),
 			"Item pressed: HU-B1",
 			"EWM item: key only",
 		);
 
 		controller.onItemPress(press("A", "Bin A", "B"));
 		assert.strictEqual(
-			lastLogEntry(controller, models.playground),
+			lastLogEntry(models.playground),
 			"Item pressed: Bin A (A), previous selection: B",
 			"Title, key and previous key",
 		);

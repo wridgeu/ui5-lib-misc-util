@@ -252,9 +252,7 @@ export default class GridvisCellGridNesting extends BaseController {
 	}
 
 	private _depthCapEnabled(): boolean {
-		return (
-			(this.getView()?.getModel("playground")?.getProperty("/depthCap") as boolean) ?? false
-		);
+		return (this.findPlaygroundModel()?.getProperty("/depthCap") as boolean) ?? false;
 	}
 
 	/** Puts every unit back on its seeded cell; moves persist server-side until then. */
@@ -320,7 +318,7 @@ export default class GridvisCellGridNesting extends BaseController {
 	 * existing array.
 	 */
 	private _log(type: string, detail: string): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const playgroundModel = this.playground();
 		const current = (playgroundModel.getProperty("/eventLog") as EventLogEntry[]) ?? [];
 		const entry: EventLogEntry = {
 			time: new Date().toLocaleTimeString(),

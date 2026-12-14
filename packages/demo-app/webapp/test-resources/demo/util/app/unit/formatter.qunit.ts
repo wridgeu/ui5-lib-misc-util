@@ -8,12 +8,19 @@ import {
 	huItem,
 	huState,
 	lightBar,
+	lastEvent,
 	messageButtonIcon,
 	messageButtonType,
 	normalizeBarcode,
 	quantityWithUnit,
 	trayRotation,
 } from "demo/util/app/model/formatter";
+
+QUnit.module("formatter - event log");
+QUnit.test("returns the newest log line", (assert) => {
+	assert.strictEqual(lastEvent("[1] new\n[0] old\n"), "[1] new");
+	assert.strictEqual(lastEvent(undefined), "");
+});
 
 QUnit.module("formatter - trayRotation");
 

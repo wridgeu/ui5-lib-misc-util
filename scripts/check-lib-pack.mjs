@@ -24,7 +24,7 @@ assert.deepEqual(
 );
 const [pack] = packages;
 const paths = pack.files.map((file) => file.path);
-for (const entry of [main, types]) {
+for (const entry of [main, types, ".ui5/build-manifest.json"]) {
 	assert.ok(paths.includes(entry), `Missing package entry ${entry}. Build the library first.`);
 }
 assert.deepEqual(

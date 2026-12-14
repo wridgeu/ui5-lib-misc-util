@@ -76,21 +76,21 @@ export default class Dialog extends BaseController {
 
 	/** Records the outcome as "Last event", in the log and for screen readers. */
 	private report(label: string, logText: string): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		model.setProperty("/lastEvent", label);
 		this.logEvent(logText);
 		this.announce(label, InvisibleMessageMode.Polite);
 	}
 
 	public onPreset(cacheMode: CacheMode): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		model.setProperty("/cacheMode", cacheMode);
 		model.setProperty("/dataToPass", this.t(`dialog.preset.${cacheMode}`));
 	}
 
 	/** `reopenMode` reopens the kept dialog in that mode without passing data. */
 	private openSample(reopenMode?: CacheMode): DialogHandle {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		const dataToPass = model.getProperty("/dataToPass") as string;
 		const cacheMode = reopenMode ?? (model.getProperty("/cacheMode") as CacheMode);
 		const id = `sampleDlg-${cacheMode}`;
@@ -262,7 +262,7 @@ export default class Dialog extends BaseController {
 	}
 
 	public onOpenPopover(event: Button$PressEvent): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		this.getOwnerComponent()
 			.getDialogManager()
 			.open({

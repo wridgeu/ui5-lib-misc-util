@@ -398,3 +398,7 @@ export function messageButtonType(messages: Message[] | null | undefined): strin
 export function messageButtonIcon(messages: Message[] | null | undefined): string {
 	return highestSeverity(messages)?.[2] ?? "sap-icon://information";
 }
+
+export function lastEvent(log?: string): string {
+	return log?.split("\n", 1)[0] ?? "";
+}

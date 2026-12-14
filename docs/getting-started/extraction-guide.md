@@ -96,7 +96,7 @@ Import the module's TypeScript source files directly into your project. Configur
     { "sap.ui5": { "resourceRoots": { "my.util.dialog": "./src/my/util/dialog/" } } }
     ```
 
-3. **Transpilation.** Add `ui5-tooling-transpile-middleware` (dev server) and `ui5-tooling-transpile-task` (build) to your `ui5.yaml`. Set `transpileDependencies: true` if the source sits in `node_modules`. See [Mode 2 of Installation](installation.md#2-source-package--ui5-tooling-transpilation) for a ready-to-copy snippet.
+3. **Transpilation.** Add `ui5-tooling-transpile-middleware` (dev server) and `ui5-tooling-transpile-task` (build) to your `ui5.yaml`. Set `transpileDependencies: true` if the source sits in `node_modules`. See [Mode 2 of Installation](installation.md#2-local-source-checkout--ui5-tooling-transpilation) for a ready-to-copy snippet.
 
 ### 3. UI5 library extraction
 

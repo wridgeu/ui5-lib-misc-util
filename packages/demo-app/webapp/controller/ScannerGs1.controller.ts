@@ -1,5 +1,4 @@
-// @ts-expect-error: no types shipped by gs1-barcode-parser-mod2
-import { parseBarcode } from "gs1-barcode-parser-mod2";
+import { parseBarcode, type ParsedItem } from "gs1-barcode-parser-mod2";
 import type { Select$ChangeEvent } from "sap/m/Select";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
@@ -12,12 +11,6 @@ import { stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
 import BaseController from "./BaseController";
 
 const FNC1 = String.fromCharCode(0x1d);
-
-interface ParsedItem {
-	ai: string;
-	dataTitle: string;
-	data: string | number | Date;
-}
 
 interface ResultState {
 	value: string;
@@ -180,7 +173,7 @@ export default class ScannerGs1 extends BaseController {
 			const parsed = parseBarcode(rawValue);
 			state.isValid = true;
 			state.codeName = parsed.codeName ?? "";
-			state.fields = parsed.parsedCodeItems as ParsedItem[];
+			state.fields = parsed.parsedCodeItems;
 		} catch (err: unknown) {
 			// mod2 throws short string codes ("invalid year in date", ...).
 			state.isValid = false;

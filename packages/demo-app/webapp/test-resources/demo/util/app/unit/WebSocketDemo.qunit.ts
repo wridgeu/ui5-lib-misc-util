@@ -263,7 +263,7 @@ QUnit.test(
 		assert.deepEqual(model.getProperty("/feed"), [], "action cleared");
 		assert.strictEqual(model.getProperty("/eventLog"), "x", "log kept");
 
-		controller.onClearEventLog();
+		controller.onClearLog();
 		assert.strictEqual(model.getProperty("/eventLog"), "", "log cleared");
 		controller.destroy();
 	},

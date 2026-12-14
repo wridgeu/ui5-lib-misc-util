@@ -1,43 +1,28 @@
-import type { Switch$ChangeEvent } from "sap/m/Switch";
-import type { Select$ChangeEvent } from "sap/m/Select";
 import type { InputBase$ChangeEvent } from "sap/m/InputBase";
-import type Control from "sap/ui/core/Control";
-import type ResourceModel from "sap/ui/model/resource/ResourceModel";
-import JSONModel from "sap/ui/model/json/JSONModel";
 import type { ListBase$ItemPressEvent } from "sap/m/ListBase";
-import type FillDirection from "ui5/misc/util/spatial/dynamicgrid/FillDirection";
-import type FillScope from "ui5/misc/util/spatial/dynamicgrid/FillScope";
+import type { Select$ChangeEvent } from "sap/m/Select";
+import type { Switch$ChangeEvent } from "sap/m/Switch";
+import type Control from "sap/ui/core/Control";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
+import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import type DynamicGrid from "ui5/misc/util/spatial/dynamicgrid/DynamicGrid";
 import type {
 	DynamicGrid$ItemPressEvent,
 	DynamicGrid$PlaceholderPressEvent,
 } from "ui5/misc/util/spatial/dynamicgrid/DynamicGrid";
+import type FillDirection from "ui5/misc/util/spatial/dynamicgrid/FillDirection";
+import type FillScope from "ui5/misc/util/spatial/dynamicgrid/FillScope";
+import {
+	type PlaygroundItem,
+	type Preset,
+	keyOf,
+	labelOf,
+	seedAbsent,
+	intersectsRect,
+	renderPresetThumbnail,
+} from "../model/dynamicGrid";
 import BaseController from "./BaseController";
-
-interface PlaygroundItem {
-	gridX: number;
-	gridY: number;
-	spanX: number;
-	spanY: number;
-	present: boolean;
-	fillDirection: FillDirection;
-	fillScope: FillScope;
-	title: string;
-	subtitle: string;
-	state: string;
-}
-
-interface Preset {
-	name: string;
-	category: string;
-	critical: boolean;
-	cols: number;
-	rows: number;
-	hint: string;
-	items: PlaygroundItem[];
-	/** Pre-rendered HTML thumbnail (plain CSS grid with role-coded cells). */
-	thumbnailHtml?: string;
-}
 
 interface PlaygroundState {
 	columns: number;
@@ -101,7 +86,7 @@ export default class GridvisDynamicGrid extends BaseController {
 			invalidShown: false,
 			editor: { ...EDITOR_DEFAULTS },
 		};
-		const model = new JSONModel(initial);
+		const model = new TypedJSONModel(initial);
 		this.getView()!.setModel(model);
 
 		// Manifest model; dataLoaded() also resolves after a failed load, which JSONModel logs itself.
@@ -113,134 +98,32 @@ export default class GridvisDynamicGrid extends BaseController {
 			// for each preset card.
 			const withThumbs = presets.map((p) => ({
 				...p,
-				thumbnailHtml: GridvisDynamicGrid._renderPresetThumbnail(p),
+				thumbnailHtml: renderPresetThumbnail(p),
 			}));
 			const first = withThumbs[0];
-			// Arrays must be set via setProperty: setData merge can grow but
-			// not shrink an existing array (it does index-by-index merge).
-			model.setProperty("/items", first ? first.items.map((it) => ({ ...it })) : []);
-			model.setProperty("/presets", withThumbs);
-			model.setData(
-				{
-					columns: first ? first.cols : 5,
-					rows: first ? first.rows : 5,
-					loadedPreset: first?.name ?? "",
-					loadedHint: first?.hint ?? "",
-				},
-				true,
-			);
+			model.setData({
+				...model.getData(),
+				items: first ? first.items.map((it) => ({ ...it })) : [],
+				presets: withThumbs,
+				columns: first ? first.cols : 5,
+				rows: first ? first.rows : 5,
+				loadedPreset: first?.name ?? "",
+				loadedHint: first?.hint ?? "",
+			});
 		});
 	}
 
-	/**
-	 * Build the preset thumbnail markup. The controller's only job is to
-	 * classify each visible cell into one of four roles (present, row-fill,
-	 * col-fill, none) and emit CSS custom properties (`--x`, `--y`, `--sx`,
-	 * `--sy`, plus `--cols`/`--rows` on the container) that the stylesheet
-	 * consumes. All grid-template / grid-column / grid-row declarations,
-	 * colors, and sizes live in the CSS; this method does not embed
-	 * layout literals inline.
-	 *
-	 * The markup is rendered through `sap.ui.core.HTML`, the UI5 control
-	 * designated for declarative HTML content inside a view. A fully
-	 * control-based thumbnail (one UI5 control per cell × 30 cells ×
-	 * 34 presets ≈ 1 000 elements) would be disproportionate for a
-	 * static visualization.
-	 */
-	private static _renderPresetThumbnail(preset: Preset): string {
-		const { cols, rows, items } = preset;
-
-		const spanned = new Set<string>();
-		for (const it of items) {
-			if (!it.present) continue;
-			const sx = it.spanX || 1;
-			const sy = it.spanY || 1;
-			for (let r = it.gridY; r < it.gridY + sy; r++) {
-				for (let c = it.gridX; c < it.gridX + sx; c++) {
-					if (c === it.gridX && r === it.gridY) continue;
-					spanned.add(`${c}-${r}`);
-				}
-			}
-		}
-
-		const roleModifier = (it: PlaygroundItem): string => {
-			if (it.present) return "demoPresetThumb__cell--present";
-			if (it.fillDirection === "None") return "demoPresetThumb__cell--none";
-			if (it.fillDirection === "Column") return "demoPresetThumb__cell--col";
-			return "demoPresetThumb__cell--row";
-		};
-
-		const cells = items
-			.filter((it) => !spanned.has(`${it.gridX}-${it.gridY}`))
-			.map((it) => {
-				const sx = it.present ? it.spanX || 1 : 1;
-				const sy = it.present ? it.spanY || 1 : 1;
-				const vars = `--x:${it.gridX};--y:${it.gridY};--sx:${sx};--sy:${sy}`;
-				return `<div class="demoPresetThumb__cell ${roleModifier(it)}" style="${vars}"></div>`;
-			})
-			.join("");
-
-		return `<div class="demoPresetThumb" style="--cols:${cols};--rows:${rows}">${cells}</div>`;
-	}
-
-	private _model(): JSONModel {
-		return this.getView()!.getModel() as JSONModel;
+	private _model(): TypedJSONModel<PlaygroundState> {
+		return this.getView()!.getModel() as TypedJSONModel<PlaygroundState>;
 	}
 
 	private _items(): PlaygroundItem[] {
-		return (this._model().getProperty("/items") as PlaygroundItem[]) ?? [];
+		return this._model().getProperty("/items") ?? [];
 	}
 
 	private _setItems(items: PlaygroundItem[]): void {
 		this._model().setProperty("/items", items);
 		this._deriveSelection();
-	}
-
-	private static _keyOf(item: PlaygroundItem): string {
-		return `${item.gridX}-${item.gridY}`;
-	}
-
-	/** Human-readable cell name: the title (when set) plus the position, never the raw key alone. */
-	private static _labelOf(item: PlaygroundItem): string {
-		const pos = `(${item.gridX},${item.gridY})`;
-		return item.title ? `${item.title} ${pos}` : pos;
-	}
-
-	/**
-	 * Adds an absent `fillDirection: "None"` item for every position no item covers.
-	 * A missing position defaults to Row fill, so the first cell added there would
-	 * swallow its whole row; an absent None item keeps it a single placeholder.
-	 */
-	private static _seedAbsent(
-		items: PlaygroundItem[],
-		columns: number,
-		rows: number,
-	): PlaygroundItem[] {
-		const covered = new Set<string>();
-		for (const it of items) {
-			for (let y = it.gridY; y < it.gridY + it.spanY; y++) {
-				for (let x = it.gridX; x < it.gridX + it.spanX; x++) covered.add(`${x}-${y}`);
-			}
-		}
-		const seeds: PlaygroundItem[] = [];
-		for (let y = 1; y <= rows; y++) {
-			for (let x = 1; x <= columns; x++) {
-				if (covered.has(`${x}-${y}`)) continue;
-				seeds.push({
-					gridX: x,
-					gridY: y,
-					spanX: 1,
-					spanY: 1,
-					present: false,
-					fillDirection: "None",
-					fillScope: "All",
-					title: "",
-					subtitle: "",
-					state: "default",
-				});
-			}
-		}
-		return [...items, ...seeds];
 	}
 
 	/** Shift, Ctrl and Cmd all toggle a cell in or out of the selection. */
@@ -262,14 +145,14 @@ export default class GridvisDynamicGrid extends BaseController {
 	/** Recomputes the selection's display labels and whether Unmerge applies. */
 	private _deriveSelection(): void {
 		const model = this._model();
-		const keys = (model.getProperty("/selectedKeys") as string[] | undefined) ?? [];
+		const keys = model.getProperty("/selectedKeys") ?? [];
 		const items = this._items();
-		const selected = keys.map((k) => items.find((it) => GridvisDynamicGrid._keyOf(it) === k));
+		const selected = keys.map((k) => items.find((it) => keyOf(it) === k));
 		model.setProperty(
 			"/selectedLabels",
 			keys.map((k, i) => {
 				const it = selected[i];
-				return it ? GridvisDynamicGrid._labelOf(it) : `(${k.replace("-", ",")})`;
+				return it ? labelOf(it) : `(${k.replace("-", ",")})`;
 			}),
 		);
 		const only = keys.length === 1 ? selected[0] : undefined;
@@ -295,37 +178,33 @@ export default class GridvisDynamicGrid extends BaseController {
 
 	private _loadPreset(preset: Preset): void {
 		const model = this._model();
-		// Arrays must be set via setProperty (see onInit).
 		model.setProperty(
 			"/items",
 			preset.items.map((it) => ({ ...it })),
 		);
 		this._setSelection([]);
 		model.setProperty("/stash", []);
-		model.setData(
-			{
-				columns: preset.cols,
-				rows: preset.rows,
-				loadedPreset: preset.name ?? "",
-				loadedHint: preset.hint ?? "",
-				mergeError: "",
-				invalidShown: false,
-				editor: { ...EDITOR_DEFAULTS },
-			},
-			true,
-		);
+		model.setData({
+			...model.getData(),
+			columns: preset.cols,
+			rows: preset.rows,
+			loadedPreset: preset.name ?? "",
+			loadedHint: preset.hint ?? "",
+			mergeError: "",
+			invalidShown: false,
+			editor: { ...EDITOR_DEFAULTS },
+		});
 	}
 
 	public onDimChange(): void {
 		const model = this._model();
-		const columns = model.getProperty("/columns") as number;
-		const rows = model.getProperty("/rows") as number;
+		const columns = model.getProperty("/columns");
+		const rows = model.getProperty("/rows");
 		// Out-of-bounds items go to the stash with their original spans and come
 		// back (re-clipped) when the grid grows again.
-		const pool = [
-			...this._items(),
-			...((model.getProperty("/stash") as PlaygroundItem[] | undefined) ?? []),
-		].map((it) => ({ ...it }));
+		const pool = [...this._items(), ...(model.getProperty("/stash") ?? [])].map((it) => ({
+			...it,
+		}));
 		const fits = (it: PlaygroundItem): boolean => it.gridX <= columns && it.gridY <= rows;
 		const items = pool.filter(fits);
 		// Clip spans so they stay inside the new bounds.
@@ -337,29 +216,27 @@ export default class GridvisDynamicGrid extends BaseController {
 			"/stash",
 			pool.filter((it) => !fits(it)),
 		);
-		this._setItems(GridvisDynamicGrid._seedAbsent(items, columns, rows));
+		this._setItems(seedAbsent(items, columns, rows));
 		this._setSelection([]);
 	}
 
 	public onReset(): void {
 		const model = this._model();
-		model.setProperty("/items", GridvisDynamicGrid._seedAbsent([], 5, 5));
+		model.setProperty("/items", seedAbsent([], 5, 5));
 		model.setProperty("/stash", []);
 		this._setSelection([]);
-		model.setData(
-			{
-				columns: 5,
-				rows: 5,
-				showPlaceholders: true,
-				gap: 3,
-				loadedPreset: "",
-				loadedHint: "",
-				mergeError: "",
-				invalidShown: false,
-				editor: { ...EDITOR_DEFAULTS },
-			},
-			true,
-		);
+		model.setData({
+			...model.getData(),
+			columns: 5,
+			rows: 5,
+			showPlaceholders: true,
+			gap: 3,
+			loadedPreset: "",
+			loadedHint: "",
+			mergeError: "",
+			invalidShown: false,
+			editor: { ...EDITOR_DEFAULTS },
+		});
 	}
 
 	public onItemPress(event: DynamicGrid$ItemPressEvent): void {
@@ -372,7 +249,7 @@ export default class GridvisDynamicGrid extends BaseController {
 		const multi = GridvisDynamicGrid._isMultiSelect(browserEvent);
 
 		const model = this._model();
-		const current = (model.getProperty("/selectedKeys") as string[]) ?? [];
+		const current = model.getProperty("/selectedKeys") ?? [];
 		let next: string[];
 		if (multi) {
 			next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
@@ -387,23 +264,21 @@ export default class GridvisDynamicGrid extends BaseController {
 	/** Selects `keys` and loads the first selected cell into the editor. */
 	private _select(keys: string[]): void {
 		const firstKey = keys[0];
-		const firstItem = firstKey
-			? this._items().find((it) => GridvisDynamicGrid._keyOf(it) === firstKey)
-			: undefined;
-		this._model().setData(
-			{
-				editor: firstItem
-					? {
-							present: firstItem.present,
-							fillDirection: firstItem.fillDirection,
-							fillScope: firstItem.fillScope,
-							title: firstItem.title,
-							subtitle: firstItem.subtitle,
-							state: firstItem.state,
-						}
-					: { ...EDITOR_DEFAULTS },
-			},
-			true,
+		const firstItem = firstKey ? this._items().find((it) => keyOf(it) === firstKey) : undefined;
+		const model = this._model();
+		model.setProperty(
+			"/editor",
+			firstItem
+				? {
+						...model.getData().editor,
+						present: firstItem.present,
+						fillDirection: firstItem.fillDirection,
+						fillScope: firstItem.fillScope,
+						title: firstItem.title,
+						subtitle: firstItem.subtitle,
+						state: firstItem.state,
+					}
+				: { ...EDITOR_DEFAULTS },
 		);
 		this._setSelection(keys);
 	}
@@ -426,21 +301,18 @@ export default class GridvisDynamicGrid extends BaseController {
 		};
 		// Replace, not append: placeholders also cover absent items that were
 		// not redistributed, and a second item on the same cell is skipped.
-		const key = GridvisDynamicGrid._keyOf(newItem);
-		this._setItems([
-			...this._items().filter((it) => GridvisDynamicGrid._keyOf(it) !== key),
-			newItem,
-		]);
+		const key = keyOf(newItem);
+		this._setItems([...this._items().filter((it) => keyOf(it) !== key), newItem]);
 		// Select the new cell so the editor never shows the absent item it replaced.
 		this._select([key]);
 	}
 
 	private _updateSelected(mutator: (item: PlaygroundItem) => void): void {
 		const model = this._model();
-		const selected = new Set((model.getProperty("/selectedKeys") as string[]) ?? []);
+		const selected = new Set(model.getProperty("/selectedKeys") ?? []);
 		if (selected.size === 0) return;
 		const items = this._items().map((it) => {
-			if (selected.has(GridvisDynamicGrid._keyOf(it))) {
+			if (selected.has(keyOf(it))) {
 				const copy = { ...it };
 				mutator(copy);
 				return copy;
@@ -507,7 +379,7 @@ export default class GridvisDynamicGrid extends BaseController {
 	/** Appends one out-of-range and one overlapping item; the library skips both and logs a warning. */
 	public onInvalidInput(): void {
 		const model = this._model();
-		const columns = model.getProperty("/columns") as number;
+		const columns = model.getProperty("/columns");
 		const items = this._items();
 		const first = items.find((it) => it.present);
 		const outOfRange: PlaygroundItem = {
@@ -531,30 +403,13 @@ export default class GridvisDynamicGrid extends BaseController {
 		panel?.toggleStyleClass("demoHighContrastFocus", event.getParameter("state") === true);
 	}
 
-	private static _intersectsRect(
-		it: PlaygroundItem,
-		minX: number,
-		minY: number,
-		maxX: number,
-		maxY: number,
-	): boolean {
-		return (
-			it.gridX <= maxX &&
-			it.gridX + it.spanX - 1 >= minX &&
-			it.gridY <= maxY &&
-			it.gridY + it.spanY - 1 >= minY
-		);
-	}
-
 	// #region doc:dynamicgrid-merge
 	public onMerge(): void {
 		const model = this._model();
-		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
+		const selected = model.getProperty("/selectedKeys") ?? [];
 		if (selected.length < 2) return;
 		const items = this._items();
-		const selectedItems = items.filter((it) =>
-			selected.includes(GridvisDynamicGrid._keyOf(it)),
-		);
+		const selectedItems = items.filter((it) => selected.includes(keyOf(it)));
 		if (selectedItems.length < 2) return;
 
 		let minX = Infinity;
@@ -575,11 +430,11 @@ export default class GridvisDynamicGrid extends BaseController {
 		const offending = items.find(
 			(it) =>
 				it.present &&
-				!selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
-				GridvisDynamicGrid._intersectsRect(it, minX, minY, maxX, maxY),
+				!selectedKeys.has(keyOf(it)) &&
+				intersectsRect(it, minX, minY, maxX, maxY),
 		);
 		if (offending) {
-			model.setProperty("/mergeError", GridvisDynamicGrid._labelOf(offending));
+			model.setProperty("/mergeError", labelOf(offending));
 			return;
 		}
 
@@ -588,17 +443,14 @@ export default class GridvisDynamicGrid extends BaseController {
 		);
 		if (!anchor) {
 			const topLeft = items.find((it) => it.gridX === minX && it.gridY === minY);
-			model.setProperty(
-				"/mergeError",
-				topLeft ? GridvisDynamicGrid._labelOf(topLeft) : `(${minX}, ${minY})`,
-			);
+			model.setProperty("/mergeError", topLeft ? labelOf(topLeft) : `(${minX}, ${minY})`);
 			return;
 		}
 		model.setProperty("/mergeError", "");
-		const anchorKey = GridvisDynamicGrid._keyOf(anchor);
+		const anchorKey = keyOf(anchor);
 
 		const next = items.map((it): PlaygroundItem => {
-			const key = GridvisDynamicGrid._keyOf(it);
+			const key = keyOf(it);
 			if (key === anchorKey) {
 				return {
 					...it,
@@ -617,16 +469,12 @@ export default class GridvisDynamicGrid extends BaseController {
 
 		model.setProperty("/selectedKeys", [anchorKey]);
 		this._setItems(next);
-		model.setData(
-			{
-				editor: {
-					present: true,
-					fillDirection: anchor.fillDirection,
-					fillScope: anchor.fillScope,
-				},
-			},
-			true,
-		);
+		model.setProperty("/editor", {
+			...model.getData().editor,
+			present: true,
+			fillDirection: anchor.fillDirection,
+			fillScope: anchor.fillScope,
+		});
 		// Merge just disabled itself; move focus to the merged cell instead of the next input.
 		(this.byId("mainGrid") as DynamicGrid | undefined)
 			?.getItems()
@@ -638,11 +486,11 @@ export default class GridvisDynamicGrid extends BaseController {
 	public onUnmerge(): void {
 		const model = this._model();
 		model.setProperty("/mergeError", "");
-		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
+		const selected = model.getProperty("/selectedKeys") ?? [];
 		if (selected.length !== 1) return;
 		const anchorKey = selected[0]!;
 		const items = this._items();
-		const anchor = items.find((it) => GridvisDynamicGrid._keyOf(it) === anchorKey);
+		const anchor = items.find((it) => keyOf(it) === anchorKey);
 		if (!anchor) return;
 
 		const minX = anchor.gridX;
@@ -651,7 +499,7 @@ export default class GridvisDynamicGrid extends BaseController {
 		const maxY = anchor.gridY + anchor.spanY - 1;
 
 		const next = items.map((it): PlaygroundItem => {
-			const key = GridvisDynamicGrid._keyOf(it);
+			const key = keyOf(it);
 			if (key === anchorKey) {
 				return { ...it, spanX: 1, spanY: 1 };
 			}

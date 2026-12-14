@@ -155,7 +155,7 @@ export default class ConfirmActionController extends BaseController {
 			return;
 		}
 		const epoch = this._delayEpoch;
-		const playground = this.getView()?.getModel("playground") as JSONModel | undefined;
+		const playground = this.findPlaygroundModel();
 		if (playground?.getProperty("/asyncDelay")) {
 			await new Promise<void>((resolve) => {
 				this._delayResolve = resolve;

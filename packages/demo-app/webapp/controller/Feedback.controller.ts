@@ -80,11 +80,11 @@ export default class Feedback extends BaseController {
 		return this._sandboxAudio ?? this.getOwnerComponent().getAudioFeedback();
 	}
 
-	private playground(): JSONModel | undefined {
+	private activePlayground(): JSONModel | undefined {
 		if (this.getView()?.isDestroyed() !== false) {
 			return undefined;
 		}
-		return this.getView()?.getModel("playground") as JSONModel | undefined;
+		return this.findPlaygroundModel();
 	}
 
 	private clearPendingTimers(): void {
@@ -106,14 +106,14 @@ export default class Feedback extends BaseController {
 			window.clearTimeout(this._longTestTimer);
 			this._longTestTimer = null;
 		}
-		this.playground()?.setProperty("/longTestActive", false);
+		this.activePlayground()?.setProperty("/longTestActive", false);
 	}
 
 	private syncStatus(): void {
 		if (!this.isViewActive()) {
 			return;
 		}
-		const model = this.playground();
+		const model = this.activePlayground();
 		if (!model) {
 			return;
 		}
@@ -195,7 +195,7 @@ export default class Feedback extends BaseController {
 	}
 
 	public onToggleMute(): void {
-		const muted = Boolean(this.playground()?.getProperty("/muted"));
+		const muted = Boolean(this.activePlayground()?.getProperty("/muted"));
 		this.getAudioFeedback().setMuted(muted);
 		this.logEvent(`setMuted(${String(muted)})`);
 	}
@@ -212,10 +212,10 @@ export default class Feedback extends BaseController {
 		this.syncStatusAfterPlay(scheduled);
 		if (scheduled) {
 			this.clearLongTestIndicator();
-			this.playground()?.setProperty("/longTestActive", true);
+			this.activePlayground()?.setProperty("/longTestActive", true);
 			this._longTestTimer = window.setTimeout(() => {
 				this._longTestTimer = null;
-				this.playground()?.setProperty("/longTestActive", false);
+				this.activePlayground()?.setProperty("/longTestActive", false);
 			}, LONG_TEST_DURATION_MS);
 		}
 		this.logEvent(`play(longTest 5s) -> ${String(scheduled)}`);
@@ -261,7 +261,7 @@ export default class Feedback extends BaseController {
 	}
 
 	public onPlayCustomTone(): void {
-		const model = this.playground();
+		const model = this.activePlayground();
 		if (!model) {
 			return;
 		}

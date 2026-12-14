@@ -174,7 +174,7 @@
 
 						<!-- Selected indicator and newest event -->
 						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['playground>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'compartmentgrid>/items'], formatter: '.formatSelected'}" />
-						<Text text="{path: 'playground>/eventLog', formatter: '.formatLastEvent'}" />
+						<Text text="{path: 'playground>/eventLog', formatter: 'formatter.lastEvent'}" />
 					</VBox>
 				</Panel>
 
