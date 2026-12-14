@@ -1,3 +1,5 @@
+import MessageToast from "sap/m/MessageToast";
+import type JSONModel from "sap/ui/model/json/JSONModel";
 import { scanner } from "demo/util/app/model/formatter";
 import { padded, rejectFail, digitsThenStrip } from "demo/util/app/model/parsers";
 import Scanner from "demo/util/app/controller/Scanner.controller";
@@ -27,8 +29,13 @@ QUnit.test("an empty or absent value reads (empty)", (assert: Assert) => {
 
 QUnit.module("Scanner - parsers");
 
-QUnit.test("padded extracts digits and pads to eight", (assert: Assert) => {
+QUnit.test("digitsThenStrip leaves one zero for all-zero scans", (assert: Assert) => {
 	assert.strictEqual(digitsThenStrip("ab00012"), "12");
+	assert.strictEqual(digitsThenStrip("0000"), "0");
+	assert.strictEqual(digitsThenStrip("abc"), "");
+});
+
+QUnit.test("padded extracts digits and pads to eight", (assert: Assert) => {
 	assert.strictEqual(padded("ab12"), "00000012", "padded to 8");
 	assert.strictEqual(padded("123456789"), "123456789", "never truncated");
 	assert.strictEqual(padded("abc"), "", "empty digit extract stays empty");
@@ -55,6 +62,7 @@ QUnit.test(
 		assert.ok(byId.calledOnceWithExactly("padded"), "looks up the target input");
 		assert.ok(input.setValue.calledOnceWithExactly("ab12"), "sample filled in");
 		assert.ok(input.focus.calledOnce, "input focused");
+		controller.onExit();
 		controller.destroy();
 	},
 );
@@ -69,6 +77,36 @@ QUnit.test(
 		controller.onOpenGs1();
 
 		assert.ok(navTo.calledOnceWithExactly("scannerGs1"), "route name");
+		controller.onExit();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the scanner log keeps raw and parsed values until cleared",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = new Scanner(CONTROLLER_NAME);
+		const setModel = this.spy();
+		this.stub(controller, "getView").returns({
+			setModel,
+			getLocalId: () => "digitsOnlyInput",
+		} as never);
+		this.stub(MessageToast, "show");
+		controller.onInit();
+		const model = setModel.firstCall.args[0] as JSONModel;
+		assert.strictEqual(setModel.firstCall.args[1], "scannerLog");
+		const values: Record<string, string> = { rawValue: "A42", value: "42" };
+		controller.onSubmit({
+			getSource: () => ({ getId: () => "view--digitsOnlyInput" }),
+			getParameter: (key: string) => values[key],
+		} as never);
+		assert.strictEqual(model.getProperty("/entries/0/rawValue"), "A42");
+		assert.strictEqual(model.getProperty("/entries/0/value"), "42");
+		controller.onClearLog();
+		assert.deepEqual(model.getProperty("/entries"), []);
+		const destroy = this.spy(model, "destroy");
+		controller.onExit();
+		assert.ok(destroy.calledOnce);
 		controller.destroy();
 	},
 );

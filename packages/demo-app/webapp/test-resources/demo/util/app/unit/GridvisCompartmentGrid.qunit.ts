@@ -34,8 +34,6 @@ function pressEvent(state: string, preventDefault: () => void): CompartmentGrid$
 	} as unknown as CompartmentGrid$ItemPressEvent;
 }
 
-QUnit.module("GridvisCompartmentGrid - selected label");
-
 QUnit.module("GridvisCompartmentGrid - reset");
 
 QUnit.test("reset clears the EWM selection", function (this: sinon.SinonSandbox, assert: Assert) {

@@ -37,71 +37,23 @@ export default class Component extends UIComponent {
 
 Bind a `ToggleButton` (`text="{i18n>feedback.muteBtn}"`, `pressed="{playground>/muted}"`) and `Slider` (`ariaLabelledBy="volumeLabel"`, `value="{playground>/volumePercent}"`, `liveChange=".onVolumeChange"`) to a controller view model and forward changes to `AudioFeedback`:
 
-```ts
-// From packages/demo-app/webapp/controller/Feedback.controller.ts
-public onPlayProfile(event: Button$PressEvent): void {
-	const profile = event.getSource().data("profile") as string;
-	this.getAudioFeedback().play(profile);
-}
+<<< ../../packages/demo-app/webapp/controller/Feedback.controller.ts#doc:feedback-settings
 
-public onToggleMute(): void {
-	const muted = Boolean(this.playground()?.getProperty("/muted"));
-	this.getAudioFeedback().setMuted(muted);
-}
+The profile button supplies the profile name through its `profile` custom data.
 
-public onVolumeChange(event: Slider$LiveChangeEvent): void {
-	const percent = event.getParameter("value") ?? 70;
-	const volume = Math.round(percent) / 100;
-	this.getAudioFeedback().setVolume(volume);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/Feedback.controller.ts#doc:feedback-profile
 
 ## Recipe: Registering a custom synthesized `ToneStep[]` profile
 
 Create domain-specific earcons (for example a hazardous-material alert or serial-number prompt) or override built-in profiles without shipping any audio files:
 
-```ts
-// From packages/demo-app/webapp/controller/Feedback.controller.ts
-const steps: ToneStep[] = [
-	{
-		frequency: Number(model.getProperty("/customFreq")),
-		duration: Number(model.getProperty("/customDuration")),
-		type: model.getProperty("/customWaveform") as OscillatorType,
-		gain: Number(model.getProperty("/customGain")),
-	},
-];
-const audioFeedback = this.getAudioFeedback();
-audioFeedback.registerProfile("customTone", steps);
-audioFeedback.play("customTone");
-```
+<<< ../../packages/demo-app/webapp/controller/Feedback.controller.ts#doc:feedback-tone
 
 ## Recipe: Decoding and playing an `AudioBuffer`
 
 Bundle `.mp3`, `.wav`, or `.ogg` assets inside your UI5 app (for example `webapp/sounds/sample-chime.wav`) and resolve the URL with `sap.ui.require.toUrl(...)`. Decode the fetched bytes with `decodeAudioData()` and register the resulting `AudioBuffer`:
 
-```ts
-// From packages/demo-app/webapp/controller/Feedback.controller.ts
-public async onDecodeAndPlayWav(): Promise<void> {
-	const audioFeedback = this.getAudioFeedback();
-	const url = sap.ui.require.toUrl("demo/util/app/sounds/sample-chime.wav");
-	let arrayBuffer: ArrayBuffer;
-	try {
-		const response = await window.fetch(url);
-		if (!this.isViewActive() || !response.ok) {
-			return;
-		}
-		arrayBuffer = await response.arrayBuffer();
-	} catch {
-		return;
-	}
-	const buffer = await audioFeedback.decodeAudioData(arrayBuffer);
-	if (!this.isViewActive() || !buffer) {
-		return;
-	}
-	audioFeedback.registerProfile("customWav", buffer);
-	audioFeedback.play("customWav");
-}
-```
+<<< ../../packages/demo-app/webapp/controller/Feedback.controller.ts#doc:feedback-wav
 
 ## Known gotchas
 

@@ -27,7 +27,7 @@ The [scanner controller](../../packages/demo-app/webapp/controller/Scanner.contr
 
 Attach a `parser` function. Its return value replaces the control value before `submit` fires. The event payload still provides the original scan as `rawValue`:
 
-Declare `xmlns:core="sap.ui.core"` on the view and load both modules with `core:require="{ formatter: 'demo/util/app/model/formatter', parsers: 'demo/util/app/model/parsers' }"`. The parser is a pure function. The controller handles the submit event.
+Declare `xmlns:core="sap.ui.core"` and `core:require="{ parsers: 'demo/util/app/model/parsers' }"` on the view. The controller handles submission. The demo’s `p2Hint` describes the field and `FlexItemData` sizes it inside an `HBox`. Adapt these to your layout.
 
 <<< ../../packages/demo-app/webapp/view/Scanner.view.xml#doc:scanner-digits-input
 

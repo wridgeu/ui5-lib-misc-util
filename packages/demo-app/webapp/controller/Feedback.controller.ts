@@ -194,6 +194,7 @@ export default class Feedback extends BaseController {
 		);
 	}
 
+	// #region doc:feedback-settings
 	public onToggleMute(): void {
 		const muted = Boolean(this.activePlayground()?.getProperty("/muted"));
 		this.getAudioFeedback().setMuted(muted);
@@ -206,6 +207,7 @@ export default class Feedback extends BaseController {
 		this.getAudioFeedback().setVolume(volume);
 		this.logEvent(`setVolume(${volume.toFixed(2)})`);
 	}
+	// #endregion doc:feedback-settings
 
 	public onPlayLongTest(): void {
 		const scheduled = this.getAudioFeedback().play(LONG_TEST_STEPS);
@@ -227,6 +229,7 @@ export default class Feedback extends BaseController {
 		this.logEvent("stop()");
 	}
 
+	// #region doc:feedback-profile
 	public onPlayProfile(event: Button$PressEvent): void {
 		const profile = event.getSource().data("profile") as string;
 		const scheduled = this.getAudioFeedback().play(profile);
@@ -236,6 +239,7 @@ export default class Feedback extends BaseController {
 		this.syncStatusAfterPlay(scheduled);
 		this.logEvent(`play("${profile}") -> ${String(scheduled)}`);
 	}
+	// #endregion doc:feedback-profile
 
 	public onSimulateRapidScan(): void {
 		const audioFeedback = this.getAudioFeedback();
@@ -260,6 +264,7 @@ export default class Feedback extends BaseController {
 		this._timers.add(timerId);
 	}
 
+	// #region doc:feedback-tone
 	public onPlayCustomTone(): void {
 		const model = this.activePlayground();
 		if (!model) {
@@ -284,7 +289,9 @@ export default class Feedback extends BaseController {
 			`play("customTone": ${steps[0].frequency}Hz ${steps[0].type} ${steps[0].duration}ms) -> ${String(scheduled)}`,
 		);
 	}
+	// #endregion doc:feedback-tone
 
+	// #region doc:feedback-wav
 	public async onDecodeAndPlayWav(): Promise<void> {
 		const audioFeedback = this.getAudioFeedback();
 		const url = sap.ui.require.toUrl("demo/util/app/sounds/sample-chime.wav");
@@ -323,4 +330,5 @@ export default class Feedback extends BaseController {
 			`play("customWav": AudioBuffer ${buffer.duration.toFixed(2)}s) -> ${String(scheduled)}`,
 		);
 	}
+	// #endregion doc:feedback-wav
 }
