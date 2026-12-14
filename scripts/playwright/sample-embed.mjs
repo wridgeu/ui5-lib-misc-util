@@ -165,6 +165,17 @@ try {
 	await assertFocused(tailLink, "Shift+Tab from Close reaches the positive tab stop");
 	await page.keyboard.press("Tab");
 	await assertFocused(close, "Tab from the positive tab stop returns to Close");
+	await close.evaluate((el) => {
+		const head = document.createElement("div");
+		head.tabIndex = -1;
+		el.before(head);
+		head.focus();
+	});
+	await page.keyboard.press("Shift+Tab");
+	await assertFocused(
+		tailLink,
+		"Shift+Tab before the first ordinary stop reaches the positive tab stop",
+	);
 	await table.evaluate((el) => {
 		const tail = document.createElement("div");
 		tail.tabIndex = -1;

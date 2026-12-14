@@ -50,17 +50,29 @@ See [Installation & TypeScript Setup](https://github.com/wridgeu/ui5-lib-misc-ut
 
 ## TypeScript
 
-Add the package to `tsconfig.json`:
+Merge the entries for your UI5 distribution into `compilerOptions.types` in `tsconfig.json`. Keep any other types your app needs. Choose one UI5 distribution.
+
+**OpenUI5**
 
 ```json
 {
 	"compilerOptions": {
-		"types": ["@openui5/types", "ui5-lib-misc-util"]
+		"types": ["@openui5/types", "jquery", "qunit", "ui5-lib-misc-util"]
 	}
 }
 ```
 
-`@sapui5/types` works as well.
+**SAPUI5**
+
+```json
+{
+	"compilerOptions": {
+		"types": ["@sapui5/types", "jquery", "qunit", "three", "ui5-lib-misc-util"]
+	}
+}
+```
+
+An explicit `types` list must include the globals that UI5 declarations reference when `skipLibCheck` is false. Both distributions use jQuery and QUnit. SAPUI5 also uses Three.js in `sap.ui.vk`. These entries load types only.
 
 ## Quick Start
 

@@ -42,6 +42,28 @@ import {
 
 const ROOT = resolve(import.meta.dirname, "..");
 
+it("documents the type lists used for strict npm consumers", () => {
+	const { compilerOptions } = JSON.parse(
+		readFileSync(join(ROOT, "packages/lib/test/consumer/consumer.json"), "utf8"),
+	);
+	assert.equal(compilerOptions.skipLibCheck, false);
+	const { name } = JSON.parse(readFileSync(join(ROOT, "packages/lib/package.json"), "utf8"));
+	for (const file of ["docs/getting-started/installation.md", "packages/lib/README.md"]) {
+		const markdown = readFileSync(join(ROOT, file), "utf8");
+		const lists = [...markdown.matchAll(/```json\s+([\s\S]*?)```/g)]
+			.map(([, json]) => JSON.parse(json).compilerOptions?.types)
+			.filter(Boolean);
+		assert.deepEqual(
+			lists,
+			[
+				[...compilerOptions.types, name],
+				["@sapui5/types", "jquery", "qunit", "three", name],
+			],
+			file,
+		);
+	}
+});
+
 describe("pruneIndexDts", () => {
 	it("prunes internal references and allows clean public declarations", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "prune-dts-ok-"));

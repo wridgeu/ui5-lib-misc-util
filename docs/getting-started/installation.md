@@ -148,16 +148,28 @@ Add `ui5-tooling-modules-middleware` and `ui5-tooling-modules-task` to your app'
 
 ## TypeScript
 
-Add the package to your `tsconfig.json` types:
+Merge the entries for your UI5 distribution into `compilerOptions.types` in `tsconfig.json`. Keep any other types your app needs. Choose one UI5 distribution.
+
+**OpenUI5**
 
 ```json
 {
 	"compilerOptions": {
-		"types": ["@openui5/types", "ui5-lib-misc-util"]
+		"types": ["@openui5/types", "jquery", "qunit", "ui5-lib-misc-util"]
 	}
 }
 ```
 
-`@sapui5/types` works as well.
+**SAPUI5**
+
+```json
+{
+	"compilerOptions": {
+		"types": ["@sapui5/types", "jquery", "qunit", "three", "ui5-lib-misc-util"]
+	}
+}
+```
+
+An explicit `types` list must include the globals that UI5 declarations reference when `skipLibCheck` is false. Both distributions use jQuery and QUnit. SAPUI5 also uses Three.js in `sap.ui.vk`. These entries load types only.
 
 [`skipLibCheck`](https://www.typescriptlang.org/tsconfig/skipLibCheck.html) is optional. For faster local type checks, set it to `true` as in [SAP’s UI5 TypeScript walkthrough](https://github.com/SAP-samples/ui5-typescript-walkthrough/blob/main/packages/databinding/steps/01/tsconfig.json). TypeScript still checks how your app uses the library, but it can miss conflicts between declaration files. We recommend `skipLibCheck: false` in CI, especially when upgrading UI5 or TypeScript.

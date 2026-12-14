@@ -28,6 +28,37 @@ export function focusFirstModalElement(container: HTMLElement | null): void {
 	modalTabOrder(container)[0]?.focus();
 }
 
+function modalWrapTarget(
+	container: HTMLElement,
+	focusables: HTMLElement[],
+	backward: boolean,
+): HTMLElement | undefined {
+	const first = focusables[0];
+	const last = focusables[focusables.length - 1];
+	const active = document.activeElement;
+	let wrap = !container.contains(active) || active === (backward ? first : last);
+	// A scripted focus target outside the tab order can sit past either boundary.
+	if (
+		!wrap &&
+		active instanceof HTMLElement &&
+		active.tabIndex < 0 &&
+		!focusables.includes(active)
+	) {
+		const direction = backward
+			? Node.DOCUMENT_POSITION_PRECEDING
+			: Node.DOCUMENT_POSITION_FOLLOWING;
+		wrap = !focusables.some(
+			(el) => el.tabIndex <= 0 && (active.compareDocumentPosition(el) & direction) !== 0,
+		);
+		// Positive tab stops precede the first ordinary stop in the modal's tab order.
+		if (wrap && backward) {
+			return focusables.findLast((el) => el.tabIndex > 0) ?? last;
+		}
+	}
+	if (!wrap) return undefined;
+	return backward ? last : first;
+}
+
 /**
  * Traps keyboard `Tab` / `Shift+Tab` focus cycling within `container` while a fullscreen modal is open.
  *
@@ -41,37 +72,17 @@ export function trapModalTab(event: KeyboardEvent, container: HTMLElement | null
 		event.preventDefault();
 		return;
 	}
-	const first = focusables[0];
-	const last = focusables[focusables.length - 1];
-	const active = document.activeElement;
-	let wrap = !container.contains(active) || active === (event.shiftKey ? first : last);
-	// A scripted focus target outside the tab order can sit past either boundary.
-	if (
-		!wrap &&
-		active instanceof HTMLElement &&
-		active.tabIndex < 0 &&
-		!focusables.includes(active)
-	) {
-		const direction = event.shiftKey
-			? Node.DOCUMENT_POSITION_PRECEDING
-			: Node.DOCUMENT_POSITION_FOLLOWING;
-		wrap = !focusables.some(
-			(el) => el.tabIndex <= 0 && (active.compareDocumentPosition(el) & direction) !== 0,
-		);
-	}
-	if (!wrap) return;
-	if (event.shiftKey) {
+	const target = modalWrapTarget(container, focusables, event.shiftKey);
+	if (!target) return;
+	if (event.shiftKey && target instanceof HTMLIFrameElement) {
 		// Move the starting point, then let the browser perform Shift+Tab.
 		// It knows the frame's tab order, including shadow DOM and radio groups.
 		const reverse = container.querySelector<HTMLElement>("[data-focus-reverse]");
-		if (last instanceof HTMLIFrameElement && reverse) {
+		if (reverse) {
 			reverse.focus({ preventScroll: true });
 			if (document.activeElement === reverse) return;
 		}
-		event.preventDefault();
-		last.focus();
-	} else {
-		event.preventDefault();
-		first.focus();
 	}
+	event.preventDefault();
+	target.focus();
 }
