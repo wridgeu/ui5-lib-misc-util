@@ -46,7 +46,7 @@ Use Node.js 24 or newer. UI5 loads prebuilt files from `resources/ui5/misc/util/
 2. **Local source checkout** — use the workspace library’s `ui5.yaml` and enable `transpileDependencies: true` in the app’s `ui5-tooling-transpile-middleware`.
 3. **Static middleware escape hatch:** serve `ui5-lib-misc-util/resources/ui5/misc/util` directly via `ui5-middleware-servestatic`.
 
-See [Installation & TypeScript Setup](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md) for complete copy-pasteable `ui5.yaml` and bootstrap snippets.
+See [Installation & TypeScript Setup](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md) for `ui5.yaml` and bootstrap examples. If you include the prebuilt library, you can [omit declarations and maps from the deployment archive](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md#keeping-production-deployments-small) while retaining editor navigation.
 
 ## TypeScript
 

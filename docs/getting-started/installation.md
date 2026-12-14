@@ -78,9 +78,17 @@ If you deploy the built app to a plain static server while bootstrapping UI5 fro
 
 If your deployment already provides `ui5.misc.util` at a shared URL, omit it from `includeDependency` and configure the runtime resource root for that URL. Otherwise, include the library and keep its runtime files with the app.
 
-Including the library copies declarations and maps into the build. To omit them from your deployment archive, exclude `resources/ui5/misc/util/**/*.d.ts` and `resources/ui5/misc/util/**/*.map` relative to the app's `dist/`. Keep the installed package intact for editor navigation. The published library uses readable debug JavaScript for browser debugging. The original TypeScript in `src/` stays outside the app build.
+Declaration maps are separate files. They are already absent from `library-preload.js`. [Preload filters](https://ui5.github.io/cli/v4/pages/Configuration/#library-preload-generation) control bundle contents. When you [include a dependency](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build), UI5 CLI also copies its prebuilt resources into `dist/`. In UI5 CLI 4.0.71 and 4.1.0, the app's `builder.resources.excludes` filtered the app's own files and left the prebuilt library intact.
 
-UI5 CLI [selects dependencies by project](https://ui5.github.io/cli/v4/pages/CLI/#ui5-build). In UI5 CLI 4.0.71 and 4.1.0, the app's `builder.resources.excludes` filtered the app's own files but left the included prebuilt library's files intact.
+To reduce the deployed files, apply the following exclusions in your archive or deployment tool, relative to the app's `dist/`. Choose only the rows you need.
+
+| Exclude                                 | Effect                                                                |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `resources/ui5/misc/util/**/*.d.ts.map` | Omit TypeScript declaration maps only.                                |
+| `resources/ui5/misc/util/**/*.d.ts`     | Omit type declarations, including generated control types.            |
+| `resources/ui5/misc/util/**/*.js.map`   | Omit JavaScript source maps if you don't need browser source mapping. |
+
+Keep the installed package in `node_modules` intact for editor navigation. The original TypeScript in `src/` stays outside the app build.
 
 ### 2. Local source checkout + UI5 Tooling transpilation
 
