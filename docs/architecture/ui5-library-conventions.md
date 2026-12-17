@@ -92,6 +92,6 @@ function isClassSymbol(symbol) {
 
 The [API extractor](../../scripts/docs/extract-api.mjs) gets the checker from `program.getProject().checker`. Resolve a declaration handle before inspecting its syntax. The API and documentation checks share the program so they inspect the same sources.
 
-Run `npx tsc -p scripts/tsconfig.tooling.json` to check the JavaScript entry points listed in [the tooling configuration](../../scripts/tsconfig.tooling.json) and their imports. This enables `checkJs` without strict mode or file emission. The library and demo retain their strict TypeScript settings.
+Run `npx tsc -p scripts/tsconfig.tooling.json` to check the JavaScript entry points listed in [the tooling configuration](../../scripts/tsconfig.tooling.json) and their imports. The tooling configuration enables `checkJs` and `strict` with `noEmit`. TypeScript checks JSDoc annotations, missing values and inferred types without writing output files.
 
 `npm run typecheck` includes the tooling check and the site. The [site configuration](../../site/tsconfig.json) maps `.vue` files through `@vue/content-mapper` so TypeScript checks template expressions as well as scripts. Only the site command enables `--runExternalCode`. The mapper is pinned to an alpha release. Run `npm run typecheck --workspace=site` to verify it after an upgrade.

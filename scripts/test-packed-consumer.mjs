@@ -23,9 +23,9 @@ import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
 const lib = resolve(import.meta.dirname, "../packages/lib");
 const fixture = join(lib, "test", "consumer");
 const manifest = JSON.parse(readFileSync(join(lib, "package.json"), "utf8"));
+/** @type {{ compilerOptions: { types: string[] } }} */
 const config = JSON.parse(readFileSync(join(fixture, "consumer.json"), "utf8"));
-const cli = process.env.npm_execpath;
-assert.ok(cli, "Run npm run test:consumer from the repository root.");
+
 const env = withoutWorkspaceSelectors(process.env);
 const tsc = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));
 // Pin the current release so upstream updates do not silently change the CI matrix.
@@ -36,7 +36,13 @@ const matrix = [
 	["@sapui5/types", current],
 ];
 
+/**
+ * @param {string} cwd
+ * @param {...string} args
+ */
 function npm(cwd, ...args) {
+	const cli = process.env.npm_execpath;
+	assert.ok(cli, "Run npm run test:consumer from the repository root.");
 	return execFileSync(process.execPath, [cli, ...args], {
 		cwd,
 		env,
@@ -45,6 +51,11 @@ function npm(cwd, ...args) {
 	});
 }
 
+/**
+ * @param {string} cwd
+ * @param {string} tarball
+ * @param {Record<string,string>} dependencies
+ */
 function install(cwd, tarball, dependencies) {
 	mkdirSync(cwd);
 	writeFileSync(
@@ -67,6 +78,9 @@ function install(cwd, tarball, dependencies) {
 	);
 }
 
+/**
+ * @param {string} cwd
+ */
 function checkAppBuild(cwd) {
 	// A JavaScript app should be able to bundle the prebuilt library without a transpiler.
 	mkdirSync(join(cwd, "webapp"));
@@ -105,6 +119,9 @@ function checkAppBuild(cwd) {
 	}
 }
 
+/**
+ * @param {string} cwd
+ */
 function checkNavigation(cwd) {
 	const root = join(cwd, "node_modules", manifest.name);
 	const types = join(root, "resources/ui5/misc/util");
@@ -126,6 +143,7 @@ function checkNavigation(cwd) {
 	const parsed = api.parseConfigFile(join(cwd, "consumer.json"));
 	using program = api.createProgram(parsed.fileNames, parsed.options);
 	const consumer = program.getSourceFile(file);
+	assert.ok(consumer, "Missing consumer source file");
 	const { checker } = program.getProject();
 	for (const [symbol, module] of [
 		["exportBlob", "barcode/Barcode.ts"],
@@ -134,11 +152,13 @@ function checkNavigation(cwd) {
 	]) {
 		const position = text.indexOf(symbol + "(");
 		assert.ok(position >= 0, "Missing consumer call to " + symbol);
+		/** @type {ts.CallExpression | undefined} */
 		const call = ts.findAncestor(
 			ts.getTokenAtPosition(consumer, position),
 			ts.isCallExpression,
 		);
 		assert.ok(call, "Missing call expression for " + symbol);
+		/** @type {ts.Declaration | undefined} */
 		const declaration = checker.getResolvedSignature(call).declaration?.resolve();
 		assert.ok(
 			declaration &&
@@ -169,6 +189,10 @@ function checkNavigation(cwd) {
 	}
 }
 
+/**
+ * @param {string} cwd
+ * @param {string} tarball
+ */
 function checkDemo(cwd, tarball) {
 	process.stdout.write("Checking the demo against the installed package\n");
 	const demo = resolve(lib, "../demo-app");
@@ -199,6 +223,7 @@ const temp = mkdtempSync(join(tmpdir(), "ui5-packed-consumer-"));
 try {
 	const stage = join(lib, "dist");
 	assert.ok(existsSync(join(stage, "package.json")), "Run npm run build before packing.");
+	/** @type {{ name: string, filename: string, files: { path: string }[] }[]} */
 	const packs = JSON.parse(npm(stage, "pack", "--json", "--pack-destination", temp));
 	assert.deepEqual(
 		packs.map((pkg) => pkg.name),

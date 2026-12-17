@@ -12,7 +12,7 @@ function getPropertyNameText(node) {
 	return null;
 }
 
-/** @param {ts.Expression} expr */
+/** @param {ts.Expression} expr @returns {string | number | boolean | null | undefined} */
 function readLiteralValue(expr) {
 	if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text;
 	if (ts.isNumericLiteral(expr)) return Number(expr.text);
@@ -44,9 +44,8 @@ function applyJSDocTag(info, tag) {
 		info.params[tag.name.getText()] = tagText;
 		return;
 	}
-	const listTags = { see: "see", throws: "throws", example: "examples" };
-	if (tagName in listTags) {
-		if (tagText) info[listTags[tagName]].push(tagText);
+	if (tagName === "see" || tagName === "throws" || tagName === "example") {
+		if (tagText) info[tagName === "example" ? "examples" : tagName].push(tagText);
 		return;
 	}
 	if (tagName === "since") info.since = tagText;
@@ -66,6 +65,11 @@ export function readJSDocInfo(node) {
 	}
 	const description = commentParts.join("\n\n").trim();
 	const summary = description.split(/\r?\n\r?\n/)[0]?.trim() ?? "";
+	/** @type {{
+	 *   summary: string, description: string, since: string | null, deprecated: string | true | null,
+	 *   internal: boolean, see: string[], throws: string[], examples: string[],
+	 *   params: Record<string, string>, returns: string | null
+	 * }} */
 	const info = {
 		summary,
 		description,
@@ -100,6 +104,7 @@ function readStringArrayProp(obj, key) {
  * @param {ts.SourceFile} sourceFile
  */
 export function readLibraryManifest(sourceFile) {
+	/** @type {{ name: string, controls: string[], elements: string[], types: string[], registeredDataTypes: string[] }} */
 	const manifest = {
 		name: "ui5.misc.util",
 		controls: [],
@@ -154,7 +159,7 @@ function readMetadataPropertyEntry(prop) {
 		name,
 		type: "string",
 		group: "Misc",
-		defaultValue: undefined,
+		defaultValue: /** @type {ReturnType<typeof readLiteralValue>} */ (undefined),
 		summary: doc.summary,
 		description: doc.description,
 		since: doc.since,
@@ -317,12 +322,14 @@ function readObjectEntries(obj, section, mapper) {
  *
  * @param {ts.SourceFile | undefined} genSourceFile
  * @param {string} className
+ * @returns {{ settingsType: string | null, generatedAccessors: string[] }}
  */
 export function readGeneratedInterfaceInfo(genSourceFile, className) {
 	if (!genSourceFile) {
 		return { settingsType: null, generatedAccessors: [] };
 	}
 	let settingsType = null;
+	/** @type {Set<string>} */
 	const accessors = new Set();
 
 	/** @param {ts.Node} node */

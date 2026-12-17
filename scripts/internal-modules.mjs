@@ -11,12 +11,17 @@ import { api } from "./typescript.mjs";
 const LIB_SRC_DIR = resolve(import.meta.dirname, "../packages/lib/src");
 
 // Only inspect each module's own exports. export * cannot forward a default.
+/**
+ * @param {readonly string[]} files
+ */
 export function discoverDefaultExports(files) {
 	using program = api.createProgram(files, { noLib: true, noResolve: true, types: [] });
 	const checker = program.getProject().checker;
 	return new Set(
 		files.filter((file) => {
-			const symbol = checker.getSymbolAtLocation(program.getSourceFile(file));
+			const source = program.getSourceFile(file);
+			if (!source) throw new Error(`Missing source file: ${file}`);
+			const symbol = checker.getSymbolAtLocation(source);
 			return (
 				symbol && checker.getExportsOfModule(symbol).some((item) => item.name === "default")
 			);

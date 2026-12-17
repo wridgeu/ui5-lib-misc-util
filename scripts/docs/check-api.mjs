@@ -789,12 +789,10 @@ export function checkLibraryManifestParity(model, discovered) {
  * }} [options]
  */
 export function checkApi(options = {}) {
-	const extracted =
-		options.model && options.program && options.publicFiles && options.rootDir && options.srcDir
-			? options
-			: extractApiWithProgram({ rootDir: options.rootDir });
-
-	const { model, program, publicFiles, rootDir, srcDir } = extracted;
+	let { model, program, publicFiles, rootDir, srcDir } = options;
+	if (!model || !program || !publicFiles || !rootDir || !srcDir) {
+		({ model, program, publicFiles, rootDir, srcDir } = extractApiWithProgram({ rootDir }));
+	}
 	const index = buildApiIndex(model);
 	const analysis = analyzePublicSources(program, publicFiles, srcDir);
 
@@ -820,7 +818,7 @@ export function checkApi(options = {}) {
 		checkedCount: sinceRes.checkedCount,
 		linksChecked: linksRes.linksChecked,
 		moduleCount: model.modules.length,
-		extracted,
+		extracted: { model, program, publicFiles, rootDir, srcDir },
 		index,
 		analysis,
 	};

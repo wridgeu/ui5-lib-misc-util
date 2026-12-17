@@ -100,12 +100,17 @@ function formatSignature(checker, sig) {
 			: undefined;
 	const params = sig.getParameters().map((p) => {
 		const decl = p.valueDeclaration?.resolve();
+		const location = decl ?? declaration;
 		const param = decl && ts.isParameterDeclaration(decl) ? decl : undefined;
 		const optional = Boolean(param?.questionToken || param?.initializer);
 		const rest = Boolean(param?.dotDotDotToken);
 		const type =
 			(overload ? param?.type?.getText() : undefined) ??
-			checker.typeToString(checker.getTypeOfSymbolAtLocation(p, decl ?? declaration));
+			checker.typeToString(
+				location
+					? checker.getTypeOfSymbolAtLocation(p, location)
+					: checker.getTypeOfSymbol(p),
+			);
 		return { name: p.name, type, optional, rest };
 	});
 	const returnType = overload?.type?.getText() ?? checker.typeToString(sig.getReturnType());
@@ -121,15 +126,29 @@ function formatSignature(checker, sig) {
 }
 
 /**
+ * @typedef {object} ClassMethod
+ * @property {string} name
+ * @property {boolean} static
+ * @property {string} visibility
+ * @property {ReturnType<typeof formatSignature>[]} overloads
+ * @property {string} summary
+ * @property {string} description
+ * @property {string | null} since
+ * @property {string | true | null} deprecated
+ * @property {Record<string, string>} paramsDoc
+ * @property {string | null} returns
+ * @property {string[]} throws
+ */
+
+/**
  * @param {tsc.Checker} checker
  * @param {ts.MethodDeclaration} member
  * @param {string} visibility
  * @param {ReturnType<typeof readJSDocInfo>} doc
- * @param {Map<string, any>} seenMethods
- * @param {any[]} methods
+ * @param {Map<string, ClassMethod>} seenMethods
  * @param {Set<string>} overloadedKeys
  */
-function recordClassMethod(checker, member, visibility, doc, seenMethods, methods, overloadedKeys) {
+function recordClassMethod(checker, member, visibility, doc, seenMethods, overloadedKeys) {
 	const name = member.name.getText();
 	const isStatic = isStaticMember(member);
 	const key = `${isStatic ? "static:" : ""}${name}`;
@@ -161,7 +180,6 @@ function recordClassMethod(checker, member, visibility, doc, seenMethods, method
 		throws: doc.throws,
 	};
 	seenMethods.set(key, entry);
-	methods.push(entry);
 }
 
 /** @param {ts.ClassDeclaration} decl */
@@ -233,7 +251,7 @@ function extractClassProperty(checker, member, visibility, doc) {
 function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
 	const constructors = [];
 	const properties = [];
-	const methods = [];
+	/** @type {Map<string, ClassMethod>} */
 	const seenMethods = new Map();
 	const overloadedKeys = collectOverloadedMethodKeys(decl);
 	const hasOverloadedCtor = decl.members.some((m) => ts.isConstructorDeclaration(m) && !m.body);
@@ -252,20 +270,12 @@ function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
 			if (prop) properties.push(prop);
 		} else if (ts.isMethodDeclaration(member) && member.name) {
 			if (!shouldSkipMethod(member.name.getText(), generatedSet, isUi5Control)) {
-				recordClassMethod(
-					checker,
-					member,
-					visibility,
-					doc,
-					seenMethods,
-					methods,
-					overloadedKeys,
-				);
+				recordClassMethod(checker, member, visibility, doc, seenMethods, overloadedKeys);
 			}
 		}
 	}
 
-	return { constructors, properties, methods };
+	return { constructors, properties, methods: [...seenMethods.values()] };
 }
 
 /**
@@ -460,6 +470,7 @@ function extractInterfaceInheritanceChain(checker, decl, srcDir) {
 	const queue = [decl];
 	while (queue.length > 0) {
 		const currentDecl = queue.shift();
+		if (!currentDecl) break;
 		const extClause = currentDecl.heritageClauses?.find(
 			(c) => c.token === ts.SyntaxKind.ExtendsKeyword,
 		);
@@ -478,7 +489,8 @@ function extractInterfaceInheritanceChain(checker, decl, srcDir) {
 			if (seenFqns.has(entry.fqn)) continue;
 			seenFqns.add(entry.fqn);
 			chain.push(entry);
-			const allDecls = exprSym?.declarations.map((d) => d.resolve()) ?? [];
+			const allDecls =
+				exprSym?.declarations.map((d) => d.resolve()).filter((d) => d !== undefined) ?? [];
 			const ifaceDecls = allDecls.filter((d) => ts.isInterfaceDeclaration(d));
 			if (ifaceDecls.length > 0) {
 				for (const nextIface of ifaceDecls) {
@@ -541,7 +553,9 @@ function extractImplementsChain(checker, decl, srcDir) {
  * @param {ts.ClassDeclaration | ts.InterfaceDeclaration} decl
  */
 function readHeritage(checker, decl) {
+	/** @type {string[]} */
 	const extendsList = [];
+	/** @type {string[]} */
 	const implementsList = [];
 	for (const clause of decl.heritageClauses ?? []) {
 		const target = clause.token === ts.SyntaxKind.ExtendsKeyword ? extendsList : implementsList;
@@ -736,7 +750,7 @@ function extractDeclarationPayload(
 		const publicDecls = fnDecls.some((d) => !d.body) ? fnDecls.filter((d) => !d.body) : fnDecls;
 		const overloads = publicDecls
 			.map((d) => checker.getSignatureFromDeclaration(d))
-			.filter(Boolean)
+			.filter((value) => value != null)
 			.map((sig) => formatSignature(checker, sig));
 		return {
 			...base,
@@ -776,6 +790,7 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 	const sym = rawSym.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(rawSym) : rawSym;
 	const authoredDecls = sym.declarations
 		.map((d) => d.resolve())
+		.filter((d) => d !== undefined)
 		.filter((d) => !d.getSourceFile().fileName.endsWith(".gen.d.ts"));
 	// Skip `.gen.d.ts`-only symbols ($*Settings, *$*Event, *$*EventParameters):
 	// they are already surfaced through `ui5Metadata` on the control/element.
@@ -789,7 +804,7 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 	const isExternal = primaryFile.includes("/node_modules/");
 	const reExportedFrom = resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal);
 	const isDefault = rawSym.name === "default";
-	const fallbackName = moduleFqn.split(".").at(-1);
+	const fallbackName = moduleFqn.slice(moduleFqn.lastIndexOf(".") + 1);
 	const name = isDefault ? (sym.name === "default" ? fallbackName : sym.name) : rawSym.name;
 	const fqn = isDefault ? moduleFqn : `${moduleFqn}.${name}`;
 
@@ -834,6 +849,7 @@ function deriveModuleGroup(modNoExt) {
  * Extract one public module entry.
  *
  * @param {tsc.Checker} checker
+ * @param {tsc.Program} program
  * @param {ts.SourceFile} sf
  * @param {string} rootDir
  * @param {string} srcDir
@@ -851,7 +867,7 @@ function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
 		.map((exp) =>
 			extractSymbol(checker, program, exp, moduleFqn, sf.fileName, srcDir, manifestSets),
 		)
-		.filter(Boolean)
+		.filter((value) => value != null)
 		.toSorted(
 			(a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name),
 		);
@@ -918,9 +934,9 @@ export function extractApiWithProgram(options = {}) {
 
 	const modules = publicFiles
 		.map((filePath) => program.getSourceFile(filePath))
-		.filter(Boolean)
+		.filter((value) => value != null)
 		.map((sf) => extractModule(checker, program, sf, rootDir, srcDir, manifestSets))
-		.filter(Boolean);
+		.filter((value) => value != null);
 
 	const model = {
 		schemaVersion: 1,
