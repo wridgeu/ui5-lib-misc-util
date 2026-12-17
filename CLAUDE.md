@@ -67,7 +67,7 @@ npm workspaces monorepo:
 
 - `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). See the [extraction guide](docs/getting-started/extraction-guide.md) for module dependencies. Copy `event` with `focus` and include the shared files for `spatial` controls.
 - `packages/demo-app`: UI5 app consuming the built library; manual harness for every module.
-- `site`: VitePress documentation site (`npm run dev:docs` / `npm run build:docs`, typechecked via `vue-tsc`).
+- `site`: VitePress documentation site (`npm run dev:docs` / `npm run build:docs`, typechecked via `tsc` with the Vue content mapper).
 
 Ships as a single `library-preload` bundle by design (see root README).
 
@@ -84,7 +84,7 @@ npm run test:qunit         # spins up packages/lib on :8083 via scripts/run-serv
 npm run test:demo          # spins up the demo app on :8082, runs its controller/formatter QUnit
 npm run test:e2e           # spins up the demo app on :8082, runs Playwright E2E specs against the standalone app & mockservers
 npm run test:e2e:flp       # spins up the FLP sandbox on :8084 (ui5-flp.yaml), runs Playwright E2E + FLP compliance specs inside sap.ushell
-npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, plus vue-tsc for site
+npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test, demo-app mockserver, plus tsc with the Vue content mapper for site
 npm run lint               # oxlint
 npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only
 npm run lint:ui5           # ui5lint per-workspace
@@ -164,7 +164,7 @@ Snippets in `docs/recipes/` must trace to a real file in `packages/demo-app/weba
 
 ## Toolchain
 
-- Node ≥ 24, npm ≥ 10. Use `@typescript/native` for type checking and declaration emit (strict, ES2024, Bundler resolution). Packaging, consumer tests and API extraction use the JavaScript compiler API from `@typescript/typescript6`, aliased as `typescript`. UI5 uses `ui5-tooling-transpile` for JavaScript.
+- Node ≥ 24, npm ≥ 10. Use TypeScript 7.1 for type checking and declaration emit (strict, ES2024, Bundler resolution). Tooling uses `typescript/sync` and `typescript/ast`. The docs site uses the Vue content mapper and the demo mock server loads TypeScript via `tsx`. UI5 uses `ui5-tooling-transpile` for JavaScript.
 - Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via native git hooks (`.githooks/`, configured via `core.hooksPath` in `prepare`); commitlint enforces conventional commits.
 - Lint rules live in `.oxlintrc.json` (JSONC; every rule that is off or relaxed carries the reason inline). `complexity` caps every function at 15 and is enforced everywhere with no exemptions; the whole repo was brought under the cap when the rule went in. The `overrides` at the bottom relax other rules for `packages/lib/test/**` and `scripts/**` only. Split the function rather than adding a `complexity` entry there, and prefer fixing a finding over adding an exemption.
 - `patch-package` runs on `postinstall`; patches in `patches/`. Investigate before regenerating.

@@ -9,7 +9,7 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { SAXParser, SaxEventType } from "sax-wasm";
-import ts from "typescript";
+import * as ts from "typescript/ast";
 import { extractApiWithProgram } from "./docs/extract-api.mjs";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "..");
@@ -240,7 +240,7 @@ export function parseXmlElements(xmlText, options = {}) {
  * Extract all declared and inherited settings property names from a control's
  * generated `$<Name>Settings` interface via the TypeScript `TypeChecker`.
  *
- * @param {ts.Program} program
+ * @param {import("typescript/sync").Program} program
  * @param {string} absGenPath
  * @param {string} settingsType
  */
@@ -248,7 +248,7 @@ function readSettingsInterfaceProperties(program, absGenPath, settingsType) {
 	const genSf = program.getSourceFile(absGenPath);
 	if (!genSf) return [];
 
-	const checker = program.getTypeChecker();
+	const checker = program.getProject().checker;
 	/** @type {string[]} */
 	const names = [];
 
@@ -260,7 +260,7 @@ function readSettingsInterfaceProperties(program, absGenPath, settingsType) {
 			}
 			return;
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	}
 
 	visit(genSf);
@@ -272,7 +272,7 @@ function readSettingsInterfaceProperties(program, absGenPath, settingsType) {
  *
  * @param {any} sym
  * @param {any} mod
- * @param {ts.Program | undefined} program
+ * @param {import("typescript/sync").Program | undefined} program
  * @param {string} rootDir
  */
 function collectAllowedControlAttrs(sym, mod, program, rootDir) {
@@ -312,7 +312,7 @@ function collectAllowedControlAttrs(sym, mod, program, rootDir) {
  * `ui5.misc.util.spatial.cellgrid.CellGrid`) to its allowed XML attribute set.
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
- * @param {ts.Program} [program]
+ * @param {import("typescript/sync").Program} [program]
  * @param {string} [rootDir]
  */
 export function buildControlAttributeMap(model, program, rootDir = DEFAULT_ROOT) {
@@ -480,7 +480,7 @@ export function extractMarkdownXmlBlocks(markdown) {
  * @param {{
  *   rootDir?: string,
  *   model?: ReturnType<typeof extractApiWithProgram>["model"],
- *   program?: ts.Program,
+ *   program?: import("typescript/sync").Program,
  *   xmlDir?: string,
  *   docsDir?: string,
  *   includeDocsSnippets?: boolean,

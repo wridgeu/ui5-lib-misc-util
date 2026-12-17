@@ -2,7 +2,7 @@
 // does not model: `Lib.init(...)` in `library.ts`, `static readonly metadata`
 // object literals on controls/elements, and companion `*.gen.d.ts` files.
 
-import ts from "typescript";
+import * as ts from "typescript/ast";
 
 /** @param {ts.Node} node */
 function getPropertyNameText(node) {
@@ -138,7 +138,7 @@ export function readLibraryManifest(sourceFile) {
 				if (typeof typeName === "string") manifest.registeredDataTypes.push(typeName);
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	}
 
 	visit(sourceFile);
@@ -332,14 +332,14 @@ export function readGeneratedInterfaceInfo(genSourceFile, className) {
 				settingsType = node.name.text;
 			} else if (node.name.text === className) {
 				for (const member of node.members) {
-					if (ts.isMethodSignature(member)) {
+					if (ts.isMethodSignatureDeclaration(member)) {
 						const name = getPropertyNameText(member.name);
 						if (name) accessors.add(name);
 					}
 				}
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	}
 
 	visit(genSourceFile);

@@ -18,9 +18,7 @@ for (const path of ["README.md", "LICENSE", "src"]) {
 }
 
 // Compile the shipped sources so declaration maps point to the installed files.
-const tsc = fileURLToPath(
-	new URL("./bin/tsc", import.meta.resolve("@typescript/native/package.json")),
-);
+const tsc = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));
 execFileSync(process.execPath, [tsc, "-p", "tsconfig.declarations.json"], { stdio: "inherit" });
 
 const dir = "dist/" + resources;

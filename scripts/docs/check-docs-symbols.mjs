@@ -263,15 +263,15 @@ function checkDocInventory(model, rootDir, errors) {
  * `*Renderer.ts` modules from the TypeScript program).
  *
  * @param {ReturnType<typeof buildApiIndex>} index
- * @param {import("typescript").Program} program
+ * @param {import("typescript/sync").Program} program
  * @param {string} srcDir
  */
 function buildValidModuleIds(index, program, srcDir) {
 	const valid = new Set(index.moduleIds);
 	valid.add("ui5/misc/util/library");
-	for (const sf of program.getSourceFiles()) {
-		if (sf.isDeclarationFile || !sf.fileName.endsWith("Renderer.ts")) continue;
-		const rel = relative(srcDir, sf.fileName).replaceAll(sep, "/");
+	for (const file of program.getSourceFileNames()) {
+		if (!file.endsWith("Renderer.ts")) continue;
+		const rel = relative(srcDir, file).replaceAll(sep, "/");
 		if (!rel.startsWith("..")) {
 			valid.add(`ui5/misc/util/${rel.replace(/\.ts$/, "")}`);
 		}
@@ -285,7 +285,7 @@ function buildValidModuleIds(index, program, srcDir) {
  * @param {{
  *   rootDir?: string,
  *   model?: ReturnType<typeof extractApiWithProgram>["model"],
- *   program?: import("typescript").Program,
+ *   program?: import("typescript/sync").Program,
  *   publicFiles?: string[],
  *   index?: ReturnType<typeof buildApiIndex>,
  *   analysis?: ReturnType<typeof analyzePublicSources>,

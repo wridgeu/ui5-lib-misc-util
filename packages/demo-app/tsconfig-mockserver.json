@@ -11,8 +11,5 @@
 		"isolatedModules": true,
 		"allowSyntheticDefaultImports": true
 	},
-	"ts-node": {
-		"transpileOnly": true
-	},
 	"include": ["webapp/mockdata/**/*.ts"]
 }

@@ -7,7 +7,7 @@
 // Usage: node scripts/docs/check-api.mjs [--with-docs]
 
 import { basename, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import * as ts from "typescript/ast";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { checkSince } from "./check-since.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
@@ -53,11 +53,11 @@ function hasNamespaceTag(node) {
  * `_`-prefixed, and `@internal` members are hidden; `protected` members remain
  * part of the public subclassing API).
  *
- * @param {ts.Symbol | undefined} propSym
+ * @param {import("typescript/sync").Symbol | undefined} propSym
  */
 function isPublicTsMember(propSym) {
 	if (!propSym || propSym.name.startsWith("_")) return false;
-	const decl = propSym.valueDeclaration ?? propSym.declarations?.[0];
+	const decl = (propSym.valueDeclaration ?? propSym.declarations?.[0])?.resolve();
 	if (!decl) return true;
 	return !isPrivateMember(decl) && !hasInternalTag(decl);
 }
@@ -161,11 +161,11 @@ function getDeclModuleName(decl) {
 	return decl?.getSourceFile().fileName ?? "";
 }
 
-/** @param {ts.Type} target @returns {"control" | "element" | null} */
+/** @param {import("typescript/sync").Type} target @returns {"control" | "element" | null} */
 function matchUi5BaseKind(target) {
 	let isElement = false;
 	for (const decl of target.getSymbol()?.declarations ?? []) {
-		const modName = getDeclModuleName(decl);
+		const modName = getDeclModuleName(decl.resolve());
 		if (modName === "sap/ui/core/Control" || modName.endsWith("sap/ui/core/Control.d.ts")) {
 			return "control";
 		}
@@ -182,7 +182,7 @@ function matchUi5BaseKind(target) {
  * (`"sap/ui/core/Control"` vs `"sap/ui/core/Element"`). Returns `null` for
  * plain `ManagedObject` subclasses that are neither a Control nor an Element.
  *
- * @param {ts.TypeChecker} checker
+ * @param {import("typescript/sync").Checker} checker
  * @param {ts.ClassDeclaration} stmt
  * @returns {"control" | "element" | null}
  */
@@ -197,7 +197,7 @@ function classifyUi5MetadataClass(checker, stmt) {
 		const cur = stack.pop();
 		if (!cur || seen.has(cur)) continue;
 		seen.add(cur);
-		const target = "target" in cur && cur.target ? /** @type {ts.Type} */ (cur.target) : cur;
+		const target = cur.isTypeReference() ? cur.getTarget() : cur;
 		const match = matchUi5BaseKind(target);
 		if (match === "control") return "control";
 		if (match === "element") isElement = true;
@@ -211,7 +211,7 @@ function classifyUi5MetadataClass(checker, stmt) {
  * Record properties of a TypeScript type into the public and all member maps.
  *
  * @param {string} name
- * @param {ts.Type} type
+ * @param {import("typescript/sync").Type} type
  * @param {Map<string, Set<string>>} publicTsMembers
  * @param {Map<string, Set<string>>} allTsMembers
  */
@@ -246,7 +246,7 @@ function recordStatementNames(stmt, out) {
 
 /**
  * @param {ts.Statement} stmt
- * @param {ts.TypeChecker} checker
+ * @param {import("typescript/sync").Checker} checker
  * @param {Map<string, ts.Node[]>} declBySymbolName
  * @param {Map<string, Set<string>>} publicTsMembers
  * @param {Map<string, Set<string>>} allTsMembers
@@ -307,12 +307,12 @@ function indexStatementDeclsAndMembers(
  * repeated statement walks across API convention, JSDoc link, manifest parity,
  * and Markdown symbol validators.
  *
- * @param {ts.Program} program
+ * @param {import("typescript/sync").Program} program
  * @param {string[]} publicFiles
  * @param {string} srcDir
  */
 export function analyzePublicSources(program, publicFiles, srcDir) {
-	const checker = program.getTypeChecker();
+	const checker = program.getProject().checker;
 	/** @type {Set<string>} */
 	const internalNames = new Set();
 	/** @type {Map<string, ts.Node[]>} */
@@ -445,7 +445,7 @@ function extractJsDocLinkTargets(node, sf) {
 	return results;
 }
 
-/** @param {ts.TypeChecker} checker @param {ts.Node | null} ownerNode @param {string} memberName */
+/** @param {import("typescript/sync").Checker} checker @param {ts.Node | null} ownerNode @param {string} memberName */
 function typeHasPublicMember(checker, ownerNode, memberName) {
 	if (!ownerNode) return false;
 	const type = checker.getTypeAtLocation(ownerNode);
@@ -485,7 +485,7 @@ function validateModuleLink(target, index) {
  * @param {string} target
  * @param {number} sepIdx
  * @param {{
- *   checker: ts.TypeChecker,
+ *   checker: import("typescript/sync").Checker,
  *   fileImports: Set<string>,
  *   index: ReturnType<typeof buildApiIndex>,
  *   declBySymbolName: Map<string, ts.Node[]>,
@@ -522,7 +522,7 @@ function isKnownBareTarget(target, ctx) {
 /**
  * @param {string} target
  * @param {{
- *   checker: ts.TypeChecker,
+ *   checker: import("typescript/sync").Checker,
  *   ownerNode: ts.Node | null,
  *   fileImports: Set<string>,
  *   fileDecls: Set<string>,
@@ -598,14 +598,14 @@ function checkStatementChildren(stmt, checkNode) {
 /**
  * Validate all `{@link}` tags in public JSDoc comments across `packages/lib/src`.
  *
- * @param {ts.Program} program
+ * @param {import("typescript/sync").Program} program
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  * @param {string[]} publicFiles
  * @param {string} rootDir
  * @param {{ index?: ReturnType<typeof buildApiIndex>, analysis?: ReturnType<typeof analyzePublicSources> }} [shared]
  */
 export function checkJsDocLinks(program, model, publicFiles, rootDir, shared = {}) {
-	const checker = program.getTypeChecker();
+	const checker = program.getProject().checker;
 	const index = shared.index ?? buildApiIndex(model);
 	const analysis =
 		shared.analysis ??
@@ -698,7 +698,7 @@ function checkStatementConventions(stmt, sf, rel, indirectExports, controlNames,
  *   compatibility and `@ui5/ts-interface-generator`, even though newer UI5
  *   tooling no longer strictly requires it)
  *
- * @param {ts.Program} program
+ * @param {import("typescript/sync").Program} program
  * @param {string[]} publicFiles
  * @param {string} rootDir
  * @param {ReturnType<typeof analyzePublicSources>} [prebuiltAnalysis]
@@ -777,7 +777,7 @@ export function checkLibraryManifestParity(model, discovered) {
  * @param {{
  *   rootDir?: string,
  *   model?: ReturnType<typeof extractApiWithProgram>["model"],
- *   program?: ts.Program,
+ *   program?: import("typescript/sync").Program,
  *   publicFiles?: string[],
  *   srcDir?: string,
  * }} [options]

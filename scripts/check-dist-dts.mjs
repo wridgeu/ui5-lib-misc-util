@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { api } from "./typescript.mjs";
 
 const DEFAULT_DIST_DIR = resolve(
 	import.meta.dirname,
@@ -101,7 +102,10 @@ function checkStatements(sf, filePath, statements, violations) {
  * public `static renderer` properties that collapsed to `any` during declaration emit.
  */
 export function checkDtsSource(filePath, content) {
-	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest);
+	// TS 7.1.2's AST encoder can read before offset zero when a leading
+	// numeric literal expands (e.g. 1e20). Padding keeps line numbers intact.
+	using lease = api.createSourceFile(filePath, " ".repeat(32) + content);
+	const sf = lease.sourceFile;
 	const violations = [];
 	checkStatements(sf, filePath, sf.statements, violations);
 	return violations;

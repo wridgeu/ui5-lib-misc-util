@@ -12,7 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { api } from "./typescript.mjs";
+import { ModuleKind } from "typescript/sync";
 import { discoverDefaultExports, discoverInternalSrcPaths } from "./internal-modules.mjs";
 import {
 	computeWorktreePortBase,
@@ -205,10 +207,13 @@ describe("verify-gen-interfaces snapshot/drift helpers", () => {
 					" */",
 					"/** /** Same-line nested JSDoc */",
 					"export interface Broken {}",
+					"type Binding = `{${string}}`;",
+					"/** Color #000000 /** nested */",
 				].join("\n"),
 			);
 			const errs = checkGenInterfaceIntegrity(["Broken.gen.d.ts"], tmp);
-			assert.equal(errs.length, 2);
+			assert.equal(errs.length, 3);
+			assert.match(errs[2], /Broken\.gen\.d\.ts:8: nested/);
 			assert.match(errs[0], /Broken\.gen\.d\.ts:3: nested `\/\*\*`/);
 			assert.match(errs[1], /Broken\.gen\.d\.ts:5: nested `\/\*\*`/);
 		} finally {
@@ -767,8 +772,8 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 			resolve(ROOT, "packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts"),
 			"utf8",
 		);
-		const { outputText } = ts.transpileModule(src, {
-			compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+		const { outputText } = api.transpileModule(src, {
+			compilerOptions: { module: ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 		});
 		const mod = { exports: {} };
 		new Function("module", "exports", outputText)(mod, mod.exports);

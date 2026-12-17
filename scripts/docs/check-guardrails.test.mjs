@@ -4,7 +4,9 @@ import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { api } from "../typescript.mjs";
+import { ModuleKind } from "typescript/sync";
 import {
 	checkApi,
 	checkApiConventions,
@@ -38,9 +40,9 @@ function withTempProgram(files, fn) {
 			writeFileSync(abs, content, "utf8");
 			paths.push(abs);
 		}
-		const prog = ts.createProgram(paths, {
+		using prog = api.createProgram(paths, {
 			target: ts.ScriptTarget.ES2022,
-			module: ts.ModuleKind.ESNext,
+			module: ModuleKind.ESNext,
 			strict: true,
 		});
 		fn(prog, paths, tmp);

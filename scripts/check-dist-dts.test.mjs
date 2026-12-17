@@ -212,6 +212,16 @@ declare module "ui5/misc/util/example/Clean" {
 		);
 	});
 
+	it("keeps declaration lines after malformed leading numeric literals", () => {
+		for (const literal of [".1", "1e20"]) {
+			const violations = checkDtsSource("numbers.d.ts", literal + ";\nexport const x: any;");
+			assert.deepEqual(
+				violations.map((v) => v.line),
+				[2],
+			);
+		}
+	});
+
 	it("fuzz: never throws on arbitrary malformed or random Unicode inputs", () => {
 		fc.assert(
 			fc.property(fc.string({ minLength: 0, maxLength: 200 }), (raw) => {

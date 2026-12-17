@@ -14,7 +14,9 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { SourceMap } from "node:module";
+import { getTokenAtPosition, isCallExpression, findAncestor } from "typescript/ast";
+import { API } from "typescript/sync";
 import { resolvePackageBin } from "./run-server.mjs";
 import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
 
@@ -25,9 +27,7 @@ const config = JSON.parse(readFileSync(join(fixture, "consumer.json"), "utf8"));
 const cli = process.env.npm_execpath;
 assert.ok(cli, "Run npm run test:consumer from the repository root.");
 const env = withoutWorkspaceSelectors(process.env);
-const tsc = fileURLToPath(
-	new URL("./bin/tsc", import.meta.resolve("@typescript/native/package.json")),
-);
+const tsc = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));
 // Pin the current release so upstream updates do not silently change the CI matrix.
 const current = "1.154.0";
 const matrix = [
@@ -122,41 +122,37 @@ function checkNavigation(cwd) {
 	// Follow the same two steps as the editor: definition, then declaration map.
 	const file = join(cwd, "consumer.ts");
 	const text = readFileSync(file, "utf8");
-	const installedConfig = JSON.parse(readFileSync(join(cwd, "consumer.json"), "utf8"));
-	const { options } = ts.parseJsonConfigFileContent(installedConfig, ts.sys, cwd);
-	const service = ts.createLanguageService({
-		...ts.sys,
-		useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
-		getCurrentDirectory: () => cwd,
-		getCompilationSettings: () => options,
-		getScriptFileNames: () => [file],
-		getScriptVersion: () => "0",
-		getScriptSnapshot(path) {
-			const source = ts.sys.readFile(path);
-			return source === undefined ? undefined : ts.ScriptSnapshot.fromString(source);
-		},
-		getDefaultLibFileName: ts.getDefaultLibFilePath,
-	});
-	try {
-		for (const [symbol, module] of [
-			["exportBlob", "barcode/Barcode.ts"],
-			["addEventDelegateOnce", "event/addEventDelegateOnce.ts"],
-			["open", "dialog/DialogManager.ts"],
-		]) {
-			const position = text.indexOf(symbol + "(");
-			assert.ok(position >= 0, "Missing consumer call to " + symbol);
-			const [definition] = service.getDefinitionAtPosition(file, position) ?? [];
-			assert.ok(definition, "No definition for " + symbol);
-			const source = service.getSourceMapper().tryGetSourcePosition({
-				fileName: definition.fileName,
-				pos: definition.textSpan.start,
-			});
-			assert.ok(source && source.pos >= 0, "No source location for " + symbol);
-			assert.equal(resolve(source.fileName), resolve(root, "src", module));
-			assert.ok(readFileSync(source.fileName, "utf8").startsWith(symbol, source.pos), symbol);
-		}
-	} finally {
-		service.dispose();
+	using api = new API({ cwd });
+	const parsed = api.parseConfigFile(join(cwd, "consumer.json"));
+	using program = api.createProgram(parsed.fileNames, parsed.options);
+	const consumer = program.getSourceFile(file);
+	const { checker } = program.getProject();
+	for (const [symbol, module] of [
+		["exportBlob", "barcode/Barcode.ts"],
+		["addEventDelegateOnce", "event/addEventDelegateOnce.ts"],
+		["open", "dialog/DialogManager.ts"],
+	]) {
+		const position = text.indexOf(symbol + "(");
+		assert.ok(position >= 0, "Missing consumer call to " + symbol);
+		const call = findAncestor(getTokenAtPosition(consumer, position), isCallExpression);
+		assert.ok(call, "Missing call expression for " + symbol);
+		const declaration = checker.getResolvedSignature(call).declaration?.resolve();
+		assert.ok(declaration?.name, "No definition for " + symbol);
+		const definition = declaration.getSourceFile();
+		const { line, character } = definition.getLineAndCharacterOfPosition(
+			declaration.name.getStart(),
+		);
+		const map = JSON.parse(readFileSync(definition.fileName + ".map", "utf8"));
+		const entry = new SourceMap(map).findEntry(line, character);
+		assert.ok(entry.originalSource, "No source location for " + symbol);
+		const source = resolve(
+			dirname(definition.fileName),
+			map.sourceRoot ?? "",
+			entry.originalSource,
+		);
+		assert.equal(source, resolve(root, "src", module));
+		const original = readFileSync(source, "utf8").split("\n")[entry.originalLine];
+		assert.ok(original.startsWith(symbol, entry.originalColumn), symbol);
 	}
 }
 

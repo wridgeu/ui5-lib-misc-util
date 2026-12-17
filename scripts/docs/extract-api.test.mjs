@@ -18,6 +18,14 @@ import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
 describe("extractApi", () => {
 	const model = extractApi();
 
+	it("preserves optional fields and leaves constructor prefixes to the site", () => {
+		const symbols = model.modules.flatMap((m) => m.symbols);
+		const options = symbols.find((s) => s.name === "BarcodeExportOptions");
+		assert.equal(options.members.properties.find((p) => p.name === "mimeType").optional, true);
+		const actionState = symbols.find((s) => s.name === "ActionState");
+		assert.match(actionState.members.constructors[0].signature, /^</);
+	});
+
 	it("preserves delegate overload aliases in signatures and parameter metadata", () => {
 		const fn = model.modules
 			.flatMap((m) => m.symbols)

@@ -175,7 +175,7 @@ npm run test:mutation  # Stryker on pure math/helper modules; report in reports/
 ### Quality checks
 
 ```bash
-npm run typecheck   # TypeScript type checking (including site/ via vue-tsc)
+npm run typecheck   # TypeScript type checking (including site/ via tsc with the Vue content mapper)
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
 npm run check:xml-controls # validate ui5.misc.util.* XML control attributes against metadata
