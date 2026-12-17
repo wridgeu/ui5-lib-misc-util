@@ -14,6 +14,15 @@ import { extractApiWithProgram } from "./docs/extract-api.mjs";
 
 /** @import * as tsc from "typescript/sync" */
 
+/**
+ * @typedef {{name:string}[]} NamedEntries
+ * @typedef {{kind:string, fqn:string, ui5Metadata?: {
+ *   settingsType?: string | null, properties: NamedEntries, aggregations: NamedEntries,
+ *   associations: NamedEntries, events: NamedEntries
+ * } | null}} XmlSymbol
+ * @typedef {{library:string, modules: {sourceFile:string, symbols:XmlSymbol[]}[]}} XmlModel
+ */
+
 const DEFAULT_ROOT = resolve(import.meta.dirname, "..");
 const SAX_WASM_BUFFER = readFileSync(new URL(import.meta.resolve("sax-wasm/lib/sax-wasm.wasm")));
 const sharedParser = new SAXParser(SaxEventType.OpenTag | SaxEventType.CloseTag);
@@ -270,8 +279,8 @@ function readSettingsInterfaceProperties(program, absGenPath, settingsType) {
 /**
  * Collect all allowed XML attributes for a single control or element symbol.
  *
- * @param {any} sym
- * @param {any} mod
+ * @param {XmlSymbol} sym
+ * @param {{sourceFile:string}} mod
  * @param {tsc.Program | undefined} program
  * @param {string} rootDir
  */
@@ -311,7 +320,7 @@ function collectAllowedControlAttrs(sym, mod, program, rootDir) {
  * Build a lookup map from control/element FQN (e.g.
  * `ui5.misc.util.spatial.cellgrid.CellGrid`) to its allowed XML attribute set.
  *
- * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
+ * @param {XmlModel} model
  * @param {tsc.Program} [program]
  * @param {string} [rootDir]
  */
@@ -479,7 +488,7 @@ export function extractMarkdownXmlBlocks(markdown) {
  *
  * @param {{
  *   rootDir?: string,
- *   model?: ReturnType<typeof extractApiWithProgram>["model"],
+ *   model?: XmlModel,
  *   program?: tsc.Program,
  *   xmlDir?: string,
  *   docsDir?: string,

@@ -12,9 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
-import * as ts from "typescript/ast";
-import { api } from "./typescript.mjs";
-import { ModuleKind } from "typescript/sync";
+import { require as requireTs } from "tsx/cjs/api";
 import { discoverDefaultExports, discoverInternalSrcPaths } from "./internal-modules.mjs";
 import {
 	computeWorktreePortBase,
@@ -709,6 +707,7 @@ describe("run-server lifecycle wrapper", () => {
 		const dummyParent = spawn(process.execPath, ["-e", "setInterval(() => {}, 10_000)"], {
 			stdio: "ignore",
 		});
+		/** @type {ReturnType<typeof spawn> | null} */
 		let runner = null;
 		let recordedChildPid = null;
 		try {
@@ -741,12 +740,13 @@ describe("run-server lifecycle wrapper", () => {
 
 			// Kill the watched parent and wait for run-server to self-terminate.
 			killProcessTree(dummyParent.pid, { signal: "SIGKILL" });
+			const watchedRunner = runner;
 			const exitCode = await new Promise((resolveCode, reject) => {
 				const timer = setTimeout(
 					() => reject(new Error("run-server did not exit")),
 					10_000,
 				);
-				runner.once("exit", (code) => {
+				watchedRunner.once("exit", (code) => {
 					clearTimeout(timer);
 					resolveCode(code);
 				});
@@ -767,21 +767,12 @@ describe("run-server lifecycle wrapper", () => {
 });
 
 describe("v2-hu EntityContainer PackOnTray", () => {
-	function loadV2HuContainer() {
-		const src = readFileSync(
-			resolve(ROOT, "packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts"),
-			"utf8",
-		);
-		const { outputText } = api.transpileModule(src, {
-			compilerOptions: { module: ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-		});
-		const mod = { exports: {} };
-		new Function("module", "exports", outputText)(mod, mod.exports);
-		return mod.exports;
-	}
-
 	it("rejects non-finite StartPositionX/Y with 400 without mutating BoxSet", async () => {
-		const container = loadV2HuContainer();
+		/** @type {typeof import("../packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts")} */
+		const container = requireTs(
+			"../packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts",
+			import.meta.url,
+		);
 		const box = {
 			HandlingUnitUUID: "hu-1",
 			EWMHghstLvlHandlingUnitUUID: "tray-0",
@@ -794,10 +785,9 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 					fetchEntries: async () => [box],
 				}),
 			},
+			/** @param {string} message @param {number} statusCode */
 			throwError(message, statusCode) {
-				const err = new Error(message);
-				err.statusCode = statusCode;
-				throw err;
+				throw Object.assign(new Error(message), { statusCode });
 			},
 		};
 
@@ -818,7 +808,11 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 						{},
 						{ url: badQuery },
 					),
-				(err) => err.statusCode === 400 && /Invalid pack position/.test(err.message),
+				(err) =>
+					err instanceof Error &&
+					"statusCode" in err &&
+					err.statusCode === 400 &&
+					/Invalid pack position/.test(err.message),
 			);
 		}
 		assert.strictEqual(
@@ -841,6 +835,7 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 				url: "/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=3&StartPositionY=4",
 			},
 		);
+		assert.ok(updated);
 		assert.strictEqual(updated.StartPositionX, 3);
 		assert.strictEqual(updated.StartPositionY, 4);
 		assert.strictEqual(updated.EWMHghstLvlHandlingUnitUUID, "tray-1");

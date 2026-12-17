@@ -11,6 +11,7 @@ const QUNIT_WAIT_TIMEOUT_MS = 85_000;
 function installQUnitBridge() {
 	const MAX_VALUE_LEN = 300;
 
+	/** @param {unknown} value */
 	function safeFormat(value) {
 		if (value === null) return "null";
 		if (value === undefined) return "undefined";
@@ -37,8 +38,11 @@ function installQUnitBridge() {
 		}
 	}
 
+	/** @param {QUnitHooks} qunit */
 	function attachHooks(qunit) {
+		/** @type {Map<string,QUnitFailure["assertions"]>} */
 		const failedAssertions = new Map();
+		/** @type {QUnitFailure[]} */
 		const failures = [];
 
 		qunit.log((details) => {
@@ -106,16 +110,17 @@ function installQUnitBridge() {
  * Register one Playwright test per QUnit module in a UI5 Test Starter suite.
  *
  * @param {string} suiteTitle
- * @param {{ tests: Record<string, unknown> }} testsuite
+ * @param {{ tests: Record<string, unknown> } | {default: {tests:Record<string,unknown>}}} testsuite
  * @param {string} testSuitePath
  */
 export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
-	const resolved = testsuite?.tests ? testsuite : testsuite?.default;
+	const resolved = "tests" in testsuite ? testsuite : testsuite.default;
 	const tests = filterQUnitTests(Object.keys(resolved.tests));
 
 	test.describe(suiteTitle, () => {
 		for (const name of tests) {
 			test(name, async ({ page }, testInfo) => {
+				/** @type {string[]} */
 				const pageErrors = [];
 				page.on("pageerror", (err) => {
 					pageErrors.push(err.stack || err.message);
@@ -150,7 +155,7 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 				}
 
 				const summary = await page.evaluate(() => globalThis.__pwQUnitResult);
-				if (summary.total === 0) {
+				if (!summary || summary.total === 0) {
 					throw new Error(`QUnit suite "${name}" executed 0 assertions.`);
 				}
 				if (summary.failed > 0) {

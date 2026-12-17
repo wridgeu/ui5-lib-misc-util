@@ -73,8 +73,10 @@ describe("scanner/parsers property-based verification", () => {
 	});
 
 	it("pipe satisfies identity, left-to-right composition, and associativity laws", () => {
+		/** @type {(s:string)=>string} */
 		const f = (s) => alphaInput(s, 8);
-		const g = (s) => stripLeadingZeros(s);
+		const g = stripLeadingZeros;
+		/** @type {typeof f} */
 		const h = (s) => `${s}!`;
 
 		fc.assert(

@@ -56,6 +56,13 @@ export const SUITES = {
 	},
 };
 
+/** @typedef {keyof typeof SUITES} SuiteName */
+/** @param {string} name @returns {name is SuiteName} */
+function isSuiteName(name) {
+	return Object.hasOwn(SUITES, name);
+}
+export const suiteNames = Object.keys(SUITES).filter(isSuiteName);
+
 /**
  * Quote a single command argument for Playwright's `webServer.command` shell
  * (`cmd.exe` on Windows, `/bin/sh` on POSIX).
@@ -122,6 +129,9 @@ export function computeWorktreePortBase(repoRoot, platform = process.platform) {
 	return WORKTREE_PORT_RANGE_START + slot * WORKTREE_PORT_STRIDE;
 }
 
+/**
+ * @param {string | undefined} raw
+ */
 function parsePortBaseOverride(raw) {
 	if (raw === undefined || raw.trim() === "") {
 		return null;
@@ -139,6 +149,11 @@ function parsePortBaseOverride(raw) {
 	return base;
 }
 
+/**
+ * @param {Record<string,string | undefined>} env
+ * @param {string} repoRoot
+ * @param {number | null} portBaseOverride
+ */
 function shouldIsolatePorts(env, repoRoot, portBaseOverride) {
 	if (portBaseOverride !== null) return true;
 	if (env.PLAYWRIGHT_ISOLATED === "0") return false;
@@ -197,7 +212,7 @@ export function resolveSuiteServerConfig(
 		"ui5",
 		"--workspace",
 		suite.workspace,
-		...(suite.ui5Config ? ["--config", suite.ui5Config] : []),
+		...("ui5Config" in suite && suite.ui5Config ? ["--config", suite.ui5Config] : []),
 		"--port",
 		String(port),
 		...(suite.workspace === "packages/demo-app" ? ["--no-livereload"] : []),
@@ -259,7 +274,7 @@ export function filterQUnitTests(tests, rawFilter = process.env.UI5_TEST_FILTER)
  * `playwright.config.mjs` only starts the matching `ui5 serve` instance(s).
  *
  * @param {readonly string[]} [argv]
- * @returns {string[]}
+ * @returns {SuiteName[]}
  */
 export function resolveSelectedProjects(argv = process.argv) {
 	const selected = [];
@@ -272,11 +287,10 @@ export function resolveSelectedProjects(argv = process.argv) {
 			selected.push(arg.slice("--project=".length));
 		}
 	}
-	const known = Object.keys(SUITES);
 	if (selected.length === 0) {
-		return known;
+		return [...suiteNames];
 	}
-	return [...new Set(selected.filter((name) => known.includes(name)))];
+	return [...new Set(selected.filter(isSuiteName))];
 }
 
 /**

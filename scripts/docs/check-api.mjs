@@ -11,8 +11,9 @@ import * as ts from "typescript/ast";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { checkSince } from "./check-since.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
-import { readControlMetadata } from "./metadata-reader.mjs";
+import { documentedMembers, readControlMetadata } from "./metadata-reader.mjs";
 
+/** @import {ApiSymbol} from "./api-model" */
 /** @import * as tsc from "typescript/sync" */
 
 const ALLOWED_TS_ENUMS = new Set(["Rotation"]);
@@ -97,22 +98,9 @@ function isPublicStatement(stmt, indirectExports) {
 	return false;
 }
 
-/** @param {Record<string, any>} sym */
+/** @param {ApiSymbol} sym */
 function collectSymbolMemberNames(sym) {
-	/** @type {Set<string>} */
-	const members = new Set();
-	const groups = [
-		sym.members?.properties,
-		sym.members?.methods,
-		sym.ui5Metadata?.properties,
-		sym.ui5Metadata?.aggregations,
-		sym.ui5Metadata?.associations,
-		sym.ui5Metadata?.events,
-		sym.values,
-	];
-	for (const group of groups) {
-		for (const item of group ?? []) members.add(item.name);
-	}
+	const members = new Set(documentedMembers(sym).map((member) => member.name));
 	for (const acc of sym.ui5Metadata?.generatedAccessors ?? []) members.add(acc);
 	return members;
 }
@@ -125,9 +113,9 @@ function collectSymbolMemberNames(sym) {
 export function buildApiIndex(model) {
 	/** @type {Set<string>} */
 	const moduleIds = new Set();
-	/** @type {Map<string, any[]>} */
+	/** @type {Map<string, ApiSymbol[]>} */
 	const symbolsByName = new Map();
-	/** @type {Map<string, any>} */
+	/** @type {Map<string, ApiSymbol>} */
 	const symbolsByFqn = new Map();
 	/** @type {Map<string, Set<string>>} */
 	const symbolMembers = new Map();

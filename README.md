@@ -177,7 +177,7 @@ npm run test:mutation  # Stryker on pure math/helper modules; report in reports/
 The repository uses TypeScript 7.1 for type checking, declaration emit, and compiler API tooling. The [tooling conventions](docs/architecture/ui5-library-conventions.md#7-typescript-tooling) explain the JavaScript checks and Vue integration. For application requirements, see [Installation & TypeScript](docs/getting-started/installation.md).
 
 ```bash
-npm run typecheck   # library, demo, tests, mock handlers, compiler scripts, and Vue site
+npm run typecheck   # library, demo, tests, mock handlers, all scripts, and Vue site
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
 npm run check:xml-controls # validate ui5.misc.util.* XML control attributes against metadata

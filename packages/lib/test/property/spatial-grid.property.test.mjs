@@ -17,8 +17,11 @@ import {
 const ROTATIONS = [0, 90, 180, 270];
 const arbRotation = fc.constantFrom(...ROTATIONS);
 
+/** @import CellGridItem from "../../src/spatial/cellgrid/CellGridItem.ts" */
+/** @import BasicCellGridItem from "../../src/spatial/basiccellgrid/BasicCellGridItem.ts" */
+/** @param {string} id @param {number} col @param {number} row @param {number} colSpan @param {number} rowSpan */
 function makeFakeItem(id, col, row, colSpan, rowSpan) {
-	return {
+	return /** @type {CellGridItem & BasicCellGridItem} */ ({
 		getId: () => id,
 		getKey: () => id,
 		getColumn: () => col,
@@ -27,7 +30,7 @@ function makeFakeItem(id, col, row, colSpan, rowSpan) {
 		getRowSpan: () => rowSpan,
 		getEffectiveSpans: () => ({ columnSpan: colSpan, rowSpan: rowSpan }),
 		getVisible: () => true,
-	};
+	});
 }
 
 describe("GridEngine property-based verification", () => {
@@ -64,7 +67,7 @@ describe("GridEngine property-based verification", () => {
 				const rects = calculateLayout(items, cols, rows);
 				assert.equal(rects.length, items.length);
 
-				const placed = rects.filter((r) => r.layout !== null).map((r) => r.layout);
+				const placed = rects.map((r) => r.layout).filter((layout) => layout !== null);
 				let totalArea = 0;
 				for (const r of placed) {
 					assert.ok(Number.isFinite(r.left) && Number.isFinite(r.top));
@@ -217,7 +220,7 @@ describe("CellGridHelper & BasicCellGridHelper property-based verification", () 
 					if (bestDist === Infinity) {
 						assert.equal(free, null);
 					} else {
-						assert.notEqual(free, null);
+						assert.ok(free);
 						assert.equal(
 							cellCheckCollision(
 								free.column,

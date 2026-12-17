@@ -1,5 +1,5 @@
 // SAP FE loads this CommonJS config before resolving TypeScript mock handlers.
-require("tsx/cjs");
+require("tsx/cjs/api").register();
 process.env.CDS_TYPESCRIPT = "tsx";
 
 module.exports = [

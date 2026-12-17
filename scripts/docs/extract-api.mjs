@@ -23,22 +23,7 @@ import {
 
 /** @import * as tsc from "typescript/sync" */
 
-/**
- * @typedef {object} SymbolBase
- * @property {string} name
- * @property {string} fqn
- * @property {boolean} isDefault
- * @property {string} kind
- * @property {string | null} since
- * @property {string | boolean | null} deprecated
- * @property {string} summary
- * @property {string} description
- * @property {string[]} see
- * @property {string[]} examples
- * @property {string} [reExportedFrom]
- * @property {boolean} [external]
- * @property {(ReturnType<typeof readControlMetadata> & ReturnType<typeof readGeneratedInterfaceInfo>) | null} [ui5Metadata]
- */
+/** @import {ApiSymbol, ApiModule, InheritanceEntry, MethodInfo} from "./api-model" */
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
 
@@ -126,26 +111,11 @@ function formatSignature(checker, sig) {
 }
 
 /**
- * @typedef {object} ClassMethod
- * @property {string} name
- * @property {boolean} static
- * @property {string} visibility
- * @property {ReturnType<typeof formatSignature>[]} overloads
- * @property {string} summary
- * @property {string} description
- * @property {string | null} since
- * @property {string | true | null} deprecated
- * @property {Record<string, string>} paramsDoc
- * @property {string | null} returns
- * @property {string[]} throws
- */
-
-/**
  * @param {tsc.Checker} checker
  * @param {ts.MethodDeclaration} member
  * @param {string} visibility
  * @param {ReturnType<typeof readJSDocInfo>} doc
- * @param {Map<string, ClassMethod>} seenMethods
+ * @param {Map<string, MethodInfo>} seenMethods
  * @param {Set<string>} overloadedKeys
  */
 function recordClassMethod(checker, member, visibility, doc, seenMethods, overloadedKeys) {
@@ -251,7 +221,7 @@ function extractClassProperty(checker, member, visibility, doc) {
 function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
 	const constructors = [];
 	const properties = [];
-	/** @type {Map<string, ClassMethod>} */
+	/** @type {Map<string, MethodInfo>} */
 	const seenMethods = new Map();
 	const overloadedKeys = collectOverloadedMethodKeys(decl);
 	const hasOverloadedCtor = decl.members.some((m) => ts.isConstructorDeclaration(m) && !m.body);
@@ -370,6 +340,7 @@ function isPublicLibraryRelPath(rel) {
  * @param {tsc.Symbol | undefined} sym
  * @param {ts.Declaration} decl
  * @param {string} srcDir
+ * @returns {InheritanceEntry | null}
  */
 function resolveLibraryInheritanceEntry(checker, sym, decl, srcDir) {
 	const sf = decl.getSourceFile();
@@ -396,6 +367,7 @@ function resolveLibraryInheritanceEntry(checker, sym, decl, srcDir) {
  * @param {tsc.Symbol | undefined} sym
  * @param {string} srcDir
  * @param {string} [fallbackName]
+ * @returns {InheritanceEntry}
  */
 function resolveInheritanceEntry(checker, sym, srcDir, fallbackName) {
 	const decl = (sym?.valueDeclaration ?? sym?.declarations?.[0])?.resolve();
@@ -605,7 +577,7 @@ function readEnumValues(decl) {
  * @param {tsc.Checker} checker
  * @param {tsc.Program} program
  * @param {ts.ClassDeclaration} primary
- * @param {SymbolBase} base
+ * @param {ApiSymbol} base
  * @param {string} sourceFilePath
  * @param {string} srcDir
  * @param {{ controls: Set<string>, elements: Set<string> }} manifestSets
@@ -619,8 +591,8 @@ function extractClassSymbol(checker, program, primary, base, sourceFilePath, src
 	const genSf = isUi5Control
 		? program.getSourceFile(sourceFilePath.replace(/\.ts$/, ".gen.d.ts"))
 		: undefined;
-	const genInfo = isUi5Control ? readGeneratedInterfaceInfo(genSf, base.name) : null;
-	const generatedSet = new Set(genInfo?.generatedAccessors ?? []);
+	const genInfo = readGeneratedInterfaceInfo(genSf, base.name);
+	const generatedSet = new Set(genInfo.generatedAccessors);
 	const inheritanceChain = extractInheritanceChain(checker, primary, srcDir);
 	const implementsChain = extractImplementsChain(checker, primary, srcDir);
 	return {
@@ -638,7 +610,7 @@ function extractClassSymbol(checker, program, primary, base, sourceFilePath, src
 /**
  * @param {tsc.Checker} checker
  * @param {ts.VariableDeclaration} primary
- * @param {SymbolBase} base
+ * @param {ApiSymbol} base
  * @param {ReturnType<typeof readJSDocInfo>} doc
  */
 function extractVariableSymbol(checker, primary, base, doc) {
@@ -671,11 +643,12 @@ function detectKind(decl) {
  * @param {tsc.Program} program
  * @param {ts.Declaration} primary
  * @param {ts.Declaration[]} decls
- * @param {SymbolBase} base
+ * @param {ApiSymbol} base
  * @param {ReturnType<typeof readJSDocInfo>} doc
  * @param {string} sourceFilePath
  * @param {string} srcDir
  * @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets
+ * @returns {ApiSymbol | null}
  */
 function extractDeclarationPayload(
 	checker,
@@ -785,6 +758,7 @@ function resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal) {
  * @param {string} sourceFilePath
  * @param {string} srcDir
  * @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets
+ * @returns {ApiSymbol | null}
  */
 function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcDir, manifestSets) {
 	const sym = rawSym.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(rawSym) : rawSym;
@@ -808,7 +782,7 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 	const name = isDefault ? (sym.name === "default" ? fallbackName : sym.name) : rawSym.name;
 	const fqn = isDefault ? moduleFqn : `${moduleFqn}.${name}`;
 
-	/** @type {SymbolBase} */
+	/** @type {ApiSymbol} */
 	const base = {
 		name,
 		fqn,
@@ -854,6 +828,7 @@ function deriveModuleGroup(modNoExt) {
  * @param {string} rootDir
  * @param {string} srcDir
  * @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets
+ * @returns {ApiModule | null}
  */
 function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
 	const modSym = checker.getSymbolAtLocation(sf);

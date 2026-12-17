@@ -22,6 +22,8 @@ import { checkDocsSymbols } from "./check-docs-symbols.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
+/** @import * as tsc from "typescript/sync" */
+
 const extracted = extractApiWithProgram();
 const { model, program, publicFiles, rootDir } = extracted;
 
@@ -29,6 +31,7 @@ const { model, program, publicFiles, rootDir } = extracted;
  * Create a tiny in-memory TypeScript program on disk for isolated AST gate tests.
  *
  * @param {Record<string, string>} files
+ * @param {(program: tsc.Program, paths: string[], tmp: string) => void} fn
  */
 function withTempProgram(files, fn) {
 	const tmp = mkdtempSync(join(tmpdir(), "guardrails-test-"));
@@ -122,10 +125,14 @@ describe("check-api", () => {
 							symbols: [
 								{
 									name: "PublicService",
+									isDefault: false,
 									fqn: "ui5.misc.util.sample.Sample.PublicService",
 									kind: "class",
 									since: "0.1.0",
-									members: { properties: [], methods: [{ name: "run" }] },
+									members: {
+										properties: [],
+										methods: [{ name: "run", overloads: [] }],
+									},
 								},
 							],
 						},

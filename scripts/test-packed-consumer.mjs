@@ -18,7 +18,8 @@ import { SourceMap } from "node:module";
 import * as ts from "typescript/ast";
 import { API } from "typescript/sync";
 import { resolvePackageBin } from "./run-server.mjs";
-import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
+import { npm } from "./npm-workspace-env.mjs";
+import { checkLibraryPack } from "./check-lib-pack.mjs";
 
 const lib = resolve(import.meta.dirname, "../packages/lib");
 const fixture = join(lib, "test", "consumer");
@@ -26,7 +27,6 @@ const manifest = JSON.parse(readFileSync(join(lib, "package.json"), "utf8"));
 /** @type {{ compilerOptions: { types: string[] } }} */
 const config = JSON.parse(readFileSync(join(fixture, "consumer.json"), "utf8"));
 
-const env = withoutWorkspaceSelectors(process.env);
 const tsc = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));
 // Pin the current release so upstream updates do not silently change the CI matrix.
 const current = "1.154.0";
@@ -35,21 +35,6 @@ const matrix = [
 	["@openui5/types", current],
 	["@sapui5/types", current],
 ];
-
-/**
- * @param {string} cwd
- * @param {...string} args
- */
-function npm(cwd, ...args) {
-	const cli = process.env.npm_execpath;
-	assert.ok(cli, "Run npm run test:consumer from the repository root.");
-	return execFileSync(process.execPath, [cli, ...args], {
-		cwd,
-		env,
-		encoding: "utf8",
-		stdio: ["ignore", "pipe", "inherit"],
-	});
-}
 
 /**
  * @param {string} cwd
@@ -221,25 +206,7 @@ function checkDemo(cwd, tarball) {
 // Each install has its own node_modules outside the monorepo. Only the compiler and UI5 CLI are shared.
 const temp = mkdtempSync(join(tmpdir(), "ui5-packed-consumer-"));
 try {
-	const stage = join(lib, "dist");
-	assert.ok(existsSync(join(stage, "package.json")), "Run npm run build before packing.");
-	/** @type {{ name: string, filename: string, files: { path: string }[] }[]} */
-	const packs = JSON.parse(npm(stage, "pack", "--json", "--pack-destination", temp));
-	assert.deepEqual(
-		packs.map((pkg) => pkg.name),
-		[manifest.name],
-	);
-	const [pack] = packs;
-	for (const entry of [
-		"resources/ui5/misc/util/library.js",
-		"index.d.ts",
-		".ui5/build-manifest.json",
-	]) {
-		assert.ok(
-			pack.files.some((file) => file.path === entry),
-			"Missing " + entry + ". Run npm run build first.",
-		);
-	}
+	const pack = checkLibraryPack(temp);
 	for (const [index, [framework, version]] of matrix.entries()) {
 		assert.match(version, /^\d+\.\d+\.\d+$/, "Pin each tested UI5 version exactly.");
 		const spec = framework + "@" + version;

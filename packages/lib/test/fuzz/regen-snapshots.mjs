@@ -36,6 +36,8 @@ const TAB = "\t";
 // Serialise a single expected entry. Indentation `depth` counts tabs; the
 // opening `{` is written at `depth` tabs, inner keys at `depth + 1`, etc.
 // Property order matches the snapshot module's existing style exactly.
+/** @import {SnapshotFixtureExpected} from "../qunit/spatial/dynamicgrid/fixtures/engine-snapshots.ts" */
+/** @param {SnapshotFixtureExpected} entry @param {number} depth */
 function formatExpectedEntry(entry, depth) {
 	const pad = TAB.repeat(depth);
 	const inner = TAB.repeat(depth + 1);
@@ -63,6 +65,7 @@ function formatExpectedEntry(entry, depth) {
 // Render the full `expected: [ ... ],` block (keyword + array + trailing
 // comma) at a given tab depth. `depth` is the tab count for the `expected:`
 // line itself (the fixture-object level, typically 2 tabs inside `fixtures`).
+/** @param {SnapshotFixtureExpected[]} entries @param {number} depth */
 function formatExpectedBlock(entries, depth) {
 	const pad = TAB.repeat(depth);
 	if (entries.length === 0) {
@@ -77,6 +80,7 @@ function formatExpectedBlock(entries, depth) {
 // For safety we scan for the fixture-key line `\tNAME: {`, then find the
 // first `\n\t\texpected: [` inside that block, walk balanced brackets to
 // the closing `],`, and splice.
+/** @param {string} text @param {string} fixtureName @param {string} newExpectedBlock */
 function rewriteFixtureExpected(text, fixtureName, newExpectedBlock) {
 	const keyPattern = new RegExp(`\\n\\t${fixtureName}:\\s*\\{\\n`);
 	const keyMatch = keyPattern.exec(text);

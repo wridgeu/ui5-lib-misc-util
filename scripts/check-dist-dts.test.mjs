@@ -9,6 +9,7 @@ import { checkDistDts, checkDtsSource } from "./check-dist-dts.mjs";
 
 const CLI_PATH = resolve(import.meta.dirname, "./check-dist-dts.mjs");
 
+/** @satisfies {Record<string, (d: {name: string, type: string}) => string[]>} */
 const DECL_EMITTERS = {
 	exportConst: (d) => [`export const ${d.name}: ${d.type};`],
 	defaultExport: (d) => [`const ${d.name}: ${d.type};`, `export default ${d.name};`],
@@ -139,6 +140,7 @@ declare module "ui5/misc/util/example/Clean" {
 						encoding: "utf8",
 					}),
 				(err) => {
+					assert.ok(err instanceof Error && "stderr" in err && "status" in err);
 					const stderr = String(err.stderr ?? "");
 					return (
 						err.status === 1 &&
@@ -154,6 +156,7 @@ declare module "ui5/misc/util/example/Clean" {
 
 	it("property: matches exact oracle over arbitrary combinations of exports, re-exports, type-only exports, and types", () => {
 		const arbIdent = fc.stringMatching(/^[A-Za-z][A-Za-z0-9]{2,10}$/);
+		/** @type {fc.Arbitrary<keyof typeof DECL_EMITTERS>} */
 		const arbKind = fc.constantFrom(
 			"exportConst",
 			"defaultExport",
@@ -187,7 +190,8 @@ declare module "ui5/misc/util/example/Clean" {
 					let seenDefault = false;
 					const normalized = decls.map((d) => {
 						if (d.kind === "defaultExport") {
-							if (seenDefault) return { ...d, kind: "namedExport" };
+							if (seenDefault)
+								return { ...d, kind: /** @type {const} */ ("namedExport") };
 							seenDefault = true;
 						}
 						return d;

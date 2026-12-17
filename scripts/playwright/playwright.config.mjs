@@ -1,15 +1,17 @@
 import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
-import { SUITES, resolveSelectedProjects, resolveSuiteServerConfig } from "./qunit-shared.mjs";
+import {
+	SUITES,
+	suiteNames,
+	resolveSelectedProjects,
+	resolveSuiteServerConfig,
+} from "./qunit-shared.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const selectedProjects = resolveSelectedProjects();
 
 const suiteServers = Object.fromEntries(
-	Object.keys(SUITES).map((name) => [
-		name,
-		resolveSuiteServerConfig(name, { repoRoot: REPO_ROOT }),
-	]),
+	suiteNames.map((name) => [name, resolveSuiteServerConfig(name, { repoRoot: REPO_ROOT })]),
 );
 
 const seenServerUrls = new Set();
@@ -24,11 +26,11 @@ for (const name of selectedProjects) {
 	webServer.push({
 		name,
 		command: resolved.command,
-		url: suite.readyPath ? `${resolved.baseUrl}${suite.readyPath}` : resolved.baseUrl,
+		url: "readyPath" in suite ? `${resolved.baseUrl}${suite.readyPath}` : resolved.baseUrl,
 		cwd: REPO_ROOT,
 		reuseExistingServer: resolved.reuseExistingServer,
-		gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
-		timeout: suite.readyTimeoutMs ?? 60_000,
+		gracefulShutdown: { signal: /** @type {const} */ ("SIGTERM"), timeout: 5_000 },
+		timeout: "readyTimeoutMs" in suite ? suite.readyTimeoutMs : 60_000,
 	});
 }
 
@@ -51,10 +53,10 @@ export default defineConfig({
 	projects: Object.entries(SUITES).map(([name, suite]) => ({
 		name,
 		testMatch: suite.testMatch,
-		...(suite.testIgnore ? { testIgnore: suite.testIgnore } : {}),
+		...("testIgnore" in suite ? { testIgnore: suite.testIgnore } : {}),
 		use: {
 			baseURL: suiteServers[name].baseUrl,
-			...(suite.flpMode ? { flpMode: true } : {}),
+			...("flpMode" in suite && suite.flpMode ? { flpMode: true } : {}),
 		},
 	})),
 	...(webServer.length > 0 ? { webServer } : {}),

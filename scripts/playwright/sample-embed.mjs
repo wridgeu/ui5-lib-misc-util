@@ -7,6 +7,7 @@ import { chromium } from "@playwright/test";
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
 const base = ("/" + (process.env.DOCS_BASE?.trim() ?? "") + "/").replace(/\/+/g, "/");
 
+/** @param {import("@playwright/test").Locator} locator @param {string} message */
 async function assertFocused(locator, message) {
 	assert.ok(await locator.evaluate((el) => el === el.ownerDocument.activeElement), message);
 }
@@ -118,7 +119,7 @@ try {
 		while (el.nextElementSibling) el.nextElementSibling.remove();
 	});
 	await first.evaluate((el) => {
-		el.disabled = true;
+		el.setAttribute("disabled", "");
 	});
 	await frameLast.focus();
 	await page.keyboard.press("Tab");
@@ -127,7 +128,7 @@ try {
 		"wrap skips a disabled first action",
 	);
 	await first.evaluate((el) => {
-		el.disabled = false;
+		el.removeAttribute("disabled");
 	});
 	await frameFirst.focus();
 	await page.keyboard.press("Escape");
@@ -138,6 +139,7 @@ try {
 		.locator(".vp-doc table")
 		.first()
 		.evaluate((el) => {
+			if (!(el instanceof HTMLTableElement)) throw new Error("Expected a table");
 			const cell = el.insertRow().insertCell();
 			cell.style.minWidth = "200vw";
 			cell.innerHTML =
@@ -193,10 +195,14 @@ try {
 		"table restores background",
 	);
 	await assertFocused(expandTable, "Escape returns focus to the table trigger");
-	await expandTable.evaluate((el) => el.click());
+	await expandTable.evaluate((el) => {
+		if (!(el instanceof HTMLElement)) throw new Error("Expected a table trigger");
+		el.click();
+	});
 	await close.waitFor();
 	await expandTable.evaluate((el) => {
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+		if (!(el instanceof HTMLElement)) throw new Error("Expected a table trigger");
 		el.click();
 	});
 	await close.waitFor();

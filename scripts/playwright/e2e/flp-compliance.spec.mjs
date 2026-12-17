@@ -1,11 +1,13 @@
 import { expect, t, test } from "./ui5-fixtures.mjs";
 
+/** @param {import("@playwright/test").Page} page */
 function getGlobalMessageCount(page) {
 	return page.evaluate(
 		() =>
 			new Promise((resolve, reject) => {
 				globalThis.sap.ui.require(
 					["sap/ui/core/Messaging"],
+					/** @param {typeof import("sap/ui/core/Messaging").default} Messaging */
 					(Messaging) => {
 						const data = Messaging.getMessageModel().getData();
 						resolve(Array.isArray(data) ? data.length : 0);
@@ -32,11 +34,18 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 			const componentDensity = await new Promise((resolve, reject) => {
 				globalThis.sap.ui.require(
 					["sap/ui/core/ComponentRegistry"],
+					/** @param {typeof import("sap/ui/core/ComponentRegistry").default} ComponentRegistry */
 					(ComponentRegistry) => {
 						const appComp = Object.values(ComponentRegistry.all()).find(
 							(c) => c.getMetadata().getName() === "demo.util.app.Component",
 						);
-						resolve(appComp ? appComp.getContentDensityClass() : null);
+						resolve(
+							appComp &&
+								"getContentDensityClass" in appComp &&
+								typeof appComp.getContentDensityClass === "function"
+								? appComp.getContentDensityClass()
+								: null,
+						);
 					},
 					reject,
 				);

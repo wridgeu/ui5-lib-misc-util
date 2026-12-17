@@ -15,14 +15,18 @@ import { extractApi } from "./extract-api.mjs";
 import { parseChangelogText } from "./parse-changelog.mjs";
 import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
 
-describe("extractApi", () => {
-	const model = extractApi();
+const model = extractApi();
 
+describe("extractApi", () => {
 	it("preserves optional fields and leaves constructor prefixes to the site", () => {
 		const symbols = model.modules.flatMap((m) => m.symbols);
 		const options = symbols.find((s) => s.name === "BarcodeExportOptions");
-		assert.equal(options.members.properties.find((p) => p.name === "mimeType").optional, true);
+		assert.equal(
+			options?.members?.properties?.find((p) => p.name === "mimeType")?.optional,
+			true,
+		);
 		const actionState = symbols.find((s) => s.name === "ActionState");
+		assert.ok(actionState?.members?.constructors);
 		assert.match(actionState.members.constructors[0].signature, /^</);
 	});
 
@@ -30,6 +34,7 @@ describe("extractApi", () => {
 		const fn = model.modules
 			.flatMap((m) => m.symbols)
 			.find((s) => s.name === "addEventDelegateOnce");
+		assert.ok(fn?.overloads);
 		assert.deepEqual(
 			fn.overloads.map((o) => o.params[1].type),
 			["ControlDelegateMethod", "ElementDelegateMethod"],
@@ -89,6 +94,7 @@ describe("extractApi", () => {
 		const ctrl = mod.symbols.find((s) => s.isDefault);
 		assert.ok(ctrl, "BasicCellGrid default symbol should be present");
 		assert.equal(ctrl.kind, "control");
+		assert.ok(ctrl.members?.methods);
 		assert.equal(ctrl.since, "0.1.0");
 		assert.ok(ctrl.ui5Metadata, "Control should carry ui5Metadata");
 		assert.equal(ctrl.ui5Metadata.settingsType, "$BasicCellGridSettings");
@@ -112,11 +118,13 @@ describe("extractApi", () => {
 		const cgMod = model.modules.find((m) => m.id === "ui5/misc/util/spatial/cellgrid/CellGrid");
 		const cg = cgMod?.symbols.find((s) => s.isDefault);
 		assert.ok(
-			cg?.members.methods.some((m) => m.name === "checkPlacement"),
+			cg?.members?.methods?.some((m) => m.name === "checkPlacement"),
 			"Public custom methods on controls must be preserved",
 		);
 		assert.ok(
-			!cg?.members.methods.some((m) => m.name === "ontap" || m.name === "onBeforeRendering"),
+			!cg?.members?.methods?.some(
+				(m) => m.name === "ontap" || m.name === "onBeforeRendering",
+			),
 			"UI5 lifecycle/delegate hooks must be omitted from control methods",
 		);
 		assert.ok(
@@ -253,7 +261,7 @@ describe("extractApi", () => {
 				]) {
 					if (entry.source === "library") {
 						assert.ok(
-							validSlugs.has(entry.apiSlug),
+							entry.apiSlug && validSlugs.has(entry.apiSlug),
 							`${sym.fqn} references non-public library slug "${entry.apiSlug}"`,
 						);
 					}
@@ -270,6 +278,7 @@ describe("extractApi", () => {
 	});
 
 	it("omits implementation signatures on overloaded methods", () => {
+		/** @param {string} modId @param {string} methodName */
 		const findMethod = (modId, methodName) => {
 			const mod = model.modules.find((m) => m.id === modId);
 			const sym = mod?.symbols.find((s) => s.isDefault);
@@ -305,7 +314,7 @@ describe("extractApi", () => {
 
 describe("checkSince", () => {
 	it("passes on the real library API model", () => {
-		const res = checkSince(extractApi());
+		const res = checkSince(model);
 		assert.equal(res.ok, true, res.errors.join("\n"));
 		assert.ok(res.checkedCount > 30);
 	});
@@ -582,6 +591,7 @@ describe("checkSiteBuild", () => {
 
 describe("demoRoutes registry drift check", () => {
 	const rootDir = resolve(import.meta.dirname, "../..");
+	/** @type {{"sap.ui5": {routing: {routes: {pattern: string}[]}}}} */
 	const manifest = JSON.parse(
 		readFileSync(resolve(rootDir, "packages/demo-app/webapp/manifest.json"), "utf8"),
 	);
@@ -624,7 +634,6 @@ describe("demoRoutes registry drift check", () => {
 	});
 
 	it("covers every public moduleGroup extracted from packages/lib", () => {
-		const model = extractApi();
 		const groups = new Set(model.modules.map((m) => m.moduleGroup));
 		for (const group of groups) {
 			if (group === "library") continue;

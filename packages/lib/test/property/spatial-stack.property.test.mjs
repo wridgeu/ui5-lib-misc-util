@@ -18,6 +18,8 @@ import {
 	unorientPoint,
 } from "../../src/spatial/stack/StackHelper.ts";
 
+/** @import {OrientedStackBox, NormalizedStackBox, StackBoxInput} from "../../src/spatial/stack/StackHelper.ts" */
+/** @type {import("../../src/spatial/stack/StackOrientation.ts").default[]} */
 const ORIENTATIONS = ["Front", "Right", "Back", "Left"];
 const arbOrientation = fc.constantFrom(...ORIENTATIONS);
 
@@ -51,6 +53,7 @@ const arbBoxInput = fc.record({
  * Returns the maximum camera-facing depth s = x + y + z where the ray intersects the box,
  * or null if the ray misses the box.
  */
+/** @param {OrientedStackBox} box @param {number} rawX @param {number} rawY */
 function rayBoxMaxDepth(box, rawX, rawY) {
 	const cos30 = 0.8660254;
 	// u = x - y = rawX / cos30
@@ -71,8 +74,10 @@ function rayBoxMaxDepth(box, rawX, rawY) {
 	return { minDepth: 2 * rawY + 3 * zMin, maxDepth: 2 * rawY + 3 * zMax };
 }
 
+/** @param {Set<number>[]} edges */
 function hasDirectedCycle(edges) {
 	const color = new Uint8Array(edges.length); // 0=unvisited, 1=visiting, 2=done
+	/** @param {number} u @returns {boolean} */
 	const dfs = (u) => {
 		color[u] = 1;
 		for (const v of edges[u]) {
@@ -87,8 +92,10 @@ function hasDirectedCycle(edges) {
 	return false;
 }
 
+/** @param {OrientedStackBox[]} sorted */
 function collectRayOcclusion(sorted) {
 	const bounds = sorted.map(projectRawBoxBounds);
+	/** @type {Set<number>[]} */
 	const rayEdges = Array.from({ length: sorted.length }, () => new Set());
 	const violations = [];
 
@@ -124,6 +131,7 @@ function collectRayOcclusion(sorted) {
 	return { rayEdges, violations };
 }
 
+/** @param {OrientedStackBox} ob */
 function projectRawBoxBounds(ob) {
 	const cos30 = 0.8660254;
 	const sin30 = 0.5;
@@ -181,7 +189,11 @@ describe("StackHelper property-based verification", () => {
 					assert.ok(Math.abs(roundTrippedPt.x - x) < 1e-9);
 					assert.ok(Math.abs(roundTrippedPt.y - y) < 1e-9);
 
+					/** @type {NormalizedStackBox} */
 					const normBox = {
+						weight: 0,
+						volume: len * wid * 100,
+						layers: [1],
 						key: "A",
 						x,
 						y,
@@ -417,6 +429,7 @@ describe("StackHelper property-based verification", () => {
 				{ minLength: 2, maxLength: 16 },
 			)
 			.map((specs) => {
+				/** @type {StackBoxInput[]} */
 				const placed = [];
 				for (let i = 0; i < specs.length; i++) {
 					const s = specs[i];
@@ -607,6 +620,7 @@ describe("StackHelper property-based verification", () => {
 						if (covered) coveredCells++;
 					}
 				}
+				assert.ok(baseResult);
 				assert.equal(baseResult.isTopCovered, coveredCells >= 50);
 			}),
 			{ numRuns: 200 },
@@ -720,8 +734,8 @@ describe("StackHelper property-based verification", () => {
 								l === b.layer ||
 								(l > b.layer && z > b.z + TOL && z < b.z + b.height - TOL),
 						)
-						.map(([l]) => l)
-						.toSorted((a, c) => seat.get(a) - seat.get(c) || a - c);
+						.toSorted(([a, az], [c, cz]) => az - cz || a - c)
+						.map(([layer]) => layer);
 					assert.deepEqual(b.layers, expected, b.key);
 					for (const l of seat.keys())
 						assert.equal(isInLayer(b, l), expected.includes(l));

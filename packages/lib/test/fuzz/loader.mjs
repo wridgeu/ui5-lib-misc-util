@@ -20,7 +20,8 @@ const srcRoot = resolvePath(here, "..", "..", "src");
 
 const UI5_PREFIX = "ui5/misc/util/";
 
-export function resolve(specifier, context, nextResolve) {
+/** @type {import("node:module").ResolveHook} */
+export const resolve = (specifier, context, nextResolve) => {
 	if (specifier === "sap/base/Log") {
 		return { url: logStubUrl, shortCircuit: true };
 	}
@@ -38,4 +39,4 @@ export function resolve(specifier, context, nextResolve) {
 		return nextResolve(`${specifier}.ts`, context);
 	}
 	return nextResolve(specifier, context);
-}
+};

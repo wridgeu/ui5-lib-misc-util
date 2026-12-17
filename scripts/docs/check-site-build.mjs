@@ -20,6 +20,10 @@ function isUnexpectedDemoArtifact(rel) {
 	return !ALLOWED_STATIC_DEMO_EXTENSIONS.has(extname(name).toLowerCase());
 }
 
+/**
+ * @param {string} distDir
+ * @param {string[]} errors
+ */
 function checkDemoBundle(distDir, errors) {
 	const demoDir = join(distDir, "demo");
 	const demoIndex = join(demoDir, "index.html");
@@ -69,6 +73,13 @@ const LEAKED_VUE_TOKENS = [
 const UNRENDERED_VUE_TAGS = VUE_COMPONENT_NAMES.map((name) => `<${name.toLowerCase()}`);
 
 /** Verifies that every root-relative `<img src>` carries `base` and resolves to a real file in `distDir`. */
+/**
+ * @param {string} rel
+ * @param {string} html
+ * @param {string[]} errors
+ * @param {string} base
+ * @param {string} distDir
+ */
 function checkLocalImageAssets(rel, html, errors, base, distDir) {
 	for (const [, src] of html.matchAll(/<img\b[^>]*\bsrc="(\/[^"]*)"/g)) {
 		if (src.startsWith("//")) continue;
@@ -91,10 +102,17 @@ function checkLocalImageAssets(rel, html, errors, base, distDir) {
 	}
 }
 
+/**
+ * @param {string} filePath
+ */
 function isExistingFile(filePath) {
 	return statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
+/**
+ * @param {string} distDir
+ * @param {string} relTarget
+ */
 function resolveDistTarget(distDir, relTarget) {
 	if (!relTarget || relTarget === "/") return isExistingFile(join(distDir, "index.html"));
 	const trimmed = relTarget.replace(/^\/+|\/+$/g, "");
@@ -105,6 +123,13 @@ function resolveDistTarget(distDir, relTarget) {
 	);
 }
 
+/**
+ * @param {string} rel
+ * @param {string} html
+ * @param {string[]} errors
+ * @param {string} base
+ * @param {string} distDir
+ */
 function checkNewTabBaseLinks(rel, html, errors, base, distDir) {
 	// The router adds the base on click, but not for new-tab links, so these must carry it already.
 	for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
@@ -125,12 +150,21 @@ function checkNewTabBaseLinks(rel, html, errors, base, distDir) {
 	}
 }
 
+/**
+ * @param {string} rel
+ * @param {string} html
+ * @param {string[]} errors
+ */
 function checkBrokenRelativeSourceLinks(rel, html, errors) {
 	for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="((?:\.\.\/)+packages\/[^"]*)"/gi)) {
 		errors.push(`${rel}: unrewritten relative repo link ${href}`);
 	}
 }
 
+/**
+ * @param {string} distDir
+ * @param {string[]} errors
+ */
 function checkLocalSearchIndex(distDir, errors) {
 	const indexFiles = globSync("assets/chunks/@localSearchIndexroot*.js", { cwd: distDir });
 	if (indexFiles.length === 0) return;
@@ -144,6 +178,13 @@ function checkLocalSearchIndex(distDir, errors) {
 	}
 }
 
+/**
+ * @param {string} rel
+ * @param {string} html
+ * @param {string[]} errors
+ * @param {string} base
+ * @param {string} distDir
+ */
 function checkHtmlFile(rel, html, errors, base, distDir) {
 	if (/class="[^"]*\blanguage-mermaid\b/.test(html)) {
 		errors.push(`${rel}: contains unrendered Mermaid code block (language-mermaid)`);
@@ -201,6 +242,7 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 	}
 
 	const htmlFiles = globSync("**/*.html", { cwd: distDir, exclude: ["demo/**"] }).toSorted();
+	/** @type {string[]} */
 	const errors = [];
 	let htmlFilesChecked = 0;
 	let mermaidRenderedCount = 0;

@@ -4,6 +4,8 @@
 
 import * as ts from "typescript/ast";
 
+/** @import {ApiSymbol} from "./api-model" */
+
 /** @param {ts.Node} node */
 function getPropertyNameText(node) {
 	if (ts.isIdentifier(node) || ts.isStringLiteral(node) || ts.isNumericLiteral(node)) {
@@ -351,4 +353,18 @@ export function readGeneratedInterfaceInfo(genSourceFile, className) {
 
 	visit(genSourceFile);
 	return { settingsType, generatedAccessors: [...accessors].toSorted() };
+}
+
+/**
+ * Members with their own documentation, shared by link and version checks.
+ * @param {Pick<ApiSymbol, "members" | "ui5Metadata" | "values">} sym
+ */
+export function* documentedMembers(sym) {
+	yield* sym.members?.properties ?? [];
+	yield* sym.members?.methods ?? [];
+	yield* sym.ui5Metadata?.properties ?? [];
+	yield* sym.ui5Metadata?.aggregations ?? [];
+	yield* sym.ui5Metadata?.associations ?? [];
+	yield* sym.ui5Metadata?.events ?? [];
+	yield* sym.values ?? [];
 }

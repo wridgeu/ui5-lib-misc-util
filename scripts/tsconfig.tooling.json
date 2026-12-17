@@ -1,23 +1,19 @@
 {
+	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
 		"allowJs": true,
 		"checkJs": true,
 		"noEmit": true,
-		"module": "NodeNext",
-		"target": "ES2024",
-		"lib": ["ES2025", "DOM"],
-		"types": ["node"],
-		"strict": true,
-		"skipLibCheck": true
+		"module": "Preserve",
+		"allowImportingTsExtensions": true,
+		"lib": ["ES2025", "DOM", "DOM.Iterable"],
+		"types": ["node", "@openui5/types"]
 	},
-	"files": [
-		"check-dist-dts.mjs",
-		"check-xml-controls.mjs",
-		"docs/check-api.mjs",
-		"docs/check-docs-symbols.mjs",
-		"docs/extract-api.mjs",
-		"prepare-lib-package.mjs",
-		"test-packed-consumer.mjs",
-		"verify-gen-interfaces.mjs"
+	"include": [
+		"**/*",
+		"../*.mjs",
+		"../packages/**/*.config.mjs",
+		"../packages/demo-app/webapp/mockdata/config.js",
+		"../packages/demo-app/flp-companion/webapp/Component.js"
 	]
 }

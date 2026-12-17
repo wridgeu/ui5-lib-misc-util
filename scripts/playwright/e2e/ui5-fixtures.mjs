@@ -2,6 +2,18 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test as base, expect } from "@playwright/test";
 
+/** @import * as pw from "@playwright/test" */
+/** @import CoreModule from "sap/ui/core/Core" */
+/** @import ReplayModule from "sap/ui/test/RecordReplay" */
+
+/** @param {pw.Locator} locator */
+export async function visibleBox(locator) {
+	await locator.scrollIntoViewIfNeeded();
+	const box = await locator.boundingBox();
+	if (!box) throw new Error(`Expected a visible bounding box for ${locator}`);
+	return box;
+}
+
 const UI5_READY_TIMEOUT_MS = 30_000;
 const I18N_PATH = resolve(
 	import.meta.dirname,
@@ -31,6 +43,7 @@ function unescapePropertiesValue(raw) {
  * as the demo views instead of duplicating strings or relying on loose regexes.
  */
 function loadI18nBundle() {
+	/** @type {Map<string,string>} */
 	const map = new Map();
 	const lines = readFileSync(I18N_PATH, "utf8").split(/\r?\n/);
 	for (let i = 0; i < lines.length; i++) {
@@ -70,7 +83,7 @@ export function t(key) {
  * Wait until OpenUI5 Core is ready and `sap/ui/test/RecordReplay.waitForUI5()`
  * reports no pending rendering, XHR/OData, or animation work.
  *
- * @param {import("@playwright/test").Page} page
+ * @param {pw.Page} page
  */
 async function waitForUI5(page) {
 	await page.waitForFunction(() => typeof globalThis.sap?.ui?.require === "function", null, {
@@ -81,6 +94,7 @@ async function waitForUI5(page) {
 			new Promise((resolveWait, rejectWait) => {
 				globalThis.sap.ui.require(
 					["sap/ui/core/Core", "sap/ui/test/RecordReplay"],
+					/** @param {typeof CoreModule} Core @param {typeof ReplayModule} RecordReplay */
 					(Core, RecordReplay) => {
 						Core.ready()
 							.then(() => RecordReplay.waitForUI5({ timeout }))
@@ -93,6 +107,9 @@ async function waitForUI5(page) {
 	);
 }
 
+/**
+ * @param {string} url
+ */
 function isBenignFlpSandboxProbe(url) {
 	return (
 		url.includes("library-preload.") ||
@@ -109,16 +126,35 @@ function isBenignFlpSandboxProbe(url) {
 }
 
 /**
+ * @typedef {{
+ *   isFlp: boolean, t: typeof t, byId(localId: string): pw.Locator,
+ *   waitForUI5(): Promise<void>, open(hashPattern?: string): Promise<void>,
+ *   openFlpHash(hash: string): Promise<void>, expectPageTitle(title:string): Promise<void>,
+ *   navigateCrossApp(target:NavigationTarget): Promise<void>,
+ *   selectOption(localId:string, label:string): Promise<void>,
+ *   eventLog(): pw.Locator, goBack(): Promise<void>,
+ *   touchDrag(fromX:number, fromY:number, toX:number, toY:number, steps?:number): Promise<void>,
+ *   touchHold(locator:pw.Locator, untilFn:() => Promise<void>): Promise<void>,
+ *   installWebAudioSpy(): Promise<void>, readWebAudioSpy(): Promise<AudioSpy>
+ * }} Ui5Helpers
+ * @typedef {{flpMode:boolean, pageErrorGuard:void, consoleErrors:string[], ui5:Ui5Helpers}} Fixtures
+ */
+
+/**
  * Extended Playwright `test` fixture for OpenUI5 E2E specs:
  * - Auto-fixture fails teardown if any uncaught `pageerror` fired (preserving stacks).
  * - Exposes `ui5` helpers for route navigation, `RecordReplay.waitForUI5()`,
  *   view-scoped ID lookup, `sap.m.Select` interaction, touch gestures, and console tracking.
+ * @type {pw.TestType<pw.PlaywrightTestArgs & pw.PlaywrightTestOptions & Fixtures, pw.PlaywrightWorkerArgs & pw.PlaywrightWorkerOptions>}
  */
 export const test = base.extend({
 	flpMode: [false, { option: true }],
 	pageErrorGuard: [
+		/** @param {{page:pw.Page}} args @param {() => Promise<void>} use @param {pw.TestInfo} testInfo */
 		async ({ page }, use, testInfo) => {
+			/** @type {string[]} */
 			const pageErrors = [];
+			/** @param {Error} err */
 			const onPageError = (err) => {
 				pageErrors.push(err.stack || err.message);
 			};
@@ -142,12 +178,15 @@ export const test = base.extend({
 		{ auto: true },
 	],
 	consoleErrors: async ({ page, flpMode }, use) => {
+		/** @type {string[]} */
 		const errors = [];
+		/** @param {pw.Response} res */
 		const onResponse = (res) => {
 			if (res.status() === 404 && !isBenignFlpSandboxProbe(res.url())) {
 				errors.push(`HTTP 404: ${res.url()}`);
 			}
 		};
+		/** @param {pw.ConsoleMessage} msg */
 		const onConsole = (msg) => {
 			if (msg.type() !== "error") return;
 			const text = msg.text();
@@ -178,9 +217,12 @@ export const test = base.extend({
 		}
 		page.off("console", onConsole);
 	},
+	/** @param {{page: pw.Page, flpMode:boolean}} args @param {(helpers: Ui5Helpers) => Promise<void>} use */
 	ui5: async ({ page, flpMode }, use) => {
+		/** @param {string} localId */
 		const byId = (localId) => page.locator(`[id$="--${localId}"]`);
 
+		/** @param {string} componentName @param {boolean} shouldExist */
 		const waitForComponentPresence = async (componentName, shouldExist) => {
 			await page.waitForFunction(
 				({ name, expected }) => {
@@ -196,6 +238,7 @@ export const test = base.extend({
 			);
 		};
 
+		/** @param {string} url @param {{name:string, present:boolean}} [expectedComponent] */
 		const gotoAndWait = async (url, expectedComponent) => {
 			// When already inside `/test/flp.html`, update the hash in place rather than
 			// calling `page.goto()` so query params added by ushell/preview-middleware
@@ -227,6 +270,7 @@ export const test = base.extend({
 			}
 		};
 
+		/** @type {Ui5Helpers} */
 		const ui5 = {
 			isFlp: flpMode,
 			t,
@@ -375,9 +419,7 @@ export const test = base.extend({
 			 * resolves, guaranteeing `touchEnd` and CDP detach in `finally`.
 			 */
 			async touchHold(locator, untilFn) {
-				await locator.scrollIntoViewIfNeeded();
-				const box = await locator.boundingBox();
-				expect(box, "touchHold target must have a visible bounding box").not.toBeNull();
+				const box = await visibleBox(locator);
 				const cdp = await page.context().newCDPSession(page);
 				try {
 					await cdp.send("Input.dispatchTouchEvent", {
@@ -411,6 +453,7 @@ export const test = base.extend({
 					if (!NativeAudioContext || window.__webAudioSpy) {
 						return;
 					}
+					/** @type {AudioSpy} */
 					const spy = {
 						contextsCreated: 0,
 						contextsClosed: 0,
@@ -422,8 +465,9 @@ export const test = base.extend({
 					window.__webAudioSpy = spy;
 
 					class InstrumentedAudioContext extends NativeAudioContext {
-						constructor(...args) {
-							super(...args);
+						/** @param {AudioContextOptions} [options] */
+						constructor(options) {
+							super(options);
 							spy.contextsCreated++;
 							this._isFirstGain = true;
 						}
@@ -460,6 +504,7 @@ export const test = base.extend({
 
 						createOscillator() {
 							const osc = super.createOscillator();
+							/** @type {AudioSpy["oscillators"][number]} */
 							const record = {
 								type: osc.type,
 								frequencies: [],
@@ -505,7 +550,10 @@ export const test = base.extend({
 				});
 			},
 			readWebAudioSpy() {
-				return page.evaluate(() => window.__webAudioSpy ?? null);
+				return page.evaluate(() => {
+					if (!window.__webAudioSpy) throw new Error("Web Audio spy was not installed");
+					return window.__webAudioSpy;
+				});
 			},
 		};
 

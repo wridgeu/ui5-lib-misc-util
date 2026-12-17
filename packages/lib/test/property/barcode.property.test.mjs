@@ -1,13 +1,24 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
-import bwipjsNode from "bwip-js/node";
+import { toSVG } from "bwip-js/node";
 import BarcodeError from "../../src/barcode/BarcodeError.ts";
 import BarcodeGenerator from "../../src/barcode/BarcodeGenerator.ts";
 import BwipJsEncoder from "../../src/barcode/BwipJsEncoder.ts";
+/** @import {BwipJsRuntime, BwipJsRenderOptions} from "../../src/barcode/BwipJsEncoder.ts" */
+/** @import {BarcodeEncoder} from "../../src/barcode/BarcodeEncoder.ts" */
+
+// The Node build of bwip-js only provides the SVG path used here.
+/** @type {BwipJsRuntime} */
+const svgRuntime = {
+	toSVG,
+	toCanvas() {
+		throw new Error("Canvas is unavailable in Node");
+	},
+};
 
 it("renders CSS opaque white and percentage RGB without interpreting alpha as CMYK", async () => {
-	const encoder = new BwipJsEncoder({ bwipjs: bwipjsNode });
+	const encoder = new BwipJsEncoder({ bwipjs: svgRuntime });
 	const svg = await encoder.toSVG({
 		value: "A",
 		symbology: "Code128",
@@ -28,7 +39,7 @@ for (const foregroundColor of [
 	"rgb(0\t128\n255 / 100%)",
 ]) {
 	it(`renders opaque decimal channels and alpha in ${foregroundColor}`, async () => {
-		const encoder = new BwipJsEncoder({ bwipjs: bwipjsNode });
+		const encoder = new BwipJsEncoder({ bwipjs: svgRuntime });
 		const svg = await encoder.toSVG({
 			value: "A",
 			symbology: "Code128",
@@ -67,14 +78,21 @@ const arbRawBcid = fc
 	})
 	.map((chars) => chars.join(""));
 
-function createMockRuntime(onOptions) {
+function createMockRuntime() {
+	/** @type {BwipJsRenderOptions | undefined} */
+	let options;
+	/** @type {BwipJsRuntime & {readonly captured: BwipJsRenderOptions}} */
 	return {
+		get captured() {
+			assert.ok(options);
+			return options;
+		},
 		toSVG(opts) {
-			onOptions?.(opts);
+			options = opts;
 			return `<svg viewBox="0 0 10 10">${opts.text}</svg>`;
 		},
 		toCanvas(canvas, opts) {
-			onOptions?.(opts);
+			options = opts;
 			return canvas;
 		},
 	};
@@ -125,12 +143,8 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 				fc.integer({ min: 0, max: 255 }),
 				fc.boolean(),
 				async (symbology, value, rotation, r, g, b, showText) => {
-					let captured = null;
-					const encoder = new BwipJsEncoder({
-						bwipjs: createMockRuntime((opts) => {
-							captured = opts;
-						}),
-					});
+					const runtime = createMockRuntime();
+					const encoder = new BwipJsEncoder({ bwipjs: runtime });
 
 					await encoder.toSVG({
 						value,
@@ -147,7 +161,7 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 						},
 					});
 
-					assert.ok(captured);
+					const { captured } = runtime;
 					assert.equal(captured.bcid, encoder.resolveBcid(symbology));
 					assert.equal(captured.text, value);
 					assert.equal(captured.rotate, ROTATION_MAP[rotation]);
@@ -186,12 +200,8 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 	});
 
 	it("rejects unsupported colors, preserves option defaults, and maps runtime errors to typed BarcodeError codes", async () => {
-		let captured = null;
-		const encoder = new BwipJsEncoder({
-			bwipjs: createMockRuntime((opts) => {
-				captured = opts;
-			}),
-		});
+		const runtime = createMockRuntime();
+		const encoder = new BwipJsEncoder({ bwipjs: runtime });
 		for (const foregroundColor of [
 			"rgb(300, 0, 0)",
 			"rgb(100%, 0, 0)",
@@ -221,8 +231,9 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			symbology: "Code128",
 			foregroundColor: "rgb(100% 0 0 / 1)",
 		});
-		assert.equal(captured.barcolor, "ff0000");
+		assert.equal(runtime.captured.barcolor, "ff0000");
 		await encoder.toSVG({ value: "123", symbology: "Code128" });
+		const { captured } = runtime;
 		assert.equal(captured.scale, 2);
 		assert.equal(captured.padding, 10);
 		assert.equal(captured.rotate, "N");
@@ -241,11 +252,12 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			foregroundColor: "#112233",
 			backgroundColor: "ffffff",
 		});
-		assert.equal(captured.scale, 3);
-		assert.equal(captured.padding, 0);
-		assert.equal("includetext" in captured, false);
-		assert.equal(captured.barcolor, "112233");
-		assert.equal(captured.backgroundcolor, "ffffff");
+		const custom = runtime.captured;
+		assert.equal(custom.scale, 3);
+		assert.equal(custom.padding, 0);
+		assert.equal("includetext" in custom, false);
+		assert.equal(custom.barcolor, "112233");
+		assert.equal(custom.backgroundcolor, "ffffff");
 
 		const strictEncoder = new BwipJsEncoder({
 			bwipjs: createMockRuntime(),
@@ -281,7 +293,11 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 				err.cause === cause,
 		);
 		await assert.rejects(
-			() => throwingUnknown.toCanvas({ value: "123", symbology: "foo" }, {}),
+			() =>
+				throwingUnknown.toCanvas(
+					{ value: "123", symbology: "foo" },
+					/** @type {HTMLCanvasElement} */ ({}),
+				),
 			(err) =>
 				err instanceof BarcodeError &&
 				err.code === "ENCODING_FAILED" &&
@@ -291,16 +307,20 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 });
 
 describe("barcode/BarcodeGenerator property-based verification", () => {
+	/** @type {BarcodeEncoder["toCanvas"]} */
+	async function toCanvas(_request, canvas) {
+		assert.ok(canvas);
+		return canvas;
+	}
 	it("preserves UTF-8 SVG round-trips for toDataURL and toBlob across arbitrary Unicode payloads", async () => {
+		/** @type {BarcodeEncoder} */
 		const echoEncoder = {
 			id: "echo",
 			supports: () => true,
 			async toSVG(req) {
 				return `<svg>${req.value}</svg>`;
 			},
-			async toCanvas(_req, canvas) {
-				return canvas;
-			},
+			toCanvas,
 		};
 		const gen = new BarcodeGenerator({ encoders: [echoEncoder] });
 
@@ -333,25 +353,23 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 	});
 
 	it("enforces priority routing, duplicate-id replacement, validation guards, and destroy invariants", async () => {
+		/** @type {BarcodeEncoder} */
 		const fallback = {
 			id: "fallback",
 			supports: () => true,
 			async toSVG() {
 				return "<svg data-enc='fallback'/>";
 			},
-			async toCanvas(_r, c) {
-				return c;
-			},
+			toCanvas,
 		};
+		/** @type {BarcodeEncoder} */
 		const override = {
 			id: "override",
 			supports: (s) => s === "QR",
 			async toSVG() {
 				return "<svg data-enc='override'/>";
 			},
-			async toCanvas(_r, c) {
-				return c;
-			},
+			toCanvas,
 		};
 		const gen = new BarcodeGenerator({ encoders: [fallback] });
 
@@ -409,6 +427,7 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 	});
 });
 
+/** @param {string} svg */
 function parseSvgViewBox(svg) {
 	const match = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
 	assert.ok(match, `expected valid SVG viewBox in: ${svg.slice(0, 120)}`);
@@ -421,7 +440,7 @@ const arbPrintableAscii = fc
 
 describe("BwipJsEncoder + BarcodeGenerator real bwip-js property tests", () => {
 	const realGenerator = new BarcodeGenerator({
-		encoders: [new BwipJsEncoder({ bwipjs: bwipjsNode })],
+		encoders: [new BwipJsEncoder({ bwipjs: svgRuntime })],
 	});
 
 	it("encodes arbitrary printable ASCII payloads across 1D/2D symbologies, rotations, and showText into valid SVG", async () => {
