@@ -404,11 +404,7 @@ export function pruneStaleTempConfigs(
 
 function prepareUi5Launch(parsed, cwd) {
 	const ui5Bin = resolvePackageBin("@ui5/cli", "ui5", cwd);
-	const args = ["--import", IPC_GUARD_IMPORT];
-	if (cwd === resolve(REPO_ROOT, "packages/demo-app")) {
-		args.push("--import", "./mockserver-loader.mjs");
-	}
-	args.push(ui5Bin, "serve");
+	const args = ["--import", IPC_GUARD_IMPORT, ui5Bin, "serve"];
 	let tempConfigPath = null;
 
 	const sourceConfigPath = resolve(cwd, parsed.config);

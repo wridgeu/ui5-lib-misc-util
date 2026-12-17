@@ -17,28 +17,7 @@ server:
     - name: sap-fe-mockserver
       afterMiddleware: compression
       configuration:
-        tsConfigPath: ./tsconfig-mockserver.json
-        services:
-          - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
-            metadataPath: ./webapp/mockdata/v2/metadata.xml
-            mockdataPath: ./webapp/mockdata/v2
-            generateMockData: false
-          - urlPath: /sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001
-            metadataPath: ./webapp/mockdata/v4/metadata.xml
-            mockdataPath: ./webapp/mockdata/v4
-            generateMockData: false
-          - urlPath: /sap/opu/odata4/sap/api_handlingunit/srvd_a2x/sap/handlingunit/0001
-            metadataPath: ./webapp/mockdata/v4-hu/metadata.xml
-            mockdataPath: ./webapp/mockdata/v4-hu
-            generateMockData: false
-          - urlPath: /sap/opu/odata/sap/API_HANDLINGUNIT_TRAY
-            metadataPath: ./webapp/mockdata/v2-hu/metadata.xml
-            mockdataPath: ./webapp/mockdata/v2-hu
-            generateMockData: false
-          - urlPath: /sap/opu/odata/sap/API_EWM_PACKSTATION
-            metadataPath: ./webapp/mockdata/v2-packstation/metadata.xml
-            mockdataPath: ./webapp/mockdata/v2-packstation
-            generateMockData: false
+        mockFolder: ./webapp/mockdata
     - name: ui5-middleware-ws-mock
       afterMiddleware: sap-fe-mockserver
       configuration:
