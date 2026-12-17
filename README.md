@@ -174,8 +174,10 @@ npm run test:mutation  # Stryker on pure math/helper modules; report in reports/
 
 ### Quality checks
 
+The repository uses TypeScript 7.1 for type checking, declaration emit, and compiler API tooling. The [tooling conventions](docs/architecture/ui5-library-conventions.md#7-typescript-tooling) explain the JavaScript checks and Vue integration. For application requirements, see [Installation & TypeScript](docs/getting-started/installation.md).
+
 ```bash
-npm run typecheck   # TypeScript type checking (including site/ via tsc with the Vue content mapper)
+npm run typecheck   # library, demo, tests, mock handlers, compiler scripts, and Vue site
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
 npm run check:xml-controls # validate ui5.misc.util.* XML control attributes against metadata
@@ -190,7 +192,7 @@ npm run test:consumer  # install and type-check the built npm tarball in isolate
 npm run build:docs     # extract API model, build static demo bundle, and build VitePress docs site
 ```
 
-Run `npm run test:consumer` after `npm run build`. It checks the library's minimum OpenUI5 typings and a pinned newer release of both OpenUI5 and SAPUI5. It also builds a JavaScript app without a transpiler and type-checks the demo against the installed package without the workspace source alias. npm needs registry access unless the dependencies are cached.
+Run `npm run test:consumer` after `npm run build`. It checks the library's minimum OpenUI5 typings and a pinned newer release of both OpenUI5 and SAPUI5. It follows selected calls through the installed declarations and their maps to the original TypeScript sources. It also builds a JavaScript app without a transpiler and type-checks the demo against the installed package without the workspace source alias. npm needs registry access unless the dependencies are cached.
 
 To create a tarball after building, run `npm pack ./packages/lib/dist`. This directory contains the publishable package, including its UI5 build manifest. The workspace library stays on source files throughout packing.
 

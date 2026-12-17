@@ -1,0 +1,23 @@
+{
+	"compilerOptions": {
+		"allowJs": true,
+		"checkJs": true,
+		"noEmit": true,
+		"module": "NodeNext",
+		"target": "ES2024",
+		"lib": ["ES2025", "DOM"],
+		"types": ["node"],
+		"strict": false,
+		"skipLibCheck": true
+	},
+	"files": [
+		"check-dist-dts.mjs",
+		"check-xml-controls.mjs",
+		"docs/check-api.mjs",
+		"docs/check-docs-symbols.mjs",
+		"docs/extract-api.mjs",
+		"prepare-lib-package.mjs",
+		"test-packed-consumer.mjs",
+		"verify-gen-interfaces.mjs"
+	]
+}

@@ -18,6 +18,8 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
+/** @import { ParseArgsOptionsConfig } from "node:util" */
+
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const PARENT_POLL_MS = 2000;
 const GRACEFUL_SHUTDOWN_MS = 2500;
@@ -254,6 +256,7 @@ function requireNonEmpty(raw, flagName) {
 	return raw;
 }
 
+/** @satisfies {ParseArgsOptionsConfig} */
 const CLI_OPTIONS = {
 	workspace: { type: "string" },
 	config: { type: "string" },

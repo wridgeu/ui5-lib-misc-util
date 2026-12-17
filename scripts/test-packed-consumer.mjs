@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SourceMap } from "node:module";
-import { getTokenAtPosition, isCallExpression, findAncestor } from "typescript/ast";
+import * as ts from "typescript/ast";
 import { API } from "typescript/sync";
 import { resolvePackageBin } from "./run-server.mjs";
 import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
@@ -134,17 +134,30 @@ function checkNavigation(cwd) {
 	]) {
 		const position = text.indexOf(symbol + "(");
 		assert.ok(position >= 0, "Missing consumer call to " + symbol);
-		const call = findAncestor(getTokenAtPosition(consumer, position), isCallExpression);
+		const call = ts.findAncestor(
+			ts.getTokenAtPosition(consumer, position),
+			ts.isCallExpression,
+		);
 		assert.ok(call, "Missing call expression for " + symbol);
 		const declaration = checker.getResolvedSignature(call).declaration?.resolve();
-		assert.ok(declaration?.name, "No definition for " + symbol);
+		assert.ok(
+			declaration &&
+				(ts.isMethodDeclaration(declaration) ||
+					ts.isFunctionDeclaration(declaration) ||
+					ts.isMethodSignatureDeclaration(declaration)) &&
+				declaration.name,
+			"No named function or method for " + symbol,
+		);
 		const definition = declaration.getSourceFile();
 		const { line, character } = definition.getLineAndCharacterOfPosition(
 			declaration.name.getStart(),
 		);
 		const map = JSON.parse(readFileSync(definition.fileName + ".map", "utf8"));
 		const entry = new SourceMap(map).findEntry(line, character);
-		assert.ok(entry.originalSource, "No source location for " + symbol);
+		assert.ok(
+			"originalSource" in entry && entry.originalSource,
+			"No source location for " + symbol,
+		);
 		const source = resolve(
 			dirname(definition.fileName),
 			map.sourceRoot ?? "",

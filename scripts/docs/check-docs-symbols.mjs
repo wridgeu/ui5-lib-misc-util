@@ -14,6 +14,8 @@ import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { analyzePublicSources, buildApiIndex } from "./check-api.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
+/** @import * as tsc from "typescript/sync" */
+
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
 
 // Docs that intentionally describe internal implementation helpers or file layout.
@@ -263,7 +265,7 @@ function checkDocInventory(model, rootDir, errors) {
  * `*Renderer.ts` modules from the TypeScript program).
  *
  * @param {ReturnType<typeof buildApiIndex>} index
- * @param {import("typescript/sync").Program} program
+ * @param {tsc.Program} program
  * @param {string} srcDir
  */
 function buildValidModuleIds(index, program, srcDir) {
@@ -285,7 +287,7 @@ function buildValidModuleIds(index, program, srcDir) {
  * @param {{
  *   rootDir?: string,
  *   model?: ReturnType<typeof extractApiWithProgram>["model"],
- *   program?: import("typescript/sync").Program,
+ *   program?: tsc.Program,
  *   publicFiles?: string[],
  *   index?: ReturnType<typeof buildApiIndex>,
  *   analysis?: ReturnType<typeof analyzePublicSources>,

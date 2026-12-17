@@ -11,11 +11,13 @@ Two run modes from the repository root:
 ```bash
 npm install                                      # once, from repo root
 npm start                                        # standalone:  http://localhost:8080/index.html                (OpenUI5)
-npm run start:flp --workspace=packages/demo-app  # FLP sandbox: http://localhost:8081/test/flp.html#app-preview (SAPUI5)
+npm run start:flp                                # FLP sandbox: http://localhost:8081/test/flp.html#app-preview (SAPUI5)
 ```
 
 - **Standalone** (`npm start`) uses [`ui5.yaml`](ui5.yaml) on OpenUI5 1.140 and bootstraps the demo Component directly via `index.html`. Fast feedback loop, no shell chrome.
 - **FLP sandbox** (`start:flp`) uses [`ui5-flp.yaml`](ui5-flp.yaml) on SAPUI5 1.140 (`sap.ushell`) via [`@sap-ux/preview-middleware`](https://www.npmjs.com/package/@sap-ux/preview-middleware) under the intent `#app-preview`. Validates that npm-bundled dependencies (`gs1-barcode-parser-mod2`, `zod`), OData mock services, and controls compose correctly under the FLP routing model. In the shell, the optional `ShellUIService` (declared in `manifest.json`) sets the shell title from each routing target's `title`, and [`App.controller.ts`](webapp/controller/App.controller.ts) hides the pages' own back buttons (`app>/inShell`) and routes the shell back button to `onNavBack`.
+
+Both modes run `ui5 serve` directly. Their `mockFolder` entries point to [the shared OData configuration](webapp/mockdata/config.js). It registers `tsx/cjs` and sets `CDS_TYPESCRIPT=tsx` before SAP FE loads the TypeScript handlers. Add services there and resolve metadata paths relative to `webapp/mockdata/`. Run `npm run typecheck` from the repository root to check the handlers against [the mockserver configuration](tsconfig-mockserver.json).
 
 Demo view and controller texts live in [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties). The six OData views (`MessagingOData`, `ODataPromisifier`, `Packstation`, `EwmPackstation`, `GridvisCellGridV4`, `GridvisCellGridNesting`) are backed by `sap-fe-mockserver` datasets under `webapp/mockdata/{v2,v2-hu,v2-packstation,v4,v4-hu}/`, and `WebSocketDemo` is backed by `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/`.
 

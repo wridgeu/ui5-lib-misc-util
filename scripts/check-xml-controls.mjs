@@ -2,7 +2,7 @@
 // CI gate: validates XML attributes on `ui5.misc.util.*` controls and elements
 // in `packages/demo-app/webapp/**/*.xml` and non-archived `docs/**/*.md` XML
 // snippets against the control metadata extracted from `packages/lib` and
-// `@sapui5/types` (`$<Name>Settings`).
+// `@openui5/types` (`$<Name>Settings`).
 //
 // Usage: node scripts/check-xml-controls.mjs
 
@@ -12,11 +12,11 @@ import { SAXParser, SaxEventType } from "sax-wasm";
 import * as ts from "typescript/ast";
 import { extractApiWithProgram } from "./docs/extract-api.mjs";
 
+/** @import * as tsc from "typescript/sync" */
+
 const DEFAULT_ROOT = resolve(import.meta.dirname, "..");
 const SAX_WASM_BUFFER = readFileSync(new URL(import.meta.resolve("sax-wasm/lib/sax-wasm.wasm")));
-const sharedParser = new SAXParser(SaxEventType.OpenTag | SaxEventType.CloseTag, {
-	highWaterMark: 64 * 1024,
-});
+const sharedParser = new SAXParser(SaxEventType.OpenTag | SaxEventType.CloseTag);
 if (!(await sharedParser.prepareWasm(SAX_WASM_BUFFER))) {
 	throw new Error("Failed to initialize sax-wasm WebAssembly module");
 }
@@ -28,7 +28,7 @@ const XMLVIEW_CONTROL_DIRECTIVES = new Set([...XMLVIEW_ELEMENT_DIRECTIVES, "clas
 
 // Fallback inherited attributes used ONLY when `buildControlAttributeMap` is called
 // without a TypeScript `Program` (e.g. unit tests with a synthetic model). When a
-// `Program` is provided, `@sapui5/types` (`$<Name>Settings`) is the single source of truth.
+// `Program` is provided, `@openui5/types` (`$<Name>Settings`) is the single source of truth.
 const FALLBACK_ELEMENT_ATTRS = new Set([
 	...XMLVIEW_ELEMENT_DIRECTIVES,
 	"id",
@@ -238,9 +238,9 @@ export function parseXmlElements(xmlText, options = {}) {
 
 /**
  * Extract all declared and inherited settings property names from a control's
- * generated `$<Name>Settings` interface via the TypeScript `TypeChecker`.
+ * generated `$<Name>Settings` interface via the TypeScript checker.
  *
- * @param {import("typescript/sync").Program} program
+ * @param {tsc.Program} program
  * @param {string} absGenPath
  * @param {string} settingsType
  */
@@ -272,7 +272,7 @@ function readSettingsInterfaceProperties(program, absGenPath, settingsType) {
  *
  * @param {any} sym
  * @param {any} mod
- * @param {import("typescript/sync").Program | undefined} program
+ * @param {tsc.Program | undefined} program
  * @param {string} rootDir
  */
 function collectAllowedControlAttrs(sym, mod, program, rootDir) {
@@ -286,7 +286,7 @@ function collectAllowedControlAttrs(sym, mod, program, rootDir) {
 				)
 			: [];
 
-	// When `$*Settings` was resolved from `@sapui5/types` + `.gen.d.ts`, use it
+	// When `$*Settings` was resolved from `@openui5/types` + `.gen.d.ts`, use it
 	// as the authoritative source of inherited UI5 metadata and add only the
 	// XMLView-processor-only directives (`binding`, `class`, `stashed`).
 	const baseAttrs =
@@ -312,7 +312,7 @@ function collectAllowedControlAttrs(sym, mod, program, rootDir) {
  * `ui5.misc.util.spatial.cellgrid.CellGrid`) to its allowed XML attribute set.
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
- * @param {import("typescript/sync").Program} [program]
+ * @param {tsc.Program} [program]
  * @param {string} [rootDir]
  */
 export function buildControlAttributeMap(model, program, rootDir = DEFAULT_ROOT) {
@@ -480,7 +480,7 @@ export function extractMarkdownXmlBlocks(markdown) {
  * @param {{
  *   rootDir?: string,
  *   model?: ReturnType<typeof extractApiWithProgram>["model"],
- *   program?: import("typescript/sync").Program,
+ *   program?: tsc.Program,
  *   xmlDir?: string,
  *   docsDir?: string,
  *   includeDocsSnippets?: boolean,

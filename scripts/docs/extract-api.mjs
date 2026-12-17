@@ -21,6 +21,25 @@ import {
 	readLibraryManifest,
 } from "./metadata-reader.mjs";
 
+/** @import * as tsc from "typescript/sync" */
+
+/**
+ * @typedef {object} SymbolBase
+ * @property {string} name
+ * @property {string} fqn
+ * @property {boolean} isDefault
+ * @property {string} kind
+ * @property {string | null} since
+ * @property {string | boolean | null} deprecated
+ * @property {string} summary
+ * @property {string} description
+ * @property {string[]} see
+ * @property {string[]} examples
+ * @property {string} [reExportedFrom]
+ * @property {boolean} [external]
+ * @property {(ReturnType<typeof readControlMetadata> & ReturnType<typeof readGeneratedInterfaceInfo>) | null} [ui5Metadata]
+ */
+
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
 
 // UI5 control/element lifecycle and browser-event delegate hooks omitted from
@@ -65,7 +84,10 @@ function isStaticMember(node) {
 	);
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {import("typescript/sync").Signature} sig */
+/**
+ * @param {tsc.Checker} checker
+ * @param {tsc.Signature} sig
+ */
 function formatSignature(checker, sig) {
 	// Use the written overload types in both the signature and its parameter list.
 	const declaration = sig.declaration?.resolve();
@@ -98,7 +120,15 @@ function formatSignature(checker, sig) {
 	return { signature, params, returnType };
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.MethodDeclaration} member @param {string} visibility @param {ReturnType<typeof readJSDocInfo>} doc @param {Map<string, any>} seenMethods @param {any[]} methods @param {Set<string>} overloadedKeys */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.MethodDeclaration} member
+ * @param {string} visibility
+ * @param {ReturnType<typeof readJSDocInfo>} doc
+ * @param {Map<string, any>} seenMethods
+ * @param {any[]} methods
+ * @param {Set<string>} overloadedKeys
+ */
 function recordClassMethod(checker, member, visibility, doc, seenMethods, methods, overloadedKeys) {
 	const name = member.name.getText();
 	const isStatic = isStaticMember(member);
@@ -152,7 +182,12 @@ function shouldSkipMethod(name, generatedSet, isUi5Control) {
 	);
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.ConstructorDeclaration} member @param {ReturnType<typeof readJSDocInfo>} doc @param {boolean} hasOverloadedCtor */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.ConstructorDeclaration} member
+ * @param {ReturnType<typeof readJSDocInfo>} doc
+ * @param {boolean} hasOverloadedCtor
+ */
 function extractClassConstructor(checker, member, doc, hasOverloadedCtor) {
 	if (hasOverloadedCtor && member.body) return null;
 	const sig = checker.getSignatureFromDeclaration(member);
@@ -168,7 +203,12 @@ function extractClassConstructor(checker, member, doc, hasOverloadedCtor) {
 	};
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.PropertyDeclaration} member @param {string} visibility @param {ReturnType<typeof readJSDocInfo>} doc */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.PropertyDeclaration} member
+ * @param {string} visibility
+ * @param {ReturnType<typeof readJSDocInfo>} doc
+ */
 function extractClassProperty(checker, member, visibility, doc) {
 	const name = member.name.getText();
 	if (name === "metadata" || name === "renderer" || name.startsWith("_")) return null;
@@ -184,7 +224,12 @@ function extractClassProperty(checker, member, visibility, doc) {
 	};
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.ClassDeclaration} decl @param {Set<string>} generatedSet @param {boolean} isUi5Control */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.ClassDeclaration} decl
+ * @param {Set<string>} generatedSet
+ * @param {boolean} isUi5Control
+ */
 function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
 	const constructors = [];
 	const properties = [];
@@ -223,7 +268,10 @@ function extractClassMembers(checker, decl, generatedSet, isUi5Control) {
 	return { constructors, properties, methods };
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.InterfaceDeclaration} decl */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.InterfaceDeclaration} decl
+ */
 function extractInterfaceMembers(checker, decl) {
 	const properties = [];
 	const methods = [];
@@ -279,11 +327,11 @@ function normalizeSymbolName(rawName, fallback) {
 
 /**
  * Resolves a symbol's public export name in its declaring source file using the
- * TypeScript TypeChecker (`getExportsOfModule`), rather than inspecting AST
+ * TypeScript checker (`getExportsOfModule`), rather than inspecting AST
  * modifier flags (which miss `export { Foo }` / `export default Foo`).
  *
- * @param {import("typescript/sync").Checker} checker
- * @param {import("typescript/sync").Symbol} sym
+ * @param {tsc.Checker} checker
+ * @param {tsc.Symbol} sym
  * @param {ts.SourceFile} sf
  */
 function findModuleExportName(checker, sym, sf) {
@@ -307,7 +355,12 @@ function isPublicLibraryRelPath(rel) {
 	);
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {import("typescript/sync").Symbol | undefined} sym @param {ts.Declaration} decl @param {string} srcDir */
+/**
+ * @param {tsc.Checker} checker
+ * @param {tsc.Symbol | undefined} sym
+ * @param {ts.Declaration} decl
+ * @param {string} srcDir
+ */
 function resolveLibraryInheritanceEntry(checker, sym, decl, srcDir) {
 	const sf = decl.getSourceFile();
 	const fileName = toPosix(sf.fileName);
@@ -328,7 +381,12 @@ function resolveLibraryInheritanceEntry(checker, sym, decl, srcDir) {
 	return { name: exportName, fqn: `${baseFqn}.${exportName}`, source: "library", apiSlug: slug };
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {import("typescript/sync").Symbol | undefined} sym @param {string} srcDir @param {string} [fallbackName] */
+/**
+ * @param {tsc.Checker} checker
+ * @param {tsc.Symbol | undefined} sym
+ * @param {string} srcDir
+ * @param {string} [fallbackName]
+ */
 function resolveInheritanceEntry(checker, sym, srcDir, fallbackName) {
 	const decl = (sym?.valueDeclaration ?? sym?.declarations?.[0])?.resolve();
 	const ambientMod = findAmbientModuleName(decl);
@@ -349,7 +407,11 @@ function heritageName(expr) {
 	return ts.isTypeReferenceNode(expr) ? expr.typeName : expr.expression;
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {import("typescript/sync").Type} type @param {ts.HeritageClauseElement} expr */
+/**
+ * @param {tsc.Checker} checker
+ * @param {tsc.Type} type
+ * @param {ts.HeritageClauseElement} expr
+ */
 function resolveHeritageTypeSymbol(checker, type, expr) {
 	const exprSym = checker.getSymbolAtLocation(heritageName(expr));
 	if (exprSym) {
@@ -361,7 +423,12 @@ function resolveHeritageTypeSymbol(checker, type, expr) {
 	return sym && !sym.name.startsWith("__") ? sym : undefined;
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.ClassDeclaration} decl @param {string} srcDir @param {Set<string>} [seenFqns] */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.ClassDeclaration} decl
+ * @param {string} srcDir
+ * @param {Set<string>} [seenFqns]
+ */
 function extractClassInheritanceChain(checker, decl, srcDir, seenFqns = new Set()) {
 	const chain = [];
 	const seen = new Set();
@@ -380,10 +447,15 @@ function extractClassInheritanceChain(checker, decl, srcDir, seenFqns = new Set(
 	return chain;
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.InterfaceDeclaration} decl @param {string} srcDir */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.InterfaceDeclaration} decl
+ * @param {string} srcDir
+ */
 function extractInterfaceInheritanceChain(checker, decl, srcDir) {
 	const chain = [];
 	const seenFqns = new Set();
+	/** @type {Set<ts.InterfaceDeclaration | ts.ClassDeclaration>} */
 	const seenDecls = new Set([decl]);
 	const queue = [decl];
 	while (queue.length > 0) {
@@ -426,14 +498,22 @@ function extractInterfaceInheritanceChain(checker, decl, srcDir) {
 	return chain;
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.ClassDeclaration | ts.InterfaceDeclaration} decl @param {string} srcDir */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.ClassDeclaration | ts.InterfaceDeclaration} decl
+ * @param {string} srcDir
+ */
 function extractInheritanceChain(checker, decl, srcDir) {
 	return ts.isInterfaceDeclaration(decl)
 		? extractInterfaceInheritanceChain(checker, decl, srcDir)
 		: extractClassInheritanceChain(checker, decl, srcDir);
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.ClassDeclaration} decl @param {string} srcDir */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.ClassDeclaration} decl
+ * @param {string} srcDir
+ */
 function extractImplementsChain(checker, decl, srcDir) {
 	const chain = [];
 	const seenFqns = new Set();
@@ -456,7 +536,10 @@ function extractImplementsChain(checker, decl, srcDir) {
 	return chain;
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.ClassDeclaration | ts.InterfaceDeclaration} decl */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.ClassDeclaration | ts.InterfaceDeclaration} decl
+ */
 function readHeritage(checker, decl) {
 	const extendsList = [];
 	const implementsList = [];
@@ -504,19 +587,25 @@ function readEnumValues(decl) {
 	});
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {import("typescript/sync").Program} program @param {ts.ClassDeclaration} primary @param {Record<string, unknown>} base @param {string} sourceFilePath @param {string} srcDir @param {{ controls: Set<string>, elements: Set<string> }} manifestSets */
+/**
+ * @param {tsc.Checker} checker
+ * @param {tsc.Program} program
+ * @param {ts.ClassDeclaration} primary
+ * @param {SymbolBase} base
+ * @param {string} sourceFilePath
+ * @param {string} srcDir
+ * @param {{ controls: Set<string>, elements: Set<string> }} manifestSets
+ */
 function extractClassSymbol(checker, program, primary, base, sourceFilePath, srcDir, manifestSets) {
-	const isControl = manifestSets.controls.has(/** @type {string} */ (base.fqn));
-	const isElement = manifestSets.elements.has(/** @type {string} */ (base.fqn));
+	const isControl = manifestSets.controls.has(base.fqn);
+	const isElement = manifestSets.elements.has(base.fqn);
 	const isUi5Control = isControl || isElement;
 	const kind = isControl ? "control" : isElement ? "element" : "class";
 	const ui5Meta = isUi5Control ? readControlMetadata(primary) : null;
 	const genSf = isUi5Control
 		? program.getSourceFile(sourceFilePath.replace(/\.ts$/, ".gen.d.ts"))
 		: undefined;
-	const genInfo = isUi5Control
-		? readGeneratedInterfaceInfo(genSf, /** @type {string} */ (base.name))
-		: null;
+	const genInfo = isUi5Control ? readGeneratedInterfaceInfo(genSf, base.name) : null;
 	const generatedSet = new Set(genInfo?.generatedAccessors ?? []);
 	const inheritanceChain = extractInheritanceChain(checker, primary, srcDir);
 	const implementsChain = extractImplementsChain(checker, primary, srcDir);
@@ -532,7 +621,12 @@ function extractClassSymbol(checker, program, primary, base, sourceFilePath, src
 	};
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {ts.VariableDeclaration} primary @param {Record<string, unknown>} base @param {ReturnType<typeof readJSDocInfo>} doc */
+/**
+ * @param {tsc.Checker} checker
+ * @param {ts.VariableDeclaration} primary
+ * @param {SymbolBase} base
+ * @param {ReturnType<typeof readJSDocInfo>} doc
+ */
 function extractVariableSymbol(checker, primary, base, doc) {
 	const varStmt = primary.parent?.parent;
 	const varDoc = varStmt ? readJSDocInfo(varStmt) : doc;
@@ -558,7 +652,17 @@ function detectKind(decl) {
 	return "const";
 }
 
-/** @param {import("typescript/sync").Checker} checker @param {import("typescript/sync").Program} program @param {ts.Declaration} primary @param {ts.Declaration[]} decls @param {Record<string, unknown>} base @param {ReturnType<typeof readJSDocInfo>} doc @param {string} sourceFilePath @param {string} srcDir @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets */
+/**
+ * @param {tsc.Checker} checker
+ * @param {tsc.Program} program
+ * @param {ts.Declaration} primary
+ * @param {ts.Declaration[]} decls
+ * @param {SymbolBase} base
+ * @param {ReturnType<typeof readJSDocInfo>} doc
+ * @param {string} sourceFilePath
+ * @param {string} srcDir
+ * @param {{ controls: Set<string>, elements: Set<string>, types: Set<string> }} manifestSets
+ */
 function extractDeclarationPayload(
 	checker,
 	program,
@@ -570,7 +674,7 @@ function extractDeclarationPayload(
 	srcDir,
 	manifestSets,
 ) {
-	const fqn = /** @type {string} */ (base.fqn);
+	const fqn = base.fqn;
 	if (ts.isClassDeclaration(primary)) {
 		return extractClassSymbol(
 			checker,
@@ -660,9 +764,9 @@ function resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal) {
 /**
  * Extract a single exported symbol from a module.
  *
- * @param {import("typescript/sync").Checker} checker
- * @param {import("typescript/sync").Program} program
- * @param {import("typescript/sync").Symbol} rawSym
+ * @param {tsc.Checker} checker
+ * @param {tsc.Program} program
+ * @param {tsc.Symbol} rawSym
  * @param {string} moduleFqn
  * @param {string} sourceFilePath
  * @param {string} srcDir
@@ -689,6 +793,7 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 	const name = isDefault ? (sym.name === "default" ? fallbackName : sym.name) : rawSym.name;
 	const fqn = isDefault ? moduleFqn : `${moduleFqn}.${name}`;
 
+	/** @type {SymbolBase} */
 	const base = {
 		name,
 		fqn,
@@ -728,7 +833,7 @@ function deriveModuleGroup(modNoExt) {
 /**
  * Extract one public module entry.
  *
- * @param {import("typescript/sync").Checker} checker
+ * @param {tsc.Checker} checker
  * @param {ts.SourceFile} sf
  * @param {string} rootDir
  * @param {string} srcDir

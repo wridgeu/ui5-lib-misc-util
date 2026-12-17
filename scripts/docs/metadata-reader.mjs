@@ -1,4 +1,4 @@
-// Minimal AST readers for UI5-specific constructs that TypeScript's TypeChecker
+// Minimal AST readers for UI5-specific constructs that TypeScript's type checker
 // does not model: `Lib.init(...)` in `library.ts`, `static readonly metadata`
 // object literals on controls/elements, and companion `*.gen.d.ts` files.
 
@@ -36,7 +36,7 @@ function findObjectProperty(obj, key) {
 	return undefined;
 }
 
-/** @param {Record<string, unknown>} info @param {ts.JSDocTag} tag */
+/** @param {ReturnType<typeof readJSDocInfo>} info @param {ts.JSDocTag} tag */
 function applyJSDocTag(info, tag) {
 	const tagName = tag.tagName.text;
 	const tagText = (ts.getTextOfJSDocComment(tag.comment) ?? "").trim();

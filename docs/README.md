@@ -79,7 +79,7 @@ Technical documentation for contributors, maintainers, and integrators extending
 | [`CellGrid` Mechanics & Helpers](architecture/cellgrid-mechanics.md)             | Coordinate rotation math, `NearestFit` & `DisplacementPlacement`, recursive nesting frames, helper module exports                     |
 | [`spatial/stack` Projection & Painter's Order](architecture/stack-projection.md) | World coordinates, 4-way orientation math, 30° isometric projection, Kahn's topological painter's order, occlusion-aware labels       |
 | [Messaging V2/V4 Pipeline](architecture/messaging-pipeline.md)                   | OData V2 vs V4 `MessageProcessor` layers (A/B/C), HTTP categorization, model attachment, teardown                                     |
-| [UI5 Library Conventions](architecture/ui5-library-conventions.md)               | String enums vs numeric `Rotation`, `.gen.d.ts` interface generation, Horizon theme CSS & `--sap*` tokens, lifecycles                 |
+| [UI5 Library Conventions](architecture/ui5-library-conventions.md)               | String enums, numeric `Rotation`, `.gen.d.ts` generation, themes, lifecycles, TypeScript tooling and JSDoc namespaces                 |
 
 ---
 
