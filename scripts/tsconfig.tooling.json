@@ -7,7 +7,7 @@
 		"module": "Preserve",
 		"allowImportingTsExtensions": true,
 		"lib": ["ES2025", "DOM", "DOM.Iterable"],
-		"types": ["node", "@openui5/types"]
+		"types": ["node", "@sapui5/types", "qunit"]
 	},
 	"include": [
 		"**/*",

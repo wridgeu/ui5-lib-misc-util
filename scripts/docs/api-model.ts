@@ -43,7 +43,7 @@ export interface MethodInfo {
 	throwsHtml?: string[];
 }
 
-interface Ui5MetaProp {
+export interface Ui5MetaProp {
 	name: string;
 	type: string;
 	group?: string;
@@ -53,7 +53,7 @@ interface Ui5MetaProp {
 	since?: string | null;
 }
 
-interface Ui5MetaRelation {
+export interface Ui5MetaRelation {
 	since?: string | null;
 	name: string;
 	type: string;
@@ -63,7 +63,7 @@ interface Ui5MetaRelation {
 	summaryHtml?: string;
 }
 
-interface Ui5MetaEvent {
+export interface Ui5MetaEvent {
 	since?: string | null;
 	name: string;
 	allowPreventDefault: boolean;

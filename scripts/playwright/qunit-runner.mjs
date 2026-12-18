@@ -1,6 +1,8 @@
 import { test } from "@playwright/test";
 import { buildTestUrl, filterQUnitTests, formatQUnitFailure } from "./qunit-shared.mjs";
 
+/** @import {QUnitFailure} from "./test-types" */
+
 const QUNIT_WAIT_TIMEOUT_MS = 85_000;
 
 /**
@@ -38,7 +40,15 @@ function installQUnitBridge() {
 		}
 	}
 
-	/** @param {QUnitHooks} qunit */
+	// @types/qunit omits the testId exposed by QUnit 2.
+	/** @param {QUnit.LogDetails | QUnit.TestDoneDetails} details */
+	function testKey(details) {
+		return "testId" in details && typeof details.testId === "string"
+			? details.testId
+			: JSON.stringify([details.module, details.name]);
+	}
+
+	/** @param {QUnit} qunit */
 	function attachHooks(qunit) {
 		/** @type {Map<string,QUnitFailure["assertions"]>} */
 		const failedAssertions = new Map();
@@ -47,14 +57,14 @@ function installQUnitBridge() {
 
 		qunit.log((details) => {
 			if (details.result) return;
-			const list = failedAssertions.get(details.testId) ?? [];
+			const list = failedAssertions.get(testKey(details)) ?? [];
 			list.push({
 				message: details.message ?? "",
 				expected: safeFormat(details.expected),
 				actual: safeFormat(details.actual),
 				source: details.source ?? "",
 			});
-			failedAssertions.set(details.testId, list);
+			failedAssertions.set(testKey(details), list);
 		});
 
 		qunit.testDone((details) => {
@@ -64,10 +74,10 @@ function installQUnitBridge() {
 					name: details.name ?? "",
 					failed: details.failed,
 					total: details.total,
-					assertions: failedAssertions.get(details.testId) ?? [],
+					assertions: failedAssertions.get(testKey(details)) ?? [],
 				});
 			}
-			failedAssertions.delete(details.testId);
+			failedAssertions.delete(testKey(details));
 		});
 
 		qunit.done((details) => {
@@ -85,8 +95,8 @@ function installQUnitBridge() {
 	if (globalThis.__pwQUnitHooked) return;
 	globalThis.__pwQUnitHooked = true;
 
-	let current = globalThis.QUnit;
-	if (current?.log) {
+	let current = window.QUnit;
+	if (typeof current?.log === "function") {
 		attachHooks(current);
 		return;
 	}

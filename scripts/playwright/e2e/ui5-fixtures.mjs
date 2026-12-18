@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test as base, expect } from "@playwright/test";
 
+/** @import {AudioSpy, NavigationTarget} from "../test-types" */
 /** @import * as pw from "@playwright/test" */
 /** @import CoreModule from "sap/ui/core/Core" */
 /** @import ReplayModule from "sap/ui/test/RecordReplay" */
@@ -342,6 +343,7 @@ export const test = base.extend({
 						if (!container) {
 							throw new Error("sap.ushell.Container is not available");
 						}
+						/** @type {import("sap/ushell/services/Navigation").default} */
 						const navService = await container.getServiceAsync("Navigation");
 						await navService.navigate({
 							target: { semanticObject: so, action: act },

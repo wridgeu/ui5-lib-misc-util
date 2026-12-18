@@ -13,7 +13,7 @@ sap.ui.define(
 	 * @param {typeof import("sap/m/VBox").default} VBox
 	 * @param {typeof import("sap/m/Text").default} Text
 	 * @param {typeof import("sap/m/Button").default} Button
-	 * @param {typeof sap.ushell.Container} Container
+	 * @param {typeof import("sap/ushell/Container").default} Container
 	 */
 	(UIComponent, Page, VBox, Text, Button, Container) => {
 		return UIComponent.extend("demo.flp.companion.Component", {
@@ -37,7 +37,9 @@ sap.ui.define(
 							? appSpecificRoute
 							: `&/${appSpecificRoute}`
 						: undefined;
-					Container.getServiceAsync("Navigation")
+					/** @type {Promise<import("sap/ushell/services/Navigation").default>} */
+					const navigation = Container.getServiceAsync("Navigation");
+					navigation
 						.then((navService) =>
 							navService.navigate({
 								target: { semanticObject: "app", action: "preview" },
