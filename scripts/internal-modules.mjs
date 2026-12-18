@@ -5,7 +5,6 @@
 
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import * as ts from "typescript/ast";
 import { api } from "./typescript.mjs";
 
 const LIB_SRC_DIR = resolve(import.meta.dirname, "../packages/lib/src");
@@ -38,12 +37,8 @@ export function discoverDefaultExports(files) {
  */
 function hasLeadingInternalFileJsDoc(fileName, sourceText) {
 	using lease = api.createSourceFile(fileName, sourceText);
-	const sf = lease.sourceFile;
-	const firstStmt = sf.statements[0];
-	if (!firstStmt) {
-		return false;
-	}
-	const firstJsDoc = ts.getJSDocCommentsAndTags(firstStmt).find(ts.isJSDoc);
+	// getJSDocCommentsAndTags can skip the file header when the export has its own JSDoc.
+	const firstJsDoc = lease.sourceFile.statements[0]?.jsDoc?.[0];
 	if (!firstJsDoc?.tags) {
 		return false;
 	}

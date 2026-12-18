@@ -92,6 +92,10 @@ describe("internal modules", () => {
 			);
 			writeFileSync(join(tmp, "Empty.ts"), "// comment only\n");
 			writeFileSync(
+				join(tmp, "WithDocumentedExport.ts"),
+				"/** @file Navigation. @internal */\n\n/** Direction. @internal */\nexport type Direction = 'up' | 'down';\n",
+			);
+			writeFileSync(
 				join(tmp, "PublicFile.ts"),
 				"/** @file Public module. */\nexport const p = 1;\n",
 			);
@@ -113,7 +117,7 @@ describe("internal modules", () => {
 			);
 
 			const found = discoverInternalSrcPaths(tmp);
-			assert.deepEqual([...found], ["sub/InternalHelper.ts"]);
+			assert.deepEqual([...found], ["WithDocumentedExport.ts", "sub/InternalHelper.ts"]);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
