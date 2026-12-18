@@ -11,7 +11,15 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { constants as osConstants, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -28,6 +36,7 @@ const MAX_TCP_PORT = 65_535;
 const MAX_TTL_SECONDS = Math.floor(2_147_483_647 / 1000);
 const STALE_TEMP_GRACE_MS = 60_000;
 const STALE_TEMP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const FRAMEWORK_CACHE = ".ui5/serveframework";
 const LIVERELOAD_MIDDLEWARE = "ui5-middleware-livereload";
 const IPC_GUARD_IMPORT =
 	"data:text/javascript,process.channel?.unref();process.once('disconnect',()=>process.exit(0));";
@@ -38,7 +47,8 @@ const POSITIVE_INT_PATTERN = /^\d+$/;
 
 /**
  * @typedef {{name?: string, beforeMiddleware?: string, configuration?: Record<string,unknown>, afterMiddleware?: string}} Middleware
- * @typedef {{kind?: string, server?: {customMiddleware?: Middleware[]}}} Ui5Config
+ * @typedef {{name:string, version:string, libraries:{name:string}[]}} Framework
+ * @typedef {{kind?: string, framework?:Framework, server?: {customMiddleware?: Middleware[]}}} Ui5Config
  * @typedef {{
  *   DEFAULT_SCHEMA: unknown,
  *   loadAll(text: string, iterator: undefined, options: {schema: unknown}): (Ui5Config | null)[],
@@ -139,6 +149,35 @@ function stripLivereloadFromDoc(doc) {
 	return true;
 }
 
+/**
+ * serveframework 3.8.2 reads the catalog even with saveLibsLocal enabled.
+ * Older OpenUI5 releases disappear from the CDN, so supply the declared
+ * packages locally. Leave downloaded catalogs and SAPUI5 alone.
+ * @param {string} cwd
+ * @param {Framework | undefined} framework
+ */
+function ensureOpenUI5Catalog(cwd, framework) {
+	if (framework?.name !== "OpenUI5" || !framework.libraries?.length) return;
+	const { version, libraries } = framework;
+	if (!/^\d+\.\d+\.\d+$/.test(version)) return;
+	const dir = join(cwd, FRAMEWORK_CACHE, "openui5", version);
+	const file = join(dir, "sap-ui-version.json");
+	if (existsSync(file)) return;
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(
+		file,
+		JSON.stringify({
+			version,
+			libraries: libraries.map(({ name }) => ({
+				name,
+				version,
+				npmPackageName: `@openui5/${name}`,
+			})),
+		}),
+		{ flag: "wx" },
+	);
+}
+
 /** @param {Ui5Config} doc */
 function addFrameworkPreloads(doc) {
 	const middlewares = ((doc.server ??= {}).customMiddleware ??= []);
@@ -151,7 +190,7 @@ function addFrameworkPreloads(doc) {
 	middlewares.unshift({
 		name,
 		afterMiddleware: "compression",
-		configuration: { saveLibsLocal: true, cachePath: ".ui5/serveframework" },
+		configuration: { saveLibsLocal: true, cachePath: FRAMEWORK_CACHE },
 	});
 	return true;
 }
@@ -160,15 +199,19 @@ function addFrameworkPreloads(doc) {
  * Apply test-only middleware changes without rewriting the development config.
  * @param {string} yamlText
  * @param {{preloadFramework?:boolean, noLivereload?:boolean}} options
+ * @param {string} [cwd] Workspace to initialize when launching a server.
  */
-export function configureUi5Server(yamlText, { preloadFramework, noLivereload }) {
+export function configureUi5Server(yamlText, { preloadFramework, noLivereload }, cwd) {
 	const jsyaml = getJsYaml();
 	const docs = jsyaml.loadAll(yamlText, undefined, { schema: jsyaml.DEFAULT_SCHEMA });
 	let modified = false;
 	for (const doc of docs) {
 		if (!doc || (doc.kind ?? "project") !== "project") continue;
 		if (noLivereload && stripLivereloadFromDoc(doc)) modified = true;
-		if (preloadFramework && addFrameworkPreloads(doc)) modified = true;
+		if (preloadFramework && addFrameworkPreloads(doc)) {
+			if (cwd) ensureOpenUI5Catalog(cwd, doc.framework);
+			modified = true;
+		}
 	}
 	if (!modified) {
 		return yamlText;
@@ -478,7 +521,7 @@ function prepareUi5Launch(parsed, cwd) {
 	if (parsed.noLivereload || parsed.preloadFramework) {
 		pruneStaleTempConfigs();
 		const rawYaml = readFileSync(sourceConfigPath, "utf8");
-		const configured = configureUi5Server(rawYaml, parsed);
+		const configured = configureUi5Server(rawYaml, parsed, cwd);
 		if (configured !== rawYaml) {
 			const suffix = randomBytes(6).toString("hex");
 			tempConfigPath = join(tmpdir(), `ui5-headless-${process.pid}-${suffix}.yaml`);

@@ -104,7 +104,7 @@ jobs:
         with:
           path: packages/${{ matrix.lane == 'test-qunit' && 'lib' || 'demo-app' }}/.ui5/serveframework
           # Standalone E2E and demo QUnit use the same OpenUI5 bundles.
-          key: ui5-preloads-${{ runner.os }}-${{ matrix.lane == 'test-e2e' && 'test-demo' || matrix.lane }}-${{ hashFiles('packages/*/ui5*.yaml', 'patches/ui5-middleware-serveframework*.patch', 'package-lock.json') }}
+          key: ui5-preloads-${{ runner.os }}-${{ matrix.lane == 'test-e2e' && 'test-demo' || matrix.lane }}-${{ hashFiles('packages/*/ui5*.yaml', 'scripts/run-server.mjs', 'package-lock.json') }}
 
       - name: Resolve Playwright version
         if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e' || matrix.lane == 'test-e2e-flp' || matrix.lane == 'docs'

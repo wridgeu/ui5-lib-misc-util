@@ -5,6 +5,7 @@ import {
 	globSync,
 	mkdtempSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -474,6 +475,28 @@ describe("playwright QUnit helpers", () => {
 });
 
 describe("run-server lifecycle wrapper", () => {
+	it("initializes the OpenUI5 catalog from pinned libraries without replacing cached metadata", () => {
+		const cwd = mkdtempSync(join(tmpdir(), "ui5-preloads-"));
+		try {
+			const raw = "framework: {name: OpenUI5, version: 1.127.0, libraries: [{name: sap.m}]}";
+			const file = join(cwd, ".ui5/serveframework/openui5/1.127.0/sap-ui-version.json");
+			configureUi5Server(raw, { noLivereload: true }, cwd);
+			configureUi5Server(raw.replace("OpenUI5", "SAPUI5"), { preloadFramework: true }, cwd);
+			assert.deepEqual(readdirSync(cwd), []);
+			configureUi5Server(raw, { preloadFramework: true }, cwd);
+			assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
+				version: "1.127.0",
+				libraries: [
+					{ name: "sap.m", version: "1.127.0", npmPackageName: "@openui5/sap.m" },
+				],
+			});
+			writeFileSync(file, '{"cached":true}');
+			configureUi5Server(raw, { preloadFramework: true }, cwd);
+			assert.equal(readFileSync(file, "utf8"), '{"cached":true}');
+		} finally {
+			rmSync(cwd, { recursive: true, force: true });
+		}
+	});
 	it("adds framework preloads once, before source middleware, only to the project", () => {
 		for (const rel of [
 			"packages/demo-app/ui5.yaml",
