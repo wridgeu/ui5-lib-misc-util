@@ -160,6 +160,8 @@ npm test           # library QUnit, demo-app QUnit, and demo-app E2E suites via 
 
 Browser tests run in Playwright's pinned headless Chromium. Run `npx playwright install chromium` once on a fresh machine. Filter test suites with `UI5_TEST_FILTER` using comma-separated substrings (for example, `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
 
+On the first browser test run, Playwright’s UI5 servers build framework preload bundles in each workspace's `.ui5/serveframework` directory. Demo QUnit and standalone E2E share OpenUI5 1.140.0. Library QUnit uses OpenUI5 1.127.0, and FLP uses SAPUI5 1.140.0. CI caches each set separately. The [middleware patch](patches/README.md) lets the servers use the pinned libraries without querying a CDN catalog.
+
 Pure math, layout, parser, and barcode helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`, `barcode/BarcodeGenerator.ts`, `barcode/BwipJsEncoder.ts`) also run under Node without a browser for fast property-based and mutation testing:
 
 ```bash

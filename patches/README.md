@@ -2,6 +2,12 @@
 
 Applied automatically via [`patch-package`](https://github.com/ds300/patch-package) on `npm install` (see `postinstall` in root `package.json`).
 
+## ui5-middleware-serveframework+3.8.2
+
+The middleware fetches `sap-ui-version.json` before checking the local library list. The OpenUI5 CDN returns HTTP 404 for the pinned 1.127.0 and 1.140.0 metadata URLs. Parsing that HTML response as JSON prevents both servers from starting.
+
+With `saveLibsLocal: true` and explicit framework libraries, the patch skips the unused CDN lookup. The UI5 CLI resolves the pinned packages and builds their dependencies. Full-framework builds still use the CDN catalog. Remove the patch once upstream supports this behavior and verify all three servers with empty preload caches.
+
 ## @ui5/ts-interface-generator+0.12.0
 
 ### Problem: Event parameter JSDoc not propagated

@@ -30,7 +30,7 @@ import {
 	prepareLaunch,
 	pruneStaleTempConfigs,
 	resolvePackageBin,
-	stripLivereloadMiddleware,
+	configureUi5Server,
 } from "./run-server.mjs";
 import {
 	checkGenInterfaceIntegrity,
@@ -474,7 +474,25 @@ describe("playwright QUnit helpers", () => {
 });
 
 describe("run-server lifecycle wrapper", () => {
+	it("adds framework preloads once, before source middleware, only to the project", () => {
+		for (const rel of [
+			"packages/demo-app/ui5.yaml",
+			"packages/lib/ui5.yaml",
+			"packages/demo-app/ui5-flp.yaml",
+		]) {
+			const raw = readFileSync(resolve(ROOT, rel), "utf8");
+			const options = { preloadFramework: true, noLivereload: true };
+			const configured = configureUi5Server(raw, options);
+			assert.equal(configured.match(/name: ui5-middleware-serveframework/g)?.length, 1);
+			assert.match(configured, /afterMiddleware: ui5-middleware-serveframework/);
+			assert.equal(configureUi5Server(configured, options), configured);
+			assert.ok(!configured.includes("ui5-middleware-livereload"));
+		}
+	});
 	it("strips ui5-middleware-livereload via js-yaml across edge cases and protects dependents", () => {
+		/** @param {string} yaml */
+		const stripLivereloadMiddleware = (yaml) =>
+			configureUi5Server(yaml, { noLivereload: true });
 		for (const rel of ["packages/demo-app/ui5.yaml", "packages/demo-app/ui5-flp.yaml"]) {
 			const raw = readFileSync(resolve(ROOT, rel), "utf8");
 			const stripped = stripLivereloadMiddleware(raw);
@@ -582,6 +600,7 @@ describe("run-server lifecycle wrapper", () => {
 				cwd: "packages/demo-app",
 				config: "ui5-flp.yaml",
 				port: 8084,
+				preloadFramework: false,
 				noLivereload: true,
 				watchParentPid: 1234,
 				watchParentFromPpid: false,
