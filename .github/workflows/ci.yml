@@ -98,13 +98,6 @@ jobs:
 
       - run: npm ci
 
-      - name: Cache built SAPUI5 preload bundles
-        if: matrix.lane == 'test-e2e-flp'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: packages/demo-app/.ui5/serveframework
-          key: flp-preloads-${{ runner.os }}-${{ hashFiles('packages/demo-app/ui5-flp.yaml', 'package-lock.json') }}
-
       - name: Resolve Playwright version
         if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e' || matrix.lane == 'test-e2e-flp' || matrix.lane == 'docs'
         id: playwright-version
