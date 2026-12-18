@@ -263,11 +263,11 @@ export const test = base.extend({
 					throw new Error(`Failed to load ${url} (HTTP ${response.status()})`);
 				}
 			}
-			await waitForUI5(page);
 			if (expectedComponent) {
 				await waitForComponentPresence(expectedComponent.name, expectedComponent.present);
-				await waitForUI5(page);
 			}
+			// Wait for the target lifecycle transition before checking for pending UI5 work.
+			await waitForUI5(page);
 		};
 
 		/** @type {Ui5Helpers} */

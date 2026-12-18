@@ -50,7 +50,8 @@ export const SUITES = {
 		workspace: "packages/demo-app",
 		ui5Config: "ui5-flp.yaml",
 		readyPath: "/test/flp.html",
-		readyTimeoutMs: 120_000,
+		// A cold cache builds the SAPUI5 framework before the server starts.
+		readyTimeoutMs: 6 * 60_000,
 		testMatch: "e2e/**/*.spec.mjs",
 		flpMode: true,
 	},

@@ -38,8 +38,15 @@ server:
               intent:
                 object: companion
                 action: display
-    - name: sap-fe-mockserver
+    # Build preload bundles for the configured SAPUI5 libraries once per checkout.
+    # Demo code, the companion app and mock services still run live.
+    - name: ui5-middleware-serveframework
       afterMiddleware: preview-middleware
+      configuration:
+        saveLibsLocal: true
+        cachePath: .ui5/serveframework
+    - name: sap-fe-mockserver
+      afterMiddleware: ui5-middleware-serveframework
       configuration:
         mockFolder: ./webapp/mockdata
     - name: ui5-middleware-ws-mock

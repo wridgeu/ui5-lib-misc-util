@@ -52,9 +52,8 @@ export default defineConfig({
 	},
 	projects: Object.entries(SUITES).map(([name, suite]) => ({
 		name,
-		// Concurrent cold FLP boots compete for the same SAPUI5 module server.
-		// Keep each test's isolated context and the normal timeouts.
-		...("flpMode" in suite && suite.flpMode ? { workers: 1 } : {}),
+		// Prebuilt SAPUI5 bundles allow two isolated shells to boot concurrently.
+		...("flpMode" in suite && suite.flpMode ? { workers: 2 } : {}),
 		testMatch: suite.testMatch,
 		...("testIgnore" in suite ? { testIgnore: suite.testIgnore } : {}),
 		use: {
