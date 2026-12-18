@@ -195,10 +195,7 @@ try {
 		"table restores background",
 	);
 	await assertFocused(expandTable, "Escape returns focus to the table trigger");
-	await expandTable.evaluate((el) => {
-		if (!(el instanceof HTMLElement)) throw new Error("Expected a table trigger");
-		el.click();
-	});
+	await expandTable.click();
 	await close.waitFor();
 	await expandTable.evaluate((el) => {
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));

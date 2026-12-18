@@ -1,15 +1,11 @@
 import { test } from "@playwright/test";
 import { buildTestUrl, filterQUnitTests, formatQUnitFailure } from "./qunit-shared.mjs";
 
-/** @import {QUnitFailure} from "./test-types" */
+/** @import {BrowserQUnit, QUnitFailure} from "./test-types" */
 
 const QUNIT_WAIT_TIMEOUT_MS = 85_000;
 
-/**
- * Browser-side init script that intercepts `window.QUnit` once the real QUnit
- * runtime loads (skipping preconfiguration objects that lack `QUnit.log`) and
- * collects assertion failures and suite completion into `window.__pwQUnitResult`.
- */
+// UI5 assigns a configuration object to window.QUnit before loading QUnit itself.
 function installQUnitBridge() {
 	const MAX_VALUE_LEN = 300;
 
@@ -40,63 +36,34 @@ function installQUnitBridge() {
 		}
 	}
 
-	// @types/qunit omits the testId exposed by QUnit 2.
-	/** @param {QUnit.LogDetails | QUnit.TestDoneDetails} details */
-	function testKey(details) {
-		return "testId" in details && typeof details.testId === "string"
-			? details.testId
-			: JSON.stringify([details.module, details.name]);
-	}
-
-	/** @param {QUnit} qunit */
+	/** @param {BrowserQUnit} qunit */
 	function attachHooks(qunit) {
-		/** @type {Map<string,QUnitFailure["assertions"]>} */
-		const failedAssertions = new Map();
 		/** @type {QUnitFailure[]} */
 		const failures = [];
-
-		qunit.log((details) => {
-			if (details.result) return;
-			const list = failedAssertions.get(testKey(details)) ?? [];
-			list.push({
-				message: details.message ?? "",
-				expected: safeFormat(details.expected),
-				actual: safeFormat(details.actual),
-				source: details.source ?? "",
+		qunit.on("testEnd", ({ name, fullName, status, assertions, errors }) => {
+			if (status !== "failed") return;
+			failures.push({
+				module: fullName.slice(0, -1).join(" > "),
+				name,
+				failed: errors.length,
+				total: assertions.length,
+				assertions: errors.map(({ message, expected, actual, stack }) => ({
+					message: message ?? "",
+					expected: safeFormat(expected),
+					actual: safeFormat(actual),
+					source: stack ?? "",
+				})),
 			});
-			failedAssertions.set(testKey(details), list);
 		});
 
-		qunit.testDone((details) => {
-			if (details.failed > 0) {
-				failures.push({
-					module: details.module ?? "",
-					name: details.name ?? "",
-					failed: details.failed,
-					total: details.total,
-					assertions: failedAssertions.get(testKey(details)) ?? [],
-				});
-			}
-			failedAssertions.delete(testKey(details));
-		});
-
-		qunit.done((details) => {
-			globalThis.__pwQUnitResult = {
-				completed: true,
-				passed: details.passed,
-				failed: details.failed,
-				total: details.total,
-				runtime: details.runtime,
-				failures,
-			};
+		// QUnit 2's runEnd counts tests. The runner reports assertion totals.
+		qunit.done(({ passed, failed, total, runtime }) => {
+			globalThis.__pwQUnitResult = { passed, failed, total, runtime, failures };
 		});
 	}
 
-	if (globalThis.__pwQUnitHooked) return;
-	globalThis.__pwQUnitHooked = true;
-
 	let current = window.QUnit;
-	if (typeof current?.log === "function") {
+	if (typeof current?.on === "function") {
 		attachHooks(current);
 		return;
 	}
@@ -109,7 +76,7 @@ function installQUnitBridge() {
 		},
 		set(next) {
 			current = next;
-			if (next?.log) {
+			if (typeof next?.on === "function") {
 				attachHooks(next);
 			}
 		},
@@ -146,14 +113,14 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 					);
 				}
 
+				let summary;
 				try {
-					await page.waitForFunction(
-						() => Boolean(globalThis.__pwQUnitResult?.completed),
-						null,
-						{
-							timeout: QUNIT_WAIT_TIMEOUT_MS,
-						},
+					const result = await page.waitForFunction(
+						() => globalThis.__pwQUnitResult,
+						undefined,
+						{ timeout: QUNIT_WAIT_TIMEOUT_MS },
 					);
+					summary = await result.jsonValue();
 				} catch (err) {
 					const extra =
 						pageErrors.length > 0
@@ -164,7 +131,6 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 					});
 				}
 
-				const summary = await page.evaluate(() => globalThis.__pwQUnitResult);
 				if (!summary || summary.total === 0) {
 					throw new Error(`QUnit suite "${name}" executed 0 assertions.`);
 				}

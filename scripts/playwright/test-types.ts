@@ -26,19 +26,31 @@ export interface QUnitFailure extends Pick<
 	assertions: { message: string; expected: string; actual: string; source: string }[];
 }
 
-interface QUnitSummary extends QUnit.DoneDetails {
-	completed: boolean;
+// UI5 ships QUnit 2.3.2. @types/qunit omits its event API.
+export interface BrowserQUnit extends QUnit {
+	on(
+		event: "testEnd",
+		callback: (test: {
+			name: string;
+			fullName: string[];
+			status: string;
+			assertions: unknown[];
+			errors: { message?: string; expected?: unknown; actual?: unknown; stack?: string }[];
+		}) => void,
+	): void;
+}
+
+export interface QUnitSummary extends QUnit.DoneDetails {
 	failures: QUnitFailure[];
 }
 
 declare global {
 	interface Window {
-		QUnit?: QUnit;
+		QUnit?: BrowserQUnit;
 		__webAudioSpy?: AudioSpy;
 	}
 
 	var __pwQUnitResult: QUnitSummary | undefined;
-	var __pwQUnitHooked: boolean | undefined;
 
 	// The launchpad also exposes the module as a legacy global.
 	namespace sap.ushell {

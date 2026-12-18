@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import * as ts from "typescript/ast";
 import { api } from "../typescript.mjs";
 import { ModuleKind } from "typescript/sync";
@@ -25,10 +25,11 @@ import { extractApiWithProgram } from "./extract-api.mjs";
 /** @import * as tsc from "typescript/sync" */
 
 const extracted = extractApiWithProgram();
-const { model, program, publicFiles, rootDir } = extracted;
+const { model, program, rootDir } = extracted;
+after(() => program.dispose());
 
 /**
- * Create a tiny in-memory TypeScript program on disk for isolated AST gate tests.
+ * Create a temporary TypeScript project for isolated AST gate tests.
  *
  * @param {Record<string, string>} files
  * @param {(program: tsc.Program, paths: string[], tmp: string) => void} fn
@@ -217,7 +218,7 @@ describe("check-api", () => {
 
 describe("check-docs-symbols", () => {
 	it("passes on the live repository", () => {
-		const res = checkDocsSymbols({ model, program, publicFiles, rootDir });
+		const res = checkDocsSymbols(extracted);
 		assert.equal(res.ok, true, res.errors.join("\n"));
 		assert.ok(res.filesScanned >= 20);
 	});
@@ -255,7 +256,7 @@ describe("check-docs-symbols", () => {
 				"utf8",
 			);
 
-			const res = checkDocsSymbols({ rootDir: tmp, model, program, publicFiles });
+			const res = checkDocsSymbols({ ...extracted, rootDir: tmp });
 			assert.equal(res.ok, false);
 			assert.ok(res.errors.some((e) => e.includes("ui5/misc/util/does/NotExist")));
 			assert.ok(

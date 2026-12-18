@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, globSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { resolvePackageBin } from "./npm-workspace-env.mjs";
 import { discoverDefaultExports, INTERNAL_SRC_PATHS } from "./internal-modules.mjs";
 
 const resources = "resources/ui5/misc/util";
@@ -18,7 +18,7 @@ for (const path of ["README.md", "LICENSE", "src"]) {
 }
 
 // Compile the shipped sources so declaration maps point to the installed files.
-const tsc = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));
+const tsc = resolvePackageBin("typescript", "tsc");
 execFileSync(process.execPath, [tsc, "-p", "tsconfig.declarations.json"], { stdio: "inherit" });
 
 const dir = "dist/" + resources;

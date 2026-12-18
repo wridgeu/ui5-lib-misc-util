@@ -14,6 +14,7 @@ import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
 import { require as requireTs } from "tsx/cjs/api";
 import { discoverDefaultExports, discoverInternalSrcPaths } from "./internal-modules.mjs";
+import { resolvePackageBin } from "./npm-workspace-env.mjs";
 import {
 	computeWorktreePortBase,
 	filterQUnitTests,
@@ -29,7 +30,6 @@ import {
 	parseServerArgs,
 	prepareLaunch,
 	pruneStaleTempConfigs,
-	resolvePackageBin,
 	stripLivereloadMiddleware,
 } from "./run-server.mjs";
 import {
@@ -306,6 +306,12 @@ describe("playwright QUnit helpers", () => {
 			]),
 			["lib"],
 		);
+		assert.deepEqual(resolveSelectedProjects(["--project", "lib", "demo", "--workers", "2"]), [
+			"lib",
+			"demo",
+		]);
+		assert.deepEqual(resolveSelectedProjects(["--project=demo", "lib"]), ["demo"]);
+		assert.deepEqual(resolveSelectedProjects(["--project=E2E*"]), ["e2e", "e2e-flp"]);
 		assert.deepEqual(
 			resolveSelectedProjects(["node", "playwright", "test", "--project=unknown"]),
 			[],
@@ -317,11 +323,15 @@ describe("playwright QUnit helpers", () => {
 			"scanner/ScannerInput",
 			{
 				total: 5,
+				passed: 4,
+				runtime: 10,
 				failed: 1,
 				failures: [
 					{
 						module: "ScannerInput",
 						name: "parses code",
+						failed: 1,
+						total: 5,
 						assertions: [
 							{
 								message: "parsed value",
@@ -558,10 +568,9 @@ describe("run-server lifecycle wrapper", () => {
 		assert.ok(vpLaunch.args.includes(vpBin));
 		assert.ok(vpLaunch.args.includes("4173"));
 
-		assert.throws(
-			() => resolvePackageBin("@nonexistent-scope/missing-pkg-xyz", "bin", ROOT),
-			/Could not resolve/,
-		);
+		assert.throws(() => resolvePackageBin("@nonexistent-scope/missing-pkg-xyz", "bin", ROOT), {
+			code: "MODULE_NOT_FOUND",
+		});
 	});
 
 	it("parses CLI arguments via native util.parseArgs and validates bounds and modes", () => {

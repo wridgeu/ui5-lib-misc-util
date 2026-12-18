@@ -13,12 +13,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { SourceMap } from "node:module";
 import * as ts from "typescript/ast";
 import { API } from "typescript/sync";
-import { resolvePackageBin } from "./run-server.mjs";
-import { npm } from "./npm-workspace-env.mjs";
+import { npm, resolvePackageBin } from "./npm-workspace-env.mjs";
 import { checkLibraryPack } from "./check-lib-pack.mjs";
 
 const lib = resolve(import.meta.dirname, "../packages/lib");
@@ -27,7 +25,7 @@ const manifest = JSON.parse(readFileSync(join(lib, "package.json"), "utf8"));
 /** @type {{ compilerOptions: { types: string[] } }} */
 const config = JSON.parse(readFileSync(join(fixture, "consumer.json"), "utf8"));
 
-const tsc = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));
+const tsc = resolvePackageBin("typescript", "tsc");
 // Pin the current release so upstream updates do not silently change the CI matrix.
 const current = "1.154.0";
 const matrix = [

@@ -11,12 +11,10 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
-import { analyzePublicSources, buildApiIndex } from "./check-api.mjs";
+import { analyzePublicSources, buildApiIndex } from "./api-analysis.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
 /** @import * as tsc from "typescript/sync" */
-
-const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
 
 // Docs that intentionally describe internal implementation helpers or file layout.
 const INTERNAL_DOCS_ALLOWED = [
@@ -284,31 +282,13 @@ function buildValidModuleIds(index, program, srcDir) {
 /**
  * Validate active Markdown documentation against an extracted API model.
  *
- * @param {{
- *   rootDir?: string,
- *   model?: ReturnType<typeof extractApiWithProgram>["model"],
- *   program?: tsc.Program,
- *   publicFiles?: string[],
- *   index?: ReturnType<typeof buildApiIndex>,
- *   analysis?: ReturnType<typeof analyzePublicSources>,
- * }} [options]
+ * @param {ReturnType<typeof extractApiWithProgram>} extracted
+ * @param {{index: ReturnType<typeof buildApiIndex>, analysis: ReturnType<typeof analyzePublicSources>}} [checks]
  */
-export function checkDocsSymbols(options = {}) {
-	const rootDir = resolve(options.rootDir ?? DEFAULT_ROOT);
-	let model = options.model;
-	let program = options.program;
-	let publicFiles = options.publicFiles;
-	let srcDir = resolve(rootDir, "packages/lib/src");
-	if (!model || !program || !publicFiles) {
-		const extracted = extractApiWithProgram({ rootDir });
-		model = model ?? extracted.model;
-		program = program ?? extracted.program;
-		publicFiles = publicFiles ?? extracted.publicFiles;
-		srcDir = extracted.srcDir;
-	}
-
-	const index = options.index ?? buildApiIndex(model);
-	const analysis = options.analysis ?? analyzePublicSources(program, publicFiles, srcDir);
+export function checkDocsSymbols(extracted, checks) {
+	const { rootDir, srcDir, model, program, publicFiles } = extracted;
+	const index = checks?.index ?? buildApiIndex(model);
+	const analysis = checks?.analysis ?? analyzePublicSources(program, publicFiles, srcDir);
 	const validModuleIds = buildValidModuleIds(index, program, srcDir);
 	const internalModuleIds = new Set(
 		[...INTERNAL_SRC_PATHS].map((p) => `ui5/misc/util/${p.replace(/\.ts$/, "")}`),
@@ -338,16 +318,19 @@ export function checkDocsSymbols(options = {}) {
 }
 
 function main() {
-	const result = checkDocsSymbols();
+	const extracted = extractApiWithProgram();
+	using _program = extracted.program;
+	const result = checkDocsSymbols(extracted);
 	if (!result.ok) {
 		for (const err of result.errors) {
 			console.error(`ERROR: ${err}`);
 		}
-		process.exit(1);
+		process.exitCode = 1;
+		return;
 	}
 	console.log(`check-docs-symbols: OK (${result.filesScanned} active Markdown files checked)`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	main();
 }

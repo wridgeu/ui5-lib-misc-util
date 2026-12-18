@@ -86,14 +86,17 @@ import * as ts from "typescript/ast";
 
 /** @param {tsc.Symbol} symbol */
 function isClassSymbol(symbol) {
-	return symbol.declarations.some((decl) => ts.isClassDeclaration(decl.resolve()));
+	return symbol.declarations.some((decl) => {
+		const node = decl.resolve();
+		return node !== undefined && ts.isClassDeclaration(node);
+	});
 }
 ```
 
-The [API extractor](../../scripts/docs/extract-api.mjs) gets the checker from `program.getProject().checker`. Resolve a declaration handle before inspecting its syntax. The API and documentation checks share the program so they inspect the same sources.
+The [API extractor](../../scripts/docs/extract-api.mjs) gets the checker from `program.getProject().checker`. Resolve a declaration handle before inspecting its syntax. The API and Markdown checks share [one analysis](../../scripts/docs/api-analysis.mjs) of the same program. The extractor and Vue site share [one API model](../../scripts/docs/api-model.ts). Keeping the model in a `.ts` file lets TypeScript check it even with `skipLibCheck` enabled.
 
-Run `npx tsc -p scripts/tsconfig.tooling.json` to check all files under `scripts/`, including Node tests and Playwright suites. The [tooling configuration](../../scripts/tsconfig.tooling.json) also includes root and workspace configuration scripts, the demo mockserver configuration and the FLP companion component. New scripts under `scripts/` are included automatically. The [library test project](../../packages/lib/tsconfig.test.json) checks the fuzz, mutation and property test scripts with the same UI5 module paths as the library. The tooling configuration enables `checkJs` and `strict` with `noEmit`. TypeScript checks JSDoc annotations, missing values and inferred types without writing output files. The API extractor and Vue site share [one API model](../../scripts/docs/api-model.ts). Keeping shared types in a TypeScript source file ensures they are checked even with `skipLibCheck` enabled. The site imports the changelog parser directly so its inferred signature stays in sync.
+Run `npx tsc -p scripts/tsconfig.tooling.json` to check the tooling without emitting files. The [tooling configuration](../../scripts/tsconfig.tooling.json) enables strict JavaScript checking for all of `scripts/`, root and workspace configuration scripts, the demo mockserver configuration and the FLP companion. The [library test project](../../packages/lib/tsconfig.test.json) checks fuzz, mutation and property tests using the library's UI5 module paths.
 
-The Playwright fixtures use `@sapui5/types` for the SAPUI5 launchpad and `@types/qunit` for QUnit callbacks. The library and standalone demo continue to target OpenUI5.
+The [Playwright types](../../scripts/playwright/test-types.ts) use `@sapui5/types` for the launchpad and extend `@types/qunit` with the `testEnd` event. The library and standalone demo target OpenUI5.
 
 `npm run typecheck` includes the tooling check and the site. The [site configuration](../../site/tsconfig.json) maps `.vue` files through `@vue/content-mapper` so TypeScript checks template expressions as well as scripts. Only the site command enables `--runExternalCode`. The mapper is pinned to an alpha release. Run `npm run typecheck --workspace=site` to verify it after an upgrade.

@@ -184,6 +184,6 @@ function main() {
 	console.log(`build-demo-pages: built static demo bundle into site/public/demo/`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	main();
 }

@@ -15,6 +15,7 @@ import { formatDiagnostics, SymbolFlags, TypeFormatFlags } from "typescript/sync
 import { createCallSignatureDeclaration } from "typescript/ast/factory";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import {
+	findAmbientModuleName,
 	readControlMetadata,
 	readGeneratedInterfaceInfo,
 	readJSDocInfo,
@@ -54,19 +55,17 @@ function toPosix(p) {
 	return p.replaceAll("\\", "/");
 }
 
-/** @param {ts.Node} node */
+/** @param {ts.ClassElement} node */
 function getVisibility(node) {
-	const flags = ts.getCombinedModifierFlags(/** @type {ts.Declaration} */ (node));
+	const flags = ts.getCombinedModifierFlags(node);
 	if (flags & ts.ModifierFlags.Private) return "private";
 	if (flags & ts.ModifierFlags.Protected) return "protected";
 	return "public";
 }
 
-/** @param {ts.Node} node */
+/** @param {ts.ClassElement} node */
 function isStaticMember(node) {
-	return Boolean(
-		ts.getCombinedModifierFlags(/** @type {ts.Declaration} */ (node)) & ts.ModifierFlags.Static,
-	);
+	return Boolean(ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static);
 }
 
 /**
@@ -288,16 +287,6 @@ function extractInterfaceMembers(checker, decl) {
 	}
 
 	return { properties, methods };
-}
-
-/** @param {ts.Node | undefined} node */
-function findAmbientModuleName(node) {
-	const mod = node
-		? ts.findAncestor(node, (n) => ts.isModuleDeclaration(n) && ts.isStringLiteral(n.name))
-		: undefined;
-	return mod && ts.isModuleDeclaration(mod) && ts.isStringLiteral(mod.name)
-		? mod.name.text
-		: null;
 }
 
 /** @param {string | undefined} rawName @param {string} fallback */
@@ -895,14 +884,7 @@ export function extractApiWithProgram(options = {}) {
 	};
 
 	const publicFiles = parsed.fileNames
-		.filter((f) => {
-			const rel = toPosix(relative(srcDir, f));
-			return (
-				!rel.endsWith(".gen.d.ts") &&
-				!rel.endsWith("Renderer.ts") &&
-				!INTERNAL_SRC_PATHS.has(rel)
-			);
-		})
+		.filter((file) => isPublicLibraryRelPath(toPosix(relative(srcDir, file))))
 		.toSorted((a, b) =>
 			toPosix(relative(srcDir, a)).localeCompare(toPosix(relative(srcDir, b))),
 		);
@@ -960,6 +942,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	main();
 }

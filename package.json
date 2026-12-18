@@ -57,16 +57,19 @@
 		"@commitlint/config-conventional": "^21.2.3",
 		"@playwright/test": "^1.65.2",
 		"@sapui5/types": "1.140.0",
+		"@types/js-yaml": "^4.0.9",
 		"@types/qunit": "^2.19.14",
 		"@ui5/linter": "^1.23.7",
 		"concurrently": "^10.1.0",
 		"fast-check": "^4.11.0",
+		"js-yaml": "^4.3.3",
 		"lint-staged": "^16.2.7",
 		"oxfmt": "^0.82.0",
 		"oxlint": "^1.97.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"patch-package": "^8.0.1",
 		"postcss-less": "^8.1.0",
+		"properties-file": "^5.0.8",
 		"rimraf": "^6.0.0",
 		"sax-wasm": "^3.1.4",
 		"stylelint": "^18.2.0",
@@ -81,6 +84,6 @@
 		"commitlint.config.mjs": "oxfmt --ignore-path=.oxfmtignore"
 	},
 	"engines": {
-		"node": ">=24"
+		"node": ">=24.2"
 	}
 }

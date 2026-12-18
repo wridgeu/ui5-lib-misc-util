@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as ts from "typescript/ast";
-import { api } from "./typescript.mjs";
+import { api, collectIndirectExportNames } from "./typescript.mjs";
 
 /** @typedef {{ file: string, line: number, name: string, message: string }} Violation */
 
@@ -12,48 +11,6 @@ const DEFAULT_DIST_DIR = resolve(
 );
 
 /**
- * @param {ts.ModifiersBase} node
- * @param {ts.SyntaxKind} kind
- */
-function hasModifier(node, kind) {
-	return Boolean(node.modifiers?.some((m) => m.kind === kind));
-}
-
-/**
- * @param {ts.SourceFile} sf
- * @param {number} pos
- */
-function getLine(sf, pos) {
-	return sf.getLineAndCharacterOfPosition(pos).line + 1;
-}
-
-/**
- * @param {readonly ts.Statement[]} statements
- */
-function collectExportedNames(statements) {
-	/** @type {Set<string>} */
-	const exported = new Set();
-	for (const stmt of statements) {
-		if (ts.isExportAssignment(stmt) && ts.isIdentifier(stmt.expression)) {
-			exported.add(stmt.expression.text);
-		} else if (
-			ts.isExportDeclaration(stmt) &&
-			!stmt.moduleSpecifier &&
-			!stmt.isTypeOnly &&
-			stmt.exportClause &&
-			ts.isNamedExports(stmt.exportClause)
-		) {
-			for (const spec of stmt.exportClause.elements) {
-				if (!spec.isTypeOnly) {
-					exported.add((spec.propertyName ?? spec.name).text);
-				}
-			}
-		}
-	}
-	return exported;
-}
-
-/**
  * @param {ts.SourceFile} sf
  * @param {string} filePath
  * @param {ts.VariableStatement} stmt
@@ -61,7 +18,7 @@ function collectExportedNames(statements) {
  * @param {Violation[]} violations
  */
 function checkVariableStatement(sf, filePath, stmt, exportedNames, violations) {
-	const isExported = hasModifier(stmt, ts.SyntaxKind.ExportKeyword);
+	const isExported = stmt.modifiers?.some(ts.isExportKeyword);
 	for (const decl of stmt.declarationList.declarations) {
 		if (!ts.isIdentifier(decl.name)) continue;
 		const name = decl.name.text;
@@ -69,7 +26,7 @@ function checkVariableStatement(sf, filePath, stmt, exportedNames, violations) {
 		if (decl.type?.kind === ts.SyntaxKind.AnyKeyword) {
 			violations.push({
 				file: filePath,
-				line: getLine(sf, decl.getStart(sf)),
+				line: sf.getLineAndCharacterOfPosition(decl.getStart(sf)).line + 1,
 				name,
 				message: `Exported declaration "${name}" collapsed to "any" in emitted .d.ts.`,
 			});
@@ -85,9 +42,11 @@ function isPublicStaticAnyRenderer(member) {
 		ts.isPropertyDeclaration(member) &&
 		ts.isIdentifier(member.name) &&
 		member.name.text === "renderer" &&
-		hasModifier(member, ts.SyntaxKind.StaticKeyword) &&
-		!hasModifier(member, ts.SyntaxKind.PrivateKeyword) &&
-		!hasModifier(member, ts.SyntaxKind.ProtectedKeyword) &&
+		member.modifiers?.some(ts.isStaticKeyword) &&
+		!(
+			ts.getCombinedModifierFlags(member) &
+			(ts.ModifierFlags.Private | ts.ModifierFlags.Protected)
+		) &&
 		member.type?.kind === ts.SyntaxKind.AnyKeyword
 	);
 }
@@ -102,12 +61,12 @@ function isPublicStaticAnyRenderer(member) {
 function checkClassDeclaration(sf, filePath, stmt, exportedNames, violations) {
 	if (!stmt.name) return;
 	const className = stmt.name.text;
-	if (!hasModifier(stmt, ts.SyntaxKind.ExportKeyword) && !exportedNames.has(className)) return;
+	if (!stmt.modifiers?.some(ts.isExportKeyword) && !exportedNames.has(className)) return;
 	for (const member of stmt.members) {
 		if (isPublicStaticAnyRenderer(member)) {
 			violations.push({
 				file: filePath,
-				line: getLine(sf, member.getStart(sf)),
+				line: sf.getLineAndCharacterOfPosition(member.getStart(sf)).line + 1,
 				name: `${className}.renderer`,
 				message: `Exported "${className}.renderer" collapsed to "any" in emitted .d.ts.`,
 			});
@@ -122,7 +81,7 @@ function checkClassDeclaration(sf, filePath, stmt, exportedNames, violations) {
  * @param {Violation[]} violations
  */
 function checkStatements(sf, filePath, statements, violations) {
-	const exportedNames = collectExportedNames(statements);
+	const exportedNames = collectIndirectExportNames(statements, { valuesOnly: true });
 	for (const stmt of statements) {
 		if (ts.isModuleDeclaration(stmt) && stmt.body && ts.isModuleBlock(stmt.body)) {
 			checkStatements(sf, filePath, stmt.body.statements, violations);
@@ -171,7 +130,7 @@ export function checkDistDts(distDir = DEFAULT_DIST_DIR) {
 	return { filesChecked, violations };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
 	const distDir = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_DIST_DIR;
 	const { filesChecked, violations } = checkDistDts(distDir);
 	if (violations.length > 0) {

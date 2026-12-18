@@ -6,6 +6,16 @@ import * as ts from "typescript/ast";
 
 /** @import {ApiSymbol} from "./api-model" */
 
+/** @param {ts.Node | undefined} node */
+export function findAmbientModuleName(node) {
+	const mod = ts.findAncestor(
+		node,
+		/** @returns {n is ts.ModuleDeclaration & {name: ts.StringLiteral}} */ (n) =>
+			ts.isModuleDeclaration(n) && ts.isStringLiteral(n.name),
+	);
+	return mod?.name.text;
+}
+
 /** @param {ts.Node} node */
 function getPropertyNameText(node) {
 	if (ts.isIdentifier(node) || ts.isStringLiteral(node) || ts.isNumericLiteral(node)) {

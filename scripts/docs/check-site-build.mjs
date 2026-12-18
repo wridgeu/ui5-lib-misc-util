@@ -284,7 +284,7 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 	};
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	const result = checkSiteBuild();
 	if (!result.ok) {
 		console.error("check-site-build: FAILED");

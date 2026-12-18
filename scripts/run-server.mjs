@@ -12,11 +12,11 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { constants as osConstants, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { loadAll, dump } from "js-yaml";
+import { resolvePackageBin } from "./npm-workspace-env.mjs";
 
 /** @import { ChildProcess } from "node:child_process" */
 /** @import { ParseArgsOptionsConfig } from "node:util" */
@@ -39,69 +39,7 @@ const POSITIVE_INT_PATTERN = /^\d+$/;
 /**
  * @typedef {{name?: string, beforeMiddleware?: string, afterMiddleware?: string}} Middleware
  * @typedef {{kind?: string, server?: {customMiddleware?: Middleware[]}}} Ui5Config
- * @typedef {{
- *   DEFAULT_SCHEMA: unknown,
- *   loadAll(text: string, iterator: undefined, options: {schema: unknown}): (Ui5Config | null)[],
- *   dump(doc: Ui5Config, options: {lineWidth: number}): string
- * }} YamlApi
  */
-
-/** @type {YamlApi | undefined} */
-let cachedJsYaml;
-
-function getJsYaml() {
-	if (cachedJsYaml) {
-		return cachedJsYaml;
-	}
-	const ui5CliPkgPath = resolvePackageJson("@ui5/cli", REPO_ROOT);
-	/** @type {YamlApi} */
-	const yaml = createRequire(ui5CliPkgPath)("js-yaml");
-	cachedJsYaml = yaml;
-	return yaml;
-}
-
-/**
- * Resolve `<pkgName>/package.json` from `cwd` or the repository root.
- *
- * @param {string} pkgName
- * @param {string} cwd
- * @returns {string}
- */
-function resolvePackageJson(pkgName, cwd) {
-	const searchBases = [resolve(cwd, "package.json"), resolve(REPO_ROOT, "package.json")];
-	let lastErr = null;
-	for (const base of searchBases) {
-		try {
-			return createRequire(base).resolve(`${pkgName}/package.json`);
-		} catch (err) {
-			lastErr = err;
-		}
-	}
-	const detail =
-		lastErr instanceof Error && "code" in lastErr && lastErr.code
-			? ` (${lastErr.code}: ${lastErr.message})`
-			: "";
-	throw new Error(`Could not resolve "${pkgName}/package.json" from "${cwd}"${detail}.`);
-}
-
-/**
- * Resolve a package's CLI entrypoint from its `package.json` `bin` field
- * (works even when the package's `"exports"` map does not export `./bin/*`).
- *
- * @param {string} pkgName
- * @param {string} binName
- * @param {string} [cwd]
- * @returns {string}
- */
-export function resolvePackageBin(pkgName, binName, cwd = REPO_ROOT) {
-	const pkgJsonPath = resolvePackageJson(pkgName, cwd);
-	const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
-	const relBin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.[binName];
-	if (typeof relBin !== "string" || relBin.trim() === "") {
-		throw new Error(`Package "${pkgName}" has no "${binName}" entry in package.json#bin.`);
-	}
-	return resolve(dirname(pkgJsonPath), relBin);
-}
 
 /**
  * @param {Middleware[]} middlewares
@@ -153,8 +91,7 @@ function stripLivereloadFromDoc(doc) {
  * @returns {string}
  */
 export function stripLivereloadMiddleware(yamlText) {
-	const jsyaml = getJsYaml();
-	const docs = jsyaml.loadAll(yamlText, undefined, { schema: jsyaml.DEFAULT_SCHEMA });
+	const docs = /** @type {(Ui5Config | null)[]} */ (loadAll(yamlText));
 	let modified = false;
 
 	for (const doc of docs) {
@@ -168,7 +105,7 @@ export function stripLivereloadMiddleware(yamlText) {
 	}
 	return docs
 		.filter((doc) => doc !== null && doc !== undefined)
-		.map((doc) => jsyaml.dump(doc, { lineWidth: -1 }))
+		.map((doc) => dump(doc, { lineWidth: -1 }))
 		.join("---\n");
 }
 
@@ -650,6 +587,6 @@ function runMain() {
 	});
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (import.meta.main) {
 	runMain();
 }

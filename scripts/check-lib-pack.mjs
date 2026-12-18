@@ -64,7 +64,7 @@ export function checkLibraryPack(destination) {
 	return pack;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	const pack = checkLibraryPack();
 	process.stdout.write(
 		`Verified ${pack.filename} (${pack.files.length} files, no consumer fixtures).\n`,

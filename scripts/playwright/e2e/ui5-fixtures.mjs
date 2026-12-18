@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { getProperties } from "properties-file";
 import { test as base, expect } from "@playwright/test";
 
 /** @import {AudioSpy, NavigationTarget} from "../test-types" */
@@ -16,68 +16,19 @@ export async function visibleBox(locator) {
 }
 
 const UI5_READY_TIMEOUT_MS = 30_000;
-const I18N_PATH = resolve(
-	import.meta.dirname,
-	"../../../packages/demo-app/webapp/i18n/i18n.properties",
+const i18nBundle = getProperties(
+	readFileSync(
+		new URL("../../../packages/demo-app/webapp/i18n/i18n.properties", import.meta.url),
+		"utf8",
+	),
 );
 
-/**
- * Decode standard Java `.properties` escape sequences (`\uXXXX`, `\n`, `\r`,
- * `\t`, `\\`, and escaped whitespace/delimiters) to match OpenUI5's
- * `sap/base/i18n/ResourceBundle`.
- *
- * @param {string} raw
- * @returns {string}
- */
-function unescapePropertiesValue(raw) {
-	return raw.replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_match, seq) => {
-		if (seq.startsWith("u")) return String.fromCodePoint(Number.parseInt(seq.slice(1), 16));
-		if (seq === "n") return "\n";
-		if (seq === "r") return "\r";
-		if (seq === "t") return "\t";
-		return seq;
-	});
-}
-
-/**
- * Parse `i18n.properties` once so E2E specs reference the exact same UI labels
- * as the demo views instead of duplicating strings or relying on loose regexes.
- */
-function loadI18nBundle() {
-	/** @type {Map<string,string>} */
-	const map = new Map();
-	const lines = readFileSync(I18N_PATH, "utf8").split(/\r?\n/);
-	for (let i = 0; i < lines.length; i++) {
-		let line = lines[i].trimStart();
-		if (!line || line.startsWith("#") || line.startsWith("!")) continue;
-		// Join backslash-continued lines per Java .properties syntax.
-		while (line.endsWith("\\") && !line.endsWith("\\\\") && i + 1 < lines.length) {
-			line = line.slice(0, -1) + lines[++i].trimStart();
-		}
-		const sepIdx = line.indexOf("=");
-		if (sepIdx <= 0) continue;
-		const key = line.slice(0, sepIdx).trim();
-		const value = unescapePropertiesValue(line.slice(sepIdx + 1).trimStart());
-		map.set(key, value);
-	}
-	return map;
-}
-
-const i18nBundle = loadI18nBundle();
-
-/**
- * Look up an exact i18n string from `packages/demo-app/webapp/i18n/i18n.properties`.
- * Throws loudly on typos so a renamed i18n key fails immediately.
- *
- * @param {string} key
- * @returns {string}
- */
+/** @param {string} key */
 export function t(key) {
-	const value = i18nBundle.get(key);
-	if (value === undefined) {
+	if (!Object.hasOwn(i18nBundle, key)) {
 		throw new Error(`Unknown demo-app i18n key: "${key}"`);
 	}
-	return value;
+	return i18nBundle[key];
 }
 
 /**

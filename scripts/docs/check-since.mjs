@@ -4,7 +4,6 @@
 //
 // Usage: node scripts/docs/check-since.mjs
 
-import { resolve } from "node:path";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { extractApi } from "./extract-api.mjs";
 import { documentedMembers } from "./metadata-reader.mjs";
@@ -67,6 +66,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	main();
 }

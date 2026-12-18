@@ -4,7 +4,10 @@
 
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { matchesGlob, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+/** @import {QUnitSummary} from "./test-types" */
 
 const TEST_STARTER = "resources/sap/ui/test/starter/Test.qunit.html";
 // Stay below Linux's default ephemeral port range (32768-60999); 4400 slots of stride 5.
@@ -58,11 +61,7 @@ export const SUITES = {
 };
 
 /** @typedef {keyof typeof SUITES} SuiteName */
-/** @param {string} name @returns {name is SuiteName} */
-function isSuiteName(name) {
-	return Object.hasOwn(SUITES, name);
-}
-export const suiteNames = Object.keys(SUITES).filter(isSuiteName);
+export const suiteNames = /** @type {SuiteName[]} */ (Object.keys(SUITES));
 
 /**
  * Quote a single command argument for Playwright's `webServer.command` shell
@@ -279,27 +278,35 @@ export function filterQUnitTests(tests, rawFilter = process.env.UI5_TEST_FILTER)
  * @returns {SuiteName[]}
  */
 export function resolveSelectedProjects(argv = process.argv) {
-	const selected = [];
-	for (let i = 0; i < argv.length; i++) {
-		const arg = argv[i];
-		if (arg === "--project" && i + 1 < argv.length) {
-			selected.push(argv[i + 1]);
-			i++;
-		} else if (arg.startsWith("--project=")) {
-			selected.push(arg.slice("--project=".length));
+	const { tokens } = parseArgs({
+		args: [...argv],
+		options: { project: { type: "string", multiple: true } },
+		strict: false,
+		tokens: true,
+	});
+	/** @type {string[]} */
+	const patterns = [];
+	let collecting = false;
+	for (const token of tokens) {
+		// Playwright accepts "--project lib demo" but "--project=lib" ends at lib.
+		if (token.kind === "option" && token.name === "project" && token.value) {
+			patterns.push(token.value.toLowerCase());
+			collecting = !token.inlineValue;
+		} else if (collecting && token.kind === "positional") {
+			patterns.push(token.value.toLowerCase());
+		} else {
+			collecting = false;
 		}
 	}
-	if (selected.length === 0) {
-		return [...suiteNames];
-	}
-	return [...new Set(selected.filter(isSuiteName))];
+	if (!patterns.length) return [...suiteNames];
+	return suiteNames.filter((name) => patterns.some((pattern) => matchesGlob(name, pattern)));
 }
 
 /**
  * Format QUnit failure details for Playwright test output.
  *
  * @param {string} testName
- * @param {{ total: number; failed: number; failures: Array<{ module: string; name: string; assertions: Array<{ message: string; expected: string; actual: string; source?: string }> }> }} summary
+ * @param {QUnitSummary} summary
  * @param {readonly string[]} [pageErrors]
  * @returns {string}
  */

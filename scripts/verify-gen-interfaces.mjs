@@ -128,7 +128,7 @@ export function checkGenInterfaceIntegrity(files, baseDir = root) {
 	return errors;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	const snapshot = snapshotFiles(listGenFiles());
 	let exitCode = 0;
 	try {
