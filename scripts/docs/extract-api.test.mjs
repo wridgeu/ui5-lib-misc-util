@@ -14,10 +14,36 @@ import { checkSnippets, extractRegion } from "./check-snippets.mjs";
 import { extractApi } from "./extract-api.mjs";
 import { parseChangelogText } from "./parse-changelog.mjs";
 import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
+import { api } from "../typescript.mjs";
+import { readJSDocInfo } from "./metadata-reader.mjs";
 
 const model = extractApi();
 
 describe("extractApi", () => {
+	it("preserves instance and static links in JSDoc descriptions and tags", () => {
+		using file = api.createSourceFile(
+			"links.ts",
+			`/**
+		 * See {@link Foo#bar} and {@linkcode Foo.baz label}.
+		 * @returns {@linkplain Foo#value result}
+		 */
+		export function example() {}`,
+		);
+		const doc = readJSDocInfo(file.sourceFile.statements[0]);
+		assert.equal(doc.description, "See {@link Foo#bar} and {@linkcode Foo.baz label}.");
+		assert.equal(doc.returns, "{@linkplain Foo#value result}");
+	});
+
+	it("prints the full return type after a long parameter list", () => {
+		const projection = model.modules
+			.flatMap((m) => m.symbols)
+			.find((s) => s.name === "createIsometricProjection");
+		const overload = projection?.overloads?.[0];
+		assert.ok(overload);
+		assert.match(overload.returnType, /strategy: StackProjectionStrategy; scale: number/);
+		assert.ok(overload.signature.endsWith(overload.returnType));
+	});
+
 	it("preserves optional fields and leaves constructor prefixes to the site", () => {
 		const symbols = model.modules.flatMap((m) => m.symbols);
 		const options = symbols.find((s) => s.name === "BarcodeExportOptions");

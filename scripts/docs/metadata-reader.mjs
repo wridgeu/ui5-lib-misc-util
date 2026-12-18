@@ -48,10 +48,19 @@ function findObjectProperty(obj, key) {
 	return undefined;
 }
 
+/** @param {readonly ts.JSDocComment[]} [parts] */
+function commentText(parts = []) {
+	// TS 7's getTextOfJSDocComment changes instance links from Class#member to Class.member.
+	return parts
+		.map((part) => (ts.isJSDocText(part) ? part.text : part.getText()))
+		.join("")
+		.trim();
+}
+
 /** @param {ReturnType<typeof readJSDocInfo>} info @param {ts.JSDocTag} tag */
 function applyJSDocTag(info, tag) {
 	const tagName = tag.tagName.text;
-	const tagText = (ts.getTextOfJSDocComment(tag.comment) ?? "").trim();
+	const tagText = commentText(tag.comment);
 	if (ts.isJSDocParameterTag(tag)) {
 		info.params[tag.name.getText()] = tagText;
 		return;
@@ -70,12 +79,10 @@ function applyJSDocTag(info, tag) {
 /** @param {ts.Node} node */
 export function readJSDocInfo(node) {
 	const docs = ts.getJSDocCommentsAndTags(node).filter(ts.isJSDoc);
-	const commentParts = [];
-	for (const doc of docs) {
-		const text = ts.getTextOfJSDocComment(doc.comment);
-		if (text) commentParts.push(text.trim());
-	}
-	const description = commentParts.join("\n\n").trim();
+	const description = docs
+		.map((doc) => commentText(doc.comment))
+		.filter(Boolean)
+		.join("\n\n");
 	const summary = description.split(/\r?\n\r?\n/)[0]?.trim() ?? "";
 	/** @type {{
 	 *   summary: string, description: string, since: string | null, deprecated: string | true | null,

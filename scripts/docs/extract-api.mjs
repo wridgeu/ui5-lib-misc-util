@@ -98,7 +98,10 @@ function formatSignature(checker, sig) {
 		return { name: p.name, type, optional, rest };
 	});
 	const returnType = overload?.type?.getText() ?? checker.typeToString(sig.getReturnType());
-	if (!overload) return { signature: checker.signatureToString(sig), params, returnType };
+	if (!overload) {
+		const signature = checker.signatureToString(sig, undefined, TypeFormatFlags.NoTruncation);
+		return { signature, params, returnType };
+	}
 
 	const call = createCallSignatureDeclaration(
 		overload.typeParameters,
