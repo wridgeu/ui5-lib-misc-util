@@ -11,15 +11,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import {
-	existsSync,
-	mkdirSync,
-	lstatSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { constants as osConstants, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -36,7 +28,6 @@ const MAX_TCP_PORT = 65_535;
 const MAX_TTL_SECONDS = Math.floor(2_147_483_647 / 1000);
 const STALE_TEMP_GRACE_MS = 60_000;
 const STALE_TEMP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const FRAMEWORK_CACHE = ".ui5/serveframework";
 const LIVERELOAD_MIDDLEWARE = "ui5-middleware-livereload";
 const IPC_GUARD_IMPORT =
 	"data:text/javascript,process.channel?.unref();process.once('disconnect',()=>process.exit(0));";
@@ -46,9 +37,8 @@ const TEMP_CONFIG_PATTERN = /^ui5-headless-(\d+)-[0-9a-f]{12}\.yaml$/;
 const POSITIVE_INT_PATTERN = /^\d+$/;
 
 /**
- * @typedef {{name?: string, beforeMiddleware?: string, configuration?: Record<string,unknown>, afterMiddleware?: string}} Middleware
- * @typedef {{name:string, version:string, libraries:{name:string}[]}} Framework
- * @typedef {{kind?: string, framework?:Framework, server?: {customMiddleware?: Middleware[]}}} Ui5Config
+ * @typedef {{name?: string, beforeMiddleware?: string, afterMiddleware?: string}} Middleware
+ * @typedef {{kind?: string, server?: {customMiddleware?: Middleware[]}}} Ui5Config
  * @typedef {{
  *   DEFAULT_SCHEMA: unknown,
  *   loadAll(text: string, iterator: undefined, options: {schema: unknown}): (Ui5Config | null)[],
@@ -130,9 +120,11 @@ function assertNoLivereloadDependents(middlewares) {
 }
 
 /**
- * @param {Ui5Config} doc
+ * @param {Ui5Config | null} doc
  */
 function stripLivereloadFromDoc(doc) {
+	if (!doc || typeof doc !== "object") return false;
+	if ((doc.kind ?? "project") !== "project") return false;
 	const { server } = doc;
 	if (!server) return false;
 	const middlewares = server.customMiddleware;
@@ -150,69 +142,27 @@ function stripLivereloadFromDoc(doc) {
 }
 
 /**
- * serveframework 3.8.2 reads the catalog even with saveLibsLocal enabled.
- * Older OpenUI5 releases disappear from the CDN, so supply the declared
- * packages locally. Leave downloaded catalogs and SAPUI5 alone.
- * @param {string} cwd
- * @param {Framework | undefined} framework
- */
-function ensureOpenUI5Catalog(cwd, framework) {
-	if (framework?.name !== "OpenUI5" || !framework.libraries?.length) return;
-	const { version, libraries } = framework;
-	if (!/^\d+\.\d+\.\d+$/.test(version)) return;
-	const dir = join(cwd, FRAMEWORK_CACHE, "openui5", version);
-	const file = join(dir, "sap-ui-version.json");
-	if (existsSync(file)) return;
-	mkdirSync(dir, { recursive: true });
-	writeFileSync(
-		file,
-		JSON.stringify({
-			version,
-			libraries: libraries.map(({ name }) => ({
-				name,
-				version,
-				npmPackageName: `@openui5/${name}`,
-			})),
-		}),
-		{ flag: "wx" },
-	);
-}
-
-/** @param {Ui5Config} doc */
-function addFrameworkPreloads(doc) {
-	const middlewares = ((doc.server ??= {}).customMiddleware ??= []);
-	const name = "ui5-middleware-serveframework";
-	if (middlewares.some((entry) => entry.name === name)) return false;
-	// Serve framework bundles before project transpilers and mock handlers.
-	for (const entry of middlewares) {
-		if (entry.afterMiddleware === "compression") entry.afterMiddleware = name;
-	}
-	middlewares.unshift({
-		name,
-		afterMiddleware: "compression",
-		configuration: { saveLibsLocal: true, cachePath: FRAMEWORK_CACHE },
-	});
-	return true;
-}
-
-/**
- * Apply test-only middleware changes without rewriting the development config.
+ * Remove `ui5-middleware-livereload` from a (possibly multi-document) `ui5*.yaml`
+ * string using `js-yaml`. Returns `yamlText` verbatim when no document contained
+ * the middleware.
+ *
+ * Throws if another middleware references `ui5-middleware-livereload` via
+ * `afterMiddleware` or `beforeMiddleware`.
+ *
  * @param {string} yamlText
- * @param {{preloadFramework?:boolean, noLivereload?:boolean}} options
- * @param {string} [cwd] Workspace to initialize when launching a server.
+ * @returns {string}
  */
-export function configureUi5Server(yamlText, { preloadFramework, noLivereload }, cwd) {
+export function stripLivereloadMiddleware(yamlText) {
 	const jsyaml = getJsYaml();
 	const docs = jsyaml.loadAll(yamlText, undefined, { schema: jsyaml.DEFAULT_SCHEMA });
 	let modified = false;
+
 	for (const doc of docs) {
-		if (!doc || (doc.kind ?? "project") !== "project") continue;
-		if (noLivereload && stripLivereloadFromDoc(doc)) modified = true;
-		if (preloadFramework && addFrameworkPreloads(doc)) {
-			if (cwd) ensureOpenUI5Catalog(cwd, doc.framework);
+		if (stripLivereloadFromDoc(doc)) {
 			modified = true;
 		}
 	}
+
 	if (!modified) {
 		return yamlText;
 	}
@@ -345,7 +295,6 @@ const CLI_OPTIONS = {
 	workspace: { type: "string" },
 	config: { type: "string" },
 	port: { type: "string", short: "p" },
-	"preload-framework": { type: "boolean", default: false },
 	"no-livereload": { type: "boolean", default: false },
 	"watch-parent": { type: "boolean", default: false },
 	"watch-pid": { type: "string" },
@@ -372,13 +321,8 @@ function validateParsedOptions(mode, values, positionals, extraArgs) {
 	if (values["watch-parent"] && values["watch-pid"] !== undefined) {
 		throw new Error("Specify either --watch-parent or --watch-pid, not both.");
 	}
-	if (
-		mode !== "ui5" &&
-		(values.config !== undefined || values["no-livereload"] || values["preload-framework"])
-	) {
-		throw new Error(
-			'--config, --preload-framework and --no-livereload are only valid in "ui5" mode.',
-		);
+	if (mode !== "ui5" && (values.config !== undefined || values["no-livereload"])) {
+		throw new Error('--config and --no-livereload are only valid in "ui5" mode.');
 	}
 	if (mode === "exec" && values.port !== undefined) {
 		throw new Error('--port is not valid in "exec" mode.');
@@ -418,7 +362,6 @@ function resolveWatchParent(values) {
  *   cwd: string;
  *   config: string;
  *   port: number | null;
- *   preloadFramework: boolean;
  *   noLivereload: boolean;
  *   watchParentPid: number | null;
  *   watchParentFromPpid: boolean;
@@ -449,7 +392,6 @@ export function parseServerArgs(argv) {
 			values.config !== undefined ? requireNonEmpty(values.config, "--config") : "ui5.yaml",
 		port:
 			values.port !== undefined ? parseBoundedInt(values.port, "--port", MAX_TCP_PORT) : null,
-		preloadFramework: Boolean(values["preload-framework"]),
 		noLivereload: Boolean(values["no-livereload"]),
 		watchParentPid,
 		watchParentFromPpid,
@@ -518,18 +460,14 @@ function prepareUi5Launch(parsed, cwd) {
 	let tempConfigPath = null;
 
 	const sourceConfigPath = resolve(cwd, parsed.config);
-	if (parsed.noLivereload || parsed.preloadFramework) {
+	if (parsed.noLivereload) {
 		pruneStaleTempConfigs();
 		const rawYaml = readFileSync(sourceConfigPath, "utf8");
-		const configured = configureUi5Server(rawYaml, parsed, cwd);
-		if (configured !== rawYaml) {
+		const stripped = stripLivereloadMiddleware(rawYaml);
+		if (stripped !== rawYaml) {
 			const suffix = randomBytes(6).toString("hex");
 			tempConfigPath = join(tmpdir(), `ui5-headless-${process.pid}-${suffix}.yaml`);
-			writeFileSync(tempConfigPath, configured, {
-				encoding: "utf8",
-				flag: "wx",
-				mode: 0o600,
-			});
+			writeFileSync(tempConfigPath, stripped, { encoding: "utf8", flag: "wx", mode: 0o600 });
 			args.push("--config", tempConfigPath);
 		} else if (parsed.config !== "ui5.yaml") {
 			args.push("--config", sourceConfigPath);

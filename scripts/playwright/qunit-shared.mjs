@@ -50,6 +50,8 @@ export const SUITES = {
 		workspace: "packages/demo-app",
 		ui5Config: "ui5-flp.yaml",
 		readyPath: "/test/flp.html",
+		// A cold cache builds the SAPUI5 framework before the server starts.
+		readyTimeoutMs: 6 * 60_000,
 		testMatch: "e2e/**/*.spec.mjs",
 		flpMode: true,
 	},
@@ -215,7 +217,6 @@ export function resolveSuiteServerConfig(
 		...("ui5Config" in suite && suite.ui5Config ? ["--config", suite.ui5Config] : []),
 		"--port",
 		String(port),
-		...(suiteName === "e2e-flp" ? [] : ["--preload-framework"]),
 		...(suite.workspace === "packages/demo-app" ? ["--no-livereload"] : []),
 		...(Number.isInteger(watchParentPid) && watchParentPid > 0
 			? ["--watch-pid", String(watchParentPid)]
@@ -238,8 +239,7 @@ export function resolveSuiteServerConfig(
  * @returns {string}
  */
 export function buildTestUrl(testSuite, name) {
-	// Optimized UI5 defaults to ERROR. Capture warnings from the start of bootstrap.
-	return `${TEST_STARTER}?testsuite=${testSuite}&test=${name}&sap-ui-logLevel=WARNING`;
+	return `${TEST_STARTER}?testsuite=${testSuite}&test=${name}`;
 }
 
 /**

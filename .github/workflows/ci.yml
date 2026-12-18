@@ -98,13 +98,12 @@ jobs:
 
       - run: npm ci
 
-      - name: Cache built UI5 preload bundles
-        if: startsWith(matrix.lane, 'test-')
+      - name: Cache built SAPUI5 preload bundles
+        if: matrix.lane == 'test-e2e-flp'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: packages/${{ matrix.lane == 'test-qunit' && 'lib' || 'demo-app' }}/.ui5/serveframework
-          # Standalone E2E and demo QUnit use the same OpenUI5 bundles.
-          key: ui5-preloads-${{ runner.os }}-${{ matrix.lane == 'test-e2e' && 'test-demo' || matrix.lane }}-${{ hashFiles('packages/*/ui5*.yaml', 'scripts/run-server.mjs', 'package-lock.json') }}
+          path: packages/demo-app/.ui5/serveframework
+          key: flp-preloads-${{ runner.os }}-${{ hashFiles('packages/demo-app/ui5-flp.yaml', 'package-lock.json') }}
 
       - name: Resolve Playwright version
         if: matrix.lane == 'test-qunit' || matrix.lane == 'test-demo' || matrix.lane == 'test-e2e' || matrix.lane == 'test-e2e-flp' || matrix.lane == 'docs'

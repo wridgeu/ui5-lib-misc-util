@@ -14,9 +14,6 @@ export async function visibleBox(locator) {
 	return box;
 }
 
-// Only framework libraries are bundled by the source server.
-const SOURCE_INDEX =
-	"/index.html?sap-ui-xx-componentPreload=off&sap-ui-xx-libraryPreloadFiles=ui5.misc.util:none";
 const UI5_READY_TIMEOUT_MS = 30_000;
 const I18N_PATH = resolve(
 	import.meta.dirname,
@@ -285,8 +282,8 @@ export const test = base.extend({
 						? `/test/flp.html#app-preview&/${hashPattern}`
 						: "/test/flp.html#app-preview"
 					: hashPattern
-						? `${SOURCE_INDEX}#${hashPattern}`
-						: SOURCE_INDEX;
+						? `/index.html#${hashPattern}`
+						: "/index.html";
 				await gotoAndWait(
 					url,
 					flpMode ? { name: "demo.util.app.Component", present: true } : undefined,

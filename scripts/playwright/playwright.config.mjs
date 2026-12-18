@@ -30,8 +30,7 @@ for (const name of selectedProjects) {
 		cwd: REPO_ROOT,
 		reuseExistingServer: resolved.reuseExistingServer,
 		gracefulShutdown: { signal: /** @type {const} */ ("SIGTERM"), timeout: 5_000 },
-		// A cold cache builds the pinned UI5 libraries before the server starts.
-		timeout: 6 * 60_000,
+		timeout: "readyTimeoutMs" in suite ? suite.readyTimeoutMs : 60_000,
 	});
 }
 
