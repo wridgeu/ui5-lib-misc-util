@@ -21,7 +21,7 @@ The FLP preview middleware serves [the companion app](flp-companion/webapp/Compo
 
 On the first FLP launch, `ui5-middleware-serveframework` fetches version metadata from `ui5.sap.com` and builds the configured SAPUI5 libraries and their dependencies. Allow a few minutes for this step. Later launches reuse the preload bundles in `packages/demo-app/.ui5/serveframework`. The app, companion and mock handlers still load from the workspace. If you need a fresh framework build, stop the FLP server and remove that cache directory.
 
-On a cold start, let the first server finish before running `npm run start:flp` and `npm run test:e2e:flp` together. Both rebuild the same cache in a shared checkout.
+If the framework cache is empty, running `npm run start:flp` and `npm run test:e2e:flp` at the same time in one checkout can cause both servers to rebuild it. Wait for one server to finish starting before launching the other.
 
 Both modes run `ui5 serve` directly. Their `mockFolder` entries point to [the shared OData configuration](webapp/mockdata/config.js). It calls `register()` from `tsx/cjs/api` and sets `CDS_TYPESCRIPT=tsx` before SAP FE loads the TypeScript handlers. Add services there and resolve metadata paths relative to `webapp/mockdata/`. Run `npm run typecheck` from the repository root to check the handlers against [the mockserver configuration](tsconfig-mockserver.json).
 
