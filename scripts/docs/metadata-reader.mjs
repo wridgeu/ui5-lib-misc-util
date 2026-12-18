@@ -48,11 +48,16 @@ function findObjectProperty(obj, key) {
 	return undefined;
 }
 
+/** @param {ts.JSDocLink | ts.JSDocLinkCode | ts.JSDocLinkPlain} link */
+export function readLinkText(link) {
+	// Preserve Class#member and strip comment prefixes from wrapped labels.
+	return link.getText().replace(/\r?\n\s*\*\s*/g, " ");
+}
+
 /** @param {readonly ts.JSDocComment[]} [parts] */
 function commentText(parts = []) {
-	// TS 7's getTextOfJSDocComment changes instance links from Class#member to Class.member.
 	return parts
-		.map((part) => (ts.isJSDocText(part) ? part.text : part.getText()))
+		.map((part) => (ts.isJSDocText(part) ? part.text : readLinkText(part)))
 		.join("")
 		.trim();
 }

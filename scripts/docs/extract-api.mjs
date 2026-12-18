@@ -94,10 +94,14 @@ function formatSignature(checker, sig) {
 				location
 					? checker.getTypeOfSymbolAtLocation(p, location)
 					: checker.getTypeOfSymbol(p),
+				undefined,
+				TypeFormatFlags.NoTruncation,
 			);
 		return { name: p.name, type, optional, rest };
 	});
-	const returnType = overload?.type?.getText() ?? checker.typeToString(sig.getReturnType());
+	const returnType =
+		overload?.type?.getText() ??
+		checker.typeToString(sig.getReturnType(), undefined, TypeFormatFlags.NoTruncation);
 	if (!overload) {
 		const signature = checker.signatureToString(sig, undefined, TypeFormatFlags.NoTruncation);
 		return { signature, params, returnType };
@@ -204,7 +208,11 @@ function extractClassProperty(checker, member, visibility, doc) {
 	if (name === "metadata" || name === "renderer" || name.startsWith("_")) return null;
 	return {
 		name,
-		type: checker.typeToString(checker.getTypeAtLocation(member)),
+		type: checker.typeToString(
+			checker.getTypeAtLocation(member),
+			undefined,
+			TypeFormatFlags.NoTruncation,
+		),
 		static: isStaticMember(member),
 		visibility,
 		summary: doc.summary,
@@ -264,7 +272,11 @@ function extractInterfaceMembers(checker, decl) {
 		if (ts.isPropertySignatureDeclaration(member) && member.name) {
 			properties.push({
 				name: member.name.getText(),
-				type: checker.typeToString(checker.getTypeAtLocation(member)),
+				type: checker.typeToString(
+					checker.getTypeAtLocation(member),
+					undefined,
+					TypeFormatFlags.NoTruncation,
+				),
 				optional: member.postfixToken?.kind === ts.SyntaxKind.QuestionToken,
 				summary: doc.summary,
 				description: doc.description,
@@ -616,7 +628,11 @@ function extractVariableSymbol(checker, primary, base, doc) {
 		deprecated: doc.deprecated ?? varDoc.deprecated,
 		summary: doc.summary || varDoc.summary,
 		description: doc.description || varDoc.description,
-		typeText: checker.typeToString(checker.getTypeAtLocation(primary)),
+		typeText: checker.typeToString(
+			checker.getTypeAtLocation(primary),
+			undefined,
+			TypeFormatFlags.NoTruncation,
+		),
 	};
 }
 

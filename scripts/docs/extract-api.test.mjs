@@ -24,14 +24,51 @@ describe("extractApi", () => {
 		using file = api.createSourceFile(
 			"links.ts",
 			`/**
-		 * See {@link Foo#bar} and {@linkcode Foo.baz label}.
-		 * @returns {@linkplain Foo#value result}
+		 * See {@link Foo#bar
+		 * the label} and {@linkcode Foo.baz label}.
+		 * @returns {@linkplain Foo#value
+		 * result}
 		 */
 		export function example() {}`,
 		);
 		const doc = readJSDocInfo(file.sourceFile.statements[0]);
-		assert.equal(doc.description, "See {@link Foo#bar} and {@linkcode Foo.baz label}.");
+		assert.equal(
+			doc.description,
+			"See {@link Foo#bar the label} and {@linkcode Foo.baz label}.",
+		);
 		assert.equal(doc.returns, "{@linkplain Foo#value result}");
+	});
+
+	it("keeps every field of long inferred return types", () => {
+		const rootDir = mkdtempSync(join(tmpdir(), "api-types-"));
+		try {
+			const lib = join(rootDir, "packages/lib");
+			mkdirSync(join(lib, "src"), { recursive: true });
+			writeFileSync(join(lib, "package.json"), '{"version":"1.0.0"}');
+			writeFileSync(join(lib, "tsconfig.json"), '{"include":["src"]}');
+			const fields = Array.from({ length: 30 }, (_, i) => `field${i}: ${i}`);
+			writeFileSync(
+				join(lib, "src/example.ts"),
+				`export function example() { return { ${fields.join(", ")} }; }`,
+			);
+			const overload = extractApi({ rootDir }).modules[0].symbols[0].overloads?.[0];
+			assert.ok(overload);
+			assert.equal(overload.returnType.match(/field\d+: number/g)?.length, fields.length);
+			assert.ok(overload.signature.endsWith(overload.returnType));
+		} finally {
+			rmSync(rootDir, { recursive: true, force: true });
+		}
+	});
+
+	it("keeps the complete barcode constant and its namespace property", () => {
+		const symbols = model.modules.flatMap((m) => m.symbols);
+		const barcode = symbols.find((s) => s.name === "BarcodeSymbology" && s.kind === "const");
+		const namespace = symbols.find((s) => s.name === "LibraryNamespace");
+		const property = namespace?.members?.properties?.find((p) => p.name === "BarcodeSymbology");
+		assert.ok(barcode?.typeText);
+		assert.match(barcode.typeText, /readonly PDF417: "PDF417"/);
+		assert.doesNotMatch(barcode.typeText, /\.\.\./);
+		assert.equal(property?.type, barcode.typeText);
 	});
 
 	it("prints the full return type after a long parameter list", () => {

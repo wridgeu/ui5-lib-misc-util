@@ -21,6 +21,8 @@ The FLP preview middleware serves [the companion app](flp-companion/webapp/Compo
 
 On the first FLP launch, `ui5-middleware-serveframework` fetches version metadata from `ui5.sap.com` and builds the configured SAPUI5 libraries and their dependencies. Allow a few minutes for this step. Later launches reuse the preload bundles in `packages/demo-app/.ui5/serveframework`. The app, companion and mock handlers still load from the workspace. If you need a fresh framework build, stop the FLP server and remove that cache directory.
 
+When the cache is empty, let the first FLP server finish starting before launching another in the same checkout. Running `npm run start:flp` and `npm run test:e2e:flp` at the same time can cause both servers to rebuild the same cache.
+
 Both modes run `ui5 serve` directly. Their `mockFolder` entries point to [the shared OData configuration](webapp/mockdata/config.js). It calls `register()` from `tsx/cjs/api` and sets `CDS_TYPESCRIPT=tsx` before SAP FE loads the TypeScript handlers. Add services there and resolve metadata paths relative to `webapp/mockdata/`. Run `npm run typecheck` from the repository root to check the handlers against [the mockserver configuration](tsconfig-mockserver.json).
 
 Demo views, controllers and Playwright label assertions share [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties). The six OData views (`MessagingOData`, `ODataPromisifier`, `Packstation`, `EwmPackstation`, `GridvisCellGridV4`, `GridvisCellGridNesting`) are backed by `sap-fe-mockserver` datasets under `webapp/mockdata/{v2,v2-hu,v2-packstation,v4,v4-hu}/`, and `WebSocketDemo` is backed by `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/`.

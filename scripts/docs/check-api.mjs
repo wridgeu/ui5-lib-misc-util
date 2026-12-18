@@ -12,6 +12,7 @@ import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { collectIndirectExportNames } from "../typescript.mjs";
 import { checkSince } from "./check-since.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
+import { readLinkText } from "./metadata-reader.mjs";
 import {
 	analyzePublicSources,
 	buildApiIndex,
@@ -86,10 +87,7 @@ function collectLinksFromComment(comment, sf, out) {
 	for (const part of comment) {
 		if (!ts.isJSDocLink(part) && !ts.isJSDocLinkCode(part) && !ts.isJSDocLinkPlain(part))
 			continue;
-		const raw = part
-			.getText(sf)
-			.replace(/^\{@link(?:code|plain)?\s*|\}$/g, "")
-			.replace(/\r?\n\s*\*\s*/g, " ");
+		const raw = readLinkText(part).replace(/^\{@link(?:code|plain)?\s*|\}$/g, "");
 		const target = parseLinkTarget(raw);
 		if (!target) continue;
 		const line = sf.getLineAndCharacterOfPosition(part.getStart(sf)).line + 1;
