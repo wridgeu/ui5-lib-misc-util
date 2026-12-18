@@ -153,18 +153,19 @@ function parsePortBaseOverride(raw) {
  * @param {Record<string,string | undefined>} env
  * @param {string} repoRoot
  * @param {number | null} portBaseOverride
+ * @param {keyof typeof SUITES} suiteName
  */
-function shouldIsolatePorts(env, repoRoot, portBaseOverride) {
+function shouldIsolatePorts(env, repoRoot, portBaseOverride, suiteName) {
 	if (portBaseOverride !== null) return true;
 	if (env.PLAYWRIGHT_ISOLATED === "0") return false;
-	return env.PLAYWRIGHT_ISOLATED === "1" || isLinkedWorktree(repoRoot);
+	return suiteName === "e2e-flp" || env.PLAYWRIGHT_ISOLATED === "1" || isLinkedWorktree(repoRoot);
 }
 
 /**
  * Resolve the effective base URL, server launch command, and reuse policy for a
  * Playwright suite.
  *
- * Linked worktrees (or `PLAYWRIGHT_ISOLATED=1`, unless `PLAYWRIGHT_ISOLATED=0`)
+ * FLP and linked worktrees (or `PLAYWRIGHT_ISOLATED=1`, unless `PLAYWRIGHT_ISOLATED=0`)
  * get isolated deterministic ports and disable server reuse. Setting
  * `PLAYWRIGHT_PORT_BASE` overrides the isolated port base explicitly.
  *
@@ -200,7 +201,7 @@ export function resolveSuiteServerConfig(
 	}
 
 	const portBaseOverride = parsePortBaseOverride(env.PLAYWRIGHT_PORT_BASE);
-	const useIsolated = shouldIsolatePorts(env, repoRoot, portBaseOverride);
+	const useIsolated = shouldIsolatePorts(env, repoRoot, portBaseOverride, suiteName);
 	const port = useIsolated
 		? (portBaseOverride ?? computeWorktreePortBase(repoRoot, platform)) + suite.portOffset
 		: suite.defaultPort;

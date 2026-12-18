@@ -403,9 +403,12 @@ describe("playwright QUnit helpers", () => {
 			assert.strictEqual(libCfg.reuseExistingServer, false);
 			assert.ok(!(libCfg.command ?? "").includes("--no-livereload"));
 
+			const mainFlp = resolveSuiteServerConfig("e2e-flp", { repoRoot: mainDir, env: {} });
+			assert.strictEqual(mainFlp.port, computeWorktreePortBase(mainDir) + 2);
+			assert.strictEqual(mainFlp.reuseExistingServer, false);
 			const ciCfg = resolveSuiteServerConfig("e2e-flp", {
 				repoRoot: mainDir,
-				env: { CI: "true" },
+				env: { CI: "true", PLAYWRIGHT_ISOLATED: "0" },
 				watchParentPid: 4242,
 				nodeExecPath: "/usr/bin/node",
 				platform: "linux",
