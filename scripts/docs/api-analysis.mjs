@@ -1,5 +1,6 @@
 import { basename, relative, sep } from "node:path";
 import * as ts from "typescript/ast";
+import { collectIndirectExportNames } from "../typescript.mjs";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import {
 	documentedMembers,
@@ -51,7 +52,7 @@ function collectSymbolMemberNames(sym) {
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  */
-export function buildApiIndex(model) {
+function buildApiIndex(model) {
 	/** @type {Set<string>} */
 	const moduleIds = new Set();
 	/** @type {Map<string, ApiSymbol[]>} */
@@ -226,35 +227,35 @@ function indexStatementDeclsAndMembers(
 /**
  * Collect the declarations and UI5 metadata used by the API and Markdown checks.
  *
- * @param {tsc.Program} program
- * @param {string[]} publicFiles
- * @param {string} srcDir
+ * @param {ReturnType<typeof extractApiWithProgram>} extracted
  */
-export function analyzePublicSources(program, publicFiles, srcDir) {
+export function analyzeApi({ model, program, publicFiles, srcDir, rootDir }) {
 	const checker = program.getProject().checker;
-	/** @type {Set<string>} */
-	const internalNames = new Set();
+	const internalNames = new Set(Array.from(INTERNAL_SRC_PATHS, (path) => basename(path, ".ts")));
 	/** @type {Map<string, ts.Node[]>} */
 	const declBySymbolName = new Map();
 	/** @type {Set<string>} */
 	const controls = new Set();
 	/** @type {Set<string>} */
 	const elements = new Set();
-	/** @type {Map<string, Set<string>>} */
-	const controlNamesByFile = new Map();
+	const files = [];
 	/** @type {Map<string, Set<string>>} */
 	const publicTsMembers = new Map();
 	/** @type {Map<string, Set<string>>} */
 	const allTsMembers = new Map();
 
-	for (const rel of INTERNAL_SRC_PATHS) {
-		internalNames.add(basename(rel, ".ts"));
-	}
-
 	for (const filePath of publicFiles) {
 		const sf = program.getSourceFile(filePath);
 		if (!sf) continue;
-		const fqn = `ui5.misc.util.${relative(srcDir, filePath).replaceAll(sep, "/").replace(/\.ts$/, "").replaceAll("/", ".")}`;
+		const fqn = `ui5.misc.util.${relative(srcDir, filePath).replace(/\.ts$/, "").replaceAll(sep, ".")}`;
+		/** @type {Set<string>} */
+		const controlNames = new Set();
+		files.push({
+			sf,
+			rel: relative(rootDir, filePath).replaceAll(sep, "/"),
+			indirectExports: collectIndirectExportNames(sf.statements),
+			controlNames,
+		});
 
 		for (const stmt of sf.statements) {
 			if (hasInternalTag(stmt)) {
@@ -269,9 +270,7 @@ export function analyzePublicSources(program, publicFiles, srcDir) {
 				allTsMembers,
 			);
 			if (ts.isClassDeclaration(stmt) && readControlMetadata(stmt)) {
-				const set = controlNamesByFile.get(filePath) ?? new Set();
-				set.add(stmt.name?.text ?? "default");
-				controlNamesByFile.set(filePath, set);
+				controlNames.add(stmt.name?.text ?? "default");
 				const kind = classifyUi5MetadataClass(checker, stmt);
 				if (kind === "control") controls.add(fqn);
 				else if (kind === "element") elements.add(fqn);
@@ -284,8 +283,15 @@ export function analyzePublicSources(program, publicFiles, srcDir) {
 		declBySymbolName,
 		controls,
 		elements,
-		controlNamesByFile,
+		files,
+		model,
+		program,
+		srcDir,
+		rootDir,
+		index: buildApiIndex(model),
 		publicTsMembers,
 		allTsMembers,
 	};
 }
+
+/** @typedef {ReturnType<typeof analyzeApi>} ApiAnalysis */

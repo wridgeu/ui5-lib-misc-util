@@ -50,16 +50,10 @@ export default defineConfig({
 		trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
 		screenshot: "only-on-failure",
 	},
-	projects: Object.entries(SUITES).map(([name, suite]) => ({
+	projects: Object.entries(SUITES).map(([name, { project }]) => ({
 		name,
-		// Prebuilt SAPUI5 bundles allow two isolated shells to boot concurrently.
-		...("flpMode" in suite && suite.flpMode ? { workers: 2 } : {}),
-		testMatch: suite.testMatch,
-		...("testIgnore" in suite ? { testIgnore: suite.testIgnore } : {}),
-		use: {
-			baseURL: suiteServers[name].baseUrl,
-			...("flpMode" in suite && suite.flpMode ? { flpMode: true } : {}),
-		},
+		...project,
+		use: { baseURL: suiteServers[name].baseUrl, ...("use" in project ? project.use : {}) },
 	})),
 	...(webServer.length > 0 ? { webServer } : {}),
 });

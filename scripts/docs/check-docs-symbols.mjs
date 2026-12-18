@@ -11,9 +11,10 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
-import { analyzePublicSources, buildApiIndex } from "./api-analysis.mjs";
+import { analyzeApi } from "./api-analysis.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
+/** @import {ApiAnalysis} from "./api-analysis.mjs" */
 /** @import * as tsc from "typescript/sync" */
 
 // Docs that intentionally describe internal implementation helpers or file layout.
@@ -131,15 +132,14 @@ function checkModulePaths(rel, text, validModuleIds, internalModuleIds, moduleDi
  * @param {string} owner
  * @param {string} member
  * @param {boolean} allowInternal
- * @param {ReturnType<typeof buildApiIndex>} index
- * @param {ReturnType<typeof analyzePublicSources>} analysis
+ * @param {ApiAnalysis} api
  */
-function hasSymbolMember(owner, member, allowInternal, index, analysis) {
+function hasSymbolMember(owner, member, allowInternal, { index, allTsMembers, publicTsMembers }) {
 	const syms = index.symbolsByName.get(owner);
 	if (!syms) return true;
 	if (syms.some((s) => s.external)) return true;
 	if (syms.some((s) => index.symbolMembers.get(s.fqn)?.has(member))) return true;
-	const memberMap = allowInternal ? analysis.allTsMembers : analysis.publicTsMembers;
+	const memberMap = allowInternal ? allTsMembers : publicTsMembers;
 	return Boolean(memberMap.get(owner)?.has(member));
 }
 
@@ -148,11 +148,10 @@ function hasSymbolMember(owner, member, allowInternal, index, analysis) {
  * @param {number} lineNum
  * @param {string} snippet
  * @param {boolean} allowInternal
- * @param {ReturnType<typeof buildApiIndex>} index
- * @param {ReturnType<typeof analyzePublicSources>} analysis
+ * @param {ApiAnalysis} api
  * @param {string[]} errors
  */
-function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analysis, errors) {
+function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, api, errors) {
 	const trimmed = snippet.trim();
 	if (BARE_FILENAME_RE.test(trimmed) || PATH_LIKE_RE.test(trimmed)) return;
 
@@ -162,7 +161,7 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analys
 	if (!allowInternal && !isDottedFqn) {
 		for (const idMatch of trimmed.matchAll(IDENTIFIER_RE)) {
 			const ident = idMatch[1] ?? "";
-			if (analysis.internalNames.has(ident) && !index.symbolsByName.has(ident)) {
+			if (api.internalNames.has(ident) && !api.index.symbolsByName.has(ident)) {
 				errors.push(
 					`${rel}:${lineNum}: consumer doc references \`@internal\` symbol \`${ident}\``,
 				);
@@ -173,7 +172,7 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analys
 	for (const symMatch of trimmed.matchAll(SYMBOL_MEMBER_RE)) {
 		const owner = symMatch[1] ?? "";
 		const member = symMatch[2] ?? "";
-		if (!hasSymbolMember(owner, member, allowInternal, index, analysis)) {
+		if (!hasSymbolMember(owner, member, allowInternal, api)) {
 			errors.push(
 				`${rel}:${lineNum}: unknown member \`${member}\` on public symbol \`${owner}\` in \`${snippet}\``,
 			);
@@ -187,25 +186,16 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analys
  *
  * @param {string} rel
  * @param {string[]} proseLines
- * @param {ReturnType<typeof buildApiIndex>} index
- * @param {ReturnType<typeof analyzePublicSources>} analysis
+ * @param {ApiAnalysis} api
  * @param {string[]} errors
  */
-function checkProseSymbols(rel, proseLines, index, analysis, errors) {
+function checkProseSymbols(rel, proseLines, api, errors) {
 	const allowInternal = allowsInternalRefs(rel);
 	for (let i = 0; i < proseLines.length; i++) {
 		const line = proseLines[i];
 		if (!line.includes("`")) continue;
 		for (const codeMatch of line.matchAll(INLINE_CODE_RE)) {
-			checkSnippetSymbols(
-				rel,
-				i + 1,
-				codeMatch[1] ?? "",
-				allowInternal,
-				index,
-				analysis,
-				errors,
-			);
+			checkSnippetSymbols(rel, i + 1, codeMatch[1] ?? "", allowInternal, api, errors);
 		}
 	}
 }
@@ -262,7 +252,7 @@ function checkDocInventory(model, rootDir, errors) {
  * Collect valid public module IDs (extracted API modules + `library` + shipped
  * `*Renderer.ts` modules from the TypeScript program).
  *
- * @param {ReturnType<typeof buildApiIndex>} index
+ * @param {ApiAnalysis["index"]} index
  * @param {tsc.Program} program
  * @param {string} srcDir
  */
@@ -282,13 +272,10 @@ function buildValidModuleIds(index, program, srcDir) {
 /**
  * Validate active Markdown documentation against an extracted API model.
  *
- * @param {ReturnType<typeof extractApiWithProgram>} extracted
- * @param {{index: ReturnType<typeof buildApiIndex>, analysis: ReturnType<typeof analyzePublicSources>}} [checks]
+ * @param {ApiAnalysis} api
  */
-export function checkDocsSymbols(extracted, checks) {
-	const { rootDir, srcDir, model, program, publicFiles } = extracted;
-	const index = checks?.index ?? buildApiIndex(model);
-	const analysis = checks?.analysis ?? analyzePublicSources(program, publicFiles, srcDir);
+export function checkDocsSymbols(api) {
+	const { rootDir, srcDir, model, program, index } = api;
 	const validModuleIds = buildValidModuleIds(index, program, srcDir);
 	const internalModuleIds = new Set(
 		[...INTERNAL_SRC_PATHS].map((p) => `ui5/misc/util/${p.replace(/\.ts$/, "")}`),
@@ -309,7 +296,7 @@ export function checkDocsSymbols(extracted, checks) {
 	for (const rel of files) {
 		const text = readFileSync(resolve(rootDir, rel), "utf8");
 		checkModulePaths(rel, text, validModuleIds, internalModuleIds, moduleDirs, errors);
-		checkProseSymbols(rel, stripFencedBlocks(text), index, analysis, errors);
+		checkProseSymbols(rel, stripFencedBlocks(text), api, errors);
 	}
 
 	checkDocInventory(model, rootDir, errors);
@@ -320,7 +307,7 @@ export function checkDocsSymbols(extracted, checks) {
 function main() {
 	const extracted = extractApiWithProgram();
 	using _program = extracted.program;
-	const result = checkDocsSymbols(extracted);
+	const result = checkDocsSymbols(analyzeApi(extracted));
 	if (!result.ok) {
 		for (const err of result.errors) {
 			console.error(`ERROR: ${err}`);

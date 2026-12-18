@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
 import * as ts from "typescript/ast";
+import { analyzeApi } from "./api-analysis.mjs";
 import { api } from "../typescript.mjs";
 import { ModuleKind } from "typescript/sync";
 import {
@@ -22,17 +23,15 @@ import { checkDocsSymbols } from "./check-docs-symbols.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
-/** @import * as tsc from "typescript/sync" */
-
-const extracted = extractApiWithProgram();
-const { model, program, rootDir } = extracted;
+const analyzed = analyzeApi(extractApiWithProgram());
+const { model, program, rootDir } = analyzed;
 after(() => program.dispose());
 
 /**
  * Create a temporary TypeScript project for isolated AST gate tests.
  *
  * @param {Record<string, string>} files
- * @param {(program: tsc.Program, paths: string[], tmp: string) => void} fn
+ * @param {(fixture: Omit<ReturnType<typeof extractApiWithProgram>, "model">) => void} fn
  */
 function withTempProgram(files, fn) {
 	const tmp = mkdtempSync(join(tmpdir(), "guardrails-test-"));
@@ -49,7 +48,12 @@ function withTempProgram(files, fn) {
 			module: ModuleKind.ESNext,
 			strict: true,
 		});
-		fn(prog, paths, tmp);
+		fn({
+			program: prog,
+			publicFiles: [...prog.getRootFileNames()],
+			rootDir: tmp,
+			srcDir: join(tmp, "packages/lib/src"),
+		});
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}
@@ -57,7 +61,7 @@ function withTempProgram(files, fn) {
 
 describe("check-api", () => {
 	it("passes on the live repository (including --with-docs CLI entrypoint)", () => {
-		const res = checkApi(extracted);
+		const res = checkApi(analyzed);
 		assert.equal(res.ok, true, res.errors.join("\n"));
 		assert.ok(res.checkedCount >= 100);
 		assert.ok(res.linksChecked >= 50);
@@ -105,7 +109,7 @@ describe("check-api", () => {
 					"}",
 				].join("\n"),
 			},
-			(prog, paths, tmp) => {
+			(fixture) => {
 				const fakeModel = {
 					schemaVersion: 1,
 					library: "ui5.misc.util",
@@ -139,7 +143,7 @@ describe("check-api", () => {
 						},
 					],
 				};
-				const res = checkJsDocLinks(prog, fakeModel, paths, tmp);
+				const res = checkJsDocLinks(analyzeApi({ ...fixture, model: fakeModel }));
 				assert.equal(res.ok, false);
 				assert.ok(res.errors.some((e) => e.includes("DoesNotExist")));
 				assert.ok(
@@ -184,8 +188,8 @@ describe("check-api", () => {
 					"export class PlainHelper {}",
 				].join("\n"),
 			},
-			(prog, paths, tmp) => {
-				const res = checkApiConventions(prog, paths, tmp);
+			(fixture) => {
+				const res = checkApiConventions(analyzeApi({ ...fixture, model }));
 				assert.equal(res.ok, false);
 				assert.ok(res.errors.some((e) => e.includes("IBadInline")));
 				assert.ok(res.errors.some((e) => e.includes("IBadDefault")));
@@ -200,13 +204,14 @@ describe("check-api", () => {
 	});
 
 	it("catches two-way library.ts manifest parity drift (extra and missing controls/types)", () => {
-		const driftedModel = structuredClone(model);
-		driftedModel.manifest.controls.push("ui5.misc.util.ghost.GhostControl");
-		driftedModel.manifest.types.push("ui5.misc.util.ghost.GhostType");
-		driftedModel.manifest.registeredDataTypes.push("ui5.misc.util.unlisted.UnlistedEnum");
-		const res = checkLibraryManifestParity(driftedModel, {
-			controls: new Set([...model.manifest.controls, "ui5.misc.util.new.MissingFromLib"]),
-			elements: new Set(model.manifest.elements),
+		const manifest = structuredClone(model.manifest);
+		manifest.controls.push("ui5.misc.util.ghost.GhostControl");
+		manifest.types.push("ui5.misc.util.ghost.GhostType");
+		manifest.registeredDataTypes.push("ui5.misc.util.unlisted.UnlistedEnum");
+		const res = checkLibraryManifestParity({
+			...analyzed,
+			model: { ...model, manifest },
+			controls: new Set([...analyzed.controls, "ui5.misc.util.new.MissingFromLib"]),
 		});
 		assert.equal(res.ok, false);
 		assert.ok(res.errors.some((e) => e.includes("GhostControl")));
@@ -218,7 +223,7 @@ describe("check-api", () => {
 
 describe("check-docs-symbols", () => {
 	it("passes on the live repository", () => {
-		const res = checkDocsSymbols(extracted);
+		const res = checkDocsSymbols(analyzed);
 		assert.equal(res.ok, true, res.errors.join("\n"));
 		assert.ok(res.filesScanned >= 20);
 	});
@@ -256,7 +261,7 @@ describe("check-docs-symbols", () => {
 				"utf8",
 			);
 
-			const res = checkDocsSymbols({ ...extracted, rootDir: tmp });
+			const res = checkDocsSymbols({ ...analyzed, rootDir: tmp });
 			assert.equal(res.ok, false);
 			assert.ok(res.errors.some((e) => e.includes("ui5/misc/util/does/NotExist")));
 			assert.ok(

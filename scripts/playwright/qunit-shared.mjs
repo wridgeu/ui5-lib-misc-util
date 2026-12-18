@@ -28,7 +28,7 @@ export const SUITES = {
 		portOffset: 1,
 		workspace: "packages/lib",
 		testSuite: "test-resources/ui5/misc/util/qunit/testsuite.qunit",
-		testMatch: "lib.spec.mjs",
+		project: { testMatch: "lib.spec.mjs" },
 	},
 	demo: {
 		baseUrlEnv: "DEMO_TEST_BASE_URL",
@@ -36,15 +36,14 @@ export const SUITES = {
 		portOffset: 0,
 		workspace: "packages/demo-app",
 		testSuite: "test-resources/demo/util/app/testsuite.qunit",
-		testMatch: "demo.spec.mjs",
+		project: { testMatch: "demo.spec.mjs" },
 	},
 	e2e: {
 		baseUrlEnv: "DEMO_TEST_BASE_URL",
 		defaultPort: 8082,
 		portOffset: 3,
 		workspace: "packages/demo-app",
-		testMatch: "e2e/**/*.spec.mjs",
-		testIgnore: "e2e/flp-*.spec.mjs",
+		project: { testMatch: "e2e/**/*.spec.mjs", testIgnore: "e2e/flp-*.spec.mjs" },
 	},
 	"e2e-flp": {
 		baseUrlEnv: "DEMO_FLP_TEST_BASE_URL",
@@ -55,8 +54,12 @@ export const SUITES = {
 		readyPath: "/test/flp.html",
 		// A cold cache builds the SAPUI5 framework before the server starts.
 		readyTimeoutMs: 6 * 60_000,
-		testMatch: "e2e/**/*.spec.mjs",
-		flpMode: true,
+		project: {
+			// Limit concurrent launchpad startups on developer machines.
+			workers: 2,
+			testMatch: "e2e/**/*.spec.mjs",
+			use: { flpMode: true },
+		},
 	},
 };
 
@@ -153,7 +156,7 @@ function parsePortBaseOverride(raw) {
  * @param {Record<string,string | undefined>} env
  * @param {string} repoRoot
  * @param {number | null} portBaseOverride
- * @param {keyof typeof SUITES} suiteName
+ * @param {SuiteName} suiteName
  */
 function shouldIsolatePorts(env, repoRoot, portBaseOverride, suiteName) {
 	if (portBaseOverride !== null) return true;
@@ -169,7 +172,7 @@ function shouldIsolatePorts(env, repoRoot, portBaseOverride, suiteName) {
  * get isolated deterministic ports and disable server reuse. Setting
  * `PLAYWRIGHT_PORT_BASE` overrides the isolated port base explicitly.
  *
- * @param {keyof typeof SUITES} suiteName
+ * @param {SuiteName} suiteName
  * @param {{
  *   repoRoot: string;
  *   env?: Record<string, string | undefined>;
@@ -213,7 +216,7 @@ export function resolveSuiteServerConfig(
 		"ui5",
 		"--workspace",
 		suite.workspace,
-		...("ui5Config" in suite && suite.ui5Config ? ["--config", suite.ui5Config] : []),
+		...("ui5Config" in suite ? ["--config", suite.ui5Config] : []),
 		"--port",
 		String(port),
 		...(suite.workspace === "packages/demo-app" ? ["--no-livereload"] : []),

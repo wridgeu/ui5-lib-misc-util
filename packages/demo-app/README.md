@@ -21,7 +21,7 @@ The FLP preview middleware serves [the companion app](flp-companion/webapp/Compo
 
 On the first FLP launch, `ui5-middleware-serveframework` fetches version metadata from `ui5.sap.com` and builds the configured SAPUI5 libraries and their dependencies. Allow a few minutes for this step. Later launches reuse the preload bundles in `packages/demo-app/.ui5/serveframework`. The app, companion and mock handlers still load from the workspace. If you need a fresh framework build, stop the FLP server and remove that cache directory.
 
-When the cache is empty, let the first FLP server finish starting before launching another in the same checkout. Running `npm run start:flp` and `npm run test:e2e:flp` at the same time can cause both servers to rebuild the same cache.
+On a cold start, let the first server finish before running `npm run start:flp` and `npm run test:e2e:flp` together. Both rebuild the same cache in a shared checkout.
 
 Both modes run `ui5 serve` directly. Their `mockFolder` entries point to [the shared OData configuration](webapp/mockdata/config.js). It calls `register()` from `tsx/cjs/api` and sets `CDS_TYPESCRIPT=tsx` before SAP FE loads the TypeScript handlers. Add services there and resolve metadata paths relative to `webapp/mockdata/`. Run `npm run typecheck` from the repository root to check the handlers against [the mockserver configuration](tsconfig-mockserver.json).
 
@@ -50,7 +50,7 @@ npm run test:e2e:flp  # from repo root; uses a checkout-specific port via ui5-fl
 - **QUnit suite (`npm run test:demo`):** lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter (browse at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running). Covers controller and formatter unit logic (no OPA5, no component launch). To add a test, create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`scripts/playwright/demo.spec.mjs`](../../scripts/playwright/demo.spec.mjs) derives its test list automatically).
 - **Playwright E2E suite (`npm run test:e2e` / `npm run test:e2e:flp`):** lives in [`scripts/playwright/e2e/`](../../scripts/playwright/e2e). Boots `index.html` (standalone) or `/test/flp.html#app-preview` (FLP sandbox with companion app [`flp-companion/`](flp-companion/webapp/manifest.json)) against the live OData V2/V4 mockservers and WebSocket mock middleware to exercise all routes, process scenarios (`EwmPackstation`, `Packstation`, `Actions`), rendered `spatial` controls, utility modules, FLP shell integration, app restarts, and cross-app navigation end-to-end.
 
-The [Playwright configuration](../../scripts/playwright/playwright.config.mjs) runs up to two FLP workers with a fresh browser context per test. The six-minute server startup allowance covers cold framework builds. Test timeouts are unchanged. FLP tests launch their own server on a port derived from the checkout path. Set `PLAYWRIGHT_ISOLATED=0` to use port 8084 or `DEMO_FLP_TEST_BASE_URL` to target a running server.
+The [Playwright configuration](../../scripts/playwright/playwright.config.mjs) runs up to two FLP workers with a fresh browser context per test. The six-minute server startup allowance covers cold framework builds. FLP tests launch their own server on a port derived from the checkout path. Set `PLAYWRIGHT_ISOLATED=0` to use port 8084 or `DEMO_FLP_TEST_BASE_URL` to target a running server.
 
 ## Recipes by Module
 
