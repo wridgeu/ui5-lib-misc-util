@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
 	cpSync,
 	existsSync,
@@ -12,10 +13,13 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { SourceMap } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as ts from "typescript/ast";
 import { API } from "typescript/sync";
+import * as lsp from "vscode-languageserver-protocol/node";
+import { killProcessTree } from "./run-server.mjs";
 import { npm, resolvePackageBin } from "./npm-workspace-env.mjs";
 import { checkLibraryPack } from "./check-lib-pack.mjs";
 
@@ -119,15 +123,16 @@ function checkNavigation(cwd) {
 		assert.ok(existsSync(source), source);
 	}
 
-	// Follow the same two steps as the editor: definition, then declaration map.
+	// Compute expected destinations independently of the editor's language server.
 	const file = join(cwd, "consumer.ts");
 	const text = readFileSync(file, "utf8");
 	using api = new API({ cwd });
-	const parsed = api.parseConfigFile(join(cwd, "consumer.json"));
+	const parsed = api.parseConfigFile(join(cwd, "tsconfig.json"));
 	using program = api.createProgram(parsed.fileNames, parsed.options);
 	const consumer = program.getSourceFile(file);
 	assert.ok(consumer, "Missing consumer source file");
 	const { checker } = program.getProject();
+	const targets = [];
 	for (const [symbol, module] of [
 		["exportBlob", "barcode/Barcode.ts"],
 		["addEventDelegateOnce", "event/addEventDelegateOnce.ts"],
@@ -169,6 +174,90 @@ function checkNavigation(cwd) {
 		assert.equal(source, resolve(root, "src", module));
 		const original = readFileSync(source, "utf8").split("\n")[entry.originalLine];
 		assert.ok(original.startsWith(symbol, entry.originalColumn), symbol);
+		targets.push({
+			symbol,
+			position: consumer.getLineAndCharacterOfPosition(position),
+			source,
+			start: { line: entry.originalLine, character: entry.originalColumn },
+		});
+	}
+	return { file, text, targets };
+}
+
+/**
+ * @param {string} cwd
+ * @param {ReturnType<typeof checkNavigation>} fixture
+ */
+async function checkEditorDefinitions(cwd, { file, text, targets }) {
+	const server = spawn(
+		process.execPath,
+		[tsc, "--lsp", "--stdio", "--clientProcessId", String(process.pid)],
+		{
+			cwd,
+			windowsHide: true,
+		},
+	);
+	await once(server, "spawn");
+	const closed = once(server, "close");
+	let stderr = "";
+	server.stderr.setEncoding("utf8").on("data", (chunk) => {
+		stderr += chunk;
+	});
+	const connection = lsp.createProtocolConnection(server.stdout, server.stdin);
+	// Reject pending requests if the server exits before replying.
+	connection.onClose(() => connection.dispose());
+	const timeout = setTimeout(() => {
+		console.error("TypeScript language server timed out", stderr);
+		killProcessTree(server.pid);
+	}, 60_000);
+	try {
+		connection.listen();
+		const rootUri = pathToFileURL(cwd).href;
+		await connection.sendRequest(lsp.InitializeRequest.type, {
+			processId: process.pid,
+			rootUri,
+			workspaceFolders: [{ uri: rootUri, name: "consumer" }],
+			capabilities: { textDocument: { definition: { linkSupport: true } } },
+		});
+		await connection.sendNotification(lsp.InitializedNotification.type, {});
+		const uri = pathToFileURL(file).href;
+		await connection.sendNotification(lsp.DidOpenTextDocumentNotification.type, {
+			textDocument: { uri, languageId: "typescript", version: 1, text },
+		});
+		for (const { symbol, position, source, start } of targets) {
+			const result = await connection.sendRequest(lsp.DefinitionRequest.type, {
+				textDocument: { uri },
+				position,
+			});
+			assert.ok(result, "No editor definition for " + symbol);
+			// The server can return multiple overloads in any order.
+			const locations = (Array.isArray(result) ? result : [result]).map((target) => {
+				const targetUri = "targetUri" in target ? target.targetUri : target.uri;
+				const range =
+					"targetSelectionRange" in target ? target.targetSelectionRange : target.range;
+				return { file: relative(cwd, fileURLToPath(targetUri)), start: range.start };
+			});
+			assert.partialDeepStrictEqual(
+				locations,
+				[{ file: relative(cwd, source), start }],
+				"Go to Definition: " + symbol,
+			);
+		}
+		await connection.sendNotification(lsp.DidCloseTextDocumentNotification.type, {
+			textDocument: { uri },
+		});
+		await connection.sendRequest(lsp.ShutdownRequest.type);
+		await connection.sendNotification(lsp.ExitNotification.type);
+		const [code] = await closed;
+		// TS 7.1.2 reports cancellation even after acknowledging shutdown.
+		if (code !== 1 || stderr.trim() !== "context canceled") {
+			assert.equal(code, 0, stderr || "TypeScript language server failed");
+		}
+	} finally {
+		clearTimeout(timeout);
+		connection.dispose();
+		if (server.exitCode === null && server.signalCode === null) killProcessTree(server.pid);
+		await closed;
 	}
 }
 
@@ -219,15 +308,15 @@ try {
 		// SAPUI5's sap.ui.vk declarations reference the global THREE namespace.
 		if (framework === "@sapui5/types") types.push("three");
 		writeFileSync(
-			join(cwd, "consumer.json"),
+			join(cwd, "tsconfig.json"),
 			JSON.stringify({
 				compilerOptions: { ...config.compilerOptions, types: [...types, manifest.name] },
 				files: ["consumer.ts"],
 			}),
 		);
-		execFileSync(process.execPath, [tsc, "-p", "consumer.json"], { cwd, stdio: "inherit" });
+		execFileSync(process.execPath, [tsc, "-p", "tsconfig.json"], { cwd, stdio: "inherit" });
+		await checkEditorDefinitions(cwd, checkNavigation(cwd));
 		if (index === 0) {
-			checkNavigation(cwd);
 			checkAppBuild(cwd);
 		}
 	}

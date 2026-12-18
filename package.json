@@ -73,7 +73,8 @@
 		"rimraf": "^6.0.0",
 		"sax-wasm": "^3.1.4",
 		"stylelint": "^18.2.0",
-		"typescript": "~7.1.2"
+		"typescript": "~7.1.2",
+		"vscode-languageserver-protocol": "^3.18.7"
 	},
 	"lint-staged": {
 		"{packages,scripts,site}/**/!(*.gen.d).{ts,mts,js,mjs,vue}": [

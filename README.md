@@ -195,7 +195,7 @@ npm run test:consumer  # install and type-check the built npm tarball in isolate
 npm run build:docs     # extract API model, build static demo bundle, and build VitePress docs site
 ```
 
-Run `npm run test:consumer` after `npm run build`. It checks the library's minimum OpenUI5 typings and a pinned newer release of both OpenUI5 and SAPUI5. It follows selected calls through the installed declarations and their maps to the original TypeScript sources. It also builds a JavaScript app without a transpiler and type-checks the demo against the installed package without the workspace source alias. npm needs registry access unless the dependencies are cached.
+Run `npm run test:consumer` after `npm run build`. It checks the library's minimum OpenUI5 typings and a pinned newer release of both OpenUI5 and SAPUI5. For each version, it asks the TypeScript language server for Go to Definition on three calls and verifies the exact source locations against the installed declaration maps. It also builds a JavaScript app without a transpiler and type-checks the demo against the installed package without the workspace source alias. npm needs registry access unless the dependencies are cached.
 
 To create a tarball after building, run `npm pack ./packages/lib/dist`. This directory contains the publishable package, including its UI5 build manifest. The workspace library stays on source files throughout packing.
 

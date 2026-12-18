@@ -97,6 +97,8 @@ The [API extractor](../../scripts/docs/extract-api.mjs) gets the checker from `p
 
 Run `npx tsc -p scripts/tsconfig.tooling.json` to check the tooling without emitting files. The [tooling configuration](../../scripts/tsconfig.tooling.json) enables strict JavaScript checking for all of `scripts/`, root and workspace configuration scripts, the demo mockserver configuration and the FLP companion. The [library test project](../../packages/lib/tsconfig.test.json) checks fuzz, mutation and property tests using the library's UI5 module paths.
 
+The [packed-consumer test](../../scripts/test-packed-consumer.mjs) uses the checker to resolve each selected call and Node's `SourceMap` to find the corresponding TypeScript source position. TypeScript 7.1's JavaScript API lacks a Go to Definition method, so the test also sends `textDocument/definition` requests to the bundled `tsc --lsp --stdio` server. The server discovers the installed consumer through its `tsconfig.json`. When it returns multiple overloads, one must match the resolved overload's source file, line and column.
+
 The [Playwright types](../../scripts/playwright/test-types.ts) use `@sapui5/types` for the launchpad and extend `@types/qunit` with the `testEnd` event. The library and standalone demo target OpenUI5.
 
 `npm run typecheck` includes the tooling check and the site. The [site configuration](../../site/tsconfig.json) maps `.vue` files through `@vue/content-mapper` so TypeScript checks template expressions as well as scripts. Only the site command enables `--runExternalCode`. The mapper is pinned to an alpha release. Run `npm run typecheck --workspace=site` to verify it after an upgrade.
