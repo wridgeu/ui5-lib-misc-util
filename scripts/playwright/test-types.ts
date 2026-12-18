@@ -26,7 +26,22 @@ export interface QUnitFailure extends Pick<
 	assertions: { message: string; expected: string; actual: string; source: string }[];
 }
 
-export interface QUnitSummary extends QUnit.DoneDetails {
+interface QUnitSummary extends QUnit.DoneDetails {
 	completed: boolean;
 	failures: QUnitFailure[];
+}
+
+declare global {
+	interface Window {
+		QUnit?: QUnit;
+		__webAudioSpy?: AudioSpy;
+	}
+
+	var __pwQUnitResult: QUnitSummary | undefined;
+	var __pwQUnitHooked: boolean | undefined;
+
+	// The launchpad also exposes the module as a legacy global.
+	namespace sap.ushell {
+		const Container: typeof import("sap/ushell/Container").default;
+	}
 }
