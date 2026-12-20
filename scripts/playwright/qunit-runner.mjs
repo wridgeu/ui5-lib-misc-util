@@ -1,16 +1,15 @@
 import { test } from "@playwright/test";
 import { buildTestUrl, filterQUnitTests, formatQUnitFailure } from "./qunit-shared.mjs";
 
+/** @import {BrowserQUnit, QUnitFailure} from "./test-types" */
+
 const QUNIT_WAIT_TIMEOUT_MS = 85_000;
 
-/**
- * Browser-side init script that intercepts `window.QUnit` once the real QUnit
- * runtime loads (skipping preconfiguration objects that lack `QUnit.log`) and
- * collects assertion failures and suite completion into `window.__pwQUnitResult`.
- */
+// UI5 assigns a configuration object to window.QUnit before loading QUnit itself.
 function installQUnitBridge() {
 	const MAX_VALUE_LEN = 300;
 
+	/** @param {unknown} value */
 	function safeFormat(value) {
 		if (value === null) return "null";
 		if (value === undefined) return "undefined";
@@ -37,52 +36,34 @@ function installQUnitBridge() {
 		}
 	}
 
+	/** @param {BrowserQUnit} qunit */
 	function attachHooks(qunit) {
-		const failedAssertions = new Map();
+		/** @type {QUnitFailure[]} */
 		const failures = [];
-
-		qunit.log((details) => {
-			if (details.result) return;
-			const list = failedAssertions.get(details.testId) ?? [];
-			list.push({
-				message: details.message ?? "",
-				expected: safeFormat(details.expected),
-				actual: safeFormat(details.actual),
-				source: details.source ?? "",
+		qunit.on("testEnd", ({ name, fullName, status, assertions, errors }) => {
+			if (status !== "failed") return;
+			failures.push({
+				module: fullName.slice(0, -1).join(" > "),
+				name,
+				failed: errors.length,
+				total: assertions.length,
+				assertions: errors.map(({ message, expected, actual, stack }) => ({
+					message: message ?? "",
+					expected: safeFormat(expected),
+					actual: safeFormat(actual),
+					source: stack ?? "",
+				})),
 			});
-			failedAssertions.set(details.testId, list);
 		});
 
-		qunit.testDone((details) => {
-			if (details.failed > 0) {
-				failures.push({
-					module: details.module ?? "",
-					name: details.name ?? "",
-					failed: details.failed,
-					total: details.total,
-					assertions: failedAssertions.get(details.testId) ?? [],
-				});
-			}
-			failedAssertions.delete(details.testId);
-		});
-
-		qunit.done((details) => {
-			globalThis.__pwQUnitResult = {
-				completed: true,
-				passed: details.passed,
-				failed: details.failed,
-				total: details.total,
-				runtime: details.runtime,
-				failures,
-			};
+		// QUnit 2's runEnd counts tests. The runner reports assertion totals.
+		qunit.done(({ passed, failed, total, runtime }) => {
+			globalThis.__pwQUnitResult = { passed, failed, total, runtime, failures };
 		});
 	}
 
-	if (globalThis.__pwQUnitHooked) return;
-	globalThis.__pwQUnitHooked = true;
-
-	let current = globalThis.QUnit;
-	if (current?.log) {
+	let current = window.QUnit;
+	if (typeof current?.on === "function") {
 		attachHooks(current);
 		return;
 	}
@@ -95,7 +76,7 @@ function installQUnitBridge() {
 		},
 		set(next) {
 			current = next;
-			if (next?.log) {
+			if (typeof next?.on === "function") {
 				attachHooks(next);
 			}
 		},
@@ -106,16 +87,17 @@ function installQUnitBridge() {
  * Register one Playwright test per QUnit module in a UI5 Test Starter suite.
  *
  * @param {string} suiteTitle
- * @param {{ tests: Record<string, unknown> }} testsuite
+ * @param {{ tests: Record<string, unknown> } | {default: {tests:Record<string,unknown>}}} testsuite
  * @param {string} testSuitePath
  */
 export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
-	const resolved = testsuite?.tests ? testsuite : testsuite?.default;
+	const resolved = "tests" in testsuite ? testsuite : testsuite.default;
 	const tests = filterQUnitTests(Object.keys(resolved.tests));
 
 	test.describe(suiteTitle, () => {
 		for (const name of tests) {
 			test(name, async ({ page }, testInfo) => {
+				/** @type {string[]} */
 				const pageErrors = [];
 				page.on("pageerror", (err) => {
 					pageErrors.push(err.stack || err.message);
@@ -131,14 +113,14 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 					);
 				}
 
+				let summary;
 				try {
-					await page.waitForFunction(
-						() => Boolean(globalThis.__pwQUnitResult?.completed),
-						null,
-						{
-							timeout: QUNIT_WAIT_TIMEOUT_MS,
-						},
+					const result = await page.waitForFunction(
+						() => globalThis.__pwQUnitResult,
+						undefined,
+						{ timeout: QUNIT_WAIT_TIMEOUT_MS },
 					);
+					summary = await result.jsonValue();
 				} catch (err) {
 					const extra =
 						pageErrors.length > 0
@@ -149,8 +131,7 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 					});
 				}
 
-				const summary = await page.evaluate(() => globalThis.__pwQUnitResult);
-				if (summary.total === 0) {
+				if (!summary || summary.total === 0) {
 					throw new Error(`QUnit suite "${name}" executed 0 assertions.`);
 				}
 				if (summary.failed > 0) {

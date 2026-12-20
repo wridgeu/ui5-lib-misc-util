@@ -14,14 +14,90 @@ import { checkSnippets, extractRegion } from "./check-snippets.mjs";
 import { extractApi } from "./extract-api.mjs";
 import { parseChangelogText } from "./parse-changelog.mjs";
 import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
+import { api } from "../typescript.mjs";
+import { readJSDocInfo } from "./metadata-reader.mjs";
+
+const model = extractApi();
 
 describe("extractApi", () => {
-	const model = extractApi();
+	it("preserves instance and static links in JSDoc descriptions and tags", () => {
+		using file = api.createSourceFile(
+			"links.ts",
+			`/**
+		 * See {@link Foo#bar
+		 * the label} and {@linkcode Foo.baz label}.
+		 * @returns {@linkplain Foo#value
+		 * result}
+		 */
+		export function example() {}`,
+		);
+		const doc = readJSDocInfo(file.sourceFile.statements[0]);
+		assert.equal(
+			doc.description,
+			"See {@link Foo#bar the label} and {@linkcode Foo.baz label}.",
+		);
+		assert.equal(doc.returns, "{@linkplain Foo#value result}");
+	});
+
+	it("keeps every field of long inferred return types", () => {
+		const rootDir = mkdtempSync(join(tmpdir(), "api-types-"));
+		try {
+			const lib = join(rootDir, "packages/lib");
+			mkdirSync(join(lib, "src"), { recursive: true });
+			writeFileSync(join(lib, "package.json"), '{"version":"1.0.0"}');
+			writeFileSync(join(lib, "tsconfig.json"), '{"include":["src"]}');
+			const fields = Array.from({ length: 30 }, (_, i) => `field${i}: ${i}`);
+			writeFileSync(
+				join(lib, "src/example.ts"),
+				`export function example() { return { ${fields.join(", ")} }; }`,
+			);
+			const overload = extractApi({ rootDir }).modules[0].symbols[0].overloads?.[0];
+			assert.ok(overload);
+			assert.equal(overload.returnType.match(/field\d+: number/g)?.length, fields.length);
+			assert.ok(overload.signature.endsWith(overload.returnType));
+		} finally {
+			rmSync(rootDir, { recursive: true, force: true });
+		}
+	});
+
+	it("keeps the complete barcode constant and its namespace property", () => {
+		const symbols = model.modules.flatMap((m) => m.symbols);
+		const barcode = symbols.find((s) => s.name === "BarcodeSymbology" && s.kind === "const");
+		const namespace = symbols.find((s) => s.name === "LibraryNamespace");
+		const property = namespace?.members?.properties?.find((p) => p.name === "BarcodeSymbology");
+		assert.ok(barcode?.typeText);
+		assert.match(barcode.typeText, /readonly PDF417: "PDF417"/);
+		assert.doesNotMatch(barcode.typeText, /\.\.\./);
+		assert.equal(property?.type, barcode.typeText);
+	});
+
+	it("prints the full return type after a long parameter list", () => {
+		const projection = model.modules
+			.flatMap((m) => m.symbols)
+			.find((s) => s.name === "createIsometricProjection");
+		const overload = projection?.overloads?.[0];
+		assert.ok(overload);
+		assert.match(overload.returnType, /strategy: StackProjectionStrategy; scale: number/);
+		assert.ok(overload.signature.endsWith(overload.returnType));
+	});
+
+	it("preserves optional fields and leaves constructor prefixes to the site", () => {
+		const symbols = model.modules.flatMap((m) => m.symbols);
+		const options = symbols.find((s) => s.name === "BarcodeExportOptions");
+		assert.equal(
+			options?.members?.properties?.find((p) => p.name === "mimeType")?.optional,
+			true,
+		);
+		const actionState = symbols.find((s) => s.name === "ActionState");
+		assert.ok(actionState?.members?.constructors);
+		assert.match(actionState.members.constructors[0].signature, /^</);
+	});
 
 	it("preserves delegate overload aliases in signatures and parameter metadata", () => {
 		const fn = model.modules
 			.flatMap((m) => m.symbols)
 			.find((s) => s.name === "addEventDelegateOnce");
+		assert.ok(fn?.overloads);
 		assert.deepEqual(
 			fn.overloads.map((o) => o.params[1].type),
 			["ControlDelegateMethod", "ElementDelegateMethod"],
@@ -81,6 +157,7 @@ describe("extractApi", () => {
 		const ctrl = mod.symbols.find((s) => s.isDefault);
 		assert.ok(ctrl, "BasicCellGrid default symbol should be present");
 		assert.equal(ctrl.kind, "control");
+		assert.ok(ctrl.members?.methods);
 		assert.equal(ctrl.since, "0.1.0");
 		assert.ok(ctrl.ui5Metadata, "Control should carry ui5Metadata");
 		assert.equal(ctrl.ui5Metadata.settingsType, "$BasicCellGridSettings");
@@ -104,11 +181,13 @@ describe("extractApi", () => {
 		const cgMod = model.modules.find((m) => m.id === "ui5/misc/util/spatial/cellgrid/CellGrid");
 		const cg = cgMod?.symbols.find((s) => s.isDefault);
 		assert.ok(
-			cg?.members.methods.some((m) => m.name === "checkPlacement"),
+			cg?.members?.methods?.some((m) => m.name === "checkPlacement"),
 			"Public custom methods on controls must be preserved",
 		);
 		assert.ok(
-			!cg?.members.methods.some((m) => m.name === "ontap" || m.name === "onBeforeRendering"),
+			!cg?.members?.methods?.some(
+				(m) => m.name === "ontap" || m.name === "onBeforeRendering",
+			),
 			"UI5 lifecycle/delegate hooks must be omitted from control methods",
 		);
 		assert.ok(
@@ -245,7 +324,7 @@ describe("extractApi", () => {
 				]) {
 					if (entry.source === "library") {
 						assert.ok(
-							validSlugs.has(entry.apiSlug),
+							entry.apiSlug && validSlugs.has(entry.apiSlug),
 							`${sym.fqn} references non-public library slug "${entry.apiSlug}"`,
 						);
 					}
@@ -262,6 +341,7 @@ describe("extractApi", () => {
 	});
 
 	it("omits implementation signatures on overloaded methods", () => {
+		/** @param {string} modId @param {string} methodName */
 		const findMethod = (modId, methodName) => {
 			const mod = model.modules.find((m) => m.id === modId);
 			const sym = mod?.symbols.find((s) => s.isDefault);
@@ -297,7 +377,7 @@ describe("extractApi", () => {
 
 describe("checkSince", () => {
 	it("passes on the real library API model", () => {
-		const res = checkSince(extractApi());
+		const res = checkSince(model);
 		assert.equal(res.ok, true, res.errors.join("\n"));
 		assert.ok(res.checkedCount > 30);
 	});
@@ -574,6 +654,7 @@ describe("checkSiteBuild", () => {
 
 describe("demoRoutes registry drift check", () => {
 	const rootDir = resolve(import.meta.dirname, "../..");
+	/** @type {{"sap.ui5": {routing: {routes: {pattern: string}[]}}}} */
 	const manifest = JSON.parse(
 		readFileSync(resolve(rootDir, "packages/demo-app/webapp/manifest.json"), "utf8"),
 	);
@@ -616,7 +697,6 @@ describe("demoRoutes registry drift check", () => {
 	});
 
 	it("covers every public moduleGroup extracted from packages/lib", () => {
-		const model = extractApi();
 		const groups = new Set(model.modules.map((m) => m.moduleGroup));
 		for (const group of groups) {
 			if (group === "library") continue;

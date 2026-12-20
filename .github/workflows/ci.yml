@@ -162,4 +162,4 @@ jobs:
         if: matrix.lane == 'docs'
         run: |
           npm run build:docs
-          node scripts/playwright/sample-embed.mjs
+          npm run test:docs-embed

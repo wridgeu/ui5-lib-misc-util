@@ -8,15 +8,15 @@
 		"dev": "vitepress dev .",
 		"build": "vitepress build .",
 		"preview": "vitepress preview .",
-		"typecheck": "vue-tsc --noEmit -p tsconfig.json"
+		"typecheck": "tsc --runExternalCode --noEmit -p tsconfig.json"
 	},
 	"devDependencies": {
+		"@vue/content-mapper": "4.0.0-alpha.0",
 		"pele": "^1.13.0",
 		"vitepress": "^1.6.3",
-		"vue": "^3.5.13",
-		"vue-tsc": "^3.3.14"
+		"vue": "^3.5.13"
 	},
 	"engines": {
-		"node": ">=24"
+		"node": ">=24.2"
 	}
 }

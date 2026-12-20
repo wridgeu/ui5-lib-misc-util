@@ -200,6 +200,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 		await expect(page.getByText(t("dynamicgrid.absentNote"), { exact: true })).toBeVisible();
 	});
 
+	/** @param {import("@playwright/test").Page} page @param {import("./ui5-fixtures.mjs").Ui5Helpers} ui5 @param {string} selectLocalId @param {string} exactLabel */
 	async function selectToolbarOption(page, ui5, selectLocalId, exactLabel) {
 		const select = ui5.byId(selectLocalId);
 		if (!(await select.isVisible())) {
@@ -279,6 +280,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 			await expect(view.locator(".ui5MiscUtilStackCarrier--front")).toHaveCount(0);
 		}
 
+		/** @param {import("@playwright/test").Locator} view @param {string} carrier */
 		async function assertCarrierZOrder(view, carrier) {
 			const order = await view
 				.locator("svg > g")
@@ -690,6 +692,7 @@ test.describe("Spatial custom controls end-to-end", () => {
 
 		// Max-height pill stays strictly inside SVG viewBox bounds in Elevation
 		const pillInBounds = await elevationView.locator("svg").evaluate((svg) => {
+			if (!(svg instanceof SVGSVGElement)) return false;
 			const vb = svg.viewBox.baseVal;
 			const pill = svg.querySelector(".ui5MiscUtilStackMaxHeight__pill");
 			if (!pill) return false;

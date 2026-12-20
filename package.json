@@ -35,7 +35,7 @@
 		"test:consumer": "node scripts/test-packed-consumer.mjs",
 		"test:property": "npm run test:property --workspace=packages/lib",
 		"check": "concurrently --kill-others-on-fail --group npm:fmt:check npm:lint npm:lint:generics npm:lint:ui5 npm:lint:css npm:typecheck npm:check:links npm:check:xml-controls \"npm run check:api -- --with-docs\" npm:test:docs-scripts npm:test:property && npm run verify:gen-interfaces --workspace=packages/lib",
-		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json && npm run typecheck --workspace=site",
+		"typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/lib/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig.json && tsc --noEmit -p packages/demo-app/tsconfig.test.json && tsc --noEmit -p packages/demo-app/tsconfig-mockserver.json && tsc -p scripts/tsconfig.tooling.json && npm run typecheck --workspace=site",
 		"build": "npm run build --workspace=packages/lib",
 		"start": "npm start --workspace=packages/demo-app",
 		"start:flp": "npm run start:flp --workspace=packages/demo-app",
@@ -56,20 +56,25 @@
 		"@commitlint/cli": "^21.2.3",
 		"@commitlint/config-conventional": "^21.2.3",
 		"@playwright/test": "^1.65.2",
-		"@typescript/native": "npm:typescript@~7.0.2",
+		"@sapui5/types": "1.140.0",
+		"@types/js-yaml": "^4.0.9",
+		"@types/qunit": "^2.19.14",
 		"@ui5/linter": "^1.23.7",
 		"concurrently": "^10.1.0",
 		"fast-check": "^4.11.0",
+		"js-yaml": "^4.3.3",
 		"lint-staged": "^16.2.7",
 		"oxfmt": "^0.82.0",
-		"oxlint": "^1.97.0",
+		"oxlint": "^1.98.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"patch-package": "^8.0.1",
 		"postcss-less": "^8.1.0",
+		"properties-file": "^5.0.8",
 		"rimraf": "^6.0.0",
 		"sax-wasm": "^3.1.4",
 		"stylelint": "^18.2.0",
-		"typescript": "npm:@typescript/typescript6@^6.0.2"
+		"typescript": "~7.1.2",
+		"vscode-languageserver-protocol": "^3.18.7"
 	},
 	"lint-staged": {
 		"{packages,scripts,site}/**/!(*.gen.d).{ts,mts,js,mjs,vue}": [
@@ -77,9 +82,9 @@
 			"oxfmt --ignore-path=.oxfmtignore"
 		],
 		"!(manifest|package-lock).{json,md,yaml,yml,css,less,html}": "oxfmt --ignore-path=.oxfmtignore --no-error-on-unmatched-pattern",
-		"commitlint.config.mjs": "oxfmt --ignore-path=.oxfmtignore"
+		"{commitlint,stylelint}.config.mjs": "oxfmt --ignore-path=.oxfmtignore"
 	},
 	"engines": {
-		"node": ">=24"
+		"node": ">=24.2"
 	}
 }

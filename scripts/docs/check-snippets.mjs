@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // CI gate: validates VitePress `<<< <path>#<region>` snippet includes across
 // non-archived docs Markdown files against `#region <id>` / `#endregion <id>`
 // markers in the referenced source files.
@@ -119,6 +118,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	main();
 }

@@ -7,6 +7,14 @@ sap.ui.define(
 		"sap/m/Button",
 		"sap/ushell/Container",
 	],
+	/**
+	 * @param {typeof import("sap/ui/core/UIComponent").default} UIComponent
+	 * @param {typeof import("sap/m/Page").default} Page
+	 * @param {typeof import("sap/m/VBox").default} VBox
+	 * @param {typeof import("sap/m/Text").default} Text
+	 * @param {typeof import("sap/m/Button").default} Button
+	 * @param {typeof import("sap/ushell/Container").default} Container
+	 */
 	(UIComponent, Page, VBox, Text, Button, Container) => {
 		return UIComponent.extend("demo.flp.companion.Component", {
 			metadata: {
@@ -14,18 +22,24 @@ sap.ui.define(
 				interfaces: ["sap.ui.core.IAsyncContentCreation"],
 			},
 
+			/** @this {import("sap/ui/core/UIComponent").default} */
 			createContent() {
-				const startupParams = this.getComponentData()?.startupParameters ?? {};
+				/** @type {{startupParameters?: Record<string, string[]>} | undefined} */
+				const data = this.getComponentData();
+				const startupParams = data?.startupParameters ?? {};
 				const fromParam = startupParams.from?.[0] ?? "direct";
 				const itemParam = startupParams.item?.[0] ?? "none";
 
+				/** @param {string} [appSpecificRoute] */
 				const navigateToDemo = (appSpecificRoute) => {
 					const normalizedRoute = appSpecificRoute
 						? appSpecificRoute.startsWith("&/")
 							? appSpecificRoute
 							: `&/${appSpecificRoute}`
 						: undefined;
-					Container.getServiceAsync("Navigation")
+					/** @type {Promise<import("sap/ushell/services/Navigation").default>} */
+					const navigation = Container.getServiceAsync("Navigation");
+					navigation
 						.then((navService) =>
 							navService.navigate({
 								target: { semanticObject: "app", action: "preview" },

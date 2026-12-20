@@ -1,8 +1,20 @@
-// Minimal AST readers for UI5-specific constructs that TypeScript's TypeChecker
+// Minimal AST readers for UI5-specific constructs that TypeScript's type checker
 // does not model: `Lib.init(...)` in `library.ts`, `static readonly metadata`
 // object literals on controls/elements, and companion `*.gen.d.ts` files.
 
-import ts from "typescript";
+import * as ts from "typescript/ast";
+
+/** @import {ApiSymbol} from "./api-model" */
+
+/** @param {ts.Node | undefined} node */
+export function findAmbientModuleName(node) {
+	const mod = ts.findAncestor(
+		node,
+		/** @returns {n is ts.ModuleDeclaration & {name: ts.StringLiteral}} */ (n) =>
+			ts.isModuleDeclaration(n) && ts.isStringLiteral(n.name),
+	);
+	return mod?.name.text;
+}
 
 /** @param {ts.Node} node */
 function getPropertyNameText(node) {
@@ -12,7 +24,7 @@ function getPropertyNameText(node) {
 	return null;
 }
 
-/** @param {ts.Expression} expr */
+/** @param {ts.Expression} expr @returns {string | number | boolean | null | undefined} */
 function readLiteralValue(expr) {
 	if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text;
 	if (ts.isNumericLiteral(expr)) return Number(expr.text);
@@ -36,17 +48,30 @@ function findObjectProperty(obj, key) {
 	return undefined;
 }
 
-/** @param {Record<string, unknown>} info @param {ts.JSDocTag} tag */
+/** @param {ts.JSDocLink | ts.JSDocLinkCode | ts.JSDocLinkPlain} link */
+export function readLinkText(link) {
+	// Preserve Class#member and strip comment prefixes from wrapped labels.
+	return link.getText().replace(/\r?\n\s*\*\s*/g, " ");
+}
+
+/** @param {readonly ts.JSDocComment[]} [parts] */
+function commentText(parts = []) {
+	return parts
+		.map((part) => (ts.isJSDocText(part) ? part.text : readLinkText(part)))
+		.join("")
+		.trim();
+}
+
+/** @param {ReturnType<typeof readJSDocInfo>} info @param {ts.JSDocTag} tag */
 function applyJSDocTag(info, tag) {
 	const tagName = tag.tagName.text;
-	const tagText = (ts.getTextOfJSDocComment(tag.comment) ?? "").trim();
+	const tagText = commentText(tag.comment);
 	if (ts.isJSDocParameterTag(tag)) {
 		info.params[tag.name.getText()] = tagText;
 		return;
 	}
-	const listTags = { see: "see", throws: "throws", example: "examples" };
-	if (tagName in listTags) {
-		if (tagText) info[listTags[tagName]].push(tagText);
+	if (tagName === "see" || tagName === "throws" || tagName === "example") {
+		if (tagText) info[tagName === "example" ? "examples" : tagName].push(tagText);
 		return;
 	}
 	if (tagName === "since") info.since = tagText;
@@ -59,13 +84,16 @@ function applyJSDocTag(info, tag) {
 /** @param {ts.Node} node */
 export function readJSDocInfo(node) {
 	const docs = ts.getJSDocCommentsAndTags(node).filter(ts.isJSDoc);
-	const commentParts = [];
-	for (const doc of docs) {
-		const text = ts.getTextOfJSDocComment(doc.comment);
-		if (text) commentParts.push(text.trim());
-	}
-	const description = commentParts.join("\n\n").trim();
+	const description = docs
+		.map((doc) => commentText(doc.comment))
+		.filter(Boolean)
+		.join("\n\n");
 	const summary = description.split(/\r?\n\r?\n/)[0]?.trim() ?? "";
+	/** @type {{
+	 *   summary: string, description: string, since: string | null, deprecated: string | true | null,
+	 *   internal: boolean, see: string[], throws: string[], examples: string[],
+	 *   params: Record<string, string>, returns: string | null
+	 * }} */
 	const info = {
 		summary,
 		description,
@@ -100,6 +128,7 @@ function readStringArrayProp(obj, key) {
  * @param {ts.SourceFile} sourceFile
  */
 export function readLibraryManifest(sourceFile) {
+	/** @type {{ name: string, controls: string[], elements: string[], types: string[], registeredDataTypes: string[] }} */
 	const manifest = {
 		name: "ui5.misc.util",
 		controls: [],
@@ -138,7 +167,7 @@ export function readLibraryManifest(sourceFile) {
 				if (typeof typeName === "string") manifest.registeredDataTypes.push(typeName);
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	}
 
 	visit(sourceFile);
@@ -154,7 +183,7 @@ function readMetadataPropertyEntry(prop) {
 		name,
 		type: "string",
 		group: "Misc",
-		defaultValue: undefined,
+		defaultValue: /** @type {ReturnType<typeof readLiteralValue>} */ (undefined),
 		summary: doc.summary,
 		description: doc.description,
 		since: doc.since,
@@ -242,7 +271,7 @@ function readMetadataEventEntry(prop) {
 }
 
 /** @param {ts.Expression | undefined} expr */
-function unwrapExpression(expr) {
+export function unwrapExpression(expr) {
 	let current = expr;
 	while (
 		current &&
@@ -317,12 +346,14 @@ function readObjectEntries(obj, section, mapper) {
  *
  * @param {ts.SourceFile | undefined} genSourceFile
  * @param {string} className
+ * @returns {{ settingsType: string | null, generatedAccessors: string[] }}
  */
 export function readGeneratedInterfaceInfo(genSourceFile, className) {
 	if (!genSourceFile) {
 		return { settingsType: null, generatedAccessors: [] };
 	}
 	let settingsType = null;
+	/** @type {Set<string>} */
 	const accessors = new Set();
 
 	/** @param {ts.Node} node */
@@ -332,16 +363,30 @@ export function readGeneratedInterfaceInfo(genSourceFile, className) {
 				settingsType = node.name.text;
 			} else if (node.name.text === className) {
 				for (const member of node.members) {
-					if (ts.isMethodSignature(member)) {
+					if (ts.isMethodSignatureDeclaration(member)) {
 						const name = getPropertyNameText(member.name);
 						if (name) accessors.add(name);
 					}
 				}
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	}
 
 	visit(genSourceFile);
 	return { settingsType, generatedAccessors: [...accessors].toSorted() };
+}
+
+/**
+ * Members with their own documentation, shared by link and version checks.
+ * @param {Pick<ApiSymbol, "members" | "ui5Metadata" | "values">} sym
+ */
+export function* documentedMembers(sym) {
+	yield* sym.members?.properties ?? [];
+	yield* sym.members?.methods ?? [];
+	yield* sym.ui5Metadata?.properties ?? [];
+	yield* sym.ui5Metadata?.aggregations ?? [];
+	yield* sym.ui5Metadata?.associations ?? [];
+	yield* sym.ui5Metadata?.events ?? [];
+	yield* sym.values ?? [];
 }

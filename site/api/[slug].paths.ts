@@ -1,3 +1,4 @@
+import type { ApiSymbol, ApiModule } from "../../scripts/docs/api-model";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { MarkdownRenderer } from "vitepress";
@@ -10,73 +11,6 @@ import {
 } from "../.vitepress/markdown";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
-
-interface RawConstructor {
-	summary?: string;
-	description?: string;
-	paramsDoc?: Record<string, string>;
-	[key: string]: unknown;
-}
-
-interface RawMethod {
-	summary?: string;
-	description?: string;
-	deprecated?: string | boolean | null;
-	paramsDoc?: Record<string, string>;
-	returns?: string | null;
-	throws?: string[];
-	[key: string]: unknown;
-}
-
-interface RawProperty {
-	summary?: string;
-	description?: string;
-	[key: string]: unknown;
-}
-
-interface RawUi5Metadata {
-	properties: Array<{ summary?: string; [key: string]: unknown }>;
-	aggregations: Array<{ summary?: string; [key: string]: unknown }>;
-	associations: Array<{ summary?: string; [key: string]: unknown }>;
-	events: Array<{
-		summary?: string;
-		parameters: Array<{ summary?: string; [key: string]: unknown }>;
-		[key: string]: unknown;
-	}>;
-	[key: string]: unknown;
-}
-
-interface RawApiSymbol {
-	name: string;
-	kind: string;
-	isDefault: boolean;
-	summary?: string;
-	description?: string;
-	deprecated?: string | boolean | null;
-	paramsDoc?: Record<string, string>;
-	returns?: string | null;
-	throws?: string[];
-	see?: string[];
-	typeParameters?: string[];
-	typeText?: string;
-	examples?: string[];
-	values?: Array<{ name: string; value?: string; summary?: string }>;
-	members?: {
-		constructors?: RawConstructor[];
-		properties?: RawProperty[];
-		methods?: RawMethod[];
-	};
-	ui5Metadata?: RawUi5Metadata | null;
-	[key: string]: unknown;
-}
-
-interface RawApiModule {
-	id: string;
-	fqn: string;
-	moduleGroup: string;
-	sourceFile: string;
-	symbols: RawApiSymbol[];
-}
 
 function dedentCode(code: string): string {
 	const lines = code.trim().split(/\r?\n/);
@@ -104,7 +38,7 @@ function renderCodeBlock(md: MarkdownRenderer, code: string, defaultLang = "ts")
 	return md.render(`${fence}${lang}\n${body}\n${fence}`);
 }
 
-function formatImportSnippet(mod: RawApiModule): string {
+function formatImportSnippet(mod: ApiModule): string {
 	const defaultSym = mod.symbols.find((s) => s.isDefault);
 	if (defaultSym) {
 		const isTypeOnly =
@@ -129,7 +63,7 @@ function formatImportSnippet(mod: RawApiModule): string {
 	return `import {\n${lines.join("\n")}\n} from "${mod.id}";`;
 }
 
-function formatTypeSnippet(sym: RawApiSymbol): string {
+function formatTypeSnippet(sym: ApiSymbol): string {
 	const text = (sym.typeText ?? "").trim();
 	if (sym.kind === "type" || sym.kind === "enum") {
 		const typeParams = sym.typeParameters?.length ? `<${sym.typeParameters.join(", ")}>` : "";
@@ -209,7 +143,7 @@ function renderDeprecated(
 	return typeof deprecated === "string" ? renderJSDocInline(md, deprecated) : undefined;
 }
 
-function enrichMembers(md: MarkdownRenderer, members: RawApiSymbol["members"]) {
+function enrichMembers(md: MarkdownRenderer, members: ApiSymbol["members"]) {
 	if (!members) return undefined;
 	return {
 		...members,
@@ -260,7 +194,7 @@ function enrichMembers(md: MarkdownRenderer, members: RawApiSymbol["members"]) {
 	};
 }
 
-function enrichUi5Metadata(md: MarkdownRenderer, ui5Meta: RawApiSymbol["ui5Metadata"]) {
+function enrichUi5Metadata(md: MarkdownRenderer, ui5Meta: ApiSymbol["ui5Metadata"]) {
 	if (!ui5Meta) return ui5Meta;
 	return {
 		...ui5Meta,
@@ -287,7 +221,7 @@ function enrichUi5Metadata(md: MarkdownRenderer, ui5Meta: RawApiSymbol["ui5Metad
 	};
 }
 
-function enrichSymbol(md: MarkdownRenderer, sym: RawApiSymbol) {
+function enrichSymbol(md: MarkdownRenderer, sym: ApiSymbol) {
 	const {
 		summary,
 		description,
@@ -341,7 +275,7 @@ export default {
 			);
 		}
 		const model = JSON.parse(readFileSync(API_MODEL_PATH, "utf8")) as {
-			modules: RawApiModule[];
+			modules: ApiModule[];
 		};
 		const md = await getSiteMarkdownRenderer();
 

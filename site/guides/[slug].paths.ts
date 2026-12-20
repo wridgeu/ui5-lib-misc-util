@@ -1,5 +1,6 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, posix, relative, resolve } from "node:path";
+import { extractRegion } from "../../scripts/docs/check-snippets.mjs";
 import { getGuideDemoConfig } from "../.vitepress/demoRoutes";
 import { SITE_BASE } from "../.vitepress/markdown";
 
@@ -20,31 +21,6 @@ const EXT_LANG: Record<string, string> = {
 	".less": "less",
 	".properties": "properties",
 };
-
-function extractRegion(
-	text: string,
-	regionId: string,
-): { found: boolean; closed: boolean; content: string } {
-	const escaped = RegExp.escape(regionId);
-	const startRe = new RegExp(
-		`^(?:\\s*//\\s*#region\\s+${escaped}\\s*|\\s*<!--\\s*#region\\s+${escaped}\\s*-->\\s*)$`,
-	);
-	const endRe = new RegExp(
-		`^(?:\\s*//\\s*#endregion\\s+${escaped}\\s*|\\s*<!--\\s*#endregion\\s+${escaped}\\s*-->\\s*)$`,
-	);
-	const lines = text.split(/\r?\n/);
-	let startLine = -1;
-	for (let i = 0; i < lines.length; i += 1) {
-		if (startLine === -1) {
-			if (startRe.test(lines[i])) startLine = i;
-		} else if (endRe.test(lines[i])) {
-			return { found: true, closed: true, content: lines.slice(startLine + 1, i).join("\n") };
-		}
-	}
-	return startLine !== -1
-		? { found: true, closed: false, content: "" }
-		: { found: false, closed: false, content: "" };
-}
 
 const REGION_MARKER_RE =
 	/^\s*(?:\/\/\s*#(?:end)?region\s+\S+\s*|<!--\s*#(?:end)?region\s+\S+\s*-->\s*)$/;

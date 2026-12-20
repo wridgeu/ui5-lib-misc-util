@@ -64,7 +64,9 @@ export function buildRedirectHtml(targetUrl) {
 `;
 }
 
-/** @param {string} pagesDir */
+/** @typedef {{label:string, path:string, tag:string, prerelease?:boolean}} PageVersion */
+
+/** @param {string} pagesDir @returns {{ latest: string | null, versions: PageVersion[] }} */
 function readManifest(pagesDir) {
 	const path = resolve(pagesDir, "versions.json");
 	if (!existsSync(path)) return { latest: null, versions: [] };
@@ -103,6 +105,7 @@ export function updatePagesTree(options) {
 		.toSorted(compareSemverDesc);
 	const latest = stableTags[0] ?? null;
 
+	/** @type {PageVersion[]} */
 	const versions = stableTags.map((tag) => ({
 		label: tag === latest ? `${tag} (latest)` : tag,
 		path: `${basePath}/${tag}/`,
@@ -160,6 +163,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	main();
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { devices } from "@playwright/test";
-import { expect, t, test } from "./ui5-fixtures.mjs";
+import { expect, t, test, visibleBox } from "./ui5-fixtures.mjs";
 
 test.describe("Utility modules end-to-end", () => {
 	test("Barcode: renders live SVG, switches encoders, opens enlarge dialog, exports PNG, and previews/exports SSCC shipping label", async ({
@@ -426,9 +426,7 @@ test.describe("Utility modules end-to-end", () => {
 			await expect(ui5.byId("confirmCloseHu")).not.toHaveClass(
 				/ui5MiscUtilConfirmAction--blocked/,
 			);
-			await closeHuTrack.scrollIntoViewIfNeeded();
-			const box = await closeHuTrack.boundingBox();
-			expect(box, "Close HU slide track must have a bounding box").not.toBeNull();
+			const box = await visibleBox(closeHuTrack);
 			await closeHuTrack.dragTo(closeHuTrack, {
 				sourcePosition: { x: 16, y: box.height / 2 },
 				targetPosition: { x: box.width - 4, y: box.height / 2 },
@@ -519,9 +517,7 @@ test.describe("ConfirmAction touch ergonomics (mobile viewport)", () => {
 		const zeroStockRoot = ui5.byId("confirmZeroStock");
 		const zeroStockTrack = ui5.byId("confirmZeroStock-track");
 		await test.step("Vertical touch swipe on Slide track does not arm or confirm", async () => {
-			await zeroStockTrack.scrollIntoViewIfNeeded();
-			const zsBox = await zeroStockTrack.boundingBox();
-			expect(zsBox, "Zero Stock slide track must have a bounding box").not.toBeNull();
+			const zsBox = await visibleBox(zeroStockTrack);
 			await ui5.touchDrag(
 				zsBox.x + 24,
 				zsBox.y + zsBox.height / 2,
@@ -547,9 +543,7 @@ test.describe("ConfirmAction touch ergonomics (mobile viewport)", () => {
 			await expect(ui5.byId("confirmCloseHu")).not.toHaveClass(
 				/ui5MiscUtilConfirmAction--blocked/,
 			);
-			await closeHuTrack.scrollIntoViewIfNeeded();
-			const closeBox = await closeHuTrack.boundingBox();
-			expect(closeBox, "Close HU slide track must have a bounding box").not.toBeNull();
+			const closeBox = await visibleBox(closeHuTrack);
 			await ui5.touchDrag(
 				closeBox.x + 18,
 				closeBox.y + closeBox.height / 2,

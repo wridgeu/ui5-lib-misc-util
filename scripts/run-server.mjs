@@ -12,11 +12,14 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { constants as osConstants, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { loadAll, dump } from "js-yaml";
+import { resolvePackageBin } from "./npm-workspace-env.mjs";
+
+/** @import { ChildProcess } from "node:child_process" */
+/** @import { ParseArgsOptionsConfig } from "node:util" */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const PARENT_POLL_MS = 2000;
@@ -33,57 +36,14 @@ const IPC_GUARD_IMPORT =
 const TEMP_CONFIG_PATTERN = /^ui5-headless-(\d+)-[0-9a-f]{12}\.yaml$/;
 const POSITIVE_INT_PATTERN = /^\d+$/;
 
-let cachedJsYaml = null;
-
-function getJsYaml() {
-	if (cachedJsYaml) {
-		return cachedJsYaml;
-	}
-	const ui5CliPkgPath = resolvePackageJson("@ui5/cli", REPO_ROOT);
-	cachedJsYaml = createRequire(ui5CliPkgPath)("js-yaml");
-	return cachedJsYaml;
-}
+/**
+ * @typedef {{name?: string, beforeMiddleware?: string, afterMiddleware?: string}} Middleware
+ * @typedef {{kind?: string, server?: {customMiddleware?: Middleware[]}}} Ui5Config
+ */
 
 /**
- * Resolve `<pkgName>/package.json` from `cwd` or the repository root.
- *
- * @param {string} pkgName
- * @param {string} cwd
- * @returns {string}
+ * @param {Middleware[]} middlewares
  */
-function resolvePackageJson(pkgName, cwd) {
-	const searchBases = [resolve(cwd, "package.json"), resolve(REPO_ROOT, "package.json")];
-	let lastErr = null;
-	for (const base of searchBases) {
-		try {
-			return createRequire(base).resolve(`${pkgName}/package.json`);
-		} catch (err) {
-			lastErr = err;
-		}
-	}
-	const detail = lastErr?.code ? ` (${lastErr.code}: ${lastErr.message})` : "";
-	throw new Error(`Could not resolve "${pkgName}/package.json" from "${cwd}"${detail}.`);
-}
-
-/**
- * Resolve a package's CLI entrypoint from its `package.json` `bin` field
- * (works even when the package's `"exports"` map does not export `./bin/*`).
- *
- * @param {string} pkgName
- * @param {string} binName
- * @param {string} [cwd]
- * @returns {string}
- */
-export function resolvePackageBin(pkgName, binName, cwd = REPO_ROOT) {
-	const pkgJsonPath = resolvePackageJson(pkgName, cwd);
-	const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
-	const relBin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.[binName];
-	if (typeof relBin !== "string" || relBin.trim() === "") {
-		throw new Error(`Package "${pkgName}" has no "${binName}" entry in package.json#bin.`);
-	}
-	return resolve(dirname(pkgJsonPath), relBin);
-}
-
 function assertNoLivereloadDependents(middlewares) {
 	for (const entry of middlewares) {
 		if (
@@ -97,19 +57,24 @@ function assertNoLivereloadDependents(middlewares) {
 	}
 }
 
+/**
+ * @param {Ui5Config | null} doc
+ */
 function stripLivereloadFromDoc(doc) {
 	if (!doc || typeof doc !== "object") return false;
 	if ((doc.kind ?? "project") !== "project") return false;
-	const middlewares = doc.server?.customMiddleware;
+	const { server } = doc;
+	if (!server) return false;
+	const middlewares = server.customMiddleware;
 	if (!Array.isArray(middlewares)) return false;
 
 	assertNoLivereloadDependents(middlewares);
 	const filtered = middlewares.filter((entry) => entry?.name !== LIVERELOAD_MIDDLEWARE);
 	if (filtered.length === middlewares.length) return false;
 	if (filtered.length === 0) {
-		delete doc.server.customMiddleware;
+		delete server.customMiddleware;
 	} else {
-		doc.server.customMiddleware = filtered;
+		server.customMiddleware = filtered;
 	}
 	return true;
 }
@@ -126,8 +91,7 @@ function stripLivereloadFromDoc(doc) {
  * @returns {string}
  */
 export function stripLivereloadMiddleware(yamlText) {
-	const jsyaml = getJsYaml();
-	const docs = jsyaml.loadAll(yamlText, undefined, { schema: jsyaml.DEFAULT_SCHEMA });
+	const docs = /** @type {(Ui5Config | null)[]} */ (loadAll(yamlText));
 	let modified = false;
 
 	for (const doc of docs) {
@@ -141,7 +105,7 @@ export function stripLivereloadMiddleware(yamlText) {
 	}
 	return docs
 		.filter((doc) => doc !== null && doc !== undefined)
-		.map((doc) => jsyaml.dump(doc, { lineWidth: -1 }))
+		.map((doc) => dump(doc, { lineWidth: -1 }))
 		.join("---\n");
 }
 
@@ -159,7 +123,7 @@ export function isProcessAlive(pid) {
 		process.kill(pid, 0);
 		return true;
 	} catch (err) {
-		return err?.code === "EPERM";
+		return err instanceof Error && "code" in err && err.code === "EPERM";
 	}
 }
 
@@ -208,7 +172,7 @@ function resolveTaskkillPath() {
  * @param {{ platform?: NodeJS.Platform; signal?: NodeJS.Signals }} [options]
  */
 export function killProcessTree(pid, { platform = process.platform, signal = "SIGTERM" } = {}) {
-	if (!Number.isInteger(pid) || pid <= 0) {
+	if (pid === undefined || !Number.isInteger(pid) || pid <= 0) {
 		return;
 	}
 	if (platform === "win32") {
@@ -236,6 +200,11 @@ export function killProcessTree(pid, { platform = process.platform, signal = "SI
 	}
 }
 
+/**
+ * @param {string} raw
+ * @param {string} flagName
+ * @param {number} max
+ */
 function parseBoundedInt(raw, flagName, max) {
 	if (typeof raw !== "string" || !POSITIVE_INT_PATTERN.test(raw)) {
 		throw new Error(`${flagName} expects a positive integer (got "${raw ?? ""}").`);
@@ -247,6 +216,10 @@ function parseBoundedInt(raw, flagName, max) {
 	return value;
 }
 
+/**
+ * @param {string} raw
+ * @param {string} flagName
+ */
 function requireNonEmpty(raw, flagName) {
 	if (typeof raw !== "string" || raw.trim() === "") {
 		throw new Error(`${flagName} requires a non-empty value.`);
@@ -254,6 +227,7 @@ function requireNonEmpty(raw, flagName) {
 	return raw;
 }
 
+/** @satisfies {ParseArgsOptionsConfig} */
 const CLI_OPTIONS = {
 	workspace: { type: "string" },
 	config: { type: "string" },
@@ -264,6 +238,19 @@ const CLI_OPTIONS = {
 	ttl: { type: "string" },
 };
 
+/** @typedef {ReturnType<typeof parseServerOptions>["values"]} ServerOptions */
+
+/** @param {string[]} args */
+function parseServerOptions(args) {
+	return parseArgs({ args, options: CLI_OPTIONS, allowPositionals: true, strict: true });
+}
+
+/**
+ * @param {string} mode
+ * @param {ServerOptions} values
+ * @param {string[]} positionals
+ * @param {string[]} extraArgs
+ */
 function validateParsedOptions(mode, values, positionals, extraArgs) {
 	if (positionals.length > 0) {
 		throw new Error(`Unexpected positional arguments before "--": ${positionals.join(" ")}`);
@@ -282,6 +269,9 @@ function validateParsedOptions(mode, values, positionals, extraArgs) {
 	}
 }
 
+/**
+ * @param {ServerOptions} values
+ */
 function resolveWatchParent(values) {
 	const watchParentFromPpid = Boolean(values["watch-parent"]);
 	if (values["watch-pid"] !== undefined) {
@@ -326,12 +316,7 @@ export function parseServerArgs(argv) {
 	const optionArgv = separatorIndex === -1 ? argv.slice(1) : argv.slice(1, separatorIndex);
 	const extraArgs = separatorIndex === -1 ? [] : argv.slice(separatorIndex + 1);
 
-	const { values, positionals } = parseArgs({
-		args: optionArgv,
-		options: CLI_OPTIONS,
-		allowPositionals: true,
-		strict: true,
-	});
+	const { values, positionals } = parseServerOptions(optionArgv);
 
 	validateParsedOptions(mode, values, positionals, extraArgs);
 	const { watchParentPid, watchParentFromPpid } = resolveWatchParent(values);
@@ -402,6 +387,10 @@ export function pruneStaleTempConfigs(
 	return removed;
 }
 
+/**
+ * @param {ReturnType<typeof parseServerArgs>} parsed
+ * @param {string} cwd
+ */
 function prepareUi5Launch(parsed, cwd) {
 	const ui5Bin = resolvePackageBin("@ui5/cli", "ui5", cwd);
 	const args = ["--import", IPC_GUARD_IMPORT, ui5Bin, "serve"];
@@ -454,6 +443,9 @@ export function prepareLaunch(parsed, cwd) {
 	return { command, args, tempConfigPath: null, useIpc: false };
 }
 
+/**
+ * @param {string | null} tempConfigPath
+ */
 function removeTempConfigSafe(tempConfigPath) {
 	if (!tempConfigPath) return;
 	try {
@@ -463,6 +455,10 @@ function removeTempConfigSafe(tempConfigPath) {
 	}
 }
 
+/**
+ * @param {ChildProcess} child
+ * @param {number} timeoutMs
+ */
 function waitForChildExit(child, timeoutMs) {
 	if (child.exitCode !== null || child.signalCode !== null) {
 		return Promise.resolve(true);
@@ -504,14 +500,17 @@ function runMain() {
 	});
 
 	let shuttingDown = false;
-	let parentTimer = null;
-	let ttlTimer = null;
+	/** @type {NodeJS.Timeout | undefined} */
+	let parentTimer;
+	/** @type {NodeJS.Timeout | undefined} */
+	let ttlTimer;
 
 	function stopTimers() {
 		if (parentTimer) clearInterval(parentTimer);
 		if (ttlTimer) clearTimeout(ttlTimer);
 	}
 
+	/** @param {string} reason @param {number} exitCode */
 	async function shutdown(reason, exitCode) {
 		if (shuttingDown) {
 			killProcessTree(child.pid, { signal: "SIGKILL" });
@@ -537,10 +536,11 @@ function runMain() {
 		process.exit(exitCode);
 	}
 
-	if (parsed.watchParentPid !== null) {
+	const { watchParentPid } = parsed;
+	if (watchParentPid !== null) {
 		parentTimer = setInterval(() => {
-			if (!isProcessAlive(parsed.watchParentPid)) {
-				void shutdown(`parent PID ${parsed.watchParentPid} exited`, 0);
+			if (!isProcessAlive(watchParentPid)) {
+				void shutdown(`parent PID ${watchParentPid} exited`, 0);
 			}
 		}, PARENT_POLL_MS);
 		parentTimer.unref();
@@ -553,7 +553,7 @@ function runMain() {
 		ttlTimer.unref();
 	}
 
-	for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+	for (const sig of /** @type {const} */ (["SIGINT", "SIGTERM", "SIGHUP"])) {
 		const sigNum = osConstants.signals[sig] ?? 0;
 		process.on(sig, () => {
 			void shutdown(`received ${sig}`, 128 + sigNum);
@@ -587,6 +587,6 @@ function runMain() {
 	});
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (import.meta.main) {
 	runMain();
 }

@@ -4,7 +4,7 @@
 
 ## Installation
 
-Use Node.js 24 or newer. For an application outside this repository, install the library from npm.
+The published library requires Node.js 24 or newer. Repository scripts use `import.meta.main` and require Node.js 24.2 or newer. For an application outside this repository, install the library from npm.
 
 ```bash
 npm install ui5-lib-misc-util

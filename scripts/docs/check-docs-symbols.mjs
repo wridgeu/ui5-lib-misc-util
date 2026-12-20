@@ -11,10 +11,11 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
-import { analyzePublicSources, buildApiIndex } from "./check-api.mjs";
+import { analyzeApi } from "./api-analysis.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
-const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
+/** @import {ApiAnalysis} from "./api-analysis.mjs" */
+/** @import * as tsc from "typescript/sync" */
 
 // Docs that intentionally describe internal implementation helpers or file layout.
 const INTERNAL_DOCS_ALLOWED = [
@@ -131,15 +132,14 @@ function checkModulePaths(rel, text, validModuleIds, internalModuleIds, moduleDi
  * @param {string} owner
  * @param {string} member
  * @param {boolean} allowInternal
- * @param {ReturnType<typeof buildApiIndex>} index
- * @param {ReturnType<typeof analyzePublicSources>} analysis
+ * @param {ApiAnalysis} api
  */
-function hasSymbolMember(owner, member, allowInternal, index, analysis) {
+function hasSymbolMember(owner, member, allowInternal, { index, allTsMembers, publicTsMembers }) {
 	const syms = index.symbolsByName.get(owner);
 	if (!syms) return true;
 	if (syms.some((s) => s.external)) return true;
 	if (syms.some((s) => index.symbolMembers.get(s.fqn)?.has(member))) return true;
-	const memberMap = allowInternal ? analysis.allTsMembers : analysis.publicTsMembers;
+	const memberMap = allowInternal ? allTsMembers : publicTsMembers;
 	return Boolean(memberMap.get(owner)?.has(member));
 }
 
@@ -148,11 +148,10 @@ function hasSymbolMember(owner, member, allowInternal, index, analysis) {
  * @param {number} lineNum
  * @param {string} snippet
  * @param {boolean} allowInternal
- * @param {ReturnType<typeof buildApiIndex>} index
- * @param {ReturnType<typeof analyzePublicSources>} analysis
+ * @param {ApiAnalysis} api
  * @param {string[]} errors
  */
-function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analysis, errors) {
+function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, api, errors) {
 	const trimmed = snippet.trim();
 	if (BARE_FILENAME_RE.test(trimmed) || PATH_LIKE_RE.test(trimmed)) return;
 
@@ -162,7 +161,7 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analys
 	if (!allowInternal && !isDottedFqn) {
 		for (const idMatch of trimmed.matchAll(IDENTIFIER_RE)) {
 			const ident = idMatch[1] ?? "";
-			if (analysis.internalNames.has(ident) && !index.symbolsByName.has(ident)) {
+			if (api.internalNames.has(ident) && !api.index.symbolsByName.has(ident)) {
 				errors.push(
 					`${rel}:${lineNum}: consumer doc references \`@internal\` symbol \`${ident}\``,
 				);
@@ -173,7 +172,7 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analys
 	for (const symMatch of trimmed.matchAll(SYMBOL_MEMBER_RE)) {
 		const owner = symMatch[1] ?? "";
 		const member = symMatch[2] ?? "";
-		if (!hasSymbolMember(owner, member, allowInternal, index, analysis)) {
+		if (!hasSymbolMember(owner, member, allowInternal, api)) {
 			errors.push(
 				`${rel}:${lineNum}: unknown member \`${member}\` on public symbol \`${owner}\` in \`${snippet}\``,
 			);
@@ -187,25 +186,16 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, index, analys
  *
  * @param {string} rel
  * @param {string[]} proseLines
- * @param {ReturnType<typeof buildApiIndex>} index
- * @param {ReturnType<typeof analyzePublicSources>} analysis
+ * @param {ApiAnalysis} api
  * @param {string[]} errors
  */
-function checkProseSymbols(rel, proseLines, index, analysis, errors) {
+function checkProseSymbols(rel, proseLines, api, errors) {
 	const allowInternal = allowsInternalRefs(rel);
 	for (let i = 0; i < proseLines.length; i++) {
 		const line = proseLines[i];
 		if (!line.includes("`")) continue;
 		for (const codeMatch of line.matchAll(INLINE_CODE_RE)) {
-			checkSnippetSymbols(
-				rel,
-				i + 1,
-				codeMatch[1] ?? "",
-				allowInternal,
-				index,
-				analysis,
-				errors,
-			);
+			checkSnippetSymbols(rel, i + 1, codeMatch[1] ?? "", allowInternal, api, errors);
 		}
 	}
 }
@@ -218,8 +208,8 @@ function containsGroupRef(content, group) {
 }
 
 /**
- * Verify every public control and module group is listed in `docs/README.md`
- * and `packages/lib/README.md`.
+ * Verify every public control and module group is listed in `docs/README.md`,
+ * `packages/lib/README.md`, and `site/api/index.md`.
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  * @param {string} rootDir
@@ -262,16 +252,16 @@ function checkDocInventory(model, rootDir, errors) {
  * Collect valid public module IDs (extracted API modules + `library` + shipped
  * `*Renderer.ts` modules from the TypeScript program).
  *
- * @param {ReturnType<typeof buildApiIndex>} index
- * @param {import("typescript").Program} program
+ * @param {ApiAnalysis["index"]} index
+ * @param {tsc.Program} program
  * @param {string} srcDir
  */
 function buildValidModuleIds(index, program, srcDir) {
 	const valid = new Set(index.moduleIds);
 	valid.add("ui5/misc/util/library");
-	for (const sf of program.getSourceFiles()) {
-		if (sf.isDeclarationFile || !sf.fileName.endsWith("Renderer.ts")) continue;
-		const rel = relative(srcDir, sf.fileName).replaceAll(sep, "/");
+	for (const file of program.getSourceFileNames()) {
+		if (!file.endsWith("Renderer.ts")) continue;
+		const rel = relative(srcDir, file).replaceAll(sep, "/");
 		if (!rel.startsWith("..")) {
 			valid.add(`ui5/misc/util/${rel.replace(/\.ts$/, "")}`);
 		}
@@ -282,31 +272,10 @@ function buildValidModuleIds(index, program, srcDir) {
 /**
  * Validate active Markdown documentation against an extracted API model.
  *
- * @param {{
- *   rootDir?: string,
- *   model?: ReturnType<typeof extractApiWithProgram>["model"],
- *   program?: import("typescript").Program,
- *   publicFiles?: string[],
- *   index?: ReturnType<typeof buildApiIndex>,
- *   analysis?: ReturnType<typeof analyzePublicSources>,
- * }} [options]
+ * @param {ApiAnalysis} api
  */
-export function checkDocsSymbols(options = {}) {
-	const rootDir = resolve(options.rootDir ?? DEFAULT_ROOT);
-	let model = options.model;
-	let program = options.program;
-	let publicFiles = options.publicFiles;
-	let srcDir = resolve(rootDir, "packages/lib/src");
-	if (!model || !program || !publicFiles) {
-		const extracted = extractApiWithProgram({ rootDir });
-		model = model ?? extracted.model;
-		program = program ?? extracted.program;
-		publicFiles = publicFiles ?? extracted.publicFiles;
-		srcDir = extracted.srcDir;
-	}
-
-	const index = options.index ?? buildApiIndex(model);
-	const analysis = options.analysis ?? analyzePublicSources(program, publicFiles, srcDir);
+export function checkDocsSymbols(api) {
+	const { rootDir, srcDir, model, program, index } = api;
 	const validModuleIds = buildValidModuleIds(index, program, srcDir);
 	const internalModuleIds = new Set(
 		[...INTERNAL_SRC_PATHS].map((p) => `ui5/misc/util/${p.replace(/\.ts$/, "")}`),
@@ -327,7 +296,7 @@ export function checkDocsSymbols(options = {}) {
 	for (const rel of files) {
 		const text = readFileSync(resolve(rootDir, rel), "utf8");
 		checkModulePaths(rel, text, validModuleIds, internalModuleIds, moduleDirs, errors);
-		checkProseSymbols(rel, stripFencedBlocks(text), index, analysis, errors);
+		checkProseSymbols(rel, stripFencedBlocks(text), api, errors);
 	}
 
 	checkDocInventory(model, rootDir, errors);
@@ -336,16 +305,19 @@ export function checkDocsSymbols(options = {}) {
 }
 
 function main() {
-	const result = checkDocsSymbols();
+	const extracted = extractApiWithProgram();
+	using _program = extracted.program;
+	const result = checkDocsSymbols(analyzeApi(extracted));
 	if (!result.ok) {
 		for (const err of result.errors) {
 			console.error(`ERROR: ${err}`);
 		}
-		process.exit(1);
+		process.exitCode = 1;
+		return;
 	}
 	console.log(`check-docs-symbols: OK (${result.filesScanned} active Markdown files checked)`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	main();
 }

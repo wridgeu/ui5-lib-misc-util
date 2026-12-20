@@ -16,7 +16,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 
-const ROOT = process.cwd();
+const ROOT = resolve(import.meta.dirname, "..");
 const argv = process.argv.slice(2);
 
 const REPO_URL_PREFIXES = [
@@ -29,11 +29,15 @@ const REPO_URL_RE =
 // Published to npmjs.com, where relative repo links 404.
 const NPM_PUBLISHED_READMES = new Set([resolve(ROOT, "packages/lib/README.md")]);
 
+/**
+ * @param {string[]} patterns
+ */
 function gitLsFiles(patterns) {
 	return execFileSync("git", ["ls-files", "-co", "--exclude-standard", ...patterns], {
+		cwd: ROOT,
 		encoding: "utf8",
 	})
-		.split("\n")
+		.split(/\r?\n/)
 		.filter(Boolean)
 		.map((p) => resolve(ROOT, p));
 }
@@ -44,6 +48,9 @@ function listDemoLinkFiles() {
 	);
 }
 
+/**
+ * @param {string} heading
+ */
 function slugify(heading) {
 	// GitHub's slug algorithm (as shipped by github-slugger):
 	// lowercase, strip HTML, drop characters other than word / space / hyphen,
@@ -57,6 +64,9 @@ function slugify(heading) {
 		.replace(/ /g, "-");
 }
 
+/**
+ * @param {string} md
+ */
 function collectHeadings(md) {
 	const slugs = new Set();
 	const anchorIds = new Set();
@@ -84,6 +94,9 @@ function collectHeadings(md) {
 	return { slugs, anchorIds };
 }
 
+/**
+ * @param {string} md
+ */
 function stripCode(md) {
 	// Remove fenced code blocks and inline code so links inside aren't parsed.
 	return md.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
@@ -94,6 +107,9 @@ function stripCode(md) {
 const LINK_RE = /(?<!!)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 const HTML_HREF_RE = /<a\b[^>]*\bhref\s*=\s*"([^"]+)"/gi;
 
+/**
+ * @param {string} md
+ */
 function extractLinks(md) {
 	const stripped = stripCode(md);
 	const links = [];
@@ -107,6 +123,9 @@ function extractLinks(md) {
 }
 
 const cache = new Map();
+/**
+ * @param {string} absFile
+ */
 function headingsFor(absFile) {
 	if (cache.has(absFile)) return cache.get(absFile);
 	const h = collectHeadings(readFileSync(absFile, "utf8"));
@@ -114,6 +133,9 @@ function headingsFor(absFile) {
 	return h;
 }
 
+/**
+ * @param {string} target
+ */
 function stripRepoUrlPrefix(target) {
 	for (const prefix of REPO_URL_PREFIXES) {
 		if (target.startsWith(prefix)) {
@@ -127,11 +149,22 @@ let brokenCount = 0;
 let okCount = 0;
 let skippedExternal = 0;
 
+/**
+ * @param {string} file
+ * @param {string} target
+ * @param {string} reason
+ */
 function reportBroken(file, target, reason) {
 	brokenCount += 1;
 	console.error(`BROKEN ${relative(ROOT, file)} -> ${target} (${reason})`);
 }
 
+/**
+ * @param {string} file
+ * @param {string} target
+ * @param {string} baseDir
+ * @param {string} relPart
+ */
 function validateFileTarget(file, target, baseDir, relPart) {
 	const [rawPath, anchor] = relPart.split("#");
 	const cleanPath = rawPath.split("?")[0];
@@ -162,6 +195,11 @@ function validateFileTarget(file, target, baseDir, relPart) {
 	}
 }
 
+/**
+ * @param {string} file
+ * @param {string} target
+ * @param {ReturnType<typeof collectHeadings>} selfHeadings
+ */
 function checkMarkdownLink(file, target, selfHeadings) {
 	const repoRelPath = stripRepoUrlPrefix(target);
 	if (repoRelPath !== null) {
@@ -188,7 +226,7 @@ function checkMarkdownLink(file, target, selfHeadings) {
 	validateFileTarget(file, target, dirname(file), target);
 }
 
-const SITE_DIR = `${resolve(ROOT, "site")}`;
+const SITE_DIR = resolve(ROOT, "site");
 
 const files =
 	argv.length > 0

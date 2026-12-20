@@ -140,14 +140,15 @@ ui5-lib-misc-util/
 
 ### Prerequisites
 
-- Node.js >= 24
+- Node.js >= 24.2
 - npm >= 10
 
 ### Install and run
 
 ```bash
 npm install        # installs all workspaces and configures Git hooks (.githooks via core.hooksPath)
-npm start          # start demo app
+npm start          # standalone demo on port 8080
+npm run start:flp  # SAPUI5 launchpad sandbox on port 8081
 npm run start:lib  # start library (QUnit test runner)
 npm run dev:docs   # extract API model and start VitePress docs site
 ```
@@ -155,12 +156,14 @@ npm run dev:docs   # extract API model and start VitePress docs site
 ### Tests
 
 ```bash
-npm test           # library QUnit, demo-app QUnit, and demo-app E2E suites via Playwright
+npm test                       # all browser suites
+npm test -- --project lib demo # library and demo QUnit
+npm test -- --project "e2e*"   # standalone and launchpad E2E
 ```
 
-Browser tests run in Playwright's pinned headless Chromium. Run `npx playwright install chromium` once on a fresh machine. Filter test suites with `UI5_TEST_FILTER` using comma-separated substrings (for example, `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
+Browser tests run in Playwright's pinned headless Chromium. Run `npx playwright install chromium` once on a fresh machine. Filter QUnit modules with `UI5_TEST_FILTER` using comma-separated substrings (for example, `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
 
-Pure math, layout, parser, and barcode helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`, `barcode/BarcodeGenerator.ts`, `barcode/BwipJsEncoder.ts`) also run under Node without a browser for fast property-based and mutation testing:
+Pure math, layout, parser, and barcode helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`, `barcode/BarcodeGenerator.ts`, `barcode/BwipJsEncoder.ts`, `barcode/BarcodeError.ts`) also run under Node without a browser for fast property-based and mutation testing:
 
 ```bash
 npm run test:property  # fast-check property tests for spatial, scanner, and barcode helpers
@@ -174,12 +177,14 @@ npm run test:mutation  # Stryker on pure math/helper modules; report in reports/
 
 ### Quality checks
 
+The repository uses TypeScript 7.1 for type checking, declaration emit, and compiler API tooling. The [tooling conventions](docs/architecture/ui5-library-conventions.md#7-typescript-tooling) explain the JavaScript checks and Vue integration. For application requirements, see [Installation & TypeScript](docs/getting-started/installation.md).
+
 ```bash
-npm run typecheck   # TypeScript type checking (including site/ via vue-tsc)
+npm run typecheck   # library, demo, tests, mock handlers, all scripts, and Vue site
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
 npm run check:xml-controls # validate ui5.misc.util.* XML control attributes against metadata
-npm run check              # fmt:check + lint + lint:generics + lint:ui5 + lint:css + typecheck + verify:gen-interfaces + check:links + check:xml-controls + check:api (--with-docs) + test:docs-scripts + test:property
+npm run check              # run all quality checks, tooling tests and property tests
 ```
 
 ### Build
@@ -190,13 +195,13 @@ npm run test:consumer  # install and type-check the built npm tarball in isolate
 npm run build:docs     # extract API model, build static demo bundle, and build VitePress docs site
 ```
 
-Run `npm run test:consumer` after `npm run build`. It checks the library's minimum OpenUI5 typings and a pinned newer release of both OpenUI5 and SAPUI5. It also builds a JavaScript app without a transpiler and type-checks the demo against the installed package without the workspace source alias. npm needs registry access unless the dependencies are cached.
+Run `npm run test:consumer` after `npm run build`. It checks the library's minimum OpenUI5 typings and a pinned newer release of both OpenUI5 and SAPUI5. For each version, it asks the TypeScript language server for Go to Definition on three calls and verifies the exact source locations against the installed declaration maps. It also builds a JavaScript app without a transpiler and type-checks the demo against the installed package without the workspace source alias. npm needs registry access unless the dependencies are cached.
 
 To create a tarball after building, run `npm pack ./packages/lib/dist`. This directory contains the publishable package, including its UI5 build manifest. The workspace library stays on source files throughout packing.
 
 ### Dependency audit
 
-`npm audit --omit=dev` is clean. The published library depends only on the types-only `@standard-schema/spec` package, which loads nothing at runtime. Findings from plain `npm audit` sit in build and test tooling. `npm audit fix` would clear them only by downgrading `@ui5/cli` or `@sap-ux/preview-middleware` across a major version, so those findings wait for upstream releases.
+Run `npm audit --omit=dev` to check production dependencies and `npm audit` to include build and test tooling. The library's only production dependency, `@standard-schema/spec`, provides types and loads no runtime code.
 
 ## Contributing
 

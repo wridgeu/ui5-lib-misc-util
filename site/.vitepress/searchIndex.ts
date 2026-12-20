@@ -1,38 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import type { MarkdownRenderer } from "vitepress";
+import type { ApiModule, ApiSymbol } from "../../scripts/docs/api-model";
 import { getApiSlug, getModuleDisplayName, getSiteMarkdownRenderer, SITE_ROOT } from "./markdown";
 
 export interface SearchSection {
 	anchor: string;
 	titles: string[];
 	text: string;
-}
-
-interface SearchApiSymbol {
-	name: string;
-	fqn: string;
-	kind: string;
-	isDefault: boolean;
-	summary?: string;
-	description?: string;
-	members?: {
-		methods?: Array<{ name: string; summary?: string }>;
-		properties?: Array<{ name: string; summary?: string }>;
-	};
-	ui5Metadata?: {
-		properties?: Array<{ name: string; summary?: string }>;
-		aggregations?: Array<{ name: string; summary?: string }>;
-		associations?: Array<{ name: string; summary?: string }>;
-		events?: Array<{ name: string; summary?: string }>;
-	} | null;
-}
-
-export interface SearchApiModule {
-	id: string;
-	fqn: string;
-	moduleGroup: string;
-	symbols: SearchApiSymbol[];
 }
 
 const DOCS_DIR = resolve(SITE_ROOT, "../docs");
@@ -137,7 +112,7 @@ function appendEntries(
 	}
 }
 
-function summarizeApiSymbol(sym: SearchApiSymbol): string {
+function summarizeApiSymbol(sym: ApiSymbol): string {
 	const parts: string[] = [sym.name, sym.fqn];
 	if (sym.summary) parts.push(sym.summary);
 	if (sym.description) parts.push(sym.description);
@@ -153,7 +128,7 @@ function summarizeApiSymbol(sym: SearchApiSymbol): string {
 	return cleanPlainText(parts.join(" "));
 }
 
-function buildApiSections(mod: SearchApiModule, slug: string): SearchSection[] {
+function buildApiSections(mod: ApiModule, slug: string): SearchSection[] {
 	const displayName = getModuleDisplayName(mod, slug);
 	const pageTitle = `API: ${displayName}`;
 	const textParts = [mod.id, mod.fqn, ...mod.symbols.map((s) => summarizeApiSymbol(s))];
@@ -173,9 +148,9 @@ function buildApiSections(mod: SearchApiModule, slug: string): SearchSection[] {
  * VitePress falls back to its built-in `splitPageIntoSections(html)`.
  */
 export function createDynamicSearchSplitter(
-	modules: SearchApiModule[],
+	modules: ApiModule[],
 ): (path: string, html: string) => Promise<SearchSection[]> {
-	const apiBySlug = new Map<string, SearchApiModule>();
+	const apiBySlug = new Map<string, ApiModule>();
 	for (const mod of modules) {
 		apiBySlug.set(getApiSlug(mod.id), mod);
 	}

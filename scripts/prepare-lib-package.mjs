@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, globSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { resolvePackageBin } from "./npm-workspace-env.mjs";
 import { discoverDefaultExports, INTERNAL_SRC_PATHS } from "./internal-modules.mjs";
 
 const resources = "resources/ui5/misc/util";
@@ -18,9 +18,7 @@ for (const path of ["README.md", "LICENSE", "src"]) {
 }
 
 // Compile the shipped sources so declaration maps point to the installed files.
-const tsc = fileURLToPath(
-	new URL("./bin/tsc", import.meta.resolve("@typescript/native/package.json")),
-);
+const tsc = resolvePackageBin("typescript", "tsc");
 execFileSync(process.execPath, [tsc, "-p", "tsconfig.declarations.json"], { stdio: "inherit" });
 
 const dir = "dist/" + resources;
@@ -40,11 +38,12 @@ for (const file of globSync("**/*.gen.d.ts", { cwd: "dist/src" }).toSorted()) {
 
 // Ambient modules require non-relative specifiers. #types is private to this package.
 const declarations = globSync("**/*.d.ts", { cwd: dir })
+	.map((file) => file.replaceAll("\\", "/"))
 	.filter((file) => !file.endsWith(".gen.d.ts"))
 	.toSorted();
 const defaults = discoverDefaultExports(declarations.map((file) => dir + "/" + file));
 for (const file of declarations) {
-	const id = file.replaceAll("\\", "/").slice(0, -".d.ts".length);
+	const id = file.slice(0, -".d.ts".length);
 	index.push(`declare module "ui5/misc/util/${id}" {`, `  export * from "#types/${id}";`);
 	if (defaults.has(dir + "/" + file)) {
 		index.push(`  export { default } from "#types/${id}";`);

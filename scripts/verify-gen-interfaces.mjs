@@ -10,7 +10,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { resolvePackageBin } from "./npm-workspace-env.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const libPkg = resolve(root, "packages/lib");
@@ -88,40 +89,58 @@ export function checkGenInterfaceIntegrity(files, baseDir = root) {
 	const errors = [];
 	for (const rel of files) {
 		const content = readFileSync(resolve(baseDir, rel), "utf8");
-		const scanner = ts.createScanner(
-			ts.ScriptTarget.ES2022,
-			false,
-			ts.LanguageVariant.Standard,
-			content,
-		);
-		let token = scanner.scan();
-		while (token !== ts.SyntaxKind.EndOfFileToken) {
+		const scanner = ts.createScanner(false, ts.LanguageVariant.Standard, content);
+		// A closing interpolation brace starts the next template segment.
+		// Track nested object types and templates so subsequent JSDoc stays visible.
+		const templates = [];
+		let depth = 0;
+		for (
+			let token = scanner.scan();
+			token !== ts.SyntaxKind.EndOfFile;
+			token = scanner.scan()
+		) {
+			if (token === ts.SyntaxKind.TemplateHead) templates.push(depth);
+			if (token === ts.SyntaxKind.OpenBraceToken) depth++;
+			if (token === ts.SyntaxKind.CloseBraceToken) {
+				if (templates.at(-1) === depth) {
+					if (scanner.reScanTemplateToken(false) === ts.SyntaxKind.TemplateTail)
+						templates.pop();
+				} else {
+					depth--;
+				}
+			}
+			if (scanner.getTokenEnd() <= scanner.getTokenStart()) {
+				throw new Error(`Scanner stalled in ${rel} at offset ${scanner.getTokenStart()}`);
+			}
 			if (token === ts.SyntaxKind.MultiLineCommentTrivia) {
 				const text = scanner.getTokenText();
 				if (text.startsWith("/**")) {
 					const nestedIdx = text.indexOf("/**", 3);
 					if (nestedIdx !== -1) {
 						const line = content
-							.slice(0, scanner.getTokenPos() + nestedIdx)
+							.slice(0, scanner.getTokenStart() + nestedIdx)
 							.split("\n").length;
 						errors.push(`${rel}:${line}: nested \`/**\` inside open JSDoc comment`);
 					}
 				}
 			}
-			token = scanner.scan();
 		}
 	}
 	return errors;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	const snapshot = snapshotFiles(listGenFiles());
 	let exitCode = 0;
 	try {
-		const gen = spawnSync("npm run generate-interfaces", {
+		const generator = resolvePackageBin(
+			"@ui5/ts-interface-generator",
+			"ts-interface-generator",
+			libPkg,
+		);
+		const gen = spawnSync(process.execPath, [generator], {
 			cwd: libPkg,
 			stdio: "inherit",
-			shell: true,
 		});
 		if (gen.status !== 0) {
 			exitCode = gen.status ?? 1;

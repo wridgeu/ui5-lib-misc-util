@@ -4,34 +4,23 @@
 //
 // Usage: node scripts/docs/check-since.mjs
 
-import { resolve } from "node:path";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { extractApi } from "./extract-api.mjs";
+import { documentedMembers } from "./metadata-reader.mjs";
+
+/** @import {ApiSymbol} from "./api-model" */
+/** @typedef {Pick<ApiSymbol, "fqn" | "since" | "members" | "ui5Metadata" | "values">} VersionedSymbol */
 
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 
-/** @param {Record<string, any>} sym */
-function collectNestedMembers(sym) {
-	const groups = [
-		sym.members?.properties,
-		sym.members?.methods,
-		sym.ui5Metadata?.properties,
-		sym.ui5Metadata?.aggregations,
-		sym.ui5Metadata?.associations,
-		sym.ui5Metadata?.events,
-		sym.values,
-	];
-	return groups.flatMap((g) => g ?? []);
-}
-
-/** @param {Record<string, any>} sym @param {string} sourceFile @param {string[]} errors */
+/** @param {VersionedSymbol} sym @param {string} sourceFile @param {string[]} errors */
 function checkSymbolSince(sym, sourceFile, errors) {
 	if (!sym.since) {
 		errors.push(`Missing \`@since\` tag on public symbol ${sym.fqn} (${sourceFile})`);
 	} else if (!SEMVER_RE.test(sym.since)) {
 		errors.push(`Invalid \`@since\` value "${sym.since}" on ${sym.fqn} (expected X.Y.Z)`);
 	}
-	for (const member of collectNestedMembers(sym)) {
+	for (const member of documentedMembers(sym)) {
 		if (member.since && !SEMVER_RE.test(member.since)) {
 			errors.push(
 				`Invalid \`@since\` value "${member.since}" on ${sym.fqn}#${member.name} (expected X.Y.Z)`,
@@ -43,7 +32,7 @@ function checkSymbolSince(sym, sourceFile, errors) {
 /**
  * Validate `@since` tags and internal-module exclusions on an extracted API model.
  *
- * @param {ReturnType<typeof extractApi>} model
+ * @param {{modules: {sourceFile:string, symbols: VersionedSymbol[]}[]}} model
  */
 export function checkSince(model) {
 	const errors = [];
@@ -77,6 +66,6 @@ function main() {
 	);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.main) {
 	main();
 }

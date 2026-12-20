@@ -5,17 +5,22 @@
 
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import ts from "typescript";
+import { api } from "./typescript.mjs";
 
 const LIB_SRC_DIR = resolve(import.meta.dirname, "../packages/lib/src");
 
 // Only inspect each module's own exports. export * cannot forward a default.
+/**
+ * @param {readonly string[]} files
+ */
 export function discoverDefaultExports(files) {
-	const program = ts.createProgram(files, { noLib: true, noResolve: true, types: [] });
-	const checker = program.getTypeChecker();
+	using program = api.createProgram(files, { noLib: true, noResolve: true, types: [] });
+	const checker = program.getProject().checker;
 	return new Set(
 		files.filter((file) => {
-			const symbol = checker.getSymbolAtLocation(program.getSourceFile(file));
+			const source = program.getSourceFile(file);
+			if (!source) throw new Error(`Missing source file: ${file}`);
+			const symbol = checker.getSymbolAtLocation(source);
 			return (
 				symbol && checker.getExportsOfModule(symbol).some((item) => item.name === "default")
 			);
@@ -31,20 +36,9 @@ export function discoverDefaultExports(files) {
  * @returns {boolean}
  */
 function hasLeadingInternalFileJsDoc(fileName, sourceText) {
-	const sf = ts.createSourceFile(
-		fileName,
-		sourceText,
-		ts.ScriptTarget.Latest,
-		true,
-		ts.ScriptKind.TS,
-	);
-	const firstStmt = sf.statements[0];
-	if (!firstStmt) {
-		return false;
-	}
-	// TypeScript attaches leading JSDoc nodes to statements via the internal `jsDoc` property.
-	const jsDocs = /** @type {{ jsDoc?: readonly ts.JSDoc[] }} */ (firstStmt).jsDoc;
-	const firstJsDoc = jsDocs?.[0];
+	using lease = api.createSourceFile(fileName, sourceText);
+	// getJSDocCommentsAndTags can skip the file header when the export has its own JSDoc.
+	const firstJsDoc = lease.sourceFile.statements[0]?.jsDoc?.[0];
 	if (!firstJsDoc?.tags) {
 		return false;
 	}

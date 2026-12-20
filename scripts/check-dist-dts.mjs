@@ -1,45 +1,24 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { api, collectIndirectExportNames } from "./typescript.mjs";
+
+/** @typedef {{ file: string, line: number, name: string, message: string }} Violation */
 
 const DEFAULT_DIST_DIR = resolve(
 	import.meta.dirname,
 	"../packages/lib/dist/resources/ui5/misc/util",
 );
 
-function hasModifier(node, kind) {
-	return Boolean(node.modifiers?.some((m) => m.kind === kind));
-}
-
-function getLine(sf, pos) {
-	return sf.getLineAndCharacterOfPosition(pos).line + 1;
-}
-
-function collectExportedNames(statements) {
-	const exported = new Set();
-	for (const stmt of statements) {
-		if (ts.isExportAssignment(stmt) && ts.isIdentifier(stmt.expression)) {
-			exported.add(stmt.expression.text);
-		} else if (
-			ts.isExportDeclaration(stmt) &&
-			!stmt.moduleSpecifier &&
-			!stmt.isTypeOnly &&
-			stmt.exportClause &&
-			ts.isNamedExports(stmt.exportClause)
-		) {
-			for (const spec of stmt.exportClause.elements) {
-				if (!spec.isTypeOnly) {
-					exported.add((spec.propertyName ?? spec.name).text);
-				}
-			}
-		}
-	}
-	return exported;
-}
-
+/**
+ * @param {ts.SourceFile} sf
+ * @param {string} filePath
+ * @param {ts.VariableStatement} stmt
+ * @param {ReadonlySet<string>} exportedNames
+ * @param {Violation[]} violations
+ */
 function checkVariableStatement(sf, filePath, stmt, exportedNames, violations) {
-	const isExported = hasModifier(stmt, ts.SyntaxKind.ExportKeyword);
+	const isExported = stmt.modifiers?.some(ts.isExportKeyword);
 	for (const decl of stmt.declarationList.declarations) {
 		if (!ts.isIdentifier(decl.name)) continue;
 		const name = decl.name.text;
@@ -47,7 +26,7 @@ function checkVariableStatement(sf, filePath, stmt, exportedNames, violations) {
 		if (decl.type?.kind === ts.SyntaxKind.AnyKeyword) {
 			violations.push({
 				file: filePath,
-				line: getLine(sf, decl.getStart(sf)),
+				line: sf.getLineAndCharacterOfPosition(decl.getStart(sf)).line + 1,
 				name,
 				message: `Exported declaration "${name}" collapsed to "any" in emitted .d.ts.`,
 			});
@@ -55,27 +34,39 @@ function checkVariableStatement(sf, filePath, stmt, exportedNames, violations) {
 	}
 }
 
+/**
+ * @param {ts.ClassElement} member
+ */
 function isPublicStaticAnyRenderer(member) {
 	return (
 		ts.isPropertyDeclaration(member) &&
 		ts.isIdentifier(member.name) &&
 		member.name.text === "renderer" &&
-		hasModifier(member, ts.SyntaxKind.StaticKeyword) &&
-		!hasModifier(member, ts.SyntaxKind.PrivateKeyword) &&
-		!hasModifier(member, ts.SyntaxKind.ProtectedKeyword) &&
+		member.modifiers?.some(ts.isStaticKeyword) &&
+		!(
+			ts.getCombinedModifierFlags(member) &
+			(ts.ModifierFlags.Private | ts.ModifierFlags.Protected)
+		) &&
 		member.type?.kind === ts.SyntaxKind.AnyKeyword
 	);
 }
 
+/**
+ * @param {ts.SourceFile} sf
+ * @param {string} filePath
+ * @param {ts.ClassDeclaration} stmt
+ * @param {ReadonlySet<string>} exportedNames
+ * @param {Violation[]} violations
+ */
 function checkClassDeclaration(sf, filePath, stmt, exportedNames, violations) {
 	if (!stmt.name) return;
 	const className = stmt.name.text;
-	if (!hasModifier(stmt, ts.SyntaxKind.ExportKeyword) && !exportedNames.has(className)) return;
+	if (!stmt.modifiers?.some(ts.isExportKeyword) && !exportedNames.has(className)) return;
 	for (const member of stmt.members) {
 		if (isPublicStaticAnyRenderer(member)) {
 			violations.push({
 				file: filePath,
-				line: getLine(sf, member.getStart(sf)),
+				line: sf.getLineAndCharacterOfPosition(member.getStart(sf)).line + 1,
 				name: `${className}.renderer`,
 				message: `Exported "${className}.renderer" collapsed to "any" in emitted .d.ts.`,
 			});
@@ -83,8 +74,14 @@ function checkClassDeclaration(sf, filePath, stmt, exportedNames, violations) {
 	}
 }
 
+/**
+ * @param {ts.SourceFile} sf
+ * @param {string} filePath
+ * @param {readonly ts.Statement[]} statements
+ * @param {Violation[]} violations
+ */
 function checkStatements(sf, filePath, statements, violations) {
-	const exportedNames = collectExportedNames(statements);
+	const exportedNames = collectIndirectExportNames(statements, { valuesOnly: true });
 	for (const stmt of statements) {
 		if (ts.isModuleDeclaration(stmt) && stmt.body && ts.isModuleBlock(stmt.body)) {
 			checkStatements(sf, filePath, stmt.body.statements, violations);
@@ -99,9 +96,15 @@ function checkStatements(sf, filePath, statements, violations) {
 /**
  * Inspects a single emitted `.d.ts` source string for exported declarations or
  * public `static renderer` properties that collapsed to `any` during declaration emit.
+ * @param {string} filePath
+ * @param {string} content
  */
 export function checkDtsSource(filePath, content) {
-	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest);
+	// TS 7.1.2's AST encoder can read before offset zero when a leading
+	// numeric literal expands (e.g. 1e20). Padding keeps line numbers intact.
+	using lease = api.createSourceFile(filePath, " ".repeat(32) + content);
+	const sf = lease.sourceFile;
+	/** @type {Violation[]} */
 	const violations = [];
 	checkStatements(sf, filePath, sf.statements, violations);
 	return violations;
@@ -112,6 +115,7 @@ export function checkDtsSource(filePath, content) {
  */
 export function checkDistDts(distDir = DEFAULT_DIST_DIR) {
 	const entries = readdirSync(distDir, { recursive: true, withFileTypes: true });
+	/** @type {Violation[]} */
 	const violations = [];
 	let filesChecked = 0;
 	for (const entry of entries) {
@@ -126,7 +130,7 @@ export function checkDistDts(distDir = DEFAULT_DIST_DIR) {
 	return { filesChecked, violations };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
 	const distDir = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_DIST_DIR;
 	const { filesChecked, violations } = checkDistDts(distDir);
 	if (violations.length > 0) {

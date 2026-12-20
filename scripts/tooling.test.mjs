@@ -12,8 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
-import ts from "typescript";
+import { require as requireTs } from "tsx/cjs/api";
 import { discoverDefaultExports, discoverInternalSrcPaths } from "./internal-modules.mjs";
+import { resolvePackageBin } from "./npm-workspace-env.mjs";
 import {
 	computeWorktreePortBase,
 	filterQUnitTests,
@@ -29,7 +30,6 @@ import {
 	parseServerArgs,
 	prepareLaunch,
 	pruneStaleTempConfigs,
-	resolvePackageBin,
 	stripLivereloadMiddleware,
 } from "./run-server.mjs";
 import {
@@ -92,6 +92,10 @@ describe("internal modules", () => {
 			);
 			writeFileSync(join(tmp, "Empty.ts"), "// comment only\n");
 			writeFileSync(
+				join(tmp, "WithDocumentedExport.ts"),
+				"/** @file Navigation. @internal */\n\n/** Direction. @internal */\nexport type Direction = 'up' | 'down';\n",
+			);
+			writeFileSync(
 				join(tmp, "PublicFile.ts"),
 				"/** @file Public module. */\nexport const p = 1;\n",
 			);
@@ -113,7 +117,7 @@ describe("internal modules", () => {
 			);
 
 			const found = discoverInternalSrcPaths(tmp);
-			assert.deepEqual([...found], ["sub/InternalHelper.ts"]);
+			assert.deepEqual([...found], ["WithDocumentedExport.ts", "sub/InternalHelper.ts"]);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}
@@ -205,10 +209,13 @@ describe("verify-gen-interfaces snapshot/drift helpers", () => {
 					" */",
 					"/** /** Same-line nested JSDoc */",
 					"export interface Broken {}",
+					"type Binding = `{${string}}`;",
+					"/** Color #000000 /** nested */",
 				].join("\n"),
 			);
 			const errs = checkGenInterfaceIntegrity(["Broken.gen.d.ts"], tmp);
-			assert.equal(errs.length, 2);
+			assert.equal(errs.length, 3);
+			assert.match(errs[2], /Broken\.gen\.d\.ts:8: nested/);
 			assert.match(errs[0], /Broken\.gen\.d\.ts:3: nested `\/\*\*`/);
 			assert.match(errs[1], /Broken\.gen\.d\.ts:5: nested `\/\*\*`/);
 		} finally {
@@ -303,6 +310,12 @@ describe("playwright QUnit helpers", () => {
 			]),
 			["lib"],
 		);
+		assert.deepEqual(resolveSelectedProjects(["--project", "lib", "demo", "--workers", "2"]), [
+			"lib",
+			"demo",
+		]);
+		assert.deepEqual(resolveSelectedProjects(["--project=demo", "lib"]), ["demo"]);
+		assert.deepEqual(resolveSelectedProjects(["--project=E2E*"]), ["e2e", "e2e-flp"]);
 		assert.deepEqual(
 			resolveSelectedProjects(["node", "playwright", "test", "--project=unknown"]),
 			[],
@@ -314,11 +327,15 @@ describe("playwright QUnit helpers", () => {
 			"scanner/ScannerInput",
 			{
 				total: 5,
+				passed: 4,
+				runtime: 10,
 				failed: 1,
 				failures: [
 					{
 						module: "ScannerInput",
 						name: "parses code",
+						failed: 1,
+						total: 5,
 						assertions: [
 							{
 								message: "parsed value",
@@ -400,9 +417,12 @@ describe("playwright QUnit helpers", () => {
 			assert.strictEqual(libCfg.reuseExistingServer, false);
 			assert.ok(!(libCfg.command ?? "").includes("--no-livereload"));
 
+			const mainFlp = resolveSuiteServerConfig("e2e-flp", { repoRoot: mainDir, env: {} });
+			assert.strictEqual(mainFlp.port, computeWorktreePortBase(mainDir) + 2);
+			assert.strictEqual(mainFlp.reuseExistingServer, false);
 			const ciCfg = resolveSuiteServerConfig("e2e-flp", {
 				repoRoot: mainDir,
-				env: { CI: "true" },
+				env: { CI: "true", PLAYWRIGHT_ISOLATED: "0" },
 				watchParentPid: 4242,
 				nodeExecPath: "/usr/bin/node",
 				platform: "linux",
@@ -552,10 +572,9 @@ describe("run-server lifecycle wrapper", () => {
 		assert.ok(vpLaunch.args.includes(vpBin));
 		assert.ok(vpLaunch.args.includes("4173"));
 
-		assert.throws(
-			() => resolvePackageBin("@nonexistent-scope/missing-pkg-xyz", "bin", ROOT),
-			/Could not resolve/,
-		);
+		assert.throws(() => resolvePackageBin("@nonexistent-scope/missing-pkg-xyz", "bin", ROOT), {
+			code: "MODULE_NOT_FOUND",
+		});
 	});
 
 	it("parses CLI arguments via native util.parseArgs and validates bounds and modes", () => {
@@ -704,6 +723,7 @@ describe("run-server lifecycle wrapper", () => {
 		const dummyParent = spawn(process.execPath, ["-e", "setInterval(() => {}, 10_000)"], {
 			stdio: "ignore",
 		});
+		/** @type {ReturnType<typeof spawn> | null} */
 		let runner = null;
 		let recordedChildPid = null;
 		try {
@@ -736,12 +756,13 @@ describe("run-server lifecycle wrapper", () => {
 
 			// Kill the watched parent and wait for run-server to self-terminate.
 			killProcessTree(dummyParent.pid, { signal: "SIGKILL" });
+			const watchedRunner = runner;
 			const exitCode = await new Promise((resolveCode, reject) => {
 				const timer = setTimeout(
 					() => reject(new Error("run-server did not exit")),
 					10_000,
 				);
-				runner.once("exit", (code) => {
+				watchedRunner.once("exit", (code) => {
 					clearTimeout(timer);
 					resolveCode(code);
 				});
@@ -762,21 +783,12 @@ describe("run-server lifecycle wrapper", () => {
 });
 
 describe("v2-hu EntityContainer PackOnTray", () => {
-	function loadV2HuContainer() {
-		const src = readFileSync(
-			resolve(ROOT, "packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts"),
-			"utf8",
-		);
-		const { outputText } = ts.transpileModule(src, {
-			compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-		});
-		const mod = { exports: {} };
-		new Function("module", "exports", outputText)(mod, mod.exports);
-		return mod.exports;
-	}
-
 	it("rejects non-finite StartPositionX/Y with 400 without mutating BoxSet", async () => {
-		const container = loadV2HuContainer();
+		/** @type {typeof import("../packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts")} */
+		const container = requireTs(
+			"../packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts",
+			import.meta.url,
+		);
 		const box = {
 			HandlingUnitUUID: "hu-1",
 			EWMHghstLvlHandlingUnitUUID: "tray-0",
@@ -789,10 +801,9 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 					fetchEntries: async () => [box],
 				}),
 			},
+			/** @param {string} message @param {number} statusCode */
 			throwError(message, statusCode) {
-				const err = new Error(message);
-				err.statusCode = statusCode;
-				throw err;
+				throw Object.assign(new Error(message), { statusCode });
 			},
 		};
 
@@ -813,7 +824,11 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 						{},
 						{ url: badQuery },
 					),
-				(err) => err.statusCode === 400 && /Invalid pack position/.test(err.message),
+				(err) =>
+					err instanceof Error &&
+					"statusCode" in err &&
+					err.statusCode === 400 &&
+					/Invalid pack position/.test(err.message),
 			);
 		}
 		assert.strictEqual(
@@ -836,6 +851,7 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 				url: "/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=3&StartPositionY=4",
 			},
 		);
+		assert.ok(updated);
 		assert.strictEqual(updated.StartPositionX, 3);
 		assert.strictEqual(updated.StartPositionY, 4);
 		assert.strictEqual(updated.EWMHghstLvlHandlingUnitUUID, "tray-1");

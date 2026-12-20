@@ -11,13 +11,17 @@ Two run modes from the repository root:
 ```bash
 npm install                                      # once, from repo root
 npm start                                        # standalone:  http://localhost:8080/index.html                (OpenUI5)
-npm run start:flp --workspace=packages/demo-app  # FLP sandbox: http://localhost:8081/test/flp.html#app-preview (SAPUI5)
+npm run start:flp                                # FLP sandbox: http://localhost:8081/test/flp.html#app-preview (SAPUI5)
 ```
 
 - **Standalone** (`npm start`) uses [`ui5.yaml`](ui5.yaml) on OpenUI5 1.140 and bootstraps the demo Component directly via `index.html`. Fast feedback loop, no shell chrome.
 - **FLP sandbox** (`start:flp`) uses [`ui5-flp.yaml`](ui5-flp.yaml) on SAPUI5 1.140 (`sap.ushell`) via [`@sap-ux/preview-middleware`](https://www.npmjs.com/package/@sap-ux/preview-middleware) under the intent `#app-preview`. Validates that npm-bundled dependencies (`gs1-barcode-parser-mod2`, `zod`), OData mock services, and controls compose correctly under the FLP routing model. In the shell, the optional `ShellUIService` (declared in `manifest.json`) sets the shell title from each routing target's `title`, and [`App.controller.ts`](webapp/controller/App.controller.ts) hides the pages' own back buttons (`app>/inShell`) and routes the shell back button to `onNavBack`.
 
-Demo view and controller texts live in [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties). The six OData views (`MessagingOData`, `ODataPromisifier`, `Packstation`, `EwmPackstation`, `GridvisCellGridV4`, `GridvisCellGridNesting`) are backed by `sap-fe-mockserver` datasets under `webapp/mockdata/{v2,v2-hu,v2-packstation,v4,v4-hu}/`, and `WebSocketDemo` is backed by `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/`.
+The FLP preview middleware serves [the companion app](flp-companion/webapp/Component.js) as static files at `/apps/companion`. It bypasses the demo's TypeScript transpiler, so UI5 needs a browser-ready `Component.js`. Strict JavaScript checking uses UI5's own types through JSDoc for the modules passed to `sap.ui.define`.
+
+Both modes run `ui5 serve` directly. Their `mockFolder` entries point to [the shared OData configuration](webapp/mockdata/config.js). It calls `register()` from `tsx/cjs/api` and sets `CDS_TYPESCRIPT=tsx` before SAP FE loads the TypeScript handlers. Add services there and resolve metadata paths relative to `webapp/mockdata/`. Run `npm run typecheck` from the repository root to check the handlers against [the mockserver configuration](tsconfig-mockserver.json).
+
+Demo views, controllers and Playwright label assertions share [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties). The six OData views (`MessagingOData`, `ODataPromisifier`, `Packstation`, `EwmPackstation`, `GridvisCellGridV4`, `GridvisCellGridNesting`) are backed by `sap-fe-mockserver` datasets under `webapp/mockdata/{v2,v2-hu,v2-packstation,v4,v4-hu}/`, and `WebSocketDemo` is backed by `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/`.
 
 Pages show the native busy indicator after a 200 ms delay during route transitions ([`App.controller.ts`](webapp/controller/App.controller.ts)), and asynchronous status updates outside user focus are announced to screen readers via `InvisibleMessage` (`BaseController.announce`). The console warning `sap.m.App ... page stack is empty but should have been initialized` (logged up to three times on a fresh load) is expected: the root `<App>` renders once before the async router delivers its first page.
 
@@ -36,11 +40,13 @@ The VitePress documentation site embeds this demo app directly instead of mainta
 ```bash
 npm run test:demo     # from repo root; serves on :8082 and runs the QUnit suite via Playwright
 npm run test:e2e      # from repo root; serves on :8082 and runs Playwright E2E specs against the standalone app
-npm run test:e2e:flp  # from repo root; serves on :8084 via ui5-flp.yaml and runs all E2E + FLP compliance specs inside sap.ushell
+npm run test:e2e:flp  # from repo root; uses a checkout-specific port via ui5-flp.yaml and runs all E2E + FLP compliance specs inside sap.ushell
 ```
 
 - **QUnit suite (`npm run test:demo`):** lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and uses the UI5 Test Starter (browse at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` while `npm run start:test --workspace=packages/demo-app` is running). Covers controller and formatter unit logic (no OPA5, no component launch). To add a test, create `<name>.qunit.ts` in `unit/` and register it in `testsuite.qunit.ts` ([`scripts/playwright/demo.spec.mjs`](../../scripts/playwright/demo.spec.mjs) derives its test list automatically).
 - **Playwright E2E suite (`npm run test:e2e` / `npm run test:e2e:flp`):** lives in [`scripts/playwright/e2e/`](../../scripts/playwright/e2e). Boots `index.html` (standalone) or `/test/flp.html#app-preview` (FLP sandbox with companion app [`flp-companion/`](flp-companion/webapp/manifest.json)) against the live OData V2/V4 mockservers and WebSocket mock middleware to exercise all routes, process scenarios (`EwmPackstation`, `Packstation`, `Actions`), rendered `spatial` controls, utility modules, FLP shell integration, app restarts, and cross-app navigation end-to-end.
+
+The [Playwright configuration](../../scripts/playwright/playwright.config.mjs) runs up to two FLP workers with a fresh browser context per test. FLP tests launch their own server on a port derived from the checkout path. Set `PLAYWRIGHT_ISOLATED=0` to use port 8084 or `DEMO_FLP_TEST_BASE_URL` to target a running server.
 
 ## Recipes by Module
 

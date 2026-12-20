@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
 	cpSync,
 	existsSync,
@@ -12,22 +13,23 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import ts from "typescript";
-import { resolvePackageBin } from "./run-server.mjs";
-import { withoutWorkspaceSelectors } from "./npm-workspace-env.mjs";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { SourceMap } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
+import * as lsp from "vscode-languageserver-protocol/node";
+import { killProcessTree } from "./run-server.mjs";
+import { npm, resolvePackageBin } from "./npm-workspace-env.mjs";
+import { checkLibraryPack } from "./check-lib-pack.mjs";
 
 const lib = resolve(import.meta.dirname, "../packages/lib");
 const fixture = join(lib, "test", "consumer");
 const manifest = JSON.parse(readFileSync(join(lib, "package.json"), "utf8"));
+/** @type {{ compilerOptions: { types: string[] } }} */
 const config = JSON.parse(readFileSync(join(fixture, "consumer.json"), "utf8"));
-const cli = process.env.npm_execpath;
-assert.ok(cli, "Run npm run test:consumer from the repository root.");
-const env = withoutWorkspaceSelectors(process.env);
-const tsc = fileURLToPath(
-	new URL("./bin/tsc", import.meta.resolve("@typescript/native/package.json")),
-);
+
+const tsc = resolvePackageBin("typescript", "tsc");
 // Pin the current release so upstream updates do not silently change the CI matrix.
 const current = "1.154.0";
 const matrix = [
@@ -36,15 +38,11 @@ const matrix = [
 	["@sapui5/types", current],
 ];
 
-function npm(cwd, ...args) {
-	return execFileSync(process.execPath, [cli, ...args], {
-		cwd,
-		env,
-		encoding: "utf8",
-		stdio: ["ignore", "pipe", "inherit"],
-	});
-}
-
+/**
+ * @param {string} cwd
+ * @param {string} tarball
+ * @param {Record<string,string>} dependencies
+ */
 function install(cwd, tarball, dependencies) {
 	mkdirSync(cwd);
 	writeFileSync(
@@ -67,6 +65,9 @@ function install(cwd, tarball, dependencies) {
 	);
 }
 
+/**
+ * @param {string} cwd
+ */
 function checkAppBuild(cwd) {
 	// A JavaScript app should be able to bundle the prebuilt library without a transpiler.
 	mkdirSync(join(cwd, "webapp"));
@@ -105,6 +106,9 @@ function checkAppBuild(cwd) {
 	}
 }
 
+/**
+ * @param {string} cwd
+ */
 function checkNavigation(cwd) {
 	const root = join(cwd, "node_modules", manifest.name);
 	const types = join(root, "resources/ui5/misc/util");
@@ -119,47 +123,148 @@ function checkNavigation(cwd) {
 		assert.ok(existsSync(source), source);
 	}
 
-	// Follow the same two steps as the editor: definition, then declaration map.
+	// Compute expected destinations independently of the editor's language server.
 	const file = join(cwd, "consumer.ts");
 	const text = readFileSync(file, "utf8");
-	const installedConfig = JSON.parse(readFileSync(join(cwd, "consumer.json"), "utf8"));
-	const { options } = ts.parseJsonConfigFileContent(installedConfig, ts.sys, cwd);
-	const service = ts.createLanguageService({
-		...ts.sys,
-		useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
-		getCurrentDirectory: () => cwd,
-		getCompilationSettings: () => options,
-		getScriptFileNames: () => [file],
-		getScriptVersion: () => "0",
-		getScriptSnapshot(path) {
-			const source = ts.sys.readFile(path);
-			return source === undefined ? undefined : ts.ScriptSnapshot.fromString(source);
+	using api = new API({ cwd });
+	const parsed = api.parseConfigFile(join(cwd, "tsconfig.json"));
+	using program = api.createProgram(parsed.fileNames, parsed.options);
+	const consumer = program.getSourceFile(file);
+	assert.ok(consumer, "Missing consumer source file");
+	const { checker } = program.getProject();
+	const targets = [];
+	for (const [symbol, module] of [
+		["exportBlob", "barcode/Barcode.ts"],
+		["addEventDelegateOnce", "event/addEventDelegateOnce.ts"],
+		["open", "dialog/DialogManager.ts"],
+	]) {
+		const position = text.indexOf(symbol + "(");
+		assert.ok(position >= 0, "Missing consumer call to " + symbol);
+		/** @type {ts.CallExpression | undefined} */
+		const call = ts.findAncestor(
+			ts.getTokenAtPosition(consumer, position),
+			ts.isCallExpression,
+		);
+		assert.ok(call, "Missing call expression for " + symbol);
+		/** @type {ts.Declaration | undefined} */
+		const declaration = checker.getResolvedSignature(call).declaration?.resolve();
+		assert.ok(
+			declaration &&
+				(ts.isMethodDeclaration(declaration) ||
+					ts.isFunctionDeclaration(declaration) ||
+					ts.isMethodSignatureDeclaration(declaration)) &&
+				declaration.name,
+			"No named function or method for " + symbol,
+		);
+		const definition = declaration.getSourceFile();
+		const { line, character } = definition.getLineAndCharacterOfPosition(
+			declaration.name.getStart(),
+		);
+		const map = JSON.parse(readFileSync(definition.fileName + ".map", "utf8"));
+		const entry = new SourceMap(map).findEntry(line, character);
+		assert.ok(
+			"originalSource" in entry && entry.originalSource,
+			"No source location for " + symbol,
+		);
+		const source = resolve(
+			dirname(definition.fileName),
+			map.sourceRoot ?? "",
+			entry.originalSource,
+		);
+		assert.equal(source, resolve(root, "src", module));
+		const original = readFileSync(source, "utf8").split("\n")[entry.originalLine];
+		assert.ok(original.startsWith(symbol, entry.originalColumn), symbol);
+		targets.push({
+			symbol,
+			position: consumer.getLineAndCharacterOfPosition(position),
+			source,
+			start: { line: entry.originalLine, character: entry.originalColumn },
+		});
+	}
+	return { file, text, targets };
+}
+
+/**
+ * @param {string} cwd
+ * @param {ReturnType<typeof checkNavigation>} fixture
+ */
+async function checkEditorDefinitions(cwd, { file, text, targets }) {
+	const server = spawn(
+		process.execPath,
+		[tsc, "--lsp", "--stdio", "--clientProcessId", String(process.pid)],
+		{
+			cwd,
+			windowsHide: true,
 		},
-		getDefaultLibFileName: ts.getDefaultLibFilePath,
+	);
+	await once(server, "spawn");
+	const closed = once(server, "close");
+	let stderr = "";
+	server.stderr.setEncoding("utf8").on("data", (chunk) => {
+		stderr += chunk;
 	});
+	const connection = lsp.createProtocolConnection(server.stdout, server.stdin);
+	// Reject pending requests if the server exits before replying.
+	connection.onClose(() => connection.dispose());
+	const timeout = setTimeout(() => {
+		console.error("TypeScript language server timed out", stderr);
+		killProcessTree(server.pid);
+	}, 60_000);
 	try {
-		for (const [symbol, module] of [
-			["exportBlob", "barcode/Barcode.ts"],
-			["addEventDelegateOnce", "event/addEventDelegateOnce.ts"],
-			["open", "dialog/DialogManager.ts"],
-		]) {
-			const position = text.indexOf(symbol + "(");
-			assert.ok(position >= 0, "Missing consumer call to " + symbol);
-			const [definition] = service.getDefinitionAtPosition(file, position) ?? [];
-			assert.ok(definition, "No definition for " + symbol);
-			const source = service.getSourceMapper().tryGetSourcePosition({
-				fileName: definition.fileName,
-				pos: definition.textSpan.start,
+		connection.listen();
+		const rootUri = pathToFileURL(cwd).href;
+		await connection.sendRequest(lsp.InitializeRequest.type, {
+			processId: process.pid,
+			rootUri,
+			workspaceFolders: [{ uri: rootUri, name: "consumer" }],
+			capabilities: { textDocument: { definition: { linkSupport: true } } },
+		});
+		await connection.sendNotification(lsp.InitializedNotification.type, {});
+		const uri = pathToFileURL(file).href;
+		await connection.sendNotification(lsp.DidOpenTextDocumentNotification.type, {
+			textDocument: { uri, languageId: "typescript", version: 1, text },
+		});
+		for (const { symbol, position, source, start } of targets) {
+			const result = await connection.sendRequest(lsp.DefinitionRequest.type, {
+				textDocument: { uri },
+				position,
 			});
-			assert.ok(source && source.pos >= 0, "No source location for " + symbol);
-			assert.equal(resolve(source.fileName), resolve(root, "src", module));
-			assert.ok(readFileSync(source.fileName, "utf8").startsWith(symbol, source.pos), symbol);
+			assert.ok(result, "No editor definition for " + symbol);
+			// The server can return multiple overloads in any order.
+			const locations = (Array.isArray(result) ? result : [result]).map((target) => {
+				const targetUri = "targetUri" in target ? target.targetUri : target.uri;
+				const range =
+					"targetSelectionRange" in target ? target.targetSelectionRange : target.range;
+				return { file: relative(cwd, fileURLToPath(targetUri)), start: range.start };
+			});
+			assert.partialDeepStrictEqual(
+				locations,
+				[{ file: relative(cwd, source), start }],
+				"Go to Definition: " + symbol,
+			);
+		}
+		await connection.sendNotification(lsp.DidCloseTextDocumentNotification.type, {
+			textDocument: { uri },
+		});
+		await connection.sendRequest(lsp.ShutdownRequest.type);
+		await connection.sendNotification(lsp.ExitNotification.type);
+		const [code] = await closed;
+		// TS 7.1.2 reports cancellation even after acknowledging shutdown.
+		if (code !== 1 || stderr.trim() !== "context canceled") {
+			assert.equal(code, 0, stderr || "TypeScript language server failed");
 		}
 	} finally {
-		service.dispose();
+		clearTimeout(timeout);
+		connection.dispose();
+		if (server.exitCode === null && server.signalCode === null) killProcessTree(server.pid);
+		await closed;
 	}
 }
 
+/**
+ * @param {string} cwd
+ * @param {string} tarball
+ */
 function checkDemo(cwd, tarball) {
 	process.stdout.write("Checking the demo against the installed package\n");
 	const demo = resolve(lib, "../demo-app");
@@ -188,24 +293,7 @@ function checkDemo(cwd, tarball) {
 // Each install has its own node_modules outside the monorepo. Only the compiler and UI5 CLI are shared.
 const temp = mkdtempSync(join(tmpdir(), "ui5-packed-consumer-"));
 try {
-	const stage = join(lib, "dist");
-	assert.ok(existsSync(join(stage, "package.json")), "Run npm run build before packing.");
-	const packs = JSON.parse(npm(stage, "pack", "--json", "--pack-destination", temp));
-	assert.deepEqual(
-		packs.map((pkg) => pkg.name),
-		[manifest.name],
-	);
-	const [pack] = packs;
-	for (const entry of [
-		"resources/ui5/misc/util/library.js",
-		"index.d.ts",
-		".ui5/build-manifest.json",
-	]) {
-		assert.ok(
-			pack.files.some((file) => file.path === entry),
-			"Missing " + entry + ". Run npm run build first.",
-		);
-	}
+	const pack = checkLibraryPack(temp);
 	for (const [index, [framework, version]] of matrix.entries()) {
 		assert.match(version, /^\d+\.\d+\.\d+$/, "Pin each tested UI5 version exactly.");
 		const spec = framework + "@" + version;
@@ -220,15 +308,15 @@ try {
 		// SAPUI5's sap.ui.vk declarations reference the global THREE namespace.
 		if (framework === "@sapui5/types") types.push("three");
 		writeFileSync(
-			join(cwd, "consumer.json"),
+			join(cwd, "tsconfig.json"),
 			JSON.stringify({
 				compilerOptions: { ...config.compilerOptions, types: [...types, manifest.name] },
 				files: ["consumer.ts"],
 			}),
 		);
-		execFileSync(process.execPath, [tsc, "-p", "consumer.json"], { cwd, stdio: "inherit" });
+		execFileSync(process.execPath, [tsc, "-p", "tsconfig.json"], { cwd, stdio: "inherit" });
+		await checkEditorDefinitions(cwd, checkNavigation(cwd));
 		if (index === 0) {
-			checkNavigation(cwd);
 			checkAppBuild(cwd);
 		}
 	}

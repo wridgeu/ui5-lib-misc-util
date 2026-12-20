@@ -4,7 +4,10 @@
 
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { matchesGlob, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+/** @import {QUnitSummary} from "./test-types" */
 
 const TEST_STARTER = "resources/sap/ui/test/starter/Test.qunit.html";
 // Stay below Linux's default ephemeral port range (32768-60999); 4400 slots of stride 5.
@@ -25,7 +28,7 @@ export const SUITES = {
 		portOffset: 1,
 		workspace: "packages/lib",
 		testSuite: "test-resources/ui5/misc/util/qunit/testsuite.qunit",
-		testMatch: "lib.spec.mjs",
+		project: { testMatch: "lib.spec.mjs" },
 	},
 	demo: {
 		baseUrlEnv: "DEMO_TEST_BASE_URL",
@@ -33,15 +36,14 @@ export const SUITES = {
 		portOffset: 0,
 		workspace: "packages/demo-app",
 		testSuite: "test-resources/demo/util/app/testsuite.qunit",
-		testMatch: "demo.spec.mjs",
+		project: { testMatch: "demo.spec.mjs" },
 	},
 	e2e: {
 		baseUrlEnv: "DEMO_TEST_BASE_URL",
 		defaultPort: 8082,
 		portOffset: 3,
 		workspace: "packages/demo-app",
-		testMatch: "e2e/**/*.spec.mjs",
-		testIgnore: "e2e/flp-*.spec.mjs",
+		project: { testMatch: "e2e/**/*.spec.mjs", testIgnore: "e2e/flp-*.spec.mjs" },
 	},
 	"e2e-flp": {
 		baseUrlEnv: "DEMO_FLP_TEST_BASE_URL",
@@ -51,10 +53,17 @@ export const SUITES = {
 		ui5Config: "ui5-flp.yaml",
 		readyPath: "/test/flp.html",
 		readyTimeoutMs: 120_000,
-		testMatch: "e2e/**/*.spec.mjs",
-		flpMode: true,
+		project: {
+			// Limit concurrent launchpad startups on developer machines.
+			workers: 2,
+			testMatch: "e2e/**/*.spec.mjs",
+			use: { flpMode: true },
+		},
 	},
 };
+
+/** @typedef {keyof typeof SUITES} SuiteName */
+export const suiteNames = /** @type {SuiteName[]} */ (Object.keys(SUITES));
 
 /**
  * Quote a single command argument for Playwright's `webServer.command` shell
@@ -122,6 +131,9 @@ export function computeWorktreePortBase(repoRoot, platform = process.platform) {
 	return WORKTREE_PORT_RANGE_START + slot * WORKTREE_PORT_STRIDE;
 }
 
+/**
+ * @param {string | undefined} raw
+ */
 function parsePortBaseOverride(raw) {
 	if (raw === undefined || raw.trim() === "") {
 		return null;
@@ -139,21 +151,27 @@ function parsePortBaseOverride(raw) {
 	return base;
 }
 
-function shouldIsolatePorts(env, repoRoot, portBaseOverride) {
+/**
+ * @param {Record<string,string | undefined>} env
+ * @param {string} repoRoot
+ * @param {number | null} portBaseOverride
+ * @param {SuiteName} suiteName
+ */
+function shouldIsolatePorts(env, repoRoot, portBaseOverride, suiteName) {
 	if (portBaseOverride !== null) return true;
 	if (env.PLAYWRIGHT_ISOLATED === "0") return false;
-	return env.PLAYWRIGHT_ISOLATED === "1" || isLinkedWorktree(repoRoot);
+	return suiteName === "e2e-flp" || env.PLAYWRIGHT_ISOLATED === "1" || isLinkedWorktree(repoRoot);
 }
 
 /**
  * Resolve the effective base URL, server launch command, and reuse policy for a
  * Playwright suite.
  *
- * Linked worktrees (or `PLAYWRIGHT_ISOLATED=1`, unless `PLAYWRIGHT_ISOLATED=0`)
+ * FLP and linked worktrees (or `PLAYWRIGHT_ISOLATED=1`, unless `PLAYWRIGHT_ISOLATED=0`)
  * get isolated deterministic ports and disable server reuse. Setting
  * `PLAYWRIGHT_PORT_BASE` overrides the isolated port base explicitly.
  *
- * @param {keyof typeof SUITES} suiteName
+ * @param {SuiteName} suiteName
  * @param {{
  *   repoRoot: string;
  *   env?: Record<string, string | undefined>;
@@ -185,7 +203,7 @@ export function resolveSuiteServerConfig(
 	}
 
 	const portBaseOverride = parsePortBaseOverride(env.PLAYWRIGHT_PORT_BASE);
-	const useIsolated = shouldIsolatePorts(env, repoRoot, portBaseOverride);
+	const useIsolated = shouldIsolatePorts(env, repoRoot, portBaseOverride, suiteName);
 	const port = useIsolated
 		? (portBaseOverride ?? computeWorktreePortBase(repoRoot, platform)) + suite.portOffset
 		: suite.defaultPort;
@@ -197,7 +215,7 @@ export function resolveSuiteServerConfig(
 		"ui5",
 		"--workspace",
 		suite.workspace,
-		...(suite.ui5Config ? ["--config", suite.ui5Config] : []),
+		...("ui5Config" in suite ? ["--config", suite.ui5Config] : []),
 		"--port",
 		String(port),
 		...(suite.workspace === "packages/demo-app" ? ["--no-livereload"] : []),
@@ -259,31 +277,38 @@ export function filterQUnitTests(tests, rawFilter = process.env.UI5_TEST_FILTER)
  * `playwright.config.mjs` only starts the matching `ui5 serve` instance(s).
  *
  * @param {readonly string[]} [argv]
- * @returns {string[]}
+ * @returns {SuiteName[]}
  */
 export function resolveSelectedProjects(argv = process.argv) {
-	const selected = [];
-	for (let i = 0; i < argv.length; i++) {
-		const arg = argv[i];
-		if (arg === "--project" && i + 1 < argv.length) {
-			selected.push(argv[i + 1]);
-			i++;
-		} else if (arg.startsWith("--project=")) {
-			selected.push(arg.slice("--project=".length));
+	const { tokens } = parseArgs({
+		args: [...argv],
+		options: { project: { type: "string", multiple: true } },
+		strict: false,
+		tokens: true,
+	});
+	/** @type {string[]} */
+	const patterns = [];
+	let collecting = false;
+	for (const token of tokens) {
+		// Playwright accepts "--project lib demo" but "--project=lib" ends at lib.
+		if (token.kind === "option" && token.name === "project" && token.value) {
+			patterns.push(token.value.toLowerCase());
+			collecting = !token.inlineValue;
+		} else if (collecting && token.kind === "positional") {
+			patterns.push(token.value.toLowerCase());
+		} else {
+			collecting = false;
 		}
 	}
-	const known = Object.keys(SUITES);
-	if (selected.length === 0) {
-		return known;
-	}
-	return [...new Set(selected.filter((name) => known.includes(name)))];
+	if (!patterns.length) return [...suiteNames];
+	return suiteNames.filter((name) => patterns.some((pattern) => matchesGlob(name, pattern)));
 }
 
 /**
  * Format QUnit failure details for Playwright test output.
  *
  * @param {string} testName
- * @param {{ total: number; failed: number; failures: Array<{ module: string; name: string; assertions: Array<{ message: string; expected: string; actual: string; source?: string }> }> }} summary
+ * @param {QUnitSummary} summary
  * @param {readonly string[]} [pageErrors]
  * @returns {string}
  */

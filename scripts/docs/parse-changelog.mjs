@@ -19,6 +19,7 @@ const BREAKING_HEADING_RE = /^###\s+(?:⚠\s+)?BREAKING CHANGES\s*$/i;
 export function parseChangelogText(markdown) {
 	const lines = markdown.split(/\r?\n/);
 	const sections = [];
+	/** @type {{version:string,date:string|null,rawLines:string[]} | null} */
 	let current = null;
 
 	for (const line of lines) {

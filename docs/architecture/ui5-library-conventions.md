@@ -70,3 +70,35 @@ Library APIs never accept an unchecked return-only type parameter (`read<T>(path
 - A `parse` step (either a [Standard Schema V1](https://github.com/standard-schema/standard-schema) validator or a plain parser function) for untyped I/O boundaries (`odata`, `websocket`).
 - `@standard-schema/spec` is a types-only dependency (`import type` only, zero runtime bytes).
 - Enforced by `npm run lint:generics` (`typescript/no-unnecessary-type-parameters`).
+
+---
+
+## 7. TypeScript Tooling
+
+The root `typescript` dependency provides both the TypeScript 7.1 CLI and the JavaScript compiler API. UI5 builds the JavaScript. TypeScript checks the sources and emits declarations and declaration maps. The UI5 interface generator and linter manage their own compiler dependencies.
+
+Use `ts` for syntax tree operations and `tsc` for compiler types in JavaScript tooling. The JSDoc import is type-only. Import runtime values such as `SymbolFlags` separately from `typescript/sync`.
+
+```js
+import * as ts from "typescript/ast";
+
+/** @import * as tsc from "typescript/sync" */
+
+/** @param {tsc.Symbol} symbol */
+function isClassSymbol(symbol) {
+	return symbol.declarations.some((decl) => {
+		const node = decl.resolve();
+		return node !== undefined && ts.isClassDeclaration(node);
+	});
+}
+```
+
+The [API extractor](../../scripts/docs/extract-api.mjs) gets the checker from `program.getProject().checker`. Resolve a declaration handle before inspecting its syntax. The API and Markdown checks share [one analysis](../../scripts/docs/api-analysis.mjs) of the same program. The extractor and Vue site share [one API model](../../scripts/docs/api-model.ts). Keeping the model in a `.ts` file lets TypeScript check it even with `skipLibCheck` enabled.
+
+Run `npx tsc -p scripts/tsconfig.tooling.json` to check the tooling without emitting files. The [tooling configuration](../../scripts/tsconfig.tooling.json) enables strict JavaScript checking for all of `scripts/`, root and workspace configuration scripts, the demo mockserver configuration and the FLP companion. The [library test project](../../packages/lib/tsconfig.test.json) checks fuzz, mutation and property tests using the library's UI5 module paths.
+
+TypeScript 7.1's JavaScript API lacks a Go to Definition method. The [packed-consumer test](../../scripts/test-packed-consumer.mjs) sends `textDocument/definition` requests to `tsc --lsp --stdio` using the installed consumer's `tsconfig.json`. At least one result must match the source file, line and column that the checker and Node's `SourceMap` identify for the selected overload.
+
+The [Playwright types](../../scripts/playwright/test-types.ts) use `@sapui5/types` for the launchpad and extend `@types/qunit` with the `testEnd` event. The library and standalone demo target OpenUI5.
+
+`npm run typecheck` includes the tooling check and the site. The [site configuration](../../site/tsconfig.json) maps `.vue` files through `@vue/content-mapper` so TypeScript checks template expressions as well as scripts. Only the site command enables `--runExternalCode`. The mapper is pinned to an alpha release. Run `npm run typecheck --workspace=site` to verify it after an upgrade.
