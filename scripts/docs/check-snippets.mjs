@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // CI gate: validates VitePress `<<< <path>#<region>` snippet includes across
 // non-archived docs Markdown files against `#region <id>` / `#endregion <id>`
 // markers in the referenced source files.

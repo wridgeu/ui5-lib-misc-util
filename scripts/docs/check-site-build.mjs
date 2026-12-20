@@ -143,7 +143,13 @@ function checkNewTabBaseLinks(rel, html, errors, base, distDir) {
 			errors.push(`${rel}: new-tab link ${href} is missing the site base ${base}`);
 			continue;
 		}
-		const cleanPath = parsed.pathname.slice(base.length);
+		const rawPath = parsed.pathname.slice(base.length);
+		let cleanPath = rawPath;
+		try {
+			cleanPath = decodeURIComponent(rawPath);
+		} catch {
+			// Keep rawPath so malformed percent-escapes fail target resolution below.
+		}
 		if (!resolveDistTarget(distDir, cleanPath)) {
 			errors.push(`${rel}: broken new-tab link ${href}`);
 		}

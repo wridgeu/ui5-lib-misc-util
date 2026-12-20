@@ -152,3 +152,9 @@ export interface ApiModule {
 	sourceFile: string;
 	symbols: ApiSymbol[];
 }
+
+export interface ApiModel {
+	library: string;
+	version: string;
+	modules: ApiModule[];
+}

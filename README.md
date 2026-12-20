@@ -163,7 +163,7 @@ npm test -- --project "e2e*"   # standalone and launchpad E2E
 
 Browser tests run in Playwright's pinned headless Chromium. Run `npx playwright install chromium` once on a fresh machine. Filter QUnit modules with `UI5_TEST_FILTER` using comma-separated substrings (for example, `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
 
-Pure math, layout, parser, and barcode helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`, `barcode/BarcodeGenerator.ts`, `barcode/BwipJsEncoder.ts`) also run under Node without a browser for fast property-based and mutation testing:
+Pure math, layout, parser, and barcode helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`, `barcode/BarcodeGenerator.ts`, `barcode/BwipJsEncoder.ts`, `barcode/BarcodeError.ts`) also run under Node without a browser for fast property-based and mutation testing:
 
 ```bash
 npm run test:property  # fast-check property tests for spatial, scanner, and barcode helpers

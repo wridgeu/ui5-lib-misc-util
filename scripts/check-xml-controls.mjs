@@ -499,8 +499,16 @@ export function checkXmlControls(options = {}) {
 	const rootDir = resolve(options.rootDir ?? DEFAULT_ROOT);
 	const extracted =
 		options.model !== undefined
-			? { model: options.model, program: options.program }
-			: extractApiWithProgram({ rootDir });
+			? { model: options.model, program: options.program, ownedProgram: undefined }
+			: (() => {
+					const fresh = extractApiWithProgram({ rootDir });
+					return {
+						model: fresh.model,
+						program: fresh.program,
+						ownedProgram: fresh.program,
+					};
+				})();
+	using _ownedProgram = extracted.ownedProgram;
 
 	const controlMap = buildControlAttributeMap(extracted.model, extracted.program, rootDir);
 	const libraryPrefix = extracted.model.library || "ui5.misc.util";

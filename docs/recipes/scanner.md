@@ -176,7 +176,7 @@ The wiring contract stays the same for any parser. Swap the import and adapt the
 - **End users never see FNC1 or `<GS>`.** The demo displays FNC1 bytes as `<GS>` in the raw readout and "Technical view" panel for inspection only. Production apps should render structured fields and discard raw delimiters.
 - **Configure FNC1 emission on the scanner device.** Set the hardware to emit GS (ASCII 29) for FNC1. If FNC1 is suppressed, variable-length AIs consume the rest of the string under every parser. This common production issue fails silently in JavaScript.
 - **`mod2` returns `Date` for date AIs; format using local time.** `parsed.parsedCodeItems[i].data` is a JavaScript `Date` for AIs `11`, `13`, `15`, and `17`. Calling `toISOString()` converts to UTC and can shift the calendar day. Use `DateFormat.getDateInstance({ pattern: 'yyyy-MM-dd', UTC: false })` (or another local-time formatter). The demo formats values through `scanner.gs1FieldValue` in [`webapp/model/formatter.ts`](../../packages/demo-app/webapp/model/formatter.ts) because `data` is heterogeneous (`string | number | Date`), which rules out `sap.ui.model.type.Date`.
-- **TypeScript declarations** — The parser ships without types. The [demo declaration](../../packages/demo-app/webapp/types/gs1-barcode-parser-mod2.d.ts) describes the fields the app reads. Check those fields when upgrading the parser.
+- **TypeScript declarations.** The parser ships without types. The [demo declaration](../../packages/demo-app/webapp/types/gs1-barcode-parser-mod2.d.ts) describes the fields the app reads. Check those fields when upgrading the parser.
 
 ## Known gotchas
 

@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as ts from "typescript/ast";
+import { resolvePackageBin } from "./npm-workspace-env.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const libPkg = resolve(root, "packages/lib");
@@ -132,10 +133,14 @@ if (import.meta.main) {
 	const snapshot = snapshotFiles(listGenFiles());
 	let exitCode = 0;
 	try {
-		const gen = spawnSync("npm run generate-interfaces", {
+		const generator = resolvePackageBin(
+			"@ui5/ts-interface-generator",
+			"ts-interface-generator",
+			libPkg,
+		);
+		const gen = spawnSync(process.execPath, [generator], {
 			cwd: libPkg,
 			stdio: "inherit",
-			shell: true,
 		});
 		if (gen.status !== 0) {
 			exitCode = gen.status ?? 1;

@@ -38,11 +38,12 @@ for (const file of globSync("**/*.gen.d.ts", { cwd: "dist/src" }).toSorted()) {
 
 // Ambient modules require non-relative specifiers. #types is private to this package.
 const declarations = globSync("**/*.d.ts", { cwd: dir })
+	.map((file) => file.replaceAll("\\", "/"))
 	.filter((file) => !file.endsWith(".gen.d.ts"))
 	.toSorted();
 const defaults = discoverDefaultExports(declarations.map((file) => dir + "/" + file));
 for (const file of declarations) {
-	const id = file.replaceAll("\\", "/").slice(0, -".d.ts".length);
+	const id = file.slice(0, -".d.ts".length);
 	index.push(`declare module "ui5/misc/util/${id}" {`, `  export * from "#types/${id}";`);
 	if (defaults.has(dir + "/" + file)) {
 		index.push(`  export { default } from "#types/${id}";`);

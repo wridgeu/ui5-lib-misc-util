@@ -16,7 +16,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 
-const ROOT = process.cwd();
+const ROOT = resolve(import.meta.dirname, "..");
 const argv = process.argv.slice(2);
 
 const REPO_URL_PREFIXES = [
@@ -34,9 +34,10 @@ const NPM_PUBLISHED_READMES = new Set([resolve(ROOT, "packages/lib/README.md")])
  */
 function gitLsFiles(patterns) {
 	return execFileSync("git", ["ls-files", "-co", "--exclude-standard", ...patterns], {
+		cwd: ROOT,
 		encoding: "utf8",
 	})
-		.split("\n")
+		.split(/\r?\n/)
 		.filter(Boolean)
 		.map((p) => resolve(ROOT, p));
 }
@@ -225,7 +226,7 @@ function checkMarkdownLink(file, target, selfHeadings) {
 	validateFileTarget(file, target, dirname(file), target);
 }
 
-const SITE_DIR = `${resolve(ROOT, "site")}`;
+const SITE_DIR = resolve(ROOT, "site");
 
 const files =
 	argv.length > 0

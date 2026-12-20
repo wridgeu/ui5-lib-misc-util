@@ -208,8 +208,8 @@ function containsGroupRef(content, group) {
 }
 
 /**
- * Verify every public control and module group is listed in `docs/README.md`
- * and `packages/lib/README.md`.
+ * Verify every public control and module group is listed in `docs/README.md`,
+ * `packages/lib/README.md`, and `site/api/index.md`.
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  * @param {string} rootDir

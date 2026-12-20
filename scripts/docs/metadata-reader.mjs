@@ -271,7 +271,7 @@ function readMetadataEventEntry(prop) {
 }
 
 /** @param {ts.Expression | undefined} expr */
-function unwrapExpression(expr) {
+export function unwrapExpression(expr) {
 	let current = expr;
 	while (
 		current &&

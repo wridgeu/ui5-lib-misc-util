@@ -275,8 +275,9 @@ describe("check-xml-controls", () => {
 		}
 	});
 
-	it("uses @sapui5/types $*Settings as source of truth and passes on the real repository", () => {
+	it("uses @openui5/types $*Settings as source of truth and passes on the real repository", () => {
 		const extracted = extractApiWithProgram();
+		using _program = extracted.program;
 		const realMap = buildControlAttributeMap(
 			extracted.model,
 			extracted.program,

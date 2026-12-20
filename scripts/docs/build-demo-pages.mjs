@@ -16,7 +16,8 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { resolvePackageBin } from "../npm-workspace-env.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const DEMO_DIR = resolve(ROOT, "packages/demo-app");
@@ -150,8 +151,18 @@ function main() {
 	// from packages/lib/src (ignoring packages/lib/dist), so no separate library
 	// prebuild is needed. Including generateResourcesJson lets us read UI5's own
 	// `isDebug: true` classification instead of hand-rolling filename regexes.
-	execSync(
-		"npx ui5 build --clean-dest --include-dependency ui5.misc.util --include-task=generateResourcesJson --loglevel warn",
+	execFileSync(
+		process.execPath,
+		[
+			resolvePackageBin("@ui5/cli", "ui5", DEMO_DIR),
+			"build",
+			"--clean-dest",
+			"--include-dependency",
+			"ui5.misc.util",
+			"--include-task=generateResourcesJson",
+			"--loglevel",
+			"warn",
+		],
 		{
 			cwd: DEMO_DIR,
 			stdio: "inherit",

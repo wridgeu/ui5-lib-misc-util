@@ -10,7 +10,7 @@ import * as ts from "typescript/ast";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { checkSince } from "./check-since.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
-import { readLinkText } from "./metadata-reader.mjs";
+import { readLinkText, unwrapExpression } from "./metadata-reader.mjs";
 import {
 	analyzeApi,
 	hasInternalTag,
@@ -235,13 +235,11 @@ function walkObjectLiteralProps(obj, visit) {
 function checkContainerMember(member, stmt, checkNode) {
 	if (isPrivateMember(member) || hasInternalTag(member)) return;
 	checkNode(member, stmt);
-	if (
-		ts.isPropertyDeclaration(member) &&
-		member.name.getText() === "metadata" &&
-		member.initializer &&
-		ts.isObjectLiteralExpression(member.initializer)
-	) {
-		walkObjectLiteralProps(member.initializer, (n) => checkNode(n, stmt));
+	if (ts.isPropertyDeclaration(member) && member.name.getText() === "metadata") {
+		const initializer = unwrapExpression(member.initializer);
+		if (initializer && ts.isObjectLiteralExpression(initializer)) {
+			walkObjectLiteralProps(initializer, (n) => checkNode(n, stmt));
+		}
 	}
 }
 

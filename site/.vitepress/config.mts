@@ -1,28 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type DefaultTheme } from "vitepress";
+import type { ApiModel } from "../../scripts/docs/api-model";
 import { getApiSlug, getModuleDisplayName, SITE_BASE, siteMarkdownOptions } from "./markdown";
-import { createDynamicSearchSplitter, type SearchApiModule } from "./searchIndex";
+import { createDynamicSearchSplitter } from "./searchIndex";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
-
-interface ApiSymbol {
-	name: string;
-	fqn: string;
-	kind: string;
-	isDefault: boolean;
-}
-
-interface ApiModule extends SearchApiModule {
-	sourceFile: string;
-	symbols: ApiSymbol[];
-}
-
-interface ApiModel {
-	library: string;
-	version: string;
-	modules: ApiModule[];
-}
 
 function loadApiModel(): ApiModel {
 	if (!existsSync(API_MODEL_PATH)) {
