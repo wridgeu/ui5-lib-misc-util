@@ -38,9 +38,9 @@ flowchart TB
 
 ### Key Building Blocks
 
-- **`BarcodeEncoder` (adapter interface)**: Minimal contract (`{ id, supports(symbology), toSVG(request), toCanvas(request, canvas?) }`). It ships with `BwipJsEncoder`, backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`, or pre-injected via `new BwipJsEncoder({ bwipjs })`). Apps can plug in custom or symbology-specific encoders without changing calling code.
+- **`BarcodeEncoder` (adapter interface)**: Minimal contract (`{ id, supports(symbology), toSVG(request), toCanvas(request, canvas?) }`). It ships with `BwipJsEncoder`, backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`, or pre-injected via `new BwipJsEncoder({ bwipjs })`).
 - **`BarcodeGenerator` (headless service)**: Instance-scoped service with `destroy()` and `isDestroyed()` and no module-level global state. It owns the ordered list of encoders, routes each request to the first matching encoder (`resolveEncoder`), and exposes `toSVG`, `toCanvas`, `toDataURL`, and `toBlob`.
-- **`Barcode` & `BarcodeRenderer` (UI5 display control)**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, SVG XSS sanitization, and `exportSVG()` / `exportDataURL()` / `exportBlob()` helpers. It defaults to a light quiet zone across dark and High Contrast SAP themes (`preserveLightSurface`). It supports an `enlargeable` scan dialog (also callable via `openEnlargeDialog()` in `Ready` state) that embeds a nested `Barcode` sharing the active generator. Subclasses can also extend `BarcodeRenderer` hooks (`writeRootAttributes`, `renderSurface`, `renderStatus`).
+- **`Barcode` & `BarcodeRenderer` (UI5 display control)**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, SVG XSS sanitization, and `exportSVG()` / `exportDataURL()` / `exportBlob()` helpers. It defaults to a light quiet zone across dark and High Contrast SAP themes (`preserveLightSurface`). It supports an `enlargeable` scan dialog (also callable via `openEnlargeDialog()` in `Ready` state) that embeds a nested `Barcode` sharing the active generator.
 
 ### Extending & Lifecycle Ownership
 
@@ -64,8 +64,8 @@ flowchart TB
   Bwip -.->|"implements"| Iface
 ```
 
-- **Priority routing**: `generator.registerEncoder(encoder)` prepends by default (`{ prepend: true }`). A custom encoder intercepts its target symbologies first, while other symbologies fall through to `BwipJsEncoder`. Re-registering an encoder with the same `id` removes the existing entry to avoid duplicates. It then inserts the new entry at the front (`prepend: true`, default) or back (`prepend: false`). Pass `new BarcodeGenerator({ encoders: [...] })` to control the exact initial list (for example, to inject a pre-loaded `new BwipJsEncoder({ bwipjs })` or omit `BwipJsEncoder`).
-- **Sharing a generator with `Barcode`**: By default, `Barcode` lazily creates an internal `BarcodeGenerator` and destroys it in `exit()`. Because there is no global registry, a standalone generator affects `Barcode` only if you inject it with `barcode.setGenerator(sharedGenerator)` (or register directly on `barcode.getGenerator()`). When injected via `setGenerator()`, `Barcode` does **not** destroy the generator in `exit()`. The caller remains responsible for calling `sharedGenerator.destroy()`.
+- **Priority routing**: `generator.registerEncoder(encoder)` inserts at the front by default (`prepend: false` appends). A custom encoder therefore handles its symbologies first, and others fall through to `BwipJsEncoder`. Registering an encoder with an existing `id` removes the old entry first. Pass `new BarcodeGenerator({ encoders: [...] })` to set the exact initial list, for example to inject a pre-loaded `new BwipJsEncoder({ bwipjs })` or omit `BwipJsEncoder`.
+- **Sharing a generator with `Barcode`**: By default, `Barcode` lazily creates its own `BarcodeGenerator` and destroys it in `exit()`. There is no global registry: inject a shared generator with `barcode.setGenerator(sharedGenerator)`, or register encoders on `barcode.getGenerator()`. `Barcode` does **not** destroy an injected generator, so the caller must call `sharedGenerator.destroy()`.
 - **Customizing markup**: Subclass `Barcode` and extend `BarcodeRenderer` to override `writeRootAttributes`, `renderSurface`, or `renderStatus` without duplicating the core control lifecycle.
 
 ## Dependency setup
@@ -141,17 +141,23 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 ## Events
 
-| Event      | Cancelable               | Parameters                            | When fired                                                                                               |
-| ---------- | ------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `rendered` | No                       | `{ symbology, value, encoderId }`     | After SVG generation succeeds and the SVG mounts into the DOM                                            |
-| `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG  |
-| `press`    | Yes (`preventDefault()`) | `{}`                                  | Once per click or keypress (Enter or Space). Call `event.preventDefault()` to cancel the enlarge dialog. |
+| Event      | Cancelable               | Parameters                            | When fired                                                                                                    |
+| ---------- | ------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `rendered` | No                       | `{ symbology, value, encoderId }`     | After SVG generation succeeds and the SVG mounts into the DOM                                                 |
+| `error`    | No                       | `{ code, message, symbology, value }` | When encoding a non-empty value fails, encoder loading fails, or a custom encoder returns malformed SVG       |
+| `press`    | Yes (`preventDefault()`) | `{}`                                  | Once per click, tap or keypress (Enter or Space). Call `event.preventDefault()` to cancel the enlarge dialog. |
 
 ## Property interactions
 
-### Whitespace and accessible labels
+### Accessible name
 
-Encoding, export, events and enlargement preserve spaces and tabs around nonblank values. The default accessible label trims them, so `" A "` and `"A"` sound the same. Use `alt` or `ariaLabelledBy` when padding matters.
+- **Own text:** `alt`, or by default the symbology and value ("Code128 barcode: 4711"). In the `Error` state, it is the error message.
+- **External labels:** `ariaLabelledBy`, `<Label labelFor>` and form labels come before the own text and do not replace it. A barcode labeled "SSCC" reads "SSCC Code128 barcode: 4711".
+- **Whitespace:** The default text trims the value, so `" A "` and `"A"` sound the same. Use `alt` when padding matters. Encoding, export, events and enlargement preserve spaces and tabs around nonblank values.
+
+### Forms
+
+`Barcode` implements `sap.ui.core.IFormContent`, which `ColumnLayout` requires. A form stretches fields with an empty or `auto` width to 100%. `Barcode` opts out, so `width="auto"` (default) keeps its natural size. An explicit `width` still applies.
 
 ### Colors
 

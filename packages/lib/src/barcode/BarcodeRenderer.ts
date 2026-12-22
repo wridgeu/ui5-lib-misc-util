@@ -1,4 +1,3 @@
-import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Renderer from "sap/ui/core/Renderer";
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Barcode from "./Barcode";
@@ -37,19 +36,17 @@ const rendererDef = {
 		} else {
 			if (interactive) {
 				rm.class("ui5MiscUtilBarcode--interactive");
-				rm.attr("role", "button");
 				rm.attr("tabindex", "0");
-			} else {
-				rm.attr("role", "img");
 			}
-			rm.attr("aria-label", control._getAccessibleLabel());
-			const labelledBy = [
-				...LabelEnablement.getReferencingLabels(control),
-				...control.getAriaLabelledBy(),
-			];
-			if (labelledBy.length > 0) {
-				rm.attr("aria-labelledby", labelledBy.join(" "));
-			}
+			rm.accessibilityState(control, {
+				role: interactive ? "button" : "img",
+				label: control._getAccessibleLabel(),
+				// aria-labelledby overrides aria-label: the self-reference keeps the
+				// barcode's own text next to any label, including one a form adds.
+				labelledby: { value: control.getId(), append: true },
+				// A required label would add aria-required, which is invalid on these roles.
+				required: null,
+			});
 		}
 
 		const tooltip =

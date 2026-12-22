@@ -496,6 +496,42 @@ test.describe("Utility modules end-to-end", () => {
 
 const { defaultBrowserType: _pixelBrowser, ...pixel7 } = devices["Pixel 7"];
 
+test.describe("Barcode touch activation (mobile viewport)", () => {
+	test.use(pixel7);
+
+	// UI5 delivers a tap to onclick as a simulated click made from touchend and
+	// suppresses the browser's own click, so mouse tests cannot cover this path.
+	test("Barcode: one tap opens the enlarge dialog once and it stays open", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("barcode");
+		const barcode = ui5.byId("liveBarcode");
+		await expect(barcode.locator("svg")).toBeVisible();
+		// A second activation replaces the dialog, so counting dialogs would miss it.
+		await barcode.evaluate((element) => {
+			element.dataset.presses = "0";
+			globalThis.sap.ui
+				.require("sap/ui/core/Element")
+				.getElementById(element.id)
+				.attachPress(() => {
+					element.dataset.presses = String(Number(element.dataset.presses) + 1);
+				});
+		});
+
+		await barcode.tap();
+		await ui5.waitForUI5();
+		await expect(barcode).toHaveAttribute("data-presses", "1");
+
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.locator("svg")).toBeVisible();
+
+		await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+		await ui5.waitForUI5();
+		await expect(dialog).toHaveCount(0);
+	});
+});
+
 test.describe("ConfirmAction touch ergonomics (mobile viewport)", () => {
 	test.use(pixel7);
 

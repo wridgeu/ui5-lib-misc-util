@@ -119,7 +119,10 @@ const rendererDef = {
 			role: "button",
 			busy: busy || null,
 			label: !hasText && tooltip ? tooltip : undefined,
-			labelledby: hasText ? { value: `${id}-label`, append: true } : undefined,
+			// Icon-only: the self-reference keeps the aria-label next to any external label.
+			labelledby: { value: `${id}-${hasText ? "label" : "track"}`, append: true },
+			// A required label would add aria-required, which is invalid on a button.
+			required: null,
 			describedby:
 				localDescribedBy.length > 0
 					? { value: localDescribedBy.join(" "), append: true }

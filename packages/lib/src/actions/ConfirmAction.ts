@@ -229,6 +229,8 @@ export default class ConfirmAction extends Control {
 			 * `Hold` variants (`CircleFill`, `CircleRing`), `width` constrains both the
 			 * circle (`max-width: 100%`) and any wrapped `disabledReason`; to grow a circle
 			 * above its default diameter, override `--ui5MiscUtilConfirmAction-circleSize`.
+			 * In a form cell, an unset `width` stretches a text `Bar` to the cell;
+			 * circular and icon-only buttons keep their natural size.
 			 */
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 		},
@@ -450,6 +452,16 @@ export default class ConfirmAction extends Control {
 	 */
 	hasLabelableHTMLElement(): boolean {
 		return false;
+	}
+
+	/**
+	 * Implements `sap.ui.core.IFormContent`: circular and icon-only `Hold`
+	 * buttons opt out of the form's automatic `width: 100%`.
+	 */
+	getFormDoNotAdjustWidth(): boolean {
+		if (this.getMode() !== "Hold") return false;
+		if (this.getHoldVariant() !== "Bar") return true;
+		return this.getIcon().trim().length > 0 && this.getText().trim().length === 0;
 	}
 
 	/**

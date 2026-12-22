@@ -1,6 +1,12 @@
 import Lib from "sap/ui/core/Lib";
 import Element from "sap/ui/core/Element";
+import Input from "sap/m/Input";
+import Label from "sap/m/Label";
 import VBox from "sap/m/VBox";
+import ColumnLayout from "sap/ui/layout/form/ColumnLayout";
+import Form from "sap/ui/layout/form/Form";
+import FormContainer from "sap/ui/layout/form/FormContainer";
+import FormElement from "sap/ui/layout/form/FormElement";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import Barcode from "ui5/misc/util/barcode/Barcode";
@@ -836,3 +842,65 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("renders in a ColumnLayout form at its own width", async (assert) => {
+	control = new Barcode({ value: "A", symbology: "Code128" });
+	const form = new Form({
+		editable: true,
+		width: "900px",
+		layout: new ColumnLayout(),
+		formContainers: new FormContainer({
+			formElements: new FormElement({ label: "Handling unit", fields: control }),
+		}),
+	});
+	try {
+		const ready = waitForEvent(control, "rendered");
+		form.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await ready;
+
+		const root = control.getDomRef() as HTMLElement;
+		assert.strictEqual(root.style.width, "auto");
+	} finally {
+		form.destroy();
+	}
+});
+
+QUnit.test("a form names every barcode of a line by its label and its own text", async (assert) => {
+	control = new Barcode({ value: "A", symbology: "Code128", ariaLabelledBy: "external-id" });
+	const first = new Barcode({ value: "B", symbology: "Code128" });
+	const firstLabel = new Label({ text: "Pallet", required: true });
+	const label = new Label({ text: "Handling unit", required: true });
+	const form = new Form({
+		editable: true,
+		layout: new ColumnLayout(),
+		formContainers: new FormContainer({
+			formElements: [
+				new FormElement({ label: firstLabel, fields: first }),
+				new FormElement({ label, fields: [new Input(), control] }),
+			],
+		}),
+	});
+	try {
+		form.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		assert.strictEqual(
+			control.getDomRef()?.getAttribute("aria-labelledby"),
+			`${label.getId()} external-id ${control.getId()}`,
+			"line label, ariaLabelledBy ids, then the aria-label of the barcode itself",
+		);
+		assert.strictEqual(
+			first.getDomRef()?.getAttribute("aria-labelledby"),
+			`${firstLabel.getId()} ${first.getId()}`,
+			"the first field keeps its own text as well",
+		);
+		for (const barcode of [first, control]) {
+			assert.notOk(
+				barcode.getDomRef()?.hasAttribute("aria-required"),
+				"a required label does not put aria-required on an image",
+			);
+		}
+	} finally {
+		form.destroy();
+	}
+});
