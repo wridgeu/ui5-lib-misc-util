@@ -496,6 +496,43 @@ test.describe("Utility modules end-to-end", () => {
 
 const { defaultBrowserType: _pixelBrowser, ...pixel7 } = devices["Pixel 7"];
 
+test.describe("Barcode touch activation (mobile viewport)", () => {
+	test.use(pixel7);
+
+	// UI5 delivers a tap to onclick as a simulated click made from touchend and
+	// suppresses the browser's own click, so mouse tests cannot cover this path.
+	test("Barcode: one tap opens the enlarge dialog once and it stays open", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("barcode");
+		const barcode = ui5.byId("liveBarcode");
+		await expect(barcode.locator("svg")).toBeVisible();
+		// Counted on the window: a late click can land on the dialog that just opened.
+		await page.evaluate(() => {
+			window.addEventListener(
+				"click",
+				(event) => {
+					if (event.isTrusted) document.body.dataset.nativeClicks = "seen";
+				},
+				true,
+			);
+		});
+
+		await barcode.tap();
+		await expect(page.locator("body")).toHaveAttribute("data-native-clicks", "seen");
+		await ui5.waitForUI5();
+
+		const dialog = page.getByRole("dialog");
+		await expect(dialog).toHaveCount(1);
+		await expect(dialog.locator("svg")).toBeVisible();
+
+		await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+		await ui5.waitForUI5();
+		await expect(dialog).toHaveCount(0);
+	});
+});
+
 test.describe("ConfirmAction touch ergonomics (mobile viewport)", () => {
 	test.use(pixel7);
 

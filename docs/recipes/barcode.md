@@ -83,4 +83,5 @@ See: [`Barcode.view.xml`](../../packages/demo-app/webapp/view/Barcode.view.xml),
 
 - **GS1-128 & SSCC-18**: Pass parenthesized Application Identifiers such as `(00)123456789012345675(10)LOT42` for `GS1_128` or `(00)006141411234567890` for `SSCC18`. `bwip-js` inserts FNC1 separators automatically.
 - **Dark mode**: Keep `preserveLightSurface="true"` (default) when users scan barcodes from a screen in `sap_horizon_dark` or High Contrast Black.
+- **Forms**: A form does not stretch a barcode with an automatic width. Set `width="100%"` to fill the form cell, or a fixed `width` for a consistent scan size.
 - **Unbound OData views**: Use `emptyBehavior="Placeholder"` (default) to show a clear placeholder, or `emptyBehavior="Collapse"` to hide the control until data loads.

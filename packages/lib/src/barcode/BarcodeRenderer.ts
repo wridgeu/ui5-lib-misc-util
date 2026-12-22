@@ -41,6 +41,9 @@ const rendererDef = {
 			rm.accessibilityState(control, {
 				role: interactive ? "button" : "img",
 				label: control._getAccessibleLabel(),
+				// aria-labelledby overrides aria-label: the self-reference keeps the
+				// barcode's own text next to any label, including one a form adds.
+				labelledby: { value: control.getId(), append: true },
 			});
 		}
 

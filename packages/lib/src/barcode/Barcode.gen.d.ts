@@ -30,7 +30,8 @@ declare module "./Barcode" {
         symbology?: BarcodeSymbology | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Outer width of the barcode container.
+         * Outer width of the barcode container. A form does not stretch an
+        automatic width; set `100%` to fill the form cell.
          */
         width?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
@@ -95,8 +96,8 @@ declare module "./Barcode" {
 
         /**
          * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
-        When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
-        `aria-labelledby` is also emitted and takes precedence in screen readers.
+        External labels (`ariaLabelledBy`, `<Label labelFor>`, or the label of a form line)
+        are read before this text and do not replace it.
          */
         alt?: string | PropertyBindingInfo;
 
@@ -195,7 +196,8 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "width".
          *
-         * Outer width of the barcode container.
+         * Outer width of the barcode container. A form does not stretch an
+        automatic width; set `100%` to fill the form cell.
          *
          * Default value is: "auto"
          * @returns Value of property "width"
@@ -205,7 +207,8 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "width".
          *
-         * Outer width of the barcode container.
+         * Outer width of the barcode container. A form does not stretch an
+        automatic width; set `100%` to fill the form cell.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -489,8 +492,8 @@ declare module "./Barcode" {
          * Gets current value of property "alt".
          *
          * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
-        When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
-        `aria-labelledby` is also emitted and takes precedence in screen readers.
+        External labels (`ariaLabelledBy`, `<Label labelFor>`, or the label of a form line)
+        are read before this text and do not replace it.
          *
          * Default value is: ""
          * @returns Value of property "alt"
@@ -501,8 +504,8 @@ declare module "./Barcode" {
          * Sets a new value for property "alt".
          *
          * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
-        When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
-        `aria-labelledby` is also emitted and takes precedence in screen readers.
+        External labels (`ariaLabelledBy`, `<Label labelFor>`, or the label of a form line)
+        are read before this text and do not replace it.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

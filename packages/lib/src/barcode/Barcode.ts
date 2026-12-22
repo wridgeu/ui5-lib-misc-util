@@ -166,7 +166,10 @@ export default class Barcode extends Control {
 				group: "Data",
 				defaultValue: "Code128",
 			},
-			/** Outer width of the barcode container. */
+			/**
+			 * Outer width of the barcode container. A form does not stretch an
+			 * automatic width; set `100%` to fill the form cell.
+			 */
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "auto" },
 			/** Outer height of the barcode container. */
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "auto" },
@@ -229,8 +232,8 @@ export default class Barcode extends Control {
 			},
 			/**
 			 * Accessible label (`aria-label`). Falls back to a localized `"<symbology> barcode: <value>"`.
-			 * When external labels reference this control via `ariaLabelledBy` or `<Label labelFor>`,
-			 * `aria-labelledby` is also emitted and takes precedence in screen readers.
+			 * External labels (`ariaLabelledBy`, `<Label labelFor>`, or the label of a form line)
+			 * are read before this text and do not replace it.
 			 */
 			alt: { type: "string", group: "Accessibility", defaultValue: "" },
 			/**

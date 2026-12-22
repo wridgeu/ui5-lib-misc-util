@@ -151,11 +151,13 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 ### Whitespace and accessible labels
 
-Encoding, export, events and enlargement preserve spaces and tabs around nonblank values. The default accessible label trims them, so `" A "` and `"A"` sound the same. Use `alt` or `ariaLabelledBy` when padding matters.
+Encoding, export, events and enlargement preserve spaces and tabs around nonblank values. The default accessible label trims them, so `" A "` and `"A"` sound the same. Use `alt` when padding matters.
+
+External labels (`ariaLabelledBy`, `<Label labelFor>`, or the label of a form line) are read before the barcode's own text and do not replace it. For example, a form line labeled "SSCC" reads "SSCC, Code128 barcode: 4711".
 
 ### Forms
 
-`Barcode` implements `sap.ui.core.IFormContent` and works in every `sap.ui.layout.form` layout, including `ColumnLayout`. It keeps its own width instead of stretching to the form cell. Set `width="100%"` to fill the cell. The label of the form line names the barcode and takes precedence over `alt`.
+`Barcode` implements `sap.ui.core.IFormContent` and works in every `sap.ui.layout.form` layout, including `ColumnLayout`. It keeps its own width instead of stretching to the form cell.
 
 ### Colors
 

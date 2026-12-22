@@ -869,13 +869,15 @@ QUnit.test("renders in a ColumnLayout form at its own width", async (assert) => 
 	}
 });
 
-QUnit.test("a later field of a form line is named by the line label", async (assert) => {
+QUnit.test("a form names every barcode of a line by its label and its own text", async (assert) => {
 	control = new Barcode({ value: "A", symbology: "Code128", ariaLabelledBy: "external-id" });
+	const first = new Barcode({ value: "B", symbology: "Code128" });
+	const firstLine = new FormElement({ label: "Pallet", fields: first });
 	const line = new FormElement({ label: "Handling unit", fields: [new Input(), control] });
 	const form = new Form({
 		editable: true,
 		layout: new ColumnLayout(),
-		formContainers: new FormContainer({ formElements: line }),
+		formContainers: new FormContainer({ formElements: [firstLine, line] }),
 	});
 	try {
 		form.placeAt("qunit-fixture");
@@ -883,8 +885,14 @@ QUnit.test("a later field of a form line is named by the line label", async (ass
 		const label = line.getLabelControl() as unknown as Element;
 		assert.strictEqual(
 			control.getDomRef()?.getAttribute("aria-labelledby"),
-			`${label.getId()} external-id`,
-			"the line label precedes the ariaLabelledBy ids",
+			`${label.getId()} external-id ${control.getId()}`,
+			"line label, ariaLabelledBy ids, then the aria-label of the barcode itself",
+		);
+		const firstLabel = firstLine.getLabelControl() as unknown as Element;
+		assert.strictEqual(
+			first.getDomRef()?.getAttribute("aria-labelledby"),
+			`${firstLabel.getId()} ${first.getId()}`,
+			"the first field keeps its own text as well",
 		);
 	} finally {
 		form.destroy();
