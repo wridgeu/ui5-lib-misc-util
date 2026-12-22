@@ -453,6 +453,16 @@ export default class ConfirmAction extends Control {
 	}
 
 	/**
+	 * Implements `sap.ui.core.IFormContent`: circular and icon-only `Hold`
+	 * buttons keep their own width in a form cell; `Slide` and text `Bar` fill it.
+	 */
+	getFormDoNotAdjustWidth(): boolean {
+		if (this.getMode() !== "Hold") return false;
+		if (this.getHoldVariant() !== "Bar") return true;
+		return this.getIcon().trim().length > 0 && this.getText().trim().length === 0;
+	}
+
+	/**
 	 * Aborts active gestures, timers, and DOM listeners prior to re-rendering.
 	 *
 	 * @override

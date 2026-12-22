@@ -150,7 +150,7 @@ function extractErrorCode(err: unknown): BarcodeErrorCode {
 export default class Barcode extends Control {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
-		interfaces: ["sap.ui.core.ILabelable"],
+		interfaces: ["sap.ui.core.ILabelable", "sap.ui.core.IFormContent"],
 		properties: {
 			/**
 			 * Text payload to encode, including leading and trailing spaces. Empty or whitespace-only values place the
@@ -305,6 +305,14 @@ export default class Barcode extends Control {
 	/** Implements `sap.ui.core.ILabelable`: root element is a `<div>`, not a form input. */
 	public hasLabelableHTMLElement(): boolean {
 		return false;
+	}
+
+	/**
+	 * Implements `sap.ui.core.IFormContent`: a form cell must not stretch the
+	 * symbol. Set `width="100%"` to fill the cell.
+	 */
+	public getFormDoNotAdjustWidth(): boolean {
+		return true;
 	}
 
 	public override attachEvent(eventId: string, ...rest: unknown[]): this {

@@ -1,6 +1,11 @@
 import Lib from "sap/ui/core/Lib";
 import Element from "sap/ui/core/Element";
+import Input from "sap/m/Input";
 import VBox from "sap/m/VBox";
+import ColumnLayout from "sap/ui/layout/form/ColumnLayout";
+import Form from "sap/ui/layout/form/Form";
+import FormContainer from "sap/ui/layout/form/FormContainer";
+import FormElement from "sap/ui/layout/form/FormElement";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import Barcode from "ui5/misc/util/barcode/Barcode";
@@ -836,3 +841,52 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("renders in a ColumnLayout form at its own width", async (assert) => {
+	control = new Barcode({ value: "A", symbology: "Code128" });
+	const form = new Form({
+		editable: true,
+		width: "900px",
+		layout: new ColumnLayout(),
+		formContainers: new FormContainer({
+			formElements: new FormElement({ label: "Handling unit", fields: control }),
+		}),
+	});
+	try {
+		const ready = waitForEvent(control, "rendered");
+		form.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await ready;
+
+		const root = control.getDomRef() as HTMLElement;
+		assert.strictEqual(root.style.width, "auto", "the form leaves an automatic width alone");
+
+		control.setWidth("8rem");
+		await nextUIUpdate();
+		assert.strictEqual(root.style.width, "8rem", "an explicit width still applies");
+	} finally {
+		form.destroy();
+	}
+});
+
+QUnit.test("a later field of a form line is named by the line label", async (assert) => {
+	control = new Barcode({ value: "A", symbology: "Code128", ariaLabelledBy: "external-id" });
+	const line = new FormElement({ label: "Handling unit", fields: [new Input(), control] });
+	const form = new Form({
+		editable: true,
+		layout: new ColumnLayout(),
+		formContainers: new FormContainer({ formElements: line }),
+	});
+	try {
+		form.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const label = line.getLabelControl() as unknown as Element;
+		assert.strictEqual(
+			control.getDomRef()?.getAttribute("aria-labelledby"),
+			`${label.getId()} external-id`,
+			"the line label precedes the ariaLabelledBy ids",
+		);
+	} finally {
+		form.destroy();
+	}
+});

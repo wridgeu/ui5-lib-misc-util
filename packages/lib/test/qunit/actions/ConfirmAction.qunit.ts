@@ -4,6 +4,10 @@ import Toolbar from "sap/m/Toolbar";
 import AnimationMode from "sap/ui/core/AnimationMode";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import ColumnLayout from "sap/ui/layout/form/ColumnLayout";
+import Form from "sap/ui/layout/form/Form";
+import FormContainer from "sap/ui/layout/form/FormContainer";
+import FormElement from "sap/ui/layout/form/FormElement";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import ConfirmAction from "ui5/misc/util/actions/ConfirmAction";
@@ -1595,3 +1599,42 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("compact Hold buttons keep their own width in a ColumnLayout form", async (assert) => {
+	control = new ConfirmAction({ text: "Close HU" });
+	const form = new Form({
+		editable: true,
+		width: "900px",
+		layout: new ColumnLayout(),
+		formContainers: new FormContainer({
+			formElements: new FormElement({ label: "Action", fields: control }),
+		}),
+	});
+	try {
+		form.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const fillsCell = () => {
+			const root = control!.getDomRef() as HTMLElement;
+			return Math.abs(root.offsetWidth - root.parentElement!.clientWidth) <= 16;
+		};
+		assert.ok(fillsCell(), "Slide fills the cell");
+
+		control.setHoldVariant("CircleFill");
+		await nextUIUpdate();
+		assert.ok(fillsCell(), "Slide ignores holdVariant");
+
+		control.setMode("Hold");
+		await nextUIUpdate();
+		assert.notOk(fillsCell(), "a circular button keeps its width after switching from Slide");
+
+		control.setHoldVariant("Bar");
+		await nextUIUpdate();
+		assert.ok(fillsCell(), "a text Bar fills the cell");
+
+		control.setIcon("sap-icon://accept").setText("");
+		await nextUIUpdate();
+		assert.notOk(fillsCell(), "an icon-only Bar keeps its width");
+	} finally {
+		form.destroy();
+	}
+});

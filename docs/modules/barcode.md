@@ -153,6 +153,10 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 Encoding, export, events and enlargement preserve spaces and tabs around nonblank values. The default accessible label trims them, so `" A "` and `"A"` sound the same. Use `alt` or `ariaLabelledBy` when padding matters.
 
+### Forms
+
+`Barcode` implements `sap.ui.core.IFormContent` and works in every `sap.ui.layout.form` layout, including `ColumnLayout`. It keeps its own width instead of stretching to the form cell. Set `width="100%"` to fill the cell. The label of the form line names the barcode and takes precedence over `alt`.
+
 ### Colors
 
 By default, the control draws black bars on white, even in dark themes. With `preserveLightSurface="false"`, it uses the computed text color over the container background. Changes to a class or inline style on the control or an ancestor refresh the bars when the text color changes. The bars stay opaque. Computed colors outside `rgb()` and `rgba()` fall back to black.
