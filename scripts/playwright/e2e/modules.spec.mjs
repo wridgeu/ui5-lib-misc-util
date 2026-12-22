@@ -508,23 +508,22 @@ test.describe("Barcode touch activation (mobile viewport)", () => {
 		await ui5.open("barcode");
 		const barcode = ui5.byId("liveBarcode");
 		await expect(barcode.locator("svg")).toBeVisible();
-		// Counted on the window: a late click can land on the dialog that just opened.
-		await page.evaluate(() => {
-			window.addEventListener(
-				"click",
-				(event) => {
-					if (event.isTrusted) document.body.dataset.nativeClicks = "seen";
-				},
-				true,
-			);
+		// A second activation replaces the dialog, so counting dialogs would miss it.
+		await barcode.evaluate((element) => {
+			element.dataset.presses = "0";
+			globalThis.sap.ui
+				.require("sap/ui/core/Element")
+				.getElementById(element.id)
+				.attachPress(() => {
+					element.dataset.presses = String(Number(element.dataset.presses) + 1);
+				});
 		});
 
 		await barcode.tap();
-		await expect(page.locator("body")).toHaveAttribute("data-native-clicks", "seen");
 		await ui5.waitForUI5();
+		await expect(barcode).toHaveAttribute("data-presses", "1");
 
 		const dialog = page.getByRole("dialog");
-		await expect(dialog).toHaveCount(1);
 		await expect(dialog.locator("svg")).toBeVisible();
 
 		await dialog.getByRole("button", { name: "Close", exact: true }).tap();

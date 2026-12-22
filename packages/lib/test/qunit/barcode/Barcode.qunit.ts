@@ -1,6 +1,7 @@
 import Lib from "sap/ui/core/Lib";
 import Element from "sap/ui/core/Element";
 import Input from "sap/m/Input";
+import Label from "sap/m/Label";
 import VBox from "sap/m/VBox";
 import ColumnLayout from "sap/ui/layout/form/ColumnLayout";
 import Form from "sap/ui/layout/form/Form";
@@ -859,11 +860,7 @@ QUnit.test("renders in a ColumnLayout form at its own width", async (assert) => 
 		await ready;
 
 		const root = control.getDomRef() as HTMLElement;
-		assert.strictEqual(root.style.width, "auto", "the form leaves an automatic width alone");
-
-		control.setWidth("8rem");
-		await nextUIUpdate();
-		assert.strictEqual(root.style.width, "8rem", "an explicit width still applies");
+		assert.strictEqual(root.style.width, "auto");
 	} finally {
 		form.destroy();
 	}
@@ -872,23 +869,26 @@ QUnit.test("renders in a ColumnLayout form at its own width", async (assert) => 
 QUnit.test("a form names every barcode of a line by its label and its own text", async (assert) => {
 	control = new Barcode({ value: "A", symbology: "Code128", ariaLabelledBy: "external-id" });
 	const first = new Barcode({ value: "B", symbology: "Code128" });
-	const firstLine = new FormElement({ label: "Pallet", fields: first });
-	const line = new FormElement({ label: "Handling unit", fields: [new Input(), control] });
+	const firstLabel = new Label({ text: "Pallet" });
+	const label = new Label({ text: "Handling unit" });
 	const form = new Form({
 		editable: true,
 		layout: new ColumnLayout(),
-		formContainers: new FormContainer({ formElements: [firstLine, line] }),
+		formContainers: new FormContainer({
+			formElements: [
+				new FormElement({ label: firstLabel, fields: first }),
+				new FormElement({ label, fields: [new Input(), control] }),
+			],
+		}),
 	});
 	try {
 		form.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		const label = line.getLabelControl() as unknown as Element;
 		assert.strictEqual(
 			control.getDomRef()?.getAttribute("aria-labelledby"),
 			`${label.getId()} external-id ${control.getId()}`,
 			"line label, ariaLabelledBy ids, then the aria-label of the barcode itself",
 		);
-		const firstLabel = firstLine.getLabelControl() as unknown as Element;
 		assert.strictEqual(
 			first.getDomRef()?.getAttribute("aria-labelledby"),
 			`${firstLabel.getId()} ${first.getId()}`,

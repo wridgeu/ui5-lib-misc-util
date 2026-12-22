@@ -310,10 +310,7 @@ export default class Barcode extends Control {
 		return false;
 	}
 
-	/**
-	 * Implements `sap.ui.core.IFormContent`: a form cell must not stretch the
-	 * symbol. Set `width="100%"` to fill the cell.
-	 */
+	/** Implements `sap.ui.core.IFormContent`: a form cell must not stretch the symbol. */
 	public getFormDoNotAdjustWidth(): boolean {
 		return true;
 	}

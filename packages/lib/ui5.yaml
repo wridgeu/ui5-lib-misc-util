@@ -8,7 +8,7 @@ framework:
   libraries:
     - name: sap.ui.core
     - name: sap.m
-    # QUnit only: the library does not use forms, its tests place controls in them.
+    # Only the QUnit tests use forms.
     - name: sap.ui.layout
       development: true
     - name: themelib_sap_horizon

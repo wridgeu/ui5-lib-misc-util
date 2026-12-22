@@ -157,7 +157,7 @@ External labels (`ariaLabelledBy`, `<Label labelFor>`, or the label of a form li
 
 ### Forms
 
-`Barcode` implements `sap.ui.core.IFormContent` and works in every `sap.ui.layout.form` layout, including `ColumnLayout`. It keeps its own width instead of stretching to the form cell.
+`Barcode` implements `sap.ui.core.IFormContent` and keeps its own width in a form cell.
 
 ### Colors
 
