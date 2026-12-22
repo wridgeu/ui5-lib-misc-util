@@ -30,8 +30,8 @@ declare module "./Barcode" {
         symbology?: BarcodeSymbology | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Outer width of the barcode container. A form does not stretch an
-        automatic width; set `100%` to fill the form cell.
+         * Outer width of the barcode container. `auto` keeps the natural size,
+        also in a form; set `100%` to fill the form cell.
          */
         width?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
@@ -196,8 +196,8 @@ declare module "./Barcode" {
         /**
          * Gets current value of property "width".
          *
-         * Outer width of the barcode container. A form does not stretch an
-        automatic width; set `100%` to fill the form cell.
+         * Outer width of the barcode container. `auto` keeps the natural size,
+        also in a form; set `100%` to fill the form cell.
          *
          * Default value is: "auto"
          * @returns Value of property "width"
@@ -207,8 +207,8 @@ declare module "./Barcode" {
         /**
          * Sets a new value for property "width".
          *
-         * Outer width of the barcode container. A form does not stretch an
-        automatic width; set `100%` to fill the form cell.
+         * Outer width of the barcode container. `auto` keeps the natural size,
+        also in a form; set `100%` to fill the form cell.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

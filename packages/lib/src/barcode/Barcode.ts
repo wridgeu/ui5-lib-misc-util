@@ -167,8 +167,8 @@ export default class Barcode extends Control {
 				defaultValue: "Code128",
 			},
 			/**
-			 * Outer width of the barcode container. A form does not stretch an
-			 * automatic width; set `100%` to fill the form cell.
+			 * Outer width of the barcode container. `auto` keeps the natural size,
+			 * also in a form; set `100%` to fill the form cell.
 			 */
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "auto" },
 			/** Outer height of the barcode container. */
@@ -310,7 +310,7 @@ export default class Barcode extends Control {
 		return false;
 	}
 
-	/** Implements `sap.ui.core.IFormContent`: a form cell must not stretch the symbol. */
+	/** Implements `sap.ui.core.IFormContent`: opts out of the form's automatic `width: 100%`. */
 	public getFormDoNotAdjustWidth(): boolean {
 		return true;
 	}

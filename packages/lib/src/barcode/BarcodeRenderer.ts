@@ -44,6 +44,8 @@ const rendererDef = {
 				// aria-labelledby overrides aria-label: the self-reference keeps the
 				// barcode's own text next to any label, including one a form adds.
 				labelledby: { value: control.getId(), append: true },
+				// A required label would add aria-required, which is invalid on these roles.
+				required: null,
 			});
 		}
 

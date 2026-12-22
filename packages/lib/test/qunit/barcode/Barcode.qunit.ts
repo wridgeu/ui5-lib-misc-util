@@ -869,8 +869,8 @@ QUnit.test("renders in a ColumnLayout form at its own width", async (assert) => 
 QUnit.test("a form names every barcode of a line by its label and its own text", async (assert) => {
 	control = new Barcode({ value: "A", symbology: "Code128", ariaLabelledBy: "external-id" });
 	const first = new Barcode({ value: "B", symbology: "Code128" });
-	const firstLabel = new Label({ text: "Pallet" });
-	const label = new Label({ text: "Handling unit" });
+	const firstLabel = new Label({ text: "Pallet", required: true });
+	const label = new Label({ text: "Handling unit", required: true });
 	const form = new Form({
 		editable: true,
 		layout: new ColumnLayout(),
@@ -894,6 +894,12 @@ QUnit.test("a form names every barcode of a line by its label and its own text",
 			`${firstLabel.getId()} ${first.getId()}`,
 			"the first field keeps its own text as well",
 		);
+		for (const barcode of [first, control]) {
+			assert.notOk(
+				barcode.getDomRef()?.hasAttribute("aria-required"),
+				"a required label does not put aria-required on an image",
+			);
+		}
 	} finally {
 		form.destroy();
 	}

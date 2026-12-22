@@ -94,8 +94,8 @@ declare module "./ConfirmAction" {
         `Hold` variants (`CircleFill`, `CircleRing`), `width` constrains both the
         circle (`max-width: 100%`) and any wrapped `disabledReason`; to grow a circle
         above its default diameter, override `--ui5MiscUtilConfirmAction-circleSize`.
-        In a form cell, a text `Bar` without an explicit `width` fills the cell;
-        circular and icon-only buttons keep their own width.
+        In a form cell, an unset `width` stretches a text `Bar` to the cell;
+        circular and icon-only buttons keep their natural size.
          */
         width?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
@@ -416,8 +416,8 @@ declare module "./ConfirmAction" {
         `Hold` variants (`CircleFill`, `CircleRing`), `width` constrains both the
         circle (`max-width: 100%`) and any wrapped `disabledReason`; to grow a circle
         above its default diameter, override `--ui5MiscUtilConfirmAction-circleSize`.
-        In a form cell, a text `Bar` without an explicit `width` fills the cell;
-        circular and icon-only buttons keep their own width.
+        In a form cell, an unset `width` stretches a text `Bar` to the cell;
+        circular and icon-only buttons keep their natural size.
          *
          * Default value is: ""
          * @returns Value of property "width"
@@ -433,8 +433,8 @@ declare module "./ConfirmAction" {
         `Hold` variants (`CircleFill`, `CircleRing`), `width` constrains both the
         circle (`max-width: 100%`) and any wrapped `disabledReason`; to grow a circle
         above its default diameter, override `--ui5MiscUtilConfirmAction-circleSize`.
-        In a form cell, a text `Bar` without an explicit `width` fills the cell;
-        circular and icon-only buttons keep their own width.
+        In a form cell, an unset `width` stretches a text `Bar` to the cell;
+        circular and icon-only buttons keep their natural size.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

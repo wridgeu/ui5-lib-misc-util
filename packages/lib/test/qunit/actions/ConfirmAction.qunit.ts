@@ -1638,3 +1638,39 @@ QUnit.test("compact Hold buttons keep their own width in a ColumnLayout form", a
 		form.destroy();
 	}
 });
+
+QUnit.test(
+	"a form label does not replace the tooltip name of an icon-only button",
+	async (assert) => {
+		control = new ConfirmAction({
+			mode: "Hold",
+			icon: "sap-icon://accept",
+			tooltip: "Close HU",
+		});
+		const label = new Label({ text: "Action", required: true });
+		const form = new Form({
+			editable: true,
+			layout: new ColumnLayout(),
+			formContainers: new FormContainer({
+				formElements: new FormElement({ label, fields: control }),
+			}),
+		});
+		try {
+			form.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const track = control.getDomRef("track") as HTMLElement;
+			assert.strictEqual(track.getAttribute("aria-label"), "Close HU");
+			assert.strictEqual(
+				track.getAttribute("aria-labelledby"),
+				`${label.getId()} ${track.id}`,
+				"form label, then the aria-label of the track itself",
+			);
+			assert.notOk(
+				track.hasAttribute("aria-required"),
+				"aria-required is invalid on a button",
+			);
+		} finally {
+			form.destroy();
+		}
+	},
+);
