@@ -254,6 +254,34 @@ QUnit.test("a service without operations rejects a plain name", async (assert) =
 
 QUnit.module("ODataV4ModelHelper - real $metadata: OData.svc");
 
+QUnit.test(
+	"requestList forwards query options and returns expanded rows without the total",
+	async (assert) => {
+		const s = await service("odata.metadata.xml", () => [
+			200,
+			'{"@odata.count":2,"value":[{"ID":1,"Supplier":{"ID":3}}]}',
+		]);
+		try {
+			const parameters = {
+				$expand: "Supplier",
+				$search: "Milk",
+				$count: true,
+				$$sharedRequest: true,
+				language: "en",
+			};
+			const rows = await s.helper.requestList("/Products", { parameters, length: 1 });
+			const query = new URLSearchParams(s.sent[0].split("?")[1]);
+			assert.strictEqual(query.get("$expand"), "Supplier");
+			assert.strictEqual(query.get("$search"), "Milk");
+			assert.strictEqual(query.get("$count"), "true");
+			assert.strictEqual(query.get("language"), "en");
+			assert.deepEqual(rows, [{ ID: 1, Supplier: { ID: 3 } }]);
+		} finally {
+			teardown(s);
+		}
+	},
+);
+
 QUnit.test("an Edm.Int32 key and a paged list read", async (assert) => {
 	const s = await service("odata.metadata.xml", (request) =>
 		request.url.includes("Products(1)")

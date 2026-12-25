@@ -492,6 +492,34 @@ QUnit.test("length must be > 0", async (assert) => {
 	assert.strictEqual(h.listBindings.length, 0, "no binding created");
 });
 
+QUnit.test("$$separate rejects before binding even with $expand", async (assert) => {
+	const h = makeMockModel();
+	const helper = new ODataV4ModelHelper(h.model);
+	const error = await rejectionOf(
+		assert,
+		helper.requestList("/Orders", {
+			// @ts-expect-error - a one-shot read cannot deliver later updates
+			parameters: { $expand: "Customer", $$separate: ["Customer"] },
+		}),
+	);
+	assert.ok(messageOf(error).includes("$$separate"), messageOf(error));
+	assert.strictEqual(h.listBindings.length, 0, "no binding created");
+});
+
+QUnit.test("a temporary list cannot serve keep-alive contexts", async (assert) => {
+	const h = makeMockModel();
+	const helper = new ODataV4ModelHelper(h.model);
+	const error = await rejectionOf(
+		assert,
+		helper.requestList("/Products", {
+			// @ts-expect-error - only persistent bindings should participate in context lookup
+			parameters: { $$getKeepAliveContext: true },
+		}),
+	);
+	assert.ok(messageOf(error).includes("$$getKeepAliveContext"), messageOf(error));
+	assert.strictEqual(h.listBindings.length, 0, "no binding created");
+});
+
 QUnit.test("a relative path and $$groupId reject before binding", async (assert) => {
 	const h = makeMockModel();
 	const helper = new ODataV4ModelHelper(h.model);
