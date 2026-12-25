@@ -1,9 +1,16 @@
+import type List from "sap/m/List";
+import type { ListBase$ItemPressEvent } from "sap/m/ListBase";
 import MessageToast from "sap/m/MessageToast";
+import ObjectIdentifier from "sap/m/ObjectIdentifier";
+import type VBox from "sap/m/VBox";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import Sorter from "sap/ui/model/Sorter";
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
+import type Context from "sap/ui/model/odata/v4/Context";
+import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
+import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type ODataV4ModelHelper from "ui5/misc/util/odata/ODataV4ModelHelper";
 import { z } from "zod";
@@ -62,6 +69,7 @@ interface IResultState {
 export default class ODataPromisifier extends BaseController {
 	private _odata!: ODataV2ModelPromisifier;
 	private _odataV4!: ODataV4ModelHelper;
+	private _keptTask?: Context;
 
 	public onInit(): void {
 		const view = this.getView()!;
@@ -74,6 +82,47 @@ export default class ODataPromisifier extends BaseController {
 			payload: "",
 		};
 		view.setModel(new TypedJSONModel<IResultState>(resultState), "result");
+	}
+
+	public onLoadTasks(): void {
+		const list = this.byId("liveTaskList") as List;
+		list.setVisible(true);
+		const binding = list.getBinding("items") as ODataListBinding;
+		if (binding.isSuspended()) binding.resume();
+		else binding.refresh();
+	}
+
+	public onKeepTask(event: ListBase$ItemPressEvent): void {
+		const row = event.getParameter("listItem")!.getBindingContext("liveTasks")!;
+		const model = row.getModel() as ODataModel;
+		const detail = this.byId("taskDetails") as VBox;
+		detail.destroyItems();
+		this._keptTask?.setKeepAlive(false);
+		this._keptTask = model.getKeepAliveContext(row.getPath());
+		detail.addItem(
+			new ObjectIdentifier({
+				title: "{liveTasks>WarehouseTask}",
+				text: "{liveTasks>Product}",
+			}).setBindingContext(this._keptTask, "liveTasks"),
+		);
+		(this.byId("keptTask") as VBox).setVisible(true);
+		const binding = event.getSource().getBinding("items") as ODataListBinding;
+		binding.filter(
+			new Filter("WarehouseTask", FilterOperator.NE, row.getProperty("WarehouseTask")),
+		);
+	}
+
+	public onReleaseTask(): void {
+		(this.byId("taskDetails") as VBox).destroyItems();
+		(this.byId("keptTask") as VBox).setVisible(false);
+		this._keptTask?.setKeepAlive(false);
+		this._keptTask = undefined;
+		const list = this.byId("liveTaskList") as List;
+		(list.getBinding("items") as ODataListBinding).filter([]);
+	}
+
+	public onExit(): void {
+		this._keptTask?.setKeepAlive(false);
 	}
 
 	public async onV2Read(): Promise<void> {

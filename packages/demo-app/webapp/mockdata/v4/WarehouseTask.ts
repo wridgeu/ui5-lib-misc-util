@@ -53,6 +53,17 @@ export = {
 		return taskSeed as unknown[];
 	},
 
+	/** Make the order lookup visibly slower than the task list in the live binding demo. */
+	async onAfterRead(
+		data: Entry | Entry[],
+		request: { expandProperties: Record<string, unknown> },
+	): Promise<Entry | Entry[]> {
+		if (Array.isArray(data) && request.expandProperties._WarehouseOrder) {
+			await new Promise((resolve) => setTimeout(resolve, 1500));
+		}
+		return data;
+	},
+
 	/**
 	 * Reject confirmations against tasks belonging to locked orders.
 	 *

@@ -251,6 +251,37 @@ test.describe("Utility modules end-to-end", () => {
 		).toBeVisible();
 	});
 
+	test("ODataPromisifier: loads order statuses separately and keeps a filtered task", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("odata-promisifier");
+		const list = ui5.byId("liveTaskList");
+		const detail = ui5.byId("keptTask");
+		const task = list.getByText("2000002", { exact: true });
+		// Hold only the expansion so the first assertion is independent of server speed.
+		const gate = Promise.withResolvers();
+		await page.route("**/api_warehouseorder/**/$batch", async (route) => {
+			if (route.request().postData()?.includes("$expand=_WarehouseOrder")) await gate.promise;
+			await route.continue();
+		});
+		try {
+			await page.getByRole("button", { name: t("odataPromisifier.loadTasks") }).click();
+			await expect(task).toBeVisible();
+			await expect(list).not.toContainText("Started");
+		} finally {
+			gate.resolve(undefined);
+		}
+		await expect(list.getByText("Started", { exact: true })).toHaveCount(3);
+		await task.click();
+		await expect(task).toHaveCount(0);
+		await expect(detail).toContainText("2000002");
+		await expect(detail).toContainText("MAT-002");
+		await detail.getByRole("button", { name: t("odataPromisifier.releaseTask") }).click();
+		await expect(detail).toBeHidden();
+		await expect(task).toBeVisible();
+	});
+
 	test("Messaging: the footer counts messages added through the view", async ({ page, ui5 }) => {
 		await ui5.open("messaging");
 		const add = page.getByRole("button", { name: t("messaging.addMessage"), exact: true });

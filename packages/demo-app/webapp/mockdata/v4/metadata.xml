@@ -36,7 +36,10 @@
         <Property Name="WarehouseTaskStatus" Type="Edm.String" MaxLength="4"/>
         <Property Name="ConfirmationUTCDateTime" Type="Edm.DateTimeOffset"/>
         <Property Name="CreationDateTime" Type="Edm.DateTimeOffset"/>
-        <NavigationProperty Name="_WarehouseOrder" Type="SAP__self.WarehouseOrder"/>
+        <NavigationProperty Name="_WarehouseOrder" Type="SAP__self.WarehouseOrder">
+          <ReferentialConstraint Property="Warehouse" ReferencedProperty="Warehouse"/>
+          <ReferentialConstraint Property="WarehouseOrder" ReferencedProperty="WarehouseOrder"/>
+        </NavigationProperty>
       </EntityType>
       <Action Name="LockWarehouseOrder" IsBound="true">
         <Parameter Name="_it" Type="SAP__self.WarehouseOrder"/>
