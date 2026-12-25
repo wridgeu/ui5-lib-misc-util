@@ -82,6 +82,8 @@ export default class ODataPromisifier extends BaseController {
 			payload: "",
 		};
 		view.setModel(new TypedJSONModel<IResultState>(resultState), "result");
+		// The router caches this view, so navigation does not trigger onExit.
+		view.addEventDelegate({ onBeforeHide: () => this.onReleaseTask() });
 	}
 
 	public onLoadTasks(): void {
@@ -95,11 +97,9 @@ export default class ODataPromisifier extends BaseController {
 	public onKeepTask(event: ListBase$ItemPressEvent): void {
 		const row = event.getParameter("listItem")!.getBindingContext("liveTasks")!;
 		const model = row.getModel() as ODataModel;
-		const detail = this.byId("taskDetails") as VBox;
-		detail.destroyItems();
-		this._keptTask?.setKeepAlive(false);
+		this._clearKeptTask();
 		this._keptTask = model.getKeepAliveContext(row.getPath());
-		detail.addItem(
+		(this.byId("taskDetails") as VBox).addItem(
 			new ObjectIdentifier({
 				title: "{liveTasks>WarehouseTask}",
 				text: "{liveTasks>Product}",
@@ -113,16 +113,22 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public onReleaseTask(): void {
-		(this.byId("taskDetails") as VBox).destroyItems();
-		(this.byId("keptTask") as VBox).setVisible(false);
-		this._keptTask?.setKeepAlive(false);
-		this._keptTask = undefined;
+		if (!this._keptTask) return;
+		this._clearKeptTask();
 		const list = this.byId("liveTaskList") as List;
 		(list.getBinding("items") as ODataListBinding).filter([]);
 	}
 
 	public onExit(): void {
-		this._keptTask?.setKeepAlive(false);
+		this._clearKeptTask();
+	}
+
+	private _clearKeptTask(): void {
+		if (!this._keptTask) return;
+		(this.byId("taskDetails") as VBox).destroyItems();
+		(this.byId("keptTask") as VBox).setVisible(false);
+		this._keptTask.setKeepAlive(false);
+		this._keptTask = undefined;
 	}
 
 	public async onV2Read(): Promise<void> {

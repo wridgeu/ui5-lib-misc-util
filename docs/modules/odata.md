@@ -110,11 +110,11 @@ An `EntityTarget` specifies the entity set and its complete key in OData JSON fo
 
 ### Persistent list bindings
 
-`requestList` returns a snapshot and destroys its binding. It rejects `$$separate` and `$$getKeepAliveContext` before creating a binding. The examples below use a `sap.m.List` in an XML view so the binding lives as long as the list. Both use a V4 model named `v4` with `autoExpandSelect: true`.
+`requestList` returns a snapshot and destroys its binding, so it rejects `$$separate` and `$$getKeepAliveContext`. Use a list control to keep the binding alive. These examples use a V4 model named `v4` with `autoExpandSelect: true`. [Try both in the demo](../recipes/odata.md#try-a-persistent-v4-list).
 
 #### Load customer names later with `$$separate`
 
-For a snapshot, use `$expand` alone. To show orders while UI5 loads their customers, put `$$separate` on the list's `items` binding. The navigation property must be single-valued and included in `$expand`. Here UI5 infers the expansion from `Customer/Name`.
+For a snapshot, use `$expand` alone. On UI5 1.138 or later, `$$separate` lets the list show orders while customer names load. The navigation property must be single-valued and included in `$expand`. Here UI5 infers the expansion from `Customer/Name`.
 
 ```xml
 <List xmlns="sap.m" items="{path: 'v4>/Orders', parameters: {$$separate: ['Customer']}}">
@@ -122,11 +122,9 @@ For a snapshot, use `$expand` alone. To show orders while UI5 loads their custom
 </List>
 ```
 
-UI5 fills in the descriptions when the separate request finishes. The list needs no second read from the controller.
-
 #### Keep an order available with `$$getKeepAliveContext`
 
-Mark only one list for `/Orders` on this model. If two bindings match, `getKeepAliveContext` throws. The detail text below can keep showing an order even when a filter removes it from the list.
+Mark only one list for `/Orders` on this model. If two bindings match, `getKeepAliveContext` throws. The detail can keep showing an order even when a filter removes it from the list.
 
 ```xml
 <VBox xmlns="sap.m">
@@ -137,7 +135,7 @@ Mark only one list for `/Orders` on this model. If two bindings match, `getKeepA
 </VBox>
 ```
 
-In the controller, look up the order by its entity path. This example uses a string key. Release the context when closing the detail, switching orders or leaving the view.
+Look up the order by its entity path. This example uses a string key. Release the context when closing the detail, switching orders or destroying the view.
 
 ```js
 // Methods on the view controller
