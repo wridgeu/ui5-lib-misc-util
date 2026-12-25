@@ -102,16 +102,64 @@ this.odataV4Helper.destroy();
 
 `parameters` on reads (`requestObject`, `requestList`) are binding parameters (`$select`, `$expand`, `$orderby`, `$filter`, `$$operationMode`, custom query options). `$$groupId` is not supported. On `invoke`, `parameters` are the operation parameters. See the generated [`ODataV4ModelHelper` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper) for all method signatures, option interfaces, and exported types (`EntityTarget`, `EntityKey`, `SchemaValidationError`, `Parser`, `ParserOutput`). Import `StandardSchemaV1` from `@standard-schema/spec`.
 
-`requestList` returns a snapshot and destroys its binding. It rejects both of these parameters before creating a binding.
-
-- `$$separate` lets rows arrive before their navigation properties. Use `$expand` alone for a complete snapshot or a live list binding for progressive loading.
-- `$$getKeepAliveContext` can make the model find two bindings for the same collection. Set it only on the persistent binding.
-
 `requestList` forwards `$count` and returns only the rows. For the total, use a list binding's `getCount()`.
 
 UI5's TypeScript declarations list only known keys. To include a custom query option, declare `const parameters = { $select: "ID", language: "en" }` and pass `{ parameters }` to the read.
 
 An `EntityTarget` specifies the entity set and its complete key in OData JSON format (`Edm.Int64`, `Edm.Decimal`, and `Edm.Guid` as strings). The helper builds the key predicate with `ODataModel#requestKeyPredicate`, which reads key types from `$metadata` and formats and encodes each value. You never quote keys by hand. An incomplete key rejects with `ODataV4ModelHelper.<method>: incomplete key for <entitySet>`.
+
+### Persistent list bindings
+
+`requestList` returns a snapshot and destroys its binding. It rejects `$$separate` and `$$getKeepAliveContext` before creating a binding. The examples below use a `sap.m.List` in an XML view so the binding lives as long as the list. Both use a V4 model named `v4` with `autoExpandSelect: true`.
+
+#### Load customer names later with `$$separate`
+
+For a snapshot, use `$expand` alone. To show orders while UI5 loads their customers, put `$$separate` on the list's `items` binding. The navigation property must be single-valued and included in `$expand`. Here UI5 infers the expansion from `Customer/Name`.
+
+```xml
+<List xmlns="sap.m" items="{path: 'v4>/Orders', parameters: {$$separate: ['Customer']}}">
+    <StandardListItem title="{v4>Name}" description="{v4>Customer/Name}" />
+</List>
+```
+
+UI5 fills in the descriptions when the separate request finishes. The list needs no second read from the controller.
+
+#### Keep an order available with `$$getKeepAliveContext`
+
+Mark only one list for `/Orders` on this model. If two bindings match, `getKeepAliveContext` throws. The detail text below can keep showing an order even when a filter removes it from the list.
+
+```xml
+<VBox xmlns="sap.m">
+    <List items="{path: 'v4>/Orders', parameters: {$$getKeepAliveContext: true}}">
+        <StandardListItem title="{v4>Name}" />
+    </List>
+    <Text id="orderDetail" text="{v4>Name}" />
+</VBox>
+```
+
+In the controller, look up the order by its entity path. This example uses a string key. Release the context when closing the detail, switching orders or leaving the view.
+
+```js
+// Methods on the view controller
+showOrder() {
+    this.closeOrder();
+    const model = this.getView().getModel("v4");
+    const order = model.getKeepAliveContext("/Orders('1')");
+    this.byId("orderDetail").setBindingContext(order, "v4");
+    this._order = order;
+}
+
+closeOrder() {
+    if (!this._order) return;
+    this.byId("orderDetail").setBindingContext(null, "v4");
+    this._order.setKeepAlive(false);
+    this._order = undefined;
+}
+
+onExit() {
+    this.closeOrder();
+}
+```
 
 ### Reading `$metadata` for operation names
 
