@@ -98,6 +98,29 @@
 								</Panel>
 							</VBox>
 						</Panel>
+						<Panel headerText="{i18n>odataPromisifier.liveHeader}" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<Text text="{i18n>odataPromisifier.liveHint}" />
+								<Button text="{i18n>odataPromisifier.loadTasks}" press=".onLoadTasks" class="sapUiTinyMarginBlock" />
+								<List id="liveTaskList" itemPress=".onKeepTask" visible="false" items="{
+									path: 'liveTasks>/WarehouseTask',
+									suspended: true,
+									parameters: {
+										$filter: &quot;Warehouse eq '1710' and WarehouseOrder eq '1000002'&quot;,
+										$$separate: ['_WarehouseOrder'],
+										$$getKeepAliveContext: true
+									}
+								}">
+									<StandardListItem type="Active" title="{liveTasks>WarehouseTask}" description="{liveTasks>Product}"
+										info="{liveTasks>_WarehouseOrder/WarehouseOrderStatusName}" />
+								</List>
+								<VBox id="keptTask" visible="false" class="sapUiSmallMarginTop">
+									<Title text="{i18n>odataPromisifier.keptTask}" level="H3" />
+									<VBox id="taskDetails" />
+									<Button text="{i18n>odataPromisifier.releaseTask}" press=".onReleaseTask" />
+								</VBox>
+							</VBox>
+						</Panel>
 						<Panel headerText="{i18n>odataPromisifier.notShownHeader}" expandable="true" expanded="false">
 							<VBox class="sapUiSmallMargin">
 								<FormattedText htmlText="{i18n>odataPromisifier.notShown}" />

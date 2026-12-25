@@ -184,6 +184,16 @@ See [API reference § Batch pattern](../modules/odata.md#batch-pattern) for aggr
 
 See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
+## Try a persistent V4 list
+
+In the OData demo, scroll to **V4 · Persistent list binding**. The list uses its own model with `autoExpandSelect: true` against the same warehouse service.
+
+1. Choose **Load or refresh tasks**. The three tasks for order 1000002 appear first. The mock delays the `_WarehouseOrder` expansion by 1.5 seconds so you can see `$$separate` fill in the order statuses.
+2. Choose task **2000002**. The controller calls `getKeepAliveContext` on the model, then filters the task out of the list. **Kept task** still shows 2000002 and MAT-002.
+3. Choose **Release task and restore list**. The controller releases the context and removes the filter.
+
+See [Persistent list bindings](../modules/odata.md#persistent-list-bindings) for the XML and controller examples.
+
 ## Known gotchas
 
 - **The V4 mock does not roll back a failed changeset.** In the batch recipe, both calls reject, yet task 2000003 stays `CONF`. A real backend rolls back the entire changeset.

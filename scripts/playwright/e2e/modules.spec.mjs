@@ -251,6 +251,63 @@ test.describe("Utility modules end-to-end", () => {
 		).toBeVisible();
 	});
 
+	test("ODataPromisifier: loads order statuses separately and keeps a filtered task", async ({
+		page,
+		ui5,
+	}) => {
+		await ui5.open("odata-promisifier");
+		const list = ui5.byId("liveTaskList");
+		const detail = ui5.byId("keptTask");
+		const task = list.getByText("2000002", { exact: true });
+		// Hold only the expansion so the first assertion is independent of server speed.
+		const gate = Promise.withResolvers();
+		let expansionPending = false;
+		await page.route("**/api_warehouseorder/**/$batch", async (route) => {
+			if (route.request().postData()?.includes("$expand=_WarehouseOrder")) {
+				expansionPending = true;
+				await gate.promise;
+			}
+			await route.continue();
+		});
+		try {
+			await page.getByRole("button", { name: t("odataPromisifier.loadTasks") }).click();
+			await expect(task).toBeVisible();
+			await expect.poll(() => expansionPending).toBe(true);
+			await expect(list).not.toContainText("Started");
+		} finally {
+			gate.resolve(undefined);
+		}
+		await expect(list.getByText("Started", { exact: true })).toHaveCount(3);
+		// A copied value would look the same in the detail. Observe the actual row context.
+		const row = await list.evaluateHandle((element) => {
+			const control = globalThis.sap.ui
+				.require("sap/ui/core/Element")
+				.getElementById(element.id);
+			for (const context of control.getBinding("items").getCurrentContexts()) {
+				if (context.getProperty("WarehouseTask") === "2000002") return context;
+			}
+			throw new Error("Missing warehouse task 2000002");
+		});
+		const isKept = () => row.evaluate((context) => Boolean(context.isKeepAlive()));
+		await task.click();
+		await expect(task).toHaveCount(0);
+		expect(await isKept()).toBe(true);
+		await expect(detail).toContainText("2000002");
+		await expect(detail).toContainText("MAT-002");
+		await list.getByText("2000003", { exact: true }).click();
+		await expect(detail).toContainText("MAT-003");
+		expect(await isKept()).toBe(false);
+		await expect(task).toBeVisible();
+		await detail.getByRole("button", { name: t("odataPromisifier.releaseTask") }).click();
+		await expect(detail).toBeHidden();
+		await expect(list.getByText("2000003", { exact: true })).toBeVisible();
+		await task.click();
+		await expect(detail).toBeVisible();
+		await ui5.open("messaging");
+		await ui5.open("odata-promisifier");
+		await expect(detail).toBeHidden();
+	});
+
 	test("Messaging: the footer counts messages added through the view", async ({ page, ui5 }) => {
 		await ui5.open("messaging");
 		const add = page.getByRole("button", { name: t("messaging.addMessage"), exact: true });

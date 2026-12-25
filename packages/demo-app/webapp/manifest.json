@@ -158,6 +158,14 @@
 					"operationMode": "Server"
 				}
 			},
+			"liveTasks": {
+				"dataSource": "ewmV4",
+				"type": "sap.ui.model.odata.v4.ODataModel",
+				"settings": {
+					"operationMode": "Server",
+					"autoExpandSelect": true
+				}
+			},
 			"v4hu": {
 				"dataSource": "ewmV4Hu",
 				"type": "sap.ui.model.odata.v4.ODataModel",

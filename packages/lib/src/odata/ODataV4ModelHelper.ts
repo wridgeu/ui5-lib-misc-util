@@ -36,7 +36,10 @@ type BindContextParameters = Omit<
 	NonNullable<Parameters<ODataModel["bindContext"]>[2]>,
 	"$$groupId"
 >;
-type BindListParameters = Omit<NonNullable<Parameters<ODataModel["bindList"]>[4]>, "$$groupId">;
+type BindListParameters = Omit<
+	NonNullable<Parameters<ODataModel["bindList"]>[4]>,
+	"$$groupId" | "$$separate" | "$$getKeepAliveContext"
+>;
 
 /**
  * Options for {@link ODataV4ModelHelper#requestObject}.
@@ -65,8 +68,12 @@ export interface RequestObjectOptions {
 export interface RequestListOptions {
 	/**
 	 * Binding parameters (`$select`, `$expand`, `$orderby`, `$filter`,
-	 * `$$operationMode`, custom query options). `$$groupId` is not supported,
-	 * and `$top`/`$skip` are disallowed by UI5 (use `start`/`length` instead).
+	 * `$$operationMode`, custom query options). Reads use the model's default
+	 * group (`$$groupId` is unsupported). The helper destroys the binding
+	 * after reading the rows, so it rejects `$$separate` and `$$getKeepAliveContext`.
+	 * Use `$expand` alone to include navigation properties. With `$count`,
+	 * the result still contains only the rows.
+	 * UI5 disallows `$top`/`$skip` (use `start`/`length` instead).
 	 * When combined with `filters` / `sorters`, UI5 AND-combines `filters` with
 	 * `parameters.$filter` and appends `parameters.$orderby` after `sorters`.
 	 */
@@ -207,6 +214,24 @@ function entitySetMetaPath(target: EntityTarget, method: string): string {
 function rejectGroupId(parameters: object | undefined, method: string): void {
 	if ((parameters as { $$groupId?: unknown } | undefined)?.$$groupId !== undefined) {
 		throw fail(method, "$$groupId is not supported; reads use the model's default group");
+	}
+}
+
+/** A one-shot binding cannot receive later updates or own long-lived contexts. */
+function checkListParameters(parameters: BindListParameters | undefined): void {
+	if (!parameters) return;
+	rejectGroupId(parameters, "requestList");
+	if ("$$separate" in parameters && parameters.$$separate !== undefined) {
+		throw fail(
+			"requestList",
+			"$$separate is not supported for one-shot reads. Use $expand alone",
+		);
+	}
+	if ("$$getKeepAliveContext" in parameters && parameters.$$getKeepAliveContext !== undefined) {
+		throw fail(
+			"requestList",
+			"$$getKeepAliveContext is not supported because the binding is destroyed after the read",
+		);
 	}
 }
 
@@ -477,7 +502,8 @@ class ODataV4ModelHelper extends BaseObject {
 	): Promise<unknown> {
 		return this._run(`requestList ${path}`, undefined, options?.parse, async () => {
 			checkAbsolute(path, "requestList");
-			rejectGroupId(options?.parameters, "requestList");
+			const parameters = options?.parameters;
+			checkListParameters(parameters);
 			const length = options?.length;
 			if (length !== undefined && !(length > 0)) {
 				throw fail("requestList", `length must be > 0, got ${length}`);
@@ -488,7 +514,7 @@ class ODataV4ModelHelper extends BaseObject {
 				undefined,
 				options?.sorters,
 				options?.filters,
-				options?.parameters,
+				parameters,
 			);
 			try {
 				const contexts = await binding.requestContexts(
