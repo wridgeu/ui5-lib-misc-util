@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
- * Custom VitePress layout wrapper that mounts the navbar `VersionSwitcher` and attaches
- * progressive fullscreen/zoom viewers for Mermaid diagrams, overflowing tables, and guide images.
+ * Custom VitePress layout wrapper that mounts the navbar `VersionSwitcher`, desktop sidebar
+ * toggle/resizer, and progressive fullscreen/zoom viewers for Mermaid diagrams, overflowing
+ * tables, and guide images.
  */
 import { enableZoom, type Zoom } from "pele/core";
 import { inBrowser, onContentUpdated, useRoute } from "vitepress";
-import DefaultTheme from "vitepress/theme";
+import DefaultTheme, { useSidebar } from "vitepress/theme";
 import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { trapModalTab } from "../modalTrap";
+import { SIDEBAR_MIN_WIDTH, useDesktopSidebar } from "../useDesktopSidebar";
 import VersionSwitcher from "./VersionSwitcher.vue";
 
 const EXPAND_ICON =
@@ -53,6 +55,9 @@ const IMAGE_MAX_SCALE = 6;
 const IMAGE_ZOOM_STEP = 1.25;
 
 const route = useRoute();
+const { hasSidebar } = useSidebar();
+const sidebar = useDesktopSidebar(hasSidebar);
+
 const fullscreenSvg = shallowRef<SVGSVGElement | null>(null);
 const fullscreenTable = shallowRef<{ table: HTMLTableElement; title: string } | null>(null);
 const fullscreenImage = shallowRef<{
@@ -628,11 +633,62 @@ onUnmounted(() => {
 
 <template>
 	<DefaultTheme.Layout>
+		<template #nav-bar-content-before>
+			<button
+				v-if="hasSidebar"
+				type="button"
+				class="sdk-sidebar-toggle"
+				:aria-expanded="!sidebar.isCollapsed.value"
+				aria-controls="VPSidebarNav"
+				:aria-label="sidebar.isCollapsed.value ? 'Show sidebar' : 'Hide sidebar'"
+				:title="sidebar.isCollapsed.value ? 'Show sidebar' : 'Hide sidebar'"
+				@click="sidebar.toggle"
+			>
+				<svg
+					width="16"
+					height="16"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<rect x="3" y="3" width="18" height="18" rx="2" />
+					<path d="M9 3v18" />
+					<path v-if="sidebar.isCollapsed.value" d="m14 9 3 3-3 3" />
+					<path v-else d="m16 15-3-3 3-3" />
+				</svg>
+			</button>
+		</template>
 		<template #nav-bar-content-after>
 			<VersionSwitcher />
 		</template>
 		<template #nav-screen-content-after>
 			<VersionSwitcher />
+		</template>
+		<template #layout-bottom>
+			<div
+				v-if="hasSidebar && !sidebar.isCollapsed.value"
+				class="sdk-sidebar-resizer"
+				:class="{ 'sdk-sidebar-resizer--active': sidebar.isResizing.value }"
+				role="separator"
+				aria-orientation="vertical"
+				aria-label="Resize navigation sidebar"
+				aria-controls="VPSidebarNav"
+				:aria-valuemin="SIDEBAR_MIN_WIDTH"
+				:aria-valuemax="sidebar.maxWidth.value"
+				:aria-valuenow="sidebar.effectiveWidth.value"
+				tabindex="0"
+				title="Drag to resize sidebar (double-click to reset)"
+				@pointerdown.prevent="sidebar.onPointerDown"
+				@pointermove="sidebar.onPointerMove"
+				@pointerup="sidebar.endDrag"
+				@pointercancel="sidebar.endDrag"
+				@dblclick="sidebar.resetWidth"
+				@keydown="sidebar.onKeyDown"
+			/>
 		</template>
 	</DefaultTheme.Layout>
 

@@ -19,6 +19,15 @@ try {
 		const url = new URL(route.request().url());
 		if (!url.pathname.startsWith(base)) return route.fulfill({ status: 404 });
 		const relative = url.pathname.slice(base.length);
+		if (relative === "versions.json") {
+			return route.fulfill({
+				contentType: "application/json",
+				body: JSON.stringify({
+					latest: "v0.1.2",
+					versions: [{ label: "v0.1.2 (latest)", path: base, tag: "v0.1.2" }],
+				}),
+			});
+		}
 		if (relative.startsWith("demo/"))
 			return route.fulfill({
 				contentType: "text/html",
@@ -208,6 +217,47 @@ try {
 		"same-tick reopen keeps the background inert",
 	);
 	await page.keyboard.press("Escape");
+
+	// Verify responsive navbar (no clipping with VersionSwitcher) and movable desktop sidebar at 960px.
+	await page.setViewportSize({ width: 960, height: 820 });
+	await page.goto("https://docs.test" + base + "migration/index.html");
+	const versionSelect = page.locator(".VPNavBar .sdk-version-select");
+	await versionSelect.waitFor();
+	const navBounds = await page.evaluate(() => {
+		const vw = window.innerWidth;
+		const selectRect = document
+			.querySelector(".VPNavBar .sdk-version-select")
+			?.getBoundingClientRect();
+		return {
+			overflow: document.documentElement.scrollWidth - vw,
+			selectRight: selectRect ? Math.round(selectRect.right) : Infinity,
+			vw,
+		};
+	});
+	assert.ok(
+		navBounds.overflow <= 0,
+		`Unexpected horizontal overflow at 960px: ${navBounds.overflow}`,
+	);
+	assert.ok(
+		navBounds.selectRight <= navBounds.vw,
+		`Version switcher clipped at 960px (${navBounds.selectRight} > ${navBounds.vw})`,
+	);
+
+	const resizer = page.locator(".sdk-sidebar-resizer");
+	await resizer.focus();
+	const initialWidth = Number(await resizer.getAttribute("aria-valuenow"));
+	await page.keyboard.press("ArrowLeft");
+	assert.equal(Number(await resizer.getAttribute("aria-valuenow")), initialWidth - 16);
+	await page.keyboard.press("Enter");
+	assert.equal(Number(await resizer.getAttribute("aria-valuenow")), initialWidth);
+
+	const sidebarToggle = page.locator(".sdk-sidebar-toggle");
+	await sidebarToggle.click();
+	assert.equal(await sidebarToggle.getAttribute("aria-expanded"), "false");
+	assert.equal(await resizer.count(), 0);
+	await sidebarToggle.click();
+	assert.equal(await sidebarToggle.getAttribute("aria-expanded"), "true");
+	await resizer.waitFor();
 } finally {
 	await browser.close();
 }
