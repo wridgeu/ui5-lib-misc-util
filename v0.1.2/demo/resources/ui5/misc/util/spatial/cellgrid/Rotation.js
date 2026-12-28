@@ -1,0 +1,2 @@
+sap.ui.define([],function(){"use strict";var r=function(r){r[r["None"]=0]="None";r[r["Quarter"]=90]="Quarter";r[r["Half"]=180]="Half";r[r["ThreeQuarter"]=270]="ThreeQuarter";return r}(r||{});return r});
+//# sourceMappingURL=Rotation.js.map

@@ -1,0 +1,21 @@
+<core:FragmentDefinition
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core">
+	<Dialog id="sampleDialog" title="{i18n>sampleDialog.sampleDialog}">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<ObjectAttribute title="{i18n>dialog.sample.dataMessage}" text="{sample>/message}" />
+				<ObjectAttribute title="{i18n>dialog.sample.cacheMode}" text="{sample>/cacheMode}" />
+				<ObjectAttribute title="{i18n>dialog.sample.openCount}" text="{sample>/openCount}" class="sapUiSmallMarginBottom" />
+				<Label text="{i18n>sampleDialog.thisIsASampleDialog}" labelFor="sampleInput" />
+				<Input id="sampleInput" placeholder="{i18n>sampleDialog.enterSomething}" />
+			</VBox>
+		</content>
+		<beginButton>
+			<Button text="{i18n>sampleDialog.save}" type="Emphasized" press=".onSave" />
+		</beginButton>
+		<endButton>
+			<Button text="{i18n>sampleDialog.cancel}" press=".onCancel" />
+		</endButton>
+	</Dialog>
+</core:FragmentDefinition>

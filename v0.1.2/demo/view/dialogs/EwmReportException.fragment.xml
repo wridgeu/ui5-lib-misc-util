@@ -1,0 +1,41 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog
+		core:require="{ formatMessage: 'sap/base/strings/formatMessage' }"
+		id="reportExceptionDialog"
+		title="{i18n>ewmPackstation.exceptionDialogTitle}"
+		class="sapUiContentPadding"
+		initialFocus="reportExceptionConfirmBtn"
+		busy="{= ${actions>/running} === 'reportException' }"
+		busyIndicatorDelay="0"
+		escapeHandler=".onEscapeDialog">
+		<VBox renderType="Bare">
+			<ObjectStatus title="{i18n>ewmPackstation.exceptionDialogTask}"
+				text="{ws>/selectedTask/warehouseTask}" class="sapUiTinyMarginBottom" />
+			<ObjectStatus title="{i18n>ewmPackstation.exceptionDialogProduct}"
+				text="{parts: ['i18n>ewmPackstation.pkgMatValue', 'ws>/selectedTask/product', 'ws>/selectedTask/productDescription'], formatter: 'formatMessage'}"
+				class="sapUiSmallMarginBottom" />
+			<Label text="{i18n>ewmPackstation.exceptionDialogCode}" labelFor="exceptionCodeSelect" />
+			<Select id="exceptionCodeSelect" selectedKey="{ws>/dialog/exceptionCode}" width="100%" class="sapUiSmallMarginBottom">
+				<items>
+					<core:Item key="BIDP" text="{i18n>ewmPackstation.exCodeBidp}" />
+					<core:Item key="DIFW" text="{i18n>ewmPackstation.exCodeDifw}" />
+				</items>
+			</Select>
+			<Label text="{i18n>ewmPackstation.exceptionDialogNote}" labelFor="exceptionNoteInput" />
+			<Input id="exceptionNoteInput"
+				value="{ws>/dialog/exceptionNote}"
+				placeholder="{i18n>ewmPackstation.exceptionDialogNotePlaceholder}"
+				width="100%" />
+		</VBox>
+		<buttons>
+			<Button id="reportExceptionConfirmBtn"
+				text="{i18n>ewmPackstation.exceptionDialogConfirm}"
+				type="Emphasized"
+				enabled="{= !${actions>/busy} }"
+				press=".onAction('reportException')" />
+			<Button text="{i18n>ewmPackstation.cancel}"
+				press=".onCloseActiveDialog"
+				enabled="{= !${actions>/busy} }" />
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

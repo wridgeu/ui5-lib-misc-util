@@ -1,0 +1,15 @@
+/*
+ * Container styling for the CellGrid nesting demo.
+ *
+ * The library paints the inner grid (.ui5MiscUtilCellGridCell__inner)
+ * and lays out the header strip, but leaves the header unstyled so consumers
+ * can theme it. This gives it a tint and a compact box, so the recursive
+ * structure reads at a glance.
+ */
+
+.ui5MiscUtilCellGridCell__containerHeader {
+	background: var(--sapList_HeaderBackground, rgba(0, 0, 0, 0.04));
+	padding: 0.125rem 0.25rem;
+	min-height: 1.25rem;
+	box-sizing: border-box;
+}

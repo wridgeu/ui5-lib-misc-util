@@ -1,0 +1,90 @@
+{
+	"columns": 4,
+	"rows": 3,
+	"items": [
+		{
+			"key": "item1",
+			"column": 1,
+			"row": 1,
+			"columnSpan": 2,
+			"rowSpan": 1,
+			"title": "Item 1",
+			"subtitle": "Large item",
+			"state": "",
+			"movable": true,
+			"displaceable": true
+		},
+		{
+			"key": "item2",
+			"column": 3,
+			"row": 1,
+			"columnSpan": 1,
+			"rowSpan": 2,
+			"title": "Item 2",
+			"subtitle": "Tall item",
+			"state": "",
+			"movable": true,
+			"displaceable": true
+		},
+		{
+			"key": "item3",
+			"column": 4,
+			"row": 1,
+			"columnSpan": 1,
+			"rowSpan": 1,
+			"title": "Item 3",
+			"subtitle": "",
+			"state": "",
+			"movable": true,
+			"displaceable": true
+		},
+		{
+			"key": "item4",
+			"column": 1,
+			"row": 2,
+			"columnSpan": 1,
+			"rowSpan": 1,
+			"title": "Item 4",
+			"subtitle": "Small",
+			"state": "",
+			"movable": true,
+			"displaceable": true
+		},
+		{
+			"key": "item5",
+			"column": 2,
+			"row": 2,
+			"columnSpan": 1,
+			"rowSpan": 1,
+			"title": "Item 5",
+			"subtitle": "",
+			"state": "",
+			"movable": true,
+			"displaceable": true
+		},
+		{
+			"key": "item6",
+			"column": 1,
+			"row": 3,
+			"columnSpan": 2,
+			"rowSpan": 1,
+			"title": "Item 6",
+			"subtitle": "Bottom row",
+			"state": "",
+			"movable": true,
+			"displaceable": true
+		},
+		{
+			"key": "item7",
+			"column": 4,
+			"row": 2,
+			"columnSpan": 1,
+			"rowSpan": 2,
+			"title": "Item 7",
+			"subtitle": "Corner item",
+			"state": "",
+			"movable": true,
+			"displaceable": true
+		}
+	]
+}

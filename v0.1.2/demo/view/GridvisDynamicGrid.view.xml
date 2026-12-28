@@ -1,0 +1,252 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisDynamicGrid"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:f="sap.f"
+	xmlns:grid="sap.ui.layout.cssgrid"
+	xmlns:dynamicgrid="ui5.misc.util.spatial.dynamicgrid"
+	core:require="{ formatMessage: 'sap/base/strings/formatMessage' }">
+	<Page title="{i18n>dynamicGrid.dynamicGridPlayground}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<MessageStrip text="{i18n>dynamicgrid.intro.text}" type="Information"
+					showIcon="true" class="sapUiSmallMarginBottom" />
+
+				<!-- Controls bar: each label+input pair is its own non-wrapping HBox so a
+				     narrow viewport wraps between pairs, never inside one. -->
+				<HBox alignItems="Center" class="sapUiTinyMarginBottom" wrap="Wrap">
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+						<Label text="{i18n>dynamicGrid.columns}" labelFor="colsInput" class="sapUiTinyMarginEnd" />
+						<StepInput id="colsInput" min="1" max="12" value="{/columns}"
+							change=".onDimChange" />
+					</HBox>
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+						<Label text="{i18n>basicCellGrid.rows}" labelFor="rowsInput" class="sapUiTinyMarginEnd" />
+						<StepInput id="rowsInput" min="1" max="12" value="{/rows}"
+							change=".onDimChange" />
+					</HBox>
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+						<Switch id="showPlaceholdersSwitch" state="{/showPlaceholders}" />
+						<Label text="{i18n>dynamicGrid.showPlaceholders}" labelFor="showPlaceholdersSwitch" class="sapUiTinyMarginBegin" />
+					</HBox>
+					<Button text="{i18n>dynamicgrid.clearButton}"
+						tooltip="{i18n>dynamicgrid.clearTooltip}" press=".onReset" />
+				</HBox>
+				<Text text="{i18n>dynamicgrid.shrinkHint}" class="sapUiSmallMarginBottom" />
+
+				<!-- Grid and cell editor side by side; the editor wraps below on narrow widths. -->
+				<FlexBox wrap="Wrap" alignItems="Start">
+					<VBox>
+						<layoutData>
+							<FlexItemData growFactor="2" baseSize="24rem" minWidth="0" />
+						</layoutData>
+						<Text text="{= formatMessage(${i18n>dynamicgrid.loadedPreset}, [${/loadedPreset}]) }"
+							visible="{= !!${/loadedPreset} }" class="sapUiTinyMarginBottom" />
+						<Text text="{/loadedHint}" visible="{= !!${/loadedHint} }"
+							class="sapUiTinyMarginBottom" />
+						<!-- #region doc:dynamicgrid-bound -->
+						<core:InvisibleText id="mainGridLabel" text="{i18n>dynamicGrid.dynamicGridPlayground_2}" />
+						<Panel id="gridPanel" height="{/gridHeight}">
+							<dynamicgrid:DynamicGrid id="mainGrid" width="100%" height="100%"
+								ariaLabelledBy="mainGridLabel"
+								gap="{/gap}"
+								placeholderClass="{= ${/placeholderAccent} ? 'demoPlaceholderAccent' : '' }"
+								maxCols="{/columns}" maxRows="{/rows}"
+								showPlaceholders="{/showPlaceholders}"
+								itemPress=".onItemPress"
+								placeholderPress=".onPlaceholderPress"
+								items="{/items}">
+								<dynamicgrid:DynamicGridItem gridX="{gridX}" gridY="{gridY}"
+									spanX="{spanX}" spanY="{spanY}" present="{present}"
+									fillDirection="{fillDirection}" fillScope="{fillScope}"
+									title="{title}" subtitle="{subtitle}" state="{state}"
+									customClass="{= ${/selectedKeys}.indexOf(${gridX} + '-' + ${gridY}) !== -1 ? 'ui5MiscUtilDynamicGridCell--playgroundSelected' : '' }" />
+							</dynamicgrid:DynamicGrid>
+						</Panel>
+						<!-- #endregion doc:dynamicgrid-bound -->
+					</VBox>
+
+					<!-- Cell editor -->
+					<Panel headerText="{i18n>dynamicGrid.selectedCellS}"
+						visible="{= ${/selectedKeys}.length &gt; 0 }"
+						class="sapUiTinyMarginBegin">
+						<layoutData>
+							<FlexItemData growFactor="1" baseSize="18rem" minWidth="0" />
+						</layoutData>
+						<VBox class="sapUiSmallMargin">
+							<Text text="{= ${/selectedLabels}.join(', ') }" />
+							<Text text="{i18n>dynamicgrid.absentNote}" visible="{= !${/editor/present} }" />
+							<HBox alignItems="Center" class="sapUiSmallMarginTop">
+								<Switch id="presentSwitch" state="{/editor/present}" change=".onPresentChange" />
+								<Label text="{i18n>dynamicGrid.present}" labelFor="presentSwitch" class="sapUiTinyMarginBegin" />
+							</HBox>
+							<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
+								<Button text="{i18n>dynamicGrid.merge}" press=".onMerge"
+									tooltip="{i18n>dynamicgrid.mergeTooltip}"
+									enabled="{= ${/selectedKeys}.length &gt;= 2 }" />
+								<Button text="{i18n>dynamicGrid.unmerge}" press=".onUnmerge"
+									tooltip="{i18n>dynamicgrid.unmergeTooltip}"
+									enabled="{/editor/canUnmerge}"
+									class="sapUiTinyMarginBegin" />
+								<MessageStrip
+									text="{= formatMessage(${i18n>dynamicgrid.mergeError}, [${/mergeError}]) }"
+									type="Error"
+									showIcon="true"
+									class="sapUiTinyMarginBegin"
+									visible="{= !!${/mergeError} }" />
+							</HBox>
+							<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
+								<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+									<Label text="{i18n>dynamicgrid.titleLabel}" labelFor="titleInput" class="sapUiTinyMarginEnd" />
+									<Input id="titleInput" value="{/editor/title}" change=".onTitleChange" />
+								</HBox>
+								<HBox alignItems="Center">
+									<Label text="{i18n>dynamicgrid.subtitleLabel}" labelFor="subtitleInput" class="sapUiTinyMarginEnd" />
+									<Input id="subtitleInput" value="{/editor/subtitle}" change=".onSubtitleChange" />
+								</HBox>
+							</HBox>
+							<HBox alignItems="Center" class="sapUiSmallMarginTop">
+								<Label text="{i18n>dynamicgrid.stateLabel}" labelFor="stateSelect" class="sapUiTinyMarginEnd" />
+								<Select id="stateSelect" selectedKey="{/editor/state}" change=".onStateChange">
+									<core:Item key="default" text="{i18n>dynamicGrid.default}" />
+									<core:Item key="error" text="{i18n>dynamicGrid.error}" />
+									<core:Item key="warning" text="{i18n>dynamicGrid.warning}" />
+									<core:Item key="success" text="{i18n>dynamicGrid.success}" />
+									<core:Item key="information" text="{i18n>dynamicGrid.information}" />
+									<core:Item key="active" text="{i18n>dynamicGrid.active}" />
+									<core:Item key="blocked" text="{i18n>dynamicGrid.blocked}" />
+								</Select>
+							</HBox>
+							<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
+								<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+									<Label text="{i18n>dynamicGrid.fillDirection}" labelFor="fillDirectionSelect" class="sapUiTinyMarginEnd" />
+									<Select id="fillDirectionSelect" selectedKey="{/editor/fillDirection}"
+										change=".onFillDirectionChange">
+										<core:Item key="Row" text="{i18n>dynamicGrid.row}" />
+										<core:Item key="Column" text="{i18n>dynamicGrid.column}" />
+										<core:Item key="None" text="{i18n>basicCellGrid.none}" />
+									</Select>
+								</HBox>
+								<HBox alignItems="Center">
+									<Label text="{i18n>dynamicGrid.fillScope}" labelFor="fillScopeSelect" class="sapUiTinyMarginEnd" />
+									<Select id="fillScopeSelect" selectedKey="{/editor/fillScope}" change=".onFillScopeChange">
+										<core:Item key="All" text="{i18n>dynamicGrid.all}" />
+										<core:Item key="Neighbors" text="{i18n>dynamicGrid.neighbors}" />
+									</Select>
+								</HBox>
+							</HBox>
+						</VBox>
+					</Panel>
+				</FlexBox>
+
+				<!-- Preset bar: one tab stop, arrow keys between cards, Enter
+				     loads the focused preset. Grouped by category; the loaded
+				     preset is the selected card. Each card carries a
+				     `data-critical` attribute (CustomData) so CSS can highlight
+				     the common-pattern presets. -->
+				<Panel expandable="true" expanded="true" headerText="{i18n>dynamicgrid.presetsHeader}"
+					class="sapUiSmallMarginTop">
+					<!-- Legend: explains the thumbnail color coding -->
+					<HBox alignItems="Center" class="demoPresetLegend sapUiTinyMarginBottom"
+						wrap="Wrap">
+						<Text text="{i18n>dynamicGrid.legend}" class="demoPresetLegend__heading sapUiTinyMarginEnd" />
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--present&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicGrid.present}" class="demoPresetLegend__label" />
+						</HBox>
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--row&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicGrid.rowFillHorizontal}" class="demoPresetLegend__label" />
+						</HBox>
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--col&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicGrid.columnFillVertical}" class="demoPresetLegend__label" />
+						</HBox>
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--none&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicGrid.nonePlaceholder}" class="demoPresetLegend__label" />
+						</HBox>
+						<HBox alignItems="Center" class="demoPresetLegend__entry">
+							<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetLegend__swatch--critical&quot;&gt;&lt;/span&gt;" />
+							<Text text="{i18n>dynamicgrid.legend.critical}" class="demoPresetLegend__label" />
+						</HBox>
+					</HBox>
+					<f:GridList id="presetBar" mode="SingleSelectMaster"
+						items="{ path: '/presets', sorter: { path: 'category', group: '.categoryGroup' } }"
+						ariaLabelledBy="presetBarLabel"
+						itemPress=".onPresetPress" class="sapUiTinyMarginBottom">
+						<f:customLayout>
+							<grid:GridBoxLayout boxWidth="7.5rem" />
+						</f:customLayout>
+						<CustomListItem type="Active" class="demoPresetCard"
+							selected="{= ${name} === ${/loadedPreset} }">
+							<customData>
+								<!-- writeToDom requires a string value (non-strings
+								     are rejected with a logged error), so coerce explicitly. -->
+								<core:CustomData key="critical"
+									value="{= ${critical} ? 'true' : 'false' }"
+									writeToDom="true" />
+							</customData>
+							<core:HTML content="{thumbnailHtml}" />
+							<Text text="{name}" class="demoPresetCard__name" />
+							<!-- tooltip surfaces the full hint on hover; the visible
+							     one is ellipsis-truncated to one line, the full text
+							     shows above the grid once the preset is loaded. -->
+							<Text text="{hint}" tooltip="{hint}" class="demoPresetCard__hint" maxLines="1" />
+						</CustomListItem>
+					</f:GridList>
+					<core:InvisibleText id="presetBarLabel" text="{i18n>dynamicGrid.layoutPresets}" />
+				</Panel>
+
+				<!-- Advanced: library properties the playground does not need by default. -->
+				<Panel expandable="true" expanded="false" headerText="{i18n>dynamicgrid.advancedHeader}"
+					class="sapUiSmallMarginTop">
+					<VBox class="sapUiSmallMargin">
+						<HBox alignItems="Center" wrap="Wrap">
+							<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+								<Label text="{i18n>dynamicgrid.gapLabel}" labelFor="gapInput" class="sapUiTinyMarginEnd" />
+								<StepInput id="gapInput" min="0" max="20" value="{/gap}" />
+							</HBox>
+							<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+								<Label text="{i18n>dynamicgrid.heightLabel}" labelFor="heightSelect" class="sapUiTinyMarginEnd" />
+								<Select id="heightSelect" selectedKey="{/gridHeight}">
+									<core:Item key="400px" text="400px" />
+									<core:Item key="600px" text="600px" />
+								</Select>
+							</HBox>
+							<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+								<Switch id="accentSwitch" state="{/placeholderAccent}" />
+								<Label text="{i18n>dynamicgrid.accentLabel}" labelFor="accentSwitch" class="sapUiTinyMarginBegin" />
+							</HBox>
+							<HBox alignItems="Center">
+								<Switch id="contrastSwitch" change=".onHighContrastChange" />
+								<Label text="{i18n>dynamicgrid.contrastLabel}" labelFor="contrastSwitch" class="sapUiTinyMarginBegin" />
+							</HBox>
+						</HBox>
+
+						<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
+							<Button text="{i18n>dynamicgrid.invalidButton}" press=".onInvalidInput" />
+							<MessageStrip text="{i18n>dynamicgrid.invalidNote}" type="Warning"
+								showIcon="true" class="sapUiTinyMarginBegin"
+								visible="{/invalidShown}" />
+						</HBox>
+
+						<Title text="{i18n>dynamicgrid.contentHeader}" level="H3" titleStyle="H5"
+							class="sapUiSmallMarginTop" />
+						<Text text="{i18n>dynamicgrid.contentNote}" class="sapUiTinyMarginBottom" />
+						<core:InvisibleText id="contentGridLabel" text="{i18n>dynamicGrid.customCellContent}" />
+						<dynamicgrid:DynamicGrid id="contentGrid" width="100%" height="6rem"
+							ariaLabelledBy="contentGridLabel" maxCols="2" maxRows="1">
+							<dynamicgrid:DynamicGridItem gridX="1" gridY="1">
+								<ObjectStatus text="{i18n>dynamicgrid.content.ok}" state="Success" />
+							</dynamicgrid:DynamicGridItem>
+							<dynamicgrid:DynamicGridItem gridX="2" gridY="1">
+								<ObjectStatus text="{i18n>dynamicgrid.content.late}" state="Warning" />
+							</dynamicgrid:DynamicGridItem>
+						</dynamicgrid:DynamicGrid>
+					</VBox>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

@@ -1,8 +1,13 @@
 {
-  "latest": "v0.1.1",
+  "latest": "v0.1.2",
   "versions": [
     {
-      "label": "v0.1.1 (latest)",
+      "label": "v0.1.2 (latest)",
+      "path": "/ui5-lib-misc-util/v0.1.2/",
+      "tag": "v0.1.2"
+    },
+    {
+      "label": "v0.1.1",
       "path": "/ui5-lib-misc-util/v0.1.1/",
       "tag": "v0.1.1"
     },

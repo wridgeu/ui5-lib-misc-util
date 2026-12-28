@@ -1,0 +1,314 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisCompartmentGrid"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:compartmentgrid="ui5.misc.util.spatial.compartmentgrid"
+	core:require="{
+		lib: 'ui5/misc/util/library',
+		formatter: 'demo/util/app/model/formatter'
+	}">
+	<Page id="compartmentgrid-page" title="{i18n>compartmentgrid.pageTitle}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<!-- Start here -->
+				<Text text="{i18n>compartmentgrid.intro.text}" class="sapUiSmallMarginBottom" />
+
+				<!-- Section 1: Generic CompartmentGrid playground -->
+				<core:InvisibleText id="compartmentgrid-generic-label" text="{i18n>compartmentgrid.genericTitle}" />
+				<Panel headerText="{i18n>compartmentgrid.genericTitle}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiTinyMargin">
+						<!-- Group: Layout (generic grid only) -->
+						<Title text="{i18n>compartmentgrid.group.layout}" level="H3" titleStyle="H5" />
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.scenarioLabel}" labelFor="compartmentGridScenarioSelect" />
+								<Select id="compartmentGridScenarioSelect" selectedKey="{playground>/scenario}" change=".onScenarioChange" width="14rem">
+									<items>
+										<core:Item key="0" text="{i18n>compartmentgrid.scenario.defaultStates}" />
+										<core:Item key="1" text="{i18n>compartmentgrid.scenario.plain3x3}" />
+										<core:Item key="2" text="{i18n>compartmentgrid.scenario.spanningTopRow}" />
+										<core:Item key="3" text="{i18n>compartmentgrid.scenario.mixedStates}" />
+										<core:Item key="4" text="{i18n>compartmentgrid.scenario.sparse}" />
+										<core:Item key="5" text="{i18n>compartmentgrid.scenario.customStates}" />
+										<core:Item key="6" text="{i18n>compartmentgrid.scenario.badData}" />
+										<core:Item key="7" text="{i18n>compartmentgrid.scenario.tallAndWide}" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.columnsLabel}" labelFor="compartmentGridColsInput" />
+								<StepInput id="compartmentGridColsInput" value="{playground>/columns}" min="1" step="1" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.rowsLabel}" labelFor="compartmentGridRowsInput" />
+								<StepInput id="compartmentGridRowsInput" value="{playground>/rows}" min="1" step="1" width="7rem" />
+							</VBox>
+							<VBox justifyContent="End">
+								<Button text="{i18n>compartmentgrid.resetButton}" press=".onResetToDefaults" icon="sap-icon://reset" />
+							</VBox>
+						</HBox>
+						<Text text="{i18n>compartmentgrid.clampHint}" class="sapUiTinyMarginBottom" />
+						<MessageStrip
+							text="{i18n>compartmentgrid.reservedStatesNote}"
+							type="Information"
+							showIcon="true"
+							visible="{= ${playground>/scenario} === '5' }"
+							class="sapUiTinyMarginBottom" />
+						<MessageStrip
+							text="{i18n>compartmentgrid.badDataNote}"
+							type="Information"
+							showIcon="true"
+							visible="{= ${playground>/scenario} === '6' }"
+							class="sapUiTinyMarginBottom" />
+
+						<!--
+							Group: applies to the Generic and EWM CompartmentGrid instances on this
+							page (not the 1xN light bar). Narrow widths truncate the one-line EWM
+							texts; the concentric-corner radius follows the outer dimensions.
+						-->
+						<Title text="{i18n>compartmentgrid.group.shared}" level="H3" titleStyle="H5" />
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.startCornerLabel}" labelFor="compartmentGridStartCornerSelect" />
+								<Select id="compartmentGridStartCornerSelect" selectedKey="{playground>/startCorner}" width="9rem">
+									<items>
+										<core:Item key="{:= lib.StartCorner.TopLeft}" text="{i18n>compartmentgrid.startCorner.topLeft}" />
+										<core:Item key="{:= lib.StartCorner.TopRight}" text="{i18n>compartmentgrid.startCorner.topRight}" />
+										<core:Item key="{:= lib.StartCorner.BottomLeft}" text="{i18n>compartmentgrid.startCorner.bottomLeft}" />
+										<core:Item key="{:= lib.StartCorner.BottomRight}" text="{i18n>compartmentgrid.startCorner.bottomRight}" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.cornerShapeLabel}" labelFor="compartmentGridCornerShapeSelect" />
+								<Select id="compartmentGridCornerShapeSelect" selectedKey="{playground>/cornerShape}" change=".onCornerShapeChange" width="8rem">
+									<items>
+										<core:Item key="{:= lib.CornerShape.Rounded}" text="{i18n>compartmentgrid.cornerShape.rounded}" />
+										<core:Item key="{:= lib.CornerShape.Sharp}" text="{i18n>compartmentgrid.cornerShape.sharp}" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.widthLabel}" labelFor="compartmentGridWidthInput" />
+								<Input id="compartmentGridWidthInput" value="{path: 'playground>/width', mode: 'OneWay'}" change=".onSizeChange" valueStateText="{i18n>compartmentgrid.sizeInvalid}" placeholder="30rem" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.heightLabel}" labelFor="compartmentGridHeightInput" />
+								<Input id="compartmentGridHeightInput" value="{path: 'playground>/height', mode: 'OneWay'}" change=".onSizeChange" valueStateText="{i18n>compartmentgrid.sizeInvalid}" placeholder="20rem" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.widthPresetLabel}" labelFor="compartmentGridWidthPreset" />
+								<SegmentedButton id="compartmentGridWidthPreset" selectedKey="{playground>/width}" selectionChange=".onWidthPresetChange" width="15rem">
+									<items>
+										<SegmentedButtonItem key="14rem" text="{i18n>compartmentgrid.widthPreset.narrow}" />
+										<SegmentedButtonItem key="30rem" text="{i18n>compartmentgrid.widthPreset.default}" />
+										<SegmentedButtonItem key="45rem" text="{i18n>compartmentgrid.widthPreset.wide}" />
+									</items>
+								</SegmentedButton>
+							</VBox>
+							<CheckBox wrapping="true" text="{i18n>compartmentgrid.themedLabel}" selected="{playground>/themed}" select=".onThemedToggle" />
+						</HBox>
+						<Text text="{i18n>compartmentgrid.sizingNote}" class="sapUiTinyMarginBottom" />
+
+						<!-- Group: Header (generic grid only; the EWM grid uses the header aggregation) -->
+						<Title text="{i18n>compartmentgrid.group.header}" level="H3" titleStyle="H5" />
+						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.titleLabel}" labelFor="compartmentGridTitleInput" />
+								<Input id="compartmentGridTitleInput" value="{playground>/title}" width="13rem" valueLiveUpdate="true" placeholder="HU-001" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.subtitleLabel}" labelFor="compartmentGridSubtitleInput" />
+								<Input id="compartmentGridSubtitleInput" value="{playground>/subtitle}" width="15rem" valueLiveUpdate="true" placeholder="{i18n>compartmentgrid.subtitlePlaceholder}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.headerTextAlignLabel}" labelFor="compartmentGridHeaderTextAlignSelect" />
+								<Select id="compartmentGridHeaderTextAlignSelect" selectedKey="{playground>/headerTextAlign}" width="8rem">
+									<items>
+										<core:Item key="Begin" text="{i18n>compartmentgrid.textAlign.begin}" />
+										<core:Item key="Center" text="{i18n>compartmentgrid.textAlign.center}" />
+										<core:Item key="End" text="{i18n>compartmentgrid.textAlign.end}" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
+						<Text text="{i18n>compartmentgrid.headerHint}" class="sapUiTinyMarginBottom" />
+
+						<!-- Group: Selection (generic grid only) -->
+						<Title text="{i18n>compartmentgrid.group.selection}" level="H3" titleStyle="H5" />
+						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.selectedKeyLabel}" labelFor="compartmentGridSelectedKeyInput" />
+								<Input id="compartmentGridSelectedKeyInput" value="{playground>/selectedKey}" width="13rem" valueLiveUpdate="true" />
+							</VBox>
+							<CheckBox wrapping="true" text="{i18n>compartmentgrid.vetoLabel}" selected="{playground>/vetoSelection}" />
+						</HBox>
+						<Text text="{i18n>compartmentgrid.selectedKeyHint}" class="sapUiTinyMarginBottom" />
+
+						<!-- Bare: no .sapMFlexItem wrapper, so the grid shrinks and demoCenterSafe's auto margins centre it (unlike justifyContent=Center, overflow only at the end) -->
+						<HBox width="100%" renderType="Bare" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+							<compartmentgrid:CompartmentGrid id="demo-compartmentgrid-generic"
+								class="demoCenterSafe"
+								ariaLabelledBy="compartmentgrid-generic-label"
+								title="{playground>/title}"
+								subtitle="{playground>/subtitle}"
+								headerTextAlign="{playground>/headerTextAlign}"
+								columns="{playground>/columns}"
+								rows="{playground>/rows}"
+								startCorner="{playground>/startCorner}"
+								cornerShape="{playground>/cornerShape}"
+								selectedKey="{playground>/selectedKey}"
+								itemPress=".onItemPress"
+								items="{compartmentgrid>/items}"
+								width="{playground>/width}"
+								height="{playground>/height}">
+								<compartmentgrid:CompartmentGridItem
+									key="{compartmentgrid>key}"
+									logPos="{compartmentgrid>logPos}"
+									columnSpan="{compartmentgrid>columnSpan}"
+									rowSpan="{compartmentgrid>rowSpan}"
+									title="{compartmentgrid>title}"
+									subtitle="{compartmentgrid>subtitle}"
+									state="{compartmentgrid>state}" />
+							</compartmentgrid:CompartmentGrid>
+						</HBox>
+
+						<!-- Selected indicator and newest event -->
+						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['playground>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'compartmentgrid>/items'], formatter: 'formatter.grid.selectedCompartment'}" />
+						<Text text="{path: 'playground>/eventLog', formatter: 'formatter.grid.lastEvent'}" />
+					</VBox>
+				</Panel>
+
+				<!-- Section 2: EWM CompartmentGrid playground -->
+				<Panel headerText="{i18n>compartmentgrid.ewmTitle}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiTinyMargin">
+						<!-- Controls row -->
+						<HBox alignItems="End" class="sapUiTinyMarginBottom">
+							<Button text="{i18n>compartmentgrid.pickTargetButton}" press=".onSimulatePickTarget" type="Default" />
+						</HBox>
+
+						<HBox width="100%" renderType="Bare" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+							<compartmentgrid:CompartmentGrid id="demo-compartmentgrid-ewm"
+								class="demoCenterSafe"
+								columns="{ewm>/columns}"
+								cornerShape="{playground>/cornerShape}"
+								height="{playground>/height}"
+								rows="{ewm>/rows}"
+								itemPress=".onItemPress"
+								items="{ewm>/items}"
+								selectedKey="{ewm>/selectedKey}"
+								startCorner="{playground>/startCorner}"
+								width="{playground>/width}">
+								<!-- Header aggregation overrides the property-driven title/subtitle path -->
+								<compartmentgrid:header>
+									<Title text="{ewm>/huident}" level="H4" />
+									<ObjectStatus state="Success" text="{i18n>compartmentgrid.readyToShip}" />
+								</compartmentgrid:header>
+								<compartmentgrid:CompartmentGridItem
+									key="{ewm>huident}"
+									logPos="{ewm>logPos}"
+									columnSpan="{ewm>columnSpan}"
+									rowSpan="{ewm>rowSpan}"
+									state="{ewm>state}">
+									<compartmentgrid:content>
+										<core:Fragment fragmentName="demo.util.app.fragment.CompartmentGridItemMaterialContent" type="XML" />
+									</compartmentgrid:content>
+								</compartmentgrid:CompartmentGridItem>
+							</compartmentgrid:CompartmentGrid>
+						</HBox>
+
+						<!-- Selected indicator -->
+						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['ewm>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'ewm>/items'], formatter: 'formatter.grid.selectedCompartment'}" />
+					</VBox>
+				</Panel>
+
+				<!-- Section 3: 1xN Virtual Pick/Put Light Bar -->
+				<Panel id="lightBarPanel" headerText="{i18n>compartmentgrid.lightBarTitle}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiTinyMargin">
+						<Text text="{i18n>compartmentgrid.lightBarIntro}" class="sapUiSmallMarginBottom" />
+
+						<HBox alignItems="End" wrap="Wrap" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+								<Label text="{i18n>compartmentgrid.lightBarModeLabel}" labelFor="lightBarModeSegmented" />
+								<SegmentedButton
+									id="lightBarModeSegmented"
+									selectedKey="{lightBar>/mode}"
+									selectionChange=".onLightBarModeChange"
+									width="auto"
+								>
+									<items>
+										<SegmentedButtonItem key="opA" text="{i18n>compartmentgrid.lightBarModeOpA}" />
+										<SegmentedButtonItem key="opB" text="{i18n>compartmentgrid.lightBarModeOpB}" />
+										<SegmentedButtonItem key="both" text="{i18n>compartmentgrid.lightBarModeBoth}" />
+									</items>
+								</SegmentedButton>
+							</VBox>
+							<Button
+								id="lightBarNextStepBtn"
+								text="{i18n>compartmentgrid.lightBarNextStep}"
+								icon="sap-icon://navigation-right-arrow"
+								type="{path: 'lightBar>/instructionState', formatter: 'formatter.lightBar.nextStepButtonType'}"
+								press=".onLightBarNextStep"
+								class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
+							/>
+							<Button
+								id="lightBarResetBtn"
+								text="{i18n>compartmentgrid.lightBarReset}"
+								icon="sap-icon://reset"
+								press=".onLightBarReset"
+								class="sapUiTinyMarginBottom"
+							/>
+						</HBox>
+
+						<HBox width="100%" renderType="Bare" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+							<!-- #region doc:compartmentgrid-lightbar-xml -->
+							<compartmentgrid:CompartmentGrid
+								id="demo-compartmentgrid-lightbar"
+								class="demoLightBar"
+								columns="{lightBar>/columns}"
+								rows="1"
+								selectionEnabled="false"
+								cornerShape="Rounded"
+								width="100%"
+								itemPress=".onLightBarItemPress"
+								items="{lightBar>/slots}"
+							>
+								<compartmentgrid:header>
+									<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" width="100%" class="demoLightBarHeader">
+										<Title
+											text="{parts: [
+												'i18n>compartmentgrid.lightBarStationStep',
+												'i18n>compartmentgrid.lightBarStationTitle',
+												'lightBar>/step',
+												'lightBar>/totalSteps'
+											], formatter: 'formatter.lightBar.stationStepText'}"
+											level="H3"
+											titleStyle="H5"
+										/>
+										<ObjectStatus
+											id="lightBarStatus"
+											text="{lightBar>/instruction}"
+											state="{lightBar>/instructionState}"
+										/>
+									</HBox>
+								</compartmentgrid:header>
+								<compartmentgrid:CompartmentGridItem
+									key="{lightBar>key}"
+									logPos="{lightBar>logPos}"
+									state="{lightBar>state}"
+								>
+									<compartmentgrid:content>
+										<core:Fragment fragmentName="demo.util.app.fragment.CompartmentGridLightBarSlot" type="XML" />
+									</compartmentgrid:content>
+								</compartmentgrid:CompartmentGridItem>
+							</compartmentgrid:CompartmentGrid>
+							<!-- #endregion doc:compartmentgrid-lightbar-xml -->
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>
