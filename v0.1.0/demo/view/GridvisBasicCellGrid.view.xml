@@ -1,0 +1,349 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisBasicCellGrid"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:basiccellgrid="ui5.misc.util.spatial.basiccellgrid">
+	<Page id="basicCellGridPage" title="{i18n>basicCellGrid.basicCellGridDemo}" titleLevel="H1" showNavButton="{= !${app>/inShell} }" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<VBox binding="{intro>/}">
+					<core:Fragment fragmentName="demo.util.app.fragment.PageIntro" type="XML" />
+				</VBox>
+				<Panel headerText="{i18n>basicCellGrid.playground}" expandable="true" expanded="{playground>/playgroundExpanded}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiTinyMargin">
+						<!-- Row 1: Presets and reset (quick-start row). -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.scenario}" labelFor="scenarioSelect" />
+								<Select id="scenarioSelect" selectedKey="{playground>/scenario}" enabled="{= ${playground>/activePreset} !== 'content'}" change=".onScenarioPresetChange" width="14rem" tooltip="{i18n>basicCellGrid.scenarioTooltip}">
+									<items>
+										<core:Item key="" text="{i18n>basicCellGrid.manual}" />
+										<core:Item key="fluid" text="{i18n>basicCellGrid.fluidDefault}" />
+										<core:Item key="pegboard" text="{i18n>basicCellGrid.pegboardFitGrid}" />
+										<core:Item key="fluidInFixed" text="{i18n>basicCellGrid.fluidCellsFixedBox}" />
+										<core:Item key="fixedInFixed" text="{i18n>basicCellGrid.fixedCellsFixedBox}" />
+										<core:Item key="narrowBox" text="{i18n>basicCellGrid.narrowBox}" />
+										<core:Item key="autoCells" text="{i18n>basicCellGrid.autoSizedCells}" />
+										<core:Item key="largeGrid" text="{i18n>basicCellGrid.large10x10Grid}" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.itemLayout}" labelFor="layoutSelect" />
+								<Select id="layoutSelect" selectedKey="{playground>/activePreset}" change=".onLayoutPresetChange" width="8rem">
+									<items>
+										<core:Item key="default" text="{i18n>basicCellGrid.default}" />
+										<core:Item key="states" text="{i18n>basicCellGrid.states}" />
+										<core:Item key="sparse" text="{i18n>basicCellGrid.sparse}" />
+										<core:Item key="full" text="{i18n>basicCellGrid.full3x3}" />
+										<core:Item key="spanning" text="{i18n>basicCellGrid.spanning}" />
+										<core:Item key="overflowing" text="{i18n>basicCellGrid.overflowingSpans}" />
+										<core:Item key="content" text="{i18n>basicCellGrid.content}" />
+									</items>
+								</Select>
+							</VBox>
+							<HBox alignItems="End" class="sapUiTinyMarginEnd">
+								<VBox>
+									<Label text="{i18n>basicCellGrid.noDrop}" labelFor="noDropModeSelect" />
+									<Select id="noDropModeSelect" selectedKey="{playground>/noDropZoneMode}" enabled="{= ${playground>/activePreset} !== 'content'}" tooltip="{= ${playground>/activePreset} === 'content' ? ${i18n>basicCellGrid.noDropDisabledTooltip} : '' }" change=".onNoDropZonesChange" width="18rem">
+										<items>
+											<core:Item key="" text="{i18n>basicCellGrid.off}" />
+											<core:Item key="filter" text="{i18n>basicCellGrid.dropFilterNonVisual}" />
+											<core:Item key="placeholder" text="{i18n>basicCellGrid.pinnedPlaceholderVisual}" />
+										</items>
+									</Select>
+								</VBox>
+								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>basicCellGrid.aboutNoDropModes}" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
+							<VBox class="sapUiTinyMarginEnd" justifyContent="End">
+								<Button text="{i18n>basicCellGrid.reset}" press=".onResetLayout" icon="sap-icon://reset" />
+							</VBox>
+						</HBox>
+
+						<!-- Row 2: Grid topology + cell/container sizing. -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.cols}" labelFor="colsInput" />
+								<StepInput id="colsInput" value="{playground>/columns}" min="1" max="50" step="1" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.rows}" labelFor="rowsInput" />
+								<StepInput id="rowsInput" value="{playground>/rows}" min="1" max="50" step="1" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.cellWidth}" labelFor="cellWidthInput" />
+								<Input id="cellWidthInput" value="{playground>/cellWidth}" width="4.5rem" valueLiveUpdate="true" placeholder="1fr" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.cellHeight}" labelFor="cellHeightInput" />
+								<Input id="cellHeightInput" value="{playground>/cellHeight}" width="4.5rem" valueLiveUpdate="true" placeholder="5rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.gap}" labelFor="gapInput" />
+								<Input id="gapInput" value="{playground>/gap}" width="4.5rem" valueLiveUpdate="true" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.width}" labelFor="widthInput" />
+								<Input id="widthInput" value="{playground>/width}" width="5.5rem" valueLiveUpdate="true" placeholder="{i18n>basicCellGrid.auto}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.height}" labelFor="heightInput" />
+								<Input id="heightInput" value="{playground>/height}" width="5.5rem" valueLiveUpdate="true" placeholder="{i18n>basicCellGrid.auto}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.corners}" labelFor="cornerSelect" />
+								<Select id="cornerSelect" selectedKey="{playground>/cornerShape}" change=".onCornerShapeChange" width="8rem">
+									<items>
+										<core:Item key="Rounded" text="{i18n>basicCellGrid.round}" />
+										<core:Item key="Sharp" text="{i18n>basicCellGrid.sharp}" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.accent}" labelFor="accentSelect" />
+								<Select id="accentSelect" selectedKey="{playground>/accent}" change=".onAccentChange" width="8rem">
+									<items>
+										<core:Item key="Grey" text="{i18n>basicCellGrid.grey}" />
+										<core:Item key="Blue" text="{i18n>basicCellGrid.blue}" />
+										<core:Item key="Red" text="{i18n>basicCellGrid.red}" />
+										<core:Item key="White" text="{i18n>basicCellGrid.white}" />
+										<core:Item key="None" text="{i18n>basicCellGrid.none}" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
+
+						<!-- Row 3: Drag & drop toggles. -->
+						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox wrapping="true" text="{i18n>basicCellGrid.dragDrop}" selected="{playground>/dragDropEnabled}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox wrapping="true" text="{i18n>basicCellGrid.swap}" selected="{playground>/dropSwapEnabled}" tooltip="{i18n>basicCellGrid.swapTooltip}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox wrapping="true" text="{i18n>basicCellGrid.autoCommit}" selected="{playground>/autoUpdate}" tooltip="{i18n>basicCellGrid.autoCommitTooltip}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox wrapping="true" text="{i18n>basicCellGrid.veto}" selected="{playground>/vetoDrops}" tooltip="{i18n>basicCellGrid.vetoTooltip}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox wrapping="true" text="{i18n>basicCellGrid.debugGrid}" selected="{playground>/showDebugGrid}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox wrapping="true" text="{i18n>basicCellGrid.themed}" selected="{playground>/themed}" select=".onThemedChange" tooltip="{i18n>basicCellGrid.themedTooltip}" />
+							</VBox>
+						</HBox>
+						<Text text="{i18n>basicCellGrid.blockedNote}" class="sapUiTinyMarginBottom" />
+
+						<!-- Row 4: Outer shell header (title + subtitle + shell state). -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginTop">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.title}" labelFor="huTitleInput" />
+								<Input id="huTitleInput" value="{playground>/title}" width="13rem" valueLiveUpdate="true" placeholder="HU-001" enabled="{= ${playground>/activePreset} !== 'content' }" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.subtitle}" labelFor="huSubtitleInput" />
+								<Input id="huSubtitleInput" value="{playground>/subtitle}" width="15rem" valueLiveUpdate="true" placeholder="{i18n>basicCellGrid.readyToShip}" enabled="{= ${playground>/activePreset} !== 'content' }" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>basicCellGrid.headerAlign}" labelFor="headerTextAlignSelect" />
+								<Select id="headerTextAlignSelect" selectedKey="{playground>/headerTextAlign}" enabled="{= ${playground>/activePreset} !== 'content' }" width="8rem">
+									<items>
+										<core:Item key="Begin" text="{i18n>basicCellGrid.begin}" />
+										<core:Item key="Center" text="{i18n>basicCellGrid.center}" />
+										<core:Item key="End" text="{i18n>basicCellGrid.end}" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
+						<MessageStrip text="{i18n>basicCellGrid.contentNote}" type="Information" showIcon="true" visible="{= ${playground>/activePreset} === 'content' }" class="sapUiTinyMarginTop" />
+					</VBox>
+				</Panel>
+
+				<Toolbar design="Info">
+					<Title text="{i18n>basicCellGrid.selected}" level="H2" titleStyle="H6" class="sapUiTinyMarginEnd">
+						<layoutData>
+							<ToolbarLayoutData shrinkable="false" />
+						</layoutData>
+					</Title>
+					<Text
+						text="{= ${playground>/selectedItemKey} || ${i18n>basicCellGrid.selectedHint} }"
+						class="sapUiTinyMarginEnd" />
+					<Text
+						visible="{= !!${playground>/selectedItemKey} }"
+						text="{i18n>grid.atCoordsPrefix} ({playground>/selectedItemColumn}, {playground>/selectedItemRow})"
+						tooltip="{i18n>grid.coordsTooltip}"
+						class="sapUiTinyMarginEnd" />
+					<ToolbarSpacer />
+					<Button
+						icon="sap-icon://decline"
+						type="Transparent"
+						tooltip="{i18n>basicCellGrid.deselect}"
+						enabled="{= !!${playground>/selectedItemKey} }"
+						press=".onDeselectItem"
+						class="sapUiTinyMarginBegin" />
+				</Toolbar>
+
+				<HBox
+					wrap="Wrap"
+					alignItems="Center"
+					class="sapUiSmallMarginBeginEnd sapUiTinyMarginBottom">
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+						<Label text="{i18n>basicCellGrid.colSpan}" labelFor="selectedColSpanInput" class="sapUiTinyMarginEnd" />
+						<StepInput
+							id="selectedColSpanInput"
+							valueState="{playground>/spanValueState}"
+							valueStateText="{playground>/spanValueStateText}"
+							value="{playground>/selectedItemColumnSpan}"
+							min="1"
+							max="{playground>/columns}"
+							step="1"
+							width="7rem"
+							enabled="{= !!${playground>/selectedItemKey} }"
+							change=".onSelectedItemSpanChange" />
+					</HBox>
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+						<Label text="{i18n>basicCellGrid.rowSpan}" labelFor="selectedRowSpanInput" class="sapUiTinyMarginEnd" />
+						<StepInput
+							id="selectedRowSpanInput"
+							valueState="{playground>/spanValueState}"
+							valueStateText="{playground>/spanValueStateText}"
+							value="{playground>/selectedItemRowSpan}"
+							min="1"
+							max="{playground>/rows}"
+							step="1"
+							width="7rem"
+							enabled="{= !!${playground>/selectedItemKey} }"
+							change=".onSelectedItemSpanChange" />
+					</HBox>
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+						<CheckBox wrapping="true"
+							text="{i18n>basicCellGrid.movable}"
+							selected="{playground>/selectedItemMovable}"
+							enabled="{= !!${playground>/selectedItemKey} }"
+							select=".onSelectedItemMovableChange"
+							tooltip="{i18n>basicCellGrid.dragSideWhetherTheSelected}" />
+						<CheckBox wrapping="true"
+							text="{i18n>basicCellGrid.displaceable}"
+							selected="{playground>/selectedItemDisplaceable}"
+							enabled="{= !!${playground>/selectedItemKey} }"
+							select=".onSelectedItemDisplaceableChange"
+							tooltip="{i18n>basicCellGrid.dropSideWhetherAnotherItem}" />
+						<CheckBox wrapping="true"
+							text="{i18n>basicCellGrid.visible}"
+							selected="{playground>/selectedItemVisible}"
+							enabled="{= !!${playground>/selectedItemKey} }"
+							select=".onSelectedItemVisibleChange"
+							tooltip="{i18n>basicCellGrid.visibleTooltip}" />
+					</HBox>
+				</HBox>
+
+				<HBox justifyContent="Center" width="100%">
+					<core:InvisibleText id="demoBasicCellGridLabel" text="{i18n>basicCellGrid.gridLabel}" />
+					<!-- #region doc:basiccellgrid-bound -->
+					<basiccellgrid:BasicCellGrid id="demoBasicCellGrid" key="basic-demo"
+						ariaLabelledBy="demoBasicCellGridLabel"
+						visible="{= ${playground>/activePreset} !== 'content'}"
+						columns="{playground>/columns}" rows="{playground>/rows}"
+						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
+						width="{playground>/width}" height="{playground>/height}"
+						gap="{playground>/gap}"
+						cornerShape="{playground>/cornerShape}"
+						accent="{playground>/accent}"
+						title="{playground>/title}"
+						subtitle="{playground>/subtitle}"
+						headerTextAlign="{playground>/headerTextAlign}"
+						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						autoUpdate="{playground>/autoUpdate}"
+						showDebugGrid="{playground>/showDebugGrid}"
+						press=".onCellPress"
+						dragStart=".onDragStart"
+						dragEnd=".onDragEnd"
+						dropRequested=".onDropRequested"
+						drop=".onCellDrop"
+						items="{basiccellgrid>/items}">
+						<basiccellgrid:BasicCellGridItem
+							key="{basiccellgrid>key}"
+							column="{basiccellgrid>column}" row="{basiccellgrid>row}"
+							columnSpan="{basiccellgrid>columnSpan}" rowSpan="{basiccellgrid>rowSpan}"
+							title="{basiccellgrid>title}" subtitle="{basiccellgrid>subtitle}"
+							state="{basiccellgrid>state}"
+							movable="{basiccellgrid>movable}"
+							displaceable="{basiccellgrid>displaceable}"
+							visible="{basiccellgrid>visible}" />
+					</basiccellgrid:BasicCellGrid>
+					<!-- #endregion doc:basiccellgrid-bound -->
+
+					<basiccellgrid:BasicCellGrid id="demoBasicCellGridCustom" key="basic-demo-content"
+						ariaLabelledBy="demoBasicCellGridLabel"
+						visible="{= ${playground>/activePreset} === 'content'}"
+						columns="{playground>/columns}" rows="{playground>/rows}"
+						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
+						width="{playground>/width}" height="{playground>/height}"
+						gap="{playground>/gap}"
+						cornerShape="{playground>/cornerShape}"
+						accent="{playground>/accent}"
+						title="{playground>/title}"
+						subtitle="{playground>/subtitle}"
+						headerTextAlign="{playground>/headerTextAlign}"
+						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						autoUpdate="{playground>/autoUpdate}"
+						showDebugGrid="{playground>/showDebugGrid}"
+						press=".onCellPress"
+						dragStart=".onDragStart"
+						dragEnd=".onDragEnd"
+						dropRequested=".onDropRequested"
+						drop=".onCellDrop">
+						<!--
+							The content preset demonstrates the `header` aggregation path:
+							when this slot is filled, the renderer skips the `title` /
+							`subtitle` property path (the Row 4 inputs) entirely and the
+							consumer's controls own the header band.
+						-->
+						<basiccellgrid:header>
+							<Title text="HU-001" level="H4" />
+							<ObjectStatus state="Success" text="{i18n>basicCellGrid.readyToShip}" />
+						</basiccellgrid:header>
+						<!-- #region doc:basiccellgrid-content -->
+						<basiccellgrid:BasicCellGridItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
+							<VBox>
+								<Title text="{i18n>basicCellGrid.dashboard}" level="H5" titleStyle="H6" />
+								<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
+							</VBox>
+						</basiccellgrid:BasicCellGridItem>
+						<basiccellgrid:BasicCellGridItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1">
+							<VBox>
+								<Title text="{i18n>basicCellGrid.zoneA}" level="H5" titleStyle="H6" />
+								<Button text="{i18n>basicCellGrid.inspect}" press=".onItemAction('action-1')" type="Transparent" />
+							</VBox>
+						</basiccellgrid:BasicCellGridItem>
+						<!-- #endregion doc:basiccellgrid-content -->
+						<basiccellgrid:BasicCellGridItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
+							<VBox>
+								<ObjectStatus text="{i18n>basicCellGrid.maintenance}" state="Warning" />
+							</VBox>
+						</basiccellgrid:BasicCellGridItem>
+						<basiccellgrid:BasicCellGridItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
+							<VBox>
+								<Title text="{i18n>basicCellGrid.zoneB}" level="H5" titleStyle="H6" />
+								<Button text="{i18n>basicCellGrid.details}" press=".onItemAction('action-2')" type="Transparent" />
+							</VBox>
+						</basiccellgrid:BasicCellGridItem>
+					</basiccellgrid:BasicCellGrid>
+				</HBox>
+
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
+			</VBox>
+		</content>
+		<dependents>
+			<Popover id="noDropInfoPopover" title="{i18n>basicCellGrid.noDropZones}" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="{i18n>basicCellGrid.whyAPickerNotA}" />
+					<Text class="sapUiSmallMarginTop" text="{i18n>basicCellGrid.dropFilterNonVisualAPredicate}" />
+					<Text class="sapUiSmallMarginTop" text="{i18n>basicCellGrid.pinnedPlaceholderVisualARegular}" />
+				</VBox>
+			</Popover>
+		</dependents>
+	</Page>
+</mvc:View>

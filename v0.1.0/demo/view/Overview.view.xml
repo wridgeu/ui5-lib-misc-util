@@ -1,0 +1,114 @@
+<mvc:View controllerName="demo.util.app.controller.Overview"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
+	<!-- In the launchpad the shell bar already shows the app title. -->
+	<Page id="overviewPage" title="{i18n>appTitle}" titleLevel="H1" showHeader="{= !${app>/inShell} }">
+		<content>
+			<VBox class="demoMaxWidth">
+				<Text text="{i18n>overviewIntro}" class="sapUiSmallMarginBottom" />
+				<FlexBox wrap="Wrap" class="sapUiSmallMarginBottom">
+					<Link text="{i18n>overviewLinkLibReadme}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/packages/lib/README.md" target="_blank" class="sapUiSmallMarginEnd" />
+					<Link text="{i18n>overviewLinkDemoReadme}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/packages/demo-app/README.md" target="_blank" class="sapUiSmallMarginEnd" />
+					<Link text="{i18n>overviewLinkExtraction}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md" target="_blank" class="sapUiSmallMarginEnd" />
+				</FlexBox>
+				<FlexBox class="demoColumns">
+					<VBox>
+						<List
+							class="sapUiSmallMarginBottom"
+							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'dialogs'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupDialogs}" level="H2" />
+								</Toolbar>
+							</headerToolbar>
+							<StandardListItem
+								title="{tiles>title}"
+								description="{tiles>description}"
+								tooltip="{tiles>technical}"
+								info="{= ${tiles>needsMock} ? ${i18n>overviewNeedsMock} : ${tiles>startHere} ? ${i18n>overviewStartHere} : '' }"
+								infoState="{= ${tiles>needsMock} ? 'Information' : 'None' }"
+								wrapping="true"
+								type="Navigation"
+								press=".onNavTo" />
+						</List>
+						<List
+							class="sapUiSmallMarginBottom"
+							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'input'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupInput}" level="H2" />
+								</Toolbar>
+							</headerToolbar>
+							<StandardListItem
+								title="{tiles>title}"
+								description="{tiles>description}"
+								tooltip="{tiles>technical}"
+								info="{= ${tiles>needsMock} ? ${i18n>overviewNeedsMock} : ${tiles>startHere} ? ${i18n>overviewStartHere} : '' }"
+								infoState="{= ${tiles>needsMock} ? 'Information' : 'None' }"
+								wrapping="true"
+								type="Navigation"
+								press=".onNavTo" />
+						</List>
+					</VBox>
+					<VBox>
+						<List
+							class="sapUiSmallMarginBottom"
+							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'grids'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupGrids}" level="H2" />
+									<ToolbarSpacer />
+									<Link text="{i18n>overviewLinkChooseGrid}" href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/README.md#choosing-a-2d-grid-control" target="_blank" />
+								</Toolbar>
+							</headerToolbar>
+							<StandardListItem
+								title="{tiles>title}"
+								description="{tiles>description}"
+								tooltip="{tiles>technical}"
+								info="{= ${tiles>needsMock} ? ${i18n>overviewNeedsMock} : ${tiles>startHere} ? ${i18n>overviewStartHere} : '' }"
+								infoState="{= ${tiles>needsMock} ? 'Information' : 'None' }"
+								wrapping="true"
+								type="Navigation"
+								press=".onNavTo" />
+						</List>
+						<List
+							class="sapUiSmallMarginBottom"
+							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'data'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupData}" level="H2" />
+								</Toolbar>
+							</headerToolbar>
+							<StandardListItem
+								title="{tiles>title}"
+								description="{tiles>description}"
+								tooltip="{tiles>technical}"
+								info="{= ${tiles>needsMock} ? ${i18n>overviewNeedsMock} : ${tiles>startHere} ? ${i18n>overviewStartHere} : '' }"
+								infoState="{= ${tiles>needsMock} ? 'Information' : 'None' }"
+								wrapping="true"
+								type="Navigation"
+								press=".onNavTo" />
+						</List>
+						<List
+							class="sapUiSmallMarginBottom"
+							items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'scenarios'}]}">
+							<headerToolbar>
+								<Toolbar design="Solid">
+									<Title text="{i18n>overviewGroupScenarios}" level="H2" />
+								</Toolbar>
+							</headerToolbar>
+							<StandardListItem
+								title="{tiles>title}"
+								description="{tiles>description}"
+								tooltip="{tiles>technical}"
+								info="{= ${tiles>needsMock} ? ${i18n>overviewNeedsMock} : ${tiles>startHere} ? ${i18n>overviewStartHere} : '' }"
+								infoState="{= ${tiles>needsMock} ? 'Information' : 'None' }"
+								wrapping="true"
+								type="Navigation"
+								press=".onNavTo" />
+						</List>
+					</VBox>
+				</FlexBox>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

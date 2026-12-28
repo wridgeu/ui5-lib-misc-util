@@ -1,0 +1,2 @@
+sap.ui.define([],function(){"use strict";class s extends Error{issues;constructor(s,e){super(`${s}: response failed schema validation: ${e.map(s=>s.message).join("; ")}`);this.name="SchemaValidationError";this.issues=e}}async function e(e,r,a){if(!("~standard"in e))return e(r);const i=await e["~standard"].validate(r);if(i.issues)throw new s(a,i.issues);return i.value}var r={__esModule:true};r.SchemaValidationError=s;r.runParser=e;return r});
+//# sourceMappingURL=Parse.js.map

@@ -1,0 +1,29 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!--
+		Four-corner layout: identity top-left, batch/SLED bottom-left, quantity
+		bottom-right on the SLED baseline. Texts truncate to one line; widen the
+		item (columnSpan) to show more.
+	-->
+	<!-- #region doc:compartmentgrid-four-corner -->
+	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare" class="sapUiTinyMargin">
+		<VBox renderType="Bare">
+			<Label text="{ewm>matnr}" design="Bold" />
+			<Text text="{ewm>description}" maxLines="1" />
+		</VBox>
+		<HBox justifyContent="SpaceBetween" alignItems="End" renderType="Bare">
+			<VBox renderType="Bare">
+				<layoutData>
+					<FlexItemData minWidth="0" />
+				</layoutData>
+				<Text text="{ewm>batch}" maxLines="1" />
+				<Text text="{i18n>ewmPackstation.sledPrefix} {ewm>sled}" maxLines="1" />
+			</VBox>
+			<ObjectNumber number="{ewm>quantity}" unit="{ewm>uom}">
+				<layoutData>
+					<FlexItemData shrinkFactor="0" />
+				</layoutData>
+			</ObjectNumber>
+		</HBox>
+	</FlexBox>
+	<!-- #endregion doc:compartmentgrid-four-corner -->
+</core:FragmentDefinition>

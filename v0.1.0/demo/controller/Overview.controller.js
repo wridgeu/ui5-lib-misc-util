@@ -1,0 +1,2 @@
+sap.ui.define(["./BaseController"],function(e){"use strict";function t(e){return e&&e.__esModule&&typeof e.default!=="undefined"?e.default:e}const n=t(e);const o=n.extend("demo.util.app.controller.Overview",{onNavTo:function e(t){const n=t.getSource().getBindingContext("tiles");if(!n)return;this.getRouter().navTo(n.getProperty("target"))}});return o});
+//# sourceMappingURL=Overview.controller.js.map
