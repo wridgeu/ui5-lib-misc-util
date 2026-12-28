@@ -71,9 +71,13 @@ export default defineConfig({
 			},
 		},
 		nav: [
-			{ text: "Getting Started", link: "/guides/getting-started/installation" },
-			{ text: "API Reference", link: "/api/" },
-			{ text: "Recipes", link: "/guides/recipes/" },
+			{
+				text: "Guides",
+				link: "/guides/getting-started/installation",
+				activeMatch: "^/guides/(?!recipes/|architecture/|patterns/)",
+			},
+			{ text: "API", link: "/api/", activeMatch: "^/api/" },
+			{ text: "Recipes", link: "/guides/recipes/", activeMatch: "^/guides/recipes/" },
 			{
 				text: "Architecture",
 				items: [
@@ -87,7 +91,7 @@ export default defineConfig({
 					},
 				],
 			},
-			{ text: "Compatibility", link: "/migration/" },
+			{ text: "Compatibility", link: "/migration/", activeMatch: "^/migration/" },
 		],
 		sidebar: {
 			"/api/": [{ text: "API Overview", link: "/api/" }, ...buildApiSidebar(apiModel)],

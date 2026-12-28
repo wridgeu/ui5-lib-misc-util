@@ -154,6 +154,7 @@ html {
 .sdk-table-expand:focus-visible,
 .sdk-table-modal-close:focus-visible,
 .sdk-version-select:focus-visible,
+.sdk-sidebar-toggle:focus-visible,
 .sdk-clickable:focus-visible {
 	outline: 2px solid var(--vp-c-brand-1);
 	outline-offset: 2px;
@@ -591,7 +592,18 @@ html {
 	min-height: 0;
 }
 
+@media (min-width: 960px) and (max-width: 1279px) {
+	:root {
+		--vp-sidebar-width: 240px;
+	}
+}
+
 @media (min-width: 1280px) {
+	#VPContent .VPDoc .content {
+		min-width: 0;
+		flex: 1 1 auto;
+	}
+
 	#VPContent .VPDoc.has-aside .content-container {
 		max-width: 820px;
 	}
@@ -607,6 +619,33 @@ html {
 	font-size: 0.8rem;
 }
 
+.VPNavBar .sdk-version-select {
+	flex-shrink: 0;
+	height: 32px;
+	max-width: 9.5rem;
+	margin-left: 0.5rem;
+	padding: 0 1.55rem 0 0.55rem;
+	line-height: 1;
+	text-overflow: ellipsis;
+	cursor: pointer;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23556b82' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 0.45rem center;
+	background-size: 12px 12px;
+	transition:
+		border-color 0.15s ease,
+		background-color 0.15s ease;
+}
+
+.dark .VPNavBar .sdk-version-select {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a9b4be' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.VPNavBar .sdk-version-select:hover {
+	border-color: var(--vp-c-brand-1);
+	background-color: var(--vp-c-bg-mute);
+}
+
 .VPNavScreen .sdk-version-select {
 	margin: 1rem 0 0;
 	width: 100%;
@@ -617,6 +656,217 @@ html {
 @media (max-width: 767px) {
 	.VPNavBar .sdk-version-select {
 		display: none;
+	}
+}
+
+/* Responsive navbar ergonomics: keep all items and VersionSwitcher unclipped across 768px-1279px */
+#app .VPNavBar .content {
+	min-width: 0;
+}
+
+@media (min-width: 768px) and (max-width: 1179px) {
+	#app .VPNavBar .VPNavBarSearch {
+		padding-left: 12px;
+	}
+
+	#app .VPNavBar .DocSearch-Button {
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border: 1px solid var(--vp-c-border);
+	}
+
+	#app .VPNavBar .DocSearch-Button .DocSearch-Search-Icon {
+		top: 0;
+		margin-right: 0;
+		color: var(--vp-c-text-1);
+	}
+
+	#app .VPNavBar .DocSearch-Button .DocSearch-Button-Placeholder,
+	#app .VPNavBar .DocSearch-Button .DocSearch-Button-Keys {
+		display: none;
+	}
+
+	#app .VPNavBar .VPNavBarMenuLink,
+	#app .VPNavBar .VPNavBarMenuGroup .button {
+		padding: 0 8px;
+		font-size: 13.5px;
+	}
+
+	#app .VPNavBar .sdk-version-select {
+		max-width: 8.5rem;
+		margin-left: 0.35rem;
+	}
+}
+
+@media (min-width: 960px) and (max-width: 1199px) {
+	#app .VPNavBar.has-sidebar .content {
+		padding-right: 20px;
+	}
+
+	#app .VPNavBar.has-sidebar .container > .title {
+		padding: 0 24px;
+	}
+
+	#app .VPSidebar {
+		padding-right: 24px;
+		padding-left: 24px;
+	}
+
+	#app .VPSidebar .curtain {
+		margin-right: -24px;
+		margin-left: -24px;
+	}
+}
+
+/* Desktop movable (collapsible + drag-resizable) sidebar */
+.sdk-sidebar-toggle,
+.sdk-sidebar-resizer {
+	display: none;
+}
+
+@media (min-width: 960px) {
+	.sdk-sidebar-toggle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 32px;
+		height: 32px;
+		margin-left: 12px;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--vp-c-text-2);
+		cursor: pointer;
+		transition:
+			color 0.15s ease,
+			border-color 0.15s ease,
+			background-color 0.15s ease;
+	}
+
+	.sdk-sidebar-toggle:hover {
+		color: var(--vp-c-text-1);
+		border-color: var(--vp-c-border);
+		background: var(--vp-c-bg-soft);
+	}
+
+	#app .VPNavBar.has-sidebar .VPNavBarSearch {
+		padding-left: 12px;
+	}
+
+	.sdk-sidebar-resizer {
+		position: fixed;
+		top: var(--vp-layout-top-height, 0px);
+		bottom: 0;
+		left: calc(var(--vp-sidebar-width) - 5px);
+		z-index: calc(var(--vp-z-index-nav) + 1);
+		display: block;
+		width: 10px;
+		cursor: col-resize;
+		touch-action: none;
+		outline: none;
+	}
+
+	.sdk-sidebar-resizer::after {
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 5px;
+		width: 1px;
+		background: var(--vp-c-gutter);
+		transition:
+			width 0.12s ease,
+			left 0.12s ease,
+			background-color 0.12s ease;
+	}
+
+	.sdk-sidebar-resizer:hover::after,
+	.sdk-sidebar-resizer:focus-visible::after,
+	.sdk-sidebar-resizer--active::after {
+		left: 4px;
+		width: 3px;
+		background: var(--vp-c-brand-1);
+	}
+
+	/* Collapsed desktop sidebar state */
+	html.sdk-sidebar-collapsed #app .VPSidebar {
+		transform: translateX(-100%);
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+	}
+
+	html.sdk-sidebar-collapsed #app .VPNavBar.has-sidebar {
+		background-color: var(--vp-nav-bg-color);
+	}
+
+	html.sdk-sidebar-collapsed #app .VPNavBar.has-sidebar .wrapper {
+		padding: 0 24px;
+	}
+
+	html.sdk-sidebar-collapsed #app .VPNavBar.has-sidebar .container > .title {
+		position: static;
+		width: auto;
+		padding: 0 4px 0 0;
+	}
+
+	html.sdk-sidebar-collapsed #app .VPNavBarTitle.has-sidebar .title {
+		border-bottom-color: transparent;
+	}
+
+	html.sdk-sidebar-collapsed #app .VPNavBar.has-sidebar .content,
+	html.sdk-sidebar-collapsed #app .VPNavBar.has-sidebar .divider {
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	html.sdk-sidebar-collapsed #app .VPContent.has-sidebar,
+	html.sdk-sidebar-collapsed #app .VPLocalNav.has-sidebar {
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	html.sdk-sidebar-collapsed #VPContent .VPDoc.has-sidebar .content-container {
+		max-width: 920px;
+	}
+
+	/* Instant 1:1 tracking while dragging the sidebar edge */
+	html.sdk-sidebar-resizing {
+		cursor: col-resize;
+		user-select: none;
+	}
+
+	html.sdk-sidebar-resizing iframe {
+		pointer-events: none;
+	}
+
+	html.sdk-sidebar-resizing #app .VPSidebar,
+	html.sdk-sidebar-resizing #app .VPNavBar .container > .title,
+	html.sdk-sidebar-resizing #app .VPNavBar .content,
+	html.sdk-sidebar-resizing #app .VPNavBar .divider,
+	html.sdk-sidebar-resizing #app .VPContent,
+	html.sdk-sidebar-resizing #app .VPLocalNav {
+		transition: none;
+	}
+}
+
+@media (min-width: 1440px) {
+	.sdk-sidebar-resizer {
+		left: calc(
+			(100% - (var(--vp-layout-max-width) - 64px)) / 2 + var(--vp-sidebar-width) - 37px
+		);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sdk-sidebar-toggle,
+	.sdk-sidebar-resizer::after,
+	#app .VPSidebar {
+		transition: none;
 	}
 }
 
