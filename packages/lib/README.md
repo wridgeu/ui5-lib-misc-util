@@ -1,5 +1,6 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/ui5-lib-misc-util"><img src="https://img.shields.io/npm/v/ui5-lib-misc-util.svg" alt="npm"></a>
+  <a href="https://npmx.dev/package/ui5-lib-misc-util"><img src="https://img.shields.io/npm/v/ui5-lib-misc-util?label=npmx.dev&color=0a0a0a" alt="npmx"></a>
   <a href="https://wridgeu.github.io/ui5-lib-misc-util/"><img src="https://img.shields.io/badge/docs-SDK%20site-blue.svg" alt="SDK Documentation Site"></a>
   <a href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/README.md"><img src="https://img.shields.io/badge/docs-API%20reference-informational.svg" alt="API reference"></a>
   <a href="https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/recipes/README.md"><img src="https://img.shields.io/badge/docs-recipes-informational.svg" alt="Recipes"></a>
