@@ -161,6 +161,7 @@ See the [`spatial/stack` API Guide](https://github.com/wridgeu/ui5-lib-misc-util
 ## Further Documentation
 
 - [Documentation Hub](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/README.md)
+- [Changelog](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/packages/lib/CHANGELOG.md)
 - [Troubleshooting](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/troubleshooting.md)
 - [Validation, Typing & Out-of-Scope Features](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/boundaries-and-scope.md)
 - [Extraction Guide & UI5 API Compatibility](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md)

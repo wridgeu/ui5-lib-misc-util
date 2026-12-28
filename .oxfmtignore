@@ -18,8 +18,9 @@ patches/
 # nested objects onto a single line, which fights that convention.
 **/manifest.json
 
-# Release-please's own state file. Release-please rewrites this file
+# Release-please's own state and changelog files. Release-please rewrites these
 # on every release via the GitHub API (bypassing local git hooks), so letting
-# oxfmt reformat it locally produces churn that release-please then
-# reverts. Treat release-please's format as the source of truth.
+# oxfmt check or reformat them breaks release CI or produces churn that
+# release-please then reverts. Treat release-please's format as the source of truth.
 .release-please-manifest.json
+packages/lib/CHANGELOG.md
