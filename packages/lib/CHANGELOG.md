@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/wridgeu/ui5-lib-misc-util/compare/v0.1.0...v0.1.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ci:** ignore release-please changelog in oxfmt and link it from READMEs ([db0f7c1](https://github.com/wridgeu/ui5-lib-misc-util/commit/db0f7c1890b6cd1ce2936f7b4f243b4cf48ba0fa))
+
 ## 0.1.0 (2026-12-28)
 
 
