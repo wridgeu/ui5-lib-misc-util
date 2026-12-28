@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/wridgeu/ui5-lib-misc-util/compare/v0.1.1...v0.1.2) (2026-12-28)
+
+
+### Miscellaneous
+
+* **release:** publish 0.1.2 with npmx.dev badge ([da23bcd](https://github.com/wridgeu/ui5-lib-misc-util/commit/da23bcdd10cefab4840f47d2da10bcb771f86258))
+
 ## [0.1.1](https://github.com/wridgeu/ui5-lib-misc-util/compare/v0.1.0...v0.1.1) (2026-12-28)
 
 
