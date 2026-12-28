@@ -1,0 +1,2 @@
+sap.ui.define([],function(){"use strict";class e extends Error{code;symbology;constructor(e,s,r,o){super(s,o!==undefined?{cause:o}:undefined);this.name="BarcodeError";this.code=e;this.symbology=r}}return e});
+//# sourceMappingURL=BarcodeError.js.map

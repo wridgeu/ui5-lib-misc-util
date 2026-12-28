@@ -1,0 +1,2 @@
+sap.ui.define(["sap/m/Dialog","sap/ui/Device","ui5/misc/util/dialog/AbstractDialogController"],function(t,e,o){"use strict";function n(t){return t&&t.__esModule&&typeof t.default!=="undefined"?t.default:t}const s=n(o);const i=s.extend("demo.util.app.controller.dialogs.DispatchedMessagesDialogController",{onData:function o(n){const s=this.getRootControl(t);if(!s)return;s.setModel(n,"dispatched");s.setStretch(e.system.phone)},onClose:function e(){this.getRootControl(t)?.close()}});return i});
+//# sourceMappingURL=DispatchedMessagesDialogController.controller.js.map
