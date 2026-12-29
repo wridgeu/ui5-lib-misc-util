@@ -910,6 +910,7 @@ export default class CellGrid extends Control {
 	static readonly renderer: Partial<typeof CellGridRenderer> = CellGridRenderer;
 
 	private _dragDrop!: GridDragDrop;
+	declare private _applicationDelegates?: Map<object, object | undefined>;
 	/**
 	 * Reference to the item that currently owns the roving tabindex.
 	 * `null` before any cell has been focused (initial render) - the
@@ -991,9 +992,9 @@ export default class CellGrid extends Control {
 		});
 		// Register UI5 event delegates so the framework dispatches
 		// onBeforeRendering / onAfterRendering to each collaborator automatically.
-		this.addEventDelegate(this._dropIndicator, this._dropIndicator);
-		this.addEventDelegate(this._flipAnimator, this._flipAnimator);
-		this.addEventDelegate(this._resizeController, this._resizeController);
+		super.addEventDelegate(this._dropIndicator, this._dropIndicator);
+		super.addEventDelegate(this._flipAnimator, this._flipAnimator);
+		super.addEventDelegate(this._resizeController, this._resizeController);
 	}
 
 	/** The roving tab-stop cell, so `focus()` lands where Tab would. */
@@ -3922,12 +3923,42 @@ export default class CellGrid extends Control {
 		});
 	}
 
+	/** Registers an application delegate, retaining its receiver for clone rendering. */
+	public override addEventDelegate(delegate: object, receiver?: object): this {
+		super.addEventDelegate(delegate, receiver);
+		const delegates = (this._applicationDelegates ??= new Map());
+		// UI5 moves a re-registered delegate to the end of the invocation order.
+		delegates.delete(delegate);
+		delegates.set(delegate, receiver);
+		return this;
+	}
+
+	/** Removes an application delegate from this grid and future clones. */
+	public override removeEventDelegate(delegate: object): this {
+		this._applicationDelegates?.delete(delegate);
+		return super.removeEventDelegate(delegate);
+	}
+
+	/** Copies application delegates while giving the clone its own gesture and rendering helpers. */
 	public override clone(
 		sIdSuffix?: string,
 		aLocalIds?: string[],
 		oOptions?: { cloneChildren?: boolean; cloneBindings?: boolean },
 	): this {
-		const cloned = this._dragDrop.cloneGrid(this, sIdSuffix, aLocalIds, oOptions);
+		// Element.clone copies delegates without counting their rendering hooks.
+		// Register through the public API so v4 render skipping honors those hooks.
+		const delegates = Array.from(this._applicationDelegates ?? []);
+		let cloned: this;
+		try {
+			for (const [delegate] of delegates) super.removeEventDelegate(delegate);
+			cloned = this._dragDrop.cloneGrid(this, sIdSuffix, aLocalIds, oOptions);
+		} finally {
+			for (const [delegate, receiver] of delegates)
+				super.addEventDelegate(delegate, receiver);
+		}
+		for (const [delegate, receiver] of delegates) {
+			cloned.addEventDelegate(delegate, receiver === this ? cloned : receiver);
+		}
 		// Element#addEventDelegate registers with bClone=true, so Element#clone copies
 		// this instance's internal collaborators onto the clone (which already created
 		// its own in init()). Strip source delegates so the clone is fully independent.
@@ -3951,6 +3982,7 @@ export default class CellGrid extends Control {
 		this._nestIndex = null;
 		this._focusedItem = null;
 		this._dragDrop.destroy();
+		this._applicationDelegates?.clear();
 		this._rendererApi = null;
 		super.exit();
 	}

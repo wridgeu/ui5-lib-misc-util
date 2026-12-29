@@ -32,6 +32,8 @@ const REDUCED_MOTION_MEDIA = window.matchMedia("(prefers-reduced-motion: reduce)
  * @internal
  */
 export class FlipAnimator extends BaseObject {
+	readonly canSkipRendering = true;
+
 	private _getItems: (() => CellGridItem[]) | null;
 	private _pending: Map<CellGridItem, DOMRect> | undefined;
 

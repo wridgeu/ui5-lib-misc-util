@@ -47,6 +47,8 @@ const ACTION_TEXT_KEYS: Record<DropAction, string> = {
  * @internal
  */
 export class CellGridDropIndicator extends BaseObject {
+	readonly canSkipRendering = true;
+
 	private _host: DropIndicatorHost | null;
 	private _swapDestinationIndicators: Map<string, HTMLElement> | undefined;
 	private _tracksSynced: boolean;

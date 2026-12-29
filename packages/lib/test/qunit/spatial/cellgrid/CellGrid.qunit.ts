@@ -5,6 +5,7 @@ import Log from "sap/base/Log";
 import Localization from "sap/base/i18n/Localization";
 import { TextAlign } from "sap/ui/core/library";
 import Dialog from "sap/m/Dialog";
+import VBox from "sap/m/VBox";
 import Input from "sap/m/Input";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
@@ -53,6 +54,59 @@ function createItem(settings?: $CellGridItemSettings) {
 // Module: CellGrid
 // ============================================================
 QUnit.module("CellGrid");
+
+QUnit.test("internal rendering delegates do not block skipping or unbalance a clone", (assert) => {
+	const source = new CellGrid();
+	const copy = source.clone("renderDelegate");
+	const count = (grid: CellGrid) =>
+		(grid as unknown as { _iRenderingDelegateCount: number })._iRenderingDelegateCount;
+	try {
+		assert.strictEqual(count(source), 0);
+		assert.strictEqual(count(copy), 0);
+		const consumer = { onAfterRendering() {} };
+		copy.addEventDelegate(consumer);
+		assert.strictEqual(count(copy), 1);
+		copy.removeEventDelegate(consumer);
+		assert.strictEqual(count(copy), 0);
+	} finally {
+		copy.destroy();
+		source.destroy();
+	}
+	assert.strictEqual(count(copy), 0);
+});
+
+QUnit.test(
+	"an inherited application delegate runs when the clone's parent renders",
+	async (assert) => {
+		const template = new CellGrid();
+		const wrapper = new VBox();
+		const receivers: CellGrid[] = [];
+		const delegate = {
+			onAfterRendering(this: CellGrid) {
+				receivers.push(this);
+			},
+		};
+		template.addEventDelegate(delegate, template);
+		const copy = template.clone("consumerDelegate");
+		try {
+			wrapper.addItem(template).addItem(copy);
+			wrapper.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			assert.deepEqual(receivers, [template, copy], "each grid owns its callback");
+			receivers.length = 0;
+			wrapper.invalidate();
+			await nextUIUpdate();
+			assert.deepEqual(receivers, [template, copy], "both run again on a parent render");
+			copy.removeEventDelegate(delegate);
+			receivers.length = 0;
+			wrapper.invalidate();
+			await nextUIUpdate();
+			assert.deepEqual(receivers, [template], "the clone can detach and resume skipping");
+		} finally {
+			wrapper.destroy();
+		}
+	},
+);
 
 QUnit.test("dropFilter property defaults to null", (assert: Assert) => {
 	const cellGrid = createCellGrid();

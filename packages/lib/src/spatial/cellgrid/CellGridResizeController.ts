@@ -119,6 +119,8 @@ function updateResizeAxisClasses(
  * @internal
  */
 export class CellGridResizeController extends BaseObject {
+	readonly canSkipRendering = true;
+
 	private _host: CellGridResizeHost | null;
 
 	constructor(host: CellGridResizeHost) {
