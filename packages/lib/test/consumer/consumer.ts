@@ -1,7 +1,11 @@
-import type Barcode from "ui5/misc/util/barcode/Barcode";
+import Barcode from "ui5/misc/util/barcode/Barcode";
 export type { $BarcodeSettings, Barcode$RenderedEvent } from "ui5/misc/util/barcode/Barcode";
-import * as library from "ui5/misc/util/library";
+import library, * as enums from "ui5/misc/util/library";
 import type DialogManager from "ui5/misc/util/dialog/DialogManager";
+import ScannerInputRenderer from "ui5/misc/util/scanner/ScannerInputRenderer";
+import StackIsoViewRenderer from "ui5/misc/util/spatial/stack/StackIsoViewRenderer";
+import type StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import type RenderManager from "sap/ui/core/RenderManager";
 import type View from "sap/ui/core/mvc/View";
 import type Item from "sap/ui/core/Item";
 import type Control from "sap/ui/core/Control";
@@ -11,10 +15,11 @@ import addEventDelegateOnce, {
 	type DelegateHandler,
 } from "ui5/misc/util/event/addEventDelegateOnce";
 
-// Consumers can use every enum from the default namespace as a named export.
-const enums: typeof library.default = library;
-export const topLeft: "TopLeft" = enums.StartCorner.TopLeft;
-export const quarter: 90 = enums.Rotation.Quarter;
+// Both import styles must expose the same enum keys and literal types.
+const named: typeof library = enums;
+const namespace: Omit<typeof enums, "default"> = library;
+export const topLeft: "TopLeft" = named.StartCorner.TopLeft;
+export const quarter: 90 = namespace.Rotation.Quarter;
 
 // Prove these modules resolve before checking that particular names are absent.
 export type { default as Encoder } from "ui5/misc/util/barcode/BwipJsEncoder";
@@ -41,12 +46,40 @@ export function afterNextRender<T extends Control>(control: T, fn: DelegateHandl
 }
 
 declare const item: Item;
-declare const barcode: Barcode;
+const barcode = new Barcode({ value: "A", symbology: "Code128" });
 declare const mixed: Item | Barcode;
 const value: string = barcode.getValue();
 barcode.setValue(value);
+barcode.setSymbology(named.BarcodeSymbology.QR);
+barcode.setSymbology("GS1_128").setSymbology("custom-format");
 // @ts-expect-error Generated UI5 accessors must retain their property type.
 barcode.setValue(42);
+barcode.attachRendered((event) => {
+	const encoderId = event.getParameters().encoderId;
+	encoderId?.toUpperCase();
+	// @ts-expect-error The generated event parameter is a string when present.
+	encoderId?.toFixed();
+});
+
+const onPress = () => barcode.getValue();
+barcode.attachEvent("press", { id: 1 }, onPress, barcode).detachEvent("press", onPress, barcode);
+barcode.attachEvent("press", onPress).detachEvent("press", onPress);
+// @ts-expect-error Attaching with data still requires a callback.
+barcode.attachEvent("press", { id: 1 });
+// @ts-expect-error Removing a listener requires the original callback.
+barcode.detachEvent("press", 42);
+
+declare const rm: RenderManager;
+declare const stack: StackIsoView;
+stack.setOrientation("Front");
+// @ts-expect-error Stack views only accept a supported side.
+stack.setOrientation("Top");
+StackIsoViewRenderer.renderHeader(rm, stack);
+// @ts-expect-error The inherited hook accepts stack views only.
+StackIsoViewRenderer.renderHeader(rm, barcode);
+export const overlay = StackIsoViewRenderer.renderOverlay;
+export const writeInput = ScannerInputRenderer.writeInnerAttributes;
+
 const cancel = addEventDelegateOnce(barcode, "onAfterRendering", function (event) {
 	this.getValue();
 	event.preventDefault();

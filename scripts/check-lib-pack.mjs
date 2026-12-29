@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, globSync, readFileSync } from "node:fs";
+import { posix, resolve } from "node:path";
+import { Script } from "node:vm";
+import { INTERNAL_SRC_PATHS } from "./internal-modules.mjs";
 import { npm } from "./npm-workspace-env.mjs";
 
 /**
@@ -40,23 +42,44 @@ export function checkLibraryPack(destination) {
 	);
 	const [pack] = packages;
 	const paths = pack.files.map((file) => file.path);
+	const files = new Set(paths);
 	assert.ok(!paths.some((path) => path.startsWith("dist/")));
 	assert.deepEqual(pkg.engines, engines);
-	for (const entry of [
-		pkg.main,
-		pkg.types,
-		"resources/ui5/misc/util/event/addEventDelegateOnce.d.ts",
-		"resources/ui5/misc/util/event/addEventDelegateOnce.d.ts.map",
-		".ui5/build-manifest.json",
-		"src/library.ts",
-		"README.md",
-		"LICENSE",
-	]) {
-		assert.ok(
-			paths.includes(entry),
-			`Missing package entry ${entry}. Build the library first.`,
-		);
+	for (const entry of [pkg.main, pkg.types, ".ui5/build-manifest.json", "README.md", "LICENSE"]) {
+		assert.ok(files.has(entry), `Missing package entry ${entry}. Build the library first.`);
 	}
+
+	// UI5's preload builder can log a parse error and still exit successfully.
+	// Compile the shipped UI5 scripts without executing them.
+	for (const file of paths) {
+		if (file.endsWith(".js")) {
+			const code = readFileSync(resolve(stage, file), "utf8");
+			assert.doesNotThrow(() => new Script(code, { filename: file }), file);
+		}
+	}
+
+	// Check the source tree independently of dist so an omitted module cannot
+	// disappear from both the package and its declaration index unnoticed.
+	const resources = posix.dirname(pkg.main);
+	const declarations = new Set([pkg.types]);
+	for (const file of globSync("**/*.ts", { cwd: resolve(cwd, "src") })) {
+		const source = file.replaceAll("\\", "/");
+		if (INTERNAL_SRC_PATHS.has(source)) continue;
+		if (source.endsWith(".d.ts")) {
+			declarations.add(posix.join("src", source));
+			declarations.add(posix.join(resources, source));
+			continue;
+		}
+		const output = posix.join(resources, source.slice(0, -".ts".length) + ".d.ts");
+		declarations.add(output);
+		declarations.add(output + ".map");
+		assert.ok(files.has("src/" + source), "Missing declaration source: " + source);
+	}
+	const packed = new Set(
+		paths.filter((file) => file.endsWith(".d.ts") || file.endsWith(".d.ts.map")),
+	);
+	assert.deepEqual(declarations.difference(packed), new Set(), "Missing declarations or maps");
+	assert.deepEqual(packed.difference(declarations), new Set(), "Unexpected declarations or maps");
 	assert.deepEqual(
 		paths.filter((path) => /(^|\/)consumer(\/|\.)/.test(path)),
 		[],
