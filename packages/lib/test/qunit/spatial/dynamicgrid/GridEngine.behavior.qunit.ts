@@ -367,8 +367,16 @@ QUnit.test("a right-to-left input still fills the leading row gap", (assert: Ass
 	const leading: EngineItem = { gridX: 1, gridY: 1, present: false, fillDirection: "Row" };
 	const middle: EngineItem = { ...leading, gridX: 3 };
 	const rects = calculateLayout([right, left, leading, middle], 4, 1);
-	assert.true(rectOf(rects, leading).redistributed, "the left item covers the first column");
-	assert.true(rectOf(rects, middle).redistributed, "the right item covers the third column");
+	assert.strictEqual(
+		rectOf(rects, leading).redistributed,
+		true,
+		"the left item covers the first column",
+	);
+	assert.strictEqual(
+		rectOf(rects, middle).redistributed,
+		true,
+		"the right item covers the third column",
+	);
 	assertLayout(assert, rectOf(rects, left).layout, { left: 0, width: 50 }, "left");
 	assertLayout(assert, rectOf(rects, right).layout, { left: 50, width: 50 }, "right");
 });
@@ -382,10 +390,18 @@ QUnit.test("a gap reports absorption only inside its footprint", (assert: Assert
 		fillDirection: "Column",
 	};
 	const rows = calculateLayout([wide, { gridX: 1, gridY: 2 }, { gridX: 2, gridY: 2 }], 3, 2);
-	assert.true(rectOf(rows, wide).redistributed, "the unused third column lies outside the gap");
+	assert.strictEqual(
+		rectOf(rows, wide).redistributed,
+		true,
+		"the unused third column lies outside the gap",
+	);
 	const tall: EngineItem = { gridX: 1, gridY: 1, spanY: 2, present: false, fillDirection: "Row" };
 	const columns = calculateLayout([tall, { gridX: 2, gridY: 1 }, { gridX: 2, gridY: 2 }], 2, 3);
-	assert.true(rectOf(columns, tall).redistributed, "the unused third row lies outside the gap");
+	assert.strictEqual(
+		rectOf(columns, tall).redistributed,
+		true,
+		"the unused third row lies outside the gap",
+	);
 });
 
 QUnit.test("a tall absent item reports each of its rows", (assert: Assert) => {

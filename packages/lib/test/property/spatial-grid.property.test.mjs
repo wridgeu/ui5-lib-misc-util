@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fc from "fast-check";
 import Log from "sap/base/Log";
 import GridItem from "../fuzz/grid-item.ts";
+import { checkInvariants, FILL_DIRECTIONS, FILL_SCOPES } from "../shared/engine-fuzz-core.ts";
 import {
 	clampGridRect,
 	findStrictSwapPosition,
@@ -309,66 +310,35 @@ describe("GridEngine property-based verification", () => {
 	it("keeps disjoint layouts bounded and independent of item order", () => {
 		const arbGridCase = fc
 			.record({
-				cols: fc.integer({ min: 1, max: 5 }),
-				rows: fc.integer({ min: 1, max: 5 }),
-				fillDirection: fc.constantFrom("Row", "Column", "None"),
-				fillScope: fc.constantFrom("All", "Neighbors"),
-				absentMask: fc.array(fc.boolean(), { minLength: 25, maxLength: 25 }),
+				maxCols: fc.integer({ min: 1, max: 5 }),
+				maxRows: fc.integer({ min: 1, max: 5 }),
+				fillDirection: fc.constantFrom(...FILL_DIRECTIONS),
+				fillScope: fc.constantFrom(...FILL_SCOPES),
 			})
-			.map(({ cols, rows, fillDirection, fillScope, absentMask }) => {
-				const items = [];
-				let idx = 0;
-				for (let y = 1; y <= rows; y++) {
-					for (let x = 1; x <= cols; x++) {
-						items.push({
-							gridX: x,
-							gridY: y,
-							spanX: 1,
-							spanY: 1,
-							present: !absentMask[idx++],
+			.chain(({ maxCols, maxRows, fillDirection, fillScope }) => {
+				const cells = maxCols * maxRows;
+				return fc
+					.array(fc.boolean(), { minLength: cells, maxLength: cells })
+					.map((mask) => ({
+						maxCols,
+						maxRows,
+						items: mask.map((present, index) => ({
+							gridX: (index % maxCols) + 1,
+							gridY: Math.floor(index / maxCols) + 1,
+							present,
 							fillDirection,
 							fillScope,
-						});
-					}
-				}
-				return { cols, rows, items };
+						})),
+					}));
 			});
 
 		fc.assert(
-			fc.property(arbGridCase, ({ cols, rows, items }) => {
+			fc.property(arbGridCase, (input) => {
+				const { items, maxCols, maxRows } = input;
 				const reversed = items.toReversed().map((item) => ({ ...item }));
-				const rects = calculateLayout(items, cols, rows);
-				assert.equal(rects.length, items.length);
-				assert.deepEqual(calculateLayout(reversed, cols, rows).toReversed(), rects);
-
-				const placed = rects.map((r) => r.layout).filter((layout) => layout !== null);
-				let totalArea = 0;
-				for (const r of placed) {
-					assert.ok(Number.isFinite(r.left) && Number.isFinite(r.top));
-					assert.ok(Number.isFinite(r.width) && Number.isFinite(r.height));
-					assert.ok(r.left >= -1e-6 && r.top >= -1e-6);
-					assert.ok(r.width > 0 && r.height > 0);
-					assert.ok(r.left + r.width <= 100 + 1e-4);
-					assert.ok(r.top + r.height <= 100 + 1e-4);
-					totalArea += r.width * r.height;
-				}
-				// Pairwise non-overlap
-				for (let i = 0; i < placed.length; i++) {
-					for (let j = i + 1; j < placed.length; j++) {
-						const a = placed[i];
-						const b = placed[j];
-						const ox =
-							Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
-						const oy =
-							Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
-						assert.ok(
-							ox <= 1e-4 || oy <= 1e-4,
-							`Overlapping rects: ${JSON.stringify([a, b])}`,
-						);
-					}
-				}
-				// Area never exceeds 100 x 100
-				assert.ok(totalArea <= 10000 + 1e-2);
+				const rects = calculateLayout(items, maxCols, maxRows);
+				assert.equal(checkInvariants(rects, input), null);
+				assert.deepEqual(calculateLayout(reversed, maxCols, maxRows).toReversed(), rects);
 			}),
 			{ numRuns: 200 },
 		);

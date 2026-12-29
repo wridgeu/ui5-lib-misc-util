@@ -17,6 +17,7 @@ import library, {
 	StartCorner,
 	SwapMode,
 } from "ui5/misc/util/library";
+import { FILL_DIRECTIONS, FILL_SCOPES } from "../../shared/engine-fuzz-core";
 
 // Library-level cross-cutting tests: every spatial enum the library claims
 // to register must be reachable via DataType lookup, accept its documented
@@ -25,6 +26,11 @@ import library, {
 // view.
 
 QUnit.module("spatial library: enum registration");
+
+QUnit.test("the grid fuzzers exercise every registered fill direction and scope", (assert) => {
+	assert.deepEqual(FILL_DIRECTIONS.toSorted(), Object.values(FillDirection).toSorted());
+	assert.deepEqual(FILL_SCOPES.toSorted(), Object.values(FillScope).toSorted());
+});
 
 interface StringEnumCase {
 	name: string;
@@ -45,12 +51,12 @@ const stringEnums: StringEnumCase[] = [
 	},
 	{
 		name: "ui5.misc.util.spatial.dynamicgrid.FillDirection",
-		values: ["Row", "Column", "None"],
+		values: [...FILL_DIRECTIONS],
 		rejects: ["row", "Diagonal"],
 	},
 	{
 		name: "ui5.misc.util.spatial.dynamicgrid.FillScope",
-		values: ["All", "Neighbors"],
+		values: [...FILL_SCOPES],
 		rejects: ["all", "Some"],
 	},
 	{

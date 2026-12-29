@@ -39,8 +39,14 @@ export interface FuzzInput {
 	maxRows: number;
 }
 
-const FILL_DIRECTIONS: readonly FillDirection[] = ["Row", "Column", "None"];
-const FILL_SCOPES: readonly FillScope[] = ["All", "Neighbors"];
+// The Node runners cannot load the UI5 library. The browser suite compares
+// these options with the registered enums.
+export const FILL_DIRECTIONS = [
+	"Row",
+	"Column",
+	"None",
+] as const satisfies readonly FillDirection[];
+export const FILL_SCOPES = ["All", "Neighbors"] as const satisfies readonly FillScope[];
 
 /**
  * Generate a pseudo-random engine input.
@@ -55,9 +61,8 @@ const FILL_SCOPES: readonly FillScope[] = ["All", "Neighbors"];
  *     inside the generated input (the engine's overlap invariant only
  *     holds when the input itself doesn't already place two items on
  *     the same cell).
- *   - 1% of present items are rogue-overspanned so Phase 0's clamp path is
- *     exercised; 10% omit `spanX`/`spanY` entirely to exercise the default
- *     branches.
+ *   - 1% of spans reaching a grid edge extend beyond it to exercise clamping.
+ *     Present items independently omit `present`, `spanX` and `spanY` 10% of the time.
  *   - Absent items always carry an explicit `fillDirection`/`fillScope`;
  *     present items leave those to the engine's defaults.
  */
@@ -151,37 +156,26 @@ interface ItemSlot {
 }
 
 /**
- * 1% of present items rogue-overspan to exercise Phase 0's clamp path. The
- * engine clamps these to the grid remainder, so the `used` reservation is
- * keyed off the post-clamp extent (not the raw declared span); otherwise
- * later iterations could place an anchor on a cell the rogue item visually
- * occupies, producing an input that already declares overlap.
- *
- * 10% of items omit `spanX` / `spanY` entirely so the engine's
- * default-to-1 branches get exercised.
+ * Reserve the chosen free footprint before varying the declaration. An
+ * oversized span clamps to the same footprint only if it reaches the edge.
  */
 function addPresentItem(
 	rng: () => number,
 	slot: ItemSlot & { maxCols: number; maxRows: number },
 ): void {
 	const { items, used, gx, gy, spanX, spanY, maxCols, maxRows } = slot;
-	const rogueSpanX = rng() < 0.01 ? randInt(rng, maxCols + 1, maxCols * 3) : spanX;
-	const rogueSpanY = rng() < 0.01 ? randInt(rng, maxRows + 1, maxRows * 3) : spanY;
-	const pushSpanX = rng() >= 0.1;
-	const pushSpanY = rng() >= 0.1;
-	const declaredSpanX = pushSpanX ? rogueSpanX : 1;
-	const declaredSpanY = pushSpanY ? rogueSpanY : 1;
-	reserve(
-		used,
-		gx,
-		gy,
-		Math.min(declaredSpanX, maxCols - gx + 1),
-		Math.min(declaredSpanY, maxRows - gy + 1),
-	);
+	const item: EngineItem = { gridX: gx, gridY: gy };
+	if (rng() >= 0.1) item.present = true;
+	if (rng() >= 0.1) item.spanX = spanX;
+	if (rng() >= 0.1) item.spanY = spanY;
+	reserve(used, gx, gy, item.spanX ?? 1, item.spanY ?? 1);
 
-	const item: EngineItem = { gridX: gx, gridY: gy, present: true };
-	if (pushSpanX) item.spanX = rogueSpanX;
-	if (pushSpanY) item.spanY = rogueSpanY;
+	if ((item.spanX ?? 1) === maxCols - gx + 1 && rng() < 0.01) {
+		item.spanX = randInt(rng, maxCols + 1, maxCols * 3);
+	}
+	if ((item.spanY ?? 1) === maxRows - gy + 1 && rng() < 0.01) {
+		item.spanY = randInt(rng, maxRows + 1, maxRows * 3);
+	}
 	items.push(item);
 }
 
@@ -213,11 +207,10 @@ function reserve(
 	}
 }
 
-const TOL = 1e-3;
-const OUTER_TOL = 1e-4;
+const TOL = 1e-6;
 
 /**
- * Validate a {@link calculateLayout} result against the seven engine
+ * Validate a {@link calculateLayout} result for disjoint inputs against the seven engine
  * invariants. Returns `null` on full pass, or a descriptive string for the
  * first violation.
  */
@@ -229,7 +222,7 @@ export function checkInvariants(result: EngineRect[], input: FuzzInput): string 
 		checkNoOverlap(layouts) ??
 		checkTotalArea(layouts) ??
 		checkDeterminism(result, input) ??
-		checkAbsentCoverage(result, input, layouts)
+		checkCoverage(result, input, layouts)
 	);
 }
 
@@ -251,13 +244,16 @@ function checkBounds(result: EngineRect[]): string | null {
 	for (let i = 0; i < result.length; i++) {
 		const l = result[i]!.layout;
 		if (!l) continue;
-		if (l.left < -OUTER_TOL || l.top < -OUTER_TOL) {
+		if (![l.left, l.top, l.width, l.height].every(Number.isFinite)) {
+			return `non-finite layout at ${i}`;
+		}
+		if (l.left < -TOL || l.top < -TOL) {
 			return `layout out of bounds (negative origin) at ${i}`;
 		}
-		if (l.width < -OUTER_TOL || l.height < -OUTER_TOL) {
-			return `layout has negative size at ${i}`;
+		if (l.width <= 0 || l.height <= 0) {
+			return `layout has non-positive size at ${i}`;
 		}
-		if (l.left + l.width > 100 + OUTER_TOL || l.top + l.height > 100 + OUTER_TOL) {
+		if (l.left + l.width > 100 + TOL || l.top + l.height > 100 + TOL) {
 			return `layout out of bounds (exceeds 100) at ${i}`;
 		}
 	}
@@ -284,14 +280,21 @@ function checkNoOverlap(layouts: EngineLayout[]): string | null {
 /** Invariant 3: total area <= 10000. */
 function checkTotalArea(layouts: EngineLayout[]): string | null {
 	const area = layouts.reduce((s, l) => s + l.width * l.height, 0);
-	return area > 10000 + 1e-2 ? `total area exceeds 10000: ${area}` : null;
+	return area > 10000 + TOL ? `total area exceeds 10000: ${area}` : null;
 }
 
 /** Invariant 4: determinism. */
 function checkDeterminism(result: EngineRect[], input: FuzzInput): string | null {
 	const result2 = calculateLayout(input.items, input.maxCols, input.maxRows);
 	for (let i = 0; i < result.length; i++) {
-		if (JSON.stringify(result[i]!.layout) !== JSON.stringify(result2[i]!.layout)) {
+		const a = result[i]!.layout;
+		const b = result2[i]!.layout;
+		if (
+			a?.left !== b?.left ||
+			a?.top !== b?.top ||
+			a?.width !== b?.width ||
+			a?.height !== b?.height
+		) {
 			return `determinism violated at index ${i}`;
 		}
 		if (result[i]!.redistributed !== result2[i]!.redistributed) {
@@ -301,32 +304,35 @@ function checkDeterminism(result: EngineRect[], input: FuzzInput): string | null
 	return null;
 }
 
-/** Invariants 6 & 7: absent item coverage. */
-function checkAbsentCoverage(
+/** Invariants 6 & 7: only present bins have a layout, and absorbed gaps are fully covered. */
+function checkCoverage(
 	result: EngineRect[],
 	input: FuzzInput,
 	layouts: EngineLayout[],
 ): string | null {
-	for (let i = 0; i < result.length; i++) {
-		const r = result[i]!;
-		if (r.item.present) continue;
-		if (!r.redistributed) {
-			if (r.layout !== null) {
-				return `non-redistributed absent at index ${i} has non-null layout`;
-			}
+	const colWidth = 100 / input.maxCols;
+	const rowHeight = 100 / input.maxRows;
+	for (const [i, { item, layout, redistributed }] of result.entries()) {
+		if (item.present !== false) {
+			if (!layout || redistributed) return `unplaced or redistributed present item at ${i}`;
 			continue;
 		}
-		const naturalLeft = ((r.item.gridX - 1) / input.maxCols) * 100;
-		const naturalTop = ((r.item.gridY - 1) / input.maxRows) * 100;
-		const covered = layouts.some(
-			(l) =>
-				l.left - OUTER_TOL <= naturalLeft &&
-				naturalLeft + OUTER_TOL < l.left + l.width &&
-				l.top - OUTER_TOL <= naturalTop &&
-				naturalTop + OUTER_TOL < l.top + l.height,
-		);
-		if (!covered) {
-			return `redistributed absent at index ${i} not covered at natural position (${naturalLeft}, ${naturalTop})`;
+		if (layout) return `absent item at ${i} has a layout`;
+
+		// Layouts have passed the disjointness check. Sum intersections so split
+		// coverage counts, but a neighbor touching only the first cell cannot pass.
+		const left = (item.gridX - 1) * colWidth;
+		const top = (item.gridY - 1) * rowHeight;
+		const width = (item.spanX ?? 1) * colWidth;
+		const height = (item.spanY ?? 1) * rowHeight;
+		let covered = 0;
+		for (const bin of layouts) {
+			const dx = Math.min(left + width, bin.left + bin.width) - Math.max(left, bin.left);
+			const dy = Math.min(top + height, bin.top + bin.height) - Math.max(top, bin.top);
+			if (dx > 0 && dy > 0) covered += dx * dy;
+		}
+		if (redistributed !== Math.abs(width * height - covered) <= TOL) {
+			return `gap at ${i} reported redistributed=${redistributed} with ${covered} of ${width * height} covered`;
 		}
 	}
 	return null;
