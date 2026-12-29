@@ -601,7 +601,7 @@ describe("checkSiteBuild", () => {
 			writeFileSync(join(tmp, "demo/resources/ui5/misc/util/library.js"), "// stub");
 			writeFileSync(
 				join(tmp, "llms.txt"),
-				"# ui5-lib-misc-util\n\n> Summary.\n\n- [API](https://wridgeu.github.io/ui5-lib-misc-util/latest/api/)\n",
+				"# ui5-lib-misc-util\n\n> Summary.\n\n- [API](https://wridgeu.github.io/ui5-lib-misc-util/next/api/)\n",
 			);
 			writeFileSync(join(tmp, "llms-full.txt"), "# ui5-lib-misc-util\n");
 

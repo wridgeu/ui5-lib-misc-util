@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { ALLOWED_STATIC_DEMO_EXTENSIONS } from "./build-demo-pages.mjs";
+import { resolveLlmsUrlBase, SITE_ORIGIN } from "./guide-markdown.mjs";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
 // Same normalization as `normalizeBase` in site/.vitepress/markdown.ts.
@@ -241,8 +242,66 @@ function checkHtmlFile(rel, html, errors, base, distDir) {
 }
 
 /**
+ * Validate `llms.txt` formatting invariants and site-local links.
+ *
+ * @param {string} llms
+ * @param {string} distDir
+ * @param {string} urlBase
+ * @param {string[]} errors
+ */
+function checkLlmsIndexContent(llms, distDir, urlBase, errors) {
+	if (!/^#\s+ui5-lib-misc-util\b/m.test(llms)) {
+		errors.push("llms.txt is missing the top-level `# ui5-lib-misc-util` heading");
+	}
+	if (!/^>\s+\S/m.test(llms)) {
+		errors.push("llms.txt is missing the summary blockquote (`> ...`)");
+	}
+	if (/\{@link\b/.test(llms)) errors.push("llms.txt contains raw JSDoc `{@link` syntax");
+	if (/<kbd\b/i.test(llms)) errors.push("llms.txt contains raw `<kbd>` HTML tag");
+	for (const line of llms.split(/\r?\n/)) {
+		if (/^-\s+\[[^\]]+\]\([^)]+\):.*:\s*$/.test(line)) {
+			errors.push(`llms.txt: summary ends with dangling colon: ${line.slice(0, 80)}`);
+		}
+	}
+	const projectPrefix = `${SITE_ORIGIN}/ui5-lib-misc-util/`;
+	for (const [, target] of llms.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
+		if (!target.startsWith(projectPrefix)) continue;
+		if (!target.startsWith(urlBase)) {
+			errors.push(`llms.txt: unexpected site base in ${target} (expected ${urlBase})`);
+			continue;
+		}
+		const relPath = target.slice(urlBase.length).split(/[?#]/, 1)[0];
+		if (!resolveDistTarget(distDir, relPath)) {
+			errors.push(`llms.txt: broken site link ${target}`);
+		}
+	}
+}
+
+/**
+ * Validate `llms-full.txt` contains no unresolved relative Markdown links.
+ *
+ * @param {string} full
+ * @param {string[]} errors
+ */
+function checkLlmsFullContent(full, errors) {
+	let inFence = false;
+	for (const line of full.split(/\r?\n/)) {
+		if (line.trimStart().startsWith("```")) {
+			inFence = !inFence;
+			continue;
+		}
+		if (inFence) continue;
+		const relMatch = /\[[^\]]*\]\((\.\.?\/[^)\s]+)\)/.exec(line);
+		if (relMatch) {
+			errors.push(`llms-full.txt: unresolved relative link ${relMatch[1]}`);
+			break;
+		}
+	}
+}
+
+/**
  * Verify llmstxt.org artifacts (`llms.txt` and `llms-full.txt`) exist in the
- * built site and that every site-local link in `llms.txt` resolves to a built file.
+ * built site, match expected formatting invariants, and have no broken links.
  *
  * @param {string} distDir
  * @param {string} base
@@ -251,30 +310,20 @@ function checkHtmlFile(rel, html, errors, base, distDir) {
 function checkLlmsArtifacts(distDir, base, errors) {
 	const llmsPath = join(distDir, "llms.txt");
 	const llmsFullPath = join(distDir, "llms-full.txt");
-	if (!isExistingFile(llmsPath)) {
-		errors.push("Missing generated llms.txt in built site output");
-		return;
+	const hasLlms = isExistingFile(llmsPath);
+	const hasFull = isExistingFile(llmsFullPath);
+	if (!hasLlms) errors.push("Missing generated llms.txt in built site output");
+	if (!hasFull) errors.push("Missing generated llms-full.txt in built site output");
+	if (hasLlms) {
+		checkLlmsIndexContent(
+			readFileSync(llmsPath, "utf8"),
+			distDir,
+			resolveLlmsUrlBase(base),
+			errors,
+		);
 	}
-	if (!isExistingFile(llmsFullPath)) {
-		errors.push("Missing generated llms-full.txt in built site output");
-	}
-	const llms = readFileSync(llmsPath, "utf8");
-	if (!/^#\s+ui5-lib-misc-util\b/m.test(llms)) {
-		errors.push("llms.txt is missing the top-level `# ui5-lib-misc-util` heading");
-	}
-	if (!/^>\s+\S/m.test(llms)) {
-		errors.push("llms.txt is missing the summary blockquote (`> ...`)");
-	}
-
-	const siteOrigin = "https://wridgeu.github.io";
-	const urlBase =
-		base === "/" ? `${siteOrigin}/ui5-lib-misc-util/latest/` : `${siteOrigin}${base}`;
-	for (const [, target] of llms.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
-		if (!target.startsWith(urlBase)) continue;
-		const relPath = target.slice(urlBase.length).split(/[?#]/, 1)[0];
-		if (!resolveDistTarget(distDir, relPath)) {
-			errors.push(`llms.txt: broken site link ${target}`);
-		}
+	if (hasFull) {
+		checkLlmsFullContent(readFileSync(llmsFullPath, "utf8"), errors);
 	}
 }
 

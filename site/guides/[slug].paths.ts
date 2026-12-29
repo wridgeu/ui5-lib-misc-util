@@ -1,6 +1,13 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { dirname, extname, isAbsolute, posix, relative, resolve } from "node:path";
-import { extractRegion } from "../../scripts/docs/check-snippets.mjs";
+import { dirname, posix, relative, resolve } from "node:path";
+import {
+	expandSnippetInclude,
+	isInsideDir,
+	MOUNTED_GUIDE_DIRS,
+	SITE_API_NEXT_PREFIX,
+	stripDocsBreadcrumb,
+	toPosix,
+} from "../../scripts/docs/guide-markdown.mjs";
 import { getGuideDemoConfig } from "../.vitepress/demoRoutes";
 import { SITE_BASE } from "../.vitepress/markdown";
 
@@ -8,58 +15,11 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const DOCS_DIR = resolve(ROOT, "docs");
 const SITE_PUBLIC_DIR = resolve(ROOT, "site/public");
 const GITHUB_BLOB = "https://github.com/wridgeu/ui5-lib-misc-util/blob/main/";
-const SITE_API_PREFIX = "https://wridgeu.github.io/ui5-lib-misc-util/next/api/";
-const SNIPPET_INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
-
-const EXT_LANG: Record<string, string> = {
-	".ts": "ts",
-	".js": "js",
-	".mjs": "js",
-	".xml": "xml",
-	".json": "json",
-	".css": "css",
-	".less": "less",
-	".properties": "properties",
-};
-
-const REGION_MARKER_RE =
-	/^\s*(?:\/\/\s*#(?:end)?region\s+\S+\s*|<!--\s*#(?:end)?region\s+\S+\s*-->\s*)$/;
-
-function dedent(block: string): string {
-	const lines = block
-		.replace(/^\r?\n/, "")
-		.replace(/\r?\n\s*$/, "")
-		.split(/\r?\n/)
-		.filter((l) => !REGION_MARKER_RE.test(l));
-	const indents = lines
-		.filter((l) => l.trim().length > 0)
-		.map((l) => /^[\t ]*/.exec(l)?.[0].length ?? 0);
-	const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
-	return lines.map((l) => l.slice(minIndent)).join("\n");
-}
-
-const MOUNTED_DIRS = [
-	"getting-started",
-	"recipes",
-	"patterns",
-	"architecture",
-	"controls",
-	"modules",
-];
-
-function toPosix(p: string): string {
-	return p.replaceAll("\\", "/");
-}
 
 // Static SVGs in `site/public/` that GitHub renders as images but VitePress upgrades to interactive Vue components.
 const INTERACTIVE_IMAGE_COMPONENTS: Record<string, string> = {
 	"images/feedback/waveforms.svg": "<AudioWaveforms />",
 };
-
-/** Returns `true` when a POSIX `path.relative()` result stays strictly inside its base directory. */
-function isInsideDir(relPosixPath: string): boolean {
-	return relPosixPath !== ".." && !relPosixPath.startsWith("../") && !isAbsolute(relPosixPath);
-}
 
 /** Decodes percent-encoded URI segments, falling back to `rawPath` on malformed escapes. */
 function safeDecodeUriPath(rawPath: string): string {
@@ -120,8 +80,8 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 		/(?<!!)\[([^\]]+)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
 		(full, label: string, target: string, title: string | undefined) => {
 			const titleSuffix = title ?? "";
-			if (target.startsWith(SITE_API_PREFIX)) {
-				const apiSlug = target.slice(SITE_API_PREFIX.length);
+			if (target.startsWith(SITE_API_NEXT_PREFIX)) {
+				const apiSlug = target.slice(SITE_API_NEXT_PREFIX.length);
 				return `[${label}](/api/${apiSlug}${titleSuffix})`;
 			}
 			if (URL.canParse(target) || target.startsWith("/") || target.startsWith("#")) {
@@ -163,26 +123,6 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 	);
 }
 
-function expandSnippetInclude(line: string, fileDir: string): string | null {
-	const match = SNIPPET_INCLUDE_RE.exec(line);
-	if (!match) return null;
-	const [, relTarget, regionId] = match;
-	const absTarget = resolve(fileDir, relTarget);
-	const relFromRoot = toPosix(relative(ROOT, absTarget));
-	if (!isInsideDir(relFromRoot)) {
-		throw new Error(`Snippet target escapes repository root: ${relTarget} (from ${fileDir})`);
-	}
-	if (!existsSync(absTarget)) {
-		throw new Error(`Snippet target not found: ${relTarget} (from ${fileDir})`);
-	}
-	const region = extractRegion(readFileSync(absTarget, "utf8"), regionId);
-	if (!region.found || !region.closed) {
-		throw new Error(`Snippet region "${regionId}" not found or unclosed in ${relTarget}`);
-	}
-	const lang = EXT_LANG[extname(absTarget).toLowerCase()] ?? "";
-	return `\`\`\`${lang}\n${dedent(region.content)}\n\`\`\``;
-}
-
 function rewriteMarkdownLinks(md: string, absFile: string): string {
 	const fileDir = dirname(absFile);
 	let inFence = false;
@@ -194,7 +134,7 @@ function rewriteMarkdownLinks(md: string, absFile: string): string {
 				return line;
 			}
 			if (inFence) return line;
-			const expanded = expandSnippetInclude(line, fileDir);
+			const expanded = expandSnippetInclude(line, fileDir, ROOT);
 			if (expanded !== null) return expanded;
 			return rewriteLineLinks(line, fileDir);
 		})
@@ -233,7 +173,7 @@ function injectLivePlayground(md: string, section: string): string {
 export default {
 	paths() {
 		const files = globSync(
-			MOUNTED_DIRS.map((d) => `${d}/**/*.md`),
+			MOUNTED_GUIDE_DIRS.map((d) => `${d}/**/*.md`),
 			{ cwd: DOCS_DIR },
 		)
 			.toSorted()
@@ -245,8 +185,7 @@ export default {
 				? posix.join(rel.slice(0, -"/README.md".length), "index")
 				: rel.slice(0, -".md".length);
 			const raw = readFileSync(absFile, "utf8");
-			// Drop leading GitHub breadcrumb blockquote line (`> [Docs](...) › ...`) since VitePress provides sidebar nav.
-			const cleaned = raw.replace(/^>\s+\[Docs\]\([^\n]+\n+/, "");
+			const cleaned = stripDocsBreadcrumb(raw);
 			const demo = getGuideDemoConfig(slug);
 			const rewritten = rewriteMarkdownLinks(cleaned, absFile);
 			const demoSection = demo

@@ -26,8 +26,12 @@ const REPO_URL_PREFIXES = [
 const REPO_URL_RE =
 	/https:\/\/github\.com\/wridgeu\/ui5-lib-misc-util\/(?:blob|tree)\/main\/([^\s"'<>)]+)/g;
 
-// Published to npmjs.com, where relative repo links 404.
-const NPM_PUBLISHED_READMES = new Set([resolve(ROOT, "packages/lib/README.md")]);
+// Published or installed outside this repo (npmjs.com, ~/.agents/skills/),
+// where repo-relative links 404.
+const STANDALONE_DOCS = new Set([
+	resolve(ROOT, "packages/lib/README.md"),
+	resolve(ROOT, "skills/ui5-lib-misc-util/SKILL.md"),
+]);
 
 /**
  * @param {string[]} patterns
@@ -104,7 +108,8 @@ function stripCode(md) {
 
 // Inline markdown links [text](target), excluding images ![alt](src),
 // plus raw HTML <a href="target"> tags (e.g. badge headers).
-const LINK_RE = /(?<!!)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+// `[^\]]*` allows links whose label was solely inline code stripped by `stripCode`.
+const LINK_RE = /(?<!!)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 const HTML_HREF_RE = /<a\b[^>]*\bhref\s*=\s*"([^"]+)"/gi;
 
 /**
@@ -219,21 +224,30 @@ function checkMarkdownLink(file, target, selfHeadings) {
 		}
 		return;
 	}
-	if (NPM_PUBLISHED_READMES.has(file)) {
-		reportBroken(file, target, "relative link breaks on npmjs.com; use an absolute GitHub URL");
+	if (STANDALONE_DOCS.has(file)) {
+		reportBroken(
+			file,
+			target,
+			"relative link breaks outside this repository; use an absolute GitHub URL",
+		);
 		return;
 	}
 	validateFileTarget(file, target, dirname(file), target);
 }
 
 const SITE_DIR = resolve(ROOT, "site");
+const ARCHIVE_DIR = resolve(ROOT, "docs/archive");
 
 const files =
 	argv.length > 0
 		? argv.map((p) => resolve(p))
 		: [
-				// VitePress validates its own route links under `site/` during `npm run build:docs`.
-				...gitLsFiles(["*.md"]).filter((p) => !p.startsWith(`${SITE_DIR}${sep}`)),
+				// VitePress validates its own route links under `site/` during `npm run build:docs`,
+				// and `docs/archive/` holds historical plans/specs excluded from active doc gates.
+				...gitLsFiles(["*.md"]).filter(
+					(p) =>
+						!p.startsWith(`${SITE_DIR}${sep}`) && !p.startsWith(`${ARCHIVE_DIR}${sep}`),
+				),
 				...listDemoLinkFiles(),
 			];
 for (const file of files) {
