@@ -40,13 +40,18 @@ type FunctionImportCall = {
 function stubController(sandbox: sinon.SinonSandbox): {
 	controller: GridvisCellGridNesting;
 	callFunction: sinon.SinonStub;
+	refresh: sinon.SinonStub;
 } {
 	const controller = new GridvisCellGridNesting(CONTROLLER_NAME);
 	const callFunction = sandbox.stub().resolves({});
-	const service = { callFunction, getModel: () => ({ refresh: sandbox.stub() }) };
+	sandbox
+		.stub(controller, "getView")
+		.returns({ isDestroyed: () => false, getModel: () => undefined } as never);
+	const refresh = sandbox.stub();
+	const service = { callFunction, getModel: () => ({ refresh }) };
 	sandbox.stub(controller as unknown as NestingInternals, "_getService").returns(service);
 	sandbox.stub(controller as unknown as NestingInternals, "_log");
-	return { controller, callFunction };
+	return { controller, callFunction, refresh };
 }
 
 /** A `drop` event carrying the parameters `onDrop` reads. */
@@ -73,6 +78,39 @@ function dropRequestedEvent(
 }
 
 QUnit.module("GridvisCellGridNesting - committing a drop");
+
+QUnit.test(
+	"a failed swap refreshes once after both independent writes settle",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, callFunction, refresh } = stubController(this);
+		const second = Promise.withResolvers<void>();
+		callFunction.onFirstCall().rejects(new Error("Blocked"));
+		callFunction.onSecondCall().returns(second.promise);
+		const dragged = new CellGridItem({ key: "A" });
+		const displaced = new CellGridItem({ key: "B" });
+		controller.onDrop(
+			dropEvent({
+				action: "Swap",
+				result: { success: true },
+				draggedItem: dragged,
+				targetColumn: 3,
+				targetRow: 1,
+				sourceParentKey: "TRAY",
+				targetParentKey: "TRAY",
+				displacedPlacements: [{ item: displaced, column: 1, row: 1, parent: null }],
+			}),
+		);
+		await new Promise((resolve) => setTimeout(resolve));
+		assert.strictEqual(callFunction.callCount, 2, "both writes are submitted together");
+		assert.strictEqual(refresh.callCount, 0, "the second write can still change server state");
+		second.resolve();
+		await new Promise((resolve) => setTimeout(resolve));
+		assert.strictEqual(refresh.callCount, 1);
+		dragged.destroy();
+		displaced.destroy();
+		controller.destroy();
+	},
+);
 
 QUnit.test(
 	"a swap commits the displaced unit as well as the dragged one",
@@ -477,12 +515,21 @@ QUnit.module("GridvisCellGridNesting - reset");
 
 QUnit.test(
 	"reset replays one PackOnTray per seeded unit",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression guard: without the reset, moves persisted in the mock
 		// service and the page instructions stopped matching the board.
 		const { controller, callFunction } = stubController(this);
 
-		controller.onReset();
+		const first = Promise.withResolvers<void>();
+		callFunction.onFirstCall().returns(first.promise);
+		const pending = controller.onReset();
+		assert.strictEqual(
+			callFunction.callCount,
+			1,
+			"wait for the parent before replaying its contents",
+		);
+		first.resolve();
+		await pending;
 
 		assert.strictEqual(
 			callFunction.callCount,
@@ -511,6 +558,21 @@ QUnit.test(
 			],
 			"Each unit goes back to its seeded frame and cell, containers before contents",
 		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"leaving during reset stops further writes and skips the refresh",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, callFunction, refresh } = stubController(this);
+		const view = controller.getView()!;
+		const pending = controller.onReset();
+		this.stub(view, "isDestroyed").returns(true);
+		await pending;
+		await Promise.resolve();
+		assert.strictEqual(callFunction.callCount, 1);
+		assert.strictEqual(refresh.callCount, 0);
 		controller.destroy();
 	},
 );
@@ -570,7 +632,9 @@ function loggingController(
 ): { controller: GridvisCellGridNesting; model: JSONModel } {
 	const controller = new GridvisCellGridNesting(CONTROLLER_NAME);
 	const model = new JSONModel(playground);
-	sandbox.stub(controller, "getView").returns({ getModel: () => model } as never);
+	sandbox
+		.stub(controller, "getView")
+		.returns({ getModel: () => model, isDestroyed: () => false } as never);
 	const service = {
 		callFunction: sandbox.stub().resolves({}),
 		getModel: () => ({ refresh: sandbox.stub() }),
@@ -727,10 +791,10 @@ QUnit.test(
 
 QUnit.test(
 	"reset logs that it replays the seeded positions",
-	function (this: sinon.SinonSandbox, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, model } = loggingController(this);
 
-		controller.onReset();
+		await controller.onReset();
 
 		assert.ok(
 			loggedLines(model).includes("reset: Replaying the seeded positions"),
