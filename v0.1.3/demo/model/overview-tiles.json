@@ -1,0 +1,211 @@
+{
+	"items": [
+		{
+			"title": "DialogManager",
+			"description": "Open dialogs from code and see how results come back when you close them.",
+			"target": "dialog",
+			"technical": "DialogManager with deferred events",
+			"group": "dialogs",
+			"needsMock": false,
+			"startHere": true
+		},
+		{
+			"title": "DialogManager (Programmatic)",
+			"description": "Build a dialog entirely in code, with no fragment file.",
+			"target": "dialogProgrammatic",
+			"technical": "DialogManager content mode without fragment files",
+			"group": "dialogs",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "MessageHandler",
+			"description": "Trigger messages and switch between the ways they are shown.",
+			"target": "messaging",
+			"technical": "MessageHandler display modes, deduplication and confirmations",
+			"group": "dialogs",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "MessageHandler with OData",
+			"description": "Send requests to a sample service and see its errors turn into messages.",
+			"target": "messagingOData",
+			"technical": "MessageHandler.attachToModel against V2 and V4 EWM services",
+			"group": "dialogs",
+			"needsMock": true,
+			"startHere": false
+		},
+		{
+			"title": "ODataV2ModelPromisifier and ODataV4ModelHelper",
+			"description": "Read, create, update and delete sample data using promise-style calls.",
+			"target": "odataPromisifier",
+			"technical": "ODataV2ModelPromisifier and ODataV4ModelHelper exercised end-to-end",
+			"group": "data",
+			"needsMock": true,
+			"startHere": false
+		},
+		{
+			"title": "MessageBoxSequencer",
+			"description": "Fire several message boxes at once and watch them appear one after another.",
+			"target": "messageBoxSequencer",
+			"technical": "Sequential FIFO MessageBox display",
+			"group": "dialogs",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "WebSocketService",
+			"description": "Connect to a sample socket, receive notifications and test a failed connection.",
+			"target": "websocketDemo",
+			"technical": "Layered WebSocket: transport (Layer 1) + action router (Layer 2)",
+			"group": "data",
+			"needsMock": true,
+			"startHere": false
+		},
+		{
+			"title": "CellGrid",
+			"description": "Drag, rotate and span items on a grid of cells.",
+			"target": "gridvisCellGrid",
+			"technical": "CSS Grid with rotation, drag-and-drop, spanning",
+			"group": "grids",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "CellGrid (Nesting)",
+			"description": "Move items into and out of grids placed inside other grids.",
+			"target": "gridvisCellGridNesting",
+			"technical": "Pack and unpack handling units across nested inner grids, with backend gating",
+			"group": "grids",
+			"needsMock": true,
+			"startHere": false
+		},
+		{
+			"title": "CellGrid (OData V4)",
+			"description": "Drag handling units and material lines on a tray and save changes to OData V4.",
+			"target": "gridvisCellGridV4",
+			"technical": "V4-bound top HU with nested sub-HU and material lines, two-way drag-drop write-back",
+			"group": "grids",
+			"needsMock": true,
+			"startHere": false
+		},
+		{
+			"title": "BasicCellGrid",
+			"description": "Drag items around a simple grid.",
+			"target": "gridvisBasicCellGrid",
+			"technical": "CSS Grid drag-and-drop grid, no rotation or placement mode",
+			"group": "grids",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "CompartmentGrid",
+			"description": "Select compartments by key on a grid with spanning cells, or run a single-row virtual pick/put light bar.",
+			"target": "gridvisCompartmentGrid",
+			"technical": "Logical-position compartment grid with spans, start corner, two-way selection, and 1×N virtual pick/put light bar",
+			"group": "grids",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "DynamicGrid",
+			"description": "See a grid resize its rows and columns to fit uneven layouts such as bins or seating.",
+			"target": "gridvisDynamicGrid",
+			"technical": "Adaptive-track-redistribution grid for non-uniform layouts (warehouse bins, racks, seating)",
+			"group": "grids",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "Stack Views",
+			"description": "View a pallet load in synced 3D, top-down and side views.",
+			"target": "stackvis",
+			"technical": "Composable spatial/stack family (StackIsoView, StackElevationView, StackLayerView, StackItem) with two-way selection, layer stepping, and OCP shape registry",
+			"group": "grids",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "FocusHandler",
+			"description": "Move keyboard focus to chosen fields, one after another or forced.",
+			"target": "focus",
+			"technical": "Queued and forced focus management",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "ActionState",
+			"description": "See buttons enable, disable and explain why as you pack.",
+			"target": "actions",
+			"technical": "ActionState: state, rules, derived view model, execute()",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "ConfirmAction",
+			"description": "Slide or press-and-hold to confirm irreversible warehouse actions without a confirmation dialog.",
+			"target": "confirmAction",
+			"technical": "ConfirmAction (Slide & Hold modes, WCAG 2.5.7 Arm -> Confirm fallback, ActionState integration)",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "ScannerInput",
+			"description": "Type or scan into a field and try its autocomplete and clear options.",
+			"target": "scanner",
+			"technical": "Scanner-driven input with pluggable parser, autocomplete toggle, clear-on-submit",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "ScannerInput with GS1 Parser",
+			"description": "Scan a barcode and see its parts split into pallet, batch and use-by date.",
+			"target": "scannerGs1",
+			"technical": "ScannerInput wired into a community GS1 parser; structured pallet / batch / use-by output",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "Barcode Generator & Control",
+			"description": "Generate 1D, GS1-128, QR and DataMatrix barcodes, preview SSCC-18 shipping labels, and export printable HTML, PNG, or SVG.",
+			"target": "barcode",
+			"technical": "Barcode control, SSCC-18 shipping label preview and print export, and headless BarcodeGenerator backed by pluggable encoders",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "AudioFeedback",
+			"description": "Play synthesized warehouse earcons, test rapid-scan preemption, and decode custom audio buffers.",
+			"target": "feedback",
+			"technical": "Headless Web Audio API operator feedback utility with ToneStep synthesis, AudioBuffer decoding, and FLP-safe teardown",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
+			"title": "Warehouse Order Scan & Confirm",
+			"description": "Scan an order, review it, complete it, and recover when someone else changed it first.",
+			"target": "packstation",
+			"technical": "Focused scan-to-confirm workflow (ScannerInput, ODataV2ModelPromisifier, ActionState, DialogManager, MessageHandler, FocusHandler) with ETag/412 conflict recovery",
+			"group": "scenarios",
+			"needsMock": true,
+			"startHere": false
+		},
+		{
+			"title": "EWM Pick & Pack Workstation",
+			"description": "Pick from a source tote into a shipping box, weigh, print and close.",
+			"target": "ewmPackstation",
+			"technical": "End-to-end SAP EWM PK01 workstation combining CompartmentGrid, CellGrid, sap.m.Table, ScannerInput, FocusHandler, ActionState, DialogManager, MessageHandler, and ODataV2ModelPromisifier",
+			"group": "scenarios",
+			"needsMock": true,
+			"startHere": false
+		}
+	]
+}

@@ -1,0 +1,2217 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Isometric Painter's Algorithm Explainer - ui5.misc.util.spatial.stack</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#f8fafc, #0b0f17);
+				--surface: light-dark(#ffffff, #111827);
+				--surface-muted: light-dark(#f1f5f9, #182132);
+				--surface-subtle: light-dark(#e2e8f0, #1f2937);
+				--fg: light-dark(#0f172a, #f1f5f9);
+				--fg-muted: light-dark(#475569, #94a3b8);
+				--border: light-dark(#cbd5e1, #2b364a);
+				--ring: light-dark(#2563eb, #60a5fa);
+				--primary: light-dark(#0f172a, #3b82f6);
+				--primary-fg: light-dark(#f8fafc, #ffffff);
+				--accent: light-dark(#2563eb, #60a5fa);
+				--accent-fg: light-dark(#ffffff, #0b0f17);
+				--accent-soft: light-dark(rgba(37, 99, 235, 0.12), rgba(96, 165, 250, 0.15));
+				--success: light-dark(#15803d, #4ade80);
+				--success-soft: light-dark(rgba(21, 128, 61, 0.12), rgba(74, 222, 128, 0.14));
+				--warning: light-dark(#b45309, #fbbf24);
+				--warning-soft: light-dark(rgba(180, 83, 9, 0.14), rgba(251, 191, 36, 0.15));
+				--danger: light-dark(#dc2626, #f87171);
+				--danger-soft: light-dark(rgba(220, 38, 38, 0.12), rgba(248, 113, 113, 0.15));
+				--info: light-dark(#1d4ed8, #60a5fa);
+				--info-soft: light-dark(rgba(29, 78, 216, 0.12), rgba(96, 165, 250, 0.15));
+				--c1: light-dark(#2563eb, #3b82f6);
+				--c2: light-dark(#0d9488, #2dd4bf);
+				--c3: light-dark(#ea580c, #f59e0b);
+				--c4: light-dark(#7c3aed, #a78bfa);
+				--c5: light-dark(#db2777, #f472b6);
+				--radius: 10px;
+				--font-sans:
+					system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+				--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			}
+
+			*,
+			*::before,
+			*::after {
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				margin: 0;
+				padding: 0;
+				background: var(--bg);
+				color: var(--fg);
+				font-family: var(--font-sans);
+				font-size: 13.5px;
+				line-height: 1.5;
+			}
+
+			.page {
+				max-width: 960px;
+				margin: 0 auto;
+				padding: 20px 16px 36px;
+				display: flex;
+				flex-direction: column;
+				gap: 14px;
+			}
+
+			.topbar {
+				display: flex;
+				align-items: flex-start;
+				justify-content: space-between;
+				gap: 12px;
+				flex-wrap: wrap;
+			}
+			.topbar h1 {
+				margin: 0;
+				font-size: 19px;
+				font-weight: 800;
+				letter-spacing: -0.02em;
+			}
+			.topbar p {
+				margin: 4px 0 0;
+				color: var(--fg-muted);
+				font-size: 13px;
+				max-width: 68ch;
+			}
+
+			.tabs {
+				display: flex;
+				gap: 6px;
+				flex-wrap: wrap;
+				border-bottom: 1px solid var(--border);
+				padding-bottom: 10px;
+			}
+			.tab-btn {
+				appearance: none;
+				border: 1px solid var(--border);
+				background: var(--surface);
+				color: var(--fg-muted);
+				padding: 7px 13px;
+				border-radius: calc(var(--radius) - 2px);
+				font-family: inherit;
+				font-size: 13px;
+				font-weight: 600;
+				cursor: pointer;
+				transition:
+					background 0.14s,
+					color 0.14s,
+					border-color 0.14s;
+			}
+			.tab-btn:hover {
+				color: var(--fg);
+				border-color: var(--ring);
+			}
+			.tab-btn:focus-visible,
+			.btn:focus-visible {
+				outline: 2px solid var(--ring);
+				outline-offset: 2px;
+			}
+			.tab-btn.active {
+				background: var(--primary);
+				color: var(--primary-fg);
+				border-color: var(--primary);
+			}
+
+			.panel {
+				display: none;
+				flex-direction: column;
+				gap: 12px;
+			}
+			.panel.active {
+				display: flex;
+			}
+
+			.card {
+				background: var(--surface);
+				border: 1px solid var(--border);
+				border-radius: var(--radius);
+				padding: 16px;
+			}
+
+			.grid-2 {
+				display: grid;
+				grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+				gap: 12px;
+			}
+			@media (max-width: 680px) {
+				.grid-2 {
+					grid-template-columns: 1fr;
+				}
+			}
+
+			.stage-wrap {
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+			}
+			.stage-header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				flex-wrap: wrap;
+			}
+			.stage-title {
+				font-size: 13.5px;
+				font-weight: 700;
+				letter-spacing: -0.01em;
+			}
+
+			.badge {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				font-size: 11.5px;
+				font-weight: 700;
+				padding: 3px 9px;
+				border-radius: 999px;
+				border: 1px solid transparent;
+			}
+			.badge-ok {
+				background: var(--success-soft);
+				color: var(--success);
+				border-color: color-mix(in srgb, var(--success) 35%, transparent);
+			}
+			.badge-err {
+				background: var(--danger-soft);
+				color: var(--danger);
+				border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+			}
+			.badge-warn {
+				background: var(--warning-soft);
+				color: var(--warning);
+				border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+			}
+			.badge-info {
+				background: var(--info-soft);
+				color: var(--info);
+				border-color: color-mix(in srgb, var(--info) 35%, transparent);
+			}
+
+			svg.canvas {
+				width: 100%;
+				display: block;
+				border-radius: calc(var(--radius) - 2px);
+				background: var(--surface-muted);
+				border: 1px solid var(--border);
+			}
+
+			.controls-row {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 8px;
+			}
+
+			.btn {
+				appearance: none;
+				border: 1px solid var(--border);
+				background: var(--surface-muted);
+				color: var(--fg);
+				padding: 6px 11px;
+				border-radius: calc(var(--radius) - 3px);
+				font-family: inherit;
+				font-size: 12px;
+				font-weight: 600;
+				cursor: pointer;
+				transition:
+					background 0.12s,
+					border-color 0.12s,
+					color 0.12s;
+			}
+			.btn:hover {
+				border-color: var(--ring);
+			}
+			.btn.active {
+				background: var(--primary);
+				color: var(--primary-fg);
+				border-color: var(--primary);
+			}
+			.btn-accent {
+				background: var(--accent-soft);
+				color: var(--accent);
+				border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+			}
+			.btn-accent.active {
+				background: var(--accent);
+				color: var(--accent-fg);
+				border-color: var(--accent);
+			}
+
+			.slider-group {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				flex: 1;
+				min-width: 180px;
+			}
+			.slider-group label {
+				font-size: 12px;
+				font-weight: 600;
+				white-space: nowrap;
+			}
+			.slider-group input[type="range"] {
+				flex: 1;
+				accent-color: var(--accent);
+				cursor: pointer;
+			}
+
+			.mono {
+				font-family: var(--font-mono);
+				font-size: 11.5px;
+			}
+			.muted {
+				color: var(--fg-muted);
+			}
+
+			code {
+				font-family: var(--font-mono);
+				font-size: 0.92em;
+				padding: 1px 4px;
+				border-radius: 4px;
+				background: var(--surface-subtle);
+			}
+
+			.order-grid {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 6px;
+			}
+			.order-btn {
+				text-align: left;
+				padding: 6px 8px;
+				font-family: var(--font-mono);
+				font-size: 11.5px;
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+			}
+
+			.callout {
+				background: var(--surface-muted);
+				border-left: 3px solid var(--accent);
+				padding: 9px 12px;
+				border-radius: 0 calc(var(--radius) - 3px) calc(var(--radius) - 3px) 0;
+				font-size: 12.5px;
+			}
+			.callout.err {
+				border-left-color: var(--danger);
+			}
+			.callout.ok {
+				border-left-color: var(--success);
+			}
+			.callout.warn {
+				border-left-color: var(--warning);
+			}
+
+			.score-table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 12px;
+			}
+			.score-table th,
+			.score-table td {
+				text-align: left;
+				padding: 5px 6px;
+				border-bottom: 1px solid var(--border);
+			}
+			.score-table th {
+				font-size: 10.5px;
+				text-transform: uppercase;
+				letter-spacing: 0.04em;
+				color: var(--fg-muted);
+			}
+			.swatch {
+				display: inline-block;
+				width: 10px;
+				height: 10px;
+				border-radius: 2px;
+				margin-right: 5px;
+				vertical-align: middle;
+			}
+
+			.pill-list {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 6px;
+				min-height: 28px;
+				align-items: center;
+			}
+			.node-pill {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				padding: 3px 8px;
+				border-radius: 6px;
+				font-family: var(--font-mono);
+				font-size: 11.5px;
+				font-weight: 600;
+				border: 1px solid var(--border);
+				background: var(--surface-muted);
+			}
+			.node-pill.fallback {
+				border-color: var(--warning);
+				background: var(--warning-soft);
+			}
+			.node-pill.kahn {
+				border-color: var(--success);
+				background: var(--success-soft);
+			}
+
+			.section-label {
+				font-size: 11px;
+				font-weight: 700;
+				text-transform: uppercase;
+				letter-spacing: 0.05em;
+				color: var(--fg-muted);
+				margin-bottom: 4px;
+			}
+
+			.legend-row {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 10px;
+				font-size: 11.5px;
+				color: var(--fg-muted);
+			}
+
+			@keyframes pulseRing {
+				0%,
+				100% {
+					r: 15;
+					stroke-opacity: 0.95;
+				}
+				50% {
+					r: 21;
+					stroke-opacity: 0.35;
+				}
+			}
+			.pulse-ring {
+				animation: pulseRing 1.4s ease-in-out infinite;
+			}
+			svg.canvas {
+				height: auto;
+			}
+			a:focus-visible,
+			input:focus-visible {
+				outline: 2px solid var(--accent);
+				outline-offset: 2px;
+			}
+			@media (max-width: 480px) {
+				.order-grid {
+					grid-template-columns: 1fr;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.pulse-ring {
+					animation: none;
+				}
+			}
+			@media (forced-colors: active) {
+				.tab-btn.active,
+				.btn.active {
+					outline: 2px solid Highlight;
+					outline-offset: -1px;
+				}
+				.swatch {
+					forced-color-adjust: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main class="page">
+			<header class="topbar">
+				<div>
+					<h1>Isometric Painter's Algorithm Explainer</h1>
+					<p>
+						Interactive companion to <code>StackHelper.sortBoxesForIso()</code> in
+						<code>ui5.misc.util.spatial.stack</code>: explore Penrose occlusion cycles,
+						why centroid depth fails on unequal boxes, and how the centroid fallback
+						after Kahn's topological sort keeps every box (at the cost of one wrong
+						overlap on a cycle).
+					</p>
+					<p>
+						<a href="../guides/controls/stackvis"
+							>Back to the stack views documentation</a
+						>
+					</p>
+				</div>
+				<button id="theme-toggle" class="btn" type="button" aria-label="Toggle color theme">
+					☀ / ☾ Theme
+				</button>
+			</header>
+
+			<div class="tabs" role="tablist" aria-label="Isometric sorting concepts">
+				<button
+					id="tabbtn-penrose"
+					class="tab-btn active"
+					data-tab="penrose"
+					role="tab"
+					aria-selected="true"
+					aria-controls="tab-penrose"
+					type="button"
+				>
+					1. Penrose Occlusion Cycle
+				</button>
+				<button
+					id="tabbtn-centroid"
+					class="tab-btn"
+					data-tab="centroid"
+					role="tab"
+					aria-selected="false"
+					tabindex="-1"
+					aria-controls="tab-centroid"
+					type="button"
+				>
+					2. Centroid Depth Trap
+				</button>
+				<button
+					id="tabbtn-kahn"
+					class="tab-btn"
+					data-tab="kahn"
+					role="tab"
+					aria-selected="false"
+					tabindex="-1"
+					aria-controls="tab-kahn"
+					type="button"
+				>
+					3. Kahn's Sort &amp; Centroid Fallback
+				</button>
+			</div>
+
+			<!-- ================================================================= -->
+			<!-- TAB 1: PENROSE OCCLUSION CYCLE                                    -->
+			<!-- ================================================================= -->
+			<section
+				id="tab-penrose"
+				class="panel active"
+				role="tabpanel"
+				aria-labelledby="tabbtn-penrose"
+			>
+				<div class="grid-2">
+					<div class="card stage-wrap">
+						<div class="stage-header">
+							<span class="stage-title">Isometric View (3 Non-Colliding Boxes)</span>
+							<span id="p-status" class="badge badge-err"
+								>✗ 1 occlusion violated</span
+							>
+						</div>
+						<svg
+							id="p-iso"
+							class="canvas"
+							viewBox="0 0 420 290"
+							height="280"
+							role="img"
+							aria-label="Isometric view of the three Penrose boxes in the selected paint order"
+						></svg>
+						<div class="controls-row">
+							<button id="p-animate" class="btn btn-accent" type="button">
+								▶ Paint Step-by-Step
+							</button>
+							<div class="slider-group">
+								<label for="p-explode">Explode 3D:</label>
+								<input id="p-explode" type="range" min="0" max="100" value="0" />
+								<span id="p-explode-val" class="mono muted">0%</span>
+							</div>
+						</div>
+						<table
+							class="score-table"
+							aria-label="Oriented 3D bounds of the three Penrose boxes"
+						>
+							<thead>
+								<tr>
+									<th>Box</th>
+									<th>Oriented X</th>
+									<th>Oriented Y</th>
+									<th>Z</th>
+									<th>depthScore</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td>
+										<span class="swatch" style="background: var(--c1)"></span
+										><strong>B-0</strong>
+									</td>
+									<td class="mono">[0, 200]</td>
+									<td class="mono">[800, 1000]</td>
+									<td class="mono">[0, 400]</td>
+									<td class="mono">1200</td>
+								</tr>
+								<tr>
+									<td>
+										<span class="swatch" style="background: var(--c2)"></span
+										><strong>B-1</strong>
+									</td>
+									<td class="mono">[200, 400]</td>
+									<td class="mono">[600, 1000]</td>
+									<td class="mono">[0, 200]</td>
+									<td class="mono">1200</td>
+								</tr>
+								<tr>
+									<td>
+										<span class="swatch" style="background: var(--c3)"></span
+										><strong>B-2</strong>
+									</td>
+									<td class="mono">[0, 400]</td>
+									<td class="mono">[600, 800]</td>
+									<td class="mono">[200, 400]</td>
+									<td class="mono">1200</td>
+								</tr>
+							</tbody>
+						</table>
+						<p class="muted">
+							All three boxes have depthScore 1200, so centroid depth cannot break
+							this tie either;
+							<code>sortBoxesForIso()</code> keeps their input order and accepts one
+							wrong overlap (tab 3).
+						</p>
+					</div>
+
+					<div class="card stage-wrap">
+						<div class="stage-header">
+							<span class="stage-title">Try Every Whole-Box Painter Order</span>
+						</div>
+						<div class="order-grid" id="p-orders"></div>
+						<button
+							id="p-true3d"
+							class="btn btn-accent"
+							style="width: 100%"
+							type="button"
+						>
+							✦ What a Splitting Renderer Would Draw (the Library Does Not Split)
+						</button>
+
+						<div class="section-label" style="margin-top: 4px">
+							Occlusion Graph (Arrow = must paint before)
+						</div>
+						<svg
+							id="p-graph"
+							class="canvas"
+							viewBox="0 0 280 138"
+							height="135"
+							role="img"
+							aria-label="Occlusion graph: B-0 before B-1, B-1 before B-2, B-2 before B-0"
+						></svg>
+
+						<div id="p-explain" class="callout err" aria-live="polite"></div>
+					</div>
+				</div>
+			</section>
+
+			<!-- ================================================================= -->
+			<!-- TAB 2: CENTROID DEPTH TRAP                                        -->
+			<!-- ================================================================= -->
+			<section
+				id="tab-centroid"
+				class="panel"
+				role="tabpanel"
+				aria-labelledby="tabbtn-centroid"
+			>
+				<div class="card" style="display: flex; flex-direction: column; gap: 10px">
+					<div class="controls-row" style="justify-content: space-between">
+						<div class="controls-row">
+							<span class="section-label" style="margin: 0">Sort Strategy:</span>
+							<button id="c-mode-centroid" class="btn active" type="button">
+								Centroid Depth Only
+							</button>
+							<button id="c-mode-exact" class="btn" type="button">
+								compareIsoPair (Exact)
+							</button>
+						</div>
+						<span id="c-status" class="badge badge-err"
+							>✗ Wrong order: A painted over B</span
+						>
+					</div>
+
+					<div class="slider-group">
+						<label for="c-len"
+							>Box A length <span class="muted">(flips above 300)</span>:</label
+						>
+						<input id="c-len" type="range" min="100" max="1000" step="20" value="840" />
+						<span id="c-len-val" class="mono" style="min-width: 48px; text-align: right"
+							>840</span
+						>
+					</div>
+				</div>
+
+				<div class="grid-2">
+					<div class="card stage-wrap">
+						<div class="stage-header">
+							<span class="stage-title">Isometric Result</span>
+							<span id="c-order-badge" class="mono muted">Draw: B → A</span>
+						</div>
+						<svg
+							id="c-iso"
+							class="canvas"
+							viewBox="0 0 420 265"
+							height="260"
+							role="img"
+							aria-label="Isometric result of painting Box A and Box B in the chosen order"
+						></svg>
+					</div>
+
+					<div class="card stage-wrap">
+						<div class="stage-header">
+							<span class="stage-title">Top-Down View + Equal-Depth Contours</span>
+							<span class="mono muted">dashed: x + y = const</span>
+						</div>
+						<svg
+							id="c-top"
+							class="canvas"
+							viewBox="0 0 300 110"
+							height="110"
+							role="img"
+							aria-label="Top-down plan of Box A and Box B with equal-depth contour lines"
+						></svg>
+						<table class="score-table">
+							<thead>
+								<tr>
+									<th>Box</th>
+									<th>Centroid (x, y, z)</th>
+									<th>depthScore</th>
+								</tr>
+							</thead>
+							<tbody id="c-table-body"></tbody>
+						</table>
+					</div>
+				</div>
+
+				<div id="c-explain" class="callout err" aria-live="polite"></div>
+			</section>
+
+			<!-- ================================================================= -->
+			<!-- TAB 3: KAHN'S TOPOLOGICAL SORT & FULL PERMUTATION                 -->
+			<!-- ================================================================= -->
+			<section id="tab-kahn" class="panel" role="tabpanel" aria-labelledby="tabbtn-kahn">
+				<div class="card" style="display: flex; flex-direction: column; gap: 10px">
+					<div class="controls-row" style="justify-content: space-between">
+						<div class="controls-row">
+							<span class="section-label" style="margin: 0">Scene:</span>
+							<button class="btn k-preset active" data-preset="mixed" type="button">
+								Mixed (5 boxes w/ cycle)
+							</button>
+							<button class="btn k-preset" data-preset="cycle" type="button">
+								Pure Penrose (3 boxes)
+							</button>
+							<button class="btn k-preset" data-preset="acyclic" type="button">
+								Acyclic Stack (4 boxes)
+							</button>
+						</div>
+						<label class="controls-row" style="gap: 6px">
+							<input id="k-fallback-toggle" type="checkbox" checked />
+							Centroid fallback (library behavior)
+						</label>
+					</div>
+
+					<div class="controls-row">
+						<button id="k-step" class="btn btn-accent" type="button">
+							Next Step →
+						</button>
+						<button id="k-play" class="btn" type="button">▶ Auto-Play</button>
+						<button id="k-finish" class="btn" type="button">⏭ Run to End</button>
+						<button id="k-reset" class="btn" type="button">↺ Reset</button>
+						<span id="k-perm-badge" class="badge badge-info" style="margin-left: auto">
+							0 / 5 emitted
+						</span>
+					</div>
+					<div id="k-explain" class="callout" aria-live="polite"></div>
+				</div>
+
+				<div class="grid-2">
+					<div class="card stage-wrap">
+						<div class="stage-header">
+							<span class="stage-title">Painted Output Preview</span>
+							<span id="k-phase-badge" class="badge badge-info">Ready</span>
+						</div>
+						<svg
+							id="k-iso"
+							class="canvas"
+							viewBox="0 0 420 260"
+							height="250"
+							role="img"
+							aria-label="Painted output preview of the boxes emitted so far"
+						></svg>
+						<div>
+							<div class="section-label">result[] (Back → Front draw order)</div>
+							<div id="k-result" class="pill-list"></div>
+						</div>
+					</div>
+
+					<div class="card stage-wrap">
+						<div class="stage-header">
+							<span class="stage-title">Dependency Graph &amp; inDegree</span>
+						</div>
+						<svg
+							id="k-graph"
+							class="canvas"
+							viewBox="0 0 300 205"
+							height="200"
+							role="img"
+							aria-label="Dependency graph with each box's remaining inDegree"
+						></svg>
+						<div class="legend-row">
+							<span
+								><span style="color: var(--success)">●</span> Green badge:
+								<code>inDegree = 0</code> (ready)</span
+							>
+							<span
+								><span style="color: var(--danger)">●</span> Red badge:
+								<code>inDegree &gt; 0</code> (waiting)</span
+							>
+						</div>
+						<div>
+							<div class="section-label">ready[] queue (sorted by depthScore)</div>
+							<div id="k-ready" class="pill-list"></div>
+						</div>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<script>
+			(() => {
+				const COS30 = 0.8660254;
+				const SIN30 = 0.5;
+				const SVG_NS = "http://www.w3.org/2000/svg";
+
+				// Theme toggle via native CSS color-scheme + light-dark()
+				document.getElementById("theme-toggle").addEventListener("click", () => {
+					const root = document.documentElement;
+					const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+					const current = root.style.colorScheme || (prefersDark ? "dark" : "light");
+					root.style.colorScheme = current === "dark" ? "light" : "dark";
+				});
+
+				function el(tag, attrs = {}, text = null) {
+					const node = document.createElementNS(SVG_NS, tag);
+					for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+					if (text !== null) node.textContent = text;
+					return node;
+				}
+
+				// Exact isometric projection from StackHelper.ts
+				function rawIso(x, y, z) {
+					return { x: (x - y) * COS30, y: (x + y) * SIN30 - z };
+				}
+
+				function fitIso(boxes, vw, vh, pad = 26) {
+					let minX = Infinity,
+						maxX = -Infinity,
+						minY = Infinity,
+						maxY = -Infinity;
+					for (const b of boxes) {
+						for (const x of [b.rx, b.rx + b.rl]) {
+							for (const y of [b.ry, b.ry + b.rw]) {
+								for (const z of [b.z, b.z + b.h]) {
+									const p = rawIso(x, y, z);
+									if (p.x < minX) minX = p.x;
+									if (p.x > maxX) maxX = p.x;
+									if (p.y < minY) minY = p.y;
+									if (p.y > maxY) maxY = p.y;
+								}
+							}
+						}
+					}
+					const sx = Math.max(1, maxX - minX);
+					const sy = Math.max(1, maxY - minY);
+					const scale = Math.min((vw - pad * 2) / sx, (vh - pad * 2) / sy);
+					const ox = (vw - sx * scale) / 2 - minX * scale;
+					const oy = (vh - sy * scale) / 2 - minY * scale;
+					return (x, y, z) => {
+						const p = rawIso(x, y, z);
+						return { x: ox + p.x * scale, y: oy + p.y * scale };
+					};
+				}
+
+				function pts(arr) {
+					return arr.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+				}
+
+				function drawIsoBox(parent, proj, b, opts = {}) {
+					const { rx, ry, z, rl, rw, h, color, label } = b;
+					const opacity = opts.opacity ?? 1;
+					const stroke = opts.stroke ?? "rgba(0,0,0,0.45)";
+					const strokeWidth = opts.strokeWidth ?? 1.25;
+
+					const p000 = proj(rx, ry, z);
+					const p100 = proj(rx + rl, ry, z);
+					const p010 = proj(rx, ry + rw, z);
+					const p110 = proj(rx + rl, ry + rw, z);
+					const p001 = proj(rx, ry, z + h);
+					const p101 = proj(rx + rl, ry, z + h);
+					const p011 = proj(rx, ry + rw, z + h);
+					const p111 = proj(rx + rl, ry + rw, z + h);
+
+					const g = el("g", { opacity });
+
+					g.appendChild(
+						el("polygon", {
+							points: pts([p001, p101, p111, p011]),
+							fill: `color-mix(in srgb, ${color} 78%, white)`,
+							stroke,
+							"stroke-width": strokeWidth,
+							"stroke-linejoin": "round",
+						}),
+					);
+					g.appendChild(
+						el("polygon", {
+							points: pts([p100, p110, p111, p101]),
+							fill: color,
+							stroke,
+							"stroke-width": strokeWidth,
+							"stroke-linejoin": "round",
+						}),
+					);
+					g.appendChild(
+						el("polygon", {
+							points: pts([p010, p110, p111, p011]),
+							fill: `color-mix(in srgb, ${color} 72%, black)`,
+							stroke,
+							"stroke-width": strokeWidth,
+							"stroke-linejoin": "round",
+						}),
+					);
+
+					if (opts.showLabel !== false && label) drawIsoLabel(g, proj, b, opts.fontSize);
+
+					parent.appendChild(g);
+					return g;
+				}
+
+				function drawIsoLabel(parent, proj, b, fontSize = "12") {
+					const p001 = proj(b.rx, b.ry, b.z + b.h);
+					const p111 = proj(b.rx + b.rl, b.ry + b.rw, b.z + b.h);
+					parent.appendChild(
+						el(
+							"text",
+							{
+								x: ((p001.x + p111.x) / 2).toFixed(1),
+								y: ((p001.y + p111.y) / 2 + 4).toFixed(1),
+								"text-anchor": "middle",
+								"font-size": fontSize,
+								"font-weight": "800",
+								fill: "#ffffff",
+								stroke: "rgba(0,0,0,0.6)",
+								"stroke-width": "3",
+								"paint-order": "stroke",
+							},
+							b.label,
+						),
+					);
+				}
+
+				// Exact compareIsoPair from StackHelper.ts
+				function compareIsoPair(a, b, eps = 1e-3) {
+					const tMin = Math.max(
+						b.rx - (a.rx + a.rl),
+						b.ry - (a.ry + a.rw),
+						b.z - (a.z + a.h),
+					);
+					const tMax = Math.min(b.rx + b.rl - a.rx, b.ry + b.rw - a.ry, b.z + b.h - a.z);
+					if (tMin >= tMax - eps) return 0;
+					if (a.z + a.h <= b.z + eps) return -1;
+					if (b.z + b.h <= a.z + eps) return 1;
+					if (a.rx + a.rl <= b.rx + eps) return -1;
+					if (b.rx + b.rl <= a.rx + eps) return 1;
+					if (a.ry + a.rw <= b.ry + eps) return -1;
+					if (b.ry + b.rw <= a.ry + eps) return 1;
+					return 0;
+				}
+
+				function depthScore(b) {
+					return b.rx + b.rl / 2 + (b.ry + b.rw / 2) + (b.z + b.h / 2);
+				}
+
+				// =====================================================================
+				// TAB SWITCHING (with keyboard support + timer cleanup)
+				// =====================================================================
+				const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+				function activateTab(tabId) {
+					stopPenroseAnim();
+					stopKahnPlay();
+					tabBtns.forEach((b) => {
+						const isActive = b.dataset.tab === tabId;
+						b.classList.toggle("active", isActive);
+						b.setAttribute("aria-selected", String(isActive));
+						b.tabIndex = isActive ? 0 : -1;
+					});
+					document.querySelectorAll(".panel").forEach((p) => {
+						p.classList.toggle("active", p.id === "tab-" + tabId);
+					});
+				}
+				tabBtns.forEach((btn, idx) => {
+					btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+					btn.addEventListener("keydown", (e) => {
+						const target = {
+							ArrowRight: tabBtns[(idx + 1) % tabBtns.length],
+							ArrowLeft: tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length],
+							Home: tabBtns[0],
+							End: tabBtns[tabBtns.length - 1],
+						}[e.key];
+						if (target) {
+							e.preventDefault();
+							target.focus();
+							activateTab(target.dataset.tab);
+						}
+					});
+				});
+
+				// =====================================================================
+				// TAB 1: PENROSE OCCLUSION CYCLE (exact oriented coords from property test)
+				// =====================================================================
+				const PENROSE_BASE = {
+					"B-0": {
+						id: "B-0",
+						label: "B-0",
+						color: "var(--c1)",
+						rx: 0,
+						ry: 800,
+						z: 0,
+						rl: 200,
+						rw: 200,
+						h: 400,
+						labelOffset: [40, 890, 220],
+						explodeDir: [-1, 1, 0],
+						cubes: [
+							{ rx: 0, ry: 800, z: 0, rl: 200, rw: 200, h: 200 },
+							{ rx: 0, ry: 800, z: 200, rl: 200, rw: 200, h: 200 },
+						],
+					},
+					"B-1": {
+						id: "B-1",
+						label: "B-1",
+						color: "var(--c2)",
+						rx: 200,
+						ry: 600,
+						z: 0,
+						rl: 200,
+						rw: 400,
+						h: 200,
+						labelOffset: [300, 910, 200],
+						explodeDir: [1, 0, -1],
+						cubes: [
+							{ rx: 200, ry: 600, z: 0, rl: 200, rw: 200, h: 200 },
+							{ rx: 200, ry: 800, z: 0, rl: 200, rw: 200, h: 200 },
+						],
+					},
+					"B-2": {
+						id: "B-2",
+						label: "B-2",
+						color: "var(--c3)",
+						rx: 0,
+						ry: 600,
+						z: 200,
+						rl: 400,
+						rw: 200,
+						h: 200,
+						labelOffset: [230, 685, 400],
+						explodeDir: [0, -1, 1],
+						cubes: [
+							{ rx: 0, ry: 600, z: 200, rl: 200, rw: 200, h: 200 },
+							{ rx: 200, ry: 600, z: 200, rl: 200, rw: 200, h: 200 },
+						],
+					},
+				};
+
+				const PENROSE_EDGES = [
+					{
+						from: "B-0",
+						to: "B-1",
+						pt: [200, 900, 10],
+						reason: "B-0.xMax (200) ≤ B-1.xMin (200)",
+					},
+					{
+						from: "B-1",
+						to: "B-2",
+						pt: [300, 700, 200],
+						reason: "B-1.zMax (200) ≤ B-2.zMin (200)",
+					},
+					{
+						from: "B-2",
+						to: "B-0",
+						pt: [100, 800, 300],
+						reason: "B-2.yMax (800) ≤ B-0.yMin (800)",
+					},
+				];
+
+				const ALL_PERMS = [
+					["B-0", "B-1", "B-2"],
+					["B-1", "B-2", "B-0"],
+					["B-2", "B-0", "B-1"],
+					["B-0", "B-2", "B-1"],
+					["B-1", "B-0", "B-2"],
+					["B-2", "B-1", "B-0"],
+				];
+
+				const pState = {
+					order: ["B-0", "B-1", "B-2"],
+					true3d: false,
+					explode: 0,
+					visibleCount: 3,
+					animTimer: null,
+				};
+
+				function getViolations(order) {
+					const pos = {};
+					order.forEach((id, i) => (pos[id] = i));
+					return PENROSE_EDGES.filter(
+						(e) => e.from in pos && e.to in pos && pos[e.from] > pos[e.to],
+					);
+				}
+
+				function stopPenroseAnim() {
+					if (pState.animTimer) {
+						clearInterval(pState.animTimer);
+						pState.animTimer = null;
+					}
+				}
+
+				let penroseOrderButtons = null;
+
+				function renderPenroseOrderButtons() {
+					const wrap = document.getElementById("p-orders");
+					if (!penroseOrderButtons) {
+						wrap.innerHTML = "";
+						penroseOrderButtons = ALL_PERMS.map((perm) => {
+							const v = getViolations(perm);
+							const btn = document.createElement("button");
+							btn.type = "button";
+							btn.className = "btn order-btn";
+							const labelSpan = document.createElement("span");
+							labelSpan.textContent = perm.join(" → ");
+							const countSpan = document.createElement("span");
+							countSpan.textContent = `${v.length}✗`;
+							btn.append(labelSpan, countSpan);
+							btn.addEventListener("click", () => {
+								stopPenroseAnim();
+								pState.order = perm;
+								pState.true3d = false;
+								pState.visibleCount = 3;
+								renderPenrose();
+							});
+							wrap.appendChild(btn);
+							return { perm, btn, countSpan };
+						});
+					}
+					for (const { perm, btn, countSpan } of penroseOrderButtons) {
+						const isActive =
+							!pState.true3d && perm.join(",") === pState.order.join(",");
+						btn.classList.toggle("active", isActive);
+						btn.setAttribute("aria-pressed", String(isActive));
+						countSpan.style.color = isActive ? "inherit" : "var(--danger)";
+					}
+					const true3dBtn = document.getElementById("p-true3d");
+					true3dBtn.classList.toggle("active", pState.true3d);
+					true3dBtn.setAttribute("aria-pressed", String(pState.true3d));
+				}
+
+				function renderPenrose() {
+					renderPenroseOrderButtons();
+					const svg = document.getElementById("p-iso");
+					svg.innerHTML = "";
+
+					const exp = pState.explode * 1.1;
+					const shifted = {};
+					for (const [k, b] of Object.entries(PENROSE_BASE)) {
+						shifted[k] = {
+							...b,
+							rx: b.rx + b.explodeDir[0] * exp,
+							ry: b.ry + b.explodeDir[1] * exp,
+							z: b.z + b.explodeDir[2] * exp,
+						};
+					}
+
+					const boundsRef = [{ rx: -65, ry: 535, z: -65, rl: 530, rw: 530, h: 530 }];
+					const proj = fitIso(boundsRef, 420, 290, 10);
+
+					// Ground reference grid at z = 0
+					const gridG = el("g", { opacity: "0.22" });
+					for (let i = 0; i <= 400; i += 200) {
+						const a1 = proj(i, 600, 0),
+							b1 = proj(i, 1000, 0);
+						gridG.appendChild(
+							el("line", {
+								x1: a1.x,
+								y1: a1.y,
+								x2: b1.x,
+								y2: b1.y,
+								stroke: "var(--fg)",
+								"stroke-width": 1,
+							}),
+						);
+						const a2 = proj(0, 600 + i, 0),
+							b2 = proj(400, 600 + i, 0);
+						gridG.appendChild(
+							el("line", {
+								x1: a2.x,
+								y1: a2.y,
+								x2: b2.x,
+								y2: b2.y,
+								stroke: "var(--fg)",
+								"stroke-width": 1,
+							}),
+						);
+					}
+					svg.appendChild(gridG);
+
+					const painted = pState.order.slice(0, pState.visibleCount);
+					const violations = pState.true3d ? [] : getViolations(painted);
+
+					if (pState.true3d) {
+						const allCubes = [];
+						for (const b of Object.values(PENROSE_BASE)) {
+							for (const c of b.cubes) {
+								allCubes.push({
+									...c,
+									rx: c.rx + b.explodeDir[0] * exp,
+									ry: c.ry + b.explodeDir[1] * exp,
+									z: c.z + b.explodeDir[2] * exp,
+									color: b.color,
+									label: b.label,
+								});
+							}
+						}
+						allCubes.sort((a, b) => depthScore(a) - depthScore(b));
+						allCubes.forEach((c) => drawIsoBox(svg, proj, c, { showLabel: false }));
+						for (const b of Object.values(shifted)) {
+							const p = proj(
+								b.labelOffset[0] + b.explodeDir[0] * exp,
+								b.labelOffset[1] + b.explodeDir[1] * exp,
+								b.labelOffset[2] + b.explodeDir[2] * exp,
+							);
+							svg.appendChild(
+								el(
+									"text",
+									{
+										x: p.x.toFixed(1),
+										y: (p.y + 4).toFixed(1),
+										"text-anchor": "middle",
+										"font-size": "12",
+										"font-weight": "800",
+										fill: "#fff",
+										stroke: "rgba(0,0,0,0.65)",
+										"stroke-width": "3",
+										"paint-order": "stroke",
+									},
+									b.label,
+								),
+							);
+						}
+					} else {
+						const toDraw = pState.order.slice(0, pState.visibleCount);
+						toDraw.forEach((id) =>
+							drawIsoBox(svg, proj, shifted[id], { showLabel: false }),
+						);
+						toDraw.forEach((id, idx) => {
+							const b = shifted[id];
+							const p = proj(
+								b.labelOffset[0] + b.explodeDir[0] * exp,
+								b.labelOffset[1] + b.explodeDir[1] * exp,
+								b.labelOffset[2] + b.explodeDir[2] * exp,
+							);
+							svg.appendChild(
+								el(
+									"text",
+									{
+										x: p.x.toFixed(1),
+										y: (p.y + 3).toFixed(1),
+										"text-anchor": "middle",
+										"font-size": "12",
+										"font-weight": "800",
+										fill: "#fff",
+										stroke: "rgba(0,0,0,0.65)",
+										"stroke-width": "3",
+										"paint-order": "stroke",
+									},
+									`${b.label} (#${idx + 1})`,
+								),
+							);
+						});
+
+						if (pState.explode < 15) {
+							violations.forEach((v) => {
+								const p = proj(v.pt[0], v.pt[1], v.pt[2]);
+								svg.appendChild(
+									el("circle", {
+										cx: p.x,
+										cy: p.y,
+										r: 16,
+										fill: "rgba(220, 38, 38, 0.16)",
+										stroke: "var(--danger)",
+										"stroke-width": 2.4,
+										"stroke-dasharray": "4 2",
+										class: "pulse-ring",
+									}),
+								);
+								svg.appendChild(
+									el(
+										"text",
+										{
+											x: p.x,
+											y: p.y + 4,
+											"text-anchor": "middle",
+											"font-size": "11",
+											"font-weight": "900",
+											fill: "var(--danger)",
+											stroke: "#fff",
+											"stroke-width": "2.5",
+											"paint-order": "stroke",
+										},
+										"✗",
+									),
+								);
+							});
+						}
+					}
+
+					const statusEl = document.getElementById("p-status");
+					const explainEl = document.getElementById("p-explain");
+					if (pState.true3d) {
+						statusEl.className = "badge badge-info";
+						statusEl.textContent = "Splitting renderer (6 cubes)";
+						explainEl.className = "callout";
+						explainEl.innerHTML =
+							"<strong>What a splitting renderer would draw:</strong> slicing each bar into two 200×200×200 unit cubes turns the 3-box cycle into an acyclic 6-cube scene. <code>sortBoxesForIso()</code> does not split boxes; it paints whole boxes and accepts one wrong overlap on a cycle (tab 3).";
+					} else {
+						const n = violations.length;
+						statusEl.className = n > 0 ? "badge badge-err" : "badge badge-ok";
+						statusEl.textContent =
+							n > 0
+								? `✗ ${n} occlusion${n > 1 ? "s" : ""} violated`
+								: "✓ No occlusion violated yet";
+						explainEl.className = n > 0 ? "callout err" : "callout";
+						const msgs = violations
+							.map(
+								(v) =>
+									`<strong>${v.from}</strong> is painted <em>after</em> <strong>${v.to}</strong> even though <code>${v.reason}</code>`,
+							)
+							.join("; ");
+						explainEl.innerHTML =
+							n > 0
+								? `<strong>Order ${pState.order.join(" → ")} fails:</strong> ${msgs}. No whole-box order of these three is correct.`
+								: `Painting ${painted.join(" → ")}.`;
+						if (pState.explode >= 15) {
+							explainEl.innerHTML +=
+								" <strong>Exploded view:</strong> sliding the boxes apart shows they never intersect in 3D; every pair is separated along X, Y, or Z. The order verdict applies to the assembled stack.";
+						}
+					}
+
+					renderPenroseGraph(violations);
+				}
+
+				function renderPenroseGraph(violations) {
+					const svg = document.getElementById("p-graph");
+					svg.innerHTML = "";
+					const defs = el("defs");
+					["ok", "err"].forEach((type) => {
+						const m = el("marker", {
+							id: `arr-${type}`,
+							viewBox: "0 0 10 10",
+							refX: "8",
+							refY: "5",
+							markerWidth: "6",
+							markerHeight: "6",
+							orient: "auto-start-reverse",
+						});
+						m.appendChild(
+							el("path", {
+								d: "M 0 1 L 10 5 L 0 9 z",
+								fill: type === "err" ? "var(--danger)" : "var(--fg-muted)",
+							}),
+						);
+						defs.appendChild(m);
+					});
+					svg.appendChild(defs);
+
+					const coords = {
+						"B-0": { x: 68, y: 104 },
+						"B-1": { x: 212, y: 104 },
+						"B-2": { x: 140, y: 31 },
+					};
+
+					const brokenSet = new Set(violations.map((v) => `${v.from}->${v.to}`));
+					PENROSE_EDGES.forEach((e) => {
+						const a = coords[e.from],
+							b = coords[e.to];
+						const dx = b.x - a.x,
+							dy = b.y - a.y;
+						const dist = Math.hypot(dx, dy);
+						const r = 21;
+						const x1 = a.x + (dx / dist) * r,
+							y1 = a.y + (dy / dist) * r;
+						const x2 = b.x - (dx / dist) * (r + 3),
+							y2 = b.y - (dy / dist) * (r + 3);
+						const isBroken = !pState.true3d && brokenSet.has(`${e.from}->${e.to}`);
+						svg.appendChild(
+							el("line", {
+								x1,
+								y1,
+								x2,
+								y2,
+								stroke: isBroken ? "var(--danger)" : "var(--fg-muted)",
+								"stroke-width": isBroken ? 2.6 : 1.6,
+								"stroke-dasharray": isBroken ? "5 3" : "none",
+								"marker-end": `url(#arr-${isBroken ? "err" : "ok"})`,
+							}),
+						);
+					});
+
+					for (const [id, pos] of Object.entries(coords)) {
+						const b = PENROSE_BASE[id];
+						svg.appendChild(
+							el("circle", {
+								cx: pos.x,
+								cy: pos.y,
+								r: 19,
+								fill: b.color,
+								stroke: "var(--surface)",
+								"stroke-width": 2.5,
+							}),
+						);
+						svg.appendChild(
+							el(
+								"text",
+								{
+									x: pos.x,
+									y: pos.y + 4,
+									"text-anchor": "middle",
+									"font-size": "11.5",
+									"font-weight": "800",
+									fill: "#fff",
+								},
+								id,
+							),
+						);
+					}
+				}
+
+				document.getElementById("p-true3d").addEventListener("click", () => {
+					stopPenroseAnim();
+					pState.true3d = !pState.true3d;
+					pState.visibleCount = 3;
+					renderPenrose();
+				});
+
+				document.getElementById("p-explode").addEventListener("input", (e) => {
+					pState.explode = Number(e.target.value);
+					document.getElementById("p-explode-val").textContent = `${pState.explode}%`;
+					renderPenrose();
+				});
+
+				document.getElementById("p-animate").addEventListener("click", () => {
+					stopPenroseAnim();
+					pState.true3d = false;
+					pState.visibleCount = 1;
+					renderPenrose();
+					pState.animTimer = setInterval(() => {
+						if (pState.visibleCount < 3) {
+							pState.visibleCount++;
+							renderPenrose();
+						} else {
+							stopPenroseAnim();
+						}
+					}, 850);
+				});
+
+				// =====================================================================
+				// TAB 2: CENTROID DEPTH TRAP
+				// =====================================================================
+				const cState = { mode: "centroid", lenA: 840 };
+
+				function renderCentroid() {
+					const boxA = {
+						id: "A",
+						label: "Box A (Slab)",
+						color: "var(--c1)",
+						rx: 0,
+						ry: 0,
+						z: 0,
+						rl: cState.lenA,
+						rw: 100,
+						h: 100,
+					};
+					const boxB = {
+						id: "B",
+						label: "Box B",
+						color: "var(--c3)",
+						rx: 0,
+						ry: 100,
+						z: 0,
+						rl: 100,
+						rw: 100,
+						h: 100,
+					};
+
+					const scoreA = depthScore(boxA);
+					const scoreB = depthScore(boxB);
+
+					let order;
+					if (cState.mode === "centroid") {
+						order = scoreA <= scoreB ? [boxA, boxB] : [boxB, boxA];
+					} else {
+						const cmp = compareIsoPair(boxA, boxB);
+						order = cmp <= 0 ? [boxA, boxB] : [boxB, boxA];
+					}
+
+					const isCorrect = order[0].id === "A" && order[1].id === "B";
+
+					// Isometric canvas
+					const svg = document.getElementById("c-iso");
+					svg.innerHTML = "";
+					const refBounds = [{ rx: 0, ry: 0, z: 0, rl: 1000, rw: 200, h: 120 }];
+					const proj = fitIso(refBounds, 420, 265, 22);
+
+					order.forEach((b) => drawIsoBox(svg, proj, b));
+
+					[boxA, boxB].forEach((b) => {
+						const pt = proj(b.rx + b.rl / 2, b.ry + b.rw / 2, b.z + b.h / 2);
+						svg.appendChild(
+							el("circle", {
+								cx: pt.x,
+								cy: pt.y,
+								r: 5,
+								fill: "#fff",
+								stroke: "#000",
+								"stroke-width": 2,
+							}),
+						);
+					});
+
+					if (!isCorrect) {
+						const errPt = proj(50, 100, 70);
+						svg.appendChild(
+							el("circle", {
+								cx: errPt.x,
+								cy: errPt.y,
+								r: 16,
+								fill: "rgba(220, 38, 38, 0.16)",
+								stroke: "var(--danger)",
+								"stroke-width": 2.4,
+								"stroke-dasharray": "4 2",
+								class: "pulse-ring",
+							}),
+						);
+					}
+
+					// Top-down plan view with equal-depth contour lines (x + y = const)
+					const topSvg = document.getElementById("c-top");
+					topSvg.innerHTML = "";
+					const padL = 24,
+						padT = 22,
+						sc = 0.245;
+					const tx = (x) => padL + x * sc;
+					const ty = (y) => padT + y * sc;
+
+					for (let d = 200; d <= 1000; d += 200) {
+						const x1 = Math.max(0, d - 260),
+							y1 = d - x1;
+						const x2 = Math.min(1000, d),
+							y2 = d - x2;
+						topSvg.appendChild(
+							el("line", {
+								x1: tx(x1),
+								y1: ty(y1),
+								x2: tx(x2),
+								y2: ty(y2),
+								stroke: "var(--border)",
+								"stroke-width": 1,
+								"stroke-dasharray": "3 3",
+							}),
+						);
+					}
+
+					[boxA, boxB].forEach((b) => {
+						topSvg.appendChild(
+							el("rect", {
+								x: tx(b.rx),
+								y: ty(b.ry),
+								width: b.rl * sc,
+								height: b.rw * sc,
+								fill: `color-mix(in srgb, ${b.color} 26%, transparent)`,
+								stroke: b.color,
+								"stroke-width": 2,
+								rx: 3,
+							}),
+						);
+						const cx = b.rx + b.rl / 2,
+							cy = b.ry + b.rw / 2;
+						const d = cx + cy;
+						const lx1 = Math.max(0, d - 240),
+							ly1 = d - lx1;
+						const lx2 = Math.min(1000, d),
+							ly2 = d - lx2;
+						topSvg.appendChild(
+							el("line", {
+								x1: tx(lx1),
+								y1: ty(ly1),
+								x2: tx(lx2),
+								y2: ty(ly2),
+								stroke: b.color,
+								"stroke-width": 1.4,
+								opacity: "0.75",
+							}),
+						);
+						topSvg.appendChild(
+							el("circle", {
+								cx: tx(cx),
+								cy: ty(cy),
+								r: 5,
+								fill: b.color,
+								stroke: "#fff",
+								"stroke-width": 1.8,
+							}),
+						);
+						topSvg.appendChild(
+							el(
+								"text",
+								{
+									x: tx(cx) + 7,
+									y: ty(cy) - 5,
+									"font-size": "10.5",
+									"font-weight": "700",
+									fill: "var(--fg)",
+								},
+								`${b.id} (${depthScore(b)})`,
+							),
+						);
+					});
+
+					topSvg.appendChild(
+						el(
+							"text",
+							{
+								x: 288,
+								y: 104,
+								"text-anchor": "end",
+								"font-size": "10.5",
+								"font-weight": "700",
+								fill: "var(--fg-muted)",
+							},
+							"Closer to camera (+X +Y) ↘",
+						),
+					);
+
+					document.getElementById("c-table-body").innerHTML = [boxA, boxB]
+						.map(
+							(b) => `
+						<tr>
+							<td><span class="swatch" style="background:${b.color}"></span><strong>${b.id}</strong></td>
+							<td class="mono">(${b.rx + b.rl / 2}, ${b.ry + b.rw / 2}, ${b.z + b.h / 2})</td>
+							<td class="mono"><strong>${depthScore(b)}</strong></td>
+						</tr>`,
+						)
+						.join("");
+
+					document.getElementById("c-order-badge").textContent =
+						`Draw: ${order[0].id} → ${order[1].id}`;
+					const st = document.getElementById("c-status");
+					const ex = document.getElementById("c-explain");
+
+					if (isCorrect) {
+						st.className = "badge badge-ok";
+						st.textContent = "✓ Correct: A behind B";
+						ex.className = "callout ok";
+						ex.innerHTML =
+							cState.mode === "exact"
+								? `<strong>compareIsoPair() gets it right at any length:</strong> It checks the separating axis where A and B actually meet (<code>A.yMax 100 ≤ B.yMin 100</code>), ignoring A's faraway centroid (${scoreA}).`
+								: `<strong>Happens to work at length ${cState.lenA}:</strong> Right now <code>depthScore(A) = ${scoreA} ≤ depthScore(B) = ${scoreB}</code>. Drag Box A length past <strong>300</strong> to watch centroid-only sorting flip.`;
+					} else {
+						st.className = "badge badge-err";
+						st.textContent = "✗ Wrong order: A painted over B";
+						ex.className = "callout err";
+						ex.innerHTML = `<strong>Centroid depth trap:</strong> Box A's long tail pulls its centroid to <code>X=${cState.lenA / 2}</code>, giving <code>depthScore(A)=${scoreA} &gt; depthScore(B)=${scoreB}</code>. Centroid-only sorting paints B first and draws A over B, even though B sits strictly in front of A in Y.`;
+					}
+				}
+
+				document.getElementById("c-len").addEventListener("input", (e) => {
+					cState.lenA = Number(e.target.value);
+					document.getElementById("c-len-val").textContent = String(cState.lenA);
+					renderCentroid();
+				});
+				document.getElementById("c-mode-centroid").addEventListener("click", () => {
+					cState.mode = "centroid";
+					document.getElementById("c-mode-centroid").classList.add("active");
+					document.getElementById("c-mode-exact").classList.remove("active");
+					renderCentroid();
+				});
+				document.getElementById("c-mode-exact").addEventListener("click", () => {
+					cState.mode = "exact";
+					document.getElementById("c-mode-exact").classList.add("active");
+					document.getElementById("c-mode-centroid").classList.remove("active");
+					renderCentroid();
+				});
+
+				// =====================================================================
+				// TAB 3: KAHN'S TOPOLOGICAL SORT & FULL PERMUTATION
+				// =====================================================================
+				const KAHN_PRESETS = {
+					mixed: {
+						boxes: [
+							{
+								id: "Back",
+								label: "Back",
+								color: "var(--c4)",
+								rx: -200,
+								ry: 800,
+								z: 0,
+								rl: 200,
+								rw: 200,
+								h: 200,
+							},
+							{
+								id: "B-0",
+								label: "B-0",
+								color: "var(--c1)",
+								rx: 0,
+								ry: 800,
+								z: 0,
+								rl: 200,
+								rw: 200,
+								h: 400,
+							},
+							{
+								id: "B-1",
+								label: "B-1",
+								color: "var(--c2)",
+								rx: 200,
+								ry: 600,
+								z: 0,
+								rl: 200,
+								rw: 400,
+								h: 200,
+							},
+							{
+								id: "B-2",
+								label: "B-2",
+								color: "var(--c3)",
+								rx: 0,
+								ry: 600,
+								z: 200,
+								rl: 400,
+								rw: 200,
+								h: 200,
+							},
+							{
+								id: "Front",
+								label: "Front",
+								color: "var(--c5)",
+								rx: 200,
+								ry: 800,
+								z: 200,
+								rl: 200,
+								rw: 200,
+								h: 200,
+							},
+						],
+						graphPos: {
+							Back: { x: 40, y: 102 },
+							"B-2": { x: 146, y: 36 },
+							"B-0": { x: 112, y: 164 },
+							"B-1": { x: 186, y: 164 },
+							Front: { x: 260, y: 102 },
+						},
+					},
+					cycle: {
+						boxes: [
+							{
+								id: "B-0",
+								label: "B-0",
+								color: "var(--c1)",
+								rx: 0,
+								ry: 800,
+								z: 0,
+								rl: 200,
+								rw: 200,
+								h: 400,
+							},
+							{
+								id: "B-1",
+								label: "B-1",
+								color: "var(--c2)",
+								rx: 200,
+								ry: 600,
+								z: 0,
+								rl: 200,
+								rw: 400,
+								h: 200,
+							},
+							{
+								id: "B-2",
+								label: "B-2",
+								color: "var(--c3)",
+								rx: 0,
+								ry: 600,
+								z: 200,
+								rl: 400,
+								rw: 200,
+								h: 200,
+							},
+						],
+						graphPos: {
+							"B-2": { x: 150, y: 42 },
+							"B-0": { x: 82, y: 156 },
+							"B-1": { x: 218, y: 156 },
+						},
+					},
+					acyclic: {
+						boxes: [
+							{
+								id: "A",
+								label: "A",
+								color: "var(--c4)",
+								rx: 0,
+								ry: 0,
+								z: 0,
+								rl: 200,
+								rw: 200,
+								h: 200,
+							},
+							{
+								id: "B",
+								label: "B",
+								color: "var(--c1)",
+								rx: 200,
+								ry: 0,
+								z: 0,
+								rl: 200,
+								rw: 200,
+								h: 200,
+							},
+							{
+								id: "C",
+								label: "C",
+								color: "var(--c2)",
+								rx: 0,
+								ry: 200,
+								z: 0,
+								rl: 200,
+								rw: 200,
+								h: 200,
+							},
+							{
+								id: "D",
+								label: "D",
+								color: "var(--c3)",
+								rx: 200,
+								ry: 200,
+								z: 0,
+								rl: 200,
+								rw: 200,
+								h: 200,
+							},
+						],
+						graphPos: {
+							A: { x: 52, y: 102 },
+							B: { x: 150, y: 42 },
+							C: { x: 150, y: 162 },
+							D: { x: 248, y: 102 },
+						},
+					},
+				};
+
+				const kState = {
+					preset: "mixed",
+					useFallback: true,
+					boxes: [],
+					adj: [],
+					inDegree: [],
+					scores: [],
+					ready: [],
+					visited: [],
+					result: [],
+					phase: "kahn",
+					message: "",
+					playTimer: null,
+				};
+
+				function stopKahnPlay() {
+					if (kState.playTimer) {
+						clearInterval(kState.playTimer);
+						kState.playTimer = null;
+						document.getElementById("k-play").textContent = "▶ Auto-Play";
+					}
+				}
+
+				function initKahn() {
+					stopKahnPlay();
+					const p = KAHN_PRESETS[kState.preset];
+					const boxes = p.boxes;
+					const n = boxes.length;
+					const adj = Array.from({ length: n }, () => []);
+					const inDegree = new Array(n).fill(0);
+					for (let i = 0; i < n; i++) {
+						for (let j = i + 1; j < n; j++) {
+							const cmp = compareIsoPair(boxes[i], boxes[j]);
+							if (cmp < 0) {
+								adj[i].push(j);
+								inDegree[j]++;
+							} else if (cmp > 0) {
+								adj[j].push(i);
+								inDegree[i]++;
+							}
+						}
+					}
+					const scores = boxes.map(depthScore);
+					const ready = [];
+					for (let i = 0; i < n; i++) if (inDegree[i] === 0) ready.push(i);
+					ready.sort((a, b) => scores[a] - scores[b]);
+
+					kState.boxes = boxes;
+					kState.adj = adj;
+					kState.inDegree = inDegree;
+					kState.scores = scores;
+					kState.ready = ready;
+					kState.visited = new Array(n).fill(false);
+					kState.result = [];
+					kState.phase = ready.length > 0 ? "kahn" : "stalled";
+					kState.message =
+						ready.length > 0
+							? ready.length === 1
+								? `Initialized Kahn's sort: ${boxes[ready[0]].id} starts with inDegree = 0 and enters ready[]. Click "Next Step" to emit it.`
+								: `Initialized Kahn's sort: ${ready.map((i) => boxes[i].id).join(", ")} start with inDegree = 0 and enter ready[]. Click "Next Step" to emit them.`
+							: "Kahn's sort stalls immediately: every box has inDegree = 1 because of the Penrose cycle, so ready[] starts empty. The remaining boxes are appended by depthScore and the graph is no longer used.";
+					renderKahn();
+				}
+
+				function describeStall() {
+					const n = kState.boxes.length;
+					const left = [];
+					for (let i = 0; i < n; i++) if (!kState.visited[i]) left.push(i);
+					const reaches = (from, to) => {
+						const seen = new Set();
+						const stack = [...kState.adj[from]];
+						while (stack.length) {
+							const v = stack.pop();
+							if (v === to) return true;
+							if (kState.visited[v] || seen.has(v)) continue;
+							seen.add(v);
+							stack.push(...kState.adj[v]);
+						}
+						return false;
+					};
+					const ids = (list) => {
+						const names = list.map((i) => kState.boxes[i].id);
+						return names.length > 1
+							? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+							: names[0];
+					};
+					const inCycle = left.filter((i) => reaches(i, i));
+					const waiting = left.filter((i) => !inCycle.includes(i));
+					return `${ids(inCycle)} form a cycle${waiting.length ? `; ${ids(waiting)} ${waiting.length > 1 ? "wait" : "waits"} on them` : ""}.`;
+				}
+
+				function stepKahn() {
+					const n = kState.boxes.length;
+					if (kState.phase === "done") return;
+
+					if (kState.ready.length > 0) {
+						const curr = kState.ready.shift();
+						kState.visited[curr] = true;
+						kState.result.push({ idx: curr, via: "kahn" });
+						const unlocked = [];
+						for (const next of kState.adj[curr]) {
+							kState.inDegree[next]--;
+							if (kState.inDegree[next] === 0) {
+								kState.ready.push(next);
+								unlocked.push(kState.boxes[next].id);
+							}
+						}
+						kState.ready.sort((a, b) => kState.scores[a] - kState.scores[b]);
+
+						if (kState.result.length === n) {
+							kState.phase = "done";
+							kState.message = `Emitted ${kState.boxes[curr].id}. All ${n}/${n} boxes emitted by Kahn's topological sort; no cycle.`;
+						} else if (kState.ready.length === 0) {
+							kState.phase = "stalled";
+							kState.message = `Emitted ${kState.boxes[curr].id}, but ready[] is now empty. ${describeStall()} Kahn stops here: the remaining boxes are appended by depthScore and the graph (with its inDegree badges) is no longer used.`;
+						} else {
+							kState.phase = "kahn";
+							kState.message = `Emitted ${kState.boxes[curr].id} via Kahn's sort${unlocked.length ? ` (unlocked ${unlocked.join(", ")})` : ""}.`;
+						}
+						renderKahn();
+						return;
+					}
+
+					if (!kState.useFallback) {
+						kState.phase = "done";
+						const dropped = kState.boxes
+							.filter((_, i) => !kState.visited[i])
+							.map((b) => b.id);
+						kState.message = `Plain Kahn stopped early and dropped ${dropped.length} box(es) (${dropped.join(", ")}): they are missing from the SVG. Turn on the centroid fallback to see sortBoxesForIso() keep them.`;
+						renderKahn();
+						return;
+					}
+
+					const remaining = [];
+					for (let i = 0; i < n; i++) if (!kState.visited[i]) remaining.push(i);
+					remaining.sort((a, b) => kState.scores[a] - kState.scores[b]);
+					const pick = remaining[0];
+					kState.visited[pick] = true;
+					kState.result.push({ idx: pick, via: "fallback" });
+
+					if (kState.result.length === n) {
+						kState.phase = "done";
+						kState.message = `Fallback appended ${kState.boxes[pick].id} (depthScore ${kState.scores[pick]}). All ${n}/${n} boxes are painted, none dropped or duplicated. A cycle has no correct whole-box order (tab 1), so at least one overlap is still drawn wrong; the fallback only makes sure no box is lost.`;
+					} else {
+						kState.phase = "fallback";
+						kState.message = `Fallback appended ${kState.boxes[pick].id} (lowest remaining depthScore = ${kState.scores[pick]}). ${n - kState.result.length} remaining.`;
+					}
+					renderKahn();
+				}
+
+				function renderKahn() {
+					const n = kState.boxes.length;
+					const p = KAHN_PRESETS[kState.preset];
+
+					const svg = document.getElementById("k-iso");
+					svg.innerHTML = "";
+					const proj = fitIso(kState.boxes, 420, 260, 22);
+
+					kState.boxes.forEach((b, i) => {
+						if (!kState.visited[i]) {
+							drawIsoBox(svg, proj, b, {
+								opacity: 0.16,
+								stroke: "var(--fg-muted)",
+								strokeWidth: 1,
+								showLabel: false,
+							});
+						}
+					});
+					kState.result.forEach((item) => {
+						const b = kState.boxes[item.idx];
+						drawIsoBox(svg, proj, b, {
+							stroke: item.via === "fallback" ? "var(--warning)" : "rgba(0,0,0,0.45)",
+							strokeWidth: item.via === "fallback" ? 2.2 : 1.25,
+							showLabel: false,
+						});
+					});
+					kState.result.forEach((item) =>
+						drawIsoLabel(svg, proj, kState.boxes[item.idx]),
+					);
+
+					const gSvg = document.getElementById("k-graph");
+					gSvg.innerHTML = "";
+					const defs = el("defs");
+					const m = el("marker", {
+						id: "k-arr",
+						viewBox: "0 0 10 10",
+						refX: "8",
+						refY: "5",
+						markerWidth: "5.5",
+						markerHeight: "5.5",
+						orient: "auto-start-reverse",
+					});
+					m.appendChild(
+						el("path", { d: "M 0 1 L 10 5 L 0 9 z", fill: "var(--fg-muted)" }),
+					);
+					defs.appendChild(m);
+					gSvg.appendChild(defs);
+
+					kState.adj.forEach((neighbors, u) => {
+						neighbors.forEach((v) => {
+							const a = p.graphPos[kState.boxes[u].id];
+							const b = p.graphPos[kState.boxes[v].id];
+							const dx = b.x - a.x,
+								dy = b.y - a.y;
+							const dist = Math.hypot(dx, dy);
+							const r = 20;
+							const activeEdge = !kState.visited[u];
+							gSvg.appendChild(
+								el("line", {
+									x1: a.x + (dx / dist) * r,
+									y1: a.y + (dy / dist) * r,
+									x2: b.x - (dx / dist) * (r + 3),
+									y2: b.y - (dy / dist) * (r + 3),
+									stroke: "var(--fg-muted)",
+									"stroke-width": activeEdge ? 1.6 : 1,
+									opacity: activeEdge ? "0.85" : "0.2",
+									"marker-end": "url(#k-arr)",
+								}),
+							);
+						});
+					});
+
+					kState.boxes.forEach((b, i) => {
+						const pos = p.graphPos[b.id];
+						const isVisited = kState.visited[i];
+						const isReady = !isVisited && kState.inDegree[i] === 0;
+						const stroke = isReady
+							? "var(--success)"
+							: !isVisited && kState.phase === "stalled"
+								? "var(--danger)"
+								: "var(--surface)";
+						gSvg.appendChild(
+							el("circle", {
+								cx: pos.x,
+								cy: pos.y,
+								r: 19,
+								fill: b.color,
+								opacity: isVisited ? "0.35" : "1",
+								stroke,
+								"stroke-width":
+									isReady || (!isVisited && kState.phase === "stalled") ? 3 : 2,
+							}),
+						);
+						gSvg.appendChild(
+							el(
+								"text",
+								{
+									x: pos.x,
+									y: pos.y + 4,
+									"text-anchor": "middle",
+									"font-size": "10.5",
+									"font-weight": "800",
+									fill: "#fff",
+								},
+								b.id,
+							),
+						);
+						if (!isVisited) {
+							gSvg.appendChild(
+								el("circle", {
+									cx: pos.x + 15,
+									cy: pos.y - 14,
+									r: 8.5,
+									fill: isReady ? "var(--success)" : "var(--surface)",
+									stroke: isReady ? "var(--success)" : "var(--danger)",
+									"stroke-width": 1.6,
+								}),
+							);
+							gSvg.appendChild(
+								el(
+									"text",
+									{
+										x: pos.x + 15,
+										y: pos.y - 10.5,
+										"text-anchor": "middle",
+										"font-size": "10",
+										"font-weight": "800",
+										fill: isReady ? "#fff" : "var(--danger)",
+									},
+									String(kState.inDegree[i]),
+								),
+							);
+						}
+					});
+
+					document.getElementById("k-ready").innerHTML = kState.ready.length
+						? kState.ready
+								.map(
+									(i) =>
+										`<span class="node-pill"><span class="swatch" style="background:${kState.boxes[i].color}"></span>${kState.boxes[i].id} <span class="muted">(${kState.scores[i]})</span></span>`,
+								)
+								.join("")
+						: `<span class="muted mono">[ empty ]</span>`;
+
+					document.getElementById("k-result").innerHTML = kState.result.length
+						? kState.result
+								.map(
+									(r) =>
+										`<span class="node-pill ${r.via}"><span class="swatch" style="background:${kState.boxes[r.idx].color}"></span>${kState.boxes[r.idx].id} <span class="muted">${r.via === "fallback" ? "fallback" : "kahn"}</span></span>`,
+								)
+								.join("")
+						: `<span class="muted mono">[ empty ]</span>`;
+
+					const permBadge = document.getElementById("k-perm-badge");
+					const phaseBadge = document.getElementById("k-phase-badge");
+					const explain = document.getElementById("k-explain");
+
+					if (kState.phase === "done" && kState.result.length === n) {
+						const usedFallback = kState.result.some((r) => r.via === "fallback");
+						permBadge.className = "badge badge-ok";
+						permBadge.textContent = `✓ ${n} / ${n} painted`;
+						phaseBadge.className = usedFallback ? "badge badge-warn" : "badge badge-ok";
+						phaseBadge.textContent = usedFallback
+							? "Complete (Cycle Drawn Wrong)"
+							: "Complete";
+						explain.className = usedFallback ? "callout warn" : "callout ok";
+					} else if (kState.phase === "done" && kState.result.length < n) {
+						permBadge.className = "badge badge-err";
+						permBadge.textContent = `✗ ${kState.result.length} / ${n} (${n - kState.result.length} dropped)`;
+						phaseBadge.className = "badge badge-err";
+						phaseBadge.textContent = "Broken (Incomplete)";
+						explain.className = "callout err";
+					} else if (kState.phase === "stalled") {
+						permBadge.className = "badge badge-warn";
+						permBadge.textContent = `${kState.result.length} / ${n} emitted`;
+						phaseBadge.className = "badge badge-warn";
+						phaseBadge.textContent = "Kahn Stalled (Cycle)";
+						explain.className = "callout warn";
+					} else if (kState.phase === "fallback") {
+						permBadge.className = "badge badge-warn";
+						permBadge.textContent = `${kState.result.length} / ${n} emitted`;
+						phaseBadge.className = "badge badge-warn";
+						phaseBadge.textContent = "Centroid Fallback";
+						explain.className = "callout warn";
+					} else {
+						permBadge.className = "badge badge-info";
+						permBadge.textContent = `${kState.result.length} / ${n} emitted`;
+						phaseBadge.className = "badge badge-info";
+						phaseBadge.textContent = "Kahn's Pass";
+						explain.className = "callout";
+					}
+					explain.textContent = kState.message;
+				}
+
+				document.querySelectorAll(".k-preset").forEach((btn) => {
+					btn.addEventListener("click", () => {
+						document
+							.querySelectorAll(".k-preset")
+							.forEach((b) => b.classList.remove("active"));
+						btn.classList.add("active");
+						kState.preset = btn.dataset.preset;
+						initKahn();
+					});
+				});
+
+				document.getElementById("k-fallback-toggle").addEventListener("change", (e) => {
+					kState.useFallback = e.target.checked;
+					initKahn();
+				});
+
+				document.getElementById("k-step").addEventListener("click", () => {
+					stopKahnPlay();
+					stepKahn();
+				});
+				document.getElementById("k-reset").addEventListener("click", initKahn);
+				document.getElementById("k-finish").addEventListener("click", () => {
+					stopKahnPlay();
+					let guard = 20;
+					while (kState.phase !== "done" && guard-- > 0) stepKahn();
+				});
+				document.getElementById("k-play").addEventListener("click", () => {
+					if (kState.playTimer) {
+						stopKahnPlay();
+						return;
+					}
+					if (kState.phase === "done") initKahn();
+					document.getElementById("k-play").textContent = "⏸ Pause";
+					kState.playTimer = setInterval(() => {
+						if (kState.phase === "done") {
+							stopKahnPlay();
+							return;
+						}
+						stepKahn();
+					}, 800);
+				});
+
+				renderPenrose();
+				renderCentroid();
+				initKahn();
+			})();
+		</script>
+	</body>
+</html>

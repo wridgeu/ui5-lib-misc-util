@@ -2,151 +2,151 @@
 
 > Reusable UI5 utility patterns for OpenUI5 1.127+ applications. Packaged as UI5 library `ui5.misc.util` with reusable utility modules and `spatial/*` visualization controls.
 
-- Version: `0.1.2` | Baseline: OpenUI5 1.127.0 | Node: `>=24`
+- Version: `0.1.3` | Baseline: OpenUI5 1.127.0 | Node: `>=24`
 - Dependencies: `@standard-schema/spec` | Optional peer dependencies: `bwip-js`
 - Install: `npm install ui5-lib-misc-util` and add `"ui5.misc.util": {}` to `sap.ui5.dependencies.libs` in `manifest.json`.
-- Full plain-text reference (guides + public API summary): [llms-full.txt](https://wridgeu.github.io/ui5-lib-misc-util/next/llms-full.txt)
-- Agent Skill: [SKILL.md](https://wridgeu.github.io/ui5-lib-misc-util/next/skills/ui5-lib-misc-util/SKILL.md)
-- SDK Site: https://wridgeu.github.io/ui5-lib-misc-util/next/
+- Full plain-text reference (guides + public API summary): [llms-full.txt](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/llms-full.txt)
+- Agent Skill: [SKILL.md](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/skills/ui5-lib-misc-util/SKILL.md)
+- SDK Site: https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/
 
 ## Getting Started
 
-- [Installation & TypeScript Setup](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/getting-started/installation.md): The published library requires Node.js 24 or newer. To run the lint tools in this repository, use Node.js 24.15 or later in the 24.x line, or Node.js 26 or newer.
-- [Validation, Typing & Scope](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/getting-started/boundaries-and-scope.md): UI5 covers per-field validation through bindings and types.
-- [Extraction Guide](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/getting-started/extraction-guide.md): Extract individual modules from `ui5-lib-misc-util` for standalone use, or adapt internal APIs for OpenUI5 versions below 1.127.
-- [Troubleshooting](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/getting-started/troubleshooting.md): Symptom-first index of common UI5, OData, and scanner gotchas. Each entry gives the one-line cause and links to the page with the full fix.
+- [Installation & TypeScript Setup](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/getting-started/installation.md): The published library requires Node.js 24 or newer. To run the lint tools in this repository, use Node.js 24.15 or later in the 24.x line, or Node.js 26 or newer.
+- [Validation, Typing & Scope](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/getting-started/boundaries-and-scope.md): UI5 covers per-field validation through bindings and types.
+- [Extraction Guide](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/getting-started/extraction-guide.md): Extract individual modules from `ui5-lib-misc-util` for standalone use, or adapt internal APIs for OpenUI5 versions below 1.127.
+- [Troubleshooting](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/getting-started/troubleshooting.md): Symptom-first index of common UI5, OData, and scanner gotchas. Each entry gives the one-line cause and links to the page with the full fix.
 
 ## Utility Modules
 
-- [actions](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/actions.md): Use `ActionState` to decide when an action is available and `ConfirmAction` to ask for confirmation before running it.
-- [barcode](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/barcode.md): Headless barcode generation (`BarcodeGenerator`, `BarcodeEncoder`, `BwipJsEncoder`) and an atomic UI5 display control (`Barcode`) for 1D, GS1, and 2D logistics symbologies.
-- [dialog](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/dialog.md): Overlay lifecycle management for fragment-based and inline-content (content mode) overlays.
-- [One-shot event delegates](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/event.md): Use `addEventDelegateOnce` to run a callback the next time a UI5 element receives a delegate event. For example, select the contents of an input after its next render.
-- [feedback](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/feedback.md): Headless, component-scoped operator audio feedback utility built on the Web Audio API.
-- [focus](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/focus.md): Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target a control.
-- [messageBoxSequencer](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/message-box-sequencer.md): Ensures `MessageBox` dialogs appear one at a time in FIFO order.
-- [messaging](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/messaging.md): Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`.
-- [odata](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/odata.md): `ODataV2ModelPromisifier` is a Promise-based wrapper for the OData V2 model's callback-based API.
-- [scanner](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/scanner.md): A `sap.m.InputBase` subclass built for barcode-scanner workflows.
-- [websocket](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/modules/websocket.md): Two-layer API: a transport-only `WebSocketService` and an opt-in `WebSocketActionRouter` that composes it.
+- [actions](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/actions.md): Use `ActionState` to decide when an action is available and `ConfirmAction` to ask for confirmation before running it.
+- [barcode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/barcode.md): Headless barcode generation (`BarcodeGenerator`, `BarcodeEncoder`, `BwipJsEncoder`) and an atomic UI5 display control (`Barcode`) for 1D, GS1, and 2D logistics symbologies.
+- [dialog](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/dialog.md): Overlay lifecycle management for fragment-based and inline-content (content mode) overlays.
+- [One-shot event delegates](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/event.md): Use `addEventDelegateOnce` to run a callback the next time a UI5 element receives a delegate event. For example, select the contents of an input after its next render.
+- [feedback](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/feedback.md): Headless, component-scoped operator audio feedback utility built on the Web Audio API.
+- [focus](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/focus.md): Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target a control.
+- [messageBoxSequencer](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/message-box-sequencer.md): Ensures `MessageBox` dialogs appear one at a time in FIFO order.
+- [messaging](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/messaging.md): Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`.
+- [odata](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/odata.md): `ODataV2ModelPromisifier` is a Promise-based wrapper for the OData V2 model's callback-based API.
+- [scanner](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/scanner.md): A `sap.m.InputBase` subclass built for barcode-scanner workflows.
+- [websocket](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/modules/websocket.md): Two-layer API: a transport-only `WebSocketService` and an opt-in `WebSocketActionRouter` that composes it.
 
 ## Spatial Controls
 
-- [Spatial Controls (`spatial/*`)](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/controls/index.md): Two visualization groups under `ui5.misc.util.spatial`.
-- [`spatial` Shared Contracts](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/controls/contracts.md): Shared types, placement rules, state styling, data validation, binding hazards, and production OData V4 integration notes across the `spatial` family.
-- [spatial/cellgrid](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/controls/cellgrid.md): CSS Grid-based control for visualizing items on a grid.
-- [spatial/basiccellgrid](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/controls/basiccellgrid.md): Simplified sibling of `spatial/cellgrid` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
-- [spatial/compartmentgrid](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/controls/compartmentgrid.md): `CompartmentGrid` visualizes a handling unit as a divided grid of compartments, where each compartment represents a sub-HU.
-- [spatial/dynamicgrid](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/controls/dynamicgrid.md): Row/column-positioned grid of cells with adaptive space redistribution when cells are absent.
-- [spatial/stack](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/controls/stackvis.md): Composable 2D and 3D SVG control family for palletization, mixed-case stacking, handling-unit (HU) inspection, and multi-layer load planning in SAP EWM and warehouse scenarios.
+- [Spatial Controls (`spatial/*`)](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/controls/index.md): Two visualization groups under `ui5.misc.util.spatial`.
+- [`spatial` Shared Contracts](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/controls/contracts.md): Shared types, placement rules, state styling, data validation, binding hazards, and production OData V4 integration notes across the `spatial` family.
+- [spatial/cellgrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/controls/cellgrid.md): CSS Grid-based control for visualizing items on a grid.
+- [spatial/basiccellgrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/controls/basiccellgrid.md): Simplified sibling of `spatial/cellgrid` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
+- [spatial/compartmentgrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/controls/compartmentgrid.md): `CompartmentGrid` visualizes a handling unit as a divided grid of compartments, where each compartment represents a sub-HU.
+- [spatial/dynamicgrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/controls/dynamicgrid.md): Row/column-positioned grid of cells with adaptive space redistribution when cells are absent.
+- [spatial/stack](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/controls/stackvis.md): Composable 2D and 3D SVG control family for palletization, mixed-case stacking, handling-unit (HU) inspection, and multi-layer load planning in SAP EWM and warehouse scenarios.
 
 ## Patterns & Architecture
 
-- [Derived Action State](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/patterns/derived-action-state.md): A UI5 pattern for screens whose buttons are enabled, disabled, shown or hidden based on the scenario, process step, and UI state (such as packing, picking, putaway stations…
-- [Action state vs. state libraries and UI5's own tools](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/patterns/state-libraries-comparison.md): A companion to Derived Action State. It compares `ActionState` with general-purpose state libraries (MobX, Redux Toolkit, Zustand, Jotai, Valtio, signals, XState, TanStack Query)…
-- [`GridEngine`: Adaptive Track Redistribution (ATR)](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/architecture/grid-engine.md): `GridEngine` (`packages/lib/src/spatial/dynamicgrid/GridEngine.ts`) is the deterministic layout engine behind `DynamicGrid`.
-- [`CellGrid` Mechanics & Helper Modules](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/architecture/cellgrid-mechanics.md): Internal geometry, placement, displacement, nesting, and helper modules behind `CellGrid`, `BasicCellGrid`, and `CompartmentGrid`.
-- [`spatial/stack` Coordinate System, Projection & Painter's Order](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/architecture/stack-projection.md): Internal math and rendering mechanics for `spatial/stack` (`StackIsoView`, `StackElevationView`, `StackLayerView`, and `StackHelper`).
-- [Messaging V2/V4 Pipeline](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/architecture/messaging-pipeline.md): Architectural overview of how `MessageHandler` (`packages/lib/src/messaging/MessageHandler.ts`) integrates with UI5's `sap/ui/core/Messaging` and OData V2/V4 `MessageProcessor`…
-- [UI5 Library Conventions](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/architecture/ui5-library-conventions.md): Architectural conventions used across `packages/lib` (`ui5.misc.util`).
+- [Derived Action State](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/patterns/derived-action-state.md): A UI5 pattern for screens whose buttons are enabled, disabled, shown or hidden based on the scenario, process step, and UI state (such as packing, picking, putaway stations…
+- [Action state vs. state libraries and UI5's own tools](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/patterns/state-libraries-comparison.md): A companion to Derived Action State. It compares `ActionState` with general-purpose state libraries (MobX, Redux Toolkit, Zustand, Jotai, Valtio, signals, XState, TanStack Query)…
+- [`GridEngine`: Adaptive Track Redistribution (ATR)](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/architecture/grid-engine.md): `GridEngine` (`packages/lib/src/spatial/dynamicgrid/GridEngine.ts`) is the deterministic layout engine behind `DynamicGrid`.
+- [`CellGrid` Mechanics & Helper Modules](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/architecture/cellgrid-mechanics.md): Internal geometry, placement, displacement, nesting, and helper modules behind `CellGrid`, `BasicCellGrid`, and `CompartmentGrid`.
+- [`spatial/stack` Coordinate System, Projection & Painter's Order](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/architecture/stack-projection.md): Internal math and rendering mechanics for `spatial/stack` (`StackIsoView`, `StackElevationView`, `StackLayerView`, and `StackHelper`).
+- [Messaging V2/V4 Pipeline](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/architecture/messaging-pipeline.md): Architectural overview of how `MessageHandler` (`packages/lib/src/messaging/MessageHandler.ts`) integrates with UI5's `sap/ui/core/Messaging` and OData V2/V4 `MessageProcessor`…
+- [UI5 Library Conventions](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/architecture/ui5-library-conventions.md): Architectural conventions used across `packages/lib` (`ui5.misc.util`).
 
 ## API Reference
 
-- [API Overview](https://wridgeu.github.io/ui5-lib-misc-util/next/api/): Complete HTML index of all 72 public modules and 272 exported symbols.
-- [ActionState](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ActionState.md): Derives action availability from state and runs every action through `execute`.
-- [ConfirmAction](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ConfirmAction.md): Slide-to-confirm and hold-to-confirm action control for irreversible warehouse and touch workflows (for example, Close HU, Confirm Zero Stock, Post Goods…
-- [ConfirmActionType](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ConfirmActionType.md): Visual semantic type for `ConfirmAction`, aligned with SAP Fiori button emphasis and semantic color roles.
-- [ConfirmHoldVariant](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ConfirmHoldVariant.md): Visual presentation of `ConfirmAction` when `mode` is `"Hold"`.
-- [ConfirmMethod](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ConfirmMethod.md): How the operator completed confirmation (emitted as the `method` parameter of `ConfirmAction`'s `confirm` event).
-- [ConfirmMode](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/ConfirmMode.md): Interaction mode for `ConfirmAction`.
-- [StateMachine](https://wridgeu.github.io/ui5-lib-misc-util/next/api/actions/StateMachine.md): Exports: can, next, StateMachine
-- [Barcode](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/Barcode.md): Atomic UI5 barcode display control backed by `BarcodeGenerator`.
-- [BarcodeEmptyBehavior](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BarcodeEmptyBehavior.md): Controls how `Barcode` renders when its `value` property is empty or whitespace-only (common while an OData binding is still loading).
-- [BarcodeEncoder](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BarcodeEncoder.md): Exports: BarcodeEncoder, BarcodeErrorCorrectionLevel, BarcodeExportOptions, BarcodeMimeType, BarcodeRenderRequest
-- [BarcodeError](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BarcodeError.md): Typed error thrown by `BarcodeGenerator` and `BarcodeEncoder` implementations when barcode generation fails.
-- [BarcodeErrorCode](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BarcodeErrorCode.md): Machine-readable error codes emitted by `BarcodeGenerator`, `BarcodeEncoder` implementations, and the `Barcode` control's `error` event.
-- [BarcodeErrorCorrectionLevel](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BarcodeErrorCorrectionLevel.md): Error correction levels for 2D symbologies that support them (such as QR).
-- [BarcodeGenerator](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BarcodeGenerator.md): Headless, instance-scoped barcode generator and output-adapter service.
-- [BarcodeRotation](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BarcodeRotation.md): Valid rotation angles (in clockwise degrees) for `Barcode` rendering.
-- [BarcodeSymbology](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BarcodeSymbology.md): Canonical barcode symbology presets for `ui5.misc.util.barcode`.
-- [BwipJsEncoder](https://wridgeu.github.io/ui5-lib-misc-util/next/api/barcode/BwipJsEncoder.md): Default `BarcodeEncoder` backed by `bwip-js/browser`.
-- [AbstractDialogController](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/AbstractDialogController.md): Abstract base class for dialog fragment controllers.
-- [DialogManager](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogManager.md): Central entry point for opening and managing overlay controls (Dialog, Popover, ResponsivePopover) from fragments or inline content.
-- [DialogProvider](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogProvider.md): Manages the lifecycle of a single overlay control (Dialog, Popover, or ResponsivePopover).
-- [addEventDelegateOnce](https://wridgeu.github.io/ui5-lib-misc-util/next/api/event/addEventDelegateOnce.md): Call a handler once on the original element.
-- [AudioFeedback](https://wridgeu.github.io/ui5-lib-misc-util/next/api/feedback/AudioFeedback.md): Headless, component-scoped operator audio feedback utility built on the Web Audio API.
-- [FocusHandler](https://wridgeu.github.io/ui5-lib-misc-util/next/api/focus/FocusHandler.md): Focus management for timing gaps where UI5's built-in FocusHandler cannot yet target the control: async fragment loading (after the fragment is instantiated…
-- [ui5.misc.util](https://wridgeu.github.io/ui5-lib-misc-util/next/api/library.md): Initialized `ui5.misc.util` library namespace returned by `Lib.init`.
-- [MessageBoxSequencer](https://wridgeu.github.io/ui5-lib-misc-util/next/api/messageBoxSequencer/MessageBoxSequencer.md): Ensures MessageBox dialogs are shown sequentially in FIFO order.
-- [MessageHandler](https://wridgeu.github.io/ui5-lib-misc-util/next/api/messaging/MessageHandler.md): Component-scoped centralized message handling utility.
-- [ODataErrorParser](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataErrorParser.md): Exports: extractODataErrorMessages, extractODataErrorText, ExtractODataErrorTextOptions, ODataErrorMessage, ODataErrorSeverity
-- [ODataV2ModelPromisifier](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier.md): Promise-based wrapper around OData V2 model operations (`read`, `create`, `update`, `remove`, `callFunction`, `callFunctionWithContext`, `submitChanges`).
-- [ODataV4ModelHelper](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper.md): Promise-first helper around an OData V4 `ODataModel` for freestyle controllers: one-shot entity and list reads, bound and unbound operations, and batch…
-- [Parse](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/Parse.md): Exports: Parser, ParserOutput, SchemaValidationError
-- [DebounceMode](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/DebounceMode.md): How `ScannerInput` handles repeated Enter gestures when `debounceMs > 0`.
-- [parsers](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/parsers.md): Exports: alphaInput, pipe, stripLeadingZeros
-- [ScannerInput](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/ScannerInput.md): `sap.m.InputBase` subclass that converts the "Enter" gesture (whether from a barcode scanner injecting keypresses or a manual keystroke) into a `submit` event…
-- [A11yHints](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/A11yHints.md): Exports: A11yHint, getA11yHints
-- [Accent](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/Accent.md): Accent variants for the CellGrid/BasicCellGrid container surface.
-- [BasicCellGrid](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGrid.md): Simplified sibling of `CellGrid`: CSS Grid plus drag-and-drop without rotation, animation, or NearestFit placement.
-- [BasicCellGridDragResult](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGridDragResult.md): Result of a drag-and-drop operation on the BasicCellGrid.
-- [BasicCellGridItem](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/basiccellgrid/BasicCellGridItem.md): A grid cell element for the `BasicCellGrid` control.
-- [CellGrid](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/CellGrid.md): A CSS Grid-based control for visualizing items positioned on a grid.
-- [CellGridDragResult](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/CellGridDragResult.md): Result of a drag-and-drop operation on the CellGrid.
-- [CellGridItem](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/CellGridItem.md): A grid cell element for the CellGrid control. Does not render its own DOM -- the parent CellGrid's renderer handles all rendering.
-- [DisplacementPlacement](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/DisplacementPlacement.md): A planned displacement: a `CellGridItem` plus the grid position it will move to.
-- [PlacementMode](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/PlacementMode.md): How the grid resolves spatial conflicts during swap and rotation.
-- [Rotation](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/Rotation.md): Valid rotation values for the CellGrid grid (degrees).
-- [SwapMode](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/cellgrid/SwapMode.md): How many items may be displaced by a single swap-drop on `CellGrid`.
-- [CompartmentGrid](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGrid.md): A container control visualizing one top-level handling unit and its sub-HU compartments.
-- [CompartmentGridItem](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/CompartmentGridItem.md): A compartment element inside a `CompartmentGrid`. Represents one sub-HU occupying a logical position inside the parent handling unit.
-- [StartCorner](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/compartmentgrid/StartCorner.md): The visual corner of the rendered grid that maps to LogPos 1,1.
-- [CornerShape](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/CornerShape.md): Corner-shape variants for `CellGrid`, `BasicCellGrid`, `CompartmentGrid`, and `StackViewBase` (`StackIsoView`, `StackElevationView`, `StackLayerView`)…
-- [CSSGridTrack](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/CSSGridTrack.md): A CSS Grid track sizing value (e.g. `"1fr"`, `"5rem"`, `"auto"`, `"minmax(4rem, 1fr)"`).
-- [DropAction](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/DropAction.md): The outcome a drag gesture resolves to on CellGrid/BasicCellGrid, surfaced as the `action` parameter of `dropRequested` and `drop`.
-- [DynamicGrid](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGrid.md): DynamicGrid: adaptive-track-redistribution grid for non-uniform layouts.
-- [DynamicGridItem](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/DynamicGridItem.md): A single cell of a `DynamicGrid`.
-- [FillDirection](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/FillDirection.md): Axis of space redistribution when a cell is absent.
-- [FillScope](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/FillScope.md): Scope of space redistribution for absent row gaps (`fillDirection: "Row"`). Applies only to row gaps, not to column segments (`fillDirection: "Column"`).
-- [GridEngine](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/dynamicgrid/GridEngine.md): Exports: calculateLayout, EngineItem, EngineLayout, EngineRect, MAX_GRID_CELLS
-- [StackCarrier](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackCarrier.md): Load carrier drawn beneath (and, for walled carriers, around) the stacked items.
-- [StackCarrierRegistry](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackCarrierRegistry.md): Exports: ElevationCarrierContext, getStackCarrier, IsoCarrierContext, listStackCarriers, registerStackCarrier, resetStackCarriers, StackCarrierGeometry…
-- [StackElevationView](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackElevationView.md): Orthographic 2D side-elevation control and interactive layer stepper for `spatial/stack`.
-- [StackHelper](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackHelper.md): Exports: buildStackSnapshot, checkBoxCollision, checkStackPlacement, computeElevationLayout, computeLayerLayout, convertStackVolume, createIsometricProjection…
-- [StackIsoView](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackIsoView.md): Isometric 3D visualization control for stacked items on a load carrier (e.g. cartons, crates, drums, and slip-sheets on a Euro pallet).
-- [StackItem](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackItem.md): A 3D placed item inside a `spatial/stack` view (`StackIsoView`, `StackElevationView`, or `StackLayerView`).
-- [StackLabelMode](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLabelMode.md): Label rendering policy for items in `spatial/stack` views.
-- [StackLayerView](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLayerView.md): Orthographic 2D top-down layer slice control for `spatial/stack`.
-- [StackLimitMode](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackLimitMode.md): Reference basis for `maxHeight` and `maxWeight` limits on `spatial/stack` views.
-- [StackOrientation](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackOrientation.md): Four-way viewing orientation shared across `spatial/stack` controls.
-- [StackShape](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShape.md): Built-in geometric shape presets for `StackItem`.
-- [StackShapeRegistry](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackShapeRegistry.md): Exports: computeIsoBoxCorners, getStackShape, IsoShapeContext, listStackShapes, RectShapeContext, registerStackShape, resetStackShapes, StackShapeRenderer…
-- [StackViewBase](https://wridgeu.github.io/ui5-lib-misc-util/next/api/spatial/stack/StackViewBase.md): Abstract base control for `spatial/stack` views (`StackIsoView`, `StackElevationView`, `StackLayerView`).
-- [RetryStrategy](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/RetryStrategy.md): Exports: RetryStrategyOptions
-- [WebSocketActionRouter](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketActionRouter.md): Opt-in action-routing facade composed on top of a `WebSocketService`.
-- [WebSocketService](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketService.md): Transport-only WebSocket service: open, send, close, retry, lifecycle events. No action routing, no JSON parsing, no envelope assumptions.
+- [API Overview](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/): Complete HTML index of all 72 public modules and 272 exported symbols.
+- [ActionState](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/actions/ActionState.md): Derives action availability from state and runs every action through `execute`.
+- [ConfirmAction](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/actions/ConfirmAction.md): Slide-to-confirm and hold-to-confirm action control for irreversible warehouse and touch workflows (for example, Close HU, Confirm Zero Stock, Post Goods…
+- [ConfirmActionType](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/actions/ConfirmActionType.md): Visual semantic type for `ConfirmAction`, aligned with SAP Fiori button emphasis and semantic color roles.
+- [ConfirmHoldVariant](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/actions/ConfirmHoldVariant.md): Visual presentation of `ConfirmAction` when `mode` is `"Hold"`.
+- [ConfirmMethod](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/actions/ConfirmMethod.md): How the operator completed confirmation (emitted as the `method` parameter of `ConfirmAction`'s `confirm` event).
+- [ConfirmMode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/actions/ConfirmMode.md): Interaction mode for `ConfirmAction`.
+- [StateMachine](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/actions/StateMachine.md): Exports: can, next, StateMachine
+- [Barcode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/Barcode.md): Atomic UI5 barcode display control backed by `BarcodeGenerator`.
+- [BarcodeEmptyBehavior](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BarcodeEmptyBehavior.md): Controls how `Barcode` renders when its `value` property is empty or whitespace-only (common while an OData binding is still loading).
+- [BarcodeEncoder](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BarcodeEncoder.md): Exports: BarcodeEncoder, BarcodeErrorCorrectionLevel, BarcodeExportOptions, BarcodeMimeType, BarcodeRenderRequest
+- [BarcodeError](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BarcodeError.md): Typed error thrown by `BarcodeGenerator` and `BarcodeEncoder` implementations when barcode generation fails.
+- [BarcodeErrorCode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BarcodeErrorCode.md): Machine-readable error codes emitted by `BarcodeGenerator`, `BarcodeEncoder` implementations, and the `Barcode` control's `error` event.
+- [BarcodeErrorCorrectionLevel](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BarcodeErrorCorrectionLevel.md): Error correction levels for 2D symbologies that support them (such as QR).
+- [BarcodeGenerator](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BarcodeGenerator.md): Headless, instance-scoped barcode generator and output-adapter service.
+- [BarcodeRotation](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BarcodeRotation.md): Valid rotation angles (in clockwise degrees) for `Barcode` rendering.
+- [BarcodeSymbology](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BarcodeSymbology.md): Canonical barcode symbology presets for `ui5.misc.util.barcode`.
+- [BwipJsEncoder](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/barcode/BwipJsEncoder.md): Default `BarcodeEncoder` backed by `bwip-js/browser`.
+- [AbstractDialogController](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/dialog/AbstractDialogController.md): Abstract base class for dialog fragment controllers.
+- [DialogManager](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/dialog/DialogManager.md): Central entry point for opening and managing overlay controls (Dialog, Popover, ResponsivePopover) from fragments or inline content.
+- [DialogProvider](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/dialog/DialogProvider.md): Manages the lifecycle of a single overlay control (Dialog, Popover, or ResponsivePopover).
+- [addEventDelegateOnce](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/event/addEventDelegateOnce.md): Call a handler once on the original element.
+- [AudioFeedback](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/feedback/AudioFeedback.md): Headless, component-scoped operator audio feedback utility built on the Web Audio API.
+- [FocusHandler](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/focus/FocusHandler.md): Focus management for timing gaps where UI5's built-in FocusHandler cannot yet target the control: async fragment loading (after the fragment is instantiated…
+- [ui5.misc.util](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/library.md): Initialized `ui5.misc.util` library namespace returned by `Lib.init`.
+- [MessageBoxSequencer](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/messageBoxSequencer/MessageBoxSequencer.md): Ensures MessageBox dialogs are shown sequentially in FIFO order.
+- [MessageHandler](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/messaging/MessageHandler.md): Component-scoped centralized message handling utility.
+- [ODataErrorParser](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/odata/ODataErrorParser.md): Exports: extractODataErrorMessages, extractODataErrorText, ExtractODataErrorTextOptions, ODataErrorMessage, ODataErrorSeverity
+- [ODataV2ModelPromisifier](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/odata/ODataV2ModelPromisifier.md): Promise-based wrapper around OData V2 model operations (`read`, `create`, `update`, `remove`, `callFunction`, `callFunctionWithContext`, `submitChanges`).
+- [ODataV4ModelHelper](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/odata/ODataV4ModelHelper.md): Promise-first helper around an OData V4 `ODataModel` for freestyle controllers: one-shot entity and list reads, bound and unbound operations, and batch…
+- [Parse](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/odata/Parse.md): Exports: Parser, ParserOutput, SchemaValidationError
+- [DebounceMode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/scanner/DebounceMode.md): How `ScannerInput` handles repeated Enter gestures when `debounceMs > 0`.
+- [parsers](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/scanner/parsers.md): Exports: alphaInput, pipe, stripLeadingZeros
+- [ScannerInput](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/scanner/ScannerInput.md): `sap.m.InputBase` subclass that converts the "Enter" gesture (whether from a barcode scanner injecting keypresses or a manual keystroke) into a `submit` event…
+- [A11yHints](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/A11yHints.md): Exports: A11yHint, getA11yHints
+- [Accent](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/Accent.md): Accent variants for the CellGrid/BasicCellGrid container surface.
+- [BasicCellGrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/basiccellgrid/BasicCellGrid.md): Simplified sibling of `CellGrid`: CSS Grid plus drag-and-drop without rotation, animation, or NearestFit placement.
+- [BasicCellGridDragResult](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/basiccellgrid/BasicCellGridDragResult.md): Result of a drag-and-drop operation on the BasicCellGrid.
+- [BasicCellGridItem](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/basiccellgrid/BasicCellGridItem.md): A grid cell element for the `BasicCellGrid` control.
+- [CellGrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/cellgrid/CellGrid.md): A CSS Grid-based control for visualizing items positioned on a grid.
+- [CellGridDragResult](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/cellgrid/CellGridDragResult.md): Result of a drag-and-drop operation on the CellGrid.
+- [CellGridItem](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/cellgrid/CellGridItem.md): A grid cell element for the CellGrid control. Does not render its own DOM -- the parent CellGrid's renderer handles all rendering.
+- [DisplacementPlacement](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/cellgrid/DisplacementPlacement.md): A planned displacement: a `CellGridItem` plus the grid position it will move to.
+- [PlacementMode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/cellgrid/PlacementMode.md): How the grid resolves spatial conflicts during swap and rotation.
+- [Rotation](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/cellgrid/Rotation.md): Valid rotation values for the CellGrid grid (degrees).
+- [SwapMode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/cellgrid/SwapMode.md): How many items may be displaced by a single swap-drop on `CellGrid`.
+- [CompartmentGrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/compartmentgrid/CompartmentGrid.md): A container control visualizing one top-level handling unit and its sub-HU compartments.
+- [CompartmentGridItem](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/compartmentgrid/CompartmentGridItem.md): A compartment element inside a `CompartmentGrid`. Represents one sub-HU occupying a logical position inside the parent handling unit.
+- [StartCorner](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/compartmentgrid/StartCorner.md): The visual corner of the rendered grid that maps to LogPos 1,1.
+- [CornerShape](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/CornerShape.md): Corner-shape variants for `CellGrid`, `BasicCellGrid`, `CompartmentGrid`, and `StackViewBase` (`StackIsoView`, `StackElevationView`, `StackLayerView`)…
+- [CSSGridTrack](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/CSSGridTrack.md): A CSS Grid track sizing value (e.g. `"1fr"`, `"5rem"`, `"auto"`, `"minmax(4rem, 1fr)"`).
+- [DropAction](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/DropAction.md): The outcome a drag gesture resolves to on CellGrid/BasicCellGrid, surfaced as the `action` parameter of `dropRequested` and `drop`.
+- [DynamicGrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/dynamicgrid/DynamicGrid.md): DynamicGrid: adaptive-track-redistribution grid for non-uniform layouts.
+- [DynamicGridItem](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/dynamicgrid/DynamicGridItem.md): A single cell of a `DynamicGrid`.
+- [FillDirection](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/dynamicgrid/FillDirection.md): Axis of space redistribution when a cell is absent.
+- [FillScope](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/dynamicgrid/FillScope.md): Scope of space redistribution for absent row gaps (`fillDirection: "Row"`). Applies only to row gaps, not to column segments (`fillDirection: "Column"`).
+- [GridEngine](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/dynamicgrid/GridEngine.md): Exports: calculateLayout, EngineItem, EngineLayout, EngineRect, MAX_GRID_CELLS
+- [StackCarrier](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackCarrier.md): Load carrier drawn beneath (and, for walled carriers, around) the stacked items.
+- [StackCarrierRegistry](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackCarrierRegistry.md): Exports: ElevationCarrierContext, getStackCarrier, IsoCarrierContext, listStackCarriers, registerStackCarrier, resetStackCarriers, StackCarrierGeometry…
+- [StackElevationView](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackElevationView.md): Orthographic 2D side-elevation control and interactive layer stepper for `spatial/stack`.
+- [StackHelper](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackHelper.md): Exports: buildStackSnapshot, checkBoxCollision, checkStackPlacement, computeElevationLayout, computeLayerLayout, convertStackVolume, createIsometricProjection…
+- [StackIsoView](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackIsoView.md): Isometric 3D visualization control for stacked items on a load carrier (e.g. cartons, crates, drums, and slip-sheets on a Euro pallet).
+- [StackItem](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackItem.md): A 3D placed item inside a `spatial/stack` view (`StackIsoView`, `StackElevationView`, or `StackLayerView`).
+- [StackLabelMode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackLabelMode.md): Label rendering policy for items in `spatial/stack` views.
+- [StackLayerView](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackLayerView.md): Orthographic 2D top-down layer slice control for `spatial/stack`.
+- [StackLimitMode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackLimitMode.md): Reference basis for `maxHeight` and `maxWeight` limits on `spatial/stack` views.
+- [StackOrientation](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackOrientation.md): Four-way viewing orientation shared across `spatial/stack` controls.
+- [StackShape](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackShape.md): Built-in geometric shape presets for `StackItem`.
+- [StackShapeRegistry](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackShapeRegistry.md): Exports: computeIsoBoxCorners, getStackShape, IsoShapeContext, listStackShapes, RectShapeContext, registerStackShape, resetStackShapes, StackShapeRenderer…
+- [StackViewBase](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/spatial/stack/StackViewBase.md): Abstract base control for `spatial/stack` views (`StackIsoView`, `StackElevationView`, `StackLayerView`).
+- [RetryStrategy](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/websocket/RetryStrategy.md): Exports: RetryStrategyOptions
+- [WebSocketActionRouter](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/websocket/WebSocketActionRouter.md): Opt-in action-routing facade composed on top of a `WebSocketService`.
+- [WebSocketService](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/websocket/WebSocketService.md): Transport-only WebSocket service: open, send, close, retry, lifecycle events. No action routing, no JSON parsing, no envelope assumptions.
 
 ## Recipes
 
-- [Consumer Recipes & Live Playgrounds](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/index.md): These recipes lift working code snippets from `packages/demo-app`. Each recipe highlights consumer gotchas such as wrapping, sizing, binding, and OData V4 patterns.
-- [actions](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/actions.md): `ActionState` computes button availability from the screen state and runs every trigger through one entry point, `execute()`.
-- [Barcode Recipes](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/barcode.md): Set `enlargeable="true"` so clicking anywhere on the barcode (or pressing Enter/Space) opens a high-contrast scan dialog.
-- [dialog](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/dialog.md): `DialogManager` is a component-scoped helper for overlay lifecycles.
-- [feedback](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/feedback.md): Component-scoped setup, built-in earcons, mute and volume controls, custom `ToneStep[]` profiles, and `AudioBuffer` recipes for `AudioFeedback`.
-- [focus](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/focus.md): `FocusHandler` is controller-scoped, like `ActionState` (every other module is component-scoped).
-- [messageBoxSequencer](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/message-box-sequencer.md): `MessageBoxSequencer` serializes `MessageBox` calls.
-- [messaging](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/messaging.md): `MessageHandler` is a component-scoped facade over UI5's `MessageBox`, `MessageToast`, global `MessageModel`, and `MessageView`.
-- [odata](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/odata.md): Two demo views cover the OData modules. `MessagingOData` tests `MessageHandler.attachToModel` against V2 and V4 models backed by the `fe-mockserver` EWM service.
-- [scanner](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/scanner.md): The simplest form. Any scanned or typed value followed by Enter fires a `submit` event with `{ value, rawValue }`.
-- [websocket](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/websocket.md): `WebSocketService` is Layer 1, the transport (open, send, close, retry, lifecycle events).
-- [spatial/cellgrid](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/gridvis-cellgrid.md): `CellGrid` is the full-featured CSS-Grid control.
-- [spatial/basiccellgrid](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/gridvis-basiccellgrid.md): `BasicCellGrid` is the simpler sibling of `CellGrid`.
-- [spatial/compartmentgrid](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/gridvis-compartmentgrid.md): `CompartmentGrid` renders a handling unit as a divided grid of compartments.
-- [spatial/dynamicgrid](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/gridvis-dynamicgrid.md): `DynamicGrid` renders a row-and-column grid where absent cells (`present=false`) yield their space to remaining cells.
-- [Recipes: `spatial/stack`](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/stackvis.md): Consumer recipes for the `spatial/stack` control family.
-- [Recipes: `spatial/stack` Customization](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/stackvis-customization.md): Customization recipes for the `spatial/stack` control family: custom load carriers, handling unit shapes, CSS custom property theming, height-guide escape hatches, and view…
-- [EWM Pick & Pack Workstation Showcase](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/recipes/ewm-packstation.md): Unlike the single-scanner loop in `Packstation.view.xml` (see scanner recipe), this showcase models an end-to-end SAP EWM Goods-to-Person (G2P) Pick & Pack Workstation.
+- [Consumer Recipes & Live Playgrounds](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/index.md): These recipes lift working code snippets from `packages/demo-app`. Each recipe highlights consumer gotchas such as wrapping, sizing, binding, and OData V4 patterns.
+- [actions](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/actions.md): `ActionState` computes button availability from the screen state and runs every trigger through one entry point, `execute()`.
+- [Barcode Recipes](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/barcode.md): Set `enlargeable="true"` so clicking anywhere on the barcode (or pressing Enter/Space) opens a high-contrast scan dialog.
+- [dialog](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/dialog.md): `DialogManager` is a component-scoped helper for overlay lifecycles.
+- [feedback](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/feedback.md): Component-scoped setup, built-in earcons, mute and volume controls, custom `ToneStep[]` profiles, and `AudioBuffer` recipes for `AudioFeedback`.
+- [focus](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/focus.md): `FocusHandler` is controller-scoped, like `ActionState` (every other module is component-scoped).
+- [messageBoxSequencer](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/message-box-sequencer.md): `MessageBoxSequencer` serializes `MessageBox` calls.
+- [messaging](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/messaging.md): `MessageHandler` is a component-scoped facade over UI5's `MessageBox`, `MessageToast`, global `MessageModel`, and `MessageView`.
+- [odata](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/odata.md): Two demo views cover the OData modules. `MessagingOData` tests `MessageHandler.attachToModel` against V2 and V4 models backed by the `fe-mockserver` EWM service.
+- [scanner](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/scanner.md): The simplest form. Any scanned or typed value followed by Enter fires a `submit` event with `{ value, rawValue }`.
+- [websocket](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/websocket.md): `WebSocketService` is Layer 1, the transport (open, send, close, retry, lifecycle events).
+- [spatial/cellgrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/gridvis-cellgrid.md): `CellGrid` is the full-featured CSS-Grid control.
+- [spatial/basiccellgrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/gridvis-basiccellgrid.md): `BasicCellGrid` is the simpler sibling of `CellGrid`.
+- [spatial/compartmentgrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/gridvis-compartmentgrid.md): `CompartmentGrid` renders a handling unit as a divided grid of compartments.
+- [spatial/dynamicgrid](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/gridvis-dynamicgrid.md): `DynamicGrid` renders a row-and-column grid where absent cells (`present=false`) yield their space to remaining cells.
+- [Recipes: `spatial/stack`](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/stackvis.md): Consumer recipes for the `spatial/stack` control family.
+- [Recipes: `spatial/stack` Customization](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/stackvis-customization.md): Customization recipes for the `spatial/stack` control family: custom load carriers, handling unit shapes, CSS custom property theming, height-guide escape hatches, and view…
+- [EWM Pick & Pack Workstation Showcase](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/ewm-packstation.md): Unlike the single-scanner loop in `Packstation.view.xml` (see scanner recipe), this showcase models an end-to-end SAP EWM Goods-to-Person (G2P) Pick & Pack Workstation.
 
 ## Compatibility & Releases
 
-- [Compatibility & Releases](https://wridgeu.github.io/ui5-lib-misc-util/next/migration/): OpenUI5 < 1.127 compatibility notes and release changelog.
+- [Compatibility & Releases](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/migration/): OpenUI5 < 1.127 compatibility notes and release changelog.

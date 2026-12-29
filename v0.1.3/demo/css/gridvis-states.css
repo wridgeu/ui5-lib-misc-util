@@ -1,0 +1,323 @@
+/*
+ * Consumer-defined CellGrid / BasicCellGrid state styles.
+ *
+ * The library ships defaults for the four standard sap.ui.core.ValueState
+ * values (success/error/warning/information). Everything below is a
+ * demo-specific custom state that the library leaves unstyled. The cell
+ * gets the `--{state}` modifier class on the DOM and the consumer provides
+ * the rule. This file shows that pattern.
+ */
+
+.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--occupied,
+.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--occupied {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--active,
+.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--active {
+	border-color: var(--sapSuccessBorderColor);
+	background: var(--sapSuccessBackground);
+}
+.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--blocked,
+.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--blocked {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
+}
+
+/*
+ * No-drop zone styling -consumer-side visual marker for restricted cells.
+ * Used by the "Pinned placeholder (visual)" no-drop scenario in both demos:
+ * a CellGridItem / BasicCellGridItem with movable=false, displaceable=false
+ * and state="noDropZone" is placed at the restricted cell. The hatched
+ * background and red border communicate the restriction; the two flags keep
+ * it from being dragged, swapped or displaced.
+ */
+.ui5MiscUtilCellGridCell.ui5MiscUtilCellGridCell--noDropZone,
+.ui5MiscUtilBasicCellGridCell.ui5MiscUtilBasicCellGridCell--noDropZone {
+	background: repeating-linear-gradient(
+		45deg,
+		transparent,
+		transparent 4px,
+		var(--sapErrorBackground) 4px,
+		var(--sapErrorBackground) 8px
+	);
+	border-color: var(--sapErrorBorderColor);
+	/* Reserve room for the no-entry icon so the title never runs under it. */
+	padding-inline-end: 1.75rem;
+}
+
+/* When a cell is both immovable AND noDropZone (the placeholder pattern), swap
+ * the lock icon for a no-drop icon and drop the pin so the visual signal
+ * matches the intent. */
+.ui5MiscUtilCellGridCell--immovable.ui5MiscUtilCellGridCell--noDropZone::after,
+.ui5MiscUtilBasicCellGridCell--immovable.ui5MiscUtilBasicCellGridCell--noDropZone::after {
+	content: "🚫" / "";
+}
+.ui5MiscUtilCellGridCell--nonDisplaceable.ui5MiscUtilCellGridCell--noDropZone::before,
+.ui5MiscUtilBasicCellGridCell--nonDisplaceable.ui5MiscUtilBasicCellGridCell--noDropZone::before {
+	content: none;
+}
+
+/*
+ * Keyboard shortcut panel styling.
+ * Uses <kbd> HTML element rendered via sap.ui.core.HTML inside a List.
+ */
+.demoKbdShortcuts .sapMListItems {
+	padding: 0.25rem 0;
+}
+.demoKbdShortcuts kbd {
+	display: inline-block;
+	padding: 0.125rem 0.375rem;
+	font-family: "Menlo", "Consolas", monospace;
+	font-size: 0.75rem;
+	line-height: 1.4;
+	color: var(--sapTextColor);
+	background: var(--sapField_Background);
+	border: 1px solid var(--sapField_BorderColor);
+	border-radius: 0.1875rem;
+	box-shadow: 0 1px 0 var(--sapField_BorderColor);
+	min-width: 1.25rem;
+	text-align: center;
+}
+
+/*
+ * Rotation-aware content. When active, the element fills its cell
+ * via absolute positioning (cells have position:relative) and clips
+ * overflow so CSS transforms stay within bounds. Without rotation
+ * (data-rotation-aware="none"), content flows normally.
+ */
+[data-rotation-aware="90"],
+[data-rotation-aware="180"],
+[data-rotation-aware="270"] {
+	position: absolute;
+	inset: 0;
+	padding: 0.5rem;
+	box-sizing: border-box;
+	overflow: hidden;
+}
+[data-rotation-aware="90"] {
+	transform: rotate(90deg);
+	transform-origin: center center;
+}
+[data-rotation-aware="180"] {
+	transform: rotate(180deg);
+	transform-origin: center center;
+}
+[data-rotation-aware="270"] {
+	transform: rotate(270deg);
+	transform-origin: center center;
+}
+/* At 90/270 the visual box is the cell with width and height swapped, so a
+ * non-square span would clip. Size the wrapper to the swapped dimensions via
+ * container units; browsers without them keep the clipping fallback above. */
+@supports (container-type: size) {
+	.ui5MiscUtilCellGridCell:has([data-rotation-aware="90"], [data-rotation-aware="270"]) {
+		container-type: size;
+	}
+	[data-rotation-aware="90"],
+	[data-rotation-aware="270"] {
+		inset: 50% auto auto 50%;
+		width: 100cqh;
+		height: 100cqw;
+	}
+	[data-rotation-aware="90"] {
+		transform: translate(-50%, -50%) rotate(90deg);
+	}
+	[data-rotation-aware="270"] {
+		transform: translate(-50%, -50%) rotate(270deg);
+	}
+}
+
+/*
+ * Demo-only mute toggle: the CellGrid instances carry
+ * `data-mute-focus-hover="true"` (bound CustomData) while the "Mute focus /
+ * hover" CheckBox is selected. Demonstrates the consumer-side override
+ * pattern documented on the spatial controls. The mute is
+ * input-source-agnostic: keyboard focus is also hidden while it applies.
+ * Real-app consumers usually scope this on a top-level container (route,
+ * app shell) rather than per control.
+ *
+ * Both `-restingShadow` and `-hoverShadow` are set to `none` because the
+ * `:hover` rule replaces `box-shadow` rather than adding to it; muting only
+ * the hover variable would leave the resting shadow visible at rest but make
+ * it disappear on hover, producing the inverse of the intended effect.
+ */
+[data-mute-focus-hover="true"] {
+	--ui5MiscUtilCellGridCell-focusOutline: none;
+	--ui5MiscUtilCellGridCell-restingShadow: none;
+	--ui5MiscUtilCellGridCell-hoverShadow: none;
+	--ui5MiscUtilCellGridCell-nestedRestingShadow: none;
+	--ui5MiscUtilCellGridCell-nestedHoverShadow: none;
+}
+
+/*
+ * Classes bound by the spatial demo pages. The --ui5MiscUtil* variables are
+ * the documented overrides read by the library's own styles.
+ */
+.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--picked {
+	border-color: var(--sapContent_FocusColor);
+	background: var(--sapList_SelectionBackgroundColor, var(--sapInformationBackground));
+}
+.demoCellGridThemed {
+	--ui5MiscUtilCellGrid-borderRadius: 1rem;
+	--ui5MiscUtilCellGrid-borderColor: var(
+		--sapAccentColor6,
+		var(--sapContent_ForegroundBorderColor)
+	);
+	--ui5MiscUtilCellGrid-headerAlign: center;
+}
+.demoBasicCellGridThemed {
+	--ui5MiscUtilBasicCellGrid-borderRadius: 1rem;
+	--ui5MiscUtilBasicCellGrid-borderColor: var(
+		--sapAccentColor6,
+		var(--sapContent_ForegroundBorderColor)
+	);
+	--ui5MiscUtilBasicCellGrid-headerAlign: center;
+}
+.demoCompartmentGridThemed {
+	--ui5MiscUtilCompartmentGrid-borderRadius: 1rem;
+	--ui5MiscUtilCompartmentGrid-gap: 1rem;
+}
+.demoPlaceholderAccent {
+	--ui5MiscUtilDynamicGridPlaceholder-borderColor: var(--sapContent_FocusColor);
+	--ui5MiscUtilDynamicGridPlaceholder-background: var(--sapInformationBackground);
+}
+.demoHighContrastFocus {
+	--ui5MiscUtilDynamicGrid-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
+}
+
+/*
+ * 1×N Virtual Pick/Put Light Bar (CompartmentGrid consumer recipe).
+ * Uses custom `state` modifiers (`lightbar-dim`, `lightbar-opA`, `lightbar-opB`,
+ * `lightbar-done`) on a `rows="1" selectionEnabled="false"` CompartmentGrid with
+ * native SAP Horizon surfaces and a 4px top-edge LED accent bar so active slots
+ * read clearly from 1–2 m away while blending cleanly with the rest of the app.
+ */
+.demoLightBar {
+	--ui5MiscUtilCompartmentGrid-gap: 0.625rem;
+	--ui5MiscUtilCompartmentGrid-padding: 0.5rem;
+	--ui5MiscUtilCompartmentGridItem-minHeight: 7.25rem;
+	--ui5MiscUtilCompartmentGridItem-padding: 0.625rem;
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGrid__grid {
+	min-inline-size: 36rem;
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem:focus-visible {
+	outline-offset: 2px;
+}
+
+.demoLightBarSlot {
+	gap: 0.25rem;
+}
+
+.demoLightBarHeader {
+	gap: 0.25rem 0.75rem;
+}
+
+.demoLightBarFooter {
+	gap: 0.125rem 0.25rem;
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-dim {
+	border-style: dashed;
+	border-color: var(--sapNeutralBorderColor);
+	background: var(--sapBackgroundColor);
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+	border-width: 4px 2px 2px;
+	border-style: solid;
+	box-shadow: var(--sapContent_Shadow0, 0 2px 6px rgb(0 0 0 / 8%));
+	cursor: pointer;
+	transition: box-shadow 0.15s ease;
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-opA .demoLightBarArrow {
+	color: var(--sapInformativeTextColor, var(--sapInformativeElementColor));
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+	border-color: var(--sapWarningBorderColor);
+	background: var(--sapWarningBackground);
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-opB .demoLightBarArrow {
+	color: var(--sapCriticalTextColor, var(--sapCriticalElementColor));
+}
+
+@media (hover: hover) {
+	.demoLightBar
+		.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA:hover,
+	.demoLightBar
+		.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB:hover {
+		box-shadow: var(--sapContent_Shadow1, 0 4px 12px rgb(0 0 0 / 14%));
+	}
+}
+
+.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-done {
+	border: 1px solid var(--sapSuccessBorderColor);
+	border-block-start-width: 4px;
+	background: var(--sapSuccessBackground);
+}
+
+/* EWM Packstation: grab cursor on draggable open/partial source compartments when an open Shipping HU is in Layout mode. */
+[data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--information,
+[data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--warning {
+	cursor: grab;
+}
+
+[data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--information:active,
+[data-dnd-ready="true"] .ui5MiscUtilCompartmentGridItem--warning:active {
+	cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+		transition: none;
+	}
+}
+
+html[data-sap-ui-animation="off"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+html[data-sap-ui-animation-mode="none"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+html[data-sap-ui-animation-mode="minimal"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+html[data-sap-ui-animation="off"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB,
+html[data-sap-ui-animation-mode="none"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB,
+html[data-sap-ui-animation-mode="minimal"]
+	.demoLightBar
+	.ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+	transition: none;
+}
+
+@media (forced-colors: active) {
+	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opA,
+	.demoLightBar .ui5MiscUtilCompartmentGridItem.ui5MiscUtilCompartmentGridItem--lightbar-opB {
+		border-style: double;
+		border-width: 4px;
+		border-color: Highlight;
+	}
+
+	.demoLightBar .ui5MiscUtilCompartmentGridItem--lightbar-done {
+		border-style: solid;
+		border-width: 3px;
+		border-color: CanvasText;
+	}
+}

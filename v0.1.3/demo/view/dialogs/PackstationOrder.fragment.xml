@@ -1,0 +1,42 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- No controller: the handlers run against the Packstation view's controller. -->
+	<Dialog
+		core:require="{ formatter: 'demo/util/app/model/formatter' }"
+		id="packstationOrder" title="{i18n>packstation.dialogTitle} {order>/orderId}" contentWidth="24rem"
+		initialFocus="closeOrderButton" escapeHandler=".onEscapeOrder">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<!-- The block reason shows on open, not only on hover or after pressing Confirm.
+					scanFirst is skipped: it only appears while the dialog closes and the state resets. -->
+				<MessageStrip
+					text="{= ${actions>/message} || (${actions>/complete/reason} === ${i18n>packstation.reason.scanFirst} ? '' : ${actions>/complete/reason}) }"
+					visible="{= !!${actions>/message} || (!!${actions>/complete/reason} &amp;&amp; ${actions>/complete/reason} !== ${i18n>packstation.reason.scanFirst}) }"
+					type="{= ${actions>/message} ? ${actions>/messageType} : 'Warning' }"
+					showIcon="true"
+					class="sapUiSmallMarginBottom" />
+				<ObjectStatus title="{i18n>packstation.status}" text="{order>/statusName}"
+					state="{= ${order>/status} === 'LOCK' ? 'Error' : ${order>/status} === 'CONF' ? 'Success' : 'None' }"
+					stateAnnouncementText="" />
+				<ObjectStatus title="{i18n>packstation.resource}" text="{order>/resource}" emptyIndicatorMode="On" />
+				<ObjectStatus title="{i18n>packstation.weight}"
+					text="{ parts: ['order>/weight', 'order>/unit'], formatter: 'formatter.quantityWithUnit' }" />
+				<ObjectStatus title="{i18n>packstation.etag}" text="{order>/etag}" class="demoMono" />
+				<Button text="{i18n>packstation.simulateChange}" type="Transparent" icon="sap-icon://lab" press=".onAction('simulateChange')"
+					enabled="{= ${actions>/simulateChange/enabled} &amp;&amp; (!${actions>/busy} || ${actions>/running} === 'simulateChange') }"
+					busy="{= ${actions>/running} === 'simulateChange' }" busyIndicatorDelay="0"
+					class="sapUiSmallMarginTop" />
+			</VBox>
+		</content>
+		<buttons>
+			<Button id="completeOrderButton" text="{i18n>packstation.complete}" type="Emphasized" press=".onAction('complete')"
+				enabled="{= ${actions>/complete/enabled} &amp;&amp; (!${actions>/busy} || ${actions>/running} === 'complete') }"
+				tooltip="{actions>/complete/reason}"
+				busy="{= ${actions>/running} === 'complete' }" busyIndicatorDelay="0" />
+			<Button id="reloadOrderButton" text="{i18n>packstation.reload}" press=".onAction('reload')"
+				enabled="{= ${actions>/reload/enabled} &amp;&amp; (!${actions>/busy} || ${actions>/running} === 'reload') }"
+				busy="{= ${actions>/running} === 'reload' }" busyIndicatorDelay="0" />
+			<Button id="closeOrderButton" text="{i18n>packstation.close}" press=".onCloseOrder"
+				enabled="{= !${actions>/busy} }" />
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

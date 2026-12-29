@@ -1,0 +1,14 @@
+<mvc:View
+	controllerName="demo.util.app.controller.App"
+	displayBlock="true"
+	height="100%"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m">
+	<FlexBox id="pageHost" fitContainer="true" renderType="Bare" busy="true" busyIndicatorDelay="200">
+		<dependents>
+			<App id="app" autoFocus="false">
+				<Page id="startup" />
+			</App>
+		</dependents>
+	</FlexBox>
+</mvc:View>

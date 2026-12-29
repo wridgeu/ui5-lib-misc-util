@@ -1,0 +1,299 @@
+# dialog
+
+Overlay lifecycle management for fragment-based and inline-content (content mode) overlays. Handles dynamic loading of fragments and controllers, deferred event attachment, overlay type detection (Dialog, Popover, ResponsivePopover), dependency ownership, and caching.
+
+API: [`DialogManager`](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/dialog/DialogManager.md) · [`DialogProvider`](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/dialog/DialogProvider.md) · [`AbstractDialogController`](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/dialog/AbstractDialogController.md) · Recipes: [dialog](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/dialog.md)
+
+> [!NOTE]
+> **Credit:** The `DialogManager` / `DialogProvider` / `AbstractDialogController` pattern is based on the dialog management approach presented by the UI5 Team at SAP during [UI5ers Live](https://youtu.be/bTzFt96yYzk?t=560). This implementation extends the original with a promise-based lifecycle, explicit cache modes, dependency target selection, and a focus-restoration fix for popovers.
+
+`DialogManager` is component-scoped. Initialize it in your `Component.init()`:
+
+```ts
+import DialogManager from "ui5/misc/util/dialog/DialogManager";
+
+export default class Component extends UIComponent {
+	private dialogManager!: DialogManager;
+
+	public init(): void {
+		super.init();
+		this.dialogManager = new DialogManager(this, {
+			fragmentBasePath: "view/dialogs",
+			controllerBasePath: "controller/dialogs",
+		});
+	}
+
+	public getDialogManager(): DialogManager {
+		return this.dialogManager;
+	}
+	public exit(): void {
+		this.dialogManager.destroy();
+	}
+}
+```
+
+Define your dialog configurations as plain typed objects:
+
+```ts
+const MY_DIALOGS = {
+	CREATE_ITEM: {
+		fragmentName: "CreateItem",
+		controllerName: "CreateItemController",
+		closeEvents: ["CANCEL", "CREATE"],
+	},
+	DETAILS_POPOVER: {
+		fragmentName: "ItemDetails",
+		controllerName: "DetailsController",
+		closeEvents: ["EDIT", "DELETE"],
+		dependentTarget: "control",
+	},
+} as const;
+```
+
+Open a dialog from any controller:
+
+```ts
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "createDlg",
+		owner: this.getView(),
+		data: someData,
+		...MY_DIALOGS.CREATE_ITEM,
+	})
+	.on("CREATE", (event) => {
+		/* handle create */
+	})
+	.on("CANCEL", () => {
+		/* handle cancel */
+	});
+```
+
+For a `Popover` or `ResponsivePopover` root, also pass `dockingControl` (the control handed to `openBy()`). Without it, the open fails: `DialogManager` logs the error, destroys the provider, and rejects pending `once()` promises.
+
+Three handler-registration methods cover three different consumer needs:
+
+- **`.on(eventType, callback)`**: Single-fire callback, detached on close. Returns `this` (chainable). Use for fire-and-forget handlers.
+- **`.once(eventType): Promise<Event>`**: Single-fire promise. Resolves with the event when it fires. Rejects when the dialog closes via any route (`afterClose`, custom `closeEvents`, `close()`, `destroy()`) without firing it. Rejects immediately on an already-destroyed provider. Returns a promise (terminates chaining). Use with `await` when "fired" and "aborted" are two distinct outcomes:
+
+```ts
+const provider = this.getOwnerComponent().getDialogManager().open({ ... });
+try {
+	const event = await provider.once("CONFIRM");
+	processConfirmation(event.getParameter("reason"));
+} catch {
+	// dialog closed without firing CONFIRM
+}
+```
+
+`.once()` does not impose a timeout. If neither the awaited event nor any close path fires, the promise stays pending. The library cannot pick a single default because a confirm dialog needs seconds while a worklist can need minutes. Wrap the call in `Promise.race` when you need a deadline:
+
+```ts
+const event = await Promise.race([
+	provider.once("CONFIRM"),
+	new Promise<never>((_, reject) =>
+		setTimeout(() => reject(new Error("dialog timeout")), 30_000),
+	),
+]);
+```
+
+- **`.onPersistent(eventType, callback)`**: Survives reuse-mode close cycles. In `cacheMode: "destroy"`, its lifetime is a single open cycle (`DialogManager.open()` builds a new provider each time), and it fires on every occurrence within that cycle. In `cacheMode: "reuse"`, it stays attached across cycles until the provider is destroyed. Use it for cycle-spanning concerns such as audit logging or telemetry.
+
+These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern. See the generated [`DialogProvider` API reference](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/api/dialog/DialogProvider.md) for the full `DialogHandle` method list (`getId`, `close`, `on`, `onPersistent`, `once`, `getController`, `getCacheMode`, `updateData`, `isDestroyed`, `destroy`). At the manager level, `DialogManager#closeLatest()` closes the most recently opened overlay in LIFO order. `DialogManager#closeAll()` closes all open managed overlays.
+
+`cacheMode: "reuse"` preserves form state across opens by design. Two-way bound model values, input contents, scroll positions, and DOM-only state (validation markers, expanded sections, selected items) survive a close and reopen cycle. Firing a custom `closeEvents` event in `cacheMode: "reuse"` also calls `overlay.close()` to dismiss the visual overlay while keeping the cached provider intact. The library does not snapshot or reset bindings because it cannot tell which fields to persist (a chosen tab or partial entry) and which to reset (a saved order ID). `onInit()` runs only on the first open. `onData(data)` runs on every open and is the explicit reset point. Clear in `onData()` the exact state that must not survive into the next open. Switch to `cacheMode: "destroy"` when recreate-everything semantics fit better than per-field resets.
+
+Fragments that ship a dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract that the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`). It also provides fragment-scoped control lookup and a `fireDialogEvent` helper for firing custom dialog events:
+
+```ts
+import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
+import Dialog from "sap/m/Dialog";
+
+export default class CreateItemController extends AbstractDialogController {
+	private formData: { name: string } = { name: "" };
+
+	public onData(data: { name: string }): void {
+		this.formData = { ...data };
+	}
+
+	public onSave(): void {
+		const dialog = this.fragmentById("dialog", Dialog);
+		if (dialog) {
+			this.fireDialogEvent(dialog, {
+				eventId: "CREATE",
+				parameters: { data: this.formData },
+			});
+		}
+	}
+
+	public onCancel(): void {
+		const dialog = this.fragmentById("dialog", Dialog);
+		if (dialog) {
+			this.fireDialogEvent(dialog, { eventId: "CANCEL" });
+		}
+	}
+}
+```
+
+UI5 names button-press handlers with the same `on…` prefix as the lifecycle hooks, so `onSave` and `onInit` look alike. Only the five names listed above are lifecycle hooks that the manager invokes. Every other method is a regular handler wired by name from the fragment XML (`<Button press=".onSave"/>`).
+
+`getRootControl(type?)` returns the fragment's root control, or `undefined` before the fragment loads and after the provider is destroyed. `fragmentById(id, type?)` returns a control inside the fragment by its local ID, or `undefined` when none matches. When you pass `type` (such as `getRootControl(Dialog)`), the return value uses that type, and a control of another class throws a `TypeError`.
+
+Fragments without a `controllerName` run against the owner view's controller. In that case, do not extend `AbstractDialogController`. The manager will not call its lifecycle hooks, and the owning controller already reaches the dialog via `this.byId("<id>--<dialogLocalId>")` (fragment controls are prefixed with the fragment ID).
+
+```ts
+// In the owner view's controller (e.g. Main.controller.ts):
+public openSimpleConfirmDialog(): void {
+	this.getOwnerComponent()
+		.getDialogManager()
+		.open({
+			id: "simpleConfirm",
+			owner: this.getView(),
+			fragmentName: "SimpleConfirm",
+		});
+}
+
+public onSimpleConfirmAccept(): void {
+	this.commitPendingChanges();
+	(this.byId("simpleConfirm--dialog") as Dialog | undefined)?.close();
+}
+
+public onSimpleConfirmCancel(): void {
+	(this.byId("simpleConfirm--dialog") as Dialog | undefined)?.close();
+}
+```
+
+The fragment gives its root a local ID (`<Dialog id="dialog">`) and binds its buttons to those handlers (`<Button press=".onSimpleConfirmAccept"/>`). This pattern requires no subclass, no separate controller file, and no event wiring through the provider. Use it for trivial dialogs whose logic belongs in the opener.
+
+## Initial focus on open
+
+Use UI5's native focus paths first. The provider does not add a layer for this:
+
+1. **Declarative `initialFocus`.** Set the association on the overlay control in the XML fragment, for example `<Dialog initialFocus="scannerInput"> ... </Dialog>`. UI5 runs `_setInitialFocus()` after the open animation completes, so timing is correct without controller code. In content mode, set it in `configure`, for example `configure: (dialog) => dialog.setInitialFocus(nameInput)`. The `content` factory creates `nameInput` and resolves before `configure` runs.
+2. **Auto-fallback.** If `initialFocus` is omitted, the dialog focuses the first focusable element in its content area, then `beginButton`, then `endButton`. This is sufficient for most form dialogs with one primary input.
+3. **Dynamic target.** Use `provider.on("afterOpen", ...)` after `open()` when the focus target depends on data (for example, focusing a scanner input only when an order has zero items). `afterOpen` fires after the open animation and UI5's own focus assignment complete, so a `focus()` call there sticks.
+4. **Do not use `onAfterRendering`.** It runs synchronously after `dialog.open()`, _before_ the animation completes and _before_ UI5's `_setInitialFocus()`. UI5 overwrites anything you focus there moments later.
+
+## Content mode
+
+For trivial popups and dynamic content where a fragment file and an `AbstractDialogController` are disproportionate, pass `content` to `DialogManager.open()` instead of `fragmentName`. The library builds the overlay shell (`sap.m.Dialog` by default, or `sap.m.Popover` / `sap.m.ResponsivePopover` via `overlayType`). It reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. Demo recipes: [Recipes: Content mode](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/dialog.md#content-mode).
+
+`content` is a string or a factory returning a control, an array of controls, a string, or a Promise of any of those. The provider calls the factory as the owner component each time it builds the overlay. This happens on every open in `cacheMode: "destroy"`, and on the first open only in `cacheMode: "reuse"`. The factory optionally receives a `scope` argument. `scope.createId(localId)` returns the owner-view-scoped equivalent of `localId`, matching the ID prefix `Fragment.load` applies (see [_Content factory scope_](#content-factory-scope) below).
+
+Enum-typed fields (`type`, `placement`, `state`) accept the enum value or its string literal: `ButtonType.Reject` and `"Reject"` are equivalent. The enums are named exports of `sap/m/library` and `sap/ui/core/library` (`import { ButtonType, PlacementType } from "sap/m/library";`).
+
+`CacheMode` (`"destroy" | "reuse"`) and `DependentTarget` (`"owner" | "control" | "none"`) are exported string-literal types from `ui5/misc/util/dialog/DialogManager` and `ui5/misc/util/dialog/DialogProvider`. Assign string literals directly. Import the types only when you type a local variable or function parameter explicitly.
+
+Trivial confirm:
+
+```ts
+this.dialogManager.open({
+	id: "confirmDelete",
+	owner: this.getView(),
+	content: () => new Text({ text: "Delete this row?" }),
+	title: "Confirm",
+	beginButton: {
+		text: "Delete",
+		type: ButtonType.Reject,
+		press: (_, close) => {
+			/* delete */ close();
+		},
+	},
+	endButton: { text: "Cancel", press: (_, close) => close() },
+});
+```
+
+Popover docking and `dependentTarget`:
+
+- **`dockingControl` is required:** `"Popover"` and `"ResponsivePopover"` reject without `dockingControl` (both at compile time in TypeScript and at runtime in `open()`).
+- **`dependentTarget: "control"` lifetime hazard:** This setting inherits the docking control's models and binding context, but binds the overlay's lifetime to that control. If the control is destroyed (for example, by a list binding refresh), the overlay is destroyed silently without `afterClose` or `onDestroy`. Pending `once()` promises do not settle, and `DialogManager` keeps the `id` registered. In `destroy` mode, later `open()` calls return the dead provider. In `reuse` mode, reopening tries to call `openBy()` on the destroyed control. Close the overlay before the docking control can be destroyed, or keep the default `"owner"`.
+
+When the factory returns a Promise, `open()` awaits it before building the shell, just as it awaits a fragment load. Nothing appears on screen until the content resolves. The resolved controls are the overlay's content from the first frame, so `configure`, `initialFocus`, and UI5's auto-focus fallback all see them. A rejection rejects `open()` and builds no overlay. Through `DialogManager`, a rejection logs an error, evicts the ID, destroys the provider, and rejects pending `once()` promises. Catch errors inside the factory to render a fallback instead of failing the open.
+
+```ts
+this.dialogManager.open({
+	id: "deepDive",
+	owner: this.getView(),
+	title: "Deep dive",
+	content: () => this._fetchSummary(orderId), // returns a Promise<string>
+	endButton: { text: "Close", press: (_, close) => close() },
+});
+```
+
+For per-open async refresh in `cacheMode: "reuse"`, use `onData`. The factory (and its Promise) runs on the first open only.
+
+Because the dialog does not exist while the content loads, it cannot show progress for you. Put the busy indicator on the trigger at the call site: call `button.setBusy(true)` before `open()`, and clear it after `await provider.once("afterOpen")`. That promise settles either way because it rejects when a failed open destroys the provider. Set `busyIndicatorDelay="0"` on the trigger, or `sap.ui.core.Control`'s 1s default outlives a short load and nothing shows.
+
+If you need the shell on screen first, do not return a Promise. Return a container synchronously (such as a `VBox` or a `FormattedText` that you later update with `setHtmlText`) and fill it from `onAfterOpen(overlay)`. Guard the late write with `isDestroyed()` because the provider destroys the container with the overlay. Set `contentHeight` so the dialog does not resize when the content arrives. Do not call `overlay.setBusy(true)` on the shell as a shortcut. Its block layer covers the footer buttons, is focusable (`tabindex="0"`), and swallows every keydown except Tab (including Escape), making the dialog undismissable while busy. Place busy state on an inner container whose subtree never receives focus.
+
+Constraints:
+
+- A string passed as `content` or returned by the factory is wrapped in `new Text({ text })`. Return a control when you need another type (such as `FormattedText` for HTML or `Label` for a label role).
+- `title`, button `text`, and string content are constructor settings, so UI5's binding parser processes them like any other setting. `{i18n>foo}` resolves against the dialog's inherited model context, and a literal `{` starts a binding (an unbalanced `{` makes `open()` fail). Wrap literal or user-supplied text in `ManagedObject.escapeSettingsValue()` (`sap/ui/base/ManagedObject`), for example `title: ManagedObject.escapeSettingsValue(order.name)`.
+- The provider owns the controls returned by the factory and destroys them with the overlay. Build fresh controls in the factory instead of returning cached instances from an earlier call.
+- The provider does not prefix content control IDs. Fixed IDs collide when two overlays built with them are alive at once (for example, two dialog IDs sharing a content builder, or two instances of the owner view). Rely on generated IDs, or use `scope.createId(localId)` inside the content factory for owner-scoped fixed IDs (see [_Content factory scope_](#content-factory-scope) below).
+- Calling `open()` with a cached `id` (a destroy-mode dialog until it closes, or a reuse-mode dialog until the manager is destroyed) applies only the new `data` when provided. Omit `data` (or pass `undefined`) on a reuse-mode reopen to keep what the previous open or `provider.updateData()` set. Pass `null` to clear it. `content`, `title`, callbacks, and all other properties come from the call that created the provider. However, in `cacheMode: "destroy"`, if a cached provider is mid-close animation (`isClosing()`), `DialogManager.open()` destroys it and builds a fresh provider from the new `props`.
+- `sap.m.Popover` renders `beginButton` and `endButton` in its header rather than a footer, so content mode does not accept them for `overlayType: "Popover"`. For header buttons, call `setBeginButton` or `setEndButton` in `configure(overlay)`. For footer buttons, set a `footer` in `configure(overlay)` or switch to `overlayType: "ResponsivePopover"`, which renders them in a footer.
+- `state` (`sap.ui.core.ValueState`) renders a severity color band in the header of `sap.m.Dialog`. It is Dialog-only, and the type rejects it for `Popover` and `ResponsivePopover`.
+- The provider applies UI5's `sapUiContentPadding` (1rem) to every shell it builds. A bare `sap.m.Dialog` or `Popover` has no content padding by design, so programmatic content would otherwise sit flush against the edges. In a fragment, the author adds padding manually on the root control or with a margin class on the content. To change padding in `configure`, call `addStyleClass("sapUiNoContentPadding")` (or `removeStyleClass("sapUiContentPadding")`) for full-bleed content such as a `sap.m.List`. Use `sapUiResponsiveContentPadding` for screen-width-dependent padding, noting that it drops to `0` below `600px`, which is why it is not the default for an overlay. The class sets `box-sizing: border-box`, so `contentWidth` and `contentHeight` still describe the whole content area.
+- Reuse mode without `onData` works (for example, for a static help dialog), but it logs a one-time warning because nothing resets the content between cycles.
+
+## Lifecycle hooks beyond `onData`
+
+In addition to `onData` (per-open data load / reset, awaited before the overlay opens), content mode exposes two more callbacks:
+
+- `onAfterOpen(overlay)`: Fires after the open animation completes, once per real open. A reuse-mode reopen after a close fires it again. Calling `open()` while the overlay is already open or opening does not fire it. Use it for post-open instrumentation or to focus a control dynamically when `initialFocus` in `configure` is not enough.
+- `onDestroy()`: Runs whenever the provider destroys the overlay. This happens after every close in `cacheMode: "destroy"`, and on `provider.destroy()` while an overlay is alive (the only time in `cacheMode: "reuse"` through `DialogManager`, at manager teardown). Use it to clean up caller-owned state tied to the overlay (held references, timers, listeners). For per-close cleanup in either cache mode, listen to the overlay's native `afterClose`: `provider.on("afterClose", ...)` for the current cycle, or `provider.onPersistent("afterClose", ...)` for every cycle. `provider.on("CLOSE", ...)` does not work because `on()` attaches to the overlay, and the overlay never fires `CLOSE`.
+
+## Content factory scope
+
+The content factory receives an optional `scope` argument:
+
+```ts
+this.dialogManager.open({
+	id: "details",
+	owner: this.getView(),
+	content: ({ createId }) => {
+		const nameInput = new Input({ id: createId("nameInput") });
+		return new VBox({ items: [nameInput] });
+	},
+});
+```
+
+`scope.createId(localId)` returns `owner.createId(localId)`, prefixing the ID the same way `Fragment.load` does. This makes the control findable via `view.byId("nameInput")` and avoids collisions across owner views. The `scope` argument is optional. Zero-parameter factories work as-is.
+
+`scope.controller` is the owner view's controller. Pass it as `Fragment.load`'s `controller` when the factory loads an XML fragment as content, so handlers such as `press=".onSave"` resolve against it. It is `undefined` when the owner view declares no `controllerName`.
+
+## `configure(overlay)` escape hatch
+
+```ts
+this.dialogManager.open({
+	id: "x",
+	owner: this.getView(),
+	content: ...,
+	configure: (overlay) => {
+		overlay.setDraggable(true);
+		overlay.addStyleClass("myAppCustomDialog");
+	},
+});
+```
+
+`overlay` is typed for the selected `overlayType` (`Dialog`, `Popover` or `ResponsivePopover`), so no cast is needed. Runs once per built overlay, after it is attached to its dependent target and before `open()`. Do not call `open` / `close` from inside `configure`.
+
+## `openPopover(dockingControl, content, options?)`
+
+Sugar for opening a `sap.m.Popover` in content mode without spelling out `overlayType`, `id`, and `owner` every time:
+
+```ts
+this.dialogManager.openPopover(
+	this.byId("infoBtn") as Control,
+	({ createId }) => new VBox({ id: createId("body"), items: [new Text({ text: "Info" })] }),
+	{ placement: PlacementType.Bottom },
+);
+```
+
+`openPopover` walks the docking control's parent chain to find the owner view automatically. Pass `options.owner` to override when the control is not yet attached to a view. The `id` is derived from the docking control's local ID (`localId--popover`) and owner-scoped via `createId`. Pass `options.id` to override. All other `open()` content-mode properties (`data`, `dependentTarget`, `placement`, `title`, `contentWidth`, `contentHeight`, `cacheMode`, `configure`, `onAfterOpen`, `onData`, `onDestroy`, `closeEvents`, `lazyLibraries`) are forwarded unchanged.
+
+Throws if `owner` cannot be derived and is not provided, or if the `DialogManager` has been destroyed.
+
+> For the demo walkthrough see [Recipes: `openPopover` sugar for an anchored popover](https://wridgeu.github.io/ui5-lib-misc-util/v0.1.3/guides/recipes/dialog.md#recipe-openpopover-sugar-for-an-anchored-popover).
