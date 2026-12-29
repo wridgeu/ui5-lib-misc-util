@@ -22,7 +22,10 @@ import type {
 } from "ui5/misc/util/spatial/cellgrid/CellGridItem";
 import {
 	type TextFn,
-	DEFAULT_SIZES,
+	type CellGridItemSpec,
+	isNoDropCell,
+	layoutSizes,
+	noDropItems,
 	PLAYGROUND_DEFAULTS,
 	nextRotation,
 	spanLabel,
@@ -32,7 +35,6 @@ import {
 import sizingScenarios from "../model/sizingScenarios";
 import BaseController from "./BaseController";
 
-type NoDropZoneMode = "" | "filter" | "placeholder";
 interface Placement {
 	key: string;
 	column: number;
@@ -44,30 +46,12 @@ interface PendingMove extends Placement {
 }
 
 const TOAST_OPTIONS = { duration: 5000, width: "32rem" };
-interface CellGridItemSpec {
-	key: string;
-	column: number;
-	row: number;
-	columnSpan: number;
-	rowSpan: number;
-	title: string;
-	subtitle: string;
-	state: string;
-	movable?: boolean;
-	displaceable?: boolean;
-}
-
 /**
  * @namespace demo.util.app.controller
  */
 export default class GridvisCellGrid extends BaseController<
 	TypedJSONModel<typeof PLAYGROUND_DEFAULTS>
 > {
-	private static readonly NO_DROP_CELLS: ReadonlyArray<{ col: number; row: number }> = [
-		{ col: 3, row: 3 },
-		{ col: 4, row: 3 },
-	];
-	private static readonly NO_DROP_KEY_PREFIX = "__nodrop-";
 	// XML-declared state of the Content preset's hardcoded items. They have no
 	// model data to reload, so Reset and re-picking Content re-apply this
 	// snapshot to undo toolbar, rotation and drag-and-drop edits.
@@ -440,99 +424,22 @@ export default class GridvisCellGrid extends BaseController<
 		this.applyNoDropMode(true);
 	}
 
-	/**
-	 * Reads `/noDropZoneMode` from the playground model and reconfigures both
-	 * CellGrids and the items model to match. Modes:
-	 * - `""`            → off: clear dropFilter, strip placeholder items.
-	 * - `"filter"`      → set a dropFilter that vetoes NO_DROP_CELLS.
-	 * - `"placeholder"` → insert a pinned CellGridItem at each free NO_DROP_CELL.
-	 *
-	 * Always strips prior placeholders first so re-entry from layout switches
-	 * does not duplicate them. `verbose` controls whether the change is logged.
-	 */
+	/** Apply the same rule to the normal grid, the Content grid and the shared item model. */
 	private applyNoDropMode(verbose: boolean): void {
-		const playgroundModel = this.playground();
-		const cellGridModel = this.getView()!.getModel("cellgrid") as JSONModel;
-		const mode = (playgroundModel.getProperty("/noDropZoneMode") as NoDropZoneMode) || "";
-
-		(this.byId("demoCellGrid") as CellGrid).setDropFilter(null);
-		(this.byId("demoCellGridCustom") as CellGrid).setDropFilter(null);
-
-		const items = (cellGridModel.getProperty("/items") as CellGridItemSpec[] | undefined) ?? [];
-		const stripped = items.filter(
-			(it) => !it.key?.startsWith(GridvisCellGrid.NO_DROP_KEY_PREFIX),
-		);
-		if (stripped.length !== items.length) {
-			cellGridModel.setProperty("/items", stripped);
-		}
-
-		if (mode === "filter") {
-			// #region doc:cellgrid-drop-filter
-			const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
-				!GridvisCellGrid.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
-			(this.byId("demoCellGrid") as CellGrid).setDropFilter(filter);
-			(this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
-			// #endregion doc:cellgrid-drop-filter
-			if (verbose) this.logEvent("No-drop: dropFilter set (non-visual)");
-			return;
-		}
-
-		if (mode === "placeholder") {
-			this.insertNoDropPlaceholders(stripped, verbose);
-			return;
-		}
-
-		if (verbose) this.logEvent("No-drop: cleared");
-	}
-
-	/**
-	 * Visual no-drop mode: a pinned placeholder item per reserved cell. Cells
-	 * outside the current grid or already taken are skipped and reported.
-	 */
-	private insertNoDropPlaceholders(stripped: CellGridItemSpec[], verbose: boolean): void {
-		const playgroundModel = this.playground();
-		const cellGridModel = this.getView()!.getModel("cellgrid") as JSONModel;
-		const cols = playgroundModel.getProperty("/columns");
-		const rows = playgroundModel.getProperty("/rows");
-		const occupied = new Set<string>();
-		for (const it of stripped) {
-			for (let c = it.column; c < it.column + (it.columnSpan || 1); c++) {
-				for (let r = it.row; r < it.row + (it.rowSpan || 1); r++) {
-					occupied.add(`${c},${r}`);
-				}
-			}
-		}
-		const inserted: CellGridItemSpec[] = [];
-		const skipped: string[] = [];
-		for (const { col, row } of GridvisCellGrid.NO_DROP_CELLS) {
-			if (col > cols || row > rows) {
-				skipped.push(`(${col},${row}) out of bounds`);
-				continue;
-			}
-			if (occupied.has(`${col},${row}`)) {
-				skipped.push(`(${col},${row}) occupied`);
-				continue;
-			}
-			inserted.push({
-				key: `${GridvisCellGrid.NO_DROP_KEY_PREFIX}${col}-${row}`,
-				column: col,
-				row,
-				columnSpan: 1,
-				rowSpan: 1,
-				title: "No drop",
-				subtitle: "reserved",
-				state: "noDropZone",
-				movable: false,
-				displaceable: false,
-			});
-		}
-		cellGridModel.setProperty("/items", [...stripped, ...inserted]);
-		if (verbose) {
-			const skipNote = skipped.length ? `; skipped ${skipped.join(", ")}` : "";
-			this.logEvent(
-				`No-drop: ${inserted.length} pinned placeholder(s) inserted (visual)${skipNote}`,
-			);
-		}
+		const { noDropZoneMode, columns, rows } = this.playground().getData();
+		const model = this.getView()!.getModel("cellgrid") as JSONModel;
+		const items = (model.getProperty("/items") as CellGridItemSpec[] | undefined) ?? [];
+		const next = noDropItems(items, noDropZoneMode, columns, rows);
+		if (next.items !== items) model.setProperty("/items", next.items);
+		// #region doc:cellgrid-drop-filter
+		const filter =
+			noDropZoneMode === "filter"
+				? (_item: CellGridItem, column: number, row: number) => !isNoDropCell(column, row)
+				: null;
+		(this.byId("demoCellGrid") as CellGrid).setDropFilter(filter);
+		(this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
+		// #endregion doc:cellgrid-drop-filter
+		if (verbose) this.logEvent(next.message);
 	}
 
 	public onItemAction(itemKey: string): void {
@@ -619,10 +526,10 @@ export default class GridvisCellGrid extends BaseController<
 
 		playgroundModel.setProperty("/columns", layout.columns);
 		playgroundModel.setProperty("/rows", layout.rows);
-		// Content preset uses square cells so 90/270 rotation looks correct
+		const { cellWidth, cellHeight } = layoutSizes(key);
+		playgroundModel.setProperty("/cellWidth", cellWidth);
+		playgroundModel.setProperty("/cellHeight", cellHeight);
 		if (key === "content") {
-			playgroundModel.setProperty("/cellWidth", "8rem");
-			playgroundModel.setProperty("/cellHeight", "8rem");
 			// The Content tiles need 8rem cells: drop any scenario's container box
 			// and key (the view disables the Scenario select while Content is active).
 			playgroundModel.setProperty("/width", "");
@@ -631,17 +538,6 @@ export default class GridvisCellGrid extends BaseController<
 			// Its reserved cells lie outside the 4x2 grid (the view disables the select).
 			playgroundModel.setProperty("/noDropZoneMode", "");
 			this.restoreContentItems();
-		}
-		// Resize preset turns the feature on and uses square cells so the
-		// corner grip drags map cleanly to span deltas
-		if (key === "resize") {
-			playgroundModel.setProperty("/cellWidth", "6rem");
-			playgroundModel.setProperty("/cellHeight", "6rem");
-		}
-		// Every other preset drops the cell size Content and Resize set.
-		if (key !== "content" && key !== "resize") {
-			playgroundModel.setProperty("/cellWidth", DEFAULT_SIZES.cellWidth);
-			playgroundModel.setProperty("/cellHeight", DEFAULT_SIZES.cellHeight);
 		}
 		playgroundModel.setProperty("/resizeEnabled", key === "resize");
 		// The multi-swap preset wants swapMode=Multi; other presets revert to

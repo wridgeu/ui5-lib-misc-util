@@ -3,11 +3,101 @@ export type TextFn = (key: string, args?: Array<string | number>) => string;
 type Footprint = { columnSpan: number; rowSpan: number };
 export const DEFAULT_SIZES = { cellWidth: "1fr", cellHeight: "5rem" };
 
+/** Content and Resize use square tracks for rotation and corner grips respectively. */
+export function layoutSizes(preset: string): typeof DEFAULT_SIZES {
+	switch (preset) {
+		case "content":
+			return { cellWidth: "8rem", cellHeight: "8rem" };
+		case "resize":
+			return { cellWidth: "6rem", cellHeight: "6rem" };
+		default:
+			return DEFAULT_SIZES;
+	}
+}
+
+export interface CellGridItemSpec {
+	key: string;
+	column: number;
+	row: number;
+	columnSpan: number;
+	rowSpan: number;
+	title: string;
+	subtitle: string;
+	state: string;
+	movable?: boolean;
+	displaceable?: boolean;
+}
+
+const NO_DROP_CELLS = [
+	{ column: 3, row: 3 },
+	{ column: 4, row: 3 },
+];
+const NO_DROP_KEY_PREFIX = "__nodrop-";
+
+/** Both playgrounds reserve the same demo cells for filtering or vetoing a drop. */
+export function isNoDropCell(column: number | undefined, row: number | undefined): boolean {
+	return NO_DROP_CELLS.some((cell) => cell.column === column && cell.row === row);
+}
+
+/** Replace old placeholders and pin only free cells within the current layout. */
+export function noDropItems(
+	items: CellGridItemSpec[],
+	mode: string,
+	columns: number,
+	rows: number,
+): { items: CellGridItemSpec[]; message: string } {
+	const stripped = items.filter((item) => !item.key?.startsWith(NO_DROP_KEY_PREFIX));
+	if (mode !== "placeholder") {
+		return {
+			items: stripped.length === items.length ? items : stripped,
+			message:
+				mode === "filter" ? "No-drop: dropFilter set (non-visual)" : "No-drop: cleared",
+		};
+	}
+
+	const skipped: string[] = [];
+	for (const { column, row } of NO_DROP_CELLS) {
+		if (column > columns || row > rows) {
+			skipped.push(`(${column},${row}) out of bounds`);
+			continue;
+		}
+		if (
+			stripped.some(
+				(item) =>
+					column >= item.column &&
+					column < item.column + (item.columnSpan || 1) &&
+					row >= item.row &&
+					row < item.row + (item.rowSpan || 1),
+			)
+		) {
+			skipped.push(`(${column},${row}) occupied`);
+			continue;
+		}
+		stripped.push({
+			key: `${NO_DROP_KEY_PREFIX}${column}-${row}`,
+			column,
+			row,
+			columnSpan: 1,
+			rowSpan: 1,
+			title: "No drop",
+			subtitle: "reserved",
+			state: "noDropZone",
+			movable: false,
+			displaceable: false,
+		});
+	}
+	const inserted = NO_DROP_CELLS.length - skipped.length;
+	const skipNote = skipped.length ? `; skipped ${skipped.join(", ")}` : "";
+	return {
+		items: stripped,
+		message: `No-drop: ${inserted} pinned placeholder(s) inserted (visual)${skipNote}`,
+	};
+}
+
 export const PLAYGROUND_DEFAULTS = {
 	columns: 4,
 	rows: 3,
-	cellWidth: "1fr",
-	cellHeight: "5rem",
+	...DEFAULT_SIZES,
 	width: "",
 	height: "",
 	gap: "0.25rem",

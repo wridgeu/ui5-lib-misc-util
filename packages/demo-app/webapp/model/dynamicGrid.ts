@@ -6,6 +6,8 @@ export interface PlaygroundItem {
 	spanX: number;
 	spanY: number;
 	present: boolean;
+	/** Original state under a merged anchor, discarded when the span is split. */
+	beforeMerge?: Pick<PlaygroundItem, "present" | "fillDirection">;
 	fillDirection: FillDirection;
 	fillScope: FillScope;
 	title: string;

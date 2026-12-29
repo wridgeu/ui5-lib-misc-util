@@ -63,14 +63,15 @@ const EDITOR_DEFAULTS: PlaygroundState["editor"] = {
 	canUnmerge: false,
 };
 
+const INITIAL_DIMENSIONS = { columns: 5, rows: 5 };
+
 /**
  * @namespace demo.util.app.controller
  */
 export default class GridvisDynamicGrid extends BaseController {
 	public onInit(): void {
 		const initial: PlaygroundState = {
-			columns: 5,
-			rows: 5,
+			...INITIAL_DIMENSIONS,
 			showPlaceholders: true,
 			gap: 3,
 			gridHeight: "400px",
@@ -87,11 +88,13 @@ export default class GridvisDynamicGrid extends BaseController {
 			editor: { ...EDITOR_DEFAULTS },
 		};
 		const model = new TypedJSONModel(initial);
-		this.getView()!.setModel(model);
+		const view = this.getView()!;
+		view.setModel(model);
 
 		// Manifest model; dataLoaded() also resolves after a failed load, which JSONModel logs itself.
 		const presetsModel = this.getOwnerComponent().getModel("dynamicGridPresets") as JSONModel;
 		void presetsModel.dataLoaded().then(() => {
+			if (view.isDestroyed() || view.getModel() !== model) return;
 			const presets = (presetsModel.getProperty("/presets") as Preset[] | undefined) ?? [];
 			// Attach a pre-rendered HTML thumbnail per preset so the view
 			// can blit it through <core:HTML> without a live DynamicGrid
@@ -100,16 +103,18 @@ export default class GridvisDynamicGrid extends BaseController {
 				...p,
 				thumbnailHtml: renderPresetThumbnail(p),
 			}));
+			model.setProperty("/presets", withThumbs);
 			const first = withThumbs[0];
-			model.setData({
-				...model.getData(),
-				items: first ? first.items.map((it) => ({ ...it })) : [],
-				presets: withThumbs,
-				columns: first ? first.cols : 5,
-				rows: first ? first.rows : 5,
-				loadedPreset: first?.name ?? "",
-				loadedHint: first?.hint ?? "",
-			});
+			const { items, columns, rows } = model.getData();
+			// A pending load must not undo an edit or Reset.
+			if (
+				first &&
+				items.length === 0 &&
+				columns === INITIAL_DIMENSIONS.columns &&
+				rows === INITIAL_DIMENSIONS.rows
+			) {
+				this._loadPreset(first);
+			}
 		});
 	}
 
@@ -222,13 +227,15 @@ export default class GridvisDynamicGrid extends BaseController {
 
 	public onReset(): void {
 		const model = this._model();
-		model.setProperty("/items", seedAbsent([], 5, 5));
+		model.setProperty(
+			"/items",
+			seedAbsent([], INITIAL_DIMENSIONS.columns, INITIAL_DIMENSIONS.rows),
+		);
 		model.setProperty("/stash", []);
 		this._setSelection([]);
 		model.setData({
 			...model.getData(),
-			columns: 5,
-			rows: 5,
+			...INITIAL_DIMENSIONS,
 			showPlaceholders: true,
 			gap: 3,
 			loadedPreset: "",
@@ -460,9 +467,19 @@ export default class GridvisDynamicGrid extends BaseController {
 				};
 			}
 			if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-				// Reset to "None" so the slot stays a clean placeholder if the anchor is later unmerged;
-				// while covered by the anchor, GridEngine ignores redundant absent rules on occupied cells.
-				return { ...it, present: false, spanX: 1, spanY: 1, fillDirection: "None" };
+				// Nested merges flatten to single cells. Keep the original gap or fill rule.
+				const beforeMerge = it.beforeMerge ?? {
+					present: it.present,
+					fillDirection: it.fillDirection,
+				};
+				return {
+					...it,
+					beforeMerge,
+					present: false,
+					spanX: 1,
+					spanY: 1,
+					fillDirection: "None",
+				};
 			}
 			return it;
 		});
@@ -510,7 +527,9 @@ export default class GridvisDynamicGrid extends BaseController {
 				it.gridY >= minY &&
 				it.gridY <= maxY
 			) {
-				return { ...it, present: true };
+				const { beforeMerge, ...cell } = it;
+				// Presets already contain merged spans and have no editing history.
+				return { ...cell, ...(beforeMerge ?? { present: true }) };
 			}
 			return it;
 		});

@@ -164,7 +164,64 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"placeholder mode respects item spans, grid bounds and repeated changes",
+	function (this: sinon.SinonSandbox, assert) {
+		const grids = {
+			demoBasicCellGrid: new BasicCellGrid(),
+			demoBasicCellGridCustom: new BasicCellGrid(),
+		};
+		const item = { key: "wide", column: 2, row: 2, columnSpan: 2, rowSpan: 2 };
+		const basiccellgrid = new JSONModel({ items: [item] });
+		const { controller, playground } = stubController(
+			this,
+			{ noDropZoneMode: "placeholder", columns: 4, rows: 3 },
+			grids,
+			{ basiccellgrid },
+		);
+		controller.onNoDropZonesChange();
+		controller.onNoDropZonesChange();
+		assert.strictEqual(basiccellgrid.getProperty("/items").length, 2, "only one free zone");
+		assert.strictEqual(basiccellgrid.getProperty("/items/1/column"), 4);
+		assert.strictEqual(basiccellgrid.getProperty("/items/1/displaceable"), false);
+		playground.setProperty("/columns", 3);
+		controller.onNoDropZonesChange();
+		assert.deepEqual(basiccellgrid.getProperty("/items"), [item], "no in-bounds free zone");
+		Object.values(grids).forEach((grid) => grid.destroy());
+		basiccellgrid.destroy();
+		controller.destroy();
+	},
+);
+
 QUnit.module("GridvisBasicCellGrid - layout presets");
+
+QUnit.test(
+	"leaving Content restores the default grid tracks",
+	function (this: sinon.SinonSandbox, assert) {
+		const layout = { columns: 4, rows: 3, items: [] };
+		const { controller, playground } = stubController(
+			this,
+			{},
+			{},
+			{
+				basiccellgrid: new JSONModel({ items: [] }),
+				basicCellGridLayouts: new JSONModel({ content: layout, default: layout }),
+			},
+		);
+		this.stub(controller as unknown as { applyNoDropMode(): void }, "applyNoDropMode");
+		this.stub(controller as unknown as { restoreContentItems(): void }, "restoreContentItems");
+		const load = (key: string) =>
+			controller.onLayoutPresetChange({
+				getParameter: () => ({ getKey: () => key }),
+			} as unknown as Select$ChangeEvent);
+		load("content");
+		assert.strictEqual(playground.getProperty("/cellWidth"), "8rem");
+		load("default");
+		assert.strictEqual(playground.getProperty("/cellWidth"), "1fr");
+		assert.strictEqual(playground.getProperty("/cellHeight"), "5rem");
+		controller.destroy();
+	},
+);
 
 QUnit.test(
 	"moving an item does not change the preset it was loaded from",

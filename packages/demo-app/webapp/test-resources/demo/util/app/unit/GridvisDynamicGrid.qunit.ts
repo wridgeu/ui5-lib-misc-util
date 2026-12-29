@@ -130,6 +130,25 @@ QUnit.test(
 QUnit.module("GridvisDynamicGrid - merging");
 
 QUnit.test(
+	"a merge round trip preserves pre-existing gaps and their fill rules",
+	function (this: sinon.SinonSandbox, assert) {
+		const gap = { ...item(2, 1, false), fillDirection: "Row", fillScope: "Neighbors" };
+		const cells = [item(1, 1), gap, item(3, 1)];
+		const { controller, model } = stubController(this, cells);
+		model.setProperty("/selectedKeys", ["1-1", "3-1"]);
+		controller.onMerge();
+		assert.strictEqual(model.getProperty("/items/0/spanX"), 3, "the anchor covers the gap");
+		controller.onUnmerge();
+		assert.deepEqual(
+			model.getProperty("/items"),
+			cells,
+			"including the original fill rule and the absorbed cell",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"unmerging a merge that absorbed an earlier merge restores 1x1 cells",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: an absorbed anchor kept its span, so the unmerge made
@@ -181,21 +200,44 @@ QUnit.module("GridvisDynamicGrid - preset loading");
 async function initWithPresets(
 	sandbox: sinon.SinonSandbox,
 	presets: JSONModel,
+	beforeLoaded?: (controller: GridvisDynamicGrid) => void,
+	isDestroyed: () => boolean = () => false,
 ): Promise<JSONModel> {
 	const controller = new GridvisDynamicGrid(CONTROLLER_NAME);
 	let model: JSONModel | undefined;
 	sandbox.stub(controller, "getView").returns({
+		isDestroyed,
+		getModel: () => model,
 		setModel: (m: JSONModel) => {
 			model = m;
 		},
 	} as never);
 	sandbox.stub(controller, "getOwnerComponent").returns({ getModel: () => presets } as never);
 	controller.onInit();
+	beforeLoaded?.(controller);
 	await presets.dataLoaded();
 	await Promise.resolve();
 	controller.destroy();
 	return model!;
 }
+
+QUnit.test(
+	"late presets leave an edited or destroyed grid alone",
+	async function (this: sinon.SinonSandbox, assert) {
+		const presets = new JSONModel({
+			presets: [{ name: "Late", cols: 2, rows: 1, items: [item(1, 1)] }],
+		});
+		const edited = await initWithPresets(this, presets, (c) => c.onReset());
+		assert.strictEqual(edited.getProperty("/items").length, 25, "the user's reset wins");
+		assert.strictEqual(
+			edited.getProperty("/presets/0/name"),
+			"Late",
+			"cards are still offered",
+		);
+		const destroyed = await initWithPresets(this, presets, undefined, () => true);
+		assert.deepEqual(destroyed.getProperty("/presets"), [], "no late update after teardown");
+	},
+);
 
 QUnit.test(
 	"the presets model's presets are installed and the first one is applied",
