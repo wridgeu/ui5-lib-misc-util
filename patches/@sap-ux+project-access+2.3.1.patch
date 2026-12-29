@@ -1,0 +1,15 @@
+diff --git a/node_modules/@sap-ux/project-access/dist/project/cap.js b/node_modules/@sap-ux/project-access/dist/project/cap.js
+index 1092515..fe89281 100644
+--- a/node_modules/@sap-ux/project-access/dist/project/cap.js
++++ b/node_modules/@sap-ux/project-access/dist/project/cap.js
+@@ -615,7 +615,9 @@ async function getCdsEnvData(cwd) {
+     return new Promise((resolve, reject) => {
+         let out = '';
+         // call 'cds env --json'
+-        const cdsVersionInfo = spawn('cds', ['env', '--json'], { cwd, shell: true });
++        const cdsVersionInfo = process.platform === 'win32'
++            ? spawn('cds env --json', { cwd, shell: true })
++            : spawn('cds', ['env', '--json'], { cwd });
+         cdsVersionInfo.stdout.on('data', (data) => {
+             out += data.toString();
+         });

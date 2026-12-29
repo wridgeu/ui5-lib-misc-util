@@ -1,0 +1,33 @@
+diff --git a/node_modules/playwright/lib/runner/index.js b/node_modules/playwright/lib/runner/index.js
+index 7bc0248..ef6b960 100644
+--- a/node_modules/playwright/lib/runner/index.js
++++ b/node_modules/playwright/lib/runner/index.js
+@@ -892,11 +892,14 @@ var { monotonicTime } = require("playwright-core/lib/coreBundle").iso;
+ var { raceAgainstDeadline } = require("playwright-core/lib/coreBundle").iso;
+ var { isURLAvailable } = require("playwright-core/lib/coreBundle").utils;
+ var { launchProcess } = require("playwright-core/lib/coreBundle").utils;
++var defaultColors = process.env.NO_COLOR || process.env.NODE_DISABLE_COLORS ? {} : {
++  FORCE_COLOR: process.env.FORCE_COLOR ?? "1",
++  DEBUG_COLORS: process.env.DEBUG_COLORS ?? "1"
++};
+ var DEFAULT_ENVIRONMENT_VARIABLES = {
+   "BROWSER": "none",
+   // Disable that create-react-app will open the page in the browser
+-  "FORCE_COLOR": "1",
+-  "DEBUG_COLORS": "1"
++  ...defaultColors
+ };
+ var debugWebServer = debug2("pw:webserver");
+ var WebServerPlugin = class {
+@@ -5733,9 +5736,8 @@ var WorkerHost = class extends ProcessHost {
+   constructor(testGroup, options) {
+     const workerIndex = lastWorkerIndex++;
+     super(require.resolve("../worker/workerProcessEntry.js"), `worker-${workerIndex}`, {
+-      ...options.extraEnv,
+-      FORCE_COLOR: "1",
+-      DEBUG_COLORS: process.env.DEBUG_COLORS === void 0 ? "1" : process.env.DEBUG_COLORS
++      ...defaultColors,
++      ...options.extraEnv
+     });
+     this._didFail = false;
+     this.workerIndex = workerIndex;

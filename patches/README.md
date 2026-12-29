@@ -41,3 +41,29 @@ Two independent bugs:
 ### When to remove
 
 Remove this patch when `@ui5/ts-interface-generator` ships a fix for event parameter JSDoc. Track upstream at https://github.com/UI5/typescript.
+
+## @sap-ux/project-access 2.3.1
+
+The launchpad preview probes for CAP even in a UI5-only project. The probe passed
+an argument array and `shell: true` together, triggering [Node.js DEP0190](https://nodejs.org/api/deprecations.html#DEP0190).
+The patch runs `cds` directly on POSIX. On Windows the `cds.cmd` launcher needs
+a shell, so the shell receives a fixed command with no interpolated arguments.
+
+Remove the patch when the probe works without the deprecated invocation. Verify
+with `NODE_OPTIONS=--trace-warnings` and `npm run test:e2e:flp`.
+
+## Playwright 1.65.2
+
+The runner forced ANSI colors for both test workers and web servers, even with
+`NO_COLOR` set by the caller. Node then warned in every child. The patch sets
+color defaults only when the caller allows color and preserves explicit settings.
+Remove it when Playwright respects the environment in both paths. Run a demo
+test with `NO_COLOR=1` to exercise the worker and its UI5 server together.
+
+## Zod 4.6.7
+
+[Zod issue 6619](https://github.com/colinhacks/zod/issues/6619) describes two
+explanatory comments that Rollup reads as misplaced purity annotations.
+The patch rewords only those comments. The annotations on the actual calls
+stay in place. Remove it when `npm run build --workspace=packages/demo-app`
+succeeds without the two annotation warnings on an unpatched release.
