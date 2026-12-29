@@ -31,6 +31,7 @@
 		"url": "https://github.com/wridgeu/ui5-lib-misc-util.git",
 		"directory": "packages/lib"
 	},
+	"type": "module",
 	"main": "dist/resources/ui5/misc/util/library.js",
 	"types": "dist/index.d.ts",
 	"publishConfig": {
@@ -49,8 +50,8 @@
 		"verify:gen-interfaces": "node ../../scripts/verify-gen-interfaces.mjs",
 		"pack:check": "node ../../scripts/check-lib-pack.mjs",
 		"test:fuzz": "node --import ./test/fuzz/register.mjs ./test/fuzz/engine-fuzz.mjs",
-		"test:engine": "node --import ./test/fuzz/register.mjs --no-warnings ./test/fuzz/run-engine-qunit.mjs",
-		"test:property": "node --import ./test/fuzz/register.mjs --no-warnings --test test/property/*.property.test.mjs",
+		"test:engine": "node --import ./test/fuzz/register.mjs ./test/fuzz/run-engine-qunit.mjs",
+		"test:property": "node --import ./test/fuzz/register.mjs --test test/property/*.property.test.mjs",
 		"test:mutation": "stryker run",
 		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs ./test/fuzz/regen-snapshots.mjs"
 	},

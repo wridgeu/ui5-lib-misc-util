@@ -22,6 +22,7 @@ export function checkLibraryPack(destination) {
 		"The published package must be independently repackable.",
 	);
 	assert.equal(pkg.main, "resources/ui5/misc/util/library.js");
+	assert.equal(pkg.type, undefined, "The UI5 loader owns the published JavaScript modules.");
 	assert.equal(pkg.types, "index.d.ts");
 	/** @type {{name: string, filename: string, files: {path:string}[]}[]} */
 	const packages = JSON.parse(
