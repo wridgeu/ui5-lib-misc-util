@@ -599,6 +599,11 @@ describe("checkSiteBuild", () => {
 				'<script id="sap-ui-bootstrap" src="https://sdk.openui5.org/resources/sap-ui-core.js"></script><div class="language-mermaid"></div>',
 			);
 			writeFileSync(join(tmp, "demo/resources/ui5/misc/util/library.js"), "// stub");
+			writeFileSync(
+				join(tmp, "llms.txt"),
+				"# ui5-lib-misc-util\n\n> Summary.\n\n- [API](https://wridgeu.github.io/ui5-lib-misc-util/latest/api/)\n",
+			);
+			writeFileSync(join(tmp, "llms-full.txt"), "# ui5-lib-misc-util\n");
 
 			const res = checkSiteBuild(tmp);
 			assert.equal(res.ok, true);

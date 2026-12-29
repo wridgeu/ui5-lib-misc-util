@@ -133,6 +133,16 @@ export function updatePagesTree(options) {
 	mkdirSync(resolve(pagesDir, "latest"), { recursive: true });
 	writeFileSync(resolve(pagesDir, "latest/index.html"), redirectHtml, "utf8");
 
+	// Mirror the default version's llms.txt / llms-full.txt to the Pages root so
+	// `https://wridgeu.github.io/ui5-lib-misc-util/llms.txt` works directly.
+	const defaultDir = resolve(pagesDir, latest ?? "next");
+	for (const fileName of ["llms.txt", "llms-full.txt"]) {
+		const src = resolve(defaultDir, fileName);
+		if (existsSync(src)) {
+			cpSync(src, resolve(pagesDir, fileName));
+		}
+	}
+
 	return nextManifest;
 }
 

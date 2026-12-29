@@ -240,6 +240,44 @@ function checkHtmlFile(rel, html, errors, base, distDir) {
 	};
 }
 
+/**
+ * Verify llmstxt.org artifacts (`llms.txt` and `llms-full.txt`) exist in the
+ * built site and that every site-local link in `llms.txt` resolves to a built file.
+ *
+ * @param {string} distDir
+ * @param {string} base
+ * @param {string[]} errors
+ */
+function checkLlmsArtifacts(distDir, base, errors) {
+	const llmsPath = join(distDir, "llms.txt");
+	const llmsFullPath = join(distDir, "llms-full.txt");
+	if (!isExistingFile(llmsPath)) {
+		errors.push("Missing generated llms.txt in built site output");
+		return;
+	}
+	if (!isExistingFile(llmsFullPath)) {
+		errors.push("Missing generated llms-full.txt in built site output");
+	}
+	const llms = readFileSync(llmsPath, "utf8");
+	if (!/^#\s+ui5-lib-misc-util\b/m.test(llms)) {
+		errors.push("llms.txt is missing the top-level `# ui5-lib-misc-util` heading");
+	}
+	if (!/^>\s+\S/m.test(llms)) {
+		errors.push("llms.txt is missing the summary blockquote (`> ...`)");
+	}
+
+	const siteOrigin = "https://wridgeu.github.io";
+	const urlBase =
+		base === "/" ? `${siteOrigin}/ui5-lib-misc-util/latest/` : `${siteOrigin}${base}`;
+	for (const [, target] of llms.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
+		if (!target.startsWith(urlBase)) continue;
+		const relPath = target.slice(urlBase.length).split(/[?#]/, 1)[0];
+		if (!resolveDistTarget(distDir, relPath)) {
+			errors.push(`llms.txt: broken site link ${target}`);
+		}
+	}
+}
+
 export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 	if (!existsSync(distDir)) {
 		throw new Error(
@@ -280,6 +318,7 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 
 	checkDemoBundle(distDir, errors);
 	checkLocalSearchIndex(distDir, errors);
+	checkLlmsArtifacts(distDir, base, errors);
 
 	return {
 		ok: errors.length === 0,

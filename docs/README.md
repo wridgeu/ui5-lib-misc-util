@@ -7,6 +7,7 @@ Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), organized by reader tas
 - **Building a screen:** [Recipes & Patterns](#recipes--patterns)
 - **Looking up APIs or contracts:** [Utility Modules](#utility-modules-api-reference) and [Spatial Controls (`spatial/*`)](#spatial-controls-api-reference)
 - **Reading internals or contributing:** [Architecture & Internals](#architecture--internals)
+- **Using with coding agents / LLMs:** [Agent Skill (`SKILL.md`)](../skills/ui5-lib-misc-util/SKILL.md), [`llms.txt`](https://wridgeu.github.io/ui5-lib-misc-util/llms.txt), and [`llms-full.txt`](https://wridgeu.github.io/ui5-lib-misc-util/llms-full.txt)
 
 ---
 

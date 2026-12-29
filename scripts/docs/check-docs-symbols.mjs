@@ -36,7 +36,11 @@ const NON_MODULE_PREFIXES = ["themes/", "i18n/", "messagebundle"];
 function collectActiveDocs(rootDir) {
 	/** @type {string[]} */
 	const files = [];
-	for (const top of ["README.md", "packages/lib/README.md"]) {
+	for (const top of [
+		"README.md",
+		"packages/lib/README.md",
+		"skills/ui5-lib-misc-util/SKILL.md",
+	]) {
 		if (existsSync(resolve(rootDir, top))) files.push(top);
 	}
 	if (existsSync(resolve(rootDir, "docs"))) {
@@ -229,7 +233,12 @@ function checkDocInventory(model, rootDir, errors) {
 		),
 	];
 
-	for (const rel of ["docs/README.md", "packages/lib/README.md", "site/api/index.md"]) {
+	for (const rel of [
+		"docs/README.md",
+		"packages/lib/README.md",
+		"site/api/index.md",
+		"skills/ui5-lib-misc-util/SKILL.md",
+	]) {
 		const full = resolve(rootDir, rel);
 		if (!existsSync(full)) continue;
 		const content = readFileSync(full, "utf8");
