@@ -1,5 +1,8 @@
 import Log from "sap/base/Log";
-import AudioFeedback, { FeedbackProfile } from "ui5/misc/util/feedback/AudioFeedback";
+import AudioFeedback, {
+	FeedbackProfile,
+	type ToneStep,
+} from "ui5/misc/util/feedback/AudioFeedback";
 
 interface ParamCall {
 	method: string;
@@ -255,6 +258,44 @@ class MockAudioContext {
 }
 
 QUnit.module("ui5.misc.util.feedback.AudioFeedback");
+
+QUnit.test("invalid waveforms cannot replace a profile or interrupt a sequence", (assert) => {
+	const ctx = new MockAudioContext("running");
+	const feedback = new AudioFeedback({
+		autoUnlock: false,
+		createAudioContext: () => ctx.asNative(),
+	});
+	try {
+		for (const type of ["custom", "unknown"]) {
+			const invalid = [{ frequency: 440, duration: 80, type }] as ToneStep[];
+			feedback.registerProfile("invalid", invalid);
+			assert.notOk(feedback.hasProfile("invalid"));
+			assert.notOk(feedback.play(invalid), type);
+		}
+		assert.strictEqual(ctx.oscillators.length, 0);
+	} finally {
+		feedback.destroy();
+	}
+});
+
+QUnit.test("a failing audio node returns false and leaves playback retryable", (assert) => {
+	const ctx = new MockAudioContext("running");
+	const feedback = new AudioFeedback({
+		autoUnlock: false,
+		createAudioContext: () => ctx.asNative(),
+	});
+	const create = ctx.createOscillator.bind(ctx);
+	ctx.createOscillator = () => {
+		throw new DOMException("unavailable", "InvalidStateError");
+	};
+	try {
+		assert.notOk(feedback.play(FeedbackProfile.Success));
+		ctx.createOscillator = create;
+		assert.ok(feedback.play(FeedbackProfile.Success));
+	} finally {
+		feedback.destroy();
+	}
+});
 
 QUnit.test("creates AudioContext lazily on first play or unlock", (assert) => {
 	let factoryCalls = 0;

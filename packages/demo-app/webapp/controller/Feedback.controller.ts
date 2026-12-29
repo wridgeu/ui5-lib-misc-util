@@ -274,7 +274,7 @@ export default class Feedback extends BaseController {
 			{
 				frequency: Number(model.getProperty("/customFreq")),
 				duration: Number(model.getProperty("/customDuration")),
-				type: model.getProperty("/customWaveform") as OscillatorType,
+				type: model.getProperty("/customWaveform") as ToneStep["type"],
 				gain: Number(model.getProperty("/customGain")),
 			},
 		];

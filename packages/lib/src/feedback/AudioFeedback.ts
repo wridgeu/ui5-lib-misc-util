@@ -50,8 +50,8 @@ export interface ToneStep {
 	frequency: number;
 	/** Tone duration in milliseconds (must be finite and greater than `0`). */
 	duration: number;
-	/** Oscillator waveform shape (default: `"sine"`). */
-	type?: OscillatorType;
+	/** Built-in oscillator waveform (default `"sine"`). Custom waves require a PeriodicWave. */
+	type?: Exclude<OscillatorType, "custom">;
 	/** Start offset in milliseconds from `play()` (default: `0`, must be finite and `>= 0`). */
 	delay?: number;
 	/** Relative peak gain in `[0, 1]` before master volume is applied (default: `0.5`; `0` emits silence). */
@@ -178,8 +178,17 @@ function sanitizeMinInterval(value: number | undefined): number {
 	return value;
 }
 
-/** Returns `true` when every numeric field of a `ToneStep` is finite and within valid bounds. */
+// OscillatorNode only accepts its built-in waveforms through the type setter.
+const WAVEFORMS: Record<NonNullable<ToneStep["type"]>, true> = {
+	sine: true,
+	square: true,
+	sawtooth: true,
+	triangle: true,
+};
+
+/** Validate the entire sequence before stopping any currently playing audio. */
 function isValidToneStep(step: ToneStep): boolean {
+	if (!step || (step.type !== undefined && !Object.hasOwn(WAVEFORMS, step.type))) return false;
 	const delay = step.delay ?? 0;
 	const gain = step.gain ?? DEFAULT_STEP_GAIN;
 	return (
@@ -345,19 +354,21 @@ export default class AudioFeedback extends BaseObject {
 			);
 			return false;
 		}
-		const ctx = this._ensureContext();
-		if (!ctx || !this._masterGain) {
-			return false;
-		}
-		if (ctx.state !== "running") {
-			void this.unlock();
-		}
+		try {
+			const ctx = this._ensureContext();
+			if (!ctx || !this._masterGain) return false;
+			if (ctx.state !== "running") void this.unlock();
 
-		this._stopActiveVoices(REPLACE_FADE_SECONDS);
-		if (isToneSequence(resolved.sound)) {
-			this._scheduleToneSequence(ctx, this._masterGain, resolved.sound);
-		} else {
-			this._scheduleAudioBuffer(ctx, this._masterGain, resolved.sound);
+			this._stopActiveVoices(REPLACE_FADE_SECONDS);
+			if (isToneSequence(resolved.sound)) {
+				this._scheduleToneSequence(ctx, this._masterGain, resolved.sound);
+			} else {
+				this._scheduleAudioBuffer(ctx, this._masterGain, resolved.sound);
+			}
+		} catch (error) {
+			this._stopActiveVoices(0);
+			logger.warning("Could not schedule audio feedback.", String(error));
+			return false;
 		}
 		this._lastPlayedProfile = resolved.name;
 		this._lastPlayedAt = nowMs;
