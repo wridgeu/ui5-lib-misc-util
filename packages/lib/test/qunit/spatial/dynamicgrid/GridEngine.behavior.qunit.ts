@@ -245,6 +245,49 @@ QUnit.test("a row gap on a column-filled cell is left to the column", (assert: A
 	assert.strictEqual(rectOf(rects, rowGap).redistributed, true, "the row gap is not unabsorbed");
 });
 
+QUnit.test("a fixed span selects all-scope fill only in the rows it crosses", (assert) => {
+	// The leading gap wants Neighbors. In the first two rows the rigid
+	// anchor divides off the trailing gap and forces proportional fill.
+	const anchor: EngineItem = { gridX: 4, gridY: 1, spanX: 2, spanY: 2 };
+	const rows = [1, 2, 3].map((gridY) => ({
+		leading: { gridX: 1, gridY, ...NEIGHBORS },
+		first: { gridX: 2, gridY },
+		second: { gridX: 3, gridY },
+		trailing: { gridX: 6, gridY, present: false },
+	}));
+	const items = rows.flatMap(({ leading, first, second, trailing }) => [
+		trailing,
+		second,
+		first,
+		leading,
+	]);
+	const rects = calculateLayout([...items, anchor], 6, 3);
+	assertLayout(
+		assert,
+		rectOf(rects, anchor).layout,
+		{
+			left: 50,
+			top: 0,
+			width: 100 / 3,
+			height: 200 / 3,
+		},
+		"the two-column anchor stays fixed",
+	);
+	for (const { first, second, trailing } of rows.slice(0, 2)) {
+		assertLayout(assert, rectOf(rects, first).layout, { left: 0, width: 25 }, "left half");
+		assertLayout(assert, rectOf(rects, second).layout, { left: 25, width: 25 }, "right half");
+		assert.strictEqual(rectOf(rects, trailing).redistributed, false, "isolated gap");
+	}
+	const last = rows[2];
+	assertLayout(
+		assert,
+		rectOf(rects, last.first).layout,
+		{ left: 0, width: 100 / 3 },
+		"nearest left",
+	);
+	assert.strictEqual(rectOf(rects, last.trailing).redistributed, true, "last row has no barrier");
+});
+
 QUnit.test("a row gap under a span-above item is covered by it", (assert: Assert) => {
 	const a: EngineItem = { gridX: 1, gridY: 1, spanY: 2 };
 	const under: EngineItem = { gridX: 1, gridY: 2, present: false, fillDirection: "Row" };
