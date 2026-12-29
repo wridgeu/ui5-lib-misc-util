@@ -77,7 +77,10 @@ QUnit.test(
 		props().configure!(text);
 
 		assert.strictEqual(text.getText(), "Widget A, stock: 42");
+		const destroyProduct = this.spy(text.getModel("product")!, "destroy");
+		props().onDestroy?.();
 		text.destroy();
+		assert.ok(destroyProduct.calledOnce, "The dialog releases its model");
 		controller.destroy();
 	},
 );

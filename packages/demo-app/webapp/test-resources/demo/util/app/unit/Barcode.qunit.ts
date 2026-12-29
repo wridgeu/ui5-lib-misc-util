@@ -55,6 +55,55 @@ QUnit.test(
 	},
 );
 
+for (const exitDuringDecode of [false, true]) {
+	QUnit.test(
+		exitDuringDecode
+			? "exiting during label decode closes the window without printing"
+			: "a decoded label prints once",
+		async function (this: sinon.SinonSandbox, assert) {
+			const { controller } = createController();
+			let exited = false;
+			this.stub(controller, "getView").returns({ isDestroyed: () => exited } as never);
+			this.stub(
+				controller as unknown as { _exportShippingLabelHtml(): Promise<object> },
+				"_exportShippingLabelHtml",
+			).resolves({ html: "<img>", bundle: { getText: () => "ready" } });
+			const status = this.stub(
+				controller as unknown as { _reportLabelStatus(): void },
+				"_reportLabelStatus",
+			);
+			const decoded = Promise.withResolvers<void>();
+			const decode = this.stub().returns(decoded.promise);
+			const popup = {
+				focus: this.spy(),
+				print: this.spy(),
+				close: this.spy(),
+				document: {
+					importNode: this.stub(),
+					replaceChild: this.stub(),
+					querySelector: () => ({ complete: false, decode }),
+				},
+			};
+			this.stub(window, "open").returns(popup as unknown as Window);
+			const pending = controller.onPrintShippingLabel();
+			await Promise.resolve();
+			assert.ok(decode.calledOnce, "Image decode is pending");
+			if (exitDuringDecode) {
+				controller.onExit();
+				exited = true;
+			}
+			decoded.resolve();
+			await pending;
+			assert.strictEqual(popup.close.calledOnce, exitDuringDecode);
+			assert.strictEqual(popup.focus.calledOnce, !exitDuringDecode);
+			assert.strictEqual(popup.print.calledOnce, !exitDuringDecode);
+			assert.strictEqual(status.calledOnce, !exitDuringDecode);
+			if (!exited) controller.onExit();
+			controller.destroy();
+		},
+	);
+}
+
 QUnit.test(
 	"editing a value invalidates an export in progress",
 	async function (this: sinon.SinonSandbox, assert) {

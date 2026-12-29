@@ -429,7 +429,8 @@ export default class BarcodeController extends BaseController {
 			// Proceed to print even if decode() rejects on an imported data-URL image.
 			await img.decode().catch(() => undefined);
 		}
-		if (printWindow.closed) return false;
+		if (printWindow.closed || this._generator.isDestroyed() || this.getView()?.isDestroyed())
+			return false;
 		printWindow.focus();
 		printWindow.print();
 		return true;

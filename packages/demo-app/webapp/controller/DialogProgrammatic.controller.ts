@@ -295,7 +295,7 @@ export default class DialogProgrammatic extends BaseController {
 		// Shows that configure runs after addDependent: a model set in configure
 		// propagates immediately to content controls whose bindings are already
 		// pending resolution. No setModel call inside the content factory needed.
-		const model = new JSONModel({ label: "Widget A", stock: 42 });
+		let model: JSONModel | undefined;
 		this.getOwnerComponent()
 			.getDialogManager()
 			.open({
@@ -315,8 +315,10 @@ export default class DialogProgrammatic extends BaseController {
 						},
 					}),
 				configure: (overlay) => {
+					model = new JSONModel({ label: "Widget A", stock: 42 });
 					overlay.setModel(model, "product");
 				},
+				onDestroy: () => model?.destroy(),
 				endButton: { text: t("close"), press: (_e, close) => close() },
 			});
 	}

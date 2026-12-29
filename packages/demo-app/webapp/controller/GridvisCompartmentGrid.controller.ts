@@ -134,6 +134,16 @@ export default class GridvisCompartmentGrid extends BaseController<
 		const playgroundModel = this.playground();
 		playgroundModel.setData({ ...GridvisCompartmentGrid.PLAYGROUND_DEFAULTS }, true);
 
+		// The one-way inputs can contain invalid text even when the model still holds its defaults.
+		for (const [id, size] of [
+			["compartmentGridWidthInput", "width"],
+			["compartmentGridHeightInput", "height"],
+		] as const) {
+			const input = this.byId(id) as Input | undefined;
+			input?.setValue(GridvisCompartmentGrid.PLAYGROUND_DEFAULTS[size]);
+			input?.setValueState("None");
+		}
+
 		const compartmentGridModel = this.getView()!.getModel("compartmentgrid") as JSONModel;
 		compartmentGridModel.setProperty("/items", DEFAULT_ITEMS);
 
