@@ -1084,14 +1084,18 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		for (const eventType of this._closeEvents) {
 			const isCustomCloseEvent = eventType !== "afterClose" && eventType !== "INTERNAL_CLOSE";
 			dialog.attachEvent(eventType, () => {
-				const alreadyClosed = this._closeFired;
-				this._endCycle();
-				if (
-					!alreadyClosed &&
+				const dismiss =
 					isCustomCloseEvent &&
 					this._cacheMode === "reuse" &&
-					!this._isOpened &&
-					this._opening === "idle" &&
+					this._isOpened &&
+					!this._cycleEnded();
+				this._endCycle();
+				// A pending data refresh can own a visible overlay. A CLOSE listener
+				// that reopens it synchronously starts a new cycle and clears _closeFired.
+				if (
+					dismiss &&
+					this._dialog === dialog &&
+					this._closeFired &&
 					this._hasCloseMethod()
 				) {
 					this._closeOverlay();

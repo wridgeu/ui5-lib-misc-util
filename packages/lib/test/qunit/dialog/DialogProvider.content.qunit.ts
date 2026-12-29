@@ -594,13 +594,43 @@ QUnit.test(
 	},
 );
 
-for (const timing of ["beforeClose", "afterClose"] as const) {
-	QUnit.test(`native dismissal during cached onData wins at ${timing}`, async (assert) => {
+QUnit.test(
+	"a CLOSE listener can immediately reuse the same overlay after custom dismissal",
+	async (assert) => {
+		const view = createOwnerView();
+		const provider = createProvider(view, { cacheMode: "reuse", closeEvents: ["CANCEL"] });
+		try {
+			await provider.open();
+			const dialog = internals(provider)._dialog as Dialog;
+			await new Promise<void>((done) => dialog.attachEventOnce("afterOpen", () => done()));
+			let reopened: Promise<void> | undefined;
+			provider.attachEventOnce("CLOSE", () => {
+				reopened = provider.open();
+			});
+			let closes = 0;
+			dialog.attachBeforeClose(() => {
+				closes++;
+			});
+			dialog.fireEvent("CANCEL");
+			assert.ok(reopened);
+			await reopened;
+			assert.strictEqual(closes, 0, "the previous cycle cannot close its successor");
+			assert.ok(dialog.isOpen() && internals(provider)._isOpened);
+		} finally {
+			provider.destroy();
+			view.destroy();
+		}
+	},
+);
+
+for (const timing of ["beforeClose", "afterClose", "CANCEL"] as const) {
+	QUnit.test(`dismissal during cached onData wins at ${timing}`, async (assert) => {
 		const view = createOwnerView();
 		const gate = Promise.withResolvers<void>();
 		let refresh = false;
 		const provider = createProvider(view, {
 			cacheMode: "reuse",
+			closeEvents: ["CANCEL"],
 			onData: () => (refresh ? gate.promise : undefined),
 		});
 		try {
@@ -618,12 +648,19 @@ for (const timing of ["beforeClose", "afterClose"] as const) {
 			dialog.attachBeforeOpen(() => {
 				opens++;
 			});
+			let dismissals = 0;
+			dialog.attachBeforeClose(() => {
+				dismissals++;
+			});
 			refresh = true;
 			const pending = provider.open();
-			dialog.close();
+			if (timing === "CANCEL") dialog.fireEvent("CANCEL");
+			else dialog.close();
 			if (timing === "afterClose") await ended;
 			gate.resolve();
 			await pending;
+			assert.strictEqual(dismissals, 1, "the visible overlay receives a single close");
+			if (!dismissals) return;
 			await ended;
 			assert.strictEqual(opens, 0, "delayed data cannot reopen a dismissed overlay");
 			assert.notOk(internals(provider)._isOpened, "provider stays closed");
