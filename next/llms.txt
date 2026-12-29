@@ -15,6 +15,7 @@
 - [Validation, Typing & Scope](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/getting-started/boundaries-and-scope.md): UI5 covers per-field validation through bindings and types.
 - [Extraction Guide](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/getting-started/extraction-guide.md): Extract individual modules from `ui5-lib-misc-util` for standalone use, or adapt internal APIs for OpenUI5 versions below 1.127.
 - [Troubleshooting](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/getting-started/troubleshooting.md): Symptom-first index of common UI5, OData, and scanner gotchas. Each entry gives the one-line cause and links to the page with the full fix.
+- [Using with AI Agents](https://wridgeu.github.io/ui5-lib-misc-util/next/guides/getting-started/ai-agents.md): Coding agents can read these docs as plain Markdown. An optional Agent Skill tells them how to install the library, choose a module or control, and find the docs for your version.
 
 ## Utility Modules
 
