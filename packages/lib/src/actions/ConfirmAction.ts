@@ -426,21 +426,7 @@ export default class ConfirmAction extends Control {
 		if (!isBusy) {
 			this._clearConfirmation();
 		}
-		this.getDomRef()?.classList.toggle("ui5MiscUtilConfirmAction--busy", isBusy);
-		const track = this._getTrackEl();
-		if (track && ControlBehavior.isAccessibilityEnabled()) {
-			if (isBusy) track.setAttribute("aria-busy", "true");
-			else track.removeAttribute("aria-busy");
-			if (this.getEnabled() && !this.getDisabledReason().trim()) {
-				const hintId = `${this.getId()}-hint`;
-				const ids = (track.getAttribute("aria-describedby") ?? "")
-					.split(/\s+/)
-					.filter((token) => token && token !== hintId);
-				if (!isBusy) ids.push(hintId);
-				if (ids.length > 0) track.setAttribute("aria-describedby", ids.join(" "));
-				else track.removeAttribute("aria-describedby");
-			}
-		}
+		this._syncBusyDom(isBusy);
 		return this;
 	}
 
@@ -1005,6 +991,23 @@ export default class ConfirmAction extends Control {
 			};
 		}
 		this._syncConfirmedDom();
+	}
+
+	private _syncBusyDom(isBusy: boolean): void {
+		this.getDomRef()?.classList.toggle("ui5MiscUtilConfirmAction--busy", isBusy);
+		const track = this._getTrackEl();
+		if (!track || !ControlBehavior.isAccessibilityEnabled()) return;
+		if (isBusy) track.setAttribute("aria-busy", "true");
+		else track.removeAttribute("aria-busy");
+
+		if (!this.getEnabled() || this.getDisabledReason().trim()) return;
+		const hintId = `${this.getId()}-hint`;
+		const ids = (track.getAttribute("aria-describedby") ?? "")
+			.split(/\s+/)
+			.filter((token) => token && token !== hintId);
+		if (!isBusy) ids.push(hintId);
+		if (ids.length > 0) track.setAttribute("aria-describedby", ids.join(" "));
+		else track.removeAttribute("aria-describedby");
 	}
 
 	private _syncConfirmedDom(): void {
