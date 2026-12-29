@@ -39,6 +39,8 @@ for (const foregroundColor of [
 	"rgb(.4 128 255)",
 	"rgb(+0 128 255 / 01)",
 	"rgb(0 1.28e2 255 / +100%)",
+	"rgb(0 1.28e+02 255 / 100%)",
+	"#0080ff",
 	"  rgb(0    1280e-1  255 / 1.00)  ",
 	"rgb(0\t128\n255 / 100%)",
 ]) {
@@ -279,6 +281,8 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			"rgb(0,\u2003128, 255)",
 			"rgb(0 128 255 / 0.9999)",
 			"rgb(0 128 255 / 0.99999999999999999999)",
+			"rgb(0 128 255 / -1)",
+			"rgb(0 128 255 / 1px)",
 			"rgb(0 128 255 /)",
 			"rgb(0 128 255 / 1 / 1)",
 			"rgb(0 1e3 255)",
@@ -286,11 +290,12 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			"0080ffff",
 			"not-a-color",
 			"#12345680",
+			"#12345678ff",
 			"rgba(0,0,0,0.5)",
 		]) {
 			await assert.rejects(
 				encoder.toSVG({ value: "123", symbology: "Code128", foregroundColor }),
-				{ code: "ENCODING_FAILED" },
+				{ code: "ENCODING_FAILED", message: /barcode color/i, symbology: "Code128" },
 			);
 		}
 		await encoder.toSVG({
@@ -424,8 +429,14 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 		});
 		generator.destroy();
 		assert.deepEqual(generator.getEncoders(), []);
-		assert.throws(() => generator.unregisterEncoder("spare"), { code: "GENERATOR_DESTROYED" });
+		const destroyed = { code: "GENERATOR_DESTROYED", symbology: "" };
+		assert.throws(() => generator.registerEncoder(spare), destroyed);
+		assert.throws(() => generator.unregisterEncoder("spare"), destroyed);
 		await assert.rejects(generator.toSVG(request), { code: "GENERATOR_DESTROYED" });
+		await assert.rejects(generator.toSVG({ ...request, value: "" }), {
+			code: "GENERATOR_DESTROYED",
+			symbology: request.symbology,
+		});
 		assert.equal(new BarcodeGenerator().resolveEncoder("QR")?.id, "bwip-js");
 	});
 
