@@ -1080,11 +1080,13 @@ export default abstract class StackViewBase extends Control {
 		oEvent: jQuery.Event,
 	): boolean {
 		const browserEvent = oEvent.originalEvent;
+		const repeat = (browserEvent as KeyboardEvent | undefined)?.repeat;
 		const rawItemEl = target.closest("[data-stackvis-key]");
 		if (rawItemEl && dom.contains(rawItemEl)) {
 			const itemEl = this._resolveActiveItemUnderDimmed(dom, rawItemEl, oEvent);
 			const item = this.resolveStackItem(itemEl);
 			if (!item) return false;
+			if (repeat) return true;
 			this.activateItem(
 				item,
 				Number(itemEl.getAttribute("data-stackvis-layer")) || 1,
@@ -1096,7 +1098,7 @@ export default abstract class StackViewBase extends Control {
 		if (!bandEl || !dom.contains(bandEl)) return false;
 		const bandLayer = Number(bandEl.getAttribute("data-stackvis-band-layer"));
 		if (!Number.isFinite(bandLayer) || bandLayer < 0) return false;
-		this.onLayerBandTap(bandLayer, browserEvent);
+		if (!repeat) this.onLayerBandTap(bandLayer, browserEvent);
 		return true;
 	}
 
@@ -1181,37 +1183,19 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	public onsapenter(oEvent: jQuery.Event): void {
-		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
 		this._activateEventTarget(oEvent, true);
 	}
 
 	public onsapentermodifiers(oEvent: jQuery.Event): void {
-		if (this._hasSystemModifier(oEvent)) return;
-		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
-		this._activateEventTarget(oEvent, true);
-	}
-
-	private _handleSpace(oEvent: jQuery.Event): void {
-		const target = oEvent.target instanceof Element ? oEvent.target : null;
-		const dom = this.getDomRef();
-		if (!target || !dom || !dom.contains(target)) return;
-		const ownsTarget = Boolean(
-			target.closest("[data-stackvis-band-layer], [data-stackvis-key]"),
-		);
-		if (!ownsTarget) return;
-		// Prevent page scrolling on both initial keydown and auto-repeat.
-		oEvent.preventDefault();
-		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
-		this._activateEventTarget(oEvent, true);
+		if (!this._hasSystemModifier(oEvent)) this._activateEventTarget(oEvent, true);
 	}
 
 	public onsapspace(oEvent: jQuery.Event): void {
-		this._handleSpace(oEvent);
+		this._activateEventTarget(oEvent, true);
 	}
 
 	public onsapspacemodifiers(oEvent: jQuery.Event): void {
-		if (this._hasSystemModifier(oEvent)) return;
-		this._handleSpace(oEvent);
+		if (!this._hasSystemModifier(oEvent)) this._activateEventTarget(oEvent, true);
 	}
 
 	public override onAfterRendering(): void {

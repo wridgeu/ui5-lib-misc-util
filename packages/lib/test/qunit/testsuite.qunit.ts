@@ -27,6 +27,7 @@ export default {
 	},
 	tests: {
 		KeyboardActivation: { title: "Keyboard activation across controls" },
+		MotionPreferences: { title: "UI5 animation modes across controls" },
 		"actions/ActionState": {
 			title: "QUnit Tests for ui5.misc.util.actions.ActionState",
 		},

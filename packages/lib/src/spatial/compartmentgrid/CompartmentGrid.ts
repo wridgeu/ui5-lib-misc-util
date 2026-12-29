@@ -330,19 +330,6 @@ export default class CompartmentGrid extends Control {
 		return null;
 	}
 
-	/**
-	 * Shared handler for click/tap/Enter/Space. Finds the item under the
-	 * event target, fires `itemPress` with the preventDefault-aware
-	 * payload, and updates `selectedKey` if the default is not prevented.
-	 */
-	private _activateItemFromEvent(event: jQuery.Event & MarkedEvent): void {
-		const item = this._itemFromElement(event.target as HTMLElement | null);
-		if (!item) return;
-		event.setMarked?.();
-		if ((event.originalEvent as KeyboardEvent | undefined)?.repeat) return;
-		this._activateItem(item);
-	}
-
 	private _activateItem(item: CompartmentGridItem): void {
 		const key = item.getKey();
 		const previousSelectedKey = this.getSelectedKey();
@@ -383,31 +370,42 @@ export default class CompartmentGrid extends Control {
 	ontap(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
 		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
-		this._activateItemFromEvent(event);
+		const item = this._itemFromElement(event.target as HTMLElement | null);
+		if (!item) return;
+		event.setMarked?.();
+		this._activateItem(item);
 	}
 
 	/**
-	 * Whether a key event targets an item root. Keys pressed in a control
-	 * nested in the `header` or an item's `content` bubble up to the
-	 * CompartmentGrid too; those belong to that control.
+	 * Only claim keys on an item root belonging to this grid. Nested controls,
+	 * including another grid, own keys on their own roots.
 	 */
-	private _isItemEvent(event: jQuery.Event): boolean {
-		return (
-			(event.target as HTMLElement | null)?.hasAttribute("data-compartmentgrid-key") ?? false
-		);
+	private _claimItemKey(event: jQuery.Event & MarkedEvent): CompartmentGridItem | null {
+		const target = event.target;
+		if (
+			event.isMarked?.() ||
+			!(target instanceof HTMLElement) ||
+			!target.hasAttribute("data-compartmentgrid-key")
+		)
+			return null;
+		const item = this._itemFromElement(target);
+		if (item) event.setMarked?.();
+		return item;
+	}
+
+	private _activateItemByKey(event: jQuery.Event & MarkedEvent, preventScroll: boolean): void {
+		const item = this._claimItemKey(event);
+		if (!item) return;
+		if (preventScroll) event.preventDefault();
+		if (!(event.originalEvent as KeyboardEvent | undefined)?.repeat) this._activateItem(item);
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
-		if (!this._isItemEvent(event)) return;
-		if (event.isMarked?.()) return;
-		this._activateItemFromEvent(event);
+		this._activateItemByKey(event, false);
 	}
 
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
-		if (!this._isItemEvent(event)) return;
-		if (event.isMarked?.()) return;
-		event.preventDefault();
-		this._activateItemFromEvent(event);
+		this._activateItemByKey(event, true);
 	}
 
 	// ------------------------------------------------------------------
@@ -446,14 +444,14 @@ export default class CompartmentGrid extends Control {
 		if (dom) dom.focus();
 	}
 
-	onsaphome(event: jQuery.Event): void {
-		if (!this._isItemEvent(event)) return;
+	onsaphome(event: jQuery.Event & MarkedEvent): void {
+		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
 		this._focusItem(0);
 	}
 
-	onsapend(event: jQuery.Event): void {
-		if (!this._isItemEvent(event)) return;
+	onsapend(event: jQuery.Event & MarkedEvent): void {
+		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
 		this._focusItem(this._itemsInReadingOrder().length - 1);
 	}
@@ -556,8 +554,8 @@ export default class CompartmentGrid extends Control {
 		dom?.focus();
 	}
 
-	onsapright(event: jQuery.Event): void {
-		if (!this._isItemEvent(event)) return;
+	onsapright(event: jQuery.Event & MarkedEvent): void {
+		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
 		// Physical ArrowRight should move focus visually right regardless of
 		// page direction. In RTL, column 1 is on the right, so "visually
@@ -566,8 +564,8 @@ export default class CompartmentGrid extends Control {
 		this._navigateSpatial(direction);
 	}
 
-	onsapleft(event: jQuery.Event): void {
-		if (!this._isItemEvent(event)) return;
+	onsapleft(event: jQuery.Event & MarkedEvent): void {
+		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
 		// Physical ArrowLeft should move focus visually left regardless of
 		// page direction. In RTL that means a higher column index.
@@ -575,14 +573,14 @@ export default class CompartmentGrid extends Control {
 		this._navigateSpatial(direction);
 	}
 
-	onsapdown(event: jQuery.Event): void {
-		if (!this._isItemEvent(event)) return;
+	onsapdown(event: jQuery.Event & MarkedEvent): void {
+		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
 		this._navigateSpatial("down");
 	}
 
-	onsapup(event: jQuery.Event): void {
-		if (!this._isItemEvent(event)) return;
+	onsapup(event: jQuery.Event & MarkedEvent): void {
+		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
 		this._navigateSpatial("up");
 	}

@@ -772,8 +772,8 @@ function collectSeatLevels(boxes: readonly NormalizedStackBox[]): Map<number, nu
 }
 
 /**
- * Populates `box.layers` (ascending) for every item: its seat layer plus every higher
- * layer whose seat elevation falls strictly inside `(box.z, box.z + box.height)`.
+ * Collect seats in physical height order for slicing. Explicit layer numbers
+ * need not increase with elevation.
  */
 function assignOccupiedLayers(
 	boxes: NormalizedStackBox[],
@@ -864,6 +864,8 @@ function aggregateLayers(
 		hasOverhang ||= box.overhang;
 		exceedsMaxHeight ||= box.exceedsMaxHeight;
 		addLayerSegments(layerMap, box, seats);
+		// Public snapshots and accessible layer ranges use ascending layer numbers.
+		if (box.layers.length > 1) box.layers = box.layers.toSorted((a, b) => a - b);
 	}
 
 	const layers = Array.from(layerMap.values()).toSorted((a, b) => a.layer - b.layer);
