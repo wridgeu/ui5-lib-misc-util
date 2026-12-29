@@ -258,6 +258,61 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"a clone cancels a pending confirmation when the context changes under the same label",
+	async (assert) => {
+		const model = new JSONModel({ a: {}, b: {} });
+		const template = new ConfirmAction({ text: "Close HU", width: "300px" });
+		const copy = template.clone();
+		try {
+			const a = model.createBindingContext("/a")!;
+			const b = model.createBindingContext("/b")!;
+			for (const button of [template, copy]) {
+				button.setModel(model);
+				button.setBindingContext(a);
+				button.placeAt("qunit-fixture");
+			}
+			await nextUIUpdate();
+			const commits: string[] = [];
+			for (const button of [template, copy]) {
+				button.attachConfirm(() => commits.push(button.getBindingContext()!.getPath()));
+				button.getDomRef("track")!.dispatchEvent(keyEvent("Enter"));
+			}
+			copy.setBindingContext(b);
+			copy.getDomRef("track")!.dispatchEvent(keyEvent("Enter"));
+			assert.deepEqual(commits, [], "B needs a fresh second Enter");
+			template.getDomRef("track")!.dispatchEvent(keyEvent("Enter"));
+			copy.getDomRef("track")!.dispatchEvent(keyEvent("Enter"));
+			assert.deepEqual(commits, ["/a", "/b"], "each instance owns its confirmation");
+		} finally {
+			copy.destroy();
+			template.destroy();
+			model.destroy();
+		}
+	},
+);
+
+QUnit.test("a slide cannot move to another binding context", async (assert) => {
+	const model = new JSONModel({ a: {}, b: {} });
+	control = new ConfirmAction({ text: "Close HU", width: "300px" });
+	let count = 0;
+	control.attachConfirm(() => count++);
+	control.setModel(model);
+	control.setBindingContext(model.createBindingContext("/a")!);
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const track = control.getDomRef("track")!;
+	const { left, right, top } = track.getBoundingClientRect();
+	const send = (type: string, clientX: number) =>
+		track.dispatchEvent(pointerEvent(type, { clientX, clientY: top + 10 }));
+	send("pointerdown", left + 10);
+	send("pointermove", right);
+	control.setBindingContext(model.createBindingContext("/b")!);
+	send("pointerup", right);
+	assert.strictEqual(count, 0);
+	model.destroy();
+});
+
 QUnit.test("a queued busy binding preserves the committed gesture", async (assert) => {
 	control = new ConfirmAction({ text: "Close HU" });
 	const model = new JSONModel({ running: false });

@@ -315,6 +315,12 @@ export default class ConfirmAction extends Control {
 	override init(): void {
 		super.init();
 		this._confirmation = { phase: "idle" };
+		// UI5 copies event registrations to clones. Use the event source as the receiver.
+		this.attachModelContextChange(this._onTargetChange);
+	}
+
+	private _onTargetChange(): void {
+		if (this._gesture || this._confirmation.phase === "armed") this._abortAllInteractions();
 	}
 
 	/**
