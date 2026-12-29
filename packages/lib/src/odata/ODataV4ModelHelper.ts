@@ -509,6 +509,7 @@ class ODataV4ModelHelper extends BaseObject {
 			if (length !== undefined && !(length > 0)) {
 				throw fail("requestList", `length must be > 0, got ${length}`);
 			}
+			const start = options?.start ?? 0;
 			const effectiveLength = length ?? Infinity;
 			const binding = this._model.bindList(
 				path,
@@ -518,11 +519,12 @@ class ODataV4ModelHelper extends BaseObject {
 				parameters,
 			);
 			try {
-				const contexts = await binding.requestContexts(
-					options?.start ?? 0,
-					effectiveLength,
-				);
-				if (effectiveLength === Infinity && !binding.isLengthFinal()) {
+				const contexts = await binding.requestContexts(start, effectiveLength);
+				// $count can make the length final while @odata.nextLink still hides later rows.
+				if (
+					effectiveLength === Infinity &&
+					(!binding.isLengthFinal() || start + contexts.length < binding.getLength())
+				) {
 					throw fail(
 						"requestList",
 						`server-driven paging truncated the result of ${path} at ${contexts.length} rows; pass start/length to page`,

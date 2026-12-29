@@ -256,6 +256,27 @@ QUnit.test("a service without operations rejects a plain name", async (assert) =
 QUnit.module("ODataV4ModelHelper - real $metadata: OData.svc");
 
 QUnit.test(
+	"a counted page with a next link cannot masquerade as the full collection",
+	async (assert) => {
+		const s = await service("odata.metadata.xml", () => [
+			200,
+			'{"@odata.count":5,"@odata.nextLink":"Products?$skiptoken=2","value":[{"ID":0},{"ID":1}]}',
+		]);
+		try {
+			const error = await s.helper
+				.requestList("/Products", { parameters: { $count: true } })
+				.then(
+					() => undefined,
+					(e: Error) => e.message,
+				);
+			assert.ok(error?.includes("truncated"), error ?? "accepted a partial list");
+		} finally {
+			teardown(s);
+		}
+	},
+);
+
+QUnit.test(
 	"requestList forwards query options and returns expanded rows without the total",
 	async (assert) => {
 		const s = await service("odata.metadata.xml", () => [

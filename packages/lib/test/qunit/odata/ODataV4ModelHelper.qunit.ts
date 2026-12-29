@@ -72,6 +72,7 @@ interface MockOptions {
 	/** Holds `requestContexts` open until it resolves. */
 	contextsGate?: Promise<void>;
 	isLengthFinal?: boolean;
+	totalRows?: number;
 	/** `model.submitBatch`; may throw synchronously. Default resolves. */
 	submitBatch?: (groupId: string) => Promise<void>;
 	/** Overloads by qualified name; also the operations `requestData` lists. Default: see DEFAULT_OVERLOADS. */
@@ -225,6 +226,7 @@ const makeMockModel = (options: MockOptions = {}): Harness => {
 				}));
 			},
 			isLengthFinal: () => options.isLengthFinal ?? true,
+			getLength: () => options.totalRows ?? options.rows?.length ?? 1,
 			destroy: () => {
 				log.push("destroy");
 				state.destroyCount++;
@@ -562,6 +564,23 @@ QUnit.test(
 
 		const rows = await helper.requestList("/WarehouseTask", { length: 10 });
 		assert.strictEqual(rows.length, 1, "an explicit finite length resolves");
+	},
+);
+
+QUnit.test(
+	"an unbounded page must reach the known total from the requested offset",
+	async (assert) => {
+		const rows = [{ id: 4 }, { id: 5 }];
+		const h = makeMockModel({ rows, totalRows: 5 });
+		const helper = new ODataV4ModelHelper(h.model);
+		const truncated = await rejectionOf(
+			assert,
+			helper.requestList("/Products", { start: 2, length: Infinity }),
+		);
+		assert.ok(messageOf(truncated).includes("truncated"));
+		assert.strictEqual(h.listBindings[0].destroyCount, 1);
+		assert.deepEqual(await helper.requestList("/Products", { start: 3 }), rows);
+		assert.deepEqual(await helper.requestList("/Products", { length: 2 }), rows);
 	},
 );
 
