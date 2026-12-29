@@ -249,6 +249,26 @@ QUnit.test(
 QUnit.module("ScannerInput - clearOnSubmit");
 
 QUnit.test(
+	"clearOnSubmit preserves a listener's replacement but clears an unchanged scan",
+	async (assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "SCAN", clearOnSubmit: true });
+		try {
+			await renderInto(ctrl, host);
+			ctrl.attachSubmit(() => ctrl.setValue("KEEP"));
+			fireEnter(ctrl);
+			assert.strictEqual(ctrl.getValue(), "KEEP", "listener supplied a new value");
+			fireEnter(ctrl);
+			assert.strictEqual(ctrl.getValue(), "", "the listener wrote back the submitted value");
+		} finally {
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
 	"clearOnSubmit=true: value cleared after submit; listener saw non-empty value",
 	async (assert: Assert) => {
 		const host = document.createElement("div");

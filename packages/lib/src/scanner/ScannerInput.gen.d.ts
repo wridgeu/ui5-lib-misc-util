@@ -34,12 +34,11 @@ declare module "./ScannerInput" {
         autocomplete?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * When `true`, the control's value is cleared after the
-        `submit` event fires so the next scan starts from an empty
-        state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified;
-        this also unconditionally overwrites any `setValue(...)` call
-        made inside a `submit` listener.
+         * When `true`, calls `setValue("")` after `submit` if the field
+        still contains the submitted value. Two-way bindings receive
+        the clear. A listener can leave a different value in the field
+        by calling `setValue(...)`. Writing back the same value still
+        allows the clear. Defaults to `false`.
         
         Skipped when `submit` is suppressed by `cancelOnParseError: true`
         or by a `parserError` listener calling `event.preventDefault()`.
@@ -252,12 +251,11 @@ declare module "./ScannerInput" {
         /**
          * Gets current value of property "clearOnSubmit".
          *
-         * When `true`, the control's value is cleared after the
-        `submit` event fires so the next scan starts from an empty
-        state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified;
-        this also unconditionally overwrites any `setValue(...)` call
-        made inside a `submit` listener.
+         * When `true`, calls `setValue("")` after `submit` if the field
+        still contains the submitted value. Two-way bindings receive
+        the clear. A listener can leave a different value in the field
+        by calling `setValue(...)`. Writing back the same value still
+        allows the clear. Defaults to `false`.
         
         Skipped when `submit` is suppressed by `cancelOnParseError: true`
         or by a `parserError` listener calling `event.preventDefault()`.
@@ -279,12 +277,11 @@ declare module "./ScannerInput" {
         /**
          * Sets a new value for property "clearOnSubmit".
          *
-         * When `true`, the control's value is cleared after the
-        `submit` event fires so the next scan starts from an empty
-        state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified;
-        this also unconditionally overwrites any `setValue(...)` call
-        made inside a `submit` listener.
+         * When `true`, calls `setValue("")` after `submit` if the field
+        still contains the submitted value. Two-way bindings receive
+        the clear. A listener can leave a different value in the field
+        by calling `setValue(...)`. Writing back the same value still
+        allows the clear. Defaults to `false`.
         
         Skipped when `submit` is suppressed by `cancelOnParseError: true`
         or by a `parserError` listener calling `event.preventDefault()`.

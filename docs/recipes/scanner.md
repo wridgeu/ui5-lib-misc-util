@@ -35,7 +35,7 @@ Declare `xmlns:core="sap.ui.core"` and `core:require="{ parsers: 'demo/util/app/
 
 ## Recipe: clearOnSubmit for rapid repeat-scan workflows
 
-Set `clearOnSubmit="true"` so the field empties after each submit. The attached listener observes the submitted value via `event.getParameter("value")`:
+Set `clearOnSubmit="true"` to clear the submitted value unless a new value has already replaced it. The attached listener observes the submitted value via `event.getParameter("value")`:
 
 ```xml
 <scanner:ScannerInput id="clearInput" width="100%" placeholder="Scan, submit, repeat" clearOnSubmit="true" submit=".onSubmit" />
@@ -185,7 +185,7 @@ The wiring contract stays the same for any parser. Swap the import and adapt the
 - **Subclassing `parse()` requires `static readonly renderer = ScannerInputRenderer;`.** ES and TypeScript subclasses do not inherit static renderer lookups automatically. Without that line, UI5 tries to load `<SubclassName>Renderer` and fails to render.
 - **Import `DebounceMode` from `ui5/misc/util/library` at runtime.** `ui5/misc/util/scanner/DebounceMode` is type-only and resolves to `undefined` at runtime. Use `import { DebounceMode } from "ui5/misc/util/library"` or string literals (`"Trailing"`, `"Leading"`, `"Dedupe"`).
 - **Inherited `change` is un-debounced and carries `rawValue`.** `InputBase.onsapenter` fires `change` before parsing and debouncing, so `change` fires with `rawValue` even when `cancelOnParseError="true"` suppresses `submit`.
-- **`clearOnSubmit="true"` overwrites `setValue(...)` inside a `submit` listener.** `setValue("")` runs right after `fireSubmit()`. If a listener must leave a normalized or fallback value in the field, keep `clearOnSubmit="false"` and clear manually.
+- **A listener can supply the next value.** With `clearOnSubmit="true"`, calling `setValue("KEEP")` inside `submit` leaves `"KEEP"` in the field when the submitted value was `"SCAN"`. Writing back `"SCAN"` still allows the clear. Use `clearOnSubmit="false"` if the submitted value itself should stay visible.
 - **Empty input, `required="true"`, and `valueState="Error"` do not block `submit`.** Validate inside `parser` (with `cancelOnParseError="true"` or `event.preventDefault()` on `parserError`) or inside your `submit` handler. Under `Leading` or `Dedupe`, a canceled parse does not start the debounce suppression window.
 - **The parser is synchronous.** Put server-side validation in the `submit` handler, then update `valueState` or roll back the value as needed. Async parsing is out of scope for this control.
 - **Scanner device configuration matters.** Some devices default to <kbd>Tab</kbd> or another suffix depending on firmware. Configure the scanner to emit <kbd>Enter</kbd> (CR / `\r`) because the control listens for `onsapenter`.

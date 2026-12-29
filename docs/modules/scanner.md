@@ -13,7 +13,7 @@ Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState
 
 - **Inherited `change` event:** Fires synchronously inside `InputBase.onsapenter` before parsing and debouncing. It is un-debounced, carries `rawValue`, and still fires when `cancelOnParseError="true"` cancels `submit`.
 - **Empty & validation state:** Submitting an empty string (`""`), `required="true"`, or `valueState="Error"` does **not** block `submit`. Handle business validation in `parser` (with `cancelOnParseError="true"`) or in the `submit` listener.
-- **`clearOnSubmit="true"`:** Clears the control via `setValue("")` right after `submit` fires, unconditionally overwriting any `setValue(...)` call made inside a `submit` listener.
+- **`clearOnSubmit="true"`** clears the field with `setValue("")` after `submit` if it still contains the submitted value. A different value entered during the debounce window or set by a `submit` listener stays in the field.
 - **Input `type`:** Defaults to `Text`. Non-`Text` modes (`Number`, `Email`, `Tel`, `Url`) impose browser DOM-level filtering that can strip or reject valid barcode characters before `parser` runs. Keep `type="Text"` and normalize in `parser`.
 
 ## Extension points
