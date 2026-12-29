@@ -11,6 +11,8 @@ const Log = {
 	Level,
 	isLoggable: () => false,
 	trace: noop,
+	debug: noop,
+	error: noop,
 	warning: noop,
 };
 

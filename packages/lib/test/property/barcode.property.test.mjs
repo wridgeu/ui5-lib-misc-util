@@ -99,6 +99,52 @@ function createMockRuntime() {
 }
 
 describe("barcode/BwipJsEncoder property-based verification", () => {
+	it("shares a UI5 load, reports the failing request, and retries with a default export", async (t) => {
+		const previous = Object.getOwnPropertyDescriptor(globalThis, "sap");
+		t.after(() => {
+			if (previous) Object.defineProperty(globalThis, "sap", previous);
+			else Reflect.deleteProperty(globalThis, "sap");
+		});
+		const failure = new Error("module unavailable");
+		const modules = [failure, { default: { toSVG } }, { default: svgRuntime }];
+		let loads = 0;
+		/** @param {string[]} ids @param {(mod: unknown) => void} accept @param {(err: unknown) => void} reject */
+		function load(ids, accept, reject) {
+			assert.deepEqual(ids, ["bwip-js/browser"]);
+			const mod = modules[loads++];
+			if (mod instanceof Error) reject(mod);
+			else accept(mod);
+		}
+		Object.defineProperty(globalThis, "sap", {
+			configurable: true,
+			value: { ui: { require: load } },
+		});
+		const encoder = new BwipJsEncoder();
+		const request = { value: "A", symbology: "Code128" };
+		await Promise.all(
+			["QR", "Code128"].map((symbology) =>
+				assert.rejects(encoder.toSVG({ ...request, symbology }), {
+					code: "ENCODER_LOAD_FAILED",
+					cause: failure,
+					symbology,
+					message: /bwip-js/,
+				}),
+			),
+		);
+		assert.equal(loads, 1);
+		await assert.rejects(
+			encoder.toSVG(request),
+			(error) =>
+				error instanceof BarcodeError &&
+				error.code === "ENCODER_LOAD_FAILED" &&
+				error.cause instanceof Error &&
+				error.cause.message.includes("toCanvas"),
+		);
+		assert.match(await encoder.toSVG(request), /^<svg/);
+		assert.match(await encoder.toSVG(request), /^<svg/);
+		assert.equal(loads, 3, "successful retry is cached");
+	});
+
 	it("resolves canonical presets regardless of surrounding whitespace and respects allowRawBcid", () => {
 		const permissive = new BwipJsEncoder({ allowRawBcid: true });
 		const strict = new BwipJsEncoder({ allowRawBcid: false });
@@ -307,6 +353,139 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 });
 
 describe("barcode/BarcodeGenerator property-based verification", () => {
+	it("keeps the first duplicate, removes only the requested ID and fails early on invalid input", async () => {
+		const first = new BwipJsEncoder({ bwipjs: svgRuntime });
+		const second = new BwipJsEncoder({ bwipjs: svgRuntime });
+		/** @type {BarcodeEncoder} */
+		const spare = { id: "spare", supports: () => false, toSVG: async () => "", toCanvas };
+		const generator = new BarcodeGenerator({ encoders: [first, second, spare] });
+		const request = { value: "A", symbology: "QR" };
+		assert.equal(generator.resolveEncoder("QR"), first);
+		assert.equal(generator.supports("QR"), true);
+		assert.equal(generator.getEncoders().length, 2);
+		assert.equal(generator.unregisterEncoder("bwip-js"), true);
+		assert.deepEqual(generator.getEncoders(), [spare]);
+		assert.equal(generator.supports("QR"), false);
+		await assert.rejects(generator.toSVG(request), {
+			code: "UNSUPPORTED_SYMBOLOGY",
+			symbology: "QR",
+			message: /QR/,
+		});
+		await assert.rejects(generator.toSVG({ ...request, value: "  " }), {
+			code: "EMPTY_VALUE",
+			message: /non-empty/,
+		});
+		await assert.rejects(generator.toCanvas({ ...request, scale: 0 }), {
+			code: "ENCODING_FAILED",
+			message: /scale/,
+		});
+		await assert.rejects(generator.toSVG({ ...request, quietZone: Infinity }), {
+			code: "ENCODING_FAILED",
+			message: /quietZone/,
+		});
+		generator.destroy();
+		assert.deepEqual(generator.getEncoders(), []);
+		assert.throws(() => generator.unregisterEncoder("spare"), { code: "GENERATOR_DESTROYED" });
+		await assert.rejects(generator.toSVG(request), { code: "GENERATOR_DESTROYED" });
+		assert.equal(new BarcodeGenerator().resolveEncoder("QR")?.id, "bwip-js");
+	});
+
+	it("forwards raster defaults and WebP quality and rejects a null canvas blob", async () => {
+		const image = new Blob(["image"], { type: "image/png" });
+		const canvas = /** @type {HTMLCanvasElement} */ ({
+			toDataURL: (type, quality) => `${type}/${quality}`,
+			toBlob(callback, type, quality) {
+				if (type === "image/png" && quality === undefined) callback(image);
+				else if (type === "image/webp" && quality === 0.6) callback(null);
+				else assert.fail("unexpected raster options");
+			},
+		});
+		const generator = new BarcodeGenerator({
+			encoders: [
+				{
+					id: "test",
+					supports: () => true,
+					toSVG: async () => "",
+					toCanvas: async () => canvas,
+				},
+			],
+		});
+		const request = { value: "A", symbology: "Code128", quietZone: 0 };
+		const options = /** @type {const} */ ({ mimeType: "image/webp", quality: 0.6 });
+		assert.equal(await generator.toDataURL(request), "image/png/undefined");
+		assert.equal(await generator.toDataURL(request, options), "image/webp/0.6");
+		assert.equal(await generator.toBlob(request), image);
+		await assert.rejects(generator.toBlob(request, options), {
+			code: "ENCODING_FAILED",
+			message: /image\/webp/,
+			symbology: "Code128",
+		});
+	});
+
+	it("does not export an already encoded value after the caller destroys the generator", async () => {
+		/** @type {Pick<HTMLCanvasElement, "toBlob" | "toDataURL">} */
+		const exports = {
+			toBlob: () => assert.fail("unexpected raster export"),
+			toDataURL: () => assert.fail("unexpected data URL export"),
+		};
+		const canvas = /** @type {HTMLCanvasElement} */ (exports);
+		const generator = new BarcodeGenerator({
+			encoders: [
+				{
+					id: "ready",
+					supports: () => true,
+					toSVG: async () => "<svg/>",
+					toCanvas: async () => canvas,
+				},
+			],
+		});
+		const request = { value: "A", symbology: "QR" };
+		const svg = /** @type {const} */ ({ mimeType: "image/svg+xml" });
+		const results = [
+			generator.toDataURL(request),
+			generator.toBlob(request),
+			generator.toDataURL(request, svg),
+			generator.toBlob(request, svg),
+		];
+		queueMicrotask(() => generator.destroy());
+		await Promise.all(
+			results.map((result) => assert.rejects(result, { code: "GENERATOR_DESTROYED" })),
+		);
+	});
+
+	it("ignores late canvas, SVG and blob results after destruction", async () => {
+		/** @type {PromiseWithResolvers<BlobCallback>} */
+		const pending = Promise.withResolvers();
+		const canvas = /** @type {HTMLCanvasElement} */ ({
+			toBlob(callback) {
+				pending.resolve(callback);
+			},
+		});
+		/** @type {BarcodeEncoder} */
+		const encoder = {
+			id: "delayed",
+			supports: () => true,
+			toSVG: async () => "<svg/>",
+			toCanvas: async () => canvas,
+		};
+		const generator = new BarcodeGenerator({ encoders: [encoder] });
+		const request = { value: "A", symbology: "Code128" };
+		const blob = generator.toBlob(request);
+		const complete = await pending.promise;
+		const svg = generator.toSVG(request);
+		const raster = generator.toCanvas(request);
+		generator.destroy();
+		complete(new Blob(["late"]));
+		await Promise.all(
+			[svg, raster, blob].map((result) =>
+				assert.rejects(result, {
+					code: "GENERATOR_DESTROYED",
+					symbology: "Code128",
+					message: /destroyed/,
+				}),
+			),
+		);
+	});
 	/** @type {BarcodeEncoder["toCanvas"]} */
 	async function toCanvas(_request, canvas) {
 		assert.ok(canvas);

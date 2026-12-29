@@ -181,9 +181,11 @@ export default class BarcodeGenerator {
 		const mimeType = options?.mimeType ?? "image/png";
 		if (mimeType === "image/svg+xml") {
 			const svg = await this.toSVG(request);
+			this._assertNotDestroyed(request.symbology);
 			return svgToBase64DataURL(svg);
 		}
 		const canvas = await this.toCanvas(request);
+		this._assertNotDestroyed(request.symbology);
 		return canvas.toDataURL(mimeType, options?.quality);
 	}
 
@@ -198,10 +200,14 @@ export default class BarcodeGenerator {
 		const mimeType = options?.mimeType ?? "image/png";
 		if (mimeType === "image/svg+xml") {
 			const svg = await this.toSVG(request);
+			this._assertNotDestroyed(request.symbology);
 			return new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
 		}
 		const canvas = await this.toCanvas(request);
-		return canvasToBlob(canvas, mimeType, request.symbology, options?.quality);
+		this._assertNotDestroyed(request.symbology);
+		const blob = await canvasToBlob(canvas, mimeType, request.symbology, options?.quality);
+		this._assertNotDestroyed(request.symbology);
+		return blob;
 	}
 
 	/** Returns `true` after `destroy()` has been called. */
@@ -209,7 +215,7 @@ export default class BarcodeGenerator {
 		return this._destroyed;
 	}
 
-	/** Releases registered encoder references and marks this instance destroyed. */
+	/** Releases encoders. Pending encodes and exports discard late results with `GENERATOR_DESTROYED`. */
 	public destroy(): void {
 		if (this._destroyed) return;
 		this._destroyed = true;

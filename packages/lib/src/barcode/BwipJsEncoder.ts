@@ -218,11 +218,10 @@ function mapEncodingError(err: unknown, symbology: BarcodeSymbology): BarcodeErr
 export default class BwipJsEncoder implements BarcodeEncoder {
 	public readonly id = "bwip-js";
 	private readonly _allowRawBcid: boolean;
-	private _runtime: BwipJsRuntime | null;
-	private _loadPromise: Promise<BwipJsRuntime> | null = null;
+	private _runtime?: Promise<BwipJsRuntime>;
 
 	public constructor(options?: BwipJsEncoderOptions) {
-		this._runtime = options?.bwipjs ?? null;
+		if (options?.bwipjs) this._runtime = Promise.resolve(options.bwipjs);
 		this._allowRawBcid = options?.allowRawBcid ?? true;
 	}
 
@@ -272,22 +271,12 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 	}
 
 	private async _getRuntime(symbology: BarcodeSymbology): Promise<BwipJsRuntime> {
-		if (this._runtime) return this._runtime;
-		if (!this._loadPromise) {
-			this._loadPromise = loadBwipJsViaUI5().then(
-				(loaded) => {
-					this._runtime = loaded;
-					return loaded;
-				},
-				(err: unknown) => {
-					this._loadPromise = null;
-					throw err;
-				},
-			);
-		}
+		// Share one load across requests. A rejected load must be retryable.
+		const pending = (this._runtime ??= loadBwipJsViaUI5());
 		try {
-			return await this._loadPromise;
+			return await pending;
 		} catch (err) {
+			if (this._runtime === pending) this._runtime = undefined;
 			throw new BarcodeError(
 				"ENCODER_LOAD_FAILED",
 				`Failed to load 'bwip-js/browser'. Install 'bwip-js' and configure ui5-tooling-modules, or inject a BwipJsRuntime into BwipJsEncoder.`,
