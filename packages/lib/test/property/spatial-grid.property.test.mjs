@@ -2,7 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
 import GridItem from "../fuzz/grid-item.ts";
-import { findStrictSwapPosition, spansForRotation } from "../../src/spatial/GridGeometry.ts";
+import {
+	clampGridRect,
+	findStrictSwapPosition,
+	navigationPlan,
+	spansForRotation,
+} from "../../src/spatial/GridGeometry.ts";
 import { calculateLayout } from "../../src/spatial/dynamicgrid/GridEngine.ts";
 import {
 	calculatePosition as cellCalculatePosition,
@@ -25,6 +30,43 @@ function makeFakeItem(id, col, row, colSpan, rowSpan) {
 }
 
 describe("Shared cell grid geometry", () => {
+	it("clamps only the rendered rectangle to the explicit tracks", () => {
+		const cell = Object.freeze({ column: 0, row: 5, columnSpan: 7, rowSpan: 0 });
+		assert.deepEqual(clampGridRect(cell, 4, 3), {
+			column: 1,
+			row: 3,
+			columnSpan: 4,
+			rowSpan: 1,
+		});
+		const inside = { column: 2, row: 2, columnSpan: 1, rowSpan: 2 };
+		assert.deepEqual(clampGridRect(inside, 5, 6), inside);
+		assert.deepEqual(
+			clampGridRect({ ...inside, column: 9, row: -1, columnSpan: -1, rowSpan: 10 }, 4, 6),
+			{ column: 4, row: 1, columnSpan: 1, rowSpan: 6 },
+		);
+	});
+
+	it("starts beyond the focused edge and scans every cell along it", () => {
+		const anchor = { column: 3, row: 4, columnSpan: 2, rowSpan: 3 };
+		const bounds = { cols: 8, rows: 9 };
+		for (const step of [-1, 1]) {
+			assert.deepEqual(navigationPlan(anchor, bounds, step, 0), {
+				primary: step > 0 ? 5 : 2,
+				limit: step > 0 ? 8 : 1,
+				step,
+				scanStart: 4,
+				scanEnd: 6,
+			});
+			assert.deepEqual(navigationPlan(anchor, bounds, 0, step), {
+				primary: step > 0 ? 7 : 3,
+				limit: step > 0 ? 9 : 1,
+				step,
+				scanStart: 3,
+				scanEnd: 4,
+			});
+		}
+	});
+
 	it("rejects invalid coordinates, spans and grid dimensions even without blockers", () => {
 		for (const bad of [NaN, Infinity, -Infinity, 0, -1]) {
 			for (let i = 0; i < 6; i++) {

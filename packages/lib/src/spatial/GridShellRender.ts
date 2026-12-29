@@ -6,6 +6,29 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
 import { toCssTextAlign } from "./TextAlign";
+import type { A11yHint } from "./A11yHints";
+import { getStateText } from "./StateText";
+
+/** State follows content in reading order. Movement hints are read through aria-describedby. */
+export function renderCellDescriptions(
+	rm: RenderManager,
+	item: { getId(): string; getState(): string },
+	hints: readonly A11yHint[],
+	textClass: string,
+): void {
+	const state = item.getState().trim();
+	const stateText = state ? getStateText(state) : "";
+	if (stateText) {
+		rm.openStart("span", `${item.getId()}-a11yState`).class(textClass).openEnd();
+		rm.text(stateText);
+		rm.close("span");
+	}
+	for (const hint of hints) {
+		rm.openStart("span", hint.id).class(textClass).attr("aria-hidden", "true").openEnd();
+		rm.text(hint.text);
+		rm.close("span");
+	}
+}
 
 /** Whether the grid needs space from its parent to resolve a flexible track. @internal */
 export function isFlexibleTrack(value: string): boolean {

@@ -1,8 +1,10 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import Log from "sap/base/Log";
-import { getStateText, normalizeBuiltInState } from "../StateText";
+import { normalizeBuiltInState } from "../StateText";
+import { clampGridRect } from "../GridGeometry";
 import { getA11yHints, type A11yHint } from "../A11yHints";
 import {
+	renderCellDescriptions,
 	gridTemplate,
 	isFlexibleTrack,
 	renderGridHeader,
@@ -25,18 +27,21 @@ function clampItemRect(
 	columns: number,
 	rows: number,
 ): { renderColumn: number; renderRow: number; clampedColumnSpan: number; clampedRowSpan: number } {
-	// Clamped at both ends: line 0 is invalid CSS (the cell gets auto-placed)
-	// and a negative line counts back from the end of the grid.
-	const renderColumn = Math.max(1, Math.min(item.getColumn(), columns));
-	const renderRow = Math.max(1, Math.min(item.getRow(), rows));
-	let clampedColumnSpan = Math.max(1, item.getColumnSpan());
-	let clampedRowSpan = Math.max(1, item.getRowSpan());
-	if (renderColumn + clampedColumnSpan - 1 > columns) {
-		clampedColumnSpan = Math.max(1, columns - renderColumn + 1);
-	}
-	if (renderRow + clampedRowSpan - 1 > rows) {
-		clampedRowSpan = Math.max(1, rows - renderRow + 1);
-	}
+	const {
+		column: renderColumn,
+		row: renderRow,
+		columnSpan: clampedColumnSpan,
+		rowSpan: clampedRowSpan,
+	} = clampGridRect(
+		{
+			column: item.getColumn(),
+			row: item.getRow(),
+			columnSpan: item.getColumnSpan(),
+			rowSpan: item.getRowSpan(),
+		},
+		columns,
+		rows,
+	);
 	if (
 		renderColumn !== item.getColumn() ||
 		renderRow !== item.getRow() ||
@@ -316,23 +321,7 @@ const BasicCellGridRenderer = {
 	 * "title, subtitle, state" (or "<custom content>, state").
 	 */
 	renderA11yTexts(rm: RenderManager, item: BasicCellGridItem, hints: A11yHint[]): void {
-		const state = item.getState().trim();
-		const stateText = state ? getStateText(state) : "";
-		if (stateText) {
-			rm.openStart("span", `${item.getId()}-a11yState`)
-				.class("ui5MiscUtilBasicCellGridCell__a11yText")
-				.openEnd();
-			rm.text(stateText);
-			rm.close("span");
-		}
-		for (const hint of hints) {
-			rm.openStart("span", hint.id)
-				.class("ui5MiscUtilBasicCellGridCell__a11yText")
-				.attr("aria-hidden", "true")
-				.openEnd();
-			rm.text(hint.text);
-			rm.close("span");
-		}
+		renderCellDescriptions(rm, item, hints, "ui5MiscUtilBasicCellGridCell__a11yText");
 	},
 
 	/**

@@ -31,7 +31,7 @@ The `spatial/*` sub-modules form a **family**, not independent units. Ten shared
 - `spatial/GridShellRender.ts` (used by `cellgrid`, `basiccellgrid`, and `compartmentgrid`): shared outer-wrapper, header, and shell landmark rendering.
 - `spatial/CornerShape.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `stack`).
 - `spatial/DropAction.ts` (used by `cellgrid` and `basiccellgrid`).
-- `spatial/A11yHints.ts` (used by `cellgrid` and `basiccellgrid`): screen-reader hints for locked and pinned items.
+- `spatial/A11yHints.ts` provides screen-reader hints for locked and pinned items in `cellgrid` and `basiccellgrid`. TypeScript extractions of `compartmentgrid` also need the `A11yHint` type through `GridShellRender.ts`.
 - `spatial/SpatialNavigation.ts` (used by `compartmentgrid` and `dynamicgrid`): shared 2D directional focus-picking algorithm.
 - `spatial/StateText.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, and `stack`): localized screen-reader text for the four built-in `state` values.
 - `spatial/TextAlign.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `stack`): maps `headerTextAlign` to CSS `text-align`.

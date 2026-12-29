@@ -12,6 +12,43 @@ interface CellSpans {
 
 export type GridRect = CellPosition & CellSpans;
 
+/** CSS line 0 auto-places a cell and negative lines count from the far edge. Clamp only the rendered rectangle. */
+export function clampGridRect(rect: GridRect, columns: number, rows: number): GridRect {
+	const column = Math.max(1, Math.min(rect.column, columns));
+	const row = Math.max(1, Math.min(rect.row, rows));
+	return {
+		column,
+		row,
+		columnSpan: Math.max(1, Math.min(rect.columnSpan, columns - column + 1)),
+		rowSpan: Math.max(1, Math.min(rect.rowSpan, rows - row + 1)),
+	};
+}
+
+/** Walk from the leading edge of a cell, scanning its full cross-axis band at each step. */
+export function navigationPlan(
+	anchor: GridRect,
+	dims: { cols: number; rows: number },
+	deltaCol: number,
+	deltaRow: number,
+): { primary: number; limit: number; step: number; scanStart: number; scanEnd: number } {
+	if (deltaRow !== 0) {
+		return {
+			primary: deltaRow > 0 ? anchor.row + anchor.rowSpan : anchor.row - 1,
+			limit: deltaRow > 0 ? dims.rows : 1,
+			step: deltaRow,
+			scanStart: anchor.column,
+			scanEnd: anchor.column + anchor.columnSpan - 1,
+		};
+	}
+	return {
+		primary: deltaCol > 0 ? anchor.column + anchor.columnSpan : anchor.column - 1,
+		limit: deltaCol > 0 ? dims.cols : 1,
+		step: deltaCol,
+		scanStart: anchor.row,
+		scanEnd: anchor.row + anchor.rowSpan - 1,
+	};
+}
+
 interface SpannedItem {
 	getColumnSpan(): number;
 	getRowSpan(): number;

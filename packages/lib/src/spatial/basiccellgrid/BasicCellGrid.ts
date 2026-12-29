@@ -5,7 +5,7 @@ import { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import GridDragDrop from "../GridDragDrop";
-import { findStrictSwapPosition } from "../GridGeometry";
+import { navigationPlan, findStrictSwapPosition } from "../GridGeometry";
 import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import type {
 	DropInfo$DragOverEvent,
@@ -1415,7 +1415,7 @@ export default class BasicCellGrid extends Control {
 		const colSpan = focused.getColumnSpan();
 		const rowSpan = focused.getRowSpan();
 
-		const plan = BasicCellGrid._navigationPlan(
+		const plan = navigationPlan(
 			{ column: col, row, columnSpan: colSpan, rowSpan },
 			{ cols, rows },
 			deltaCol,
@@ -1439,34 +1439,6 @@ export default class BasicCellGrid extends Control {
 			}
 			primary += plan.step;
 		}
-	}
-
-	/**
-	 * The primary walk (away from the focused item, along the pressed axis)
-	 * and the cross-axis band to scan at each step.
-	 */
-	private static _navigationPlan(
-		anchor: { column: number; row: number; columnSpan: number; rowSpan: number },
-		dims: { cols: number; rows: number },
-		deltaCol: number,
-		deltaRow: number,
-	): { primary: number; limit: number; step: number; scanStart: number; scanEnd: number } {
-		if (deltaRow !== 0) {
-			return {
-				primary: deltaRow > 0 ? anchor.row + anchor.rowSpan : anchor.row - 1,
-				limit: deltaRow > 0 ? dims.rows : 1,
-				step: deltaRow,
-				scanStart: anchor.column,
-				scanEnd: anchor.column + anchor.columnSpan - 1,
-			};
-		}
-		return {
-			primary: deltaCol > 0 ? anchor.column + anchor.columnSpan : anchor.column - 1,
-			limit: deltaCol > 0 ? dims.cols : 1,
-			step: deltaCol,
-			scanStart: anchor.row,
-			scanEnd: anchor.row + anchor.rowSpan - 1,
-		};
 	}
 
 	/**

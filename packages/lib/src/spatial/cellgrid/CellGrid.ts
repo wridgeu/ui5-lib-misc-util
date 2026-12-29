@@ -10,7 +10,7 @@ import Lib from "sap/ui/core/Lib";
 import { InvisibleMessageMode, type CSSSize } from "sap/ui/core/library";
 import type CSSGridTrack from "../CSSGridTrack";
 import GridDragDrop from "../GridDragDrop";
-import { findStrictSwapPosition, spansForRotation } from "../GridGeometry";
+import { navigationPlan, findStrictSwapPosition, spansForRotation } from "../GridGeometry";
 import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import type { DropInfo$DragOverEvent, DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import type { DragSession } from "sap/ui/core/dnd/DragAndDrop";
@@ -2566,34 +2566,6 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * The primary walk (away from the focused item, along the pressed axis)
-	 * and the cross-axis band to scan at each step, in physical coordinates.
-	 */
-	private static _navigationPlan(
-		phys: { column: number; row: number; columnSpan: number; rowSpan: number },
-		dims: { cols: number; rows: number },
-		deltaCol: number,
-		deltaRow: number,
-	): { primary: number; limit: number; step: number; scanStart: number; scanEnd: number } {
-		if (deltaRow !== 0) {
-			return {
-				primary: deltaRow > 0 ? phys.row + phys.rowSpan : phys.row - 1,
-				limit: deltaRow > 0 ? dims.rows : 1,
-				step: deltaRow,
-				scanStart: phys.column,
-				scanEnd: phys.column + phys.columnSpan - 1,
-			};
-		}
-		return {
-			primary: deltaCol > 0 ? phys.column + phys.columnSpan : phys.column - 1,
-			limit: deltaCol > 0 ? dims.cols : 1,
-			step: deltaCol,
-			scanStart: phys.row,
-			scanEnd: phys.row + phys.rowSpan - 1,
-		};
-	}
-
-	/**
 	 * Navigate to the next item in a physical direction.
 	 *
 	 * Splits the move into a primary axis (the pressed direction) and a
@@ -2686,7 +2658,7 @@ export default class CellGrid extends Control {
 
 		const { phys, dims } = this._frameFootprint(from, frame);
 
-		const plan = CellGrid._navigationPlan(phys, dims, deltaCol, deltaRow);
+		const plan = navigationPlan(phys, dims, deltaCol, deltaRow);
 
 		// Iteration cap as an infinite-loop backstop on top of the range check.
 		const maxIterations = Math.max(dims.rows, dims.cols);
