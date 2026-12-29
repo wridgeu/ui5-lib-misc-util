@@ -1,3 +1,4 @@
+import MessageToast from "sap/m/MessageToast";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import { ValueState } from "sap/ui/core/library";
 import BarcodeError from "ui5/misc/util/barcode/BarcodeError";
@@ -22,6 +23,54 @@ function createController(): { controller: BarcodeController; model: JSONModel }
 }
 
 QUnit.module("demo.util.app.controller.Barcode");
+
+QUnit.test(
+	"an older export cannot overwrite the latest output or report after exit",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, model } = createController();
+		const generator = (
+			controller as unknown as { _generator: { toDataURL(): Promise<string> } }
+		)._generator;
+		const first = Promise.withResolvers<string>();
+		const third = Promise.withResolvers<string>();
+		this.stub(generator, "toDataURL")
+			.onFirstCall()
+			.returns(first.promise)
+			.onSecondCall()
+			.resolves("new")
+			.onThirdCall()
+			.returns(third.promise);
+		const toast = this.stub(MessageToast, "show");
+		const older = controller.onGenerateDataUrl();
+		await controller.onGenerateDataUrl();
+		first.resolve("old");
+		await older;
+		assert.strictEqual(model.getProperty("/dataUrl"), "new");
+		const pending = controller.onGenerateDataUrl();
+		controller.onExit();
+		third.reject(new Error("destroyed"));
+		await pending;
+		assert.strictEqual(toast.callCount, 0);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"editing a value invalidates an export in progress",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, model } = createController();
+		const generator = (
+			controller as unknown as { _generator: { toDataURL(): Promise<string> } }
+		)._generator;
+		this.stub(generator, "toDataURL").resolves("stale");
+		const pending = controller.onGenerateDataUrl();
+		controller.onClearValue();
+		await pending;
+		assert.strictEqual(model.getProperty("/dataUrl"), "");
+		controller.onExit();
+		controller.destroy();
+	},
+);
 
 QUnit.test("initializes with GS1_128 sample and updates value on symbology change", (assert) => {
 	const { controller, model } = createController();

@@ -131,10 +131,12 @@ export default class Stackvis extends BaseController {
 			registerStackCarrier(name, renderer);
 		}
 		this.stackModel = new TypedJSONModel(initialStackState());
+		const view = this.getView();
+		view?.setModel(this.stackModel, "stack");
 		this._updateMetrics();
-		this.getView()?.setModel(this.stackModel, "stack");
 		if (this.getOwnerComponent()) {
 			void this.getResourceBundle().then((bundle) => {
+				if (!view || view.isDestroyed()) return;
 				this._bundle = bundle;
 				this._updateMetrics();
 			});
@@ -144,6 +146,7 @@ export default class Stackvis extends BaseController {
 	private _bundle?: ResourceBundle;
 
 	public override onExit(): void {
+		this.stackModel.destroy();
 		unregisterStackShape(CUSTOM_SHAPE_NAME);
 		for (const name of Object.keys(DEMO_CARRIERS)) {
 			unregisterStackCarrier(name);

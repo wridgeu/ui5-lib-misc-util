@@ -15,7 +15,7 @@ import BaseController from "./BaseController";
 export default class Focus extends BaseController {
 	private focusHandler!: FocusHandler;
 	private bundle?: ResourceBundle;
-	private timers: number[] = [];
+	private readonly timers = new Set<number>();
 
 	/** Maps a focused control to a readable name: `input1`-`input4` become "Input N", buttons use their text. */
 	public static describeFocus(id: string, text: string | undefined, fallback: string): string {
@@ -70,7 +70,11 @@ export default class Focus extends BaseController {
 
 	/** Runs `fn` after `ms`; pending runs are dropped in `onExit`. */
 	private later(fn: () => void, ms: number): void {
-		this.timers.push(window.setTimeout(fn, ms));
+		const id = window.setTimeout(() => {
+			this.timers.delete(id);
+			fn();
+		}, ms);
+		this.timers.add(id);
 	}
 
 	/** Shows the user which delayed focus is on its way; FocusHandler has no pending state by design. */
@@ -92,7 +96,8 @@ export default class Focus extends BaseController {
 	 */
 	// #region doc:focus-observe-handler
 	private onFocusChange(): void {
-		const model = this.playground();
+		const model = this.findPlaygroundModel();
+		if (!model) return;
 		const active = Element.getActiveElement();
 		if (active) {
 			const label = Focus.describeFocus(
@@ -228,7 +233,8 @@ export default class Focus extends BaseController {
 
 	// #region doc:focus-exit
 	public onExit(): void {
-		this.timers.forEach((id) => window.clearTimeout(id));
+		for (const id of this.timers) window.clearTimeout(id);
+		this.timers.clear();
 		this.focusHandler.destroy();
 	}
 	// #endregion doc:focus-exit

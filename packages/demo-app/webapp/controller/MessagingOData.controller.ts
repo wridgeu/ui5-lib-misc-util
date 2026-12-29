@@ -45,25 +45,13 @@ const CUSTOM_HEADER = "x-demo-messages";
 const BATCH_TASK_KEY_V2 = "/WarehouseTaskSet(Warehouse='1710',WarehouseTask='2000010')";
 const BATCH_TASK_KEY_V4 = "/WarehouseTask(Warehouse='1710',WarehouseTask='2000010')";
 
-interface ILayerCErrorInfo {
-	severity: string;
-	code: string;
-	text: string;
-}
-
 /**
  * Shape of the `_customError` sibling a Layer C response carries; the
  * handlers push it via `Messaging.updateMessages`. Kept loose on purpose: the
  * mock handlers emit plain objects, not typed errors.
  */
 interface ILayerCPayload {
-	_customError?: ILayerCErrorInfo;
-}
-
-interface IDemoHeaderMessage {
-	severity: string;
-	code: string;
-	text: string;
+	_customError?: unknown;
 }
 
 /**
@@ -99,6 +87,8 @@ interface IDispatchedEntry {
  */
 export default class MessagingOData extends BaseController {
 	private _messagePopover?: MessagePopover;
+	private readonly _lifetime = new AbortController();
+	private readonly _validationModel = new JSONModel({ quantity: 10 });
 	private _dispatchedModel = new JSONModel({ messages: [] as IDispatchedEntry[] });
 	private _dispatchedDialogOpen = false;
 	private _v2Dispatch!: V2ODataModel;
@@ -119,7 +109,7 @@ export default class MessagingOData extends BaseController {
 		});
 		view.setModel(this._v2Dispatch, "v2dispatch");
 		view.setModel(this._v4Dispatch, "v4dispatch");
-		view.setModel(new JSONModel({ quantity: 10 }), "validation");
+		view.setModel(this._validationModel, "validation");
 
 		// #region doc:odata-attach-dispatcher
 		// dedupe off: a repeated failed PATCH returns the same messages, and each
@@ -138,6 +128,8 @@ export default class MessagingOData extends BaseController {
 
 	// #region doc:odata-detach-dispatcher
 	public onExit(): void {
+		this._lifetime.abort();
+		this._validationModel.destroy();
 		const handler = this.getOwnerComponent().getMessageHandler();
 		handler.detachFromModel(this._v4Dispatch);
 		handler.detachFromModel(this._v2Dispatch);
@@ -151,6 +143,7 @@ export default class MessagingOData extends BaseController {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
 		const handler = this.getOwnerComponent().getMessageHandler();
 		const bundle = await this.getResourceBundle();
+		if (this._lifetime.signal.aborted) return;
 		try {
 			await new Promise<void>((resolve, reject) => {
 				v2.read(HAPPY_READ_KEY_V2, {
@@ -158,8 +151,10 @@ export default class MessagingOData extends BaseController {
 					error: reject,
 				});
 			});
+			if (this._lifetime.signal.aborted) return;
 			handler.showSuccess(bundle.getText("messagingOData.readSuccess", ["1000001"]) ?? "");
 		} catch (err) {
+			if (this._lifetime.signal.aborted) return;
 			handler.showError(bundle.getText("messagingOData.readFailed") ?? "", { error: err });
 		}
 	}
@@ -168,11 +163,14 @@ export default class MessagingOData extends BaseController {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
 		const handler = this.getOwnerComponent().getMessageHandler();
 		const bundle = await this.getResourceBundle();
+		if (this._lifetime.signal.aborted) return;
 		const binding = v4.bindContext(HAPPY_READ_KEY_V4);
 		try {
 			await binding.requestObject();
+			if (this._lifetime.signal.aborted) return;
 			handler.showSuccess(bundle.getText("messagingOData.readSuccess", ["1000001"]) ?? "");
 		} catch (err) {
+			if (this._lifetime.signal.aborted) return;
 			handler.showError(bundle.getText("messagingOData.readFailed") ?? "", { error: err });
 		} finally {
 			binding.destroy();
@@ -236,22 +234,11 @@ export default class MessagingOData extends BaseController {
 		const v2 = this._freshModel("v2") as V2ODataModel;
 		v2.read(LAYER_C_KEY_V2, {
 			success: (_oData: unknown, response: { body: string }) => {
+				if (this._lifetime.signal.aborted) return;
 				try {
 					const parsed = JSON.parse(response.body) as { d?: ILayerCPayload };
-					const custom = parsed.d?._customError;
-					if (!custom) return;
-					Messaging.updateMessages(
-						[],
-						[
-							new Message({
-								type: mapSeverity(custom.severity),
-								message: custom.text,
-								code: custom.code,
-								processor: v2,
-								persistent: false,
-							}),
-						],
-					);
+					const message = demoMessage(parsed.d?._customError, v2);
+					if (message) Messaging.updateMessages([], [message]);
 				} catch {
 					// Ignore JSON parse failures; only Layer C responses carry
 					// the synthesized sibling and the mock wire format is stable.
@@ -274,6 +261,7 @@ export default class MessagingOData extends BaseController {
 		const v2 = this._freshModel("v2") as V2ODataModel;
 		v2.read(CUSTOM_HEADER_KEY_V2, {
 			success: () => {
+				if (this._lifetime.signal.aborted) return;
 				const raw = v2.getProperty(
 					`${CUSTOM_HEADER_KEY_V2}/__metadata/headers/${CUSTOM_HEADER}`,
 				) as string | undefined;
@@ -311,6 +299,7 @@ export default class MessagingOData extends BaseController {
 			// submitBatch call is needed; the rejection envelope is surfaced
 			// via the attachToModel subscription.
 			await binding.requestObject();
+			if (this._lifetime.signal.aborted) return;
 			await binding.getBoundContext().setProperty("WarehouseTaskStatus", "CONF");
 		} catch {
 			// attachToModel surfaces the rejection envelope; the catch only
@@ -336,24 +325,17 @@ export default class MessagingOData extends BaseController {
 		const handler = this.getOwnerComponent().getMessageHandler();
 		try {
 			const url = v4.getServiceUrl() + LAYER_C_URL_V4;
-			const response = await fetch(url, { headers: { Accept: "application/json" } });
+			const { signal } = this._lifetime;
+			const response = await fetch(url, { headers: { Accept: "application/json" }, signal });
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const body = (await response.json()) as ILayerCPayload;
-			const custom = body?._customError;
-			if (!custom) return;
-			Messaging.updateMessages(
-				[],
-				[
-					new Message({
-						type: mapSeverity(custom.severity),
-						message: custom.text,
-						code: custom.code,
-						processor: v4,
-						persistent: false,
-					}),
-				],
-			);
+			if (signal.aborted) return;
+			const message = demoMessage(body?._customError, v4);
+			if (message) Messaging.updateMessages([], [message]);
 		} catch (err) {
+			if (this._lifetime.signal.aborted) return;
 			const bundle = await this.getResourceBundle();
+			if (this._lifetime.signal.aborted) return;
 			handler.showError(bundle.getText("messagingOData.layerCFailed") ?? "", { error: err });
 		}
 	}
@@ -387,6 +369,7 @@ export default class MessagingOData extends BaseController {
 		const binding = v4d.bindContext(BATCH_TASK_KEY_V4);
 		try {
 			await binding.requestObject();
+			if (this._lifetime.signal.aborted) return;
 			await binding.getBoundContext().setProperty("WarehouseTaskStatus", "CONF");
 		} catch {
 			// attachToModel surfaces the rejection envelope via the
@@ -398,6 +381,7 @@ export default class MessagingOData extends BaseController {
 
 	// #region doc:odata-dispatch-dialog
 	private _dispatchToDialog(messages: Message[]): void {
+		if (this._lifetime.signal.aborted) return;
 		const current = this._dispatchedModel.getProperty("/messages") as IDispatchedEntry[];
 		const entries = messages.map((m) => ({
 			message: m.getMessage(),
@@ -422,6 +406,7 @@ export default class MessagingOData extends BaseController {
 				cacheMode: "destroy",
 			})
 			.on("afterClose", () => {
+				if (this._lifetime.signal.aborted) return;
 				this._dispatchedDialogOpen = false;
 				this._dispatchedModel.setProperty("/messages", []);
 			});
@@ -490,16 +475,31 @@ function headerMessages(raw: string | undefined, processor: V2ODataModel): Messa
 		return [];
 	}
 	if (!Array.isArray(entries)) return [];
-	return (entries as IDemoHeaderMessage[]).map(
-		(entry) =>
-			new Message({
-				type: mapSeverity(entry.severity),
-				message: entry.text,
-				code: entry.code,
-				processor,
-				persistent: false,
-			}),
-	);
+	return entries
+		.map((entry) => demoMessage(entry, processor))
+		.filter((message) => message !== undefined);
+}
+
+/** V2 and V4 custom bodies and headers use the same demo message format. */
+function demoMessage(entry: unknown, processor: MessageProcessor): Message | undefined {
+	if (
+		typeof entry !== "object" ||
+		entry === null ||
+		!("severity" in entry) ||
+		typeof entry.severity !== "string" ||
+		!("text" in entry) ||
+		typeof entry.text !== "string" ||
+		!("code" in entry) ||
+		typeof entry.code !== "string"
+	)
+		return;
+	return new Message({
+		type: mapSeverity(entry.severity),
+		message: entry.text,
+		code: entry.code,
+		processor,
+		persistent: false,
+	});
 }
 // #endregion doc:odata-v2-header-parser
 

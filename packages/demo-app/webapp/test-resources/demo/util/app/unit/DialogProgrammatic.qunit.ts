@@ -32,6 +32,35 @@ function setup(sandbox: sinon.SinonSandbox, provider: unknown = {}) {
 	return { controller, playground, props: () => open.firstCall.args[0] as Props };
 }
 
+QUnit.module("DialogProgrammatic - teardown");
+
+QUnit.test(
+	"teardown settles delayed content and releases its models and busy button",
+	async function (this: sinon.SinonSandbox, assert) {
+		const opened = Promise.withResolvers<void>();
+		const { controller, props } = setup(this, { once: () => opened.promise });
+		const setBusy = this.stub();
+		const button = { setBusy, isDestroyed: () => true };
+		controller.onPromiseOpen({ getSource: () => button } as never);
+		const delayed = Promise.resolve(props().content(scope));
+		const owned = controller as unknown as Record<string, JSONModel>;
+		const destroy = ["_orderModel", "_complexFormModel", "_xmlFormModel", "_counterModel"].map(
+			(key) => this.spy(owned[key], "destroy"),
+		);
+		controller.onExit();
+		opened.reject(new Error("owner disposed"));
+		const settled = await Promise.race([delayed.then(() => true), settle().then(() => false)]);
+		await settle();
+		assert.ok(settled, "the content promise finishes even when the timer is cancelled");
+		assert.ok(
+			destroy.every((spy) => spy.calledOnce),
+			"every dialog model released once",
+		);
+		assert.ok(setBusy.calledOnceWithExactly(true), "skip the destroyed button");
+		controller.destroy();
+	},
+);
+
 QUnit.module("DialogProgrammatic - model via configure");
 
 QUnit.test(

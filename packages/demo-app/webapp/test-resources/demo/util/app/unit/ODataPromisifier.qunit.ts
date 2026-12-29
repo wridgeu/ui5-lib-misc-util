@@ -43,6 +43,61 @@ function setUp(sandbox: sinon.SinonSandbox): {
 	return { controller, internals, model, showError, announce };
 }
 
+QUnit.module("ODataPromisifier - teardown");
+
+QUnit.test(
+	"a retained task is released even after its detail controls have gone",
+	function (this: sinon.SinonSandbox, assert) {
+		const { controller } = setUp(this);
+		const setKeepAlive = this.stub();
+		(controller as unknown as { _keptTask: unknown })._keptTask = { setKeepAlive };
+		this.stub(controller, "byId").returns(undefined);
+		controller.onExit();
+		assert.ok(setKeepAlive.calledOnceWithExactly(false));
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"an in-flight result cannot publish or announce after exit",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, internals, model, announce, showError } = setUp(this);
+		const task = Promise.withResolvers<unknown>();
+		internals._odataV4 = { requestObject: this.stub().returns(task.promise) };
+		const pending = controller.onV4Read();
+		await Promise.resolve();
+		controller.onExit();
+		const write = this.spy(model, "setData");
+		task.reject(new Error("late"));
+		await pending;
+		assert.strictEqual(write.callCount, 0);
+		assert.strictEqual(announce.callCount, 0);
+		assert.strictEqual(showError.callCount, 0);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"an in-flight copy cannot notify after exit",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, model, announce } = setUp(this);
+		model.setData({ payload: "before" });
+		const copy = Promise.withResolvers<void>();
+		const write = this.stub(navigator.clipboard, "writeText").returns(copy.promise);
+		const toast = this.stub(MessageToast, "show");
+		const pending = controller.onCopyResult();
+		model.setProperty("/payload", "later");
+		await Promise.resolve();
+		controller.onExit();
+		copy.resolve();
+		await pending;
+		assert.ok(write.calledOnceWithExactly("before"), "copy the payload the user clicked");
+		assert.strictEqual(announce.callCount, 0);
+		assert.strictEqual(toast.callCount, 0);
+		controller.destroy();
+	},
+);
+
 QUnit.module("ODataPromisifier - rejected calls");
 
 QUnit.test(

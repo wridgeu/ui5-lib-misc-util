@@ -89,6 +89,17 @@ function setup(sandbox: sinon.SinonSandbox, state: Record<string, unknown>) {
 QUnit.module("Focus - current focus label");
 
 QUnit.test(
+	"a late focus event after the view has gone does no work",
+	function (this: sinon.SinonSandbox, assert) {
+		const controller = new Focus(CONTROLLER_NAME);
+		const active = this.stub(Element, "getActiveElement");
+		(controller as unknown as { onFocusChange(): void }).onFocusChange();
+		assert.strictEqual(active.callCount, 0);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"Clear Focus resets 'Currently focused' to (none)",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: clear() blurs without a focusin, so the label kept the old control.
