@@ -1,6 +1,9 @@
+import type View from "sap/ui/core/mvc/View";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import type Rotation from "ui5/misc/util/spatial/cellgrid/Rotation";
 export type TextFn = (key: string, args?: Array<string | number>) => string;
 type Footprint = { columnSpan: number; rowSpan: number };
+export const DEFAULT_PRESET = "default";
 export const DEFAULT_SIZES = { cellWidth: "1fr", cellHeight: "5rem" };
 
 /** Content and Resize use square tracks for rotation and corner grips respectively. */
@@ -26,6 +29,40 @@ export interface CellGridItemSpec {
 	state: string;
 	movable?: boolean;
 	displaceable?: boolean;
+}
+
+interface GridLayout {
+	columns: number;
+	rows: number;
+	items: CellGridItemSpec[];
+}
+
+/** Two-way item bindings need their own rows; the manifest model is shared across resets. */
+export function copyLayout(layouts: JSONModel, key: string): GridLayout | undefined {
+	const presets = layouts.getData() as Record<string, GridLayout>;
+	if (!Object.hasOwn(presets, key)) return undefined;
+	const layout = presets[key];
+	return {
+		...layout,
+		items: layout.items.map((item) => ({ movable: true, displaceable: true, ...item })),
+	};
+}
+
+/** On a cold start, apply the selection current when the manifest model finishes loading. */
+export function installGridModel(
+	view: View,
+	name: string,
+	layouts: JSONModel,
+	applySelection: () => void,
+): void {
+	const initial = copyLayout(layouts, DEFAULT_PRESET);
+	const model = new JSONModel(initial ?? { items: [] });
+	view.setModel(model, name);
+	if (!initial) {
+		void layouts.dataLoaded().then(() => {
+			if (!view.isDestroyed() && view.getModel(name) === model) applySelection();
+		});
+	}
 }
 
 const NO_DROP_CELLS = [
@@ -113,7 +150,7 @@ export const PLAYGROUND_DEFAULTS = {
 	cornerShape: "Rounded",
 	accent: "Grey",
 	scenario: "",
-	activePreset: "default",
+	activePreset: DEFAULT_PRESET,
 	rotationAwareContent: false,
 	resizeEnabled: false,
 	title: "",
@@ -143,7 +180,7 @@ type Preset = Pick<
 	Partial<typeof DEFAULT_SIZES>;
 const TRY_IT: Record<string, Preset> = {
 	swap: {
-		activePreset: "default",
+		activePreset: DEFAULT_PRESET,
 		swapMode: "Single",
 		resizeEnabled: false,
 		noDropZoneMode: "",
@@ -165,7 +202,7 @@ const TRY_IT: Record<string, Preset> = {
 		cellHeight: "6rem",
 	},
 	block: {
-		activePreset: "default",
+		activePreset: DEFAULT_PRESET,
 		swapMode: "Single",
 		resizeEnabled: false,
 		noDropZoneMode: "placeholder",
@@ -181,8 +218,7 @@ const TRY_IT: Record<string, Preset> = {
 
 /** The playground patch for a "Try this" button, or undefined for an unknown key. */
 export function tryItPatch(key: string): Preset | undefined {
-	const patch = TRY_IT[key];
-	return patch && { ...patch };
+	return Object.hasOwn(TRY_IT, key) ? { ...TRY_IT[key] } : undefined;
 }
 
 /** The rotation after one more quarter turn and the spans that footprint occupies. */

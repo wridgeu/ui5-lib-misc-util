@@ -23,6 +23,8 @@ import type {
 import {
 	type TextFn,
 	type CellGridItemSpec,
+	copyLayout,
+	installGridModel,
 	isNoDropCell,
 	layoutSizes,
 	noDropItems,
@@ -64,13 +66,13 @@ export default class GridvisCellGrid extends BaseController<
 	private readonly text: TextFn = (key, args) => this.bundle?.getText(key, args) ?? key;
 
 	public onInit(): void {
-		const cellGridModel = new JSONModel(
-			sap.ui.require.toUrl("demo/util/app/model/cellGridData.json"),
-		);
-		this.getView()!.setModel(cellGridModel, "cellgrid");
-
+		const view = this.getView()!;
 		const playgroundModel = new TypedJSONModel({ ...PLAYGROUND_DEFAULTS });
-		this.getView()!.setModel(playgroundModel, "playground");
+		view.setModel(playgroundModel, "playground");
+		const layouts = this.getOwnerComponent().getModel("cellGridLayouts") as JSONModel;
+		installGridModel(view, "cellgrid", layouts, () =>
+			this._applyLayoutPreset(playgroundModel.getProperty("/activePreset")),
+		);
 
 		for (const item of (this.byId("demoCellGridCustom") as CellGrid).getItems()) {
 			this.contentItemDefaults.set(item, {
@@ -95,6 +97,7 @@ export default class GridvisCellGrid extends BaseController<
 		// The texts come from the async i18n bundle, so the rows fill in once it loads.
 		const shortcutsModel = new JSONModel([]);
 		void this.getResourceBundle().then((bundle) => {
+			if (view.isDestroyed() || view.getModel("shortcuts") !== shortcutsModel) return;
 			this.bundle = bundle;
 			shortcutsModel.setData(shortcutRows(this.text));
 		});
@@ -516,12 +519,7 @@ export default class GridvisCellGrid extends BaseController<
 		const playgroundModel = this.playground();
 
 		const layoutsModel = this.getView()!.getModel("cellGridLayouts") as JSONModel;
-		const layouts = layoutsModel.getData() as Record<
-			string,
-			{ columns: number; rows: number; items: object[] }
-		>;
-
-		const layout = layouts[key];
+		const layout = copyLayout(layoutsModel, key);
 		if (!layout) return;
 
 		playgroundModel.setProperty("/columns", layout.columns);
@@ -543,12 +541,7 @@ export default class GridvisCellGrid extends BaseController<
 		// The multi-swap preset wants swapMode=Multi; other presets revert to
 		// the default Single so switching away doesn't leave stale state.
 		playgroundModel.setProperty("/swapMode", key === "multiSwap" ? "Multi" : "Single");
-		// Copy the items: TwoWay item bindings would otherwise write drags,
-		// resizes and toolbar edits back into the shared preset objects.
-		cellGridModel.setProperty(
-			"/items",
-			layout.items.map((it) => ({ ...it })),
-		);
+		cellGridModel.setData(layout);
 		this._clearSelection();
 		this._setPendingMove(undefined);
 		// Re-apply the active no-drop mode against the fresh items so that
@@ -569,7 +562,10 @@ export default class GridvisCellGrid extends BaseController<
 
 	public onResetLayout(): void {
 		const cellGridModel = this.getView()!.getModel("cellgrid") as JSONModel;
-		cellGridModel.loadData(sap.ui.require.toUrl("demo/util/app/model/cellGridData.json"));
+		const layouts = this.getView()!.getModel("cellGridLayouts") as JSONModel;
+		cellGridModel.setData(
+			copyLayout(layouts, PLAYGROUND_DEFAULTS.activePreset) ?? { items: [] },
+		);
 
 		const playgroundModel = this.playground();
 		playgroundModel.setData({ ...PLAYGROUND_DEFAULTS }, true);

@@ -19,6 +19,9 @@ import type {
 import {
 	type CellGridItemSpec,
 	DEFAULT_SIZES,
+	DEFAULT_PRESET,
+	copyLayout,
+	installGridModel,
 	isNoDropCell,
 	layoutSizes,
 	noDropItems,
@@ -57,7 +60,7 @@ export default class GridvisBasicCellGrid extends BaseController<
 		subtitle: "",
 		headerTextAlign: "Begin",
 		scenario: "",
-		activePreset: "default",
+		activePreset: DEFAULT_PRESET,
 		selectedItemKey: "",
 		selectedItemColumn: 0,
 		selectedItemRow: 0,
@@ -75,18 +78,18 @@ export default class GridvisBasicCellGrid extends BaseController<
 	private readonly contentItemDefaults = new Map<BasicCellGridItem, $BasicCellGridItemSettings>();
 
 	public onInit(): void {
-		const basicCellGridModel = new JSONModel(
-			sap.ui.require.toUrl("demo/util/app/model/basicCellGridData.json"),
-		);
-		this.getView()!.setModel(basicCellGridModel, "basiccellgrid");
-
+		const view = this.getView()!;
 		// The log and the panel state stay out of the defaults: Reset must not wipe them.
 		const playgroundModel = new TypedJSONModel({
 			...GridvisBasicCellGrid.PLAYGROUND_DEFAULTS,
 			eventLog: "",
 			playgroundExpanded: !Device.system.phone,
 		});
-		this.getView()!.setModel(playgroundModel, "playground");
+		view.setModel(playgroundModel, "playground");
+		const layouts = this.getOwnerComponent().getModel("basicCellGridLayouts") as JSONModel;
+		installGridModel(view, "basiccellgrid", layouts, () =>
+			this._applyLayoutPreset(playgroundModel.getProperty("/activePreset")),
+		);
 		void this.initIntro();
 
 		for (const item of (this.byId("demoBasicCellGridCustom") as BasicCellGrid).getItems()) {
@@ -377,17 +380,15 @@ export default class GridvisBasicCellGrid extends BaseController<
 	public onLayoutPresetChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
-		const key = selectedItem.getKey();
+		this._applyLayoutPreset(selectedItem.getKey());
+	}
+
+	private _applyLayoutPreset(key: string): void {
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
 		const playgroundModel = this.playground();
 
 		const layoutsModel = this.getView()!.getModel("basicCellGridLayouts") as JSONModel;
-		const layouts = layoutsModel.getData() as Record<
-			string,
-			{ columns: number; rows: number; items: object[] }
-		>;
-
-		const layout = layouts[key];
+		const layout = copyLayout(layoutsModel, key);
 		if (!layout) return;
 
 		playgroundModel.setProperty("/columns", layout.columns);
@@ -405,12 +406,7 @@ export default class GridvisBasicCellGrid extends BaseController<
 			playgroundModel.setProperty("/noDropZoneMode", "");
 			this.restoreContentItems();
 		}
-		// Copy the items: TwoWay item bindings would otherwise write drags and
-		// toolbar edits back into the shared preset objects.
-		basicCellGridModel.setProperty(
-			"/items",
-			layout.items.map((it) => ({ ...it })),
-		);
+		basicCellGridModel.setData(layout);
 		this._clearSelection();
 		// Re-apply the active no-drop mode against the fresh items so that
 		// placeholders persist across layout switches (silent: don't log).
@@ -424,8 +420,11 @@ export default class GridvisBasicCellGrid extends BaseController<
 
 	public onResetLayout(): void {
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
-		basicCellGridModel.loadData(
-			sap.ui.require.toUrl("demo/util/app/model/basicCellGridData.json"),
+		const layouts = this.getView()!.getModel("basicCellGridLayouts") as JSONModel;
+		basicCellGridModel.setData(
+			copyLayout(layouts, GridvisBasicCellGrid.PLAYGROUND_DEFAULTS.activePreset) ?? {
+				items: [],
+			},
 		);
 
 		const playgroundModel = this.playground();
