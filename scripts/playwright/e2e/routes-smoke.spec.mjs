@@ -23,6 +23,39 @@ function expectedTargetTitle(targetName) {
 }
 
 test.describe("demo-app routes and navigation", () => {
+	test("a delayed initial route shows the native busy indicator until the view is ready", async ({
+		page,
+		ui5,
+	}) => {
+		const initial = routes.find(
+			(/** @type {{pattern: string}} */ route) => route.pattern === "",
+		);
+		const filename = `${targets[initial.target].name}.view.${config.viewType.toLowerCase()}`;
+		const requested = Promise.withResolvers();
+		const release = Promise.withResolvers();
+		await page.route(
+			(url) => url.pathname.endsWith(`/${filename}`),
+			async (route) => {
+				requested.resolve(undefined);
+				await release.promise;
+				await route.continue();
+			},
+			{ times: 1 },
+		);
+		const host = ui5.byId(`${rootView.id}--pageHost`);
+		const opening = ui5.open();
+		try {
+			await Promise.race([requested.promise, opening]);
+			await expect(host).toHaveAttribute("aria-busy", "true");
+			await expect(host.getByRole("progressbar")).toBeVisible();
+		} finally {
+			release.resolve(undefined);
+			await opening;
+		}
+		await ui5.expectPageTitle(expectedTargetTitle(initial.target));
+		await expect(host.getByRole("progressbar")).toHaveCount(0);
+	});
+
 	test("Overview navigates to a demo view, returns via Back button, and falls back on unknown hash", async ({
 		page,
 		ui5,
@@ -60,13 +93,6 @@ test.describe("demo-app routes and navigation", () => {
 			await ui5.open(route.pattern);
 			await ui5.expectPageTitle(title);
 
-			const warnings = (await page.consoleMessages())
-				.filter(
-					(message) =>
-						message.type() === "warning" && message.text().includes("sap.m.App#"),
-				)
-				.map((message) => message.text());
-			expect(warnings).toEqual([]);
 			const stack = await ui5
 				.byId(`${rootView.id}--${config.controlId}`)
 				.evaluate((element) => {
@@ -74,13 +100,27 @@ test.describe("demo-app routes and navigation", () => {
 					const app = globalThis.sap.ui
 						.require("sap/ui/core/Element")
 						.getElementById(element.id);
+					const pageHost = /** @type {import("sap/ui/core/Control").default} */ (
+						app.getParent()
+					);
+					const root = app.getCurrentPage();
+					app.back();
+					app.backToTop();
 					return {
 						pageCount: app.getPages().length,
 						hasPrevious: !!app.getPreviousPage(),
-						busy: app.getBusy(),
+						atRoot: !!root && root === app.getCurrentPage(),
+						busy: app.getBusy() || pageHost.getBusy(),
 					};
 				});
-			expect(stack).toEqual({ pageCount: 1, hasPrevious: false, busy: false });
+			expect(stack).toEqual({ pageCount: 1, hasPrevious: false, atRoot: true, busy: false });
+			const warnings = (await page.consoleMessages())
+				.filter(
+					(message) =>
+						message.type() === "warning" && message.text().includes("sap.m.App#"),
+				)
+				.map((message) => message.text());
+			expect(warnings).toEqual([]);
 		});
 	}
 });

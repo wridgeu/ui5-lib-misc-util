@@ -24,13 +24,13 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 	}) => {
 		const response = await request.get("/resources/sap-ui-version.json");
 		expect(response.ok()).toBe(true);
-		/** @typedef {{ manifestHints?: { dependencies: { libs: Record<string, unknown> } } }} Artifact */
+		/** @typedef {{ manifestHints?: { dependencies?: { libs?: Record<string, unknown> } } }} Artifact */
 		/** @type {{libraries: (Artifact & {name: string})[], components: Record<string, Artifact>}} */
 		const { libraries, components } = await response.json();
 		const available = new Set(libraries.map(({ name }) => name));
 		expect(available.has("sap.ushell")).toBe(true);
 		const dependencies = [...libraries, ...Object.values(components)].flatMap((artifact) =>
-			Object.keys(artifact.manifestHints?.dependencies.libs ?? {}),
+			Object.keys(artifact.manifestHints?.dependencies?.libs ?? {}),
 		);
 		expect(new Set(dependencies).difference(available)).toEqual(new Set());
 	});

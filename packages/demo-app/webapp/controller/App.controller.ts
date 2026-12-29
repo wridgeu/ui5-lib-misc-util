@@ -1,4 +1,6 @@
 import type AppControl from "sap/m/App";
+import type FlexBox from "sap/m/FlexBox";
+import type { NavContainer$NavigateEvent } from "sap/m/NavContainer";
 import type Page from "sap/m/Page";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import JSONModel from "sap/ui/model/json/JSONModel";
@@ -33,19 +35,17 @@ export default class App extends BaseController {
 		if (density) {
 			this.getView()?.addStyleClass(density);
 		}
-		const startup = this.byId("startup") as Page | undefined;
-		if (startup) {
-			const app = this.byId("app") as AppControl;
-			app.setBusyIndicatorDelay(startup.getBusyIndicatorDelay());
-			// Deep links can resolve before or after the first render. navigationFinished
-			// covers both, so startup never becomes a destination for Back.
-			const transition = app.getDefaultTransitionName();
-			app.setDefaultTransitionName("show");
-			app.attachEventOnce("navigationFinished", () => {
-				app.setDefaultTransitionName(transition);
-				app.removePage(startup)?.destroy();
-			});
-		}
+		const pageHost = this.byId("pageHost") as FlexBox;
+		const app = this.byId("app") as AppControl;
+		const startup = this.byId("startup") as Page;
+		// The router needs an initial page to navigate from. Replace it before
+		// the app's first render so deep links receive the normal show events
+		// and become the root of the history, with nothing to go back to.
+		app.attachEventOnce("navigate", (event: NavContainer$NavigateEvent) => {
+			event.preventDefault();
+			app.removePage(startup)?.destroy();
+			pageHost.addItem(app);
+		});
 		const router = this.getRouter();
 		router.attachBeforeRouteMatched(this.showBusy, this);
 		router.attachBypassed(this.onBypassed, this);
@@ -102,7 +102,6 @@ export default class App extends BaseController {
 	}
 
 	private setBusy(busy: boolean): void {
-		const surface = this.byId("startup") ?? this.byId("app");
-		(surface as Page | AppControl | undefined)?.setBusy(busy);
+		(this.byId("pageHost") as FlexBox).setBusy(busy);
 	}
 }
