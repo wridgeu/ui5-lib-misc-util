@@ -320,7 +320,7 @@ QUnit.test("a theme change retires an in-flight render immediately", async (asse
 	await nextUIUpdate();
 	control.onThemeChanged();
 	generator.toSVG = original;
-	complete('<svg viewBox="0 0 1 1"></svg>');
+	complete('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>');
 	await Promise.resolve();
 	assert.strictEqual(events, 0);
 });
@@ -478,13 +478,30 @@ QUnit.test("renders crisp SVG and fires rendered event for valid bound values", 
 	);
 
 	const svg = dom?.querySelector("svg.ui5MiscUtilBarcodeSvg");
-	assert.ok(svg, "mounted parsed SVG inside surface");
+	assert.ok(svg instanceof SVGSVGElement, "mounted a native SVG inside the surface");
 	assert.strictEqual(svg?.getAttribute("aria-hidden"), "true", "inner SVG is aria-hidden");
 
 	// Export convenience methods work directly from the control
 	const pngDataUrl = await control.exportDataURL();
 	assert.ok(pngDataUrl.startsWith("data:image/png;base64,"), "exportDataURL produces PNG Base64");
 });
+
+for (const [description, markup] of [
+	["missing SVG namespace", '<svg viewBox="0 0 2 2"><rect width="2" height="2"/></svg>'],
+	[
+		"uppercase XML root",
+		'<SVG xmlns="http://www.w3.org/2000/svg"><rect width="2" height="2"/></SVG>',
+	],
+] as const) {
+	QUnit.test(`rejects unrenderable encoder output with ${description}`, async (assert) => {
+		control = new Barcode({ value: "invalid-root" });
+		control.getGenerator().toSVG = async () => markup;
+		const error = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		assert.strictEqual((await error).code, "ENCODING_FAILED");
+		assert.notOk(control.getDomRef("surface")?.firstElementChild);
+	});
+}
 
 QUnit.test(
 	"transitions to Error state and fires error event on invalid payload",
@@ -528,7 +545,9 @@ QUnit.test(
 						pendingResolvers.push(resolve);
 					});
 				}
-				return Promise.resolve(`<svg viewBox="0 0 10 10" data-v="${request.value}"></svg>`);
+				return Promise.resolve(
+					`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" data-v="${request.value}"></svg>`,
+				);
 			},
 			async toCanvas(
 				_r: BarcodeRenderRequest,
@@ -551,7 +570,9 @@ QUnit.test(
 
 		// Resolve the stale FIRST request after SECOND has already mounted
 		assert.strictEqual(pendingResolvers.length, 1, "first async render was queued");
-		pendingResolvers[0]('<svg viewBox="0 0 10 10" data-v="FIRST"></svg>');
+		pendingResolvers[0](
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" data-v="FIRST"></svg>',
+		);
 		await Promise.resolve();
 
 		const svg = control.getDomRef()?.querySelector("svg");

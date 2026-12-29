@@ -73,8 +73,9 @@ export interface BarcodeEncoder {
 	/** Returns `true` when this encoder can handle `symbology`. */
 	supports(symbology: BarcodeSymbology): boolean;
 	/**
-	 * Generates SVG markup for `request`. For display in `Barcode`, use static
-	 * SVG shapes, groups and text with presentation attributes such as `fill`.
+	 * Generates SVG markup for `request`. For display in `Barcode`, use a
+	 * lowercase `<svg xmlns="http://www.w3.org/2000/svg">` root and static
+	 * shapes, groups and text with presentation attributes such as `fill`.
 	 * Headless exports preserve the encoder's markup.
 	 */
 	toSVG(request: BarcodeRenderRequest): Promise<string>;

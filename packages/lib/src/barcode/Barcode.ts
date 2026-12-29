@@ -30,7 +30,6 @@ function themeBarColor(root: Element): string {
 	return rgba ? "rgb(" + rgba[1] + ")" : DEFAULT_LIGHT_FG;
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 const VALID_EC_LEVELS = Object.values(CorrectionLevels);
 // Encoders supply geometry and labels. The control owns focus, events and styling.
 const BARCODE_ELEMENTS = new Set([
@@ -82,15 +81,9 @@ function sanitizeSvgTree(node: globalThis.Element): void {
 function parseSvgElement(svgMarkup: string): SVGSVGElement | null {
 	const doc = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
 	if (doc.querySelector("parsererror")) return null;
-	const root = doc.documentElement;
-	if (
-		!root ||
-		root.localName.toLowerCase() !== "svg" ||
-		(root.namespaceURI !== null && root.namespaceURI !== SVG_NS)
-	) {
-		return null;
-	}
-	const svg = document.importNode(root, true) as unknown as SVGSVGElement;
+	const root: globalThis.Element = doc.documentElement;
+	if (!(root instanceof SVGSVGElement)) return null;
+	const svg = document.importNode(root, true);
 	sanitizeSvgTree(svg);
 	if (!svg.hasAttribute("viewBox")) {
 		const w = Number.parseFloat(svg.getAttribute("width") ?? "");

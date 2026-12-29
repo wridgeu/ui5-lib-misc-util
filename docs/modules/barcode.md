@@ -136,7 +136,7 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 - **`Empty`** shows a dashed placeholder for blank values without firing `error`. Set `emptyBehavior="Collapse"` to hide the control instead.
 - **`Loading`** keeps the configured dimensions while encoding. Only the latest request can update the barcode.
-- **`Ready`** displays the SVG. Custom encoders should return static shapes, groups and text with SVG presentation attributes such as `fill` and `stroke`. The control omits links, inline styles, focus targets and embedded resources. `exportSVG()` returns the original encoder output, so use trusted encoders. The control has `role="img"` unless it has a `press` listener or `enlargeable="true"`, in which case it becomes a keyboard-accessible button.
+- **`Ready`** displays the SVG. Custom encoders must return a lowercase `<svg xmlns="http://www.w3.org/2000/svg">` root. Use static shapes, groups and text with SVG presentation attributes such as `fill` and `stroke`. The control omits links, inline styles, focus targets and embedded resources. `exportSVG()` returns the original encoder output, so use trusted encoders. The control has `role="img"` unless it has a `press` listener or `enlargeable="true"`, in which case it becomes a keyboard-accessible button.
 - **`Error`** shows the error message and fires `error` once for the failed request. Changing the theme or width leaves the error in place. Correct the data or encoding options to retry.
 
 ## Events
