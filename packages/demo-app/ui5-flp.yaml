@@ -15,6 +15,11 @@ framework:
     - name: sap.ui.core
     - name: sap.ui.layout
     - name: sap.ushell
+    # ShellBar and SideNavigation depend on sap.tnt. The ghost app needs
+    # the suite template. Its QuickCreate and QuickView use the UI template.
+    - name: sap.tnt
+    - name: sap.suite.ui.generic.template
+    - name: sap.ui.generic.template
     - name: themelib_sap_horizon
 server:
   customMiddleware:

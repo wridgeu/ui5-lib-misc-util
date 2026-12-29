@@ -31,14 +31,14 @@ test("V2 function parameters preserve apostrophes and unwrap typed GUIDs", () =>
 	assert.ok(!matchesETag('"v1"', 'W/"v2"'));
 });
 
-/** @typedef {import("../packages/demo-app/webapp/mockdata/contracts.ts").Entry} Entry */
+/** @typedef {import("../packages/demo-app/webapp/mockdata/contracts.d.ts").Entry} Entry */
 
 /** Run a function import against live rows as fe-mockserver does in a single tenant.
  * @param {typeof packstation} service
  * @param {Record<string, Entry[]>} [sets] Omit to stop at the first entity access.
  */
 function actions(service, sets) {
-	/** @type {import("../packages/demo-app/webapp/mockdata/contracts.ts").ShippingHandler} */
+	/** @type {import("../packages/demo-app/webapp/mockdata/contracts.d.ts").ShippingHandler} */
 	const handler = {
 		base: {
 			async getEntityInterface(name) {

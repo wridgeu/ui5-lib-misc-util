@@ -1,3 +1,4 @@
+/** @file Server-only types for the SAP FE mock handlers. @internal */
 import type { Action, MockEntityContainerContributor } from "@sap-ux/ui5-middleware-fe-mockserver";
 
 // The middleware re-exports its request class through a CommonJS namespace.

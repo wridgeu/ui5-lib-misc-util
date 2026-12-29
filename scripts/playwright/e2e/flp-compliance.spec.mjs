@@ -19,6 +19,22 @@ function getGlobalMessageCount(page) {
 }
 
 test.describe("Fiori Launchpad (FLP) compliance", () => {
+	test("the launchpad serves the libraries required by its embedded components", async ({
+		request,
+	}) => {
+		const response = await request.get("/resources/sap-ui-version.json");
+		expect(response.ok()).toBe(true);
+		/** @typedef {{ manifestHints?: { dependencies: { libs: Record<string, unknown> } } }} Artifact */
+		/** @type {{libraries: (Artifact & {name: string})[], components: Record<string, Artifact>}} */
+		const { libraries, components } = await response.json();
+		const available = new Set(libraries.map(({ name }) => name));
+		expect(available.has("sap.ushell")).toBe(true);
+		const dependencies = [...libraries, ...Object.values(components)].flatMap((artifact) =>
+			Object.keys(artifact.manifestHints?.dependencies.libs ?? {}),
+		);
+		expect(new Set(dependencies).difference(available)).toEqual(new Set());
+	});
+
 	test("ShellUIService title, shell Back button, hidden page Back button, and FLP density inheritance", async ({
 		page,
 		ui5,
