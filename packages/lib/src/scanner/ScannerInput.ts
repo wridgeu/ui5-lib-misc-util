@@ -226,10 +226,10 @@ export default class ScannerInput extends InputBase {
 			clearOnSubmit: { type: "boolean", group: "Behavior", defaultValue: false },
 
 			/**
-			 * Optional parser invoked on Enter. Receives the current input
-			 * value and returns the string to set on the control before
-			 * the `submit` event fires. Use this to strip, normalize, or
-			 * remap scanner output without subclassing.
+			 * Optional parser that normalizes the raw scan for `submit`.
+			 * The parsed value replaces the field before `submit` only if
+			 * the original scan is still current. A delayed submission
+			 * preserves newer input.
 			 *
 			 * `null` (default) is pass-through: the raw value flows into
 			 * the submit event unchanged. A non-string return value logs a
@@ -325,14 +325,13 @@ export default class ScannerInput extends InputBase {
 			 * control is enabled, editable, and not blocked: no control
 			 * wrapping it in the DOM is `busy`/`blocked` over its section,
 			 * it is not `inert`, and no modal block layer covers it (see the
-			 * module docs' "Busy guard"). `value` is the post-parse string that was
-			 * set on the control; `rawValue` is the pre-parse input
-			 * content, useful for audit logging and diagnosing parser
-			 * output.
+			 * module docs' "Busy guard"). `value` reports the parsed scan and
+			 * `rawValue` the original input. With trailing debounce, the
+			 * field may already contain the next scan.
 			 */
 			submit: {
 				parameters: {
-					/** Post-parse scanned value set on the control. */
+					/** Parsed scan, independent of any newer input. */
 					value: { type: "string" },
 					/** Pre-parse raw input value prior to normalization. */
 					rawValue: { type: "string" },
@@ -457,8 +456,10 @@ export default class ScannerInput extends InputBase {
 	 * @protected
 	 */
 	onsapenter(event: jQuery.Event): void {
+		const nativeEvent = event.originalEvent as KeyboardEvent | undefined;
+		if (this.isComposingCharacter() || nativeEvent?.isComposing) return;
 		const key = event as jQuery.Event & { isMarked?(): boolean; setMarked?(): void };
-		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
+		const repeat = nativeEvent?.repeat;
 		if (!repeat) this._ownsEnter = false;
 		if (key.isMarked?.()) return;
 		// Ignore held-key repeats before touching an armed trailing submission.
@@ -475,6 +476,11 @@ export default class ScannerInput extends InputBase {
 		key.setMarked?.();
 		// @ts-expect-error: UI5 keyboard delegate methods are not declared on the InputBase TS type.
 		super.onsapenter(event);
+		this._submitCurrentValue();
+	}
+
+	private _submitCurrentValue(): void {
+		// Inherited change listeners can synchronously block or destroy the control.
 		if (!this._canSubmit()) return;
 
 		const rawValue = this.getValue();

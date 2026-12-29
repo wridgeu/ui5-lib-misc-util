@@ -1130,6 +1130,42 @@ QUnit.test(
 	},
 );
 
+QUnit.test("IME Enter leaves a pending scan and the composition buffer alone", async (assert) => {
+	const ctrl = createScannerInput({
+		value: "first",
+		debounceMs: 100,
+		debounceMode: DebounceMode.Trailing,
+	});
+	await renderInto(ctrl, document.getElementById("qunit-fixture")!);
+	const clock = sinon.useFakeTimers();
+	try {
+		const scans: string[] = [];
+		ctrl.attachSubmit((e) => scans.push(e.getParameter("value")!));
+		const input = ctrl.getFocusDomRef() as HTMLInputElement;
+		fireEnter(ctrl);
+		clock.tick(50);
+		input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+		input.value = "仮";
+		fireEnter(ctrl);
+		clock.tick(50);
+		assert.deepEqual(
+			scans,
+			["first"],
+			"IME Enter did not replace or postpone the trailing scan",
+		);
+		input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+		clock.tick(100);
+		assert.deepEqual(scans, ["first"], "composition does not submit");
+		ctrl.setValue("second");
+		fireEnter(ctrl);
+		clock.tick(100);
+		assert.deepEqual(scans, ["first", "second"]);
+	} finally {
+		clock.restore();
+		ctrl.destroy();
+	}
+});
+
 for (const clearOnSubmit of [true, false]) {
 	QUnit.test(
 		`Trailing preserves native input during ${clearOnSubmit ? "clear" : "normalization"}`,

@@ -11,6 +11,8 @@ API: [`ScannerInput`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scann
 
 Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event (blur-triggered, with Enter-triggered `change` respecting the [busy guard](#busy-guard)), and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase).
 
+- **Text composition:** Enter accepts an input method editor (IME) candidate without submitting a scan or replacing a pending trailing submission.
+- **Submit payload:** Read `value` and `rawValue` from the event. A delayed submission reports the parsed and original scan while preserving newer input in the field.
 - **Inherited `change` event:** Fires synchronously inside `InputBase.onsapenter` before parsing and debouncing. It is un-debounced, carries `rawValue`, and still fires when `cancelOnParseError="true"` cancels `submit`.
 - **Empty & validation state:** Submitting an empty string (`""`), `required="true"`, or `valueState="Error"` does **not** block `submit`. Handle business validation in `parser` (with `cancelOnParseError="true"`) or in the `submit` listener.
 - **`clearOnSubmit="true"`** clears the field with `setValue("")` after `submit` if it still contains the submitted value. A different value entered during the debounce window or set by a `submit` listener stays in the field.

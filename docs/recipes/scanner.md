@@ -25,7 +25,7 @@ The [scanner controller](../../packages/demo-app/webapp/controller/Scanner.contr
 
 ## Recipe: parser callback for value normalization
 
-Attach a `parser` function. Its return value replaces the control value before `submit` fires. The event payload still provides the original scan as `rawValue`:
+Attach a `parser` function. The `submit` event carries the normalized scan in `value` and the original scan in `rawValue`. The parser updates the field only if it still contains the original scan.
 
 Declare `xmlns:core="sap.ui.core"` and `core:require="{ parsers: 'demo/util/app/model/parsers' }"` on the view. The controller handles submission. The demo’s `p2Hint` describes the field and `FlexItemData` sizes it inside an `HBox`. Adapt these to your layout.
 
