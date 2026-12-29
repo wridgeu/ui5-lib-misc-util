@@ -11,7 +11,8 @@ import {
 	resolveLlmsUrlBase,
 } from "./build-llms-txt.mjs";
 import { formatSymbolCompact } from "./api-markdown.mjs";
-import { stripInlineMarkdown } from "./markdown.mjs";
+import { formatImportSnippet } from "./api-snippets.mjs";
+import { codeSpan, markdownTargets, rewriteMarkdown, stripInlineMarkdown } from "./markdown.mjs";
 import { checkLlmsArtifacts } from "./check-llms.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApi } from "./extract-api.mjs";
@@ -56,6 +57,50 @@ describe("resolveLlmsUrlBase and resolveRepoRefFromBase", () => {
 });
 
 describe("summary and snippet helpers", () => {
+	it("keeps literal spaces and treats only live HTML attributes as links", () => {
+		const parser = new MarkdownIt({ html: true });
+		const tokens = parser.parse(
+			[
+				"<!-- <a href='./broken.md'></a> -->",
+				"",
+				'<a id="dup"></a>',
+				"",
+				"# Dup",
+				"# Dup",
+				"",
+				`<a href="https://example.com/a'b"><img alt=">" src='sample.svg'></a>`,
+			].join("\n"),
+			{},
+		);
+		const targets = markdownTargets(tokens);
+		assert.deepEqual(targets.links, ["https://example.com/a'b", "sample.svg"]);
+		assert.deepEqual([...targets.anchors], ["dup", "dup-1"]);
+		assert.equal(parser.parseInline(codeSpan(" foo "), {})[0].children?.[0].content, " foo ");
+	});
+
+	it("keeps an import sample representative when runtime exports follow six type exports", () => {
+		const id = "ui5/misc/util/example";
+		const symbols = Array.from({ length: 6 }, (_, index) => ({
+			name: "Type" + index,
+			kind: "type",
+			fqn: "example.Type" + index,
+			isDefault: false,
+		}));
+		const mod = {
+			id,
+			fqn: "example",
+			sourceFile: "example.ts",
+			moduleGroup: "example",
+			symbols,
+		};
+		assert.match(formatImportSnippet(mod), /^import type \{/);
+		symbols.push({ name: "value", kind: "const", fqn: "example.value", isDefault: false });
+		const snippet = formatImportSnippet(mod);
+		assert.match(snippet, /^import \{/);
+		assert.ok(snippet.includes("type Type0"));
+		assert.ok(snippet.includes("value"));
+	});
+
 	it("unwraps JSDoc {@link} tags and strips inline HTML like <kbd>", () => {
 		assert.equal(stripInlineMarkdown("Line1<br/>Line2"), "Line1 Line2");
 		assert.equal(
@@ -188,6 +233,49 @@ describe("summary and snippet helpers", () => {
 		assert.ok(site.includes("(/guides/controls/)"));
 		assert.ok(site.includes("(/api/scanner/ScannerInput)"));
 		assert.ok(site.includes("<AudioWaveforms />"));
+	});
+
+	it("resolves download links and images by label and preserves escaped filenames", () => {
+		const file = join(ROOT, "docs/modules/scanner.md");
+		const base = "/ui5-lib-misc-util/v0.1.2/";
+		const source = [
+			"![Illustration][pic]",
+			"[Download][dl]",
+			"![Preview][shared] and [Shared][] and [shared]",
+			"[File](a\\)b.md)",
+			"",
+			"[pic]: ../../site/public/images/feedback/waveforms.svg",
+			"[dl]: ../../site/public/images/feedback/waveforms.svg",
+			'[SHARED]: ../../site/public/images/feedback/waveforms.svg "Wave"',
+		].join("\n");
+		const rewritten = rewriteGuideMarkdown(source, file, {
+			rootDir: ROOT,
+			repoRef: "v0.1.2",
+			output: { format: "vitepress", base, interactiveImages: {} },
+		});
+		const parser = new MarkdownIt();
+		const { links } = markdownTargets(parser.parse(rewritten, {}));
+		const asset = "images/feedback/waveforms.svg";
+		assert.deepEqual(links, [
+			"/" + asset,
+			base + asset,
+			"/" + asset,
+			base + asset,
+			base + asset,
+			"/guides/modules/a%29b",
+		]);
+		assert.equal(rewritten.match(/\{target="_blank"\}/g)?.length, 3);
+		assert.ok(parser.render(rewritten).includes('title="Wave"'));
+	});
+
+	it("consumes the entire directive before resolving links in the remaining Markdown", () => {
+		const code = "```ts\nconst x = 1;\n```";
+		const rewritten = rewriteMarkdown(
+			"<<< ./a.ts#r [ignored](a.md)\n\n[kept](b.md)",
+			(target) => ({ url: "/" + target }),
+			() => code,
+		);
+		assert.equal(rewritten, code + "\n\n[kept](/b.md)");
 	});
 
 	it("throws loudly on missing, unclosed, or escaping <<< snippet includes", () => {
@@ -589,6 +677,13 @@ describe("build-llms-txt", () => {
 			assert.ok(check().some((e) => e.includes(`${SKILL_PATH}: empty`)));
 			writeFileSync(skillPath, header + valid);
 			assert.deepEqual(check(), []);
+			files.add("index.html");
+			writeFileSync(
+				join(tmp, "llms-full.txt"),
+				`# Table\n\n| Name |\n| --- |\n| [Root](${prefix.slice(0, -1)}) |`,
+			);
+			assert.deepEqual(check(), []);
+			writeFileSync(join(tmp, "llms-full.txt"), valid);
 			for (const file of ["llms-full.txt", recipe, SKILL_PATH]) {
 				writeFileSync(join(tmp, file), "   \n");
 				assert.ok(check().some((error) => error.includes(`${file}: empty`)));
@@ -605,6 +700,8 @@ describe("build-llms-txt", () => {
 						"[bad]: more.md",
 						"[base](https://wridgeu.github.io/ui5-lib-misc-util/next/llms.txt)",
 						"[source](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/README.md)",
+						'<img src="https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/main/a.png">',
+						"[wrong](//wridgeu.github.io/ui5-lib-misc-util/next/llms.txt)",
 					].join("\n"),
 				);
 				const errors = check();
@@ -615,6 +712,8 @@ describe("build-llms-txt", () => {
 					"more.md",
 					"unexpected site base",
 					"unexpected repository ref",
+					"unexpected repository ref in https://raw.githubusercontent.com/",
+					"unexpected site base in //wridgeu",
 				]) {
 					assert.ok(
 						errors.some((e) => e.startsWith(file + ":") && e.includes(issue)),
@@ -659,6 +758,12 @@ describe("build-llms-txt", () => {
 			assert.equal(readFileSync(join(pagesDir, "llms.txt"), "utf8"), "next-llms");
 			assert.equal(readFileSync(join(pagesDir, "llms-full.txt"), "utf8"), "next-full");
 
+			// A replacement of the only usable snapshot must not leave stale root links.
+			updatePagesTree({ pagesDir, distDir: partialRel, version: "next" });
+			assert.equal(existsSync(join(pagesDir, "llms.txt")), false);
+			assert.equal(existsSync(join(pagesDir, "llms-full.txt")), false);
+			updatePagesTree({ pagesDir, distDir: nextDist, version: "next" });
+
 			// A partial stable pair (llms.txt without llms-full.txt) does not overwrite the complete pair.
 			updatePagesTree({ pagesDir, distDir: partialRel, version: "v0.1.3" });
 			assert.equal(readFileSync(join(pagesDir, "llms.txt"), "utf8"), "next-llms");
@@ -666,6 +771,12 @@ describe("build-llms-txt", () => {
 
 			// Promoting a stable release with both artifacts pins root to v0.2.0.
 			updatePagesTree({ pagesDir, distDir: fullRel, version: "v0.2.0" });
+			assert.equal(readFileSync(join(pagesDir, "llms.txt"), "utf8"), "v0.2.0-llms");
+			assert.equal(readFileSync(join(pagesDir, "llms-full.txt"), "utf8"), "v0.2.0-full");
+
+			// A whitespace-only bundle cannot displace the most recent complete release.
+			writeFileSync(join(partialRel, "llms-full.txt"), " \n");
+			updatePagesTree({ pagesDir, distDir: partialRel, version: "v0.3.0" });
 			assert.equal(readFileSync(join(pagesDir, "llms.txt"), "utf8"), "v0.2.0-llms");
 			assert.equal(readFileSync(join(pagesDir, "llms-full.txt"), "utf8"), "v0.2.0-full");
 

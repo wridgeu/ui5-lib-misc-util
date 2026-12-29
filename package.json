@@ -71,6 +71,7 @@
 		"oxfmt": "^0.82.0",
 		"oxlint": "^1.98.0",
 		"oxlint-tsgolint": "7.0.2009",
+		"parse5": "^7.3.0",
 		"patch-package": "^8.0.1",
 		"postcss-less": "^8.1.0",
 		"properties-file": "^5.0.8",

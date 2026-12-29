@@ -6,7 +6,15 @@
 // Usage:
 //   node scripts/docs/publish-pages.mjs --pages-dir <dir> --dist-dir <dir> --version <next|vX.Y.Z> [--base-path /ui5-lib-misc-util]
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -54,6 +62,29 @@ function readManifest(pagesDir) {
 	const path = resolve(pagesDir, "versions.json");
 	if (!existsSync(path)) return { latest: null, versions: [] };
 	return JSON.parse(readFileSync(path, "utf8"));
+}
+
+/**
+ * Keep the two root files together. An older release can predate the
+ * generator, and a replacement snapshot can remove the last usable pair.
+ * @param {string} pagesDir @param {string[]} candidates Stable tags newest first, then next.
+ */
+function mirrorLlmsFiles(pagesDir, candidates) {
+	const names = ["llms.txt", "llms-full.txt"];
+	const source = candidates.find((dir) =>
+		names.every((name) => {
+			const path = resolve(pagesDir, dir, name);
+			return (
+				statSync(path, { throwIfNoEntry: false })?.isFile() &&
+				readFileSync(path, "utf8").trim()
+			);
+		}),
+	);
+	for (const name of names) {
+		const target = resolve(pagesDir, name);
+		if (source) cpSync(resolve(pagesDir, source, name), target);
+		else rmSync(target, { force: true });
+	}
 }
 
 /**
@@ -114,20 +145,7 @@ export function updatePagesTree(options) {
 	mkdirSync(resolve(pagesDir, "latest"), { recursive: true });
 	writeFileSync(resolve(pagesDir, "latest/index.html"), redirectHtml, "utf8");
 
-	// Mirror the newest stable release that ships both `llms.txt` and `llms-full.txt`
-	// to the Pages root, falling back to `next/` when older releases predate them.
-	const llmsCandidates = [...stableTags, ...(existingTags.has("main") ? ["next"] : [])];
-	const llmsSourceDir = llmsCandidates
-		.map((dir) => resolve(pagesDir, dir))
-		.find(
-			(dir) =>
-				existsSync(resolve(dir, "llms.txt")) && existsSync(resolve(dir, "llms-full.txt")),
-		);
-	if (llmsSourceDir) {
-		for (const fileName of ["llms.txt", "llms-full.txt"]) {
-			cpSync(resolve(llmsSourceDir, fileName), resolve(pagesDir, fileName));
-		}
-	}
+	mirrorLlmsFiles(pagesDir, existingTags.has("main") ? [...stableTags, "next"] : stableTags);
 
 	return nextManifest;
 }

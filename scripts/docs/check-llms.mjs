@@ -86,7 +86,9 @@ function inspectMarkdown(name, source, errors) {
 	if (name === "llms.txt") checkIndex(tokens, errors);
 	const hasBody = tokens.some(
 		(token) =>
-			token.type === "paragraph_open" || (token.type === "fence" && token.content.trim()),
+			token.type === "paragraph_open" ||
+			token.type === "table_open" ||
+			((token.type === "fence" || token.type === "code_block") && token.content.trim()),
 	);
 	if (!hasBody) errors.push(`${name}: empty document or missing body`);
 	for (const token of tokens) {
@@ -119,22 +121,26 @@ export function checkSourceLink(target, name, repoRef, errors) {
  * @param {string[]} errors
  */
 function siteTarget(target, name, urlBase, repoRef, errors) {
-	const url = target.startsWith("#") ? new URL(name + target, urlBase) : URL.parse(target);
+	const url = target.startsWith("#")
+		? new URL(name + target, urlBase)
+		: URL.parse(target.startsWith("//") ? "https:" + target : target);
 	if (!url) {
 		errors.push(`${name}: unresolved relative link ${target}`);
 		return undefined;
 	}
 	if (url.origin !== SITE_ORIGIN) {
-		checkSourceLink(target, name, repoRef, errors);
+		checkSourceLink(url.href, name, repoRef, errors);
 		return undefined;
 	}
-	if (!url.href.startsWith(urlBase)) {
+	const root = new URL(urlBase).pathname;
+	if (url.pathname === root.slice(0, -1)) url.pathname = root;
+	if (!url.pathname.startsWith(root)) {
 		if (url.pathname.startsWith(PROJECT_BASE))
 			errors.push(`${name}: unexpected site base in ${target} (expected ${urlBase})`);
 		return undefined;
 	}
 	try {
-		const path = decodeURIComponent(url.pathname.slice(new URL(urlBase).pathname.length));
+		const path = decodeURIComponent(url.pathname.slice(root.length));
 		return { path, anchor: decodeURIComponent(url.hash.slice(1)) };
 	} catch {
 		errors.push(`${name}: malformed URL escape in ${target}`);

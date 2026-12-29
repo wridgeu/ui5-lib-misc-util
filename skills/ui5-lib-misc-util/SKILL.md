@@ -20,8 +20,8 @@ and `packages/lib/src/`. In a checkout, use the local files for that revision.
 
 For discovery, start with [llms.txt](https://wridgeu.github.io/ui5-lib-misc-util/llms.txt)
 and use [llms-full.txt](https://wridgeu.github.io/ui5-lib-misc-util/llms-full.txt)
-for cross-module work. Check the version before using the links below. The root
-index can advance independently of the app. Check default and named imports,
+for cross-module work. The index may describe a different version from the app.
+Verify the version before following the links below. Check default and named imports,
 protected members, and inherited settings against the selected API page.
 
 ## Install the library

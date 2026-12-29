@@ -129,7 +129,12 @@ export function expandSnippetInclude(line, fileDir, rootDir) {
  * @param {string} path
  */
 function encodePath(path) {
-	return path.split("/").map(encodeURIComponent).join("/");
+	return path
+		.split("/")
+		.map(encodeURIComponent)
+		.join("/")
+		.replaceAll("(", "%28")
+		.replaceAll(")", "%29");
 }
 
 /** @param {string} path @param {string} absFile */

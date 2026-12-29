@@ -95,15 +95,17 @@ function reportBroken(file, target, reason) {
  * @param {string} relPart
  */
 function validateFileTarget(file, target, baseDir, relPart) {
-	const [rawPath, anchor] = relPart.split("#");
+	const [rawPath, rawAnchor] = relPart.split("#");
 	const cleanPath = rawPath.split("?")[0];
 	if (!cleanPath) {
 		reportBroken(file, target, "empty file portion");
 		return;
 	}
 	let path;
+	let anchor;
 	try {
 		path = decodeURIComponent(cleanPath);
+		anchor = rawAnchor && decodeURIComponent(rawAnchor);
 	} catch {
 		reportBroken(file, target, "malformed URL escape");
 		return;
@@ -146,7 +148,13 @@ function checkMarkdownLink(file, target, anchors) {
 		return;
 	}
 	if (target.startsWith("#")) {
-		const anchor = target.slice(1);
+		let anchor;
+		try {
+			anchor = decodeURIComponent(target.slice(1));
+		} catch {
+			reportBroken(file, target, "malformed URL escape");
+			return;
+		}
 		if (anchors.has(anchor)) {
 			okCount += 1;
 		} else {

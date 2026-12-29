@@ -41,6 +41,11 @@ export function formatImportSnippet(mod) {
 		return lines.join("\n");
 	}
 	const sample = named.slice(0, 6);
+	// If there is a runtime export, show one even when the first six are types.
+	if (!defaultName && sample.every(isTypeImport)) {
+		const value = named.find((s) => !isTypeImport(s));
+		if (value) sample[sample.length - 1] = value;
+	}
 	// A list of inline type specifiers still emits an empty runtime import
 	// with verbatimModuleSyntax. Use a statement-level type import instead.
 	const typesOnly = !defaultName && sample.every(isTypeImport);

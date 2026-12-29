@@ -2,6 +2,7 @@ import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
 import { ALLOWED_STATIC_DEMO_EXTENSIONS } from "./build-demo-pages.mjs";
 import { checkLlmsArtifacts, checkSourceLink, hasDistTarget } from "./check-llms.mjs";
+import { htmlTargets } from "./markdown.mjs";
 import { normalizeBase, resolveRepoRefFromBase } from "./versions.mjs";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
@@ -73,36 +74,6 @@ const LEAKED_VUE_TOKENS = [
 
 const UNRENDERED_VUE_TAGS = VUE_COMPONENT_NAMES.map((name) => `<${name.toLowerCase()}`);
 
-/** Verifies that every root-relative `<img src>` carries `base` and resolves to a real file in `distDir`. */
-/**
- * @param {string} rel
- * @param {string} html
- * @param {string[]} errors
- * @param {string} base
- * @param {string} distDir
- */
-function checkLocalImageAssets(rel, html, errors, base, distDir) {
-	for (const [, src] of html.matchAll(/<img\b[^>]*\bsrc="(\/[^"]*)"/g)) {
-		if (src.startsWith("//")) continue;
-		const cleanSrc = src.split(/[?#]/, 1)[0];
-		if (!cleanSrc.startsWith(base)) {
-			errors.push(`${rel}: image src ${src} is missing the site base ${base}`);
-			continue;
-		}
-		const rawRel = cleanSrc.slice(base.length);
-		let assetRel = rawRel;
-		try {
-			assetRel = decodeURIComponent(rawRel);
-		} catch {
-			// Keep rawRel so malformed percent-escapes fail existence check below.
-		}
-		const absAsset = assetRel ? join(distDir, assetRel) : "";
-		if (!absAsset || !statSync(absAsset, { throwIfNoEntry: false })?.isFile()) {
-			errors.push(`${rel}: missing image asset ${src}`);
-		}
-	}
-}
-
 /**
  * @param {string} rel
  * @param {string} html
@@ -112,39 +83,32 @@ function checkLocalImageAssets(rel, html, errors, base, distDir) {
  */
 function checkHtmlLinks(rel, html, errors, base, files) {
 	const repoRef = resolveRepoRefFromBase(base);
-	for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
-		const href = /\bhref="([^"]*)"/i.exec(tag)?.[1];
-		if (!href) continue;
-		checkSourceLink(href, rel, repoRef, errors);
-		// Links that open a new tab bypass VitePress's router.
-		if (!href.startsWith("/") || !/\btarget="_blank"/i.test(tag)) continue;
-		const parsed = URL.parse(href, "https://example.invalid");
-		if (!parsed || parsed.origin !== "https://example.invalid") continue;
+	for (const { url, target, image } of htmlTargets(html)) {
+		if (!url) continue;
+		const parsed = URL.parse(url, "https://example.invalid");
+		if (!parsed) continue;
+		checkSourceLink(parsed.href, rel, repoRef, errors);
+		if (/^(?:\.\.\/)+packages\//.test(url)) {
+			errors.push(`${rel}: unrewritten relative repo link ${url}`);
+		}
+		// Root-relative images and links that open a new tab bypass VitePress's router.
+		if (!image && target !== "_blank") continue;
+		if (!url.startsWith("/") || parsed.origin !== "https://example.invalid") continue;
 		if (!parsed.pathname.startsWith(base)) {
-			errors.push(`${rel}: new-tab link ${href} is missing the site base ${base}`);
+			const label = image ? "image src" : "new-tab link";
+			errors.push(`${rel}: ${label} ${url} is missing the site base ${base}`);
 			continue;
 		}
-		const rawPath = parsed.pathname.slice(base.length);
-		let cleanPath = rawPath;
+		let path;
 		try {
-			cleanPath = decodeURIComponent(rawPath);
+			path = decodeURIComponent(parsed.pathname.slice(base.length));
 		} catch {
-			// Keep rawPath so malformed percent-escapes fail target resolution below.
+			errors.push(`${rel}: malformed URL escape in ${url}`);
+			continue;
 		}
-		if (!hasDistTarget(files, cleanPath)) {
-			errors.push(`${rel}: broken new-tab link ${href}`);
+		if (image ? !files.has(path) : !hasDistTarget(files, path)) {
+			errors.push(`${rel}: ${image ? "missing image asset" : "broken new-tab link"} ${url}`);
 		}
-	}
-}
-
-/**
- * @param {string} rel
- * @param {string} html
- * @param {string[]} errors
- */
-function checkBrokenRelativeSourceLinks(rel, html, errors) {
-	for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="((?:\.\.\/)+packages\/[^"]*)"/gi)) {
-		errors.push(`${rel}: unrewritten relative repo link ${href}`);
 	}
 }
 
@@ -170,10 +134,9 @@ function checkLocalSearchIndex(distDir, errors) {
  * @param {string} html
  * @param {string[]} errors
  * @param {string} base
- * @param {string} distDir
  * @param {Set<string>} files
  */
-function checkHtmlFile(rel, html, errors, base, distDir, files) {
+function checkHtmlFile(rel, html, errors, base, files) {
 	if (/class="[^"]*\blanguage-mermaid\b/.test(html)) {
 		errors.push(`${rel}: contains unrendered Mermaid code block (language-mermaid)`);
 	}
@@ -205,10 +168,6 @@ function checkHtmlFile(rel, html, errors, base, distDir, files) {
 	}
 
 	checkHtmlLinks(rel, html, errors, base, files);
-	checkBrokenRelativeSourceLinks(rel, html, errors);
-
-	// Verify local root-relative image assets exist in the built output (accounting for site base).
-	checkLocalImageAssets(rel, html, errors, base, distDir);
 
 	const isApiPage = rel.startsWith("api/") && rel !== "api/index.html";
 	if (isApiPage && (!html.includes("sdk-code-block") || !html.includes('class="copy"'))) {
@@ -253,7 +212,6 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 			readFileSync(join(distDir, rel), "utf8"),
 			errors,
 			base,
-			distDir,
 			files,
 		);
 		mermaidRenderedCount += mermaidCount;

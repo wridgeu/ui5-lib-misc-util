@@ -728,13 +728,15 @@ describe("checkSiteBuild", () => {
 				const wrongRef = base.endsWith("/next/") ? "v0.1.2" : "main";
 				writeFileSync(
 					join(tmp, "guides/diagram.html"),
-					`<a href="https://github.com/wridgeu/ui5-lib-misc-util/blob/${wrongRef}/README.md">Source</a>`,
+					[
+						'<div class="sdk-mermaid pele"><svg viewBox="0 0 10 10"></svg></div>',
+						`<a href="https://github.com/wridgeu/ui5-lib-misc-util/blob/${wrongRef}/README.md">Source</a>`,
+						`<img src='https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/${wrongRef}/a.png'>`,
+					].join("\n"),
 				);
-				assert.ok(
-					checkSiteBuild(tmp, base).errors.some((e) =>
-						e.includes("unexpected repository ref"),
-					),
-				);
+				const errors = checkSiteBuild(tmp, base).errors;
+				assert.equal(errors.length, 2);
+				assert.ok(errors.every((e) => e.includes("unexpected repository ref")));
 			} finally {
 				rmSync(tmp, { recursive: true, force: true });
 			}

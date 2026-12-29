@@ -248,6 +248,8 @@ describe("check-md-links", () => {
 					'<a id="manual"></a>',
 					"",
 					"[self](#manual)",
+					"[encoded fragment](#%6Danual)",
+					"[encoded heading](./target.md#%73ub-section)",
 				].join("\n"),
 			);
 			const okRes = spawnSync(
