@@ -166,7 +166,7 @@ npm test -- --project "e2e*"   # standalone and launchpad E2E
 
 Browser tests run in Playwright's pinned headless Chromium. Run `npx playwright install chromium` once on a fresh machine. Filter QUnit modules with `UI5_TEST_FILTER` using comma-separated substrings (for example, `UI5_TEST_FILTER=ScannerInput npm run test:qunit`).
 
-Pure math, layout, parser, and barcode helpers (`StackHelper.ts`, `GridEngine.ts`, `CellGridHelper.ts`, `BasicCellGridHelper.ts`, `scanner/parsers.ts`, `barcode/BarcodeGenerator.ts`, `barcode/BwipJsEncoder.ts`, `barcode/BarcodeError.ts`) also run under Node without a browser for fast property-based and mutation testing:
+The [mutation targets](packages/lib/stryker.config.json) cover layout, scanner and barcode helpers. Their property and mutation tests run directly under Node.
 
 ```bash
 npm run test:property  # fast-check property tests for spatial, scanner, and barcode helpers
@@ -176,7 +176,7 @@ npm run test:engine    # GridEngine QUnit files under Node (no browser)
 npm run test:mutation  # Stryker on pure math/helper modules; report in reports/mutation/mutation.html
 ```
 
-`test:mutation` takes minutes, so it is a manual check, not part of `npm test` or `npm run check`.
+Run `test:mutation` manually. The Node runner resolves UI5 imports through [its preload](packages/lib/test/fuzz/register.mjs). The sandbox omits `tsconfig.json` because Stryker 10 tries to rewrite it with a compiler API removed in TypeScript 7. The regular `npm run check` still type-checks the library and tests.
 
 ### Quality checks
 

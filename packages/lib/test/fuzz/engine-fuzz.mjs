@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Full-scale GridEngine fuzz harness: 5 seeds x 25 000 iterations.
-// Run via `npm run test:fuzz`; loader.mjs maps the UI5 specifiers.
+// Run via `npm run test:fuzz`; register.mjs maps the UI5 specifiers.
 
 import { runFuzz } from "../shared/engine-fuzz-core.ts";
 

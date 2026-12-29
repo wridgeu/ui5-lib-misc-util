@@ -17,5 +17,5 @@
 		"src/barcode/BwipJsEncoder.ts",
 		"src/barcode/BarcodeError.ts"
 	],
-	"ignorePatterns": ["dist"]
+	"ignorePatterns": ["dist", "reports", "tsconfig.json"]
 }
