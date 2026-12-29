@@ -82,6 +82,152 @@ for (const [low, mid, high] of [
 }
 
 QUnit.test(
+	"preview and committed bounds agree at each edge, including the total height limit",
+	(assert) => {
+		for (const [mode, baseHeight, limit, allowed] of [
+			["Load", 250, 400, 400],
+			["Total", 250, 650, 400],
+		] as const) {
+			const options = { baseHeight, maxHeightMode: mode };
+			const empty = buildStackSnapshot([], 600, 400, limit, undefined, options);
+			for (const [x, y, height, overhang, tooHigh] of [
+				[0, 0, allowed, false, false],
+				[-0.001, -0.001, allowed + 0.001, false, false],
+				[0.001, 0.001, allowed, false, false],
+				[-0.01, 0, allowed, true, false],
+				[0, -0.01, allowed, true, false],
+				[0.01, 0, allowed, true, false],
+				[0, 0.01, allowed, true, false],
+				[0, 0, allowed + 0.01, false, true],
+			] as const) {
+				const warnings: string[] = [];
+				const stack = buildStackSnapshot(
+					[makeBox({ x, y, height })],
+					600,
+					400,
+					limit,
+					(msg) => warnings.push(msg),
+					options,
+				);
+				const preview = checkStackPlacement(empty, x, y, 0, 600, 400, height);
+				const label = `${mode} ${x}/${y} height ${height}`;
+				assert.deepEqual(
+					[preview.overhang, preview.exceedsMaxHeight, preview.fits],
+					[overhang, tooHigh, !overhang && !tooHigh],
+					label,
+				);
+				assert.deepEqual(
+					[stack.hasOverhang, stack.exceedsMaxHeight],
+					[overhang, tooHigh],
+					label,
+				);
+				assert.strictEqual(warnings.length, overhang || tooHigh ? 1 : 0, label);
+				if (overhang) assert.ok(warnings[0].includes("overhangs"));
+				if (tooHigh)
+					assert.ok(
+						warnings[0].includes(
+							mode === "Total" ? "total maxHeight" : "exceeds maxHeight",
+						),
+					);
+			}
+		}
+	},
+);
+
+QUnit.test(
+	"an empty deck can exceed a total height limit but never a load-only or disabled limit",
+	(assert) => {
+		for (const [maxHeightMode, maxHeight, exceeded] of [
+			["Total", 100, true],
+			["Total", 150, false],
+			["Total", 0, false],
+			["Load", 100, false],
+		] as const) {
+			const snap = buildStackSnapshot([], 600, 400, maxHeight, undefined, {
+				baseHeight: 150,
+				maxHeightMode,
+			});
+			assert.strictEqual(snap.exceedsMaxHeight, exceeded);
+			assert.strictEqual(
+				checkStackPlacement(snap, 0, 0, 0, 1, 1, 0.0001).exceedsMaxHeight,
+				exceeded,
+			);
+		}
+	},
+);
+
+QUnit.test(
+	"zero limits disable warnings and ratios, and rounding noise at a positive limit is tolerated",
+	(assert) => {
+		for (const [limit, delta, exceeded] of [
+			[0, 0, false],
+			[100, 0, false],
+			[100, 5e-8, false],
+			[100, 2e-7, true],
+		] as const) {
+			const value = 100 + delta;
+			const snap = buildStackSnapshot(
+				[makeBox({ length: 1, width: 1, height: value, weight: value })],
+				100,
+				100,
+				0,
+				undefined,
+				{ maxVolume: limit, maxWeight: limit },
+			);
+			assert.strictEqual(snap.exceedsMaxVolume, exceeded);
+			assert.strictEqual(snap.exceedsMaxWeight, exceeded);
+			assert.strictEqual(snap.volumeUtilization, limit ? value / limit : null);
+			assert.strictEqual(snap.weightUtilization, limit ? value / limit : null);
+		}
+	},
+);
+
+QUnit.test("invalid inputs report the affected fields, while valid zeroes stay quiet", (assert) => {
+	for (const bad of [NaN, -1]) {
+		const warnings: string[] = [];
+		const snapshot = buildStackSnapshot(
+			[
+				makeBox({ layer: bad, sequence: bad, weight: bad, x: NaN, y: Infinity, z: -1 }),
+				makeBox({ x: 600, weight: 0 }),
+				makeBox({ key: "", y: 400 }),
+				makeBox({ key: "", y: 400, x: 600 }),
+			],
+			0,
+			800,
+			bad,
+			(msg) => warnings.push(msg),
+			{ maxVolume: bad, maxWeight: bad, tareWeight: bad },
+		);
+		const box = snapshot.boxes[0];
+		assert.deepEqual(
+			[box.x, box.y, box.z, box.layer, box.sequence, box.weight],
+			[0, 0, 0, 1, 0, 0],
+		);
+		for (const field of [
+			"carrier dimensions",
+			"maxHeight",
+			"maxVolume",
+			"maxWeight",
+			"tareWeight",
+			"invalid layer",
+			"invalid sequence",
+			"invalid weight",
+			"x coordinate",
+			"y coordinate",
+			"negative z",
+			"duplicate StackItem key 'B1'",
+		]) {
+			assert.strictEqual(warnings.filter((m) => m.includes(field)).length, 1, field);
+		}
+		assert.strictEqual(
+			warnings.length,
+			12,
+			"no duplicate warnings for blank keys or zero defaults",
+		);
+	}
+});
+
+QUnit.test(
 	"an item taller than its layer occupies every layer its vertical extent crosses",
 	(assert) => {
 		const snap = buildStackSnapshot(
