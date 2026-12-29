@@ -7,6 +7,12 @@ import ScannerInputRenderer from "./ScannerInputRenderer";
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
 
+type DebounceState =
+	| { mode: "idle" }
+	| { mode: "Leading"; until: number }
+	| { mode: "Dedupe"; until: number; rawValue: string; parsedValue: string }
+	| { mode: "Trailing"; timer: ReturnType<typeof setTimeout> };
+
 function composedContains(ancestor: globalThis.Element, node: globalThis.Element): boolean {
 	let current: globalThis.Element | null = node;
 	while (current) {
@@ -359,12 +365,8 @@ export default class ScannerInput extends InputBase {
 
 	static readonly renderer: Partial<typeof ScannerInputRenderer> = ScannerInputRenderer;
 
-	private _debounceTimer?: ReturnType<typeof setTimeout>;
+	private _debounce: DebounceState = { mode: "idle" };
 	private _ownsEnter = false;
-	private _leadingBlockedUntil = 0;
-	private _dedupeUntil = 0;
-	private _lastSubmittedValue: string | undefined;
-	private _lastCommittedValue: string | undefined;
 
 	/**
 	 * Subclass hook. Default pass-through. Override in a subclass to
@@ -468,8 +470,7 @@ export default class ScannerInput extends InputBase {
 			return;
 		}
 		// A newer Enter supersedes an armed Trailing commit even when the guard suppresses it.
-		clearTimeout(this._debounceTimer);
-		this._debounceTimer = undefined;
+		if (this._debounce.mode === "Trailing") this._resetDebounceState();
 		if (!this._canSubmit()) return;
 		this._ownsEnter = true;
 		key.setMarked?.();
@@ -499,47 +500,40 @@ export default class ScannerInput extends InputBase {
 	}
 
 	private _resetDebounceState(): void {
-		clearTimeout(this._debounceTimer);
-		this._debounceTimer = undefined;
-		this._leadingBlockedUntil = 0;
-		this._dedupeUntil = 0;
-		this._lastSubmittedValue = undefined;
-		this._lastCommittedValue = undefined;
+		// UI5 calls setters from applySettings before the field initializer runs.
+		if (this._debounce?.mode === "Trailing") clearTimeout(this._debounce.timer);
+		this._debounce = { mode: "idle" };
 	}
 
 	private _submitDebounced(rawValue: string, debounceMs: number): void {
 		const mode = this.getDebounceMode();
-		if (mode === "Leading") {
-			const now = Date.now();
-			if (now < this._leadingBlockedUntil) {
-				if (this.getClearOnSubmit()) this.setValue("");
-				return;
-			}
-			if (this._commit(rawValue).committed && !this.isDestroyed()) {
-				this._leadingBlockedUntil = now + debounceMs;
-			}
+		if (mode === "Trailing") {
+			const timer = setTimeout(() => {
+				this._debounce = { mode: "idle" };
+				this._commit(rawValue);
+			}, debounceMs);
+			this._debounce = { mode, timer };
 			return;
 		}
-		if (mode === "Dedupe") {
-			const now = Date.now();
-			const isDuplicate =
-				this._lastSubmittedValue === rawValue || this._lastCommittedValue === rawValue;
-			if (isDuplicate && now < this._dedupeUntil) {
-				if (this.getClearOnSubmit()) this.setValue("");
-				return;
-			}
-			const result = this._commit(rawValue);
-			if (result.committed && !this.isDestroyed()) {
-				this._lastSubmittedValue = rawValue;
-				this._lastCommittedValue = result.parsedValue;
-				this._dedupeUntil = now + debounceMs;
-			}
+
+		const state = this._debounce;
+		const now = Date.now();
+		if (
+			(state.mode === "Leading" && now < state.until) ||
+			(state.mode === "Dedupe" &&
+				now < state.until &&
+				(rawValue === state.rawValue || rawValue === state.parsedValue))
+		) {
+			if (this.getClearOnSubmit()) this.setValue("");
 			return;
 		}
-		this._debounceTimer = setTimeout(() => {
-			this._debounceTimer = undefined;
-			this._commit(rawValue, true);
-		}, debounceMs);
+
+		const parsedValue = this._commit(rawValue);
+		// A synchronous listener can reset the window or submit a different scan.
+		if (parsedValue === undefined || this._debounce !== state || this.isDestroyed()) return;
+		const until = now + debounceMs;
+		this._debounce =
+			mode === "Leading" ? { mode, until } : { mode, until, rawValue, parsedValue };
 	}
 
 	onkeyup(event: jQuery.Event): void {
@@ -593,30 +587,40 @@ export default class ScannerInput extends InputBase {
 		return false;
 	}
 
-	private _commit(
-		rawValue: string,
-		fromTrailingTimer = false,
-	): { committed: boolean; parsedValue?: string } {
-		if (!this._canSubmit()) return { committed: false };
+	/** InputBase leaves the property unchanged until the next change event. */
+	private _inputMatches(value: string): boolean {
+		const input = this.getFocusDomRef();
+		return (
+			this.getValue() === value &&
+			(!(input instanceof HTMLInputElement) || input.value === value)
+		);
+	}
+
+	/** Return the committed value, including an empty string, or undefined on cancellation. */
+	private _commit(rawValue: string): string | undefined {
+		if (!this._canSubmit()) return undefined;
 		const resolved = this._resolveParsed(rawValue);
 		if (!resolved.ok) {
 			const allowed = this.fireParserError({ rawValue, error: resolved.error });
-			if (!allowed || this.getCancelOnParseError()) {
-				return { committed: false };
-			}
+			if (!allowed || this.getCancelOnParseError()) return undefined;
 		}
-		if (!this._canSubmit()) return { committed: false };
+		if (!this._canSubmit()) return undefined;
 		const parsedValue = resolved.value;
-		const valueUnchanged = !fromTrailingTimer || this.getValue() === rawValue;
-		if (parsedValue !== rawValue && valueUnchanged) {
+		const ownsInput = this._inputMatches(rawValue);
+		if (parsedValue !== rawValue && ownsInput) {
 			this.setValue(parsedValue);
-			if (!this._canSubmit()) return { committed: false };
+			if (!this._canSubmit()) return undefined;
 		}
 		this.fireSubmit({ value: parsedValue, rawValue });
-		if (!this.isDestroyed() && this.getClearOnSubmit() && valueUnchanged) {
+		if (
+			ownsInput &&
+			!this.isDestroyed() &&
+			this.getClearOnSubmit() &&
+			this._inputMatches(parsedValue)
+		) {
 			this.setValue("");
 		}
-		return { committed: true, parsedValue };
+		return parsedValue;
 	}
 
 	private _resolveParsed(

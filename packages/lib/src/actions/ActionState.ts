@@ -437,8 +437,10 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		}
 		this._running = id;
 		this._setMessage("", "Information");
-		this._update();
 		try {
+			// A synchronous busy binding can dispose the owner during publication.
+			this._update();
+			if (this._destroyed) return "dropped";
 			await this._settings.handlers[id](arg);
 			return "executed";
 		} catch (error) {

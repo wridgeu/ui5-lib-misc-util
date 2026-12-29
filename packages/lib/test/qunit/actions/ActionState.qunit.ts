@@ -1057,6 +1057,22 @@ QUnit.test(
 	},
 );
 
+QUnit.test("a busy binding can destroy the owner before the handler starts", async (assert) => {
+	const start = sinon.spy();
+	const actions = new ActionState<State, Id>({
+		state: { ready: true, count: 0, station: true },
+		rules,
+		handlers: { start, add: () => undefined, print: () => undefined },
+	});
+	const busy = actions.getModel().bindProperty("/busy");
+	busy.attachChange(() => {
+		if (busy.getValue()) actions.destroy();
+	});
+	assert.strictEqual(await actions.execute("start"), "dropped");
+	assert.notOk(start.called, "no work starts after the owner has been destroyed");
+	busy.destroy();
+});
+
 QUnit.test(
 	"dropWhileBusy allows immediate execute() when /busy transitions to false synchronously during _update()",
 	async (assert: Assert) => {
