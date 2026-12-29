@@ -217,8 +217,10 @@ describe("extractApi", () => {
 
 	it("keeps the original kind, UI5 registration and generics on every local re-export", () => {
 		const modules = new Map(model.modules.map((mod) => [mod.id, mod]));
+		let count = 0;
 		for (const symbol of model.modules.flatMap((mod) => mod.symbols)) {
 			if (!symbol.reExportedFrom || symbol.external) continue;
+			count += 1;
 			const name = symbol.reExportedName ?? symbol.name;
 			const original = modules
 				.get(symbol.reExportedFrom)
@@ -228,6 +230,7 @@ describe("extractApi", () => {
 			assert.equal(symbol.isUi5Type, original.isUi5Type, symbol.fqn);
 			assert.deepEqual(symbol.typeParameters, original.typeParameters, symbol.fqn);
 		}
+		assert.ok(count > 0, "expected at least one local re-export");
 	});
 
 	it("extracts full inheritance chains with UI5 and internal library links", () => {
@@ -322,7 +325,7 @@ describe("extractApi", () => {
 		const members = dialog?.symbols.find((s) => s.isDefault)?.members;
 		assert.ok(members);
 		assert.equal(members.methods?.find((m) => m.name === "onData")?.abstract, true);
-		assert.ok(!members.methods?.find((m) => m.name === "onInit")?.abstract);
+		assert.equal(members.methods?.find((m) => m.name === "onInit")?.abstract, false);
 		assert.equal(
 			members.properties?.find((p) => p.name === "ownerComponent")?.visibility,
 			"protected",

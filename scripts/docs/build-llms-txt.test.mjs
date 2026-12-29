@@ -301,7 +301,8 @@ describe("summary and snippet helpers", () => {
 			base + asset + "#a%3Eb",
 		]);
 		assert.equal(rewritten.match(/\{target="_blank"\}/g)?.length, 3);
-		assert.ok(markdown.render(rewritten).includes('title="Wave"'));
+		assert.match(markdown.render(rewritten), /<img\b[^>]*title="Wave"/);
+		assert.match(markdown.render(refStandalone), /<img\b[^>]*title="T"/);
 		const emptyFirst = "[download][ref]\n\n[ref]: <>\n[REF]: ignored.md";
 		assert.equal(
 			rewriteMarkdown(emptyFirst, () => ({ url: "/wrong" })),
@@ -340,7 +341,7 @@ describe("summary and snippet helpers", () => {
 		}
 	});
 
-	it("formats named methods, all overloads, standalone functions, members, types, and UI5 metadata", () => {
+	it("formats named methods, all overloads, standalone functions, members, and deprecations", () => {
 		const fnText = formatSymbolCompact(
 			{
 				name: "addEventDelegateOnce",
@@ -452,18 +453,19 @@ describe("build-llms-txt", () => {
 				const slug = getApiSlug(mod.id);
 				const file = page(slug);
 				assert.ok(res.llmsFullTxt.includes("### `" + mod.id + "`"));
-				assert.ok(res.llmsFullTxt.includes(file.slice(file.indexOf("```ts"))), mod.id);
+				const start = file.indexOf("```ts");
+				assert.ok(start >= 0, mod.id);
+				assert.ok(res.llmsFullTxt.includes(file.slice(start)), mod.id);
 			}
 			assert.doesNotMatch(
 				res.llmsTxt,
 				/\{@link\b|<kbd\b|: (?:Fragments|Lib references?):|:\s*$/im,
 			);
 			assert.doesNotMatch(res.llmsFullTxt, /^<<<\s+/m);
-			for (const token of markdown.parse(res.llmsFullTxt, {})) {
-				for (const child of token.children ?? []) {
-					const href = child.attrGet("href") ?? child.attrGet("src");
-					if (href) assert.ok(href.startsWith("#") || URL.canParse(href), href);
-				}
+			const { links } = markdownTargets(markdown.parse(res.llmsFullTxt, {}));
+			assert.ok(links.length > 0, "expected links in llms-full.txt");
+			for (const href of links) {
+				assert.ok(href.startsWith("#") || URL.canParse(href), href);
 			}
 		});
 
@@ -742,21 +744,22 @@ describe("build-llms-txt", () => {
 				assert.ok(check().some((error) => error.includes(`${file}: empty`)));
 				writeFileSync(
 					join(tmp, file),
-					[
-						valid,
-						"",
-						`[missing](${prefix}absent.md)`,
-						`![missing](${prefix}image.png)`,
-						`[anchor](${prefix}${recipe}#missing)`,
-						"[ref][bad]",
-						"",
-						"[bad]: more.md",
-						"[base](https://wridgeu.github.io/ui5-lib-misc-util/next/llms.txt)",
-						"[source](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/README.md)",
-						'<img src="https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/main/a.png">',
-						"[wrong](//wridgeu.github.io/ui5-lib-misc-util/next/llms.txt)",
-						"See {@link Foo}.",
-					].join("\n"),
+					(file === SKILL_PATH ? header : "") +
+						[
+							valid,
+							"",
+							`[missing](${prefix}absent.md)`,
+							`![missing](${prefix}image.png)`,
+							`[anchor](${prefix}${recipe}#missing)`,
+							"[ref][bad]",
+							"",
+							"[bad]: more.md",
+							"[base](https://wridgeu.github.io/ui5-lib-misc-util/next/llms.txt)",
+							"[source](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/README.md)",
+							'<img src="https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/main/a.png">',
+							"[wrong](//wridgeu.github.io/ui5-lib-misc-util/next/llms.txt)",
+							"See {@link Foo}.",
+						].join("\n"),
 				);
 				const errors = check();
 				for (const issue of [
@@ -764,8 +767,8 @@ describe("build-llms-txt", () => {
 					"image.png",
 					"missing Markdown anchor",
 					"more.md",
-					"unexpected site base",
-					"unexpected repository ref",
+					"unexpected site base in https://wridgeu",
+					"unexpected repository ref in https://github.com/",
 					"unexpected repository ref in https://raw.githubusercontent.com/",
 					"unexpected site base in //wridgeu",
 					"raw JSDoc `{@link`",
