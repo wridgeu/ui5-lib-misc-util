@@ -175,6 +175,7 @@ type Pending = {
 
 /** One overload of an action or function in the $metadata JSON (`ODataMetaModel#requestData`). */
 type Overload = {
+	$kind?: "Action" | "Function";
 	$IsBound?: boolean;
 	$Parameter?: Array<{ $Type: string; $isCollection?: boolean }>;
 	$ReturnType?: { $Type: string; $isCollection?: boolean };
@@ -578,18 +579,25 @@ class ODataV4ModelHelper extends BaseObject {
 		operation: string,
 		options?: Omit<InvokeOptions, "parse"> & { parse?: Parser },
 	): Promise<unknown> {
-		const entity = options?.entity;
+		const {
+			entity,
+			groupId: requestedGroup,
+			parse,
+			parameters,
+			ignoreETag,
+			onStrictHandlingFailed,
+		} = options ?? {};
 		const parent = entity !== undefined && !isEntityTarget(entity) ? entity : undefined;
 		// The group UI5 will lock (ODataBinding#getGroupId): the Context's own group, else the
 		// model's. Taken before any await, so a submitBatch right after this call covers it.
 		let groupId: string;
 		try {
-			groupId = options?.groupId ?? parent?.getGroupId() ?? this._model.getGroupId();
+			groupId = requestedGroup ?? parent?.getGroupId() ?? this._model.getGroupId();
 		} catch (error) {
 			// A destroyed Context throws from getGroupId(); keep invoke() promise-only.
 			return Promise.reject(error);
 		}
-		return this._run(`invoke ${operation}`, groupId, options?.parse, async (markQueued) => {
+		return this._run(`invoke ${operation}`, groupId, parse, async (markQueued) => {
 			if (groupId === "$stream") {
 				throw fail(
 					"invoke",
@@ -605,34 +613,41 @@ class ODataV4ModelHelper extends BaseObject {
 			if (this._destroyed) return undefined;
 			const binding = this._model.bindContext(path, parent);
 			try {
-				for (const [key, value] of Object.entries(options?.parameters ?? {})) {
+				for (const [key, value] of Object.entries(parameters ?? {})) {
 					if (value !== undefined) binding.setParameter(key, value);
 				}
-				const userStrictHandler = options?.onStrictHandlingFailed;
-				const onStrictHandlingFailed = userStrictHandler
-					? async (messages: Message[]): Promise<boolean> => {
-							const confirmed = await userStrictHandler(messages);
-							if (confirmed && !this._destroyed) {
-								this._resubmitIfWaiting(groupId);
-							}
-							return confirmed;
-						}
-					: undefined;
 				const invoked = binding.invoke(
-					options?.groupId,
-					options?.ignoreETag,
-					onStrictHandlingFailed,
+					requestedGroup,
+					parent && resolved.overload?.$kind === "Action" ? ignoreETag : undefined,
+					this._strictHandler(groupId, onStrictHandlingFailed),
 				);
 				markQueued();
 				const rvc = await invoked;
+				if (this._destroyed) return undefined;
 				// Read before destroy: destroying the binding also destroys the RVC.
 				const data: unknown = await (rvc ?? binding).requestObject();
+				if (this._destroyed) return undefined;
 				return await resultOf(this._model.getMetaModel(), resolved.overload, data);
 			} finally {
 				// An unsubmitted API-group invoke retains its binding and queued request until model destroy, because this block runs only after `invoked` settles.
 				binding.destroy();
 			}
 		});
+	}
+
+	/** A true reply lets UI5 send the action again, even outside a helper-managed batch. */
+	private _strictHandler(
+		groupId: string,
+		handler: InvokeOptions["onStrictHandlingFailed"],
+	): InvokeOptions["onStrictHandlingFailed"] {
+		if (!handler) return undefined;
+		return async (messages) => {
+			if (this._destroyed) return false;
+			const confirmed = await handler(messages);
+			if (!confirmed || this._destroyed) return false;
+			this._resubmitIfWaiting(groupId);
+			return true;
+		};
 	}
 
 	/** Resolves an ActionImport/FunctionImport to its unbound overload. */

@@ -131,6 +131,34 @@ QUnit.test("parses V2 XML responseText with and without errordetails", (assert) 
 });
 
 QUnit.test(
+	"recognizes the Common severity alias and prefers the first valid severity",
+	(assert) => {
+		const error = {
+			message: "Order locked",
+			"@Common.numericSeverity": 4,
+			details: [
+				{ message: "Warning", "@Common.numericSeverity": 3 },
+				{
+					message: "Gateway wins",
+					"@SAP__common.numericSeverity": 2,
+					"@Common.numericSeverity": 3,
+				},
+				{
+					message: "Fallback",
+					"@SAP__common.numericSeverity": 0,
+					"@Common.numericSeverity": 1,
+				},
+				{ message: "Text wins", severity: "warning", "@Common.numericSeverity": 4 },
+			],
+		};
+		assert.deepEqual(
+			extractODataErrorMessages({ error }).map((entry) => entry.severity),
+			["error", "warning", "info", "success", "warning"],
+		);
+	},
+);
+
+QUnit.test(
 	"extracts SAP Gateway V4 error.error and error.details with numericSeverity",
 	(assert) => {
 		const v4Error = Object.assign(new Error("Warehouse task cannot be confirmed"), {

@@ -78,6 +78,7 @@ QUnit.test("bound action by plain name, no return value", async (assert) => {
 	try {
 		const result = await s.helper.invoke("ShareTrip", {
 			entity: RUSSELL,
+			ignoreETag: true, // An absolute target has no binding context to override.
 			parameters: { userName: "scottketchum", tripId: 0 },
 		});
 
@@ -195,7 +196,7 @@ QUnit.test("unbound function and action imports", async (assert) => {
 		const airport = await s.helper.invoke("GetNearestAirport", {
 			parameters: { lat: 33, lon: -118 },
 		});
-		const reset = await s.helper.invoke("ResetDataSource");
+		const reset = await s.helper.invoke("ResetDataSource", { ignoreETag: true });
 
 		assert.deepEqual(s.sent, [
 			"GET GetNearestAirport(lat=33,lon=-118)",

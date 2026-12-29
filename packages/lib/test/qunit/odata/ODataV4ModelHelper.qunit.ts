@@ -1564,41 +1564,103 @@ QUnit.test("getModel returns the wrapped OData V4 model", (assert) => {
 	assert.strictEqual(helper.getModel(), h.model, "returns the exact wrapped model instance");
 });
 
+QUnit.test("an EntityTarget forwards strict handling without forcing an ETag", async (assert) => {
+	let captured:
+		| {
+				groupId: string | undefined;
+				ignoreETag: boolean | undefined;
+				onStrictHandlingFailed: ((messages: unknown[]) => Promise<boolean>) | undefined;
+		  }
+		| undefined;
+	const strictHandler = (): Promise<boolean> => Promise.resolve(true);
+	const h = makeMockModel({
+		invoke: (groupId, _path, ignoreETag, onStrictHandlingFailed) => {
+			captured = { groupId, ignoreETag, onStrictHandlingFailed };
+			return Promise.resolve(undefined);
+		},
+	});
+	const helper = new ODataV4ModelHelper(h.model);
+
+	await helper.invoke(NS_OP, {
+		entity: ORDER,
+		groupId: "strictGroup",
+		ignoreETag: true,
+		onStrictHandlingFailed: strictHandler,
+	});
+
+	assert.strictEqual(captured?.groupId, "strictGroup", "groupId forwarded");
+	assert.strictEqual(captured?.ignoreETag, undefined, "absolute EntityTarget has no ETag");
+	assert.strictEqual(
+		typeof captured?.onStrictHandlingFailed,
+		"function",
+		"onStrictHandlingFailed forwarded",
+	);
+	const strictResult = await captured?.onStrictHandlingFailed?.([]);
+	assert.strictEqual(strictResult, true, "forwarded wrapper delegates to strictHandler");
+});
+
+QUnit.test("only relative bound actions can ignore an ETag", async (assert) => {
+	const flags: Array<boolean | undefined> = [];
+	const h = makeMockModel({
+		invoke: async (_group, _path, flag) => {
+			flags.push(flag);
+		},
+		operations: {
+			"ns.Read": [
+				{ $kind: "Function", $IsBound: true, $Parameter: [{ $Type: "ns.Parent" }] },
+			],
+		},
+	});
+	const helper = new ODataV4ModelHelper(h.model);
+	const entity = asContext(makeParentContext("$auto"));
+	await helper.invoke("Unbound", { ignoreETag: true });
+	await helper.invoke(NS_OP, { entity, ignoreETag: true });
+	await helper.invoke("ns.Read", { entity, ignoreETag: true });
+	assert.deepEqual(flags, [undefined, true, undefined]);
+	helper.destroy();
+});
+
 QUnit.test(
-	"invoke forwards ignoreETag and onStrictHandlingFailed to binding.invoke",
+	"destroy cancels a late or pending strict decision and skips reading the result",
 	async (assert) => {
-		let captured:
-			| {
-					groupId: string | undefined;
-					ignoreETag: boolean | undefined;
-					onStrictHandlingFailed: ((messages: unknown[]) => Promise<boolean>) | undefined;
-			  }
-			| undefined;
-		const strictHandler = (): Promise<boolean> => Promise.resolve(true);
+		const decision = deferred<boolean>();
+		const started = deferred<void>();
+		const response = deferred<undefined>();
+		let confirm!: () => Promise<boolean>;
+		let prompts = 0;
 		const h = makeMockModel({
-			invoke: (groupId, _path, ignoreETag, onStrictHandlingFailed) => {
-				captured = { groupId, ignoreETag, onStrictHandlingFailed };
-				return Promise.resolve(undefined);
+			invoke: (_group, _path, _ignore, strict) => {
+				confirm = () => strict!([]);
+				started.resolve();
+				return response.promise;
 			},
 		});
 		const helper = new ODataV4ModelHelper(h.model);
-
-		await helper.invoke(NS_OP, {
-			entity: ORDER,
-			groupId: "strictGroup",
-			ignoreETag: true,
-			onStrictHandlingFailed: strictHandler,
-		});
-
-		assert.strictEqual(captured?.groupId, "strictGroup", "groupId forwarded");
-		assert.strictEqual(captured?.ignoreETag, true, "ignoreETag forwarded");
-		assert.strictEqual(
-			typeof captured?.onStrictHandlingFailed,
-			"function",
-			"onStrictHandlingFailed forwarded",
+		const pending = quiet(
+			helper.invoke(NS_OP, {
+				entity: ORDER,
+				onStrictHandlingFailed: () => {
+					prompts++;
+					return decision.promise;
+				},
+			}),
 		);
-		const strictResult = await captured?.onStrictHandlingFailed?.([]);
-		assert.strictEqual(strictResult, true, "forwarded wrapper delegates to strictHandler");
+		await started.promise;
+		const inFlight = confirm();
+		helper.destroy();
+		decision.resolve(true);
+		assert.strictEqual(
+			await inFlight,
+			false,
+			"an old decision cannot authorize another request",
+		);
+		assert.strictEqual(await confirm(), false, "late decisions are refused");
+		assert.strictEqual(prompts, 1, "there is no late prompt");
+		response.resolve(undefined);
+		await rejectionOf(assert, pending);
+		await Promise.resolve();
+		assert.notOk(h.log.includes("requestObject"), "no result read after destruction");
+		assert.strictEqual(h.contextBindings[0].destroyCount, 1);
 	},
 );
 
