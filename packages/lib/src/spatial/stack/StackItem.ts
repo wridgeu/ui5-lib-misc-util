@@ -1,5 +1,4 @@
 import Element, { type MetadataOptions } from "sap/ui/core/Element";
-import type { StackBoxInput } from "./StackHelper";
 
 /**
  * A 3D placed item inside a `spatial/stack` view (`StackIsoView`, `StackElevationView`,
@@ -99,12 +98,13 @@ export default class StackItem extends Element {
 	};
 
 	/**
-	 * Converts this UI5 element into a plain `StackBoxInput` geometry object
-	 * consumed by `StackHelper`.
+	 * Captures this item for the next stack snapshot.
+	 *
+	 * @returns The current geometry and presentation values, with `ref` pointing back to this item.
 	 *
 	 * @internal
 	 */
-	public toGeometry(): StackBoxInput {
+	public toGeometry(this: StackItem) {
 		return {
 			key: this.getKey(),
 			x: this.getX(),

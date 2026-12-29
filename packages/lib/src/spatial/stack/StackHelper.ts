@@ -689,7 +689,7 @@ function collect3DCollisions(
 	return collisions;
 }
 
-/** Returns `true` when candidate placement coordinates and dimensions are all finite and positive. */
+/** Allows negative x/y for overhang checks and tolerates rounding at deck level. */
 function hasValidPlacementDims(
 	x: number,
 	y: number,
