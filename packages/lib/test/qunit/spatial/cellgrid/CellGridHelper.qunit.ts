@@ -1063,11 +1063,115 @@ QUnit.test("nearest search requires whole cells and a positive integer result li
 			`limit = ${value}`,
 		);
 	}
+	for (const value of [NaN, Infinity, 1.5]) {
+		assert.strictEqual(
+			CellGridHelper.findNearestFreePosition({ ...options, sourceCol: value }),
+			null,
+		);
+		assert.strictEqual(
+			CellGridHelper.findNearestFreePosition({ ...options, sourceRow: value }),
+			null,
+		);
+	}
 	assert.deepEqual(CellGridHelper.findNearestFreePositions(options, 2), [
 		{ column: 2, row: 2 },
 		{ column: 2, row: 1 },
 	]);
 });
+
+QUnit.test("a single legal anchor does not need storage for the whole grid", (assert) => {
+	const length = Number.MAX_SAFE_INTEGER;
+	const options = {
+		sourceCol: length,
+		sourceRow: 1,
+		columnSpan: length,
+		rowSpan: 1,
+		maxColumns: length,
+		maxRows: 1,
+		existingItems: [],
+		excludeIds: [],
+	};
+	assert.deepEqual(CellGridHelper.findNearestFreePosition(options), { column: 1, row: 1 });
+	assert.strictEqual(
+		CellGridHelper.findNearestFreePosition({
+			...options,
+			extraBlockers: [{ column: length, row: 1, columnSpan: 1, rowSpan: 1 }],
+		}),
+		null,
+	);
+});
+
+QUnit.test("a sparse grid keeps row-major ties across a large blocked rectangle", (assert) => {
+	const length = Number.MAX_SAFE_INTEGER;
+	const options = {
+		sourceCol: length,
+		sourceRow: length,
+		columnSpan: 1,
+		rowSpan: 1,
+		maxColumns: length,
+		maxRows: length,
+		existingItems: [],
+		excludeIds: [],
+	};
+	const blocker = { column: 2, row: 2, columnSpan: length - 1, rowSpan: length - 1 };
+	assert.deepEqual(
+		CellGridHelper.findNearestFreePositions({ ...options, extraBlockers: [blocker] }, 4),
+		[
+			{ column: length, row: 1 },
+			{ column: 1, row: length },
+			{ column: length - 1, row: 1 },
+			{ column: 1, row: length - 1 },
+		],
+	);
+	assert.deepEqual(
+		CellGridHelper.findNearestFreePositions(
+			{
+				...options,
+				extraBlockers: [blocker],
+				axisHint: { deltaCol: 1, deltaRow: 0 },
+			},
+			2,
+		),
+		[
+			{ column: 1, row: length },
+			{ column: length, row: 1 },
+		],
+	);
+});
+
+QUnit.test(
+	"malformed blockers cannot produce partial cells or silently allow overlap",
+	(assert) => {
+		const options = {
+			sourceCol: 1,
+			sourceRow: 1,
+			maxColumns: 3,
+			maxRows: 3,
+			columnSpan: 1,
+			rowSpan: 1,
+			existingItems: [],
+			excludeIds: [],
+		};
+		const valid = { column: 1, row: 1, columnSpan: 1, rowSpan: 1 };
+		for (const invalid of [
+			{ column: 0.5 },
+			{ row: 1.5 },
+			{ columnSpan: 0 },
+			{ rowSpan: -1 },
+			{ columnSpan: Infinity },
+			{ rowSpan: NaN },
+		]) {
+			assert.strictEqual(
+				CellGridHelper.findNearestFreePosition({
+					...options,
+					extraBlockers: [{ ...valid, ...invalid }],
+				}),
+				null,
+				JSON.stringify(invalid),
+			);
+		}
+	},
+);
 
 QUnit.test("returns source position when it is free", (assert: Assert) => {
 	const moving = createItem({ column: 2, row: 2, columnSpan: 1, rowSpan: 1 });

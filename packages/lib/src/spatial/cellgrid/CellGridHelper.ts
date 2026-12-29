@@ -227,7 +227,8 @@ export function findNearestFreePosition(
  * scoring as {@link findNearestFreePosition}. Used by
  * {@link findMultiItemDisplacement}'s backtracking fallback to try alternate
  * candidates when a greedy first choice cascades into a dead end. Invalid
- * grid dimensions, spans or result limits yield no positions.
+ * grid dimensions, source coordinates, blocker geometry or limits yield no positions.
+ * Sources and blockers may extend past the grid, but must use whole cells.
  *
  * @internal Same stability caveats as {@link findNearestFreePosition}.
  */
@@ -242,144 +243,159 @@ export function findNearestFreePositions(
 	const maxCol = maxColumns - columnSpan + 1;
 	const maxRow = maxRows - rowSpan + 1;
 
-	const candidates = _rankCandidates(options, maxCol, maxRow);
-	const stride = maxColumns + 1;
-	const occupied = _buildOccupancyBitmap(options, stride);
-	return _collectFreeCandidates(candidates, occupied, stride, columnSpan, rowSpan, limit);
+	const { sourceCol, sourceRow, axisHint } = options;
+	if (!Number.isSafeInteger(sourceCol) || !Number.isSafeInteger(sourceRow)) return [];
+	// The portion of the distance outside the grid is shared by every anchor.
+	const originCol = Math.max(1, Math.min(sourceCol, maxCol));
+	const originRow = Math.max(1, Math.min(sourceRow, maxRow));
+	const horizontal = Math.abs(axisHint?.deltaCol ?? 0);
+	const vertical = Math.abs(axisHint?.deltaRow ?? 0);
+
+	const pending: RankedRegion[] = [];
+	const results: { column: number; row: number }[] = [];
+
+	// The closest point in a free rectangle is the source projected onto it.
+	// If any point there lies on the preferred ray, this point does too.
+	const offer = (region: AnchorRegion): void => {
+		const { left, top, right, bottom } = region;
+		if (left >= right || top >= bottom) return;
+		const column = Math.max(left, Math.min(right - 1, sourceCol));
+		const row = Math.max(top, Math.min(bottom - 1, sourceRow));
+		const dc = column - sourceCol;
+		const dr = row - sourceRow;
+		const preferred =
+			axisHint !== undefined &&
+			((horizontal > vertical &&
+				dr === 0 &&
+				Math.sign(dc) !== Math.sign(axisHint.deltaCol)) ||
+				(vertical > horizontal &&
+					dc === 0 &&
+					Math.sign(dr) !== Math.sign(axisHint.deltaRow)));
+		const candidate = {
+			...region,
+			column,
+			row,
+			preferred,
+			dx: Math.abs(column - originCol),
+			dy: Math.abs(row - originRow),
+		};
+
+		// Each region contributes at least one distinct result. Lower-ranked
+		// regions cannot enter the first limit, even after splitting the winner.
+		if (pending.length === limit && compareRegions(candidate, pending[limit - 1]) >= 0) return;
+		pending.push(candidate);
+		pending.sort(compareRegions);
+		if (pending.length > limit) pending.pop();
+	};
+
+	for (const region of freeAnchorRegions(options, maxCol, maxRow)) offer(region);
+	while (pending.length > 0) {
+		const { column, row, left, top, right, bottom } = pending.shift()!;
+		results.push({ column, row });
+		if (results.length === limit) break;
+		// Partition around the selected anchor. Its row is split at the column.
+		offer({ left, top, right, bottom: row });
+		offer({ left, top: row + 1, right, bottom });
+		offer({ left, top: row, right: column, bottom: row + 1 });
+		offer({ left: column + 1, top: row, right, bottom: row + 1 });
+	}
+	return results;
 }
 
-interface NearestCandidate {
+/** Half-open bounds of legal top-left positions, independent of the item size. */
+interface AnchorRegion {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}
+
+interface RankedRegion extends AnchorRegion {
 	column: number;
 	row: number;
-	tier: number;
-	dist: number;
+	preferred: boolean;
+	dx: number;
+	dy: number;
+}
+
+function compareRegions(a: RankedRegion, b: RankedRegion): number {
+	// Subtract each axis before adding to avoid rounding two large distances to a tie.
+	return (
+		Number(b.preferred) - Number(a.preferred) ||
+		a.dx - b.dx + (a.dy - b.dy) ||
+		a.row - b.row ||
+		a.column - b.column
+	);
 }
 
 /**
- * Every landing position, ordered by how good a home it is for the displaced
- * item: tier first, then Manhattan distance from the vacated source.
- *
- * Two-tier scoring under an axis hint:
- *   tier 0: along the dominant drag axis, toward the vacated source
- *   tier 1: anything else, sorted purely by Manhattan distance
- *
- * No "same-axis, same-direction" middle tier: a far same-axis slot in the
- * drag direction (past where the dragged item went) should not beat a close
- * off-axis slot. Users want the displaced item to fill the vacancy when
- * possible; if it can't, the nearest free cell wins regardless of axis.
- *
- * Exactly-diagonal drags (|dx| === |dy|) have no dominant axis, so the hint
- * is suppressed and the algorithm falls back to pure Manhattan. This avoids
- * an arbitrary tie-break and makes the rule principled: "claim an axis only
- * when the drag clearly has one."
+ * Expand occupied rectangles by the requested footprint to get blocked anchors.
+ * The union of blocked columns changes only where a blocker starts or ends.
+ * Sweep those row boundaries so even a large, sparse grid needs storage only
+ * for its blockers, never a bitmap or a sorted list of every cell.
  */
-function _rankCandidates(
+function* freeAnchorRegions(
 	options: FindNearestFreePositionOptions,
 	maxCol: number,
 	maxRow: number,
-): NearestCandidate[] {
-	const { sourceCol, sourceRow, axisHint } = options;
-	const hintCol = axisHint?.deltaCol ?? 0;
-	const hintRow = axisHint?.deltaRow ?? 0;
-	const axisDominant = Math.abs(hintRow) !== Math.abs(hintCol);
-	const verticalDrag = Math.abs(hintRow) > Math.abs(hintCol);
+): Generator<AnchorRegion> {
+	const { columnSpan, rowSpan, excludeIds, existingItems, extraBlockers = [] } = options;
+	const excluded = new Set(excludeIds);
+	const blockers = existingItems
+		.filter((item) => !excluded.has(item.getId()))
+		.map((item) => ({
+			...item.getEffectiveSpans(),
+			column: item.getColumn(),
+			row: item.getRow(),
+		}))
+		.concat(extraBlockers);
+	type Interval = Pick<AnchorRegion, "left" | "right">;
+	if (
+		blockers.some(
+			(rect) =>
+				!Number.isSafeInteger(rect.column) ||
+				!Number.isSafeInteger(rect.row) ||
+				!Number.isSafeInteger(rect.columnSpan) ||
+				!Number.isSafeInteger(rect.rowSpan) ||
+				rect.columnSpan < 1 ||
+				rect.rowSpan < 1,
+		)
+	)
+		return;
 
-	const tierOf = (dc: number, dr: number): number => {
-		if (verticalDrag) {
-			return dc === 0 && Math.sign(dr) !== Math.sign(hintRow) ? 0 : 1;
-		}
-		if (axisDominant) {
-			return dr === 0 && Math.sign(dc) !== Math.sign(hintCol) ? 0 : 1;
-		}
-		return 0;
-	};
-
-	const candidates: NearestCandidate[] = [];
-	for (let r = 1; r <= maxRow; r++) {
-		for (let c = 1; c <= maxCol; c++) {
-			const dc = c - sourceCol;
-			const dr = r - sourceRow;
-			candidates.push({
-				column: c,
-				row: r,
-				tier: tierOf(dc, dr),
-				dist: Math.abs(dc) + Math.abs(dr),
-			});
-		}
+	const events: { row: number; interval: Interval; entering: boolean }[] = [];
+	for (const rect of blockers) {
+		const left = Math.max(1, rect.column - (columnSpan - 1));
+		const top = Math.max(1, rect.row - (rowSpan - 1));
+		const right = Math.min(maxCol + 1, rect.column + rect.columnSpan);
+		const bottom = Math.min(maxRow + 1, rect.row + rect.rowSpan);
+		if (left >= right || top >= bottom) continue;
+		const interval = { left, right };
+		events.push(
+			{ row: top, interval, entering: true },
+			{ row: bottom, interval, entering: false },
+		);
 	}
-	candidates.sort((a, b) => a.tier - b.tier || a.dist - b.dist);
-	return candidates;
-}
-
-/**
- * A single occupancy bitmap covering every cell blocked by an existing item
- * (minus excludeIds) or an extraBlockers rect. Each candidate then scans its
- * own footprint against this bitmap in O(columnSpan * rowSpan), instead of
- * replaying the full O(items) rect-overlap loop per candidate. For typical
- * grids (10x10, 50 items) this collapses worst-case displacement search from
- * ~5 million rectangle comparisons to ~20 thousand bit reads.
- */
-function _buildOccupancyBitmap(
-	options: FindNearestFreePositionOptions,
-	stride: number,
-): Uint8Array {
-	const { maxColumns, maxRows, existingItems, excludeIds, extraBlockers = [] } = options;
-	const excludeSet = new Set(excludeIds);
-	const occupied = new Uint8Array(stride * (maxRows + 1));
-
-	for (const item of existingItems) {
-		if (excludeSet.has(item.getId())) continue;
-		const spans = item.getEffectiveSpans();
-		const ic = Math.max(1, item.getColumn());
-		const ir = Math.max(1, item.getRow());
-		const cMax = Math.min(item.getColumn() + spans.columnSpan - 1, maxColumns);
-		const rMax = Math.min(item.getRow() + spans.rowSpan - 1, maxRows);
-		for (let rr = ir; rr <= rMax; rr++) {
-			const rowBase = rr * stride;
-			for (let cc = ic; cc <= cMax; cc++) {
-				occupied[rowBase + cc] = 1;
-			}
+	events.sort((a, b) => a.row - b.row);
+	const active = new Set<Interval>();
+	let cursor = 0;
+	for (let top = 1; top <= maxRow;) {
+		while (events[cursor]?.row === top) {
+			const { entering, interval } = events[cursor++];
+			if (entering) active.add(interval);
+			else active.delete(interval);
 		}
-	}
-
-	for (const rect of extraBlockers) {
-		const rc = Math.max(1, rect.column);
-		const rrStart = Math.max(1, rect.row);
-		const cMax = Math.min(rect.column + rect.columnSpan - 1, maxColumns);
-		const rMax = Math.min(rect.row + rect.rowSpan - 1, maxRows);
-		for (let rr = rrStart; rr <= rMax; rr++) {
-			const rowBase = rr * stride;
-			for (let cc = rc; cc <= cMax; cc++) {
-				occupied[rowBase + cc] = 1;
-			}
+		const bottom = events[cursor]?.row ?? maxRow + 1;
+		let left = 1;
+		const byColumn = [...active];
+		byColumn.sort((a, b) => a.left - b.left);
+		for (const blocked of byColumn) {
+			if (left < blocked.left) yield { left, top, right: blocked.left, bottom };
+			left = Math.max(left, blocked.right);
 		}
+		if (left <= maxCol) yield { left, top, right: maxCol + 1, bottom };
+		top = bottom;
 	}
-	return occupied;
-}
-
-/** Takes candidates in rank order until `limit` of them fit the footprint. */
-function _collectFreeCandidates(
-	candidates: readonly NearestCandidate[],
-	occupied: Uint8Array,
-	stride: number,
-	columnSpan: number,
-	rowSpan: number,
-	limit: number,
-): { column: number; row: number }[] {
-	const results: { column: number; row: number }[] = [];
-	candidate: for (const pos of candidates) {
-		const cEnd = pos.column + columnSpan - 1;
-		const rEnd = pos.row + rowSpan - 1;
-		for (let rr = pos.row; rr <= rEnd; rr++) {
-			const rowBase = rr * stride;
-			for (let cc = pos.column; cc <= cEnd; cc++) {
-				if (occupied[rowBase + cc]) continue candidate;
-			}
-		}
-		results.push({ column: pos.column, row: pos.row });
-		if (results.length >= limit) break;
-	}
-	return results;
 }
 
 /**

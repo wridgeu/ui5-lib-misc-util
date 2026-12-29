@@ -14,6 +14,7 @@ import {
 	calculatePosition as cellCalculatePosition,
 	checkCollision as cellCheckCollision,
 	findNearestFreePosition,
+	findNearestFreePositions,
 	mapPhysicalToLogical,
 	rotateCoordinates,
 } from "../../src/spatial/cellgrid/CellGridHelper.ts";
@@ -424,6 +425,83 @@ describe("CellGridHelper & BasicCellGridHelper property-based verification", () 
 					assert.deepEqual(back, { column: col, row });
 				},
 			),
+		);
+	});
+
+	it("orders all legal anchors by drag preference, distance and row-major ties", () => {
+		const coord = fc.integer({ min: -2, max: 10 });
+		const span = fc.integer({ min: 1, max: 4 });
+		const bound = fc.integer({ min: 1, max: 8 });
+		const rect = fc.record({ column: coord, row: coord, columnSpan: span, rowSpan: span });
+		const cases = fc.record({
+			maxColumns: bound,
+			maxRows: bound,
+			columnSpan: span,
+			rowSpan: span,
+			sourceCol: coord,
+			sourceRow: coord,
+			extraBlockers: fc.array(rect, { maxLength: 10 }),
+			axisHint: fc.record({
+				deltaCol: fc.integer({ min: -3, max: 3 }),
+				deltaRow: fc.integer({ min: -3, max: 3 }),
+			}),
+		});
+		fc.assert(
+			fc.property(cases, fc.integer({ min: 1, max: 32 }), (options, limit) => {
+				const {
+					maxColumns,
+					maxRows,
+					columnSpan,
+					rowSpan,
+					sourceCol,
+					sourceRow,
+					extraBlockers,
+					axisHint,
+				} = options;
+				const { deltaCol, deltaRow } = axisHint;
+				const positions = [];
+				for (let row = 1; row + rowSpan - 1 <= maxRows; row++) {
+					for (let column = 1; column + columnSpan - 1 <= maxColumns; column++) {
+						const occupied = extraBlockers.some(
+							(b) =>
+								column < b.column + b.columnSpan &&
+								b.column < column + columnSpan &&
+								row < b.row + b.rowSpan &&
+								b.row < row + rowSpan,
+						);
+						if (occupied) continue;
+						const x = column - sourceCol;
+						const y = row - sourceRow;
+						const preferred =
+							(Math.abs(deltaCol) > Math.abs(deltaRow) &&
+								y === 0 &&
+								x * deltaCol <= 0) ||
+							(Math.abs(deltaRow) > Math.abs(deltaCol) &&
+								x === 0 &&
+								y * deltaRow <= 0);
+						positions.push({
+							column,
+							row,
+							preferred,
+							distance: Math.abs(x) + Math.abs(y),
+						});
+					}
+				}
+				// A stable sort preserves the enumeration order for equal distances.
+				const expected = positions
+					.toSorted(
+						(a, b) =>
+							Number(b.preferred) - Number(a.preferred) || a.distance - b.distance,
+					)
+					.slice(0, limit)
+					.map(({ column, row }) => ({ column, row }));
+				const actual = findNearestFreePositions(
+					{ ...options, existingItems: [], excludeIds: [] },
+					limit,
+				);
+				assert.deepEqual(actual, expected);
+			}),
+			{ numRuns: 300 },
 		);
 	});
 
