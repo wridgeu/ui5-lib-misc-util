@@ -38,9 +38,11 @@ test.describe("Fiori Launchpad (FLP) compliance", () => {
 	test("ShellUIService title, shell Back button, hidden page Back button, and FLP density inheritance", async ({
 		page,
 		ui5,
+		consoleErrors,
 	}) => {
 		await ui5.open();
 		await ui5.expectPageTitle(t("appTitle"));
+		expect(consoleErrors).toEqual([]);
 
 		// Verify FLP container is active and density class is owned by document.body,
 		// not duplicated by the component's getContentDensityClass().

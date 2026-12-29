@@ -64,7 +64,6 @@ async function waitForUI5(page) {
  */
 function isBenignFlpSandboxProbe(url) {
 	return (
-		url.includes("library-preload.") ||
 		url.includes("Component-preload.") ||
 		url.includes("flexibility-bundle.json") ||
 		url.includes("changes-bundle.json") ||
@@ -145,8 +144,7 @@ export const test = base.extend({
 			if (text.includes("Permissions policy violation: unload")) return;
 			if (
 				flpMode &&
-				(text.includes("library-preload.") ||
-					text.includes("LrepConnector") ||
+				(text.includes("LrepConnector") ||
 					text.includes("flexibility-bundle.json") ||
 					text.includes("changes-bundle.json") ||
 					text.includes("SAP-icons-TNT") ||

@@ -42,6 +42,17 @@ Two independent bugs:
 
 Remove this patch when `@ui5/ts-interface-generator` ships a fix for event parameter JSDoc. Track upstream at https://github.com/UI5/typescript.
 
+## @sap-ux/preview-middleware 1.2.27
+
+The launchpad template forces library preloads on a development server that
+serves individual sources. UI5 then retries missing JavaScript and JSON bundles
+for every library. The patch removes that one override. UI5's
+[default preload mode](https://help.sap.com/docs/SAPUI5/538009aec85e4e99b31f4d2de2443abe/91f1f4536f4d1014b6dd926db0e91070.html)
+detects optimized sources, and the template still opts into asynchronous startup.
+
+Remove the patch when the sandbox respects automatic preload detection.
+Run `npm run test:e2e:flp -- --grep "ShellUIService title"` to check a cold start.
+
 ## @sap-ux/project-access 2.3.1
 
 The launchpad preview probes for CAP even in a UI5-only project. The probe passed
