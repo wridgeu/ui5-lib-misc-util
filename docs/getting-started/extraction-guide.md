@@ -21,7 +21,7 @@ Copy the module directory together with the dependencies listed below. Keep the 
 | `scanner`                                                | `ScannerInput` control + parsers                                    | Control renderer (`ScannerInputRenderer`)                                                                                                              |
 | `barcode`                                                | `BarcodeGenerator`, `BwipJsEncoder`, `Barcode` control              | `Barcode.less`, `BARCODE_*` i18n keys, optional `bwip-js` peer dependency                                                                              |
 
-The `spatial/*` sub-modules form a **family**, not independent units. Ten shared files live at the family level:
+The controls under `spatial/*` share files in `src/spatial/`. Use this list to identify which files to copy with each control.
 
 - `spatial/Accent.ts` (used by `cellgrid` and `basiccellgrid`).
 - `spatial/CSSGridTrack.ts` (used by `cellgrid` and `basiccellgrid`): CSS Grid track-list property type.
@@ -36,7 +36,7 @@ The `spatial/*` sub-modules form a **family**, not independent units. Ten shared
 - `spatial/StateText.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, and `stack`): localized screen-reader text for the four built-in `state` values.
 - `spatial/TextAlign.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `stack`): maps `headerTextAlign` to CSS `text-align`.
 
-Every `spatial` control registers its types through `src/library.ts`. Eleven string enums register via `DataType.registerEnum` (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `StackOrientation`, `StackLabelMode`, `StackLimitMode`). `Rotation` is a numeric int subtype (valid values 0, 90, 180, 270) registered via `DataType.createType`, and `CSSGridTrack`, `StackShape`, and `StackCarrier` are string subtypes registered via `DataType.createType`. None of these four go through `registerEnum`.
+Every `spatial` control registers its types through `src/library.ts`. The following string enums register via `DataType.registerEnum` (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`, `StackOrientation`, `StackLabelMode`, `StackLimitMode`). `Rotation` is a numeric int subtype (valid values 0, 90, 180, 270) registered via `DataType.createType`, and `CSSGridTrack`, `StackShape`, and `StackCarrier` are string subtypes registered via `DataType.createType`. These subtypes use separate validators.
 
 To extract a single `spatial` control, copy the shared files it uses and re-register its types in the target project. Follow the steps below.
 

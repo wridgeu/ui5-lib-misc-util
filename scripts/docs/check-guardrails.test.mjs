@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
@@ -20,6 +28,7 @@ import {
 	pruneEmptyDirs,
 } from "./build-demo-pages.mjs";
 import { checkDocsSymbols } from "./check-docs-symbols.mjs";
+import { markdown } from "./markdown.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
@@ -240,6 +249,23 @@ describe("check-api", () => {
 });
 
 describe("check-docs-symbols", () => {
+	it("the extraction guide lists every shared spatial source file", () => {
+		const guide = readFileSync(
+			join(rootDir, "docs/getting-started/extraction-guide.md"),
+			"utf8",
+		);
+		const documented = markdown
+			.parse(guide, {})
+			.flatMap((block) => block.children ?? [])
+			.filter((token) => token.type === "code_inline")
+			.map((token) => token.content)
+			.filter((path) => path.startsWith("spatial/") && path.endsWith(".ts"));
+		const shared = readdirSync(join(rootDir, "packages/lib/src/spatial"))
+			.filter((name) => name.endsWith(".ts"))
+			.map((name) => `spatial/${name}`);
+		assert.deepEqual(new Set(documented), new Set(shared));
+	});
+
 	it("passes on the live repository", () => {
 		const res = checkDocsSymbols(analyzed);
 		assert.equal(res.ok, true, res.errors.join("\n"));
