@@ -9,6 +9,7 @@ import {
 	getApiDemoConfig,
 } from "../../site/.vitepress/demoRoutes.ts";
 import { formatSymbolCompact } from "./api-markdown.mjs";
+import { formatImportSnippet } from "./api-snippets.mjs";
 import { checkSince } from "./check-since.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { checkSnippets, extractRegion } from "./check-snippets.mjs";
@@ -446,6 +447,39 @@ describe("extractApi", () => {
 			members.properties?.find((p) => p.name === "ownerComponent")?.visibility,
 			"protected",
 		);
+	});
+
+	it("keeps a type alias import usable when the module also exports a runtime value", () => {
+		const example = extractExample(`
+			export type Method = (typeof Method)[keyof typeof Method];
+			export const Method = { Read: "GET", Write: "POST" } as const;
+			export type Options = { method: Method };
+		`);
+		const mod = example.modules[0];
+		const method = mod.symbols.find((s) => s.name === "Method");
+		assert.ok(method);
+		assert.doesNotMatch(formatSymbolCompact(method, "/"), /type-only import/);
+		assert.equal(
+			formatImportSnippet(mod),
+			'import { Method, type Options } from "ui5/misc/util/example";',
+		);
+	});
+
+	it("resolves string values from indexed constants without listing a partial mixed union", () => {
+		const example = extractExample(`
+			const modes = { Short: "compact", Long: "expanded" } as const;
+			export type Mode = (typeof modes)[keyof typeof modes];
+			const options = { Text: "enabled", Count: 3 } as const;
+			export type Option = (typeof options)[keyof typeof options];
+		`);
+		const mode = example.modules[0].symbols.find((s) => s.name === "Mode");
+		const mixed = example.modules[0].symbols.find((s) => s.name === "Option");
+		assert.ok(mode && mixed);
+		assert.deepEqual(mode.values?.map((v) => v.value).toSorted(), ["compact", "expanded"]);
+		assert.doesNotMatch(mode.typeText ?? "", /typeof modes/);
+		assert.equal(mixed.values, null);
+		assert.match(mixed.typeText ?? "", /enabled/);
+		assert.match(mixed.typeText ?? "", /3/);
 	});
 
 	it("extracts string-literal UI5 enums and numeric Rotation enum", () => {

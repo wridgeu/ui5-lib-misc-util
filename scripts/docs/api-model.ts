@@ -89,6 +89,8 @@ export interface InheritanceEntry {
 
 export interface ApiSymbol {
 	isUi5Type?: boolean;
+	/** The module exports a value under the same name as this type alias. */
+	hasRuntimeValue?: boolean;
 	/** Corresponding constant object on the initialized UI5 library namespace. */
 	runtimeConstant?: string;
 	abstract?: boolean;

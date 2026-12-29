@@ -562,11 +562,38 @@ function readHeritage(checker, decl) {
 	return { extends: extendsList, implements: implementsList };
 }
 
-/** @param {ts.TypeAliasDeclaration} decl */
-function readUnionValues(decl) {
-	if (!ts.isUnionTypeNode(decl.type)) return null;
+/**
+ * Expand references to constant tuples and maps so the rendered signature and
+ * the list of choices describe the same values, even for private constants.
+ * Preserve the author's order for directly written unions.
+ *
+ * @param {tsc.Checker} checker
+ * @param {ts.TypeAliasDeclaration} decl
+ */
+function readAliasType(checker, decl) {
+	const parts = ts.isUnionTypeNode(decl.type) ? decl.type.types : [decl.type];
+	const fromConstant = parts.some(
+		(part) =>
+			ts.isIndexedAccessTypeNode(part) &&
+			ts.isParenthesizedTypeNode(part.objectType) &&
+			ts.isTypeQueryNode(part.objectType.type),
+	);
+	if (!fromConstant) {
+		return { typeText: decl.type.getText(), values: readUnionValues(decl.type) };
+	}
+	const type = checker.getTypeFromTypeNode(decl.type);
+	const flags = TypeFormatFlags.NoTruncation | TypeFormatFlags.InTypeAlias;
+	return {
+		typeText: checker.typeToString(type, decl, flags),
+		values: readUnionValues(checker.typeToTypeNode(type, decl, flags)),
+	};
+}
+
+/** @param {ts.TypeNode | undefined} node */
+function readUnionValues(node) {
+	if (!node || !ts.isUnionTypeNode(node)) return null;
 	const vals = [];
-	for (const t of decl.type.types) {
+	for (const t of node.types) {
 		if (ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)) {
 			vals.push({ name: t.literal.text, value: t.literal.text });
 		} else {
@@ -715,29 +742,14 @@ function extractDeclarationPayload(
 		};
 	}
 	if (ts.isTypeAliasDeclaration(primary)) {
-		const unionValues = readUnionValues(primary);
-		// Tuple-backed literal unions may refer to private constants unavailable to readers.
-		const parts = ts.isUnionTypeNode(primary.type) ? primary.type.types : [primary.type];
-		const fromTuple = parts.some(
-			(part) =>
-				ts.isIndexedAccessTypeNode(part) &&
-				part.indexType.kind === ts.SyntaxKind.NumberKeyword &&
-				ts.isParenthesizedTypeNode(part.objectType) &&
-				ts.isTypeQueryNode(part.objectType.type),
-		);
+		const { typeText, values } = readAliasType(checker, primary);
 		return {
 			...base,
-			kind: manifestSets.types.has(fqn) && unionValues ? "enum" : "type",
+			kind: manifestSets.types.has(fqn) && values ? "enum" : "type",
 			isUi5Type: manifestSets.types.has(fqn),
 			typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
-			typeText: fromTuple
-				? checker.typeToString(
-						checker.getTypeFromTypeNode(primary.type),
-						primary,
-						TypeFormatFlags.NoTruncation | TypeFormatFlags.InTypeAlias,
-					)
-				: primary.type.getText(),
-			values: unionValues,
+			typeText,
+			values,
 		};
 	}
 	if (ts.isFunctionDeclaration(primary)) {
@@ -842,6 +854,9 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 		...(isExternal ? { external: true } : {}),
 	};
 
+	if (ts.isTypeAliasDeclaration(primary) && rawSym.flags & SymbolFlags.Value) {
+		base.hasRuntimeValue = true;
+	}
 	if (isExternal || reExportedFrom) {
 		return describeReExport(base, primary, sym.name, rawSym);
 	}
