@@ -79,27 +79,32 @@ jobs:
             --dist-dir site/.vitepress/dist \
             --version next
 
-      - name: Fetch and checkout tagged release
+      # Older tags can predate the current version manifest and root llms.txt aliases.
+      - name: Check out release sources separately
         if: inputs.tag != ''
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          AUTH_HEADER=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
-          echo "::add-mask::${AUTH_HEADER}"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" fetch --tags origin
-          git checkout "refs/tags/${RELEASE_TAG}"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: release-source
+          persist-credentials: false
 
-      - name: Build and stage tagged release docs
+      - name: Build tagged release docs
         if: inputs.tag != ''
+        working-directory: release-source
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           npm ci
           DOCS_BASE="/ui5-lib-misc-util/${RELEASE_TAG}/" npm run build:docs
+
+      - name: Stage tagged release with the workflow publisher
+        if: inputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
           node scripts/docs/publish-pages.mjs \
             --pages-dir /tmp/gh-pages \
-            --dist-dir site/.vitepress/dist \
+            --dist-dir release-source/site/.vitepress/dist \
             --version "${RELEASE_TAG}"
 
       - name: Commit and push gh-pages

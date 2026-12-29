@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
+import { load } from "js-yaml";
 import { require as requireTs } from "tsx/cjs/api";
 import { discoverDefaultExports, discoverInternalSrcPaths } from "./internal-modules.mjs";
 import { resolvePackageBin } from "./npm-workspace-env.mjs";
@@ -878,6 +879,30 @@ describe("v2-hu EntityContainer PackOnTray", () => {
 });
 
 describe("GitHub Actions workflow hygiene", () => {
+	it("keeps the Pages publisher on the workflow revision when building an older tag", () => {
+		const source = readFileSync(join(ROOT, ".github/workflows/docs.yml"), "utf8");
+		/** @typedef {{run?: string, uses?: string, with?: {ref?: string, path?: string}, "working-directory"?: string}} Step */
+		const workflow = /** @type {{jobs: Record<string, {steps: Step[]}>}} */ (load(source));
+		const { steps } = workflow.jobs["deploy-docs"];
+		const tag = steps.find(
+			(step) =>
+				step.uses?.startsWith("actions/checkout@") &&
+				step.with?.ref?.includes("inputs.tag"),
+		);
+		const path = tag?.with?.path;
+		assert.ok(path && path !== ".", "release sources must have their own directory");
+		const build = steps.findIndex(
+			(step) =>
+				step["working-directory"] === path && step.run?.includes("npm run build:docs"),
+		);
+		assert.ok(build > steps.indexOf(tag), "build the checked-out release");
+		const stage = steps
+			.slice(build + 1)
+			.find((step) => step.run?.includes("scripts/docs/publish-pages.mjs"));
+		assert.ok(stage?.run?.includes(`--dist-dir ${path}/site/.vitepress/dist`));
+		assert.equal(stage?.["working-directory"] ?? ".", ".");
+	});
+
 	it("enforces SHA-pinned actions, safe expressions, and env-passed event data", () => {
 		const files = globSync(".github/workflows/*.yml", { cwd: ROOT });
 		assert.ok(files.length > 0, "expected at least one workflow file");
