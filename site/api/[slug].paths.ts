@@ -97,8 +97,10 @@ function enrichMembers(md: MarkdownRenderer, members: ApiSymbol["members"]) {
 		...(members.constructors
 			? {
 					constructors: members.constructors.map(
-						({ summary, description, paramsDoc, ...rest }) => ({
+						({ summary, description, paramsDoc, throws: throwsList, ...rest }) => ({
 							...rest,
+							throwsHtml: renderStringList(md, throwsList),
+							deprecatedHtml: renderDeprecated(md, rest.deprecated),
 							summaryHtml: renderJSDocBlock(md, summary),
 							descriptionHtml: renderJSDocBlock(md, description),
 							paramsDocHtml: renderParamsDoc(md, paramsDoc),

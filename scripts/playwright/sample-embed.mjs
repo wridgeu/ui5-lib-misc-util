@@ -86,6 +86,24 @@ try {
 	assert.match(types, /onAfterRendering/);
 	assert.doesNotMatch(types, /ELEMENT_METHODS|RENDER_METHODS/);
 
+	await page.goto(`https://docs.test${base}api/actions/ActionState.html`);
+	await page.locator("#sdk-tab-constructor").click();
+	assert.match(
+		await page.locator("#sdk-panel-constructor").innerText(),
+		/Throws:\s+When an action id is reserved/,
+	);
+
+	await page.goto(`https://docs.test${base}api/messaging/MessageHandler.html`);
+	await page.locator("#sdk-tab-types").click();
+	const messageType = page
+		.locator("#sdk-panel-types .sdk-member-card")
+		.filter({ hasText: "sap/ui/core/message/MessageType" });
+	assert.match(await messageType.innerText(), /Warning/);
+
+	await page.goto(`https://docs.test${base}api/spatial/stack/StackCarrierRegistry.html`);
+	await page.locator("#sdk-tab-types").click();
+	assert.match(await page.locator("#sdk-panel-types").innerText(), /getWallHeight\?\(/);
+
 	for (const name of ["StackViewBase", "StackIsoView"]) {
 		await page.goto(`https://docs.test${base}api/spatial/stack/${name}.html`);
 		await page.locator("#sdk-tab-constructor").click();

@@ -16,7 +16,9 @@ interface OverloadInfo {
 interface ConstructorInfo extends OverloadInfo {
 	visibility?: string;
 	throws?: string[];
+	throwsHtml?: string[];
 	deprecated?: string | boolean | null;
+	deprecatedHtml?: string;
 	since?: string | null;
 	summary?: string;
 	summaryHtml?: string;
