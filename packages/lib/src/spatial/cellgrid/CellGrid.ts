@@ -2008,23 +2008,23 @@ export default class CellGrid extends Control {
 				({ item }) => this._isGestureItemAlive(item) && item.getDisplaceable(),
 			);
 		if (!isCurrent()) return;
-		const sourceParentKey = this._frameKey(sourceParent);
 		const targetParent = resolved.targetParent;
-		const targetParentKey = this._frameKey(targetParent);
-
-		const allowed = this.fireDropRequested({
+		const drop = {
 			draggedItem,
 			sourceParent: sourceParent ?? undefined,
-			sourceParentKey,
+			sourceParentKey: this._frameKey(sourceParent),
 			targetParent: targetParent ?? undefined,
-			targetParentKey,
+			targetParentKey: this._frameKey(targetParent),
 			targetColumn: targetCol,
-			targetRow: targetRow,
+			targetRow,
 			targetRotation,
 			occupyingItems: resolved.occupyingItems,
 			action: resolved.action,
-			displacedPlacements: resolved.displacedPlacements,
 			browserEvent,
+		};
+		const allowed = this.fireDropRequested({
+			...drop,
+			displacedPlacements: resolved.displacedPlacements,
 		});
 
 		// The application can synchronously replace a binding or cancel the gesture.
@@ -2056,21 +2056,11 @@ export default class CellGrid extends Control {
 		}
 
 		this.fireDrop({
-			draggedItem,
-			sourceParent: sourceParent ?? undefined,
-			sourceParentKey,
+			...drop,
 			sourceColumn: sourceCol,
-			sourceRow: sourceRow,
-			targetParent: targetParent ?? undefined,
-			targetParentKey,
-			targetColumn: targetCol,
-			targetRow: targetRow,
-			targetRotation,
-			occupyingItems: resolved.occupyingItems,
+			sourceRow,
 			displacedPlacements: committedPlacements,
-			action: resolved.action,
 			result,
-			browserEvent,
 		});
 
 		return this.isDestroyed() ? undefined : result;
@@ -3578,8 +3568,9 @@ export default class CellGrid extends Control {
 	}
 
 	private _executeKeyboardDrop(keyboardEvent?: KeyboardEvent): void {
-		const state = this._gesture.kind === "keyboardDrag" ? this._gesture.state : undefined;
-		if (!state) return;
+		const gesture = this._gesture;
+		if (gesture.kind !== "keyboardDrag") return;
+		const { state } = gesture;
 
 		if (!this._canDrag(state.draggedItem)) {
 			this._cancelKeyboardDrag(keyboardEvent);
@@ -3636,7 +3627,7 @@ export default class CellGrid extends Control {
 				},
 				browserEvent: keyboardEvent,
 			});
-			this._cancelKeyboardDrag(keyboardEvent);
+			if (this._gesture === gesture) this._cancelKeyboardDrag(keyboardEvent);
 			return;
 		}
 
@@ -3650,18 +3641,17 @@ export default class CellGrid extends Control {
 			targetRotation: tentativeRotation,
 			resolved,
 			browserEvent: keyboardEvent,
-			isCurrent: () => this._gesture.kind === "keyboardDrag" && this._gesture.state === state,
+			isCurrent: () => this._gesture === gesture,
 			onBeforeAutoUpdate: () => {
 				// Not invalidate-suppressed: a rotation dropped at its own anchor
 				// changes no column/row, so this write is the only invalidation.
 				draggedItem.setProperty("rotation", tentativeRotation);
 			},
 		});
-		if (this._gesture.kind === "keyboardDrag" && this._gesture.state === state)
-			this._cancelKeyboardDrag(keyboardEvent);
+		if (this._gesture !== gesture) return;
+		this._cancelKeyboardDrag(keyboardEvent);
 
-		if (result?.success && this._isGestureItemAlive(draggedItem)) {
-			this._focusItemRef(draggedItem);
+		if (result?.success && this._restoreDragFocus(draggedItem)) {
 			this._announce(
 				"CELLGRID_A11Y_DROPPED",
 				draggedItem.getTitle() || draggedItem.getKey(),
@@ -3715,6 +3705,13 @@ export default class CellGrid extends Control {
 		// against a clean drag state. Covers both Esc-cancel and the implicit
 		// teardown inside _executeKeyboardDrop.
 		this.fireDragEnd({ draggedItem: item, browserEvent: keyboardEvent });
+	}
+
+	private _restoreDragFocus(item: CellGridItem): boolean {
+		// A drop or dragEnd listener can start a new gesture synchronously.
+		if (this._gesture.kind !== "idle" || !this._isGestureItemAlive(item)) return false;
+		this._focusItemRef(item);
+		return true;
 	}
 
 	/**
@@ -3836,7 +3833,7 @@ export default class CellGrid extends Control {
 				break;
 			case "keyboardDrag":
 				this._cancelKeyboardDrag(original);
-				this._focusItemRef(gesture.state.draggedItem);
+				if (!this._restoreDragFocus(gesture.state.draggedItem)) return;
 				break;
 			default:
 				gesture satisfies never;

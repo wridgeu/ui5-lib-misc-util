@@ -34,6 +34,54 @@ function press(item: BasicCellGridItem | CellGridItem, key: string): void {
 for (const kind of ["BasicCellGrid", "CellGrid"] as const) {
 	QUnit.module(`${kind} drop lifecycle`);
 
+	QUnit.test("a replacement drag started from dragEnd keeps focus on Escape", async (assert) => {
+		const grid = createGrid(kind, false);
+		const [a, b] = grid.getItems();
+		grid.attachEventOnce("dragEnd", () => press(b, " "));
+		try {
+			grid.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			press(a, " ");
+			press(a, "Escape");
+			assert.strictEqual(document.activeElement, b.getDomRef(), "B keeps focus");
+		} finally {
+			grid.destroy();
+		}
+	});
+
+	for (const outcome of kind === "CellGrid" ? ["accepted", "blocked"] : ["accepted"]) {
+		QUnit.test(`a replacement drag keeps focus after a drop (${outcome})`, async (assert) => {
+			const grid = createGrid(kind, false);
+			const [a, b] = grid.getItems();
+			let blocked = false;
+			grid.setDropFilter(() => !blocked);
+			const ended: string[] = [];
+			grid.attachDragEnd((event) => {
+				ended.push(event.getParameter("draggedItem") === a ? "A" : "B");
+			});
+			grid.attachEventOnce("drop", () => {
+				press(a, "Escape");
+				blocked = false;
+				press(b, " ");
+			});
+			try {
+				grid.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				press(a, " ");
+				press(a, "ArrowRight");
+				blocked = outcome === "blocked";
+				press(a, " ");
+				await nextUIUpdate();
+				assert.deepEqual(ended, ["A"]);
+				assert.strictEqual(document.activeElement, b.getDomRef(), "B keeps focus");
+				press(b, "Escape");
+				assert.deepEqual(ended, ["A", "B"]);
+			} finally {
+				grid.destroy();
+			}
+		});
+	}
+
 	QUnit.test(
 		"a filter that cancels keyboard dragging cannot restore its indicator",
 		async (assert) => {

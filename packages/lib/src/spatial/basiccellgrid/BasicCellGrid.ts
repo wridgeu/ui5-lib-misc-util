@@ -1588,8 +1588,18 @@ export default class BasicCellGrid extends Control {
 		// Keep an enclosing sap.m.Dialog from closing on the same Escape.
 		event.stopPropagation();
 		this._cancelKeyboardDrag(event.originalEvent as KeyboardEvent | undefined);
-		this._focusItem(this._getVisibleItems().indexOf(state.draggedItem));
+		if (!this._restoreDragFocus(state.draggedItem)) return;
 		this._announce("BASICCELLGRID_A11Y_DROP_CANCELLED");
+	}
+
+	private _restoreDragFocus(item: BasicCellGridItem): boolean {
+		// A drop or dragEnd listener can start a new gesture synchronously.
+		if (this._keyboardDragState || this.isDestroyed() || !this._isOwnedLiveItem(item))
+			return false;
+		const index = this._getVisibleItems().indexOf(item);
+		if (index < 0) return false;
+		this._focusItem(index);
+		return true;
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
@@ -1721,9 +1731,7 @@ export default class BasicCellGrid extends Control {
 			browserEvent: keyboardEvent,
 		});
 
-		// Restore focus on the (possibly moved) dragged item
-		if (this.isDestroyed() || !this._isOwnedLiveItem(draggedItem)) return;
-		this._focusItem(this._getVisibleItems().indexOf(draggedItem));
+		if (!this._restoreDragFocus(draggedItem)) return;
 
 		if (result.success) {
 			this._announce(
