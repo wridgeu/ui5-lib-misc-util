@@ -19,7 +19,7 @@ const LOG_COMPONENT = "ui5.misc.util.spatial.stack.StackCarrierRegistry";
  * world units and already oriented: `length` runs along the viewed face.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackCarrierGeometry {
 	/** Owning control ID (prefix for control-scoped `<defs>` references). */
@@ -62,7 +62,7 @@ export interface StackCarrierGeometry {
  * corners as world `[x, y]` pairs, so carriers never need to know the camera.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface IsoCarrierContext extends StackCarrierGeometry {
 	/** Resolved wall height (`carrierHeight` when `> 0`, otherwise `getWallHeight()`; `0` for wall-less carriers). */
@@ -81,7 +81,7 @@ export interface IsoCarrierContext extends StackCarrierGeometry {
  * Context passed to `StackCarrierRenderer.renderElevation` / `renderElevationFront`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface ElevationCarrierContext extends StackCarrierGeometry {
 	/** Resolved wall height (`carrierHeight` when `> 0`, otherwise `getWallHeight()`; `0` for wall-less carriers). */
@@ -94,7 +94,7 @@ export interface ElevationCarrierContext extends StackCarrierGeometry {
  * Context passed to `StackCarrierRenderer.renderTop` / `renderTopFront`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface TopCarrierContext extends StackCarrierGeometry {
 	/** Top-down layout transform (`toSvg`, `ox`, `oy`, scale). */
@@ -117,7 +117,7 @@ export interface TopCarrierContext extends StackCarrierGeometry {
  * tokens and high-contrast styles apply automatically.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackCarrierRenderer {
 	/** `false` for deckless carriers: deck thickness becomes `0`. Default `true`. */
@@ -334,7 +334,7 @@ const customCarriers = new Map<string, StackCarrierRenderer>();
  * Overriding a built-in name is reversible via {@link unregisterStackCarrier}.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function registerStackCarrier(name: string, renderer: StackCarrierRenderer): void {
 	const trimmed = name.trim();
@@ -354,7 +354,7 @@ export function registerStackCarrier(name: string, renderer: StackCarrierRendere
  * Returns `false` if `name` has no custom registration.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function unregisterStackCarrier(name: string): boolean {
 	return customCarriers.delete(name.trim());
@@ -364,7 +364,7 @@ export function unregisterStackCarrier(name: string): boolean {
  * Clears all custom carrier registrations, restoring the built-in defaults.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function resetStackCarriers(): void {
 	customCarriers.clear();
@@ -376,7 +376,7 @@ export function resetStackCarriers(): void {
  * non-empty names log a warning and fall back to `"Pallet"`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function getStackCarrier(name: StackCarrier): StackCarrierRenderer {
 	const trimmed = name.trim();
@@ -395,7 +395,7 @@ export function getStackCarrier(name: StackCarrier): StackCarrierRenderer {
  * Returns all currently registered carrier names (built-ins + custom).
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function listStackCarriers(): string[] {
 	return Array.from(new Set([...BUILTIN_CARRIERS.keys(), ...customCarriers.keys()]));

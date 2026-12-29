@@ -145,7 +145,7 @@ function extractErrorCode(err: unknown): BarcodeErrorCode {
  * laser scanners can read the screen reliably.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class Barcode extends Control {
 	static readonly metadata: MetadataOptions = {

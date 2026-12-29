@@ -6,7 +6,7 @@ import type BarcodeSymbology from "./BarcodeSymbology";
  * Minimal render options shape accepted by `bwip-js/browser`.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface BwipJsRenderOptions {
 	bcid: string;
@@ -20,7 +20,7 @@ export interface BwipJsRenderOptions {
  * Structurally compatible with `import bwipjs from "bwip-js/browser"`.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface BwipJsRuntime {
 	toSVG(options: BwipJsRenderOptions): string;
@@ -34,7 +34,7 @@ export interface BwipJsRuntime {
  * Configuration options for `BwipJsEncoder`.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface BwipJsEncoderOptions {
 	/**
@@ -213,7 +213,7 @@ function mapEncodingError(err: unknown, symbology: BarcodeSymbology): BarcodeErr
  * Unsupported colors fail with `ENCODING_FAILED`.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class BwipJsEncoder implements BarcodeEncoder {
 	public readonly id = "bwip-js";

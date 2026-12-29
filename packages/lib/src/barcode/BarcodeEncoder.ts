@@ -8,7 +8,7 @@ export type { BarcodeErrorCorrectionLevel };
  * Supported MIME types for raster and vector barcode exports.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export type BarcodeMimeType = "image/png" | "image/webp" | "image/svg+xml";
 
@@ -16,7 +16,7 @@ export type BarcodeMimeType = "image/png" | "image/webp" | "image/svg+xml";
  * Normalized, encoder-agnostic input for generating a barcode.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface BarcodeRenderRequest {
 	/** Text payload to encode. */
@@ -48,7 +48,7 @@ export interface BarcodeRenderRequest {
  * Options for `BarcodeGenerator.toDataURL()` and `BarcodeGenerator.toBlob()`.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface BarcodeExportOptions {
 	/** Output MIME type. Defaults to `"image/png"`. */
@@ -65,7 +65,7 @@ export interface BarcodeExportOptions {
  * single third-party library.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface BarcodeEncoder {
 	/** Unique identifier for this encoder (used for diagnostics and unregistration). */

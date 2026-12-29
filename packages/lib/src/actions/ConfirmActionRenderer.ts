@@ -262,7 +262,7 @@ const rendererDef = {
  * individual rendering hooks cleanly.
  *
  * @namespace ui5.misc.util.actions
- * @since 0.2.0
+ * @since 0.1.0
  */
 const ConfirmActionRenderer: typeof rendererDef = Renderer.extend(
 	"ui5.misc.util.actions.ConfirmActionRenderer",

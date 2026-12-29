@@ -27,7 +27,7 @@ export const DEFAULT_BASE_WIDTH = 800;
  * Raw 3D item geometry passed into `StackHelper` functions.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackBoxInput {
 	key: string;
@@ -55,7 +55,7 @@ export interface StackBoxInput {
  * Normalized, validated 3D item with resolved layer index and structural diagnostics.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface NormalizedStackBox {
 	key: string;
@@ -99,7 +99,7 @@ export interface NormalizedStackBox {
  * Pair of visible items whose 3D bounding volumes intersect.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackCollision {
 	keyA: string;
@@ -111,7 +111,7 @@ export interface StackCollision {
  * `StackViewBase#checkPlacement`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackPlacementCheck {
 	/** `true` when dimensions are positive and there is no overhang, height violation, or 3D collision. */
@@ -128,7 +128,7 @@ export interface StackPlacementCheck {
  * Aggregated layer band metadata for elevation steppers and layer selectors.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackLayerSummary {
 	layer: number;
@@ -155,7 +155,7 @@ export interface StackLayerSummary {
  * {@link buildStackSnapshot}.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackSnapshotOptions {
 	/** Effective carrier deck thickness in world units (`0` for deckless carriers). Default `0`. */
@@ -178,7 +178,7 @@ export interface StackSnapshotOptions {
  * Complete normalized snapshot of a stack carrier and its visible items.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackSnapshot {
 	baseLength: number;
@@ -239,7 +239,7 @@ export interface StackSnapshot {
  * Box coordinates transformed into a rotated viewing frame.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface OrientedStackBox {
 	box: NormalizedStackBox;
@@ -255,7 +255,7 @@ export interface OrientedStackBox {
  * 2D screen point produced by a projection strategy.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface Point2D {
 	x: number;
@@ -268,7 +268,7 @@ export interface Point2D {
  * without modifying the core renderer.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackProjectionStrategy {
 	/** Projects oriented 3D coordinates `(x, y, z)` into 2D SVG viewBox coordinates. */
@@ -279,7 +279,7 @@ export interface StackProjectionStrategy {
  * Computed 2D layout transform for `StackLayerView` and custom subclasses.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackLayerLayout {
 	/** SVG viewBox width in pixels. */
@@ -306,7 +306,7 @@ export interface StackLayerLayout {
  * Computed 2D layout transform for `StackElevationView` and custom subclasses.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackElevationLayout {
 	/** SVG viewBox width in pixels. */
@@ -347,7 +347,7 @@ function defaultWarn(message: string): void {
  * Returns the next orientation 90° clockwise (`Front -> Right -> Back -> Left -> Front`).
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function rotateOrientationClockwise(current: StackOrientation): StackOrientation {
 	const idx = ORIENTATION_ORDER.indexOf(current);
@@ -358,7 +358,7 @@ export function rotateOrientationClockwise(current: StackOrientation): StackOrie
  * Returns the next orientation 90° counter-clockwise (`Front -> Left -> Back -> Right -> Front`).
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function rotateOrientationCounterClockwise(current: StackOrientation): StackOrientation {
 	const idx = ORIENTATION_ORDER.indexOf(current);
@@ -370,7 +370,7 @@ export function rotateOrientationCounterClockwise(current: StackOrientation): St
  * Returns `""` (with a `Log.warning`) when invalid characters are present.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function normalizeCategoryToken(
 	category: string,
@@ -391,7 +391,7 @@ export function normalizeCategoryToken(
  * Computes whether two 3D axis-aligned boxes overlap in volume (positive intersection on all 3 axes).
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function checkBoxCollision(
 	a: Pick<NormalizedStackBox, "x" | "y" | "z" | "length" | "width" | "height">,
@@ -409,7 +409,7 @@ export function checkBoxCollision(
  * Used to suppress isometric labels that are visually covered by boxes in front.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function isPointInPolygon(pt: Point2D, poly: readonly Point2D[]): boolean {
 	let inside = false;
@@ -701,7 +701,7 @@ function hasValidPlacementDims(
  * max-height violation, or 3D collision against existing snapshot items.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function checkStackPlacement(
 	snapshot: StackSnapshot,
@@ -884,7 +884,7 @@ function aggregateLayers(
  * (all layers), otherwise when the item occupies that layer (see `NormalizedStackBox.layers`).
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function isInLayer(box: NormalizedStackBox, activeLayer: number): boolean {
 	return activeLayer <= 0 || box.layers.includes(activeLayer);
@@ -1107,7 +1107,7 @@ function sanitizeSnapshotInputs(
  * and per-layer summaries.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function buildStackSnapshot(
 	items: readonly StackBoxInput[],
@@ -1186,7 +1186,7 @@ export function buildStackSnapshot(
  * Returns the oriented carrier dimensions `(orientedLength, orientedWidth)` for a given viewing side.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function getOrientedBaseSize(
 	baseLength: number,
@@ -1203,7 +1203,7 @@ export function getOrientedBaseSize(
  * Transforms a normalized box into the rotated viewing frame for `orientation`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function orientBox(
 	box: NormalizedStackBox,
@@ -1252,7 +1252,7 @@ export function orientBox(
  * back into world carrier coordinates `(x, y)` for the given `orientation`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function unorientPoint(
 	rx: number,
@@ -1280,7 +1280,7 @@ export function unorientPoint(
  * ULD's sloped side).
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function orientPoint(
 	x: number,
@@ -1305,7 +1305,7 @@ export function orientPoint(
  * Orients every box in a snapshot into the viewer's coordinate frame.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function orientSnapshotBoxes(
 	snapshot: StackSnapshot,
@@ -1350,7 +1350,7 @@ function compareIsoPair(a: OrientedStackBox, b: OrientedStackBox, eps: number): 
  * graphs (Penrose pinwheels), remaining boxes fall back to centroid depth order.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function sortBoxesForIso(oriented: readonly OrientedStackBox[]): OrientedStackBox[] {
 	const n = oriented.length;
@@ -1420,7 +1420,7 @@ export function sortBoxesForIso(oriented: readonly OrientedStackBox[]): Oriented
  * height, and any overhanging items inside an SVG viewBox.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function createIsometricProjection(
 	orientedLength: number,
@@ -1495,7 +1495,7 @@ export function createIsometricProjection(
  * Computes the 2D top-down layout transform for `StackLayerView` and subclasses.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function computeLayerLayout(
 	snapshot: StackSnapshot,
@@ -1552,7 +1552,7 @@ export function computeLayerLayout(
  * `wallHeight`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function computeElevationLayout(
 	snapshot: StackSnapshot,
@@ -1615,7 +1615,7 @@ export function computeElevationLayout(
  * Formats an array of 2D points as an SVG `points` attribute string.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function formatSvgPoints(points: readonly Point2D[]): string {
 	return points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
@@ -1625,7 +1625,7 @@ export function formatSvgPoints(points: readonly Point2D[]): string {
  * Supported linear dimension units for {@link convertStackVolume}.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export type StackLinearUnit = "mm" | "cm" | "m" | "in" | "ft";
 
@@ -1633,7 +1633,7 @@ export type StackLinearUnit = "mm" | "cm" | "m" | "in" | "ft";
  * Supported target volume units for {@link convertStackVolume}.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export type StackVolumeUnit = "mm3" | "cm3" | "dm3" | "L" | "m3" | "in3" | "ft3";
 
@@ -1661,7 +1661,7 @@ const VOLUME_UNIT_TO_MM3: Readonly<Record<StackVolumeUnit, number>> = {
  * Returns `0` for non-finite inputs.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function convertStackVolume(
 	cubicValue: number,

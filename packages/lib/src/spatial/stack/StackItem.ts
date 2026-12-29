@@ -10,7 +10,7 @@ import type { StackBoxInput } from "./StackHelper";
  * element does not render its own DOM.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class StackItem extends Element {
 	/**

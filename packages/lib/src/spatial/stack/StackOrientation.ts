@@ -11,7 +11,7 @@
  * or bind each control independently.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 type StackOrientation = "Front" | "Right" | "Back" | "Left";
 export default StackOrientation;

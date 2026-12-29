@@ -7,7 +7,7 @@
  * use `import type` for TypeScript type checking.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 type BarcodeRotation = 0 | 90 | 180 | 270;
 

@@ -10,7 +10,7 @@ const LOG_COMPONENT = "ui5.misc.util.barcode.BarcodeGenerator";
  * Construction options for `BarcodeGenerator`.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface BarcodeGeneratorOptions {
 	/**
@@ -24,7 +24,7 @@ export interface BarcodeGeneratorOptions {
  * Registration options for `BarcodeGenerator.registerEncoder()`.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface RegisterEncoderOptions {
 	/**
@@ -95,7 +95,7 @@ function deduplicateEncoders(encoders: readonly BarcodeEncoder[]): BarcodeEncode
  * default instance. No mutable state is stored at module scope.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class BarcodeGenerator {
 	private _encoders: BarcodeEncoder[];

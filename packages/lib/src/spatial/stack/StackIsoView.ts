@@ -25,7 +25,7 @@ import StackIsoViewRenderer from "./StackIsoViewRenderer";
  *   subclass; UI5 derives it from `StackIsoViewRenderer` via `Renderer.extend`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class StackIsoView extends StackViewBase {
 	/**
