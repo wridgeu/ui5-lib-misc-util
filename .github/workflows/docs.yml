@@ -59,7 +59,8 @@ jobs:
           key: ui5-${{ hashFiles('packages/*/ui5*.yaml') }}
           restore-keys: ui5-
 
-      - run: npm ci
+      - if: inputs.include-next
+        run: npm ci
 
       - name: Prepare gh-pages working tree
         env:

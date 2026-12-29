@@ -26,12 +26,12 @@ The controls under `spatial/*` share files in `src/spatial/`. Use this list to i
 - `spatial/Accent.ts` (used by `cellgrid` and `basiccellgrid`).
 - `spatial/CSSGridTrack.ts` (used by `cellgrid` and `basiccellgrid`): CSS Grid track-list property type.
 - `spatial/GridDomUtils.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, and `stack`): internal DOM helpers.
-- `spatial/GridDragDrop.ts` (used by `cellgrid` and `basiccellgrid`) owns the per-grid UI5 drag and drop configurations and isolates cloned controls.
-- `spatial/GridGeometry.ts` (used by `cellgrid` and `basiccellgrid`) resolves tracks, spans, collisions, and strict swaps.
+- `spatial/GridDragDrop.ts` (used by `cellgrid` and `basiccellgrid`): owns the per-grid UI5 drag and drop configurations and isolates cloned controls.
+- `spatial/GridGeometry.ts` (used by `cellgrid` and `basiccellgrid`): resolves tracks, spans, collisions, and strict swaps.
 - `spatial/GridShellRender.ts` (used by `cellgrid`, `basiccellgrid`, and `compartmentgrid`): shared outer-wrapper, header, and shell landmark rendering.
 - `spatial/CornerShape.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `stack`).
 - `spatial/DropAction.ts` (used by `cellgrid` and `basiccellgrid`).
-- `spatial/A11yHints.ts` provides screen-reader hints for locked and pinned items in `cellgrid` and `basiccellgrid`. TypeScript extractions of `compartmentgrid` also need the `A11yHint` type through `GridShellRender.ts`.
+- `spatial/A11yHints.ts` (used by `cellgrid` and `basiccellgrid`): provides screen-reader hints for locked and pinned items. TypeScript extractions of `compartmentgrid` also need the `A11yHint` type through `GridShellRender.ts`.
 - `spatial/SpatialNavigation.ts` (used by `compartmentgrid` and `dynamicgrid`): shared 2D directional focus-picking algorithm.
 - `spatial/StateText.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, and `stack`): localized screen-reader text for the four built-in `state` values.
 - `spatial/TextAlign.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `stack`): maps `headerTextAlign` to CSS `text-align`.
