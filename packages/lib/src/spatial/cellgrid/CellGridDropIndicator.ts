@@ -243,7 +243,8 @@ export class CellGridDropIndicator extends BaseObject {
 		const targetEl = targetParent.getDomRef() as HTMLElement | null;
 		if (!targetEl) return;
 		const overlay = host.getOverlayDomRef();
-		const indicator = host.getIndicatorDomRef();
+		// Nested exchanges can paint a swap destination on the root tracks.
+		const indicator = this._resolveIndicatorEl();
 		if (!overlay || !indicator) return;
 		const overlayRect = overlay.getBoundingClientRect();
 		const targetRect = targetEl.getBoundingClientRect();

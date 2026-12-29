@@ -68,6 +68,7 @@ export default {
 		"spatial/StateText": {
 			title: "QUnit Tests for ui5.misc.util.spatial.StateText and TextAlign",
 		},
+		"spatial/GridDrop": { title: "Drop lifecycle across cell grids" },
 		"spatial/basiccellgrid/BasicCellGrid": {
 			title: "QUnit Tests for ui5.misc.util.spatial.basiccellgrid.BasicCellGrid",
 		},

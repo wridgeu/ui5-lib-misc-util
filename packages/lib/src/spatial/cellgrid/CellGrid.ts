@@ -125,6 +125,33 @@ interface Frame {
 	rotation: number;
 }
 
+interface DropPlan {
+	action: DropAction;
+	occupyingItems: CellGridItem[];
+	displacedPlacements: DisplacementPlacement[];
+	targetParent: CellGridItem | null;
+}
+
+function sameDropPlan(original: DropPlan, current: DropPlan): boolean {
+	return (
+		original.action === current.action &&
+		original.occupyingItems.length === current.occupyingItems.length &&
+		current.occupyingItems.every((item, index) => item === original.occupyingItems[index]) &&
+		original.displacedPlacements.length === current.displacedPlacements.length &&
+		current.displacedPlacements.every((placement, index) => {
+			const expected = original.displacedPlacements[index];
+			return (
+				placement.item === expected.item &&
+				placement.itemKey === expected.itemKey &&
+				placement.column === expected.column &&
+				placement.row === expected.row &&
+				placement.parent === expected.parent &&
+				placement.parentKey === expected.parentKey
+			);
+		})
+	);
+}
+
 /**
  * A CSS Grid-based control for visualizing items positioned on a grid.
  * Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270),
@@ -1906,6 +1933,7 @@ export default class CellGrid extends Control {
 			return;
 		}
 		this.fireDragEnd({ draggedItem, browserEvent });
+		if (this.isDestroyed() || !this._isGestureItemAlive(draggedItem)) return;
 
 		if (result.success) {
 			this._announce(
@@ -1932,7 +1960,7 @@ export default class CellGrid extends Control {
 		targetCol: number;
 		targetRow: number;
 		targetRotation: Rotation;
-		resolved: ReturnType<CellGrid["_resolveDropAction"]>;
+		resolved: DropPlan;
 		browserEvent?: Event | jQuery.Event;
 		isCurrent?: () => boolean;
 		beforeCommit?: () => void;
@@ -1951,8 +1979,13 @@ export default class CellGrid extends Control {
 			beforeCommit,
 			onBeforeAutoUpdate,
 		} = params;
+		const sourceRotation = draggedItem.getRotation();
 		const isCurrent = () =>
 			this._canDrag(draggedItem) &&
+			this._getNestParentItem(draggedItem) === sourceParent &&
+			draggedItem.getColumn() === sourceCol &&
+			draggedItem.getRow() === sourceRow &&
+			draggedItem.getRotation() === sourceRotation &&
 			(params.isCurrent?.() ?? true) &&
 			(!resolved.targetParent ||
 				(this._isGestureItemAlive(resolved.targetParent) &&
@@ -1982,6 +2015,16 @@ export default class CellGrid extends Control {
 
 		// The application can synchronously replace a binding or cancel the gesture.
 		if (!isCurrent()) return;
+		if (allowed && resolved.action !== "Blocked") {
+			const current = this._planDrop(
+				draggedItem,
+				targetCol,
+				targetRow,
+				spansForRotation(draggedItem, targetRotation),
+				targetParent,
+			);
+			if (!sameDropPlan(resolved, current)) return;
+		}
 		beforeCommit?.();
 
 		let result: CellGridDragResult;
@@ -2016,7 +2059,7 @@ export default class CellGrid extends Control {
 			browserEvent,
 		});
 
-		return result;
+		return this.isDestroyed() ? undefined : result;
 	}
 
 	private _clearTapMoveState(item: CellGridItem): void {
@@ -2446,7 +2489,7 @@ export default class CellGrid extends Control {
 	 */
 	private _commitDrop(
 		draggedControl: CellGridItem,
-		resolved: ReturnType<CellGrid["_resolveDropAction"]>,
+		resolved: DropPlan,
 		targetCol: number,
 		targetRow: number,
 	): { result: CellGridDragResult; committedPlacements: DisplacementPlacement[] } {
@@ -2769,39 +2812,40 @@ export default class CellGrid extends Control {
 		if (!allowed || this._gesture.kind !== "idle" || !this._canDrag(item)) return;
 
 		const targetParent = this._getNestParentItem(item);
+		const column = item.getColumn();
+		const row = item.getRow();
+		const spans = item.getEffectiveSpans();
+		const resolved = this._resolveDropAction(item, column, row, spans, targetParent);
+		if (this._gesture.kind !== "idle" || !this._canDrag(item)) return;
 		this._gesture = {
 			kind: "keyboardDrag",
 			state: {
 				draggedItem: item,
 				targetParent,
-				indicatorCol: item.getColumn(),
-				indicatorRow: item.getRow(),
-				indicatorAction: "Move",
+				indicatorCol: column,
+				indicatorRow: row,
+				indicatorAction: resolved.action,
 				tentativeRotation: item.getRotation(),
 			},
 		};
 
-		const spans = item.getEffectiveSpans();
 		this._dropIndicator.showIn(
 			targetParent,
-			item.getColumn(),
-			item.getRow(),
+			column,
+			row,
 			spans.columnSpan,
 			spans.rowSpan,
-			"Move",
-			[],
+			resolved.action,
+			resolved.displacedPlacements,
 		);
 
 		(item.getDomRef() as HTMLElement | null)?.classList.add(
 			"ui5MiscUtilCellGridCell--keyboardDragging",
 		);
 
-		this._announce(
-			"CELLGRID_A11Y_PICKED_UP",
-			item.getTitle() || item.getKey(),
-			item.getColumn(),
-			item.getRow(),
-		);
+		this._announce("CELLGRID_A11Y_PICKED_UP", item.getTitle() || item.getKey(), column, row);
+		if (resolved.action === "Blocked")
+			this._announce("CELLGRID_A11Y_INDICATOR_BLOCKED", column, row);
 	}
 
 	/**
@@ -3057,12 +3101,29 @@ export default class CellGrid extends Control {
 		targetRow: number,
 		draggedSpans: { columnSpan: number; rowSpan: number },
 		targetParent: CellGridItem | null = null,
-	): {
-		action: DropAction;
-		occupyingItems: CellGridItem[];
-		displacedPlacements: DisplacementPlacement[];
-		targetParent: CellGridItem | null;
-	} {
+	): DropPlan {
+		const plan = this._planDrop(draggedItem, targetCol, targetRow, draggedSpans, targetParent);
+		plan.action = this._applyDropFilter(
+			targetCol,
+			targetRow,
+			draggedItem,
+			plan.action,
+			plan.occupyingItems,
+			plan.displacedPlacements,
+			targetParent,
+		);
+		if (plan.action === "Blocked") plan.displacedPlacements = [];
+		return plan;
+	}
+
+	/** Reusable geometry check without application callbacks. */
+	private _planDrop(
+		draggedItem: CellGridItem,
+		targetCol: number,
+		targetRow: number,
+		draggedSpans: { columnSpan: number; rowSpan: number },
+		targetParent: CellGridItem | null,
+	): DropPlan {
 		if (rejectsNest(draggedItem, targetParent)) {
 			return {
 				action: "Blocked",
@@ -3116,17 +3177,6 @@ export default class CellGrid extends Control {
 				displacedPlacements = placements;
 			}
 		}
-
-		action = this._applyDropFilter(
-			targetCol,
-			targetRow,
-			draggedItem,
-			action,
-			collision.occupyingItems,
-			displacedPlacements,
-			targetParent,
-		);
-		if (action === "Blocked") displacedPlacements = [];
 
 		return {
 			action,
@@ -3607,7 +3657,7 @@ export default class CellGrid extends Control {
 		if (this._gesture.kind === "keyboardDrag" && this._gesture.state === state)
 			this._cancelKeyboardDrag(keyboardEvent);
 
-		if (result?.success) {
+		if (result?.success && !this.isDestroyed() && this._isGestureItemAlive(draggedItem)) {
 			this._focusItemRef(draggedItem);
 			this._announce(
 				"CELLGRID_A11Y_DROPPED",

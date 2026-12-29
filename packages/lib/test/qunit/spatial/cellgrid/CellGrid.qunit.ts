@@ -1770,6 +1770,35 @@ QUnit.module("CellGrid - drag lifecycle events", {
 	},
 });
 
+QUnit.test("a filtered pickup cell keeps the keyboard drag active on Space", async (assert) => {
+	const item = createItem({ key: "A", column: 1, row: 1 });
+	const grid = createCellGrid({
+		columns: 3,
+		rows: 1,
+		dragDropEnabled: true,
+		items: [item],
+		dropFilter: (_item: CellGridItem, column: number) => column !== 1,
+	});
+	dragLifecycleCellGrid = grid;
+	grid.attachDropRequested(() => assert.step("request"));
+	grid.attachDrop(() => assert.step("drop"));
+	grid.attachDragEnd(() => assert.step("end"));
+	grid.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	await pressKey(item, " ");
+	assert.ok(
+		grid
+			.getDomRef("dropIndicator")
+			?.classList.contains("ui5MiscUtilCellGridDropIndicator--blocked"),
+	);
+	await pressKey(item, " ");
+	assert.verifySteps([]);
+	await pressKey(item, "ArrowRight");
+	await pressKey(item, " ");
+	assert.verifySteps(["request", "drop", "end"]);
+	assert.strictEqual(item.getColumn(), 2);
+});
+
 QUnit.test("dragStart fires on keyboard pickup with source coords", async (assert: Assert) => {
 	dragLifecycleCellGrid = createCellGrid({
 		columns: 3,
@@ -8859,6 +8888,36 @@ function dragOverAt(
 }
 
 QUnit.test(
+	"the first nested dragover sizes the swap destination in the root grid",
+	async (assert) => {
+		const { cellGrid, pallet, loose, carton } = await createTray();
+		try {
+			cellGrid.setSwapMode("Single").setShowSwapDestination(true);
+			await nextUIUpdate();
+			const inner = pallet.getDomRef("inner") as HTMLElement;
+			dragOverAt(cellGrid, loose, cellCentre(inner, 1, 1, 2, 2));
+			const badge = cellGrid
+				.getDomRef("indicatorOverlay")
+				?.querySelector(".ui5MiscUtilCellGridSwapDestination");
+			assert.strictEqual(
+				badge?.textContent,
+				carton.getKey(),
+				"the displaced child returns to the root frame",
+			);
+			const rect = badge!.getBoundingClientRect();
+			const origin = loose.getDomRef()!.getBoundingClientRect();
+			assert.deepEqual(
+				[rect.left, rect.top, rect.width, rect.height],
+				[origin.left, origin.top, origin.width, origin.height],
+				"the badge occupies the vacated root cell on the first hover",
+			);
+		} finally {
+			cellGrid.destroy();
+		}
+	},
+);
+
+QUnit.test(
 	"a swap inside a container paints its destination badge in that container's frame",
 	async (assert: Assert) => {
 		// Regression: the badge was always placed on the root grid's tracks.
@@ -9997,58 +10056,6 @@ QUnit.test(
 			announced.includes("CELLGRID_A11Y_ROTATED"),
 			"CELLGRID_A11Y_ROTATED is not announced when autoUpdate=false",
 		);
-		t.destroy();
-	},
-);
-
-QUnit.test(
-	"showSwapDestination renders swap-destination overlay for cross-frame Nest exchange",
-	async (assert: Assert) => {
-		const container = createItem({
-			key: "BOX",
-			column: 2,
-			row: 1,
-			innerColumns: 2,
-			innerRows: 1,
-		});
-		const nested = createItem({ key: "IN", column: 1, row: 1, parentKey: "BOX" });
-		const rootItem = createItem({ key: "OUT", column: 1, row: 1 });
-		const t = createCellGrid({
-			columns: 2,
-			rows: 1,
-			dragDropEnabled: true,
-			swapMode: "Single",
-			showSwapDestination: true,
-			items: [rootItem, container, nested],
-		});
-		t.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
-		const internals = t as unknown as {
-			_dropIndicator: {
-				showIn(
-					parent: CellGridItem | null,
-					col: number,
-					row: number,
-					colSpan: number,
-					rowSpan: number,
-					action: string,
-					displaced: Array<{
-						item: CellGridItem;
-						column: number;
-						row: number;
-						parent: CellGridItem | null;
-					}>,
-				): void;
-			};
-		};
-		internals._dropIndicator.showIn(container, 1, 1, 1, 1, "Nest", [
-			{ item: nested, column: 1, row: 1, parent: null },
-		]);
-		const overlay = t.getDomRef("indicatorOverlay") as HTMLElement;
-		const swapDest = overlay.querySelector(".ui5MiscUtilCellGridSwapDestination");
-		assert.ok(swapDest, "swap-destination overlay rendered in root overlay for Nest exchange");
-		assert.strictEqual(swapDest?.textContent, "IN", "displaced item label shown");
 		t.destroy();
 	},
 );
