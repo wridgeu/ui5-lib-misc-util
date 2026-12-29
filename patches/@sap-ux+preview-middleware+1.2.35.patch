@@ -1,5 +1,5 @@
 diff --git a/node_modules/@sap-ux/preview-middleware/templates/flp/sandbox.ejs b/node_modules/@sap-ux/preview-middleware/templates/flp/sandbox.ejs
-index 61f1a17..8e668e1 100644
+index 1e1bd64..ee9ed8e 100644
 --- a/node_modules/@sap-ux/preview-middleware/templates/flp/sandbox.ejs
 +++ b/node_modules/@sap-ux/preview-middleware/templates/flp/sandbox.ejs
 @@ -55,7 +55,6 @@

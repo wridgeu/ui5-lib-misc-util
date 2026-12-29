@@ -42,7 +42,7 @@ Two independent bugs:
 
 Remove this patch when `@ui5/ts-interface-generator` ships a fix for event parameter JSDoc. Track upstream at https://github.com/UI5/typescript.
 
-## @sap-ux/preview-middleware 1.2.27
+## @sap-ux/preview-middleware 1.2.35
 
 The launchpad template forces library preloads on a development server that
 serves individual sources. UI5 then retries missing JavaScript and JSON bundles
@@ -53,7 +53,7 @@ detects optimized sources, and the template still opts into asynchronous startup
 Remove the patch when the sandbox respects automatic preload detection.
 Run `npm run test:e2e:flp -- --grep "ShellUIService title"` to check a cold start.
 
-## @sap-ux/project-access 2.3.1
+## @sap-ux/project-access 2.3.4
 
 The launchpad preview probes for CAP even in a UI5-only project. The probe passed
 an argument array and `shell: true` together, triggering [Node.js DEP0190](https://nodejs.org/api/deprecations.html#DEP0190).
