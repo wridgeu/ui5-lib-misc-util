@@ -712,8 +712,13 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	private _buildLayerAriaText(layers: readonly number[]): string {
-		const first = layers[0];
-		const last = layers[layers.length - 1];
+		// Seat elevation orders the slices. The label needs the numerical range.
+		let first = layers[0];
+		let last = first;
+		for (const layer of layers) {
+			first = Math.min(first, layer);
+			last = Math.max(last, layer);
+		}
 		return first === last
 			? this.getLibraryText("STACKVIS_A11Y_LAYER", [first], `Layer ${first}`)
 			: this.getLibraryText(

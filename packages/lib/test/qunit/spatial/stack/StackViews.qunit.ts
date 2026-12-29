@@ -999,6 +999,49 @@ QUnit.test("buildItemAriaLabel gates Step N on showSequence", function (assert) 
 });
 
 QUnit.test(
+	"the accessible layer range includes every seat regardless of elevation order",
+	(assert) => {
+		const view = new StackIsoView({
+			items: [
+				new StackItem({
+					key: "Tall",
+					length: 600,
+					width: 400,
+					layer: 1,
+					z: 0,
+					height: 900,
+				}),
+				new StackItem({
+					key: "Mid",
+					length: 600,
+					width: 400,
+					layer: 3,
+					z: 300,
+					x: 600,
+					height: 300,
+				}),
+				new StackItem({
+					key: "Top",
+					length: 600,
+					width: 400,
+					layer: 2,
+					z: 600,
+					x: 600,
+					height: 300,
+				}),
+			],
+		});
+		try {
+			const tall = view.getStackSnapshot().boxes.find((box) => box.key === "Tall")!;
+			const label = view.buildItemAriaLabel(tall);
+			assert.ok(label.includes("Layers 1 to 3"), label);
+		} finally {
+			view.destroy();
+		}
+	},
+);
+
+QUnit.test(
 	"an item spanning layers stays in focus for every layer it occupies in all three views",
 	async (assert) => {
 		const items = (): StackItem[] => [

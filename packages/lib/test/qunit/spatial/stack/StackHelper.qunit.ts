@@ -43,7 +43,7 @@ function makeBox(overrides: Partial<StackBoxInput> = {}): StackBoxInput {
 
 QUnit.module("spatial/stack/StackHelper");
 
-QUnit.test("crossed layers are numbered in ascending order even if seats are not", (assert) => {
+QUnit.test("crossed layers preserve physical seat order for nonmonotone layer IDs", (assert) => {
 	const snapshot = buildStackSnapshot(
 		[
 			makeBox({ key: "TALL", layer: 1, z: 0, height: 900 }),
@@ -54,7 +54,7 @@ QUnit.test("crossed layers are numbered in ascending order even if seats are not
 		800,
 		900,
 	);
-	assert.deepEqual(snapshot.boxes.find((box) => box.key === "TALL")!.layers, [1, 2, 3]);
+	assert.deepEqual(snapshot.boxes.find((box) => box.key === "TALL")!.layers, [1, 3, 2]);
 	assert.deepEqual(
 		snapshot.layers.map(({ layer, minZ, maxZ }) => [layer, minZ, maxZ]),
 		[

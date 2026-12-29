@@ -72,7 +72,8 @@ export interface NormalizedStackBox {
 	/** Resolved 1-based seat layer: the layer the item stands in. */
 	layer: number;
 	/**
-	 * Every layer the item occupies, ascending: its seat layer plus each higher layer whose
+	 * Every layer the item occupies, ordered by seat elevation, starting at its own layer.
+	 * Explicit layer IDs can be out of numerical order. Includes each higher layer whose
 	 * seat level lies strictly inside the item's vertical extent (e.g. a tall case standing
 	 * beside two tiers of cartons occupies both tiers). Layer focus, slicing, and band
 	 * extents use this set; use {@link isInLayer} rather than comparing `layer`.
@@ -864,8 +865,6 @@ function aggregateLayers(
 		hasOverhang ||= box.overhang;
 		exceedsMaxHeight ||= box.exceedsMaxHeight;
 		addLayerSegments(layerMap, box, seats);
-		// Public snapshots and accessible layer ranges use ascending layer numbers.
-		if (box.layers.length > 1) box.layers = box.layers.toSorted((a, b) => a - b);
 	}
 
 	const layers = Array.from(layerMap.values()).toSorted((a, b) => a.layer - b.layer);
