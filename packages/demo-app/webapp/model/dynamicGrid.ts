@@ -8,6 +8,8 @@ export interface PlaygroundItem {
 	present: boolean;
 	/** Original state under a merged anchor, discarded when the span is split. */
 	beforeMerge?: Pick<PlaygroundItem, "present" | "fillDirection">;
+	/** Unclipped dimensions. A resize must preserve later edits to the rest of the item. */
+	fullSpan?: Pick<PlaygroundItem, "spanX" | "spanY">;
 	fillDirection: FillDirection;
 	fillScope: FillScope;
 	title: string;
@@ -72,6 +74,62 @@ export function seedAbsent(
 		}
 	}
 	return [...items, ...seeds];
+}
+
+/** Fit the current cells to the viewport, retaining the complete geometry for the next resize. */
+export function resizeLayout(
+	cells: PlaygroundItem[],
+	columns: number,
+	rows: number,
+): { items: PlaygroundItem[]; stash: PlaygroundItem[] } {
+	const items: PlaygroundItem[] = [];
+	const stash: PlaygroundItem[] = [];
+	for (const { fullSpan, ...cell } of cells) {
+		const { spanX, spanY } = fullSpan ?? cell;
+		if (cell.gridX > columns || cell.gridY > rows) {
+			stash.push({ ...cell, spanX, spanY });
+			continue;
+		}
+		cell.spanX = Math.min(spanX, columns - cell.gridX + 1);
+		cell.spanY = Math.min(spanY, rows - cell.gridY + 1);
+		items.push(
+			cell.spanX === spanX && cell.spanY === spanY
+				? cell
+				: { ...cell, fullSpan: { spanX, spanY } },
+		);
+	}
+	return { items: seedAbsent(items, columns, rows), stash };
+}
+
+/** A merge or split replaces the original span, including any part hidden by a resize. */
+export function withSpan(
+	{ fullSpan: _previous, ...item }: PlaygroundItem,
+	spanX: number,
+	spanY: number,
+): PlaygroundItem {
+	return { ...item, spanX, spanY };
+}
+
+/** Split a merge across both visible and hidden cells, restoring pre-existing gaps. */
+export function splitMerges(items: PlaygroundItem[], anchors: PlaygroundItem[]): PlaygroundItem[] {
+	const anchorKeys = new Set(anchors.map(keyOf));
+	return items.map((item) => {
+		if (anchorKeys.has(keyOf(item))) return withSpan(item, 1, 1);
+		if (item.present) return item;
+		const covered = anchors.some((anchor) => {
+			const { spanX, spanY } = anchor.fullSpan ?? anchor;
+			return (
+				item.gridX >= anchor.gridX &&
+				item.gridX < anchor.gridX + spanX &&
+				item.gridY >= anchor.gridY &&
+				item.gridY < anchor.gridY + spanY
+			);
+		});
+		if (!covered) return item;
+		const { beforeMerge, ...cell } = item;
+		// Presets already contain merged spans and have no editing history.
+		return { ...cell, ...(beforeMerge ?? { present: true }) };
+	});
 }
 
 export function intersectsRect(

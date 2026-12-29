@@ -19,6 +19,9 @@ import {
 	keyOf,
 	labelOf,
 	seedAbsent,
+	resizeLayout,
+	splitMerges,
+	withSpan,
 	intersectsRect,
 	renderPresetThumbnail,
 } from "../model/dynamicGrid";
@@ -161,7 +164,8 @@ export default class GridvisDynamicGrid extends BaseController {
 			}),
 		);
 		const only = keys.length === 1 ? selected[0] : undefined;
-		model.setProperty("/editor/canUnmerge", !!only && (only.spanX > 1 || only.spanY > 1));
+		const span = only?.fullSpan ?? only;
+		model.setProperty("/editor/canUnmerge", !!span && (span.spanX > 1 || span.spanY > 1));
 	}
 
 	/** Preset group header: the i18n text for the category, falling back to the raw key. */
@@ -203,25 +207,10 @@ export default class GridvisDynamicGrid extends BaseController {
 
 	public onDimChange(): void {
 		const model = this._model();
-		const columns = model.getProperty("/columns");
-		const rows = model.getProperty("/rows");
-		// Out-of-bounds items go to the stash with their original spans and come
-		// back (re-clipped) when the grid grows again.
-		const pool = [...this._items(), ...(model.getProperty("/stash") ?? [])].map((it) => ({
-			...it,
-		}));
-		const fits = (it: PlaygroundItem): boolean => it.gridX <= columns && it.gridY <= rows;
-		const items = pool.filter(fits);
-		// Clip spans so they stay inside the new bounds.
-		for (const it of items) {
-			if (it.gridX + it.spanX - 1 > columns) it.spanX = columns - it.gridX + 1;
-			if (it.gridY + it.spanY - 1 > rows) it.spanY = rows - it.gridY + 1;
-		}
-		model.setProperty(
-			"/stash",
-			pool.filter((it) => !fits(it)),
-		);
-		this._setItems(seedAbsent(items, columns, rows));
+		const { columns, rows, items, stash } = model.getData();
+		const next = resizeLayout([...items, ...stash], columns, rows);
+		model.setProperty("/stash", next.stash);
+		this._setItems(next.items);
 		this._setSelection([]);
 	}
 
@@ -456,15 +445,12 @@ export default class GridvisDynamicGrid extends BaseController {
 		model.setProperty("/mergeError", "");
 		const anchorKey = keyOf(anchor);
 
+		// Hidden cells covered by a previous merge fall outside the new rectangle.
+		model.setProperty("/stash", splitMerges(model.getProperty("/stash"), selectedItems));
 		const next = items.map((it): PlaygroundItem => {
 			const key = keyOf(it);
 			if (key === anchorKey) {
-				return {
-					...it,
-					spanX: maxX - minX + 1,
-					spanY: maxY - minY + 1,
-					present: true,
-				};
+				return withSpan(it, maxX - minX + 1, maxY - minY + 1);
 			}
 			if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
 				// Nested merges flatten to single cells. Keep the original gap or fill rule.
@@ -473,11 +459,9 @@ export default class GridvisDynamicGrid extends BaseController {
 					fillDirection: it.fillDirection,
 				};
 				return {
-					...it,
+					...withSpan(it, 1, 1),
 					beforeMerge,
 					present: false,
-					spanX: 1,
-					spanY: 1,
 					fillDirection: "None",
 				};
 			}
@@ -510,30 +494,7 @@ export default class GridvisDynamicGrid extends BaseController {
 		const anchor = items.find((it) => keyOf(it) === anchorKey);
 		if (!anchor) return;
 
-		const minX = anchor.gridX;
-		const minY = anchor.gridY;
-		const maxX = anchor.gridX + anchor.spanX - 1;
-		const maxY = anchor.gridY + anchor.spanY - 1;
-
-		const next = items.map((it): PlaygroundItem => {
-			const key = keyOf(it);
-			if (key === anchorKey) {
-				return { ...it, spanX: 1, spanY: 1 };
-			}
-			if (
-				!it.present &&
-				it.gridX >= minX &&
-				it.gridX <= maxX &&
-				it.gridY >= minY &&
-				it.gridY <= maxY
-			) {
-				const { beforeMerge, ...cell } = it;
-				// Presets already contain merged spans and have no editing history.
-				return { ...cell, ...(beforeMerge ?? { present: true }) };
-			}
-			return it;
-		});
-
-		this._setItems(next);
+		model.setProperty("/stash", splitMerges(model.getProperty("/stash"), [anchor]));
+		this._setItems(splitMerges(items, [anchor]));
 	}
 }

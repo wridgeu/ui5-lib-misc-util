@@ -6,11 +6,12 @@ import type {
 	DynamicGrid$ItemPressEvent,
 	DynamicGrid$PlaceholderPressEvent,
 } from "ui5/misc/util/spatial/dynamicgrid/DynamicGrid";
+import type { PlaygroundItem } from "demo/util/app/model/dynamicGrid";
 import GridvisDynamicGrid from "demo/util/app/controller/GridvisDynamicGrid.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisDynamicGrid";
 
-type Item = { gridX: number; gridY: number; spanX: number; spanY: number; present: boolean };
+type Item = Pick<PlaygroundItem, "gridX" | "gridY" | "spanX" | "spanY" | "present">;
 
 function item(gridX: number, gridY: number, present = true): Item & Record<string, unknown> {
 	return {
@@ -360,6 +361,75 @@ QUnit.test(
 			25,
 			"All cells are back",
 		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"partly clipped spans return on each axis and preserve edits made while small",
+	function (this: sinon.SinonSandbox, assert) {
+		const anchor = { ...item(3, 3), spanX: 3, spanY: 3 };
+		const { controller, model } = stubController(this, [anchor]);
+		const resize = (columns: number, rows: number) => {
+			model.setProperty("/columns", columns);
+			model.setProperty("/rows", rows);
+			controller.onDimChange();
+			const { spanX, spanY } = byKey(model, "3-3");
+			return [spanX, spanY];
+		};
+		assert.deepEqual(resize(3, 4), [1, 2]);
+		byKey(model, "3-3").title = "edited";
+		assert.deepEqual(resize(4, 3), [2, 1]);
+		assert.deepEqual(resize(5, 5), [3, 3]);
+		assert.strictEqual(byKey(model, "3-3").title, "edited");
+		assert.strictEqual(
+			(model.getProperty("/items") as Item[]).length,
+			17,
+			"No extra placeholders under the span",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"splitting a clipped merge also restores its cells outside the current grid",
+	function (this: sinon.SinonSandbox, assert) {
+		const { controller, model } = stubController(this, [item(1, 1), item(2, 1), item(3, 1)]);
+		model.setProperty("/selectedKeys", ["1-1", "2-1", "3-1"]);
+		controller.onMerge();
+		model.setProperty("/columns", 2);
+		controller.onDimChange();
+		model.setProperty("/selectedKeys", ["1-1"]);
+		controller.onUnmerge();
+		model.setProperty("/columns", 3);
+		controller.onDimChange();
+		assert.strictEqual(byKey(model, "1-1").spanX, 1, "The old span is gone");
+		assert.ok(byKey(model, "3-1").present, "The hidden item has been restored");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a new merge replaces the clipped footprint and releases its hidden cells",
+	function (this: sinon.SinonSandbox, assert) {
+		const { controller, model } = stubController(this, [
+			item(1, 1),
+			item(2, 1),
+			item(3, 1),
+			item(1, 2),
+			item(2, 2),
+		]);
+		model.setProperty("/selectedKeys", ["1-1", "2-1", "3-1"]);
+		controller.onMerge();
+		model.setProperty("/columns", 2);
+		controller.onDimChange();
+		model.setProperty("/selectedKeys", ["1-1", "1-2", "2-2"]);
+		controller.onMerge();
+		model.setProperty("/columns", 3);
+		controller.onDimChange();
+		const anchor = byKey(model, "1-1");
+		assert.deepEqual([anchor.spanX, anchor.spanY], [2, 2], "Latest merge kept");
+		assert.ok(byKey(model, "3-1").present, "The old merge releases the hidden cell");
 		controller.destroy();
 	},
 );
