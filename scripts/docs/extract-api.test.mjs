@@ -15,11 +15,39 @@ import { extractApi } from "./extract-api.mjs";
 import { parseChangelogText } from "./parse-changelog.mjs";
 import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
 import { api } from "../typescript.mjs";
-import { readJSDocInfo } from "./metadata-reader.mjs";
+import { isClassDeclaration } from "typescript/ast";
+import { readControlMetadata, readJSDocInfo } from "./metadata-reader.mjs";
 
 const model = extractApi();
 
 describe("extractApi", () => {
+	it("matches UI5 aggregation cardinality when multiple is omitted, non-boolean or asserted", () => {
+		using file = api.createSourceFile(
+			"cardinality.ts",
+			`class Example {
+			static metadata = {aggregations:{
+				items:{}, boxes:{multiple:undefined}, forms:{multiple:null},
+				header:{multiple:false as const}, body:{multiple:false}, buttons:{multiple:true}, labels:"sap.m.Label"
+			}, associations:{
+				owner:{}, label:{multiple:undefined}, content:{multiple:false as const}, inputs:{multiple:true}, parent:"sap.m.Panel"
+			}};
+		}`,
+		);
+		const declaration = file.sourceFile.statements[0];
+		assert.ok(isClassDeclaration(declaration));
+		const metadata = readControlMetadata(declaration);
+		assert.deepEqual(
+			metadata?.aggregations.map((entry) => entry.cardinality),
+			["0..n", "0..n", "0..n", "0..1", "0..1", "0..n", "0..n"],
+		);
+		assert.deepEqual(
+			metadata?.associations.map((entry) => entry.cardinality),
+			["0..1", "0..1", "0..1", "0..n", "0..1"],
+		);
+		assert.equal(metadata?.aggregations[0].type, "sap.ui.core.Control");
+		assert.equal(metadata?.aggregations.at(-1)?.type, "sap.m.Label");
+		assert.equal(metadata?.associations.at(-1)?.type, "sap.m.Panel");
+	});
 	it("preserves instance and static links in JSDoc descriptions and tags", () => {
 		using file = api.createSourceFile(
 			"links.ts",
@@ -722,9 +750,17 @@ describe("checkSiteBuild", () => {
 					].join("\n"),
 				);
 
+				mkdirSync(join(tmp, "assets/chunks"), { recursive: true });
+				const search = join(tmp, "assets/chunks/@localSearchIndexroot.test.js");
+				const ids = ["/api/odata/Foo", "/api/#api-reference", "/guides/diagram#title"];
+				const index = { documentCount: ids.length, documentIds: { ...ids } };
+				writeFileSync(
+					search,
+					"export default " + JSON.stringify(JSON.stringify(index)) + ";",
+				);
 				const res = checkSiteBuild(tmp, base);
-				assert.equal(res.ok, true);
 				assert.deepEqual(res.errors, []);
+				assert.equal(res.ok, true);
 				assert.equal(res.htmlFilesChecked, 3);
 				assert.equal(res.mermaidRenderedCount, 1);
 				assert.equal(res.apiPagesChecked, 1);

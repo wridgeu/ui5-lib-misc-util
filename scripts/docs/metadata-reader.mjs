@@ -203,23 +203,35 @@ function readMetadataPropertyEntry(prop) {
 	return entry;
 }
 
-/** @param {ts.PropertyAssignment} prop @param {string | null} defaultAgg */
-function readMetadataRelationEntry(prop, defaultAgg) {
+/** @param {ts.ObjectLiteralExpression} obj @param {string} key */
+function readLiteralProperty(obj, key) {
+	const value = unwrapExpression(findObjectProperty(obj, key)?.initializer);
+	return value && readLiteralValue(value);
+}
+
+/**
+ * @param {ts.PropertyAssignment} prop
+ * @param {"aggregation" | "association"} kind
+ * @param {string | null} [defaultAgg]
+ */
+function readMetadataRelationEntry(prop, kind, defaultAgg) {
 	const name = getPropertyNameText(prop.name);
-	if (!name || !ts.isObjectLiteralExpression(prop.initializer)) return null;
+	const init = unwrapExpression(prop.initializer);
+	if (!name || !init) return null;
+	const options = ts.isObjectLiteralExpression(init) ? init : undefined;
+	const type = options ? readLiteralProperty(options, "type") : readLiteralValue(init);
+	if (!options && typeof type !== "string") return null;
 	const doc = readJSDocInfo(prop);
-	const typeProp = findObjectProperty(prop.initializer, "type");
-	const multProp = findObjectProperty(prop.initializer, "multiple");
-	const singProp = findObjectProperty(prop.initializer, "singularName");
-	const multiple = multProp ? Boolean(readLiteralValue(multProp.initializer)) : true;
+	const mult = options && readLiteralProperty(options, "multiple");
+	const singular = options && readLiteralProperty(options, "singularName");
+	// ManagedObjectMetadata defaults aggregations to many and associations to one.
+	const multiple = kind === "aggregation" ? mult !== false : Boolean(mult);
 	return {
 		name,
-		type: typeProp
-			? String(readLiteralValue(typeProp.initializer) ?? "sap.ui.core.Control")
-			: "",
+		type: typeof type === "string" && type ? type : "sap.ui.core.Control",
 		multiple,
 		cardinality: multiple ? "0..n" : "0..1",
-		singularName: singProp ? String(readLiteralValue(singProp.initializer) ?? "") : null,
+		singularName: multiple && typeof singular === "string" ? singular : null,
 		isDefault: defaultAgg === name,
 		summary: doc.summary,
 		description: doc.description,
@@ -311,10 +323,10 @@ export function readControlMetadata(classDecl) {
 
 	const properties = readObjectEntries(obj, "properties", (p) => readMetadataPropertyEntry(p));
 	const aggregations = readObjectEntries(obj, "aggregations", (p) =>
-		readMetadataRelationEntry(p, defaultAggregation),
+		readMetadataRelationEntry(p, "aggregation", defaultAggregation),
 	);
 	const associations = readObjectEntries(obj, "associations", (p) =>
-		readMetadataRelationEntry(p, null),
+		readMetadataRelationEntry(p, "association"),
 	);
 	const events = readObjectEntries(obj, "events", (p) => readMetadataEventEntry(p));
 

@@ -225,6 +225,26 @@ describe("check-xml-controls", () => {
 		);
 	});
 
+	it("uses Markdown fence semantics for indentation and quoted examples", () => {
+		const md = [
+			"    ```xml",
+			"    <Indented/>",
+			"    ```",
+			"",
+			"   ~~~xml",
+			"   <Plain/>",
+			"   ~~~",
+			"",
+			"> ```xml",
+			"> <Quoted/>",
+			"> ```",
+		].join("\n");
+		assert.deepEqual(extractMarkdownXmlBlocks(md), [
+			{ content: "<Plain/>", startLine: 6 },
+			{ content: "<Quoted/>", startLine: 10 },
+		]);
+	});
+
 	it("extracts and validates fenced xml snippets (including 4-backtick and tilde fences) in Markdown files", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "xml-controls-"));
 		try {

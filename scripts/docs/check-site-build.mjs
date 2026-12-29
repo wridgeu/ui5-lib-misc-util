@@ -1,5 +1,7 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
+import * as ts from "typescript/ast";
+import { api } from "../typescript.mjs";
 import { ALLOWED_STATIC_DEMO_EXTENSIONS } from "./build-demo-pages.mjs";
 import { checkLlmsArtifacts, checkSourceLink, hasDistTarget } from "./check-llms.mjs";
 import { htmlTargets } from "./markdown.mjs";
@@ -115,18 +117,49 @@ function checkHtmlLinks(rel, html, errors, base, files) {
 /**
  * @param {string} distDir
  * @param {string[]} errors
+ * @param {string[]} pages
+ * @param {string} base
  */
-function checkLocalSearchIndex(distDir, errors) {
-	const indexFiles = globSync("assets/chunks/@localSearchIndexroot*.js", { cwd: distDir });
-	if (indexFiles.length === 0) return;
-	const raw = readFileSync(join(distDir, indexFiles[0]), "utf8");
-	const countMatch = /"documentCount":(\d+)/.exec(raw);
-	const docCount = countMatch ? Number(countMatch[1]) : 0;
-	if (docCount < 50) {
-		errors.push(
-			`Local search index (${indexFiles[0]}) has only ${docCount} documents; expected dynamic guides and API pages to be indexed`,
-		);
+function checkLocalSearchIndex(distDir, errors, pages, base) {
+	const chunks = globSync("assets/chunks/@localSearchIndexroot*.js", { cwd: distDir });
+	if (chunks.length !== 1) {
+		errors.push(`Local search needs one root index, found ${chunks.length}`);
+		return;
 	}
+	try {
+		const routes = readIndexedRoutes(join(distDir, chunks[0]));
+		for (const page of pages) {
+			if (!page.startsWith("guides/") && !page.startsWith("api/")) continue;
+			const path = page.replace(/(?:^|\/)index\.html$/, "/").replace(/\.html$/, "");
+			if (!routes.has("/" + path) && !routes.has(base + path)) {
+				errors.push(`Local search is missing ${page}`);
+			}
+		}
+	} catch (error) {
+		errors.push(`Local search index ${chunks[0]} is unreadable: ${error}`);
+	}
+}
+
+/** Read VitePress's serialized MiniSearch data without executing the generated chunk.
+ * @param {string} file
+ */
+function readIndexedRoutes(file) {
+	using parsed = api.createSourceFile(file, readFileSync(file, "utf8"));
+	/** @param {ts.Node} node @returns {string | undefined} */
+	function findData(node) {
+		if (
+			(ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+			node.text.startsWith("{")
+		)
+			return node.text;
+		return node.forEachChild(findData);
+	}
+	const data = findData(parsed.sourceFile);
+	if (!data) throw new Error("Missing serialized search data");
+	const index = JSON.parse(data);
+	const ids = Object.values(index.documentIds);
+	if (ids.length !== index.documentCount) throw new Error("Search document count mismatch");
+	return new Set(ids.map((id) => id.split("#", 1)[0]));
 }
 
 /**
@@ -228,7 +261,7 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 	}
 
 	checkDemoBundle(distDir, errors);
-	checkLocalSearchIndex(distDir, errors);
+	checkLocalSearchIndex(distDir, errors, htmlFiles, base);
 	errors.push(...checkLlmsArtifacts(distDir, base, files));
 
 	return {

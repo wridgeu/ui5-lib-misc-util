@@ -3,6 +3,7 @@ import { relative, resolve, sep } from "node:path";
 import type { MarkdownRenderer } from "vitepress";
 import type { ApiModule, ApiSymbol } from "../../scripts/docs/api-model";
 import { getApiSlug, getModuleDisplayName } from "../../scripts/docs/api-snippets.mjs";
+import { stripDocsBreadcrumb } from "../../scripts/docs/guide-markdown.mjs";
 import { getSiteMarkdownRenderer, SITE_ROOT } from "./markdown";
 
 export interface SearchSection {
@@ -168,7 +169,7 @@ export function createDynamicSearchSplitter(
 			const slug = rel.slice("guides/".length, -".md".length);
 			const sourceFile = resolveGuideFile(slug);
 			if (!sourceFile) return [];
-			const raw = readFileSync(sourceFile, "utf8").replace(/^>\s+\[Docs\]\([^\n]+\n+/, "");
+			const raw = stripDocsBreadcrumb(readFileSync(sourceFile, "utf8"));
 			mdPromise ??= getSiteMarkdownRenderer();
 			const md = await mdPromise;
 			return splitGuideTokens(slug, md.parse(raw, { path: sourceFile }));
