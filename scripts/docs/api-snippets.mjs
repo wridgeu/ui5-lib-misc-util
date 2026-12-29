@@ -40,9 +40,13 @@ export function formatImportSnippet(mod) {
 		if (defaultName) lines.push(`import ${defaultName} ${from}`);
 		return lines.join("\n");
 	}
-	const prefix = defaultName ? `${defaultName}, ` : "";
-	const names = named.slice(0, 6).map((s) => (isTypeImport(s) ? `type ${s.name}` : s.name));
+	const sample = named.slice(0, 6);
+	// A list of inline type specifiers still emits an empty runtime import
+	// with verbatimModuleSyntax. Use a statement-level type import instead.
+	const typesOnly = !defaultName && sample.every(isTypeImport);
+	const names = sample.map((s) => (!typesOnly && isTypeImport(s) ? `type ${s.name}` : s.name));
 	if (named.length > names.length) names.push("/* ... */");
+	const prefix = defaultName ? `${defaultName}, ` : typesOnly ? "type " : "";
 	const single = `import ${prefix}{ ${names.join(", ")} } ${from}`;
 	lines.push(
 		single.length <= 80 ? single : `import ${prefix}{\n\t${names.join(",\n\t")}\n} ${from}`,

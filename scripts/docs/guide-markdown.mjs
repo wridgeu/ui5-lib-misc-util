@@ -3,7 +3,7 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { extractRegion, INCLUDE_RE } from "./check-snippets.mjs";
 import { fencedCode, rewriteMarkdown } from "./markdown.mjs";
-import { GITHUB_REPO_URL, PROJECT_BASE, resolveLlmsUrlBase, SITE_ORIGIN } from "./versions.mjs";
+import { GITHUB_RAW_URL, GITHUB_REPO_URL, resolveLlmsUrlBase, snapshotLink } from "./versions.mjs";
 
 const SITE_API_NEXT_PREFIX = `${resolveLlmsUrlBase(undefined)}api/`;
 
@@ -125,23 +125,20 @@ export function expandSnippetInclude(line, fileDir, rootDir) {
 	return fencedCode(dedent(region.content), lang);
 }
 
-/**
- * Pin links in the portable skill and guides to this snapshot without changing
- * literal URLs in examples or the version-lookup instructions.
- * @param {string} target
- * @param {string} urlBase
- * @param {string} repoRef
+/** Preserve encoded filename delimiters such as %23 and %3F.
+ * @param {string} path
  */
-export function snapshotLink(target, urlBase, repoRef) {
-	const main = `${GITHUB_REPO_URL}/blob/main/`;
-	if (target.startsWith(main)) {
-		return { url: `${GITHUB_REPO_URL}/blob/${repoRef}/${target.slice(main.length)}` };
+function encodePath(path) {
+	return path.split("/").map(encodeURIComponent).join("/");
+}
+
+/** @param {string} path @param {string} absFile */
+function decodePath(path, absFile) {
+	try {
+		return decodeURIComponent(path);
+	} catch (cause) {
+		throw new Error(`Malformed percent escape in ${path} (from ${absFile})`, { cause });
 	}
-	const root = SITE_ORIGIN + PROJECT_BASE;
-	if (target === root + "llms.txt" || target === root + "llms-full.txt") {
-		return { url: urlBase + target.slice(root.length) };
-	}
-	return undefined;
 }
 
 /**
@@ -156,11 +153,11 @@ export function rewriteGuideMarkdown(md, absFile, { rootDir, repoRef, output }) 
 	const sitePublicDir = resolve(rootDir, "site/public");
 	const fileDir = dirname(absFile);
 	const blobBase = `${GITHUB_REPO_URL}/blob/${repoRef}/`;
-	const rawBase = `https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/${repoRef}/`;
+	const rawBase = `${GITHUB_RAW_URL}${repoRef}/`;
 
 	/** @param {string} fromPublic @param {string} suffix @param {boolean} image @param {boolean} standalone */
 	function publicLink(fromPublic, suffix, image, standalone) {
-		const asset = encodeURI(fromPublic) + suffix;
+		const asset = encodePath(fromPublic) + suffix;
 		if (output.format === "markdown") return { url: output.base + asset };
 		if (!image) {
 			// A new tab bypasses VitePress's router, so it needs the site base.
@@ -179,14 +176,14 @@ export function rewriteGuideMarkdown(md, absFile, { rootDir, repoRef, output }) 
 			return { url: "/guides/getting-started/installation" + suffix };
 		}
 		if (fromDocs.endsWith(".md") && mountedDirs.has(fromDocs.split("/")[0])) {
-			const slug = encodeURI(guideSlug(fromDocs));
+			const slug = encodePath(guideSlug(fromDocs));
 			const route =
 				output.format === "markdown"
 					? `${output.base}guides/${slug}.md`
 					: `/guides/${slug.replace(/\/index$/, "/")}`;
 			return { url: route + suffix };
 		}
-		return { url: blobBase + encodeURI(fromRoot) + suffix };
+		return { url: blobBase + encodePath(fromRoot) + suffix };
 	}
 
 	/** @type {import("./markdown.mjs").LinkResolver} */
@@ -202,7 +199,7 @@ export function rewriteGuideMarkdown(md, absFile, { rootDir, repoRef, output }) 
 			return snapshotLink(target, output.base, repoRef);
 		}
 
-		const absTarget = resolve(fileDir, decodeURIComponent(path));
+		const absTarget = resolve(fileDir, decodePath(path, absFile));
 		const fromRoot = toPosix(relative(rootDir, absTarget));
 		if (!isInsideDir(fromRoot))
 			throw new Error(`Guide link escapes repository root: ${target} (from ${fileDir})`);
@@ -215,9 +212,9 @@ export function rewriteGuideMarkdown(md, absFile, { rootDir, repoRef, output }) 
 		}
 		if (image) {
 			if (output.format === "markdown")
-				return { url: rawBase + encodeURI(fromRoot) + suffix };
+				return { url: rawBase + encodePath(fromRoot) + suffix };
 			const virtualDir = resolve(rootDir, "site/guides", relative(docsDir, fileDir));
-			return { url: encodeURI(toPosix(relative(virtualDir, absTarget))) + suffix };
+			return { url: encodePath(toPosix(relative(virtualDir, absTarget))) + suffix };
 		}
 
 		return documentLink(absTarget, fromRoot, suffix);

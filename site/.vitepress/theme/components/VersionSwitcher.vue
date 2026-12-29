@@ -3,9 +3,12 @@
  * Navbar version dropdown that loads `versions.json` from the GitHub Pages root and navigates
  * to the equivalent route in another published docs snapshot (falling back to its root on 404).
  */
-import { versionsManifestPath } from "../../../../scripts/docs/versions.mjs";
+import {
+	resolveRepoRefFromBase,
+	versionsManifestPath,
+} from "../../../../scripts/docs/versions.mjs";
 import { useData } from "vitepress";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 
 interface VersionEntry {
 	label: string;
@@ -21,7 +24,13 @@ interface VersionsManifest {
 
 const { site } = useData();
 const versions = ref<VersionEntry[]>([]);
-const currentPath = ref(site.value.base);
+const missingCurrent = computed(
+	() => !versions.value.some((entry) => entry.path === site.value.base),
+);
+const currentLabel = computed(() => {
+	const refName = resolveRepoRefFromBase(site.value.base);
+	return refName === "main" ? "Current build" : refName;
+});
 
 /** Guards against protocol-relative (`//`) or backslash open-redirect paths in `versions.json`. */
 function isSafeRootRelativePath(path: unknown): path is string {
@@ -35,11 +44,7 @@ onMounted(async () => {
 		const res = await fetch(versionsManifestPath(site.value.base));
 		if (!res.ok) return;
 		const manifest = (await res.json()) as VersionsManifest;
-		const valid = (manifest.versions ?? []).filter((v) => isSafeRootRelativePath(v?.path));
-		versions.value = valid;
-		if (valid.length > 0 && !valid.some((v) => v.path === currentPath.value)) {
-			currentPath.value = valid[0].path;
-		}
+		versions.value = (manifest.versions ?? []).filter((v) => isSafeRootRelativePath(v?.path));
 	} catch {
 		// Local dev or pre-deployment without versions.json: stay silent.
 	}
@@ -68,9 +73,10 @@ async function onVersionChange(event: Event) {
 		v-if="versions.length > 0"
 		aria-label="Documentation version"
 		class="sdk-version-select"
-		:value="currentPath"
+		:value="site.base"
 		@change="onVersionChange"
 	>
+		<option v-if="missingCurrent" disabled :value="site.base">{{ currentLabel }}</option>
 		<option v-for="v in versions" :key="v.path" :value="v.path">
 			{{ v.label }}
 		</option>

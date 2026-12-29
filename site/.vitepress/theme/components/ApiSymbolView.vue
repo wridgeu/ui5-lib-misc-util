@@ -3,7 +3,8 @@
  * Renders a UI5 SDK-style API reference page for a single library module, with tabbed sections
  * for Overview, Constructor/Settings, UI5 metadata, Methods/Functions, Types/Enums, and Samples.
  */
-import { inBrowser, withBase } from "vitepress";
+import { inBrowser, useData, withBase } from "vitepress";
+import { GITHUB_REPO_URL, resolveRepoRefFromBase } from "../../../../scripts/docs/versions.mjs";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
 import ApiCallable from "./ApiCallable.vue";
@@ -286,8 +287,9 @@ function onTabKeydown(event: KeyboardEvent, index: number): void {
 	}
 }
 
+const { site } = useData();
 const sourceUrl = computed(
-	() => `https://github.com/wridgeu/ui5-lib-misc-util/blob/main/${props.sourceFile}`,
+	() => `${GITHUB_REPO_URL}/blob/${resolveRepoRefFromBase(site.value.base)}/${props.sourceFile}`,
 );
 const resolvedRecipeHref = computed(() => (props.recipeLink ? withBase(props.recipeLink) : null));
 const resolvedGuideHref = computed(() => (props.guideLink ? withBase(props.guideLink) : null));
@@ -713,6 +715,7 @@ function formatDefault(val: unknown): string {
 							>{{ m.static ? "static " : "" }}{{ m.name }}</code
 						></strong
 					>
+					<span v-if="m.abstract" class="sdk-badge">abstract</span>
 					<span v-if="m.visibility === 'protected'" class="sdk-badge">protected</span>
 					<span v-if="m.since" class="sdk-badge sdk-badge--since"
 						>Since {{ m.since }}</span
@@ -804,10 +807,10 @@ function formatDefault(val: unknown): string {
 						<tbody>
 							<tr v-for="v in defaultSymbol.values" :key="v.name">
 								<td>
-									<code class="sdk-code">{{ v.name }}</code>
+									<code class="sdk-code">{{ v.name || '""' }}</code>
 								</td>
 								<td>
-									<code class="sdk-code">{{ v.value ?? v.name }}</code>
+									<code class="sdk-code">{{ (v.value ?? v.name) || '""' }}</code>
 								</td>
 								<td v-if="v.summaryHtml" v-html="v.summaryHtml" />
 								<td v-else>-</td>

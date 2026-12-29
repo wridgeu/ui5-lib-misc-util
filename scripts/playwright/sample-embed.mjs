@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { normalizeBase, versionsManifestPath } from "../docs/versions.mjs";
+import { normalizeBase, resolveRepoRefFromBase, versionsManifestPath } from "../docs/versions.mjs";
 import { chromium } from "@playwright/test";
 
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
@@ -24,7 +24,14 @@ try {
 				contentType: "application/json",
 				body: JSON.stringify({
 					latest: "v0.1.2",
-					versions: [{ label: "v0.1.2 (latest)", path: base, tag: "v0.1.2" }],
+					versions: [
+						{
+							label: "v0.1.2 (latest)",
+							path: "/ui5-lib-misc-util/v0.1.2/",
+							tag: "v0.1.2",
+						},
+						{ label: "next (main)", path: "/ui5-lib-misc-util/next/", tag: "main" },
+					],
 				}),
 			});
 		}
@@ -53,6 +60,10 @@ try {
 		base + "api/event/addEventDelegateOnce.md",
 	);
 	const overview = page.locator("#sdk-panel-overview");
+	assert.equal(
+		await page.getByRole("link", { name: "View source" }).getAttribute("href"),
+		`https://github.com/wridgeu/ui5-lib-misc-util/blob/${resolveRepoRefFromBase(base)}/packages/lib/src/event/addEventDelegateOnce.ts`,
+	);
 	const signatures = await overview.locator(".sdk-signature").allTextContents();
 	assert.equal(signatures.length, 2);
 	assert.match(signatures.join(" "), /ControlDelegateMethod/);
@@ -244,6 +255,11 @@ try {
 	await page.goto("https://docs.test" + base + "migration/index.html");
 	const versionSelect = page.locator(".VPNavBar .sdk-version-select");
 	await versionSelect.waitFor();
+	assert.equal(
+		await versionSelect.inputValue(),
+		base,
+		"The selected snapshot matches the page even before deployment",
+	);
 	const navBounds = await page.evaluate(() => {
 		const vw = window.innerWidth;
 		const selectRect = document

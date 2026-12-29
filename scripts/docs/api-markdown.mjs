@@ -46,36 +46,74 @@ function formatUi5MetadataLines(meta) {
 	return lines;
 }
 
-/** @param {{name: string, visibility?: string, static?: boolean, optional?: boolean}} member */
+/** @param {{name: string, visibility?: string, abstract?: boolean, static?: boolean, optional?: boolean}} member */
 function memberName(member) {
 	const visibility = member.visibility === "protected" ? "protected " : "";
-	return `${visibility}${member.static ? "static " : ""}${member.name}${member.optional ? "?" : ""}`;
+	const modifier = member.abstract ? "abstract " : member.static ? "static " : "";
+	return `${visibility}${modifier}${member.name}${member.optional ? "?" : ""}`;
+}
+
+/**
+ * @param {Pick<ApiSymbol, "since" | "deprecated">} member
+ * @param {ApiSymbol} owner
+ */
+function memberStatus(member, owner) {
+	const labels = [];
+	if (member.since && member.since !== owner.since) labels.push(`@since ${member.since}`);
+	if (member.deprecated) {
+		labels.push(
+			typeof member.deprecated === "string"
+				? `Deprecated: ${stripInlineMarkdown(member.deprecated)}`
+				: "Deprecated",
+		);
+	}
+	return labels.length ? ` (${labels.join(", ")})` : "";
+}
+
+/** Format the behavioral contract once for all overloads.
+ * @param {Pick<ApiSymbol, "paramsDoc" | "returns" | "throws">} doc
+ */
+function callableDetails(doc) {
+	const details = Object.entries(doc.paramsDoc ?? {}).map(
+		([name, description]) => `${codeSpan(name)}: ${stripInlineMarkdown(description)}`,
+	);
+	if (doc.returns) details.push(`Returns: ${stripInlineMarkdown(doc.returns)}`);
+	for (const text of doc.throws ?? []) details.push(`Throws: ${stripInlineMarkdown(text)}`);
+	return details;
 }
 
 /** @param {ApiSymbol} sym */
 function formatMemberLines(sym) {
 	const lines = [];
-	const constructors = sym.members?.constructors ?? [];
-	for (const ctor of constructors) {
-		if (sym.abstract || ctor.visibility === "protected") {
-			lines.push(
-				`Base constructor (subclasses only): ${codeSpan(sym.name + ctor.signature)}`,
-			);
-		} else {
-			lines.push(`Constructor: ${codeSpan(`new ${sym.name}${ctor.signature}`)}`);
-		}
+	for (const ctor of sym.members?.constructors ?? []) {
+		const restricted = sym.abstract || ctor.visibility === "protected";
+		const label = restricted ? "Base constructor (subclasses only)" : "Constructor";
+		const signature = codeSpan((restricted ? "" : "new ") + sym.name + ctor.signature);
+		lines.push(`${label}: ${signature}${memberStatus(ctor, sym)}`);
+		if (ctor.summary) lines.push(stripInlineMarkdown(ctor.summary));
+		const details = callableDetails(ctor);
+		if (details.length) lines.push(details.map((detail) => "- " + detail).join("\n"));
 	}
 	const props = sym.members?.properties ?? [];
 	if (props.length) {
-		const members = props.map((p) => codeSpan(`${memberName(p)}: ${p.type}`));
+		const members = props.map(
+			(p) => codeSpan(`${memberName(p)}: ${p.type}`) + memberStatus(p, sym),
+		);
 		lines.push(`Members: ${members.join(", ")}`);
 	}
 	const methods = sym.members?.methods ?? [];
 	if (methods.length) {
-		const sigs = methods.flatMap((m) =>
-			m.overloads.map((ov) => codeSpan(memberName(m) + ov.signature)),
-		);
-		lines.push(`Methods: ${sigs.join(", ")}`);
+		const entries = methods.map((method) => {
+			const signatures = method.overloads.map((ov) =>
+				codeSpan(memberName(method) + ov.signature),
+			);
+			const summary = method.summary ? " — " + stripInlineMarkdown(method.summary) : "";
+			return [
+				`- ${signatures.join(" · ")}${memberStatus(method, sym)}${summary}`,
+				...callableDetails(method).map((detail) => "  - " + detail),
+			].join("\n");
+		});
+		lines.push("Methods:\n\n" + entries.join("\n"));
 	}
 	return lines;
 }
@@ -96,14 +134,14 @@ function formatTypeLines(sym, urlBase) {
 	const lines = [];
 	if (sym.values?.length) {
 		const values = sym.values.map(({ name, value }) =>
-			codeSpan(value !== undefined && value !== name ? `${name} = ${value}` : name),
+			codeSpan(value !== undefined && value !== name ? `${name} = ${value}` : name || '""'),
 		);
 		lines.push(`Values: ${values.join(", ")}`);
 	} else if (sym.typeText) {
 		lines.push(fencedCode(formatTypeSnippet(sym)));
 	}
-	if (sym.isUi5Type && sym.kind === "enum") {
-		const runtime = `Use ${codeSpan(`lib.${sym.name}`)} at runtime with ${codeSpan('import lib from "ui5/misc/util/library";')}`;
+	if (sym.runtimeConstant) {
+		const runtime = `Use ${codeSpan(`lib.${sym.runtimeConstant}`)} at runtime with ${codeSpan('import lib from "ui5/misc/util/library";')}`;
 		lines.push(
 			sym.fqn.includes(".spatial.")
 				? `${runtime}. See [spatial enums in XML views](${urlBase}guides/controls/contracts.md#using-spatial-enums-in-xml-views).`
@@ -137,8 +175,11 @@ export function formatSymbolCompact(sym, urlBase) {
 	}
 	if (sym.summary) lines.push(stripInlineMarkdown(sym.summary));
 	if (sym.reExportedFrom) {
-		const href = `${urlBase}api/${getApiSlug(sym.reExportedFrom)}.md`;
-		lines.push(`Re-exported from [${codeSpan(sym.reExportedFrom)}](${href}).`);
+		const source = codeSpan(sym.reExportedFrom);
+		const reference = sym.external
+			? source
+			: `[${source}](${urlBase}api/${getApiSlug(sym.reExportedFrom)}.md)`;
+		lines.push(`Re-exported from ${reference}.`);
 	}
 	if (sym.inheritanceChain?.length) {
 		lines.push(
@@ -154,6 +195,8 @@ export function formatSymbolCompact(sym, urlBase) {
 	if (sym.overloads?.length) {
 		const sigs = sym.overloads.map((ov) => codeSpan(sym.name + ov.signature));
 		lines.push(`Signature: ${sigs.join("; ")}`);
+		const details = callableDetails(sym);
+		if (details.length) lines.push(details.map((detail) => "- " + detail).join("\n"));
 	}
 	if (sym.ui5Metadata) lines.push(...formatUi5MetadataLines(sym.ui5Metadata));
 	lines.push(...formatMemberLines(sym));

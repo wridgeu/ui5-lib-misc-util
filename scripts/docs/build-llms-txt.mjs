@@ -19,13 +19,9 @@ import {
 	resolveLlmsUrlBase,
 	resolveRepoRefFromBase,
 	SKILL_PATH,
-} from "./versions.mjs";
-import {
-	collectGuideSections,
-	rewriteGuideMarkdown,
 	snapshotLink,
-	toPosix,
-} from "./guide-markdown.mjs";
+} from "./versions.mjs";
+import { collectGuideSections, rewriteGuideMarkdown, toPosix } from "./guide-markdown.mjs";
 
 /** @import {ApiModel, ApiModule} from "./api-model.ts" */
 

@@ -1,4 +1,8 @@
-import { normalizeBase } from "../../scripts/docs/versions.mjs";
+import {
+	normalizeBase,
+	resolveRepoRefFromBase,
+	snapshotLink,
+} from "../../scripts/docs/versions.mjs";
 import { resolve } from "node:path";
 import { render as renderMermaid } from "pele";
 import { createMarkdownRenderer, type MarkdownOptions, type MarkdownRenderer } from "vitepress";
@@ -13,6 +17,19 @@ export const siteMarkdownOptions: MarkdownOptions = {
 		slugify: githubSlugify,
 	},
 	config(md) {
+		// JSDoc descriptions and other site-only Markdown bypass the guide loader.
+		const repoRef = resolveRepoRefFromBase(SITE_BASE);
+		md.core.ruler.push("snapshot-links", ({ tokens }) => {
+			for (const token of tokens) {
+				for (const child of token.children ?? []) {
+					const attr = child.type === "image" ? "src" : "href";
+					const url = child.attrGet(attr);
+					if (!url) continue;
+					const pinned = snapshotLink(url, SITE_BASE, repoRef);
+					if (pinned) child.attrSet(attr, pinned.url);
+				}
+			}
+		});
 		const defaultFence = md.renderer.rules.fence;
 		md.renderer.rules.fence = (tokens, idx, options, env, self) => {
 			const token = tokens[idx];

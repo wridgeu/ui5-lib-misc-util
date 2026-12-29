@@ -1,8 +1,8 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
 import { ALLOWED_STATIC_DEMO_EXTENSIONS } from "./build-demo-pages.mjs";
-import { checkLlmsArtifacts, hasDistTarget } from "./check-llms.mjs";
-import { normalizeBase } from "./versions.mjs";
+import { checkLlmsArtifacts, checkSourceLink, hasDistTarget } from "./check-llms.mjs";
+import { normalizeBase, resolveRepoRefFromBase } from "./versions.mjs";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
 const SITE_BASE = normalizeBase(process.env.DOCS_BASE);
@@ -110,13 +110,14 @@ function checkLocalImageAssets(rel, html, errors, base, distDir) {
  * @param {string} base
  * @param {Set<string>} files
  */
-function checkNewTabBaseLinks(rel, html, errors, base, files) {
-	// The router adds the base on click, but not for new-tab links, so these must carry it already.
+function checkHtmlLinks(rel, html, errors, base, files) {
+	const repoRef = resolveRepoRefFromBase(base);
 	for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
-		if (!/\btarget="_blank"/i.test(tag)) continue;
-		const hrefMatch = /\bhref="(\/[^"]*)"/i.exec(tag);
-		if (!hrefMatch) continue;
-		const href = hrefMatch[1];
+		const href = /\bhref="([^"]*)"/i.exec(tag)?.[1];
+		if (!href) continue;
+		checkSourceLink(href, rel, repoRef, errors);
+		// Links that open a new tab bypass VitePress's router.
+		if (!href.startsWith("/") || !/\btarget="_blank"/i.test(tag)) continue;
 		const parsed = URL.parse(href, "https://example.invalid");
 		if (!parsed || parsed.origin !== "https://example.invalid") continue;
 		if (!parsed.pathname.startsWith(base)) {
@@ -203,7 +204,7 @@ function checkHtmlFile(rel, html, errors, base, distDir, files) {
 		);
 	}
 
-	checkNewTabBaseLinks(rel, html, errors, base, files);
+	checkHtmlLinks(rel, html, errors, base, files);
 	checkBrokenRelativeSourceLinks(rel, html, errors);
 
 	// Verify local root-relative image assets exist in the built output (accounting for site base).

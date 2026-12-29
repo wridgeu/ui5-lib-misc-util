@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { githubSlugify, markdown } from "./markdown.mjs";
+import { load } from "js-yaml";
+import { markdown, markdownTargets } from "./markdown.mjs";
 import {
-	GITHUB_REPO_URL,
+	SOURCE_PREFIXES,
 	PROJECT_BASE,
 	resolveLlmsUrlBase,
 	resolveRepoRefFromBase,
@@ -46,19 +47,33 @@ function checkIndex(tokens, errors) {
 	}
 }
 
-/** @param {Token[]} tokens */
-function collectAnchors(tokens) {
-	const anchors = new Set();
-	for (const [i, token] of tokens.entries()) {
-		if (token.type === "heading_open") {
-			const title = tokens[i + 1].children?.map((t) => t.content).join("") ?? "";
-			const slug = githubSlugify(title);
-			let id = slug;
-			for (let n = 1; anchors.has(id); n++) id = `${slug}-${n}`;
-			anchors.add(id);
-		}
+/** Check the metadata agents use for discovery separately from the instructions.
+ * @param {string} source @param {string[]} errors
+ */
+function skillBody(source, errors) {
+	const lines = source.split(/\r?\n/);
+	const end = lines.indexOf("---", 1);
+	if (lines[0] !== "---" || end < 0) {
+		errors.push(`${SKILL_PATH}: missing YAML frontmatter`);
+		return source;
 	}
-	return anchors;
+	try {
+		const info = load(lines.slice(1, end).join("\n"));
+		if (
+			!info ||
+			typeof info !== "object" ||
+			!("name" in info) ||
+			info.name !== SKILL_PATH.split("/").at(-2) ||
+			!("description" in info) ||
+			typeof info.description !== "string" ||
+			!info.description.trim()
+		) {
+			errors.push(`${SKILL_PATH}: expected a name matching the directory and a description`);
+		}
+	} catch (error) {
+		errors.push(`${SKILL_PATH}: invalid YAML frontmatter: ${error}`);
+	}
+	return lines.slice(end + 1).join("\n");
 }
 
 /**
@@ -67,29 +82,36 @@ function collectAnchors(tokens) {
  * @param {string[]} errors
  */
 function inspectMarkdown(name, source, errors) {
-	const tokens = markdown.parse(source, {});
+	const tokens = markdown.parse(name === SKILL_PATH ? skillBody(source, errors) : source, {});
 	if (name === "llms.txt") checkIndex(tokens, errors);
 	const hasBody = tokens.some(
 		(token) =>
 			token.type === "paragraph_open" || (token.type === "fence" && token.content.trim()),
 	);
 	if (!hasBody) errors.push(`${name}: empty document or missing body`);
-	const links = [];
 	for (const token of tokens) {
 		for (const child of token.children ?? []) {
-			if (child.type === "link_open") links.push(child.attrGet("href") ?? "");
-			if (child.type === "image") links.push(child.attrGet("src") ?? "");
 			if (child.type === "text" && /^<<<\s+/m.test(child.content)) {
 				errors.push(`${name}: unexpanded snippet include`);
 			}
 		}
 	}
-	return { links, anchors: collectAnchors(tokens) };
+	return markdownTargets(tokens);
+}
+
+/** Repository links in Markdown and rendered HTML must match the snapshot.
+ * @param {string} target @param {string} name @param {string} repoRef @param {string[]} errors
+ */
+export function checkSourceLink(target, name, repoRef, errors) {
+	for (const prefix of SOURCE_PREFIXES) {
+		if (target.startsWith(prefix) && !target.startsWith(`${prefix}${repoRef}/`)) {
+			errors.push(`${name}: unexpected repository ref in ${target} (expected ${repoRef})`);
+		}
+	}
 }
 
 /**
- * Extract a site-relative path from a public link. External links are allowed,
- * but repository links in a snapshot must point to the matching revision.
+ * Extract a site-relative path from a public link.
  * @param {string} target
  * @param {string} name
  * @param {string} urlBase
@@ -103,18 +125,7 @@ function siteTarget(target, name, urlBase, repoRef, errors) {
 		return undefined;
 	}
 	if (url.origin !== SITE_ORIGIN) {
-		const sources = [
-			`${GITHUB_REPO_URL}/blob/`,
-			`${GITHUB_REPO_URL}/tree/`,
-			"https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/",
-		];
-		for (const prefix of sources) {
-			if (target.startsWith(prefix) && !target.startsWith(`${prefix}${repoRef}/`)) {
-				errors.push(
-					`${name}: unexpected repository ref in ${target} (expected ${repoRef})`,
-				);
-			}
-		}
+		checkSourceLink(target, name, repoRef, errors);
 		return undefined;
 	}
 	if (!url.href.startsWith(urlBase)) {

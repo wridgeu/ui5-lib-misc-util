@@ -7,7 +7,7 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
-import { inlineBlocks } from "./markdown.mjs";
+import { snippetLines } from "./markdown.mjs";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
 export const INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
@@ -69,36 +69,30 @@ export function checkSnippets(options = {}) {
 
 	for (const mdFile of mdFiles) {
 		const source = readFileSync(mdFile, "utf8");
-		const lines = source.split(/\r?\n/);
-		for (const [first, end] of inlineBlocks(source)) {
-			for (let i = first; i < end; i += 1) {
-				const line = lines[i];
-				const match = INCLUDE_RE.exec(line);
-				if (!match) continue;
+		for (const { line, start } of snippetLines(source)) {
+			const match = INCLUDE_RE.exec(line);
+			if (!match) continue;
 
-				checkedCount += 1;
-				const [, relTarget, regionId] = match;
-				const absTarget = resolve(dirname(mdFile), relTarget);
-				const loc = `${relative(rootDir, mdFile)}:${i + 1}`;
-				if (isOutsideRoot(rootDir, absTarget)) {
-					errors.push(`${loc}: target escapes repository root: ${relTarget}`);
-					continue;
-				}
+			checkedCount += 1;
+			const [, relTarget, regionId] = match;
+			const absTarget = resolve(dirname(mdFile), relTarget);
+			const loc = `${relative(rootDir, mdFile)}:${start.line}`;
+			if (isOutsideRoot(rootDir, absTarget)) {
+				errors.push(`${loc}: target escapes repository root: ${relTarget}`);
+				continue;
+			}
 
-				if (!existsSync(absTarget)) {
-					errors.push(`${loc}: target file not found: ${relTarget}`);
-					continue;
-				}
-				const region = extractRegion(readFileSync(absTarget, "utf8"), regionId);
-				if (!region.found) {
-					errors.push(`${loc}: region "${regionId}" not found in ${relTarget}`);
-				} else if (!region.closed) {
-					errors.push(
-						`${loc}: region "${regionId}" is missing #endregion in ${relTarget}`,
-					);
-				} else if (region.content.trim().length === 0) {
-					errors.push(`${loc}: region "${regionId}" is empty in ${relTarget}`);
-				}
+			if (!existsSync(absTarget)) {
+				errors.push(`${loc}: target file not found: ${relTarget}`);
+				continue;
+			}
+			const region = extractRegion(readFileSync(absTarget, "utf8"), regionId);
+			if (!region.found) {
+				errors.push(`${loc}: region "${regionId}" not found in ${relTarget}`);
+			} else if (!region.closed) {
+				errors.push(`${loc}: region "${regionId}" is missing #endregion in ${relTarget}`);
+			} else if (region.content.trim().length === 0) {
+				errors.push(`${loc}: region "${regionId}" is empty in ${relTarget}`);
 			}
 		}
 	}

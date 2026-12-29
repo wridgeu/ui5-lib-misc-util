@@ -51,6 +51,9 @@ export function checkSince(model, repoRef) {
 					`Missing \`@since\` tag on public symbol ${sym.fqn} (${mod.sourceFile})`,
 				);
 			}
+			for (const ctor of sym.members?.constructors ?? []) {
+				if (ctor.since) checkVersion(ctor.since, `${sym.fqn}#constructor`, release, errors);
+			}
 			for (const member of documentedMembers(sym)) {
 				if (member.since) {
 					checkVersion(member.since, `${sym.fqn}#${member.name}`, release, errors);

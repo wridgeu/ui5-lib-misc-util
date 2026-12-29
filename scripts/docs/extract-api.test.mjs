@@ -205,6 +205,29 @@ describe("extractApi", () => {
 		const msgType = mh?.symbols.find((s) => s.name === "MessageType");
 		assert.equal(msgType?.external, true);
 		assert.equal(msgType?.kind, "enum");
+		assert.equal(msgType?.reExportedFrom, "sap/ui/core/message/MessageType");
+		assert.deepEqual(msgType?.values?.map((v) => v.name).toSorted(), [
+			"Error",
+			"Information",
+			"None",
+			"Success",
+			"Warning",
+		]);
+	});
+
+	it("keeps the original kind, UI5 registration and generics on every local re-export", () => {
+		const modules = new Map(model.modules.map((mod) => [mod.id, mod]));
+		for (const symbol of model.modules.flatMap((mod) => mod.symbols)) {
+			if (!symbol.reExportedFrom || symbol.external) continue;
+			const name = symbol.reExportedName ?? symbol.name;
+			const original = modules
+				.get(symbol.reExportedFrom)
+				?.symbols.find((s) => s.name === name);
+			assert.ok(original, symbol.fqn);
+			assert.equal(symbol.kind, original.kind, symbol.fqn);
+			assert.equal(symbol.isUi5Type, original.isUi5Type, symbol.fqn);
+			assert.deepEqual(symbol.typeParameters, original.typeParameters, symbol.fqn);
+		}
 	});
 
 	it("extracts full inheritance chains with UI5 and internal library links", () => {
@@ -290,10 +313,18 @@ describe("extractApi", () => {
 				?.members?.methods?.find((m) => m.name === "parse")?.visibility,
 			"protected",
 		);
+	});
+
+	it("distinguishes required dialog hooks from concrete lifecycle methods", () => {
+		const dialog = model.modules.find(
+			(m) => m.id === "ui5/misc/util/dialog/AbstractDialogController",
+		);
+		const members = dialog?.symbols.find((s) => s.isDefault)?.members;
+		assert.ok(members);
+		assert.equal(members.methods?.find((m) => m.name === "onData")?.abstract, true);
+		assert.ok(!members.methods?.find((m) => m.name === "onInit")?.abstract);
 		assert.equal(
-			defaults
-				.find((s) => s.name === "AbstractDialogController")
-				?.members?.properties?.find((p) => p.name === "ownerComponent")?.visibility,
+			members.properties?.find((p) => p.name === "ownerComponent")?.visibility,
 			"protected",
 		);
 	});
@@ -505,6 +536,10 @@ describe("checkSnippets & extractRegion", () => {
 					"```",
 					"<<< ./missing.ts#ignored",
 					"````",
+					"",
+					"`Inline code spans",
+					"<<< ./missing.ts#ignored",
+					"multiple lines.`",
 				].join("\n"),
 			);
 			const okRes = checkSnippets({ rootDir: tmp, docsDir: join(tmp, "docs") });
@@ -670,6 +705,10 @@ describe("checkSiteBuild", () => {
 				];
 				for (const name of docs) writeFileSync(join(tmp, name), "# Title\n\nContent.\n");
 				writeFileSync(
+					join(tmp, "skills/ui5-lib-misc-util/SKILL.md"),
+					"---\nname: ui5-lib-misc-util\ndescription: Help with UI5.\n---\n\n# Title\n\nContent.\n",
+				);
+				writeFileSync(
 					join(tmp, "llms.txt"),
 					[
 						"# ui5-lib-misc-util",
@@ -686,6 +725,16 @@ describe("checkSiteBuild", () => {
 				assert.equal(res.htmlFilesChecked, 3);
 				assert.equal(res.mermaidRenderedCount, 1);
 				assert.equal(res.apiPagesChecked, 1);
+				const wrongRef = base.endsWith("/next/") ? "v0.1.2" : "main";
+				writeFileSync(
+					join(tmp, "guides/diagram.html"),
+					`<a href="https://github.com/wridgeu/ui5-lib-misc-util/blob/${wrongRef}/README.md">Source</a>`,
+				);
+				assert.ok(
+					checkSiteBuild(tmp, base).errors.some((e) =>
+						e.includes("unexpected repository ref"),
+					),
+				);
 			} finally {
 				rmSync(tmp, { recursive: true, force: true });
 			}

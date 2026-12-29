@@ -57,6 +57,7 @@ describe("resolveLlmsUrlBase and resolveRepoRefFromBase", () => {
 
 describe("summary and snippet helpers", () => {
 	it("unwraps JSDoc {@link} tags and strips inline HTML like <kbd>", () => {
+		assert.equal(stripInlineMarkdown("Line1<br/>Line2"), "Line1 Line2");
 		assert.equal(
 			stripInlineMarkdown(
 				"Press <kbd>Enter</kbd> to trigger {@link ScannerInput#submit submit} via {@link module:ui5/misc/util/scanner/ScannerInput}.",
@@ -112,6 +113,7 @@ describe("summary and snippet helpers", () => {
 			"",
 			"``[code](missing.md) ? ``",
 			"`[multiple](missing.md)",
+			"<<< missing.ts#ignored",
 			"[lines](missing.md)`",
 		].join("\n");
 		const source = [
@@ -123,6 +125,16 @@ describe("summary and snippet helpers", () => {
 			"[external](https://example.com/a(b))",
 			"",
 			"![Audio](../../site/public/images/feedback/waveforms.svg)",
+			"",
+			"[![Wave](../../site/public/images/feedback/waveforms.svg)](dialog.md)",
+			"",
+			'[Example](<a b%23c%3Fd.md> "Title") and [Dialog][ref]',
+			"",
+			'[ref]: <./dialog.md> "Reference title"',
+			"",
+			"[Tree](https://github.com/wridgeu/ui5-lib-misc-util/tree/main/docs/)",
+			"[Raw](https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/main/README.md)",
+			"[Index](https://wridgeu.github.io/ui5-lib-misc-util/llms.txt?view=1#api)",
 			"",
 			"[API](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/ScannerInput)",
 		].join("\n");
@@ -143,7 +155,29 @@ describe("summary and snippet helpers", () => {
 		for (const text of [site, standalone]) {
 			assert.ok(text.startsWith(examples));
 			assert.ok(text.includes("[external](https://example.com/a(b))"));
+			assert.ok(text.includes("/tree/v0.1.2/docs/"));
+			assert.ok(text.includes("/ui5-lib-misc-util/v0.1.2/README.md"));
+			assert.ok(text.includes("[![Wave]("));
 		}
+		assert.ok(standalone.includes(`[Index](${base}llms.txt?view=1#api)`));
+		assert.ok(
+			standalone.includes(`[Example](<${base}guides/modules/a%20b%23c%3Fd.md> "Title")`),
+		);
+		assert.ok(
+			standalone.includes(`[ref]: <${base}guides/modules/dialog.md> "Reference title"`),
+		);
+		assert.ok(site.includes('[ref]: </guides/modules/dialog> "Reference title"'));
+		assert.ok(
+			site.includes("[![Wave](/images/feedback/waveforms.svg)](/guides/modules/dialog)"),
+		);
+		assert.throws(
+			() =>
+				rewriteGuideMarkdown("[Bad](bad%ZZ.md)", absFile, {
+					...options,
+					output: { format: "markdown", base },
+				}),
+			/bad%ZZ\.md.*scanner\.md/,
+		);
 		assert.ok(
 			standalone.includes(`[\`Dialog\`](${base}guides/modules/dialog.md#example "title")`),
 		);
@@ -213,6 +247,8 @@ describe("summary and snippet helpers", () => {
 					methods: [
 						{
 							name: "getModel",
+							since: "0.2.0",
+							deprecated: "Use `model`.",
 							overloads: [
 								{ signature: "(): JSONModel", params: [], returnType: "JSONModel" },
 								{
@@ -231,7 +267,11 @@ describe("summary and snippet helpers", () => {
 		assert.ok(clsText.includes("`new DemoHelper(id: string)`"));
 		assert.ok(clsText.includes("`ready?: boolean`"));
 		assert.ok(clsText.includes("`getModel(): JSONModel`"));
-		assert.ok(clsText.includes("`getModel(name: string): Model`"));
+		assert.ok(
+			clsText.includes(
+				"`getModel(name: string): Model` (@since 0.2.0, Deprecated: Use `model`.)",
+			),
+		);
 	});
 });
 
@@ -287,6 +327,7 @@ describe("build-llms-txt", () => {
 		});
 
 		it("preserves protected hooks, inheritance, re-exports, and concrete constructors", () => {
+			assert.ok(page("dialog/AbstractDialogController").includes("`abstract onData("));
 			assert.match(page("scanner/ScannerInput"), /`protected parse\(/);
 			assert.match(page("websocket/WebSocketService"), /`protected fireOpen\(/);
 			assert.match(page("dialog/AbstractDialogController"), /`protected ownerComponent:/);
@@ -304,6 +345,51 @@ describe("build-llms-txt", () => {
 			assert.ok(res.llmsFullTxt.includes("`getModel(): JSONModel`"));
 			assert.ok(res.llmsFullTxt.includes("`addEventDelegateOnce("));
 			assert.ok(res.llmsFullTxt.includes("`requestList("));
+		});
+
+		it("keeps parameter, cancellation and error contracts with their call signatures", () => {
+			const delegate = page("event/addEventDelegateOnce");
+			assert.ok(delegate.includes("`callback`: Receives the UI5 event"));
+			assert.ok(
+				delegate.includes(
+					"Returns: A cancel function that is safe to call more than once.",
+				),
+			);
+			assert.ok(delegate.includes("Throws: TypeError for unsupported methods"));
+			assert.match(
+				page("websocket/WebSocketActionRouter"),
+				/`registerAction.*must run synchronously.*TypeError.*onError/,
+			);
+			const action = page("actions/ActionState");
+			assert.ok(action.includes("Throws: When an action id is reserved"));
+			assert.ok(action.includes("Throws: When `id` is not an own key"));
+		});
+
+		it("distinguishes type imports from runtime values, including the empty string", () => {
+			for (const slug of ["barcode/BarcodeEncoder", "websocket/RetryStrategy"]) {
+				assert.ok(page(slug).includes("import type {"));
+			}
+			const errorLevel = parser.parse(page("barcode/BarcodeErrorCorrectionLevel"), {});
+			assert.ok(
+				errorLevel.some((t) =>
+					t.children?.some(
+						(child) => child.type === "code_inline" && child.content === '""',
+					),
+				),
+			);
+			const handler = page("messaging/MessageHandler");
+			assert.ok(handler.includes("Re-exported from `sap/ui/core/message/MessageType`."));
+			assert.doesNotMatch(handler, /api\/sap\//);
+			assert.ok(handler.includes('`Warning = "Warning"`'));
+			for (const slug of [
+				"spatial/stack/StackShape",
+				"spatial/stack/StackCarrier",
+				"barcode/BarcodeRotation",
+				"barcode/BarcodeSymbology",
+			]) {
+				assert.ok(page(slug).includes("`lib." + slug.split("/").at(-1) + "`"), slug);
+			}
+			assert.doesNotMatch(page("spatial/CSSGridTrack"), /lib\.CSSGridTrack/);
 		});
 
 		it("distinguishes numeric runtime values, default aggregations, and cancelable events", () => {
@@ -479,15 +565,29 @@ describe("build-llms-txt", () => {
 				"",
 				`[Valid](${prefix}${recipe}#scan)`,
 				"",
+				'<a id="manual"></a> <a name="legacy"></a>',
+				"",
+				`[Explicit](${prefix}${recipe}#manual) [Legacy](#legacy)`,
+				"",
+				'`<a id="missing"></a>`',
+				"",
 				"`[example](../missing.md)`",
 				"",
 				"~~~md",
 				"![image](missing.png)",
 				"~~~",
 			].join("\n");
+			const header = "---\nname: ui5-lib-misc-util\ndescription: Help with UI5.\n---\n\n";
+			const skillPath = join(tmp, SKILL_PATH);
 			for (const file of files)
 				writeFileSync(join(tmp, file), file === "llms.txt" ? index : valid);
 			const check = () => checkLlmsArtifacts(tmp, base, files);
+			assert.ok(check().some((e) => e.includes("missing YAML frontmatter")));
+			writeFileSync(skillPath, header.replace("ui5-lib-misc-util", "other") + valid);
+			assert.ok(check().some((e) => e.includes("name matching the directory")));
+			writeFileSync(skillPath, header);
+			assert.ok(check().some((e) => e.includes(`${SKILL_PATH}: empty`)));
+			writeFileSync(skillPath, header + valid);
 			assert.deepEqual(check(), []);
 			for (const file of ["llms-full.txt", recipe, SKILL_PATH]) {
 				writeFileSync(join(tmp, file), "   \n");
@@ -521,7 +621,7 @@ describe("build-llms-txt", () => {
 						issue,
 					);
 				}
-				writeFileSync(join(tmp, file), valid);
+				writeFileSync(join(tmp, file), file === SKILL_PATH ? header + valid : valid);
 			}
 			writeFileSync(join(tmp, "llms.txt"), index.slice(0, index.lastIndexOf("\n")));
 			assert.ok(check().some((e) => e.includes("missing link to " + recipe)));

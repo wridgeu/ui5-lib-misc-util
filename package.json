@@ -67,6 +67,7 @@
 		"js-yaml": "^4.3.3",
 		"lint-staged": "^16.2.7",
 		"markdown-it": "^14.3.2",
+		"micromark": "^4.0.3",
 		"oxfmt": "^0.82.0",
 		"oxlint": "^1.98.0",
 		"oxlint-tsgolint": "7.0.2009",
