@@ -3,6 +3,9 @@ import DataType from "sap/ui/base/DataType";
 import Lib from "sap/ui/core/Lib";
 import library, {
 	Accent,
+	BarcodeErrorCorrectionLevel,
+	BarcodeRotation,
+	BarcodeSymbology,
 	CornerShape,
 	DebounceMode,
 	DropAction,
@@ -146,16 +149,33 @@ QUnit.test(
 	},
 );
 
-QUnit.test("ui5.misc.util.spatial.cellgrid.Rotation: registered numeric type", (assert: Assert) => {
-	const t = DataType.getType("ui5.misc.util.spatial.cellgrid.Rotation");
-	assert.ok(t, "Rotation resolves");
-	for (const v of [0, 90, 180, 270]) {
-		assert.ok(t!.isValid(v), `Rotation accepts ${v}`);
-	}
-	for (const v of [45, -90, 1, 360]) {
-		assert.notOk(t!.isValid(v), `Rotation rejects ${v}`);
-	}
-});
+for (const [name, values] of [
+	["ui5.misc.util.spatial.cellgrid.Rotation", Rotation],
+	["ui5.misc.util.barcode.BarcodeRotation", BarcodeRotation],
+] as const) {
+	QUnit.test(`${name}: registered numeric type`, (assert: Assert) => {
+		const t = DataType.getType(name)!;
+		assert.deepEqual(Object.values(values), [0, 90, 180, 270], "clockwise quarter turns");
+		for (const v of Object.values(values)) assert.ok(t.isValid(v), `accepts ${v}`);
+		for (const v of [45, -90, 1, 360, Number.NaN]) assert.notOk(t.isValid(v), `rejects ${v}`);
+	});
+}
+
+QUnit.test(
+	"barcode presets and normalized error correction agree with their UI5 types",
+	(assert) => {
+		const symbology = DataType.getType("ui5.misc.util.barcode.BarcodeSymbology")!;
+		assert.strictEqual(symbology.parseValue("  "), BarcodeSymbology.Code128);
+		assert.strictEqual(symbology.parseValue(" external "), "external");
+		const level = DataType.getType("ui5.misc.util.barcode.BarcodeErrorCorrectionLevel")!;
+		for (const value of ["", ...Object.values(BarcodeErrorCorrectionLevel)]) {
+			const input = `  ${value.toLowerCase()} `;
+			assert.ok(level.isValid(input));
+			assert.strictEqual(level.parseValue(input), value);
+		}
+		assert.notOk(level.isValid("Low"));
+	},
+);
 
 QUnit.test("library.ts exposes typed named and default enum exports", (assert: Assert) => {
 	assert.strictEqual(

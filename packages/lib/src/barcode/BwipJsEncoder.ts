@@ -1,5 +1,6 @@
 import type { BarcodeEncoder, BarcodeRenderRequest } from "./BarcodeEncoder";
 import BarcodeError from "./BarcodeError";
+import type BarcodeRotation from "./BarcodeRotation";
 import type BarcodeSymbology from "./BarcodeSymbology";
 
 /**
@@ -52,7 +53,8 @@ export interface BwipJsEncoderOptions {
 	readonly allowRawBcid?: boolean;
 }
 
-const CANONICAL_TO_BCID: Readonly<Record<string, string>> = {
+// Open symbologies allow raw strings, but every named preset still needs a vendor ID.
+const CANONICAL_TO_BCID: Readonly<Record<BarcodeSymbology, string>> = {
 	QR: "qrcode",
 	GS1_QR: "gs1qrcode",
 	DataMatrix: "datamatrix",
@@ -69,18 +71,16 @@ const CANONICAL_TO_BCID: Readonly<Record<string, string>> = {
 	Aztec: "azteccode",
 };
 
+const QR_BCIDS = new Set([CANONICAL_TO_BCID.QR, CANONICAL_TO_BCID.GS1_QR]);
 const TWO_D_BCIDS = new Set([
-	"qrcode",
-	"gs1qrcode",
-	"datamatrix",
-	"gs1datamatrix",
-	"pdf417",
-	"azteccode",
+	...QR_BCIDS,
+	CANONICAL_TO_BCID.DataMatrix,
+	CANONICAL_TO_BCID.GS1_DataMatrix,
+	CANONICAL_TO_BCID.PDF417,
+	CANONICAL_TO_BCID.Aztec,
 ]);
 
-const QR_BCIDS = new Set(["qrcode", "gs1qrcode"]);
-
-const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
+const ROTATION_TO_BWIP: Readonly<Record<BarcodeRotation, "N" | "R" | "I" | "L">> = {
 	0: "N",
 	90: "R",
 	180: "I",
@@ -297,7 +297,9 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		}
 
 		const rotKey = request.rotation ?? 0;
-		const rotate = Object.hasOwn(ROTATION_TO_BWIP, rotKey) ? ROTATION_TO_BWIP[rotKey] : "N";
+		const rotate = Object.hasOwn(ROTATION_TO_BWIP, rotKey)
+			? ROTATION_TO_BWIP[rotKey]
+			: ROTATION_TO_BWIP[0];
 		const opts: BwipJsRenderOptions = {
 			bcid,
 			text: request.value,

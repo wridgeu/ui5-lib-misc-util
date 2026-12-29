@@ -2,6 +2,8 @@ import Lib from "sap/ui/core/Lib";
 import DataType from "sap/ui/base/DataType";
 import "sap/ui/core/library"; // library dependency
 import "sap/m/library"; // library dependency
+import type ErrorCorrectionLevel from "./barcode/BarcodeErrorCorrectionLevel";
+import type Symbology from "./barcode/BarcodeSymbology";
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.compartmentgrid.StartCorner`.
@@ -192,7 +194,7 @@ export const BarcodeSymbology = {
 	ITF14: "ITF14",
 	PDF417: "PDF417",
 	Aztec: "Aztec",
-} as const;
+} as const satisfies { [K in Symbology]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeEmptyBehavior`.
@@ -239,7 +241,7 @@ export const BarcodeErrorCorrectionLevel = {
 	M: "M",
 	Q: "Q",
 	H: "H",
-} as const;
+} as const satisfies { [K in Exclude<ErrorCorrectionLevel, "">]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.actions.ConfirmMode`.
@@ -416,12 +418,13 @@ DataType.createType(
 thisLib.StartCorner = StartCorner;
 DataType.registerEnum("ui5.misc.util.spatial.compartmentgrid.StartCorner", StartCorner);
 
+const rotationValues = new Set<number>(Object.values(Rotation));
 thisLib.Rotation = Rotation;
 DataType.createType(
 	"ui5.misc.util.spatial.cellgrid.Rotation",
 	{
 		isValid(v: number): boolean {
-			return v === 0 || v === 90 || v === 180 || v === 270;
+			return rotationValues.has(v);
 		},
 	},
 	DataType.getType("int"),
@@ -497,7 +500,7 @@ DataType.createType(
 			return typeof v === "string" && v.trim().length > 0;
 		},
 		parseValue(v: string): string {
-			return typeof v === "string" ? v.trim() || "Code128" : "Code128";
+			return (typeof v === "string" && v.trim()) || BarcodeSymbology.Code128;
 		},
 	},
 	DataType.getType("string"),
@@ -506,12 +509,13 @@ DataType.createType(
 thisLib.BarcodeEmptyBehavior = BarcodeEmptyBehavior;
 DataType.registerEnum("ui5.misc.util.barcode.BarcodeEmptyBehavior", BarcodeEmptyBehavior);
 
+const barcodeRotationValues = new Set<number>(Object.values(BarcodeRotation));
 thisLib.BarcodeRotation = BarcodeRotation;
 DataType.createType(
 	"ui5.misc.util.barcode.BarcodeRotation",
 	{
 		isValid(v: number): boolean {
-			return v === 0 || v === 90 || v === 180 || v === 270;
+			return barcodeRotationValues.has(v);
 		},
 	},
 	DataType.getType("int"),
@@ -527,7 +531,7 @@ DataType.createType(
 		isValid(v: string): boolean {
 			if (typeof v !== "string") return false;
 			const upper = v.trim().toUpperCase();
-			return upper === "" || upper === "L" || upper === "M" || upper === "Q" || upper === "H";
+			return upper === "" || Object.hasOwn(BarcodeErrorCorrectionLevel, upper);
 		},
 		parseValue(v: string): string {
 			return typeof v === "string" ? v.trim().toUpperCase() : "";

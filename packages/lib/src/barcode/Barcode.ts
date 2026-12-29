@@ -6,6 +6,7 @@ import Control from "sap/ui/core/Control";
 import Lib from "sap/ui/core/Lib";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import type jQuery from "sap/ui/thirdparty/jquery";
+import { BarcodeErrorCorrectionLevel as CorrectionLevels } from "../library";
 import type {
 	BarcodeEncoder,
 	BarcodeErrorCorrectionLevel,
@@ -30,7 +31,7 @@ function themeBarColor(root: Element): string {
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const VALID_EC_LEVELS = new Set<string>(["L", "M", "Q", "H"]);
+const VALID_EC_LEVELS = Object.values(CorrectionLevels);
 // Encoders supply geometry and labels. The control owns focus, events and styling.
 const BARCODE_ELEMENTS = new Set([
 	"g",
@@ -113,7 +114,7 @@ function getBundleText(key: string, fallback: string, args?: unknown[]): string 
 
 function parseErrorCorrectionLevel(raw: string): BarcodeErrorCorrectionLevel | undefined {
 	const upper = raw.trim().toUpperCase();
-	return VALID_EC_LEVELS.has(upper) ? (upper as BarcodeErrorCorrectionLevel) : undefined;
+	return VALID_EC_LEVELS.find((level) => level === upper);
 }
 
 function extractErrorCode(err: unknown): BarcodeErrorCode {
