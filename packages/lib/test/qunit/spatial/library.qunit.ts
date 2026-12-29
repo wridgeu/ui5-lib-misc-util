@@ -2,20 +2,12 @@ import Log from "sap/base/Log";
 import DataType from "sap/ui/base/DataType";
 import Lib from "sap/ui/core/Lib";
 import library, {
-	Accent,
 	BarcodeErrorCorrectionLevel,
 	BarcodeRotation,
 	BarcodeSymbology,
-	CornerShape,
-	DebounceMode,
-	DropAction,
 	FillDirection,
 	FillScope,
-	PlacementMode,
 	Rotation,
-	StackLimitMode,
-	StartCorner,
-	SwapMode,
 } from "ui5/misc/util/library";
 import { FILL_DIRECTIONS, FILL_SCOPES } from "../../shared/engine-fuzz-core";
 
@@ -183,30 +175,16 @@ QUnit.test(
 	},
 );
 
-QUnit.test("library.ts exposes typed named and default enum exports", (assert: Assert) => {
-	assert.strictEqual(
-		library.StartCorner,
-		StartCorner,
-		"default.StartCorner matches named export",
-	);
-	assert.strictEqual(library.Rotation, Rotation, "default.Rotation matches named export");
-	assert.strictEqual(library.PlacementMode, PlacementMode, "default.PlacementMode matches named");
-	assert.strictEqual(library.SwapMode, SwapMode, "default.SwapMode matches named");
-	assert.strictEqual(library.FillDirection, FillDirection, "default.FillDirection matches named");
-	assert.strictEqual(library.FillScope, FillScope, "default.FillScope matches named");
-	assert.strictEqual(library.Accent, Accent, "default.Accent matches named");
-	assert.strictEqual(library.CornerShape, CornerShape, "default.CornerShape matches named");
-	assert.strictEqual(library.DropAction, DropAction, "default.DropAction matches named");
-	assert.strictEqual(library.DebounceMode, DebounceMode, "default.DebounceMode matches named");
-	assert.strictEqual(
-		library.StackLimitMode,
-		StackLimitMode,
-		"default.StackLimitMode matches named",
-	);
-	const topLeft: "TopLeft" = library.StartCorner.TopLeft;
-	assert.strictEqual(topLeft, "TopLeft", "enum members keep literal string types");
-	const quarter: 90 = library.Rotation.Quarter;
-	assert.strictEqual(quarter, 90, "Rotation members keep literal numeric types");
+QUnit.test("the library namespace exposes the enum objects registered with UI5", (assert) => {
+	// Named and default imports share one object after UI5 transpilation.
+	// DataType gives us an independent reference to each registered enum.
+	const published = new Map<string, unknown>(Object.entries(library));
+	for (const { name } of stringEnums) {
+		const member = name.slice(name.lastIndexOf(".") + 1);
+		const type = DataType.getType(name)!;
+		assert.ok(type.isEnumType(), name);
+		assert.strictEqual(published.get(member), type.getEnumValues(), member);
+	}
 });
 
 // Lib.init falls back to a sync load, with a warning, for every dependency

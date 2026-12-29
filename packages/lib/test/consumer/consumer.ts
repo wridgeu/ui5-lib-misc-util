@@ -1,5 +1,6 @@
 import type Barcode from "ui5/misc/util/barcode/Barcode";
 export type { $BarcodeSettings, Barcode$RenderedEvent } from "ui5/misc/util/barcode/Barcode";
+import * as library from "ui5/misc/util/library";
 import type DialogManager from "ui5/misc/util/dialog/DialogManager";
 import type View from "sap/ui/core/mvc/View";
 import type Item from "sap/ui/core/Item";
@@ -9,6 +10,12 @@ import addEventDelegateOnce, {
 	type ElementDelegateMethod,
 	type DelegateHandler,
 } from "ui5/misc/util/event/addEventDelegateOnce";
+
+// Consumers can use every enum from the default namespace as a named export.
+const enums: typeof library.default = library;
+export const topLeft: "TopLeft" = enums.StartCorner.TopLeft;
+export const quarter: 90 = enums.Rotation.Quarter;
+
 // Prove these modules resolve before checking that particular names are absent.
 export type { default as Encoder } from "ui5/misc/util/barcode/BwipJsEncoder";
 export type { default as FocusHandler } from "ui5/misc/util/focus/FocusHandler";

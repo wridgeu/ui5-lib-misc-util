@@ -14,9 +14,9 @@
 		"clean": "npm run clean --workspaces",
 		"fmt": "oxfmt --ignore-path=.oxfmtignore .",
 		"fmt:check": "oxfmt --ignore-path=.oxfmtignore --check .",
-		"lint": "oxlint packages/ scripts/ site/ --tsconfig tsconfig.base.json --deny-warnings",
-		"lint:generics": "oxlint packages/ scripts/ site/ --type-aware --tsconfig tsconfig.base.json -A all -D typescript/no-unnecessary-type-parameters",
-		"lint:fix": "oxlint packages/ scripts/ site/ --tsconfig tsconfig.base.json --fix",
+		"lint": "oxlint packages/ scripts/ site/ --deny-warnings",
+		"lint:generics": "oxlint packages/ scripts/ site/ --type-aware -A all -D typescript/no-unnecessary-type-parameters",
+		"lint:fix": "oxlint packages/ scripts/ site/ --fix",
 		"lint:ui5": "npm run lint:ui5 --workspaces --if-present",
 		"lint:css": "stylelint \"packages/lib/src/**/*.less\" \"packages/demo-app/webapp/css/**/*.css\"",
 		"check:links": "node ./scripts/check-md-links.mjs",
@@ -83,7 +83,7 @@
 	},
 	"lint-staged": {
 		"{packages,scripts,site}/**/!(*.gen.d).{ts,mts,js,mjs,vue}": [
-			"oxlint --fix --tsconfig tsconfig.base.json --deny-warnings",
+			"oxlint --fix --deny-warnings",
 			"oxfmt --ignore-path=.oxfmtignore"
 		],
 		"!(manifest|package-lock).{json,md,yaml,yml,css,less,html}": "oxfmt --ignore-path=.oxfmtignore --no-error-on-unmatched-pattern",

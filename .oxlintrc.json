@@ -26,6 +26,9 @@
 		// whole repo was brought under the cap when the rule went in.
 		"complexity": ["error", { "max": 15 }],
 
+		// UI5 controls load their renderers eagerly. A runtime cycle can leave a module uninitialized.
+		"import/no-cycle": "error",
+
 		// `== null` / `!= null` is used deliberately as the "null or undefined"
 		// check (see CompartmentGrid._clampDimension, BasicCellGrid._onDragStart). Every other
 		// comparison must be strict.
