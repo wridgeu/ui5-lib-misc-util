@@ -14,6 +14,7 @@
 
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve, relative, sep } from "node:path";
+import { githubSlugify } from "./docs/markdown.mjs";
 import { execFileSync } from "node:child_process";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -53,22 +54,6 @@ function listDemoLinkFiles() {
 }
 
 /**
- * @param {string} heading
- */
-function slugify(heading) {
-	// GitHub's slug algorithm (as shipped by github-slugger):
-	// lowercase, strip HTML, drop characters other than word / space / hyphen,
-	// replace each SINGLE space with a hyphen (does not collapse repeats), so
-	// "foo + bar" becomes "foo--bar" (two hyphens) after the `+` is dropped.
-	return heading
-		.toLowerCase()
-		.replace(/<[^>]*>/g, "")
-		.replace(/[^\w\s-]/g, "")
-		.trim()
-		.replace(/ /g, "-");
-}
-
-/**
  * @param {string} md
  */
 function collectHeadings(md) {
@@ -85,7 +70,7 @@ function collectHeadings(md) {
 		if (inFence) continue;
 		const m = line.match(/^#{1,6}\s+(.+?)\s*$/);
 		if (m) {
-			const base = slugify(m[1]);
+			const base = githubSlugify(m[1]);
 			const count = seen.get(base) ?? 0;
 			const slug = count === 0 ? base : `${base}-${count}`;
 			seen.set(base, count + 1);

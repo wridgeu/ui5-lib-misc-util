@@ -34,7 +34,10 @@ const secondarySymbols = computed(() =>
 const meta = computed(() => defaultSymbol.value?.ui5Metadata ?? null);
 
 const headerFqn = computed(() => defaultSymbol.value?.fqn ?? props.moduleFqn);
-const headerKind = computed(() => defaultSymbol.value?.kind ?? "module");
+const headerKind = computed(() => {
+	const sym = defaultSymbol.value;
+	return sym?.abstract ? `abstract ${sym.kind}` : (sym?.kind ?? "module");
+});
 const headerSince = computed(
 	() => defaultSymbol.value?.since ?? props.symbols.find((s) => s.since)?.since ?? null,
 );
@@ -519,7 +522,11 @@ function formatDefault(val: unknown): string {
 				class="sdk-member-card"
 			>
 				<div class="sdk-signature">
-					<code class="sdk-code">new {{ title }}{{ ctor.signature }}</code>
+					<template v-if="defaultSymbol?.abstract || ctor.visibility === 'protected'">
+						<span class="sdk-badge">subclasses only</span>
+						<code class="sdk-code">{{ title }}{{ ctor.signature }}</code>
+					</template>
+					<code v-else class="sdk-code">new {{ title }}{{ ctor.signature }}</code>
 				</div>
 				<div
 					v-if="ctor.descriptionHtml || ctor.summaryHtml"
@@ -874,6 +881,10 @@ function formatDefault(val: unknown): string {
 						<tbody>
 							<tr v-for="p in sym.members.properties" :key="p.name">
 								<td>
+									<span v-if="p.visibility === 'protected'" class="sdk-badge"
+										>protected</span
+									>
+									<span v-if="p.static" class="sdk-badge">static</span>
 									<code class="sdk-code"
 										>{{ p.name }}{{ p.optional ? "?" : "" }}</code
 									>

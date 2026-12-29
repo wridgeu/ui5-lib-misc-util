@@ -1,111 +1,85 @@
 ---
 name: ui5-lib-misc-util
 description: >-
-    Consume, configure, explain, or extract utility modules and spatial
-    visualization controls (`spatial/*`) from `ui5-lib-misc-util`
-    (`ui5.misc.util`) in OpenUI5/SAPUI5 freestyle apps. Use when installing the
-    library, choosing between npm consumption and standalone module extraction,
-    handling OpenUI5 1.127+ vs 1.120-1.126 compatibility, or working with
-    DialogManager, MessageHandler, MessageBoxSequencer, WebSocketService,
-    ODataV2ModelPromisifier, ODataV4ModelHelper, FocusHandler, ActionState,
-    ConfirmAction, ScannerInput, Barcode, AudioFeedback, CellGrid, BasicCellGrid,
-    CompartmentGrid, DynamicGrid, or StackIsoView / StackElevationView /
-    StackLayerView.
-compatibility: >-
-    OpenUI5/SAPUI5 1.127+ (1.120-1.126 with CSS custom-property fallbacks);
-    Node.js >= 24 for the npm package; network access to fetch llms.txt or GitHub
-    docs when used outside a local repository checkout.
+    Install, explain, configure, or extract ui5-lib-misc-util (ui5.misc.util)
+    in OpenUI5 or SAPUI5 freestyle apps. Use for module selection, version
+    compatibility, OData and WebSocket parsing, scanner workflows, or spatial
+    controls such as CellGrid, CompartmentGrid, and the stack views.
 license: MIT
 ---
 
-# ui5-lib-misc-util (`ui5.misc.util`)
+# ui5-lib-misc-util
 
-Reusable utility modules and `spatial/*` visualization controls for OpenUI5 1.127+ freestyle applications (mostly EWM / warehousing workflows).
+## Match the consumer's version
 
-> **Sources of truth (never guess signatures):** Start with the compact index at
-> [`llms.txt`](https://wridgeu.github.io/ui5-lib-misc-util/llms.txt) and fetch
-> individual `.md` guides or API module files from it. Use
-> [`llms-full.txt`](https://wridgeu.github.io/ui5-lib-misc-util/llms-full.txt)
-> only when you need the whole reference in one request. If working inside a
-> local checkout of this repository, read the matching files under `docs/`.
+Run `npm ls ui5-lib-misc-util` in the app. For an installed release, look up
+`https://wridgeu.github.io/ui5-lib-misc-util/vX.Y.Z/llms.txt` with its exact version.
+Follow that index to the relevant guide and API page. If the release predates the
+index, inspect the installed declarations and the matching Git tag under `docs/`
+and `packages/lib/src/`. In a checkout, use the local files for that revision.
 
----
+For discovery, start with [llms.txt](https://wridgeu.github.io/ui5-lib-misc-util/llms.txt)
+and use [llms-full.txt](https://wridgeu.github.io/ui5-lib-misc-util/llms-full.txt)
+for cross-module work. Check the version before using the links below. The root
+index can advance independently of the app. Check default and named imports,
+protected members, and inherited settings against the selected API page.
 
-## 1. Decide: npm dependency vs. standalone extraction
+## Install the library
 
-### Consume as an npm dependency (default)
+Prefer the npm package for shared upgrades and controls that depend on UI5 metadata and themes.
 
-Install `ui5-lib-misc-util` when the app uses OpenUI5/SAPUI5 1.127+ (or 1.120–1.126 with CSS variable fallbacks), Node.js >= 24, and wants multiple utilities or controls with upgrades.
+1. With Node.js 24+ run `npm install ui5-lib-misc-util`. Declare `"ui5.misc.util": {}` under `sap.ui5.dependencies.libs` in `webapp/manifest.json`.
+2. UI5 CLI 4 reads the package's `.ui5/build-manifest.json`. JavaScript consumers can use the built modules directly. To bundle the library into `dist/`, set `builder.settings.includeDependency: [ui5.misc.util]` in `ui5.yaml`.
+3. For TypeScript, add `"ui5-lib-misc-util"` to `compilerOptions.types` alongside the app's UI5 distribution globals. See [installation and TypeScript setup](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md) for declaration maps, local source builds, and static deployments.
 
-1. Declare `"ui5.misc.util": {}` under `sap.ui5.dependencies.libs` in `webapp/manifest.json`.
-2. **UI5 Tooling mode (default):** UI5 CLI 4 reads `.ui5/build-manifest.json` at the installed package root. JavaScript apps need no transpiler. Add `builder.settings.includeDependency: [ui5.misc.util]` in `ui5.yaml` when bundling into app `dist/`.
-3. **TypeScript `tsconfig.json`:** Add `"ui5-lib-misc-util"` to `compilerOptions.types` alongside the UI5 distribution globals:
-    - OpenUI5: `["@openui5/types", "jquery", "qunit", "ui5-lib-misc-util"]`
-    - SAPUI5: `["@sapui5/types", "jquery", "qunit", "three", "ui5-lib-misc-util"]`
-    - Use modern `moduleResolution` (`bundler`, `node16`, or `nodenext`) for Go to Definition into shipped `src/` via declaration maps.
-4. See [Installation & TypeScript Setup](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md) for local source checkouts (`transpileDependencies: true`), static middleware escape hatches, and keeping production deployments small.
+Check the app's UI5 runtime before selecting APIs.
 
-### Extract an individual module
+- **1.127+** is the baseline. Horizon and Quartz supply the SAP CSS variables.
+- **1.120–1.126** needs `data-sap-ui-xx-css-variables="true"` on the UI5 bootstrap script or literal-color CSS overrides for state classes. See [older theme setup](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md#using-the-library-on-openui5-1120-1126).
+- **Below 1.123**, `ODataContextBinding#invoke` is unavailable. Use `execute` when adapting the V4 helper for an older runtime.
+- **Below 1.120**, extract only the required modules and check each API against the [compatibility reference](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md#api-compatibility-reference).
 
-Extract when the app only needs one utility, targets UI5 < 1.120, or needs a custom namespace or CSS prefix. Follow the [Extraction Guide](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md):
+## Extract only what the app needs
 
-| What you are extracting                                                                                                                                                         | Recommended path                                                                   | Key extra files / steps                                                                                                                                                                                                                                                                                                                |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Headless utilities (`dialog`, `feedback`, `messageBoxSequencer`, `messaging`, `event`, `odata`, `websocket`, `ActionState`, `StateMachine`, `BarcodeGenerator`/`BwipJsEncoder`) | Path 1 (`type: module` in `ui5.yaml`) or Path 2 (TS source copy + `resourceRoots`) | `focus` also needs `event/addEventDelegateOnce.ts`. `odata`/`websocket` need `@standard-schema/spec` (types-only). `ActionState` needs `ACTIONS_NOT_AVAILABLE` & `ACTIONS_FAILED` mapped to your app bundle.                                                                                                                           |
-| UI5 controls (`spatial/*`, `ScannerInput`, `Barcode`, `ConfirmAction`)                                                                                                          | Path 3 (UI5 library extraction)                                                    | Copy control, renderer, LESS themes (`themes/base/` + `sap_horizon*` / `sap_fiori_3*` entry points), and `messagebundle.properties` keys. Author a slimmed `library.ts` with `DataType.registerEnum` / `DataType.createType`, regenerate `.gen.d.ts` via `@ui5/ts-interface-generator`, and rename CSS prefixes and dotted namespaces. |
+Use the [extraction guide](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md) for the exact dependencies, shared spatial files, and bundle keys.
 
----
+1. **Native ES module** — compile a headless utility and map its resource path in a `type: module` UI5 project.
+2. **TypeScript source** — copy the utility, align TypeScript `paths` with UI5 `resourceRoots`, and transpile the copied sources.
+3. **UI5 library** — prefer this for `spatial/*`, `ScannerInput`, `Barcode`, or `ConfirmAction`. Copy the control, renderer, theme entry points, LESS, and message keys. Rename namespaces and CSS prefixes together. Register the retained controls, elements, and types in `library.ts` and regenerate `.gen.d.ts` with `@ui5/ts-interface-generator`.
+4. **Manual integration** — copy the built module files and map resource roots. Omit library-wide preloads and descriptors. Register required types before creating controls, load the appropriate theme CSS including RTL variants, and provide the message bundles. See [manual integration](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md#4-manual-integration).
 
-## 2. Check UI5 version compatibility
+Include `event/addEventDelegateOnce.ts` with `FocusHandler` and `odata/Parse.ts` with either OData model helper. The OData helpers and WebSocket router use `@standard-schema/spec` for types. `ODataErrorParser` works independently. Outside a library, map `ACTIONS_NOT_AVAILABLE` and `ACTIONS_FAILED` to the app bundle for `ActionState`.
 
-- **OpenUI5 / SAPUI5 1.127+ (baseline):** Horizon and Quartz themes ship `var(--sap*)` natively on `:root`. No extra bootstrap flags needed.
-- **OpenUI5 1.120–1.126:** Supported with CSS custom-property fallback setup. See [Using the library on OpenUI5 1.120-1.126](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md#using-the-library-on-openui5-1120-1126).
-- **Below 1.123 (`ODataV4ModelHelper`):** `ODataContextBinding#invoke` requires 1.123+; replace with `execute` when extracting for older releases.
-- **Below 1.120:** Replace `Lib.init({ apiVersion: 2 })`, `DataType.registerEnum`, `Renderer` `apiVersion: 4`, `Localization.getRTL()`, and `ControlBehavior.*` using the [API Compatibility Reference](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md#api-compatibility-reference).
+## Choose a utility
 
----
+- Manage cached dialogs and popovers with [DialogManager](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/dialog.md). Use [MessageHandler](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/messaging.md) for resolved message text and OData message processing, or [MessageBoxSequencer](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/message-box-sequencer.md) to show one box at a time.
+- Use [addEventDelegateOnce](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/event.md) for a one-shot delegate and [FocusHandler](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/focus.md) for focus after rendering.
+- Derive availability with `ActionState`, check transitions with `StateMachine`, and request deliberate confirmation with `ConfirmAction`. See [actions](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/actions.md).
+- Capture HID keyboard input with [ScannerInput](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/scanner.md). For output use [Barcode or BarcodeGenerator](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/barcode.md). `BwipJsEncoder` needs a resolvable `bwip-js/browser` module via `ui5-tooling-modules` middleware and build task, or an injected runtime. Use [AudioFeedback](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/feedback.md) for sound cues.
+- For [OData](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/odata.md), use `ODataV2ModelPromisifier` or `ODataV4ModelHelper`. Their `parse` option accepts synchronous and asynchronous functions or Standard Schema validators. V4 `requestList` is one-shot. Keep an `ODataListBinding` for live updates or keep-alive contexts.
+- Use [WebSocketService](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/websocket.md) for transport and `WebSocketActionRouter` for dispatch. Pass a **synchronous** parser function or synchronous Standard Schema as the second argument of `registerAction(name, parser, handler)`. A thenable causes a `TypeError`, skips that handler, and is reported to `onError` when configured.
 
-## 3. Select the right module or control
+For example, validate a scan before passing it to the app's `processScan` handler.
 
-### Utility modules
+```ts
+const unsubscribe = router.registerAction(
+	"SCAN",
+	(raw: unknown) => {
+		if (typeof raw !== "string") throw new TypeError("Expected a scan string");
+		return raw.trim();
+	},
+	processScan,
+);
+```
 
-| Need                                                            | Module                | Primary exports                                                     | Guide                                                                                                               |
-| :-------------------------------------------------------------- | :-------------------- | :------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------ |
-| Fragment-loaded `Dialog` / `Popover` lifecycle & caching        | `dialog`              | `DialogManager`, `AbstractDialogController`                         | [Dialog](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/dialog.md)                             |
-| Toast / Box / Popover facade + OData V2/V4 `MessageProcessor`   | `messaging`           | `MessageHandler`                                                    | [Messaging](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/messaging.md)                       |
-| FIFO queue for `sap.m.MessageBox` (one visible at a time)       | `messageBoxSequencer` | `MessageBoxSequencer`                                               | [MessageBoxSequencer](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/message-box-sequencer.md) |
-| Reconnecting WebSocket + PCP headers + action dispatch          | `websocket`           | `WebSocketService`, `WebSocketActionRouter`                         | [WebSocket](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/websocket.md)                       |
-| Promise OData V2 wrapper, V4 one-shot helper, error parser      | `odata`               | `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, `ODataErrorParser` | [OData](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/odata.md)                               |
-| Cancellable one-shot UI5 rendering / browser / key delegates    | `event`               | `addEventDelegateOnce`                                              | [Event](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/event.md)                               |
-| Controller-scoped focus queueing, post-render deferral, delay   | `focus`               | `FocusHandler`                                                      | [Focus](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/focus.md)                               |
-| Derived action state, state machine, slide/hold confirm control | `actions`             | `ActionState`, `StateMachine`, `ConfirmAction`                      | [Actions](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/actions.md)                           |
-| Barcode-scanner HID input (`Enter` -> `submit`) + parsers       | `scanner`             | `ScannerInput`, parser utilities                                    | [Scanner](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/scanner.md)                           |
-| Headless barcode rendering (SVG/PNG/Canvas/Blob) + UI5 control  | `barcode`             | `BarcodeGenerator`, `BwipJsEncoder`, `Barcode`                      | [Barcode](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/barcode.md)                           |
-| Zero-dependency Web Audio warehouse earcons & `AudioBuffer`     | `feedback`            | `AudioFeedback`                                                     | [Feedback](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/modules/feedback.md)                         |
+Call `unsubscribe()` when the registration ends. Catch rejections inside async handlers. Destroy owned helpers in `Controller.onExit()` or `Component.exit()`.
 
-### Spatial controls (`spatial/*`)
+## Choose a spatial control
 
-Choose by **layout model and interaction**, not by warehouse noun ("tote", "tray", "HU" vary by site). See [Spatial Controls](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/README.md).
+Select by layout and interaction. Keep business rules, placement decisions, and persistence in the app or backend.
 
-| Scenario                                                                                                                         | Control                                                                               | Anchor & interaction                                                               | Guide                                                                                                      |
-| :------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
-| User rearranges items on a tray/shelf with rotation (0/90/180/270), `NearestFit`, swap-displacement, HU-in-HU nesting, or resize | `CellGrid` (`CellGridItem`)                                                           | `column`/`row` + spans; DnD + touch move                                           | [CellGrid](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/cellgrid.md)               |
-| Same rearrangeable CSS grid without rotation, nesting, resize, or `NearestFit`                                                   | `BasicCellGrid` (`BasicCellGridItem`)                                                 | `column`/`row` + spans; DnD                                                        | [BasicCellGrid](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/basiccellgrid.md)     |
-| Fixed divided container (pick-to-tote, put-wall cubbies); users do not rearrange compartments                                    | `CompartmentGrid` (`CompartmentGridItem`)                                             | `logPos` + spans + `startCorner`; click/programmatic highlight                     | [CompartmentGrid](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/compartmentgrid.md) |
-| Backend emits grid topology; absent cells redistribute track space via `GridEngine`                                              | `DynamicGrid` (`DynamicGridItem`)                                                     | `gridX`/`gridY` + spans + presence; read-only click                                | [DynamicGrid](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/dynamicgrid.md)         |
-| 3D physical `(x, y, z)` palletization / load carrier with synced 2D side & layer slices                                          | `StackIsoView`, `StackElevationView`, `StackLayerView` (`StackItem`, `StackViewBase`) | Metric `(x, y, z)` coordinates; synced `selectedKey`, `activeLayer`, `orientation` | [Stack Views](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md)            |
+- [CellGrid](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/cellgrid.md) uses `column`, `row`, and spans. Choose it for rotation, resizing, nesting, `NearestFit`, or configurable swap displacement. [BasicCellGrid](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/basiccellgrid.md) supports drag-and-drop and swapping without rotation, nesting, resizing, or `NearestFit`.
+- [CompartmentGrid](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/compartmentgrid.md) uses `logPos`, spans, and `startCorner` for fixed compartments. [DynamicGrid](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/dynamicgrid.md) uses `gridX`, `gridY`, and presence to redistribute space when cells disappear.
+- For metric `(x, y, z)` positions, bind `StackItem` data to [StackIsoView, StackElevationView, or StackLayerView](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/stackvis.md). Synchronize `selectedKey`, `activeLayer`, and `orientation`. `StackViewBase` is abstract. Check its inherited settings and cancelable events.
 
----
-
-## 4. Non-obvious contracts & gotchas to enforce
-
-1. **Ownership boundary:** Controls own spatial projection, interaction, and visual state. The consuming app/backend owns domain rules (EWM/TM entities, placement solvers, movement blocks, persistence) and i18n (`MessageHandler` accepts pre-resolved strings only).
-2. **`spatial/*` shared contracts ([Shared Contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md)):**
-    - Respect `rotation` on `CellGrid`: it remaps logical coordinates to physical cells.
-    - `Rotation` (`0|90|180|270`), `CSSGridTrack`, `StackShape`, and `StackCarrier` register via `DataType.createType`, not `registerEnum`.
-    - `DropAction` values are PascalCase (`"Move"`, `"Swap"`, `"Nest"`, `"Unnest"`, `"Blocked"`).
-    - `spatial/*` controls share 10 family-level files under `spatial/`; check the shared-file list in the [Extraction Guide](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/extraction-guide.md) before extracting a single control.
-3. **OData V4 (`ODataV4ModelHelper`):** `requestList` is strictly one-shot and rejects live binding options (such as keep-alive contexts or deferred reads); use persistent `ODataListBinding` instances for those workflows.
-4. **Validation (`parse` option):** `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, and `WebSocketActionRouter` accept any [Standard Schema](https://standardschema.dev/) validator (Zod, Valibot, ArkType) via `parse`. Import `StandardSchemaV1` from `@standard-schema/spec`, not from this library.
-5. **Barcode (`bwip-js`):** `bwip-js` is an optional peer dependency. Installing it alone does not make `sap.ui.require(["bwip-js/browser"])` resolve at runtime: configure `ui5-tooling-modules` (middleware + task in `ui5.yaml`) or pass an injected `bwip-js` instance / custom `BarcodeEncoder`. See [Installation](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/getting-started/installation.md).
-6. **Cleanup:** Call `.destroy()` in `Component.exit()` or `Controller.onExit()` on every lifecycle-owning helper (`DialogManager`, `MessageHandler`, `MessageBoxSequencer`, `FocusHandler`, `WebSocketService`, `WebSocketActionRouter`, `ODataV2ModelPromisifier`, `ODataV4ModelHelper`, `ActionState`, `BarcodeGenerator`, and `AudioFeedback`).
+Read the [shared contracts](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md) before implementing drops. `CellGrid` rotation remaps logical coordinates to physical cells. Use numeric degrees (`0`, `90`, `180`, `270`) or `lib.Rotation.Quarter` for 90 degrees with `import lib from "ui5/misc/util/library"`. Use per-enum modules for type imports. XML can use a literal or the registered library namespace. Preserve `DropAction` casing (`Move`, `Swap`, `Nest`, `Unnest`, `Blocked`). When extracting, copy the `DataType.createType` registrations for `Rotation`, `CSSGridTrack`, `StackShape`, and `StackCarrier` as needed.

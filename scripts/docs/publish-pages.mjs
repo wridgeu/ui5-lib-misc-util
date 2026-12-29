@@ -10,24 +10,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const SEMVER_TAG_RE = /^v(\d+)\.(\d+)\.(\d+)$/;
-
-/** @param {string} tag */
-function parseSemverTag(tag) {
-	const m = SEMVER_TAG_RE.exec(tag);
-	return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-}
-
-/** @param {string} a @param {string} b */
-export function compareSemverDesc(a, b) {
-	const pa = parseSemverTag(a);
-	const pb = parseSemverTag(b);
-	if (!pa || !pb) return a.localeCompare(b);
-	for (let i = 0; i < 3; i += 1) {
-		if (pa[i] !== pb[i]) return pb[i] - pa[i];
-	}
-	return 0;
-}
+import { compareSemverDesc, isReleaseTag } from "./versions.mjs";
 
 /** @param {string} value */
 function escapeHtml(value) {
@@ -82,7 +65,7 @@ export function updatePagesTree(options) {
 	const pagesDir = resolve(options.pagesDir);
 	const distDir = resolve(options.distDir);
 	const version = options.version;
-	if (version !== "next" && parseSemverTag(version) === null) {
+	if (version !== "next" && !isReleaseTag(version)) {
 		throw new Error(
 			`Invalid version "${version}": expected "next" or a semver tag like "v0.1.0"`,
 		);
@@ -100,9 +83,7 @@ export function updatePagesTree(options) {
 	const existingTags = new Set(manifest.versions.map((v) => v.tag));
 	existingTags.add(version === "next" ? "main" : version);
 
-	const stableTags = [...existingTags]
-		.filter((t) => parseSemverTag(t) !== null)
-		.toSorted(compareSemverDesc);
+	const stableTags = [...existingTags].filter(isReleaseTag).toSorted(compareSemverDesc);
 	const latest = stableTags[0] ?? null;
 
 	/** @type {PageVersion[]} */

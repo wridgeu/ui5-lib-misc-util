@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { normalizeBase, versionsManifestPath } from "../docs/versions.mjs";
 import { chromium } from "@playwright/test";
 
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
-const base = ("/" + (process.env.DOCS_BASE?.trim() ?? "") + "/").replace(/\/+/g, "/");
+const base = normalizeBase(process.env.DOCS_BASE);
+const manifestPath = versionsManifestPath(base);
 
 /** @param {import("@playwright/test").Locator} locator @param {string} message */
 async function assertFocused(locator, message) {
@@ -17,9 +19,7 @@ try {
 	const page = await browser.newPage();
 	await page.route("**/*", (route) => {
 		const url = new URL(route.request().url());
-		if (!url.pathname.startsWith(base)) return route.fulfill({ status: 404 });
-		const relative = url.pathname.slice(base.length);
-		if (relative === "versions.json") {
+		if (url.pathname === manifestPath) {
 			return route.fulfill({
 				contentType: "application/json",
 				body: JSON.stringify({
@@ -28,6 +28,8 @@ try {
 				}),
 			});
 		}
+		if (!url.pathname.startsWith(base)) return route.fulfill({ status: 404 });
+		const relative = url.pathname.slice(base.length);
 		if (relative.startsWith("demo/"))
 			return route.fulfill({
 				contentType: "text/html",
@@ -42,6 +44,14 @@ try {
 			: route.fulfill({ status: 404 });
 	});
 	await page.goto("https://docs.test" + base + "api/event/addEventDelegateOnce.html");
+	assert.equal(
+		await page.locator('head link[rel="describedby"]').getAttribute("href"),
+		base + "llms.txt",
+	);
+	assert.equal(
+		await page.locator('head link[rel="alternate"][type="text/markdown"]').getAttribute("href"),
+		base + "api/event/addEventDelegateOnce.md",
+	);
 	const overview = page.locator("#sdk-panel-overview");
 	const signatures = await overview.locator(".sdk-signature").allTextContents();
 	assert.equal(signatures.length, 2);
@@ -65,6 +75,17 @@ try {
 	assert.match(types, /onAfterRendering/);
 	assert.doesNotMatch(types, /ELEMENT_METHODS|RENDER_METHODS/);
 
+	for (const name of ["StackViewBase", "StackIsoView"]) {
+		await page.goto(`https://docs.test${base}api/spatial/stack/${name}.html`);
+		await page.locator("#sdk-tab-constructor").click();
+		const panel = await page.locator("#sdk-panel-constructor").innerText();
+		if (name === "StackViewBase") {
+			assert.match(panel, /subclasses only/i);
+			assert.doesNotMatch(panel, /new StackViewBase/);
+		} else {
+			assert.match(panel, /new StackIsoView/);
+		}
+	}
 	await page.goto("https://docs.test" + base + "guides/recipes/scanner.html");
 	const sample = page.locator(".sdk-sample-wrap").first();
 	const frame = sample.frameLocator("iframe");

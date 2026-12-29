@@ -4,11 +4,13 @@ import { resolve } from "node:path";
 import type { MarkdownRenderer } from "vitepress";
 import { getApiDemoConfig } from "../.vitepress/demoRoutes";
 import {
+	formatImportSnippet,
+	formatTypeSnippet,
 	getApiSlug,
 	getModuleDisplayName,
-	getSiteMarkdownRenderer,
-	withHtmlDisabled,
-} from "../.vitepress/markdown";
+} from "../../scripts/docs/api-snippets.mjs";
+import { fencedCode, preprocessJSDoc } from "../../scripts/docs/markdown.mjs";
+import { getSiteMarkdownRenderer, withHtmlDisabled } from "../.vitepress/markdown";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
 
@@ -33,62 +35,7 @@ function renderCodeBlock(md: MarkdownRenderer, code: string, defaultLang = "ts")
 	const fenced = /^```([a-zA-Z0-9_-]*)\r?\n((?:(?!```)[\s\S])*)\r?\n```$/.exec(trimmed);
 	const lang = fenced ? fenced[1] || defaultLang : defaultLang;
 	const body = fenced ? fenced[2] : trimmed;
-	const maxTicks = Math.max(2, ...(body.match(/`+/g) ?? []).map((m) => m.length));
-	const fence = "`".repeat(maxTicks + 1);
-	return md.render(`${fence}${lang}\n${body}\n${fence}`);
-}
-
-function formatImportSnippet(mod: ApiModule): string {
-	const defaultSym = mod.symbols.find((s) => s.isDefault);
-	if (defaultSym) {
-		const isTypeOnly =
-			defaultSym.kind === "interface" ||
-			defaultSym.kind === "type" ||
-			defaultSym.kind === "enum";
-		return `import ${isTypeOnly ? "type " : ""}${defaultSym.name} from "${mod.id}";`;
-	}
-	const names = mod.symbols
-		.slice(0, 6)
-		.map((s) =>
-			s.kind === "interface" || s.kind === "type" || s.kind === "enum"
-				? `type ${s.name}`
-				: s.name,
-		);
-	const hasMore = mod.symbols.length > 6;
-	const suffix = hasMore ? ", /* ... */" : "";
-	const singleLine = `import { ${names.join(", ")}${suffix} } from "${mod.id}";`;
-	if (singleLine.length <= 80) return singleLine;
-	const lines = names.map((n) => `\t${n},`);
-	if (hasMore) lines.push("\t/* ... */");
-	return `import {\n${lines.join("\n")}\n} from "${mod.id}";`;
-}
-
-function formatTypeSnippet(sym: ApiSymbol): string {
-	const text = (sym.typeText ?? "").trim();
-	if (sym.kind === "type" || sym.kind === "enum") {
-		const typeParams = sym.typeParameters?.length ? `<${sym.typeParameters.join(", ")}>` : "";
-		if (text.startsWith("|")) {
-			return `type ${sym.name}${typeParams} =\n\t${text};`;
-		}
-		return `type ${sym.name}${typeParams} = ${text};`;
-	}
-	if (sym.kind === "const") {
-		return `declare const ${sym.name}: ${text};`;
-	}
-	return text;
-}
-
-function preprocessJSDoc(text: string): string {
-	return text.replace(
-		/\{@link(?:code|plain)?\s+([^}|\s]+)(?:[\s|]+([^}]+))?\}/g,
-		(_m, target: string, label?: string) => {
-			const cleanLabel = label?.trim();
-			if (/^https?:\/\//i.test(target)) {
-				return `[${cleanLabel || target}](${target})`;
-			}
-			return cleanLabel ? cleanLabel : `\`${target}\``;
-		},
-	);
+	return md.render(fencedCode(body, lang));
 }
 
 function renderJSDocBlock(

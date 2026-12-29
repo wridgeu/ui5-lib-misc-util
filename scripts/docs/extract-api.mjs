@@ -189,7 +189,8 @@ function extractClassConstructor(checker, member, doc, hasOverloadedCtor) {
 	const formatted = formatSignature(checker, sig);
 	return {
 		...formatted,
-		// The site supplies "new" and the class name.
+		visibility: getVisibility(member),
+		// The renderer distinguishes construction from subclass-only signatures.
 		signature: formatted.signature.replace(/^new /, ""),
 		summary: doc.summary,
 		description: doc.description,
@@ -602,6 +603,7 @@ function extractClassSymbol(checker, program, primary, base, sourceFilePath, src
 	return {
 		...base,
 		kind,
+		abstract: Boolean(ts.getCombinedModifierFlags(primary) & ts.ModifierFlags.Abstract),
 		...readHeritage(checker, primary),
 		...(inheritanceChain.length > 0 ? { inheritanceChain } : {}),
 		...(implementsChain.length > 0 ? { implementsChain } : {}),

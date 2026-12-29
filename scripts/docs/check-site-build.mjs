@@ -1,11 +1,11 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, join, resolve, sep } from "node:path";
+import { basename, extname, join, relative, resolve, sep } from "node:path";
 import { ALLOWED_STATIC_DEMO_EXTENSIONS } from "./build-demo-pages.mjs";
-import { resolveLlmsUrlBase, SITE_ORIGIN } from "./guide-markdown.mjs";
+import { checkLlmsArtifacts, hasDistTarget } from "./check-llms.mjs";
+import { normalizeBase } from "./versions.mjs";
 
 const SITE_DIST = resolve(import.meta.dirname, "../../site/.vitepress/dist");
-// Same normalization as `normalizeBase` in site/.vitepress/markdown.ts.
-const SITE_BASE = `/${process.env.DOCS_BASE?.trim() ?? ""}/`.replace(/\/+/g, "/");
+const SITE_BASE = normalizeBase(process.env.DOCS_BASE);
 
 /** @param {string} rel */
 function isUnexpectedDemoArtifact(rel) {
@@ -104,34 +104,13 @@ function checkLocalImageAssets(rel, html, errors, base, distDir) {
 }
 
 /**
- * @param {string} filePath
- */
-function isExistingFile(filePath) {
-	return statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false;
-}
-
-/**
- * @param {string} distDir
- * @param {string} relTarget
- */
-function resolveDistTarget(distDir, relTarget) {
-	if (!relTarget || relTarget === "/") return isExistingFile(join(distDir, "index.html"));
-	const trimmed = relTarget.replace(/^\/+|\/+$/g, "");
-	return (
-		isExistingFile(join(distDir, trimmed)) ||
-		isExistingFile(join(distDir, `${trimmed}.html`)) ||
-		isExistingFile(join(distDir, trimmed, "index.html"))
-	);
-}
-
-/**
  * @param {string} rel
  * @param {string} html
  * @param {string[]} errors
  * @param {string} base
- * @param {string} distDir
+ * @param {Set<string>} files
  */
-function checkNewTabBaseLinks(rel, html, errors, base, distDir) {
+function checkNewTabBaseLinks(rel, html, errors, base, files) {
 	// The router adds the base on click, but not for new-tab links, so these must carry it already.
 	for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
 		if (!/\btarget="_blank"/i.test(tag)) continue;
@@ -151,7 +130,7 @@ function checkNewTabBaseLinks(rel, html, errors, base, distDir) {
 		} catch {
 			// Keep rawPath so malformed percent-escapes fail target resolution below.
 		}
-		if (!resolveDistTarget(distDir, cleanPath)) {
+		if (!hasDistTarget(files, cleanPath)) {
 			errors.push(`${rel}: broken new-tab link ${href}`);
 		}
 	}
@@ -191,8 +170,9 @@ function checkLocalSearchIndex(distDir, errors) {
  * @param {string[]} errors
  * @param {string} base
  * @param {string} distDir
+ * @param {Set<string>} files
  */
-function checkHtmlFile(rel, html, errors, base, distDir) {
+function checkHtmlFile(rel, html, errors, base, distDir, files) {
 	if (/class="[^"]*\blanguage-mermaid\b/.test(html)) {
 		errors.push(`${rel}: contains unrendered Mermaid code block (language-mermaid)`);
 	}
@@ -223,7 +203,7 @@ function checkHtmlFile(rel, html, errors, base, distDir) {
 		);
 	}
 
-	checkNewTabBaseLinks(rel, html, errors, base, distDir);
+	checkNewTabBaseLinks(rel, html, errors, base, files);
 	checkBrokenRelativeSourceLinks(rel, html, errors);
 
 	// Verify local root-relative image assets exist in the built output (accounting for site base).
@@ -241,92 +221,6 @@ function checkHtmlFile(rel, html, errors, base, distDir) {
 	};
 }
 
-/**
- * Validate `llms.txt` formatting invariants and site-local links.
- *
- * @param {string} llms
- * @param {string} distDir
- * @param {string} urlBase
- * @param {string[]} errors
- */
-function checkLlmsIndexContent(llms, distDir, urlBase, errors) {
-	if (!/^#\s+ui5-lib-misc-util\b/m.test(llms)) {
-		errors.push("llms.txt is missing the top-level `# ui5-lib-misc-util` heading");
-	}
-	if (!/^>\s+\S/m.test(llms)) {
-		errors.push("llms.txt is missing the summary blockquote (`> ...`)");
-	}
-	if (/\{@link\b/.test(llms)) errors.push("llms.txt contains raw JSDoc `{@link` syntax");
-	if (/<kbd\b/i.test(llms)) errors.push("llms.txt contains raw `<kbd>` HTML tag");
-	for (const line of llms.split(/\r?\n/)) {
-		if (/^-\s+\[[^\]]+\]\([^)]+\):.*:\s*$/.test(line)) {
-			errors.push(`llms.txt: summary ends with dangling colon: ${line.slice(0, 80)}`);
-		}
-	}
-	const projectPrefix = `${SITE_ORIGIN}/ui5-lib-misc-util/`;
-	for (const [, target] of llms.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
-		if (!target.startsWith(projectPrefix)) continue;
-		if (!target.startsWith(urlBase)) {
-			errors.push(`llms.txt: unexpected site base in ${target} (expected ${urlBase})`);
-			continue;
-		}
-		const relPath = target.slice(urlBase.length).split(/[?#]/, 1)[0];
-		if (!resolveDistTarget(distDir, relPath)) {
-			errors.push(`llms.txt: broken site link ${target}`);
-		}
-	}
-}
-
-/**
- * Validate `llms-full.txt` contains no unresolved relative Markdown links.
- *
- * @param {string} full
- * @param {string[]} errors
- */
-function checkLlmsFullContent(full, errors) {
-	let inFence = false;
-	for (const line of full.split(/\r?\n/)) {
-		if (line.trimStart().startsWith("```")) {
-			inFence = !inFence;
-			continue;
-		}
-		if (inFence) continue;
-		const relMatch = /\[[^\]]*\]\((\.\.?\/[^)\s]+)\)/.exec(line);
-		if (relMatch) {
-			errors.push(`llms-full.txt: unresolved relative link ${relMatch[1]}`);
-			break;
-		}
-	}
-}
-
-/**
- * Verify llmstxt.org artifacts (`llms.txt` and `llms-full.txt`) exist in the
- * built site, match expected formatting invariants, and have no broken links.
- *
- * @param {string} distDir
- * @param {string} base
- * @param {string[]} errors
- */
-function checkLlmsArtifacts(distDir, base, errors) {
-	const llmsPath = join(distDir, "llms.txt");
-	const llmsFullPath = join(distDir, "llms-full.txt");
-	const hasLlms = isExistingFile(llmsPath);
-	const hasFull = isExistingFile(llmsFullPath);
-	if (!hasLlms) errors.push("Missing generated llms.txt in built site output");
-	if (!hasFull) errors.push("Missing generated llms-full.txt in built site output");
-	if (hasLlms) {
-		checkLlmsIndexContent(
-			readFileSync(llmsPath, "utf8"),
-			distDir,
-			resolveLlmsUrlBase(base),
-			errors,
-		);
-	}
-	if (hasFull) {
-		checkLlmsFullContent(readFileSync(llmsFullPath, "utf8"), errors);
-	}
-}
-
 export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 	if (!existsSync(distDir)) {
 		throw new Error(
@@ -334,23 +228,32 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 		);
 	}
 
-	const htmlFiles = globSync("**/*.html", { cwd: distDir, exclude: ["demo/**"] }).toSorted();
+	const files = new Set(
+		globSync("**/*", { cwd: distDir, withFileTypes: true })
+			.filter((entry) => entry.isFile())
+			.map((entry) =>
+				relative(distDir, join(entry.parentPath, entry.name)).replaceAll(sep, "/"),
+			),
+	);
+	const htmlFiles = [...files]
+		.filter((file) => file.endsWith(".html") && !file.startsWith("demo/"))
+		.toSorted();
 	/** @type {string[]} */
 	const errors = [];
 	let htmlFilesChecked = 0;
 	let mermaidRenderedCount = 0;
 	let apiPagesChecked = 0;
 
-	for (const relPath of htmlFiles) {
-		const rel = relPath.replaceAll(sep, "/");
+	for (const rel of htmlFiles) {
 		htmlFilesChecked++;
 
 		const { mermaidCount, isApiPage } = checkHtmlFile(
 			rel,
-			readFileSync(join(distDir, relPath), "utf8"),
+			readFileSync(join(distDir, rel), "utf8"),
 			errors,
 			base,
 			distDir,
+			files,
 		);
 		mermaidRenderedCount += mermaidCount;
 		if (isApiPage) apiPagesChecked++;
@@ -367,7 +270,7 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 
 	checkDemoBundle(distDir, errors);
 	checkLocalSearchIndex(distDir, errors);
-	checkLlmsArtifacts(distDir, base, errors);
+	errors.push(...checkLlmsArtifacts(distDir, base, files));
 
 	return {
 		ok: errors.length === 0,

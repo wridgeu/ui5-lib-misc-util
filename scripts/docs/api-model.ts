@@ -14,6 +14,7 @@ interface OverloadInfo {
 }
 
 interface ConstructorInfo extends OverloadInfo {
+	visibility?: string;
 	summary?: string;
 	summaryHtml?: string;
 	description?: string;
@@ -24,6 +25,7 @@ interface ConstructorInfo extends OverloadInfo {
 
 export interface MethodInfo {
 	name: string;
+	optional?: boolean;
 	static?: boolean;
 	visibility?: string;
 	overloads: OverloadInfo[];
@@ -81,6 +83,7 @@ export interface InheritanceEntry {
 
 export interface ApiSymbol {
 	isUi5Type?: boolean;
+	abstract?: boolean;
 	name: string;
 	fqn: string;
 	kind: string;
@@ -125,6 +128,8 @@ export interface ApiSymbol {
 			since?: string | null;
 			name: string;
 			type: string;
+			visibility?: string;
+			static?: boolean;
 			optional?: boolean;
 			summary?: string;
 			summaryHtml?: string;

@@ -1,37 +1,12 @@
+import { normalizeBase } from "../../scripts/docs/versions.mjs";
 import { resolve } from "node:path";
 import { render as renderMermaid } from "pele";
 import { createMarkdownRenderer, type MarkdownOptions, type MarkdownRenderer } from "vitepress";
 
-export function githubSlugify(heading: string): string {
-	return heading
-		.toLowerCase()
-		.replace(/<[^>]*>/g, "")
-		.replace(/[^\w\s-]/g, "")
-		.trim()
-		.replace(/ /g, "-");
-}
-
-export function normalizeBase(raw: string | undefined): string {
-	const trimmed = raw?.trim();
-	if (!trimmed || trimmed === "/") return "/";
-	return `/${trimmed}/`.replace(/\/+/g, "/");
-}
+import { githubSlugify } from "../../scripts/docs/markdown.mjs";
 
 export const SITE_ROOT = resolve(import.meta.dirname, "..");
 export const SITE_BASE = normalizeBase(process.env.DOCS_BASE);
-
-export function getApiSlug(moduleId: string): string {
-	return moduleId.replace(/^ui5\/misc\/util\//, "");
-}
-
-export function getModuleDisplayName(
-	mod: { symbols: ReadonlyArray<{ name: string; isDefault: boolean }> },
-	slug: string,
-): string {
-	if (slug === "library") return "ui5.misc.util";
-	const defaultSym = mod.symbols.find((s) => s.isDefault);
-	return defaultSym?.name ?? slug.split("/").at(-1) ?? slug;
-}
 
 export const siteMarkdownOptions: MarkdownOptions = {
 	anchor: {

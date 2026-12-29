@@ -2,16 +2,21 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
+import MarkdownIt from "markdown-it";
 import {
 	buildLlmsFiles,
-	formatSymbolCompact,
+	generateLlmsTexts,
+	summarizeGuide,
 	resolveLlmsUrlBase,
-	stripInlineMarkdown,
 } from "./build-llms-txt.mjs";
+import { formatSymbolCompact } from "./api-markdown.mjs";
+import { stripInlineMarkdown } from "./markdown.mjs";
+import { checkLlmsArtifacts } from "./check-llms.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApi } from "./extract-api.mjs";
-import { expandSnippetInclude, resolveRepoRefFromBase } from "./guide-markdown.mjs";
+import { expandSnippetInclude, rewriteGuideMarkdown } from "./guide-markdown.mjs";
+import { resolveRepoRefFromBase, SKILL_PATH, versionsManifestPath } from "./versions.mjs";
 import { updatePagesTree } from "./publish-pages.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -25,6 +30,16 @@ describe("resolveLlmsUrlBase and resolveRepoRefFromBase", () => {
 		assert.equal(resolveLlmsUrlBase("/"), "https://wridgeu.github.io/ui5-lib-misc-util/next/");
 		assert.equal(resolveRepoRefFromBase(undefined), "main");
 		assert.equal(resolveRepoRefFromBase("/ui5-lib-misc-util/next/"), "main");
+	});
+
+	it("keeps the manifest at the project root for both development and tagged builds", () => {
+		assert.equal(versionsManifestPath("/"), "/versions.json");
+		for (const snapshot of ["next", "latest", "v0.1.2"]) {
+			assert.equal(
+				versionsManifestPath(`/ui5-lib-misc-util/${snapshot}/`),
+				"/ui5-lib-misc-util/versions.json",
+			);
+		}
 	});
 
 	it("normalizes versioned DOCS_BASE paths and extracts release tag refs", () => {
@@ -50,6 +65,97 @@ describe("summary and snippet helpers", () => {
 		);
 	});
 
+	it("keeps literal TypeScript code and extracts task descriptions instead of metadata", () => {
+		assert.equal(
+			stripInlineMarkdown("`Awaited<O>` via {@link module:Parse|Parser}"),
+			"`Awaited<O>` via `Parser`",
+		);
+		const guide = [
+			"# Scanner",
+			"",
+			"**Demo view:** [Demo](demo.xml)",
+			"",
+			"**Lib references:** [Input](input.md)",
+			"",
+			"**Fragments:** dialog.xml",
+			"",
+			"~~~md",
+			"Invisible.",
+			"~~~",
+			"",
+			"Read a scan with `Enter`.",
+		].join("\n");
+		assert.deepEqual(summarizeGuide(guide, "fallback"), {
+			title: "Scanner",
+			summary: "Read a scan with `Enter`.",
+		});
+		assert.equal(
+			summarizeGuide("# Recipe\n\n## Read a scan", "fallback").summary,
+			"Read a scan",
+		);
+	});
+
+	it("shares guide traversal without rewriting code, titles, or unrelated links", () => {
+		const absFile = join(ROOT, "docs/modules/scanner.md");
+		const examples = [
+			"~~~md",
+			"[tilde](missing.md)",
+			"<<< missing.ts#ignored",
+			"~~~",
+			"",
+			"````md",
+			"```",
+			"[long](missing.md)",
+			"````",
+			"",
+			"    [indented](missing.md)",
+			"",
+			"``[code](missing.md) ? ``",
+			"`[multiple](missing.md)",
+			"[lines](missing.md)`",
+		].join("\n");
+		const source = [
+			examples,
+			"",
+			'- [`Dialog`](dialog.md#example "title")',
+			"    - [Controls](../controls/README.md)",
+			"",
+			"[external](https://example.com/a(b))",
+			"",
+			"![Audio](../../site/public/images/feedback/waveforms.svg)",
+			"",
+			"[API](https://wridgeu.github.io/ui5-lib-misc-util/next/api/scanner/ScannerInput)",
+		].join("\n");
+		const base = resolveLlmsUrlBase("/ui5-lib-misc-util/v0.1.2/");
+		const options = { rootDir: ROOT, repoRef: "v0.1.2" };
+		const standalone = rewriteGuideMarkdown(source, absFile, {
+			...options,
+			output: { format: "markdown", base },
+		});
+		const site = rewriteGuideMarkdown(source, absFile, {
+			...options,
+			output: {
+				format: "vitepress",
+				base: "/site/",
+				interactiveImages: { "images/feedback/waveforms.svg": "<AudioWaveforms />" },
+			},
+		});
+		for (const text of [site, standalone]) {
+			assert.ok(text.startsWith(examples));
+			assert.ok(text.includes("[external](https://example.com/a(b))"));
+		}
+		assert.ok(
+			standalone.includes(`[\`Dialog\`](${base}guides/modules/dialog.md#example "title")`),
+		);
+		assert.ok(standalone.includes(base + "guides/controls/index.md"));
+		assert.ok(standalone.includes(base + "api/scanner/ScannerInput.md"));
+		assert.ok(standalone.includes(base + "images/feedback/waveforms.svg"));
+		assert.ok(site.includes('/guides/modules/dialog#example "title"'));
+		assert.ok(site.includes("(/guides/controls/)"));
+		assert.ok(site.includes("(/api/scanner/ScannerInput)"));
+		assert.ok(site.includes("<AudioWaveforms />"));
+	});
+
 	it("throws loudly on missing, unclosed, or escaping <<< snippet includes", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "snippet-err-test-"));
 		try {
@@ -72,43 +178,55 @@ describe("summary and snippet helpers", () => {
 	});
 
 	it("formats named methods, all overloads, standalone functions, members, types, and UI5 metadata", () => {
-		const fnText = formatSymbolCompact({
-			name: "addEventDelegateOnce",
-			fqn: "ui5.misc.util.event.addEventDelegateOnce",
-			kind: "function",
-			isDefault: true,
-			since: "0.1.0",
-			summary: "Attach once.",
-			overloads: [
-				{ signature: "(el: Element, ev: string): void", params: [], returnType: "void" },
-			],
-		});
-		assert.ok(fnText.includes("`addEventDelegateOnce(el: Element, ev: string): void`"));
-
-		const clsText = formatSymbolCompact({
-			name: "DemoHelper",
-			fqn: "ui5.misc.util.demo.DemoHelper",
-			kind: "class",
-			isDefault: true,
-			deprecated: "Use NewHelper instead.",
-			members: {
-				constructors: [{ signature: "(id: string)", params: [], returnType: "DemoHelper" }],
-				properties: [{ name: "ready", type: "boolean", optional: true }],
-				methods: [
+		const fnText = formatSymbolCompact(
+			{
+				name: "addEventDelegateOnce",
+				fqn: "ui5.misc.util.event.addEventDelegateOnce",
+				kind: "function",
+				isDefault: true,
+				since: "0.1.0",
+				summary: "Attach once.",
+				overloads: [
 					{
-						name: "getModel",
-						overloads: [
-							{ signature: "(): JSONModel", params: [], returnType: "JSONModel" },
-							{
-								signature: "(name: string): Model",
-								params: [],
-								returnType: "Model",
-							},
-						],
+						signature: "(el: Element, ev: string): void",
+						params: [],
+						returnType: "void",
 					},
 				],
 			},
-		});
+			resolveLlmsUrlBase("/"),
+		);
+		assert.ok(fnText.includes("`addEventDelegateOnce(el: Element, ev: string): void`"));
+
+		const clsText = formatSymbolCompact(
+			{
+				name: "DemoHelper",
+				fqn: "ui5.misc.util.demo.DemoHelper",
+				kind: "class",
+				isDefault: true,
+				deprecated: "Use NewHelper instead.",
+				members: {
+					constructors: [
+						{ signature: "(id: string)", params: [], returnType: "DemoHelper" },
+					],
+					properties: [{ name: "ready", type: "boolean", optional: true }],
+					methods: [
+						{
+							name: "getModel",
+							overloads: [
+								{ signature: "(): JSONModel", params: [], returnType: "JSONModel" },
+								{
+									signature: "(name: string): Model",
+									params: [],
+									returnType: "Model",
+								},
+							],
+						},
+					],
+				},
+			},
+			resolveLlmsUrlBase("/"),
+		);
 		assert.ok(clsText.includes("Deprecated: Use NewHelper instead."));
 		assert.ok(clsText.includes("`new DemoHelper(id: string)`"));
 		assert.ok(clsText.includes("`ready?: boolean`"));
@@ -118,103 +236,163 @@ describe("summary and snippet helpers", () => {
 });
 
 describe("build-llms-txt", () => {
-	it("generates clean llms.txt, llms-full.txt, and standalone .md files from api-model.json and docs/", () => {
+	describe("generated documentation", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "llms-txt-test-"));
-		try {
-			const model = extractApi();
-			const modelPath = join(tmp, "api-model.json");
-			writeFileSync(modelPath, JSON.stringify(model), "utf8");
+		after(() => rmSync(tmp, { recursive: true, force: true }));
+		const model = extractApi();
+		const apiModelPath = join(tmp, "api-model.json");
+		writeFileSync(apiModelPath, JSON.stringify(model));
+		const distDir = join(tmp, "dist");
+		const res = buildLlmsFiles({ rootDir: ROOT, apiModelPath, distDir, base: "/" });
+		const base = resolveLlmsUrlBase("/");
+		const parser = new MarkdownIt({ html: true });
+		/** @param {string} slug */
+		const page = (slug) => readFileSync(join(distDir, `api/${slug}.md`), "utf8");
 
-			const distDir = join(tmp, "dist");
-			const res = buildLlmsFiles({
-				rootDir: ROOT,
-				apiModelPath: modelPath,
-				distDir,
-				base: "/ui5-lib-misc-util/v0.1.2/",
-			});
-
-			assert.ok(existsSync(join(distDir, "llms.txt")));
-			assert.ok(existsSync(join(distDir, "llms-full.txt")));
-			assert.ok(existsSync(join(distDir, "guides/getting-started/installation.md")));
-			assert.ok(existsSync(join(distDir, "api/actions/ActionState.md")));
-			assert.equal(res.moduleCount, model.modules.length);
+		it("indexes every guide and module and bundles every public API contract", () => {
 			assert.ok(res.llmsTxt.startsWith("# ui5-lib-misc-util\n\n> "));
-			assert.ok(res.llmsTxt.includes("## Getting Started"));
-			assert.ok(res.llmsTxt.includes("## Utility Modules"));
-			assert.ok(res.llmsTxt.includes("## Spatial Controls"));
-			assert.ok(res.llmsTxt.includes("## API Reference"));
-			assert.ok(res.llmsTxt.includes("## Recipes"));
-			assert.ok(
-				res.llmsTxt.includes(
-					"https://wridgeu.github.io/ui5-lib-misc-util/v0.1.2/llms-full.txt",
-				),
-			);
-			assert.ok(
-				res.llmsTxt.includes(
-					"https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/v0.1.2/skills/ui5-lib-misc-util/SKILL.md",
-				),
-			);
-
-			// Hygiene: no raw JSDoc tags, no <kbd>, no dangling colons, no /next/ leaks in v0.1.2 build.
-			assert.ok(!/\{@link\b/.test(res.llmsTxt), "llms.txt leaked {@link}");
-			assert.ok(!/<kbd\b/i.test(res.llmsTxt), "llms.txt leaked <kbd>");
-			assert.ok(
-				!res.llmsTxt.includes("/ui5-lib-misc-util/next/"),
-				"v0.1.2 llms.txt leaked /next/ URL",
-			);
-			for (const line of res.llmsTxt.split(/\r?\n/)) {
-				assert.ok(
-					!/^-\s+\[[^\]]+\]\([^)]+\):.*:\s*$/.test(line),
-					`llms.txt line ends with dangling colon: ${line}`,
-				);
+			assert.equal(res.moduleCount, model.modules.length);
+			for (const heading of [
+				"Getting Started",
+				"Utility Modules",
+				"Spatial Controls",
+				"API Reference",
+				"Recipes",
+			]) {
+				assert.ok(res.llmsTxt.includes("## " + heading));
 			}
-
-			// Every public module is indexed as a standalone .md file and included in llms-full.txt.
+			assert.ok(existsSync(join(distDir, "guides/getting-started/installation.md")));
+			assert.equal(res.markdownFiles.size, res.indexedGuideCount + res.moduleCount + 1);
+			for (const name of res.markdownFiles.keys()) {
+				assert.ok(existsSync(join(distDir, name)));
+				assert.ok(res.llmsTxt.includes(`](${base}${name})`), name);
+			}
 			for (const mod of model.modules) {
-				const slug = mod.id.replace(/^ui5\/misc\/util\//, "");
-				assert.ok(
-					res.llmsTxt.includes(`/api/${slug}.md`),
-					`llms.txt is missing API module ${mod.id}`,
-				);
-				assert.ok(
-					existsSync(join(distDir, `api/${slug}.md`)),
-					`Missing standalone api/${slug}.md`,
-				);
-				assert.ok(
-					res.llmsFullTxt.includes(`### \`${mod.id}\``),
-					`llms-full.txt is missing API module ${mod.id}`,
-				);
+				const slug = mod.id.slice("ui5/misc/util/".length);
+				const file = page(slug);
+				assert.ok(res.llmsFullTxt.includes("### `" + mod.id + "`"));
+				assert.ok(res.llmsFullTxt.includes(file.slice(file.indexOf("```ts"))), mod.id);
 			}
+			assert.doesNotMatch(
+				res.llmsTxt,
+				/\{@link\b|<kbd\b|: (?:Fragments|Lib references?):|:\s*$/im,
+			);
+			assert.doesNotMatch(res.llmsFullTxt, /^<<<\s+/m);
+			for (const token of parser.parse(res.llmsFullTxt, {})) {
+				for (const child of token.children ?? []) {
+					const href = child.attrGet("href") ?? child.attrGet("src");
+					if (href) assert.ok(href.startsWith("#") || URL.canParse(href), href);
+				}
+			}
+		});
 
-			// Regression assertions for complete named API signatures in llms-full.txt.
+		it("preserves protected hooks, inheritance, re-exports, and concrete constructors", () => {
+			assert.match(page("scanner/ScannerInput"), /`protected parse\(/);
+			assert.match(page("websocket/WebSocketService"), /`protected fireOpen\(/);
+			assert.match(page("dialog/AbstractDialogController"), /`protected ownerComponent:/);
+			const stack = page("spatial/stack/StackViewBase");
+			assert.match(stack, /abstract control/);
+			assert.match(stack, /Base constructor \(subclasses only\)/);
+			assert.doesNotMatch(res.llmsFullTxt, /`new StackViewBase\(/);
+			const iso = page("spatial/stack/StackIsoView");
+			assert.match(iso, /`new StackIsoView\(/);
+			assert.ok(iso.includes(base + "api/spatial/stack/StackViewBase.md"));
+			const dialog = page("dialog/DialogManager");
+			assert.match(dialog, /import DialogManager, \{\s+type CacheMode/);
+			assert.match(dialog, /`DialogOpenProperties` \(type, named export, type-only import/);
+			assert.ok(dialog.includes(base + "api/dialog/DialogProvider.md"));
 			assert.ok(res.llmsFullTxt.includes("`getModel(): JSONModel`"));
 			assert.ok(res.llmsFullTxt.includes("`addEventDelegateOnce("));
 			assert.ok(res.llmsFullTxt.includes("`requestList("));
+		});
 
-			// No unexpanded snippets, no unresolved relative links, no hardcoded /next/api/ links.
+		it("distinguishes numeric runtime values, default aggregations, and cancelable events", () => {
+			const rotation = page("spatial/cellgrid/Rotation");
 			assert.ok(
-				!/^<<<\s+/m.test(res.llmsFullTxt),
-				"llms-full.txt has unexpanded <<< include",
+				rotation.includes("`None = 0`, `Quarter = 90`, `Half = 180`, `ThreeQuarter = 270`"),
 			);
 			assert.ok(
-				!res.llmsFullTxt.includes("/ui5-lib-misc-util/next/api/"),
-				"v0.1.2 llms-full.txt leaked /next/api/ link",
+				rotation.includes(
+					'import type Rotation from "ui5/misc/util/spatial/cellgrid/Rotation"',
+				),
 			);
-			let inFence = false;
-			for (const line of res.llmsFullTxt.split(/\r?\n/)) {
-				if (line.trimStart().startsWith("```")) {
-					inFence = !inFence;
-					continue;
-				}
-				if (inFence) continue;
-				assert.ok(
-					!/\[[^\]]*\]\(\.\.?\/[^)\s]+\)/.test(line),
-					`llms-full.txt kept relative link: ${line}`,
+			assert.ok(rotation.includes('import lib from "ui5/misc/util/library"'));
+			const stack = page("spatial/stack/StackViewBase");
+			assert.ok(
+				stack.includes("`items: ui5.misc.util.spatial.stack.StackItem` (0..n, default)"),
+			);
+			assert.ok(stack.includes("`ariaLabelledBy: sap.ui.core.Control` (0..n)"));
+			assert.match(stack, /`itemPress\([^`]+` \(cancelable synchronously/);
+			assert.doesNotMatch(
+				page("spatial/dynamicgrid/DynamicGrid"),
+				/`itemPress\([^`]+` \(cancelable/,
+			);
+		});
+
+		it("parses a complete generic type declaration as a single TypeScript fence", () => {
+			const parse = page("odata/Parse");
+			assert.ok(parse.includes("`Awaited<O>`"));
+			assert.ok(parse.includes("type ParserOutput<P> ="));
+			const fences = parser
+				.parse(page("actions/ActionState"), {})
+				.filter(
+					(t) => t.type === "fence" && t.content.startsWith("type ActionStateOptions"),
 				);
+			assert.equal(fences.length, 1);
+			assert.equal(fences[0].info, "ts");
+			assert.ok(
+				fences[0].content.startsWith(
+					"type ActionStateOptions<S extends object, A extends string> =",
+				),
+			);
+			assert.ok(fences[0].content.includes("`"));
+			assert.ok(fences[0].content.trimEnd().endsWith("};"));
+		});
+
+		it("pins the skill and all linked sources to the release and permits upcoming APIs on next", () => {
+			const fixture = join(tmp, "snapshot.json");
+			const single = {
+				...model.modules[0],
+				symbols: [{ ...model.modules[0].symbols[0], since: "0.10.0" }],
+			};
+			writeFileSync(
+				fixture,
+				JSON.stringify({ ...model, version: "0.10.0", modules: [single] }),
+			);
+			const release = generateLlmsTexts({
+				apiModelPath: fixture,
+				base: "/ui5-lib-misc-util/v0.10.0/",
+			});
+			for (const [result, snapshot, ref] of /** @type {const} */ ([
+				[res, "next", "main"],
+				[release, "v0.10.0", "v0.10.0"],
+			])) {
+				const prefix = `https://wridgeu.github.io/ui5-lib-misc-util/${snapshot}/`;
+				assert.ok(result.llmsTxt.includes(prefix + SKILL_PATH));
+				assert.ok(result.llmsFullTxt.includes(prefix + SKILL_PATH));
+				const skill = result.markdownFiles.get(SKILL_PATH);
+				assert.ok(skill?.includes(prefix + "llms.txt"));
+				assert.ok(skill?.includes(prefix + "llms-full.txt"));
+				assert.ok(skill?.includes(`/blob/${ref}/docs/`));
 			}
-		} finally {
-			rmSync(tmp, { recursive: true, force: true });
-		}
+			assert.doesNotMatch(
+				[...release.markdownFiles.values(), release.llmsTxt, release.llmsFullTxt].join(
+					"\n",
+				),
+				/\/ui5-lib-misc-util\/(?:next\/|llms(?:-full)?\.txt|blob\/main\/)/,
+			);
+			assert.throws(
+				() =>
+					generateLlmsTexts({
+						apiModelPath: fixture,
+						base: "/ui5-lib-misc-util/v0.9.9/",
+					}),
+				/is newer than release v0\.9\.9/,
+			);
+			assert.doesNotThrow(() =>
+				generateLlmsTexts({ apiModelPath: fixture, base: "/ui5-lib-misc-util/next/" }),
+			);
+		});
 	});
 
 	it("flags missing files, bad site bases, hygiene defects, and broken links in checkSiteBuild", () => {
@@ -275,6 +453,80 @@ describe("build-llms-txt", () => {
 			assert.ok(
 				!brokenRes.errors.some((e) => e.includes("guides/ok.md") && e.includes("broken")),
 			);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it("checks the body and live links of standalone pages, the skill, and the bundle", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "llms-artifacts-test-"));
+		try {
+			const base = "/ui5-lib-misc-util/v0.1.2/";
+			const prefix = resolveLlmsUrlBase(base);
+			const recipe = "guides/scanner.md";
+			const files = new Set(["llms.txt", "llms-full.txt", SKILL_PATH, recipe]);
+			mkdirSync(join(tmp, "guides"), { recursive: true });
+			mkdirSync(join(tmp, "skills/ui5-lib-misc-util"), { recursive: true });
+			const index = [
+				"# ui5-lib-misc-util",
+				"",
+				"> Summary.",
+				"",
+				...[...files].slice(1).map((file) => `- [${file}](${prefix}${file})`),
+			].join("\n");
+			const valid = [
+				"# Scan",
+				"",
+				`[Valid](${prefix}${recipe}#scan)`,
+				"",
+				"`[example](../missing.md)`",
+				"",
+				"~~~md",
+				"![image](missing.png)",
+				"~~~",
+			].join("\n");
+			for (const file of files)
+				writeFileSync(join(tmp, file), file === "llms.txt" ? index : valid);
+			const check = () => checkLlmsArtifacts(tmp, base, files);
+			assert.deepEqual(check(), []);
+			for (const file of ["llms-full.txt", recipe, SKILL_PATH]) {
+				writeFileSync(join(tmp, file), "   \n");
+				assert.ok(check().some((error) => error.includes(`${file}: empty`)));
+				writeFileSync(
+					join(tmp, file),
+					[
+						valid,
+						"",
+						`[missing](${prefix}absent.md)`,
+						`![missing](${prefix}image.png)`,
+						`[anchor](${prefix}${recipe}#missing)`,
+						"[ref][bad]",
+						"",
+						"[bad]: more.md",
+						"[base](https://wridgeu.github.io/ui5-lib-misc-util/next/llms.txt)",
+						"[source](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/README.md)",
+					].join("\n"),
+				);
+				const errors = check();
+				for (const issue of [
+					"absent.md",
+					"image.png",
+					"missing Markdown anchor",
+					"more.md",
+					"unexpected site base",
+					"unexpected repository ref",
+				]) {
+					assert.ok(
+						errors.some((e) => e.startsWith(file + ":") && e.includes(issue)),
+						issue,
+					);
+				}
+				writeFileSync(join(tmp, file), valid);
+			}
+			writeFileSync(join(tmp, "llms.txt"), index.slice(0, index.lastIndexOf("\n")));
+			assert.ok(check().some((e) => e.includes("missing link to " + recipe)));
+			files.add("api/new.html");
+			assert.ok(check().some((e) => e.includes("Missing generated api/new.md")));
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

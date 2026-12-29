@@ -1,26 +1,53 @@
-// Shared Markdown guide-processing helpers used by both the VitePress guide
-// loader (`site/guides/[slug].paths.ts`) and the llmstxt.org generator
-// (`scripts/docs/build-llms-txt.mjs`).
-
-import { existsSync, readFileSync } from "node:fs";
+// The site and standalone Markdown mount the same guides and expand the same source snippets.
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
-import { extractRegion } from "./check-snippets.mjs";
+import { extractRegion, INCLUDE_RE } from "./check-snippets.mjs";
+import { fencedCode, rewriteMarkdown } from "./markdown.mjs";
+import { GITHUB_REPO_URL, PROJECT_BASE, resolveLlmsUrlBase, SITE_ORIGIN } from "./versions.mjs";
 
-export const SITE_ORIGIN = "https://wridgeu.github.io";
-export const DEFAULT_PUBLIC_BASE = "/ui5-lib-misc-util/next/";
-export const GITHUB_REPO_URL = "https://github.com/wridgeu/ui5-lib-misc-util";
-export const SITE_API_NEXT_PREFIX = `${SITE_ORIGIN}/ui5-lib-misc-util/next/api/`;
+const SITE_API_NEXT_PREFIX = `${resolveLlmsUrlBase(undefined)}api/`;
 
-export const MOUNTED_GUIDE_DIRS = [
-	"getting-started",
-	"recipes",
-	"patterns",
-	"architecture",
-	"controls",
-	"modules",
+// Editorial grouping and order for the index. Recipes have their own files
+// because their embedded examples would duplicate much of the main bundle.
+const GUIDE_SECTIONS = [
+	{ title: "Getting Started", dirs: ["getting-started"] },
+	{ title: "Utility Modules", dirs: ["modules"] },
+	{ title: "Spatial Controls", dirs: ["controls"] },
+	{ title: "Patterns & Architecture", dirs: ["patterns", "architecture"] },
+	{ title: "Recipes", dirs: ["recipes"], separate: true },
 ];
+const mountedDirs = new Set(GUIDE_SECTIONS.flatMap((section) => section.dirs));
 
-const SNIPPET_INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
+/** @param {string} rel */
+function guideSlug(rel) {
+	return rel.replace(/\/README\.md$/, "/index.md").slice(0, -".md".length);
+}
+
+/** Load the mounted guide sources in index order, with folder overviews first.
+ * @param {string} rootDir
+ */
+export function collectGuideSections(rootDir) {
+	const docsDir = resolve(rootDir, "docs");
+	return GUIDE_SECTIONS.map(({ title, dirs, separate }) => ({
+		title,
+		separate,
+		guides: dirs.flatMap((dir) =>
+			globSync(`${dir}/**/*.md`, { cwd: docsDir })
+				.map(toPosix)
+				.toSorted(
+					(a, b) =>
+						Number(b.endsWith("/README.md")) - Number(a.endsWith("/README.md")) ||
+						a.localeCompare(b),
+				)
+				.map((rel) => {
+					const absFile = resolve(docsDir, rel);
+					const cleaned = stripDocsBreadcrumb(readFileSync(absFile, "utf8"));
+					return { rel, absFile, cleaned, slug: guideSlug(rel) };
+				}),
+		),
+	}));
+}
+
 const REGION_MARKER_RE =
 	/^\s*(?:\/\/\s*#(?:end)?region\s+\S+\s*|<!--\s*#(?:end)?region\s+\S+\s*-->\s*)$/;
 
@@ -45,32 +72,6 @@ export function toPosix(p) {
 /** @param {string} relPosixPath */
 export function isInsideDir(relPosixPath) {
 	return relPosixPath !== ".." && !relPosixPath.startsWith("../") && !isAbsolute(relPosixPath);
-}
-
-/**
- * Normalize a `DOCS_BASE` path into a canonical public URL prefix.
- * When `DOCS_BASE` is unset or `/` (local builds), fall back to the live
- * `/ui5-lib-misc-util/next/` subtree (never `/latest/`, which only holds a redirect index).
- *
- * @param {string | undefined} rawBase
- */
-export function resolveLlmsUrlBase(rawBase) {
-	const trimmed = rawBase?.trim();
-	if (!trimmed || trimmed === "/") {
-		return `${SITE_ORIGIN}${DEFAULT_PUBLIC_BASE}`;
-	}
-	const normalized = `/${trimmed}/`.replace(/\/+/g, "/");
-	return `${SITE_ORIGIN}${normalized}`;
-}
-
-/**
- * Extract the git ref (`vX.Y.Z` or `main`) corresponding to a `DOCS_BASE` path.
- *
- * @param {string | undefined} rawBase
- */
-export function resolveRepoRefFromBase(rawBase) {
-	const match = /\/(v\d+\.\d+\.\d+)\/?$/.exec(rawBase?.trim() ?? "");
-	return match ? match[1] : "main";
 }
 
 /**
@@ -105,7 +106,7 @@ export function dedent(block) {
  * @param {string} rootDir
  */
 export function expandSnippetInclude(line, fileDir, rootDir) {
-	const match = SNIPPET_INCLUDE_RE.exec(line);
+	const match = INCLUDE_RE.exec(line);
 	if (!match) return null;
 	const [, relTarget, regionId] = match;
 	const absTarget = resolve(fileDir, relTarget);
@@ -121,112 +122,105 @@ export function expandSnippetInclude(line, fileDir, rootDir) {
 		throw new Error(`Snippet region "${regionId}" not found or unclosed in ${relTarget}`);
 	}
 	const lang = EXT_LANG[extname(absTarget).toLowerCase()] ?? "";
-	return `\`\`\`${lang}\n${dedent(region.content)}\n\`\`\``;
+	return fencedCode(dedent(region.content), lang);
 }
 
 /**
- * Rewrite relative links, relative images, and hardcoded `/next/api/` URLs in a
- * standalone Markdown guide so they resolve cleanly from `llms-full.txt` or a
- * standalone `.md` file on GitHub Pages.
- *
+ * Pin links in the portable skill and guides to this snapshot without changing
+ * literal URLs in examples or the version-lookup instructions.
+ * @param {string} target
+ * @param {string} urlBase
+ * @param {string} repoRef
+ */
+export function snapshotLink(target, urlBase, repoRef) {
+	const main = `${GITHUB_REPO_URL}/blob/main/`;
+	if (target.startsWith(main)) {
+		return { url: `${GITHUB_REPO_URL}/blob/${repoRef}/${target.slice(main.length)}` };
+	}
+	const root = SITE_ORIGIN + PROJECT_BASE;
+	if (target === root + "llms.txt" || target === root + "llms-full.txt") {
+		return { url: urlBase + target.slice(root.length) };
+	}
+	return undefined;
+}
+
+/**
+ * @typedef {{ format:"vitepress", base:string, interactiveImages:Record<string,string> } |
+ *  { format:"markdown", base:string }} GuideOutput
  * @param {string} md
  * @param {string} absFile
- * @param {{ rootDir: string, urlBase: string, repoRef?: string }} options
+ * @param {{ rootDir: string, repoRef: string, output: GuideOutput }} options
  */
-export function rewriteGuideMarkdownForLlms(md, absFile, { rootDir, urlBase, repoRef = "main" }) {
+export function rewriteGuideMarkdown(md, absFile, { rootDir, repoRef, output }) {
 	const docsDir = resolve(rootDir, "docs");
 	const sitePublicDir = resolve(rootDir, "site/public");
 	const fileDir = dirname(absFile);
 	const blobBase = `${GITHUB_REPO_URL}/blob/${repoRef}/`;
 	const rawBase = `https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/${repoRef}/`;
 
-	/** @param {string} line */
-	const rewriteLine = (line) => {
-		if (/^(?:\t| {4})/.test(line) && !/^\s*(?:[-*+]|\d+\.)\s/.test(line)) {
-			return line;
+	/** @param {string} fromPublic @param {string} suffix @param {boolean} image @param {boolean} standalone */
+	function publicLink(fromPublic, suffix, image, standalone) {
+		const asset = encodeURI(fromPublic) + suffix;
+		if (output.format === "markdown") return { url: output.base + asset };
+		if (!image) {
+			// A new tab bypasses VitePress's router, so it needs the site base.
+			return { url: output.base + asset, suffix: '{target="_blank"}' };
 		}
-		/** @type {string[]} */
-		const codeSpans = [];
-		const masked = line.replace(/`+[^`]*`+/g, (span) => {
-			const idx = codeSpans.push(span) - 1;
-			return `@@LLMS_CODE_SPAN_${idx}@@`;
-		});
+		if (standalone && Object.hasOwn(output.interactiveImages, fromPublic)) {
+			return { component: output.interactiveImages[fromPublic] };
+		}
+		return { url: "/" + asset };
+	}
 
-		const withImages = masked.replace(
-			/!\[([^\]]*)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
-			(full, alt, target, title) => {
-				if (URL.canParse(target) || target.startsWith("/")) return full;
-				const cleanPath = target.split(/[?#]/, 1)[0];
-				const suffix = target.slice(cleanPath.length);
-				const absTarget = resolve(fileDir, cleanPath);
-				const relFromPublic = toPosix(relative(sitePublicDir, absTarget));
-				if (isInsideDir(relFromPublic)) {
-					return `![${alt}](${urlBase}${relFromPublic}${suffix}${title ?? ""})`;
-				}
-				const relFromRoot = toPosix(relative(rootDir, absTarget));
-				return `![${alt}](${rawBase}${relFromRoot}${suffix}${title ?? ""})`;
-			},
-		);
+	/** @param {string} absTarget @param {string} fromRoot @param {string} suffix */
+	function documentLink(absTarget, fromRoot, suffix) {
+		const fromDocs = toPosix(relative(docsDir, absTarget));
+		if (fromDocs === "README.md" && output.format === "vitepress") {
+			return { url: "/guides/getting-started/installation" + suffix };
+		}
+		if (fromDocs.endsWith(".md") && mountedDirs.has(fromDocs.split("/")[0])) {
+			const slug = encodeURI(guideSlug(fromDocs));
+			const route =
+				output.format === "markdown"
+					? `${output.base}guides/${slug}.md`
+					: `/guides/${slug.replace(/\/index$/, "/")}`;
+			return { url: route + suffix };
+		}
+		return { url: blobBase + encodeURI(fromRoot) + suffix };
+	}
 
-		const withLinks = withImages.replace(
-			/(?<!!)\[([^\]]+)\]\(([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\)/g,
-			(full, label, target, title) => {
-				const titleSuffix = title ?? "";
-				if (target.startsWith(SITE_API_NEXT_PREFIX)) {
-					const rest = target.slice(SITE_API_NEXT_PREFIX.length);
-					const [apiPath, anchor] = rest.split("#");
-					const cleanApi = apiPath.replace(/\/$/, "");
-					const mdPath = cleanApi ? `api/${cleanApi}.md` : "api/";
-					return `[${label}](${urlBase}${mdPath}${anchor ? `#${anchor}` : ""}${titleSuffix})`;
-				}
-				if (URL.canParse(target) || target.startsWith("/") || target.startsWith("#")) {
-					return full;
-				}
-				const [rawPath, anchor] = target.split("#");
-				const hash = anchor ? `#${anchor}` : "";
-				const absTarget = resolve(fileDir, rawPath);
-				const relFromPublic = toPosix(relative(sitePublicDir, absTarget));
-				if (isInsideDir(relFromPublic)) {
-					return `[${label}](${urlBase}${relFromPublic}${hash}${titleSuffix})`;
-				}
-				const relFromDocs = toPosix(relative(docsDir, absTarget));
-				if (!isInsideDir(relFromDocs) || relFromDocs.startsWith("archive/")) {
-					const relFromRoot = toPosix(relative(rootDir, absTarget));
-					return `[${label}](${blobBase}${relFromRoot}${hash}${titleSuffix})`;
-				}
-				if (relFromDocs === "README.md") {
-					return `[${label}](${blobBase}docs/README.md${hash}${titleSuffix})`;
-				}
-				if (relFromDocs.endsWith("/README.md")) {
-					const folder = relFromDocs.slice(0, -"/README.md".length);
-					return `[${label}](${urlBase}guides/${folder}/index.md${hash}${titleSuffix})`;
-				}
-				if (relFromDocs.endsWith(".md")) {
-					return `[${label}](${urlBase}guides/${relFromDocs}${hash}${titleSuffix})`;
-				}
-				const relFromRoot = toPosix(relative(rootDir, absTarget));
-				return `[${label}](${blobBase}${relFromRoot}${hash}${titleSuffix})`;
-			},
-		);
+	/** @type {import("./markdown.mjs").LinkResolver} */
+	const resolveLink = (target, image, standalone) => {
+		const path = target.split(/[?#]/, 1)[0];
+		const suffix = target.slice(path.length);
+		if (path.startsWith(SITE_API_NEXT_PREFIX)) {
+			const slug = path.slice(SITE_API_NEXT_PREFIX.length).replace(/\/$/, "");
+			if (output.format === "vitepress") return { url: `/api/${slug}${suffix}` };
+			return { url: `${output.base}api/${slug ? slug + ".md" : ""}${suffix}` };
+		}
+		if (URL.canParse(target) || !path || path.startsWith("/")) {
+			return snapshotLink(target, output.base, repoRef);
+		}
 
-		return withLinks.replace(
-			/@@LLMS_CODE_SPAN_(\d+)@@/g,
-			(_, idx) => codeSpans[Number(idx)] ?? "",
-		);
+		const absTarget = resolve(fileDir, decodeURIComponent(path));
+		const fromRoot = toPosix(relative(rootDir, absTarget));
+		if (!isInsideDir(fromRoot))
+			throw new Error(`Guide link escapes repository root: ${target} (from ${fileDir})`);
+		if (image && !existsSync(absTarget)) {
+			throw new Error(`Markdown image target not found: ${target} (from ${fileDir})`);
+		}
+		const fromPublic = toPosix(relative(sitePublicDir, absTarget));
+		if (isInsideDir(fromPublic)) {
+			return publicLink(fromPublic, suffix, image, standalone);
+		}
+		if (image) {
+			if (output.format === "markdown")
+				return { url: rawBase + encodeURI(fromRoot) + suffix };
+			const virtualDir = resolve(rootDir, "site/guides", relative(docsDir, fileDir));
+			return { url: encodeURI(toPosix(relative(virtualDir, absTarget))) + suffix };
+		}
+
+		return documentLink(absTarget, fromRoot, suffix);
 	};
-
-	let inFence = false;
-	return md
-		.split(/\r?\n/)
-		.map((line) => {
-			if (line.trimStart().startsWith("```")) {
-				inFence = !inFence;
-				return line;
-			}
-			if (inFence) return line;
-			const expanded = expandSnippetInclude(line, fileDir, rootDir);
-			if (expanded !== null) return expanded;
-			return rewriteLine(line);
-		})
-		.join("\n");
+	return rewriteMarkdown(md, resolveLink, (line) => expandSnippetInclude(line, fileDir, rootDir));
 }

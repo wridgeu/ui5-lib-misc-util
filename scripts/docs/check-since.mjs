@@ -5,27 +5,24 @@
 // Usage: node scripts/docs/check-since.mjs
 
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
-import { extractApi } from "./extract-api.mjs";
+import { compareSemverDesc, isReleaseTag, resolveRepoRefFromBase } from "./versions.mjs";
 import { documentedMembers } from "./metadata-reader.mjs";
 
 /** @import {ApiSymbol} from "./api-model" */
 /** @typedef {Pick<ApiSymbol, "fqn" | "since" | "members" | "ui5Metadata" | "values">} VersionedSymbol */
 
-const SEMVER_RE = /^\d+\.\d+\.\d+$/;
-
-/** @param {VersionedSymbol} sym @param {string} sourceFile @param {string[]} errors */
-function checkSymbolSince(sym, sourceFile, errors) {
-	if (!sym.since) {
-		errors.push(`Missing \`@since\` tag on public symbol ${sym.fqn} (${sourceFile})`);
-	} else if (!SEMVER_RE.test(sym.since)) {
-		errors.push(`Invalid \`@since\` value "${sym.since}" on ${sym.fqn} (expected X.Y.Z)`);
-	}
-	for (const member of documentedMembers(sym)) {
-		if (member.since && !SEMVER_RE.test(member.since)) {
-			errors.push(
-				`Invalid \`@since\` value "${member.since}" on ${sym.fqn}#${member.name} (expected X.Y.Z)`,
-			);
-		}
+/**
+ * @param {string} since
+ * @param {string} name
+ * @param {string | undefined} release
+ * @param {string[]} errors
+ */
+function checkVersion(since, name, release, errors) {
+	const tag = `v${since}`;
+	if (!isReleaseTag(tag)) {
+		errors.push(`Invalid \`@since\` value "${since}" on ${name} (expected X.Y.Z)`);
+	} else if (release && compareSemverDesc(tag, release) < 0) {
+		errors.push(`\`@since ${since}\` on ${name} is newer than release ${release}`);
 	}
 }
 
@@ -33,8 +30,10 @@ function checkSymbolSince(sym, sourceFile, errors) {
  * Validate `@since` tags and internal-module exclusions on an extracted API model.
  *
  * @param {{modules: {sourceFile:string, symbols: VersionedSymbol[]}[]}} model
+ * @param {string} [repoRef] Only stable releases bound the version of new API.
  */
-export function checkSince(model) {
+export function checkSince(model, repoRef) {
+	const release = repoRef && isReleaseTag(repoRef) ? repoRef : undefined;
 	const errors = [];
 	let checkedCount = 0;
 
@@ -45,16 +44,28 @@ export function checkSince(model) {
 		}
 		for (const sym of mod.symbols) {
 			checkedCount += 1;
-			checkSymbolSince(sym, mod.sourceFile, errors);
+			if (sym.since) {
+				checkVersion(sym.since, sym.fqn, release, errors);
+			} else {
+				errors.push(
+					`Missing \`@since\` tag on public symbol ${sym.fqn} (${mod.sourceFile})`,
+				);
+			}
+			for (const member of documentedMembers(sym)) {
+				if (member.since) {
+					checkVersion(member.since, `${sym.fqn}#${member.name}`, release, errors);
+				}
+			}
 		}
 	}
 
 	return { ok: errors.length === 0, errors, checkedCount };
 }
 
-function main() {
+if (import.meta.main) {
+	const { extractApi } = await import("./extract-api.mjs");
 	const model = extractApi();
-	const result = checkSince(model);
+	const result = checkSince(model, resolveRepoRefFromBase(process.env.DOCS_BASE));
 	if (!result.ok) {
 		for (const err of result.errors) {
 			console.error(`ERROR: ${err}`);
@@ -64,8 +75,4 @@ function main() {
 	console.log(
 		`check-since: OK (${result.checkedCount} public symbols checked across ${model.modules.length} modules)`,
 	);
-}
-
-if (import.meta.main) {
-	main();
 }

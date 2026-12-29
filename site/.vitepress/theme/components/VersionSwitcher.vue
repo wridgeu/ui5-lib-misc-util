@@ -3,6 +3,7 @@
  * Navbar version dropdown that loads `versions.json` from the GitHub Pages root and navigates
  * to the equivalent route in another published docs snapshot (falling back to its root on 404).
  */
+import { versionsManifestPath } from "../../../../scripts/docs/versions.mjs";
 import { useData } from "vitepress";
 import { onMounted, ref } from "vue";
 
@@ -31,8 +32,7 @@ function isSafeRootRelativePath(path: unknown): path is string {
 
 onMounted(async () => {
 	try {
-		const rootBase = site.value.base.replace(/(?:next|latest|v\d+\.\d+\.\d+[^/]*)\/$/, "");
-		const res = await fetch(`${rootBase}versions.json`);
+		const res = await fetch(versionsManifestPath(site.value.base));
 		if (!res.ok) return;
 		const manifest = (await res.json()) as VersionsManifest;
 		const valid = (manifest.versions ?? []).filter((v) => isSafeRootRelativePath(v?.path));
