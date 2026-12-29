@@ -10,7 +10,10 @@ type Internals = {
 	wait(ms: number): Promise<void>;
 };
 
-function setup(sandbox: sinon.SinonSandbox): { controller: Actions; internals: Internals } {
+function setup(
+	sandbox: sinon.SinonSandbox,
+	withLatency = false,
+): { controller: Actions; internals: Internals } {
 	const controller = new Actions(CONTROLLER_NAME);
 	const internals = controller as unknown as Internals;
 	sandbox.stub(controller, "getView").returns({ setModel: () => undefined } as never);
@@ -21,8 +24,7 @@ function setup(sandbox: sinon.SinonSandbox): { controller: Actions; internals: I
 		)
 		.resolves({ getText: (key: string) => `T:${key}` });
 	controller.onInit();
-	// No latency in tests: the simulated round trip resolves at once.
-	sandbox.stub(internals, "wait").resolves();
+	if (!withLatency) sandbox.stub(internals, "wait").resolves();
 	return { controller, internals };
 }
 
@@ -32,6 +34,27 @@ function bundleLoaded(): Promise<void> {
 }
 
 QUnit.module("Actions controller");
+
+QUnit.test(
+	"exit settles the in-flight and queued actions without reading or updating destroyed models",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, internals } = setup(this, true);
+		const writes = this.spy(internals.packing, "setData");
+		const active = controller.onAction("openHu");
+		const queued = controller.onAction("packItem");
+		await Promise.resolve();
+		controller.onExit();
+		const reads = this.spy(internals.actions, "getModel");
+		const settled = await Promise.race([
+			Promise.all([active, queued]).then(() => true),
+			bundleLoaded().then(() => false),
+		]);
+		assert.ok(settled, "both promises settle before the next timer");
+		assert.strictEqual(writes.callCount, 0);
+		assert.strictEqual(reads.callCount, 0);
+		controller.destroy();
+	},
+);
 
 QUnit.test(
 	"an action changes the packing data and the actions model follows",

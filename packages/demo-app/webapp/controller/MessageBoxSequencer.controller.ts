@@ -16,8 +16,8 @@ const DELAY_MS = 2000;
  * @namespace demo.util.app.controller
  */
 export default class MessageBoxSequencer extends BaseController {
-	private _timers: ReturnType<typeof setTimeout>[] = [];
-	private _privateSequencer: LibMessageBoxSequencer | undefined;
+	private readonly _timers = new Set<ReturnType<typeof setTimeout>>();
+	private _destroyDemo?: { seq: LibMessageBoxSequencer; timer: ReturnType<typeof setTimeout> };
 	private _bundle?: ResourceBundle;
 	/** Set while clear()/destroy() settle the dropped entries, which were never shown. */
 	private _dropping = false;
@@ -35,15 +35,17 @@ export default class MessageBoxSequencer extends BaseController {
 			eventLog: "",
 		});
 		this.getView()!.setModel(model, "playground");
-		void this.getResourceBundle().then((bundle) => (this._bundle = bundle));
+		void this.getResourceBundle().then((bundle) => {
+			if (!this._exited) this._bundle = bundle;
+		});
 	}
 
 	public onExit(): void {
 		this._exited = true;
-		this._timers.forEach(clearTimeout);
-		this._timers = [];
-		this.dropping(() => this._privateSequencer?.destroy());
-		this._privateSequencer = undefined;
+		for (const timer of this._timers) clearTimeout(timer);
+		this._timers.clear();
+		this.cancelDestroyDemo();
+		this.findPlaygroundModel()?.destroy();
 	}
 
 	public onTemplateChange(event: Input$LiveChangeEvent): void {
@@ -52,7 +54,11 @@ export default class MessageBoxSequencer extends BaseController {
 	}
 
 	private later(callback: () => void, delay: number): void {
-		this._timers.push(setTimeout(callback, delay));
+		const timer = setTimeout(() => {
+			this._timers.delete(timer);
+			callback();
+		}, delay);
+		this._timers.add(timer);
 	}
 
 	/** The template with its blank check, or undefined when nothing may be queued. */
@@ -183,23 +189,31 @@ export default class MessageBoxSequencer extends BaseController {
 		}
 	}
 
+	private cancelDestroyDemo(): void {
+		if (!this._destroyDemo) return;
+		const { seq, timer } = this._destroyDemo;
+		this._destroyDemo = undefined;
+		clearTimeout(timer);
+		this.dropping(() => seq.destroy());
+	}
+
 	/** destroy() runs on a private instance only; destroying the component's would break the app. */
 	public onQueueThenDestroy(): void {
-		this.dropping(() => this._privateSequencer?.destroy());
+		this.cancelDestroyDemo();
 		const seq = this.createPrivateSequencer();
-		this._privateSequencer = seq;
 		this.queueBatch(seq, 3, "Message #index");
 		this.logEvent(
 			`Queued 3 messages on a private sequencer, destroy() follows in ${DELAY_MS / 1000} s`,
 		);
-		this.later(() => {
+		const timer = setTimeout(() => {
+			this._destroyDemo = undefined;
 			// #region doc:sequencer-destroy
 			const dropped = seq.getQueueDepth();
 			this.dropping(() => seq.destroy());
 			// #endregion doc:sequencer-destroy
-			this._privateSequencer = undefined;
 			this.logEvent(`destroy() closed the open box and dropped ${dropped} waiting messages`);
 		}, DELAY_MS);
+		this._destroyDemo = { seq, timer };
 	}
 
 	protected createPrivateSequencer(): LibMessageBoxSequencer {

@@ -331,7 +331,7 @@ export default class WebSocketDemo extends BaseController<
 		const model = this.playground();
 		const payload = model.getProperty("/rawPayload") ?? "";
 		const pcpFieldsRaw = model.getProperty("/rawPcpFields") ?? "";
-		const usePcp = model.getProperty("/usePcp");
+		const usePcp = this.wsService.isPCP();
 		const force = model.getProperty("/forcePcpFields");
 		const pcpFields = usePcp || force ? this._parsePcpFields(pcpFieldsRaw) : undefined;
 		try {
@@ -361,7 +361,7 @@ export default class WebSocketDemo extends BaseController<
 		} catch {
 			summary = String(data);
 		}
-		const mode: "pcp" | "plain" = model.getProperty("/usePcp") ? "pcp" : "plain";
+		const mode: "pcp" | "plain" = this.wsService.isPCP() ? "pcp" : "plain";
 		const entry: ActionFeedEntry = {
 			at: new Date().toLocaleTimeString(),
 			direction,

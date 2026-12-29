@@ -249,6 +249,23 @@ QUnit.test(
 QUnit.module("WebSocketDemo - feeds");
 
 QUnit.test(
+	"changing the next connection mode does not relabel live frames",
+	function (this: sinon.SinonSandbox, assert) {
+		const { controller, internals, model } = stubController(this, {
+			usePcp: true,
+			sendAction: "PING",
+		});
+		controller.onSendCustom();
+		assert.strictEqual(model.getProperty("/feed/0/mode"), "plain");
+		model.setProperty("/usePcp", false);
+		internals.wsService.isPCP = () => true;
+		controller.onSendCustom();
+		assert.strictEqual(model.getProperty("/feed/0/mode"), "pcp");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"the clear handlers empty their own feed only",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, model } = stubController(this, {
@@ -293,6 +310,14 @@ QUnit.test(
 		model.setProperty("/forcePcpFields", true);
 		controller.onSendRaw();
 		assert.deepEqual(internals.wsService.send.lastCall.args[1], { action: "HELLO" }, "forced");
+		model.setProperty("/forcePcpFields", false);
+		internals.wsService.isPCP = () => true;
+		controller.onSendRaw();
+		assert.deepEqual(
+			internals.wsService.send.lastCall.args[1],
+			{ action: "HELLO" },
+			"the current PCP socket receives fields despite the next connection's toggle",
+		);
 		controller.destroy();
 	},
 );
@@ -479,7 +504,8 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const base = { rawPayload: "p", rawPcpFields: "action:HELLO" };
 		const logged = (state: Record<string, unknown>): boolean => {
-			const { controller, model } = stubController(this, { ...base, ...state });
+			const { controller, model, internals } = stubController(this, { ...base, ...state });
+			internals.wsService.isPCP = () => state.usePcp === true;
 			controller.onSendRaw();
 			controller.destroy();
 			return (model.getProperty("/eventLog") as string).includes(

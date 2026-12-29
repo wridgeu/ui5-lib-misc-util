@@ -262,6 +262,33 @@ QUnit.test(
 QUnit.module("MessageBoxSequencer - timed scenarios");
 
 QUnit.test(
+	"restarting the destroy demo cannot orphan its replacement",
+	function (this: sinon.SinonSandbox, assert) {
+		const clock = fakeClock();
+		const { controller } = stubController(this, {});
+		const makeSequence = () => ({
+			handleMessage: this.stub(),
+			destroy: this.stub(),
+			getQueueDepth: () => 2,
+		});
+		const first = makeSequence();
+		const second = makeSequence();
+		const factory = this.stub().onFirstCall().returns(first).onSecondCall().returns(second);
+		(controller as unknown as { createPrivateSequencer(): unknown }).createPrivateSequencer =
+			factory;
+		controller.onQueueThenDestroy();
+		clock.tick(500);
+		controller.onQueueThenDestroy();
+		clock.tick(1500);
+		controller.onExit();
+		clock.tick(500);
+		assert.strictEqual(first.destroy.callCount, 1, "original closed only when replaced");
+		assert.strictEqual(second.destroy.callCount, 1, "replacement closed on exit");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"the late message is enqueued only after the delay",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const clock = fakeClock();
