@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod/mini";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import type WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
@@ -9,11 +9,9 @@ import type {
 	WebSocketService$RetryMaxAttemptsReachedEvent,
 	WebSocketService$RetryScheduledEvent,
 } from "ui5/misc/util/websocket/WebSocketService";
+import { Hello } from "../model/inboundSchemas";
 import { parsePayload } from "../model/parsers";
 import BaseController from "./BaseController";
-
-/** The mock server's greeting frame (see wsmock/wsdata/notifications.ts). */
-const Hello = z.object({ greeting: z.string(), mode: z.string(), at: z.string() });
 
 interface ActionFeedEntry {
 	at: string;

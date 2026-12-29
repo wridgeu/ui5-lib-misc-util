@@ -14,7 +14,8 @@ import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type ODataV4ModelHelper from "ui5/misc/util/odata/ODataV4ModelHelper";
-import { z } from "zod";
+import type { z } from "zod/mini";
+import { LockedWarehouseOrder, V4Task, WarehouseOrder } from "../model/inboundSchemas";
 import BaseController from "./BaseController";
 
 const DEMO_ORDER = "1000001";
@@ -29,25 +30,6 @@ const V4_ORDER = {
 };
 const V4_ORDER_SELECT = { $select: "Warehouse,WarehouseOrder,WarehouseOrderStatus" };
 // #endregion doc:odata-v4-constants
-
-// #region doc:odata-zod-schema
-/** The V2 and V4 order fields the demo relies on; other properties pass through. */
-const WarehouseOrder = z.looseObject({
-	Warehouse: z.string(),
-	WarehouseOrder: z.string(),
-	WarehouseOrderStatus: z.string(),
-});
-// #endregion doc:odata-zod-schema
-
-// #region doc:odata-v4-task-schema
-/** The V4 `WarehouseTask` fields the demo relies on; other properties pass through. */
-const V4Task = z.looseObject({
-	Warehouse: z.string(),
-	WarehouseTask: z.string(),
-	WarehouseOrder: z.string(),
-	WarehouseTaskStatus: z.string(),
-});
-// #endregion doc:odata-v4-task-schema
 
 // #region doc:odata-require-array
 /** A function parser: returns the value or throws, here to demand a collection. */
@@ -277,7 +259,7 @@ export default class ODataPromisifier extends BaseController {
 		await this._run("odataPromisifier.v4ParseFailure", () =>
 			this._odataV4.requestObject(V4_ORDER, {
 				parameters: V4_ORDER_SELECT,
-				parse: WarehouseOrder.extend({ WarehouseOrderStatus: z.literal("LOCK") }),
+				parse: LockedWarehouseOrder,
 			}),
 		);
 	}
