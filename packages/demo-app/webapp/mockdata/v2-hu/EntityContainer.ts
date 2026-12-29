@@ -69,10 +69,13 @@ async function handlePackOnTray(
 		fail(this, 404, "EWM/404/001", `Handling unit ${huUuid} not found`);
 	}
 
+	if (!trayUuid) {
+		fail(this, 404, "EWM/404/002", `Destination ${trayUuid} not found`);
+	}
 	if (!boxes.some((entry) => entry.HandlingUnitUUID === trayUuid)) {
 		const trays = await this.base.getEntityInterface("TraySet");
 		const [tray] = await trays.fetchEntries({ HandlingUnitUUID: trayUuid }, odataRequest);
-		if (!trayUuid || !tray) fail(this, 404, "EWM/404/002", `Destination ${trayUuid} not found`);
+		if (!tray) fail(this, 404, "EWM/404/002", `Destination ${trayUuid} not found`);
 	}
 
 	if (isSelfOrDescendant(boxes, trayUuid, huUuid)) {

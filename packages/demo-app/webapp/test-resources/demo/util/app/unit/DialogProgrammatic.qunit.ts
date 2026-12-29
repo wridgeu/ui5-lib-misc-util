@@ -21,10 +21,15 @@ type Props = {
 const scope: Scope = { createId: (id) => id, controller: undefined };
 
 /** Wires a controller to a stubbed DialogManager; `props()` returns what `open()` received. */
-function setup(sandbox: sinon.SinonSandbox, provider: unknown = {}) {
+function setup(
+	sandbox: sinon.SinonSandbox,
+	provider: unknown = { once: () => Promise.resolve(), close: () => undefined },
+) {
 	const controller = new DialogProgrammatic(CONTROLLER_NAME);
 	const playground = new JSONModel({ eventLog: "", result: "" });
-	sandbox.stub(controller, "getView").returns({ getModel: () => playground } as never);
+	sandbox
+		.stub(controller, "getView")
+		.returns({ getModel: () => playground, addEventDelegate: () => undefined } as never);
 	const open = sandbox.stub().returns(provider);
 	sandbox.stub(controller, "getOwnerComponent").returns({
 		getDialogManager: () => ({ open }),
@@ -38,7 +43,10 @@ QUnit.test(
 	"teardown settles delayed content and releases its models and busy button",
 	async function (this: sinon.SinonSandbox, assert) {
 		const opened = Promise.withResolvers<void>();
-		const { controller, props } = setup(this, { once: () => opened.promise });
+		const { controller, props } = setup(this, {
+			once: () => opened.promise,
+			close: () => undefined,
+		});
 		const setBusy = this.stub();
 		const button = { setBusy, isDestroyed: () => true };
 		controller.onPromiseOpen({ getSource: () => button } as never);
@@ -214,7 +222,10 @@ QUnit.test(
 		const controller = new DialogProgrammatic(CONTROLLER_NAME);
 		const setModel = this.spy();
 		const navTo = this.spy();
-		this.stub(controller, "getView").returns({ setModel } as never);
+		this.stub(controller, "getView").returns({
+			setModel,
+			addEventDelegate: () => undefined,
+		} as never);
 		this.stub(controller, "getRouter").returns({ navTo } as never);
 
 		controller.onInit();

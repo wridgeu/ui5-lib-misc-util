@@ -273,9 +273,14 @@ QUnit.test(
 		});
 		const first = makeSequence();
 		const second = makeSequence();
-		const factory = this.stub().onFirstCall().returns(first).onSecondCall().returns(second);
-		(controller as unknown as { createPrivateSequencer(): unknown }).createPrivateSequencer =
-			factory;
+		this.stub(
+			controller as unknown as { createPrivateSequencer(): unknown },
+			"createPrivateSequencer",
+		)
+			.onFirstCall()
+			.returns(first)
+			.onSecondCall()
+			.returns(second);
 		controller.onQueueThenDestroy();
 		clock.tick(500);
 		controller.onQueueThenDestroy();

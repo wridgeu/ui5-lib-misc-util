@@ -111,6 +111,10 @@ export = {
 				false,
 			);
 		}
+		if (task.WarehouseTaskStatus === "CONF") {
+			const message = `Warehouse task ${taskId} is already confirmed`;
+			this.throwError(message, 400, { error: { code: "EWM/WT/CONF", message } }, false);
+		}
 		const parentOrderId = task.WarehouseOrder;
 		if (parentOrderId) {
 			const orderSet = await this.base.getEntityInterface("WarehouseOrder");

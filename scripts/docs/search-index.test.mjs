@@ -4,29 +4,49 @@ import { test } from "node:test";
 import { tsImport } from "tsx/esm/api";
 
 /** @type {typeof import("../../site/.vitepress/searchIndex.ts")} */
-const { createDynamicSearchSplitter } = await tsImport(
+const { createDynamicSearchSplitter, splitGuideTokens } = await tsImport(
 	"../../site/.vitepress/searchIndex.ts",
+	import.meta.url,
+);
+/** @type {typeof import("../../site/.vitepress/markdown.ts")} */
+const { getSiteMarkdownRenderer } = await tsImport(
+	"../../site/.vitepress/markdown.ts",
 	import.meta.url,
 );
 
 const site = resolve(import.meta.dirname, "../../site");
 
 test("guide results retain their parent headings without inheriting a sibling", async () => {
-	const sections = await createDynamicSearchSplitter([])(
-		resolve(site, "guides/getting-started/extraction-guide.md"),
+	const md = await getSiteMarkdownRenderer();
+	const fixture = [
+		"# Extraction Guide",
 		"",
+		"Intro paragraph.",
+		"",
+		"## Compatibility",
+		"",
+		"### Node",
+		"",
+		"Node details.",
+		"",
+		"### OpenUI5",
+		"",
+		"UI5 details.",
+		"",
+		"## Summary",
+		"",
+		"Wrap up.",
+	].join("\n");
+	const sections = splitGuideTokens("getting-started/extraction-guide", md.parse(fixture, {}));
+	assert.deepEqual(
+		sections.map((section) => section.titles),
+		[
+			["Extraction Guide"],
+			["Extraction Guide", "Compatibility", "Node"],
+			["Extraction Guide", "Compatibility", "OpenUI5"],
+			["Extraction Guide", "Summary"],
+		],
 	);
-	const nested = sections.filter((section) => section.titles.length === 3);
-	assert.ok(nested.length >= 2);
-	const [first, second] = nested;
-	assert.deepEqual(first.titles.slice(0, 2), second.titles.slice(0, 2));
-	assert.ok(
-		sections.some(
-			(section) => section.titles.at(-1) === first.titles[1] && section.titles.length === 2,
-		),
-	);
-	assert.notEqual(first.titles[2], second.titles[2]);
-	assert.equal(sections.at(-1)?.titles.length, 2);
 });
 
 test("API results include enum values, constructor docs and event parameters", async () => {

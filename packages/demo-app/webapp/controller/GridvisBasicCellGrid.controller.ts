@@ -88,7 +88,7 @@ export default class GridvisBasicCellGrid extends BaseController<
 		view.setModel(playgroundModel, "playground");
 		const layouts = this.getOwnerComponent().getModel("basicCellGridLayouts") as JSONModel;
 		installGridModel(view, "basiccellgrid", layouts, () =>
-			this._applyLayoutPreset(playgroundModel.getProperty("/activePreset")),
+			this._applyLayoutPreset(playgroundModel.getProperty("/activePreset"), false),
 		);
 		void this.initIntro();
 
@@ -383,7 +383,7 @@ export default class GridvisBasicCellGrid extends BaseController<
 		this._applyLayoutPreset(selectedItem.getKey());
 	}
 
-	private _applyLayoutPreset(key: string): void {
+	private _applyLayoutPreset(key: string, verbose = true): void {
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
 		const playgroundModel = this.playground();
 
@@ -411,7 +411,7 @@ export default class GridvisBasicCellGrid extends BaseController<
 		// Re-apply the active no-drop mode against the fresh items so that
 		// placeholders persist across layout switches (silent: don't log).
 		this.applyNoDropMode(false);
-		this.logEvent(`Layout changed to: ${key}`);
+		if (verbose) this.logEvent(`Layout changed to: ${key}`);
 	}
 
 	public onItemAction(key: string): void {

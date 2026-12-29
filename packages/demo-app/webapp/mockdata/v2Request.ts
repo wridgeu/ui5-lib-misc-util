@@ -35,7 +35,7 @@ export function fail(
 }
 
 /** `forBatch412`: fe-mockserver merges a batch 412 V4-style and iterates `error.details`. */
-export function errorEnvelope(code: string, value: string, forBatch412 = false): object {
+function errorEnvelope(code: string, value: string, forBatch412 = false): object {
 	return {
 		error: {
 			code,

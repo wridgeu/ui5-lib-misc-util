@@ -15,7 +15,7 @@
 // `actionData`. We parse them from the public `odataRequest.url` field
 // (the private `allParams` member works today but is not part of the
 // supported surface). SAP-style single quotes around string values and
-// the V2 `''` escape for an embedded quote are unwrapped below.
+// the V2 `''` escape for an embedded quote are unwrapped by readParam in ../v2Request.ts.
 //
 // NOTE: the mockserver normalizes empty POST bodies to the string `"{}"`.
 // When invoking these function imports, always pass a JSON body

@@ -157,7 +157,11 @@ export default class BarcodeController extends BaseController {
 	public override onExit(): void {
 		this._pendingDataUrl = undefined;
 		this._generator?.destroy();
-		this._viewModel.destroy();
+		this._viewModel?.destroy();
+	}
+
+	private _isDisposed(): boolean {
+		return Boolean(this._generator?.isDestroyed() || this.getView()?.isDestroyed());
 	}
 
 	public onSymbologyChange(): void {
@@ -262,10 +266,10 @@ export default class BarcodeController extends BaseController {
 		const request = this._buildExportRequest();
 		try {
 			const svg = await this._generator.toSVG(request);
-			if (this._generator.isDestroyed()) return;
+			if (this._isDisposed()) return;
 			File.save(svg, request.symbology.toLowerCase(), "svg", "image/svg+xml", "utf-8");
 		} catch (err) {
-			if (this._generator.isDestroyed()) return;
+			if (this._isDisposed()) return;
 			MessageToast.show(err instanceof Error ? err.message : String(err));
 		}
 	}
@@ -295,7 +299,7 @@ export default class BarcodeController extends BaseController {
 		if (!preset) return;
 		this._viewModel.setProperty("/label", createShippingLabelData(preset));
 		const bundle = await this.getResourceBundle();
-		if (this.getView()?.isDestroyed()) return;
+		if (this._isDisposed()) return;
 		const formatLabel = this._getFormatLabel(bundle, preset.format);
 		this.announce(
 			bundle.getText("barcode.labelPresetApplied", [formatLabel]) ?? "",
@@ -321,7 +325,7 @@ export default class BarcodeController extends BaseController {
 				if (!printWindow.closed) printWindow.close();
 				return;
 			}
-			if (this.getView()?.isDestroyed()) return;
+			if (this._isDisposed()) return;
 			this._reportLabelStatus(
 				exported.bundle.getText("barcode.labelPrintReady", [
 					exported.formatLabel,
@@ -369,7 +373,7 @@ export default class BarcodeController extends BaseController {
 				barcode.exportDataURL({ mimeType: "image/png" }),
 				this.getResourceBundle(),
 			]);
-			if (this.getView()?.isDestroyed() || barcode.isDestroyed()) return null;
+			if (this._isDisposed() || barcode.isDestroyed()) return null;
 			if (!VALID_IMAGE_DATA_URL.test(barcodeDataUrl)) {
 				throw new Error(bundle.getText("barcode.labelExportInvalidUrl") ?? "");
 			}
@@ -398,7 +402,7 @@ export default class BarcodeController extends BaseController {
 
 	private async _reportPopupBlocked(): Promise<void> {
 		const bundle = await this.getResourceBundle();
-		if (this.getView()?.isDestroyed()) return;
+		if (this._isDisposed()) return;
 		this._reportLabelStatus(
 			bundle.getText("barcode.labelPrintBlocked") ?? "",
 			ValueState.Warning,
@@ -407,7 +411,7 @@ export default class BarcodeController extends BaseController {
 	}
 
 	private _reportLabelError(err: unknown): void {
-		if (this.getView()?.isDestroyed()) return;
+		if (this._isDisposed()) return;
 		const message = err instanceof Error ? err.message : String(err);
 		this._reportLabelStatus(message, ValueState.Error, { toast: true, assertive: true });
 	}
@@ -429,8 +433,7 @@ export default class BarcodeController extends BaseController {
 			// Proceed to print even if decode() rejects on an imported data-URL image.
 			await img.decode().catch(() => undefined);
 		}
-		if (printWindow.closed || this._generator.isDestroyed() || this.getView()?.isDestroyed())
-			return false;
+		if (printWindow.closed || this._isDisposed()) return false;
 		printWindow.focus();
 		printWindow.print();
 		return true;

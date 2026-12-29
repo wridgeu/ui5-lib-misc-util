@@ -12,13 +12,13 @@ interface OverloadInfo {
 	params: ParamInfo[];
 	returnType: string;
 	deprecated?: string | boolean | null;
+	deprecatedHtml?: string;
 }
 
 interface ConstructorInfo extends OverloadInfo {
 	visibility?: string;
 	throws?: string[];
 	throwsHtml?: string[];
-	deprecatedHtml?: string;
 	since?: string | null;
 	summary?: string;
 	summaryHtml?: string;

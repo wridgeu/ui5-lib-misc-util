@@ -16,7 +16,13 @@ import {
 import { checkLlmsArtifacts } from "./check-llms.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApi } from "./extract-api.mjs";
-import { expandSnippetInclude, rewriteGuideMarkdown } from "./guide-markdown.mjs";
+import {
+	collectGuideSections,
+	collectGuideSidebar,
+	expandSnippetInclude,
+	GUIDE_GROUPS,
+	rewriteGuideMarkdown,
+} from "./guide-markdown.mjs";
 import {
 	resolveLlmsUrlBase,
 	resolveRepoRefFromBase,
@@ -62,6 +68,21 @@ describe("resolveLlmsUrlBase and resolveRepoRefFromBase", () => {
 });
 
 describe("summary and snippet helpers", () => {
+	it("keeps GUIDE_GROUPS curated labels in sync with the files under docs/", () => {
+		const sections = collectGuideSections(ROOT);
+		const discovered = new Set(
+			sections.flatMap((section) => section.guides.map((guide) => guide.slug)),
+		);
+		const curated = new Set(GUIDE_GROUPS.flatMap((group) => Object.keys(group.items)));
+		assert.deepEqual([...curated].toSorted(), [...discovered].toSorted());
+		const sidebar = collectGuideSidebar(ROOT);
+		const sidebarLinks = new Set([
+			...sidebar.guides.flatMap((group) => group.items.map((item) => item.link)),
+			...sidebar.recipes.flatMap((group) => group.items.map((item) => item.link)),
+		]);
+		assert.equal(sidebarLinks.size, discovered.size);
+	});
+
 	it("keeps literal spaces and treats only live HTML attributes as links", () => {
 		const tokens = markdown.parse(
 			[
@@ -467,7 +488,10 @@ describe("build-llms-txt", () => {
 			const { links } = markdownTargets(markdown.parse(res.llmsFullTxt, {}));
 			assert.ok(links.length > 0, "expected links in llms-full.txt");
 			for (const href of links) {
-				assert.ok(href.startsWith("#") || URL.canParse(href), href);
+				assert.ok(
+					URL.canParse(href),
+					`expected absolute URL in llms-full.txt: ${href}`,
+				);
 			}
 		});
 

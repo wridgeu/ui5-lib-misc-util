@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import type { MarkdownRenderer, Plugin } from "vitepress";
 import type { ApiModule, ApiSymbol } from "../../scripts/docs/api-model";
 import { getApiSlug, getModuleDisplayName } from "../../scripts/docs/api-snippets.mjs";
-import { stripDocsBreadcrumb } from "../../scripts/docs/guide-markdown.mjs";
+import { resolveGuideFile, stripDocsBreadcrumb } from "../../scripts/docs/guide-markdown.mjs";
+import { stripInlineMarkdown } from "../../scripts/docs/markdown.mjs";
 import { getSiteMarkdownRenderer, SITE_ROOT } from "./markdown";
 
 export interface SearchSection {
@@ -12,31 +13,14 @@ export interface SearchSection {
 	text: string;
 }
 
-const DOCS_DIR = resolve(SITE_ROOT, "../docs");
+const REPO_ROOT = resolve(SITE_ROOT, "..");
 
 function normalizeWhitespace(raw: string): string {
 	return raw.replace(/\s+/g, " ").trim();
 }
 
 function cleanPlainText(raw: string): string {
-	return normalizeWhitespace(
-		raw
-			.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-			.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-			.replace(/<[^>]+>/g, " ")
-			.replace(/`([^`]*)`/g, "$1")
-			.replace(/[*_~>#|]+/g, " "),
-	);
-}
-
-function resolveGuideFile(slug: string): string | null {
-	const direct = resolve(DOCS_DIR, `${slug}.md`);
-	if (existsSync(direct)) return direct;
-	if (slug.endsWith("/index")) {
-		const readme = resolve(DOCS_DIR, slug.slice(0, -"/index".length), "README.md");
-		if (existsSync(readme)) return readme;
-	}
-	return null;
+	return normalizeWhitespace(stripInlineMarkdown(raw).replaceAll("`", ""));
 }
 
 function formatGuidePageTitle(rawTitle: string, isRecipe: boolean): string {
@@ -59,7 +43,7 @@ function extractInlineText(token: MdToken): string {
 	return normalizeWhitespace(parts.join(""));
 }
 
-function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
+export function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
 	const isRecipe = slug.startsWith("recipes/") && slug !== "recipes/index";
 	const sections: SearchSection[] = [];
 	const headings = [slug.split("/").at(-1) ?? slug];
@@ -182,7 +166,7 @@ export function createDynamicSearchSplitter(
 		const rel = relative(SITE_ROOT, filePath).replaceAll(sep, "/");
 		if (rel.startsWith("guides/") && rel.endsWith(".md")) {
 			const slug = rel.slice("guides/".length, -".md".length);
-			const sourceFile = resolveGuideFile(slug);
+			const sourceFile = resolveGuideFile(REPO_ROOT, slug);
 			if (!sourceFile) return [];
 			const raw = stripDocsBreadcrumb(readFileSync(sourceFile, "utf8"));
 			mdPromise ??= getSiteMarkdownRenderer();

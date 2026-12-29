@@ -179,7 +179,6 @@ export default class ConfirmActionController extends BaseController {
 					...patch,
 				};
 		model.setData(next);
-		if (!isCurrent()) return;
 		actions.setState(next);
 		const message = await this._formatSuccessMessage(id);
 		if (isCurrent()) actions.setMessage(message, "Success");

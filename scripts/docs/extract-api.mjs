@@ -689,6 +689,40 @@ function detectKind(decl) {
 
 /**
  * @param {tsc.Checker} checker
+ * @param {ts.Declaration[]} decls
+ * @param {ApiSymbol} base
+ * @param {ReturnType<typeof readJSDocInfo>} doc
+ * @returns {ApiSymbol}
+ */
+function extractFunctionSymbol(checker, decls, base, doc) {
+	const fnDecls = decls.filter(ts.isFunctionDeclaration);
+	const publicDecls = fnDecls.some((d) => !d.body) ? fnDecls.filter((d) => !d.body) : fnDecls;
+	const overloads = publicDecls.flatMap((d) => {
+		const sig = checker.getSignatureFromDeclaration(d);
+		if (!sig) return [];
+		const overloadDoc = readJSDocInfo(d);
+		return [
+			{
+				...formatSignature(checker, sig),
+				...(overloadDoc.deprecated && { deprecated: overloadDoc.deprecated }),
+			},
+		];
+	});
+	const allSameDeprecation =
+		overloads.length > 0 && overloads.every((ov) => ov.deprecated === overloads[0].deprecated);
+	return {
+		...base,
+		deprecated: allSameDeprecation ? (overloads[0].deprecated ?? base.deprecated) : null,
+		kind: "function",
+		overloads,
+		paramsDoc: doc.params,
+		returns: doc.returns,
+		throws: doc.throws,
+	};
+}
+
+/**
+ * @param {tsc.Checker} checker
  * @param {tsc.Program} program
  * @param {ts.Declaration} primary
  * @param {ts.Declaration[]} decls
@@ -753,20 +787,7 @@ function extractDeclarationPayload(
 		};
 	}
 	if (ts.isFunctionDeclaration(primary)) {
-		const fnDecls = decls.filter(ts.isFunctionDeclaration);
-		const publicDecls = fnDecls.some((d) => !d.body) ? fnDecls.filter((d) => !d.body) : fnDecls;
-		const overloads = publicDecls
-			.map((d) => checker.getSignatureFromDeclaration(d))
-			.filter((value) => value != null)
-			.map((sig) => formatSignature(checker, sig));
-		return {
-			...base,
-			kind: "function",
-			overloads,
-			paramsDoc: doc.params,
-			returns: doc.returns,
-			throws: doc.throws,
-		};
+		return extractFunctionSymbol(checker, decls, base, doc);
 	}
 	if (ts.isVariableDeclaration(primary)) {
 		return extractVariableSymbol(checker, primary, base, doc);
@@ -945,6 +966,7 @@ function resolveExportMetadata(modules) {
 				if (!origin) continue;
 				sym.kind = origin.kind;
 				sym.isUi5Type = origin.isUi5Type;
+				sym.hasRuntimeValue = origin.hasRuntimeValue;
 				sym.typeParameters = origin.typeParameters;
 				sym.abstract = origin.abstract;
 			}

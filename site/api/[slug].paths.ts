@@ -90,6 +90,13 @@ function renderDeprecated(
 	return typeof deprecated === "string" ? renderJSDocInline(md, deprecated) : undefined;
 }
 
+function enrichOverloads(md: MarkdownRenderer, overloads: ApiSymbol["overloads"]) {
+	return overloads?.map((ov) => ({
+		...ov,
+		deprecatedHtml: renderDeprecated(md, ov.deprecated),
+	}));
+}
+
 function enrichMembers(md: MarkdownRenderer, members: ApiSymbol["members"]) {
 	if (!members) return undefined;
 	return {
@@ -129,6 +136,7 @@ function enrichMembers(md: MarkdownRenderer, members: ApiSymbol["members"]) {
 							...rest
 						}) => ({
 							...rest,
+							overloads: enrichOverloads(md, rest.overloads) ?? [],
 							summaryHtml: renderJSDocBlock(md, summary),
 							summaryInlineHtml: renderJSDocInline(md, summary),
 							descriptionHtml: renderJSDocBlock(md, description),
@@ -190,6 +198,7 @@ function enrichSymbol(md: MarkdownRenderer, sym: ApiSymbol) {
 		: description;
 	return {
 		...rest,
+		...(rest.overloads ? { overloads: enrichOverloads(md, rest.overloads) } : {}),
 		summaryHtml: renderJSDocBlock(md, summary),
 		descriptionHtml: renderJSDocBlock(md, overviewDescription),
 		deprecatedHtml: renderDeprecated(md, rest.deprecated),

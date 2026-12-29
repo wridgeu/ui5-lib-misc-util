@@ -8,7 +8,7 @@
 import seed from "./WarehouseOrderSet.json";
 
 import type { ODataRequest, Entry, EntityReader, Handler } from "../contracts";
-import { errorEnvelope } from "../v2Request";
+import { fail } from "../v2Request";
 import { etagOf } from "./orderRules";
 
 type MockDataHandler = Handler<
@@ -43,21 +43,7 @@ export = {
 	 */
 	fetchEntries(this: MockDataHandler, keyValues: Entry, odataRequest: ODataRequest) {
 		if (keyValues.Warehouse === "1710" && keyValues.WarehouseOrder === "1000999") {
-			this.throwError(
-				"Warehouse order 1000999 not found",
-				404,
-				{
-					error: {
-						code: "EWM/404/001",
-						message: {
-							lang: "en",
-							value: "Warehouse order 1000999 not found",
-						},
-						innererror: {},
-					},
-				},
-				false,
-			);
+			fail(this, 404, "EWM/404/001", "Warehouse order 1000999 not found");
 		}
 		return this.base.fetchEntries(keyValues, odataRequest);
 	},
@@ -70,16 +56,24 @@ export = {
 		odataRequest: ODataRequest,
 	) {
 		if (this.base.hasEntry(orderKey(data), odataRequest)) {
-			const text = `Warehouse order ${String(data.WarehouseOrder)} already exists`;
-			this.throwError(text, 409, errorEnvelope("EWM/409/001", text), false);
+			fail(
+				this,
+				409,
+				"EWM/409/001",
+				`Warehouse order ${String(data.WarehouseOrder)} already exists`,
+			);
 		}
 	},
 
 	/** The stock mock accepts removing a missing key; a real service answers 404 Not Found. */
 	async removeEntry(this: MockDataHandler, keyValues: Entry, odataRequest: ODataRequest) {
 		if (!this.base.hasEntry(orderKey(keyValues), odataRequest)) {
-			const text = `Warehouse order ${String(keyValues.WarehouseOrder)} not found`;
-			this.throwError(text, 404, errorEnvelope("EWM/404/001", text), false);
+			fail(
+				this,
+				404,
+				"EWM/404/001",
+				`Warehouse order ${String(keyValues.WarehouseOrder)} not found`,
+			);
 		}
 		return this.base.removeEntry(keyValues, odataRequest);
 	},

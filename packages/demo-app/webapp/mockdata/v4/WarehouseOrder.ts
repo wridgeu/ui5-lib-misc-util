@@ -82,6 +82,10 @@ export = {
 				false,
 			);
 		}
+		if (order.WarehouseOrderStatus === "CONF") {
+			const message = `Warehouse order ${orderId} is already confirmed`;
+			this.throwError(message, 400, { error: { code: "EWM/WO/CONF", message } }, false);
+		}
 		if (actionDefinition.name === "LockWarehouseOrder") {
 			order.WarehouseOrderStatus = "LOCK";
 			order.WarehouseOrderStatusName = "Locked";

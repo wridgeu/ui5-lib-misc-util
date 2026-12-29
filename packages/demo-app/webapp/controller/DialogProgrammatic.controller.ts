@@ -20,6 +20,7 @@ import SimpleForm from "sap/ui/layout/form/SimpleForm";
 // SimpleForm loads its layout lazily; without it loaded, Dialog's initial focus can land on Submit.
 import "sap/ui/layout/form/ResponsiveGridLayout";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import type { DialogHandle } from "ui5/misc/util/dialog/DialogManager";
 import BaseController from "./BaseController";
 
 /** Binding string for a `dlgprog.*` i18n key; the overlay inherits the owner view's i18n model. */
@@ -36,19 +37,34 @@ export default class DialogProgrammatic extends BaseController {
 	private readonly _xmlFormModel = new JSONModel({ name: "" });
 	private readonly _counterModel = new JSONModel({ opens: 0 });
 	private readonly _timers = new Map<number, () => void>();
+	private readonly _pendingOpens = new Set<DialogHandle>();
+	private _hideEpoch = 0;
 	private _exited = false;
 
 	public onInit(): void {
-		this.getView()!.setModel(new JSONModel({ eventLog: "", result: "" }), "playground");
+		const view = this.getView()!;
+		view.setModel(new JSONModel({ eventLog: "", result: "" }), "playground");
+		view.addEventDelegate({
+			onBeforeHide: () => this._cancelPendingOpens(),
+		});
 	}
 
-	public onExit(): void {
-		this._exited = true;
+	private _cancelPendingOpens(): void {
+		this._hideEpoch++;
+		for (const handle of this._pendingOpens) {
+			handle.close();
+		}
+		this._pendingOpens.clear();
 		for (const [id, settle] of this._timers) {
 			window.clearTimeout(id);
 			settle();
 		}
 		this._timers.clear();
+	}
+
+	public onExit(): void {
+		this._exited = true;
+		this._cancelPendingOpens();
 		this._orderModel.destroy();
 		this._complexFormModel.destroy();
 		this._xmlFormModel.destroy();
@@ -56,14 +72,15 @@ export default class DialogProgrammatic extends BaseController {
 		this.findPlaygroundModel()?.destroy();
 	}
 
-	/** Settle cancelled factories without creating controls after their owner has gone. */
+	/** Settle cancelled factories without creating controls after their owner has gone or hidden. */
 	private async _delayedContent(ms: number, create: () => Control): Promise<Control | Control[]> {
+		const epoch = this._hideEpoch;
 		const { promise, resolve } = Promise.withResolvers<void>();
 		const id = window.setTimeout(resolve, ms);
 		this._timers.set(id, resolve);
 		await promise;
 		this._timers.delete(id);
-		return this._exited ? [] : create();
+		return this._exited || epoch !== this._hideEpoch ? [] : create();
 	}
 
 	/** Console plus the on-page event log. */
@@ -196,18 +213,20 @@ export default class DialogProgrammatic extends BaseController {
 					),
 				endButton: { text: t("close"), press: (_event, close) => close() },
 			});
+		this._pendingOpens.add(provider);
 		// once("afterOpen") settles either way: it rejects when a failed open
 		// destroys the provider, so the button never stays busy.
 		void provider
 			.once("afterOpen")
 			.catch(() => undefined)
 			.finally(() => {
+				this._pendingOpens.delete(provider);
 				if (!button.isDestroyed()) button.setBusy(false);
 			});
 	}
 
 	public onPromiseReuseOpen(): void {
-		this.getOwnerComponent()
+		const provider = this.getOwnerComponent()
 			.getDialogManager()
 			.open({
 				id: "promiseReuse",
@@ -227,6 +246,13 @@ export default class DialogProgrammatic extends BaseController {
 					this._counterModel.setProperty("/opens", opens + 1);
 				},
 				endButton: { text: t("close"), press: (_event, close) => close() },
+			});
+		this._pendingOpens.add(provider);
+		void provider
+			.once("afterOpen")
+			.catch(() => undefined)
+			.finally(() => {
+				this._pendingOpens.delete(provider);
 			});
 	}
 

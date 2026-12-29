@@ -232,7 +232,9 @@ test("shipping and staging identifiers stay unique across gaps and matching vers
 			call("CloseShippingHU", `Warehouse='1710'&ShippingHU='${unit.ShippingHU}'`, "*"),
 		),
 	);
-	assert.equal(new Set(closed.map((unit) => unit?.StagingTask)).size, 2);
+	const stagingTasks = closed.map((unit) => unit?.StagingTask);
+	assert.ok(stagingTasks.every((id) => typeof id === "string" && id.length > 0));
+	assert.equal(new Set(stagingTasks).size, 2);
 });
 
 function packFixture() {

@@ -71,7 +71,7 @@ export default class GridvisCellGrid extends BaseController<
 		view.setModel(playgroundModel, "playground");
 		const layouts = this.getOwnerComponent().getModel("cellGridLayouts") as JSONModel;
 		installGridModel(view, "cellgrid", layouts, () =>
-			this._applyLayoutPreset(playgroundModel.getProperty("/activePreset")),
+			this._applyLayoutPreset(playgroundModel.getProperty("/activePreset"), false),
 		);
 
 		for (const item of (this.byId("demoCellGridCustom") as CellGrid).getItems()) {
@@ -514,7 +514,7 @@ export default class GridvisCellGrid extends BaseController<
 		this._applyLayoutPreset(selectedItem.getKey());
 	}
 
-	private _applyLayoutPreset(key: string): void {
+	private _applyLayoutPreset(key: string, verbose = true): void {
 		const cellGridModel = this.getView()!.getModel("cellgrid") as JSONModel;
 		const playgroundModel = this.playground();
 
@@ -547,17 +547,21 @@ export default class GridvisCellGrid extends BaseController<
 		// Re-apply the active no-drop mode against the fresh items so that
 		// placeholders persist across layout switches (silent: don't log).
 		this.applyNoDropMode(false);
-		this.logEvent(
-			this.text("cellGrid.logLayout", [
-				key,
-				`${layout.columns}x${layout.rows}`,
-				`${playgroundModel.getProperty("/cellWidth")} x ${playgroundModel.getProperty("/cellHeight")}`,
-				playgroundModel.getProperty("/swapMode"),
-				this.text(
-					playgroundModel.getProperty("/resizeEnabled") ? "cellGrid.on" : "cellGrid.off",
-				),
-			]),
-		);
+		if (verbose) {
+			this.logEvent(
+				this.text("cellGrid.logLayout", [
+					key,
+					`${layout.columns}x${layout.rows}`,
+					`${playgroundModel.getProperty("/cellWidth")} x ${playgroundModel.getProperty("/cellHeight")}`,
+					playgroundModel.getProperty("/swapMode"),
+					this.text(
+						playgroundModel.getProperty("/resizeEnabled")
+							? "cellGrid.on"
+							: "cellGrid.off",
+					),
+				]),
+			);
+		}
 	}
 
 	public onResetLayout(): void {

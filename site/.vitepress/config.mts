@@ -3,9 +3,11 @@ import { resolve } from "node:path";
 import { defineConfig, type DefaultTheme, type HeadConfig } from "vitepress";
 import type { ApiModel } from "../../scripts/docs/api-model";
 import { getApiSlug, getModuleDisplayName } from "../../scripts/docs/api-snippets.mjs";
-import { SITE_BASE, siteMarkdownOptions } from "./markdown";
+import { collectGuideSidebar } from "../../scripts/docs/guide-markdown.mjs";
+import { SITE_BASE, SITE_ROOT, siteMarkdownOptions } from "./markdown";
 import { createDynamicSearchSplitter, searchIndexAssets } from "./searchIndex";
 
+const REPO_ROOT = resolve(SITE_ROOT, "..");
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
 
 function loadApiModel(): ApiModel {
@@ -34,39 +36,24 @@ function buildApiSidebar(model: ApiModel): DefaultTheme.SidebarItem[] {
 		}));
 }
 
-const ARCHITECTURE_ITEMS = [
-	{ text: "GridEngine (ATR)", link: "/guides/architecture/grid-engine" },
-	{ text: "CellGrid Mechanics", link: "/guides/architecture/cellgrid-mechanics" },
-	{ text: "Stack Projection & Painter's Order", link: "/guides/architecture/stack-projection" },
-	{ text: "Messaging Pipeline", link: "/guides/architecture/messaging-pipeline" },
-	{ text: "UI5 Library Conventions", link: "/guides/architecture/ui5-library-conventions" },
-];
-
-const PATTERN_ITEMS = [
-	{ text: "Derived Action State", link: "/guides/patterns/derived-action-state" },
-	{ text: "State Libraries Comparison", link: "/guides/patterns/state-libraries-comparison" },
-];
-
 const apiModel = loadApiModel();
+const guideSidebar = collectGuideSidebar(REPO_ROOT);
 
 export default defineConfig({
 	title: "ui5.misc.util",
 	description: "UI5 SDK-style API reference, guides, and live samples for ui5-lib-misc-util",
 	base: SITE_BASE,
 	cleanUrls: true,
-	ignoreDeadLinks: [/^http:\/\/localhost/],
+	ignoreDeadLinks: "localhostLinks",
+	head: [["link", { rel: "describedby", href: `${SITE_BASE}llms.txt` }]],
 	markdown: siteMarkdownOptions,
 	vite: { plugins: [searchIndexAssets] },
-	transformHead({ pageData }) {
-		const head: HeadConfig[] = [["link", { rel: "describedby", href: `${SITE_BASE}llms.txt` }]];
+	transformHead({ pageData }): HeadConfig[] | undefined {
 		const path = pageData.relativePath;
 		if (path.startsWith("guides/") || (path.startsWith("api/") && path !== "api/index.md")) {
-			head.push([
-				"link",
-				{ rel: "alternate", type: "text/markdown", href: SITE_BASE + path },
-			]);
+			return [["link", { rel: "alternate", type: "text/markdown", href: SITE_BASE + path }]];
 		}
-		return head;
+		return undefined;
 	},
 	transformPageData(pageData) {
 		if (typeof pageData.params?.title === "string") {
@@ -74,7 +61,7 @@ export default defineConfig({
 		}
 	},
 	themeConfig: {
-		siteTitle: "ui5.misc.util",
+		outline: [2, 3],
 		search: {
 			provider: "local",
 			options: {
@@ -96,11 +83,11 @@ export default defineConfig({
 				items: [
 					{
 						text: "Architecture",
-						items: ARCHITECTURE_ITEMS,
+						items: guideSidebar.architecture,
 					},
 					{
 						text: "Patterns",
-						items: PATTERN_ITEMS,
+						items: guideSidebar.patterns,
 					},
 				],
 			},
@@ -109,108 +96,8 @@ export default defineConfig({
 		sidebar: {
 			"/api/": [{ text: "API Overview", link: "/api/" }, ...buildApiSidebar(apiModel)],
 			// Recipes get their own sidebar so their labels do not repeat the module/control guide labels.
-			"/guides/recipes/": [
-				{
-					text: "Recipes & Playgrounds",
-					items: [
-						{ text: "Overview", link: "/guides/recipes/" },
-						{ text: "Actions & ConfirmAction", link: "/guides/recipes/actions" },
-						{ text: "Barcode", link: "/guides/recipes/barcode" },
-						{ text: "Dialog", link: "/guides/recipes/dialog" },
-						{ text: "Feedback", link: "/guides/recipes/feedback" },
-						{ text: "Focus", link: "/guides/recipes/focus" },
-						{
-							text: "MessageBox Sequencer",
-							link: "/guides/recipes/message-box-sequencer",
-						},
-						{ text: "Messaging", link: "/guides/recipes/messaging" },
-						{ text: "OData", link: "/guides/recipes/odata" },
-						{ text: "Scanner", link: "/guides/recipes/scanner" },
-						{ text: "WebSocket", link: "/guides/recipes/websocket" },
-						{ text: "CellGrid", link: "/guides/recipes/gridvis-cellgrid" },
-						{ text: "BasicCellGrid", link: "/guides/recipes/gridvis-basiccellgrid" },
-						{
-							text: "CompartmentGrid",
-							link: "/guides/recipes/gridvis-compartmentgrid",
-						},
-						{ text: "DynamicGrid", link: "/guides/recipes/gridvis-dynamicgrid" },
-						{ text: "Stack Views", link: "/guides/recipes/stackvis" },
-						{
-							text: "Stack Views: Customization",
-							link: "/guides/recipes/stackvis-customization",
-						},
-						{
-							text: "EWM Pick & Pack Showcase",
-							link: "/guides/recipes/ewm-packstation",
-						},
-					],
-				},
-			],
-			"/guides/": [
-				{
-					text: "Getting Started",
-					items: [
-						{
-							text: "Installation & TypeScript",
-							link: "/guides/getting-started/installation",
-						},
-						{
-							text: "Validation, Typing & Scope",
-							link: "/guides/getting-started/boundaries-and-scope",
-						},
-						{
-							text: "Extraction Guide",
-							link: "/guides/getting-started/extraction-guide",
-						},
-						{
-							text: "Troubleshooting",
-							link: "/guides/getting-started/troubleshooting",
-						},
-					],
-				},
-				{
-					text: "Modules",
-					items: [
-						{ text: "Actions & ConfirmAction", link: "/guides/modules/actions" },
-						{ text: "Barcode", link: "/guides/modules/barcode" },
-						{ text: "Dialog", link: "/guides/modules/dialog" },
-						{ text: "Event delegates", link: "/guides/modules/event" },
-						{ text: "Feedback", link: "/guides/modules/feedback" },
-						{ text: "Focus", link: "/guides/modules/focus" },
-						{
-							text: "MessageBox Sequencer",
-							link: "/guides/modules/message-box-sequencer",
-						},
-						{ text: "Messaging", link: "/guides/modules/messaging" },
-						{ text: "OData", link: "/guides/modules/odata" },
-						{ text: "Scanner", link: "/guides/modules/scanner" },
-						{ text: "WebSocket", link: "/guides/modules/websocket" },
-					],
-				},
-				{
-					text: "Spatial Controls",
-					items: [
-						{ text: "Choosing a Control", link: "/guides/controls/" },
-						{ text: "Shared Contracts", link: "/guides/controls/contracts" },
-						{ text: "CellGrid", link: "/guides/controls/cellgrid" },
-						{ text: "BasicCellGrid", link: "/guides/controls/basiccellgrid" },
-						{ text: "CompartmentGrid", link: "/guides/controls/compartmentgrid" },
-						{ text: "DynamicGrid", link: "/guides/controls/dynamicgrid" },
-						{
-							text: "Stack Views (2D/3D Palletization)",
-							link: "/guides/controls/stackvis",
-						},
-					],
-				},
-				{
-					text: "Patterns",
-					items: PATTERN_ITEMS,
-				},
-				{
-					text: "Architecture",
-					items: ARCHITECTURE_ITEMS,
-				},
-			],
+			"/guides/recipes/": guideSidebar.recipes,
+			"/guides/": guideSidebar.guides,
 			"/migration/": [
 				{
 					text: "Compatibility",

@@ -16,7 +16,9 @@ function setup(
 ): { controller: Actions; internals: Internals } {
 	const controller = new Actions(CONTROLLER_NAME);
 	const internals = controller as unknown as Internals;
-	sandbox.stub(controller, "getView").returns({ setModel: () => undefined } as never);
+	sandbox
+		.stub(controller, "getView")
+		.returns({ setModel: () => undefined, addEventDelegate: () => undefined } as never);
 	sandbox
 		.stub(
 			controller as unknown as { getResourceBundle(): Promise<unknown> },

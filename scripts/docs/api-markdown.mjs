@@ -195,7 +195,10 @@ export function formatSymbolCompact(sym, urlBase) {
 	}
 	lines.push(...formatTypeLines(sym, urlBase));
 	if (sym.overloads?.length) {
-		const sigs = sym.overloads.map((ov) => codeSpan(sym.name + ov.signature));
+		const sigs = sym.overloads.map(
+			(ov) =>
+				codeSpan(sym.name + ov.signature) + (sym.deprecated ? "" : memberStatus(ov, sym)),
+		);
 		lines.push(`Signature: ${sigs.join("; ")}`);
 		const details = callableDetails(sym);
 		if (details.length) lines.push(details.map((detail) => "- " + detail).join("\n"));

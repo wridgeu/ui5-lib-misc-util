@@ -21,7 +21,7 @@ defineProps<{
 	<div v-for="(ov, idx) in fn.overloads ?? []" :key="idx" class="sdk-signature">
 		<code class="sdk-code">{{ fn.name }}{{ ov.signature }}</code>
 		<span v-if="ov.deprecated && !fn.deprecated" class="sdk-deprecated-note">
-			Deprecated<span v-if="typeof ov.deprecated === 'string'">: {{ ov.deprecated }}</span>
+			Deprecated<span v-if="ov.deprecatedHtml">: <span v-html="ov.deprecatedHtml" /></span>
 		</span>
 	</div>
 	<div

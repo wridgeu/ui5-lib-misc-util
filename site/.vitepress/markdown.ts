@@ -17,6 +17,9 @@ export const siteMarkdownOptions: MarkdownOptions = {
 	anchor: {
 		slugify: githubSlugify,
 	},
+	image: {
+		lazyLoading: true,
+	},
 	config(md) {
 		// JSDoc descriptions and other site-only Markdown bypass the guide loader.
 		const repoRef = resolveRepoRefFromBase(SITE_BASE);

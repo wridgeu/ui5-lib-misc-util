@@ -26,7 +26,6 @@ const INTERNAL_DOCS_ALLOWED = [
 ];
 
 const MODULE_PATH_RE = /\bui5\/misc\/util\/([A-Za-z0-9_/-]+)/g;
-const INLINE_CODE_RE = /`([^`\r\n]+)`/g;
 const SYMBOL_MEMBER_RE = /\b([A-Z][A-Za-z0-9_]*)[.#]([A-Za-z_][A-Za-z0-9_]*)\b/g;
 const IDENTIFIER_RE = /\b([A-Za-z][A-Za-z0-9_]*)\b/g;
 const BARE_FILENAME_RE =
@@ -60,38 +59,6 @@ function collectActiveDocs(rootDir) {
 /** @param {string} rel */
 function allowsInternalRefs(rel) {
 	return INTERNAL_DOCS_ALLOWED.some((re) => re.test(rel));
-}
-
-/**
- * Strip fenced code blocks (preserving line numbers and tracking fence marker
- * character + length) so inline-code checks only inspect prose backticks.
- *
- * @param {string} text
- */
-function stripFencedBlocks(text) {
-	const lines = text.split(/\r?\n/);
-	/** @type {{ char: string, len: number } | null} */
-	let activeFence = null;
-	return lines.map((line) => {
-		const fenceMatch = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
-		if (!activeFence) {
-			if (fenceMatch) {
-				const marker = fenceMatch[1];
-				activeFence = { char: marker[0], len: marker.length };
-				return "";
-			}
-			return line;
-		}
-		if (
-			fenceMatch &&
-			fenceMatch[1][0] === activeFence.char &&
-			fenceMatch[1].length >= activeFence.len &&
-			fenceMatch[2].trim() === ""
-		) {
-			activeFence = null;
-		}
-		return "";
-	});
 }
 
 /**
@@ -189,20 +156,21 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, api, errors) 
 
 /**
  * Validate backticked `KnownSymbol.member` / `KnownSymbol#member` and `@internal`
- * symbol mentions in prose lines of a single Markdown file.
+ * symbol mentions in inline code tokens of a single Markdown file.
  *
  * @param {string} rel
- * @param {string[]} proseLines
+ * @param {string} text
  * @param {ApiAnalysis} api
  * @param {string[]} errors
  */
-function checkProseSymbols(rel, proseLines, api, errors) {
+function checkProseSymbols(rel, text, api, errors) {
 	const allowInternal = allowsInternalRefs(rel);
-	for (let i = 0; i < proseLines.length; i++) {
-		const line = proseLines[i];
-		if (!line.includes("`")) continue;
-		for (const codeMatch of line.matchAll(INLINE_CODE_RE)) {
-			checkSnippetSymbols(rel, i + 1, codeMatch[1] ?? "", allowInternal, api, errors);
+	for (const token of markdown.parse(text, {})) {
+		if (!token.children?.length) continue;
+		const line = (token.map?.[0] ?? 0) + 1;
+		for (const child of token.children) {
+			if (child.type !== "code_inline") continue;
+			checkSnippetSymbols(rel, line, child.content, allowInternal, api, errors);
 		}
 	}
 }
@@ -330,7 +298,7 @@ export function checkDocsSymbols(api) {
 	for (const rel of files) {
 		const text = readFileSync(resolve(rootDir, rel), "utf8");
 		checkModulePaths(rel, text, validModuleIds, internalModuleIds, moduleDirs, errors);
-		checkProseSymbols(rel, stripFencedBlocks(text), api, errors);
+		checkProseSymbols(rel, text, api, errors);
 	}
 
 	checkDocInventory(model, rootDir, errors);

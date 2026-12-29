@@ -10,6 +10,7 @@ import DefaultTheme, { useSidebar } from "vitepress/theme";
 import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { usePointerDrag } from "../usePointerDrag";
 import { trapModalTab } from "../modalTrap";
+import { useModalIsolation } from "../useModalIsolation";
 import { SIDEBAR_MIN_WIDTH, useDesktopSidebar } from "../useDesktopSidebar";
 import VersionSwitcher from "./VersionSwitcher.vue";
 
@@ -76,27 +77,14 @@ const tableModalBodyRef = ref<HTMLElement | null>(null);
 const imageCanvasRef = ref<HTMLElement | null>(null);
 const imageModalImgRef = ref<HTMLImageElement | null>(null);
 const modalCardRef = ref<HTMLElement | null>(null);
-const inertBackground = new Set<HTMLElement>();
-
-function restoreBackground(): void {
-	for (const sibling of inertBackground) sibling.inert = false;
-	inertBackground.clear();
-}
+const modalIsolation = useModalIsolation();
 
 // Teleported dialogs share the document's tab order, including positive indices.
 watch(
 	// Vue may reuse the card if the same viewer closes and reopens in one tick.
 	[fullscreenSvg, fullscreenTable, fullscreenImage],
 	() => {
-		restoreBackground();
-		const card = modalCardRef.value;
-		if (!card) return;
-		for (const sibling of document.body.children) {
-			if (sibling instanceof HTMLElement && !sibling.contains(card) && !sibling.inert) {
-				sibling.inert = true;
-				inertBackground.add(sibling);
-			}
-		}
+		modalIsolation.isolate(modalCardRef.value);
 	},
 	{ flush: "post" },
 );
@@ -110,22 +98,14 @@ let injectedToolbars: HTMLElement[] = [];
 let injectedImageToolbars: HTMLElement[] = [];
 let boundImages: Array<{ img: HTMLImageElement; onClick: () => void }> = [];
 let previouslyFocused: HTMLElement | null = null;
-let previousBodyOverflow = "";
-let scrollLocked = false;
 
 function lockScroll(): void {
-	if (!inBrowser || scrollLocked) return;
-	previouslyFocused =
-		document.activeElement instanceof HTMLElement ? document.activeElement : null;
-	previousBodyOverflow = document.body.style.overflow;
-	document.body.style.overflow = "hidden";
-	scrollLocked = true;
-}
-
-function unlockScroll(): void {
-	if (!inBrowser || !scrollLocked) return;
-	document.body.style.overflow = previousBodyOverflow;
-	scrollLocked = false;
+	if (!inBrowser) return;
+	if (!isAnyFullscreenOpen()) {
+		previouslyFocused =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	}
+	modalIsolation.lock();
 }
 
 function destroyModalZoom(): void {
@@ -226,8 +206,7 @@ function closeFullscreen(options?: { restoreFocus?: boolean }): void {
 	fullscreenImage.value = null;
 	imageBaseSize.value = null;
 	resetImageTransform();
-	unlockScroll();
-	restoreBackground();
+	modalIsolation.unlock();
 	const target = previouslyFocused;
 	previouslyFocused = null;
 	if (options?.restoreFocus !== false && target?.isConnected) {
@@ -590,7 +569,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-	restoreBackground();
 	window.removeEventListener("keydown", onKeyDown);
 	window.removeEventListener("hashchange", onHashChange);
 	window.removeEventListener("resize", onWindowResize);
@@ -598,7 +576,6 @@ onUnmounted(() => {
 	destroyZooms();
 	cleanupExpandableTables();
 	cleanupExpandableImages();
-	unlockScroll();
 });
 </script>
 
