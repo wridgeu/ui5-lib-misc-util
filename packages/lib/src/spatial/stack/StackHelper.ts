@@ -1416,27 +1416,36 @@ function fitStackBounds(
 	margins: { left: number; right: number; top: number; bottom: number },
 	alignY: "center" | "bottom",
 ) {
+	let vw = positiveFinite(viewWidth);
+	let vh = positiveFinite(viewHeight);
 	let { left, right, top, bottom } = margins;
-	if (!(left >= 0 && right >= 0 && left + right < viewWidth)) {
+	if (!(left >= 0 && right >= 0 && left + right < vw)) {
 		left = 0;
 		right = 0;
 	}
-	if (!(top >= 0 && bottom >= 0 && top + bottom < viewHeight)) {
+	if (!(top >= 0 && bottom >= 0 && top + bottom < vh)) {
 		top = 0;
 		bottom = 0;
 	}
-	const width = viewWidth - left - right;
-	const height = viewHeight - top - bottom;
 	const spanX = maxX - minX;
 	const spanY = maxY - minY;
-	// A zero span imposes no constraint. A point has no intrinsic scale.
-	const scale = spanX === 0 && spanY === 0 ? 1 : Math.min(width / spanX, height / spanY);
+	// Only measured axes with nonzero content constrain the scale. Fit an
+	// unmeasured axis to the result, using natural size if neither constrains it.
+	const maxScale = Math.min(
+		vw ? (vw - left - right) / spanX : Infinity,
+		vh ? (vh - top - bottom) / spanY : Infinity,
+	);
+	const scale = positiveFinite(maxScale) || 1;
+	vw ||= spanX * scale;
+	vh ||= spanY * scale;
+	const width = vw - left - right;
+	const height = vh - top - bottom;
 	const ox = left + (width - spanX * scale) / 2 - minX * scale;
 	const oy =
 		alignY === "bottom"
-			? viewHeight - bottom - maxY * scale
+			? vh - bottom - maxY * scale
 			: top + (height - spanY * scale) / 2 - minY * scale;
-	return { scale, ox, oy, padL: left, padR: right };
+	return { vw, vh, scale, ox, oy, padL: left, padR: right };
 }
 
 /**
@@ -1462,6 +1471,8 @@ export function getStackVisualHeight(
  * Default isometric projection strategy fitting the oriented carrier, stack
  * height, and any overhanging items inside an SVG viewBox. Padding applies
  * to both edges of an axis when it leaves positive drawing space.
+ * Only finite, positive viewport dimensions constrain the projection.
+ * With neither axis measured, projected coordinates retain their natural scale.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
@@ -1536,6 +1547,8 @@ export function createIsometricProjection(
 
 /**
  * Computes the 2D top-down layout transform for `StackLayerView` and subclasses.
+ * A non-positive or non-finite dimension uses the scaled footprint as its
+ * extent so that `fromSvg` remains invertible before measurement.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
@@ -1564,7 +1577,7 @@ export function computeLayerLayout(
 		maxX = Math.max(maxX, ob.rx + ob.rLength);
 		maxY = Math.max(maxY, ob.ry + ob.rWidth);
 	}
-	const { scale, ox, oy } = fitStackBounds(
+	const { vw, vh, scale, ox, oy } = fitStackBounds(
 		{ minX, maxX, minY, maxY },
 		viewWidth,
 		viewHeight,
@@ -1573,8 +1586,8 @@ export function computeLayerLayout(
 	);
 
 	return {
-		vw: viewWidth,
-		vh: viewHeight,
+		vw,
+		vh,
 		ox,
 		oy,
 		scale,
@@ -1592,6 +1605,8 @@ export function computeLayerLayout(
  * Computes the 2D side-elevation layout transform for `StackElevationView`.
  * The vertical fit covers the load, `maxHeight` (when shown), and the carrier's
  * `wallHeight`.
+ * Non-positive or non-finite viewport dimensions follow the scaled bounds
+ * of the visible face, including the deck.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
@@ -1621,6 +1636,8 @@ export function computeElevationLayout(
 	// SVG Y points down. Leave room above the load for labels and anchor the
 	// underside of the deck at the bottom of the plot.
 	const {
+		vw,
+		vh,
 		scale,
 		ox,
 		oy: baseY,
@@ -1635,8 +1652,8 @@ export function computeElevationLayout(
 	);
 
 	return {
-		vw: viewWidth,
-		vh: viewHeight,
+		vw,
+		vh,
 		padL,
 		padR,
 		scale,

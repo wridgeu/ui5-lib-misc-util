@@ -54,11 +54,11 @@ rawY(x, y, z) = (x + y) * 0.5 - z
 
 To auto-frame the entire stack inside `viewBoxWidth x viewBoxHeight` without clipping overhangs or the max-height envelope:
 
-1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`) and the 8 corners of every oriented box. Here, `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight && maxHeight > 0 ? effectiveMaxLoadHeight : 0, carrierWallHeight, minZFloor)`.
+1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`) and the 8 corners of every oriented box. Here, `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight ? effectiveMaxLoadHeight : 0, carrierWallHeight, max(L', W') / 4)`.
 2. Compute the bounding box `[minX..maxX]`, `[minY..maxY]` in raw projected space.
 3. Fit the projected bounds with a single scale. The isometric view applies `28` SVG units of padding to each edge. The standalone projection function defaults to `30`.
 
-All three views measure margins in SVG coordinates. An axis uses its full extent if the requested margins are negative or would leave no room to draw. The layer and isometric views center the result. The elevation aligns the bottom of the deck with the lower plot edge.
+All three views measure margins in SVG coordinates. An axis uses its full extent if the requested margins are negative or would leave no room to draw. For direct layout calls, a zero, negative or non-finite viewport dimension leaves that axis unconstrained. The content fills that axis at the scale set by the other dimension. With both dimensions missing, the transform uses one SVG unit per projected unit. The layer and isometric views center the result. The elevation aligns the bottom of the deck with the lower plot edge.
 
 The isometric and elevation views reserve vertical space above a shallow or empty carrier. This minimum height is a quarter of the longer base dimension in the isometric view and a quarter of the visible face length in the elevation. It scales with the physical dimensions, so converting between millimetres and metres preserves the framing.
 

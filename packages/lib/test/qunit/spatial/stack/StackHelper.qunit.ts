@@ -851,6 +851,38 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"unmeasured axes follow the fitted stack and preserve invertible coordinates",
+	(assert) => {
+		const snap = buildStackSnapshot([], 400, 200, 0);
+		for (const missing of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
+			const plan = computeLayerLayout(snap, "Front", [], missing, 152);
+			assert.strictEqual(plan.scale, 0.5, "height determines scale");
+			assert.deepEqual([plan.vw, plan.vh], [200, 152]);
+			assert.deepEqual(plan.toSvg(400, 200), { x: 200, y: 126 });
+			assert.deepEqual(plan.fromSvg(125, 51), { x: 250, y: 50 });
+
+			const horizontal = computeLayerLayout(snap, "Front", [], 248, missing);
+			assert.deepEqual([horizontal.vw, horizontal.vh], [248, 100]);
+			assert.deepEqual(horizontal.fromSvg(149, 25), { x: 250, y: 50 });
+
+			const side = computeElevationLayout(snap, "Front", [], 50, false, 252, missing);
+			assert.strictEqual(side.scale, 0.5, "width determines scale");
+			assert.strictEqual(side.vw, 252);
+			assert.strictEqual(side.vh, 79, "a quarter-height load with headroom and the deck");
+			assert.strictEqual(side.toY(-50), side.vh);
+
+			const iso = createIsometricProjection(100, 100, 50, 10, missing, 100, 10);
+			assert.strictEqual(iso.scale, 0.5);
+			assert.strictEqual(iso.strategy.project(0, 100, 0).x, 0);
+			assert.strictEqual(iso.strategy.project(0, 0, 50).y, 10);
+		}
+		const natural = computeLayerLayout(snap, "Front", [], 0, 0);
+		assert.deepEqual([natural.vw, natural.vh, natural.scale], [400, 200, 1]);
+		assert.deepEqual(natural.fromSvg(15, 20), { x: 15, y: 20 });
+	},
+);
+
 QUnit.test("each axis keeps its own usable margins", (assert) => {
 	const snap = buildStackSnapshot([], 400, 200, 0);
 	const vertical = computeLayerLayout(snap, "Front", [], 100, 30, 50, 5);
