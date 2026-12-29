@@ -5,6 +5,7 @@ import { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import GridDragDrop from "../GridDragDrop";
+import { findStrictSwapPosition } from "../GridGeometry";
 import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import type {
 	DropInfo$DragOverEvent,
@@ -1042,52 +1043,17 @@ export default class BasicCellGrid extends Control {
 		if (!occItem.getDisplaceable()) {
 			return { action: "Blocked", occupyingItems };
 		}
-		const otherItems = items.filter(
-			(it) => it.getId() !== draggedItem.getId() && it.getId() !== occItem.getId(),
-		);
-		const occCS = occItem.getColumnSpan();
-		const occRS = occItem.getRowSpan();
-		const srcCol = draggedItem.getColumn();
-		const srcRow = draggedItem.getRow();
-
-		// Find an anchor for the occupant such that its footprint
-		// contains the dragged's source cell. For a 1×1 occupant this
-		// is exactly the source; for multi-span occupants it's any
-		// anchor in the range (src - span + 1 … src). Prefer the
-		// literal anchor-swap (anchor = source) first, then shift.
-		const minAc = Math.max(1, srcCol - occCS + 1);
-		const maxAc = Math.min(srcCol, cols - occCS + 1);
-		const minAr = Math.max(1, srcRow - occRS + 1);
-		const maxAr = Math.min(srcRow, rows - occRS + 1);
-
-		const overlapsDraggedAt = (ac: number, ar: number): boolean => {
-			const overlapsCol = !(targetCol >= ac + occCS || ac >= targetCol + colSpan);
-			const overlapsRow = !(targetRow >= ar + occRS || ar >= targetRow + rowSpan);
-			return overlapsCol && overlapsRow;
-		};
-
-		// Search anchors, preferring ones closest to the literal swap.
-		const candidates: Array<{ col: number; row: number; dist: number }> = [];
-		for (let ar = minAr; ar <= maxAr; ar++) {
-			for (let ac = minAc; ac <= maxAc; ac++) {
-				const dist = Math.abs(srcCol - ac) + Math.abs(srcRow - ar);
-				candidates.push({ col: ac, row: ar, dist });
-			}
-		}
-		candidates.sort((a, b) => a.dist - b.dist);
-
-		for (const cand of candidates) {
-			if (overlapsDraggedAt(cand.col, cand.row)) continue;
-			const fit = checkCollision(cand.col, cand.row, occCS, occRS, cols, rows, otherItems);
-			if (fit.fits) {
-				return {
-					action: "Swap",
-					occupyingItems,
-					swapPos: { column: cand.col, row: cand.row },
-				};
-			}
-		}
-		return { action: "Blocked", occupyingItems };
+		const swapPos = findStrictSwapPosition({
+			source: { column: draggedItem.getColumn(), row: draggedItem.getRow() },
+			target: { column: targetCol, row: targetRow, columnSpan: colSpan, rowSpan },
+			displaced: { columnSpan: occItem.getColumnSpan(), rowSpan: occItem.getRowSpan() },
+			columns: cols,
+			rows,
+			others: items.filter((item) => item !== draggedItem && item !== occItem),
+		});
+		return swapPos
+			? { action: "Swap", occupyingItems, swapPos }
+			: { action: "Blocked", occupyingItems };
 	}
 
 	private _resolveDropCoords(

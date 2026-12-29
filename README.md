@@ -172,11 +172,11 @@ The [mutation targets](packages/lib/stryker.config.json) cover layout, scanner a
 npm run test:property  # fast-check property tests for spatial, scanner, and barcode helpers
 
 cd packages/lib
-npm run test:engine    # GridEngine QUnit files under Node (no browser)
+npm run test:engine    # GridEngine, cell grid and stack helpers, and scanner parsers under Node
 npm run test:mutation  # Stryker on pure math/helper modules; report in reports/mutation/mutation.html
 ```
 
-Run `test:mutation` manually. The Node runner resolves UI5 imports through [its preload](packages/lib/test/fuzz/register.mjs). The sandbox omits `tsconfig.json` because Stryker 10 tries to rewrite it with a compiler API removed in TypeScript 7. The regular `npm run check` still type-checks the library and tests.
+Run `test:mutation` manually. The Node runner resolves UI5 imports through [its preload](packages/lib/test/fuzz/register.mjs). The Node grid helper suites use a [geometry fixture](packages/lib/test/fuzz/grid-item.ts) in place of UI5 items. The same suites also run against real items in Playwright. The sandbox omits `tsconfig.json` because Stryker 10 tries to rewrite it with a compiler API removed in TypeScript 7. The regular `npm run check` still type-checks the library and tests.
 
 ### Quality checks
 

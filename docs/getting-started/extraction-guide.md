@@ -27,6 +27,7 @@ The `spatial/*` sub-modules form a **family**, not independent units. Ten shared
 - `spatial/CSSGridTrack.ts` (used by `cellgrid` and `basiccellgrid`): CSS Grid track-list property type.
 - `spatial/GridDomUtils.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, and `stack`): internal DOM helpers.
 - `spatial/GridDragDrop.ts` (used by `cellgrid` and `basiccellgrid`) owns the per-grid UI5 drag and drop configurations and isolates cloned controls.
+- `spatial/GridGeometry.ts` (used by `cellgrid` and `basiccellgrid`) resolves tracks, spans, collisions, and strict swaps.
 - `spatial/GridShellRender.ts` (used by `cellgrid`, `basiccellgrid`, and `compartmentgrid`): shared outer-wrapper, header, and shell landmark rendering.
 - `spatial/CornerShape.ts` (used by `cellgrid`, `basiccellgrid`, `compartmentgrid`, and `stack`).
 - `spatial/DropAction.ts` (used by `cellgrid` and `basiccellgrid`).

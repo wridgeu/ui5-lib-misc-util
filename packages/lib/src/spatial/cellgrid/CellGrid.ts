@@ -10,6 +10,7 @@ import Lib from "sap/ui/core/Lib";
 import { InvisibleMessageMode, type CSSSize } from "sap/ui/core/library";
 import type CSSGridTrack from "../CSSGridTrack";
 import GridDragDrop from "../GridDragDrop";
+import { findStrictSwapPosition, spansForRotation } from "../GridGeometry";
 import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import type { DropInfo$DragOverEvent, DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import type { DragSession } from "sap/ui/core/dnd/DragAndDrop";
@@ -1179,19 +1180,6 @@ export default class CellGrid extends Control {
 		return Lib.getResourceBundleFor("ui5.misc.util");
 	}
 
-	/**
-	 * Get effective spans for a given rotation value (used for tentative rotation during DnD).
-	 */
-	private _getSpansForRotation(
-		item: CellGridItem,
-		rotation: Rotation,
-	): { columnSpan: number; rowSpan: number } {
-		if (rotation === 90 || rotation === 270) {
-			return { columnSpan: item.getRowSpan(), rowSpan: item.getColumnSpan() };
-		}
-		return { columnSpan: item.getColumnSpan(), rowSpan: item.getRowSpan() };
-	}
-
 	private _announce(key: string, ...args: (string | number)[]): void {
 		const rb = this._getResourceBundle();
 		if (!rb) return;
@@ -1677,10 +1665,7 @@ export default class CellGrid extends Control {
 			dragState.draggedItem
 				.getDomRef()
 				?.classList.add("ui5MiscUtilCellGridCell--keyboardDragging");
-			const spans = this._getSpansForRotation(
-				dragState.draggedItem,
-				dragState.tentativeRotation,
-			);
+			const spans = spansForRotation(dragState.draggedItem, dragState.tentativeRotation);
 			const dragFrameParent = dragState.targetParent ?? null;
 			const resolved = this._resolveDropAction(
 				dragState.draggedItem,
@@ -2993,62 +2978,15 @@ export default class CellGrid extends Control {
 			rowSpan: draggedRowSpan,
 		};
 
-		// Strict: the displaced item relocates to an anchor whose footprint
-		// CONTAINS the dragged's source cell. Literal anchor-swap (anchor =
-		// source) is preferred; when that would overflow the grid or
-		// collide, fall back to shifted anchors. This avoids asymmetric
-		// swap behavior for differently-spanned items, e.g. a 1x1
-		// dragged onto the top cell of a 1x2 occupant can still swap,
-		// with the occupant shifting its footprint to contain the source.
 		if (this.getPlacementMode() === "Strict") {
-			const otherItems = items.filter(
-				(it) => it.getId() !== draggedId && it.getId() !== occItem.getId(),
-			);
-			const occCS = occSpans.columnSpan;
-			const occRS = occSpans.rowSpan;
-
-			const minAc = Math.max(1, sourceCol - occCS + 1);
-			const maxAc = Math.min(sourceCol, cols - occCS + 1);
-			const minAr = Math.max(1, sourceRow - occRS + 1);
-			const maxAr = Math.min(sourceRow, rows - occRS + 1);
-
-			const overlapsDraggedAt = (ac: number, ar: number): boolean => {
-				const overlapsCol = !(
-					draggedAtTarget.column >= ac + occCS ||
-					ac >= draggedAtTarget.column + draggedAtTarget.columnSpan
-				);
-				const overlapsRow = !(
-					draggedAtTarget.row >= ar + occRS ||
-					ar >= draggedAtTarget.row + draggedAtTarget.rowSpan
-				);
-				return overlapsCol && overlapsRow;
-			};
-
-			const candidates: Array<{ col: number; row: number; dist: number }> = [];
-			for (let ar = minAr; ar <= maxAr; ar++) {
-				for (let ac = minAc; ac <= maxAc; ac++) {
-					const dist = Math.abs(sourceCol - ac) + Math.abs(sourceRow - ar);
-					candidates.push({ col: ac, row: ar, dist });
-				}
-			}
-			candidates.sort((a, b) => a.dist - b.dist);
-
-			for (const cand of candidates) {
-				if (overlapsDraggedAt(cand.col, cand.row)) continue;
-				const fit = checkCollision(
-					cand.col,
-					cand.row,
-					occCS,
-					occRS,
-					cols,
-					rows,
-					otherItems,
-				);
-				if (fit.fits) {
-					return { column: cand.col, row: cand.row };
-				}
-			}
-			return null;
+			return findStrictSwapPosition({
+				source: { column: sourceCol, row: sourceRow },
+				target: draggedAtTarget,
+				displaced: occSpans,
+				columns: cols,
+				rows,
+				others: items.filter((item) => item.getId() !== draggedId && item !== occItem),
+			});
 		}
 
 		// NearestFit: axis-biased search for the displaced item's landing spot.
@@ -3412,7 +3350,7 @@ export default class CellGrid extends Control {
 
 		const draggedItem = state.draggedItem;
 		const frame = this._getFrame(state.targetParent);
-		const draggedSpans = this._getSpansForRotation(draggedItem, state.tentativeRotation);
+		const draggedSpans = spansForRotation(draggedItem, state.tentativeRotation);
 		const currentPhys = rotateCoordinates(
 			state.indicatorCol,
 			state.indicatorRow,
@@ -3450,7 +3388,7 @@ export default class CellGrid extends Control {
 	private _enterKeyboardNestTarget(): boolean {
 		const state = this._gesture.kind === "keyboardDrag" ? this._gesture.state : undefined;
 		if (!state) return false;
-		const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+		const draggedSpans = spansForRotation(state.draggedItem, state.tentativeRotation);
 		const frame = this._getFrame(state.targetParent);
 		const { occupyingItems } = checkCollision(
 			state.indicatorCol,
@@ -3480,7 +3418,7 @@ export default class CellGrid extends Control {
 		const leavingContainer = state.targetParent;
 		const outerParent = this._getNestParentItem(leavingContainer);
 		const outerFrame = this._getFrame(outerParent);
-		const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+		const draggedSpans = spansForRotation(state.draggedItem, state.tentativeRotation);
 		const col = Math.max(
 			1,
 			Math.min(
@@ -3505,7 +3443,7 @@ export default class CellGrid extends Control {
 		state.targetParent = targetParent;
 		state.indicatorCol = col;
 		state.indicatorRow = row;
-		const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+		const draggedSpans = spansForRotation(state.draggedItem, state.tentativeRotation);
 		const resolved = this._resolveDropAction(
 			state.draggedItem,
 			col,
@@ -3638,7 +3576,7 @@ export default class CellGrid extends Control {
 		const sourceRow = draggedItem.getRow();
 		const tentativeRotation = state.tentativeRotation;
 
-		const draggedSpans = this._getSpansForRotation(draggedItem, tentativeRotation);
+		const draggedSpans = spansForRotation(draggedItem, tentativeRotation);
 		const sourceParent = this._getNestParentItem(draggedItem);
 		const targetParent = state.targetParent;
 		const sourceParentKey = this._frameKey(sourceParent);
@@ -3762,7 +3700,7 @@ export default class CellGrid extends Control {
 		if (!state || !this.getRotateEnabled() || !state.draggedItem.getRotatable()) return;
 
 		const newRotation = ((state.tentativeRotation + 90) % 360) as Rotation;
-		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
+		const newSpans = spansForRotation(state.draggedItem, newRotation);
 		const frame = this._getFrame(state.targetParent);
 
 		// OOB check on the rotated logical footprint. Refuses rotation
@@ -3925,7 +3863,7 @@ export default class CellGrid extends Control {
 		const oldRotation = item.getRotation();
 		const newRotation = ((oldRotation + 90) % 360) as Rotation;
 
-		const newSpans = this._getSpansForRotation(item, newRotation);
+		const newSpans = spansForRotation(item, newRotation);
 		const currentCol = item.getColumn();
 		const currentRow = item.getRow();
 

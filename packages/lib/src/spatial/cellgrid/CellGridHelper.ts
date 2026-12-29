@@ -1,4 +1,5 @@
 /** @file Internal CellGrid geometry and placement helper. @internal */
+import { findTrackIndex, overlapsRect, type GridRect } from "../GridGeometry";
 import type CellGridItem from "./CellGridItem";
 import type Rotation from "./Rotation";
 import type PlacementMode from "./PlacementMode";
@@ -56,24 +57,6 @@ export function calculatePosition(
 	const physicalRow = findTrackIndex(rowTracks, rowGap, y);
 
 	return mapPhysicalToLogical(physicalCol, physicalRow, columns, rows, rotation);
-}
-
-/**
- * Find which 1-based track contains a given pixel position along one axis.
- * Walks the track sizes plus inter-track gaps. Track intervals are half-open
- * (`[start, end)`); a position that lands in the inter-track gap is assigned
- * to the next track. Clamps to the first or last track when the position is
- * outside the range.
- */
-function findTrackIndex(tracks: number[], gap: number, pos: number): number {
-	if (pos <= 0) return 1;
-	let cursor = 0;
-	for (let i = 0; i < tracks.length; i++) {
-		const trackEnd = cursor + tracks[i];
-		if (pos < trackEnd) return i + 1;
-		cursor = trackEnd + gap;
-	}
-	return tracks.length;
 }
 
 /**
@@ -176,93 +159,7 @@ export function resizeGrowthSigns(rotation: Rotation, rtl: boolean): { x: number
 	return { x: rtl ? -physicalX : physicalX, y: physicalY };
 }
 
-function isValidPlacementRect(
-	column: number,
-	row: number,
-	columnSpan: number,
-	rowSpan: number,
-	maxColumns: number,
-	maxRows: number,
-): boolean {
-	return (
-		Number.isFinite(column) &&
-		Number.isFinite(row) &&
-		Number.isFinite(columnSpan) &&
-		Number.isFinite(rowSpan) &&
-		Number.isFinite(maxColumns) &&
-		Number.isFinite(maxRows) &&
-		columnSpan >= 1 &&
-		rowSpan >= 1 &&
-		column >= 1 &&
-		row >= 1 &&
-		column + columnSpan - 1 <= maxColumns &&
-		row + rowSpan - 1 <= maxRows
-	);
-}
-
-/**
- * Check if a cell of given dimensions fits at a position without overlapping existing items.
- * Also checks grid boundary constraints.
- *
- * @param column - 1-based target column
- * @param row - 1-based target row
- * @param columnSpan - Number of columns the item spans
- * @param rowSpan - Number of rows the item spans
- * @param maxColumns - Total columns in the grid
- * @param maxRows - Total rows in the grid
- * @param existingItems - Currently placed items to check against
- * @param excludeId - Optional id to exclude from collision checks (the item being moved)
- * @returns Whether it fits, and which existing items occupy the target area
- */
-export function checkCollision(
-	column: number,
-	row: number,
-	columnSpan: number,
-	rowSpan: number,
-	maxColumns: number,
-	maxRows: number,
-	existingItems: CellGridItem[],
-	excludeId?: string,
-): { fits: boolean; occupyingItems: CellGridItem[] } {
-	// Boundary check. Spans and coordinates must be finite and at least 1 --
-	// NaN bypasses `<` / `>` comparisons and a zero or negative span lets
-	// boundary arithmetic underflow, reporting `fits: true` for invalid rects.
-	if (!isValidPlacementRect(column, row, columnSpan, rowSpan, maxColumns, maxRows)) {
-		return { fits: false, occupyingItems: [] };
-	}
-
-	const occupyingItems: CellGridItem[] = [];
-	for (const item of existingItems) {
-		if (excludeId && item.getId() === excludeId) continue;
-
-		const spans = item.getEffectiveSpans();
-		const noOverlap =
-			item.getColumn() >= column + columnSpan ||
-			column >= item.getColumn() + spans.columnSpan ||
-			item.getRow() >= row + rowSpan ||
-			row >= item.getRow() + spans.rowSpan;
-
-		if (!noOverlap) {
-			occupyingItems.push(item);
-		}
-	}
-
-	return { fits: occupyingItems.length === 0, occupyingItems };
-}
-
-/**
- * A rectangular region on the grid. Used as an additional synthetic blocker
- * in `findNearestFreePosition` (e.g. swap's "dragged item at its new target"
- * position, which isn't represented in the actual item list yet).
- *
- * @internal Signature may change without a semver major bump.
- */
-export interface GridRect {
-	column: number;
-	row: number;
-	columnSpan: number;
-	rowSpan: number;
-}
+export { calculateDragOffset, checkCollision, type GridRect } from "../GridGeometry";
 
 /**
  * Options for `findNearestFreePosition`.
@@ -283,7 +180,7 @@ export interface FindNearestFreePositionOptions {
 	/** Total rows in the grid. */
 	maxRows: number;
 	/** Currently placed items to check against. */
-	existingItems: CellGridItem[];
+	existingItems: Pick<CellGridItem, "getId" | "getColumn" | "getRow" | "getEffectiveSpans">[];
 	/** Ids to ignore (e.g. the moving item itself, or an item being swapped aside). */
 	excludeIds: string[];
 	/** Additional rects that must not be overlapped (e.g. a dragged item projected onto its new target). */
@@ -518,28 +415,6 @@ export function findItemAtPhysicalCell(
 }
 
 /**
- * Calculate the drag offset -- where within a multi-span cell the user grabbed.
- * Used to position the dropped cell relative to where it was picked up.
- *
- * @param draggedColumn - 1-based column of the dragged item's origin
- * @param draggedRow - 1-based row of the dragged item's origin
- * @param grabColumn - 1-based column where the user clicked to start dragging
- * @param grabRow - 1-based row where the user clicked to start dragging
- * @returns The column and row offset to apply when dropping
- */
-export function calculateDragOffset(
-	draggedColumn: number,
-	draggedRow: number,
-	grabColumn: number,
-	grabRow: number,
-): { offsetColumn: number; offsetRow: number } {
-	return {
-		offsetColumn: draggedColumn - grabColumn,
-		offsetRow: draggedRow - grabRow,
-	};
-}
-
-/**
  * Options for {@link findMultiItemDisplacement}.
  *
  * @internal
@@ -731,15 +606,6 @@ function tileIntoSourceRect(
 		placed.push({ item, column: chosen.column, row: chosen.row });
 	}
 	return placed;
-}
-
-function overlapsRect(c: number, r: number, cs: number, rs: number, rect: GridRect): boolean {
-	const noOverlap =
-		rect.column >= c + cs ||
-		c >= rect.column + rect.columnSpan ||
-		rect.row >= r + rs ||
-		r >= rect.row + rect.rowSpan;
-	return !noOverlap;
 }
 
 function overlapsPlaced(

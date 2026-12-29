@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
+import GridItem from "../fuzz/grid-item.ts";
+import { findStrictSwapPosition, spansForRotation } from "../../src/spatial/GridGeometry.ts";
 import { calculateLayout } from "../../src/spatial/dynamicgrid/GridEngine.ts";
 import {
 	calculatePosition as cellCalculatePosition,
@@ -17,21 +19,107 @@ import {
 const ROTATIONS = [0, 90, 180, 270];
 const arbRotation = fc.constantFrom(...ROTATIONS);
 
-/** @import CellGridItem from "../../src/spatial/cellgrid/CellGridItem.ts" */
-/** @import BasicCellGridItem from "../../src/spatial/basiccellgrid/BasicCellGridItem.ts" */
 /** @param {string} id @param {number} col @param {number} row @param {number} colSpan @param {number} rowSpan */
 function makeFakeItem(id, col, row, colSpan, rowSpan) {
-	return /** @type {CellGridItem & BasicCellGridItem} */ ({
-		getId: () => id,
-		getKey: () => id,
-		getColumn: () => col,
-		getRow: () => row,
-		getColumnSpan: () => colSpan,
-		getRowSpan: () => rowSpan,
-		getEffectiveSpans: () => ({ columnSpan: colSpan, rowSpan: rowSpan }),
-		getVisible: () => true,
-	});
+	return new GridItem({ key: id, column: col, row, columnSpan: colSpan, rowSpan });
 }
+
+describe("Shared cell grid geometry", () => {
+	it("rejects invalid coordinates, spans and grid dimensions even without blockers", () => {
+		for (const bad of [NaN, Infinity, -Infinity, 0, -1]) {
+			for (let i = 0; i < 6; i++) {
+				const rect = /** @type {[number, number, number, number, number, number]} */ ([
+					1, 1, 2, 2, 3, 3,
+				]);
+				rect[i] = bad;
+				assert.deepEqual(cellCheckCollision(...rect, []), {
+					fits: false,
+					occupyingItems: [],
+				});
+			}
+		}
+	});
+
+	it("exchanges axes only on quarter turns", () => {
+		const item = new GridItem({ columnSpan: 2, rowSpan: 3 });
+		for (const rotation of [0, 180])
+			assert.deepEqual(spansForRotation(item, rotation), { columnSpan: 2, rowSpan: 3 });
+		for (const rotation of [90, 270])
+			assert.deepEqual(spansForRotation(item, rotation), { columnSpan: 3, rowSpan: 2 });
+		const rotated = new GridItem({ columnSpan: 2, rowSpan: 3, rotation: 90 });
+		assert.equal(cellCheckCollision(3, 2, 1, 1, 4, 4, [rotated]).fits, false);
+		assert.equal(cellCheckCollision(2, 3, 1, 1, 4, 4, [rotated]).fits, true);
+	});
+
+	it("a strict swap takes the nearest legal anchor covering the source, with row-major ties", () => {
+		const columns = 4;
+		const rows = 3;
+		const cells = Array.from({ length: columns * rows }, (_, i) => ({
+			column: 1 + (i % columns),
+			row: 1 + Math.floor(i / columns),
+		}));
+		const cell = fc.constantFrom(...cells);
+		const spans = fc.record({
+			columnSpan: fc.integer({ min: 1, max: columns }),
+			rowSpan: fc.integer({ min: 1, max: rows }),
+		});
+		fc.assert(
+			fc.property(
+				cell,
+				cell,
+				spans,
+				spans,
+				fc.subarray(cells),
+				(source, drop, dragged, displaced, blockers) => {
+					const target = { ...drop, ...dragged };
+					const others = blockers.map((pos) => new GridItem(pos));
+					// Enumerate covered cells independently of the production rectangle arithmetic.
+					const blocked = new Set([
+						...blockers,
+						...cells.filter(
+							({ column, row }) =>
+								column >= drop.column &&
+								column < drop.column + dragged.columnSpan &&
+								row >= drop.row &&
+								row < drop.row + dragged.rowSpan,
+						),
+					]);
+					const candidates = cells.filter((anchor) => {
+						const covered = cells.filter(
+							({ column, row }) =>
+								column >= anchor.column &&
+								column < anchor.column + displaced.columnSpan &&
+								row >= anchor.row &&
+								row < anchor.row + displaced.rowSpan,
+						);
+						return (
+							covered.length === displaced.columnSpan * displaced.rowSpan &&
+							covered.includes(source) &&
+							!covered.some((pos) => blocked.has(pos))
+						);
+					});
+					/** @param {{column:number,row:number}} pos */
+					const distance = (pos) =>
+						Math.abs(pos.column - source.column) + Math.abs(pos.row - source.row);
+					const expected =
+						candidates.toSorted((a, b) => distance(a) - distance(b))[0] ?? null;
+					assert.deepEqual(
+						findStrictSwapPosition({
+							source,
+							target,
+							displaced,
+							columns,
+							rows,
+							others,
+						}),
+						expected,
+					);
+				},
+			),
+			{ seed: 127, numRuns: 500 },
+		);
+	});
+});
 
 describe("GridEngine property-based verification", () => {
 	it("produces bounded, non-overlapping rects and conserves 100% area on full grids", () => {

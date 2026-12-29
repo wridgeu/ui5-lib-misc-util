@@ -10,7 +10,7 @@ Architectural conventions used across `packages/lib` (`ui5.misc.util`).
 
 - Most utilities can be copied independently. `focus/FocusHandler.ts` imports `event/addEventDelegateOnce.ts`, so copy both directories when extracting `focus`. The `event` utility works on its own. See the [extraction guide](../getting-started/extraction-guide.md).
     - Within `odata`, `ODataV2ModelPromisifier` and `ODataV4ModelHelper` share `Parser`, `ParserOutput`, `SchemaValidationError`, and `runParser` through [`odata/Parse.ts`](../../packages/lib/src/odata/Parse.ts). As a result, V4 never loads V2 and the module exposes a single `SchemaValidationError` class.
-- **`spatial/*` controls** (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) share family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `GridDragDrop.ts`, `GridShellRender.ts`, `SpatialNavigation.ts`, `StateText.ts`, `TextAlign.ts`). They also share the `library.ts` type registrations and the library-root theme entry points.
+- **`spatial/*` controls** (`cellgrid`, `basiccellgrid`, `compartmentgrid`, `dynamicgrid`, `stack`) share family-level files (`Accent.ts`, `CornerShape.ts`, `CSSGridTrack.ts`, `DropAction.ts`, `A11yHints.ts`, `GridDomUtils.ts`, `GridDragDrop.ts`, `GridGeometry.ts`, `GridShellRender.ts`, `SpatialNavigation.ts`, `StateText.ts`, `TextAlign.ts`). They also share the `library.ts` type registrations and the library-root theme entry points.
 
 ---
 
