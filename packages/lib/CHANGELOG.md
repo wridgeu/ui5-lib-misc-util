@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/wridgeu/ui5-lib-misc-util/compare/v0.1.2...v0.1.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* harden UI5 control lifecycles, grid placement and shipped types ([#7](https://github.com/wridgeu/ui5-lib-misc-util/issues/7)) ([2db7f72](https://github.com/wridgeu/ui5-lib-misc-util/commit/2db7f72ec01ff2af954f1bc9b2658590cc7c04dd))
+
 ## [0.1.2](https://github.com/wridgeu/ui5-lib-misc-util/compare/v0.1.1...v0.1.2) (2026-12-28)
 
 
