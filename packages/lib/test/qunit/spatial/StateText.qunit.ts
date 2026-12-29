@@ -202,4 +202,6 @@ QUnit.test("toCssTextAlign maps to logical values for Begin/End", (assert: Asser
 	assert.strictEqual(toCssTextAlign("Right"), "right");
 	assert.strictEqual(toCssTextAlign("Center"), "center");
 	assert.strictEqual(toCssTextAlign("Initial"), "start");
+	assert.strictEqual(toCssTextAlign("unknown"), "start");
+	assert.strictEqual(toCssTextAlign("constructor"), "start");
 });
