@@ -139,6 +139,7 @@ QUnit.test(
 	(assert) => {
 		for (const [maxHeightMode, maxHeight, exceeded] of [
 			["Total", 100, true],
+			["Total", 149.999, false],
 			["Total", 150, false],
 			["Total", 0, false],
 			["Load", 100, false],
@@ -163,6 +164,7 @@ QUnit.test(
 			[0, 0, false],
 			[100, 0, false],
 			[100, 5e-8, false],
+			[100, 1e-7, false],
 			[100, 2e-7, true],
 		] as const) {
 			const value = 100 + delta;
@@ -300,6 +302,91 @@ QUnit.test(
 );
 
 QUnit.test(
+	"automatic levels group nearby seats independently of input order and explicit IDs",
+	(assert) => {
+		const items = [
+			makeBox({ key: "upper", z: 300, x: 0 }),
+			makeBox({ key: "manual", z: 100, x: 600, layer: 1 }),
+			makeBox({ key: "near", z: 0.001, x: 1200 }),
+			makeBox({ key: "base", z: 0, x: 1800 }),
+			makeBox({ key: "next", z: 0.002, x: 2400 }),
+		];
+		for (const order of [items, items.toReversed()]) {
+			const snap = buildStackSnapshot(order, 3000, 400, 0);
+			assert.deepEqual(Object.fromEntries(snap.boxes.map(({ key, layer }) => [key, layer])), {
+				base: 1,
+				near: 1,
+				next: 2,
+				manual: 1,
+				upper: 3,
+			});
+			assert.deepEqual(
+				snap.layers.map(({ minZ }) => minZ),
+				[0, 0.002, 300],
+			);
+			assert.strictEqual(snap.hasCollisions, false);
+		}
+	},
+);
+
+QUnit.test("a tall box occupies seats strictly between its bottom and top tolerances", (assert) => {
+	const snap = buildStackSnapshot(
+		[
+			makeBox({ key: "tall", layer: 1, height: 100 }),
+			makeBox({ key: "bottom", layer: 2, z: 0.001, x: 600 }),
+			makeBox({ key: "middle", layer: 3, z: 50, x: 1200 }),
+			makeBox({ key: "top", layer: 4, z: 99.999, x: 1800 }),
+		],
+		2400,
+		400,
+		0,
+	);
+	assert.deepEqual(snap.boxes[0].layers, [1, 3]);
+});
+
+QUnit.test(
+	"top coverage counts half a footprint, excluding sheets and boxes below the seat",
+	(assert) => {
+		for (const [length, z, shape, expectedShape, covered, collision] of [
+			[300, 400, "Box", "Box", true, false],
+			[299, 400, "Box", "Box", false, false],
+			[300, 399.999, "  ", "Box", true, false],
+			[600, 399.998, "Box", "Box", false, true],
+			[600, 400, " Sheet ", "Sheet", false, false],
+		] as const) {
+			const warnings: string[] = [];
+			const { boxes } = buildStackSnapshot(
+				[makeBox({ key: "base" }), makeBox({ key: "cover", z, shape, length })],
+				600,
+				400,
+				0,
+				(message) => warnings.push(message),
+			);
+			assert.strictEqual(boxes[1].shape, expectedShape);
+			assert.strictEqual(boxes[0].isTopCovered, covered, `${length} at ${z}, '${shape}'`);
+			assert.strictEqual(boxes[1].isTopCovered, false);
+			if (collision)
+				assert.ok(warnings.some((message) => message.includes("'cover' overlaps 1")));
+			else assert.deepEqual(warnings, []);
+		}
+	},
+);
+
+QUnit.test("thin items cannot cover themselves and disjoint footprints add no area", (assert) => {
+	const snap = buildStackSnapshot(
+		[
+			makeBox({ key: "thin", height: 0.0005 }),
+			makeBox({ key: "right", x: 650, z: 1 }),
+			makeBox({ key: "below", y: 450, z: 1 }),
+		],
+		1250,
+		850,
+		0,
+	);
+	assert.strictEqual(snap.boxes[0].isTopCovered, false);
+});
+
+QUnit.test(
 	"markTopCoverage computes exact 2D union area without double-counting stacked upper boxes",
 	(assert) => {
 		const snap = buildStackSnapshot(
@@ -344,6 +431,31 @@ QUnit.test("sortBoxesForIso avoids false cycles on brick and multi-layer pattern
 		"B (y=0..200) paints behind C (y=300..400)",
 	);
 });
+
+QUnit.test(
+	"a small box in front of a long face is drawn last even when its centroid is nearer the origin",
+	(assert) => {
+		for (const [axis, extent] of [
+			["x", "length"],
+			["y", "width"],
+			["z", "height"],
+		] as const) {
+			const snap = buildStackSnapshot(
+				[
+					makeBox({ key: "wall", [extent]: 10 }),
+					makeBox({ key: "front", [axis]: 10, length: 20, width: 20, height: 20 }),
+				],
+				600,
+				400,
+				0,
+			);
+			const [wall, front] = orientSnapshotBoxes(snap, "Front");
+			assert.deepEqual(sortBoxesForIso([front, wall]), [wall, front], axis);
+			assert.deepEqual(sortBoxesForIso([wall, front]), [wall, front], axis);
+			assert.deepEqual(sortBoxesForIso([front]), [front]);
+		}
+	},
+);
 
 QUnit.test("orientBox and getOrientedBaseSize rotate coordinates across all 4 sides", (assert) => {
 	const snap = buildStackSnapshot(
@@ -421,9 +533,88 @@ QUnit.test("checkBoxCollision detects 3D overlap and ignores touching faces", (a
 	assert.strictEqual(checkBoxCollision(a, overlapping), true);
 });
 
-QUnit.test("normalizeCategoryToken and formatSvgPoints", (assert) => {
-	assert.strictEqual(normalizeCategoryToken("  euro_klt-1 "), "euro_klt-1");
-	assert.strictEqual(normalizeCategoryToken("bad token!"), "");
+QUnit.test(
+	"collision requires overlap beyond the tolerance on all three axes, in either order",
+	(assert) => {
+		const base = makeBox({ length: 10, width: 10, height: 10 });
+		for (const axis of ["x", "y", "z"] as const) {
+			for (const [position, collision] of [
+				[9, true],
+				[9.5, false],
+				[9.75, false],
+				[11, false],
+			] as const) {
+				const other = makeBox({ [axis]: position, length: 2, width: 2, height: 2 });
+				assert.strictEqual(
+					checkBoxCollision(base, other, 0.5),
+					collision,
+					`${axis}=${position}`,
+				);
+				assert.strictEqual(
+					checkBoxCollision(other, base, 0.5),
+					collision,
+					`reversed ${axis}=${position}`,
+				);
+			}
+		}
+	},
+);
+
+QUnit.test(
+	"placement rejects invalid extents before testing collisions and tolerates small Z drift",
+	(assert) => {
+		const snap = buildStackSnapshot([makeBox()], 1200, 400, 0);
+		const invalid = { fits: false, overhang: true, exceedsMaxHeight: true, collidingKeys: [] };
+		for (const value of [0, -1, NaN, Infinity]) {
+			assert.deepEqual(checkStackPlacement(snap, 0, 0, 0, value, 100, 100), invalid);
+			assert.deepEqual(checkStackPlacement(snap, 0, 0, 0, 100, value, 100), invalid);
+			assert.deepEqual(checkStackPlacement(snap, 0, 0, 0, 100, 100, value), invalid);
+		}
+		assert.deepEqual(checkStackPlacement(snap, 600, 0, -0.002, 100, 100, 100), invalid);
+		assert.strictEqual(checkStackPlacement(snap, 600, 0, -0.001, 100, 100, 100).fits, true);
+	},
+);
+
+QUnit.test(
+	"a horizontal ray through polygon vertices counts each crossing once in either winding",
+	(assert) => {
+		const diamond = [
+			{ x: 4, y: 8 },
+			{ x: 10, y: 2 },
+			{ x: 16, y: 8 },
+			{ x: 10, y: 14 },
+		];
+		for (const polygon of [diamond, diamond.toReversed()]) {
+			for (const [x, y, inside] of [
+				[5, 8, true],
+				[3, 8, false],
+				[17, 8, false],
+				[10, 3, true],
+				[7, 4, false],
+				[6, 9.5, true],
+				[6, 10.5, false],
+			] as const) {
+				assert.strictEqual(isPointInPolygon({ x, y }, polygon), inside, `(${x}, ${y})`);
+			}
+		}
+	},
+);
+
+QUnit.test("category tokens distinguish blank input from an invalid prefix or suffix", (assert) => {
+	const warnings: string[] = [];
+	const warn = (message: string): void => {
+		warnings.push(message);
+	};
+	assert.strictEqual(normalizeCategoryToken("  ", warn), "");
+	assert.strictEqual(normalizeCategoryToken("  euro_klt-1 ", warn), "euro_klt-1");
+	assert.deepEqual(warnings, []);
+	for (const invalid of ["!prefix", "bad token!"]) {
+		assert.strictEqual(normalizeCategoryToken(invalid, warn), "");
+		assert.ok(warnings.at(-1)?.includes(invalid) === true);
+	}
+});
+
+QUnit.test("formatSvgPoints rounds coordinates to a tenth", (assert) => {
 	assert.strictEqual(
 		formatSvgPoints([
 			{ x: 1.25, y: 2.5 },
@@ -431,6 +622,73 @@ QUnit.test("normalizeCategoryToken and formatSvgPoints", (assert) => {
 		]),
 		"1.3,2.5 10.0,20.0",
 	);
+});
+
+QUnit.test(
+	"isometric unit axes have equal scale and the viewing ray projects to a point",
+	(assert) => {
+		const { strategy, scale } = createIsometricProjection(1200, 800, 1400, 144, 440, 300);
+		const origin = strategy.project(0, 0, 0);
+		const x = strategy.project(1, 0, 0);
+		const y = strategy.project(0, 1, 0);
+		const z = strategy.project(0, 0, 1);
+		assert.ok(x.x > origin.x && x.y > origin.y);
+		assert.ok(y.x < origin.x && y.y > origin.y);
+		assert.ok(z.x === origin.x && z.y < origin.y);
+		for (const point of [x, y, z]) {
+			assert.ok(Math.abs(Math.hypot(point.x - origin.x, point.y - origin.y) - scale) < 1e-12);
+		}
+		assert.deepEqual(strategy.project(1, 1, 1), origin);
+	},
+);
+
+QUnit.test(
+	"isometric framing respects both margins, including zero padding and the underside of the deck",
+	(assert) => {
+		for (const [size, padding] of [
+			[200, 0],
+			[200, 16],
+			[36, 2],
+		]) {
+			const tall = createIsometricProjection(
+				1200,
+				800,
+				400,
+				144,
+				size,
+				600,
+				padding,
+			).strategy;
+			assert.ok(Math.abs(tall.project(0, 800, 0).x - padding) < 1e-9);
+			assert.ok(Math.abs(tall.project(1200, 0, 0).x - (size - padding)) < 1e-9);
+			const wide = createIsometricProjection(
+				1200,
+				800,
+				400,
+				144,
+				600,
+				size,
+				padding,
+			).strategy;
+			assert.ok(Math.abs(wide.project(0, 0, 400).y - padding) < 1e-9);
+			assert.ok(Math.abs(wide.project(1200, 800, -144).y - (size - padding)) < 1e-9);
+		}
+	},
+);
+
+QUnit.test("changing world units from millimetres to metres preserves the projection", (assert) => {
+	const mm = createIsometricProjection(400, 200, 300, 50, 440, 300).strategy;
+	const m = createIsometricProjection(0.4, 0.2, 0.3, 0.05, 440, 300).strategy;
+	const corner = mm.project(400, 200, -50);
+	const converted = m.project(0.4, 0.2, -0.05);
+	assert.ok(Math.abs(corner.x - converted.x) < 1e-9);
+	assert.ok(Math.abs(corner.y - converted.y) < 1e-9);
+});
+
+QUnit.test("a degenerate carrier projects to the center of the viewport", (assert) => {
+	const { strategy, scale } = createIsometricProjection(0, 0, 0, 0, 440, 300);
+	assert.strictEqual(scale, 1);
+	assert.deepEqual(strategy.project(0, 0, 0), { x: 220, y: 150 });
 });
 
 QUnit.test("createIsometricProjection fits overhanging boxes inside viewBox", (assert) => {
@@ -527,6 +785,41 @@ QUnit.test(
 		assert.strictEqual(invalidPlace.fits, false, "NaN placement rejected");
 		assert.strictEqual(invalidPlace.overhang, true);
 		assert.strictEqual(invalidPlace.exceedsMaxHeight, true);
+	},
+);
+
+QUnit.test("layer layout centers the rotated deck and uses the limiting margin", (assert) => {
+	const snap = buildStackSnapshot([], 400, 200, 0);
+	const wide = computeLayerLayout(snap, "Left", [], 600, 448, 10, 24);
+	assert.deepEqual(wide.toSvg(0, 0), { x: 200, y: 24 });
+	assert.deepEqual(wide.toSvg(200, 400), { x: 400, y: 424 });
+	const tall = computeLayerLayout(snap, "Front", [], 420, 600, 10, 24);
+	assert.deepEqual(tall.toSvg(0, 0), { x: 10, y: 200 });
+	assert.deepEqual(tall.fromSvg(410, 400), { x: 400, y: 200 });
+});
+
+QUnit.test(
+	"elevation reserves space only for visible limits and includes taller walls",
+	(assert) => {
+		const snap = buildStackSnapshot([], 400, 200, 700, undefined, {
+			maxHeightMode: "Total",
+			baseHeight: 100,
+		});
+		const hidden = computeElevationLayout(snap, "Front", [], 100, false, 1200, 300);
+		const visible = computeElevationLayout(snap, "Front", [], 100, true, 1200, 300);
+		assert.ok(visible.scale < hidden.scale);
+		assert.strictEqual(
+			visible.scale,
+			computeElevationLayout(snap, "Front", [], 100, false, 1200, 300, 600).scale,
+		);
+		assert.ok(
+			computeElevationLayout(snap, "Front", [], 100, true, 1200, 300, 800).scale <
+				visible.scale,
+		);
+		assert.strictEqual(
+			hidden.scale,
+			computeElevationLayout(snap, "Front", [], 100, false, 1200, 300, 100).scale,
+		);
 	},
 );
 

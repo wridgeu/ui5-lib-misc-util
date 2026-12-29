@@ -55,7 +55,7 @@ const arbBoxInput = fc.record({
  */
 /** @param {OrientedStackBox} box @param {number} rawX @param {number} rawY */
 function rayBoxMaxDepth(box, rawX, rawY) {
-	const cos30 = 0.8660254;
+	const cos30 = Math.cos(Math.PI / 6);
 	// u = x - y = rawX / cos30
 	// v = (x + y) / 2 - z = rawY  (since sin30 = 0.5)
 	// Parameterize by z:
@@ -133,7 +133,7 @@ function collectRayOcclusion(sorted) {
 
 /** @param {OrientedStackBox} ob */
 function projectRawBoxBounds(ob) {
-	const cos30 = 0.8660254;
+	const cos30 = Math.cos(Math.PI / 6);
 	const sin30 = 0.5;
 	let minX = Infinity;
 	let maxX = -Infinity;
@@ -329,7 +329,8 @@ describe("StackHelper property-based verification", () => {
 				fc.array(arbBoxInput, { minLength: 1, maxLength: 12 }),
 				fc.integer({ min: 200, max: 1000 }),
 				fc.integer({ min: 200, max: 800 }),
-				(baseL, baseW, orientation, items, vw, vh) => {
+				fc.integer({ min: 0, max: 60 }),
+				(baseL, baseW, orientation, items, vw, vh, padding) => {
 					const snap = buildStackSnapshot(items, baseL, baseW, 1500, () => {});
 					const oriented = snap.boxes.map((b) =>
 						orientBox(b, snap.baseLength, snap.baseWidth, orientation),
@@ -347,7 +348,7 @@ describe("StackHelper property-based verification", () => {
 						144,
 						vw,
 						vh,
-						30,
+						padding,
 						oriented,
 					);
 					assert.ok(Number.isFinite(scale) && scale > 0);
@@ -357,9 +358,12 @@ describe("StackHelper property-based verification", () => {
 								for (const z of [ob.box.z, ob.box.z + ob.box.height]) {
 									const pt = strategy.project(x, y, z);
 									assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.y));
-									// Account for padding=30 and +4 vertical nudge
-									assert.ok(pt.x >= -1 && pt.x <= vw + 1);
-									assert.ok(pt.y >= -1 && pt.y <= vh + 5);
+									assert.ok(
+										pt.x >= padding - 1e-9 && pt.x <= vw - padding + 1e-9,
+									);
+									assert.ok(
+										pt.y >= padding - 1e-9 && pt.y <= vh - padding + 1e-9,
+									);
 								}
 							}
 						}
@@ -489,7 +493,7 @@ describe("StackHelper property-based verification", () => {
 		);
 	});
 
-	it("sortBoxesForIso terminates and returns a full permutation on a 3-box Penrose occlusion cycle", () => {
+	it("sortBoxesForIso breaks a Penrose cycle by centroid depth, regardless of insertion order", () => {
 		const snap = buildStackSnapshot(
 			[
 				{
@@ -499,7 +503,7 @@ describe("StackHelper property-based verification", () => {
 					z: 0,
 					length: 200,
 					width: 200,
-					height: 400,
+					height: 440,
 					layer: 0,
 					shape: "Box",
 					category: "",
@@ -532,7 +536,7 @@ describe("StackHelper property-based verification", () => {
 					y: 0,
 					z: 200,
 					length: 200,
-					width: 400,
+					width: 360,
 					height: 200,
 					layer: 0,
 					shape: "Box",
@@ -550,8 +554,19 @@ describe("StackHelper property-based verification", () => {
 			() => {},
 		);
 		const oriented = snap.boxes.map((b) => orientBox(b, 1200, 1200, "Left"));
-		const sorted = sortBoxesForIso(oriented);
-		assert.deepEqual(sorted.map((o) => o.box.key).toSorted(), ["B-0", "B-1", "B-3"]);
+		// Each pair has a strict paint order along a different axis, forming a cycle.
+		const [a, b, c] = oriented;
+		for (const [back, front] of [
+			[a, b],
+			[b, c],
+			[c, a],
+		]) {
+			assert.deepEqual(sortBoxesForIso([front, back]), [back, front]);
+		}
+		// After rotation the centroid depths are 1180 (c), 1200 (b), 1220 (a).
+		for (const boxes of [oriented, oriented.toReversed(), [b, a, c]]) {
+			assert.deepEqual(sortBoxesForIso(boxes), [c, b, a]);
+		}
 	});
 
 	it("markTopCoverage matches a brute-force discrete 2D grid oracle", () => {

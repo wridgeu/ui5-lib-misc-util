@@ -48,7 +48,7 @@ Both 3D and 2D views render orientation cues automatically. `StackIsoView` draws
 `StackIsoView` projects any oriented 3D point `(x, y, z)` using true 30-degree axonometric projection (`cos(30°) = sqrt(3)/2 ≈ 0.8660254`, `sin(30°) = 0.5`). Because SVG screen coordinates grow downward (`+Y` down), `+X` projects down-right at `+30°`, `+Y` projects down-left at `+150°`, and `+Z` projects straight up (`-z`):
 
 ```text
-rawX(x, y, z) = (x - y) * 0.8660254
+rawX(x, y, z) = (x - y) * sqrt(3) / 2
 rawY(x, y, z) = (x + y) * 0.5 - z
 ```
 
@@ -56,13 +56,13 @@ To auto-frame the entire stack inside `viewBoxWidth x viewBoxHeight` without cli
 
 1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`) and the 8 corners of every oriented box. Here, `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight && maxHeight > 0 ? effectiveMaxLoadHeight : 0, carrierWallHeight, minZFloor)`.
 2. Compute the bounding box `[minX..maxX]`, `[minY..maxY]` in raw projected space.
-3. Fit uniformly with symmetric `padding` (`28` in `StackIsoView`, default `30`):
+3. Fit uniformly with symmetric `padding` (`28` in `StackIsoView`, default `30`). Negative padding counts as zero. Each axis retains at least one drawing unit.
 
 ```text
-scale   = min((viewBoxWidth - 2 * padding) / (maxX - minX),
-              (viewBoxHeight - 2 * padding) / (maxY - minY))
+scale   = min(max(1, viewBoxWidth - 2 * padding) / (maxX - minX),
+              max(1, viewBoxHeight - 2 * padding) / (maxY - minY))
 offsetX = (viewBoxWidth  - (maxX - minX) * scale) / 2 - minX * scale
-offsetY = (viewBoxHeight - (maxY - minY) * scale) / 2 - minY * scale + 4
+offsetY = (viewBoxHeight - (maxY - minY) * scale) / 2 - minY * scale
 svgX    = rawX * scale + offsetX
 svgY    = rawY * scale + offsetY
 ```

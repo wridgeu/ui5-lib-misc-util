@@ -1405,7 +1405,8 @@ export function sortBoxesForIso(oriented: readonly OrientedStackBox[]): Oriented
 
 /**
  * Default isometric projection strategy fitting the oriented carrier, stack
- * height, and any overhanging items inside an SVG viewBox.
+ * height, and any overhanging items inside an SVG viewBox. Padding applies
+ * equally to each edge and leaves at least one drawing unit per axis.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
@@ -1420,7 +1421,7 @@ export function createIsometricProjection(
 	padding = 30,
 	orientedBoxes: readonly OrientedStackBox[] = [],
 ): { strategy: StackProjectionStrategy; scale: number } {
-	const cos30 = 0.8660254;
+	const cos30 = Math.sqrt(3) / 2;
 	const sin30 = 0.5;
 
 	const rawProject = (x: number, y: number, z: number): Point2D => ({
@@ -1457,14 +1458,16 @@ export function createIsometricProjection(
 		}
 	}
 
-	const spanX = Math.max(1, maxPx - minPx);
-	const spanY = Math.max(1, maxPy - minPy);
-	const availW = Math.max(40, viewWidth - padding * 2);
-	const availH = Math.max(40, viewHeight - padding * 2);
-	const scale = Math.min(availW / spanX, availH / spanY);
+	const spanX = maxPx - minPx;
+	const spanY = maxPy - minPy;
+	const inset = Math.max(0, padding) * 2;
+	const availW = Math.max(1, viewWidth - inset);
+	const availH = Math.max(1, viewHeight - inset);
+	// A zero span imposes no constraint. A point has no intrinsic scale.
+	const scale = spanX === 0 && spanY === 0 ? 1 : Math.min(availW / spanX, availH / spanY);
 
 	const offsetX = (viewWidth - spanX * scale) / 2 - minPx * scale;
-	const offsetY = (viewHeight - spanY * scale) / 2 - minPy * scale + 4;
+	const offsetY = (viewHeight - spanY * scale) / 2 - minPy * scale;
 
 	const strategy: StackProjectionStrategy = {
 		project(x: number, y: number, z: number): Point2D {
