@@ -194,8 +194,9 @@ function readMetadataPropertyEntry(prop) {
 	return entry;
 }
 
-/** @param {ts.ObjectLiteralExpression} obj @param {string} key */
+/** @param {ts.ObjectLiteralExpression | undefined} obj @param {string} key */
 function readLiteralProperty(obj, key) {
+	if (!obj) return;
 	const value = findObjectProperty(obj, key)?.initializer;
 	return value && readLiteralValue(value);
 }
@@ -213,8 +214,8 @@ function readMetadataRelationEntry(prop, kind, defaultAgg) {
 	const type = options ? readLiteralProperty(options, "type") : readLiteralValue(init);
 	if (!options && typeof type !== "string") return null;
 	const doc = readJSDocInfo(prop);
-	const mult = options && readLiteralProperty(options, "multiple");
-	const singular = options && readLiteralProperty(options, "singularName");
+	const mult = readLiteralProperty(options, "multiple");
+	const singular = readLiteralProperty(options, "singularName");
 	// ManagedObjectMetadata defaults aggregations to many and associations to one.
 	const multiple = kind === "aggregation" ? mult !== false : Boolean(mult);
 	return {

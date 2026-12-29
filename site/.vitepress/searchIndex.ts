@@ -114,14 +114,17 @@ function appendEntries(
 	}
 }
 
+function appendDescription(parts: string[], doc: Pick<ApiSymbol, "summary" | "description">): void {
+	if (doc.summary) parts.push(doc.summary);
+	if (doc.description && doc.description !== doc.summary) parts.push(doc.description);
+}
+
 function summarizeApiSymbol(sym: ApiSymbol): string {
 	const parts: string[] = [sym.name, sym.fqn];
-	if (sym.summary) parts.push(sym.summary);
-	if (sym.description) parts.push(sym.description);
+	appendDescription(parts, sym);
 	appendEntries(parts, sym.values);
 	for (const ctor of sym.members?.constructors ?? []) {
-		if (ctor.summary) parts.push(ctor.summary);
-		if (ctor.description && ctor.description !== ctor.summary) parts.push(ctor.description);
+		appendDescription(parts, ctor);
 		for (const [name, description] of Object.entries(ctor.paramsDoc ?? {})) {
 			parts.push(name, description);
 		}
@@ -142,12 +145,15 @@ function summarizeApiSymbol(sym: ApiSymbol): string {
 function buildApiSections(mod: ApiModule, slug: string): SearchSection[] {
 	const displayName = getModuleDisplayName(mod, slug);
 	const pageTitle = `API: ${displayName}`;
-	const textParts = [mod.id, mod.fqn, ...mod.symbols.map((s) => summarizeApiSymbol(s))];
+	const textParts = [
+		cleanPlainText(`${mod.id} ${mod.fqn}`),
+		...mod.symbols.map(summarizeApiSymbol),
+	];
 	return [
 		{
 			anchor: "",
 			titles: [pageTitle],
-			text: cleanPlainText(textParts.join(" ")),
+			text: textParts.join(" "),
 		},
 	];
 }
