@@ -810,11 +810,51 @@ describe("run-server lifecycle wrapper", () => {
 });
 
 describe("GitHub Actions workflow hygiene", () => {
+	/** @typedef {{
+	 *   id?: string, if?: string, uses?: string, run?: string, "working-directory"?: string,
+	 *   env?: Record<string, string>, with?: {ref?: string, path?: string}
+	 * }} Step */
+	/** @param {string} workflow @param {string} job */
+	function jobSteps(workflow, job) {
+		const source = readFileSync(join(ROOT, ".github/workflows", workflow), "utf8");
+		const parsed = /** @type {{jobs: Record<string, {steps: Step[]}>}} */ (load(source));
+		return parsed.jobs[job].steps;
+	}
+
+	it("does not trigger release-please for a manual tag rebuild", () => {
+		const steps = jobSteps("release.yml", "release-please");
+		const [primary, retry] = steps.filter((step) =>
+			step.uses?.startsWith("googleapis/release-please-action@"),
+		);
+		assert.equal(primary.if, "inputs.rebuild-tag == ''");
+		assert.equal(retry.if, `steps.${primary.id}.outcome == 'failure'`);
+	});
+
+	it("validates the requested Pages release before checkout or any build", () => {
+		const steps = jobSteps("docs.yml", "deploy-docs");
+		const validate = steps.findIndex((step) =>
+			step.run?.includes("publish-pages.mjs --check-tag"),
+		);
+		const work = steps.findIndex(
+			(step) => step.with?.ref?.includes("inputs.tag") || step.run?.includes("build:docs"),
+		);
+		assert.ok(validate >= 0 && validate < work);
+		assert.equal(steps[validate].if, "inputs.tag != ''");
+		assert.equal(steps[validate].env?.RELEASE_TAG, "${{ inputs.tag }}");
+		assert.ok(steps[validate].run?.includes('"${RELEASE_TAG}"'));
+
+		const check = (/** @type {string} */ tag) =>
+			spawnSync(process.execPath, ["scripts/docs/publish-pages.mjs", "--check-tag", tag], {
+				cwd: ROOT,
+			});
+		assert.equal(check("v0.1.0").status, 0);
+		for (const tag of ["", "next", "main", "v0.1.0/extra", "v1.2"]) {
+			assert.equal(check(tag).status, 1, tag);
+		}
+	});
+
 	it("keeps the Pages publisher on the workflow revision when building an older tag", () => {
-		const source = readFileSync(join(ROOT, ".github/workflows/docs.yml"), "utf8");
-		/** @typedef {{run?: string, uses?: string, with?: {ref?: string, path?: string}, "working-directory"?: string}} Step */
-		const workflow = /** @type {{jobs: Record<string, {steps: Step[]}>}} */ (load(source));
-		const { steps } = workflow.jobs["deploy-docs"];
+		const steps = jobSteps("docs.yml", "deploy-docs");
 		const tag = steps.find(
 			(step) =>
 				step.uses?.startsWith("actions/checkout@") &&

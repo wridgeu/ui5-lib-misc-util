@@ -46,6 +46,12 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Validate requested release tag
+        if: inputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node scripts/docs/publish-pages.mjs --check-tag "${RELEASE_TAG}"
+
       - name: Cache UI5 framework resources
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
