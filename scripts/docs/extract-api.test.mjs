@@ -732,11 +732,15 @@ describe("checkSiteBuild", () => {
 						'<div class="sdk-mermaid pele"><svg viewBox="0 0 10 10"></svg></div>',
 						`<a href="https://github.com/wridgeu/ui5-lib-misc-util/blob/${wrongRef}/README.md">Source</a>`,
 						`<img src='https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/${wrongRef}/a.png'>`,
+						`<a href="${base}missing" target="_BLanK">Broken</a>`,
 					].join("\n"),
 				);
 				const errors = checkSiteBuild(tmp, base).errors;
-				assert.equal(errors.length, 2);
-				assert.ok(errors.every((e) => e.includes("unexpected repository ref")));
+				assert.equal(
+					errors.filter((e) => e.includes("unexpected repository ref")).length,
+					2,
+				);
+				assert.ok(errors.some((e) => e.includes("broken new-tab link")));
 			} finally {
 				rmSync(tmp, { recursive: true, force: true });
 			}

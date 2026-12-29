@@ -36,7 +36,7 @@ export function* htmlTargets(html) {
 			url: image ? attrs.src : attrs.href,
 			id: attrs.id,
 			name: attrs.name,
-			target: attrs.target,
+			opensNewTab: attrs.target?.toLowerCase() === "_blank",
 		};
 	}
 }
@@ -173,8 +173,9 @@ function sourceLinks(source, events) {
 				});
 			} else {
 				const link = stack.pop();
-				if (link?.destination) targets.push(link);
-				else if (link && !link.inline && link.id) references.push(link);
+				if (!link) continue;
+				if (link.destination || node.type === "definition") targets.push(link);
+				else if (!link.inline && link.id) references.push(link);
 			}
 			continue;
 		}
@@ -197,12 +198,14 @@ function* linkEdits(source, events, resolveLink) {
 	const { targets, references } = sourceLinks(source, events);
 	for (const link of targets) {
 		const { node, destination, id, standalone, title } = link;
-		if (!destination) continue;
+		const uses = node.type === "definition" ? (references.get(id) ?? []) : [link];
+		// CommonMark uses the first definition of a label, even if its URL is empty.
+		if (node.type === "definition") references.delete(id);
+		if (!uses.length || !destination) continue;
 		const from = destination.start.offset;
 		const to = destination.end.offset;
 		const target = markdown.utils.unescapeAll(source.slice(from, to));
-		const uses = node.type === "definition" ? (references.get(id) ?? []) : [link];
-		const image = uses.length > 0 && uses.every((use) => use.node.type === "image");
+		const image = uses.every((use) => use.node.type === "image");
 		const replacement = resolveLink(target, image, standalone);
 		if (!replacement) continue;
 		if ("component" in replacement) {

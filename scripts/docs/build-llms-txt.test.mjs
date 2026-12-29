@@ -247,6 +247,8 @@ describe("summary and snippet helpers", () => {
 			"[pic]: ../../site/public/images/feedback/waveforms.svg",
 			"[dl]: ../../site/public/images/feedback/waveforms.svg",
 			'[SHARED]: ../../site/public/images/feedback/waveforms.svg "Wave"',
+			"[shared]: ../../site/public/images/feedback/waveforms.svg",
+			"[DL]: ../../site/public/images/feedback/waveforms.svg",
 		].join("\n");
 		const rewritten = rewriteGuideMarkdown(source, file, {
 			rootDir: ROOT,
@@ -266,6 +268,11 @@ describe("summary and snippet helpers", () => {
 		]);
 		assert.equal(rewritten.match(/\{target="_blank"\}/g)?.length, 3);
 		assert.ok(parser.render(rewritten).includes('title="Wave"'));
+		const emptyFirst = "[download][ref]\n\n[ref]: <>\n[REF]: ignored.md";
+		assert.equal(
+			rewriteMarkdown(emptyFirst, () => ({ url: "/wrong" })),
+			emptyFirst,
+		);
 	});
 
 	it("consumes the entire directive before resolving links in the remaining Markdown", () => {

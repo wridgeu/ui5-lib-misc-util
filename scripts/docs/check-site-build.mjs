@@ -83,7 +83,7 @@ const UNRENDERED_VUE_TAGS = VUE_COMPONENT_NAMES.map((name) => `<${name.toLowerCa
  */
 function checkHtmlLinks(rel, html, errors, base, files) {
 	const repoRef = resolveRepoRefFromBase(base);
-	for (const { url, target, image } of htmlTargets(html)) {
+	for (const { url, opensNewTab, image } of htmlTargets(html)) {
 		if (!url) continue;
 		const parsed = URL.parse(url, "https://example.invalid");
 		if (!parsed) continue;
@@ -92,7 +92,7 @@ function checkHtmlLinks(rel, html, errors, base, files) {
 			errors.push(`${rel}: unrewritten relative repo link ${url}`);
 		}
 		// Root-relative images and links that open a new tab bypass VitePress's router.
-		if (!image && target !== "_blank") continue;
+		if (!image && !opensNewTab) continue;
 		if (!url.startsWith("/") || parsed.origin !== "https://example.invalid") continue;
 		if (!parsed.pathname.startsWith(base)) {
 			const label = image ? "image src" : "new-tab link";
