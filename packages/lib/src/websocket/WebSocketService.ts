@@ -285,8 +285,8 @@ export type WebSocketService$HeartbeatProbeEvent = Event<
  */
 export default class WebSocketService extends EventProvider {
 	private _socket: UI5WebSocket | null = null;
-	private _closed = false;
-	private _serverClosedNormally = false;
+	// Both a manual close and a normal server close suspend automatic retries.
+	private _retryPhase: "ready" | "checking" | "retrying" | "closed" = "ready";
 	private _destroyed = false;
 	private _connectionUrl = "";
 	private _usePCP = false;
@@ -297,8 +297,6 @@ export default class WebSocketService extends EventProvider {
 	private readonly _heartbeatTimeout: number;
 	private _heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 	private _watchdogTimer: ReturnType<typeof setTimeout> | null = null;
-	private _retrying = false;
-	private _reconnecting = false;
 	private _reconnectEpoch = 0;
 	private readonly _beforeReconnect?: () => Promise<boolean | void> | boolean | void;
 	private readonly _onOnlineBound: (() => void) | null = null;
@@ -400,6 +398,7 @@ export default class WebSocketService extends EventProvider {
 	 * @example
 	 * const ws = new WebSocketService();
 	 * ws.setupConnection("/ws/notifications");
+	 * ws.close();
 	 * ws.setupConnection("/sap/bc/apc/sap/my_channel", true);
 	 */
 	public setupConnection(url: string, usePCP?: boolean): void {
@@ -417,20 +416,15 @@ export default class WebSocketService extends EventProvider {
 			return;
 		}
 
-		// An external setupConnection() call starts a fresh connection lifecycle:
-		// invalidate any in-flight beforeReconnect hook, cancel pending timers,
-		// and clear sticky exhaustion / backoff.
-		if (!this._retrying) {
-			const epoch = ++this._reconnectEpoch;
-			this._reconnecting = false;
+		// Consume the retry before invoking any callback. A listener starting
+		// another connection must get its own generation and retry budget.
+		const retrying = this._retryPhase === "retrying";
+		this._retryPhase = "ready";
+		const epoch = ++this._reconnectEpoch;
+		if (!retrying) {
 			this._retryStrategy.reset();
-			// A synchronous retryReset listener may have closed/destroyed the service
-			// or started another setupConnection(); re-check before opening a socket.
-			if (this._reconnectEpoch !== epoch || this._destroyed || this._socket !== null) return;
+			if (!this._canRetry(epoch)) return;
 		}
-
-		this._closed = false;
-		this._serverClosedNormally = false;
 		this._connectionUrl = url;
 		this._usePCP = usePCP ?? false;
 
@@ -446,13 +440,7 @@ export default class WebSocketService extends EventProvider {
 				error instanceof Error ? error.message : String(error),
 			);
 			this.fireError({});
-			// An error listener may have called close() or bound a replacement
-			// socket; either way there is nothing left to retry.
-			if (this._closed || this._destroyed || this._socket !== null) return;
-			// Construction failed (malformed URL, security error, etc). Drive the
-			// retry path so consumers see the failure progress toward
-			// retryMaxAttemptsReached instead of a silent dead chain.
-			this._scheduleReconnect();
+			this._scheduleReconnect(epoch);
 			return;
 		}
 
@@ -547,21 +535,10 @@ export default class WebSocketService extends EventProvider {
 	 * consistent close signal whether or not a socket was bound.
 	 */
 	public close(): void {
-		if (this._stableTimer !== null) {
-			clearTimeout(this._stableTimer);
-			this._stableTimer = null;
-		}
-		this._disarmHeartbeat();
 		this._reconnectEpoch++;
-		this._reconnecting = false;
-		this._closed = true;
+		this._retryPhase = "closed";
+		this._releaseSocket()?.close();
 		this._retryStrategy.reset();
-		const socket = this._socket;
-		this._socket = null;
-		if (socket !== null) {
-			this._detachSocket(socket);
-			socket.close();
-		}
 		this.fireClose({ code: undefined, reason: "manual" });
 	}
 
@@ -588,8 +565,10 @@ export default class WebSocketService extends EventProvider {
 			return;
 		}
 		if (this._socket !== null) {
+			const epoch = this._reconnectEpoch;
 			this.close();
-			if (this._destroyed || this._socket !== null) return;
+			if (this._reconnectEpoch !== epoch + 1 || this._destroyed || this._socket !== null)
+				return;
 		}
 		this.setupConnection(this._connectionUrl, this._usePCP);
 	}
@@ -823,7 +802,7 @@ export default class WebSocketService extends EventProvider {
 		this.fireOpen({});
 		// An open listener may have called close() or switched endpoints; do
 		// not arm a stability timer against a closed or unopened socket.
-		if (this._closed || this._socket !== socket) return;
+		if (this._retryPhase === "closed" || this._socket !== socket) return;
 		// Reset the retry counter only once the connection stays open, or a peer that
 		// accepts the handshake and drops at once would retry forever.
 		if (this._stabilityThreshold === 0) {
@@ -847,21 +826,42 @@ export default class WebSocketService extends EventProvider {
 		socket.detachMessage(this._onMessage, this);
 	}
 
-	private _scheduleReconnect(): void {
-		this._retryStrategy.schedule(() => {
-			this._attemptReconnect();
-		});
+	/** Detach the old transport before notifying listeners that can bind another. */
+	private _releaseSocket(): UI5WebSocket | null {
+		if (this._stableTimer !== null) {
+			clearTimeout(this._stableTimer);
+			this._stableTimer = null;
+		}
+		this._disarmHeartbeat();
+		const socket = this._socket;
+		this._socket = null;
+		if (socket) this._detachSocket(socket);
+		return socket;
 	}
 
-	private _attemptReconnect(): void {
-		if (this._closed || this._destroyed || this._socket !== null || this._reconnecting) return;
+	private _canRetry(epoch: number): boolean {
+		return (
+			epoch === this._reconnectEpoch &&
+			this._retryPhase === "ready" &&
+			!this._destroyed &&
+			this._socket === null
+		);
+	}
+
+	private _scheduleReconnect(epoch: number): void {
+		if (this._canRetry(epoch))
+			this._retryStrategy.schedule(() => this._attemptReconnect(epoch));
+	}
+
+	private _attemptReconnect(epoch: number): void {
+		if (!this._canRetry(epoch)) return;
 		if (!this._beforeReconnect) {
 			logger.info("WebSocketService: reconnect attempt");
 			this._openForRetry();
 			return;
 		}
-		this._reconnecting = true;
-		void this._runBeforeReconnect(this._reconnectEpoch);
+		this._retryPhase = "checking";
+		void this._runBeforeReconnect(epoch);
 	}
 
 	private async _runBeforeReconnect(epoch: number): Promise<void> {
@@ -875,21 +875,12 @@ export default class WebSocketService extends EventProvider {
 				error instanceof Error ? error.message : String(error),
 			);
 			proceed = false;
-		} finally {
-			if (epoch === this._reconnectEpoch) {
-				this._reconnecting = false;
-			}
 		}
-		if (
-			epoch !== this._reconnectEpoch ||
-			this._closed ||
-			this._destroyed ||
-			this._socket !== null
-		) {
-			return;
-		}
+		if (epoch !== this._reconnectEpoch) return;
+		this._retryPhase = "ready";
+		if (!this._canRetry(epoch)) return;
 		if (!proceed) {
-			this._scheduleReconnect();
+			this._scheduleReconnect(epoch);
 			return;
 		}
 		logger.info("WebSocketService: reconnect attempt");
@@ -897,59 +888,38 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	private _openForRetry(): void {
-		this._retrying = true;
+		this._retryPhase = "retrying";
 		try {
 			this.setupConnection(this._connectionUrl, this._usePCP);
 		} finally {
-			this._retrying = false;
+			if (this._retryPhase === "retrying") this._retryPhase = "ready";
 		}
 	}
 
 	private _resumeFromNetworkEvent(): void {
+		const epoch = this._reconnectEpoch;
 		if (
-			this._destroyed ||
-			this._closed ||
-			this._serverClosedNormally ||
-			this._socket !== null ||
-			this._connectionUrl === "" ||
-			this._reconnecting ||
+			!this._canRetry(epoch) ||
+			!this._connectionUrl ||
 			this._retryStrategy.getMaxAttempts() === 0
-		) {
+		)
 			return;
-		}
 		this._retryStrategy.reset();
-		if (this._destroyed || this._closed || this._socket !== null) return;
-		this._attemptReconnect();
+		this._attemptReconnect(epoch);
 	}
 
 	private _onClose(event: WebSocket$CloseEvent): void {
-		if (this._stableTimer !== null) {
-			clearTimeout(this._stableTimer);
-			this._stableTimer = null;
-		}
-		this._disarmHeartbeat();
-		const socket = this._socket;
-		this._socket = null;
-		if (socket !== null) {
-			this._detachSocket(socket);
-		}
+		const epoch = this._reconnectEpoch;
+		this._releaseSocket();
 		// @openui5/types declares `WebSocket$CloseEventParameters.code` as
 		// `string` while the runtime CloseEvent.code is a numeric uint16;
 		// verified still divergent at @openui5/types 1.140. Coerce here so
 		// consumers always see a number.
 		const params = event.getParameters() as { code?: string | number };
 		const code = params.code !== undefined ? Number(params.code) : undefined;
-		if (code === 1000) {
-			this._serverClosedNormally = true;
-		}
+		if (code === 1000) this._retryPhase = "closed";
 		this.fireClose({ code, reason: "socket" });
-
-		// A close listener that called close() or opened a new socket has opted out of the retry.
-		if (this._closed || this._destroyed || this._socket !== null) return;
-
-		if (code !== 1000) {
-			this._scheduleReconnect();
-		}
+		this._scheduleReconnect(epoch);
 	}
 
 	private _onMessage(event: WebSocket$MessageEvent): void {
@@ -1022,23 +992,15 @@ export default class WebSocketService extends EventProvider {
 	 * reconnect right away.
 	 */
 	private _onWatchdogExpire(): void {
-		const socket = this._socket;
-		if (socket === null) return;
+		const epoch = this._reconnectEpoch;
+		const socket = this._releaseSocket();
+		if (!socket) return;
 		logger.info(
 			"WebSocketService: heartbeat watchdog expired; detaching socket to trigger retry",
 		);
-		if (this._stableTimer !== null) {
-			clearTimeout(this._stableTimer);
-			this._stableTimer = null;
-		}
-		this._disarmHeartbeat();
-		this._socket = null;
-		this._detachSocket(socket);
 		socket.close();
 		this.fireClose({ code: undefined, reason: "watchdog" });
-
-		if (this._closed || this._destroyed || this._socket !== null) return;
-		this._scheduleReconnect();
+		this._scheduleReconnect(epoch);
 	}
 
 	/** Attaches a handler to the `heartbeatProbe` event. */
