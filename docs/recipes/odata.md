@@ -110,9 +110,9 @@ The plain read passes a Zod schema as `parse`. The promisifier validates the res
 
 <<< ../../packages/demo-app/webapp/model/inboundSchemas.ts#doc:odata-zod-schema
 
-The library uses only the types from `@standard-schema/spec`. The demo installs `zod` and imports [Zod Mini](https://zod.dev/packages/mini) through its named exports. [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) converts those exports into a UI5 module during `ui5 serve` and `ui5 build`. See the [demo configuration](../../packages/demo-app/ui5.yaml). Other Standard Schema validators, including Valibot and ArkType, also work with `parse`.
+The library uses only the types from `@standard-schema/spec`. The demo installs `zod` and imports [Zod Mini](https://zod.dev/packages/mini) through its named `z` export. [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) converts the package into a UI5 module during `ui5 serve` and `ui5 build`. See the [demo configuration](../../packages/demo-app/ui5.yaml). Other Standard Schema validators, including Valibot and ArkType, also work with `parse`.
 
-See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
+See how [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts) uses the validators in [`inboundSchemas.ts`](../../packages/demo-app/webapp/model/inboundSchemas.ts).
 
 ## Recipe: promisified V2 `callFunction` with a parent-LOCK rejection
 
@@ -128,7 +128,9 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 `ODataV4ModelHelper` is component-scoped like the V2 promisifier. `Component.init()` creates it from the `v4` model and `exit()` destroys it. The controller caches it in `onInit` (`this._odataV4 = this.getOwnerComponent().getODataV4Helper()`) and reuses `_run(labelKey, invoke)`.
 
-`requestObject` takes the entity set and full key as an `EntityTarget`. The helper builds the key predicate from `$metadata`, so you do not quote values by hand. `parameters` holds binding parameters such as `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read because both services share field names. The parse-failure variant extends the schema to require `LOCK`, so the read succeeds but rejects with `SchemaValidationError`.
+`requestObject` takes the entity set and full key as an `EntityTarget`. The helper builds the key predicate from `$metadata`, so you do not quote values by hand. `parameters` holds binding parameters such as `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read because both services share field names. `LockedWarehouseOrder` extends the schema to require `LOCK`. A successful response for an open order then fails validation with `SchemaValidationError`.
+
+<<< ../../packages/demo-app/webapp/model/inboundSchemas.ts#doc:odata-v4-locked-schema
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-constants
 

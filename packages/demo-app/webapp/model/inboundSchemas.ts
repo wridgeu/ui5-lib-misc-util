@@ -17,10 +17,12 @@ export const WarehouseOrder = z.looseObject(
 );
 // #endregion doc:odata-zod-schema
 
+// #region doc:odata-v4-locked-schema
 /** A stricter read for the V4 validation failure example. */
 export const LockedWarehouseOrder = z.extend(WarehouseOrder, {
 	WarehouseOrderStatus: z.literal("LOCK", errors),
 });
+// #endregion doc:odata-v4-locked-schema
 
 // #region doc:odata-v4-task-schema
 /** Task fields returned by the V4 confirmation action. */
