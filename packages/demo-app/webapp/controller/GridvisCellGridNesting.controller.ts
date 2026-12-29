@@ -138,20 +138,21 @@ export default class GridvisCellGridNesting extends BaseController<TypedJSONMode
 	 * would: the control writes nothing, so the handler applies the move once
 	 * the (simulated) backend call has succeeded.
 	 */
-	public onLiteralDrop(event: CellGrid$DropEvent): void {
+	public async onLiteralDrop(event: CellGrid$DropEvent): Promise<void> {
 		const item = event.getParameter("draggedItem");
 		const result = event.getParameter("result");
 		if (!result?.success || !item) return;
 		const parentKey = event.getParameter("targetParentKey")!;
 		const column = event.getParameter("targetColumn")!;
 		const row = event.getParameter("targetRow")!;
-		void Promise.resolve().then(() => {
-			item.setParentKey(parentKey).setColumn(column).setRow(row);
-			this._log("literal drop", `${this._label(item)} -> ${parentKey}@(${column},${row})`);
-		});
+		const view = this.getView()!;
+		await Promise.resolve();
+		if (view.isDestroyed() || item.isDestroyed()) return;
+		item.setParentKey(parentKey).setColumn(column).setRow(row);
+		this._log("literal drop", `${this._label(item)} -> ${parentKey}@(${column},${row})`);
 	}
 
-	public onDrop(event: CellGrid$DropEvent): void {
+	public async onDrop(event: CellGrid$DropEvent): Promise<void> {
 		const action = event.getParameter("action");
 		const result = event.getParameter("result");
 		const draggedItem = event.getParameter("draggedItem");
@@ -193,7 +194,7 @@ export default class GridvisCellGridNesting extends BaseController<TypedJSONMode
 				row: placement.row,
 			})),
 		];
-		void this._packOnTray(moves, "drop");
+		await this._packOnTray(moves, "drop");
 	}
 
 	public onRefresh(): void {
