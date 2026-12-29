@@ -9967,6 +9967,161 @@ QUnit.test(
 	},
 );
 
+QUnit.module("CellGrid - callbacks during gesture changes");
+
+async function gestureGrid() {
+	const item = createItem({ key: "A", column: 1, row: 1, rowSpan: 2 });
+	const other = createItem({ key: "B", column: 3, row: 1 });
+	const grid = createCellGrid({
+		columns: 4,
+		rows: 3,
+		cellWidth: "60px",
+		cellHeight: "60px",
+		dragDropEnabled: true,
+		tapMoveEnabled: true,
+		resizeEnabled: true,
+		rotateEnabled: true,
+		items: [item, other],
+	});
+	grid.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = item.getDomRef() as HTMLElement;
+	cell.focus();
+	return { grid, item, other, cell };
+}
+
+for (const mode of ["pointer", "keyboard"] as const) {
+	QUnit.test(`${mode} resize honors an opt-out from dragEnd`, async (assert) => {
+		const { grid, cell } = await gestureGrid();
+		try {
+			grid.attachDragEnd(() => {
+				assert.step("end");
+				grid.setResizeEnabled(false);
+			});
+			dispatchKey(cell, " ", "Space");
+			assert.strictEqual(gestureOf(grid).kind, "keyboardDrag");
+			if (mode === "pointer") {
+				const grip = cell.querySelector<HTMLElement>("[data-cellgrid-resize-grip]")!;
+				const { right, bottom } = cell.getBoundingClientRect();
+				dispatchPointer(grip, "pointerdown", right - 1, bottom - 1);
+			} else dispatchKey(cell, " ", "Space", true);
+			assert.verifySteps(["end"]);
+			assert.strictEqual(gestureOf(grid).kind, "idle");
+			assert.notOk(indicatorIsVisible(grid));
+		} finally {
+			grid.destroy();
+		}
+	});
+
+	QUnit.test(
+		`${mode} drag cannot pick up an item locked while ending a tap move`,
+		async (assert) => {
+			const { grid, item, cell } = await gestureGrid();
+			try {
+				grid.ontap({ target: cell } as unknown as jQuery.Event);
+				assert.strictEqual(gestureOf(grid).kind, "tapMove");
+				grid.attachDragEnd(() => {
+					assert.step("end");
+					item.setMovable(false);
+				});
+				grid.attachDragStart(() => assert.step("start"));
+				if (mode === "keyboard") dispatchKey(cell, " ", "Space");
+				else {
+					const event = {
+						getParameter(name: string) {
+							if (name === "target") return item;
+							if (name === "browserEvent") return { target: cell };
+							if (name === "dragSession") return {};
+							return undefined;
+						},
+						preventDefault() {},
+					};
+					(grid as unknown as { _onDragStart(e: typeof event): void })._onDragStart(
+						event,
+					);
+				}
+				assert.verifySteps(["end"]);
+				assert.strictEqual(gestureOf(grid).kind, "idle");
+			} finally {
+				grid.destroy();
+			}
+		},
+	);
+}
+
+QUnit.test(
+	"a gesture started from dragEnd takes precedence over a pending resize",
+	async (assert) => {
+		const { grid, cell } = await gestureGrid();
+		try {
+			dispatchKey(cell, " ", "Space");
+			grid.attachEventOnce("dragEnd", () =>
+				grid.ontap({ target: cell } as unknown as jQuery.Event),
+			);
+			dispatchKey(cell, " ", "Space", true);
+			assert.strictEqual(gestureOf(grid).kind, "tapMove");
+		} finally {
+			grid.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"detaching a tap target in dragStart cannot turn the gesture into a press",
+	async (assert) => {
+		const { grid, item, cell } = await gestureGrid();
+		try {
+			grid.attachDragStart(() => {
+				grid.removeItem(item);
+			});
+			grid.attachPress(() => assert.step("press"));
+			grid.ontap({ target: cell } as unknown as jQuery.Event);
+			assert.verifySteps([]);
+		} finally {
+			grid.destroy();
+			item.destroy();
+		}
+	},
+);
+
+QUnit.test("the rotation shortcut cannot change a pointer resize in progress", async (assert) => {
+	const { grid, item, cell } = await gestureGrid();
+	try {
+		const grip = cell.querySelector<HTMLElement>("[data-cellgrid-resize-grip]")!;
+		const { right, bottom } = cell.getBoundingClientRect();
+		dispatchPointer(grip, "pointerdown", right - 1, bottom - 1);
+		assert.strictEqual(gestureOf(grid).kind, "pointerResize");
+		dispatchKey(cell, "r", "KeyR");
+		assert.strictEqual(item.getRotation(), 0);
+	} finally {
+		grid.destroy();
+	}
+});
+
+for (const change of ["detach", "disable", "occupy"] as const) {
+	QUnit.test(
+		`rotation rechecks the proposal after rotateRequested (${change})`,
+		async (assert) => {
+			const { grid, item, other, cell } = await gestureGrid();
+			try {
+				grid.attachRotateRequested(() => {
+					assert.step("request");
+					if (change === "detach") grid.removeItem(item);
+					else if (change === "disable") grid.setRotateEnabled(false);
+					else other.setColumn(2);
+				});
+				grid.attachRotate(() => assert.step("rotated"));
+				dispatchKey(cell, "r", "KeyR");
+				assert.verifySteps(["request"]);
+				assert.strictEqual(item.getRotation(), 0);
+			} finally {
+				grid.destroy();
+				if (!item.isDestroyed()) item.destroy();
+			}
+		},
+	);
+}
+
 QUnit.module("CellGrid - P0 correctness regressions");
 
 QUnit.test(

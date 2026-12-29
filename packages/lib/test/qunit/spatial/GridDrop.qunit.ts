@@ -34,6 +34,33 @@ function press(item: BasicCellGridItem | CellGridItem, key: string): void {
 for (const kind of ["BasicCellGrid", "CellGrid"] as const) {
 	QUnit.module(`${kind} drop lifecycle`);
 
+	QUnit.test(
+		"a filter that cancels keyboard dragging cannot restore its indicator",
+		async (assert) => {
+			const grid = createGrid(kind, false);
+			const item = grid.getItems()[0];
+			grid.setDropFilter((_item: unknown, column: number) => {
+				if (column === 2) grid.setColumns(6);
+				return true;
+			});
+			grid.attachEvent("dragEnd", () => assert.step("end"));
+			try {
+				grid.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				press(item, " ");
+				press(item, "ArrowRight");
+				assert.verifySteps(["end"]);
+				assert.ok(
+					grid
+						.getDomRef("dropIndicator")!
+						.classList.contains(`ui5MiscUtil${kind}DropIndicator--hidden`),
+				);
+			} finally {
+				grid.destroy();
+			}
+		},
+	);
+
 	for (const change of ["fill", "replace", "relocate"] as const) {
 		QUnit.test(
 			`dropRequested cannot ${change} a target and commit the old plan`,

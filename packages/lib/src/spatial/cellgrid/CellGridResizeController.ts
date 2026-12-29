@@ -63,8 +63,8 @@ export interface CellGridResizeHost {
 	fireResizeRequested(params: ResizeEventParams): boolean;
 	fireResize(params: ResizeEventParams): void;
 	announce(key: string, ...args: (string | number)[]): void;
-	cancelKeyboardDrag(): void;
-	cancelTapMove(): void;
+	/** A dragEnd listener can start another gesture before returning control. */
+	cancelMove(): boolean;
 }
 
 function axisPitch(sizePx: number, span: number, gapPx: number): number | null {
@@ -336,8 +336,7 @@ export class CellGridResizeController extends BaseObject {
 
 		if (host.getPointerState()) this.cancelPointerResize();
 		this.cancelKeyboardResize();
-		host.cancelKeyboardDrag();
-		host.cancelTapMove();
+		if (!host.cancelMove() || !this._canResize(item)) return;
 
 		const cellRect = cell.getBoundingClientRect();
 		const axesSwapped = host.axesSwapped(item);
@@ -461,8 +460,7 @@ export class CellGridResizeController extends BaseObject {
 		const host = this._host;
 		if (!host) return;
 		if (host.getPointerState()) this.cancelPointerResize();
-		host.cancelKeyboardDrag();
-		host.cancelTapMove();
+		if (!host.cancelMove() || !this._canResize(item)) return;
 		const startColSpan = item.getColumnSpan();
 		const startRowSpan = item.getRowSpan();
 		host.setKeyboardState({

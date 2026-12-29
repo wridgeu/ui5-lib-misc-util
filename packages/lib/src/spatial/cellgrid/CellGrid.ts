@@ -1014,8 +1014,11 @@ export default class CellGrid extends Control {
 				this.fireResize(params);
 			},
 			announce: (key, ...args) => this._announce(key, ...args),
-			cancelKeyboardDrag: () => this._cancelKeyboardDrag(),
-			cancelTapMove: () => this._cancelTapMove(),
+			cancelMove: () => {
+				if (this._gesture.kind === "tapMove") this._cancelTapMove();
+				else this._cancelKeyboardDrag();
+				return !this.isDestroyed() && this._gesture.kind === "idle";
+			},
 		});
 		// Register UI5 event delegates so the framework dispatches
 		// onBeforeRendering / onAfterRendering to each collaborator automatically.
@@ -1565,6 +1568,7 @@ export default class CellGrid extends Control {
 
 	private _isGestureItemAlive(item: CellGridItem): boolean {
 		return (
+			!this.isDestroyed() &&
 			!item.isDestroyed() &&
 			item.getVisible() &&
 			item.getParent() === this &&
@@ -1580,6 +1584,25 @@ export default class CellGrid extends Control {
 			this._isGestureItemAlive(item) &&
 			item.getMovable()
 		);
+	}
+
+	private _isCurrentDrag(state: KeyboardDragState): boolean {
+		return (
+			this._gesture.kind === "keyboardDrag" &&
+			this._gesture.state === state &&
+			this._canDrag(state.draggedItem)
+		);
+	}
+
+	private _requestDrag(item: CellGridItem, browserEvent?: Event | jQuery.Event): boolean {
+		if (this._gesture.kind !== "idle" || !this._canDrag(item)) return false;
+		const allowed = this.fireDragStart({
+			draggedItem: item,
+			sourceColumn: item.getColumn(),
+			sourceRow: item.getRow(),
+			browserEvent,
+		});
+		return allowed && this._gesture.kind === "idle" && this._canDrag(item);
 	}
 
 	private _pruneStaleGesturesBeforeRender(): void {
@@ -1702,6 +1725,7 @@ export default class CellGrid extends Control {
 				spans,
 				dragFrameParent,
 			);
+			if (!this._isCurrentDrag(dragState)) return;
 			dragState.indicatorAction = resolved.action;
 			this._dropIndicator.showIn(
 				dragFrameParent,
@@ -1775,6 +1799,7 @@ export default class CellGrid extends Control {
 		}
 
 		// Item hit: report the item's logical anchor. No pixel math needed.
+		if (this.isDestroyed() || (hitItem && !this._isGestureItemAlive(hitItem))) return;
 		if (hitItem) {
 			this._firePressAt(hitItem.getColumn(), hitItem.getRow(), hitItem, event, nativeEvent);
 			return;
@@ -1842,19 +1867,7 @@ export default class CellGrid extends Control {
 		event: jQuery.Event & MarkedEvent,
 		nativeEvent: Event | jQuery.Event,
 	): boolean {
-		const allowed = this.fireDragStart({
-			draggedItem: item,
-			sourceColumn: item.getColumn(),
-			sourceRow: item.getRow(),
-			browserEvent: nativeEvent,
-		});
-		if (
-			!allowed ||
-			this._gesture.kind !== "idle" ||
-			!this._canDrag(item) ||
-			!this.getTapMoveEnabled()
-		)
-			return false;
+		if (!this._requestDrag(item, nativeEvent) || !this.getTapMoveEnabled()) return false;
 		event.setMarked?.();
 		this._gesture = { kind: "tapMove", item };
 		item.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--tapPicked");
@@ -1933,7 +1946,7 @@ export default class CellGrid extends Control {
 			return;
 		}
 		this.fireDragEnd({ draggedItem, browserEvent });
-		if (this.isDestroyed() || !this._isGestureItemAlive(draggedItem)) return;
+		if (!this._isGestureItemAlive(draggedItem)) return;
 
 		if (result.success) {
 			this._announce(
@@ -2157,14 +2170,7 @@ export default class CellGrid extends Control {
 		}
 
 		this._cancelTapMove(browserEvent);
-
-		const allowed = this.fireDragStart({
-			draggedItem: draggedControl,
-			sourceColumn: draggedControl.getColumn(),
-			sourceRow: draggedControl.getRow(),
-			browserEvent,
-		});
-		if (!allowed || this._gesture.kind !== "idle" || !this._canDrag(draggedControl)) {
+		if (!this._requestDrag(draggedControl, browserEvent)) {
 			event.preventDefault();
 			return;
 		}
@@ -2803,13 +2809,7 @@ export default class CellGrid extends Control {
 	 */
 	private _beginKeyboardDrag(item: CellGridItem, keyboardEvent: KeyboardEvent | undefined): void {
 		this._cancelTapMove(keyboardEvent);
-		const allowed = this.fireDragStart({
-			draggedItem: item,
-			sourceColumn: item.getColumn(),
-			sourceRow: item.getRow(),
-			browserEvent: keyboardEvent,
-		});
-		if (!allowed || this._gesture.kind !== "idle" || !this._canDrag(item)) return;
+		if (!this._requestDrag(item, keyboardEvent)) return;
 
 		const targetParent = this._getNestParentItem(item);
 		const column = item.getColumn();
@@ -3474,6 +3474,7 @@ export default class CellGrid extends Control {
 			draggedSpans,
 			targetParent,
 		);
+		if (!this._isCurrentDrag(state)) return;
 		state.indicatorAction = resolved.action;
 		this._dropIndicator.showIn(
 			targetParent,
@@ -3612,6 +3613,7 @@ export default class CellGrid extends Control {
 			targetParent,
 		);
 
+		if (!this._isCurrentDrag(state)) return;
 		if (resolved.action === "Blocked") {
 			this.fireDrop({
 				draggedItem,
@@ -3657,7 +3659,7 @@ export default class CellGrid extends Control {
 		if (this._gesture.kind === "keyboardDrag" && this._gesture.state === state)
 			this._cancelKeyboardDrag(keyboardEvent);
 
-		if (result?.success && !this.isDestroyed() && this._isGestureItemAlive(draggedItem)) {
+		if (result?.success && this._isGestureItemAlive(draggedItem)) {
 			this._focusItemRef(draggedItem);
 			this._announce(
 				"CELLGRID_A11Y_DROPPED",
@@ -3751,6 +3753,8 @@ export default class CellGrid extends Control {
 			frame.parent,
 		);
 
+		if (!this._isCurrentDrag(state)) return;
+
 		// Rotation-specific NearestFit shift as a post-blocked fallback:
 		// when neither a valid move nor a viable swap can commit at the
 		// tentative position, nudge the indicator to a nearby empty cell
@@ -3788,6 +3792,7 @@ export default class CellGrid extends Control {
 					newSpans,
 					frame.parent,
 				);
+				if (!this._isCurrentDrag(state)) return;
 			}
 		}
 
@@ -3867,7 +3872,8 @@ export default class CellGrid extends Control {
 		event.stopPropagation();
 		if (markAndCheckRepeat(event, original)) return;
 		// Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
-		if (this._gesture.kind === "keyboardResize") return;
+		if (this._gesture.kind === "keyboardResize" || this._gesture.kind === "pointerResize")
+			return;
 		if (this._gesture.kind === "keyboardDrag") {
 			this._rotateKeyboardDragItem();
 		} else {
@@ -3876,101 +3882,105 @@ export default class CellGrid extends Control {
 		}
 	}
 
-	private _rotateItemInPlace(event: jQuery.Event): void {
-		const item = this._getTabStopItem();
-		if (!item || !this.getRotateEnabled() || !item.getRotatable()) return;
-		// The rotated footprint is checked against the frame the item lives
-		// in, so a nested cell turns inside its container's inner grid.
+	/** Derives the rotated footprint inside the item's own frame without running the drop filter. */
+	private _rotationTarget(
+		item: CellGridItem,
+		rotation: Rotation,
+	): { column: number; row: number } | undefined {
 		const frame = this._getFrameOf(item);
-
-		const oldRotation = item.getRotation();
-		const newRotation = ((oldRotation + 90) % 360) as Rotation;
-
-		const newSpans = spansForRotation(item, newRotation);
-		const currentCol = item.getColumn();
-		const currentRow = item.getRow();
-
+		const { columnSpan, rowSpan } = spansForRotation(item, rotation);
+		const column = item.getColumn();
+		const row = item.getRow();
 		const collision = checkCollision(
-			currentCol,
-			currentRow,
-			newSpans.columnSpan,
-			newSpans.rowSpan,
+			column,
+			row,
+			columnSpan,
+			rowSpan,
 			frame.columns,
 			frame.rows,
 			frame.items,
 			item.getId(),
 		);
+		if (collision.fits) return { column, row };
+		if (this.getPlacementMode() !== "NearestFit" || !item.getMovable()) return;
 
-		let newCol = currentCol;
-		let newRow = currentRow;
+		const shifted = findNearestFreePosition({
+			columnSpan,
+			rowSpan,
+			sourceCol: column,
+			sourceRow: row,
+			maxColumns: frame.columns,
+			maxRows: frame.rows,
+			existingItems: frame.items,
+			excludeIds: [item.getId()],
+		});
+		if (!shifted) return;
+		const distance = Math.abs(shifted.column - column) + Math.abs(shifted.row - row);
+		return distance <= rotationNearestFitCap(columnSpan, rowSpan) ? shifted : undefined;
+	}
 
-		if (!collision.fits) {
-			if (this.getPlacementMode() !== "NearestFit" || !item.getMovable()) {
-				this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
-				return;
-			}
-			const shifted = findNearestFreePosition({
-				columnSpan: newSpans.columnSpan,
-				rowSpan: newSpans.rowSpan,
-				sourceCol: currentCol,
-				sourceRow: currentRow,
-				maxColumns: frame.columns,
-				maxRows: frame.rows,
-				existingItems: frame.items,
-				excludeIds: [item.getId()],
-			});
-			if (
-				!shifted ||
-				Math.abs(shifted.column - currentCol) + Math.abs(shifted.row - currentRow) >
-					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan) ||
-				this._applyDropFilter(
-					shifted.column,
-					shifted.row,
-					item,
-					"Move",
-					[],
-					[],
-					frame.parent,
-				) === "Blocked"
-			) {
-				this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
-				return;
-			}
-			newCol = shifted.column;
-			newRow = shifted.row;
+	private _proposeRotation(
+		item: CellGridItem,
+		rotation: Rotation,
+	): { column: number; row: number } | undefined {
+		const target = this._rotationTarget(item, rotation);
+		if (!target) return;
+		const { column, row } = target;
+		if (column === item.getColumn() && row === item.getRow()) return target;
+		// A nearest-fit adjustment also moves the item, subject to the drop filter.
+		const parent = this._getNestParentItem(item);
+		return this._applyDropFilter(column, row, item, "Move", [], [], parent) === "Blocked"
+			? undefined
+			: target;
+	}
+
+	private _rotateItemInPlace(event: jQuery.Event): void {
+		const item = this._getTabStopItem();
+		if (!item || !this.getRotateEnabled() || !item.getRotatable()) return;
+		const gesture = this._gesture;
+		const parent = this._getNestParentItem(item);
+		const oldRotation = item.getRotation();
+		const newRotation = ((oldRotation + 90) % 360) as Rotation;
+		const oldColumn = item.getColumn();
+		const oldRow = item.getRow();
+		const isCurrent = () =>
+			this._gesture === gesture &&
+			this.getRotateEnabled() &&
+			this._isGestureItemAlive(item) &&
+			item.getRotatable() &&
+			this._getNestParentItem(item) === parent &&
+			item.getRotation() === oldRotation &&
+			item.getColumn() === oldColumn &&
+			item.getRow() === oldRow;
+
+		const target = this._proposeRotation(item, newRotation);
+		if (!isCurrent()) return;
+		if (!target) {
+			this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
+			return;
 		}
-
-		const browserEvent = event.originalEvent as KeyboardEvent | undefined;
-		const allowed = this.fireRotateRequested({
+		const { column: newColumn, row: newRow } = target;
+		const params = {
 			item,
 			oldRotation,
 			newRotation,
-			oldColumn: currentCol,
-			oldRow: currentRow,
-			newColumn: newCol,
-			newRow: newRow,
-			browserEvent,
-		});
-
-		if (!allowed) return;
+			oldColumn,
+			oldRow,
+			newColumn,
+			newRow,
+			browserEvent: event.originalEvent as KeyboardEvent | undefined,
+		};
+		if (!this.fireRotateRequested({ ...params }) || !isCurrent()) return;
+		const current = this._rotationTarget(item, newRotation);
+		if (current?.column !== newColumn || current.row !== newRow) return;
 
 		if (this.getAutoUpdate()) {
 			item.setProperty("rotation", newRotation);
-			if (newCol !== currentCol) item.setProperty("column", newCol);
-			if (newRow !== currentRow) item.setProperty("row", newRow);
+			if (newColumn !== oldColumn) item.setProperty("column", newColumn);
+			if (newRow !== oldRow) item.setProperty("row", newRow);
 			this._announce("CELLGRID_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
 		}
-
-		this.fireRotate({
-			item,
-			oldRotation,
-			newRotation,
-			oldColumn: currentCol,
-			oldRow: currentRow,
-			newColumn: newCol,
-			newRow: newRow,
-			browserEvent,
-		});
+		this.fireRotate(params);
 	}
 
 	/** Registers an application delegate, retaining its receiver for clone rendering. */

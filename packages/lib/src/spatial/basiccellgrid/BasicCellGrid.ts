@@ -1348,6 +1348,7 @@ export default class BasicCellGrid extends Control {
 			indicatorColumn,
 			indicatorRow,
 		);
+		if (this._keyboardDragState !== state || !this._canDrag(draggedItem)) return;
 		this._lastAnnouncedIndicator = BasicCellGrid._indicatorToken(
 			action,
 			indicatorColumn,
@@ -1631,6 +1632,7 @@ export default class BasicCellGrid extends Control {
 			newRow,
 		);
 
+		if (this._keyboardDragState !== state || !this._canDrag(draggedItem)) return;
 		state.indicatorColumn = newCol;
 		state.indicatorRow = newRow;
 
