@@ -642,9 +642,9 @@ declare module "./Barcode" {
          * Fired after a barcode SVG is successfully generated and mounted.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.symbology]
-         * @param [mParameters.value]
-         * @param [mParameters.encoderId]
+         * @param [mParameters.symbology] Symbology requested for the SVG now on screen.
+         * @param [mParameters.value] Encoded text, including leading and trailing spaces.
+         * @param [mParameters.encoderId] ID of the encoder that produced the SVG, or an empty string if unavailable.
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -702,10 +702,10 @@ declare module "./Barcode" {
          * Fired when encoding a non-empty `value` fails or the encoder cannot load.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.code]
-         * @param [mParameters.message]
-         * @param [mParameters.symbology]
-         * @param [mParameters.value]
+         * @param [mParameters.code] Stable error code for choosing a recovery action.
+         * @param [mParameters.message] Diagnostic message from the failed encoding or rendering step.
+         * @param [mParameters.symbology] Symbology requested by the failed operation.
+         * @param [mParameters.value] Original text submitted with the failed request.
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -784,8 +784,20 @@ declare module "./Barcode" {
      * Fired after a barcode SVG is successfully generated and mounted.
      */
     export interface Barcode$RenderedEventParameters {
+
+        /**
+         * Symbology requested for the SVG now on screen.
+         */
         symbology?: BarcodeSymbology;
+
+        /**
+         * Encoded text, including leading and trailing spaces.
+         */
         value?: string;
+
+        /**
+         * ID of the encoder that produced the SVG, or an empty string if unavailable.
+         */
         encoderId?: string;
     }
 
@@ -794,9 +806,25 @@ declare module "./Barcode" {
      * Fired when encoding a non-empty `value` fails or the encoder cannot load.
      */
     export interface Barcode$ErrorEventParameters {
+
+        /**
+         * Stable error code for choosing a recovery action.
+         */
         code?: BarcodeErrorCode;
+
+        /**
+         * Diagnostic message from the failed encoding or rendering step.
+         */
         message?: string;
+
+        /**
+         * Symbology requested by the failed operation.
+         */
         symbology?: BarcodeSymbology;
+
+        /**
+         * Original text submitted with the failed request.
+         */
         value?: string;
     }
 

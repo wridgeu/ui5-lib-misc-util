@@ -626,6 +626,37 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"press registration forwards handler data and updates keyboard access",
+	async (assert) => {
+		control = new Barcode({ value: "A" });
+		const ready = waitForEvent(control, "rendered");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await ready;
+
+		const data = { id: 1 };
+		const listener = {
+			hits: 0,
+			press(_event: unknown, payload: typeof data) {
+				assert.strictEqual(payload, data);
+				this.hits++;
+			},
+		};
+		control.attachEvent("press", data, listener.press, listener);
+		await nextUIUpdate();
+		assert.strictEqual(control.getDomRef()?.getAttribute("role"), "button");
+		control.firePress();
+		assert.strictEqual(listener.hits, 1);
+
+		control.detachEvent("press", listener.press, listener);
+		await nextUIUpdate();
+		assert.notOk(control.getDomRef()?.hasAttribute("tabindex"));
+		control.firePress();
+		assert.strictEqual(listener.hits, 1);
+	},
+);
+
 QUnit.test("enlargeable makes the barcode interactive with a localized tooltip", async (assert) => {
 	control = new Barcode({
 		value: "HU-ZOOM-01",

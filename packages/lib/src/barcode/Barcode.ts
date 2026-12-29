@@ -55,6 +55,16 @@ type RenderState =
 
 type BarcodeVisualState = RenderState["kind"];
 
+// Parameters only exposes the last overload of UI5's attachEvent (without data).
+type AttachEventArgs =
+	| Parameters<Control["attachEvent"]>
+	| [
+			eventId: string,
+			data: object,
+			handler: Parameters<Control["detachEvent"]>[1],
+			listener?: object,
+	  ];
+
 const VISUAL_STATE_CLASSES = [
 	"ui5MiscUtilBarcode--empty",
 	"ui5MiscUtilBarcode--loading",
@@ -241,17 +251,24 @@ export default class Barcode extends Control {
 			/** Fired after a barcode SVG is successfully generated and mounted. */
 			rendered: {
 				parameters: {
+					/** Symbology requested for the SVG now on screen. */
 					symbology: { type: "ui5.misc.util.barcode.BarcodeSymbology" },
+					/** Encoded text, including leading and trailing spaces. */
 					value: { type: "string" },
+					/** ID of the encoder that produced the SVG, or an empty string if unavailable. */
 					encoderId: { type: "string" },
 				},
 			},
 			/** Fired when encoding a non-empty `value` fails or the encoder cannot load. */
 			error: {
 				parameters: {
+					/** Stable error code for choosing a recovery action. */
 					code: { type: "ui5.misc.util.barcode.BarcodeErrorCode" },
+					/** Diagnostic message from the failed encoding or rendering step. */
 					message: { type: "string" },
+					/** Symbology requested by the failed operation. */
 					symbology: { type: "ui5.misc.util.barcode.BarcodeSymbology" },
+					/** Original text submitted with the failed request. */
 					value: { type: "string" },
 				},
 			},
@@ -299,19 +316,23 @@ export default class Barcode extends Control {
 		return true;
 	}
 
-	public override attachEvent(eventId: string, ...rest: unknown[]): this {
-		const wasInteractive = eventId === "press" ? this._isInteractive() : false;
-		Control.prototype.attachEvent.apply(this, [eventId, ...rest] as never);
-		if (eventId === "press" && !wasInteractive && this._isInteractive()) {
+	/** Registers an event handler. The first `press` listener can make the barcode focusable. */
+	public override attachEvent(...args: AttachEventArgs): this {
+		const press = args[0] === "press";
+		const wasInteractive = press && this._isInteractive();
+		// Preserve both UI5 calling conventions, with and without listener data.
+		Reflect.apply(Control.prototype.attachEvent, this, args);
+		if (press && !wasInteractive && this._isInteractive()) {
 			this.invalidate();
 		}
 		return this;
 	}
 
-	public override detachEvent(eventId: string, ...rest: unknown[]): this {
-		const wasInteractive = eventId === "press" ? this._isInteractive() : false;
-		Control.prototype.detachEvent.apply(this, [eventId, ...rest] as never);
-		if (eventId === "press" && wasInteractive && !this._isInteractive()) {
+	/** Removes a handler and updates keyboard access when the last `press` listener is gone. */
+	public override detachEvent(...args: Parameters<Control["detachEvent"]>): this {
+		const wasInteractive = args[0] === "press" && this._isInteractive();
+		super.detachEvent(...args);
+		if (wasInteractive && !this._isInteractive()) {
 			this.invalidate();
 		}
 		return this;
@@ -575,6 +596,7 @@ export default class Barcode extends Control {
 		void this._generateAndMount();
 	}
 
+	/** Regenerates theme-colored bars after a theme change. A fixed light surface needs no update. */
 	public onThemeChanged(): void {
 		if (!this.getPreserveLightSurface()) {
 			this._renderEpoch++;
@@ -583,24 +605,29 @@ export default class Barcode extends Control {
 		}
 	}
 
+	/** Activates an interactive barcode once, unless a nested handler marked the click. */
 	public onclick(event?: jQuery.Event & { isMarked?(): boolean; setMarked?(): void }): void {
 		if (event?.isMarked?.() || !this._isInteractive()) return;
 		event?.setMarked?.();
 		this._activate();
 	}
 
+	/** Activates the focused barcode once per Enter press. */
 	public onsapenter(event: jQuery.Event): void {
 		this._activateByKey(event, "Enter");
 	}
 
+	/** Activates the focused barcode with Space and suppresses page scrolling while it owns the key. */
 	public onsapspace(event: jQuery.Event): void {
 		this._activateByKey(event, " ");
 	}
 
+	/** Releases the activation key so the next press can fire a new event. */
 	public onkeyup(event: jQuery.Event): void {
 		this._activationKeys.delete(event.key);
 	}
 
+	/** Clears held activation keys if focus moves before key release. */
 	public onfocusout(): void {
 		this._activationKeys.clear();
 	}

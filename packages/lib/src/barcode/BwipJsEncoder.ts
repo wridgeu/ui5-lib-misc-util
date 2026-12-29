@@ -10,7 +10,9 @@ import type BarcodeSymbology from "./BarcodeSymbology";
  * @since 0.1.0
  */
 export interface BwipJsRenderOptions {
+	/** bwip-js encoder name after preset resolution, for example `"qrcode"`. */
 	bcid: string;
+	/** Payload passed to the encoder, including any significant whitespace. */
 	text: string;
 	[key: string]: unknown;
 }
@@ -24,7 +26,9 @@ export interface BwipJsRenderOptions {
  * @since 0.1.0
  */
 export interface BwipJsRuntime {
+	/** Encodes the payload and returns an SVG document as text. */
 	toSVG(options: BwipJsRenderOptions): string;
+	/** Draws into the supplied canvas and returns the rendered surface. */
 	toCanvas(
 		canvas: HTMLCanvasElement,
 		options: BwipJsRenderOptions,
@@ -216,6 +220,7 @@ function mapEncodingError(err: unknown, symbology: BarcodeSymbology): BarcodeErr
  * @since 0.1.0
  */
 export default class BwipJsEncoder implements BarcodeEncoder {
+	/** Encoder identifier reported by the barcode's `rendered` event. */
 	public readonly id = "bwip-js";
 	private readonly _allowRawBcid: boolean;
 	private _runtime?: Promise<BwipJsRuntime>;
@@ -242,10 +247,12 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		return undefined;
 	}
 
+	/** Checks preset or raw ID syntax without loading bwip-js. The runtime can still reject the ID. */
 	public supports(symbology: BarcodeSymbology): boolean {
 		return this.resolveBcid(symbology) !== undefined;
 	}
 
+	/** Encodes the request as SVG, loading the browser runtime on first use. */
 	public async toSVG(request: BarcodeRenderRequest): Promise<string> {
 		const opts = this._buildOptions(request);
 		const runtime = await this._getRuntime(request.symbology);
@@ -256,6 +263,7 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		}
 	}
 
+	/** Renders into the given canvas, or creates one in the current document. */
 	public async toCanvas(
 		request: BarcodeRenderRequest,
 		canvas?: HTMLCanvasElement,

@@ -3,8 +3,10 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type Barcode from "./Barcode";
 
 const rendererDef = {
+	/** Lets UI5 keep the mounted SVG when only the parent control changes. */
 	apiVersion: 4,
 
+	/** Writes the barcode wrapper, the SVG mount point and the status text. */
 	render(rm: RenderManager, control: Barcode): void {
 		rm.openStart("div", control);
 		this.writeRootAttributes(rm, control);
