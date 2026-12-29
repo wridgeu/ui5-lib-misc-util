@@ -10,6 +10,7 @@ import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
+import type { DialogHandle } from "ui5/misc/util/dialog/DialogProvider";
 import BaseController from "./BaseController";
 
 // Standalone V2 model URL kept in code on purpose: the dispatcher demo needs a
@@ -90,7 +91,7 @@ export default class MessagingOData extends BaseController {
 	private readonly _lifetime = new AbortController();
 	private readonly _validationModel = new JSONModel({ quantity: 10 });
 	private _dispatchedModel = new JSONModel({ messages: [] as IDispatchedEntry[] });
-	private _dispatchedDialogOpen = false;
+	private _dispatchedDialog?: DialogHandle;
 	private _v2Dispatch!: V2ODataModel;
 	private _v4Dispatch!: V4ODataModel;
 
@@ -129,6 +130,7 @@ export default class MessagingOData extends BaseController {
 	// #region doc:odata-detach-dispatcher
 	public onExit(): void {
 		this._lifetime.abort();
+		this._dispatchedDialog = undefined;
 		this._validationModel.destroy();
 		const handler = this.getOwnerComponent().getMessageHandler();
 		handler.detachFromModel(this._v4Dispatch);
@@ -393,9 +395,8 @@ export default class MessagingOData extends BaseController {
 	}
 
 	private _openDispatchedDialog(): void {
-		if (this._dispatchedDialogOpen) return;
-		this._dispatchedDialogOpen = true;
-		this.getOwnerComponent()
+		if (this._dispatchedDialog) return;
+		const dialog = this.getOwnerComponent()
 			.getDialogManager()
 			.open({
 				id: "dispatchedMessages",
@@ -404,12 +405,17 @@ export default class MessagingOData extends BaseController {
 				fragmentName: "DispatchedMessagesDialog",
 				controllerName: "DispatchedMessagesDialogController",
 				cacheMode: "destroy",
-			})
-			.on("afterClose", () => {
-				if (this._lifetime.signal.aborted) return;
-				this._dispatchedDialogOpen = false;
-				this._dispatchedModel.setProperty("/messages", []);
 			});
+		this._dispatchedDialog = dialog;
+		dialog.on("afterClose", () => {
+			if (this._dispatchedDialog !== dialog) return;
+			this._dispatchedDialog = undefined;
+			this._dispatchedModel.setProperty("/messages", []);
+		});
+		void dialog.once("afterOpen").catch(() => {
+			// A failed fragment load has no afterClose. Keep unseen messages for the next dispatch.
+			if (this._dispatchedDialog === dialog) this._dispatchedDialog = undefined;
+		});
 	}
 	// #endregion doc:odata-dispatch-dialog
 

@@ -287,7 +287,7 @@ QUnit.test(
 		const on = this.stub();
 		(controller.getOwnerComponent as sinon.SinonStub).returns({
 			getMessageHandler: () => handler,
-			getDialogManager: () => ({ open: () => ({ on }) }),
+			getDialogManager: () => ({ open: () => ({ on, once: this.stub().resolves() }) }),
 		});
 		const model = controller as unknown as {
 			_dispatchedModel: { setProperty(path: string, value: unknown): void };
@@ -321,6 +321,45 @@ QUnit.test(
 QUnit.module("MessagingOData - dispatched messages dialog");
 
 QUnit.test(
+	"a failed open releases the dialog and retains the unseen messages for retry",
+	async function (this: sinon.SinonSandbox, assert) {
+		const controller = new MessagingOData(CONTROLLER_NAME);
+		const internals = controller as unknown as MessagingODataInternals & {
+			_dispatchedModel: { getProperty(path: string): { message: string }[] };
+		};
+		const failed = {
+			on: this.stub().returnsThis(),
+			once: this.stub().rejects(new Error("fragment failed")),
+		};
+		const retry = { on: this.stub().returnsThis(), once: this.stub().resolves() };
+		const open = this.stub();
+		open.onFirstCall().returns(failed);
+		open.onSecondCall().returns(retry);
+		this.stub(controller, "getView").returns({} as never);
+		this.stub(controller, "getOwnerComponent").returns({
+			getDialogManager: () => ({ open }),
+		} as never);
+		const first = new Message({ type: "Error", message: "first" });
+		const second = new Message({ type: "Error", message: "second" });
+		try {
+			internals._dispatchToDialog([first]);
+			await Promise.resolve();
+			internals._dispatchToDialog([second]);
+			assert.strictEqual(open.callCount, 2, "the next error opens a fresh dialog");
+			assert.deepEqual(
+				internals._dispatchedModel.getProperty("/messages").map((m) => m.message),
+				["first", "second"],
+				"an unsuccessful open does not discard messages",
+			);
+		} finally {
+			first.destroy();
+			second.destroy();
+			controller.destroy();
+		}
+	},
+);
+
+QUnit.test(
 	"the dialog reopens after it closes, showing only the new messages",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: the reset listened to the provider's CLOSE event, which
@@ -331,7 +370,7 @@ QUnit.test(
 			_dispatchToDialog(messages: Message[]): void;
 			_dispatchedModel: { getProperty(path: string): { message: string }[] };
 		};
-		const provider = { on: this.stub().returnsThis() };
+		const provider = { on: this.stub().returnsThis(), once: this.stub().resolves() };
 		const open = this.stub().returns(provider);
 		this.stub(controller, "getView").returns({} as never);
 		this.stub(controller, "getOwnerComponent").returns({

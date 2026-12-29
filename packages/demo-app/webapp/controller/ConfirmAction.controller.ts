@@ -151,10 +151,11 @@ export default class ConfirmActionController extends BaseController {
 		id: ConfirmActionId,
 		patch: Partial<ConfirmScenarioState>,
 	): Promise<void> {
-		if (!this._routeActive || !this._actionState || this._actionState.isDestroyed()) {
-			return;
-		}
+		const actions = this._actionState;
+		if (!this._routeActive || !actions || actions.isDestroyed()) return;
 		const epoch = this._delayEpoch;
+		const isCurrent = () =>
+			epoch === this._delayEpoch && this._actionState === actions && !actions.isDestroyed();
 		const playground = this.findPlaygroundModel();
 		if (playground?.getProperty("/asyncDelay")) {
 			await new Promise<void>((resolve) => {
@@ -166,15 +167,9 @@ export default class ConfirmActionController extends BaseController {
 				}, 500);
 			});
 		}
+		if (!isCurrent()) return;
 		const model = this._scenarioModel();
-		if (
-			epoch !== this._delayEpoch ||
-			!model ||
-			!this._actionState ||
-			this._actionState.isDestroyed()
-		) {
-			return;
-		}
+		if (!model) return;
 
 		const repeatable = Boolean(playground?.getProperty("/repeatable"));
 		const next: ConfirmScenarioState = repeatable
@@ -184,8 +179,10 @@ export default class ConfirmActionController extends BaseController {
 					...patch,
 				};
 		model.setData(next);
-		this._actionState.setState(next);
-		this._actionState.setMessage(await this._formatSuccessMessage(id), "Success");
+		if (!isCurrent()) return;
+		actions.setState(next);
+		const message = await this._formatSuccessMessage(id);
+		if (isCurrent()) actions.setMessage(message, "Success");
 	}
 
 	private async _formatSuccessMessage(id: ConfirmActionId): Promise<string> {

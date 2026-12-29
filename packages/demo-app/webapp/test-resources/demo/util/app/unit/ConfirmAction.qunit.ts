@@ -9,6 +9,7 @@ import ConfirmActionController from "demo/util/app/controller/ConfirmAction.cont
 function createControllerHarness(): {
 	controller: ConfirmActionController;
 	models: Map<string, JSONModel>;
+	i18n: ResourceModel;
 	triggerRoute: (name: string) => void;
 } {
 	const models = new Map<string, JSONModel>();
@@ -55,6 +56,7 @@ function createControllerHarness(): {
 	return {
 		controller,
 		models,
+		i18n,
 		triggerRoute(name: string) {
 			routeHandler?.call(routeCtx, { getParameter: () => name });
 		},
@@ -164,6 +166,41 @@ QUnit.test("initializes ActionState rules and handles blockedPress / confirm", a
 		controller.onExit();
 	}
 });
+
+for (const leave of ["reset", "route", "exit"] as const) {
+	QUnit.test(
+		`pending success text is discarded after ${leave}`,
+		async function (this: sinon.SinonSandbox, assert) {
+			const { controller, models, triggerRoute, i18n } = createControllerHarness();
+			const bundle = await i18n.getResourceBundle();
+			const pending = Promise.withResolvers<typeof bundle>();
+			this.stub(i18n, "getResourceBundle").returns(pending.promise);
+			const internals = controller as unknown as {
+				_runSimulatedAction(id: "closeHu", patch: { huClosed: true }): Promise<void>;
+				_actionState: { setMessage(text: string, type: string): void };
+			};
+			const written = this.spy(internals._actionState, "setMessage");
+			try {
+				const action = internals._runSimulatedAction("closeHu", { huClosed: true });
+				if (leave === "reset") controller.onResetScenario();
+				else if (leave === "route") {
+					triggerRoute("overview");
+					triggerRoute("confirmAction");
+				} else controller.onExit();
+				written.resetHistory();
+				pending.resolve(bundle);
+				await action;
+				assert.ok(written.notCalled, "no stale success message");
+				if (leave !== "exit")
+					assert.strictEqual(models.get("actions")!.getProperty("/message"), "");
+			} finally {
+				if (leave !== "exit") controller.onExit();
+				i18n.destroy();
+				controller.destroy();
+			}
+		},
+	);
+}
 
 QUnit.test(
 	"route leave cancels pending asyncDelay without deadlocking ActionState",
