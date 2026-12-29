@@ -1,5 +1,5 @@
 /** @file Internal CellGrid geometry and placement helper. @internal */
-import { findTrackIndex, overlapsRect, type GridRect } from "../GridGeometry";
+import { findTrackIndex, isValidPlacementRect, overlapsRect, type GridRect } from "../GridGeometry";
 import type CellGridItem from "./CellGridItem";
 import type Rotation from "./Rotation";
 import type PlacementMode from "./PlacementMode";
@@ -226,7 +226,8 @@ export function findNearestFreePosition(
  * Enumerate up to `limit` nearest free positions, ordered by the same tiered
  * scoring as {@link findNearestFreePosition}. Used by
  * {@link findMultiItemDisplacement}'s backtracking fallback to try alternate
- * candidates when a greedy first choice cascades into a dead end.
+ * candidates when a greedy first choice cascades into a dead end. Invalid
+ * grid dimensions, spans or result limits yield no positions.
  *
  * @internal Same stability caveats as {@link findNearestFreePosition}.
  */
@@ -235,10 +236,11 @@ export function findNearestFreePositions(
 	limit: number,
 ): { column: number; row: number }[] {
 	const { columnSpan, rowSpan, maxColumns, maxRows } = options;
-	if (columnSpan < 1 || rowSpan < 1 || limit < 1) return [];
+	if (!Number.isSafeInteger(limit) || limit < 1) return [];
+	// If the footprint cannot fit at the origin it cannot fit anywhere.
+	if (!isValidPlacementRect(1, 1, columnSpan, rowSpan, maxColumns, maxRows)) return [];
 	const maxCol = maxColumns - columnSpan + 1;
 	const maxRow = maxRows - rowSpan + 1;
-	if (maxCol < 1 || maxRow < 1) return [];
 
 	const candidates = _rankCandidates(options, maxCol, maxRow);
 	const stride = maxColumns + 1;

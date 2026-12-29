@@ -68,7 +68,16 @@ describe("Shared cell grid geometry", () => {
 	});
 
 	it("rejects invalid coordinates, spans and grid dimensions even without blockers", () => {
-		for (const bad of [NaN, Infinity, -Infinity, 0, -1]) {
+		for (const bad of [
+			NaN,
+			Infinity,
+			-Infinity,
+			0,
+			-1,
+			1.5,
+			3.5,
+			Number.MAX_SAFE_INTEGER + 1,
+		]) {
 			for (let i = 0; i < 6; i++) {
 				const rect = /** @type {[number, number, number, number, number, number]} */ ([
 					1, 1, 2, 2, 3, 3,
@@ -80,6 +89,18 @@ describe("Shared cell grid geometry", () => {
 				});
 			}
 		}
+	});
+
+	it("uses unrotated spans for a positioned item with no rotation API", () => {
+		const item = {
+			getId: () => "plain",
+			getColumn: () => 1,
+			getRow: () => 2,
+			getColumnSpan: () => 3,
+			getRowSpan: () => 2,
+		};
+		assert.deepEqual(cellCheckCollision(3, 3, 1, 1, 4, 4, [item]).occupyingItems, [item]);
+		assert.equal(cellCheckCollision(4, 3, 1, 1, 4, 4, [item]).fits, true);
 	});
 
 	it("exchanges axes only on quarter turns", () => {

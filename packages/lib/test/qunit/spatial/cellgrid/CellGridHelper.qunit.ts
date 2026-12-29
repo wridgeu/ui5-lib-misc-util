@@ -24,6 +24,21 @@ const rows3x100 = uniformTracks(3, 100);
 const cols3x100 = uniformTracks(3, 100);
 const rows4x100 = uniformTracks(4, 100);
 
+QUnit.test(
+	"incomplete track measurements fall back to the logical origin before rotation",
+	(assert) => {
+		for (const [columns, rows] of [
+			[[], rows3x100],
+			[cols4x100, []],
+		]) {
+			assert.deepEqual(
+				CellGridHelper.calculatePosition(180, columns, rows, 0, 0, 250, 150, 3, 4),
+				{ column: 1, row: 1 },
+			);
+		}
+	},
+);
+
 QUnit.test("maps center of cell correctly at rotation 0", (assert: Assert) => {
 	// 4x3 grid, each cell 100x100
 	const result = CellGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 150, 50, 3, 4);
@@ -856,6 +871,11 @@ QUnit.test("mixed positive/negative offsets", (assert: Assert) => {
 	});
 
 	QUnit.test("rotation 180: returns undefined outside footprint", (assert: Assert) => {
+		assert.strictEqual(
+			CellGridHelper.findItemAtPhysicalCell(3, 3, findItemsR180, 4, 4, 180),
+			undefined,
+			"Immediately above the rotated item",
+		);
 		const result = CellGridHelper.findItemAtPhysicalCell(1, 1, findItemsR180, 4, 4, 180);
 		assert.strictEqual(result, undefined, "Empty at original corner");
 	});
@@ -1016,6 +1036,37 @@ QUnit.module("CellGridHelper - findNearestFreePosition", {
 		nearestFitCleanup.forEach((i) => i.destroy());
 		nearestFitCleanup = [];
 	},
+});
+
+QUnit.test("nearest search requires whole cells and a positive integer result limit", (assert) => {
+	const options = {
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+	};
+	for (const value of [0, -1, 1.5, NaN]) {
+		for (const field of ["columnSpan", "rowSpan", "maxColumns", "maxRows"]) {
+			assert.deepEqual(
+				CellGridHelper.findNearestFreePositions({ ...options, [field]: value }, 2),
+				[],
+				`${field} = ${value}`,
+			);
+		}
+		assert.deepEqual(
+			CellGridHelper.findNearestFreePositions(options, value),
+			[],
+			`limit = ${value}`,
+		);
+	}
+	assert.deepEqual(CellGridHelper.findNearestFreePositions(options, 2), [
+		{ column: 2, row: 2 },
+		{ column: 2, row: 1 },
+	]);
 });
 
 QUnit.test("returns source position when it is free", (assert: Assert) => {
@@ -1727,6 +1778,138 @@ QUnit.test(
 // Module: CellGridHelper - findMultiItemDisplacement
 // ============================================================
 QUnit.module("CellGridHelper - findMultiItemDisplacement");
+
+QUnit.test(
+	"strict swaps rank equal tiles by the nearest vacated cell, preserving input order for ties",
+	(assert) => {
+		const origin = { column: 3, row: 3, columnSpan: 2, rowSpan: 2 };
+		const sourceCells = [
+			[3, 3],
+			[4, 3],
+			[3, 4],
+			[4, 4],
+		];
+		const source = createItem(origin);
+		try {
+			for (const [column, row] of [
+				[1, 1],
+				[3, 1],
+				[5, 1],
+				[5, 3],
+				[5, 5],
+				[3, 5],
+				[1, 5],
+				[1, 3],
+			]) {
+				const tiles = [
+					[0, 0],
+					[1, 0],
+					[0, 1],
+					[1, 1],
+				].map(([x, y]) => createItem({ column: column + x, row: row + y }));
+				try {
+					for (const occupyingItems of [tiles, tiles.toReversed()]) {
+						const result = CellGridHelper.findMultiItemDisplacement({
+							draggedSourceRect: origin,
+							draggedNewRect: { ...origin, column, row },
+							occupyingItems,
+							allItems: [source, ...tiles],
+							draggedItemId: source.getId(),
+							maxColumns: 6,
+							maxRows: 6,
+							placementMode: "Strict",
+						});
+						const distances = occupyingItems.map((tile) =>
+							Math.min(
+								...sourceCells.map(
+									([x, y]) =>
+										Math.abs(tile.getColumn() - x) +
+										Math.abs(tile.getRow() - y),
+								),
+							),
+						);
+						const ranks = occupyingItems
+							.map((_, i) => i)
+							.toSorted((a, b) => distances[a] - distances[b]);
+						assert.deepEqual(
+							result?.map((p) => p.item.getId()),
+							occupyingItems.map((item) => item.getId()),
+						);
+						assert.deepEqual(
+							result?.map((p) => [p.column, p.row]),
+							occupyingItems.map((_, i) => sourceCells[ranks.indexOf(i)]),
+							`drop at ${column},${row}`,
+						);
+					}
+				} finally {
+					tiles.forEach((item) => item.destroy());
+				}
+			}
+		} finally {
+			source.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"strict swaps seat a taller tile before a closer single cell and return caller order",
+	(assert) => {
+		const origin = { column: 1, row: 1, columnSpan: 2, rowSpan: 2 };
+		const source = createItem(origin);
+		const small = createItem({ column: 3, row: 1 });
+		const tall = createItem({ column: 4, row: 1, rowSpan: 2 });
+		const allItems = [source, small, tall];
+		try {
+			const result = CellGridHelper.findMultiItemDisplacement({
+				draggedSourceRect: origin,
+				draggedNewRect: { ...origin, column: 3 },
+				occupyingItems: [small, tall],
+				allItems,
+				draggedItemId: source.getId(),
+				maxColumns: 4,
+				maxRows: 2,
+				placementMode: "Strict",
+			});
+			assert.deepEqual(
+				result?.map((p) => [p.item.getId(), p.column, p.row]),
+				[
+					[small.getId(), 2, 1],
+					[tall.getId(), 1, 1],
+				],
+			);
+		} finally {
+			allItems.forEach((item) => item.destroy());
+		}
+	},
+);
+
+QUnit.test(
+	"a vertical swap lets a tall occupant keep the part of its footprint outside the drop",
+	(assert) => {
+		const origin = { column: 3, row: 1, columnSpan: 1, rowSpan: 1 };
+		const source = createItem(origin);
+		const tall = createItem({ column: 3, row: 2, rowSpan: 2 });
+		try {
+			const result = CellGridHelper.findMultiItemDisplacement({
+				draggedSourceRect: origin,
+				draggedNewRect: { ...origin, row: 3 },
+				occupyingItems: [tall],
+				allItems: [source, tall],
+				draggedItemId: source.getId(),
+				maxColumns: 5,
+				maxRows: 4,
+				placementMode: "NearestFit",
+			});
+			assert.deepEqual(
+				result?.map((p) => [p.column, p.row]),
+				[[3, 1]],
+			);
+		} finally {
+			source.destroy();
+			tall.destroy();
+		}
+	},
+);
 
 QUnit.test("Strict: two 1x1s tile exactly into 2x1 source area", (assert: Assert) => {
 	// Dragged 2x1 from (1,1) drops onto (3,1). Two 1x1s currently at (3,1) and (4,1)

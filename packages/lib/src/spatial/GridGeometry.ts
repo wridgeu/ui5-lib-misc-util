@@ -109,7 +109,8 @@ export function calculateDragOffset(
 	};
 }
 
-function isValidPlacementRect(
+/** A placement covers whole cells inside the explicit, one-based grid. */
+export function isValidPlacementRect(
 	column: number,
 	row: number,
 	columnSpan: number,
@@ -118,18 +119,18 @@ function isValidPlacementRect(
 	maxRows: number,
 ): boolean {
 	return (
-		Number.isFinite(column) &&
-		Number.isFinite(row) &&
-		Number.isFinite(columnSpan) &&
-		Number.isFinite(rowSpan) &&
-		Number.isFinite(maxColumns) &&
-		Number.isFinite(maxRows) &&
+		Number.isSafeInteger(column) &&
+		Number.isSafeInteger(row) &&
+		Number.isSafeInteger(columnSpan) &&
+		Number.isSafeInteger(rowSpan) &&
+		Number.isSafeInteger(maxColumns) &&
+		Number.isSafeInteger(maxRows) &&
 		columnSpan >= 1 &&
 		rowSpan >= 1 &&
 		column >= 1 &&
 		row >= 1 &&
-		column + columnSpan - 1 <= maxColumns &&
-		row + rowSpan - 1 <= maxRows
+		column <= maxColumns - columnSpan + 1 &&
+		row <= maxRows - rowSpan + 1
 	);
 }
 
