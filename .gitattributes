@@ -61,5 +61,9 @@ package-lock.json text eol=lf linguist-generated=true
 yarn.lock         text eol=lf linguist-generated=true
 pnpm-lock.yaml    text eol=lf linguist-generated=true
 
+# Unified diffs prefix context lines with a space, including empty lines and
+# lines indented with tabs. Keep that prefix intact for patch-package.
+patches/*.patch text eol=lf whitespace=-space-before-tab,-blank-at-eol
+
 # UI5 TypeScript interface generator output: tracked but generated.
 *.gen.d.ts text eol=lf linguist-generated=true

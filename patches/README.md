@@ -67,3 +67,20 @@ explanatory comments that Rollup reads as misplaced purity annotations.
 The patch rewords only those comments. The annotations on the actual calls
 stay in place. Remove it when `npm run build --workspace=packages/demo-app`
 succeeds without the two annotation warnings on an unpatched release.
+
+## ui5-tooling-modules 3.40.0
+
+A runtime build of the demo imports `@ui5/webcomponents/dist/Input`. The wrapper
+generator originally resolved members and serialized class documentation for
+every class in the package and its dependencies. This reported unresolved
+parameters on unrelated components, including base classes that UI5 supplies.
+
+The registry still indexes each package. For runtime builds, it prepares the
+requested wrappers and their ancestors once, in inheritance order. This keeps
+inherited properties available while the child is processed. Package metadata,
+enum documentation and the full declaration and JSDoc builds stay intact.
+
+Remove this patch when the generator resolves only the required runtime
+wrappers. Run `npm run build --workspace=packages/demo-app` and compare the files
+in `packages/demo-app/dist/gen` with the unpatched build. Run
+`npm run test:demo -- -g Focus` to exercise the real input in Chromium.
