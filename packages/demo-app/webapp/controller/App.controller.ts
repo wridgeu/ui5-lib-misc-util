@@ -48,7 +48,6 @@ export default class App extends BaseController {
 		});
 		const router = this.getRouter();
 		router.attachBeforeRouteMatched(this.showBusy, this);
-		router.attachBypassed(this.onBypassed, this);
 		router.attachRouteMatched(this.onRouteMatched, this);
 		router.getTargets()?.attachDisplay(this.hideBusy, this);
 
@@ -76,17 +75,10 @@ export default class App extends BaseController {
 		if (router) {
 			this.shellUIService?.setBackNavigation(undefined);
 			router.detachBeforeRouteMatched(this.showBusy, this);
-			router.detachBypassed(this.onBypassed, this);
 			router.detachRouteMatched(this.onRouteMatched, this);
 			router.getTargets()?.detachDisplay(this.hideBusy, this);
 		}
 		this.shellUIService = undefined;
-	}
-
-	/** Unknown hash: replace it with the overview's so the address bar matches the page shown. */
-	public onBypassed(): void {
-		this.hideBusy();
-		this.getRouter().navTo("overview", {}, undefined, true);
 	}
 
 	public onRouteMatched(event: Router$RouteMatchedEvent): void {

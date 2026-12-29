@@ -212,10 +212,7 @@
 				"path": "demo.util.app.view",
 				"controlId": "app",
 				"controlAggregation": "pages",
-				"type": "View",
-				"bypassed": {
-					"target": "overview"
-				}
+				"type": "View"
 			},
 			"routes": [
 				{

@@ -10,7 +10,7 @@ const CONTROLLER_NAME = "demo.util.app.controller.App";
 type Handler = (...args: unknown[]) => void;
 
 /** A router that records handlers by event, so a test can fire them and check the detach. */
-function fakeRouter(sandbox: sinon.SinonSandbox) {
+function fakeRouter() {
 	const handlers = new Map<string, { fn: Handler; listener: unknown }>();
 	const detached: string[] = [];
 	const bind = (event: string) => (fn: Handler, listener: unknown) => {
@@ -29,11 +29,8 @@ function fakeRouter(sandbox: sinon.SinonSandbox) {
 		router: {
 			attachBeforeRouteMatched: bind("beforeRouteMatched"),
 			detachBeforeRouteMatched: unbind("beforeRouteMatched"),
-			attachBypassed: bind("bypassed"),
-			detachBypassed: unbind("bypassed"),
 			attachRouteMatched: bind("routeMatched"),
 			detachRouteMatched: unbind("routeMatched"),
-			navTo: sandbox.spy(),
 			getTargets: () => ({
 				attachDisplay: bind("display"),
 				detachDisplay: unbind("display"),
@@ -48,7 +45,7 @@ function setup(
 	{ density = "", shellService = undefined as unknown } = {},
 ) {
 	const controller = new App(CONTROLLER_NAME);
-	const { router, handlers, detached } = fakeRouter(sandbox);
+	const { router, handlers, detached } = fakeRouter();
 	const app = { attachEventOnce: sandbox.spy() };
 	const pageHost = { setBusy: sandbox.spy() };
 	const models: Record<string, JSONModel> = {};
@@ -76,7 +73,7 @@ function setup(
 		});
 	// Lets the getService promise settle.
 	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-	return { controller, pageHost, byId, router, view, models, handlers, detached, fire, settle };
+	return { controller, pageHost, byId, view, models, handlers, detached, fire, settle };
 }
 
 QUnit.module("App - busy indicator");
@@ -166,11 +163,12 @@ QUnit.test(
 		fire("beforeRouteMatched");
 		assert.ok(pageHost.setBusy.lastCall.calledWithExactly(true), "a new route is busy again");
 
-		fire("bypassed");
+		fire("display");
 		assert.ok(
 			pageHost.setBusy.lastCall.calledWithExactly(false),
-			"an unknown hash does not stay busy",
+			"the next target clears busy",
 		);
+		controller.destroy();
 	},
 );
 
@@ -179,14 +177,15 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, handlers, detached } = setup(this);
 		controller.onInit();
-		assert.strictEqual(handlers.size, 4, "four handlers attached");
+		const events = [...handlers.keys()].toSorted();
+		assert.deepEqual(events, ["beforeRouteMatched", "display", "routeMatched"]);
 
 		controller.onExit();
 
 		assert.strictEqual(handlers.size, 0, "none left behind");
 		assert.deepEqual(
 			detached.toSorted(),
-			["beforeRouteMatched", "bypassed", "display", "routeMatched"],
+			events,
 			"each one detached with the same function and listener",
 		);
 	},
@@ -209,24 +208,6 @@ QUnit.test(
 			shellService.setBackNavigation.notCalled,
 			"does not call into already-destroyed ShellUIService when router is gone",
 		);
-	},
-);
-
-QUnit.module("App - unknown hash");
-
-QUnit.test(
-	"an unknown hash is replaced by the overview's",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, router, fire } = setup(this);
-		controller.onInit();
-
-		fire("bypassed");
-
-		assert.ok(
-			router.navTo.calledOnceWithExactly("overview", {}, undefined, true),
-			"navigates to the overview without a new history entry",
-		);
-		controller.destroy();
 	},
 );
 

@@ -23,7 +23,7 @@ Both modes run `ui5 serve` directly. Their `mockFolder` entries point to [the sh
 
 Demo views, controllers and Playwright label assertions share [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties). The six OData views (`MessagingOData`, `ODataPromisifier`, `Packstation`, `EwmPackstation`, `GridvisCellGridV4`, `GridvisCellGridNesting`) are backed by `sap-fe-mockserver` datasets under `webapp/mockdata/{v2,v2-hu,v2-packstation,v4,v4-hu}/`, and `WebSocketDemo` is backed by `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/`.
 
-The [startup page](webapp/view/App.view.xml) shows the native busy indicator after 200 ms. [App.controller.ts](webapp/controller/App.controller.ts) removes it when the first navigation finishes, even if a deep link resolves before rendering. Later route transitions reuse the same delay. `BaseController.announce` uses `InvisibleMessage` for asynchronous updates outside user focus.
+The [page host](webapp/view/App.view.xml) shows the native busy indicator after 200 ms and clears it when the route target appears. On the first navigation, [App.controller.ts](webapp/controller/App.controller.ts) removes the temporary page before mounting the app. A deep link becomes the first page in the navigation history. [Component.ts](webapp/Component.ts) registers the fallback before starting the router so even an unknown initial hash redirects to the overview and replaces the invalid history entry. `BaseController.announce` uses `InvisibleMessage` for asynchronous updates outside user focus.
 
 ## Embedded Docs Playgrounds
 

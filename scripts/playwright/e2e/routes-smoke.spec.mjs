@@ -9,6 +9,8 @@ const MANIFEST_PATH = resolve(
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
 const { rootView, routing } = manifest["sap.ui5"];
 const { config, routes, targets } = routing;
+const initial = routes.find((/** @type {{pattern: string}} */ route) => route.pattern === "");
+const unknownRoute = { pattern: "non-existent-route", target: initial.target };
 
 /**
  * Resolve a manifest target's `{i18n>key}` title to the exact expected `<h1>` text.
@@ -27,9 +29,6 @@ test.describe("demo-app routes and navigation", () => {
 		page,
 		ui5,
 	}) => {
-		const initial = routes.find(
-			(/** @type {{pattern: string}} */ route) => route.pattern === "",
-		);
 		const filename = `${targets[initial.target].name}.view.${config.viewType.toLowerCase()}`;
 		const requested = Promise.withResolvers();
 		const release = Promise.withResolvers();
@@ -77,20 +76,28 @@ test.describe("demo-app routes and navigation", () => {
 		await ui5.goBack();
 		await expect(barcodeItem).toBeVisible();
 
-		// Unknown hash falls back to Overview (bypassed target) and replaces the hash.
-		await ui5.open("non-existent-route");
-		await expect(page).not.toHaveURL(/non-existent-route/);
+		// A warm redirect also replaces the unknown hash.
+		await ui5.open(unknownRoute.pattern);
+		await expect(page).not.toHaveURL((url) => url.hash.includes(unknownRoute.pattern));
 		await ui5.expectPageTitle(t("appTitle"));
 	});
 
-	for (const route of routes) {
+	for (const route of [...routes, unknownRoute]) {
 		const label = route.pattern || "(overview)";
 		const title = expectedTargetTitle(route.target);
-		test(`route #${label} renders its own view without uncaught errors`, async ({
-			page,
-			ui5,
-		}) => {
+		const name =
+			route === unknownRoute
+				? `route #${label} redirects to the overview once on cold start`
+				: `route #${label} renders its own view without uncaught errors`;
+		test(name, async ({ page, ui5 }) => {
 			await ui5.open(route.pattern);
+			if (route === unknownRoute) {
+				await expect(page).not.toHaveURL((url) => url.hash.includes(route.pattern));
+				const history = await page.evaluate(() =>
+					window.navigation.entries().map((entry) => entry.url),
+				);
+				expect(history).not.toContainEqual(expect.stringContaining(route.pattern));
+			}
 			await ui5.expectPageTitle(title);
 
 			const stack = await ui5

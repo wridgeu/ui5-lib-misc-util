@@ -66,7 +66,11 @@ export default class Component extends UIComponent {
 		this.setModel(this.messageHandler.getMessageModel(), "message");
 		this.messageHandler.attachToModel(this.getModel("v2") as MessageProcessor);
 		this.messageHandler.attachToModel(this.getModel("v4") as MessageProcessor);
-		this.getRouter().initialize();
+		// An unknown initial hash can bypass every route before the async root
+		// view exists. Redirect here so only one target enters the page stack.
+		const router = this.getRouter();
+		router.attachBypassed(() => router.navTo("overview", {}, undefined, true));
+		router.initialize();
 	}
 
 	/**
