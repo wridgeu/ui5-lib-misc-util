@@ -23,7 +23,7 @@
 // `_type` assignment crash.
 
 import type { ActionDefinition, ContainerHandler, Entry, FunctionRequest } from "../contracts";
-import { errorEnvelope, matchesETag, readParam } from "../v2Request";
+import { fail, matchesETag, readParam } from "../v2Request";
 import { buildLockedOrderEnvelopeV2, etagOf } from "./orderRules";
 
 export = {
@@ -35,122 +35,81 @@ export = {
 		odataRequest: FunctionRequest,
 	): Promise<Entry | undefined> {
 		const name = actionDefinition.name;
-		if (name === "LockWarehouseOrder" || name === "UnlockWarehouseOrder") {
-			return handleOrderLockToggle.call(this, name, odataRequest);
+		switch (name) {
+			case "LockWarehouseOrder":
+			case "UnlockWarehouseOrder":
+			case "CompleteWarehouseOrder":
+				return handleOrder.call(this, name, odataRequest);
+			case "ConfirmWarehouseTaskProduct":
+				return handleConfirmTask.call(this, odataRequest);
+			default:
+				fail(this, 501, "EWM/NOT_IMPLEMENTED", `FunctionImport ${name} not mocked`);
 		}
-		if (name === "CompleteWarehouseOrder") {
-			return handleCompleteOrder.call(this, odataRequest);
-		}
-		if (name === "ConfirmWarehouseTaskProduct") {
-			return handleConfirmTask.call(this, odataRequest);
-		}
-		this.throwError(
-			`FunctionImport ${name} not mocked`,
-			501,
-			{
-				error: {
-					code: "EWM/NOT_IMPLEMENTED",
-					message: { lang: "en", value: `FunctionImport ${name} not mocked` },
-					innererror: {},
-				},
-			},
-			false,
-		);
 	},
 };
 
-async function handleOrderLockToggle(
-	this: ContainerHandler,
-	name: string,
-	odataRequest: FunctionRequest,
-): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse");
-	const orderId = readParam(odataRequest, "WarehouseOrder");
-	const keyValues = { Warehouse: warehouse, WarehouseOrder: orderId };
-	const orderSet = await this.base.getEntityInterface("WarehouseOrderSet");
-	const matches = await orderSet.fetchEntries(keyValues, odataRequest);
-	const order = matches?.[0];
-	if (!order) {
-		this.throwError(
-			`Warehouse order ${orderId} not found`,
-			404,
-			{
-				error: {
-					code: "EWM/404/001",
-					message: { lang: "en", value: `Warehouse order ${orderId} not found` },
-					innererror: {},
-				},
-			},
-			false,
-		);
-	}
-	if (name === "LockWarehouseOrder") {
-		order.WarehouseOrderStatus = "LOCK";
-		order.WarehouseOrderStatusName = "Locked";
-	} else if (order.WarehouseOrderStatus === "LOCK") {
-		order.WarehouseOrderStatus = "OPEN";
-		order.WarehouseOrderStatusName = "Open";
-	}
-	return order;
-}
+type OrderAction = "LockWarehouseOrder" | "UnlockWarehouseOrder" | "CompleteWarehouseOrder";
 
-/**
- * Warehouse order completion. Checks `If-Match` before touching the order, so a
- * 412 leaves the store unchanged (an entity MERGE could not: fe-mockserver
- * merges the patch into the stored entry before any update hook runs).
- */
-async function handleCompleteOrder(
+async function handleOrder(
 	this: ContainerHandler,
-	odataRequest: FunctionRequest,
+	action: OrderAction,
+	request: FunctionRequest,
 ): Promise<Entry> {
-	const warehouse = readParam(odataRequest, "Warehouse");
-	const orderId = readParam(odataRequest, "WarehouseOrder");
-	const orderSet = await this.base.getEntityInterface("WarehouseOrderSet");
-	const order = (
-		await orderSet.fetchEntries({ Warehouse: warehouse, WarehouseOrder: orderId }, odataRequest)
-	)?.[0];
-	if (!order) {
-		this.throwError(
-			`Warehouse order ${orderId} not found`,
-			404,
-			errorEnvelope("EWM/404/001", `Warehouse order ${orderId} not found`),
-			false,
-		);
-	}
-	const ifMatch = odataRequest.etagReference?.trim();
-	if (!ifMatch) {
-		this.throwError(
-			`If-Match header is required to complete warehouse order ${orderId}`,
-			428,
-			errorEnvelope(
+	const warehouse = readParam(request, "Warehouse");
+	const orderId = readParam(request, "WarehouseOrder");
+	const orders = await this.base.getEntityInterface("WarehouseOrderSet");
+	const [order] = await orders.fetchEntries(
+		{ Warehouse: warehouse, WarehouseOrder: orderId },
+		request,
+	);
+	if (!order) fail(this, 404, "EWM/404/001", `Warehouse order ${orderId} not found`);
+
+	// Check the live version first. With an entity MERGE fe-mockserver would already
+	// have written the patch before a hook could return 412.
+	if (action === "CompleteWarehouseOrder") {
+		const ifMatch = request.etagReference?.trim();
+		if (!ifMatch)
+			fail(
+				this,
+				428,
 				"EWM/428/001",
 				`If-Match header is required to complete warehouse order ${orderId}`,
-			),
-			false,
-		);
-	}
-	if (ifMatch !== "*" && !matchesETag(ifMatch, etagOf(order))) {
-		this.throwError(
-			`Warehouse order ${orderId} was changed by another user`,
-			412,
-			errorEnvelope(
+			);
+		if (ifMatch !== "*" && !matchesETag(ifMatch, etagOf(order))) {
+			fail(
+				this,
+				412,
 				"EWM/412/001",
 				`Warehouse order ${orderId} was changed by another user`,
-				true,
-			),
-			false,
-		);
+			);
+		}
 	}
-	if (order.WarehouseOrderStatus === "LOCK") {
-		this.throwError(
-			`Warehouse order ${orderId} is locked`,
-			400,
-			errorEnvelope("EWM/LOCK/001", `Warehouse order ${orderId} is locked`),
-			false,
-		);
+
+	if (order.WarehouseOrderStatus === "CONF") {
+		fail(this, 400, "EWM/WO/CONF", `Warehouse order ${orderId} is already confirmed`);
 	}
-	order.WarehouseOrderStatus = "CONF";
-	order.WarehouseOrderStatusName = "Confirmed";
+	switch (action) {
+		case "LockWarehouseOrder":
+			order.WarehouseOrderStatus = "LOCK";
+			order.WarehouseOrderStatusName = "Locked";
+			return order;
+		case "UnlockWarehouseOrder":
+			if (order.WarehouseOrderStatus === "LOCK") {
+				order.WarehouseOrderStatus = "OPEN";
+				order.WarehouseOrderStatusName = "Open";
+			}
+			return order;
+		case "CompleteWarehouseOrder":
+			if (order.WarehouseOrderStatus === "LOCK") {
+				fail(this, 400, "EWM/LOCK/001", `Warehouse order ${orderId} is locked`);
+			}
+			order.WarehouseOrderStatus = "CONF";
+			order.WarehouseOrderStatusName = "Confirmed";
+			return stampOrder(order);
+	}
+}
+
+function stampOrder(order: Entry): Entry {
 	const uri = `/sap/opu/odata/sap/API_WAREHOUSEORDER_2/WarehouseOrderSet(Warehouse='${encodeURIComponent(String(order.Warehouse))}',WarehouseOrder='${encodeURIComponent(String(order.WarehouseOrder))}')`;
 	return {
 		...order,
@@ -169,24 +128,12 @@ async function handleConfirmTask(
 ): Promise<Entry> {
 	const warehouse = readParam(odataRequest, "Warehouse");
 	const taskId = readParam(odataRequest, "WarehouseTask");
-	const taskKey = { Warehouse: warehouse, WarehouseTask: taskId };
 	const taskSet = await this.base.getEntityInterface("WarehouseTaskSet");
-	const taskMatches = await taskSet.fetchEntries(taskKey, odataRequest);
-	const task = taskMatches?.[0];
-	if (!task) {
-		this.throwError(
-			`Warehouse task ${taskId} not found`,
-			404,
-			{
-				error: {
-					code: "EWM/404/002",
-					message: { lang: "en", value: `Warehouse task ${taskId} not found` },
-					innererror: {},
-				},
-			},
-			false,
-		);
-	}
+	const [task] = await taskSet.fetchEntries(
+		{ Warehouse: warehouse, WarehouseTask: taskId },
+		odataRequest,
+	);
+	if (!task) fail(this, 404, "EWM/404/002", `Warehouse task ${taskId} not found`);
 	const parentOrderId = task.WarehouseOrder;
 	if (parentOrderId) {
 		const orderSet = await this.base.getEntityInterface("WarehouseOrderSet");
@@ -202,6 +149,9 @@ async function handleConfirmTask(
 				false,
 			);
 		}
+	}
+	if (task.WarehouseTaskStatus === "CONF") {
+		fail(this, 400, "EWM/WT/CONF", `Warehouse task ${taskId} is already confirmed`);
 	}
 	task.WarehouseTaskStatus = "CONF";
 	// V2 wire format for Edm.DateTimeOffset: `/Date(ms)/`, not ISO.

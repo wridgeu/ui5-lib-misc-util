@@ -10,7 +10,7 @@
 // `autoUpdate="false"` and commits from the `drop` event.
 
 import type { ActionDefinition, ContainerHandler, Entry, FunctionRequest } from "../contracts";
-import { errorEnvelope, readParam } from "../v2Request";
+import { fail, readParam } from "../v2Request";
 
 export = {
 	async executeAction(
@@ -23,14 +23,11 @@ export = {
 		if (actionDefinition.name === "PackOnTray") {
 			return handlePackOnTray.call(this, odataRequest);
 		}
-		this.throwError(
-			`FunctionImport ${actionDefinition.name} not mocked`,
+		fail(
+			this,
 			501,
-			errorEnvelope(
-				"EWM/NOT_IMPLEMENTED",
-				`FunctionImport ${actionDefinition.name} not mocked`,
-			),
-			false,
+			"EWM/NOT_IMPLEMENTED",
+			`FunctionImport ${actionDefinition.name} not mocked`,
 		);
 	},
 };
@@ -62,35 +59,28 @@ async function handlePackOnTray(
 	const startY =
 		rawStartY !== undefined && rawStartY.trim() !== "" ? Number(rawStartY) : Number.NaN;
 	if (!isEdmInt16(startX) || !isEdmInt16(startY)) {
-		this.throwError(
-			`Invalid pack position (${rawStartX}, ${rawStartY})`,
-			400,
-			errorEnvelope("EWM/PACK/002", `Invalid pack position (${rawStartX}, ${rawStartY})`),
-			false,
-		);
+		fail(this, 400, "EWM/PACK/002", `Invalid pack position (${rawStartX}, ${rawStartY})`);
 	}
 
 	const boxSet = await this.base.getEntityInterface("BoxSet");
 	const boxes = await boxSet.fetchEntries({}, odataRequest);
 	const box = boxes.find((entry) => entry.HandlingUnitUUID === huUuid);
 	if (!box) {
-		this.throwError(
-			`Handling unit ${huUuid} not found`,
-			404,
-			errorEnvelope("EWM/404/001", `Handling unit ${huUuid} not found`),
-			false,
-		);
+		fail(this, 404, "EWM/404/001", `Handling unit ${huUuid} not found`);
+	}
+
+	if (!boxes.some((entry) => entry.HandlingUnitUUID === trayUuid)) {
+		const trays = await this.base.getEntityInterface("TraySet");
+		const [tray] = await trays.fetchEntries({ HandlingUnitUUID: trayUuid }, odataRequest);
+		if (!trayUuid || !tray) fail(this, 404, "EWM/404/002", `Destination ${trayUuid} not found`);
 	}
 
 	if (isSelfOrDescendant(boxes, trayUuid, huUuid)) {
-		this.throwError(
-			`Cannot pack handling unit ${huUuid} into itself or one of its own contents`,
+		fail(
+			this,
 			400,
-			errorEnvelope(
-				"EWM/PACK/001",
-				`Cannot pack handling unit ${huUuid} into itself or one of its own contents`,
-			),
-			false,
+			"EWM/PACK/001",
+			`Cannot pack handling unit ${huUuid} into itself or one of its own contents`,
 		);
 	}
 

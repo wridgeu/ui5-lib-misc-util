@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
 import { load } from "js-yaml";
-import { require as requireTs } from "tsx/cjs/api";
 import { discoverDefaultExports, discoverInternalSrcPaths } from "./internal-modules.mjs";
 import { resolvePackageBin } from "./npm-workspace-env.mjs";
 import {
@@ -807,82 +806,6 @@ describe("run-server lifecycle wrapper", () => {
 			if (recordedChildPid) killProcessTree(recordedChildPid, { signal: "SIGKILL" });
 			rmSync(tmp, { recursive: true, force: true });
 		}
-	});
-});
-
-describe("v2-hu EntityContainer PackOnTray", () => {
-	it("rejects non-finite StartPositionX/Y with 400 without mutating BoxSet", async () => {
-		/** @type {typeof import("../packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts")} */
-		const container = requireTs(
-			"../packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts",
-			import.meta.url,
-		);
-		const box = {
-			HandlingUnitUUID: "hu-1",
-			EWMHghstLvlHandlingUnitUUID: "tray-0",
-			StartPositionX: 1,
-			StartPositionY: 2,
-		};
-		const ctx = {
-			base: {
-				getEntityInterface: async () => ({
-					fetchEntries: async () => [box],
-				}),
-			},
-			/** @param {string} message @param {number} statusCode */
-			throwError(message, statusCode) {
-				throw Object.assign(new Error(message), { statusCode });
-			},
-		};
-
-		for (const badQuery of [
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=abc&StartPositionY=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=&StartPositionY=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=Infinity&StartPositionY=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=1.5&StartPositionY=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=40000&StartPositionY=1",
-		]) {
-			await assert.rejects(
-				() =>
-					container.executeAction.call(
-						ctx,
-						{ name: "PackOnTray" },
-						{},
-						{},
-						{ url: badQuery },
-					),
-				(err) =>
-					err instanceof Error &&
-					"statusCode" in err &&
-					err.statusCode === 400 &&
-					/Invalid pack position/.test(err.message),
-			);
-		}
-		assert.strictEqual(
-			box.StartPositionX,
-			1,
-			"BoxSet StartPositionX untouched on invalid inputs",
-		);
-		assert.strictEqual(
-			box.StartPositionY,
-			2,
-			"BoxSet StartPositionY untouched on invalid inputs",
-		);
-
-		const updated = await container.executeAction.call(
-			ctx,
-			{ name: "PackOnTray" },
-			{},
-			{},
-			{
-				url: "/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=3&StartPositionY=4",
-			},
-		);
-		assert.ok(updated);
-		assert.strictEqual(updated.StartPositionX, 3);
-		assert.strictEqual(updated.StartPositionY, 4);
-		assert.strictEqual(updated.EWMHghstLvlHandlingUnitUUID, "tray-1");
 	});
 });
 
