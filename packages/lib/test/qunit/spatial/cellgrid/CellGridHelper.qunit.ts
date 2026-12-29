@@ -1079,6 +1079,25 @@ QUnit.test("nearest search requires whole cells and a positive integer result li
 	]);
 });
 
+QUnit.test("equidistant anchors use column order even across a blocker", (assert) => {
+	const options = {
+		sourceCol: 3,
+		sourceRow: 1,
+		columnSpan: 1,
+		rowSpan: 1,
+		maxColumns: 5,
+		maxRows: 1,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 4, row: 1, columnSpan: 1, rowSpan: 1 }],
+	};
+	assert.deepEqual(CellGridHelper.findNearestFreePositions(options, 3), [
+		{ column: 3, row: 1 },
+		{ column: 2, row: 1 },
+		{ column: 1, row: 1 },
+	]);
+});
+
 QUnit.test("a single legal anchor does not need storage for the whole grid", (assert) => {
 	const length = Number.MAX_SAFE_INTEGER;
 	const options = {
@@ -1157,6 +1176,8 @@ QUnit.test(
 			{ column: 0.5 },
 			{ row: 1.5 },
 			{ columnSpan: 0 },
+			{ columnSpan: -1 },
+			{ rowSpan: 0 },
 			{ rowSpan: -1 },
 			{ columnSpan: Infinity },
 			{ rowSpan: NaN },

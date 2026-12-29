@@ -248,8 +248,9 @@ export function findNearestFreePositions(
 	// The portion of the distance outside the grid is shared by every anchor.
 	const originCol = Math.max(1, Math.min(sourceCol, maxCol));
 	const originRow = Math.max(1, Math.min(sourceRow, maxRow));
-	const horizontal = Math.abs(axisHint?.deltaCol ?? 0);
-	const vertical = Math.abs(axisHint?.deltaRow ?? 0);
+	const { deltaCol = 0, deltaRow = 0 } = axisHint ?? {};
+	const horizontal = Math.abs(deltaCol);
+	const vertical = Math.abs(deltaRow);
 
 	const pending: RankedRegion[] = [];
 	const results: { column: number; row: number }[] = [];
@@ -264,13 +265,8 @@ export function findNearestFreePositions(
 		const dc = column - sourceCol;
 		const dr = row - sourceRow;
 		const preferred =
-			axisHint !== undefined &&
-			((horizontal > vertical &&
-				dr === 0 &&
-				Math.sign(dc) !== Math.sign(axisHint.deltaCol)) ||
-				(vertical > horizontal &&
-					dc === 0 &&
-					Math.sign(dr) !== Math.sign(axisHint.deltaRow)));
+			(horizontal > vertical && dr === 0 && Math.sign(dc) !== Math.sign(deltaCol)) ||
+			(vertical > horizontal && dc === 0 && Math.sign(dr) !== Math.sign(deltaRow));
 		const candidate = {
 			...region,
 			column,
@@ -282,9 +278,12 @@ export function findNearestFreePositions(
 
 		// Each region contributes at least one distinct result. Lower-ranked
 		// regions cannot enter the first limit, even after splitting the winner.
-		if (pending.length === limit && compareRegions(candidate, pending[limit - 1]) >= 0) return;
-		pending.push(candidate);
-		pending.sort(compareRegions);
+		const rank = pending.findIndex((other) => compareRegions(candidate, other) < 0);
+		if (rank === -1) {
+			if (pending.length < limit) pending.push(candidate);
+			return;
+		}
+		pending.splice(rank, 0, candidate);
 		if (pending.length > limit) pending.pop();
 	};
 

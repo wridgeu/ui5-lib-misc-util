@@ -687,6 +687,13 @@ QUnit.test("changing world units from millimetres to metres preserves the projec
 	assert.ok(Math.abs(corner.y - converted.y) < 1e-9);
 });
 
+QUnit.test("a vertical line still fills the available height", (assert) => {
+	const { strategy, scale } = createIsometricProjection(0, 0, 100, 0, 440, 300);
+	assert.strictEqual(scale, 2.4);
+	assert.deepEqual(strategy.project(0, 0, 100), { x: 220, y: 30 });
+	assert.deepEqual(strategy.project(0, 0, 0), { x: 220, y: 270 });
+});
+
 QUnit.test("a degenerate carrier projects to the center of the viewport", (assert) => {
 	const { strategy, scale } = createIsometricProjection(0, 0, 0, 0, 440, 300);
 	assert.strictEqual(scale, 1);
