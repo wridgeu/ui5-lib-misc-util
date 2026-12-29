@@ -315,6 +315,10 @@ describe("check-docs-symbols", () => {
 					"```",
 					"`CellGrid.ignoredInsideFence()`",
 					"````",
+					"",
+					"| Member | Notes |",
+					"| --- | --- |",
+					"| `CellGrid.inTable` | line 12 |",
 				].join("\n"),
 				"utf8",
 			);
@@ -339,6 +343,11 @@ describe("check-docs-symbols", () => {
 			);
 			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("bogus")));
 			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("nonExistent")));
+			assert.ok(
+				res.errors.some(
+					(e) => e.includes("sample.md:12:") && e.includes("CellGrid.inTable"),
+				),
+			);
 			assert.ok(
 				res.errors.some((e) => e.includes("RetryStrategy") && e.includes("sample.md")),
 			);

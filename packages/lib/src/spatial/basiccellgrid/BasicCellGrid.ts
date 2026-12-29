@@ -32,7 +32,7 @@ import type BasicCellGridDragResult from "./BasicCellGridDragResult";
 import BasicCellGridItem from "./BasicCellGridItem";
 import BasicCellGridRenderer from "./BasicCellGridRenderer";
 
-const ACTION_TEXT_KEYS: Record<string, string> = {
+const ACTION_TEXT_KEYS: Partial<Record<DropAction, string>> = {
 	Move: "BASICCELLGRID_DROP_MOVE",
 	Swap: "BASICCELLGRID_DROP_SWAP",
 	Blocked: "BASICCELLGRID_DROP_BLOCKED",
@@ -1278,8 +1278,9 @@ export default class BasicCellGrid extends Control {
 			action === "Blocked",
 		);
 
+		const textKey = ACTION_TEXT_KEYS[action];
 		indicator.textContent =
-			Lib.getResourceBundleFor("ui5.misc.util")?.getText(ACTION_TEXT_KEYS[action]) ?? action;
+			(textKey && Lib.getResourceBundleFor("ui5.misc.util")?.getText(textKey)) || action;
 
 		this._announceIndicator(action, targetColumn, targetRow, occupyingItems);
 	}

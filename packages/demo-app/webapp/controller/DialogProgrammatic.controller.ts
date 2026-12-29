@@ -51,8 +51,10 @@ export default class DialogProgrammatic extends BaseController {
 
 	private _cancelPendingOpens(): void {
 		this._hideEpoch++;
+		// Destroy in-flight providers before settling timers so a cancelled
+		// cacheMode="reuse" open never caches an empty dialog or runs onData.
 		for (const handle of this._pendingOpens) {
-			handle.close();
+			handle.destroy();
 		}
 		this._pendingOpens.clear();
 		for (const [id, settle] of this._timers) {

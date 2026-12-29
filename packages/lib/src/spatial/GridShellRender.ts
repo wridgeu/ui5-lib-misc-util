@@ -76,7 +76,7 @@ export interface GridShellControl extends Control {
  *
  * @internal
  */
-export function hasGridHeader(control: GridShellControl): boolean {
+function hasGridHeader(control: GridShellControl): boolean {
 	return (
 		control.getHeader().length > 0 || control.getTitle() !== "" || control.getSubtitle() !== ""
 	);
@@ -88,7 +88,7 @@ export function hasGridHeader(control: GridShellControl): boolean {
  *
  * @internal
  */
-export function gridHeaderIdIfPresent(control: GridShellControl): string | null {
+function gridHeaderIdIfPresent(control: GridShellControl): string | null {
 	return hasGridHeader(control) ? `${control.getId()}-header` : null;
 }
 

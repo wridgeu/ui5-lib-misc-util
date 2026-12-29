@@ -165,10 +165,16 @@ function checkSnippetSymbols(rel, lineNum, snippet, allowInternal, api, errors) 
  */
 function checkProseSymbols(rel, text, api, errors) {
 	const allowInternal = allowsInternalRefs(rel);
+	let blockLine = 1;
 	for (const token of markdown.parse(text, {})) {
+		if (token.map) blockLine = token.map[0] + 1;
 		if (!token.children?.length) continue;
-		const line = (token.map?.[0] ?? 0) + 1;
+		let line = blockLine;
 		for (const child of token.children) {
+			if (child.type === "softbreak" || child.type === "hardbreak") {
+				line++;
+				continue;
+			}
 			if (child.type !== "code_inline") continue;
 			checkSnippetSymbols(rel, line, child.content, allowInternal, api, errors);
 		}

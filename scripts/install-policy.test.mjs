@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { globSync, readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 import manifest from "../package.json" with { type: "json" };
 
+const ROOT = resolve(import.meta.dirname, "..");
+
 /** @param {string} rel */
 function readJson(rel) {
-	return JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
+	return JSON.parse(readFileSync(resolve(ROOT, rel), "utf8"));
 }
 
 test("install scripts are reviewed across platforms, including optional dependencies", () => {
 	/** @type {Record<string, boolean>} */
 	const policy = manifest.allowScripts;
 	/** @type {{packages: Record<string, { hasInstallScript?: boolean, version?: string }>}} */
-	const lockfile = readJson("../package-lock.json");
+	const lockfile = readJson("package-lock.json");
 	const lockedSpecs = new Set();
 	// npm only checks dependencies that can run on the installing platform.
 	for (const [location, entry] of Object.entries(lockfile.packages)) {
@@ -37,12 +40,10 @@ test("install scripts are reviewed across platforms, including optional dependen
 });
 
 test("patch-package patches target exact-pinned dependencies", () => {
-	const manifests = [
-		manifest,
-		readJson("../packages/lib/package.json"),
-		readJson("../packages/demo-app/package.json"),
-		readJson("../site/package.json"),
-	];
+	const workspaceFiles = manifest.workspaces.flatMap((pattern) =>
+		globSync(`${pattern}/package.json`, { cwd: ROOT }),
+	);
+	const manifests = [manifest, ...workspaceFiles.map((file) => readJson(file))];
 	/** @type {Map<string, string[]>} */
 	const declared = new Map();
 	for (const pkg of manifests) {

@@ -201,7 +201,7 @@ watch(ui5Theme, (theme) => {
 	}
 });
 
-watch([() => props.requiresBackend, bundleMissing, () => vpRoute.path], () => {
+watch([() => props.requiresBackend, bundleMissing, () => vpRoute.path, activeRoute], () => {
 	if (isFullscreen.value) {
 		setFullscreen(false);
 	}

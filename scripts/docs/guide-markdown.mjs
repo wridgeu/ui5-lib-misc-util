@@ -139,16 +139,15 @@ export function resolveGuideFile(rootDir, slug) {
 }
 
 /** @param {string} docsDir @param {(typeof GUIDE_GROUPS)[number]} group */
-function readGroupGuides(docsDir, group) {
+function listGroupGuides(docsDir, group) {
 	const order = new Map(Object.keys(group.items).map((slug, idx) => [slug, idx]));
 	return globSync(`${group.dir}/**/*.md`, { cwd: docsDir })
 		.map((raw) => {
 			const rel = toPosix(raw);
 			const slug = guideSlug(rel);
 			const absFile = resolve(docsDir, rel);
-			const cleaned = stripDocsBreadcrumb(readFileSync(absFile, "utf8"));
 			const label = group.items[slug] ?? slug.split("/").at(-1) ?? slug;
-			return { rel, absFile, cleaned, slug, label, link: guideRoute(slug) };
+			return { rel, absFile, slug, label, link: guideRoute(slug) };
 		})
 		.toSorted((a, b) => {
 			const ai = order.get(a.slug);
@@ -161,6 +160,14 @@ function readGroupGuides(docsDir, group) {
 				a.rel.localeCompare(b.rel)
 			);
 		});
+}
+
+/** @param {string} docsDir @param {(typeof GUIDE_GROUPS)[number]} group */
+function readGroupGuides(docsDir, group) {
+	return listGroupGuides(docsDir, group).map((guide) => ({
+		...guide,
+		cleaned: stripDocsBreadcrumb(readFileSync(guide.absFile, "utf8")),
+	}));
 }
 
 /** Load the mounted guide sources grouped for `llms.txt` in curated reading order.
@@ -187,30 +194,27 @@ export function collectGuideSections(rootDir) {
  */
 export function collectGuideSidebar(rootDir) {
 	const docsDir = resolve(rootDir, "docs");
-	const byDir = new Map(
-		GUIDE_GROUPS.map((group) => [
-			group.dir,
-			{
-				text: group.sidebarTitle,
-				items: readGroupGuides(docsDir, group).map(({ label, link }) => ({
-					text: label,
-					link,
-				})),
-			},
-		]),
-	);
-	const groupFor = (/** @type {string} */ dir) => {
-		const entry = byDir.get(dir);
+	const entries = GUIDE_GROUPS.map((group) => ({
+		dir: group.dir,
+		separate: Boolean(group.separate),
+		section: {
+			text: group.sidebarTitle,
+			items: listGroupGuides(docsDir, group).map(({ label, link }) => ({
+				text: label,
+				link,
+			})),
+		},
+	}));
+	const itemsFor = (/** @type {string} */ dir) => {
+		const entry = entries.find((item) => item.dir === dir);
 		if (!entry) throw new Error(`Unknown guide group: ${dir}`);
-		return entry;
+		return entry.section.items;
 	};
 	return {
-		guides: ["getting-started", "modules", "controls", "patterns", "architecture"].map(
-			groupFor,
-		),
-		recipes: [groupFor("recipes")],
-		patterns: groupFor("patterns").items,
-		architecture: groupFor("architecture").items,
+		guides: entries.filter((entry) => !entry.separate).map((entry) => entry.section),
+		recipes: entries.filter((entry) => entry.separate).map((entry) => entry.section),
+		patterns: itemsFor("patterns"),
+		architecture: itemsFor("architecture"),
 	};
 }
 

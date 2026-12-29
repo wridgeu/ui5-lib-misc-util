@@ -23,7 +23,7 @@ const scope: Scope = { createId: (id) => id, controller: undefined };
 /** Wires a controller to a stubbed DialogManager; `props()` returns what `open()` received. */
 function setup(
 	sandbox: sinon.SinonSandbox,
-	provider: unknown = { once: () => Promise.resolve(), close: () => undefined },
+	provider: unknown = { once: () => Promise.resolve(), destroy: () => undefined },
 ) {
 	const controller = new DialogProgrammatic(CONTROLLER_NAME);
 	const playground = new JSONModel({ eventLog: "", result: "" });
@@ -45,7 +45,7 @@ QUnit.test(
 		const opened = Promise.withResolvers<void>();
 		const { controller, props } = setup(this, {
 			once: () => opened.promise,
-			close: () => undefined,
+			destroy: () => undefined,
 		});
 		const setBusy = this.stub();
 		const button = { setBusy, isDestroyed: () => true };

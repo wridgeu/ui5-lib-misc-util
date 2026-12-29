@@ -2,7 +2,9 @@ import NavContainer from "sap/m/NavContainer";
 import Page from "sap/m/Page";
 import XMLView from "sap/ui/core/mvc/XMLView";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import Actions from "demo/util/app/controller/Actions.controller";
 import Dialog from "demo/util/app/controller/Dialog.controller";
+import DialogProgrammatic from "demo/util/app/controller/DialogProgrammatic.controller";
 import Focus from "demo/util/app/controller/Focus.controller";
 import MessageBoxSequencer from "demo/util/app/controller/MessageBoxSequencer.controller";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
@@ -11,7 +13,7 @@ QUnit.module("Navigation with cached demo views");
 
 async function fixture(
 	sandbox: sinon.SinonSandbox,
-	controller: Dialog | Focus | MessageBoxSequencer,
+	controller: Actions | Dialog | DialogProgrammatic | Focus | MessageBoxSequencer,
 ) {
 	const view = await XMLView.create({
 		definition:
@@ -24,7 +26,12 @@ async function fixture(
 		clear: sandbox.stub(),
 		getQueueDepth: () => 0,
 	};
-	const handle = { on: sandbox.stub().returnsThis(), close: sandbox.stub() };
+	const handle = {
+		on: sandbox.stub().returnsThis(),
+		once: sandbox.stub().returns(new Promise(() => undefined)),
+		close: sandbox.stub(),
+		destroy: sandbox.stub(),
+	};
 	sandbox.stub(controller, "getOwnerComponent").returns({
 		getMessageBoxSequencer: () => sequencer,
 		getDialogManager: () => ({ open: () => handle }),
@@ -120,6 +127,67 @@ QUnit.test(
 			controller.onOpenDialog();
 			demo.clock.tick(2500);
 			assert.ok(demo.handle.close.calledOnce, "the timer has been cancelled");
+		} finally {
+			demo.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"hiding DialogProgrammatic destroys in-flight reuse opens before settling their timer",
+	async function (this: sinon.SinonSandbox, assert) {
+		const controller = new DialogProgrammatic("demo.util.app.controller.DialogProgrammatic");
+		const demo = await fixture(this, controller);
+		try {
+			controller.onPromiseReuseOpen();
+			demo.leave();
+			assert.ok(
+				demo.handle.destroy.calledOnce,
+				"in-flight reuse handle is destroyed so no empty dialog is cached",
+			);
+			demo.clock.tick(1000);
+		} finally {
+			demo.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"hiding Actions cancels active work and skips queued follow-up actions",
+	async function (this: sinon.SinonSandbox, assert) {
+		const controller = new Actions("demo.util.app.controller.Actions");
+		const demo = await fixture(this, controller);
+		try {
+			const packing = demo.view.getModel("packing")!;
+			const open = controller.onAction("openHu");
+			await Promise.resolve();
+			demo.clock.tick(600);
+			await open;
+			assert.strictEqual(packing.getProperty("/step"), "packing", "HU opened before test");
+
+			const first = controller.onAction("packItem");
+			const second = controller.onAction("packItem");
+			await Promise.resolve();
+			demo.leave();
+			await Promise.all([first, second]);
+			demo.clock.tick(2000);
+			assert.strictEqual(
+				packing.getProperty("/itemsPacked"),
+				0,
+				"neither active nor queued action commits while hidden",
+			);
+
+			demo.returnToDemo();
+			demo.clock.tick(1000);
+			const resumed = controller.onAction("packItem");
+			await Promise.resolve();
+			demo.clock.tick(600);
+			await resumed;
+			assert.strictEqual(
+				packing.getProperty("/itemsPacked"),
+				1,
+				"actions work again after returning to the cached view",
+			);
 		} finally {
 			demo.destroy();
 		}

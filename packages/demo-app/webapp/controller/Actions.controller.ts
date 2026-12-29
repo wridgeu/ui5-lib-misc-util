@@ -116,6 +116,7 @@ export default class Actions extends BaseController {
 
 	// #region doc:actions-run
 	private async run(action: PackingAction): Promise<void> {
+		if (this.actions.isDestroyed() || this._hidden) return;
 		const epoch = this._routeEpoch;
 		await this.wait(LATENCY_MS);
 		if (this.actions.isDestroyed() || epoch !== this._routeEpoch) return;

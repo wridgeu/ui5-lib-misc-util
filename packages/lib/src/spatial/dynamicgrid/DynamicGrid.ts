@@ -3,7 +3,7 @@ import Log from "sap/base/Log";
 import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import type { FocusInfo } from "sap/ui/core/library";
-import { syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
+import { applyRovingTabIndex, syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
 import {
 	findSpatialNeighbor,
 	type SpatialCandidate,
@@ -294,16 +294,13 @@ export default class DynamicGrid extends Control {
 		if (!root) return;
 
 		const cells = this._collectFocusableCells(root);
+		if (cells.length === 0) return;
 
-		// Zero tabindex on every cell first; exactly one cell is promoted
-		// below to drive roving focus.
-		cells.forEach((el) => el.setAttribute("tabindex", "-1"));
 		const stillPresent = this._focusedCellKey
 			? cells.find((el) => this._cellKey(el) === this._focusedCellKey)
 			: null;
 		const target = stillPresent ?? cells[0];
-		if (cells.length === 0) return;
-		target.setAttribute("tabindex", "0");
+		applyRovingTabIndex(cells, target);
 		this._focusedCellKey = this._cellKey(target);
 	}
 
@@ -330,9 +327,10 @@ export default class DynamicGrid extends Control {
 		const cell = (oEvent.target as HTMLElement).closest<HTMLElement>(selector);
 		if (!cell || !root || !this._owns(cell)) return;
 		this._focusedCellKey = this._cellKey(cell);
-		for (const el of root.querySelectorAll<HTMLElement>(selector)) {
-			if (this._owns(el)) el.setAttribute("tabindex", el === cell ? "0" : "-1");
-		}
+		applyRovingTabIndex(
+			Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((el) => this._owns(el)),
+			cell,
+		);
 	}
 
 	/**
@@ -535,8 +533,7 @@ export default class DynamicGrid extends Control {
 	}
 
 	private _focusCell(el: HTMLElement, cells: HTMLElement[]): void {
-		cells.forEach((c) => c.setAttribute("tabindex", "-1"));
-		el.setAttribute("tabindex", "0");
+		applyRovingTabIndex(cells, el);
 		this._focusedCellKey = this._cellKey(el);
 		el.focus();
 	}

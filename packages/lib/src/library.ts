@@ -59,7 +59,7 @@ export const Rotation = {
 	Half: 180,
 	/** Turn 270 degrees, exchanging the row and column spans. */
 	ThreeQuarter: 270,
-} as const satisfies Record<keyof typeof RotationType, RotationType>;
+} as const satisfies { [K in keyof typeof RotationType]: (typeof RotationType)[K] };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.cellgrid.PlacementMode`.
@@ -281,7 +281,7 @@ export const BarcodeSymbology = {
 	PDF417: "PDF417",
 	/** Aztec Code with a central finder pattern. */
 	Aztec: "Aztec",
-} as const satisfies { [K in Symbology]: K };
+} as const satisfies { [K in LiteralPreset<Symbology>]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeEmptyBehavior`.
@@ -309,7 +309,16 @@ export const BarcodeRotation = {
 	Half: 180,
 	/** Turn the barcode 90 degrees counterclockwise. */
 	ThreeQuarter: 270,
-} as const satisfies Record<keyof typeof RotationType, BarcodeRotationType>;
+} as const satisfies {
+	[K in keyof typeof Rotation]: (typeof Rotation)[K] & BarcodeRotationType;
+};
+// Ensure every angle in BarcodeRotationType is present as a runtime constant.
+type _MissingBarcodeRotation = Exclude<
+	BarcodeRotationType,
+	(typeof BarcodeRotation)[keyof typeof BarcodeRotation]
+>;
+const _allBarcodeRotationsCovered: _MissingBarcodeRotation extends never ? true : never = true;
+void _allBarcodeRotationsCovered;
 
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCode`.
