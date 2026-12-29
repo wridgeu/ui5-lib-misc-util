@@ -91,5 +91,13 @@
 	},
 	"engines": {
 		"node": "^24.15.0 || >=26"
+	},
+	"allowScripts": {
+		"esbuild@0.28.2": true,
+		"esbuild@0.21.5": true,
+		"protobufjs@7.6.6": true,
+		"@zowe/secrets-for-zowe-sdk": false,
+		"ui5-tooling-modules": false,
+		"ui5-tooling-transpile": false
 	}
 }
