@@ -649,6 +649,8 @@ QUnit.test(
 			[200, 0],
 			[200, 16],
 			[36, 2],
+			[0.25, 0],
+			[1, 0.4],
 		]) {
 			const tall = createIsometricProjection(
 				1200,
@@ -787,6 +789,73 @@ QUnit.test(
 		assert.strictEqual(invalidPlace.exceedsMaxHeight, true);
 	},
 );
+
+QUnit.test(
+	"the layer and elevation fit physical dimensions independently of the unit",
+	(assert) => {
+		for (const showMaxHeight of [false, true]) {
+			const [mm, metres] = [1, 0.001].map((factor) => {
+				const length = 1200 * factor;
+				const width = 600 * factor;
+				const deck = 140 * factor;
+				const height = 700 * factor;
+				const snap = buildStackSnapshot([], length, width, height);
+				const plan = computeLayerLayout(snap, "Left", [], 440, 300);
+				const side = computeElevationLayout(
+					snap,
+					"Front",
+					[],
+					deck,
+					showMaxHeight,
+					1200,
+					300,
+				);
+				return [
+					plan.toSvg(0, 0).x,
+					plan.toSvg(width, length).y,
+					side.toX(length),
+					side.toY(0),
+					side.toY(-deck),
+					side.toY(height),
+				];
+			});
+			for (const [index, value] of mm.entries()) {
+				assert.ok(Math.abs(value - metres[index]) < 1e-9, "matching coordinate " + index);
+			}
+		}
+	},
+);
+
+QUnit.test(
+	"oversized margins give way to a small viewport without clipping the stack",
+	(assert) => {
+		const snap = buildStackSnapshot([], 400, 200, 0);
+		const plan = computeLayerLayout(snap, "Front", [], 32, 24);
+		assert.deepEqual(plan.toSvg(0, 0), { x: 0, y: 4 });
+		assert.deepEqual(plan.toSvg(400, 200), { x: 32, y: 20 });
+		assert.deepEqual(plan.fromSvg(32, 20), { x: 400, y: 200 });
+		const side = computeElevationLayout(snap, "Front", [], 50, false, 32, 24);
+		assert.strictEqual(side.toX(0), 0);
+		assert.strictEqual(side.toX(400), 32);
+		assert.strictEqual(side.toY(-50), 24);
+		const iso = createIsometricProjection(400, 200, 300, 50, 32, 24).strategy;
+		assert.ok(Math.abs(iso.project(0, 0, 300).y) < 1e-9);
+		assert.ok(Math.abs(iso.project(400, 200, -50).y - 24) < 1e-9);
+	},
+);
+
+QUnit.test("each axis keeps its own usable margins", (assert) => {
+	const snap = buildStackSnapshot([], 400, 200, 0);
+	const vertical = computeLayerLayout(snap, "Front", [], 100, 30, 50, 5);
+	assert.deepEqual(vertical.toSvg(0, 0), { x: 30, y: 5 });
+	assert.deepEqual(vertical.toSvg(400, 200), { x: 70, y: 25 });
+	const horizontal = computeLayerLayout(snap, "Front", [], 100, 100, 10, 50);
+	assert.deepEqual(horizontal.toSvg(0, 0), { x: 10, y: 30 });
+	assert.deepEqual(horizontal.toSvg(400, 200), { x: 90, y: 70 });
+	const noInset = computeLayerLayout(snap, "Front", [], 100, 100, -10, -10);
+	assert.deepEqual(noInset.toSvg(0, 0), { x: 0, y: 25 });
+	assert.deepEqual(noInset.toSvg(400, 200), { x: 100, y: 75 });
+});
 
 QUnit.test("layer layout centers the rotated deck and uses the limiting margin", (assert) => {
 	const snap = buildStackSnapshot([], 400, 200, 0);

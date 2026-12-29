@@ -56,11 +56,17 @@ To auto-frame the entire stack inside `viewBoxWidth x viewBoxHeight` without cli
 
 1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`) and the 8 corners of every oriented box. Here, `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight && maxHeight > 0 ? effectiveMaxLoadHeight : 0, carrierWallHeight, minZFloor)`.
 2. Compute the bounding box `[minX..maxX]`, `[minY..maxY]` in raw projected space.
-3. Fit uniformly with symmetric `padding` (`28` in `StackIsoView`, default `30`). Negative padding counts as zero. Each axis retains at least one drawing unit.
+3. Fit the projected bounds with a single scale. The isometric view applies `28` SVG units of padding to each edge. The standalone projection function defaults to `30`.
+
+All three views measure margins in SVG coordinates. An axis uses its full extent if the requested margins are negative or would leave no room to draw. The layer and isometric views center the result. The elevation aligns the bottom of the deck with the lower plot edge.
+
+The isometric and elevation views reserve vertical space above a shallow or empty carrier. This minimum height is a quarter of the longer base dimension in the isometric view and a quarter of the visible face length in the elevation. It scales with the physical dimensions, so converting between millimetres and metres preserves the framing.
+
+For a centered isometric view with valid padding, the transform is
 
 ```text
-scale   = min(max(1, viewBoxWidth - 2 * padding) / (maxX - minX),
-              max(1, viewBoxHeight - 2 * padding) / (maxY - minY))
+scale   = min((viewBoxWidth  - 2 * padding) / (maxX - minX),
+              (viewBoxHeight - 2 * padding) / (maxY - minY))
 offsetX = (viewBoxWidth  - (maxX - minX) * scale) / 2 - minX * scale
 offsetY = (viewBoxHeight - (maxY - minY) * scale) / 2 - minY * scale
 svgX    = rawX * scale + offsetX

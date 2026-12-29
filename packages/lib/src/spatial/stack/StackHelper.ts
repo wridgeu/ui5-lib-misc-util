@@ -1404,9 +1404,64 @@ export function sortBoxesForIso(oriented: readonly OrientedStackBox[]): Oriented
 }
 
 /**
+ * Fit the projected bounds with a single scale for both axes. Margins belong
+ * to the SVG, never to the carrier's unit of measure. An axis too short for
+ * its margins uses the full extent. UI5 controls already clamp their viewBox,
+ * but direct callers can supply smaller or fractional dimensions.
+ */
+function fitStackBounds(
+	{ minX, maxX, minY, maxY }: { minX: number; maxX: number; minY: number; maxY: number },
+	viewWidth: number,
+	viewHeight: number,
+	margins: { left: number; right: number; top: number; bottom: number },
+	alignY: "center" | "bottom",
+) {
+	let { left, right, top, bottom } = margins;
+	if (!(left >= 0 && right >= 0 && left + right < viewWidth)) {
+		left = 0;
+		right = 0;
+	}
+	if (!(top >= 0 && bottom >= 0 && top + bottom < viewHeight)) {
+		top = 0;
+		bottom = 0;
+	}
+	const width = viewWidth - left - right;
+	const height = viewHeight - top - bottom;
+	const spanX = maxX - minX;
+	const spanY = maxY - minY;
+	// A zero span imposes no constraint. A point has no intrinsic scale.
+	const scale = spanX === 0 && spanY === 0 ? 1 : Math.min(width / spanX, height / spanY);
+	const ox = left + (width - spanX * scale) / 2 - minX * scale;
+	const oy =
+		alignY === "bottom"
+			? viewHeight - bottom - maxY * scale
+			: top + (height - spanY * scale) / 2 - minY * scale;
+	return { scale, ox, oy, padL: left, padR: right };
+}
+
+/**
+ * Visible height above the deck, including walls and an optional height limit.
+ * Keep a quarter of the visible base span above an empty or shallow load.
+ * @internal
+ */
+export function getStackVisualHeight(
+	snapshot: StackSnapshot,
+	baseSpan: number,
+	showMaxHeight: boolean,
+	wallHeight: number,
+): number {
+	return Math.max(
+		snapshot.totalHeight,
+		showMaxHeight ? snapshot.effectiveMaxLoadHeight : 0,
+		wallHeight,
+		baseSpan / 4,
+	);
+}
+
+/**
  * Default isometric projection strategy fitting the oriented carrier, stack
  * height, and any overhanging items inside an SVG viewBox. Padding applies
- * equally to each edge and leaves at least one drawing unit per axis.
+ * to both edges of an axis when it leaves positive drawing space.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
@@ -1458,23 +1513,20 @@ export function createIsometricProjection(
 		}
 	}
 
-	const spanX = maxPx - minPx;
-	const spanY = maxPy - minPy;
-	const inset = Math.max(0, padding) * 2;
-	const availW = Math.max(1, viewWidth - inset);
-	const availH = Math.max(1, viewHeight - inset);
-	// A zero span imposes no constraint. A point has no intrinsic scale.
-	const scale = spanX === 0 && spanY === 0 ? 1 : Math.min(availW / spanX, availH / spanY);
-
-	const offsetX = (viewWidth - spanX * scale) / 2 - minPx * scale;
-	const offsetY = (viewHeight - spanY * scale) / 2 - minPy * scale;
+	const { scale, ox, oy } = fitStackBounds(
+		{ minX: minPx, maxX: maxPx, minY: minPy, maxY: maxPy },
+		viewWidth,
+		viewHeight,
+		{ left: padding, right: padding, top: padding, bottom: padding },
+		"center",
+	);
 
 	const strategy: StackProjectionStrategy = {
 		project(x: number, y: number, z: number): Point2D {
 			const p = rawProject(x, y, z);
 			return {
-				x: offsetX + p.x * scale,
-				y: offsetY + p.y * scale,
+				x: ox + p.x * scale,
+				y: oy + p.y * scale,
 			};
 		},
 	};
@@ -1512,14 +1564,13 @@ export function computeLayerLayout(
 		maxX = Math.max(maxX, ob.rx + ob.rLength);
 		maxY = Math.max(maxY, ob.ry + ob.rWidth);
 	}
-	const domainW = Math.max(1, maxX - minX);
-	const domainH = Math.max(1, maxY - minY);
-	const scale = Math.min(
-		Math.max(40, viewWidth - padX * 2) / domainW,
-		Math.max(40, viewHeight - padY * 2) / domainH,
+	const { scale, ox, oy } = fitStackBounds(
+		{ minX, maxX, minY, maxY },
+		viewWidth,
+		viewHeight,
+		{ left: padX, right: padX, top: padY, bottom: padY },
+		"center",
 	);
-	const ox = (viewWidth - domainW * scale) / 2 - minX * scale;
-	const oy = (viewHeight - domainH * scale) / 2 - minY * scale;
 
 	return {
 		vw: viewWidth,
@@ -1560,30 +1611,28 @@ export function computeElevationLayout(
 		snapshot.baseWidth,
 		orientation,
 	);
-	const padL = 38;
-	const padR = 14;
-	const padT = 24;
-	const padB = 34;
-
 	let minX = 0;
 	let maxX = orientedLength;
 	for (const ob of orientedBoxes) {
 		minX = Math.min(minX, ob.rx);
 		maxX = Math.max(maxX, ob.rx + ob.rLength);
 	}
-	const domainX = Math.max(1, maxX - minX);
-	const minZFloor = Math.max(1, Math.min(200, orientedLength * 0.25));
-	const maxZ = Math.max(
-		snapshot.totalHeight,
-		showMaxHeight && snapshot.maxHeight > 0 ? snapshot.effectiveMaxLoadHeight : 0,
-		wallHeight,
-		minZFloor,
+	const maxZ = getStackVisualHeight(snapshot, orientedLength, showMaxHeight, wallHeight);
+	// SVG Y points down. Leave room above the load for labels and anchor the
+	// underside of the deck at the bottom of the plot.
+	const {
+		scale,
+		ox,
+		oy: baseY,
+		padL,
+		padR,
+	} = fitStackBounds(
+		{ minX, maxX, minY: -maxZ * 1.08, maxY: baseDepth },
+		viewWidth,
+		viewHeight,
+		{ left: 38, right: 14, top: 24, bottom: 34 },
+		"bottom",
 	);
-	const drawW = Math.max(40, viewWidth - padL - padR);
-	const drawH = Math.max(40, viewHeight - padT - padB);
-	const scale = Math.min(drawW / domainX, drawH / Math.max(1, maxZ * 1.08 + baseDepth));
-	const ox = padL + (drawW - domainX * scale) / 2;
-	const baseY = padT + drawH - baseDepth * scale;
 
 	return {
 		vw: viewWidth,
@@ -1597,7 +1646,7 @@ export function computeElevationLayout(
 		baseDepth,
 		orientedLength,
 		orientedWidth,
-		toX: (x: number): number => ox + (x - minX) * scale,
+		toX: (x: number): number => ox + x * scale,
 		toY: (z: number): number => baseY - z * scale,
 	};
 }

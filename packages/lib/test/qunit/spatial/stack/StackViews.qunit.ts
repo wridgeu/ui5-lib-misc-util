@@ -189,6 +189,35 @@ QUnit.module("spatial/stack/StackViews", {
 	},
 });
 
+QUnit.test("changing units leaves the deck in the same position in every SVG", async (assert) => {
+	model.setProperty("/boxes", []);
+	model.setProperty("/activeLayer", 0);
+	model.setProperty("/selectedKey", "");
+	const views = [iso, elev, layer];
+	const frames = [];
+	for (const factor of [1, 0.001]) {
+		for (const view of views) {
+			view.setBaseLength(1200 * factor);
+			view.setBaseWidth(600 * factor);
+			view.setBaseHeight(140 * factor);
+			view.setShowMaxHeight(false);
+			view.setUnitLabel(factor === 1 ? "mm" : "m");
+		}
+		await nextUIUpdate();
+		frames.push(
+			views.map((view) => {
+				const deck = view
+					.getDomRef()!
+					.querySelector<SVGGraphicsElement>(".ui5MiscUtilStackBase__top")!;
+				const { x, y, width, height } = deck.getBBox();
+				assert.ok(width > 0 && height > 0, view.getMetadata().getName());
+				return { x, y, width, height };
+			}),
+		);
+	}
+	assert.deepEqual(frames[0], frames[1]);
+});
+
 QUnit.test(
 	"all three sibling views render SVG items, categories, states, ARIA, and selection in sync",
 	async (assert) => {

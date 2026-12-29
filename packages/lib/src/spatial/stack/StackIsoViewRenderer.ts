@@ -2,6 +2,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import {
 	formatSvgPoints,
 	getOrientedBaseSize,
+	getStackVisualHeight,
 	isInLayer,
 	isPointInPolygon,
 	orientSnapshotBoxes,
@@ -24,8 +25,6 @@ import type StackIsoView from "./StackIsoView";
 const DEFAULT_VIEWBOX_WIDTH = 440;
 const DEFAULT_VIEWBOX_HEIGHT = 300;
 const MIN_VIEWBOX_DIMENSION = 120;
-const MIN_Z_FLOOR_CAP = 200;
-const MIN_Z_FLOOR_BASE_RATIO = 0.25;
 const MIN_DIMMED_OPACITY = 0.05;
 const DEFAULT_DIMMED_OPACITY = 0.2;
 const AUTO_LABEL_MIN_SCREEN_SPAN = 20;
@@ -234,21 +233,12 @@ const StackIsoViewRenderer: typeof StackViewBaseRenderer & StackIsoViewRendererH
 				);
 				const carrierGeo = control.getCarrierGeometry(snapshot, carrier);
 				const baseDepth = carrierGeo.deckHeight;
-				const minZFloor = Math.max(
-					1,
-					Math.min(
-						MIN_Z_FLOOR_CAP,
-						Math.max(orientedLength, orientedWidth) * MIN_Z_FLOOR_BASE_RATIO,
-					),
-				);
 				const wallHeight = control.getCarrierWallHeight(snapshot, carrier, carrierGeo);
-				const maxVisualZ = Math.max(
-					snapshot.totalHeight,
-					control.getShowMaxHeight() && snapshot.maxHeight > 0
-						? snapshot.effectiveMaxLoadHeight
-						: 0,
+				const maxVisualZ = getStackVisualHeight(
+					snapshot,
+					Math.max(orientedLength, orientedWidth),
+					control.getShowMaxHeight(),
 					wallHeight,
-					minZFloor,
 				);
 
 				const orientedBoxes = orientSnapshotBoxes(snapshot, orientation);
