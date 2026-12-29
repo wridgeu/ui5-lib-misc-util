@@ -156,7 +156,9 @@ npm run start:lib  # start library (QUnit test runner)
 npm run dev:docs   # extract API model and start VitePress docs site
 ```
 
-The root `allowScripts` policy pins esbuild’s platform binary checks and the protobufjs version check to the reviewed lockfile versions. UI5 extensions are already registered in the checked-in YAML. The demo has no need to rebuild the optional Zowe keyring. When updating dependencies, run `npm install-scripts ls` with a current npm and review any new scripts before approving them.
+The root `allowScripts` policy pins esbuild’s platform binary checks and the protobufjs version check to the reviewed lockfile versions. UI5 extensions are already registered in the checked-in YAML. The demo uses no Zowe keyring, and the macOS `fsevents` archive ships its native binary prebuilt. Neither needs an install script.
+
+When updating dependencies, run `npm install-scripts ls` with a current npm and review new scripts before approving them. `npm run check` also checks the lockfile for dependencies that only install on other platforms.
 
 ### Tests
 
