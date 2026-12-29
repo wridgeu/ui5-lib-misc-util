@@ -62,7 +62,7 @@ function extractInlineText(token: MdToken): string {
 function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
 	const isRecipe = slug.startsWith("recipes/") && slug !== "recipes/index";
 	const sections: SearchSection[] = [];
-	let pageTitle = slug.split("/").at(-1) ?? slug;
+	const headings = [slug.split("/").at(-1) ?? slug];
 	let currentTitles: string[] = [];
 	let currentAnchor = "";
 	let buffer: string[] = [];
@@ -83,14 +83,13 @@ function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
 			if (level <= 3 && inlineToken?.type === "inline") {
 				flush();
 				const headingText = extractInlineText(inlineToken);
-				if (level === 1) {
-					pageTitle = formatGuidePageTitle(headingText, isRecipe);
-					currentTitles = [pageTitle];
-					currentAnchor = "";
-				} else {
-					currentTitles = [pageTitle, headingText];
-					currentAnchor = token.attrGet("id") ?? "";
-				}
+				// Replace siblings and keep only ancestors. A missing heading level leaves a gap.
+				headings.length = level - 1;
+				headings.push(
+					level === 1 ? formatGuidePageTitle(headingText, isRecipe) : headingText,
+				);
+				currentTitles = headings.filter(Boolean);
+				currentAnchor = level === 1 ? "" : (token.attrGet("id") ?? "");
 				i += 2;
 				continue;
 			}
@@ -105,11 +104,12 @@ function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
 
 function appendEntries(
 	parts: string[],
-	entries: Array<{ name: string; summary?: string }> | undefined,
+	entries: Array<{ name: string; summary?: string; value?: string }> | null | undefined,
 ): void {
 	if (!entries) return;
 	for (const entry of entries) {
 		parts.push(entry.name);
+		if (entry.value && entry.value !== entry.name) parts.push(entry.value);
 		if (entry.summary) parts.push(entry.summary);
 	}
 }
@@ -118,12 +118,21 @@ function summarizeApiSymbol(sym: ApiSymbol): string {
 	const parts: string[] = [sym.name, sym.fqn];
 	if (sym.summary) parts.push(sym.summary);
 	if (sym.description) parts.push(sym.description);
+	appendEntries(parts, sym.values);
+	for (const ctor of sym.members?.constructors ?? []) {
+		if (ctor.summary) parts.push(ctor.summary);
+		if (ctor.description && ctor.description !== ctor.summary) parts.push(ctor.description);
+		for (const [name, description] of Object.entries(ctor.paramsDoc ?? {})) {
+			parts.push(name, description);
+		}
+	}
 	const meta = sym.ui5Metadata;
 	if (meta) {
 		appendEntries(parts, meta.properties);
 		appendEntries(parts, meta.aggregations);
 		appendEntries(parts, meta.associations);
 		appendEntries(parts, meta.events);
+		for (const event of meta.events) appendEntries(parts, event.parameters);
 	}
 	appendEntries(parts, sym.members?.methods);
 	appendEntries(parts, sym.members?.properties);

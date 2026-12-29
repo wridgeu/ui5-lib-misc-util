@@ -272,6 +272,25 @@ describe("check-docs-symbols", () => {
 		assert.ok(res.filesScanned >= 20);
 	});
 
+	it("checks the root module list and both recipe indexes against their respective sources", (t) => {
+		const tmp = mkdtempSync(join(tmpdir(), "docs-inventory-"));
+		t.after(() => rmSync(tmp, { recursive: true, force: true }));
+		mkdirSync(join(tmp, "packages/demo-app"), { recursive: true });
+		mkdirSync(join(tmp, "docs/recipes"), { recursive: true });
+		writeFileSync(join(tmp, "README.md"), "# Modules\n");
+		writeFileSync(join(tmp, "packages/demo-app/README.md"), "`CellGrid.bogus`");
+		writeFileSync(join(tmp, "docs/recipes/README.md"), "sample.md");
+		writeFileSync(join(tmp, "docs/recipes/sample.md"), "# A demo");
+		const { errors } = checkDocsSymbols({ ...analyzed, rootDir: tmp });
+		assert.ok(errors.some((e) => e.startsWith("README.md:") && e.includes("BasicCellGrid")));
+		assert.ok(
+			errors.some((e) => e.startsWith("packages/demo-app/README.md:") && e.includes("bogus")),
+		);
+		for (const index of ["docs/recipes/README.md", "packages/demo-app/README.md"]) {
+			assert.ok(errors.some((e) => e.startsWith(index + ":") && e.includes("sample.md")));
+		}
+	});
+
 	it("catches stale paths, invalid members, @internal leaks, and missing inventory while allowing valid UI5/fence cases", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "docs-symbols-test-"));
 		try {

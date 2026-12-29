@@ -9,10 +9,11 @@
 // Usage: node scripts/docs/check-docs-symbols.mjs
 
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { relative, resolve, sep } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { analyzeApi } from "./api-analysis.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
+import { markdown, markdownTargets } from "./markdown.mjs";
 import { SKILL_PATH } from "./versions.mjs";
 
 /** @import {ApiAnalysis} from "./api-analysis.mjs" */
@@ -37,7 +38,12 @@ const NON_MODULE_PREFIXES = ["themes/", "i18n/", "messagebundle"];
 function collectActiveDocs(rootDir) {
 	/** @type {string[]} */
 	const files = [];
-	for (const top of ["README.md", "packages/lib/README.md", SKILL_PATH]) {
+	for (const top of [
+		"README.md",
+		"packages/lib/README.md",
+		"packages/demo-app/README.md",
+		SKILL_PATH,
+	]) {
 		if (existsSync(resolve(rootDir, top))) files.push(top);
 	}
 	if (existsSync(resolve(rootDir, "docs"))) {
@@ -209,8 +215,29 @@ function containsGroupRef(content, group) {
 }
 
 /**
- * Verify every public control and module group is listed in `docs/README.md`,
- * `packages/lib/README.md`, and `site/api/index.md`.
+ * Recipe indexes cover runnable examples, including showcases outside the library modules.
+ * @param {string[]} files
+ * @param {string} rootDir
+ * @param {string[]} errors
+ */
+function checkRecipeIndexes(files, rootDir, errors) {
+	const recipes = files.filter(
+		(file) => file.startsWith("docs/recipes/") && !file.endsWith("/README.md"),
+	);
+	for (const index of ["docs/recipes/README.md", "packages/demo-app/README.md"]) {
+		if (!files.includes(index)) continue;
+		const path = resolve(rootDir, index);
+		const { links } = markdownTargets(markdown.parse(readFileSync(path, "utf8"), {}));
+		const targets = new Set(links.map((link) => resolve(dirname(path), link.split("#", 1)[0])));
+		for (const recipe of recipes) {
+			if (!targets.has(resolve(rootDir, recipe)))
+				errors.push(`${index}: missing recipe link to ${recipe}`);
+		}
+	}
+}
+
+/**
+ * Verify the library overviews include every public control and utility group.
  *
  * @param {ReturnType<typeof extractApiWithProgram>["model"]} model
  * @param {string} rootDir
@@ -231,6 +258,7 @@ function checkDocInventory(model, rootDir, errors) {
 	];
 
 	for (const rel of [
+		"README.md",
 		"docs/README.md",
 		"packages/lib/README.md",
 		"site/api/index.md",
@@ -306,6 +334,7 @@ export function checkDocsSymbols(api) {
 	}
 
 	checkDocInventory(model, rootDir, errors);
+	checkRecipeIndexes(files, rootDir, errors);
 
 	return { ok: errors.length === 0, errors, filesScanned: files.length };
 }

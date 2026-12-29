@@ -1,7 +1,7 @@
 // The site and standalone Markdown mount the same guides and expand the same source snippets.
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, relative, resolve } from "node:path";
-import { extractRegion, INCLUDE_RE } from "./check-snippets.mjs";
+import { readSnippet } from "./check-snippets.mjs";
 import { fencedCode, rewriteMarkdown } from "./markdown.mjs";
 import { GITHUB_RAW_URL, GITHUB_REPO_URL, resolveLlmsUrlBase, snapshotLink } from "./versions.mjs";
 
@@ -48,9 +48,6 @@ export function collectGuideSections(rootDir) {
 	}));
 }
 
-const REGION_MARKER_RE =
-	/^\s*(?:\/\/\s*#(?:end)?region\s+\S+\s*|<!--\s*#(?:end)?region\s+\S+\s*-->\s*)$/;
-
 /** @type {Record<string, string>} */
 const EXT_LANG = {
 	".ts": "ts",
@@ -85,46 +82,20 @@ export function stripDocsBreadcrumb(md) {
 	return md.replace(/^>\s+\[Docs\]\([^\n]+\n+/, "");
 }
 
-/** @param {string} block */
-export function dedent(block) {
-	const lines = block
-		.replace(/^\r?\n/, "")
-		.replace(/\r?\n\s*$/, "")
-		.split(/\r?\n/)
-		.filter((l) => !REGION_MARKER_RE.test(l));
-	const indents = lines
-		.filter((l) => l.trim().length > 0)
-		.map((l) => /^[\t ]*/.exec(l)?.[0].length ?? 0);
-	const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
-	return lines.map((l) => l.slice(minIndent)).join("\n");
-}
-
 /**
  * Expand a single `<<< relative/path#region` line into a fenced code block.
- * Throws on path escape, missing target file, or missing/unclosed region.
+ * Throws on path escape, missing target file, or missing, unclosed or empty region.
  *
  * @param {string} line
  * @param {string} fileDir
  * @param {string} rootDir
  */
 export function expandSnippetInclude(line, fileDir, rootDir) {
-	const match = INCLUDE_RE.exec(line);
-	if (!match) return null;
-	const [, relTarget, regionId] = match;
-	const absTarget = resolve(fileDir, relTarget);
-	const relFromRoot = toPosix(relative(rootDir, absTarget));
-	if (!isInsideDir(relFromRoot)) {
-		throw new Error(`Snippet target escapes repository root: ${relTarget} (from ${fileDir})`);
-	}
-	if (!existsSync(absTarget)) {
-		throw new Error(`Snippet target not found: ${relTarget} (from ${fileDir})`);
-	}
-	const region = extractRegion(readFileSync(absTarget, "utf8"), regionId);
-	if (!region.found || !region.closed) {
-		throw new Error(`Snippet region "${regionId}" not found or unclosed in ${relTarget}`);
-	}
-	const lang = EXT_LANG[extname(absTarget).toLowerCase()] ?? "";
-	return fencedCode(dedent(region.content), lang);
+	const snippet = readSnippet(line, fileDir, rootDir);
+	if (!snippet) return null;
+	if ("error" in snippet) throw new Error(snippet.error);
+	const lang = EXT_LANG[extname(snippet.file).toLowerCase()] ?? "";
+	return fencedCode(snippet.content, lang);
 }
 
 /** Preserve encoded filename delimiters such as %23 and %3F.

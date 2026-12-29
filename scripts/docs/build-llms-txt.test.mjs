@@ -320,9 +320,11 @@ describe("summary and snippet helpers", () => {
 		assert.equal(rewritten, code + "\n\n[kept](/b.md)");
 	});
 
-	it("throws loudly on missing, unclosed, or escaping <<< snippet includes", () => {
+	it("rejects empty, missing, unclosed or escaping snippet includes", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "snippet-err-test-"));
 		try {
+			writeFileSync(join(tmp, "empty.ts"), "// #region empty\n   \n// #endregion empty\n");
+			assert.throws(() => expandSnippetInclude("<<< ./empty.ts#empty", tmp, tmp), /is empty/);
 			writeFileSync(join(tmp, "sample.ts"), "// #region open\nconst x = 1;\n", "utf8");
 			assert.throws(
 				() => expandSnippetInclude("<<< ../outside.ts#foo", tmp, tmp),
