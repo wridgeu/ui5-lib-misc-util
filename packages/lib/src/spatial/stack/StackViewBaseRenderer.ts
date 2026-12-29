@@ -53,8 +53,10 @@ function applyItemClasses(
 	if (isSelected) rm.class("ui5MiscUtilStackItem--selected");
 	if (isDimmed) rm.class("ui5MiscUtilStackItem--dimmed");
 	// In a focused layer above its seat, the item is space already taken, not work for this layer.
-	if (!isDimmed && box.layer < control.getActiveLayer())
+	const activeLayer = control.getActiveLayer();
+	if (activeLayer !== box.layer && box.layers.includes(activeLayer)) {
 		rm.class("ui5MiscUtilStackItem--continued");
+	}
 	if (box.overhang && control.getShowOverhang()) rm.class("ui5MiscUtilStackItem--overhang");
 	if (box.exceedsMaxHeight && control.getShowMaxHeight()) {
 		rm.class("ui5MiscUtilStackItem--exceedsHeight");

@@ -786,7 +786,7 @@ function assignOccupiedLayers(
 		const minZ = box.z + LAYER_Z_TOLERANCE;
 		const layers: number[] = [];
 		for (const [l, z] of sortedSeats) {
-			if (l === box.layer || (l > box.layer && z > minZ && z < top)) {
+			if (l === box.layer || (z > minZ && z < top)) {
 				layers.push(l);
 			}
 		}

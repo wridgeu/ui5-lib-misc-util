@@ -4,6 +4,7 @@ import {
 	orientSnapshotBoxes,
 	type OrientedStackBox,
 	type StackLayerLayout,
+	type StackLayerSummary,
 	type StackSnapshot,
 } from "./StackHelper";
 import type StackOrientation from "./StackOrientation";
@@ -18,6 +19,20 @@ const OPPOSITE_ORIENTATION: Record<StackOrientation, StackOrientation> = {
 	Back: "Front",
 	Left: "Right",
 };
+
+function findSupportLayer(
+	layers: readonly StackLayerSummary[],
+	activeLayer: number,
+): number | undefined {
+	const active = layers.find(({ layer }) => layer === activeLayer);
+	// A gap in a sparse layer selection has no elevation. Preserve the ID fallback there.
+	if (!active) return layers.findLast(({ layer }) => layer < activeLayer)?.layer;
+	let below: StackLayerSummary | undefined;
+	for (const seat of layers) {
+		if (seat.minZ < active.minZ && (!below || seat.minZ > below.minZ)) below = seat;
+	}
+	return below?.layer;
+}
 
 /**
  * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
@@ -63,10 +78,9 @@ const StackLayerViewRenderer = extendStackRenderer(
 				.filter((ob) => isInLayer(ob.box, activeLayer))
 				.toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
 
-			if (activeLayer > 1 && control.getShowUnderlay()) {
-				const supportLayer =
-					snapshot.layers.findLast((l) => l.layer < activeLayer)?.layer ?? 0;
-				if (supportLayer > 0) {
+			if (activeLayer > 0 && control.getShowUnderlay()) {
+				const supportLayer = findSupportLayer(snapshot.layers, activeLayer);
+				if (supportLayer !== undefined) {
 					const underlayBoxes = allOriented.filter(
 						(ob) => isInLayer(ob.box, supportLayer) && !isInLayer(ob.box, activeLayer),
 					);

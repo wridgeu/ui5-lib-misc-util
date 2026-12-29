@@ -726,13 +726,15 @@ describe("StackHelper property-based verification", () => {
 		fc.assert(
 			fc.property(fc.array(arbBoxInput, { minLength: 1, maxLength: 12 }), (items) => {
 				const snap = buildStackSnapshot(items, 1200, 800, 0, () => {});
-				const seat = new Map(snap.layers.map((l) => [l.layer, l.minZ]));
+				const groups = Map.groupBy(snap.boxes, (box) => box.layer);
+				const seat = new Map(
+					[...groups].map(([id, boxes]) => [id, Math.min(...boxes.map((b) => b.z))]),
+				);
 				for (const b of snap.boxes) {
 					const expected = [...seat]
 						.filter(
 							([l, z]) =>
-								l === b.layer ||
-								(l > b.layer && z > b.z + TOL && z < b.z + b.height - TOL),
+								l === b.layer || (z > b.z + TOL && z < b.z + b.height - TOL),
 						)
 						.toSorted(([a, az], [c, cz]) => az - cz || a - c)
 						.map(([layer]) => layer);
@@ -741,6 +743,11 @@ describe("StackHelper property-based verification", () => {
 						assert.equal(isInLayer(b, l), expected.includes(l));
 					assert.equal(isInLayer(b, 0), true, "0 means all layers");
 				}
+				assert.equal(
+					snap.layers.reduce((n, layer) => n + layer.usedVolume, 0),
+					snap.usedVolume,
+					"each slice counts once",
+				);
 				let seated = 0;
 				for (const summary of snap.layers) {
 					assert.ok(summary.minZ <= summary.maxZ + 1e-9);

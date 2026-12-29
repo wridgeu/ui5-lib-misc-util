@@ -44,8 +44,9 @@ export default class StackLayerView extends StackViewBase {
 		library: "ui5.misc.util",
 		properties: {
 			/**
-			 * When `true` (default) and `activeLayer > 1`, renders dashed outlines of
-			 * the nearest populated lower layer underneath to show physical support.
+			 * When `true` (default), a selected layer shows dashed outlines of
+			 * the nearest populated layer below it by elevation. With a missing
+			 * layer ID, the nearest lower populated ID supplies the outline.
 			 */
 			showUnderlay: { type: "boolean", group: "Appearance", defaultValue: true },
 			/** Logical SVG viewBox width in pixels (clamped to a minimum of `120`). */

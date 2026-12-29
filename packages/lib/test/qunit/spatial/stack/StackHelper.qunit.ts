@@ -43,28 +43,43 @@ function makeBox(overrides: Partial<StackBoxInput> = {}): StackBoxInput {
 
 QUnit.module("spatial/stack/StackHelper");
 
-QUnit.test("crossed layers preserve physical seat order for nonmonotone layer IDs", (assert) => {
-	const snapshot = buildStackSnapshot(
-		[
-			makeBox({ key: "TALL", layer: 1, z: 0, height: 900 }),
-			makeBox({ key: "MID", layer: 3, z: 300, x: 600, height: 300 }),
-			makeBox({ key: "TOP", layer: 2, z: 600, x: 600, height: 300 }),
-		],
-		1200,
-		800,
-		900,
+for (const [low, mid, high] of [
+	[1, 3, 2],
+	[3, 1, 2],
+	[2, 3, 1],
+]) {
+	QUnit.test(
+		`slice a tall item by seat elevation for layer IDs ${low}, ${mid}, ${high}`,
+		(assert) => {
+			const snapshot = buildStackSnapshot(
+				[
+					makeBox({ key: "TALL", layer: low, z: 0, height: 900 }),
+					makeBox({ key: "MID", layer: mid, z: 300, x: 600, height: 300 }),
+					makeBox({ key: "TOP", layer: high, z: 600, x: 600, height: 300 }),
+				],
+				1200,
+				800,
+				900,
+			);
+			assert.deepEqual(snapshot.boxes[0].layers, [low, mid, high]);
+			assert.deepEqual(
+				snapshot.layers.map(({ layer }) => layer),
+				[1, 2, 3],
+				"summary stays in ID order",
+			);
+			const ordered = snapshot.layers.toSorted((a, b) => a.minZ - b.minZ);
+			assert.deepEqual(
+				ordered.map(({ layer, minZ, maxZ, usedVolume }) => [layer, minZ, maxZ, usedVolume]),
+				[
+					[low, 0, 300, 600 * 400 * 300],
+					[mid, 300, 600, 1200 * 400 * 300],
+					[high, 600, 900, 1200 * 400 * 300],
+				],
+				"slices include the occupied space at each height",
+			);
+		},
 	);
-	assert.deepEqual(snapshot.boxes.find((box) => box.key === "TALL")!.layers, [1, 3, 2]);
-	assert.deepEqual(
-		snapshot.layers.map(({ layer, minZ, maxZ }) => [layer, minZ, maxZ]),
-		[
-			[1, 0, 300],
-			[2, 600, 900],
-			[3, 300, 600],
-		],
-		"slices still follow physical height",
-	);
-});
+}
 
 QUnit.test(
 	"an item taller than its layer occupies every layer its vertical extent crosses",

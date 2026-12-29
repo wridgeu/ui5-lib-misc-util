@@ -998,44 +998,62 @@ QUnit.test("buildItemAriaLabel gates Step N on showSequence", function (assert) 
 	}
 });
 
+function stackedItems(low: number, mid: number, high: number): StackItem[] {
+	const tier = { x: 600, length: 500, width: 400, height: 300 };
+	return [
+		new StackItem({ key: "TALL", layer: low, length: 500, width: 400, height: 900 }),
+		new StackItem({ ...tier, key: "BASE", layer: low, z: 0 }),
+		new StackItem({ ...tier, key: "MID", layer: mid, z: 300 }),
+		new StackItem({ ...tier, key: "TOP", layer: high, z: 600 }),
+	];
+}
+
 QUnit.test(
 	"the accessible layer range includes every seat regardless of elevation order",
 	(assert) => {
-		const view = new StackIsoView({
-			items: [
-				new StackItem({
-					key: "Tall",
-					length: 600,
-					width: 400,
-					layer: 1,
-					z: 0,
-					height: 900,
-				}),
-				new StackItem({
-					key: "Mid",
-					length: 600,
-					width: 400,
-					layer: 3,
-					z: 300,
-					x: 600,
-					height: 300,
-				}),
-				new StackItem({
-					key: "Top",
-					length: 600,
-					width: 400,
-					layer: 2,
-					z: 600,
-					x: 600,
-					height: 300,
-				}),
-			],
-		});
+		const view = new StackIsoView({ items: stackedItems(1, 3, 2) });
 		try {
-			const tall = view.getStackSnapshot().boxes.find((box) => box.key === "Tall")!;
+			const tall = view.getStackSnapshot().boxes.find((box) => box.key === "TALL")!;
 			const label = view.buildItemAriaLabel(tall);
 			assert.ok(label.includes("Layers 1 to 3"), label);
 		} finally {
+			view.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"a higher seat with a lower ID shows its continuation and physical support",
+	async (assert) => {
+		const view = new StackLayerView({ activeLayer: 1, items: stackedItems(3, 1, 2) });
+		const underlay = sinon.spy(StackLayerViewRenderer, "renderUnderlay");
+		try {
+			view.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const root = () => view.getDomRef()!;
+			assert.ok(
+				root().querySelector('[data-stackvis-key="TALL"].ui5MiscUtilStackItem--continued'),
+			);
+			assert.deepEqual(
+				underlay
+					.getCalls()
+					.find(({ args }) => args[1] === view)
+					?.args[2].map((ob) => ob.box.key),
+				["BASE"],
+			);
+			underlay.resetHistory();
+			view.setActiveLayer(3);
+			await nextUIUpdate();
+			assert.notOk(
+				root().querySelector(".ui5MiscUtilStackItem--continued"),
+				"no continuation at the seat",
+			);
+			assert.notOk(
+				underlay.getCalls().some(({ args }) => args[1] === view),
+				"nothing below the lowest seat",
+			);
+		} finally {
+			underlay.restore();
 			view.destroy();
 		}
 	},
