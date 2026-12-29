@@ -21,8 +21,7 @@ export default class MessageBoxSequencer extends BaseController {
 	private _bundle?: ResourceBundle;
 	/** Set while clear()/destroy() settle the dropped entries, which were never shown. */
 	private _dropping = false;
-	/** Set in onExit() so component-sequencer onClose callbacks fired during Component.exit() are ignored. */
-	private _exited = false;
+	private _lifecycle: "visible" | "hidden" | "exited" = "visible";
 
 	public onInit(): void {
 		const model = new JSONModel({
@@ -34,18 +33,34 @@ export default class MessageBoxSequencer extends BaseController {
 			queueDepth: 0,
 			eventLog: "",
 		});
-		this.getView()!.setModel(model, "playground");
+		const view = this.getView()!;
+		view.setModel(model, "playground");
+		view.addEventDelegate({
+			onBeforeHide: () => {
+				this._lifecycle = "hidden";
+				this.cancelPending();
+			},
+			onBeforeShow: () => {
+				if (this._lifecycle !== "hidden") return;
+				this._lifecycle = "visible";
+				this.refreshQueueDepth();
+			},
+		});
 		void this.getResourceBundle().then((bundle) => {
-			if (!this._exited) this._bundle = bundle;
+			if (this._lifecycle !== "exited") this._bundle = bundle;
 		});
 	}
 
 	public onExit(): void {
-		this._exited = true;
+		this._lifecycle = "exited";
+		this.cancelPending();
+		this.findPlaygroundModel()?.destroy();
+	}
+
+	private cancelPending(): void {
 		for (const timer of this._timers) clearTimeout(timer);
 		this._timers.clear();
 		this.cancelDestroyDemo();
-		this.findPlaygroundModel()?.destroy();
 	}
 
 	public onTemplateChange(event: Input$LiveChangeEvent): void {
@@ -96,7 +111,7 @@ export default class MessageBoxSequencer extends BaseController {
 					}
 				: {}),
 			onClose: (action) => {
-				if (this._dropping || this._exited) return;
+				if (this._dropping || this._lifecycle !== "visible") return;
 				this.later(() => {
 					this.refreshQueueDepth();
 					const depth = this.playground().getProperty("/queueDepth") as number;

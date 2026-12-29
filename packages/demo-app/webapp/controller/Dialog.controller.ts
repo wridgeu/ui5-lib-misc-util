@@ -44,18 +44,28 @@ export default class Dialog extends BaseController {
 			lastEvent: "",
 			eventLog: "",
 		});
-		this.getView()!.setModel(model, "playground");
+		const view = this.getView()!;
+		view.setModel(model, "playground");
+		view.addEventDelegate({
+			onBeforeHide: () => {
+				if (this.cancelTimedClose()) this.sampleProvider?.close();
+			},
+		});
 		void this.getResourceBundle().then((bundle) => {
 			this.bundle = bundle;
 			this.getView()?.setModel(new JSONModel(this.buildIntro()), "intro");
 		});
 	}
 
+	private cancelTimedClose(): boolean {
+		if (this.closeTimer === undefined) return false;
+		window.clearTimeout(this.closeTimer);
+		this.closeTimer = undefined;
+		return true;
+	}
+
 	public onExit(): void {
-		if (this.closeTimer !== undefined) {
-			window.clearTimeout(this.closeTimer);
-			this.closeTimer = undefined;
-		}
+		this.cancelTimedClose();
 		// The component's DialogManager destroys the providers; drop the dead handle.
 		this.sampleProvider = undefined;
 	}
@@ -90,6 +100,7 @@ export default class Dialog extends BaseController {
 
 	/** `reopenMode` reopens the kept dialog in that mode without passing data. */
 	private openSample(reopenMode?: CacheMode): DialogHandle {
+		this.cancelTimedClose();
 		const model = this.playground();
 		const dataToPass = model.getProperty("/dataToPass") as string;
 		const cacheMode = reopenMode ?? (model.getProperty("/cacheMode") as CacheMode);
@@ -124,6 +135,7 @@ export default class Dialog extends BaseController {
 			// Escape is not in closeEvents, so afterClose is the only event it reports.
 			.on("afterClose", () => {
 				this.logEvent(this.t("dialog.log.afterClose", cacheMode));
+				if (this.sampleProvider === provider) this.cancelTimedClose();
 				// A destroy-mode provider is dead once closed.
 				if (cacheMode === "destroy" && this.sampleProvider === provider) {
 					this.sampleProvider = undefined;
@@ -174,7 +186,6 @@ export default class Dialog extends BaseController {
 
 	public onTimedProviderClose(): void {
 		const provider = this.openSample();
-		if (this.closeTimer !== undefined) window.clearTimeout(this.closeTimer);
 		this.closeTimer = window.setTimeout(() => {
 			this.closeTimer = undefined;
 			if (this.sampleProvider === provider) {

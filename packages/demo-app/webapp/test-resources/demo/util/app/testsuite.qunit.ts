@@ -1,12 +1,9 @@
 /**
  * UI5 Test Starter suite for the demo app.
  *
- * The demo app is a manual harness first, so this mostly covers controller
- * and formatter logic: no OPA5, no component launch. Rendered control tests
- * normally live in `packages/lib`'s own QUnit suite; the intentional
- * exception is `Focus.qunit.ts`, which renders real `@ui5/webcomponents`
- * controls here (via `ui5-tooling-modules`) so `packages/lib` stays free of
- * any Web Components dependency.
+ * Most tests exercise controller and formatter logic. Focus renders real
+ * `@ui5/webcomponents` here to keep them out of the library's dependencies.
+ * NavigationLifecycle uses NavContainer to exercise view caching.
  */
 export default {
 	name: "QUnit TestSuite for demo.util.app",
@@ -34,6 +31,7 @@ export default {
 		App: {
 			title: "QUnit Tests for demo.util.app.controller.App",
 		},
+		NavigationLifecycle: { title: "Pending demo operations on navigation" },
 		Dialog: {
 			title: "QUnit Tests for demo.util.app.controller.Dialog",
 		},

@@ -62,13 +62,21 @@ export default class Focus extends BaseController {
 		// A Dialog renders in the static UI area, outside the view DOM, so it needs its own delegate.
 		this.byId("focusDialog")?.addEventDelegate(focusDelegate);
 		// #endregion doc:focus-observe-delegate
+		this.getView()!.addEventDelegate({
+			onBeforeHide: () => {
+				this.cancelTimers();
+				this.focusHandler.cancel();
+				model.setProperty("/busy", false);
+				model.setProperty("/pendingText", "");
+			},
+		});
 	}
 
 	private text(key: string, ...args: (string | number)[]): string {
 		return this.bundle?.getText(key, args.length ? args : undefined) ?? key;
 	}
 
-	/** Runs `fn` after `ms`; pending runs are dropped in `onExit`. */
+	/** Runs `fn` after `ms` unless the user leaves the page. */
 	private later(fn: () => void, ms: number): void {
 		const id = window.setTimeout(() => {
 			this.timers.delete(id);
@@ -232,9 +240,13 @@ export default class Focus extends BaseController {
 	}
 
 	// #region doc:focus-exit
-	public onExit(): void {
+	private cancelTimers(): void {
 		for (const id of this.timers) window.clearTimeout(id);
 		this.timers.clear();
+	}
+
+	public onExit(): void {
+		this.cancelTimers();
 		this.focusHandler.destroy();
 	}
 	// #endregion doc:focus-exit

@@ -363,6 +363,7 @@ QUnit.test(
 		let model!: JSONModel;
 		this.stub(controller, "getView").returns({
 			setModel: (m: JSONModel) => (model = m),
+			addEventDelegate: this.stub(),
 		} as never);
 		this.stub(
 			controller as unknown as { getResourceBundle(): Promise<unknown> },
