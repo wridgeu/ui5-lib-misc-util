@@ -10,6 +10,7 @@ import Input from "sap/m/Input";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import DragInfo from "sap/ui/core/dnd/DragInfo";
 import Lib from "sap/ui/core/Lib";
 import BasicCellGrid from "ui5/misc/util/spatial/basiccellgrid/BasicCellGrid";
 import type {
@@ -669,6 +670,32 @@ QUnit.test(
 );
 
 QUnit.module("BasicCellGrid drag start");
+
+QUnit.test("a clone owns its drag handlers and preserves consumer configs", (assert) => {
+	const consumer = new DragInfo({ groupName: "custom" });
+	const source = new BasicCellGrid({ dragDropEnabled: true, dragDropConfig: [consumer] });
+	source.onBeforeRendering();
+	const originalConfigs = source.getDragDropConfig();
+	const clone = source.clone("copy");
+	try {
+		clone.onBeforeRendering();
+		assert.deepEqual(source.getDragDropConfig(), originalConfigs, "source order is unchanged");
+		assert.deepEqual(
+			clone.getDragDropConfig().map((entry) => entry.getGroupName()),
+			["custom", clone.getId(), clone.getId()],
+			"only the clone handles its drops",
+		);
+		clone.setDragDropEnabled(false);
+		clone.onBeforeRendering();
+		assert.deepEqual(
+			clone.getDragDropConfig().map((entry) => entry.getGroupName()),
+			["custom"],
+		);
+	} finally {
+		clone.destroy();
+		source.destroy();
+	}
+});
 
 QUnit.test("dragStart fires with (item, sourceColumn, sourceRow)", async (assert: Assert) => {
 	const item = new BasicCellGridItem({ key: "A", column: 2, row: 3 });
@@ -1421,6 +1448,30 @@ QUnit.test("an invisible item is not a drop occupant", async (assert: Assert) =>
 });
 
 QUnit.module("BasicCellGrid swap admissibility (multi-span)");
+
+QUnit.test(
+	"a strict swap must cover the source anchor even when the dragged item is wide",
+	(assert) => {
+		const wide = new BasicCellGridItem({ column: 1, row: 1, columnSpan: 2 });
+		const small = new BasicCellGridItem({ column: 3, row: 1 });
+		const grid = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			dropSwapEnabled: true,
+			items: [wide, small],
+		});
+		const api = grid as unknown as ResolveApi;
+		assert.strictEqual(api._resolveDropAction(wide, 2, 1).action, "Swap", "column 1 is free");
+		small.setColumn(1);
+		wide.setColumn(2);
+		assert.strictEqual(
+			api._resolveDropAction(wide, 1, 1).action,
+			"Blocked",
+			"column 2 stays occupied",
+		);
+		grid.destroy();
+	},
+);
 
 // The occupant of a swap need NOT be anchored at the dragged's source cell.
 // A shifted anchor is valid as long as the occupant's resulting footprint
@@ -3102,6 +3153,37 @@ QUnit.test(
 // Module: BasicCellGrid - dimension setters cancel keyboard drag
 // ============================================================
 QUnit.module("BasicCellGrid - dimension setters cancel keyboard drag");
+
+QUnit.test(
+	"changing dimensions during dropRequested cancels the drop exactly once",
+	async (assert) => {
+		const item = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const grid = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			items: [item],
+		});
+		grid.attachDropRequested(() => {
+			assert.step("request");
+			grid.setColumns(4);
+		});
+		grid.attachDrop(() => assert.step("drop"));
+		grid.attachDragEnd(() => assert.step("end"));
+		grid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		(item.getDomRef() as HTMLElement).focus();
+		const api = grid as unknown as BasicCellGridKeyboardDragInternals & {
+			onsapright(e: KeyboardEvent): void;
+		};
+		api.onsapspace(keydownOn(item, " "));
+		api.onsapright(keydownOn(item, "ArrowRight"));
+		api.onsapspace(keydownOn(item, " "));
+		assert.strictEqual(item.getColumn(), 1);
+		assert.verifySteps(["request", "end"]);
+		grid.destroy();
+	},
+);
 
 interface BasicCellGridKeyboardDragInternals {
 	onsapspace(e: KeyboardEvent): void;

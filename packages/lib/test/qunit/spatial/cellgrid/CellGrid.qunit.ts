@@ -38,6 +38,7 @@ import CellGridItem, {
 import CellGridRenderer from "ui5/misc/util/spatial/cellgrid/CellGridRenderer";
 import type Rotation from "ui5/misc/util/spatial/cellgrid/Rotation";
 import type Accent from "ui5/misc/util/spatial/Accent";
+import type { CellGridGesture } from "ui5/misc/util/spatial/cellgrid/CellGridGesture";
 import type DropAction from "ui5/misc/util/spatial/DropAction";
 
 function createCellGrid(settings?: $CellGridSettings) {
@@ -876,21 +877,24 @@ QUnit.test(
 // Module: CellGrid - regression: drag cancellation on dimension change
 // ============================================================
 
-interface CellGridDragInternals {
-	_keyboardDragState:
-		| {
-				draggedItem: InstanceType<typeof CellGridItem>;
-				indicatorCol: number;
-				indicatorRow: number;
-				indicatorAction: DropAction;
-				tentativeRotation: number;
-		  }
-		| undefined;
-	_cancelKeyboardDrag(): void;
+function gestureOf(grid: CellGrid): CellGridGesture {
+	return (grid as unknown as { _gesture: CellGridGesture })._gesture;
 }
 
-const dragInternals = (t: InstanceType<typeof CellGrid>): CellGridDragInternals =>
-	t as unknown as CellGridDragInternals;
+function dragStateOf(grid: CellGrid) {
+	const current = gestureOf(grid);
+	return current.kind === "keyboardDrag" ? current.state : undefined;
+}
+
+function keyboardResizeOf(grid: CellGrid) {
+	const current = gestureOf(grid);
+	return current.kind === "keyboardResize" ? current.state : undefined;
+}
+
+function pointerResizeOf(grid: CellGrid) {
+	const current = gestureOf(grid);
+	return current.kind === "pointerResize" ? current.state : undefined;
+}
 
 let dragCellGrid: InstanceType<typeof CellGrid> | undefined;
 const dragHooks = {
@@ -914,25 +918,20 @@ const setupKeyboardDragState = async (): Promise<InstanceType<typeof CellGrid>> 
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	// Simulate an active keyboard drag by poking the internal state directly.
-	dragInternals(t)._keyboardDragState = {
-		draggedItem: t.getItems()[0],
-		indicatorCol: 1,
-		indicatorRow: 1,
-		indicatorAction: "Move",
-		tentativeRotation: 0,
-	};
+	const first = t.getItems()[0].getDomRef() as HTMLElement;
+	first.focus();
+	dispatchKey(first, " ", "Space");
 	return t;
 };
 
 QUnit.test("setColumns cancels active keyboard drag", async (assert: Assert) => {
 	dragCellGrid = await setupKeyboardDragState();
-	assert.ok(dragInternals(dragCellGrid)._keyboardDragState, "Keyboard drag active before change");
+	assert.ok(dragStateOf(dragCellGrid), "Keyboard drag active before change");
 
 	dragCellGrid.setColumns(6);
 
 	assert.strictEqual(
-		dragInternals(dragCellGrid)._keyboardDragState,
+		dragStateOf(dragCellGrid),
 		undefined,
 		"Keyboard drag cancelled after setColumns",
 	);
@@ -941,12 +940,12 @@ QUnit.test("setColumns cancels active keyboard drag", async (assert: Assert) => 
 
 QUnit.test("setRows cancels active keyboard drag", async (assert: Assert) => {
 	dragCellGrid = await setupKeyboardDragState();
-	assert.ok(dragInternals(dragCellGrid)._keyboardDragState, "Keyboard drag active before change");
+	assert.ok(dragStateOf(dragCellGrid), "Keyboard drag active before change");
 
 	dragCellGrid.setRows(5);
 
 	assert.strictEqual(
-		dragInternals(dragCellGrid)._keyboardDragState,
+		dragStateOf(dragCellGrid),
 		undefined,
 		"Keyboard drag cancelled after setRows",
 	);
@@ -955,12 +954,12 @@ QUnit.test("setRows cancels active keyboard drag", async (assert: Assert) => {
 
 QUnit.test("setRotation cancels active keyboard drag", async (assert: Assert) => {
 	dragCellGrid = await setupKeyboardDragState();
-	assert.ok(dragInternals(dragCellGrid)._keyboardDragState, "Keyboard drag active before change");
+	assert.ok(dragStateOf(dragCellGrid), "Keyboard drag active before change");
 
 	dragCellGrid.setRotation(90);
 
 	assert.strictEqual(
-		dragInternals(dragCellGrid)._keyboardDragState,
+		dragStateOf(dragCellGrid),
 		undefined,
 		"Keyboard drag cancelled after setRotation",
 	);
@@ -969,12 +968,12 @@ QUnit.test("setRotation cancels active keyboard drag", async (assert: Assert) =>
 
 QUnit.test("setCellWidth cancels active keyboard drag", async (assert: Assert) => {
 	dragCellGrid = await setupKeyboardDragState();
-	assert.ok(dragInternals(dragCellGrid)._keyboardDragState, "Keyboard drag active before change");
+	assert.ok(dragStateOf(dragCellGrid), "Keyboard drag active before change");
 
 	dragCellGrid.setCellWidth("8rem");
 
 	assert.strictEqual(
-		dragInternals(dragCellGrid)._keyboardDragState,
+		dragStateOf(dragCellGrid),
 		undefined,
 		"Keyboard drag cancelled after setCellWidth",
 	);
@@ -983,12 +982,12 @@ QUnit.test("setCellWidth cancels active keyboard drag", async (assert: Assert) =
 
 QUnit.test("setCellHeight cancels active keyboard drag", async (assert: Assert) => {
 	dragCellGrid = await setupKeyboardDragState();
-	assert.ok(dragInternals(dragCellGrid)._keyboardDragState, "Keyboard drag active before change");
+	assert.ok(dragStateOf(dragCellGrid), "Keyboard drag active before change");
 
 	dragCellGrid.setCellHeight("6rem");
 
 	assert.strictEqual(
-		dragInternals(dragCellGrid)._keyboardDragState,
+		dragStateOf(dragCellGrid),
 		undefined,
 		"Keyboard drag cancelled after setCellHeight",
 	);
@@ -997,12 +996,12 @@ QUnit.test("setCellHeight cancels active keyboard drag", async (assert: Assert) 
 
 QUnit.test("setGap cancels active keyboard drag", async (assert: Assert) => {
 	dragCellGrid = await setupKeyboardDragState();
-	assert.ok(dragInternals(dragCellGrid)._keyboardDragState, "Keyboard drag active before change");
+	assert.ok(dragStateOf(dragCellGrid), "Keyboard drag active before change");
 
 	dragCellGrid.setGap("1rem");
 
 	assert.strictEqual(
-		dragInternals(dragCellGrid)._keyboardDragState,
+		dragStateOf(dragCellGrid),
 		undefined,
 		"Keyboard drag cancelled after setGap",
 	);
@@ -1021,12 +1020,12 @@ QUnit.test("setColumns is a no-op when no drag is active", async (assert: Assert
 
 QUnit.test("setting same value does not cancel keyboard drag", async (assert: Assert) => {
 	dragCellGrid = await setupKeyboardDragState();
-	assert.ok(dragInternals(dragCellGrid)._keyboardDragState, "Keyboard drag active");
+	assert.ok(dragStateOf(dragCellGrid), "Keyboard drag active");
 
 	dragCellGrid.setColumns(4);
 
 	assert.ok(
-		dragInternals(dragCellGrid)._keyboardDragState,
+		dragStateOf(dragCellGrid),
 		"Keyboard drag still active after setting same columns value",
 	);
 });
@@ -1699,12 +1698,6 @@ QUnit.test("NearestFit rotation: very large item gets adequate leeway", async (a
 // Module: CellGrid - drag lifecycle events (dragStart / dragEnd)
 // ============================================================
 
-interface KeyboardDragInternals {
-	_keyboardDragState: object | undefined;
-}
-const dragStateOf = (t: InstanceType<typeof CellGrid>): object | undefined =>
-	(t as unknown as KeyboardDragInternals)._keyboardDragState;
-
 async function pressKey(item: CellGridItem, key: string): Promise<void> {
 	const dom = item.getDomRef() as HTMLElement | null;
 	if (!dom) throw new Error("Item not rendered; call placeAt + nextUIUpdate first");
@@ -1894,11 +1887,7 @@ QUnit.test(
 
 		assert.strictEqual(nestedKeysCellGrid.getItems()[0].getRotation(), 0, "no rotation");
 		assert.notOk(dragStateOf(nestedKeysCellGrid), "no keyboard drag picked up");
-		assert.notOk(
-			(nestedKeysCellGrid as unknown as { _keyboardResizeState: object | undefined })
-				._keyboardResizeState,
-			"no keyboard resize entered",
-		);
+		assert.notOk(keyboardResizeOf(nestedKeysCellGrid), "no keyboard resize entered");
 	},
 );
 
@@ -2988,7 +2977,7 @@ QUnit.test(
 			await pressKey(d, " ");
 			await pressKey(d, "r");
 			assert.strictEqual(
-				dragInternals(t)._keyboardDragState?.tentativeRotation,
+				dragStateOf(t)?.tentativeRotation,
 				0,
 				`rotation ${rotation}: tentative rotation refused`,
 			);
@@ -3825,8 +3814,8 @@ QUnit.test(
 	"setMovable(false) on the keyboard-drag source cancels the drag",
 	async (assert: Assert) => {
 		lockedDragCellGrid = await setupKeyboardDragState();
-		const draggedItem = dragInternals(lockedDragCellGrid)._keyboardDragState!.draggedItem;
-		assert.ok(dragInternals(lockedDragCellGrid)._keyboardDragState, "drag active before");
+		const draggedItem = dragStateOf(lockedDragCellGrid)!.draggedItem;
+		assert.ok(dragStateOf(lockedDragCellGrid), "drag active before");
 
 		let dragEndFired = false;
 		lockedDragCellGrid.attachDragEnd(() => {
@@ -3836,11 +3825,7 @@ QUnit.test(
 		draggedItem.setMovable(false);
 		await nextUIUpdate();
 
-		assert.strictEqual(
-			dragInternals(lockedDragCellGrid)._keyboardDragState,
-			undefined,
-			"drag cancelled",
-		);
+		assert.strictEqual(dragStateOf(lockedDragCellGrid), undefined, "drag cancelled");
 		assert.ok(dragEndFired, "dragEnd fired");
 	},
 );
@@ -3849,17 +3834,14 @@ QUnit.test(
 	"setMovable(false) on a non-source item leaves drag state intact",
 	async (assert: Assert) => {
 		lockedDragCellGrid = await setupKeyboardDragState();
-		assert.ok(dragInternals(lockedDragCellGrid)._keyboardDragState, "drag active before");
+		assert.ok(dragStateOf(lockedDragCellGrid), "drag active before");
 
 		// The second item (index 1) is not the drag source; locking it must not cancel the drag.
 		const nonSource = lockedDragCellGrid.getItems()[1];
 		nonSource.setMovable(false);
 		await nextUIUpdate();
 
-		assert.ok(
-			dragInternals(lockedDragCellGrid)._keyboardDragState,
-			"drag still active after locking non-source",
-		);
+		assert.ok(dragStateOf(lockedDragCellGrid), "drag still active after locking non-source");
 	},
 );
 
@@ -3885,11 +3867,7 @@ QUnit.test("setDragDropEnabled(false) cancels an active keyboard drag", async (a
 	rerenderCellGrid.setDragDropEnabled(false);
 	await nextUIUpdate();
 
-	assert.strictEqual(
-		dragInternals(rerenderCellGrid)._keyboardDragState,
-		undefined,
-		"drag cancelled",
-	);
+	assert.strictEqual(dragStateOf(rerenderCellGrid), undefined, "drag cancelled");
 	assert.ok(dragEndFired, "dragEnd fired");
 });
 
@@ -5503,7 +5481,6 @@ QUnit.test("a re-render mid pointer drag ends the resize gesture", async (assert
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as { _pointerResizeState: object | undefined };
 	const [a, b] = t.getItems();
 	const cell = a.getDomRef() as HTMLElement;
 	const grip = cell.querySelector(".ui5MiscUtilCellGridCell__resizeGrip") as HTMLElement;
@@ -5515,11 +5492,11 @@ QUnit.test("a re-render mid pointer drag ends the resize gesture", async (assert
 		cellRect.right + 1.2 * cellRect.width,
 		cellRect.bottom - 1,
 	);
-	assert.ok(internals._pointerResizeState, "pointer resize active");
+	assert.ok(pointerResizeOf(t), "pointer resize active");
 
 	b.setTitle("B2");
 	await nextUIUpdate();
-	assert.strictEqual(internals._pointerResizeState, undefined, "pointer resize ended");
+	assert.strictEqual(pointerResizeOf(t), undefined, "pointer resize ended");
 
 	let dragEndFired = false;
 	t.attachDragEnd(() => {
@@ -5701,7 +5678,6 @@ QUnit.test(
 		});
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		const api = dragInternals(t);
 		const cell = t.getItems()[0].getDomRef() as HTMLElement;
 		cell.focus();
 		const repeat = (shiftKey: boolean) =>
@@ -5718,15 +5694,12 @@ QUnit.test(
 
 		dispatchKey(cell, " ", "Space");
 		repeat(false);
-		assert.ok(api._keyboardDragState, "held Space keeps the item picked up");
+		assert.ok(dragStateOf(t), "held Space keeps the item picked up");
 		dispatchKey(cell, "Escape", "Escape");
 
 		dispatchKey(cell, " ", "Space", true);
 		repeat(true);
-		assert.ok(
-			(t as unknown as { _keyboardResizeState: unknown })._keyboardResizeState,
-			"held Shift+Space keeps resize mode open",
-		);
+		assert.ok(keyboardResizeOf(t), "held Shift+Space keeps resize mode open");
 		t.destroy();
 	},
 );
@@ -7188,8 +7161,6 @@ QUnit.module("CellGrid - binding refresh during a gesture", {
 });
 
 type GestureInternals = {
-	_keyboardDragState: { draggedItem: CellGridItem } | undefined;
-	_keyboardResizeState: { item: CellGridItem } | undefined;
 	_focusedItem: CellGridItem | null;
 };
 
@@ -7230,7 +7201,6 @@ async function refreshBinding(model: JSONModel) {
 
 QUnit.test("a refresh mid keyboard drag does not strand the gesture", async (assert: Assert) => {
 	const { model, cellGrid } = await createBoundCellGrid();
-	const internals = cellGrid as unknown as GestureInternals;
 	const [a] = cellGrid.getItems();
 	const cell = a.getDomRef() as HTMLElement;
 	cell.focus();
@@ -7238,12 +7208,12 @@ QUnit.test("a refresh mid keyboard drag does not strand the gesture", async (ass
 	// Assert on primitives only: a failing assertion makes QUnit dump both
 	// operands, and the gesture state holds a control whose object graph
 	// reaches the whole core, which overflows the reporter's stack.
-	assert.strictEqual(!!internals._keyboardDragState, true, "Keyboard drag picked the item up");
+	assert.strictEqual(!!dragStateOf(cellGrid), true, "Keyboard drag picked the item up");
 
 	await refreshBinding(model);
 
 	assert.strictEqual(
-		!!internals._keyboardDragState,
+		!!dragStateOf(cellGrid),
 		false,
 		"The gesture is ended rather than left holding a destroyed item",
 	);
@@ -7253,17 +7223,16 @@ QUnit.test("a refresh mid keyboard resize does not strand the gesture", async (a
 	const { model, cellGrid } = await createBoundCellGrid();
 	cellGrid.setResizeEnabled(true);
 	await nextUIUpdate();
-	const internals = cellGrid as unknown as GestureInternals;
 	const [a] = cellGrid.getItems();
 	const cell = a.getDomRef() as HTMLElement;
 	cell.focus();
 	dispatchKey(cell, " ", "Space", true);
-	assert.strictEqual(!!internals._keyboardResizeState, true, "Keyboard resize mode entered");
+	assert.strictEqual(!!keyboardResizeOf(cellGrid), true, "Keyboard resize mode entered");
 
 	await refreshBinding(model);
 
 	assert.strictEqual(
-		!!internals._keyboardResizeState,
+		!!keyboardResizeOf(cellGrid),
 		false,
 		"The resize session is ended rather than left holding a destroyed item",
 	);
@@ -7668,6 +7637,42 @@ async function createTray() {
 	) as HTMLElement;
 	return { cellGrid, pallet, carton, loose, innerGrid };
 }
+
+QUnit.test(
+	"a drag loses its target when the bound item is locked before the drop",
+	async (assert) => {
+		const { cellGrid, loose, innerGrid } = await createTray();
+		const point = cellCentre(innerGrid, 2, 1, 2, 2);
+		cellGrid.attachDropRequested(() => assert.step("requested"));
+		cellGrid.attachDrop(() => assert.step("dropped"));
+		dragOverAt(cellGrid, loose, point);
+		loose.setMovable(false);
+		dragOverAt(cellGrid, loose, point);
+		dropAt(cellGrid, loose, point);
+		assert.verifySteps([]);
+		assert.strictEqual(loose.getColumn(), 4);
+		assert.strictEqual(loose.getParentKey(), "");
+		cellGrid.destroy();
+	},
+);
+
+QUnit.test(
+	"a drag cancelled by detaching the item during dropRequested cannot commit",
+	async (assert) => {
+		const { cellGrid, loose, innerGrid } = await createTray();
+		cellGrid.attachDropRequested(() => {
+			assert.step("requested");
+			cellGrid.removeItem(loose);
+		});
+		cellGrid.attachDrop(() => assert.step("dropped"));
+		dropAt(cellGrid, loose, cellCentre(innerGrid, 2, 1, 2, 2));
+		assert.verifySteps(["requested"]);
+		assert.strictEqual(loose.getColumn(), 4);
+		assert.strictEqual(loose.getParentKey(), "");
+		loose.destroy();
+		cellGrid.destroy();
+	},
+);
 
 QUnit.test("a nest drop reports both frame keys", async (assert: Assert) => {
 	const { cellGrid, pallet, loose, innerGrid } = await createTray();
@@ -8515,12 +8520,6 @@ QUnit.test("nested container inner grid stays within its cell", async (assert: A
 
 interface NestedPickupInternals {
 	_focusItemRef(item: CellGridItem): void;
-	_keyboardDragState:
-		| { draggedItem: CellGridItem; indicatorCol: number; indicatorRow: number }
-		| undefined;
-	_keyboardResizeState:
-		| { item: CellGridItem; proposedColSpan: number; proposedRowSpan: number }
-		| undefined;
 	onsapspace(event: SpaceEvent): void;
 	onsapspacemodifiers(event: SpaceEvent): void;
 	onsapright(event: SpaceEvent): void;
@@ -8603,7 +8602,7 @@ QUnit.test("Space on a nested-focused cell picks that cell up", async (assert: A
 
 	assert.strictEqual(dragged, child, "dragStart names the nested cell, not its container");
 	assert.strictEqual(
-		nestedPickupInternals(cellGrid)._keyboardDragState?.draggedItem,
+		dragStateOf(cellGrid)?.draggedItem,
 		child,
 		"the drag session holds the nested item",
 	);
@@ -8619,7 +8618,7 @@ QUnit.test("a nested keyboard drag is bounded by its own frame", async (assert: 
 
 	internals.onsapright(event);
 	assert.strictEqual(
-		internals._keyboardDragState?.indicatorCol,
+		dragStateOf(cellGrid)?.indicatorCol,
 		2,
 		"ArrowRight steps to the second inner column",
 	);
@@ -8628,7 +8627,7 @@ QUnit.test("a nested keyboard drag is bounded by its own frame", async (assert: 
 	// grid is 4 wide; without frame scoping the indicator would keep going.
 	internals.onsapright(event);
 	assert.strictEqual(
-		internals._keyboardDragState?.indicatorCol,
+		dragStateOf(cellGrid)?.indicatorCol,
 		2,
 		"the far edge of the inner frame stops the walk",
 	);
@@ -8647,7 +8646,7 @@ QUnit.test("committing a nested drag keeps the item in its container", async (as
 	assert.strictEqual(child.getRow(), 2, "the child moved down inside the inner grid");
 	assert.strictEqual(child.getColumn(), 1, "and stayed in its column");
 	assert.strictEqual(child.getParentKey(), "root", "still a child of the container");
-	assert.strictEqual(internals._keyboardDragState, undefined, "the drag session ended");
+	assert.strictEqual(dragStateOf(cellGrid), undefined, "the drag session ended");
 });
 
 // Regression: the keyboard path reported only the frame keys, so a consumer
@@ -8690,7 +8689,7 @@ QUnit.test("Shift+Space on a nested-focused cell enters resize mode", async (ass
 	internals.onsapspacemodifiers(event);
 
 	assert.strictEqual(
-		internals._keyboardResizeState?.item,
+		keyboardResizeOf(cellGrid)?.item,
 		child,
 		"resize mode opened on the nested cell",
 	);
@@ -8707,7 +8706,7 @@ QUnit.test("a nested resize is bounded by innerColumns", async (assert: Assert) 
 
 	internals.onsapright(event);
 	assert.strictEqual(
-		internals._keyboardResizeState?.proposedColSpan,
+		keyboardResizeOf(cellGrid)?.proposedColSpan,
 		2,
 		"grows to the inner frame's width",
 	);
@@ -8716,7 +8715,7 @@ QUnit.test("a nested resize is bounded by innerColumns", async (assert: Assert) 
 	// would happily accept a third column here.
 	internals.onsapright(event);
 	assert.strictEqual(
-		internals._keyboardResizeState?.proposedColSpan,
+		keyboardResizeOf(cellGrid)?.proposedColSpan,
 		2,
 		"and refuses to grow past it",
 	);
@@ -9281,7 +9280,6 @@ QUnit.test(
 			_onResizePointerDown(e: PointerEvent, g: HTMLElement): void;
 			_onResizePointerMove(e: PointerEvent, it: CellGridItem): void;
 			_onResizePointerUp(e: PointerEvent, it: CellGridItem): void;
-			_pointerResizeState?: { cellSize: { width: number; height: number } };
 		};
 
 		// Zero-sized rect must abort safely without entering NaN resize state.
@@ -9291,11 +9289,7 @@ QUnit.test(
 			new PointerEvent("pointerdown", { button: 0, pointerId: 1 }),
 			grip,
 		);
-		assert.strictEqual(
-			internals._pointerResizeState,
-			undefined,
-			"zero-width rect does not start resize",
-		);
+		assert.strictEqual(pointerResizeOf(t), undefined, "zero-width rect does not start resize");
 
 		// Restore real rect: track=80px, gap=20px => pitch=100px per column.
 		// Dragging +400px (4 pitches) must grow span from 1 to 5 (not 6 as gap-ignoring 400/80=5 would).
@@ -9305,10 +9299,10 @@ QUnit.test(
 			new PointerEvent("pointerdown", { button: 0, pointerId: 2 }),
 			grip,
 		);
-		assert.ok(internals._pointerResizeState, "resize started");
+		assert.ok(pointerResizeOf(t), "resize started");
 		assert.ok(
-			Math.abs(internals._pointerResizeState!.cellSize.width - 100) < 2,
-			`pitch includes gap (~100px, got ${internals._pointerResizeState!.cellSize.width})`,
+			Math.abs(pointerResizeOf(t)!.cellSize.width - 100) < 2,
+			`pitch includes gap (~100px, got ${pointerResizeOf(t)!.cellSize.width})`,
 		);
 		internals._onResizePointerMove(
 			new PointerEvent("pointermove", {
@@ -9590,6 +9584,35 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.test("a tap cannot start a second pickup during a keyboard drag", async (assert) => {
+	const a = createItem({ key: "A", column: 1, row: 1 });
+	const b = createItem({ key: "B", column: 2, row: 1 });
+	const grid = createCellGrid({
+		columns: 3,
+		rows: 1,
+		dragDropEnabled: true,
+		tapMoveEnabled: true,
+		items: [a, b],
+	});
+	grid.attachDragStart((event) =>
+		assert.step("start " + event.getParameter("draggedItem")!.getKey()),
+	);
+	grid.attachDragEnd((event) =>
+		assert.step("end " + event.getParameter("draggedItem")!.getKey()),
+	);
+	grid.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const first = a.getDomRef() as HTMLElement;
+	first.focus();
+	dispatchKey(first, " ", "Space");
+	grid.ontap({ target: b.getDomRef() } as unknown as jQuery.Event);
+	dispatchKey(first, "Escape", "Escape");
+	assert.verifySteps(["start A", "end A"]);
+	assert.notOk(b.getDomRef()!.classList.contains("ui5MiscUtilCellGridCell--tapPicked"));
+	assert.notOk(first.classList.contains("ui5MiscUtilCellGridCell--keyboardDragging"));
+	grid.destroy();
+});
 
 QUnit.test(
 	"tapMoveEnabled: two-tap picks up, places on another cell, and cancels on re-tap or Escape",

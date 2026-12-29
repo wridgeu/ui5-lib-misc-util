@@ -4,15 +4,12 @@ import Control from "sap/ui/core/Control";
 import { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
-import DragInfo, {
-	type DragInfo$DragEndEvent,
-	type DragInfo$DragStartEvent,
-} from "sap/ui/core/dnd/DragInfo";
-import DropInfo, {
-	type DropInfo$DragEnterEvent,
-	type DropInfo$DragOverEvent,
-	type DropInfo$DropEvent,
-	type DropInfo$DropEventParameters,
+import GridDragDrop from "../GridDragDrop";
+import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
+import type {
+	DropInfo$DragOverEvent,
+	DropInfo$DropEvent,
+	DropInfo$DropEventParameters,
 } from "sap/ui/core/dnd/DropInfo";
 import Lib from "sap/ui/core/Lib";
 import type DropAction from "../DropAction";
@@ -450,7 +447,7 @@ export default class BasicCellGrid extends Control {
 	 * unit when `dragDropEnabled` toggles. Holding them in one field makes
 	 * that co-creation invariant load-bearing at the type level.
 	 */
-	private _dndConfig: { drag: DragInfo; drop: DropInfo } | undefined;
+	private _dragDrop!: GridDragDrop;
 	private _keyboardDragState:
 		| {
 				draggedItem: BasicCellGridItem;
@@ -476,6 +473,7 @@ export default class BasicCellGrid extends Control {
 
 	init(): void {
 		super.init();
+		this._dragDrop = new GridDragDrop();
 		this._focusedItemIndex = 0;
 	}
 
@@ -642,50 +640,13 @@ export default class BasicCellGrid extends Control {
 
 	onBeforeRendering(): void {
 		const dragItem = this._keyboardDragState?.draggedItem;
-		if (
-			dragItem &&
-			(!dragItem.getMovable() ||
-				!dragItem.getVisible() ||
-				dragItem.isDestroyed() ||
-				dragItem.getParent() !== this)
-		) {
-			this._cancelKeyboardDrag();
-		}
-		const enabled = this.getDragDropEnabled();
-		if (enabled && !this._dndConfig) {
-			// The group keeps another BasicCellGrid's DropInfo from accepting this
-			// BasicCellGrid's items (a DropInfo without a group accepts any drag).
-			const drag = new DragInfo({ sourceAggregation: "items", groupName: this.getId() });
-			drag.attachDragStart(this._onDragStart, this);
-			drag.attachDragEnd(this._onDragEnd, this);
-			const drop = new DropInfo({ groupName: this.getId() });
-			// Suppress the framework's full-box `.sapUiDnDIndicator` overlay:
-			// BasicCellGrid renders its own cell-level drop indicator, and
-			// OpenUI5's `On` indicator uses an opaque background in HCB and
-			// Horizon Dark (1.154+) that otherwise occludes all cells.
-			drop.attachDragEnter((event: DropInfo$DragEnterEvent) => {
-				event.getParameter("dragSession")?.setIndicatorConfig?.({ display: "none" });
-			});
-			drop.attachDragOver(this._onDragOver, this);
-			drop.attachDrop(this._onDrop, this);
-			this.addDragDropConfig(drag);
-			this.addDragDropConfig(drop);
-			this._dndConfig = { drag, drop };
-		} else if (!enabled && this._dndConfig) {
-			// Cancel any in-flight keyboard drag so consumers see dragEnd and
-			// the item's --keyboardDragging class + indicator DOM are cleared
-			// before the DnD configs disappear. A mouse drag cannot be ended
-			// gracefully here: destroying DragInfo wipes its EventProvider
-			// registry, so that drag never reaches its `dragEnd`.
-			if (this._keyboardDragState) this._cancelKeyboardDrag();
-
-			const { drag, drop } = this._dndConfig;
-			this.removeDragDropConfig(drag);
-			this.removeDragDropConfig(drop);
-			drag.destroy();
-			drop.destroy();
-			this._dndConfig = undefined;
-		}
+		if (dragItem && !this._canDrag(dragItem)) this._cancelKeyboardDrag();
+		this._dragDrop.sync(this, this.getDragDropEnabled(), {
+			start: this._onDragStart,
+			end: this._onDragEnd,
+			over: this._onDragOver,
+			drop: this._onDrop,
+		});
 		// Clamp the roving focus index before rendering so the renderer emits
 		// tabindex="0" on the right cell directly without post-render DOM patching.
 		const visibleCount = this._getVisibleItems().length;
@@ -806,7 +767,7 @@ export default class BasicCellGrid extends Control {
 		const draggedItem = event.getParameter("target") as BasicCellGridItem | undefined;
 		if (!draggedItem) return;
 
-		if (!draggedItem.getMovable()) {
+		if (!this._canDrag(draggedItem)) {
 			event.preventDefault();
 			return;
 		}
@@ -820,7 +781,7 @@ export default class BasicCellGrid extends Control {
 			browserEvent,
 		});
 
-		if (!allowed) {
+		if (!allowed || !this._canDrag(draggedItem)) {
 			event.preventDefault();
 			return;
 		}
@@ -853,6 +814,31 @@ export default class BasicCellGrid extends Control {
 
 	private _isOwnedLiveItem(item: BasicCellGridItem | undefined): item is BasicCellGridItem {
 		return Boolean(item && !item.isDestroyed() && item.getParent() === this);
+	}
+
+	private _canDrag(item: BasicCellGridItem | undefined): item is BasicCellGridItem {
+		return (
+			!this.isDestroyed() &&
+			this.getDragDropEnabled() &&
+			this._isOwnedLiveItem(item) &&
+			item.getVisible() &&
+			item.getMovable()
+		);
+	}
+
+	private _canCommit(
+		draggedItem: BasicCellGridItem,
+		action: DropAction,
+		occupyingItems: BasicCellGridItem[],
+	): boolean {
+		return (
+			this._canDrag(draggedItem) &&
+			(action !== "Swap" ||
+				occupyingItems.every(
+					(item) =>
+						this._isOwnedLiveItem(item) && item.getVisible() && item.getDisplaceable(),
+				))
+		);
 	}
 
 	private _onDragEnd(event: DragInfo$DragEndEvent): void {
@@ -944,7 +930,7 @@ export default class BasicCellGrid extends Control {
 		const draggedItem = dragSession.getComplexData("basicCellGridDragged") as
 			| BasicCellGridItem
 			| undefined;
-		if (!this._isOwnedLiveItem(draggedItem)) {
+		if (!this._canDrag(draggedItem)) {
 			this._clearDropIndicator();
 			return;
 		}
@@ -961,6 +947,10 @@ export default class BasicCellGrid extends Control {
 			target.targetRow,
 		);
 
+		if (!this._canDrag(draggedItem)) {
+			this._clearDropIndicator();
+			return;
+		}
 		this._updateDropIndicator(
 			action,
 			target.targetCol,
@@ -1139,7 +1129,7 @@ export default class BasicCellGrid extends Control {
 			| BasicCellGridItem
 			| undefined;
 
-		if (!dragSession || !this._isOwnedLiveItem(draggedItem)) {
+		if (!dragSession || !this._canDrag(draggedItem)) {
 			this._clearDropIndicator();
 			return;
 		}
@@ -1158,6 +1148,10 @@ export default class BasicCellGrid extends Control {
 			target.targetRow,
 		);
 
+		if (!this._canDrag(draggedItem)) {
+			this._clearDropIndicator();
+			return;
+		}
 		const sourceColumn = draggedItem.getColumn();
 		const sourceRow = draggedItem.getRow();
 		const { swapColumn, swapRow } = this._resolveSwapParams(
@@ -1178,6 +1172,10 @@ export default class BasicCellGrid extends Control {
 			browserEvent,
 		});
 
+		if (!this._canCommit(draggedItem, action, occupyingItems)) {
+			this._clearDropIndicator();
+			return;
+		}
 		const result = this._commitDropOutcome(
 			allowed,
 			action,
@@ -1601,7 +1599,7 @@ export default class BasicCellGrid extends Control {
 			sourceRow: focused.getRow(),
 			browserEvent: keyboardEvent,
 		});
-		if (!allowed) return;
+		if (!allowed || !this._canDrag(focused)) return;
 
 		const sourceEl = focused.getDomRef() as HTMLElement | null;
 		sourceEl?.classList.add("ui5MiscUtilBasicCellGridCell--keyboardDragging");
@@ -1692,6 +1690,10 @@ export default class BasicCellGrid extends Control {
 		if (!state) return;
 
 		const { draggedItem, indicatorColumn, indicatorRow } = state;
+		if (!this._canDrag(draggedItem)) {
+			this._cancelKeyboardDrag(keyboardEvent);
+			return;
+		}
 		const sourceColumn = draggedItem.getColumn();
 		const sourceRow = draggedItem.getRow();
 
@@ -1704,13 +1706,18 @@ export default class BasicCellGrid extends Control {
 			indicatorRow,
 		);
 
+		if (this._keyboardDragState !== state) return;
 		if (action === "Blocked") {
 			this._announce("BASICCELLGRID_A11Y_INDICATOR_BLOCKED", indicatorColumn, indicatorRow);
 			return;
 		}
 
-		const swapColumn = action === "Swap" ? (swapPos?.column ?? sourceColumn) : undefined;
-		const swapRow = action === "Swap" ? (swapPos?.row ?? sourceRow) : undefined;
+		const { swapColumn, swapRow } = this._resolveSwapParams(
+			action,
+			swapPos,
+			sourceColumn,
+			sourceRow,
+		);
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
@@ -1723,25 +1730,22 @@ export default class BasicCellGrid extends Control {
 			browserEvent: keyboardEvent,
 		});
 
-		let result: BasicCellGridDragResult;
-		if (!allowed) {
-			result = { success: false, reason: "Denied by consumer" };
-		} else {
-			this._applyMoveOrSwap(
-				draggedItem,
-				indicatorColumn,
-				indicatorRow,
-				occupyingItems,
-				action,
-				swapPos,
-			);
-			result = {
-				success: true,
-				reason: action === "Move" ? "Moved" : "Swapped",
-			};
+		// Application listeners may end this pickup or refresh the binding synchronously.
+		if (this._keyboardDragState !== state) return;
+		if (!this._canCommit(draggedItem, action, occupyingItems)) {
+			this._cancelKeyboardDrag(keyboardEvent);
+			return;
 		}
+		const result = this._commitDropOutcome(
+			allowed,
+			action,
+			draggedItem,
+			indicatorColumn,
+			indicatorRow,
+			occupyingItems,
+			swapPos,
+		);
 
-		// Clean up drag state before firing drop/dragEnd so handlers see clean state
 		state.sourceItemElement?.classList.remove("ui5MiscUtilBasicCellGridCell--keyboardDragging");
 		this._keyboardDragState = undefined;
 		this._clearDropIndicator();
@@ -1789,6 +1793,15 @@ export default class BasicCellGrid extends Control {
 		this.fireDragEnd({ draggedItem, browserEvent: keyboardEvent });
 	}
 
+	/** Clone consumer configuration and bind the internal drag handlers to the new grid. */
+	public override clone(
+		sIdSuffix?: string,
+		aLocalIds?: string[],
+		oOptions?: { cloneChildren?: boolean; cloneBindings?: boolean },
+	): this {
+		return this._dragDrop.cloneGrid(this, sIdSuffix, aLocalIds, oOptions);
+	}
+
 	exit(): void {
 		// Cancel any in-flight keyboard drag so consumers receive the public
 		// `dragEnd` event before teardown, and the source item's visual state
@@ -1797,9 +1810,7 @@ export default class BasicCellGrid extends Control {
 		this._cancelKeyboardDrag();
 		this._clearDropIndicator();
 
-		// _dndConfig holds aggregation children destroyed by UI5 via the
-		// owner's destroy(); mirrors CellGrid's exit pattern.
-		this._dndConfig = undefined;
+		this._dragDrop.destroy();
 		this._rendererApi = null;
 
 		super.exit();

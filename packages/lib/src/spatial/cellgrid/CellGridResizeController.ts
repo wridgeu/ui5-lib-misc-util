@@ -8,30 +8,7 @@ import type CellGridItem from "./CellGridItem";
 import type DisplacementPlacement from "./DisplacementPlacement";
 import type Rotation from "./Rotation";
 
-/** @internal */
-export interface PointerResizeState {
-	item: CellGridItem;
-	startCol: number;
-	startRow: number;
-	startColSpan: number;
-	startRowSpan: number;
-	anchorRect: DOMRect;
-	cellSize: { width: number; height: number };
-	axesSwapped: boolean;
-	rtl: boolean;
-	lastPreviewKey: string | undefined;
-	proposal: { columnSpan: number; rowSpan: number } | undefined;
-	grip: HTMLElement;
-	pointerId: number;
-	abort: AbortController;
-}
-
-/** @internal */
-export interface KeyboardResizeState {
-	item: CellGridItem;
-	proposedColSpan: number;
-	proposedRowSpan: number;
-}
+import type { KeyboardResizeState, PointerResizeState } from "./CellGridGesture";
 
 /** @internal */
 export interface ResizeFrame {
