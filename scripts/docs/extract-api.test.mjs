@@ -8,6 +8,7 @@ import {
 	DEMO_GROUPS,
 	getApiDemoConfig,
 } from "../../site/.vitepress/demoRoutes.ts";
+import { formatSymbolCompact } from "./api-markdown.mjs";
 import { checkSince } from "./check-since.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { checkSnippets, extractRegion } from "./check-snippets.mjs";
@@ -16,11 +17,108 @@ import { parseChangelogText } from "./parse-changelog.mjs";
 import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
 import { api } from "../typescript.mjs";
 import { isClassDeclaration } from "typescript/ast";
-import { readControlMetadata, readJSDocInfo } from "./metadata-reader.mjs";
+import { readControlMetadata, readJSDocInfo, readLibraryManifest } from "./metadata-reader.mjs";
 
 const model = extractApi();
 
+/** @param {string} source */
+function extractExample(source) {
+	const rootDir = mkdtempSync(join(tmpdir(), "api-types-"));
+	try {
+		const lib = join(rootDir, "packages/lib");
+		mkdirSync(join(lib, "src"), { recursive: true });
+		writeFileSync(join(lib, "package.json"), '{"version":"1.0.0"}');
+		writeFileSync(join(lib, "tsconfig.json"), '{"include":["src"]}');
+		writeFileSync(join(lib, "src/example.ts"), source);
+		return extractApi({ rootDir });
+	} finally {
+		rmSync(rootDir, { recursive: true, force: true });
+	}
+}
+
 describe("extractApi", () => {
+	it("reads metadata through parentheses, const assertions and satisfies", () => {
+		using file = api.createSourceFile(
+			"wrapped.ts",
+			`
+			class Widget {
+				static metadata = {
+					properties: ({
+						checked: ({ type: "boolean" as const, defaultValue: false as const }) satisfies Property,
+						size: "int" as const,
+					} as const),
+					events: {
+						changed: ({
+							allowPreventDefault: true as const,
+							parameters: { index: { type: ("int") } as const } satisfies Parameters,
+						} as const),
+					} as const,
+				} satisfies Metadata;
+			}
+			Lib.init(({ name: "test.ui" as const, controls: ["test.ui.Widget" as const] as const }) satisfies Library);
+			DataType.registerEnum(("test.ui.Value" as const), {});
+		`,
+		);
+		const declaration = file.sourceFile.statements[0];
+		assert.ok(isClassDeclaration(declaration));
+		const meta = readControlMetadata(declaration);
+		assert.deepEqual(
+			meta?.properties.map((p) => [p.type, p.defaultValue]),
+			[
+				["boolean", false],
+				["int", undefined],
+			],
+		);
+		assert.equal(meta?.events[0]?.allowPreventDefault, true);
+		assert.equal(meta?.events[0]?.parameters[0]?.type, "int");
+		const manifest = readLibraryManifest(file.sourceFile);
+		assert.equal(manifest.name, "test.ui");
+		assert.deepEqual(manifest.controls, ["test.ui.Widget"]);
+		assert.deepEqual(manifest.registeredDataTypes, ["test.ui.Value"]);
+	});
+
+	it("detects unversioned named exports next to a versioned default", () => {
+		const example = extractExample(`
+			/** @since 0.1.0 */
+			export default class Service {}
+			/** A later addition. */
+			export interface Settings {}
+		`);
+		const result = checkSince(example);
+		assert.equal(result.errors.length, 1);
+		assert.match(result.errors[0], /Settings/);
+	});
+
+	it("retains written method overload types and later JSDoc without deprecating all signatures", () => {
+		const example = extractExample(`
+			type Label = string;
+			export default class Service {
+				/** Find a label. */
+				find(id: number): Label;
+				/**
+				 * @param alias Old label.
+				 * @returns The matching label.
+				 * @throws When absent.
+				 * @deprecated Use a numeric ID.
+				 */
+				find(alias: Label): Label;
+				find(key: number | string): string { return String(key); }
+			}
+		`);
+		const symbol = example.modules[0].symbols[0];
+		const method = symbol.members?.methods?.[0];
+		assert.ok(method);
+		assert.equal(method.overloads[0].returnType, "Label");
+		assert.equal(method.overloads[1].params[0].type, "Label");
+		assert.equal(method.overloads[1].signature, "(alias: Label): Label");
+		assert.equal(method.paramsDoc?.alias, "Old label.");
+		assert.equal(method.returns, "The matching label.");
+		assert.deepEqual(method.throws, ["When absent."]);
+		assert.ok(!method.deprecated);
+		const markdown = formatSymbolCompact(symbol, "/");
+		assert.ok(markdown.includes("find(alias: Label): Label` (Deprecated: Use a numeric ID.)"));
+	});
+
 	it("matches UI5 aggregation cardinality when multiple is omitted, non-boolean or asserted", () => {
 		using file = api.createSourceFile(
 			"cardinality.ts",
@@ -68,24 +166,14 @@ describe("extractApi", () => {
 	});
 
 	it("keeps every field of long inferred return types", () => {
-		const rootDir = mkdtempSync(join(tmpdir(), "api-types-"));
-		try {
-			const lib = join(rootDir, "packages/lib");
-			mkdirSync(join(lib, "src"), { recursive: true });
-			writeFileSync(join(lib, "package.json"), '{"version":"1.0.0"}');
-			writeFileSync(join(lib, "tsconfig.json"), '{"include":["src"]}');
-			const fields = Array.from({ length: 30 }, (_, i) => `field${i}: ${i}`);
-			writeFileSync(
-				join(lib, "src/example.ts"),
-				`export function example() { return { ${fields.join(", ")} }; }`,
-			);
-			const overload = extractApi({ rootDir }).modules[0].symbols[0].overloads?.[0];
-			assert.ok(overload);
-			assert.equal(overload.returnType.match(/field\d+: number/g)?.length, fields.length);
-			assert.ok(overload.signature.endsWith(overload.returnType));
-		} finally {
-			rmSync(rootDir, { recursive: true, force: true });
-		}
+		const fields = Array.from({ length: 30 }, (_, i) => `field${i}: ${i}`);
+		const example = extractExample(
+			`export function example() { return { ${fields.join(", ")} }; }`,
+		);
+		const overload = example.modules[0].symbols[0].overloads?.[0];
+		assert.ok(overload);
+		assert.equal(overload.returnType.match(/field\d+: number/g)?.length, fields.length);
+		assert.ok(overload.signature.endsWith(overload.returnType));
 	});
 
 	it("keeps the complete barcode constant and its namespace property", () => {

@@ -68,7 +68,10 @@ export type MessageDisplayMode = (typeof MessageDisplayMode)[keyof typeof Messag
  */
 export type ShowOnClose = (action?: string | null) => void | Promise<void>;
 
-/** Options for the unified MessageHandler.show() method. */
+/**
+ * Options for the unified MessageHandler.show() method.
+ * @since 0.1.0
+ */
 export interface ShowOptions {
 	/**
 	 * The message severity. In `Box` mode, `MessageType.None` falls back to
@@ -119,16 +122,25 @@ export interface ShowOptions {
 	onClose?: ShowOnClose;
 }
 
-/** Options for the convenience show* methods (showError, showWarning, etc.). */
+/**
+ * Options for the convenience show* methods (showError, showWarning, etc.).
+ * @since 0.1.0
+ */
 export type ShowMethodOptions = Partial<Omit<ShowOptions, "type" | "text">>;
 
-/** Options for `showError`, adding an optional error object for logging. */
+/**
+ * Options for `showError`, adding an optional error object for logging.
+ * @since 0.1.0
+ */
 export interface ShowErrorOptions extends ShowMethodOptions {
 	/** Optional error object to log before displaying */
 	error?: unknown;
 }
 
-/** Options for adding a message to the MessageModel without displaying it. */
+/**
+ * Options for adding a message to the MessageModel without displaying it.
+ * @since 0.1.0
+ */
 export interface AddMessageOptions {
 	/** The message severity */
 	type: MessageType;
@@ -142,7 +154,10 @@ export interface AddMessageOptions {
 	persistent?: boolean;
 }
 
-/** Error object with HTTP status information. */
+/**
+ * Error object with HTTP status information.
+ * @since 0.1.0
+ */
 export interface HttpError extends Error {
 	/**
 	 * HTTP status code. Accepts `number` (typical fetch / XHR surfaces) or
@@ -161,7 +176,10 @@ export interface HttpError extends Error {
 	statusText?: string;
 }
 
-/** Options for handleHttpError, extending show method options with logging control. */
+/**
+ * Options for handleHttpError, extending show method options with logging control.
+ * @since 0.1.0
+ */
 export interface HttpErrorOptions extends ShowMethodOptions {
 	/** Whether to log the error to the console (default: true) */
 	logToConsole?: boolean;
@@ -177,6 +195,7 @@ export interface HttpErrorOptions extends ShowMethodOptions {
 /**
  * Result of categorizing an HTTP error. Drives both the log category and
  * the display routing for `MessageHandler.handleHttpError`.
+ * @since 0.1.0
  */
 export interface HttpErrorCategory {
 	/** Diagnostic category, surfaced in the log prefix. */
@@ -194,6 +213,7 @@ export interface HttpErrorCategory {
  * displayed. Receives the error and the HTTP status (already extracted from
  * `status` or `statusCode` and normalized to a number; `NaN` if the source
  * was a non-numeric string), returns the routing decision.
+ * @since 0.1.0
  */
 export type HttpErrorCategorizer = (
 	error: HttpError,
@@ -207,6 +227,7 @@ export type HttpErrorCategorizer = (
  * subclassing the low-level `ODataMessageParser`. `dedupe` and
  * `normalizePunctuation` guard against repeat notifications from chatty
  * backends.
+ * @since 0.1.0
  */
 export interface AttachOptions {
 	/**
@@ -299,7 +320,10 @@ export interface AttachOptions {
 /** A `showMessageView` close callback; see {@link MessageViewOptions.onClose}. */
 type MessageViewOnClose = (closedByUser: boolean, replaced?: boolean) => void | Promise<void>;
 
-/** Options for `MessageHandler.showMessageView()`. */
+/**
+ * Options for `MessageHandler.showMessageView()`.
+ * @since 0.1.0
+ */
 export interface MessageViewOptions {
 	/**
 	 * Optional dialog title (plain text, already translated by the caller).
@@ -346,7 +370,10 @@ export interface MessageViewOptions {
 	onClose?: (closedByUser: boolean, replaced?: boolean) => void | Promise<void>;
 }
 
-/** Options for the confirmation dialog. */
+/**
+ * Options for the confirmation dialog.
+ * @since 0.1.0
+ */
 export interface ConfirmOptions {
 	/** Plain confirmation message text (already translated by the caller) */
 	text: string;
@@ -415,6 +442,10 @@ type ConfirmEntry = Pick<ConfirmOptions, "onClose"> & {
 	pressed?: number;
 };
 
+/**
+ * UI5 message severities accepted by the message handler.
+ * @since 0.1.0
+ */
 export { MessageType };
 
 /**
@@ -446,6 +477,7 @@ interface ModelSubscription {
 
 /**
  * Constructor options for `MessageHandler`.
+ * @since 0.1.0
  */
 export interface MessageHandlerOptions {
 	/**

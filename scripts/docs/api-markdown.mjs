@@ -104,8 +104,10 @@ function formatMemberLines(sym) {
 	const methods = sym.members?.methods ?? [];
 	if (methods.length) {
 		const entries = methods.map((method) => {
-			const signatures = method.overloads.map((ov) =>
-				codeSpan(memberName(method) + ov.signature),
+			const signatures = method.overloads.map(
+				(ov) =>
+					codeSpan(memberName(method) + ov.signature) +
+					(method.deprecated ? "" : memberStatus(ov, sym)),
 			);
 			const summary = method.summary ? " — " + stripInlineMarkdown(method.summary) : "";
 			return [

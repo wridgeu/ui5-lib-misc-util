@@ -18,13 +18,22 @@ import type View from "sap/ui/core/mvc/View";
 import type Context from "sap/ui/model/Context";
 import type AbstractDialogController from "./AbstractDialogController";
 
-/** Cache lifecycle for a dialog provider. */
+/**
+ * Cache lifecycle for a dialog provider.
+ * @since 0.1.0
+ */
 export type CacheMode = "destroy" | "reuse";
 
-/** Where `addDependent()` is called to root the overlay in the control hierarchy. */
+/**
+ * Where `addDependent()` is called to root the overlay in the control hierarchy.
+ * @since 0.1.0
+ */
 export type DependentTarget = "owner" | "control" | "none";
 
-/** Button shorthand for content-mode dialog shells. */
+/**
+ * Button shorthand for content-mode dialog shells.
+ * @since 0.1.0
+ */
 export interface ContentButtonConfig<
 	Overlay extends Dialog | ResponsivePopover = Dialog | ResponsivePopover,
 > {
@@ -152,7 +161,10 @@ interface BaseDialogOpenProperties {
 	lazyLibraries?: readonly string[];
 }
 
-/** Properties for opening a fragment-based dialog. */
+/**
+ * Properties for opening a fragment-based dialog.
+ * @since 0.1.0
+ */
 export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
 	/** Fragment name relative to component namespace + fragmentBasePath (or fully qualified when `absoluteModuleNames` is `true`) */
 	fragmentName: string;
@@ -332,13 +344,19 @@ interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpen
 	state?: never;
 }
 
-/** Properties for opening a content-mode (programmatic) dialog. */
+/**
+ * Properties for opening a content-mode (programmatic) dialog.
+ * @since 0.1.0
+ */
 export type ContentDialogOpenProperties =
 	| ContentDialogOpenPropertiesDialog
 	| ContentDialogOpenPropertiesPopover
 	| ContentDialogOpenPropertiesResponsivePopover;
 
-/** Properties passed to DialogManager.open() to configure and open a dialog. */
+/**
+ * Properties passed to DialogManager.open() to configure and open a dialog.
+ * @since 0.1.0
+ */
 export type DialogOpenProperties = FragmentDialogOpenProperties | ContentDialogOpenProperties;
 
 /**

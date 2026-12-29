@@ -36,6 +36,7 @@ import BasicCellGridRenderer from "./BasicCellGridRenderer";
  * `@ui5/ts-interface-generator` emits `Function | null` from the
  * `type: "function"` metadata and cannot refine it further, so consumers can
  * type their predicate against this alias (e.g. `const fn: BasicCellGridDropFilter = ...`).
+ * @since 0.1.0
  */
 export type BasicCellGridDropFilter = (
 	draggedItem: BasicCellGridItem,

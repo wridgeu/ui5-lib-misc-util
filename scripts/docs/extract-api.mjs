@@ -77,7 +77,7 @@ function formatSignature(checker, sig) {
 	const declaration = sig.declaration?.resolve();
 	const overload =
 		declaration &&
-		ts.isFunctionDeclaration(declaration) &&
+		(ts.isFunctionDeclaration(declaration) || ts.isMethodDeclaration(declaration)) &&
 		!declaration.body &&
 		declaration.type
 			? declaration
@@ -131,7 +131,10 @@ function recordClassMethod(checker, member, visibility, doc, seenMethods, overlo
 	if (member.body && overloadedKeys.has(key)) return;
 	const sig = checker.getSignatureFromDeclaration(member);
 	if (!sig) return;
-	const formatted = formatSignature(checker, sig);
+	const formatted = {
+		...formatSignature(checker, sig),
+		...(doc.deprecated && { deprecated: doc.deprecated }),
+	};
 	const existing = seenMethods.get(key);
 	if (existing) {
 		existing.overloads.push(formatted);
@@ -139,7 +142,12 @@ function recordClassMethod(checker, member, visibility, doc, seenMethods, overlo
 			existing.summary = doc.summary;
 			existing.description = doc.description;
 		}
-		if (!existing.since && doc.since) existing.since = doc.since;
+		existing.since ??= doc.since;
+		existing.paramsDoc = { ...doc.params, ...existing.paramsDoc };
+		existing.returns ??= doc.returns;
+		existing.throws = [...new Set([...(existing.throws ?? []), ...doc.throws])];
+		// A deprecated call signature does not necessarily retire the whole method.
+		if (existing.deprecated !== doc.deprecated) existing.deprecated = null;
 		return;
 	}
 	const entry = {
@@ -766,8 +774,13 @@ function resolveReExportFrom(primaryFile, sourceFilePath, srcDir) {
  * @param {ApiSymbol} base
  * @param {ts.Declaration} primary
  * @param {string} originalName
+ * @param {tsc.Symbol} exported
  */
-function describeReExport(base, primary, originalName) {
+function describeReExport(base, primary, originalName, exported) {
+	// A re-export can reach consumers after the underlying declaration did.
+	const alias = exported.declarations[0]?.resolve();
+	const statement = alias && ts.findAncestor(alias, ts.isExportDeclaration);
+	if (statement) base.since = readJSDocInfo(statement).since ?? base.since;
 	if (base.external && ts.isEnumDeclaration(primary)) {
 		// Framework version annotations are independent of this library's releases.
 		base.values = readEnumValues(primary).map(({ name, value }) => ({ name, value }));
@@ -830,7 +843,7 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 	};
 
 	if (isExternal || reExportedFrom) {
-		return describeReExport(base, primary, sym.name);
+		return describeReExport(base, primary, sym.name, rawSym);
 	}
 	return extractDeclarationPayload(
 		checker,
@@ -881,13 +894,6 @@ function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
 		);
 
 	if (symbols.length === 0) return null;
-
-	const defaultSince = symbols.find((s) => s.isDefault)?.since ?? null;
-	if (defaultSince) {
-		for (const sym of symbols) {
-			if (!sym.since) sym.since = defaultSince;
-		}
-	}
 
 	return {
 		id: `ui5/misc/util/${modNoExt}`,

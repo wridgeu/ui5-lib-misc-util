@@ -55,6 +55,7 @@ export type { default as DisplacementPlacement } from "./DisplacementPlacement";
  * `@ui5/ts-interface-generator` emits `Function | null` from the
  * `type: "function"` metadata and cannot refine it further, so consumers can
  * type their predicate against this alias (e.g. `const fn: CellGridDropFilter = ...`).
+ * @since 0.1.0
  */
 export type CellGridDropFilter = (
 	draggedItem: CellGridItem,
