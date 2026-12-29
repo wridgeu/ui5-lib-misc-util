@@ -8,6 +8,8 @@ import {
 	DEMO_GROUPS,
 	getApiDemoConfig,
 } from "../../site/.vitepress/demoRoutes.ts";
+import { formatSymbolCompact } from "./api-markdown.mjs";
+import { formatImportSnippet } from "./api-snippets.mjs";
 import { checkSince } from "./check-since.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { checkSnippets, extractRegion } from "./check-snippets.mjs";
@@ -15,11 +17,136 @@ import { extractApi } from "./extract-api.mjs";
 import { parseChangelogText } from "./parse-changelog.mjs";
 import { buildRedirectHtml, updatePagesTree } from "./publish-pages.mjs";
 import { api } from "../typescript.mjs";
-import { readJSDocInfo } from "./metadata-reader.mjs";
+import { isClassDeclaration } from "typescript/ast";
+import { readControlMetadata, readJSDocInfo, readLibraryManifest } from "./metadata-reader.mjs";
 
 const model = extractApi();
 
+/** @param {string} source */
+function extractExample(source) {
+	const rootDir = mkdtempSync(join(tmpdir(), "api-types-"));
+	try {
+		const lib = join(rootDir, "packages/lib");
+		mkdirSync(join(lib, "src"), { recursive: true });
+		writeFileSync(join(lib, "package.json"), '{"version":"1.0.0"}');
+		writeFileSync(join(lib, "tsconfig.json"), '{"include":["src"]}');
+		writeFileSync(join(lib, "src/example.ts"), source);
+		return extractApi({ rootDir });
+	} finally {
+		rmSync(rootDir, { recursive: true, force: true });
+	}
+}
+
 describe("extractApi", () => {
+	it("reads metadata through parentheses, const assertions and satisfies", () => {
+		using file = api.createSourceFile(
+			"wrapped.ts",
+			`
+			class Widget {
+				static metadata = {
+					properties: ({
+						checked: ({ type: "boolean" as const, defaultValue: false as const }) satisfies Property,
+						size: "int" as const,
+					} as const),
+					events: {
+						changed: ({
+							allowPreventDefault: true as const,
+							parameters: { index: { type: ("int") } as const } satisfies Parameters,
+						} as const),
+					} as const,
+				} satisfies Metadata;
+			}
+			Lib.init(({ name: "test.ui" as const, controls: ["test.ui.Widget" as const] as const }) satisfies Library);
+			DataType.registerEnum(("test.ui.Value" as const), {});
+		`,
+		);
+		const declaration = file.sourceFile.statements[0];
+		assert.ok(isClassDeclaration(declaration));
+		const meta = readControlMetadata(declaration);
+		assert.deepEqual(
+			meta?.properties.map((p) => [p.type, p.defaultValue]),
+			[
+				["boolean", false],
+				["int", undefined],
+			],
+		);
+		assert.equal(meta?.events[0]?.allowPreventDefault, true);
+		assert.equal(meta?.events[0]?.parameters[0]?.type, "int");
+		const manifest = readLibraryManifest(file.sourceFile);
+		assert.equal(manifest.name, "test.ui");
+		assert.deepEqual(manifest.controls, ["test.ui.Widget"]);
+		assert.deepEqual(manifest.registeredDataTypes, ["test.ui.Value"]);
+	});
+
+	it("detects unversioned named exports next to a versioned default", () => {
+		const example = extractExample(`
+			/** @since 0.1.0 */
+			export default class Service {}
+			/** A later addition. */
+			export interface Settings {}
+		`);
+		const result = checkSince(example);
+		assert.equal(result.errors.length, 1);
+		assert.match(result.errors[0], /Settings/);
+	});
+
+	it("retains written method overload types and later JSDoc without deprecating all signatures", () => {
+		const example = extractExample(`
+			type Label = string;
+			export default class Service {
+				/** Find a label. */
+				find(id: number): Label;
+				/**
+				 * @param alias Old label.
+				 * @returns The matching label.
+				 * @throws When absent.
+				 * @deprecated Use a numeric ID.
+				 */
+				find(alias: Label): Label;
+				find(key: number | string): string { return String(key); }
+			}
+		`);
+		const symbol = example.modules[0].symbols[0];
+		const method = symbol.members?.methods?.[0];
+		assert.ok(method);
+		assert.equal(method.overloads[0].returnType, "Label");
+		assert.equal(method.overloads[1].params[0].type, "Label");
+		assert.equal(method.overloads[1].signature, "(alias: Label): Label");
+		assert.equal(method.paramsDoc?.alias, "Old label.");
+		assert.equal(method.returns, "The matching label.");
+		assert.deepEqual(method.throws, ["When absent."]);
+		assert.ok(!method.deprecated);
+		const markdown = formatSymbolCompact(symbol, "/");
+		assert.ok(markdown.includes("find(alias: Label): Label` (Deprecated: Use a numeric ID.)"));
+	});
+
+	it("matches UI5 aggregation cardinality when multiple is omitted, non-boolean or asserted", () => {
+		using file = api.createSourceFile(
+			"cardinality.ts",
+			`class Example {
+			static metadata = {aggregations:{
+				items:{}, boxes:{multiple:undefined}, forms:{multiple:null},
+				header:{multiple:false as const}, body:{multiple:false}, buttons:{multiple:true}, labels:"sap.m.Label"
+			}, associations:{
+				owner:{}, label:{multiple:undefined}, content:{multiple:false as const}, inputs:{multiple:true}, parent:"sap.m.Panel"
+			}};
+		}`,
+		);
+		const declaration = file.sourceFile.statements[0];
+		assert.ok(isClassDeclaration(declaration));
+		const metadata = readControlMetadata(declaration);
+		assert.deepEqual(
+			metadata?.aggregations.map((entry) => entry.cardinality),
+			["0..n", "0..n", "0..n", "0..1", "0..1", "0..n", "0..n"],
+		);
+		assert.deepEqual(
+			metadata?.associations.map((entry) => entry.cardinality),
+			["0..1", "0..1", "0..1", "0..n", "0..1"],
+		);
+		assert.equal(metadata?.aggregations[0].type, "sap.ui.core.Control");
+		assert.equal(metadata?.aggregations.at(-1)?.type, "sap.m.Label");
+		assert.equal(metadata?.associations.at(-1)?.type, "sap.m.Panel");
+	});
 	it("preserves instance and static links in JSDoc descriptions and tags", () => {
 		using file = api.createSourceFile(
 			"links.ts",
@@ -40,24 +167,14 @@ describe("extractApi", () => {
 	});
 
 	it("keeps every field of long inferred return types", () => {
-		const rootDir = mkdtempSync(join(tmpdir(), "api-types-"));
-		try {
-			const lib = join(rootDir, "packages/lib");
-			mkdirSync(join(lib, "src"), { recursive: true });
-			writeFileSync(join(lib, "package.json"), '{"version":"1.0.0"}');
-			writeFileSync(join(lib, "tsconfig.json"), '{"include":["src"]}');
-			const fields = Array.from({ length: 30 }, (_, i) => `field${i}: ${i}`);
-			writeFileSync(
-				join(lib, "src/example.ts"),
-				`export function example() { return { ${fields.join(", ")} }; }`,
-			);
-			const overload = extractApi({ rootDir }).modules[0].symbols[0].overloads?.[0];
-			assert.ok(overload);
-			assert.equal(overload.returnType.match(/field\d+: number/g)?.length, fields.length);
-			assert.ok(overload.signature.endsWith(overload.returnType));
-		} finally {
-			rmSync(rootDir, { recursive: true, force: true });
-		}
+		const fields = Array.from({ length: 30 }, (_, i) => `field${i}: ${i}`);
+		const example = extractExample(
+			`export function example() { return { ${fields.join(", ")} }; }`,
+		);
+		const overload = example.modules[0].symbols[0].overloads?.[0];
+		assert.ok(overload);
+		assert.equal(overload.returnType.match(/field\d+: number/g)?.length, fields.length);
+		assert.ok(overload.signature.endsWith(overload.returnType));
 	});
 
 	it("keeps the complete barcode constant and its namespace property", () => {
@@ -330,6 +447,39 @@ describe("extractApi", () => {
 			members.properties?.find((p) => p.name === "ownerComponent")?.visibility,
 			"protected",
 		);
+	});
+
+	it("keeps a type alias import usable when the module also exports a runtime value", () => {
+		const example = extractExample(`
+			export type Method = (typeof Method)[keyof typeof Method];
+			export const Method = { Read: "GET", Write: "POST" } as const;
+			export type Options = { method: Method };
+		`);
+		const mod = example.modules[0];
+		const method = mod.symbols.find((s) => s.name === "Method");
+		assert.ok(method);
+		assert.doesNotMatch(formatSymbolCompact(method, "/"), /type-only import/);
+		assert.equal(
+			formatImportSnippet(mod),
+			'import { Method, type Options } from "ui5/misc/util/example";',
+		);
+	});
+
+	it("resolves string values from indexed constants without listing a partial mixed union", () => {
+		const example = extractExample(`
+			const modes = { Short: "compact", Long: "expanded" } as const;
+			export type Mode = (typeof modes)[keyof typeof modes];
+			const options = { Text: "enabled", Count: 3 } as const;
+			export type Option = (typeof options)[keyof typeof options];
+		`);
+		const mode = example.modules[0].symbols.find((s) => s.name === "Mode");
+		const mixed = example.modules[0].symbols.find((s) => s.name === "Option");
+		assert.ok(mode && mixed);
+		assert.deepEqual(mode.values?.map((v) => v.value).toSorted(), ["compact", "expanded"]);
+		assert.doesNotMatch(mode.typeText ?? "", /typeof modes/);
+		assert.equal(mixed.values, null);
+		assert.match(mixed.typeText ?? "", /enabled/);
+		assert.match(mixed.typeText ?? "", /3/);
 	});
 
 	it("extracts string-literal UI5 enums and numeric Rotation enum", () => {
@@ -722,9 +872,14 @@ describe("checkSiteBuild", () => {
 					].join("\n"),
 				);
 
+				mkdirSync(join(tmp, "assets"), { recursive: true });
+				const search = join(tmp, "assets/search-root.test.json");
+				const ids = ["/api/odata/Foo", "/api/#api-reference", "/guides/diagram#title"];
+				const index = { documentCount: ids.length, documentIds: { ...ids } };
+				writeFileSync(search, JSON.stringify(index));
 				const res = checkSiteBuild(tmp, base);
-				assert.equal(res.ok, true);
 				assert.deepEqual(res.errors, []);
+				assert.equal(res.ok, true);
 				assert.equal(res.htmlFilesChecked, 3);
 				assert.equal(res.mermaidRenderedCount, 1);
 				assert.equal(res.apiPagesChecked, 1);

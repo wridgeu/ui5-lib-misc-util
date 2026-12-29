@@ -30,22 +30,37 @@ export const DEFAULT_BASE_WIDTH = 800;
  * @since 0.1.0
  */
 export interface StackBoxInput {
+	/** Stable item identifier. Use a unique key for selection and collision reports. */
 	key: string;
+	/** Offset of the left edge along the carrier's length, in world units. */
 	x: number;
+	/** Offset of the back edge along the carrier's width, in world units. */
 	y: number;
+	/** Height of the bottom face above the deck. Negative values clamp to zero. */
 	z: number;
+	/** Positive extent along the carrier's X axis, in world units. */
 	length: number;
+	/** Positive extent along the carrier's Y axis, in world units. */
 	width: number;
+	/** Positive extent above the bottom face, in world units. */
 	height: number;
 	/** Optional item weight in the view's `weightUnit` (defaults to `0`). */
 	weight?: number;
+	/** One-based seat layer. Use `0` to group items by their bottom elevation. */
 	layer: number;
+	/** Built-in shape or the registered name of a custom renderer. */
 	shape: StackShape;
+	/** Packaging category used as a CSS class suffix. Use letters, digits, underscores or hyphens. */
 	category: string;
+	/** Primary label. The view falls back to the item key when empty. */
 	title: string;
+	/** Secondary text included in the accessible description and tooltip. */
 	subtitle: string;
+	/** Semantic state or a custom styling token for the item. */
 	state: string;
+	/** Packing step shown when sequence labels are enabled. Use `0` to omit the step. */
 	sequence: number;
+	/** Set to `false` to omit the item from the snapshot and diagnostics. */
 	visible: boolean;
 	/** Optional passthrough reference to the owning `StackItem` element. */
 	ref?: StackItem;
@@ -58,12 +73,19 @@ export interface StackBoxInput {
  * @since 0.1.0
  */
 export interface NormalizedStackBox {
+	/** Input identifier used in selection and collision reports. */
 	key: string;
+	/** Left edge in carrier coordinates. A negative value denotes overhang. */
 	x: number;
+	/** Back edge in carrier coordinates. A negative value denotes overhang. */
 	y: number;
+	/** Bottom elevation above the carrier deck, clamped to at least zero. */
 	z: number;
+	/** Extent along the original X axis before view rotation. */
 	length: number;
+	/** Extent along the original Y axis before view rotation. */
 	width: number;
+	/** Vertical extent. The top face is at `z + height`. */
 	height: number;
 	/** Sanitized non-negative item weight (`0` when unset). */
 	weight: number;
@@ -72,18 +94,24 @@ export interface NormalizedStackBox {
 	/** Resolved 1-based seat layer: the layer the item stands in. */
 	layer: number;
 	/**
-	 * Every layer the item occupies, ascending: its seat layer plus each higher layer whose
+	 * Every layer the item occupies, ordered by seat elevation, starting at its own layer.
+	 * Explicit layer IDs can be out of numerical order. Includes each higher layer whose
 	 * seat level lies strictly inside the item's vertical extent (e.g. a tall case standing
 	 * beside two tiers of cartons occupies both tiers). Layer focus, slicing, and band
 	 * extents use this set; use {@link isInLayer} rather than comparing `layer`.
 	 */
 	layers: number[];
+	/** Trimmed shape name, defaulting to `"Box"` when empty. */
 	shape: StackShape;
 	/** Validated safe CSS token for packaging category, or `""`. */
 	category: string;
+	/** Primary label before the view applies its key fallback. */
 	title: string;
+	/** Secondary label supplied by the item. */
 	subtitle: string;
+	/** Item state before the renderer resolves its CSS classes. */
 	state: string;
+	/** Whole packing step, or zero when no step will be shown. */
 	sequence: number;
 	/** `true` when the item footprint extends beyond `[0, baseLength] x [0, baseWidth]`. */
 	overhang: boolean;
@@ -102,7 +130,9 @@ export interface NormalizedStackBox {
  * @since 0.1.0
  */
 export interface StackCollision {
+	/** Key of the earlier item in snapshot order. */
 	keyA: string;
+	/** Key of the later item overlapping it in all three dimensions. */
 	keyB: string;
 }
 
@@ -131,6 +161,7 @@ export interface StackPlacementCheck {
  * @since 0.1.0
  */
 export interface StackLayerSummary {
+	/** One-based identifier used by `activeLayer`, independent of elevation order. */
 	layer: number;
 	/** Band bottom: the layer's seat level. */
 	minZ: number;
@@ -146,7 +177,9 @@ export interface StackLayerSummary {
 	usedVolume: number;
 	/** Sum of weights of items seated in this layer (continuing items are not double-counted). */
 	weight: number;
+	/** Whether any item occupying this layer extends beyond the deck. */
 	hasOverhang: boolean;
+	/** Whether this layer contains the top segment of an item above the height limit. */
 	exceedsMaxHeight: boolean;
 }
 
@@ -181,7 +214,9 @@ export interface StackSnapshotOptions {
  * @since 0.1.0
  */
 export interface StackSnapshot {
+	/** Effective carrier length along the X axis, in world units. */
 	baseLength: number;
+	/** Effective carrier width along the Y axis, in world units. */
 	baseWidth: number;
 	/** Effective carrier deck thickness (`0` for deckless carriers). */
 	baseHeight: number;
@@ -195,6 +230,7 @@ export interface StackSnapshot {
 	totalHeight: number;
 	/** Overall HU height from floor to top (`totalHeight + baseHeight`). */
 	overallHeight: number;
+	/** Whether the load, including the carrier in `"Total"` mode, exceeds the height limit. */
 	exceedsMaxHeight: boolean;
 	/** Empty carrier deck volume (`baseLength * baseWidth * baseHeight`, `0` for deckless carriers). */
 	tareVolume: number;
@@ -228,10 +264,15 @@ export interface StackSnapshot {
 	weightUtilization: number | null;
 	/** `true` when `maxWeight > 0` and the active weight exceeds `maxWeight`. */
 	exceedsMaxWeight: boolean;
+	/** Whether any visible item's footprint extends beyond the carrier bounds. */
 	hasOverhang: boolean;
+	/** Whether at least one pair of boxes overlaps in all three dimensions. */
 	hasCollisions: boolean;
+	/** Overlapping item pairs. Touching faces alone do not count as a collision. */
 	collisions: StackCollision[];
+	/** Visible items with valid dimensions, normalized in input order. */
 	boxes: NormalizedStackBox[];
+	/** Occupied layer summaries sorted by layer number. */
 	layers: StackLayerSummary[];
 }
 
@@ -242,23 +283,28 @@ export interface StackSnapshot {
  * @since 0.1.0
  */
 export interface OrientedStackBox {
+	/** Original item in carrier coordinates, before view rotation. */
 	box: NormalizedStackBox;
 	/** Rotated X coordinate in `[0 .. orientedLength]` (may exceed on overhang). */
 	rx: number;
 	/** Rotated Y coordinate in `[0 .. orientedWidth]` (may exceed on overhang). */
 	ry: number;
+	/** Extent along the rotated X axis, in world units. */
 	rLength: number;
+	/** Extent along the rotated Y axis, in world units. */
 	rWidth: number;
 }
 
 /**
- * 2D screen point produced by a projection strategy.
+ * Coordinates returned by a projection or a layer's forward or inverse transform.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
  */
 export interface Point2D {
+	/** Horizontal SVG coordinate, or the oriented carrier X coordinate after `fromSvg`. */
 	x: number;
+	/** Vertical SVG coordinate, or the oriented carrier Y coordinate after `fromSvg`. */
 	y: number;
 }
 
@@ -570,6 +616,25 @@ function formatExceedsHeightWarning(
 	return `StackView: item '${key}' top (${Math.round(top)}) exceeds ${limitDesc}.`;
 }
 
+type StackGeometry = Pick<
+	StackSnapshot,
+	| "baseLength"
+	| "baseWidth"
+	| "baseHeight"
+	| "maxHeight"
+	| "maxHeightMode"
+	| "effectiveMaxLoadHeight"
+>;
+
+/** Use the same height limit for proposed placements, occupied layers and an empty carrier. */
+function exceedsHeightLimit(geometry: StackGeometry, top: number): boolean {
+	if (!(geometry.maxHeight > 0)) return false;
+	const deckTooHigh =
+		geometry.maxHeightMode === "Total" &&
+		geometry.baseHeight > geometry.maxHeight + LAYER_Z_TOLERANCE;
+	return deckTooHigh || top > geometry.effectiveMaxLoadHeight + LAYER_Z_TOLERANCE;
+}
+
 /**
  * Normalizes one validated `StackBoxInput` into a `NormalizedStackBox`, clamping
  * coordinates/weights, resolving seat layer, computing overhang and height-limit flags,
@@ -578,13 +643,7 @@ function formatExceedsHeightWarning(
 function normalizeBoxInput(
 	it: StackBoxInput,
 	autoZLevels: readonly number[],
-	baseLength: number,
-	baseWidth: number,
-	hasHeightLimit: boolean,
-	maxHeight: number,
-	maxHeightMode: StackLimitMode,
-	effectiveMaxLoadHeight: number,
-	deckExceedsTotal: boolean,
+	geometry: StackGeometry,
 	onWarning: (msg: string) => void,
 ): NormalizedStackBox {
 	const x = sanitizeCoord(it.x, "x", it.key, onWarning);
@@ -606,10 +665,9 @@ function normalizeBoxInput(
 		);
 	}
 
+	const { baseLength, baseWidth, maxHeight, maxHeightMode, effectiveMaxLoadHeight } = geometry;
 	const overhang = isOverhanging(x, y, it.length, it.width, baseLength, baseWidth);
-	const exceedsMaxHeight =
-		deckExceedsTotal ||
-		(hasHeightLimit && z + it.height > effectiveMaxLoadHeight + LAYER_Z_TOLERANCE);
+	const exceedsMaxHeight = exceedsHeightLimit(geometry, z + it.height);
 
 	if (overhang) {
 		onWarning(
@@ -676,7 +734,7 @@ function collect3DCollisions(
 	return collisions;
 }
 
-/** Returns `true` when candidate placement coordinates and dimensions are all finite and positive. */
+/** Allows negative x/y for overhang checks and tolerates rounding at deck level. */
 function hasValidPlacementDims(
 	x: number,
 	y: number,
@@ -718,14 +776,7 @@ export function checkStackPlacement(
 	}
 	const candidate = { x, y, z: Math.max(0, z), length, width, height };
 	const overhang = isOverhanging(x, y, length, width, snapshot.baseLength, snapshot.baseWidth);
-	const deckExceedsTotal =
-		snapshot.maxHeight > 0 &&
-		snapshot.maxHeightMode === "Total" &&
-		snapshot.baseHeight > snapshot.maxHeight + LAYER_Z_TOLERANCE;
-	const exceedsMaxHeight =
-		deckExceedsTotal ||
-		(snapshot.maxHeight > 0 &&
-			candidate.z + height > snapshot.effectiveMaxLoadHeight + LAYER_Z_TOLERANCE);
+	const exceedsMaxHeight = exceedsHeightLimit(snapshot, candidate.z + height);
 	const collidingKeys = snapshot.boxes
 		.filter(
 			(box) => (!excludeKey || box.key !== excludeKey) && checkBoxCollision(candidate, box),
@@ -772,8 +823,8 @@ function collectSeatLevels(boxes: readonly NormalizedStackBox[]): Map<number, nu
 }
 
 /**
- * Populates `box.layers` (ascending) for every item: its seat layer plus every higher
- * layer whose seat elevation falls strictly inside `(box.z, box.z + box.height)`.
+ * Collect seats in physical height order for slicing. Explicit layer numbers
+ * need not increase with elevation.
  */
 function assignOccupiedLayers(
 	boxes: NormalizedStackBox[],
@@ -785,7 +836,7 @@ function assignOccupiedLayers(
 		const minZ = box.z + LAYER_Z_TOLERANCE;
 		const layers: number[] = [];
 		for (const [l, z] of sortedSeats) {
-			if (l === box.layer || (l > box.layer && z > minZ && z < top)) {
+			if (l === box.layer || (z > minZ && z < top)) {
 				layers.push(l);
 			}
 		}
@@ -935,6 +986,11 @@ function sanitizeNonNegative(
 	return raw;
 }
 
+/** Weight and volume limits use the same relative tolerance, with an absolute floor. */
+function exceedsMetricLimit(value: number, limit: number): boolean {
+	return limit > 0 && value > limit + Math.max(1, limit) * LIMIT_RELATIVE_EPSILON;
+}
+
 /**
  * Computes tare, net (`usedVolume`), gross, bounding, and capacity volumes plus
  * `volumeUtilization`, `packingEfficiency`, and `exceedsMaxVolume`.
@@ -978,8 +1034,7 @@ function computeVolumeMetrics(
 					: 0;
 	const volumeUtilization = capacityVolume > 0 ? usedVolume / capacityVolume : null;
 	const packingEfficiency = boundingVolume > 0 ? usedVolume / boundingVolume : null;
-	const volEps = Math.max(LIMIT_RELATIVE_EPSILON, capacityVolume * LIMIT_RELATIVE_EPSILON);
-	const exceedsMaxVolume = capacityVolume > 0 && usedVolume > capacityVolume + volEps;
+	const exceedsMaxVolume = exceedsMetricLimit(usedVolume, capacityVolume);
 	return {
 		tareVolume,
 		usedVolume,
@@ -1026,8 +1081,7 @@ function computeWeightMetrics(
 			: 0;
 	const activeWeight = maxWeightMode === "Total" ? grossWeight : netWeight;
 	const weightUtilization = maxWeight > 0 ? activeWeight / maxWeight : null;
-	const weightEps = Math.max(LIMIT_RELATIVE_EPSILON, maxWeight * LIMIT_RELATIVE_EPSILON);
-	const exceedsMaxWeight = maxWeight > 0 && activeWeight > maxWeight + weightEps;
+	const exceedsMaxWeight = exceedsMetricLimit(activeWeight, maxWeight);
 	return {
 		tareWeight,
 		netWeight,
@@ -1087,12 +1141,14 @@ function sanitizeSnapshotInputs(
 	}
 
 	return {
-		safeBaseLength,
-		safeBaseWidth,
-		safeBaseHeight,
-		safeMaxHeight,
-		maxHeightMode,
-		effectiveMaxLoadHeight,
+		geometry: {
+			baseLength: safeBaseLength,
+			baseWidth: safeBaseWidth,
+			baseHeight: safeBaseHeight,
+			maxHeight: safeMaxHeight,
+			maxHeightMode,
+			effectiveMaxLoadHeight,
+		},
 		safeMaxVolume: sanitizeNonNegative(options.maxVolume, "maxVolume", onWarning),
 		safeCarrierCapVol: positiveFinite(options.carrierCapacityVolume ?? 0),
 		safeTareWeight: sanitizeNonNegative(options.tareWeight, "tareWeight", onWarning),
@@ -1118,40 +1174,22 @@ export function buildStackSnapshot(
 	options: StackSnapshotOptions = {},
 ): StackSnapshot {
 	const cfg = sanitizeSnapshotInputs(baseLength, baseWidth, maxHeight, options, onWarning);
-	const hasHeightLimit = cfg.safeMaxHeight > 0;
-	const deckExceedsTotal =
-		hasHeightLimit &&
-		cfg.maxHeightMode === "Total" &&
-		cfg.safeBaseHeight > cfg.safeMaxHeight + LAYER_Z_TOLERANCE;
-
+	const { geometry } = cfg;
 	const validItems = filterValidVisibleItems(items, onWarning);
 	const autoZLevels = collectAutoZLevels(validItems);
-	const boxes = validItems.map((it) =>
-		normalizeBoxInput(
-			it,
-			autoZLevels,
-			cfg.safeBaseLength,
-			cfg.safeBaseWidth,
-			hasHeightLimit,
-			cfg.safeMaxHeight,
-			cfg.maxHeightMode,
-			cfg.effectiveMaxLoadHeight,
-			deckExceedsTotal,
-			onWarning,
-		),
-	);
+	const boxes = validItems.map((it) => normalizeBoxInput(it, autoZLevels, geometry, onWarning));
 
 	const collisions = collect3DCollisions(boxes, onWarning);
 	markTopCoverage(boxes);
-	const baseArea = cfg.safeBaseLength * cfg.safeBaseWidth;
+	const baseArea = geometry.baseLength * geometry.baseWidth;
 	const summary = aggregateLayers(boxes, baseArea);
 
 	const volume = computeVolumeMetrics(
 		boxes,
 		baseArea,
-		cfg.safeBaseHeight,
+		geometry.baseHeight,
 		summary.totalHeight,
-		cfg.effectiveMaxLoadHeight,
+		geometry.effectiveMaxLoadHeight,
 		cfg.safeMaxVolume,
 		cfg.safeCarrierCapVol,
 	);
@@ -1163,15 +1201,10 @@ export function buildStackSnapshot(
 	);
 
 	return {
-		baseLength: cfg.safeBaseLength,
-		baseWidth: cfg.safeBaseWidth,
-		baseHeight: cfg.safeBaseHeight,
-		maxHeight: cfg.safeMaxHeight,
-		maxHeightMode: cfg.maxHeightMode,
-		effectiveMaxLoadHeight: cfg.effectiveMaxLoadHeight,
+		...geometry,
 		totalHeight: summary.totalHeight,
-		overallHeight: summary.totalHeight + cfg.safeBaseHeight,
-		exceedsMaxHeight: summary.exceedsMaxHeight || deckExceedsTotal,
+		overallHeight: summary.totalHeight + geometry.baseHeight,
+		exceedsMaxHeight: summary.exceedsMaxHeight || exceedsHeightLimit(geometry, 0),
 		...volume,
 		...weight,
 		hasOverhang: summary.hasOverhang,
@@ -1416,8 +1449,75 @@ export function sortBoxesForIso(oriented: readonly OrientedStackBox[]): Oriented
 }
 
 /**
+ * Fit the projected bounds with a single scale for both axes. Margins belong
+ * to the SVG, never to the carrier's unit of measure. An axis too short for
+ * its margins uses the full extent. UI5 controls already clamp their viewBox,
+ * but direct callers can supply smaller or fractional dimensions.
+ */
+function fitStackBounds(
+	{ minX, maxX, minY, maxY }: { minX: number; maxX: number; minY: number; maxY: number },
+	viewWidth: number,
+	viewHeight: number,
+	margins: { left: number; right: number; top: number; bottom: number },
+	alignY: "center" | "bottom",
+) {
+	let vw = positiveFinite(viewWidth);
+	let vh = positiveFinite(viewHeight);
+	let { left, right, top, bottom } = margins;
+	if (!(left >= 0 && right >= 0 && left + right < vw)) {
+		left = 0;
+		right = 0;
+	}
+	if (!(top >= 0 && bottom >= 0 && top + bottom < vh)) {
+		top = 0;
+		bottom = 0;
+	}
+	const spanX = maxX - minX;
+	const spanY = maxY - minY;
+	// Only measured axes with nonzero content constrain the scale. Fit an
+	// unmeasured axis to the result, using natural size if neither constrains it.
+	const maxScale = Math.min(
+		vw ? (vw - left - right) / spanX : Infinity,
+		vh ? (vh - top - bottom) / spanY : Infinity,
+	);
+	const scale = positiveFinite(maxScale) || 1;
+	vw ||= spanX * scale;
+	vh ||= spanY * scale;
+	const width = vw - left - right;
+	const height = vh - top - bottom;
+	const ox = left + (width - spanX * scale) / 2 - minX * scale;
+	const oy =
+		alignY === "bottom"
+			? vh - bottom - maxY * scale
+			: top + (height - spanY * scale) / 2 - minY * scale;
+	return { vw, vh, scale, ox, oy, padL: left, padR: right };
+}
+
+/**
+ * Visible height above the deck, including walls and an optional height limit.
+ * Keep a quarter of the visible base span above an empty or shallow load.
+ * @internal
+ */
+export function getStackVisualHeight(
+	snapshot: StackSnapshot,
+	baseSpan: number,
+	showMaxHeight: boolean,
+	wallHeight: number,
+): number {
+	return Math.max(
+		snapshot.totalHeight,
+		showMaxHeight ? snapshot.effectiveMaxLoadHeight : 0,
+		wallHeight,
+		baseSpan / 4,
+	);
+}
+
+/**
  * Default isometric projection strategy fitting the oriented carrier, stack
- * height, and any overhanging items inside an SVG viewBox.
+ * height, and any overhanging items inside an SVG viewBox. Padding applies
+ * to both edges of an axis when it leaves positive drawing space.
+ * Only finite, positive viewport dimensions constrain the projection.
+ * With neither axis measured, projected coordinates retain their natural scale.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
@@ -1432,7 +1532,7 @@ export function createIsometricProjection(
 	padding = 30,
 	orientedBoxes: readonly OrientedStackBox[] = [],
 ): { strategy: StackProjectionStrategy; scale: number } {
-	const cos30 = 0.8660254;
+	const cos30 = Math.sqrt(3) / 2;
 	const sin30 = 0.5;
 
 	const rawProject = (x: number, y: number, z: number): Point2D => ({
@@ -1469,21 +1569,20 @@ export function createIsometricProjection(
 		}
 	}
 
-	const spanX = Math.max(1, maxPx - minPx);
-	const spanY = Math.max(1, maxPy - minPy);
-	const availW = Math.max(40, viewWidth - padding * 2);
-	const availH = Math.max(40, viewHeight - padding * 2);
-	const scale = Math.min(availW / spanX, availH / spanY);
-
-	const offsetX = (viewWidth - spanX * scale) / 2 - minPx * scale;
-	const offsetY = (viewHeight - spanY * scale) / 2 - minPy * scale + 4;
+	const { scale, ox, oy } = fitStackBounds(
+		{ minX: minPx, maxX: maxPx, minY: minPy, maxY: maxPy },
+		viewWidth,
+		viewHeight,
+		{ left: padding, right: padding, top: padding, bottom: padding },
+		"center",
+	);
 
 	const strategy: StackProjectionStrategy = {
 		project(x: number, y: number, z: number): Point2D {
 			const p = rawProject(x, y, z);
 			return {
-				x: offsetX + p.x * scale,
-				y: offsetY + p.y * scale,
+				x: ox + p.x * scale,
+				y: oy + p.y * scale,
 			};
 		},
 	};
@@ -1493,6 +1592,8 @@ export function createIsometricProjection(
 
 /**
  * Computes the 2D top-down layout transform for `StackLayerView` and subclasses.
+ * A non-positive or non-finite dimension uses the scaled footprint as its
+ * extent so that `fromSvg` remains invertible before measurement.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
@@ -1521,18 +1622,17 @@ export function computeLayerLayout(
 		maxX = Math.max(maxX, ob.rx + ob.rLength);
 		maxY = Math.max(maxY, ob.ry + ob.rWidth);
 	}
-	const domainW = Math.max(1, maxX - minX);
-	const domainH = Math.max(1, maxY - minY);
-	const scale = Math.min(
-		Math.max(40, viewWidth - padX * 2) / domainW,
-		Math.max(40, viewHeight - padY * 2) / domainH,
+	const { vw, vh, scale, ox, oy } = fitStackBounds(
+		{ minX, maxX, minY, maxY },
+		viewWidth,
+		viewHeight,
+		{ left: padX, right: padX, top: padY, bottom: padY },
+		"center",
 	);
-	const ox = (viewWidth - domainW * scale) / 2 - minX * scale;
-	const oy = (viewHeight - domainH * scale) / 2 - minY * scale;
 
 	return {
-		vw: viewWidth,
-		vh: viewHeight,
+		vw,
+		vh,
 		ox,
 		oy,
 		scale,
@@ -1550,6 +1650,8 @@ export function computeLayerLayout(
  * Computes the 2D side-elevation layout transform for `StackElevationView`.
  * The vertical fit covers the load, `maxHeight` (when shown), and the carrier's
  * `wallHeight`.
+ * Non-positive or non-finite viewport dimensions follow the scaled bounds
+ * of the visible face, including the deck.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
@@ -1569,34 +1671,34 @@ export function computeElevationLayout(
 		snapshot.baseWidth,
 		orientation,
 	);
-	const padL = 38;
-	const padR = 14;
-	const padT = 24;
-	const padB = 34;
-
 	let minX = 0;
 	let maxX = orientedLength;
 	for (const ob of orientedBoxes) {
 		minX = Math.min(minX, ob.rx);
 		maxX = Math.max(maxX, ob.rx + ob.rLength);
 	}
-	const domainX = Math.max(1, maxX - minX);
-	const minZFloor = Math.max(1, Math.min(200, orientedLength * 0.25));
-	const maxZ = Math.max(
-		snapshot.totalHeight,
-		showMaxHeight && snapshot.maxHeight > 0 ? snapshot.effectiveMaxLoadHeight : 0,
-		wallHeight,
-		minZFloor,
+	const maxZ = getStackVisualHeight(snapshot, orientedLength, showMaxHeight, wallHeight);
+	// SVG Y points down. Leave room above the load for labels and anchor the
+	// underside of the deck at the bottom of the plot.
+	const {
+		vw,
+		vh,
+		scale,
+		ox,
+		oy: baseY,
+		padL,
+		padR,
+	} = fitStackBounds(
+		{ minX, maxX, minY: -maxZ * 1.08, maxY: baseDepth },
+		viewWidth,
+		viewHeight,
+		{ left: 38, right: 14, top: 24, bottom: 34 },
+		"bottom",
 	);
-	const drawW = Math.max(40, viewWidth - padL - padR);
-	const drawH = Math.max(40, viewHeight - padT - padB);
-	const scale = Math.min(drawW / domainX, drawH / Math.max(1, maxZ * 1.08 + baseDepth));
-	const ox = padL + (drawW - domainX * scale) / 2;
-	const baseY = padT + drawH - baseDepth * scale;
 
 	return {
-		vw: viewWidth,
-		vh: viewHeight,
+		vw,
+		vh,
 		padL,
 		padR,
 		scale,
@@ -1606,7 +1708,7 @@ export function computeElevationLayout(
 		baseDepth,
 		orientedLength,
 		orientedWidth,
-		toX: (x: number): number => ox + (x - minX) * scale,
+		toX: (x: number): number => ox + x * scale,
 		toY: (z: number): number => baseY - z * scale,
 	};
 }

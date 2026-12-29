@@ -1,19 +1,8 @@
 {
+	// Keep `target: "ES2024"` out of tsconfig.shared.json: VitePress's Vite 5 / esbuild 0.21.5
+	// warns on "ES2024" in any extended ancestor config even when site/tsconfig.json overrides it.
+	"extends": "./tsconfig.shared.json",
 	"compilerOptions": {
-		"target": "ES2024",
-		"module": "ES2022",
-		"moduleResolution": "Bundler",
-		"strict": true,
-		"skipLibCheck": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
-		"declaration": true,
-		"declarationMap": true,
-		"sourceMap": true,
-		"noImplicitReturns": true,
-		"noUnusedLocals": true,
-		"noUnusedParameters": true,
-		"rootDir": "."
+		"target": "ES2024"
 	}
 }

@@ -24,8 +24,10 @@ function getPropertyNameText(node) {
 	return null;
 }
 
-/** @param {ts.Expression} expr @returns {string | number | boolean | null | undefined} */
-function readLiteralValue(expr) {
+/** @param {ts.Expression} expression @returns {string | number | boolean | null | undefined} */
+function readLiteralValue(expression) {
+	const expr = unwrapExpression(expression);
+	if (!expr) return undefined;
 	if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text;
 	if (ts.isNumericLiteral(expr)) return Number(expr.text);
 	if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
@@ -114,11 +116,9 @@ export function readJSDocInfo(node) {
 
 /** @param {ts.ObjectLiteralExpression} obj @param {string} key */
 function readStringArrayProp(obj, key) {
-	const prop = findObjectProperty(obj, key);
-	if (!prop || !ts.isArrayLiteralExpression(prop.initializer)) return [];
-	return prop.initializer.elements
-		.map((el) => readLiteralValue(el))
-		.filter((v) => typeof v === "string");
+	const array = unwrapExpression(findObjectProperty(obj, key)?.initializer);
+	if (!array || !ts.isArrayLiteralExpression(array)) return [];
+	return array.elements.map((el) => readLiteralValue(el)).filter((v) => typeof v === "string");
 }
 
 /**
@@ -141,17 +141,10 @@ export function readLibraryManifest(sourceFile) {
 	function visit(node) {
 		if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
 			const callee = node.expression.name.text;
-			if (
-				callee === "init" &&
-				node.arguments.length > 0 &&
-				ts.isObjectLiteralExpression(node.arguments[0])
-			) {
-				const arg = node.arguments[0];
-				const nameProp = findObjectProperty(arg, "name");
-				if (nameProp) {
-					const nameVal = readLiteralValue(nameProp.initializer);
-					if (typeof nameVal === "string") manifest.name = nameVal;
-				}
+			const arg = unwrapExpression(node.arguments[0]);
+			if (callee === "init" && arg && ts.isObjectLiteralExpression(arg)) {
+				const name = readLiteralProperty(arg, "name");
+				if (typeof name === "string") manifest.name = name;
 				manifest.controls = readStringArrayProp(arg, "controls");
 				manifest.elements = readStringArrayProp(arg, "elements");
 				manifest.types = readStringArrayProp(arg, "types");
@@ -159,11 +152,11 @@ export function readLibraryManifest(sourceFile) {
 			}
 			if (
 				(callee === "createType" || callee === "registerEnum") &&
-				node.arguments.length > 0 &&
+				arg &&
 				ts.isIdentifier(node.expression.expression) &&
 				node.expression.expression.text === "DataType"
 			) {
-				const typeName = readLiteralValue(node.arguments[0]);
+				const typeName = readLiteralValue(arg);
 				if (typeof typeName === "string") manifest.registeredDataTypes.push(typeName);
 			}
 		}
@@ -189,37 +182,48 @@ function readMetadataPropertyEntry(prop) {
 		since: doc.since,
 		deprecated: doc.deprecated,
 	};
-	if (ts.isStringLiteral(prop.initializer)) {
-		entry.type = prop.initializer.text;
-		return entry;
+	const init = unwrapExpression(prop.initializer);
+	if (!init) return entry;
+	if (ts.isStringLiteral(init)) {
+		entry.type = init.text;
+	} else if (ts.isObjectLiteralExpression(init)) {
+		entry.type = String(readLiteralProperty(init, "type") ?? entry.type);
+		entry.group = String(readLiteralProperty(init, "group") ?? entry.group);
+		entry.defaultValue = readLiteralProperty(init, "defaultValue");
 	}
-	if (!ts.isObjectLiteralExpression(prop.initializer)) return entry;
-	const typeProp = findObjectProperty(prop.initializer, "type");
-	const groupProp = findObjectProperty(prop.initializer, "group");
-	const defProp = findObjectProperty(prop.initializer, "defaultValue");
-	if (typeProp) entry.type = String(readLiteralValue(typeProp.initializer) ?? entry.type);
-	if (groupProp) entry.group = String(readLiteralValue(groupProp.initializer) ?? entry.group);
-	if (defProp) entry.defaultValue = readLiteralValue(defProp.initializer);
 	return entry;
 }
 
-/** @param {ts.PropertyAssignment} prop @param {string | null} defaultAgg */
-function readMetadataRelationEntry(prop, defaultAgg) {
+/** @param {ts.ObjectLiteralExpression | undefined} obj @param {string} key */
+function readLiteralProperty(obj, key) {
+	if (!obj) return;
+	const value = findObjectProperty(obj, key)?.initializer;
+	return value && readLiteralValue(value);
+}
+
+/**
+ * @param {ts.PropertyAssignment} prop
+ * @param {"aggregation" | "association"} kind
+ * @param {string | null} [defaultAgg]
+ */
+function readMetadataRelationEntry(prop, kind, defaultAgg) {
 	const name = getPropertyNameText(prop.name);
-	if (!name || !ts.isObjectLiteralExpression(prop.initializer)) return null;
+	const init = unwrapExpression(prop.initializer);
+	if (!name || !init) return null;
+	const options = ts.isObjectLiteralExpression(init) ? init : undefined;
+	const type = options ? readLiteralProperty(options, "type") : readLiteralValue(init);
+	if (!options && typeof type !== "string") return null;
 	const doc = readJSDocInfo(prop);
-	const typeProp = findObjectProperty(prop.initializer, "type");
-	const multProp = findObjectProperty(prop.initializer, "multiple");
-	const singProp = findObjectProperty(prop.initializer, "singularName");
-	const multiple = multProp ? Boolean(readLiteralValue(multProp.initializer)) : true;
+	const mult = readLiteralProperty(options, "multiple");
+	const singular = readLiteralProperty(options, "singularName");
+	// ManagedObjectMetadata defaults aggregations to many and associations to one.
+	const multiple = kind === "aggregation" ? mult !== false : Boolean(mult);
 	return {
 		name,
-		type: typeProp
-			? String(readLiteralValue(typeProp.initializer) ?? "sap.ui.core.Control")
-			: "",
+		type: typeof type === "string" && type ? type : "sap.ui.core.Control",
 		multiple,
 		cardinality: multiple ? "0..n" : "0..1",
-		singularName: singProp ? String(readLiteralValue(singProp.initializer) ?? "") : null,
+		singularName: multiple && typeof singular === "string" ? singular : null,
 		isDefault: defaultAgg === name,
 		summary: doc.summary,
 		description: doc.description,
@@ -231,37 +235,24 @@ function readMetadataRelationEntry(prop, defaultAgg) {
 /** @param {ts.PropertyAssignment} prop */
 function readMetadataEventEntry(prop) {
 	const name = getPropertyNameText(prop.name);
-	if (!name || !ts.isObjectLiteralExpression(prop.initializer)) return null;
+	const init = unwrapExpression(prop.initializer);
+	if (!name || !init || !ts.isObjectLiteralExpression(init)) return null;
 	const doc = readJSDocInfo(prop);
-	const preventProp = findObjectProperty(prop.initializer, "allowPreventDefault");
-	const paramsProp = findObjectProperty(prop.initializer, "parameters");
-	const parameters = [];
-
-	if (paramsProp && ts.isObjectLiteralExpression(paramsProp.initializer)) {
-		for (const p of paramsProp.initializer.properties) {
-			if (!ts.isPropertyAssignment(p)) continue;
-			const pName = getPropertyNameText(p.name);
-			if (!pName) continue;
-			const pDoc = readJSDocInfo(p);
-			let pType = "any";
-			if (ts.isObjectLiteralExpression(p.initializer)) {
-				const tProp = findObjectProperty(p.initializer, "type");
-				if (tProp) pType = String(readLiteralValue(tProp.initializer) ?? "any");
-			}
-			parameters.push({
-				name: pName,
-				type: pType,
-				summary: pDoc.summary,
-				description: pDoc.description,
-			});
-		}
-	}
+	const parameters = readObjectEntries(init, "parameters", (parameter) => {
+		const paramName = getPropertyNameText(parameter.name);
+		if (!paramName) return null;
+		const options = unwrapExpression(parameter.initializer);
+		const type =
+			options && ts.isObjectLiteralExpression(options)
+				? readLiteralProperty(options, "type")
+				: undefined;
+		const { summary, description } = readJSDocInfo(parameter);
+		return { name: paramName, type: String(type ?? "any"), summary, description };
+	});
 
 	return {
 		name,
-		allowPreventDefault: preventProp
-			? Boolean(readLiteralValue(preventProp.initializer))
-			: false,
+		allowPreventDefault: Boolean(readLiteralProperty(init, "allowPreventDefault")),
 		parameters,
 		summary: doc.summary,
 		description: doc.description,
@@ -311,10 +302,10 @@ export function readControlMetadata(classDecl) {
 
 	const properties = readObjectEntries(obj, "properties", (p) => readMetadataPropertyEntry(p));
 	const aggregations = readObjectEntries(obj, "aggregations", (p) =>
-		readMetadataRelationEntry(p, defaultAggregation),
+		readMetadataRelationEntry(p, "aggregation", defaultAggregation),
 	);
 	const associations = readObjectEntries(obj, "associations", (p) =>
-		readMetadataRelationEntry(p, null),
+		readMetadataRelationEntry(p, "association"),
 	);
 	const events = readObjectEntries(obj, "events", (p) => readMetadataEventEntry(p));
 
@@ -329,10 +320,10 @@ export function readControlMetadata(classDecl) {
  * @returns {T[]}
  */
 function readObjectEntries(obj, section, mapper) {
-	const prop = findObjectProperty(obj, section);
-	if (!prop || !ts.isObjectLiteralExpression(prop.initializer)) return [];
+	const entries = unwrapExpression(findObjectProperty(obj, section)?.initializer);
+	if (!entries || !ts.isObjectLiteralExpression(entries)) return [];
 	const items = [];
-	for (const entry of prop.initializer.properties) {
+	for (const entry of entries.properties) {
 		if (!ts.isPropertyAssignment(entry)) continue;
 		const parsed = mapper(entry);
 		if (parsed) items.push(parsed);

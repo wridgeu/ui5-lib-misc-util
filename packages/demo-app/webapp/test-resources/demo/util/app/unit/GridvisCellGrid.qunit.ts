@@ -229,6 +229,39 @@ QUnit.test(
 QUnit.module("GridvisCellGrid - layout presets");
 
 QUnit.test(
+	"Reset cannot overwrite a later preset or its no-drop cells",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const initial = { columns: 4, rows: 3, items: [{ key: "original", column: 1, row: 1 }] };
+		const sparse = { columns: 5, rows: 3, items: [{ key: "chosen", column: 2, row: 1 }] };
+		const layouts = new JSONModel({ default: initial, sparse });
+		const model = new JSONModel({ items: [] });
+		const loadData = this.stub(model, "loadData").callsFake(async () => {
+			await Promise.resolve();
+			model.setData(initial);
+		});
+		const grids = { demoCellGrid: new CellGrid(), demoCellGridCustom: new CellGrid() };
+		const { controller, playground } = stubController(this, {}, grids, {
+			cellGridLayouts: layouts,
+			cellgrid: model,
+		});
+		controller.onResetLayout();
+		assert.ok(loadData.notCalled, "Reset uses the preloaded preset without async loadData");
+		assert.strictEqual(model.getProperty("/items/0/key"), "original", "Reset is synchronous");
+		controller.onLayoutPresetChange({
+			getParameter: () => ({ getKey: () => "sparse" }),
+		} as unknown as Select$ChangeEvent);
+		playground.setProperty("/noDropZoneMode", "placeholder");
+		controller.onNoDropZonesChange();
+		await Promise.resolve();
+		assert.strictEqual(model.getProperty("/items/0/key"), "chosen", "New preset is current");
+		assert.strictEqual(model.getProperty("/items").length, 3, "Both placeholders remain");
+		assert.strictEqual(sparse.items.length, 1, "Preset data left intact");
+		Object.values(grids).forEach((grid) => grid.destroy());
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"moving an item does not change the preset it was loaded from",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: the preset's item objects went into the grid model as
@@ -414,6 +447,7 @@ QUnit.test("each button patches the settings it names", function (assert: Assert
 	assert.strictEqual(patch("swap").noDropZoneMode, "", "others clear the no-drop mode");
 	assert.strictEqual(patch("content").activePreset, "content", "content preset");
 	assert.strictEqual(tryItPatch("nope"), undefined, "unknown key");
+	assert.strictEqual(tryItPatch("constructor"), undefined, "Inherited key");
 });
 
 QUnit.test(
@@ -654,12 +688,13 @@ function logOf(playground: JSONModel): string {
 	return playground.getProperty("/eventLog") as string;
 }
 
-/** What Reset needs: the cellgrid model with a no-op loadData, plus both grids. */
 function resetController(sandbox: sinon.SinonSandbox, playground: Record<string, unknown>) {
 	const cellgrid = new JSONModel({ items: [] });
-	sandbox.stub(cellgrid, "loadData");
 	const grids = { demoCellGrid: new CellGrid(), demoCellGridCustom: new CellGrid() };
-	const stub = stubController(sandbox, playground, grids, { cellgrid });
+	const stub = stubController(sandbox, playground, grids, {
+		cellgrid,
+		cellGridLayouts: new JSONModel(LAYOUTS),
+	});
 	sandbox.stub(stub.controller as unknown as { applyNoDropMode(): void }, "applyNoDropMode");
 	return { ...stub, grids };
 }
@@ -668,8 +703,13 @@ QUnit.test(
 	"onInit installs the playground defaults and fills the shortcut rows",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const controller = new GridvisCellGrid(CONTROLLER_NAME);
-		const models: Record<string, JSONModel> = {};
+		const models: Record<string, JSONModel> = { cellGridLayouts: new JSONModel(LAYOUTS) };
+		this.stub(controller, "getOwnerComponent").returns({
+			getModel: (name: string) => models[name],
+		} as never);
 		this.stub(controller, "getView").returns({
+			getModel: (name: string) => models[name],
+			isDestroyed: () => false,
 			setModel: (model: JSONModel, name: string) => {
 				models[name] = model;
 			},

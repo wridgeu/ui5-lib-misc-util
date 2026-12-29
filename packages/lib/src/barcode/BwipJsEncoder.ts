@@ -1,5 +1,6 @@
 import type { BarcodeEncoder, BarcodeRenderRequest } from "./BarcodeEncoder";
 import BarcodeError from "./BarcodeError";
+import type BarcodeRotation from "./BarcodeRotation";
 import type BarcodeSymbology from "./BarcodeSymbology";
 
 /**
@@ -9,7 +10,9 @@ import type BarcodeSymbology from "./BarcodeSymbology";
  * @since 0.1.0
  */
 export interface BwipJsRenderOptions {
+	/** bwip-js encoder name after preset resolution, for example `"qrcode"`. */
 	bcid: string;
+	/** Payload passed to the encoder, including any significant whitespace. */
 	text: string;
 	[key: string]: unknown;
 }
@@ -23,7 +26,9 @@ export interface BwipJsRenderOptions {
  * @since 0.1.0
  */
 export interface BwipJsRuntime {
+	/** Encodes the payload and returns an SVG document as text. */
 	toSVG(options: BwipJsRenderOptions): string;
+	/** Draws into the supplied canvas and returns the rendered surface. */
 	toCanvas(
 		canvas: HTMLCanvasElement,
 		options: BwipJsRenderOptions,
@@ -52,7 +57,8 @@ export interface BwipJsEncoderOptions {
 	readonly allowRawBcid?: boolean;
 }
 
-const CANONICAL_TO_BCID: Readonly<Record<string, string>> = {
+// Open symbologies allow raw strings, but every named preset still needs a vendor ID.
+const CANONICAL_TO_BCID: Readonly<Record<BarcodeSymbology, string>> = {
 	QR: "qrcode",
 	GS1_QR: "gs1qrcode",
 	DataMatrix: "datamatrix",
@@ -69,18 +75,16 @@ const CANONICAL_TO_BCID: Readonly<Record<string, string>> = {
 	Aztec: "azteccode",
 };
 
+const QR_BCIDS = new Set([CANONICAL_TO_BCID.QR, CANONICAL_TO_BCID.GS1_QR]);
 const TWO_D_BCIDS = new Set([
-	"qrcode",
-	"gs1qrcode",
-	"datamatrix",
-	"gs1datamatrix",
-	"pdf417",
-	"azteccode",
+	...QR_BCIDS,
+	CANONICAL_TO_BCID.DataMatrix,
+	CANONICAL_TO_BCID.GS1_DataMatrix,
+	CANONICAL_TO_BCID.PDF417,
+	CANONICAL_TO_BCID.Aztec,
 ]);
 
-const QR_BCIDS = new Set(["qrcode", "gs1qrcode"]);
-
-const ROTATION_TO_BWIP: Readonly<Record<number, "N" | "R" | "I" | "L">> = {
+const ROTATION_TO_BWIP: Readonly<Record<BarcodeRotation, "N" | "R" | "I" | "L">> = {
 	0: "N",
 	90: "R",
 	180: "I",
@@ -216,13 +220,13 @@ function mapEncodingError(err: unknown, symbology: BarcodeSymbology): BarcodeErr
  * @since 0.1.0
  */
 export default class BwipJsEncoder implements BarcodeEncoder {
+	/** Encoder identifier reported by the barcode's `rendered` event. */
 	public readonly id = "bwip-js";
 	private readonly _allowRawBcid: boolean;
-	private _runtime: BwipJsRuntime | null;
-	private _loadPromise: Promise<BwipJsRuntime> | null = null;
+	private _runtime?: Promise<BwipJsRuntime>;
 
 	public constructor(options?: BwipJsEncoderOptions) {
-		this._runtime = options?.bwipjs ?? null;
+		if (options?.bwipjs) this._runtime = Promise.resolve(options.bwipjs);
 		this._allowRawBcid = options?.allowRawBcid ?? true;
 	}
 
@@ -243,10 +247,12 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		return undefined;
 	}
 
+	/** Checks preset or raw ID syntax without loading bwip-js. The runtime can still reject the ID. */
 	public supports(symbology: BarcodeSymbology): boolean {
 		return this.resolveBcid(symbology) !== undefined;
 	}
 
+	/** Encodes the request as SVG, loading the browser runtime on first use. */
 	public async toSVG(request: BarcodeRenderRequest): Promise<string> {
 		const opts = this._buildOptions(request);
 		const runtime = await this._getRuntime(request.symbology);
@@ -257,6 +263,7 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		}
 	}
 
+	/** Renders into the given canvas, or creates one in the current document. */
 	public async toCanvas(
 		request: BarcodeRenderRequest,
 		canvas?: HTMLCanvasElement,
@@ -272,22 +279,12 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 	}
 
 	private async _getRuntime(symbology: BarcodeSymbology): Promise<BwipJsRuntime> {
-		if (this._runtime) return this._runtime;
-		if (!this._loadPromise) {
-			this._loadPromise = loadBwipJsViaUI5().then(
-				(loaded) => {
-					this._runtime = loaded;
-					return loaded;
-				},
-				(err: unknown) => {
-					this._loadPromise = null;
-					throw err;
-				},
-			);
-		}
+		// Share one load across requests. A rejected load must be retryable.
+		const pending = (this._runtime ??= loadBwipJsViaUI5());
 		try {
-			return await this._loadPromise;
+			return await pending;
 		} catch (err) {
+			if (this._runtime === pending) this._runtime = undefined;
 			throw new BarcodeError(
 				"ENCODER_LOAD_FAILED",
 				`Failed to load 'bwip-js/browser'. Install 'bwip-js' and configure ui5-tooling-modules, or inject a BwipJsRuntime into BwipJsEncoder.`,
@@ -308,7 +305,9 @@ export default class BwipJsEncoder implements BarcodeEncoder {
 		}
 
 		const rotKey = request.rotation ?? 0;
-		const rotate = Object.hasOwn(ROTATION_TO_BWIP, rotKey) ? ROTATION_TO_BWIP[rotKey] : "N";
+		const rotate = Object.hasOwn(ROTATION_TO_BWIP, rotKey)
+			? ROTATION_TO_BWIP[rotKey]
+			: ROTATION_TO_BWIP[0];
 		const opts: BwipJsRenderOptions = {
 			bcid,
 			text: request.value,

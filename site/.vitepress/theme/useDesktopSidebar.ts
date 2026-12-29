@@ -5,9 +5,11 @@
  */
 import { inBrowser } from "vitepress";
 import { onMounted, onUnmounted, ref, type Ref, watch } from "vue";
+import { usePointerDrag } from "./usePointerDrag";
 
 export const SIDEBAR_MIN_WIDTH = 180;
 const SIDEBAR_MAX_WIDTH = 420;
+const SIDEBAR_DEFAULT_WIDTH = 272;
 const SIDEBAR_KEY_STEP = 16;
 const SIDEBAR_DESKTOP_MIN = 960;
 const STORAGE_WIDTH_KEY = "ui5-docs-sidebar-width";
@@ -30,7 +32,7 @@ function readComputedSidebarWidth(): number {
 	const raw = Number.parseFloat(
 		getComputedStyle(document.documentElement).getPropertyValue("--vp-sidebar-width"),
 	);
-	return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 272;
+	return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : SIDEBAR_DEFAULT_WIDTH;
 }
 
 function readStorage(key: string): string | null {
@@ -55,17 +57,20 @@ function writeStorage(key: string, value: string | null): void {
 
 export function useDesktopSidebar(hasSidebar: Ref<boolean>) {
 	const isCollapsed = ref(false);
-	const isResizing = ref(false);
 	const customWidth = ref<number | null>(null);
-	const effectiveWidth = ref(272);
+	const effectiveWidth = ref(SIDEBAR_DEFAULT_WIDTH);
 	const maxWidth = ref(SIDEBAR_MAX_WIDTH);
-	let dragState: { pointerId: number; startX: number; startWidth: number } | null = null;
+	const drag = usePointerDrag<{ x: number; width: number }>(() => {
+		document.documentElement.classList.remove("sdk-sidebar-resizing");
+		if (customWidth.value !== null) writeStorage(STORAGE_WIDTH_KEY, String(customWidth.value));
+	});
 
 	function sync(): void {
 		if (!inBrowser) return;
 		const root = document.documentElement;
 		const vw = window.innerWidth;
 		const isDesktop = vw >= SIDEBAR_DESKTOP_MIN;
+		if (!isDesktop || !hasSidebar.value || isCollapsed.value) drag.end();
 		maxWidth.value = getMaxSidebarWidth(vw);
 		root.classList.toggle(
 			"sdk-sidebar-collapsed",
@@ -91,7 +96,7 @@ export function useDesktopSidebar(hasSidebar: Ref<boolean>) {
 		if (!inBrowser) return;
 		const clamped = clampSidebarWidth(width, window.innerWidth);
 		customWidth.value = clamped;
-		writeStorage(STORAGE_WIDTH_KEY, String(clamped));
+		if (!drag.active.value) writeStorage(STORAGE_WIDTH_KEY, String(clamped));
 		sync();
 	}
 
@@ -102,32 +107,15 @@ export function useDesktopSidebar(hasSidebar: Ref<boolean>) {
 	}
 
 	function onPointerDown(e: PointerEvent): void {
-		if (e.button !== 0 || !inBrowser || window.innerWidth < SIDEBAR_DESKTOP_MIN) return;
-		const target = e.currentTarget as HTMLElement | null;
-		target?.setPointerCapture(e.pointerId);
-		dragState = {
-			pointerId: e.pointerId,
-			startX: e.clientX,
-			startWidth: readComputedSidebarWidth(),
-		};
-		isResizing.value = true;
-		document.documentElement.classList.add("sdk-sidebar-resizing");
+		if (!inBrowser || window.innerWidth < SIDEBAR_DESKTOP_MIN) return;
+		if (drag.begin(e, { x: e.clientX, width: readComputedSidebarWidth() })) {
+			document.documentElement.classList.add("sdk-sidebar-resizing");
+		}
 	}
 
 	function onPointerMove(e: PointerEvent): void {
-		if (!dragState || dragState.pointerId !== e.pointerId) return;
-		setWidth(dragState.startWidth + (e.clientX - dragState.startX));
-	}
-
-	function endDrag(e: PointerEvent): void {
-		if (!dragState || dragState.pointerId !== e.pointerId) return;
-		const target = e.currentTarget as HTMLElement | null;
-		if (target?.hasPointerCapture(e.pointerId)) {
-			target.releasePointerCapture(e.pointerId);
-		}
-		dragState = null;
-		isResizing.value = false;
-		document.documentElement.classList.remove("sdk-sidebar-resizing");
+		const start = drag.current(e);
+		if (start) setWidth(start.width + (e.clientX - start.x));
 	}
 
 	function onKeyDown(e: KeyboardEvent): void {
@@ -180,14 +168,14 @@ export function useDesktopSidebar(hasSidebar: Ref<boolean>) {
 
 	return {
 		isCollapsed,
-		isResizing,
+		isResizing: drag.active,
 		effectiveWidth,
 		maxWidth,
 		toggle,
 		resetWidth,
 		onPointerDown,
 		onPointerMove,
-		endDrag,
+		endDrag: drag.end,
 		onKeyDown,
 	};
 }

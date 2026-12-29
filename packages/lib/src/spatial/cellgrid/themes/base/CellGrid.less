@@ -758,17 +758,15 @@ html[dir="rtl"] .ui5MiscUtilCellGridCell--resizeAxisY > .ui5MiscUtilCellGridCell
 	}
 }
 
-html[data-sap-ui-animation="off"] .ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
-html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
-html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridDropIndicator,
-html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGridDropIndicator,
-html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridSwapDestination,
-html[data-sap-ui-animation="minimal"] .ui5MiscUtilCellGridSwapDestination,
-html[data-sap-ui-animation="off"] .ui5MiscUtilCellGridCell > .ui5MiscUtilCellGridCell__resizeGrip,
-html[data-sap-ui-animation="minimal"]
-	.ui5MiscUtilCellGridCell
-	> .ui5MiscUtilCellGridCell__resizeGrip {
-	transition: none;
+html[data-sap-ui-animation="off"],
+html[data-sap-ui-animation-mode="minimal"],
+html[data-sap-ui-animation-mode="none"] {
+	.ui5MiscUtilCellGrid .ui5MiscUtilCellGridCell,
+	.ui5MiscUtilCellGridDropIndicator,
+	.ui5MiscUtilCellGridSwapDestination,
+	.ui5MiscUtilCellGridCell > .ui5MiscUtilCellGridCell__resizeGrip {
+		transition: none;
+	}
 }
 
 // Opt-out markers. A lock on a cell that cannot be picked up (movable=false)

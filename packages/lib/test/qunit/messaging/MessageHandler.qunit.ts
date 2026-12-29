@@ -1007,6 +1007,95 @@ QUnit.test(
 // ============================================================
 QUnit.module("MessageHandler - attachToModel message pipeline");
 
+for (const change of ["detach", "replace", "destroy"] as const) {
+	QUnit.test(
+		`an earlier listener can ${change} a snapshotted subscription`,
+		function (this: sinon.SinonSandbox, assert: Assert) {
+			const box = this.stub(MessageBox, "error");
+			const handler = new MessageHandler();
+			const model = makeProcessor();
+			const next = sinon.spy();
+			const before = () => {
+				model.detachMessageChange(before);
+				if (change === "destroy") handler.destroy();
+				else if (change === "detach") handler.detachFromModel(model);
+				else handler.attachToModel(model, { dispatcher: next });
+			};
+			model.attachMessageChange(before);
+			handler.attachToModel(model);
+			try {
+				fireMessageChange(model, [makeMessage({})]);
+				assert.ok(box.notCalled && next.notCalled, "stale listener does not dispatch");
+				assert.strictEqual(internals(handler)._openBoxIds.size, 0);
+				fireMessageChange(model, [makeMessage({})]);
+				assert.strictEqual(next.callCount, change === "replace" ? 1 : 0);
+			} finally {
+				handler.destroy();
+			}
+		},
+	);
+}
+
+QUnit.test("destroy inside a filter stops the current batch before transformation", (assert) => {
+	const handler = new MessageHandler();
+	const model = makeProcessor();
+	const transform = sinon.spy((message: Message) => message);
+	const dispatcher = sinon.spy();
+	const filter = sinon.spy(() => {
+		handler.destroy();
+		return true;
+	});
+	handler.attachToModel(model, { filter, transform, dispatcher });
+	fireMessageChange(model, [makeMessage({ text: "first" }), makeMessage({ text: "second" })]);
+	assert.ok(filter.calledOnce);
+	assert.ok(transform.notCalled && dispatcher.notCalled);
+});
+
+QUnit.test(
+	"a replacement subscription invalidates pending removals",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const handler = new MessageHandler();
+		const model = makeProcessor();
+		const remove = this.stub(Messaging, "removeMessages");
+		const dispatcher = sinon.spy();
+		const first = makeMessage({ text: "first" });
+		handler.attachToModel(model, {
+			transform(message) {
+				if (message === first) return null;
+				handler.attachToModel(model);
+				return message;
+			},
+			dispatcher,
+		});
+		try {
+			fireMessageChange(model, [first, makeMessage({ text: "second" })]);
+			assert.ok(remove.notCalled && dispatcher.notCalled);
+		} finally {
+			handler.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"a global removal listener may detach before dispatch",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const handler = new MessageHandler();
+		const model = makeProcessor();
+		const first = makeMessage({ text: "drop" });
+		const dispatcher = sinon.spy();
+		this.stub(Messaging, "removeMessages").callsFake(() => {
+			handler.detachFromModel(model);
+		});
+		handler.attachToModel(model, { transform: (m) => (m === first ? null : m), dispatcher });
+		try {
+			fireMessageChange(model, [first, makeMessage({ text: "keep" })]);
+			assert.ok(dispatcher.notCalled);
+		} finally {
+			handler.destroy();
+		}
+	},
+);
+
 QUnit.test(
 	"filter returning false suppresses display but keeps the message in the MessageModel",
 	function (this: sinon.SinonSandbox, assert: Assert) {

@@ -77,7 +77,7 @@ function formatSignature(checker, sig) {
 	const declaration = sig.declaration?.resolve();
 	const overload =
 		declaration &&
-		ts.isFunctionDeclaration(declaration) &&
+		(ts.isFunctionDeclaration(declaration) || ts.isMethodDeclaration(declaration)) &&
 		!declaration.body &&
 		declaration.type
 			? declaration
@@ -131,7 +131,10 @@ function recordClassMethod(checker, member, visibility, doc, seenMethods, overlo
 	if (member.body && overloadedKeys.has(key)) return;
 	const sig = checker.getSignatureFromDeclaration(member);
 	if (!sig) return;
-	const formatted = formatSignature(checker, sig);
+	const formatted = {
+		...formatSignature(checker, sig),
+		...(doc.deprecated && { deprecated: doc.deprecated }),
+	};
 	const existing = seenMethods.get(key);
 	if (existing) {
 		existing.overloads.push(formatted);
@@ -139,7 +142,12 @@ function recordClassMethod(checker, member, visibility, doc, seenMethods, overlo
 			existing.summary = doc.summary;
 			existing.description = doc.description;
 		}
-		if (!existing.since && doc.since) existing.since = doc.since;
+		existing.since ??= doc.since;
+		existing.paramsDoc = { ...doc.params, ...existing.paramsDoc };
+		existing.returns ??= doc.returns;
+		existing.throws = [...new Set([...(existing.throws ?? []), ...doc.throws])];
+		// A deprecated call signature does not necessarily retire the whole method.
+		if (existing.deprecated !== doc.deprecated) existing.deprecated = null;
 		return;
 	}
 	const entry = {
@@ -554,11 +562,38 @@ function readHeritage(checker, decl) {
 	return { extends: extendsList, implements: implementsList };
 }
 
-/** @param {ts.TypeAliasDeclaration} decl */
-function readUnionValues(decl) {
-	if (!ts.isUnionTypeNode(decl.type)) return null;
+/**
+ * Expand references to constant tuples and maps so the rendered signature and
+ * the list of choices describe the same values, even for private constants.
+ * Preserve the author's order for directly written unions.
+ *
+ * @param {tsc.Checker} checker
+ * @param {ts.TypeAliasDeclaration} decl
+ */
+function readAliasType(checker, decl) {
+	const parts = ts.isUnionTypeNode(decl.type) ? decl.type.types : [decl.type];
+	const fromConstant = parts.some(
+		(part) =>
+			ts.isIndexedAccessTypeNode(part) &&
+			ts.isParenthesizedTypeNode(part.objectType) &&
+			ts.isTypeQueryNode(part.objectType.type),
+	);
+	if (!fromConstant) {
+		return { typeText: decl.type.getText(), values: readUnionValues(decl.type) };
+	}
+	const type = checker.getTypeFromTypeNode(decl.type);
+	const flags = TypeFormatFlags.NoTruncation | TypeFormatFlags.InTypeAlias;
+	return {
+		typeText: checker.typeToString(type, decl, flags),
+		values: readUnionValues(checker.typeToTypeNode(type, decl, flags)),
+	};
+}
+
+/** @param {ts.TypeNode | undefined} node */
+function readUnionValues(node) {
+	if (!node || !ts.isUnionTypeNode(node)) return null;
 	const vals = [];
-	for (const t of decl.type.types) {
+	for (const t of node.types) {
 		if (ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)) {
 			vals.push({ name: t.literal.text, value: t.literal.text });
 		} else {
@@ -654,6 +689,40 @@ function detectKind(decl) {
 
 /**
  * @param {tsc.Checker} checker
+ * @param {ts.Declaration[]} decls
+ * @param {ApiSymbol} base
+ * @param {ReturnType<typeof readJSDocInfo>} doc
+ * @returns {ApiSymbol}
+ */
+function extractFunctionSymbol(checker, decls, base, doc) {
+	const fnDecls = decls.filter(ts.isFunctionDeclaration);
+	const publicDecls = fnDecls.some((d) => !d.body) ? fnDecls.filter((d) => !d.body) : fnDecls;
+	const overloads = publicDecls.flatMap((d) => {
+		const sig = checker.getSignatureFromDeclaration(d);
+		if (!sig) return [];
+		const overloadDoc = readJSDocInfo(d);
+		return [
+			{
+				...formatSignature(checker, sig),
+				...(overloadDoc.deprecated && { deprecated: overloadDoc.deprecated }),
+			},
+		];
+	});
+	const allSameDeprecation =
+		overloads.length > 0 && overloads.every((ov) => ov.deprecated === overloads[0].deprecated);
+	return {
+		...base,
+		deprecated: allSameDeprecation ? (overloads[0].deprecated ?? base.deprecated) : null,
+		kind: "function",
+		overloads,
+		paramsDoc: doc.params,
+		returns: doc.returns,
+		throws: doc.throws,
+	};
+}
+
+/**
+ * @param {tsc.Checker} checker
  * @param {tsc.Program} program
  * @param {ts.Declaration} primary
  * @param {ts.Declaration[]} decls
@@ -707,46 +776,18 @@ function extractDeclarationPayload(
 		};
 	}
 	if (ts.isTypeAliasDeclaration(primary)) {
-		const unionValues = readUnionValues(primary);
-		// Tuple-backed literal unions may refer to private constants unavailable to readers.
-		const parts = ts.isUnionTypeNode(primary.type) ? primary.type.types : [primary.type];
-		const fromTuple = parts.some(
-			(part) =>
-				ts.isIndexedAccessTypeNode(part) &&
-				part.indexType.kind === ts.SyntaxKind.NumberKeyword &&
-				ts.isParenthesizedTypeNode(part.objectType) &&
-				ts.isTypeQueryNode(part.objectType.type),
-		);
+		const { typeText, values } = readAliasType(checker, primary);
 		return {
 			...base,
-			kind: manifestSets.types.has(fqn) && unionValues ? "enum" : "type",
+			kind: manifestSets.types.has(fqn) && values ? "enum" : "type",
 			isUi5Type: manifestSets.types.has(fqn),
 			typeParameters: (primary.typeParameters ?? []).map((tp) => tp.getText()),
-			typeText: fromTuple
-				? checker.typeToString(
-						checker.getTypeFromTypeNode(primary.type),
-						primary,
-						TypeFormatFlags.NoTruncation | TypeFormatFlags.InTypeAlias,
-					)
-				: primary.type.getText(),
-			values: unionValues,
+			typeText,
+			values,
 		};
 	}
 	if (ts.isFunctionDeclaration(primary)) {
-		const fnDecls = decls.filter(ts.isFunctionDeclaration);
-		const publicDecls = fnDecls.some((d) => !d.body) ? fnDecls.filter((d) => !d.body) : fnDecls;
-		const overloads = publicDecls
-			.map((d) => checker.getSignatureFromDeclaration(d))
-			.filter((value) => value != null)
-			.map((sig) => formatSignature(checker, sig));
-		return {
-			...base,
-			kind: "function",
-			overloads,
-			paramsDoc: doc.params,
-			returns: doc.returns,
-			throws: doc.throws,
-		};
+		return extractFunctionSymbol(checker, decls, base, doc);
 	}
 	if (ts.isVariableDeclaration(primary)) {
 		return extractVariableSymbol(checker, primary, base, doc);
@@ -766,8 +807,13 @@ function resolveReExportFrom(primaryFile, sourceFilePath, srcDir) {
  * @param {ApiSymbol} base
  * @param {ts.Declaration} primary
  * @param {string} originalName
+ * @param {tsc.Symbol} exported
  */
-function describeReExport(base, primary, originalName) {
+function describeReExport(base, primary, originalName, exported) {
+	// A re-export can reach consumers after the underlying declaration did.
+	const alias = exported.declarations[0]?.resolve();
+	const statement = alias && ts.findAncestor(alias, ts.isExportDeclaration);
+	if (statement) base.since = readJSDocInfo(statement).since ?? base.since;
 	if (base.external && ts.isEnumDeclaration(primary)) {
 		// Framework version annotations are independent of this library's releases.
 		base.values = readEnumValues(primary).map(({ name, value }) => ({ name, value }));
@@ -829,8 +875,11 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 		...(isExternal ? { external: true } : {}),
 	};
 
+	if (ts.isTypeAliasDeclaration(primary) && rawSym.flags & SymbolFlags.Value) {
+		base.hasRuntimeValue = true;
+	}
 	if (isExternal || reExportedFrom) {
-		return describeReExport(base, primary, sym.name);
+		return describeReExport(base, primary, sym.name, rawSym);
 	}
 	return extractDeclarationPayload(
 		checker,
@@ -882,13 +931,6 @@ function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
 
 	if (symbols.length === 0) return null;
 
-	const defaultSince = symbols.find((s) => s.isDefault)?.since ?? null;
-	if (defaultSince) {
-		for (const sym of symbols) {
-			if (!sym.since) sym.since = defaultSince;
-		}
-	}
-
 	return {
 		id: `ui5/misc/util/${modNoExt}`,
 		fqn: moduleFqn,
@@ -924,6 +966,7 @@ function resolveExportMetadata(modules) {
 				if (!origin) continue;
 				sym.kind = origin.kind;
 				sym.isUi5Type = origin.isUi5Type;
+				sym.hasRuntimeValue = origin.hasRuntimeValue;
 				sym.typeParameters = origin.typeParameters;
 				sym.abstract = origin.abstract;
 			}

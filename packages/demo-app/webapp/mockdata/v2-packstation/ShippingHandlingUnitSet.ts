@@ -2,7 +2,7 @@
 // Stamps a content-derived ETag onto `__metadata.etag` on every read so
 // `CloseShippingHU` can enforce optimistic concurrency via `If-Match`.
 
-type Entry = Record<string, unknown>;
+import type { Entry } from "../contracts";
 
 function etagOf(hu: Entry): string {
 	return `W/"${[hu.Version ?? 1, hu.IsClosed ? "C" : "O", hu.Weighed ? "W" : "U", hu.LabelPrinted ? "L" : "N", hu.GrossWeight ?? "0.000"].join("-")}"`;

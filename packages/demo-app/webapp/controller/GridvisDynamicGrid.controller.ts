@@ -19,6 +19,9 @@ import {
 	keyOf,
 	labelOf,
 	seedAbsent,
+	resizeLayout,
+	splitMerges,
+	withSpan,
 	intersectsRect,
 	renderPresetThumbnail,
 } from "../model/dynamicGrid";
@@ -63,14 +66,15 @@ const EDITOR_DEFAULTS: PlaygroundState["editor"] = {
 	canUnmerge: false,
 };
 
+const INITIAL_DIMENSIONS = { columns: 5, rows: 5 };
+
 /**
  * @namespace demo.util.app.controller
  */
 export default class GridvisDynamicGrid extends BaseController {
 	public onInit(): void {
 		const initial: PlaygroundState = {
-			columns: 5,
-			rows: 5,
+			...INITIAL_DIMENSIONS,
 			showPlaceholders: true,
 			gap: 3,
 			gridHeight: "400px",
@@ -87,11 +91,13 @@ export default class GridvisDynamicGrid extends BaseController {
 			editor: { ...EDITOR_DEFAULTS },
 		};
 		const model = new TypedJSONModel(initial);
-		this.getView()!.setModel(model);
+		const view = this.getView()!;
+		view.setModel(model);
 
 		// Manifest model; dataLoaded() also resolves after a failed load, which JSONModel logs itself.
 		const presetsModel = this.getOwnerComponent().getModel("dynamicGridPresets") as JSONModel;
 		void presetsModel.dataLoaded().then(() => {
+			if (view.isDestroyed() || view.getModel() !== model) return;
 			const presets = (presetsModel.getProperty("/presets") as Preset[] | undefined) ?? [];
 			// Attach a pre-rendered HTML thumbnail per preset so the view
 			// can blit it through <core:HTML> without a live DynamicGrid
@@ -100,16 +106,18 @@ export default class GridvisDynamicGrid extends BaseController {
 				...p,
 				thumbnailHtml: renderPresetThumbnail(p),
 			}));
+			model.setProperty("/presets", withThumbs);
 			const first = withThumbs[0];
-			model.setData({
-				...model.getData(),
-				items: first ? first.items.map((it) => ({ ...it })) : [],
-				presets: withThumbs,
-				columns: first ? first.cols : 5,
-				rows: first ? first.rows : 5,
-				loadedPreset: first?.name ?? "",
-				loadedHint: first?.hint ?? "",
-			});
+			const { items, columns, rows } = model.getData();
+			// A pending load must not undo an edit or Reset.
+			if (
+				first &&
+				items.length === 0 &&
+				columns === INITIAL_DIMENSIONS.columns &&
+				rows === INITIAL_DIMENSIONS.rows
+			) {
+				this._loadPreset(first);
+			}
 		});
 	}
 
@@ -156,7 +164,8 @@ export default class GridvisDynamicGrid extends BaseController {
 			}),
 		);
 		const only = keys.length === 1 ? selected[0] : undefined;
-		model.setProperty("/editor/canUnmerge", !!only && (only.spanX > 1 || only.spanY > 1));
+		const span = only?.fullSpan ?? only;
+		model.setProperty("/editor/canUnmerge", !!span && (span.spanX > 1 || span.spanY > 1));
 	}
 
 	/** Preset group header: the i18n text for the category, falling back to the raw key. */
@@ -198,37 +207,24 @@ export default class GridvisDynamicGrid extends BaseController {
 
 	public onDimChange(): void {
 		const model = this._model();
-		const columns = model.getProperty("/columns");
-		const rows = model.getProperty("/rows");
-		// Out-of-bounds items go to the stash with their original spans and come
-		// back (re-clipped) when the grid grows again.
-		const pool = [...this._items(), ...(model.getProperty("/stash") ?? [])].map((it) => ({
-			...it,
-		}));
-		const fits = (it: PlaygroundItem): boolean => it.gridX <= columns && it.gridY <= rows;
-		const items = pool.filter(fits);
-		// Clip spans so they stay inside the new bounds.
-		for (const it of items) {
-			if (it.gridX + it.spanX - 1 > columns) it.spanX = columns - it.gridX + 1;
-			if (it.gridY + it.spanY - 1 > rows) it.spanY = rows - it.gridY + 1;
-		}
-		model.setProperty(
-			"/stash",
-			pool.filter((it) => !fits(it)),
-		);
-		this._setItems(seedAbsent(items, columns, rows));
+		const { columns, rows, items, stash } = model.getData();
+		const next = resizeLayout([...items, ...stash], columns, rows);
+		model.setProperty("/stash", next.stash);
+		this._setItems(next.items);
 		this._setSelection([]);
 	}
 
 	public onReset(): void {
 		const model = this._model();
-		model.setProperty("/items", seedAbsent([], 5, 5));
+		model.setProperty(
+			"/items",
+			seedAbsent([], INITIAL_DIMENSIONS.columns, INITIAL_DIMENSIONS.rows),
+		);
 		model.setProperty("/stash", []);
 		this._setSelection([]);
 		model.setData({
 			...model.getData(),
-			columns: 5,
-			rows: 5,
+			...INITIAL_DIMENSIONS,
 			showPlaceholders: true,
 			gap: 3,
 			loadedPreset: "",
@@ -449,20 +445,25 @@ export default class GridvisDynamicGrid extends BaseController {
 		model.setProperty("/mergeError", "");
 		const anchorKey = keyOf(anchor);
 
+		// Hidden cells covered by a previous merge fall outside the new rectangle.
+		model.setProperty("/stash", splitMerges(model.getProperty("/stash"), selectedItems));
 		const next = items.map((it): PlaygroundItem => {
 			const key = keyOf(it);
 			if (key === anchorKey) {
-				return {
-					...it,
-					spanX: maxX - minX + 1,
-					spanY: maxY - minY + 1,
-					present: true,
-				};
+				return withSpan(it, maxX - minX + 1, maxY - minY + 1);
 			}
 			if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-				// Reset to "None" so the slot stays a clean placeholder if the anchor is later unmerged;
-				// while covered by the anchor, GridEngine ignores redundant absent rules on occupied cells.
-				return { ...it, present: false, spanX: 1, spanY: 1, fillDirection: "None" };
+				// Nested merges flatten to single cells. Keep the original gap or fill rule.
+				const beforeMerge = it.beforeMerge ?? {
+					present: it.present,
+					fillDirection: it.fillDirection,
+				};
+				return {
+					...withSpan(it, 1, 1),
+					beforeMerge,
+					present: false,
+					fillDirection: "None",
+				};
 			}
 			return it;
 		});
@@ -493,28 +494,7 @@ export default class GridvisDynamicGrid extends BaseController {
 		const anchor = items.find((it) => keyOf(it) === anchorKey);
 		if (!anchor) return;
 
-		const minX = anchor.gridX;
-		const minY = anchor.gridY;
-		const maxX = anchor.gridX + anchor.spanX - 1;
-		const maxY = anchor.gridY + anchor.spanY - 1;
-
-		const next = items.map((it): PlaygroundItem => {
-			const key = keyOf(it);
-			if (key === anchorKey) {
-				return { ...it, spanX: 1, spanY: 1 };
-			}
-			if (
-				!it.present &&
-				it.gridX >= minX &&
-				it.gridX <= maxX &&
-				it.gridY >= minY &&
-				it.gridY <= maxY
-			) {
-				return { ...it, present: true };
-			}
-			return it;
-		});
-
-		this._setItems(next);
+		model.setProperty("/stash", splitMerges(model.getProperty("/stash"), [anchor]));
+		this._setItems(splitMerges(items, [anchor]));
 	}
 }

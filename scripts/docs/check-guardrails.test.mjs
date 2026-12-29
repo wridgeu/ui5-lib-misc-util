@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
@@ -20,6 +28,7 @@ import {
 	pruneEmptyDirs,
 } from "./build-demo-pages.mjs";
 import { checkDocsSymbols } from "./check-docs-symbols.mjs";
+import { markdown } from "./markdown.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
 
@@ -203,6 +212,24 @@ describe("check-api", () => {
 		);
 	});
 
+	it("requires both a runtime registration and a public type for each manifest entry", () => {
+		const manifest = structuredClone(model.manifest);
+		const registered = manifest.registeredDataTypes;
+		const [unregistered] = registered.splice(0, 1);
+		const unpublished = "ui5.misc.util.ghost.MissingDeclaration";
+		registered.push(unpublished);
+		manifest.types.push(unpublished);
+		const res = checkLibraryManifestParity({ ...analyzed, model: { ...model, manifest } });
+		assert.ok(
+			res.errors.some((e) => e.includes(unregistered)),
+			"unregistered exported type",
+		);
+		assert.ok(
+			res.errors.some((e) => e.includes(unpublished)),
+			"registered type without a declaration",
+		);
+	});
+
 	it("catches two-way library.ts manifest parity drift (extra and missing controls/types)", () => {
 		const manifest = structuredClone(model.manifest);
 		manifest.controls.push("ui5.misc.util.ghost.GhostControl");
@@ -222,10 +249,46 @@ describe("check-api", () => {
 });
 
 describe("check-docs-symbols", () => {
+	it("the extraction guide lists every shared spatial source file", () => {
+		const guide = readFileSync(
+			join(rootDir, "docs/getting-started/extraction-guide.md"),
+			"utf8",
+		);
+		const documented = markdown
+			.parse(guide, {})
+			.flatMap((block) => block.children ?? [])
+			.filter((token) => token.type === "code_inline")
+			.map((token) => token.content)
+			.filter((path) => path.startsWith("spatial/") && path.endsWith(".ts"));
+		const shared = readdirSync(join(rootDir, "packages/lib/src/spatial"))
+			.filter((name) => name.endsWith(".ts"))
+			.map((name) => `spatial/${name}`);
+		assert.deepEqual(new Set(documented), new Set(shared));
+	});
+
 	it("passes on the live repository", () => {
 		const res = checkDocsSymbols(analyzed);
 		assert.equal(res.ok, true, res.errors.join("\n"));
 		assert.ok(res.filesScanned >= 20);
+	});
+
+	it("checks the root module list and both recipe indexes against their respective sources", (t) => {
+		const tmp = mkdtempSync(join(tmpdir(), "docs-inventory-"));
+		t.after(() => rmSync(tmp, { recursive: true, force: true }));
+		mkdirSync(join(tmp, "packages/demo-app"), { recursive: true });
+		mkdirSync(join(tmp, "docs/recipes"), { recursive: true });
+		writeFileSync(join(tmp, "README.md"), "# Modules\n");
+		writeFileSync(join(tmp, "packages/demo-app/README.md"), "`CellGrid.bogus`");
+		writeFileSync(join(tmp, "docs/recipes/README.md"), "sample.md");
+		writeFileSync(join(tmp, "docs/recipes/sample.md"), "# A demo");
+		const { errors } = checkDocsSymbols({ ...analyzed, rootDir: tmp });
+		assert.ok(errors.some((e) => e.startsWith("README.md:") && e.includes("BasicCellGrid")));
+		assert.ok(
+			errors.some((e) => e.startsWith("packages/demo-app/README.md:") && e.includes("bogus")),
+		);
+		for (const index of ["docs/recipes/README.md", "packages/demo-app/README.md"]) {
+			assert.ok(errors.some((e) => e.startsWith(index + ":") && e.includes("sample.md")));
+		}
 	});
 
 	it("catches stale paths, invalid members, @internal leaks, and missing inventory while allowing valid UI5/fence cases", () => {
@@ -252,6 +315,10 @@ describe("check-docs-symbols", () => {
 					"```",
 					"`CellGrid.ignoredInsideFence()`",
 					"````",
+					"",
+					"| Member | Notes |",
+					"| --- | --- |",
+					"| `CellGrid.inTable` | line 12 |",
 				].join("\n"),
 				"utf8",
 			);
@@ -277,6 +344,11 @@ describe("check-docs-symbols", () => {
 			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("bogus")));
 			assert.ok(res.errors.some((e) => e.includes("CellGrid") && e.includes("nonExistent")));
 			assert.ok(
+				res.errors.some(
+					(e) => e.includes("sample.md:12:") && e.includes("CellGrid.inTable"),
+				),
+			);
+			assert.ok(
 				res.errors.some((e) => e.includes("RetryStrategy") && e.includes("sample.md")),
 			);
 			assert.ok(!res.errors.some((e) => e.includes("setValueState")));
@@ -298,6 +370,27 @@ describe("check-docs-symbols", () => {
 });
 
 describe("check-site-build", () => {
+	it("rejects a missing or incomplete local search index, even with many sections", (t) => {
+		const tmp = mkdtempSync(join(tmpdir(), "search-index-"));
+		t.after(() => rmSync(tmp, { recursive: true, force: true }));
+		mkdirSync(join(tmp, "assets"), { recursive: true });
+		mkdirSync(join(tmp, "guides"), { recursive: true });
+		writeFileSync(join(tmp, "guides/example.html"), "<h1>Example</h1>");
+		const errors = () =>
+			checkSiteBuild(tmp, "/").errors.filter((e) => e.includes("Local search"));
+		assert.ok(errors().length, "a missing index must fail");
+		const search = join(tmp, "assets/search-root.test.json");
+		writeFileSync(search, "export default 'unexpected';");
+		assert.ok(errors().length, "a malformed index must fail");
+		const ids = Array.from({ length: 100 }, (_, i) => "/guides/other#" + i);
+		const index = { documentCount: ids.length, documentIds: { ...ids } };
+		writeFileSync(search, JSON.stringify({ ...index, documentCount: ids.length + 1 }));
+		assert.match(errors().join("\n"), /document count mismatch/);
+		writeFileSync(search, JSON.stringify(index));
+		assert.match(errors().join("\n"), /guides\/example/);
+		writeFileSync(join(tmp, "assets/search-root.old.json"), JSON.stringify(index));
+		assert.match(errors().join("\n"), /found 2/);
+	});
 	it("flags new-tab links that skip the site base or point to missing assets", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "site-build-test-"));
 		try {

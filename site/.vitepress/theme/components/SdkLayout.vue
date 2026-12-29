@@ -8,7 +8,9 @@ import { enableZoom, type Zoom } from "pele/core";
 import { inBrowser, onContentUpdated, useRoute } from "vitepress";
 import DefaultTheme, { useSidebar } from "vitepress/theme";
 import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import { usePointerDrag } from "../usePointerDrag";
 import { trapModalTab } from "../modalTrap";
+import { useModalIsolation } from "../useModalIsolation";
 import { SIDEBAR_MIN_WIDTH, useDesktopSidebar } from "../useDesktopSidebar";
 import VersionSwitcher from "./VersionSwitcher.vue";
 
@@ -69,33 +71,20 @@ const fullscreenImage = shallowRef<{
 const imageScale = ref(1);
 const imagePan = ref({ x: 0, y: 0 });
 const imageBaseSize = ref<{ width: number; height: number } | null>(null);
-const imageDragging = ref(false);
+const imageDrag = usePointerDrag<{ x: number; y: number }>();
 const modalCanvasRef = ref<HTMLElement | null>(null);
 const tableModalBodyRef = ref<HTMLElement | null>(null);
 const imageCanvasRef = ref<HTMLElement | null>(null);
 const imageModalImgRef = ref<HTMLImageElement | null>(null);
 const modalCardRef = ref<HTMLElement | null>(null);
-const inertBackground = new Set<HTMLElement>();
-
-function restoreBackground(): void {
-	for (const sibling of inertBackground) sibling.inert = false;
-	inertBackground.clear();
-}
+const modalIsolation = useModalIsolation();
 
 // Teleported dialogs share the document's tab order, including positive indices.
 watch(
 	// Vue may reuse the card if the same viewer closes and reopens in one tick.
 	[fullscreenSvg, fullscreenTable, fullscreenImage],
 	() => {
-		restoreBackground();
-		const card = modalCardRef.value;
-		if (!card) return;
-		for (const sibling of document.body.children) {
-			if (sibling instanceof HTMLElement && !sibling.contains(card) && !sibling.inert) {
-				sibling.inert = true;
-				inertBackground.add(sibling);
-			}
-		}
+		modalIsolation.isolate(modalCardRef.value);
 	},
 	{ flush: "post" },
 );
@@ -105,34 +94,18 @@ let activeZooms: Zoom[] = [];
 let modalZoom: Zoom | null = null;
 let tableResizeObserver: ResizeObserver | null = null;
 let docMutationObserver: MutationObserver | null = null;
-let pendingTableSync = false;
 let injectedToolbars: HTMLElement[] = [];
 let injectedImageToolbars: HTMLElement[] = [];
 let boundImages: Array<{ img: HTMLImageElement; onClick: () => void }> = [];
-let imageDragState: {
-	pointerId: number;
-	startX: number;
-	startY: number;
-	panX: number;
-	panY: number;
-} | null = null;
 let previouslyFocused: HTMLElement | null = null;
-let previousBodyOverflow = "";
-let scrollLocked = false;
 
 function lockScroll(): void {
-	if (!inBrowser || scrollLocked) return;
-	previouslyFocused =
-		document.activeElement instanceof HTMLElement ? document.activeElement : null;
-	previousBodyOverflow = document.body.style.overflow;
-	document.body.style.overflow = "hidden";
-	scrollLocked = true;
-}
-
-function unlockScroll(): void {
-	if (!inBrowser || !scrollLocked) return;
-	document.body.style.overflow = previousBodyOverflow;
-	scrollLocked = false;
+	if (!inBrowser) return;
+	if (!isAnyFullscreenOpen()) {
+		previouslyFocused =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	}
+	modalIsolation.lock();
 }
 
 function destroyModalZoom(): void {
@@ -147,8 +120,7 @@ function isAnyFullscreenOpen(): boolean {
 function resetImageTransform(): void {
 	imageScale.value = 1;
 	imagePan.value = { x: 0, y: 0 };
-	imageDragging.value = false;
-	imageDragState = null;
+	imageDrag.end();
 }
 
 /** Fits the fullscreen image into the current modal canvas while preserving its aspect ratio. */
@@ -178,8 +150,7 @@ function zoomImageTo(nextScale: number, anchor?: { x: number; y: number }): void
 	if (clamped <= 1) {
 		imageScale.value = clamped;
 		imagePan.value = { x: 0, y: 0 };
-		imageDragging.value = false;
-		imageDragState = null;
+		imageDrag.end();
 		return;
 	}
 	const ratio = clamped / prev;
@@ -218,36 +189,13 @@ function onImageModalDblClick(e: MouseEvent): void {
 }
 
 function onImagePointerDown(e: PointerEvent): void {
-	if (e.button !== 0 || imageScale.value <= 1) return;
-	const target = e.currentTarget as HTMLElement | null;
-	target?.setPointerCapture(e.pointerId);
-	imageDragging.value = true;
-	imageDragState = {
-		pointerId: e.pointerId,
-		startX: e.clientX,
-		startY: e.clientY,
-		panX: imagePan.value.x,
-		panY: imagePan.value.y,
-	};
+	if (imageScale.value <= 1) return;
+	imageDrag.begin(e, { x: e.clientX - imagePan.value.x, y: e.clientY - imagePan.value.y });
 }
 
 function onImagePointerMove(e: PointerEvent): void {
-	if (!imageDragState || imageDragState.pointerId !== e.pointerId || imageScale.value <= 1)
-		return;
-	imagePan.value = {
-		x: imageDragState.panX + (e.clientX - imageDragState.startX),
-		y: imageDragState.panY + (e.clientY - imageDragState.startY),
-	};
-}
-
-function onImagePointerUp(e: PointerEvent): void {
-	if (!imageDragState || imageDragState.pointerId !== e.pointerId) return;
-	const target = e.currentTarget as HTMLElement | null;
-	if (target?.hasPointerCapture(e.pointerId)) {
-		target.releasePointerCapture(e.pointerId);
-	}
-	imageDragging.value = false;
-	imageDragState = null;
+	const start = imageDrag.current(e);
+	if (start) imagePan.value = { x: e.clientX - start.x, y: e.clientY - start.y };
 }
 
 function closeFullscreen(options?: { restoreFocus?: boolean }): void {
@@ -258,8 +206,7 @@ function closeFullscreen(options?: { restoreFocus?: boolean }): void {
 	fullscreenImage.value = null;
 	imageBaseSize.value = null;
 	resetImageTransform();
-	unlockScroll();
-	restoreBackground();
+	modalIsolation.unlock();
 	const target = previouslyFocused;
 	previouslyFocused = null;
 	if (options?.restoreFocus !== false && target?.isConnected) {
@@ -464,16 +411,19 @@ function attachExpandableTables(): void {
 
 	const docRoot = document.querySelector<HTMLElement>(".vp-doc");
 	if (docRoot && typeof MutationObserver !== "undefined") {
-		docMutationObserver = new MutationObserver((records) => {
+		let pendingTableSync = false;
+		const mutations = new MutationObserver((records) => {
 			if (isToolbarMutation(records) || pendingTableSync) return;
 			pendingTableSync = true;
 			void nextTick(() => {
+				if (docMutationObserver !== mutations) return;
 				pendingTableSync = false;
 				attachExpandableTables();
 				attachExpandableImages();
 			});
 		});
-		docMutationObserver.observe(docRoot, { childList: true, subtree: true });
+		docMutationObserver = mutations;
+		mutations.observe(docRoot, { childList: true, subtree: true });
 	}
 }
 
@@ -619,7 +569,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-	restoreBackground();
 	window.removeEventListener("keydown", onKeyDown);
 	window.removeEventListener("hashchange", onHashChange);
 	window.removeEventListener("resize", onWindowResize);
@@ -627,7 +576,6 @@ onUnmounted(() => {
 	destroyZooms();
 	cleanupExpandableTables();
 	cleanupExpandableImages();
-	unlockScroll();
 });
 </script>
 
@@ -686,6 +634,7 @@ onUnmounted(() => {
 				@pointermove="sidebar.onPointerMove"
 				@pointerup="sidebar.endDrag"
 				@pointercancel="sidebar.endDrag"
+				@lostpointercapture="sidebar.endDrag"
 				@dblclick="sidebar.resetWidth"
 				@keydown="sidebar.onKeyDown"
 			/>
@@ -821,14 +770,15 @@ onUnmounted(() => {
 					class="sdk-image-modal-canvas"
 					:class="{
 						'sdk-image-modal-canvas--pannable': imageScale > 1,
-						'sdk-image-modal-canvas--dragging': imageDragging,
+						'sdk-image-modal-canvas--dragging': imageDrag.active.value,
 					}"
 					@wheel.prevent="onImageModalWheel"
 					@dblclick="onImageModalDblClick"
 					@pointerdown="onImagePointerDown"
 					@pointermove="onImagePointerMove"
-					@pointerup="onImagePointerUp"
-					@pointercancel="onImagePointerUp"
+					@pointerup="imageDrag.end"
+					@pointercancel="imageDrag.end"
+					@lostpointercapture="imageDrag.end"
 				>
 					<img
 						ref="imageModalImgRef"

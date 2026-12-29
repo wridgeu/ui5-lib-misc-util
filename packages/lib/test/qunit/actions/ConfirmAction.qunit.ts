@@ -212,6 +212,153 @@ QUnit.test(
 );
 
 QUnit.test(
+	"Slide confirms only at the release position and never treats a swipe as a tap",
+	async (assert) => {
+		const methods: string[] = [];
+		control = new ConfirmAction({
+			text: "Close HU",
+			width: "300px",
+			confirm: (event) => {
+				methods.push(event.getParameter("method") ?? "");
+			},
+		});
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const track = control.getDomRef("track") as HTMLElement;
+		const { left, right, top } = track.getBoundingClientRect();
+		const send = (type: string, clientX: number) =>
+			track.dispatchEvent(pointerEvent(type, { clientX, clientY: top + 10 }));
+
+		send("pointerdown", left + 10);
+		send("pointermove", right);
+		send("pointerup", left + 10);
+		assert.deepEqual(methods, [], "returning to the start at release cancels the slide");
+
+		send("pointerdown", left + 10);
+		send("pointermove", right);
+		track.style.width = "600px";
+		send("pointerup", right);
+		assert.deepEqual(methods, [], "release uses the new travel after widening the track");
+		track.style.removeProperty("width");
+
+		send("pointerdown", left + 10);
+		send("pointermove", left + 50);
+		send("pointerup", right);
+		assert.deepEqual(
+			methods,
+			["slide"],
+			"the last part of the slide can arrive with pointerup",
+		);
+
+		// A browser can coalesce movement before release. Only a stationary tap may arm.
+		send("pointerdown", left + 10);
+		send("pointerup", left + 80);
+		assert.notOk(control.getDomRef()!.classList.contains("ui5MiscUtilConfirmAction--armed"));
+	},
+);
+
+QUnit.test(
+	"a clone cancels a pending confirmation when the context changes under the same label",
+	async (assert) => {
+		const model = new JSONModel({ a: {}, b: {} });
+		const template = new ConfirmAction({ text: "Close HU", width: "300px" });
+		const copy = template.clone();
+		try {
+			const a = model.createBindingContext("/a")!;
+			const b = model.createBindingContext("/b")!;
+			for (const button of [template, copy]) {
+				button.setModel(model);
+				button.setBindingContext(a);
+				button.placeAt("qunit-fixture");
+			}
+			await nextUIUpdate();
+			const commits: string[] = [];
+			for (const button of [template, copy]) {
+				button.attachConfirm(() => commits.push(button.getBindingContext()!.getPath()));
+				button.getDomRef("track")!.dispatchEvent(keyEvent("Enter"));
+			}
+			copy.setBindingContext(b);
+			copy.getDomRef("track")!.dispatchEvent(keyEvent("Enter"));
+			assert.deepEqual(commits, [], "B needs a fresh second Enter");
+			template.getDomRef("track")!.dispatchEvent(keyEvent("Enter"));
+			copy.getDomRef("track")!.dispatchEvent(keyEvent("Enter"));
+			assert.deepEqual(commits, ["/a", "/b"], "each instance owns its confirmation");
+		} finally {
+			copy.destroy();
+			template.destroy();
+			model.destroy();
+		}
+	},
+);
+
+QUnit.test("a slide cannot move to another binding context", async (assert) => {
+	const model = new JSONModel({ a: {}, b: {} });
+	control = new ConfirmAction({ text: "Close HU", width: "300px" });
+	let count = 0;
+	control.attachConfirm(() => count++);
+	control.setModel(model);
+	control.setBindingContext(model.createBindingContext("/a")!);
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const track = control.getDomRef("track")!;
+	const { left, right, top } = track.getBoundingClientRect();
+	const send = (type: string, clientX: number) =>
+		track.dispatchEvent(pointerEvent(type, { clientX, clientY: top + 10 }));
+	send("pointerdown", left + 10);
+	send("pointermove", right);
+	control.setBindingContext(model.createBindingContext("/b")!);
+	send("pointerup", right);
+	assert.strictEqual(count, 0);
+	model.destroy();
+});
+
+QUnit.test("a queued busy binding preserves the committed gesture", async (assert) => {
+	control = new ConfirmAction({ text: "Close HU" });
+	const model = new JSONModel({ running: false });
+	control.setModel(model);
+	control.bindProperty("busy", { path: "/running" });
+	control.attachConfirm(() => {
+		// ActionState dispatches its next queued action in a microtask.
+		queueMicrotask(() => model.setProperty("/running", true));
+	});
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const track = control.getDomRef("track") as HTMLElement;
+	track.dispatchEvent(keyEvent("Enter"));
+	track.dispatchEvent(keyEvent("Enter"));
+	await Promise.resolve();
+	assert.ok(control.getBusy());
+	const confirmed = () =>
+		control?.getDomRef()?.classList.contains("ui5MiscUtilConfirmAction--confirmed");
+	assert.ok(confirmed(), "binding updates after the event retain confirmation");
+	model.setProperty("/running", false);
+	assert.notOk(confirmed(), "the end of the action clears confirmation");
+	model.destroy();
+});
+
+QUnit.test("a confirm listener cannot re-enter the confirmation gesture", async (assert) => {
+	let confirms = 0;
+	control = new ConfirmAction({ text: "Close HU" });
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const track = control.getDomRef("track") as HTMLElement;
+	const trigger = () => track.dispatchEvent(keyEvent("Enter"));
+	control.attachConfirm(() => {
+		if (++confirms === 1) {
+			trigger();
+			trigger();
+		}
+	});
+	trigger();
+	trigger();
+	assert.strictEqual(confirms, 1, "one confirmation per user interaction");
+	trigger();
+	trigger();
+	assert.strictEqual(confirms, 2, "input is accepted again after dispatch");
+});
+
+QUnit.test(
 	"Slide mode: full drag confirms, partial drag snaps back without confirming",
 	async (assert) => {
 		const methods: string[] = [];

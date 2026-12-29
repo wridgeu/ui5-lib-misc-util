@@ -11,7 +11,9 @@ export type { BarcodeErrorCode };
  * @since 0.1.0
  */
 export default class BarcodeError extends Error {
+	/** Stable identifier for handling the failure without parsing `message`. */
 	public readonly code: BarcodeErrorCode;
+	/** Barcode format requested when the operation failed. */
 	public readonly symbology: BarcodeSymbology;
 
 	public constructor(

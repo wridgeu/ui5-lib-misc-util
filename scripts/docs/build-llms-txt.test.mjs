@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	globSync,
+	mkdtempSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -16,7 +24,12 @@ import {
 import { checkLlmsArtifacts } from "./check-llms.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApi } from "./extract-api.mjs";
-import { expandSnippetInclude, rewriteGuideMarkdown } from "./guide-markdown.mjs";
+import {
+	collectGuideSidebar,
+	expandSnippetInclude,
+	GUIDE_GROUPS,
+	rewriteGuideMarkdown,
+} from "./guide-markdown.mjs";
 import {
 	resolveLlmsUrlBase,
 	resolveRepoRefFromBase,
@@ -62,6 +75,30 @@ describe("resolveLlmsUrlBase and resolveRepoRefFromBase", () => {
 });
 
 describe("summary and snippet helpers", () => {
+	it("keeps GUIDE_GROUPS curated labels in sync with the files under docs/", () => {
+		const discovered = globSync("**/*.md", { cwd: join(ROOT, "docs") })
+			.map((file) => file.replaceAll("\\", "/"))
+			.filter((file) => file !== "README.md" && !file.startsWith("archive/"))
+			.map((file) => file.replace(/\/README\.md$/, "/index.md").slice(0, -".md".length))
+			.toSorted();
+		const curated = GUIDE_GROUPS.flatMap((group) => Object.keys(group.items)).toSorted();
+		assert.deepEqual(curated, discovered);
+		const sidebar = collectGuideSidebar(ROOT);
+		const sidebarSlugs = [
+			...sidebar.guides.flatMap((group) =>
+				group.items.map((item) =>
+					item.link.replace(/^\/guides\//, "").replace(/\/$/, "/index"),
+				),
+			),
+			...sidebar.recipes.flatMap((group) =>
+				group.items.map((item) =>
+					item.link.replace(/^\/guides\//, "").replace(/\/$/, "/index"),
+				),
+			),
+		].toSorted();
+		assert.deepEqual(sidebarSlugs, discovered);
+	});
+
 	it("keeps literal spaces and treats only live HTML attributes as links", () => {
 		const tokens = markdown.parse(
 			[
@@ -320,9 +357,11 @@ describe("summary and snippet helpers", () => {
 		assert.equal(rewritten, code + "\n\n[kept](/b.md)");
 	});
 
-	it("throws loudly on missing, unclosed, or escaping <<< snippet includes", () => {
+	it("rejects empty, missing, unclosed or escaping snippet includes", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "snippet-err-test-"));
 		try {
+			writeFileSync(join(tmp, "empty.ts"), "// #region empty\n   \n// #endregion empty\n");
+			assert.throws(() => expandSnippetInclude("<<< ./empty.ts#empty", tmp, tmp), /is empty/);
 			writeFileSync(join(tmp, "sample.ts"), "// #region open\nconst x = 1;\n", "utf8");
 			assert.throws(
 				() => expandSnippetInclude("<<< ../outside.ts#foo", tmp, tmp),
@@ -465,7 +504,7 @@ describe("build-llms-txt", () => {
 			const { links } = markdownTargets(markdown.parse(res.llmsFullTxt, {}));
 			assert.ok(links.length > 0, "expected links in llms-full.txt");
 			for (const href of links) {
-				assert.ok(href.startsWith("#") || URL.canParse(href), href);
+				assert.ok(URL.canParse(href), `expected absolute URL in llms-full.txt: ${href}`);
 			}
 		});
 

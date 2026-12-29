@@ -21,6 +21,7 @@ import type {
 } from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import type CellGrid from "ui5/misc/util/spatial/cellgrid/CellGrid";
 import type CellGridItem from "ui5/misc/util/spatial/cellgrid/CellGridItem";
+import { type Layout, ORIGINAL_LAYOUT } from "../model/handlingUnitLayouts";
 import BaseController from "./BaseController";
 
 interface RoundTripEntry {
@@ -32,13 +33,6 @@ interface RoundTripEntry {
 /** A queued PATCH: the log row plus the plain-language summary the strip shows. */
 interface PendingPatch extends Omit<RoundTripEntry, "status"> {
 	summary: string;
-}
-
-interface Layout {
-	column: number;
-	row: number;
-	columnSpan: number;
-	rowSpan: number;
 }
 
 interface RoundTripState {
@@ -58,15 +52,6 @@ interface ViewState {
 		cornerShape: "Rounded" | "Sharp";
 	};
 }
-
-/** Layout the mock service starts with, keyed by tile title. */
-const ORIGINAL_LAYOUT: Record<string, Layout> = {
-	"HU-1000001": { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-	"HU-1000002": { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
-	"HU-1000003": { column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
-	"HU-1000004": { column: 1, row: 2, columnSpan: 2, rowSpan: 1 },
-	"MAT-COFFEE-100": { column: 4, row: 2, columnSpan: 1, rowSpan: 1 },
-};
 
 /** Row the optional drop filter keeps free. */
 const FILTERED_ROW = 2;
@@ -259,13 +244,13 @@ export default class GridvisCellGridV4 extends BaseController {
 	): { tile: T; target: Layout }[] {
 		const changes: { tile: T; target: Layout }[] = [];
 		for (const tile of tiles) {
+			if (!Object.hasOwn(ORIGINAL_LAYOUT, tile.title)) continue;
 			const target = ORIGINAL_LAYOUT[tile.title];
 			if (
-				target &&
-				(tile.column !== target.column ||
-					tile.row !== target.row ||
-					tile.columnSpan !== target.columnSpan ||
-					tile.rowSpan !== target.rowSpan)
+				tile.column !== target.column ||
+				tile.row !== target.row ||
+				tile.columnSpan !== target.columnSpan ||
+				tile.rowSpan !== target.rowSpan
 			) {
 				changes.push({ tile, target });
 			}
@@ -334,8 +319,8 @@ export default class GridvisCellGridV4 extends BaseController {
 		if (!success) {
 			// The failed values stay in the binding as pending changes; drop
 			// them so the grid shows what the service still holds.
-			void (event.getSource() as ODataContextBinding).resetChanges().catch(() => undefined);
 			text = this._text("v4StripFailed", [this._latestError()]);
+			void (event.getSource() as ODataContextBinding).resetChanges().catch(() => undefined);
 		}
 		this._setStrip(text, success ? MessageType.Success : MessageType.Error);
 		// The answer arrives after the drop gesture; the strip is no live region.
@@ -344,8 +329,13 @@ export default class GridvisCellGridV4 extends BaseController {
 
 	/** The newest back-end error the V4 model reported to `Messaging`, or a generic reason. */
 	private _latestError(): string {
+		const model = this.getView()?.getModel("v4hu");
+		if (!model) return this._text("v4ErrorFallback");
 		const messages = (Messaging.getMessageModel().getData() ?? []) as Message[];
-		const error = messages.findLast((message) => message.getType() === MessageType.Error);
+		const error = messages.findLast(
+			(message) =>
+				message.getType() === MessageType.Error && message.getMessageProcessor() === model,
+		);
 		return error?.getMessage() || this._text("v4ErrorFallback");
 	}
 

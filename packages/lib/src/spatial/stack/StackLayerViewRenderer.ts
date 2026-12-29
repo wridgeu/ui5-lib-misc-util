@@ -4,6 +4,7 @@ import {
 	orientSnapshotBoxes,
 	type OrientedStackBox,
 	type StackLayerLayout,
+	type StackLayerSummary,
 	type StackSnapshot,
 } from "./StackHelper";
 import type StackOrientation from "./StackOrientation";
@@ -18,6 +19,21 @@ const OPPOSITE_ORIENTATION: Record<StackOrientation, StackOrientation> = {
 	Back: "Front",
 	Left: "Right",
 };
+
+function findSupportLayers(layers: readonly StackLayerSummary[], activeLayer: number): number[] {
+	const active = layers.find(({ layer }) => layer === activeLayer);
+	// A gap in a sparse layer selection has no elevation. Preserve the ID fallback there.
+	if (!active) {
+		const fallback = layers.findLast(({ layer }) => layer < activeLayer)?.layer;
+		return fallback === undefined ? [] : [fallback];
+	}
+	let maxBelowZ = -Infinity;
+	for (const seat of layers) {
+		if (seat.minZ < active.minZ && seat.minZ > maxBelowZ) maxBelowZ = seat.minZ;
+	}
+	if (maxBelowZ === -Infinity) return [];
+	return layers.filter((seat) => seat.minZ === maxBelowZ).map((seat) => seat.layer);
+}
 
 /**
  * Renderer for `StackLayerView` (OpenUI5 Semantic Rendering `apiVersion: 4`).
@@ -63,12 +79,13 @@ const StackLayerViewRenderer = extendStackRenderer(
 				.filter((ob) => isInLayer(ob.box, activeLayer))
 				.toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
 
-			if (activeLayer > 1 && control.getShowUnderlay()) {
-				const supportLayer =
-					snapshot.layers.findLast((l) => l.layer < activeLayer)?.layer ?? 0;
-				if (supportLayer > 0) {
+			if (activeLayer > 0 && control.getShowUnderlay()) {
+				const supportLayers = findSupportLayers(snapshot.layers, activeLayer);
+				if (supportLayers.length > 0) {
 					const underlayBoxes = allOriented.filter(
-						(ob) => isInLayer(ob.box, supportLayer) && !isInLayer(ob.box, activeLayer),
+						(ob) =>
+							supportLayers.some((layer) => isInLayer(ob.box, layer)) &&
+							!isInLayer(ob.box, activeLayer),
 					);
 					this.renderUnderlay(rm, control, underlayBoxes, layout, shapeMap, visibleBoxes);
 				}
@@ -80,6 +97,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			rm.close("svg");
 		},
 
+		/** Maps the visible boxes to SVG coordinates and renders them in the supplied order. */
 		renderItems(
 			rm: RenderManager,
 			control: StackLayerView,
@@ -189,6 +207,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Draws the supporting layer behind the active layer and skips labels that would be obscured. */
 		renderUnderlay(
 			rm: RenderManager,
 			control: StackLayerView,
@@ -251,6 +270,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Draws the footprint and label of one item in the top-down view. */
 		renderItem(
 			rm: RenderManager,
 			control: StackLayerView,
@@ -286,6 +306,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Fits the primary label and optional subtitle to the available footprint. */
 		renderItemLabel(
 			rm: RenderManager,
 			control: StackLayerView,

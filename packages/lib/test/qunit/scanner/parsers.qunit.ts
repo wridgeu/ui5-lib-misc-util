@@ -63,10 +63,12 @@ QUnit.test("purely numeric input is zero-padded to width", (assert: Assert) => {
 	assert.strictEqual(alphaInput("0", 5), "00000");
 });
 
-QUnit.test("alphanumeric input is returned unchanged", (assert: Assert) => {
+QUnit.test("non-digits anywhere in the scan prevent padding", (assert: Assert) => {
 	assert.strictEqual(alphaInput("MAT-01", 18), "MAT-01");
 	assert.strictEqual(alphaInput("abc", 5), "abc");
 	assert.strictEqual(alphaInput(" 123", 5), " 123");
+	assert.strictEqual(alphaInput("123A", 8), "123A");
+	assert.strictEqual(alphaInput("123\r", 8), "123\r");
 });
 
 QUnit.test("empty input is returned unchanged", (assert: Assert) => {

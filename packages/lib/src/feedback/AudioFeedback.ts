@@ -50,8 +50,8 @@ export interface ToneStep {
 	frequency: number;
 	/** Tone duration in milliseconds (must be finite and greater than `0`). */
 	duration: number;
-	/** Oscillator waveform shape (default: `"sine"`). */
-	type?: OscillatorType;
+	/** Built-in oscillator waveform (default `"sine"`). Custom waves require a PeriodicWave. */
+	type?: Exclude<OscillatorType, "custom">;
 	/** Start offset in milliseconds from `play()` (default: `0`, must be finite and `>= 0`). */
 	delay?: number;
 	/** Relative peak gain in `[0, 1]` before master volume is applied (default: `0.5`; `0` emits silence). */
@@ -105,9 +105,19 @@ export interface AudioFeedbackOptions {
 	/**
 	 * Optional `AudioContext` factory for dependency injection and deterministic testing.
 	 * Defaults to `window.AudioContext` (with `webkitAudioContext` fallback).
+	 * Returning `null` or throwing disables playback for this instance.
 	 */
 	createAudioContext?: () => AudioContext | null;
 }
+
+interface AudioGraph {
+	phase: "ready";
+	ctx: AudioContext;
+	masterGain: GainNode;
+	controller: AbortController;
+}
+
+type AudioState = { phase: "idle" | "creating" | "unavailable" } | AudioGraph;
 
 interface ActiveVoice {
 	source: OscillatorNode | AudioBufferSourceNode;
@@ -143,17 +153,16 @@ function getNativeAudioContextCtor(): (new () => AudioContext) | null {
 	return window.AudioContext ?? (window as WindowWithWebkitAudio).webkitAudioContext ?? null;
 }
 
-/** Default lazy `AudioContext` factory; logs a warning and returns `null` if unavailable. */
 function defaultCreateAudioContext(): AudioContext | null {
 	const Ctor = getNativeAudioContextCtor();
-	if (!Ctor) {
-		return null;
-	}
+	return Ctor ? new Ctor() : null;
+}
+
+function closeAudioContext(ctx: AudioContext): void {
 	try {
-		return new Ctor();
-	} catch (err) {
-		logger.warning("AudioContext construction failed; audio feedback disabled.", String(err));
-		return null;
+		void ctx.close().catch(() => undefined);
+	} catch {
+		// Custom contexts can throw synchronously during teardown.
 	}
 }
 
@@ -178,8 +187,17 @@ function sanitizeMinInterval(value: number | undefined): number {
 	return value;
 }
 
-/** Returns `true` when every numeric field of a `ToneStep` is finite and within valid bounds. */
+// OscillatorNode only accepts its built-in waveforms through the type setter.
+const WAVEFORMS: Record<NonNullable<ToneStep["type"]>, true> = {
+	sine: true,
+	square: true,
+	sawtooth: true,
+	triangle: true,
+};
+
+/** Validate the entire sequence before stopping any currently playing audio. */
 function isValidToneStep(step: ToneStep): boolean {
+	if (!step || (step.type !== undefined && !Object.hasOwn(WAVEFORMS, step.type))) return false;
 	const delay = step.delay ?? 0;
 	const gain = step.gain ?? DEFAULT_STEP_GAIN;
 	return (
@@ -263,13 +281,10 @@ export default class AudioFeedback extends BaseObject {
 	private readonly _hasCustomFactory: boolean;
 	private readonly _autoUnlock: boolean;
 	private readonly _minInterval: number;
-	private _ctx: AudioContext | null = null;
-	private _masterGain: GainNode | null = null;
-	private _contextUnavailable = false;
+	private _audio: AudioState = { phase: "idle" };
 	private _muted: boolean;
 	private _volume: number;
 	private _unlockAbortController: AbortController | null = null;
-	private _ctxAbortController: AbortController | null = null;
 	private _lastPlayedProfile: string | null = null;
 	private _lastPlayedAt = -Infinity;
 	private _destroyed = false;
@@ -345,19 +360,22 @@ export default class AudioFeedback extends BaseObject {
 			);
 			return false;
 		}
-		const ctx = this._ensureContext();
-		if (!ctx || !this._masterGain) {
-			return false;
-		}
-		if (ctx.state !== "running") {
-			void this.unlock();
-		}
+		try {
+			const graph = this._ensureContext();
+			if (!graph) return false;
+			const { ctx, masterGain } = graph;
+			if (ctx.state !== "running") void this.unlock();
 
-		this._stopActiveVoices(REPLACE_FADE_SECONDS);
-		if (isToneSequence(resolved.sound)) {
-			this._scheduleToneSequence(ctx, this._masterGain, resolved.sound);
-		} else {
-			this._scheduleAudioBuffer(ctx, this._masterGain, resolved.sound);
+			this._stopActiveVoices(REPLACE_FADE_SECONDS);
+			if (isToneSequence(resolved.sound)) {
+				this._scheduleToneSequence(ctx, masterGain, resolved.sound);
+			} else {
+				this._scheduleAudioBuffer(ctx, masterGain, resolved.sound);
+			}
+		} catch (error) {
+			this._stopActiveVoices(0);
+			logger.warning("Could not schedule audio feedback.", String(error));
+			return false;
 		}
 		this._lastPlayedProfile = resolved.name;
 		this._lastPlayedAt = nowMs;
@@ -421,7 +439,7 @@ export default class AudioFeedback extends BaseObject {
 		if (this._destroyed || !(data instanceof ArrayBuffer) || data.byteLength === 0) {
 			return null;
 		}
-		const ctx = this._ensureContext();
+		const ctx = this._ensureContext()?.ctx;
 		if (!ctx) {
 			return null;
 		}
@@ -445,11 +463,8 @@ export default class AudioFeedback extends BaseObject {
 		if (this._destroyed) {
 			return false;
 		}
-		const ctx = this._ensureContext();
-		if (!ctx) {
-			this._detachUnlockListeners();
-			return false;
-		}
+		const ctx = this._ensureContext()?.ctx;
+		if (!ctx) return false;
 		if (ctx.state === "running") {
 			this._detachUnlockListeners();
 			return true;
@@ -521,10 +536,10 @@ export default class AudioFeedback extends BaseObject {
 	 * @returns `true` when audio playback is supported
 	 */
 	public isSupported(): boolean {
-		if (this._contextUnavailable) {
+		if (this._audio.phase === "unavailable") {
 			return false;
 		}
-		if (this._ctx || this._hasCustomFactory) {
+		if (this._audio.phase === "ready" || this._hasCustomFactory) {
 			return true;
 		}
 		return getNativeAudioContextCtor() !== null;
@@ -536,7 +551,9 @@ export default class AudioFeedback extends BaseObject {
 	 * @returns `true` when the `AudioContext` is active and unlocked
 	 */
 	public isUnlocked(): boolean {
-		return !this._destroyed && this._ctx !== null && this._ctx.state === "running";
+		return (
+			!this._destroyed && this._audio.phase === "ready" && this._audio.ctx.state === "running"
+		);
 	}
 
 	/**
@@ -558,23 +575,15 @@ export default class AudioFeedback extends BaseObject {
 		}
 		this._destroyed = true;
 		this._detachUnlockListeners();
-		this._ctxAbortController?.abort();
-		this._ctxAbortController = null;
 		this._stopActiveVoices(0);
-		const ctx = this._ctx;
-		this._ctx = null;
-		this._masterGain = null;
 		this._profiles.clear();
-		if (ctx) {
-			try {
-				void ctx.close().catch(() => undefined);
-			} catch {
-				// Ignore close errors during teardown
-			}
-			logger.debug("AudioFeedback destroyed; AudioContext closed.");
-		} else {
-			logger.debug("AudioFeedback destroyed.");
+		if (this._audio.phase === "ready") {
+			const { controller, ctx } = this._audio;
+			this._audio = { phase: "idle" };
+			controller.abort();
+			closeAudioContext(ctx);
 		}
+		logger.debug("AudioFeedback destroyed.");
 		super.destroy();
 	}
 
@@ -604,60 +613,64 @@ export default class AudioFeedback extends BaseObject {
 		return name === this._lastPlayedProfile && nowMs - this._lastPlayedAt < this._minInterval;
 	}
 
-	private _ensureContext(): AudioContext | null {
-		if (this._ctx) {
-			return this._ctx;
-		}
-		if (this._contextUnavailable) {
-			return null;
-		}
-		const ctx = this._createAudioContext();
-		if (!ctx) {
-			this._contextUnavailable = true;
-			logger.debug("Web Audio API unavailable; audio feedback disabled.");
-			return null;
-		}
-		const masterGain = ctx.createGain();
-		masterGain.connect(ctx.destination);
-		this._ctx = ctx;
-		this._masterGain = masterGain;
-		this._applyMasterGain(true);
-		logger.debug(`AudioContext created (state="${ctx.state}").`);
-		if (typeof ctx.addEventListener === "function") {
-			const ctxController = new AbortController();
-			this._ctxAbortController = ctxController;
-			ctx.addEventListener(
-				"statechange",
-				() => {
-					if (this._destroyed) {
-						return;
-					}
-					logger.debug(`AudioContext state changed to "${ctx.state}".`);
-					if (ctx.state === "running") {
-						this._detachUnlockListeners();
-					} else if (this._autoUnlock && ctx.state !== "closed") {
-						this._attachUnlockListeners();
-					}
-				},
-				{ signal: ctxController.signal },
+	private _ensureContext(): AudioGraph | null {
+		if (this._audio.phase === "ready") return this._audio;
+		if (this._audio.phase !== "idle") return null;
+
+		// A custom factory may call back into play() or destroy its owner.
+		this._audio = { phase: "creating" };
+		const controller = new AbortController();
+		let ctx: AudioContext | null = null;
+		try {
+			ctx = this._createAudioContext();
+			if (!ctx || this._destroyed) return null;
+			const masterGain = ctx.createGain();
+			masterGain.connect(ctx.destination);
+			masterGain.gain.setValueAtTime(this._muted ? 0 : this._volume, ctx.currentTime);
+			this._watchContext(ctx, controller.signal);
+			if (ctx.state === "running") this._detachUnlockListeners();
+			this._audio = { phase: "ready", ctx, masterGain, controller };
+			return this._audio;
+		} catch (error) {
+			logger.warning(
+				"AudioContext initialization failed. Audio feedback disabled.",
+				String(error),
 			);
+			return null;
+		} finally {
+			if (this._audio.phase === "creating") {
+				this._audio = { phase: "unavailable" };
+				this._detachUnlockListeners();
+				controller.abort();
+				if (ctx) closeAudioContext(ctx);
+			}
 		}
-		if (ctx.state === "running") {
-			this._detachUnlockListeners();
-		}
-		return ctx;
 	}
 
-	private _applyMasterGain(immediate = false): void {
-		if (!this._ctx || !this._masterGain) {
-			return;
-		}
+	private _watchContext(ctx: AudioContext, signal: AbortSignal): void {
+		ctx.addEventListener?.(
+			"statechange",
+			() => {
+				if (this._destroyed || signal.aborted) return;
+				logger.debug(`AudioContext state changed to "${ctx.state}".`);
+				if (ctx.state === "running") {
+					this._detachUnlockListeners();
+				} else if (this._autoUnlock && ctx.state !== "closed") {
+					this._attachUnlockListeners();
+				}
+			},
+			{ signal },
+		);
+	}
+
+	private _applyMasterGain(): void {
+		if (this._audio.phase !== "ready") return;
+		const { ctx, masterGain } = this._audio;
 		const target = this._muted ? 0 : this._volume;
-		const now = this._ctx.currentTime;
-		if (!immediate && typeof this._masterGain.gain.setTargetAtTime === "function") {
-			this._masterGain.gain.setTargetAtTime(target, now, MASTER_GAIN_TIME_CONSTANT);
+		if (typeof masterGain.gain.setTargetAtTime === "function") {
+			masterGain.gain.setTargetAtTime(target, ctx.currentTime, MASTER_GAIN_TIME_CONSTANT);
 		} else {
-			this._masterGain.gain.setValueAtTime(target, now);
+			masterGain.gain.setValueAtTime(target, ctx.currentTime);
 		}
 	}
 
@@ -685,6 +698,8 @@ export default class AudioFeedback extends BaseObject {
 			osc.type = step.type ?? "sine";
 			osc.frequency.setValueAtTime(step.frequency, startTime);
 
+			// Preemption can hold the gain before the scheduled start of a delayed voice.
+			if (startTime > baseTime) envGain.gain.setValueAtTime(MIN_EXP_GAIN, baseTime);
 			envGain.gain.setValueAtTime(MIN_EXP_GAIN, startTime);
 			envGain.gain.linearRampToValueAtTime(peakGain, startTime + attack);
 			envGain.gain.setValueAtTime(peakGain, endTime - release);
@@ -732,13 +747,13 @@ export default class AudioFeedback extends BaseObject {
 		if (this._activeVoices.size === 0) {
 			return;
 		}
-		const now = this._ctx?.currentTime ?? 0;
+		const now = this._audio.phase === "ready" ? this._audio.ctx.currentTime : 0;
 		const voices = Array.from(this._activeVoices);
 		this._activeVoices.clear();
 
 		for (const voice of voices) {
 			try {
-				if (fadeSeconds > 0 && this._ctx) {
+				if (fadeSeconds > 0 && this._audio.phase === "ready") {
 					// Prefer cancelAndHoldAtTime; fall back to cancel + anchor for older engines.
 					if (typeof voice.gain.gain.cancelAndHoldAtTime === "function") {
 						voice.gain.gain.cancelAndHoldAtTime(now);

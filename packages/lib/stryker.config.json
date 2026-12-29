@@ -8,6 +8,7 @@
 	"plugins": ["@stryker-mutator/*", "./test/mutation/ignore-logging.mjs"],
 	"ignorers": ["logging"],
 	"mutate": [
+		"src/spatial/GridGeometry.ts",
 		"src/spatial/stack/StackHelper.ts",
 		"src/spatial/dynamicgrid/GridEngine.ts",
 		"src/spatial/cellgrid/CellGridHelper.ts",
@@ -17,5 +18,5 @@
 		"src/barcode/BwipJsEncoder.ts",
 		"src/barcode/BarcodeError.ts"
 	],
-	"ignorePatterns": ["dist"]
+	"ignorePatterns": ["dist", "reports", "tsconfig.json"]
 }

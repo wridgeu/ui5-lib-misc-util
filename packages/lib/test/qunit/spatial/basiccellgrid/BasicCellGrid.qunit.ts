@@ -10,6 +10,7 @@ import Input from "sap/m/Input";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import DragInfo from "sap/ui/core/dnd/DragInfo";
 import Lib from "sap/ui/core/Lib";
 import BasicCellGrid from "ui5/misc/util/spatial/basiccellgrid/BasicCellGrid";
 import type {
@@ -18,6 +19,7 @@ import type {
 	BasicCellGrid$PressEventParameters,
 } from "ui5/misc/util/spatial/basiccellgrid/BasicCellGrid";
 import type DropAction from "ui5/misc/util/spatial/DropAction";
+import { readGridGeometry } from "ui5/misc/util/spatial/GridDomUtils";
 import BasicCellGridItem from "ui5/misc/util/spatial/basiccellgrid/BasicCellGridItem";
 import BasicCellGridRenderer from "ui5/misc/util/spatial/basiccellgrid/BasicCellGridRenderer";
 import type RenderManager from "sap/ui/core/RenderManager";
@@ -670,6 +672,32 @@ QUnit.test(
 
 QUnit.module("BasicCellGrid drag start");
 
+QUnit.test("a clone owns its drag handlers and preserves consumer configs", (assert) => {
+	const consumer = new DragInfo({ groupName: "custom" });
+	const source = new BasicCellGrid({ dragDropEnabled: true, dragDropConfig: [consumer] });
+	source.onBeforeRendering();
+	const originalConfigs = source.getDragDropConfig();
+	const clone = source.clone("copy");
+	try {
+		clone.onBeforeRendering();
+		assert.deepEqual(source.getDragDropConfig(), originalConfigs, "source order is unchanged");
+		assert.deepEqual(
+			clone.getDragDropConfig().map((entry) => entry.getGroupName()),
+			["custom", clone.getId(), clone.getId()],
+			"only the clone handles its drops",
+		);
+		clone.setDragDropEnabled(false);
+		clone.onBeforeRendering();
+		assert.deepEqual(
+			clone.getDragDropConfig().map((entry) => entry.getGroupName()),
+			["custom"],
+		);
+	} finally {
+		clone.destroy();
+		source.destroy();
+	}
+});
+
 QUnit.test("dragStart fires with (item, sourceColumn, sourceRow)", async (assert: Assert) => {
 	const item = new BasicCellGridItem({ key: "A", column: 2, row: 3 });
 	const t = new BasicCellGrid({ columns: 3, rows: 3, dragDropEnabled: true, items: [item] });
@@ -997,18 +1025,7 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const fakeGeom = (
-			t as unknown as {
-				_readGridGeometry(): {
-					columnTracks: number[];
-					rowTracks: number[];
-					columnGap: number;
-					rowGap: number;
-					insetLeft: number;
-					insetTop: number;
-				};
-			}
-		)._readGridGeometry();
+		const fakeGeom = readGridGeometry(t.getDomRef("grid") as HTMLElement);
 
 		const fakeSession = makeFakeSession();
 		fakeSession.setComplexData("basicCellGridDragged", a);
@@ -1064,18 +1081,7 @@ QUnit.test("dropFilter returning false forces action='Blocked'", async (assert: 
 	// Simulate _onDragOver at col=2 where the filter vetoes the drop.
 	// item is at col=1; drag with no offset means targetCol = dropPos.column.
 	// startPos matches item position so offset is (0,0).
-	const fakeGeom = (
-		t as unknown as {
-			_readGridGeometry(): {
-				columnTracks: number[];
-				rowTracks: number[];
-				columnGap: number;
-				rowGap: number;
-				insetLeft: number;
-				insetTop: number;
-			};
-		}
-	)._readGridGeometry();
+	const fakeGeom = readGridGeometry(t.getDomRef("grid") as HTMLElement);
 
 	const fakeSession = makeFakeSession();
 	fakeSession.setComplexData("basicCellGridDragged", item);
@@ -1421,6 +1427,30 @@ QUnit.test("an invisible item is not a drop occupant", async (assert: Assert) =>
 });
 
 QUnit.module("BasicCellGrid swap admissibility (multi-span)");
+
+QUnit.test(
+	"a strict swap must cover the source anchor even when the dragged item is wide",
+	(assert) => {
+		const wide = new BasicCellGridItem({ column: 1, row: 1, columnSpan: 2 });
+		const small = new BasicCellGridItem({ column: 3, row: 1 });
+		const grid = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			dropSwapEnabled: true,
+			items: [wide, small],
+		});
+		const api = grid as unknown as ResolveApi;
+		assert.strictEqual(api._resolveDropAction(wide, 2, 1).action, "Swap", "column 1 is free");
+		small.setColumn(1);
+		wide.setColumn(2);
+		assert.strictEqual(
+			api._resolveDropAction(wide, 1, 1).action,
+			"Blocked",
+			"column 2 stays occupied",
+		);
+		grid.destroy();
+	},
+);
 
 // The occupant of a swap need NOT be anchored at the dragged's source cell.
 // A shifted anchor is valid as long as the occupant's resulting footprint
@@ -2201,6 +2231,24 @@ QUnit.test(
 );
 
 QUnit.module("BasicCellGrid showDebugGrid");
+
+QUnit.test("explicit track lists are used once by both grid layers", async (assert) => {
+	const grid = new BasicCellGrid({
+		columns: 2,
+		rows: 2,
+		cellWidth: "1fr 2fr",
+		cellHeight: "repeat(2, 5rem)",
+		showDebugGrid: true,
+	});
+	grid.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	for (const suffix of ["grid", "debugGrid"]) {
+		const layer = grid.getDomRef(suffix) as HTMLElement;
+		assert.strictEqual(layer.style.gridTemplateColumns, "1fr 2fr");
+		assert.strictEqual(layer.style.gridTemplateRows, "repeat(2, 5rem)");
+	}
+	grid.destroy();
+});
 
 QUnit.test("fit-content() cell tracks are not wrapped in minmax()", async (assert: Assert) => {
 	const t = new BasicCellGrid({
@@ -3085,6 +3133,37 @@ QUnit.test(
 // ============================================================
 QUnit.module("BasicCellGrid - dimension setters cancel keyboard drag");
 
+QUnit.test(
+	"changing dimensions during dropRequested cancels the drop exactly once",
+	async (assert) => {
+		const item = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const grid = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			items: [item],
+		});
+		grid.attachDropRequested(() => {
+			assert.step("request");
+			grid.setColumns(4);
+		});
+		grid.attachDrop(() => assert.step("drop"));
+		grid.attachDragEnd(() => assert.step("end"));
+		grid.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		(item.getDomRef() as HTMLElement).focus();
+		const api = grid as unknown as BasicCellGridKeyboardDragInternals & {
+			onsapright(e: KeyboardEvent): void;
+		};
+		api.onsapspace(keydownOn(item, " "));
+		api.onsapright(keydownOn(item, "ArrowRight"));
+		api.onsapspace(keydownOn(item, " "));
+		assert.strictEqual(item.getColumn(), 1);
+		assert.verifySteps(["request", "end"]);
+		grid.destroy();
+	},
+);
+
 interface BasicCellGridKeyboardDragInternals {
 	onsapspace(e: KeyboardEvent): void;
 	_keyboardDragState: unknown;
@@ -3376,11 +3455,10 @@ QUnit.test(
 		t.attachDrop((e) => payloads.push(e.getParameters()));
 
 		const internals = t as unknown as {
-			_readGridGeometry(): unknown;
 			_onDrop(e: unknown): void;
 			_dropIndicatorState: unknown;
 		};
-		const geom = internals._readGridGeometry();
+		const geom = readGridGeometry(t.getDomRef("grid") as HTMLElement);
 		const session = {
 			getComplexData(key: string) {
 				if (key === "basicCellGridDragged") return a;
@@ -3469,10 +3547,9 @@ QUnit.test(
 		t.attachDrop((e) => payloads.push(e.getParameters()));
 
 		const internals = t as unknown as {
-			_readGridGeometry(): unknown;
 			_onDrop(e: unknown): void;
 		};
-		const geom = internals._readGridGeometry();
+		const geom = readGridGeometry(t.getDomRef("grid") as HTMLElement);
 		const session = {
 			getComplexData(key: string) {
 				if (key === "basicCellGridDragged") return big;
@@ -3716,6 +3793,79 @@ QUnit.test(
 			1,
 			"single consolidated warning for col <= 0 / row <= 0",
 		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"denied dropRequested still fires drop even when listener mutates the target cell",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			items: [a],
+		});
+		await renderBasicCellGrid(t);
+
+		let dropResult: { success: boolean; reason?: string } | undefined;
+		t.attachDropRequested((event) => {
+			event.preventDefault();
+			t.addItem(new BasicCellGridItem({ key: "BLOCK", column: 3, row: 1 }));
+		});
+		t.attachDrop((event) => {
+			const res = event.getParameter("result");
+			dropResult = res ? { success: res.success, reason: res.reason } : undefined;
+		});
+
+		simulateDrop(t, a, 3, 1, [], "Move");
+		assert.deepEqual(
+			dropResult,
+			{ success: false, reason: "Denied by consumer" },
+			"denied drop still fires with failure reason",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"native dragStart is rejected while a keyboard drag is active",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			items: [a],
+		});
+		await renderBasicCellGrid(t);
+
+		const aDom = a.getDomRef() as HTMLElement;
+		aDom.focus();
+		t.onsapspace({ target: aDom, preventDefault: () => {} } as unknown as jQuery.Event);
+
+		let prevented = false;
+		let dragStartFired = false;
+		t.attachDragStart(() => {
+			dragStartFired = true;
+		});
+		(
+			t as unknown as {
+				_onDragStart(ev: {
+					getParameter(k: string): unknown;
+					preventDefault(): void;
+				}): void;
+			}
+		)._onDragStart({
+			getParameter: (k: string) => (k === "target" ? a : undefined),
+			preventDefault: () => {
+				prevented = true;
+			},
+		});
+
+		assert.ok(prevented, "mouse drag prevented during active keyboard drag");
+		assert.notOk(dragStartFired, "dragStart not fired for competing mouse drag");
 		t.destroy();
 	},
 );

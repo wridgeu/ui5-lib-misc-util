@@ -24,6 +24,21 @@ const rows3x100 = uniformTracks(3, 100);
 const cols3x100 = uniformTracks(3, 100);
 const rows4x100 = uniformTracks(4, 100);
 
+QUnit.test(
+	"incomplete track measurements fall back to the logical origin before rotation",
+	(assert) => {
+		for (const [columns, rows] of [
+			[[], rows3x100],
+			[cols4x100, []],
+		]) {
+			assert.deepEqual(
+				CellGridHelper.calculatePosition(180, columns, rows, 0, 0, 250, 150, 3, 4),
+				{ column: 1, row: 1 },
+			);
+		}
+	},
+);
+
 QUnit.test("maps center of cell correctly at rotation 0", (assert: Assert) => {
 	// 4x3 grid, each cell 100x100
 	const result = CellGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 150, 50, 3, 4);
@@ -856,6 +871,11 @@ QUnit.test("mixed positive/negative offsets", (assert: Assert) => {
 	});
 
 	QUnit.test("rotation 180: returns undefined outside footprint", (assert: Assert) => {
+		assert.strictEqual(
+			CellGridHelper.findItemAtPhysicalCell(3, 3, findItemsR180, 4, 4, 180),
+			undefined,
+			"Immediately above the rotated item",
+		);
 		const result = CellGridHelper.findItemAtPhysicalCell(1, 1, findItemsR180, 4, 4, 180);
 		assert.strictEqual(result, undefined, "Empty at original corner");
 	});
@@ -1017,6 +1037,162 @@ QUnit.module("CellGridHelper - findNearestFreePosition", {
 		nearestFitCleanup = [];
 	},
 });
+
+QUnit.test("nearest search requires whole cells and a positive integer result limit", (assert) => {
+	const options = {
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+	};
+	for (const value of [0, -1, 1.5, NaN]) {
+		for (const field of ["columnSpan", "rowSpan", "maxColumns", "maxRows"]) {
+			assert.deepEqual(
+				CellGridHelper.findNearestFreePositions({ ...options, [field]: value }, 2),
+				[],
+				`${field} = ${value}`,
+			);
+		}
+		assert.deepEqual(
+			CellGridHelper.findNearestFreePositions(options, value),
+			[],
+			`limit = ${value}`,
+		);
+	}
+	for (const value of [NaN, Infinity, 1.5]) {
+		assert.strictEqual(
+			CellGridHelper.findNearestFreePosition({ ...options, sourceCol: value }),
+			null,
+		);
+		assert.strictEqual(
+			CellGridHelper.findNearestFreePosition({ ...options, sourceRow: value }),
+			null,
+		);
+	}
+	assert.deepEqual(CellGridHelper.findNearestFreePositions(options, 2), [
+		{ column: 2, row: 2 },
+		{ column: 2, row: 1 },
+	]);
+});
+
+QUnit.test("equidistant anchors use column order even across a blocker", (assert) => {
+	const options = {
+		sourceCol: 3,
+		sourceRow: 1,
+		columnSpan: 1,
+		rowSpan: 1,
+		maxColumns: 5,
+		maxRows: 1,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 4, row: 1, columnSpan: 1, rowSpan: 1 }],
+	};
+	assert.deepEqual(CellGridHelper.findNearestFreePositions(options, 3), [
+		{ column: 3, row: 1 },
+		{ column: 2, row: 1 },
+		{ column: 1, row: 1 },
+	]);
+});
+
+QUnit.test("a single legal anchor does not need storage for the whole grid", (assert) => {
+	const length = Number.MAX_SAFE_INTEGER;
+	const options = {
+		sourceCol: length,
+		sourceRow: 1,
+		columnSpan: length,
+		rowSpan: 1,
+		maxColumns: length,
+		maxRows: 1,
+		existingItems: [],
+		excludeIds: [],
+	};
+	assert.deepEqual(CellGridHelper.findNearestFreePosition(options), { column: 1, row: 1 });
+	assert.strictEqual(
+		CellGridHelper.findNearestFreePosition({
+			...options,
+			extraBlockers: [{ column: length, row: 1, columnSpan: 1, rowSpan: 1 }],
+		}),
+		null,
+	);
+});
+
+QUnit.test("a sparse grid keeps row-major ties across a large blocked rectangle", (assert) => {
+	const length = Number.MAX_SAFE_INTEGER;
+	const options = {
+		sourceCol: length,
+		sourceRow: length,
+		columnSpan: 1,
+		rowSpan: 1,
+		maxColumns: length,
+		maxRows: length,
+		existingItems: [],
+		excludeIds: [],
+	};
+	const blocker = { column: 2, row: 2, columnSpan: length - 1, rowSpan: length - 1 };
+	assert.deepEqual(
+		CellGridHelper.findNearestFreePositions({ ...options, extraBlockers: [blocker] }, 4),
+		[
+			{ column: length, row: 1 },
+			{ column: 1, row: length },
+			{ column: length - 1, row: 1 },
+			{ column: 1, row: length - 1 },
+		],
+	);
+	assert.deepEqual(
+		CellGridHelper.findNearestFreePositions(
+			{
+				...options,
+				extraBlockers: [blocker],
+				axisHint: { deltaCol: 1, deltaRow: 0 },
+			},
+			2,
+		),
+		[
+			{ column: 1, row: length },
+			{ column: length, row: 1 },
+		],
+	);
+});
+
+QUnit.test(
+	"malformed blockers cannot produce partial cells or silently allow overlap",
+	(assert) => {
+		const options = {
+			sourceCol: 1,
+			sourceRow: 1,
+			maxColumns: 3,
+			maxRows: 3,
+			columnSpan: 1,
+			rowSpan: 1,
+			existingItems: [],
+			excludeIds: [],
+		};
+		const valid = { column: 1, row: 1, columnSpan: 1, rowSpan: 1 };
+		for (const invalid of [
+			{ column: 0.5 },
+			{ row: 1.5 },
+			{ columnSpan: 0 },
+			{ columnSpan: -1 },
+			{ rowSpan: 0 },
+			{ rowSpan: -1 },
+			{ columnSpan: Infinity },
+			{ rowSpan: NaN },
+		]) {
+			assert.strictEqual(
+				CellGridHelper.findNearestFreePosition({
+					...options,
+					extraBlockers: [{ ...valid, ...invalid }],
+				}),
+				null,
+				JSON.stringify(invalid),
+			);
+		}
+	},
+);
 
 QUnit.test("returns source position when it is free", (assert: Assert) => {
 	const moving = createItem({ column: 2, row: 2, columnSpan: 1, rowSpan: 1 });
@@ -1728,6 +1904,138 @@ QUnit.test(
 // ============================================================
 QUnit.module("CellGridHelper - findMultiItemDisplacement");
 
+QUnit.test(
+	"strict swaps rank equal tiles by the nearest vacated cell, preserving input order for ties",
+	(assert) => {
+		const origin = { column: 3, row: 3, columnSpan: 2, rowSpan: 2 };
+		const sourceCells = [
+			[3, 3],
+			[4, 3],
+			[3, 4],
+			[4, 4],
+		];
+		const source = createItem(origin);
+		try {
+			for (const [column, row] of [
+				[1, 1],
+				[3, 1],
+				[5, 1],
+				[5, 3],
+				[5, 5],
+				[3, 5],
+				[1, 5],
+				[1, 3],
+			]) {
+				const tiles = [
+					[0, 0],
+					[1, 0],
+					[0, 1],
+					[1, 1],
+				].map(([x, y]) => createItem({ column: column + x, row: row + y }));
+				try {
+					for (const occupyingItems of [tiles, tiles.toReversed()]) {
+						const result = CellGridHelper.findMultiItemDisplacement({
+							draggedSourceRect: origin,
+							draggedNewRect: { ...origin, column, row },
+							occupyingItems,
+							allItems: [source, ...tiles],
+							draggedItemId: source.getId(),
+							maxColumns: 6,
+							maxRows: 6,
+							placementMode: "Strict",
+						});
+						const distances = occupyingItems.map((tile) =>
+							Math.min(
+								...sourceCells.map(
+									([x, y]) =>
+										Math.abs(tile.getColumn() - x) +
+										Math.abs(tile.getRow() - y),
+								),
+							),
+						);
+						const ranks = occupyingItems
+							.map((_, i) => i)
+							.toSorted((a, b) => distances[a] - distances[b]);
+						assert.deepEqual(
+							result?.map((p) => p.item.getId()),
+							occupyingItems.map((item) => item.getId()),
+						);
+						assert.deepEqual(
+							result?.map((p) => [p.column, p.row]),
+							occupyingItems.map((_, i) => sourceCells[ranks.indexOf(i)]),
+							`drop at ${column},${row}`,
+						);
+					}
+				} finally {
+					tiles.forEach((item) => item.destroy());
+				}
+			}
+		} finally {
+			source.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"strict swaps seat a taller tile before a closer single cell and return caller order",
+	(assert) => {
+		const origin = { column: 1, row: 1, columnSpan: 2, rowSpan: 2 };
+		const source = createItem(origin);
+		const small = createItem({ column: 3, row: 1 });
+		const tall = createItem({ column: 4, row: 1, rowSpan: 2 });
+		const allItems = [source, small, tall];
+		try {
+			const result = CellGridHelper.findMultiItemDisplacement({
+				draggedSourceRect: origin,
+				draggedNewRect: { ...origin, column: 3 },
+				occupyingItems: [small, tall],
+				allItems,
+				draggedItemId: source.getId(),
+				maxColumns: 4,
+				maxRows: 2,
+				placementMode: "Strict",
+			});
+			assert.deepEqual(
+				result?.map((p) => [p.item.getId(), p.column, p.row]),
+				[
+					[small.getId(), 2, 1],
+					[tall.getId(), 1, 1],
+				],
+			);
+		} finally {
+			allItems.forEach((item) => item.destroy());
+		}
+	},
+);
+
+QUnit.test(
+	"a vertical swap lets a tall occupant keep the part of its footprint outside the drop",
+	(assert) => {
+		const origin = { column: 3, row: 1, columnSpan: 1, rowSpan: 1 };
+		const source = createItem(origin);
+		const tall = createItem({ column: 3, row: 2, rowSpan: 2 });
+		try {
+			const result = CellGridHelper.findMultiItemDisplacement({
+				draggedSourceRect: origin,
+				draggedNewRect: { ...origin, row: 3 },
+				occupyingItems: [tall],
+				allItems: [source, tall],
+				draggedItemId: source.getId(),
+				maxColumns: 5,
+				maxRows: 4,
+				placementMode: "NearestFit",
+			});
+			assert.deepEqual(
+				result?.map((p) => [p.column, p.row]),
+				[[3, 1]],
+			);
+		} finally {
+			source.destroy();
+			tall.destroy();
+		}
+	},
+);
+
 QUnit.test("Strict: two 1x1s tile exactly into 2x1 source area", (assert: Assert) => {
 	// Dragged 2x1 from (1,1) drops onto (3,1). Two 1x1s currently at (3,1) and (4,1)
 	// must be displaced. In Strict mode they can only go to the dragged source area,
@@ -1839,6 +2147,40 @@ QUnit.test("NearestFit: greedy places two items in free cells", (assert: Assert)
 	assert.deepEqual(positions, ["1,1", "2,1"], "Both fall into vacated source");
 });
 
+QUnit.test(
+	"NearestFit backtracks when the closest slot splits the only usable column",
+	(assert) => {
+		// Moving a horizontal tile down one row leaves a single column for two vertical
+		// tiles. Taking rows 2-3 first would strand the other tile.
+		const origin = { column: 2, row: 1, columnSpan: 2, rowSpan: 1 };
+		const source = createItem(origin);
+		const occupants = [2, 3].map((column) => createItem({ column, row: 2, rowSpan: 2 }));
+		const blockers = [2, 3].map((column) => createItem({ column, row: 4 }));
+		const allItems = [source, ...occupants, ...blockers];
+		try {
+			const result = CellGridHelper.findMultiItemDisplacement({
+				draggedNewRect: { ...origin, row: 2 },
+				draggedSourceRect: origin,
+				maxColumns: 3,
+				maxRows: 4,
+				allItems,
+				occupyingItems: occupants,
+				draggedItemId: source.getId(),
+				placementMode: "NearestFit",
+			});
+			assert.deepEqual(
+				result?.map((p) => [p.item.getId(), p.column, p.row]),
+				[
+					[occupants[0].getId(), 1, 1],
+					[occupants[1].getId(), 1, 3],
+				],
+			);
+		} finally {
+			allItems.forEach((item) => item.destroy());
+		}
+	},
+);
+
 QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert: Assert) => {
 	// 3x1 grid, fully occupied except the source. Dragged 1x1 at (1,1) drops onto
 	// (2,1). Displaced items: a (1x1 at 2,1), b (1x1 at 3,1). After dragged leaves
@@ -1859,47 +2201,49 @@ QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert
 	assert.strictEqual(result, null, "No valid assignment → null");
 });
 
-QUnit.test(
-	"NearestFit: state cap prevents runaway on pathological input",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		// 15x1 grid: dragged 1x1 at (1,1) drops as an 8x1 rect over cols 1..8,
-		// displacing 7 items at cols 2..8. A blocker at col 15 leaves only cols
-		// 9..14 free: 6 cells for 7 items, so greedy fails and backtracking
-		// branches 3 ways per level without a solution (~450 searches uncapped).
-		const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
-		const blocker = createItem({ key: "x", column: 15, row: 1, columnSpan: 1, rowSpan: 1 });
-		const occupying: CellGridItem[] = [];
-		for (let i = 0; i < 7; i++) {
-			occupying.push(
-				createItem({
-					key: `o${i}`,
-					column: 2 + i,
-					row: 1,
-					columnSpan: 1,
-					rowSpan: 1,
-				}),
-			);
-		}
-		// The blocker's spans are read once per candidate search, which makes
-		// the number of visited search states observable.
-		const searches = this.spy(blocker, "getEffectiveSpans");
-		const result = CellGridHelper.findMultiItemDisplacement({
-			draggedNewRect: { column: 1, row: 1, columnSpan: 8, rowSpan: 1 },
-			draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			occupyingItems: occupying,
-			maxColumns: 15,
-			maxRows: 1,
-			allItems: [draggedItem, blocker, ...occupying],
-			draggedItemId: draggedItem.getId(),
-			placementMode: "NearestFit",
-		});
-		assert.strictEqual(result, null, "No valid assignment (6 free cells for 7 items)");
-		assert.ok(
-			searches.callCount < 100,
-			`State cap bounds the search (actual: ${searches.callCount} searches)`,
+QUnit.test("NearestFit: state cap prevents runaway on pathological input", (assert: Assert) => {
+	// 15x1 grid: dragged 1x1 at (1,1) drops as an 8x1 rect over cols 1..8,
+	// displacing 7 items at cols 2..8. A blocker at col 15 leaves only cols
+	// 9..14 free: 6 cells for 7 items, so greedy fails and backtracking
+	// branches 3 ways per level without a solution (~450 searches uncapped).
+	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+	const blocker = createItem({ key: "x", column: 15, row: 1, columnSpan: 1, rowSpan: 1 });
+	const occupying: CellGridItem[] = [];
+	for (let i = 0; i < 7; i++) {
+		occupying.push(
+			createItem({
+				key: `o${i}`,
+				column: 2 + i,
+				row: 1,
+				columnSpan: 1,
+				rowSpan: 1,
+			}),
 		);
-	},
-);
+	}
+	// The blocker's spans are read once per candidate search, which makes
+	// the number of visited search states observable.
+	let searches = 0;
+	const spans = blocker.getEffectiveSpans();
+	blocker.getEffectiveSpans = () => {
+		searches++;
+		return spans;
+	};
+	const result = CellGridHelper.findMultiItemDisplacement({
+		draggedNewRect: { column: 1, row: 1, columnSpan: 8, rowSpan: 1 },
+		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		occupyingItems: occupying,
+		maxColumns: 15,
+		maxRows: 1,
+		allItems: [draggedItem, blocker, ...occupying],
+		draggedItemId: draggedItem.getId(),
+		placementMode: "NearestFit",
+	});
+	assert.strictEqual(result, null, "No valid assignment (6 free cells for 7 items)");
+	assert.ok(
+		searches > 0 && searches < 100,
+		`State cap bounds the search (actual: ${searches} searches)`,
+	);
+});
 
 QUnit.test("occupyingItems empty → returns empty array", (assert: Assert) => {
 	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });

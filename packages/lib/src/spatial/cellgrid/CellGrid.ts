@@ -9,15 +9,10 @@ import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
 import { InvisibleMessageMode, type CSSSize } from "sap/ui/core/library";
 import type CSSGridTrack from "../CSSGridTrack";
-import DragInfo, {
-	type DragInfo$DragEndEvent,
-	type DragInfo$DragStartEvent,
-} from "sap/ui/core/dnd/DragInfo";
-import DropInfo, {
-	type DropInfo$DragEnterEvent,
-	type DropInfo$DragOverEvent,
-	type DropInfo$DropEvent,
-} from "sap/ui/core/dnd/DropInfo";
+import GridDragDrop from "../GridDragDrop";
+import { navigationPlan, findStrictSwapPosition, spansForRotation } from "../GridGeometry";
+import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
+import type { DropInfo$DragOverEvent, DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import type { DragSession } from "sap/ui/core/dnd/DragAndDrop";
 import CellGridRenderer from "./CellGridRenderer";
 import CellGridItem, { type NestIndex } from "./CellGridItem";
@@ -32,6 +27,7 @@ import {
 	mapPhysicalToLogical,
 } from "./CellGridHelper";
 import {
+	applyRovingTabIndex,
 	markAndCheckRepeat,
 	readGridGeometry,
 	syncSelectedKeyDom,
@@ -42,18 +38,12 @@ import {
 import { buildNestIndex, rejectsNest } from "./NestIndex";
 import { FlipAnimator } from "./FlipAnimator";
 import { CellGridDropIndicator } from "./CellGridDropIndicator";
-import {
-	CellGridResizeController,
-	type KeyboardResizeState,
-	type PointerResizeState,
-} from "./CellGridResizeController";
+import { CellGridResizeController } from "./CellGridResizeController";
+import type { CellGridGesture, KeyboardDragState } from "./CellGridGesture";
 import type DropAction from "../DropAction";
 import type CellGridDragResult from "./CellGridDragResult";
 import type DisplacementPlacement from "./DisplacementPlacement";
 import type Rotation from "./Rotation";
-
-/** @internal */
-export { SWAP_ANIMATION_ID } from "./FlipAnimator";
 
 export type { default as CellGridDragResult } from "./CellGridDragResult";
 export type { default as DisplacementPlacement } from "./DisplacementPlacement";
@@ -63,6 +53,7 @@ export type { default as DisplacementPlacement } from "./DisplacementPlacement";
  * `@ui5/ts-interface-generator` emits `Function | null` from the
  * `type: "function"` metadata and cannot refine it further, so consumers can
  * type their predicate against this alias (e.g. `const fn: CellGridDropFilter = ...`).
+ * @since 0.1.0
  */
 export type CellGridDropFilter = (
 	draggedItem: CellGridItem,
@@ -131,6 +122,33 @@ interface Frame {
 	rows: number;
 	/** Rotation in degrees. Always `0` for inner frames. */
 	rotation: number;
+}
+
+interface DropPlan {
+	action: DropAction;
+	occupyingItems: CellGridItem[];
+	displacedPlacements: DisplacementPlacement[];
+	targetParent: CellGridItem | null;
+}
+
+function sameDropPlan(original: DropPlan, current: DropPlan): boolean {
+	return (
+		original.action === current.action &&
+		original.occupyingItems.length === current.occupyingItems.length &&
+		current.occupyingItems.every((item, index) => item === original.occupyingItems[index]) &&
+		original.displacedPlacements.length === current.displacedPlacements.length &&
+		current.displacedPlacements.every((placement, index) => {
+			const expected = original.displacedPlacements[index];
+			return (
+				placement.item === expected.item &&
+				placement.itemKey === expected.itemKey &&
+				placement.column === expected.column &&
+				placement.row === expected.row &&
+				placement.parent === expected.parent &&
+				placement.parentKey === expected.parentKey
+			);
+		})
+	);
 }
 
 /**
@@ -917,9 +935,8 @@ export default class CellGrid extends Control {
 
 	static readonly renderer: Partial<typeof CellGridRenderer> = CellGridRenderer;
 
-	private _dndConfigured!: boolean;
-	private _internalDragInfo!: DragInfo | null;
-	private _internalDropInfo!: DropInfo | null;
+	private _dragDrop!: GridDragDrop;
+	declare private _applicationDelegates?: Map<object, object | undefined>;
 	/**
 	 * Reference to the item that currently owns the roving tabindex.
 	 * `null` before any cell has been focused (initial render) - the
@@ -930,25 +947,13 @@ export default class CellGrid extends Control {
 	private _focusedItem!: CellGridItem | null;
 	private _rendererApi: CellGridRendererApi | null = null;
 	private _domListenerController!: AbortController | undefined;
-	private _keyboardDragState!:
-		| {
-				draggedItem: CellGridItem;
-				targetParent: CellGridItem | null;
-				indicatorCol: number;
-				indicatorRow: number;
-				indicatorAction: DropAction;
-				tentativeRotation: Rotation;
-		  }
-		| undefined;
-	private _tapMoveItem!: CellGridItem | undefined;
+	private _gesture!: CellGridGesture;
 
 	private _flipAnimator!: FlipAnimator;
 	private _dropIndicator!: CellGridDropIndicator;
 	private _resizeController!: CellGridResizeController;
-	private _keyboardResizeState!: KeyboardResizeState | undefined;
 	private _ownsResizeShortcut = false;
 	private _ownsRotateShortcut = false;
-	private _pointerResizeState!: PointerResizeState | undefined;
 	/** Monotonic render counter used to invalidate mid-drag session caches after a re-render. */
 	private _renderEpoch!: number;
 
@@ -960,15 +965,10 @@ export default class CellGrid extends Control {
 
 	init(): void {
 		super.init();
-		this._dndConfigured = false;
-		this._internalDragInfo = null;
-		this._internalDropInfo = null;
+		this._dragDrop = new GridDragDrop();
 		this._focusedItem = null;
 		this._domListenerController = undefined;
-		this._keyboardDragState = undefined;
-		this._keyboardResizeState = undefined;
-		this._pointerResizeState = undefined;
-		this._tapMoveItem = undefined;
+		this._gesture = { kind: "idle" };
 		this._renderEpoch = 0;
 		this._flipAnimator = new FlipAnimator(() => this.getItems());
 		this._dropIndicator = new CellGridDropIndicator({
@@ -983,15 +983,19 @@ export default class CellGrid extends Control {
 			getResourceBundle: () => this._getResourceBundle(),
 		});
 		this._resizeController = new CellGridResizeController({
-			getPointerState: () => this._pointerResizeState,
+			getPointerState: () =>
+				this._gesture.kind === "pointerResize" ? this._gesture.state : undefined,
 			setPointerState: (state) => {
-				this._pointerResizeState = state;
+				if (state) this._gesture = { kind: "pointerResize", state };
+				else if (this._gesture.kind === "pointerResize") this._gesture = { kind: "idle" };
 			},
-			getKeyboardState: () => this._keyboardResizeState,
+			getKeyboardState: () =>
+				this._gesture.kind === "keyboardResize" ? this._gesture.state : undefined,
 			setKeyboardState: (state) => {
-				this._keyboardResizeState = state;
+				if (state) this._gesture = { kind: "keyboardResize", state };
+				else if (this._gesture.kind === "keyboardResize") this._gesture = { kind: "idle" };
 			},
-			isGestureItemAlive: (item) => CellGrid._isGestureItemAlive(item),
+			isGestureItemAlive: (item) => this._isGestureItemAlive(item),
 			getResizeEnabled: () => this.getResizeEnabled(),
 			getAutoUpdate: () => this.getAutoUpdate(),
 			getGridDomRef: () => this._getGridDomRef(),
@@ -1011,14 +1015,17 @@ export default class CellGrid extends Control {
 				this.fireResize(params);
 			},
 			announce: (key, ...args) => this._announce(key, ...args),
-			cancelKeyboardDrag: () => this._cancelKeyboardDrag(),
-			cancelTapMove: () => this._cancelTapMove(),
+			cancelMove: () => {
+				if (this._gesture.kind === "tapMove") this._cancelTapMove();
+				else this._cancelKeyboardDrag();
+				return !this.isDestroyed() && this._gesture.kind === "idle";
+			},
 		});
 		// Register UI5 event delegates so the framework dispatches
 		// onBeforeRendering / onAfterRendering to each collaborator automatically.
-		this.addEventDelegate(this._dropIndicator, this._dropIndicator);
-		this.addEventDelegate(this._flipAnimator, this._flipAnimator);
-		this.addEventDelegate(this._resizeController, this._resizeController);
+		super.addEventDelegate(this._dropIndicator, this._dropIndicator);
+		super.addEventDelegate(this._flipAnimator, this._flipAnimator);
+		super.addEventDelegate(this._resizeController, this._resizeController);
 	}
 
 	/** The roving tab-stop cell, so `focus()` lands where Tab would. */
@@ -1205,19 +1212,6 @@ export default class CellGrid extends Control {
 		return Lib.getResourceBundleFor("ui5.misc.util");
 	}
 
-	/**
-	 * Get effective spans for a given rotation value (used for tentative rotation during DnD).
-	 */
-	private _getSpansForRotation(
-		item: CellGridItem,
-		rotation: Rotation,
-	): { columnSpan: number; rowSpan: number } {
-		if (rotation === 90 || rotation === 270) {
-			return { columnSpan: item.getRowSpan(), rowSpan: item.getColumnSpan() };
-		}
-		return { columnSpan: item.getColumnSpan(), rowSpan: item.getRowSpan() };
-	}
-
 	private _announce(key: string, ...args: (string | number)[]): void {
 		const rb = this._getResourceBundle();
 		if (!rb) return;
@@ -1377,7 +1371,7 @@ export default class CellGrid extends Control {
 	 * tap-move pickup.
 	 */
 	setTapMoveEnabled(value: boolean): this {
-		if (!value && this._tapMoveItem) {
+		if (!value && this._gesture.kind === "tapMove") {
 			this._cancelTapMove();
 		}
 		this.setProperty("tapMoveEnabled", value, true);
@@ -1477,41 +1471,6 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Validates a proposed resize for `item`. Delegates to
-	 * `CellGridResizeController#validateResize` (using `checkCollision` on the
-	 * item's frame, supporting nested inner frames) with the item itself
-	 * excluded from the scan, rejecting spans below the 1x1 floor.
-	 *
-	 * Caller passes _logical_ spans (the values that will be written to
-	 * `setColumnSpan` / `setRowSpan`); the helper handles the rotation
-	 * translation internally.
-	 *
-	 * @internal Exposed for unit tests.
-	 */
-	_validateResize(
-		item: CellGridItem,
-		newColSpan: number,
-		newRowSpan: number,
-	): { fits: boolean; collidingItems: CellGridItem[] } {
-		return this._resizeController.validateResize(item, newColSpan, newRowSpan);
-	}
-
-	/** @internal Exposed for unit tests. */
-	_onResizePointerDown(event: PointerEvent, grip: HTMLElement): void {
-		this._resizeController.onPointerDown(event, grip);
-	}
-
-	/** @internal Exposed for unit tests. */
-	_onResizePointerMove(event: PointerEvent, item: CellGridItem): void {
-		this._resizeController.onPointerMove(event, item);
-	}
-
-	/** @internal Exposed for unit tests. */
-	_onResizePointerUp(event: PointerEvent, item: CellGridItem): void {
-		this._resizeController.onPointerUp(event, item);
-	}
-
-	/**
 	 * Suggest the nearest grid cell where a rectangle of the given span would
 	 * fit without colliding with any existing item or exceeding grid bounds.
 	 *
@@ -1573,34 +1532,59 @@ export default class CellGrid extends Control {
 		});
 	}
 
-	private static _isGestureItemAlive(item: CellGridItem): boolean {
+	private _isGestureItemAlive(item: CellGridItem): boolean {
 		return (
+			!this.isDestroyed() &&
 			!item.isDestroyed() &&
 			item.getVisible() &&
-			item.getParent() !== null &&
+			item.getParent() === this &&
 			item.getAncestorItems().every((a) => a.getVisible())
 		);
 	}
 
+	private _canDrag(item: CellGridItem | undefined): item is CellGridItem {
+		return (
+			!this.isDestroyed() &&
+			this.getDragDropEnabled() &&
+			!!item &&
+			this._isGestureItemAlive(item) &&
+			item.getMovable()
+		);
+	}
+
+	private _isCurrentDrag(state: KeyboardDragState): boolean {
+		return (
+			this._gesture.kind === "keyboardDrag" &&
+			this._gesture.state === state &&
+			this._canDrag(state.draggedItem)
+		);
+	}
+
+	private _requestDrag(item: CellGridItem, browserEvent?: Event | jQuery.Event): boolean {
+		if (this._gesture.kind !== "idle" || !this._canDrag(item)) return false;
+		const allowed = this.fireDragStart({
+			draggedItem: item,
+			sourceColumn: item.getColumn(),
+			sourceRow: item.getRow(),
+			browserEvent,
+		});
+		return allowed && this._gesture.kind === "idle" && this._canDrag(item);
+	}
+
 	private _pruneStaleGesturesBeforeRender(): void {
-		const dragState = this._keyboardDragState;
+		const dragState = this._gesture.kind === "keyboardDrag" ? this._gesture.state : undefined;
 		if (
 			dragState &&
-			(!CellGrid._isGestureItemAlive(dragState.draggedItem) ||
-				!dragState.draggedItem.getMovable() ||
-				!this.getDragDropEnabled() ||
+			(!this._canDrag(dragState.draggedItem) ||
 				(dragState.targetParent != null &&
-					(!CellGrid._isGestureItemAlive(dragState.targetParent) ||
+					(!this._isGestureItemAlive(dragState.targetParent) ||
 						!dragState.targetParent.isContainer())))
 		) {
 			this._cancelKeyboardDrag();
 		}
 		if (
-			this._tapMoveItem &&
-			(!CellGrid._isGestureItemAlive(this._tapMoveItem) ||
-				!this._tapMoveItem.getMovable() ||
-				!this.getDragDropEnabled() ||
-				!this.getTapMoveEnabled())
+			this._gesture.kind === "tapMove" &&
+			(!this._canDrag(this._gesture.item) || !this.getTapMoveEnabled())
 		) {
 			this._cancelTapMove();
 		}
@@ -1611,55 +1595,12 @@ export default class CellGrid extends Control {
 		// cannot commit any more; end it instead of leaving it to a later Space/tap.
 		this._pruneStaleGesturesBeforeRender();
 
-		// Only recreate internal DnD config when the enabled state changes
-		// (or if a consumer removed/destroyed our internal configs).
-		// Destroying `_internalDragInfo` wipes its EventProvider registry,
-		// so an in-flight mouse drag never reaches its `dragEnd`; keyboard
-		// drags are cancelled below while their config still exists.
-		// Consumer-attached `dragDropConfig` entries are preserved untouched.
-		const shouldEnable = this.getDragDropEnabled();
-		const needsTeardown =
-			!shouldEnable &&
-			Boolean(this._dndConfigured || this._internalDragInfo || this._internalDropInfo);
-		const needsSetup =
-			shouldEnable && (!this._dndConfigured || !this._areInternalDndConfigsAlive());
-		if (needsTeardown || needsSetup) {
-			if (!shouldEnable && this._keyboardDragState) {
-				this._cancelKeyboardDrag();
-			}
-			this._internalDragInfo?.destroy();
-			this._internalDragInfo = null;
-			this._internalDropInfo?.destroy();
-			this._internalDropInfo = null;
-			if (shouldEnable) {
-				// The group keeps another CellGrid's DropInfo from accepting
-				// this control's items (a DropInfo without a group accepts any drag).
-				const dragInfo = new DragInfo({
-					sourceAggregation: "items",
-					groupName: this.getId(),
-				});
-				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) =>
-					this._onDragStart(event),
-				);
-				dragInfo.attachDragEnd((event) => this._onDragEnd(event));
-				this._internalDragInfo = dragInfo;
-				this.addDragDropConfig(dragInfo);
-
-				const dropInfo = new DropInfo({ groupName: this.getId() });
-				// Suppress the framework's full-box `.sapUiDnDIndicator` overlay:
-				// CellGrid renders its own cell-level footprint & swap indicators,
-				// and OpenUI5's `On` indicator uses an opaque background in HCB
-				// and Horizon Dark (1.154+) that otherwise occludes all cells.
-				dropInfo.attachDragEnter((event: DropInfo$DragEnterEvent) => {
-					event.getParameter("dragSession")?.setIndicatorConfig?.({ display: "none" });
-				});
-				dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
-				dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
-				this._internalDropInfo = dropInfo;
-				this.addDragDropConfig(dropInfo);
-			}
-			this._dndConfigured = shouldEnable;
-		}
+		this._dragDrop.sync(this, this.getDragDropEnabled(), {
+			start: this._onDragStart,
+			end: this._onDragEnd,
+			over: this._onDragOver,
+			drop: this._onDrop,
+		});
 	}
 
 	onAfterRendering(): void {
@@ -1683,6 +1624,7 @@ export default class CellGrid extends Control {
 		this._repaintKeyboardGesture();
 	}
 
+	/** Tracks focus across root and nested cells to keep a single tab stop. */
 	onfocusin(event: jQuery.Event): void {
 		const target = event.target as HTMLElement | null;
 		if (!target) return;
@@ -1692,6 +1634,7 @@ export default class CellGrid extends Control {
 		this._applyTabStop();
 	}
 
+	/** Releases shortcuts on focus change and cancels keyboard gestures when focus leaves the grid. */
 	onfocusout(event: jQuery.Event): void {
 		this._ownsResizeShortcut = false;
 		this._ownsRotateShortcut = false;
@@ -1699,10 +1642,10 @@ export default class CellGrid extends Control {
 		const related = event.relatedTarget as HTMLElement | null;
 		const focusLeftControl = !domRef || !related || !domRef.contains(related);
 		if (!focusLeftControl) return;
-		if (this._keyboardDragState) {
+		if (this._gesture.kind === "keyboardDrag") {
 			this._cancelKeyboardDrag();
 		}
-		if (this._keyboardResizeState) {
+		if (this._gesture.kind === "keyboardResize") {
 			this._resizeController.cancelKeyboardResize();
 		}
 	}
@@ -1722,29 +1665,28 @@ export default class CellGrid extends Control {
 	 */
 	private _applyTabStop(): void {
 		const stop = this._getTabStopItem()?.getDomRef() ?? null;
-		for (const item of this.getItems()) {
-			const dom = item.getDomRef();
-			dom?.setAttribute("tabindex", dom === stop ? "0" : "-1");
-		}
+		applyRovingTabIndex(
+			this.getItems()
+				.map((item) => item.getDomRef())
+				.filter((dom): dom is HTMLElement => dom !== null),
+			stop,
+		);
 	}
 
 	/**
 	 * Repaints the indicator for an active keyboard drag or tap-move
-	 * (`_tapMoveItem`); keyboard resize is handled separately. The renderer
+	 * (`tapMove`). Keyboard resize is handled separately. The renderer
 	 * emits cells and the indicator with no gesture feedback, so a render
 	 * mid-gesture (a bound property update, say) would otherwise hide it while
 	 * the gesture is still running.
 	 */
 	private _repaintKeyboardGesture(): void {
-		const dragState = this._keyboardDragState;
+		const dragState = this._gesture.kind === "keyboardDrag" ? this._gesture.state : undefined;
 		if (dragState) {
 			dragState.draggedItem
 				.getDomRef()
 				?.classList.add("ui5MiscUtilCellGridCell--keyboardDragging");
-			const spans = this._getSpansForRotation(
-				dragState.draggedItem,
-				dragState.tentativeRotation,
-			);
+			const spans = spansForRotation(dragState.draggedItem, dragState.tentativeRotation);
 			const dragFrameParent = dragState.targetParent ?? null;
 			const resolved = this._resolveDropAction(
 				dragState.draggedItem,
@@ -1753,6 +1695,7 @@ export default class CellGrid extends Control {
 				spans,
 				dragFrameParent,
 			);
+			if (!this._isCurrentDrag(dragState)) return;
 			dragState.indicatorAction = resolved.action;
 			this._dropIndicator.showIn(
 				dragFrameParent,
@@ -1764,8 +1707,8 @@ export default class CellGrid extends Control {
 				resolved.displacedPlacements,
 			);
 		}
-		if (this._tapMoveItem) {
-			this._tapMoveItem.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--tapPicked");
+		if (this._gesture.kind === "tapMove") {
+			this._gesture.item.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--tapPicked");
 		}
 	}
 
@@ -1811,6 +1754,7 @@ export default class CellGrid extends Control {
 		return { gridRef, target };
 	}
 
+	/** Resolves a tap to an item or grid position before firing `press`. */
 	ontap(event: jQuery.Event & MarkedEvent): void {
 		const valid = this._getValidTapTarget(event);
 		if (!valid) return;
@@ -1826,6 +1770,7 @@ export default class CellGrid extends Control {
 		}
 
 		// Item hit: report the item's logical anchor. No pixel math needed.
+		if (this.isDestroyed() || (hitItem && !this._isGestureItemAlive(hitItem))) return;
 		if (hitItem) {
 			this._firePressAt(hitItem.getColumn(), hitItem.getRow(), hitItem, event, nativeEvent);
 			return;
@@ -1865,11 +1810,12 @@ export default class CellGrid extends Control {
 		nativeEvent: Event | jQuery.Event,
 	): boolean {
 		if (!this.getTapMoveEnabled() || !this.getDragDropEnabled()) return false;
-		const picked = this._tapMoveItem;
-		if (!picked) {
+		if (this._gesture.kind === "idle") {
 			if (!hitItem || !hitItem.getMovable()) return false;
 			return this._beginTapMove(hitItem, event, nativeEvent);
 		}
+		if (this._gesture.kind !== "tapMove") return false;
+		const picked = this._gesture.item;
 
 		event.setMarked?.();
 		if (hitItem === picked) {
@@ -1892,15 +1838,9 @@ export default class CellGrid extends Control {
 		event: jQuery.Event & MarkedEvent,
 		nativeEvent: Event | jQuery.Event,
 	): boolean {
-		const allowed = this.fireDragStart({
-			draggedItem: item,
-			sourceColumn: item.getColumn(),
-			sourceRow: item.getRow(),
-			browserEvent: nativeEvent,
-		});
-		if (!allowed) return false;
+		if (!this._requestDrag(item, nativeEvent) || !this.getTapMoveEnabled()) return false;
 		event.setMarked?.();
-		this._tapMoveItem = item;
+		this._gesture = { kind: "tapMove", item };
 		item.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--tapPicked");
 		this._announce(
 			"CELLGRID_A11Y_PICKED_UP",
@@ -1946,6 +1886,7 @@ export default class CellGrid extends Control {
 		targetRow: number,
 		browserEvent: Event | jQuery.Event,
 	): void {
+		const gesture = this._gesture;
 		const sourceParent = this._getNestParentItem(draggedItem);
 		const sourceCol = draggedItem.getColumn();
 		const sourceRow = draggedItem.getRow();
@@ -1968,9 +1909,15 @@ export default class CellGrid extends Control {
 			targetRotation: draggedItem.getRotation(),
 			resolved,
 			browserEvent,
+			isCurrent: () => this._gesture === gesture && this.getTapMoveEnabled(),
 			beforeCommit: () => this._clearTapMoveState(draggedItem),
 		});
+		if (!result) {
+			if (this._gesture === gesture) this._cancelTapMove(browserEvent);
+			return;
+		}
 		this.fireDragEnd({ draggedItem, browserEvent });
+		if (!this._isGestureItemAlive(draggedItem)) return;
 
 		if (result.success) {
 			this._announce(
@@ -1997,11 +1944,12 @@ export default class CellGrid extends Control {
 		targetCol: number;
 		targetRow: number;
 		targetRotation: Rotation;
-		resolved: ReturnType<CellGrid["_resolveDropAction"]>;
+		resolved: DropPlan;
 		browserEvent?: Event | jQuery.Event;
+		isCurrent?: () => boolean;
 		beforeCommit?: () => void;
 		onBeforeAutoUpdate?: () => void;
-	}): CellGridDragResult {
+	}): CellGridDragResult | undefined {
 		const {
 			draggedItem,
 			sourceParent,
@@ -2015,25 +1963,52 @@ export default class CellGrid extends Control {
 			beforeCommit,
 			onBeforeAutoUpdate,
 		} = params;
-		const sourceParentKey = this._frameKey(sourceParent);
+		const sourceRotation = draggedItem.getRotation();
+		const isCurrent = () =>
+			this._canDrag(draggedItem) &&
+			this._getNestParentItem(draggedItem) === sourceParent &&
+			draggedItem.getColumn() === sourceCol &&
+			draggedItem.getRow() === sourceRow &&
+			draggedItem.getRotation() === sourceRotation &&
+			(params.isCurrent?.() ?? true) &&
+			(!resolved.targetParent ||
+				(this._isGestureItemAlive(resolved.targetParent) &&
+					resolved.targetParent.isContainer())) &&
+			resolved.displacedPlacements.every(
+				({ item }) => this._isGestureItemAlive(item) && item.getDisplaceable(),
+			);
+		if (!isCurrent()) return;
 		const targetParent = resolved.targetParent;
-		const targetParentKey = this._frameKey(targetParent);
-
-		const allowed = this.fireDropRequested({
+		const drop = {
 			draggedItem,
 			sourceParent: sourceParent ?? undefined,
-			sourceParentKey,
+			sourceParentKey: this._frameKey(sourceParent),
 			targetParent: targetParent ?? undefined,
-			targetParentKey,
+			targetParentKey: this._frameKey(targetParent),
 			targetColumn: targetCol,
-			targetRow: targetRow,
+			targetRow,
 			targetRotation,
 			occupyingItems: resolved.occupyingItems,
 			action: resolved.action,
-			displacedPlacements: resolved.displacedPlacements,
 			browserEvent,
+		};
+		const allowed = this.fireDropRequested({
+			...drop,
+			displacedPlacements: resolved.displacedPlacements,
 		});
 
+		// The application can synchronously replace a binding or cancel the gesture.
+		if (!isCurrent()) return;
+		if (allowed && resolved.action !== "Blocked") {
+			const current = this._planDrop(
+				draggedItem,
+				targetCol,
+				targetRow,
+				spansForRotation(draggedItem, targetRotation),
+				targetParent,
+			);
+			if (!sameDropPlan(resolved, current)) return;
+		}
 		beforeCommit?.();
 
 		let result: CellGridDragResult;
@@ -2051,34 +2026,24 @@ export default class CellGrid extends Control {
 		}
 
 		this.fireDrop({
-			draggedItem,
-			sourceParent: sourceParent ?? undefined,
-			sourceParentKey,
+			...drop,
 			sourceColumn: sourceCol,
-			sourceRow: sourceRow,
-			targetParent: targetParent ?? undefined,
-			targetParentKey,
-			targetColumn: targetCol,
-			targetRow: targetRow,
-			targetRotation,
-			occupyingItems: resolved.occupyingItems,
+			sourceRow,
 			displacedPlacements: committedPlacements,
-			action: resolved.action,
 			result,
-			browserEvent,
 		});
 
-		return result;
+		return this.isDestroyed() ? undefined : result;
 	}
 
 	private _clearTapMoveState(item: CellGridItem): void {
 		item.getDomRef()?.classList.remove("ui5MiscUtilCellGridCell--tapPicked");
-		this._tapMoveItem = undefined;
+		this._gesture = { kind: "idle" };
 	}
 
 	private _cancelTapMove(browserEvent?: Event | jQuery.Event): void {
-		const item = this._tapMoveItem;
-		if (!item) return;
+		if (this._gesture.kind !== "tapMove") return;
+		const item = this._gesture.item;
 		this._clearTapMoveState(item);
 		this.fireDragEnd({ draggedItem: item, browserEvent });
 	}
@@ -2153,27 +2118,20 @@ export default class CellGrid extends Control {
 		if (!draggedControl) return;
 
 		if (
-			this._pointerResizeState ||
+			(this._gesture.kind !== "idle" && this._gesture.kind !== "tapMove") ||
 			(browserEvent.target as HTMLElement | null)?.closest?.("[data-cellgrid-resize-grip]")
 		) {
 			event.preventDefault();
 			return;
 		}
 
-		if (!draggedControl.getMovable()) {
+		if (!this._canDrag(draggedControl)) {
 			event.preventDefault();
 			return;
 		}
 
 		this._cancelTapMove(browserEvent);
-
-		const allowed = this.fireDragStart({
-			draggedItem: draggedControl,
-			sourceColumn: draggedControl.getColumn(),
-			sourceRow: draggedControl.getRow(),
-			browserEvent,
-		});
-		if (!allowed) {
+		if (!this._requestDrag(draggedControl, browserEvent)) {
 			event.preventDefault();
 			return;
 		}
@@ -2227,7 +2185,11 @@ export default class CellGrid extends Control {
 		const draggedControl = dragSession.getComplexData("cellGridDraggedControl") as
 			| CellGridItem
 			| undefined;
-		if (!draggedControl) return;
+		if (!this._canDrag(draggedControl)) {
+			dragSession.setComplexData?.("cellGridLastHover", undefined);
+			this._dropIndicator.remove();
+			return;
+		}
 
 		// Same resolution the commit uses, so the indicator can never point at
 		// a cell `_onDrop` would resolve differently. A null result means the
@@ -2281,6 +2243,10 @@ export default class CellGrid extends Control {
 			targetParent,
 		);
 
+		if (!this._canDrag(draggedControl)) {
+			this._dropIndicator.remove();
+			return;
+		}
 		this._dropIndicator.showIn(
 			targetParent,
 			targetCol,
@@ -2298,7 +2264,7 @@ export default class CellGrid extends Control {
 		const dragSession = event.getParameter("dragSession");
 		const browserEvent = event.getParameter("browserEvent");
 		const draggedControl = event.getParameter("draggedControl") as CellGridItem | undefined;
-		if (!dragSession || !browserEvent || !draggedControl) return;
+		if (!dragSession || !browserEvent || !this._canDrag(draggedControl)) return;
 
 		const cell = this._resolveDropCell(dragSession, browserEvent, draggedControl);
 		if (!cell) return;
@@ -2490,7 +2456,7 @@ export default class CellGrid extends Control {
 	 */
 	private _commitDrop(
 		draggedControl: CellGridItem,
-		resolved: ReturnType<CellGrid["_resolveDropAction"]>,
+		resolved: DropPlan,
 		targetCol: number,
 		targetRow: number,
 	): { result: CellGridDragResult; committedPlacements: DisplacementPlacement[] } {
@@ -2611,34 +2577,6 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * The primary walk (away from the focused item, along the pressed axis)
-	 * and the cross-axis band to scan at each step, in physical coordinates.
-	 */
-	private static _navigationPlan(
-		phys: { column: number; row: number; columnSpan: number; rowSpan: number },
-		dims: { cols: number; rows: number },
-		deltaCol: number,
-		deltaRow: number,
-	): { primary: number; limit: number; step: number; scanStart: number; scanEnd: number } {
-		if (deltaRow !== 0) {
-			return {
-				primary: deltaRow > 0 ? phys.row + phys.rowSpan : phys.row - 1,
-				limit: deltaRow > 0 ? dims.rows : 1,
-				step: deltaRow,
-				scanStart: phys.column,
-				scanEnd: phys.column + phys.columnSpan - 1,
-			};
-		}
-		return {
-			primary: deltaCol > 0 ? phys.column + phys.columnSpan : phys.column - 1,
-			limit: deltaCol > 0 ? dims.cols : 1,
-			step: deltaCol,
-			scanStart: phys.row,
-			scanEnd: phys.row + phys.rowSpan - 1,
-		};
-	}
-
-	/**
 	 * Navigate to the next item in a physical direction.
 	 *
 	 * Splits the move into a primary axis (the pressed direction) and a
@@ -2731,7 +2669,7 @@ export default class CellGrid extends Control {
 
 		const { phys, dims } = this._frameFootprint(from, frame);
 
-		const plan = CellGrid._navigationPlan(phys, dims, deltaCol, deltaRow);
+		const plan = navigationPlan(phys, dims, deltaCol, deltaRow);
 
 		// Iteration cap as an infinite-loop backstop on top of the range check.
 		const maxIterations = Math.max(dims.rows, dims.cols);
@@ -2795,6 +2733,7 @@ export default class CellGrid extends Control {
 		return this.getItems().some((it) => it.getDomRef() === event.target);
 	}
 
+	/** Commits a keyboard resize, picks up or drops a cell, or activates it when dragging is disabled. */
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -2803,18 +2742,19 @@ export default class CellGrid extends Control {
 		// Plain Space inside resize mode commits the proposed spans. Shift+Space
 		// is routed to `onsapspacemodifiers` and handles the toggle / commit
 		// itself; this branch covers the no-modifier commit path.
-		if (!this._keyboardResizeState && !this.getDragDropEnabled()) {
+		if (this._gesture.kind === "pointerResize") return;
+		if (this._gesture.kind !== "keyboardResize" && !this.getDragDropEnabled()) {
 			this.onsapenter(event);
 			return;
 		}
 		if (markAndCheckRepeat(event, keyboardEvent)) return;
-		if (this._keyboardResizeState) {
+		if (this._gesture.kind === "keyboardResize") {
 			this._resizeController.commitKeyboardResize(keyboardEvent);
 			return;
 		}
 
 		// Space toggles: pick up if idle, drop if dragging
-		if (this._keyboardDragState) {
+		if (this._gesture.kind === "keyboardDrag") {
 			this._executeKeyboardDrop(keyboardEvent);
 			return;
 		}
@@ -2831,45 +2771,43 @@ export default class CellGrid extends Control {
 	 */
 	private _beginKeyboardDrag(item: CellGridItem, keyboardEvent: KeyboardEvent | undefined): void {
 		this._cancelTapMove(keyboardEvent);
-		const allowed = this.fireDragStart({
-			draggedItem: item,
-			sourceColumn: item.getColumn(),
-			sourceRow: item.getRow(),
-			browserEvent: keyboardEvent,
-		});
-		if (!allowed) return;
+		if (!this._requestDrag(item, keyboardEvent)) return;
 
 		const targetParent = this._getNestParentItem(item);
-		this._keyboardDragState = {
-			draggedItem: item,
-			targetParent,
-			indicatorCol: item.getColumn(),
-			indicatorRow: item.getRow(),
-			indicatorAction: "Move",
-			tentativeRotation: item.getRotation(),
+		const column = item.getColumn();
+		const row = item.getRow();
+		const spans = item.getEffectiveSpans();
+		const resolved = this._resolveDropAction(item, column, row, spans, targetParent);
+		if (this._gesture.kind !== "idle" || !this._canDrag(item)) return;
+		this._gesture = {
+			kind: "keyboardDrag",
+			state: {
+				draggedItem: item,
+				targetParent,
+				indicatorCol: column,
+				indicatorRow: row,
+				indicatorAction: resolved.action,
+				tentativeRotation: item.getRotation(),
+			},
 		};
 
-		const spans = item.getEffectiveSpans();
 		this._dropIndicator.showIn(
 			targetParent,
-			item.getColumn(),
-			item.getRow(),
+			column,
+			row,
 			spans.columnSpan,
 			spans.rowSpan,
-			"Move",
-			[],
+			resolved.action,
+			resolved.displacedPlacements,
 		);
 
 		(item.getDomRef() as HTMLElement | null)?.classList.add(
 			"ui5MiscUtilCellGridCell--keyboardDragging",
 		);
 
-		this._announce(
-			"CELLGRID_A11Y_PICKED_UP",
-			item.getTitle() || item.getKey(),
-			item.getColumn(),
-			item.getRow(),
-		);
+		this._announce("CELLGRID_A11Y_PICKED_UP", item.getTitle() || item.getKey(), column, row);
+		if (resolved.action === "Blocked")
+			this._announce("CELLGRID_A11Y_INDICATOR_BLOCKED", column, row);
 	}
 
 	/**
@@ -2888,7 +2826,7 @@ export default class CellGrid extends Control {
 		if (!this._ownsResizeShortcut) return;
 		event.preventDefault();
 		if (markAndCheckRepeat(event, original)) return;
-		if (this._keyboardResizeState) {
+		if (this._gesture.kind === "keyboardResize") {
 			this._resizeController.commitKeyboardResize(original);
 			return;
 		}
@@ -2898,6 +2836,7 @@ export default class CellGrid extends Control {
 		this._resizeController.enterKeyboardResize(item);
 	}
 
+	/** Releases the Shift+Space resize shortcut or the R rotation shortcut. */
 	onkeyup(event: jQuery.Event): void {
 		if (event.key === " ") this._ownsResizeShortcut = false;
 		if (event.key === "r" || event.key === "R") this._ownsRotateShortcut = false;
@@ -2908,61 +2847,65 @@ export default class CellGrid extends Control {
 		return !!original?.shiftKey && !original.ctrlKey && !original.altKey && !original.metaKey;
 	}
 
+	/** Resizes, moves the drop indicator or shifts cell focus toward the visual right. */
 	onsapright(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
 		// Resize takes the arrow unfolded: it composes RTL with the control
 		// rotation itself, and folding here would apply RTL twice. Focus and
 		// drag move in grid space, where the horizontal axis flips under RTL.
-		if (this._keyboardResizeState) {
+		if (this._gesture.kind === "keyboardResize") {
 			this._resizeController.adjustKeyboardResize(1, 0);
 			return;
 		}
 		const deltaCol = Localization.getRTL() ? -1 : 1;
-		if (this._keyboardDragState) {
+		if (this._gesture.kind === "keyboardDrag") {
 			this._moveKeyboardIndicator(deltaCol, 0);
 		} else {
 			this._navigateDirection(deltaCol, 0);
 		}
 	}
 
+	/** Resizes, moves the drop indicator or shifts cell focus toward the visual left. */
 	onsapleft(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		if (this._keyboardResizeState) {
+		if (this._gesture.kind === "keyboardResize") {
 			this._resizeController.adjustKeyboardResize(-1, 0);
 			return;
 		}
 		const deltaCol = Localization.getRTL() ? 1 : -1;
-		if (this._keyboardDragState) {
+		if (this._gesture.kind === "keyboardDrag") {
 			this._moveKeyboardIndicator(deltaCol, 0);
 		} else {
 			this._navigateDirection(deltaCol, 0);
 		}
 	}
 
+	/** Adjusts a keyboard resize or drop downward, otherwise navigates to the cell below. */
 	onsapdown(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		if (this._keyboardResizeState) {
+		if (this._gesture.kind === "keyboardResize") {
 			this._resizeController.adjustKeyboardResize(0, 1);
 			return;
 		}
-		if (this._keyboardDragState) {
+		if (this._gesture.kind === "keyboardDrag") {
 			this._moveKeyboardIndicator(0, 1);
 		} else {
 			this._navigateDirection(0, 1);
 		}
 	}
 
+	/** Adjusts a keyboard resize or drop upward, otherwise navigates to the cell above. */
 	onsapup(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		if (this._keyboardResizeState) {
+		if (this._gesture.kind === "keyboardResize") {
 			this._resizeController.adjustKeyboardResize(0, -1);
 			return;
 		}
-		if (this._keyboardDragState) {
+		if (this._gesture.kind === "keyboardDrag") {
 			this._moveKeyboardIndicator(0, -1);
 		} else {
 			this._navigateDirection(0, -1);
@@ -3019,62 +2962,15 @@ export default class CellGrid extends Control {
 			rowSpan: draggedRowSpan,
 		};
 
-		// Strict: the displaced item relocates to an anchor whose footprint
-		// CONTAINS the dragged's source cell. Literal anchor-swap (anchor =
-		// source) is preferred; when that would overflow the grid or
-		// collide, fall back to shifted anchors. This avoids asymmetric
-		// swap behavior for differently-spanned items, e.g. a 1x1
-		// dragged onto the top cell of a 1x2 occupant can still swap,
-		// with the occupant shifting its footprint to contain the source.
 		if (this.getPlacementMode() === "Strict") {
-			const otherItems = items.filter(
-				(it) => it.getId() !== draggedId && it.getId() !== occItem.getId(),
-			);
-			const occCS = occSpans.columnSpan;
-			const occRS = occSpans.rowSpan;
-
-			const minAc = Math.max(1, sourceCol - occCS + 1);
-			const maxAc = Math.min(sourceCol, cols - occCS + 1);
-			const minAr = Math.max(1, sourceRow - occRS + 1);
-			const maxAr = Math.min(sourceRow, rows - occRS + 1);
-
-			const overlapsDraggedAt = (ac: number, ar: number): boolean => {
-				const overlapsCol = !(
-					draggedAtTarget.column >= ac + occCS ||
-					ac >= draggedAtTarget.column + draggedAtTarget.columnSpan
-				);
-				const overlapsRow = !(
-					draggedAtTarget.row >= ar + occRS ||
-					ar >= draggedAtTarget.row + draggedAtTarget.rowSpan
-				);
-				return overlapsCol && overlapsRow;
-			};
-
-			const candidates: Array<{ col: number; row: number; dist: number }> = [];
-			for (let ar = minAr; ar <= maxAr; ar++) {
-				for (let ac = minAc; ac <= maxAc; ac++) {
-					const dist = Math.abs(sourceCol - ac) + Math.abs(sourceRow - ar);
-					candidates.push({ col: ac, row: ar, dist });
-				}
-			}
-			candidates.sort((a, b) => a.dist - b.dist);
-
-			for (const cand of candidates) {
-				if (overlapsDraggedAt(cand.col, cand.row)) continue;
-				const fit = checkCollision(
-					cand.col,
-					cand.row,
-					occCS,
-					occRS,
-					cols,
-					rows,
-					otherItems,
-				);
-				if (fit.fits) {
-					return { column: cand.col, row: cand.row };
-				}
-			}
-			return null;
+			return findStrictSwapPosition({
+				source: { column: sourceCol, row: sourceRow },
+				target: draggedAtTarget,
+				displaced: occSpans,
+				columns: cols,
+				rows,
+				others: items.filter((item) => item.getId() !== draggedId && item !== occItem),
+			});
 		}
 
 		// NearestFit: axis-biased search for the displaced item's landing spot.
@@ -3172,12 +3068,29 @@ export default class CellGrid extends Control {
 		targetRow: number,
 		draggedSpans: { columnSpan: number; rowSpan: number },
 		targetParent: CellGridItem | null = null,
-	): {
-		action: DropAction;
-		occupyingItems: CellGridItem[];
-		displacedPlacements: DisplacementPlacement[];
-		targetParent: CellGridItem | null;
-	} {
+	): DropPlan {
+		const plan = this._planDrop(draggedItem, targetCol, targetRow, draggedSpans, targetParent);
+		plan.action = this._applyDropFilter(
+			targetCol,
+			targetRow,
+			draggedItem,
+			plan.action,
+			plan.occupyingItems,
+			plan.displacedPlacements,
+			targetParent,
+		);
+		if (plan.action === "Blocked") plan.displacedPlacements = [];
+		return plan;
+	}
+
+	/** Reusable geometry check without application callbacks. */
+	private _planDrop(
+		draggedItem: CellGridItem,
+		targetCol: number,
+		targetRow: number,
+		draggedSpans: { columnSpan: number; rowSpan: number },
+		targetParent: CellGridItem | null,
+	): DropPlan {
 		if (rejectsNest(draggedItem, targetParent)) {
 			return {
 				action: "Blocked",
@@ -3231,17 +3144,6 @@ export default class CellGrid extends Control {
 				displacedPlacements = placements;
 			}
 		}
-
-		action = this._applyDropFilter(
-			targetCol,
-			targetRow,
-			draggedItem,
-			action,
-			collision.occupyingItems,
-			displacedPlacements,
-			targetParent,
-		);
-		if (action === "Blocked") displacedPlacements = [];
 
 		return {
 			action,
@@ -3433,12 +3335,12 @@ export default class CellGrid extends Control {
 	}
 
 	private _moveKeyboardIndicator(physDeltaCol: number, physDeltaRow: number): void {
-		const state = this._keyboardDragState;
+		const state = this._gesture.kind === "keyboardDrag" ? this._gesture.state : undefined;
 		if (!state) return;
 
 		const draggedItem = state.draggedItem;
 		const frame = this._getFrame(state.targetParent);
-		const draggedSpans = this._getSpansForRotation(draggedItem, state.tentativeRotation);
+		const draggedSpans = spansForRotation(draggedItem, state.tentativeRotation);
 		const currentPhys = rotateCoordinates(
 			state.indicatorCol,
 			state.indicatorRow,
@@ -3474,9 +3376,9 @@ export default class CellGrid extends Control {
 	 * current footprint (WCAG 2.1.1 keyboard-accessible nesting).
 	 */
 	private _enterKeyboardNestTarget(): boolean {
-		const state = this._keyboardDragState;
+		const state = this._gesture.kind === "keyboardDrag" ? this._gesture.state : undefined;
 		if (!state) return false;
-		const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+		const draggedSpans = spansForRotation(state.draggedItem, state.tentativeRotation);
 		const frame = this._getFrame(state.targetParent);
 		const { occupyingItems } = checkCollision(
 			state.indicatorCol,
@@ -3501,12 +3403,12 @@ export default class CellGrid extends Control {
 	 * into the enclosing parent frame (WCAG 2.1.1 keyboard-accessible unnesting).
 	 */
 	private _exitKeyboardNestFrame(): boolean {
-		const state = this._keyboardDragState;
+		const state = this._gesture.kind === "keyboardDrag" ? this._gesture.state : undefined;
 		if (!state || !state.targetParent) return false;
 		const leavingContainer = state.targetParent;
 		const outerParent = this._getNestParentItem(leavingContainer);
 		const outerFrame = this._getFrame(outerParent);
-		const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+		const draggedSpans = spansForRotation(state.draggedItem, state.tentativeRotation);
 		const col = Math.max(
 			1,
 			Math.min(
@@ -3523,7 +3425,7 @@ export default class CellGrid extends Control {
 	}
 
 	private _updateKeyboardDragTarget(
-		state: NonNullable<CellGrid["_keyboardDragState"]>,
+		state: KeyboardDragState,
 		targetParent: CellGridItem | null,
 		col: number,
 		row: number,
@@ -3531,7 +3433,7 @@ export default class CellGrid extends Control {
 		state.targetParent = targetParent;
 		state.indicatorCol = col;
 		state.indicatorRow = row;
-		const draggedSpans = this._getSpansForRotation(state.draggedItem, state.tentativeRotation);
+		const draggedSpans = spansForRotation(state.draggedItem, state.tentativeRotation);
 		const resolved = this._resolveDropAction(
 			state.draggedItem,
 			col,
@@ -3539,6 +3441,7 @@ export default class CellGrid extends Control {
 			draggedSpans,
 			targetParent,
 		);
+		if (!this._isCurrentDrag(state)) return;
 		state.indicatorAction = resolved.action;
 		this._dropIndicator.showIn(
 			targetParent,
@@ -3603,24 +3506,28 @@ export default class CellGrid extends Control {
 	onsaphome(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		if (this._keyboardDragState || this._keyboardResizeState) return;
+		if (this._gesture.kind === "keyboardDrag" || this._gesture.kind === "keyboardResize")
+			return;
 		this._focusItem(0);
 	}
 
+	/** Jumps from any frame to the last root item outside a keyboard drag or resize. */
 	onsapend(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		if (this._keyboardDragState || this._keyboardResizeState) return;
+		if (this._gesture.kind === "keyboardDrag" || this._gesture.kind === "keyboardResize")
+			return;
 		this._focusItem(this._getVisibleItems().length - 1);
 	}
 
+	/** Enters the targeted container during a keyboard drag or activates the focused cell when idle. */
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
 		if (!this._isCellEvent(event)) return;
 		event.setMarked?.();
-		if (this._keyboardResizeState) return;
+		if (this._gesture.kind === "keyboardResize") return;
 		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
-		if (this._keyboardDragState) {
+		if (this._gesture.kind === "keyboardDrag") {
 			event.preventDefault();
 			event.stopPropagation();
 			if (!repeat) this._enterKeyboardNestTarget();
@@ -3639,9 +3546,14 @@ export default class CellGrid extends Control {
 	}
 
 	private _executeKeyboardDrop(keyboardEvent?: KeyboardEvent): void {
-		const state = this._keyboardDragState;
-		if (!state) return;
+		const gesture = this._gesture;
+		if (gesture.kind !== "keyboardDrag") return;
+		const { state } = gesture;
 
+		if (!this._canDrag(state.draggedItem)) {
+			this._cancelKeyboardDrag(keyboardEvent);
+			return;
+		}
 		if (state.indicatorAction === "Blocked") {
 			this._announce(
 				"CELLGRID_A11Y_INDICATOR_BLOCKED",
@@ -3658,7 +3570,7 @@ export default class CellGrid extends Control {
 		const sourceRow = draggedItem.getRow();
 		const tentativeRotation = state.tentativeRotation;
 
-		const draggedSpans = this._getSpansForRotation(draggedItem, tentativeRotation);
+		const draggedSpans = spansForRotation(draggedItem, tentativeRotation);
 		const sourceParent = this._getNestParentItem(draggedItem);
 		const targetParent = state.targetParent;
 		const sourceParentKey = this._frameKey(sourceParent);
@@ -3671,6 +3583,7 @@ export default class CellGrid extends Control {
 			targetParent,
 		);
 
+		if (!this._isCurrentDrag(state)) return;
 		if (resolved.action === "Blocked") {
 			this.fireDrop({
 				draggedItem,
@@ -3692,7 +3605,7 @@ export default class CellGrid extends Control {
 				},
 				browserEvent: keyboardEvent,
 			});
-			this._cancelKeyboardDrag(keyboardEvent);
+			if (this._gesture === gesture) this._cancelKeyboardDrag(keyboardEvent);
 			return;
 		}
 
@@ -3706,16 +3619,17 @@ export default class CellGrid extends Control {
 			targetRotation: tentativeRotation,
 			resolved,
 			browserEvent: keyboardEvent,
+			isCurrent: () => this._gesture === gesture,
 			onBeforeAutoUpdate: () => {
 				// Not invalidate-suppressed: a rotation dropped at its own anchor
 				// changes no column/row, so this write is the only invalidation.
 				draggedItem.setProperty("rotation", tentativeRotation);
 			},
 		});
+		if (this._gesture !== gesture) return;
 		this._cancelKeyboardDrag(keyboardEvent);
 
-		if (result.success) {
-			this._focusItemRef(draggedItem);
+		if (result?.success && this._restoreDragFocus(draggedItem)) {
 			this._announce(
 				"CELLGRID_A11Y_DROPPED",
 				draggedItem.getTitle() || draggedItem.getKey(),
@@ -3734,21 +3648,35 @@ export default class CellGrid extends Control {
 	 * invalid when grid dimensions change.
 	 */
 	private _cancelDragSession(): void {
-		this._cancelKeyboardDrag();
-		this._resizeController.cancelKeyboardResize();
-		this._resizeController.cancelPointerResize();
-		this._cancelTapMove();
+		switch (this._gesture.kind) {
+			case "keyboardDrag":
+				this._cancelKeyboardDrag();
+				break;
+			case "keyboardResize":
+				this._resizeController.cancelKeyboardResize();
+				break;
+			case "pointerResize":
+				this._resizeController.cancelPointerResize();
+				break;
+			case "tapMove":
+				this._cancelTapMove();
+				break;
+			case "idle":
+				break;
+			default:
+				this._gesture satisfies never;
+		}
 		this._flipAnimator.clear();
 		this._dropIndicator.invalidateOverlayTracks();
 	}
 
 	private _cancelKeyboardDrag(keyboardEvent?: KeyboardEvent): void {
-		if (!this._keyboardDragState) return;
+		if (this._gesture.kind !== "keyboardDrag") return;
 
-		const item = this._keyboardDragState.draggedItem;
+		const item = this._gesture.state.draggedItem;
 		item.getDomRef()?.classList.remove("ui5MiscUtilCellGridCell--keyboardDragging");
 
-		this._keyboardDragState = undefined;
+		this._gesture = { kind: "idle" };
 		this._dropIndicator.remove();
 
 		// Fire dragEnd after state is cleared so consumer-side cleanup runs
@@ -3757,16 +3685,23 @@ export default class CellGrid extends Control {
 		this.fireDragEnd({ draggedItem: item, browserEvent: keyboardEvent });
 	}
 
+	private _restoreDragFocus(item: CellGridItem): boolean {
+		// A drop or dragEnd listener can start a new gesture synchronously.
+		if (this._gesture.kind !== "idle" || !this._isGestureItemAlive(item)) return false;
+		this._focusItemRef(item);
+		return true;
+	}
+
 	/**
 	 * Rotate the dragged item during keyboard DnD.
 	 * Updates tentative rotation and recalculates the indicator.
 	 */
 	private _rotateKeyboardDragItem(): void {
-		const state = this._keyboardDragState;
+		const state = this._gesture.kind === "keyboardDrag" ? this._gesture.state : undefined;
 		if (!state || !this.getRotateEnabled() || !state.draggedItem.getRotatable()) return;
 
 		const newRotation = ((state.tentativeRotation + 90) % 360) as Rotation;
-		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
+		const newSpans = spansForRotation(state.draggedItem, newRotation);
 		const frame = this._getFrame(state.targetParent);
 
 		// OOB check on the rotated logical footprint. Refuses rotation
@@ -3793,6 +3728,8 @@ export default class CellGrid extends Control {
 			newSpans,
 			frame.parent,
 		);
+
+		if (!this._isCurrentDrag(state)) return;
 
 		// Rotation-specific NearestFit shift as a post-blocked fallback:
 		// when neither a valid move nor a viable swap can commit at the
@@ -3831,6 +3768,7 @@ export default class CellGrid extends Control {
 					newSpans,
 					frame.parent,
 				);
+				if (!this._isCurrentDrag(state)) return;
 			}
 		}
 
@@ -3853,39 +3791,38 @@ export default class CellGrid extends Control {
 		);
 	}
 
+	/** Cancels the active drag or resize and clears its visual feedback. */
 	onsapescape(event: jQuery.Event): void {
-		if (this._pointerResizeState) {
-			event.preventDefault();
-			// Stop here, or an enclosing sap.m.Dialog closes on the same Escape.
-			event.stopPropagation();
-			this._resizeController.cancelPointerResize();
-			return;
-		}
-		if (this._keyboardResizeState) {
-			event.preventDefault();
-			event.stopPropagation();
-			this._resizeController.cancelKeyboardResize();
-			this._announce("CELLGRID_A11Y_RESIZE_CANCELLED");
-			return;
-		}
-		if (this._tapMoveItem) {
-			event.preventDefault();
-			event.stopPropagation();
-			this._cancelTapMove(event.originalEvent as KeyboardEvent | undefined);
-			this._announce("CELLGRID_A11Y_DROP_CANCELLED");
-			return;
-		}
-		if (!this._keyboardDragState) return;
+		const gesture = this._gesture;
+		if (gesture.kind === "idle") return;
 		event.preventDefault();
+		// Escape belongs to the gesture, even inside a dialog.
 		event.stopPropagation();
-		const item = this._keyboardDragState.draggedItem;
-		this._cancelKeyboardDrag(event.originalEvent as KeyboardEvent | undefined);
-		this._focusItemRef(item);
+		const original = event.originalEvent as KeyboardEvent | undefined;
+		switch (gesture.kind) {
+			case "pointerResize":
+				this._resizeController.cancelPointerResize();
+				return;
+			case "keyboardResize":
+				this._resizeController.cancelKeyboardResize();
+				this._announce("CELLGRID_A11Y_RESIZE_CANCELLED");
+				return;
+			case "tapMove":
+				this._cancelTapMove(original);
+				if (this.isDestroyed() || this._gesture.kind !== "idle") return;
+				break;
+			case "keyboardDrag":
+				this._cancelKeyboardDrag(original);
+				if (!this._restoreDragFocus(gesture.state.draggedItem)) return;
+				break;
+			default:
+				gesture satisfies never;
+		}
 		this._announce("CELLGRID_A11Y_DROP_CANCELLED");
 	}
 
 	private _handleKeyboardDragNestKey(event: jQuery.Event): boolean {
-		if (!this._keyboardDragState) return false;
+		if (this._gesture.kind !== "keyboardDrag") return false;
 		const enterNest = event.key === "PageDown" && this._enterKeyboardNestTarget();
 		const exitNest =
 			(event.key === "Backspace" || event.key === "PageUp") && this._exitKeyboardNestFrame();
@@ -3895,6 +3832,7 @@ export default class CellGrid extends Control {
 		return true;
 	}
 
+	/** Handles container navigation during a drag and the R shortcut for rotation. */
 	onkeydown(event: jQuery.Event & MarkedEvent): void {
 		// Ctrl/Cmd/Alt shortcuts belong to the browser, and keys typed into a
 		// nested control belong to that control.
@@ -3913,8 +3851,9 @@ export default class CellGrid extends Control {
 		event.stopPropagation();
 		if (markAndCheckRepeat(event, original)) return;
 		// Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
-		if (this._keyboardResizeState) return;
-		if (this._keyboardDragState) {
+		if (this._gesture.kind === "keyboardResize" || this._gesture.kind === "pointerResize")
+			return;
+		if (this._gesture.kind === "keyboardDrag") {
 			this._rotateKeyboardDragItem();
 		} else {
 			// No mouse-drag gate needed: browsers deliver no keydown during a native HTML5 drag.
@@ -3922,157 +3861,142 @@ export default class CellGrid extends Control {
 		}
 	}
 
-	private _rotateItemInPlace(event: jQuery.Event): void {
-		const item = this._getTabStopItem();
-		if (!item || !this.getRotateEnabled() || !item.getRotatable()) return;
-		// The rotated footprint is checked against the frame the item lives
-		// in, so a nested cell turns inside its container's inner grid.
+	/** Derives the rotated footprint inside the item's own frame without running the drop filter. */
+	private _rotationTarget(
+		item: CellGridItem,
+		rotation: Rotation,
+	): { column: number; row: number } | undefined {
 		const frame = this._getFrameOf(item);
-
-		const oldRotation = item.getRotation();
-		const newRotation = ((oldRotation + 90) % 360) as Rotation;
-
-		const newSpans = this._getSpansForRotation(item, newRotation);
-		const currentCol = item.getColumn();
-		const currentRow = item.getRow();
-
+		const { columnSpan, rowSpan } = spansForRotation(item, rotation);
+		const column = item.getColumn();
+		const row = item.getRow();
 		const collision = checkCollision(
-			currentCol,
-			currentRow,
-			newSpans.columnSpan,
-			newSpans.rowSpan,
+			column,
+			row,
+			columnSpan,
+			rowSpan,
 			frame.columns,
 			frame.rows,
 			frame.items,
 			item.getId(),
 		);
+		if (collision.fits) return { column, row };
+		if (this.getPlacementMode() !== "NearestFit" || !item.getMovable()) return;
 
-		let newCol = currentCol;
-		let newRow = currentRow;
+		const shifted = findNearestFreePosition({
+			columnSpan,
+			rowSpan,
+			sourceCol: column,
+			sourceRow: row,
+			maxColumns: frame.columns,
+			maxRows: frame.rows,
+			existingItems: frame.items,
+			excludeIds: [item.getId()],
+		});
+		if (!shifted) return;
+		const distance = Math.abs(shifted.column - column) + Math.abs(shifted.row - row);
+		return distance <= rotationNearestFitCap(columnSpan, rowSpan) ? shifted : undefined;
+	}
 
-		if (!collision.fits) {
-			if (this.getPlacementMode() !== "NearestFit" || !item.getMovable()) {
-				this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
-				return;
-			}
-			const shifted = findNearestFreePosition({
-				columnSpan: newSpans.columnSpan,
-				rowSpan: newSpans.rowSpan,
-				sourceCol: currentCol,
-				sourceRow: currentRow,
-				maxColumns: frame.columns,
-				maxRows: frame.rows,
-				existingItems: frame.items,
-				excludeIds: [item.getId()],
-			});
-			if (
-				!shifted ||
-				Math.abs(shifted.column - currentCol) + Math.abs(shifted.row - currentRow) >
-					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan) ||
-				this._applyDropFilter(
-					shifted.column,
-					shifted.row,
-					item,
-					"Move",
-					[],
-					[],
-					frame.parent,
-				) === "Blocked"
-			) {
-				this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
-				return;
-			}
-			newCol = shifted.column;
-			newRow = shifted.row;
+	private _proposeRotation(
+		item: CellGridItem,
+		rotation: Rotation,
+	): { column: number; row: number } | undefined {
+		const target = this._rotationTarget(item, rotation);
+		if (!target) return;
+		const { column, row } = target;
+		if (column === item.getColumn() && row === item.getRow()) return target;
+		// A nearest-fit adjustment also moves the item, subject to the drop filter.
+		const parent = this._getNestParentItem(item);
+		return this._applyDropFilter(column, row, item, "Move", [], [], parent) === "Blocked"
+			? undefined
+			: target;
+	}
+
+	private _rotateItemInPlace(event: jQuery.Event): void {
+		const item = this._getTabStopItem();
+		if (!item || !this.getRotateEnabled() || !item.getRotatable()) return;
+		const gesture = this._gesture;
+		const parent = this._getNestParentItem(item);
+		const oldRotation = item.getRotation();
+		const newRotation = ((oldRotation + 90) % 360) as Rotation;
+		const oldColumn = item.getColumn();
+		const oldRow = item.getRow();
+		const isCurrent = () =>
+			this._gesture === gesture &&
+			this.getRotateEnabled() &&
+			this._isGestureItemAlive(item) &&
+			item.getRotatable() &&
+			this._getNestParentItem(item) === parent &&
+			item.getRotation() === oldRotation &&
+			item.getColumn() === oldColumn &&
+			item.getRow() === oldRow;
+
+		const target = this._proposeRotation(item, newRotation);
+		if (!isCurrent()) return;
+		if (!target) {
+			this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
+			return;
 		}
-
-		const browserEvent = event.originalEvent as KeyboardEvent | undefined;
-		const allowed = this.fireRotateRequested({
+		const { column: newColumn, row: newRow } = target;
+		const params = {
 			item,
 			oldRotation,
 			newRotation,
-			oldColumn: currentCol,
-			oldRow: currentRow,
-			newColumn: newCol,
-			newRow: newRow,
-			browserEvent,
-		});
-
-		if (!allowed) return;
+			oldColumn,
+			oldRow,
+			newColumn,
+			newRow,
+			browserEvent: event.originalEvent as KeyboardEvent | undefined,
+		};
+		if (!this.fireRotateRequested({ ...params }) || !isCurrent()) return;
+		const current = this._rotationTarget(item, newRotation);
+		if (current?.column !== newColumn || current.row !== newRow) return;
 
 		if (this.getAutoUpdate()) {
 			item.setProperty("rotation", newRotation);
-			if (newCol !== currentCol) item.setProperty("column", newCol);
-			if (newRow !== currentRow) item.setProperty("row", newRow);
+			if (newColumn !== oldColumn) item.setProperty("column", newColumn);
+			if (newRow !== oldRow) item.setProperty("row", newRow);
 			this._announce("CELLGRID_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
 		}
-
-		this.fireRotate({
-			item,
-			oldRotation,
-			newRotation,
-			oldColumn: currentCol,
-			oldRow: currentRow,
-			newColumn: newCol,
-			newRow: newRow,
-			browserEvent,
-		});
+		this.fireRotate(params);
 	}
 
-	private _areInternalDndConfigsAlive(): boolean {
-		return (
-			this._internalDragInfo !== null &&
-			!this._internalDragInfo.isDestroyed() &&
-			this._internalDragInfo.getParent() === this &&
-			this._internalDropInfo !== null &&
-			!this._internalDropInfo.isDestroyed() &&
-			this._internalDropInfo.getParent() === this
-		);
+	/** Registers an application delegate, retaining its receiver for clone rendering. */
+	public override addEventDelegate(delegate: object, receiver?: object): this {
+		super.addEventDelegate(delegate, receiver);
+		const delegates = (this._applicationDelegates ??= new Map());
+		// UI5 moves a re-registered delegate to the end of the invocation order.
+		delegates.delete(delegate);
+		delegates.set(delegate, receiver);
+		return this;
 	}
 
+	/** Removes an application delegate from this grid and future clones. */
+	public override removeEventDelegate(delegate: object): this {
+		this._applicationDelegates?.delete(delegate);
+		return super.removeEventDelegate(delegate);
+	}
+
+	/** Copies application delegates while giving the clone its own gesture and rendering helpers. */
 	public override clone(
 		sIdSuffix?: string,
 		aLocalIds?: string[],
 		oOptions?: { cloneChildren?: boolean; cloneBindings?: boolean },
 	): this {
-		// Temporarily detach internal DnD configs so clones do not inherit
-		// DragInfo/DropInfo bound to this instance's ID and event closures,
-		// recording original indices before any removal so source order is preserved.
-		const toDetach: Array<{ item: DragInfo | DropInfo; index: number }> = [];
-		for (const candidate of [this._internalDragInfo, this._internalDropInfo]) {
-			if (candidate && !candidate.isDestroyed() && candidate.getParent() === this) {
-				const index = this.indexOfAggregation("dragDropConfig", candidate);
-				if (index >= 0) {
-					toDetach.push({ item: candidate, index });
-				}
-			}
-		}
-		const detached: Array<{ item: DragInfo | DropInfo; index: number }> = [];
-		for (const entry of toDetach) {
-			const removed = this.removeAggregation("dragDropConfig", entry.item, true) as
-				| DragInfo
-				| DropInfo
-				| null;
-			if (removed) {
-				detached.push({ item: removed, index: entry.index });
-			}
-		}
+		// Element.clone copies delegates without counting their rendering hooks.
+		// Register through the public API so v4 render skipping honors those hooks.
+		const delegates = Array.from(this._applicationDelegates ?? []);
 		let cloned: this;
 		try {
-			// Forward optional 3rd `oOptions` arg accepted by ManagedObject#clone at runtime.
-			const baseClone = Control.prototype.clone as (
-				this: Control,
-				suffix?: string,
-				localIds?: string[],
-				options?: { cloneChildren?: boolean; cloneBindings?: boolean },
-			) => this;
-			cloned = baseClone.call(this, sIdSuffix, aLocalIds, oOptions);
+			for (const [delegate] of delegates) super.removeEventDelegate(delegate);
+			cloned = this._dragDrop.cloneGrid(this, sIdSuffix, aLocalIds, oOptions);
 		} finally {
-			// Restore in ascending index order so each item returns to its original slot.
-			detached.sort((a, b) => a.index - b.index);
-			for (const entry of detached) {
-				this.insertAggregation("dragDropConfig", entry.item, entry.index, true);
-			}
+			for (const [delegate, receiver] of delegates)
+				super.addEventDelegate(delegate, receiver);
+		}
+		for (const [delegate, receiver] of delegates) {
+			cloned.addEventDelegate(delegate, receiver === this ? cloned : receiver);
 		}
 		// Element#addEventDelegate registers with bClone=true, so Element#clone copies
 		// this instance's internal collaborators onto the clone (which already created
@@ -4096,23 +4020,8 @@ export default class CellGrid extends Control {
 		this._dropIndicator.destroy();
 		this._nestIndex = null;
 		this._focusedItem = null;
-		this._dndConfigured = false;
-		if (
-			this._internalDragInfo &&
-			!this._internalDragInfo.isDestroyed() &&
-			this._internalDragInfo.getParent() === null
-		) {
-			this._internalDragInfo.destroy();
-		}
-		if (
-			this._internalDropInfo &&
-			!this._internalDropInfo.isDestroyed() &&
-			this._internalDropInfo.getParent() === null
-		) {
-			this._internalDropInfo.destroy();
-		}
-		this._internalDragInfo = null;
-		this._internalDropInfo = null;
+		this._dragDrop.destroy();
+		this._applicationDelegates?.clear();
 		this._rendererApi = null;
 		super.exit();
 	}

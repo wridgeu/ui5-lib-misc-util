@@ -1,8 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
-import type { MarkdownRenderer } from "vitepress";
+import type { MarkdownRenderer, Plugin } from "vitepress";
 import type { ApiModule, ApiSymbol } from "../../scripts/docs/api-model";
 import { getApiSlug, getModuleDisplayName } from "../../scripts/docs/api-snippets.mjs";
+import { resolveGuideFile, stripDocsBreadcrumb } from "../../scripts/docs/guide-markdown.mjs";
+import { stripInlineMarkdown } from "../../scripts/docs/markdown.mjs";
 import { getSiteMarkdownRenderer, SITE_ROOT } from "./markdown";
 
 export interface SearchSection {
@@ -11,31 +13,14 @@ export interface SearchSection {
 	text: string;
 }
 
-const DOCS_DIR = resolve(SITE_ROOT, "../docs");
+const REPO_ROOT = resolve(SITE_ROOT, "..");
 
 function normalizeWhitespace(raw: string): string {
 	return raw.replace(/\s+/g, " ").trim();
 }
 
 function cleanPlainText(raw: string): string {
-	return normalizeWhitespace(
-		raw
-			.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-			.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-			.replace(/<[^>]+>/g, " ")
-			.replace(/`([^`]*)`/g, "$1")
-			.replace(/[*_~>#|]+/g, " "),
-	);
-}
-
-function resolveGuideFile(slug: string): string | null {
-	const direct = resolve(DOCS_DIR, `${slug}.md`);
-	if (existsSync(direct)) return direct;
-	if (slug.endsWith("/index")) {
-		const readme = resolve(DOCS_DIR, slug.slice(0, -"/index".length), "README.md");
-		if (existsSync(readme)) return readme;
-	}
-	return null;
+	return normalizeWhitespace(stripInlineMarkdown(raw).replaceAll("`", ""));
 }
 
 function formatGuidePageTitle(rawTitle: string, isRecipe: boolean): string {
@@ -58,10 +43,10 @@ function extractInlineText(token: MdToken): string {
 	return normalizeWhitespace(parts.join(""));
 }
 
-function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
+export function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
 	const isRecipe = slug.startsWith("recipes/") && slug !== "recipes/index";
 	const sections: SearchSection[] = [];
-	let pageTitle = slug.split("/").at(-1) ?? slug;
+	const headings = [slug.split("/").at(-1) ?? slug];
 	let currentTitles: string[] = [];
 	let currentAnchor = "";
 	let buffer: string[] = [];
@@ -82,14 +67,13 @@ function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
 			if (level <= 3 && inlineToken?.type === "inline") {
 				flush();
 				const headingText = extractInlineText(inlineToken);
-				if (level === 1) {
-					pageTitle = formatGuidePageTitle(headingText, isRecipe);
-					currentTitles = [pageTitle];
-					currentAnchor = "";
-				} else {
-					currentTitles = [pageTitle, headingText];
-					currentAnchor = token.attrGet("id") ?? "";
-				}
+				// Replace siblings and keep only ancestors. A missing heading level leaves a gap.
+				headings.length = level - 1;
+				headings.push(
+					level === 1 ? formatGuidePageTitle(headingText, isRecipe) : headingText,
+				);
+				currentTitles = headings.filter(Boolean);
+				currentAnchor = level === 1 ? "" : (token.attrGet("id") ?? "");
 				i += 2;
 				continue;
 			}
@@ -104,25 +88,38 @@ function splitGuideTokens(slug: string, tokens: MdToken[]): SearchSection[] {
 
 function appendEntries(
 	parts: string[],
-	entries: Array<{ name: string; summary?: string }> | undefined,
+	entries: Array<{ name: string; summary?: string; value?: string }> | null | undefined,
 ): void {
 	if (!entries) return;
 	for (const entry of entries) {
 		parts.push(entry.name);
+		if (entry.value && entry.value !== entry.name) parts.push(entry.value);
 		if (entry.summary) parts.push(entry.summary);
 	}
 }
 
+function appendDescription(parts: string[], doc: Pick<ApiSymbol, "summary" | "description">): void {
+	if (doc.summary) parts.push(doc.summary);
+	if (doc.description && doc.description !== doc.summary) parts.push(doc.description);
+}
+
 function summarizeApiSymbol(sym: ApiSymbol): string {
 	const parts: string[] = [sym.name, sym.fqn];
-	if (sym.summary) parts.push(sym.summary);
-	if (sym.description) parts.push(sym.description);
+	appendDescription(parts, sym);
+	appendEntries(parts, sym.values);
+	for (const ctor of sym.members?.constructors ?? []) {
+		appendDescription(parts, ctor);
+		for (const [name, description] of Object.entries(ctor.paramsDoc ?? {})) {
+			parts.push(name, description);
+		}
+	}
 	const meta = sym.ui5Metadata;
 	if (meta) {
 		appendEntries(parts, meta.properties);
 		appendEntries(parts, meta.aggregations);
 		appendEntries(parts, meta.associations);
 		appendEntries(parts, meta.events);
+		for (const event of meta.events) appendEntries(parts, event.parameters);
 	}
 	appendEntries(parts, sym.members?.methods);
 	appendEntries(parts, sym.members?.properties);
@@ -132,12 +129,15 @@ function summarizeApiSymbol(sym: ApiSymbol): string {
 function buildApiSections(mod: ApiModule, slug: string): SearchSection[] {
 	const displayName = getModuleDisplayName(mod, slug);
 	const pageTitle = `API: ${displayName}`;
-	const textParts = [mod.id, mod.fqn, ...mod.symbols.map((s) => summarizeApiSymbol(s))];
+	const textParts = [
+		cleanPlainText(`${mod.id} ${mod.fqn}`),
+		...mod.symbols.map(summarizeApiSymbol),
+	];
 	return [
 		{
 			anchor: "",
 			titles: [pageTitle],
-			text: cleanPlainText(textParts.join(" ")),
+			text: textParts.join(" "),
 		},
 	];
 }
@@ -166,9 +166,9 @@ export function createDynamicSearchSplitter(
 		const rel = relative(SITE_ROOT, filePath).replaceAll(sep, "/");
 		if (rel.startsWith("guides/") && rel.endsWith(".md")) {
 			const slug = rel.slice("guides/".length, -".md".length);
-			const sourceFile = resolveGuideFile(slug);
+			const sourceFile = resolveGuideFile(REPO_ROOT, slug);
 			if (!sourceFile) return [];
-			const raw = readFileSync(sourceFile, "utf8").replace(/^>\s+\[Docs\]\([^\n]+\n+/, "");
+			const raw = stripDocsBreadcrumb(readFileSync(sourceFile, "utf8"));
 			mdPromise ??= getSiteMarkdownRenderer();
 			const md = await mdPromise;
 			return splitGuideTokens(slug, md.parse(raw, { path: sourceFile }));
@@ -181,3 +181,72 @@ export function createDynamicSearchSplitter(
 		return [];
 	};
 }
+
+/**
+ * VitePress exposes each locale's MiniSearch JSON as a lazy JavaScript module.
+ * Emit the original data as a cacheable asset and preserve the theme's async
+ * loader contract. Leave its development server and live index updates alone.
+ */
+export const searchIndexAssets: Plugin = {
+	name: "docs:search-index-assets",
+	apply: "build",
+	enforce: "pre",
+	async transform(code, id, options) {
+		if (options?.ssr || id !== "/@localSearchIndex") return;
+		const [loaders] = this.parse(code).body;
+		if (
+			loaders?.type !== "ExportDefaultDeclaration" ||
+			loaders.declaration.type !== "ObjectExpression"
+		) {
+			return this.error("Expected VitePress local search locale loaders");
+		}
+		const urls = await Promise.all(
+			loaders.declaration.properties.map(async (entry) => {
+				if (
+					entry.type !== "Property" ||
+					entry.key.type !== "Literal" ||
+					typeof entry.key.value !== "string"
+				) {
+					return this.error("Expected a VitePress local search locale");
+				}
+				const locale = entry.key.value;
+				const load = entry.value;
+				if (
+					load.type !== "ArrowFunctionExpression" ||
+					load.body.type !== "ImportExpression" ||
+					load.body.source.type !== "Literal" ||
+					typeof load.body.source.value !== "string"
+				) {
+					return this.error(`Expected a lazy search index import for ${locale}`);
+				}
+				const source = await this.resolve(load.body.source.value, id);
+				if (!source) return this.error(`Cannot resolve search index for ${locale}`);
+				const { ast } = await this.load(source);
+				const [data] = ast?.body ?? [];
+				if (
+					data?.type !== "ExportDefaultDeclaration" ||
+					data.declaration.type !== "Literal" ||
+					typeof data.declaration.value !== "string"
+				) {
+					return this.error(`Expected serialized VitePress search data for ${locale}`);
+				}
+				const ref = this.emitFile({
+					type: "asset",
+					name: `search-${locale}.json`,
+					source: data.declaration.value,
+				});
+				return `[${JSON.stringify(locale)}, import.meta.ROLLUP_FILE_URL_${ref}]`;
+			}),
+		);
+		return `export default Object.fromEntries([${urls.join(",")}].map(([locale, url]) => {
+			let index;
+			return [locale, () => index ??= fetch(url).then(async response => {
+				if (!response.ok) throw new Error("Cannot load search index: " + response.status);
+				return { default: await response.text() };
+			}).catch(error => {
+				index = undefined;
+				throw error;
+			})];
+		}));`;
+	},
+};

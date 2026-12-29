@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { describe, it } from "node:test";
-import { require as requireTs } from "tsx/cjs/api";
+import { load } from "js-yaml";
 import { discoverDefaultExports, discoverInternalSrcPaths } from "./internal-modules.mjs";
 import { resolvePackageBin } from "./npm-workspace-env.mjs";
 import {
@@ -339,6 +339,14 @@ describe("playwright QUnit helpers", () => {
 			resolveSelectedProjects(["node", "playwright", "test", "--project=unknown"]),
 			[],
 		);
+	});
+
+	it("fails on uncaught browser errors even when every assertion passes", () => {
+		const summary = { total: 1, passed: 1, failed: 0, runtime: 10, failures: [] };
+		assert.equal(formatQUnitFailure("clean", summary), "");
+		const message = formatQUnitFailure("uncaught", summary, ["outside QUnit"]);
+		assert.match(message, /uncaught browser error/);
+		assert.match(message, /outside QUnit/);
 	});
 
 	it("formats QUnit failures with module, assertion diff, and page errors", () => {
@@ -801,83 +809,71 @@ describe("run-server lifecycle wrapper", () => {
 	});
 });
 
-describe("v2-hu EntityContainer PackOnTray", () => {
-	it("rejects non-finite StartPositionX/Y with 400 without mutating BoxSet", async () => {
-		/** @type {typeof import("../packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts")} */
-		const container = requireTs(
-			"../packages/demo-app/webapp/mockdata/v2-hu/EntityContainer.ts",
-			import.meta.url,
-		);
-		const box = {
-			HandlingUnitUUID: "hu-1",
-			EWMHghstLvlHandlingUnitUUID: "tray-0",
-			StartPositionX: 1,
-			StartPositionY: 2,
-		};
-		const ctx = {
-			base: {
-				getEntityInterface: async () => ({
-					fetchEntries: async () => [box],
-				}),
-			},
-			/** @param {string} message @param {number} statusCode */
-			throwError(message, statusCode) {
-				throw Object.assign(new Error(message), { statusCode });
-			},
-		};
-
-		for (const badQuery of [
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=abc&StartPositionY=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=&StartPositionY=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=Infinity&StartPositionY=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=1.5&StartPositionY=1",
-			"/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=40000&StartPositionY=1",
-		]) {
-			await assert.rejects(
-				() =>
-					container.executeAction.call(
-						ctx,
-						{ name: "PackOnTray" },
-						{},
-						{},
-						{ url: badQuery },
-					),
-				(err) =>
-					err instanceof Error &&
-					"statusCode" in err &&
-					err.statusCode === 400 &&
-					/Invalid pack position/.test(err.message),
-			);
-		}
-		assert.strictEqual(
-			box.StartPositionX,
-			1,
-			"BoxSet StartPositionX untouched on invalid inputs",
-		);
-		assert.strictEqual(
-			box.StartPositionY,
-			2,
-			"BoxSet StartPositionY untouched on invalid inputs",
-		);
-
-		const updated = await container.executeAction.call(
-			ctx,
-			{ name: "PackOnTray" },
-			{},
-			{},
-			{
-				url: "/PackOnTray?HandlingUnitUUID='hu-1'&TrayUUID='tray-1'&StartPositionX=3&StartPositionY=4",
-			},
-		);
-		assert.ok(updated);
-		assert.strictEqual(updated.StartPositionX, 3);
-		assert.strictEqual(updated.StartPositionY, 4);
-		assert.strictEqual(updated.EWMHghstLvlHandlingUnitUUID, "tray-1");
-	});
-});
-
 describe("GitHub Actions workflow hygiene", () => {
+	/** @typedef {{
+	 *   id?: string, if?: string, uses?: string, run?: string, "working-directory"?: string,
+	 *   env?: Record<string, string>, with?: {ref?: string, path?: string}
+	 * }} Step */
+	/** @param {string} workflow @param {string} job */
+	function jobSteps(workflow, job) {
+		const source = readFileSync(join(ROOT, ".github/workflows", workflow), "utf8");
+		const parsed = /** @type {{jobs: Record<string, {steps: Step[]}>}} */ (load(source));
+		return parsed.jobs[job].steps;
+	}
+
+	it("does not trigger release-please for a manual tag rebuild", () => {
+		const steps = jobSteps("release.yml", "release-please");
+		const [primary, retry] = steps.filter((step) =>
+			step.uses?.startsWith("googleapis/release-please-action@"),
+		);
+		assert.equal(primary.if, "inputs.rebuild-tag == ''");
+		assert.equal(retry.if, `steps.${primary.id}.outcome == 'failure'`);
+	});
+
+	it("validates the requested Pages release before checkout or any build", () => {
+		const steps = jobSteps("docs.yml", "deploy-docs");
+		const validate = steps.findIndex((step) =>
+			step.run?.includes("publish-pages.mjs --check-tag"),
+		);
+		const work = steps.findIndex(
+			(step) => step.with?.ref?.includes("inputs.tag") || step.run?.includes("build:docs"),
+		);
+		assert.ok(validate >= 0 && validate < work);
+		assert.equal(steps[validate].if, "inputs.tag != ''");
+		assert.equal(steps[validate].env?.RELEASE_TAG, "${{ inputs.tag }}");
+		assert.ok(steps[validate].run?.includes('"${RELEASE_TAG}"'));
+
+		const check = (/** @type {string} */ tag) =>
+			spawnSync(process.execPath, ["scripts/docs/publish-pages.mjs", "--check-tag", tag], {
+				cwd: ROOT,
+			});
+		assert.equal(check("v0.1.0").status, 0);
+		for (const tag of ["", "next", "main", "v0.1.0/extra", "v1.2"]) {
+			assert.equal(check(tag).status, 1, tag);
+		}
+	});
+
+	it("keeps the Pages publisher on the workflow revision when building an older tag", () => {
+		const steps = jobSteps("docs.yml", "deploy-docs");
+		const tag = steps.find(
+			(step) =>
+				step.uses?.startsWith("actions/checkout@") &&
+				step.with?.ref?.includes("inputs.tag"),
+		);
+		const path = tag?.with?.path;
+		assert.ok(path && path !== ".", "release sources must have their own directory");
+		const build = steps.findIndex(
+			(step) =>
+				step["working-directory"] === path && step.run?.includes("npm run build:docs"),
+		);
+		assert.ok(build > steps.indexOf(tag), "build the checked-out release");
+		const stage = steps
+			.slice(build + 1)
+			.find((step) => step.run?.includes("scripts/docs/publish-pages.mjs"));
+		assert.ok(stage?.run?.includes(`--dist-dir ${path}/site/.vitepress/dist`));
+		assert.equal(stage?.["working-directory"] ?? ".", ".");
+	});
+
 	it("enforces SHA-pinned actions, safe expressions, and env-passed event data", () => {
 		const files = globSync(".github/workflows/*.yml", { cwd: ROOT });
 		assert.ok(files.length > 0, "expected at least one workflow file");

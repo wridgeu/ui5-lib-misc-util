@@ -620,21 +620,14 @@
 	}
 }
 
-html[data-sap-ui-animation="off"]
-	.ui5MiscUtilStackElevation__band
-	.ui5MiscUtilStackElevation__bandBg,
-html[data-sap-ui-animation="minimal"]
-	.ui5MiscUtilStackElevation__band
-	.ui5MiscUtilStackElevation__bandBg,
-html[data-sap-ui-animation="off"]
-	.ui5MiscUtilStackElevation__band
-	.ui5MiscUtilStackElevation__bandPill,
-html[data-sap-ui-animation="minimal"]
-	.ui5MiscUtilStackElevation__band
-	.ui5MiscUtilStackElevation__bandPill,
-html[data-sap-ui-animation="off"] .ui5MiscUtilStackItem--backRow,
-html[data-sap-ui-animation="minimal"] .ui5MiscUtilStackItem--backRow {
-	transition: none;
+html[data-sap-ui-animation="off"],
+html[data-sap-ui-animation-mode="minimal"],
+html[data-sap-ui-animation-mode="none"] {
+	.ui5MiscUtilStackElevation__band .ui5MiscUtilStackElevation__bandBg,
+	.ui5MiscUtilStackElevation__band .ui5MiscUtilStackElevation__bandPill,
+	.ui5MiscUtilStackItem--backRow {
+		transition: none;
+	}
 }
 
 @media (forced-colors: active) {

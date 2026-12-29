@@ -41,7 +41,7 @@ const makeMockSocket = (
 interface WebSocketServiceInternals {
 	_retryStrategy: RetryStrategy;
 	_socket: MockSocket | null;
-	_closed: boolean;
+	_retryPhase: string;
 	_connectionUrl: string;
 	_usePCP: boolean;
 	_stabilityThreshold: number;
@@ -135,6 +135,72 @@ QUnit.test("custom retrySettings forwarded to RetryStrategy", (assert: Assert) =
 // ============================================================
 QUnit.module("WebSocketService - setupConnection()");
 
+QUnit.test("a reset listener sees the old socket detached and owns any replacement", (assert) => {
+	const service = new WebSocketService();
+	const first = makeMockSocket();
+	const replacement = makeMockSocket();
+	try {
+		internals(service)._socket = first;
+		internals(service)._retryStrategy.schedule(() => {});
+		service.attachRetryReset(() => {
+			assert.strictEqual(
+				internals(service)._socket,
+				null,
+				"available to reconnect inside reset",
+			);
+			internals(service)._socket = replacement;
+		});
+		service.close();
+		assert.ok(first.close.calledOnce);
+		assert.notOk(replacement.close.called);
+		assert.strictEqual(internals(service)._socket, replacement);
+	} finally {
+		service.destroy();
+	}
+});
+
+for (const reason of ["error", "socket", "watchdog"] as const) {
+	QUnit.test(`a failed replacement inside ${reason} starts exactly one retry cycle`, (assert) => {
+		const clock = sinon.useFakeTimers();
+		const service = new WebSocketService({
+			maxAttempts: 1,
+			initialDelay: 100,
+			maxDelay: 100,
+			maxJitter: 0,
+			heartbeatTimeout: 10,
+		});
+		const events: string[] = [];
+		try {
+			service.attachRetryScheduled(() => events.push("scheduled"));
+			service.attachRetryMaxAttemptsReached(() => events.push("exhausted"));
+			const replace = () => service.setupConnection("ws://localhost/#replacement");
+			if (reason === "error") {
+				service.attachEventOnce("error", replace);
+				service.setupConnection("ws://localhost/#original");
+			} else {
+				internals(service)._socket = makeMockSocket();
+				service.attachEventOnce("close", replace);
+				if (reason === "watchdog") {
+					internals(service)._onOpen();
+					clock.tick(10);
+				} else {
+					internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+				}
+			}
+			assert.deepEqual(
+				events,
+				["scheduled"],
+				"the older attempt cannot exhaust the replacement",
+			);
+			clock.tick(100);
+			assert.deepEqual(events, ["scheduled", "exhausted"], "the retry timer actually ran");
+		} finally {
+			service.destroy();
+			clock.restore();
+		}
+	});
+}
+
 QUnit.test("no-ops when a socket is already bound (idempotency guard)", (assert: Assert) => {
 	const service = new WebSocketService();
 	try {
@@ -158,7 +224,7 @@ QUnit.test("records the URL and PCP flag on the active session", (assert: Assert
 		service.setupConnection("ws://127.0.0.1:1/nonexistent", true);
 		assert.strictEqual(internals(service)._connectionUrl, "ws://127.0.0.1:1/nonexistent");
 		assert.strictEqual(internals(service)._usePCP, true);
-		assert.strictEqual(internals(service)._closed, false);
+		assert.strictEqual(internals(service)._retryPhase, "ready");
 		assert.notStrictEqual(internals(service)._socket, null);
 	} finally {
 		service.destroy();
@@ -222,7 +288,7 @@ QUnit.test(
 				retryScheduledSpy.notCalled,
 				"retry not scheduled when the error listener calls close()",
 			);
-			assert.strictEqual(internals(service)._closed, true, "_closed flag honored");
+			assert.strictEqual(internals(service)._retryPhase, "closed", "manual close honored");
 		} finally {
 			service.destroy();
 		}
@@ -746,7 +812,7 @@ QUnit.test(
 
 			service.close();
 
-			assert.strictEqual(internals(service)._closed, true);
+			assert.strictEqual(internals(service)._retryPhase, "closed");
 			assert.ok(resetSpy.calledOnce, "retry.reset called");
 			assert.ok(
 				retryResetSpy.calledOnce,
@@ -1314,7 +1380,7 @@ QUnit.test(
 
 				// Consumer reconnects; the new socket closes normally.
 				internals(service)._socket = makeMockSocket();
-				internals(service)._closed = false;
+				internals(service)._retryPhase = "ready";
 				const scheduleSpy = sinon
 					.stub(internals(service)._retryStrategy, "schedule")
 					.returns(true);
@@ -1694,7 +1760,7 @@ QUnit.test(
 
 			// Destroy removes global listener
 			service.destroy();
-			internals(service)._closed = false;
+			internals(service)._retryPhase = "ready";
 			window.dispatchEvent(new window.Event("online"));
 			assert.ok(setupStub.calledOnce, "destroyed service ignores online events");
 		} finally {
@@ -1730,13 +1796,13 @@ QUnit.test(
 				assert.strictEqual(beforeReconnect.callCount, 1, "hook #1 in flight");
 
 				// External setupConnection() runs for real: bumps _reconnectEpoch, clears
-				// _reconnecting, and throws on invalid URL fragment -> schedules retry #2.
+				// the pending hook, and throws on invalid URL fragment -> schedules retry #2.
 				service.setupConnection("ws://localhost/#fragment");
 				clock.tick(10);
 				assert.strictEqual(
 					beforeReconnect.callCount,
 					2,
-					"external setupConnection() cleared _reconnecting so hook #2 started",
+					"external setupConnection() cleared the pending hook so hook #2 started",
 				);
 
 				setupStub = sinon.stub(service, "setupConnection");
@@ -1811,7 +1877,7 @@ QUnit.test(
 			assert.ok(setupStub.calledOnce, "manual close opts out of visibility resume");
 
 			service.destroy();
-			internals(service)._closed = false;
+			internals(service)._retryPhase = "ready";
 			document.dispatchEvent(new window.Event("visibilitychange"));
 			assert.ok(setupStub.calledOnce, "destroyed service ignores visibilitychange");
 		} finally {
@@ -1898,7 +1964,7 @@ QUnit.test(
 				null,
 				"no socket opened when retryReset listener calls close()",
 			);
-			assert.strictEqual(internals(service)._closed, true, "_closed remains true");
+			assert.strictEqual(internals(service)._retryPhase, "closed", "retry stays disabled");
 		} finally {
 			service.destroy();
 		}

@@ -1,8 +1,16 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import Log from "sap/base/Log";
-import { getStateText, normalizeBuiltInState } from "../StateText";
+import { normalizeBuiltInState } from "../StateText";
+import { clampGridRect } from "../GridGeometry";
 import { getA11yHints, type A11yHint } from "../A11yHints";
-import { renderGridHeader, renderGridOuter, renderGridShell } from "../GridShellRender";
+import {
+	renderCellDescriptions,
+	gridTemplate,
+	isFlexibleTrack,
+	renderGridHeader,
+	renderGridOuter,
+	renderGridShell,
+} from "../GridShellRender";
 import { resizeGrowthSigns, rotateCoordinates } from "./CellGridHelper";
 import type CellGrid from "./CellGrid";
 import type CellGridItem from "./CellGridItem";
@@ -24,42 +32,21 @@ function gripCorner(rotation: number): string {
 }
 
 /**
- * A grid track is flexible (needs parent-supplied width to flex into) when it
- * contains an `fr` unit or a `%` value, directly or inside a `minmax()`.
- * Fixed-unit tracks (`rem`, `px`, `em`, `ch`, `vw`, etc., and `auto`) give
- * the grid an intrinsic size and pair well with `width: fit-content`.
- */
-function isFlexibleTrack(value: string): boolean {
-	return /fr\b|%/.test(value);
-}
-
-/**
- * Wrap a track-size value in `minmax(0, …)` unless the consumer already used
- * `minmax()` or `fit-content()` themselves. The effect:
- *  - When the container is large enough, tracks size to the declared value
- *    (e.g. `8rem` → tracks are exactly `8rem`).
- *  - When the container is too small to fit the sum of tracks + gaps,
- *    tracks shrink proportionally instead of overflowing.
- * `minmax(0, 1fr)` is equivalent to `1fr`; `minmax(0, auto)` is equivalent to
- * `auto`, so the wrap is a no-op for flexible / content-driven tracks.
- * `fit-content()` is not a valid `minmax()` argument, and wrapping it would
- * make the browser drop the whole grid-template declaration.
- */
-function safeTrack(value: string): string {
-	return /minmax|fit-content/.test(value) ? value : `minmax(0, ${value})`;
-}
-
-/**
  * Track geometry passed to `renderDebugGrid`. Exported so declaration emit
  * can name it in `CellGridRenderer`'s public method signature.
  *
  * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface DebugGridTracks {
+	/** Column count after applying the grid rotation. */
 	cols: number;
+	/** Row count after applying the grid rotation. */
 	rows: number;
+	/** CSS size of one visual column in the debug overlay. */
 	cellWidth: string;
+	/** CSS size of one visual row in the debug overlay. */
 	cellHeight: string;
+	/** CSS spacing between adjacent debug tracks. */
 	gap: string;
 }
 
@@ -83,16 +70,12 @@ function clampItemRect(
 	frame: "root" | "inner",
 ): { column: number; row: number; columnSpan: number; rowSpan: number } {
 	const spans = item.getEffectiveSpans();
-	const clampedColumn = Math.max(1, Math.min(item.getColumn(), columns));
-	const clampedRow = Math.max(1, Math.min(item.getRow(), rows));
-	let clampedColumnSpan = Math.max(1, spans.columnSpan);
-	let clampedRowSpan = Math.max(1, spans.rowSpan);
-	if (clampedColumn + clampedColumnSpan - 1 > columns) {
-		clampedColumnSpan = Math.max(1, columns - clampedColumn + 1);
-	}
-	if (clampedRow + clampedRowSpan - 1 > rows) {
-		clampedRowSpan = Math.max(1, rows - clampedRow + 1);
-	}
+	const {
+		column: clampedColumn,
+		row: clampedRow,
+		columnSpan: clampedColumnSpan,
+		rowSpan: clampedRowSpan,
+	} = clampGridRect({ column: item.getColumn(), row: item.getRow(), ...spans }, columns, rows);
 	if (
 		clampedColumn !== item.getColumn() ||
 		clampedRow !== item.getRow() ||
@@ -131,9 +114,13 @@ function clampItemRect(
  * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface CellRenderContext {
+	/** CSS spacing between neighboring cells, shared with nested grids. */
 	gap: string;
+	/** Whether cells use square corners. */
 	isSharp: boolean;
+	/** Whether resizable items may display a resize grip. */
 	resizeEnabled: boolean;
+	/** Whether rotatable items offer the keyboard rotation shortcut. */
 	rotateEnabled: boolean;
 	/**
 	 * The single cell carrying the roving tabindex: the focused item in any
@@ -154,10 +141,15 @@ export interface CellRenderContext {
  * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface FrameRenderContext {
+	/** Distinguishes the control grid from a container item’s inner grid. */
 	frame: "root" | "inner";
+	/** Direct children to place in this frame, in rendering order. */
 	items: CellGridItem[];
+	/** Logical column count before rotation. */
 	columns: number;
+	/** Logical row count before rotation. */
 	rows: number;
+	/** Clockwise frame rotation in degrees. Inner grids always use zero. */
 	rotation: number;
 }
 
@@ -232,8 +224,10 @@ function cellA11yState(
  * @since 0.1.0
  */
 const CellGridRenderer = {
+	/** Lets UI5 reuse the grid DOM when only its parent changes. */
 	apiVersion: 4,
 
+	/** Renders the grid and its nested cells through the overridable `renderOuter` hook. */
 	render(rm: RenderManager, control: CellGrid): void {
 		this.renderOuter(rm, control);
 	},
@@ -328,14 +322,8 @@ const CellGridRenderer = {
 			.attr("data-cellgrid-grid", "root")
 			.accessibilityState({ role: "list" })
 			.style("display", "grid")
-			.style(
-				"grid-template-columns",
-				`repeat(${physicalCols}, ${safeTrack(physicalCellWidth)})`,
-			)
-			.style(
-				"grid-template-rows",
-				`repeat(${physicalRows}, ${safeTrack(physicalCellHeight)})`,
-			)
+			.style("grid-template-columns", gridTemplate(physicalCols, physicalCellWidth))
+			.style("grid-template-rows", gridTemplate(physicalRows, physicalCellHeight))
 			.style("gap", gap)
 			.openEnd();
 
@@ -376,7 +364,7 @@ const CellGridRenderer = {
 	},
 
 	/**
-	 * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
+	 * Debug grid overlay, in a separate stacking layer. Uses the same `gridTemplate`
 	 * wrap as the main grid so the overlay mirrors the real track layout
 	 * (shrinking with the container instead of overflowing past it).
 	 */
@@ -384,11 +372,8 @@ const CellGridRenderer = {
 		rm.openStart("div", `${controlId}-debugGrid`)
 			.class("ui5MiscUtilCellGridDebugGrid")
 			.attr("aria-hidden", "true")
-			.style(
-				"grid-template-columns",
-				`repeat(${tracks.cols}, ${safeTrack(tracks.cellWidth)})`,
-			)
-			.style("grid-template-rows", `repeat(${tracks.rows}, ${safeTrack(tracks.cellHeight)})`)
+			.style("grid-template-columns", gridTemplate(tracks.cols, tracks.cellWidth))
+			.style("grid-template-rows", gridTemplate(tracks.rows, tracks.cellHeight))
 			.style("gap", tracks.gap)
 			.openEnd();
 		for (let r = 1; r <= tracks.rows; r++) {
@@ -570,23 +555,7 @@ const CellGridRenderer = {
 	 * delivered through the cell's aria-describedby, not as content.
 	 */
 	renderA11yTexts(rm: RenderManager, item: CellGridItem, hints: A11yHint[]): void {
-		const state = item.getState().trim();
-		const stateText = state ? getStateText(state) : "";
-		if (stateText) {
-			rm.openStart("span", `${item.getId()}-a11yState`)
-				.class("ui5MiscUtilCellGridCell__a11yText")
-				.openEnd();
-			rm.text(stateText);
-			rm.close("span");
-		}
-		for (const hint of hints) {
-			rm.openStart("span", hint.id)
-				.class("ui5MiscUtilCellGridCell__a11yText")
-				.attr("aria-hidden", "true")
-				.openEnd();
-			rm.text(hint.text);
-			rm.close("span");
-		}
+		renderCellDescriptions(rm, item, hints, "ui5MiscUtilCellGridCell__a11yText");
 	},
 
 	/**

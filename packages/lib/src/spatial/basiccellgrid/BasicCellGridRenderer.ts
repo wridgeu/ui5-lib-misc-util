@@ -1,36 +1,20 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import Log from "sap/base/Log";
-import { getStateText, normalizeBuiltInState } from "../StateText";
+import { normalizeBuiltInState } from "../StateText";
+import { clampGridRect } from "../GridGeometry";
 import { getA11yHints, type A11yHint } from "../A11yHints";
-import { renderGridHeader, renderGridOuter, renderGridShell } from "../GridShellRender";
+import {
+	renderCellDescriptions,
+	gridTemplate,
+	isFlexibleTrack,
+	renderGridHeader,
+	renderGridOuter,
+	renderGridShell,
+} from "../GridShellRender";
 import type BasicCellGrid from "./BasicCellGrid";
 import type BasicCellGridItem from "./BasicCellGridItem";
 
 const LOG_COMPONENT = "ui5.misc.util.spatial.basiccellgrid.BasicCellGrid";
-
-/**
- * A grid track is flexible (needs parent-supplied width to flex into) when it
- * contains an `fr` unit or a `%` value, directly or inside a `minmax()`.
- * Fixed-unit tracks (`rem`, `px`, `em`, `ch`, `vw`, etc., and `auto`) give
- * the grid an intrinsic size and pair well with `width: fit-content`.
- */
-function isFlexibleTrack(value: string): boolean {
-	return /fr\b|%/.test(value);
-}
-
-/**
- * Wrap a track-size value in `minmax(0, …)` unless the consumer already used
- * `minmax()` themselves. The effect:
- *  - When the container is large enough, tracks size to the declared value
- *    (e.g. `8rem` → tracks are exactly `8rem`).
- *  - When the container is too small to fit the sum of tracks + gaps,
- *    tracks shrink proportionally instead of overflowing.
- * `fit-content()` is not a valid `minmax()` argument, and wrapping it would
- * make the browser drop the whole grid-template declaration.
- */
-function safeTrack(value: string): string {
-	return /minmax|fit-content/.test(value) ? value : `minmax(0, ${value})`;
-}
 
 /**
  * Clamps the visual anchor and span to the grid bounds so a misconfigured
@@ -43,18 +27,21 @@ function clampItemRect(
 	columns: number,
 	rows: number,
 ): { renderColumn: number; renderRow: number; clampedColumnSpan: number; clampedRowSpan: number } {
-	// Clamped at both ends: line 0 is invalid CSS (the cell gets auto-placed)
-	// and a negative line counts back from the end of the grid.
-	const renderColumn = Math.max(1, Math.min(item.getColumn(), columns));
-	const renderRow = Math.max(1, Math.min(item.getRow(), rows));
-	let clampedColumnSpan = Math.max(1, item.getColumnSpan());
-	let clampedRowSpan = Math.max(1, item.getRowSpan());
-	if (renderColumn + clampedColumnSpan - 1 > columns) {
-		clampedColumnSpan = Math.max(1, columns - renderColumn + 1);
-	}
-	if (renderRow + clampedRowSpan - 1 > rows) {
-		clampedRowSpan = Math.max(1, rows - renderRow + 1);
-	}
+	const {
+		column: renderColumn,
+		row: renderRow,
+		columnSpan: clampedColumnSpan,
+		rowSpan: clampedRowSpan,
+	} = clampGridRect(
+		{
+			column: item.getColumn(),
+			row: item.getRow(),
+			columnSpan: item.getColumnSpan(),
+			rowSpan: item.getRowSpan(),
+		},
+		columns,
+		rows,
+	);
 	if (
 		renderColumn !== item.getColumn() ||
 		renderRow !== item.getRow() ||
@@ -113,8 +100,10 @@ function clampItemRect(
  * @since 0.1.0
  */
 const BasicCellGridRenderer = {
+	/** Lets UI5 reuse the grid DOM when only its parent changes. */
 	apiVersion: 4,
 
+	/** Renders the header and cell grid through the overridable `renderOuter` hook. */
 	render(rm: RenderManager, control: BasicCellGrid): void {
 		this.renderOuter(rm, control);
 	},
@@ -193,8 +182,8 @@ const BasicCellGridRenderer = {
 			.class("ui5MiscUtilBasicCellGrid__grid")
 			.accessibilityState({ role: "list" })
 			.style("display", "grid")
-			.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)
-			.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`)
+			.style("grid-template-columns", gridTemplate(columns, cellWidth))
+			.style("grid-template-rows", gridTemplate(rows, cellHeight))
 			.style("gap", gap)
 			.openEnd();
 
@@ -214,7 +203,7 @@ const BasicCellGridRenderer = {
 	},
 
 	/**
-	 * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
+	 * Debug grid overlay, in a separate stacking layer. Uses the same `gridTemplate`
 	 * wrap as the main grid so the overlay mirrors the real track layout.
 	 */
 	renderDebugGrid(rm: RenderManager, control: BasicCellGrid): void {
@@ -228,8 +217,8 @@ const BasicCellGridRenderer = {
 		rm.openStart("div", `${controlId}-debugGrid`)
 			.class("ui5MiscUtilBasicCellGridDebugGrid")
 			.attr("aria-hidden", "true")
-			.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)
-			.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`)
+			.style("grid-template-columns", gridTemplate(columns, cellWidth))
+			.style("grid-template-rows", gridTemplate(rows, cellHeight))
 			.style("gap", gap)
 			.openEnd();
 		for (let r = 1; r <= rows; r++) {
@@ -334,23 +323,7 @@ const BasicCellGridRenderer = {
 	 * "title, subtitle, state" (or "<custom content>, state").
 	 */
 	renderA11yTexts(rm: RenderManager, item: BasicCellGridItem, hints: A11yHint[]): void {
-		const state = item.getState().trim();
-		const stateText = state ? getStateText(state) : "";
-		if (stateText) {
-			rm.openStart("span", `${item.getId()}-a11yState`)
-				.class("ui5MiscUtilBasicCellGridCell__a11yText")
-				.openEnd();
-			rm.text(stateText);
-			rm.close("span");
-		}
-		for (const hint of hints) {
-			rm.openStart("span", hint.id)
-				.class("ui5MiscUtilBasicCellGridCell__a11yText")
-				.attr("aria-hidden", "true")
-				.openEnd();
-			rm.text(hint.text);
-			rm.close("span");
-		}
+		renderCellDescriptions(rm, item, hints, "ui5MiscUtilBasicCellGridCell__a11yText");
 	},
 
 	/**
@@ -382,8 +355,8 @@ const BasicCellGridRenderer = {
 		rm.openStart("div", `${controlId}-indicatorOverlay`)
 			.class("ui5MiscUtilBasicCellGridIndicatorGrid")
 			.attr("aria-hidden", "true")
-			.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)
-			.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`)
+			.style("grid-template-columns", gridTemplate(columns, cellWidth))
+			.style("grid-template-rows", gridTemplate(rows, cellHeight))
 			.style("gap", gap)
 			.openEnd();
 		rm.openStart("div", `${controlId}-dropIndicator`)

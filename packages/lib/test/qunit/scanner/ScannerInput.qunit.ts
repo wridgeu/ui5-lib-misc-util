@@ -249,6 +249,26 @@ QUnit.test(
 QUnit.module("ScannerInput - clearOnSubmit");
 
 QUnit.test(
+	"clearOnSubmit preserves a listener's replacement but clears an unchanged scan",
+	async (assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "SCAN", clearOnSubmit: true });
+		try {
+			await renderInto(ctrl, host);
+			ctrl.attachSubmit(() => ctrl.setValue("KEEP"));
+			fireEnter(ctrl);
+			assert.strictEqual(ctrl.getValue(), "KEEP", "listener supplied a new value");
+			fireEnter(ctrl);
+			assert.strictEqual(ctrl.getValue(), "", "the listener wrote back the submitted value");
+		} finally {
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
 	"clearOnSubmit=true: value cleared after submit; listener saw non-empty value",
 	async (assert: Assert) => {
 		const host = document.createElement("div");
@@ -1109,6 +1129,109 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("IME Enter leaves a pending scan and the composition buffer alone", async (assert) => {
+	const ctrl = createScannerInput({
+		value: "first",
+		debounceMs: 100,
+		debounceMode: DebounceMode.Trailing,
+	});
+	await renderInto(ctrl, document.getElementById("qunit-fixture")!);
+	const clock = sinon.useFakeTimers();
+	try {
+		const scans: string[] = [];
+		ctrl.attachSubmit((e) => scans.push(e.getParameter("value")!));
+		const input = ctrl.getFocusDomRef() as HTMLInputElement;
+		fireEnter(ctrl);
+		clock.tick(50);
+		input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+		input.value = "仮";
+		fireEnter(ctrl);
+		clock.tick(50);
+		assert.deepEqual(
+			scans,
+			["first"],
+			"IME Enter did not replace or postpone the trailing scan",
+		);
+		input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+		clock.tick(100);
+		assert.deepEqual(scans, ["first"], "composition does not submit");
+		ctrl.setValue("second");
+		fireEnter(ctrl);
+		clock.tick(100);
+		assert.deepEqual(scans, ["first", "second"]);
+	} finally {
+		clock.restore();
+		ctrl.destroy();
+	}
+});
+
+for (const clearOnSubmit of [true, false]) {
+	QUnit.test(
+		`Trailing preserves native input during ${clearOnSubmit ? "clear" : "normalization"}`,
+		async (assert) => {
+			const host = document.createElement("div");
+			document.body.appendChild(host);
+			const ctrl = createScannerInput({
+				value: "scan-1",
+				debounceMs: 100,
+				debounceMode: DebounceMode.Trailing,
+				clearOnSubmit,
+				parser: (raw: string) => (clearOnSubmit ? raw : raw.toUpperCase()),
+			});
+			await renderInto(ctrl, host);
+			const clock = sinon.useFakeTimers();
+			try {
+				const submitted: string[] = [];
+				ctrl.attachSubmit((e) => submitted.push(e.getParameter("value")!));
+				fireEnter(ctrl);
+				const input = ctrl.getFocusDomRef() as HTMLInputElement;
+				input.value = "scan-2-wip";
+				input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+				clock.tick(100);
+				assert.deepEqual(submitted, [clearOnSubmit ? "scan-1" : "SCAN-1"]);
+				assert.strictEqual(input.value, "scan-2-wip");
+			} finally {
+				clock.restore();
+				ctrl.destroy();
+				host.remove();
+			}
+		},
+	);
+}
+
+for (const mode of [DebounceMode.Leading, DebounceMode.Dedupe]) {
+	QUnit.test(
+		`${mode} honors a debounce reset and a replacement value inside submit`,
+		async (assert) => {
+			const host = document.createElement("div");
+			document.body.appendChild(host);
+			const ctrl = createScannerInput({
+				value: "scan",
+				debounceMs: 1000,
+				debounceMode: mode,
+				clearOnSubmit: true,
+			});
+			await renderInto(ctrl, host);
+			try {
+				let calls = 0;
+				ctrl.attachSubmit(() => {
+					calls++;
+					ctrl.setDebounceMs(2000);
+					ctrl.setValue("next");
+				});
+				fireEnter(ctrl);
+				assert.strictEqual(ctrl.getValue(), "next", "listener owns the replacement");
+				ctrl.setValue("scan");
+				fireEnter(ctrl);
+				assert.strictEqual(calls, 2, "the previous cooldown was discarded");
+			} finally {
+				ctrl.destroy();
+				host.remove();
+			}
+		},
+	);
+}
 
 QUnit.test(
 	"Trailing timer does not clobber in-progress input modified before the timer fires",

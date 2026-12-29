@@ -1,5 +1,5 @@
 import MessageToast from "sap/m/MessageToast";
-import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import type ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type CellGridItem from "ui5/misc/util/spatial/cellgrid/CellGridItem";
 import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
@@ -10,15 +10,8 @@ import type {
 	CellGrid$DragEndEvent,
 	CellGrid$PressEvent,
 } from "ui5/misc/util/spatial/cellgrid/CellGrid";
+import { type PackMove, SEED_MOVES } from "../model/handlingUnitLayouts";
 import BaseController from "./BaseController";
-
-/** One unit's destination, captured before any await. */
-interface PackMove {
-	key: string;
-	parentKey: string;
-	column: number;
-	row: number;
-}
 
 interface EventLogEntry {
 	time: string;
@@ -26,53 +19,13 @@ interface EventLogEntry {
 	detail: string;
 }
 
+interface NestingState {
+	eventLog: EventLogEntry[];
+	depthCap: boolean;
+}
+
 /** External id of the sealed unit the demo refuses to pack into. */
 const SEALED_EXTERNAL_ID = "HU-X";
-
-const TRAY_KEY = "67ad5142-7848-415e-9855-28e03cbe8755";
-
-/**
- * Positions the mock BoxSet starts with (HU-4001 has none and is omitted).
- * Parents come before their contents so a replay never packs a unit into a
- * container that has not been put back yet. Keep in step with
- * mockdata/v2-hu/BoxSet.json.
- */
-const SEED_MOVES: PackMove[] = [
-	{ key: "530156a9-481e-4477-af04-1a4d92b7a380", parentKey: TRAY_KEY, column: 1, row: 1 },
-	{ key: "553d2068-9224-48c5-8f98-386531491221", parentKey: TRAY_KEY, column: 3, row: 1 },
-	{ key: "14196db2-f553-4846-8d55-0d66767e2988", parentKey: TRAY_KEY, column: 5, row: 1 },
-	{ key: "a9c321b5-4c37-4a68-a092-d296cb7bf58a", parentKey: TRAY_KEY, column: 1, row: 3 },
-	{
-		key: "c93264ec-5e8f-483e-a18c-7b4cfdf4e322",
-		parentKey: "530156a9-481e-4477-af04-1a4d92b7a380",
-		column: 1,
-		row: 1,
-	},
-	{
-		key: "1d3b127a-9612-4324-b961-c334cded3b70",
-		parentKey: "530156a9-481e-4477-af04-1a4d92b7a380",
-		column: 2,
-		row: 1,
-	},
-	{
-		key: "51843264-cbd4-4994-b56f-ad226183d5a4",
-		parentKey: "530156a9-481e-4477-af04-1a4d92b7a380",
-		column: 3,
-		row: 1,
-	},
-	{
-		key: "88429c15-c491-4de9-9dc8-8bb9d07b2408",
-		parentKey: "c93264ec-5e8f-483e-a18c-7b4cfdf4e322",
-		column: 1,
-		row: 1,
-	},
-	{
-		key: "9353eca5-7655-458d-b463-eacd174c7bab",
-		parentKey: "c93264ec-5e8f-483e-a18c-7b4cfdf4e322",
-		column: 2,
-		row: 1,
-	},
-];
 
 /**
  * Nesting driven entirely by a model.
@@ -90,12 +43,12 @@ const SEED_MOVES: PackMove[] = [
  *
  * @namespace demo.util.app.controller
  */
-export default class GridvisCellGridNesting extends BaseController {
+export default class GridvisCellGridNesting extends BaseController<TypedJSONModel<NestingState>> {
 	private static readonly MAX_LOG_ENTRIES = 50;
 
 	public onInit(): void {
 		this.getView()!.setModel(
-			new JSONModel({ eventLog: [] as EventLogEntry[], depthCap: false }),
+			new TypedJSONModel<NestingState>({ eventLog: [], depthCap: false }),
 			"playground",
 		);
 	}
@@ -185,20 +138,21 @@ export default class GridvisCellGridNesting extends BaseController {
 	 * would: the control writes nothing, so the handler applies the move once
 	 * the (simulated) backend call has succeeded.
 	 */
-	public onLiteralDrop(event: CellGrid$DropEvent): void {
+	public async onLiteralDrop(event: CellGrid$DropEvent): Promise<void> {
 		const item = event.getParameter("draggedItem");
 		const result = event.getParameter("result");
 		if (!result?.success || !item) return;
 		const parentKey = event.getParameter("targetParentKey")!;
 		const column = event.getParameter("targetColumn")!;
 		const row = event.getParameter("targetRow")!;
-		void Promise.resolve().then(() => {
-			item.setParentKey(parentKey).setColumn(column).setRow(row);
-			this._log("literal drop", `${this._label(item)} -> ${parentKey}@(${column},${row})`);
-		});
+		const view = this.getView()!;
+		await Promise.resolve();
+		if (view.isDestroyed() || item.isDestroyed()) return;
+		item.setParentKey(parentKey).setColumn(column).setRow(row);
+		this._log("literal drop", `${this._label(item)} -> ${parentKey}@(${column},${row})`);
 	}
 
-	public onDrop(event: CellGrid$DropEvent): void {
+	public async onDrop(event: CellGrid$DropEvent): Promise<void> {
 		const action = event.getParameter("action");
 		const result = event.getParameter("result");
 		const draggedItem = event.getParameter("draggedItem");
@@ -217,7 +171,7 @@ export default class GridvisCellGridNesting extends BaseController {
 			"drop",
 			`action=${action} ${this._label(draggedItem)} ${this._label(event.getParameter("sourceParent")) || "(tray)"} -> ` +
 				`${this._label(event.getParameter("targetParent")) || "(tray)"}@(${targetColumn},${targetRow}) ` +
-				`${result?.success ? "resolved" : `not committed (${result?.reason})`}`,
+				(result?.success ? "resolved" : `not committed (${result?.reason})`),
 		);
 
 		if (!result?.success || !draggedItem) return;
@@ -240,7 +194,7 @@ export default class GridvisCellGridNesting extends BaseController {
 				row: placement.row,
 			})),
 		];
-		void this._packOnTray(moves);
+		await this._packOnTray(moves, "drop");
 	}
 
 	public onRefresh(): void {
@@ -249,55 +203,60 @@ export default class GridvisCellGridNesting extends BaseController {
 	}
 
 	private _depthCapEnabled(): boolean {
-		return (this.findPlaygroundModel()?.getProperty("/depthCap") as boolean) ?? false;
+		return this.findPlaygroundModel()?.getProperty("/depthCap") ?? false;
 	}
 
 	/** Puts every unit back on its seeded cell; moves persist server-side until then. */
-	public onReset(): void {
+	public onReset(): Promise<void> {
 		this._log("reset", "Replaying the seeded positions");
-		void this._packOnTray(SEED_MOVES);
+		return this._packOnTray(SEED_MOVES, "reset");
 	}
 
 	/**
-	 * The service's only write, issued once per moved unit. On success the
-	 * binding is refreshed so the grid shows what the service stored, not
-	 * what the gesture intended; on failure nothing was written locally
-	 * either, so the grid already shows the pre-drop state and only the log
-	 * needs the reason.
-	 *
-	 * The refresh runs once at the end rather than per call, so a swap does
-	 * not repaint the grid in a half-moved state between its two writes.
+	 * Reset moves depend on their parents. Swap writes are independent, so submit
+	 * them together and wait even if one fails before refreshing the server state.
 	 */
-	private async _packOnTray(moves: PackMove[]): Promise<void> {
+	private async _packOnTray(
+		moves: readonly PackMove[],
+		operation: "drop" | "reset",
+	): Promise<void> {
+		const view = this.getView()!;
+		const service = this._getService();
+		const pack = (move: PackMove) =>
+			service.callFunction("/PackOnTray", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: {
+					HandlingUnitUUID: move.key,
+					EWMWarehouse: "1710",
+					Workstation: "WS-01",
+					TrayUUID: move.parentKey,
+					StartPositionX: String(move.column),
+					StartPositionY: String(move.row),
+				},
+			});
 		try {
-			// Independent single-unit writes; a service enforcing occupancy would
-			// need one bulk call, since a swap is not two sequential writes.
-			await Promise.all(
-				moves.map((move) =>
-					this._getService().callFunction("/PackOnTray", {
-						httpMethod: HTTPMethod.POST,
-						urlParameters: {
-							HandlingUnitUUID: move.key,
-							EWMWarehouse: "1710",
-							Workstation: "WS-01",
-							TrayUUID: move.parentKey,
-							StartPositionX: String(move.column),
-							StartPositionY: String(move.row),
-						},
-					}),
-				),
-			);
-			this._getService().getModel().refresh(true);
+			if (operation === "reset") {
+				for (const move of moves) {
+					if (view.isDestroyed()) return;
+					// oxlint-disable-next-line no-await-in-loop -- each box needs its parent in place first
+					await pack(move);
+				}
+			} else {
+				const results = await Promise.allSettled(moves.map(pack));
+				const failed = results.find((result) => result.status === "rejected");
+				if (failed) throw failed.reason;
+			}
+			if (view.isDestroyed()) return;
 			this._log(
 				"PackOnTray",
 				`Committed ${moves.map((m) => `(${m.column},${m.row})`).join(" + ")}; binding refreshed`,
 			);
 		} catch (error) {
-			// A later call failing leaves the earlier ones written. The refresh
-			// still runs so the grid shows what the service actually holds.
-			this._getService().getModel().refresh(true);
-			this._log("PackOnTray failed", (error as Error).message);
+			if (view.isDestroyed()) return;
+			this._log("PackOnTray failed", error instanceof Error ? error.message : String(error));
 		}
+		// Earlier writes can persist even when a later one failed.
+		service.getModel().refresh(true);
 	}
 
 	private _getService(): ODataV2ModelPromisifier {
@@ -316,7 +275,7 @@ export default class GridvisCellGridNesting extends BaseController {
 	 */
 	private _log(type: string, detail: string): void {
 		const playgroundModel = this.playground();
-		const current = (playgroundModel.getProperty("/eventLog") as EventLogEntry[]) ?? [];
+		const current = playgroundModel.getProperty("/eventLog") ?? [];
 		const entry: EventLogEntry = {
 			time: new Date().toLocaleTimeString(),
 			type,

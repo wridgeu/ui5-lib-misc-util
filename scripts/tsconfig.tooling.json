@@ -13,6 +13,8 @@
 		"**/*",
 		"../*.mjs",
 		"../packages/**/*.config.mjs",
+		"../packages/lib/test/fuzz/register.mjs",
+		"../packages/lib/test/fuzz/run-engine-qunit.mjs",
 		"../packages/demo-app/webapp/mockdata/config.js",
 		"../packages/demo-app/flp-companion/webapp/Component.js"
 	]

@@ -262,6 +262,44 @@ QUnit.test(
 QUnit.module("MessageBoxSequencer - timed scenarios");
 
 QUnit.test(
+	"restarting the destroy demo cannot orphan its replacement",
+	function (this: sinon.SinonSandbox, assert) {
+		const clock = fakeClock();
+		const { controller } = stubController(this, {});
+		const makeSequence = () => ({
+			handleMessage: this.stub(),
+			destroy: this.stub(),
+			getQueueDepth: () => 2,
+		});
+		const first = makeSequence();
+		const second = makeSequence();
+		this.stub(
+			controller as unknown as { createPrivateSequencer(): unknown },
+			"createPrivateSequencer",
+		)
+			.onFirstCall()
+			.returns(first)
+			.onSecondCall()
+			.returns(second);
+		controller.onQueueThenDestroy();
+		clock.tick(500);
+		controller.onQueueThenDestroy();
+		clock.tick(1500);
+		assert.strictEqual(first.destroy.callCount, 1, "original closed only when replaced");
+		assert.strictEqual(second.destroy.callCount, 0, "replacement still alive before exit");
+		controller.onExit();
+		assert.strictEqual(second.destroy.callCount, 1, "replacement closed synchronously on exit");
+		clock.tick(500);
+		assert.strictEqual(
+			second.destroy.callCount,
+			1,
+			"cancelled timer cannot re-destroy replacement",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"the late message is enqueued only after the delay",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const clock = fakeClock();
@@ -336,6 +374,7 @@ QUnit.test(
 		let model!: JSONModel;
 		this.stub(controller, "getView").returns({
 			setModel: (m: JSONModel) => (model = m),
+			addEventDelegate: this.stub(),
 		} as never);
 		this.stub(
 			controller as unknown as { getResourceBundle(): Promise<unknown> },

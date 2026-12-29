@@ -1,11 +1,20 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
+import GridItem from "../fuzz/grid-item.ts";
+import { checkInvariants, FILL_DIRECTIONS, FILL_SCOPES } from "../shared/engine-fuzz-core.ts";
+import {
+	clampGridRect,
+	findStrictSwapPosition,
+	navigationPlan,
+	spansForRotation,
+} from "../../src/spatial/GridGeometry.ts";
 import { calculateLayout } from "../../src/spatial/dynamicgrid/GridEngine.ts";
 import {
 	calculatePosition as cellCalculatePosition,
 	checkCollision as cellCheckCollision,
 	findNearestFreePosition,
+	findNearestFreePositions,
 	mapPhysicalToLogical,
 	rotateCoordinates,
 } from "../../src/spatial/cellgrid/CellGridHelper.ts";
@@ -17,84 +26,243 @@ import {
 const ROTATIONS = [0, 90, 180, 270];
 const arbRotation = fc.constantFrom(...ROTATIONS);
 
-/** @import CellGridItem from "../../src/spatial/cellgrid/CellGridItem.ts" */
-/** @import BasicCellGridItem from "../../src/spatial/basiccellgrid/BasicCellGridItem.ts" */
 /** @param {string} id @param {number} col @param {number} row @param {number} colSpan @param {number} rowSpan */
 function makeFakeItem(id, col, row, colSpan, rowSpan) {
-	return /** @type {CellGridItem & BasicCellGridItem} */ ({
-		getId: () => id,
-		getKey: () => id,
-		getColumn: () => col,
-		getRow: () => row,
-		getColumnSpan: () => colSpan,
-		getRowSpan: () => rowSpan,
-		getEffectiveSpans: () => ({ columnSpan: colSpan, rowSpan: rowSpan }),
-		getVisible: () => true,
-	});
+	return new GridItem({ key: id, column: col, row, columnSpan: colSpan, rowSpan });
 }
 
+describe("Shared cell grid geometry", () => {
+	it("clamps only the rendered rectangle to the explicit tracks", () => {
+		const cell = Object.freeze({ column: 0, row: 5, columnSpan: 7, rowSpan: 0 });
+		assert.deepEqual(clampGridRect(cell, 4, 3), {
+			column: 1,
+			row: 3,
+			columnSpan: 4,
+			rowSpan: 1,
+		});
+		const inside = { column: 2, row: 2, columnSpan: 1, rowSpan: 2 };
+		assert.deepEqual(clampGridRect(inside, 5, 6), inside);
+		assert.deepEqual(
+			clampGridRect({ ...inside, column: 9, row: -1, columnSpan: -1, rowSpan: 10 }, 4, 6),
+			{ column: 4, row: 1, columnSpan: 1, rowSpan: 6 },
+		);
+	});
+
+	it("starts beyond the focused edge and scans every cell along it", () => {
+		const anchor = { column: 3, row: 4, columnSpan: 2, rowSpan: 3 };
+		const bounds = { cols: 8, rows: 9 };
+		for (const step of [-1, 1]) {
+			assert.deepEqual(navigationPlan(anchor, bounds, step, 0), {
+				primary: step > 0 ? 5 : 2,
+				limit: step > 0 ? 8 : 1,
+				step,
+				scanStart: 4,
+				scanEnd: 6,
+			});
+			assert.deepEqual(navigationPlan(anchor, bounds, 0, step), {
+				primary: step > 0 ? 7 : 3,
+				limit: step > 0 ? 9 : 1,
+				step,
+				scanStart: 3,
+				scanEnd: 4,
+			});
+		}
+	});
+
+	it("rejects invalid coordinates, spans and grid dimensions even without blockers", () => {
+		for (const bad of [
+			NaN,
+			Infinity,
+			-Infinity,
+			0,
+			-1,
+			1.5,
+			3.5,
+			Number.MAX_SAFE_INTEGER + 1,
+		]) {
+			for (let i = 0; i < 6; i++) {
+				const rect = /** @type {[number, number, number, number, number, number]} */ ([
+					1, 1, 2, 2, 3, 3,
+				]);
+				rect[i] = bad;
+				assert.deepEqual(cellCheckCollision(...rect, []), {
+					fits: false,
+					occupyingItems: [],
+				});
+			}
+		}
+	});
+
+	it("uses unrotated spans for a positioned item with no rotation API", () => {
+		const item = {
+			getId: () => "plain",
+			getColumn: () => 1,
+			getRow: () => 2,
+			getColumnSpan: () => 3,
+			getRowSpan: () => 2,
+		};
+		assert.deepEqual(cellCheckCollision(3, 3, 1, 1, 4, 4, [item]).occupyingItems, [item]);
+		assert.equal(cellCheckCollision(4, 3, 1, 1, 4, 4, [item]).fits, true);
+	});
+
+	it("exchanges axes only on quarter turns", () => {
+		const item = new GridItem({ columnSpan: 2, rowSpan: 3 });
+		for (const rotation of [0, 180])
+			assert.deepEqual(spansForRotation(item, rotation), { columnSpan: 2, rowSpan: 3 });
+		for (const rotation of [90, 270])
+			assert.deepEqual(spansForRotation(item, rotation), { columnSpan: 3, rowSpan: 2 });
+		const rotated = new GridItem({ columnSpan: 2, rowSpan: 3, rotation: 90 });
+		assert.equal(cellCheckCollision(3, 2, 1, 1, 4, 4, [rotated]).fits, false);
+		assert.equal(cellCheckCollision(2, 3, 1, 1, 4, 4, [rotated]).fits, true);
+	});
+
+	it("equidistant strict swaps choose the earlier row", () => {
+		const position = findStrictSwapPosition({
+			source: { column: 2, row: 2 },
+			target: { column: 3, row: 3, columnSpan: 1, rowSpan: 1 },
+			displaced: { columnSpan: 2, rowSpan: 2 },
+			columns: 4,
+			rows: 4,
+			others: [],
+		});
+		assert.deepEqual(position, { column: 2, row: 1 });
+	});
+
+	it("a strict swap takes the nearest legal anchor covering the source, with row-major ties", () => {
+		const columns = 4;
+		const rows = 3;
+		const cells = Array.from({ length: columns * rows }, (_, i) => ({
+			column: 1 + (i % columns),
+			row: 1 + Math.floor(i / columns),
+		}));
+		const cell = fc.constantFrom(...cells);
+		const spans = fc.record({
+			columnSpan: fc.integer({ min: 1, max: columns }),
+			rowSpan: fc.integer({ min: 1, max: rows }),
+		});
+		fc.assert(
+			fc.property(
+				cell,
+				cell,
+				spans,
+				spans,
+				fc.subarray(cells),
+				(source, drop, dragged, displaced, blockers) => {
+					const target = { ...drop, ...dragged };
+					const others = blockers.map((pos) => new GridItem(pos));
+					// Enumerate covered cells independently of the production rectangle arithmetic.
+					const blocked = new Set([
+						...blockers,
+						...cells.filter(
+							({ column, row }) =>
+								column >= drop.column &&
+								column < drop.column + dragged.columnSpan &&
+								row >= drop.row &&
+								row < drop.row + dragged.rowSpan,
+						),
+					]);
+					const candidates = cells.filter((anchor) => {
+						const covered = cells.filter(
+							({ column, row }) =>
+								column >= anchor.column &&
+								column < anchor.column + displaced.columnSpan &&
+								row >= anchor.row &&
+								row < anchor.row + displaced.rowSpan,
+						);
+						return (
+							covered.length === displaced.columnSpan * displaced.rowSpan &&
+							covered.includes(source) &&
+							!covered.some((pos) => blocked.has(pos))
+						);
+					});
+					/** @param {{column:number,row:number}} pos */
+					const distance = (pos) =>
+						Math.abs(pos.column - source.column) + Math.abs(pos.row - source.row);
+					const expected =
+						candidates.toSorted((a, b) => distance(a) - distance(b))[0] ?? null;
+					assert.deepEqual(
+						findStrictSwapPosition({
+							source,
+							target,
+							displaced,
+							columns,
+							rows,
+							others,
+						}),
+						expected,
+					);
+				},
+			),
+			{ seed: 127, numRuns: 500 },
+		);
+	});
+});
+
 describe("GridEngine property-based verification", () => {
-	it("produces bounded, non-overlapping rects and conserves 100% area on full grids", () => {
+	it("redistributes column gaps across a wide anchor and a fixed gap", () => {
+		const gap = /** @type {const} */ ({ present: false, fillDirection: "Column" });
+		const rects = calculateLayout(
+			[
+				{ gridX: 1, gridY: 1 },
+				{ ...gap, gridX: 1, gridY: 2 },
+				{ gridX: 1, gridY: 3, spanX: 2 },
+				{ ...gap, gridX: 1, gridY: 4 },
+				{ gridX: 1, gridY: 5 },
+				{ gridX: 1, gridY: 6, present: false, fillDirection: "None" },
+				{ gridX: 1, gridY: 7 },
+				{ ...gap, gridX: 1, gridY: 8 },
+				{ ...gap, gridX: 2, gridY: 1, spanY: 2 },
+			],
+			2,
+			8,
+		);
+		assert.deepEqual(
+			rects.flatMap(({ layout }) => (layout ? [[layout.top, layout.height]] : [])),
+			[
+				[0, 25],
+				[25, 12.5],
+				[37.5, 25],
+				[75, 25],
+			],
+		);
+		assert.deepEqual(
+			rects.filter((r) => r.redistributed).map((r) => r.item.gridY),
+			[2, 4, 8],
+		);
+	});
+
+	it("keeps disjoint layouts bounded and independent of item order", () => {
 		const arbGridCase = fc
 			.record({
-				cols: fc.integer({ min: 1, max: 5 }),
-				rows: fc.integer({ min: 1, max: 5 }),
-				fillDirection: fc.constantFrom("Row", "Column", "None"),
-				fillScope: fc.constantFrom("All", "Neighbors"),
-				absentMask: fc.array(fc.boolean(), { minLength: 25, maxLength: 25 }),
+				maxCols: fc.integer({ min: 1, max: 5 }),
+				maxRows: fc.integer({ min: 1, max: 5 }),
+				fillDirection: fc.constantFrom(...FILL_DIRECTIONS),
+				fillScope: fc.constantFrom(...FILL_SCOPES),
 			})
-			.map(({ cols, rows, fillDirection, fillScope, absentMask }) => {
-				const items = [];
-				let idx = 0;
-				for (let y = 1; y <= rows; y++) {
-					for (let x = 1; x <= cols; x++) {
-						items.push({
-							gridX: x,
-							gridY: y,
-							spanX: 1,
-							spanY: 1,
-							present: !absentMask[idx++],
+			.chain(({ maxCols, maxRows, fillDirection, fillScope }) => {
+				const cells = maxCols * maxRows;
+				return fc
+					.array(fc.boolean(), { minLength: cells, maxLength: cells })
+					.map((mask) => ({
+						maxCols,
+						maxRows,
+						items: mask.map((present, index) => ({
+							gridX: (index % maxCols) + 1,
+							gridY: Math.floor(index / maxCols) + 1,
+							present,
 							fillDirection,
 							fillScope,
-						});
-					}
-				}
-				return { cols, rows, items };
+						})),
+					}));
 			});
 
 		fc.assert(
-			fc.property(arbGridCase, ({ cols, rows, items }) => {
-				const rects = calculateLayout(items, cols, rows);
-				assert.equal(rects.length, items.length);
-
-				const placed = rects.map((r) => r.layout).filter((layout) => layout !== null);
-				let totalArea = 0;
-				for (const r of placed) {
-					assert.ok(Number.isFinite(r.left) && Number.isFinite(r.top));
-					assert.ok(Number.isFinite(r.width) && Number.isFinite(r.height));
-					assert.ok(r.left >= -1e-6 && r.top >= -1e-6);
-					assert.ok(r.width > 0 && r.height > 0);
-					assert.ok(r.left + r.width <= 100 + 1e-4);
-					assert.ok(r.top + r.height <= 100 + 1e-4);
-					totalArea += r.width * r.height;
-				}
-				// Pairwise non-overlap
-				for (let i = 0; i < placed.length; i++) {
-					for (let j = i + 1; j < placed.length; j++) {
-						const a = placed[i];
-						const b = placed[j];
-						const ox =
-							Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
-						const oy =
-							Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
-						assert.ok(
-							ox <= 1e-4 || oy <= 1e-4,
-							`Overlapping rects: ${JSON.stringify([a, b])}`,
-						);
-					}
-				}
-				// Area never exceeds 100 x 100
-				assert.ok(totalArea <= 10000 + 1e-2);
+			fc.property(arbGridCase, (input) => {
+				const { items, maxCols, maxRows } = input;
+				const reversed = items.toReversed().map((item) => ({ ...item }));
+				const rects = calculateLayout(items, maxCols, maxRows);
+				assert.equal(checkInvariants(rects, input), null);
+				assert.deepEqual(calculateLayout(reversed, maxCols, maxRows).toReversed(), rects);
 			}),
 			{ numRuns: 200 },
 		);
@@ -162,6 +330,83 @@ describe("CellGridHelper & BasicCellGridHelper property-based verification", () 
 					assert.deepEqual(back, { column: col, row });
 				},
 			),
+		);
+	});
+
+	it("orders all legal anchors by drag preference, distance and row-major ties", () => {
+		const coord = fc.integer({ min: -2, max: 10 });
+		const span = fc.integer({ min: 1, max: 4 });
+		const bound = fc.integer({ min: 1, max: 8 });
+		const rect = fc.record({ column: coord, row: coord, columnSpan: span, rowSpan: span });
+		const cases = fc.record({
+			maxColumns: bound,
+			maxRows: bound,
+			columnSpan: span,
+			rowSpan: span,
+			sourceCol: coord,
+			sourceRow: coord,
+			extraBlockers: fc.array(rect, { maxLength: 10 }),
+			axisHint: fc.record({
+				deltaCol: fc.integer({ min: -3, max: 3 }),
+				deltaRow: fc.integer({ min: -3, max: 3 }),
+			}),
+		});
+		fc.assert(
+			fc.property(cases, fc.integer({ min: 1, max: 32 }), (options, limit) => {
+				const {
+					maxColumns,
+					maxRows,
+					columnSpan,
+					rowSpan,
+					sourceCol,
+					sourceRow,
+					extraBlockers,
+					axisHint,
+				} = options;
+				const { deltaCol, deltaRow } = axisHint;
+				const positions = [];
+				for (let row = 1; row + rowSpan - 1 <= maxRows; row++) {
+					for (let column = 1; column + columnSpan - 1 <= maxColumns; column++) {
+						const occupied = extraBlockers.some(
+							(b) =>
+								column < b.column + b.columnSpan &&
+								b.column < column + columnSpan &&
+								row < b.row + b.rowSpan &&
+								b.row < row + rowSpan,
+						);
+						if (occupied) continue;
+						const x = column - sourceCol;
+						const y = row - sourceRow;
+						const preferred =
+							(Math.abs(deltaCol) > Math.abs(deltaRow) &&
+								y === 0 &&
+								x * deltaCol <= 0) ||
+							(Math.abs(deltaRow) > Math.abs(deltaCol) &&
+								x === 0 &&
+								y * deltaRow <= 0);
+						positions.push({
+							column,
+							row,
+							preferred,
+							distance: Math.abs(x) + Math.abs(y),
+						});
+					}
+				}
+				// A stable sort preserves the enumeration order for equal distances.
+				const expected = positions
+					.toSorted(
+						(a, b) =>
+							Number(b.preferred) - Number(a.preferred) || a.distance - b.distance,
+					)
+					.slice(0, limit)
+					.map(({ column, row }) => ({ column, row }));
+				const actual = findNearestFreePositions(
+					{ ...options, existingItems: [], excludeIds: [] },
+					limit,
+				);
+				assert.deepEqual(actual, expected);
+			}),
+			{ numRuns: 300 },
 		);
 	});
 

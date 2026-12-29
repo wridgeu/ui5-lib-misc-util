@@ -51,7 +51,9 @@ function checkType<E extends Element>(
  * @since 0.1.0
  */
 export default abstract class AbstractDialogController extends Controller {
+	/** Component supplied by the dialog provider before `onInit` runs. */
 	protected ownerComponent!: Component;
+	/** Instance ID used by `fragmentById` to scope lookups to this fragment. */
 	protected fragmentId!: string;
 	private _rootControl: Control | undefined;
 

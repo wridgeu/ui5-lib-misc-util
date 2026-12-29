@@ -164,7 +164,104 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"placeholder mode respects item spans, grid bounds and repeated changes",
+	function (this: sinon.SinonSandbox, assert) {
+		const grids = {
+			demoBasicCellGrid: new BasicCellGrid(),
+			demoBasicCellGridCustom: new BasicCellGrid(),
+		};
+		const item = { key: "wide", column: 2, row: 2, columnSpan: 2, rowSpan: 2 };
+		const basiccellgrid = new JSONModel({ items: [item] });
+		const { controller, playground } = stubController(
+			this,
+			{ noDropZoneMode: "placeholder", columns: 4, rows: 3 },
+			grids,
+			{ basiccellgrid },
+		);
+		controller.onNoDropZonesChange();
+		controller.onNoDropZonesChange();
+		assert.strictEqual(basiccellgrid.getProperty("/items").length, 2, "only one free zone");
+		assert.strictEqual(basiccellgrid.getProperty("/items/1/column"), 4);
+		assert.strictEqual(basiccellgrid.getProperty("/items/1/displaceable"), false);
+		playground.setProperty("/columns", 3);
+		controller.onNoDropZonesChange();
+		assert.deepEqual(basiccellgrid.getProperty("/items"), [item], "no in-bounds free zone");
+		Object.values(grids).forEach((grid) => grid.destroy());
+		basiccellgrid.destroy();
+		controller.destroy();
+	},
+);
+
 QUnit.module("GridvisBasicCellGrid - layout presets");
+
+for (const disposed of [false, true]) {
+	QUnit.test(
+		disposed
+			? "a disposed view ignores delayed presets"
+			: "the current selection wins while presets load",
+		async function (this: sinon.SinonSandbox, assert) {
+			const controller = new GridvisBasicCellGrid(CONTROLLER_NAME);
+			const layouts = new JSONModel();
+			const models: Record<string, JSONModel> = { basicCellGridLayouts: layouts };
+			const view = {
+				getModel: (name: string) => models[name],
+				setModel: (model: JSONModel, name: string) => {
+					models[name] = model;
+				},
+				isDestroyed: () => disposed,
+			};
+			const grid = new BasicCellGrid();
+			this.stub(controller, "getOwnerComponent").returns(view as never);
+			this.stub(controller, "getView").returns(view as never);
+			this.stub(controller, "byId").returns(grid);
+			this.stub(
+				controller as unknown as { initIntro(): Promise<void> },
+				"initIntro",
+			).resolves();
+
+			controller.onInit();
+			models.playground.setProperty("/activePreset", "sparse");
+			models.playground.setProperty("/noDropZoneMode", "placeholder");
+			layouts.setData({
+				sparse: { columns: 5, rows: 4, items: [{ key: "chosen", column: 1, row: 1 }] },
+			});
+			await layouts.dataLoaded();
+			assert.strictEqual(models.basiccellgrid.getProperty("/items").length, disposed ? 0 : 3);
+			assert.strictEqual(models.playground.getProperty("/columns"), disposed ? 4 : 5);
+			grid.destroy();
+			controller.destroy();
+		},
+	);
+}
+
+QUnit.test(
+	"leaving Content restores the default grid tracks",
+	function (this: sinon.SinonSandbox, assert) {
+		const layout = { columns: 4, rows: 3, items: [] };
+		const { controller, playground } = stubController(
+			this,
+			{},
+			{},
+			{
+				basiccellgrid: new JSONModel({ items: [] }),
+				basicCellGridLayouts: new JSONModel({ content: layout, default: layout }),
+			},
+		);
+		this.stub(controller as unknown as { applyNoDropMode(): void }, "applyNoDropMode");
+		this.stub(controller as unknown as { restoreContentItems(): void }, "restoreContentItems");
+		const load = (key: string) =>
+			controller.onLayoutPresetChange({
+				getParameter: () => ({ getKey: () => key }),
+			} as unknown as Select$ChangeEvent);
+		load("content");
+		assert.strictEqual(playground.getProperty("/cellWidth"), "8rem");
+		load("default");
+		assert.strictEqual(playground.getProperty("/cellWidth"), "1fr");
+		assert.strictEqual(playground.getProperty("/cellHeight"), "5rem");
+		controller.destroy();
+	},
+);
 
 QUnit.test(
 	"moving an item does not change the preset it was loaded from",
@@ -203,7 +300,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: eventLog was part of the reset defaults, so Reset wiped it.
 		const basiccellgrid = new JSONModel({ items: [] });
-		this.stub(basiccellgrid, "loadData");
+		const basicCellGridLayouts = new JSONModel({ default: { columns: 4, rows: 3, items: [] } });
 		const grids = {
 			demoBasicCellGrid: new BasicCellGrid(),
 			demoBasicCellGridCustom: new BasicCellGrid(),
@@ -212,9 +309,8 @@ QUnit.test(
 			this,
 			{ eventLog: "[10:00:00] Drop: earlier\n" },
 			grids,
-			{ basiccellgrid },
+			{ basiccellgrid, basicCellGridLayouts },
 		);
-		this.stub(controller as unknown as { applyNoDropMode(): void }, "applyNoDropMode");
 
 		controller.onResetLayout();
 
@@ -576,7 +672,13 @@ QUnit.test(
 	"Reset restores the toggle defaults and clears the themed class",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const basiccellgrid = new JSONModel({ items: [] });
-		this.stub(basiccellgrid, "loadData");
+		const basicCellGridLayouts = new JSONModel({
+			default: {
+				columns: 4,
+				rows: 3,
+				items: [{ key: "original", column: 1, row: 1 }],
+			},
+		});
 		const grids = {
 			demoBasicCellGrid: new BasicCellGrid(),
 			demoBasicCellGridCustom: new BasicCellGrid(),
@@ -591,11 +693,22 @@ QUnit.test(
 				selectedItemVisible: false,
 			},
 			grids,
-			{ basiccellgrid },
+			{ basiccellgrid, basicCellGridLayouts },
 		);
-		this.stub(controller as unknown as { applyNoDropMode(): void }, "applyNoDropMode");
 
 		controller.onResetLayout();
+		assert.strictEqual(
+			basiccellgrid.getProperty("/items/0/key"),
+			"original",
+			"Default available immediately",
+		);
+		playground.setProperty("/noDropZoneMode", "placeholder");
+		controller.onNoDropZonesChange();
+		assert.strictEqual(
+			basiccellgrid.getProperty("/items").length,
+			3,
+			"Placeholders extend the reset layout",
+		);
 
 		assert.deepEqual(
 			["autoUpdate", "vetoDrops", "themed", "selectedItemVisible"].map((name) =>

@@ -34,12 +34,11 @@ declare module "./ScannerInput" {
         autocomplete?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * When `true`, the control's value is cleared after the
-        `submit` event fires so the next scan starts from an empty
-        state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified;
-        this also unconditionally overwrites any `setValue(...)` call
-        made inside a `submit` listener.
+         * When `true`, calls `setValue("")` after `submit` if the field
+        still contains the submitted value. Two-way bindings receive
+        the clear. A listener can leave a different value in the field
+        by calling `setValue(...)`. Writing back the same value still
+        allows the clear. Defaults to `false`.
         
         Skipped when `submit` is suppressed by `cancelOnParseError: true`
         or by a `parserError` listener calling `event.preventDefault()`.
@@ -56,10 +55,10 @@ declare module "./ScannerInput" {
         clearOnSubmit?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Optional parser invoked on Enter. Receives the current input
-        value and returns the string to set on the control before
-        the `submit` event fires. Use this to strip, normalize, or
-        remap scanner output without subclassing.
+         * Optional parser that normalizes the raw scan for `submit`.
+        The parsed value replaces the field before `submit` only if
+        the original scan is still current. A delayed submission
+        preserves newer input.
         
         `null` (default) is pass-through: the raw value flows into
         the submit event unchanged. A non-string return value logs a
@@ -150,10 +149,9 @@ declare module "./ScannerInput" {
         control is enabled, editable, and not blocked: no control
         wrapping it in the DOM is `busy`/`blocked` over its section,
         it is not `inert`, and no modal block layer covers it (see the
-        module docs' "Busy guard"). `value` is the post-parse string that was
-        set on the control; `rawValue` is the pre-parse input
-        content, useful for audit logging and diagnosing parser
-        output.
+        module docs' "Busy guard"). `value` reports the parsed scan and
+        `rawValue` the original input. With trailing debounce, the
+        field may already contain the next scan.
          */
         submit?: (event: ScannerInput$SubmitEvent) => void;
 
@@ -252,12 +250,11 @@ declare module "./ScannerInput" {
         /**
          * Gets current value of property "clearOnSubmit".
          *
-         * When `true`, the control's value is cleared after the
-        `submit` event fires so the next scan starts from an empty
-        state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified;
-        this also unconditionally overwrites any `setValue(...)` call
-        made inside a `submit` listener.
+         * When `true`, calls `setValue("")` after `submit` if the field
+        still contains the submitted value. Two-way bindings receive
+        the clear. A listener can leave a different value in the field
+        by calling `setValue(...)`. Writing back the same value still
+        allows the clear. Defaults to `false`.
         
         Skipped when `submit` is suppressed by `cancelOnParseError: true`
         or by a `parserError` listener calling `event.preventDefault()`.
@@ -279,12 +276,11 @@ declare module "./ScannerInput" {
         /**
          * Sets a new value for property "clearOnSubmit".
          *
-         * When `true`, the control's value is cleared after the
-        `submit` event fires so the next scan starts from an empty
-        state. Defaults to `false` to preserve caller-visible state.
-        Cleared via `setValue("")`, so two-way bindings are notified;
-        this also unconditionally overwrites any `setValue(...)` call
-        made inside a `submit` listener.
+         * When `true`, calls `setValue("")` after `submit` if the field
+        still contains the submitted value. Two-way bindings receive
+        the clear. A listener can leave a different value in the field
+        by calling `setValue(...)`. Writing back the same value still
+        allows the clear. Defaults to `false`.
         
         Skipped when `submit` is suppressed by `cancelOnParseError: true`
         or by a `parserError` listener calling `event.preventDefault()`.
@@ -311,10 +307,10 @@ declare module "./ScannerInput" {
         /**
          * Gets current value of property "parser".
          *
-         * Optional parser invoked on Enter. Receives the current input
-        value and returns the string to set on the control before
-        the `submit` event fires. Use this to strip, normalize, or
-        remap scanner output without subclassing.
+         * Optional parser that normalizes the raw scan for `submit`.
+        The parsed value replaces the field before `submit` only if
+        the original scan is still current. A delayed submission
+        preserves newer input.
         
         `null` (default) is pass-through: the raw value flows into
         the submit event unchanged. A non-string return value logs a
@@ -349,10 +345,10 @@ declare module "./ScannerInput" {
         /**
          * Sets a new value for property "parser".
          *
-         * Optional parser invoked on Enter. Receives the current input
-        value and returns the string to set on the control before
-        the `submit` event fires. Use this to strip, normalize, or
-        remap scanner output without subclassing.
+         * Optional parser that normalizes the raw scan for `submit`.
+        The parsed value replaces the field before `submit` only if
+        the original scan is still current. A delayed submission
+        preserves newer input.
         
         `null` (default) is pass-through: the raw value flows into
         the submit event unchanged. A non-string return value logs a
@@ -568,10 +564,9 @@ declare module "./ScannerInput" {
         control is enabled, editable, and not blocked: no control
         wrapping it in the DOM is `busy`/`blocked` over its section,
         it is not `inert`, and no modal block layer covers it (see the
-        module docs' "Busy guard"). `value` is the post-parse string that was
-        set on the control; `rawValue` is the pre-parse input
-        content, useful for audit logging and diagnosing parser
-        output.
+        module docs' "Busy guard"). `value` reports the parsed scan and
+        `rawValue` the original input. With trailing debounce, the
+        field may already contain the next scan.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ScannerInput" itself.
@@ -590,10 +585,9 @@ declare module "./ScannerInput" {
         control is enabled, editable, and not blocked: no control
         wrapping it in the DOM is `busy`/`blocked` over its section,
         it is not `inert`, and no modal block layer covers it (see the
-        module docs' "Busy guard"). `value` is the post-parse string that was
-        set on the control; `rawValue` is the pre-parse input
-        content, useful for audit logging and diagnosing parser
-        output.
+        module docs' "Busy guard"). `value` reports the parsed scan and
+        `rawValue` the original input. With trailing debounce, the
+        field may already contain the next scan.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ScannerInput" itself.
@@ -613,10 +607,9 @@ declare module "./ScannerInput" {
         control is enabled, editable, and not blocked: no control
         wrapping it in the DOM is `busy`/`blocked` over its section,
         it is not `inert`, and no modal block layer covers it (see the
-        module docs' "Busy guard"). `value` is the post-parse string that was
-        set on the control; `rawValue` is the pre-parse input
-        content, useful for audit logging and diagnosing parser
-        output.
+        module docs' "Busy guard"). `value` reports the parsed scan and
+        `rawValue` the original input. With trailing debounce, the
+        field may already contain the next scan.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -633,13 +626,12 @@ declare module "./ScannerInput" {
         control is enabled, editable, and not blocked: no control
         wrapping it in the DOM is `busy`/`blocked` over its section,
         it is not `inert`, and no modal block layer covers it (see the
-        module docs' "Busy guard"). `value` is the post-parse string that was
-        set on the control; `rawValue` is the pre-parse input
-        content, useful for audit logging and diagnosing parser
-        output.
+        module docs' "Busy guard"). `value` reports the parsed scan and
+        `rawValue` the original input. With trailing debounce, the
+        field may already contain the next scan.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.value] Post-parse scanned value set on the control.
+         * @param [mParameters.value] Parsed scan, independent of any newer input.
          * @param [mParameters.rawValue] Pre-parse raw input value prior to normalization.
          *
          * @returns Reference to "this" in order to allow method chaining
@@ -734,7 +726,7 @@ declare module "./ScannerInput" {
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.rawValue] Pre-parse raw input value that failed to parse.
-         * @param [mParameters.error] Error thrown by the parser, or a TypeError for non-string returns.
+         * @param [mParameters.error] Thrown value, or a `TypeError` for a non-string result. Check `instanceof Error` before reading `message`.
          *
          * @returns Whether or not to prevent the default action
          */
@@ -747,15 +739,14 @@ declare module "./ScannerInput" {
     control is enabled, editable, and not blocked: no control
     wrapping it in the DOM is `busy`/`blocked` over its section,
     it is not `inert`, and no modal block layer covers it (see the
-    module docs' "Busy guard"). `value` is the post-parse string that was
-    set on the control; `rawValue` is the pre-parse input
-    content, useful for audit logging and diagnosing parser
-    output.
+    module docs' "Busy guard"). `value` reports the parsed scan and
+    `rawValue` the original input. With trailing debounce, the
+    field may already contain the next scan.
      */
     export interface ScannerInput$SubmitEventParameters {
 
         /**
-         * Post-parse scanned value set on the control.
+         * Parsed scan, independent of any newer input.
          */
         value?: string;
 
@@ -785,7 +776,7 @@ declare module "./ScannerInput" {
         rawValue?: string;
 
         /**
-         * Error thrown by the parser, or a TypeError for non-string returns.
+         * Thrown value, or a `TypeError` for a non-string result. Check `instanceof Error` before reading `message`.
          */
         error?: any;
     }
@@ -796,10 +787,9 @@ declare module "./ScannerInput" {
     control is enabled, editable, and not blocked: no control
     wrapping it in the DOM is `busy`/`blocked` over its section,
     it is not `inert`, and no modal block layer covers it (see the
-    module docs' "Busy guard"). `value` is the post-parse string that was
-    set on the control; `rawValue` is the pre-parse input
-    content, useful for audit logging and diagnosing parser
-    output.
+    module docs' "Busy guard"). `value` reports the parsed scan and
+    `rawValue` the original input. With trailing debounce, the
+    field may already contain the next scan.
      */
     export type ScannerInput$SubmitEvent = Event<ScannerInput$SubmitEventParameters>;
 

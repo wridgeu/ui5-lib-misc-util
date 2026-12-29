@@ -6,55 +6,8 @@
 
 import taskSeed from "./WarehouseTaskSet.json";
 
-type KeyValues = Record<string, unknown>;
-type Entry = Record<string, unknown>;
-
-interface EntityInterface {
-	fetchEntries(keyValues: KeyValues, odataRequest: unknown): Promise<Entry[]>;
-}
-
-interface MockDataHandler {
-	base: {
-		getEntityInterface(entitySetName: string): Promise<EntityInterface>;
-	};
-	throwError(
-		message: string,
-		statusCode: number,
-		messageData: object,
-		isSAPMessage: boolean,
-	): never;
-}
-
-/**
- * V2 envelope for parent-order-locked rejection. Duplicated in
- * EntityContainer.ts's handleConfirmTask to avoid a cross-file import,
- * mirroring how V4 keeps its local helper in WarehouseTask.ts.
- */
-function buildLockedOrderEnvelopeV2(parentOrderId: unknown): object {
-	return {
-		error: {
-			code: "EWM/LOCK/001",
-			message: {
-				lang: "en",
-				value: `Cannot confirm tasks of locked order ${parentOrderId}`,
-			},
-			innererror: {
-				errordetails: [
-					{
-						code: "EWM/LOCK/002",
-						message: "Unlock the order before confirmation",
-						severity: "error",
-					},
-					{
-						code: "EWM/LOCK/003",
-						message: "Related picks on the same bin are blocked",
-						severity: "warning",
-					},
-				],
-			},
-		},
-	};
-}
+import type { ContainerHandler, Entry } from "../contracts";
+import { buildLockedOrderEnvelopeV2 } from "./orderRules";
 
 export = {
 	getInitialDataSet(): unknown[] {
@@ -71,8 +24,8 @@ export = {
 	 * sibling seed JSON would miss that runtime mutation).
 	 */
 	async onBeforeUpdateEntry(
-		this: MockDataHandler,
-		keyValues: KeyValues,
+		this: ContainerHandler,
+		keyValues: Entry,
 		updatedData: Entry | undefined,
 		odataRequest: unknown,
 	): Promise<void> {

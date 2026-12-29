@@ -26,6 +26,7 @@ export type MessageBoxSequencerOptions = Omit<
 	NonNullable<Parameters<typeof MessageBox.show>[1]>,
 	"id" | "onClose"
 > & {
+	/** Receives the chosen action or `null` on cancellation. A returned promise does not delay the queue. */
 	onClose?: (action: string | null) => void | Promise<void>;
 };
 

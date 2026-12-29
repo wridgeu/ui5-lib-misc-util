@@ -214,6 +214,24 @@ QUnit.test(
 	},
 );
 
+QUnit.test("a snapshot follows replacement and removal of the named carrier", (assert) => {
+	registerStackCarrier("Custom", createWalledCarrier(100));
+	const iso = new StackIsoView({
+		carrier: "Custom",
+		baseHeight: 50,
+		maxHeight: 300,
+		maxHeightMode: "Total",
+	});
+	views.push(iso);
+	const first = iso.getStackSnapshot();
+	assert.strictEqual(first.effectiveMaxLoadHeight, 250);
+	assert.strictEqual(iso.getStackSnapshot(), first, "unchanged carrier reuses the snapshot");
+	registerStackCarrier("Custom", { ...createWalledCarrier(0), hasDeck: false });
+	assert.strictEqual(iso.getStackSnapshot().effectiveMaxLoadHeight, 300, "deckless replacement");
+	unregisterStackCarrier("Custom");
+	assert.strictEqual(iso.getStackSnapshot().effectiveMaxLoadHeight, 250, "built-in fallback");
+});
+
 QUnit.test(
 	"hasDeck: false zeroes the deck, and resolveCarrierRenderer overrides the registry per instance",
 	(assert) => {

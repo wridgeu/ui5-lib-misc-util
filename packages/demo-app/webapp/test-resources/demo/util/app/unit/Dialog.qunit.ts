@@ -382,6 +382,7 @@ QUnit.test(
 		const models: Record<string, JSONModel> = {};
 		this.stub(controller, "getView").returns({
 			setModel: (m: JSONModel, name: string) => (models[name] = m),
+			addEventDelegate: this.stub(),
 		} as never);
 		this.stub(
 			controller as unknown as { getResourceBundle(): Promise<unknown> },

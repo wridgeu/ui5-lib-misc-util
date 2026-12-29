@@ -68,7 +68,10 @@ export type MessageDisplayMode = (typeof MessageDisplayMode)[keyof typeof Messag
  */
 export type ShowOnClose = (action?: string | null) => void | Promise<void>;
 
-/** Options for the unified MessageHandler.show() method. */
+/**
+ * Options for the unified MessageHandler.show() method.
+ * @since 0.1.0
+ */
 export interface ShowOptions {
 	/**
 	 * The message severity. In `Box` mode, `MessageType.None` falls back to
@@ -119,16 +122,25 @@ export interface ShowOptions {
 	onClose?: ShowOnClose;
 }
 
-/** Options for the convenience show* methods (showError, showWarning, etc.). */
+/**
+ * Options for the convenience show* methods (showError, showWarning, etc.).
+ * @since 0.1.0
+ */
 export type ShowMethodOptions = Partial<Omit<ShowOptions, "type" | "text">>;
 
-/** Options for `showError`, adding an optional error object for logging. */
+/**
+ * Options for `showError`, adding an optional error object for logging.
+ * @since 0.1.0
+ */
 export interface ShowErrorOptions extends ShowMethodOptions {
 	/** Optional error object to log before displaying */
 	error?: unknown;
 }
 
-/** Options for adding a message to the MessageModel without displaying it. */
+/**
+ * Options for adding a message to the MessageModel without displaying it.
+ * @since 0.1.0
+ */
 export interface AddMessageOptions {
 	/** The message severity */
 	type: MessageType;
@@ -142,7 +154,10 @@ export interface AddMessageOptions {
 	persistent?: boolean;
 }
 
-/** Error object with HTTP status information. */
+/**
+ * Error object with HTTP status information.
+ * @since 0.1.0
+ */
 export interface HttpError extends Error {
 	/**
 	 * HTTP status code. Accepts `number` (typical fetch / XHR surfaces) or
@@ -161,7 +176,10 @@ export interface HttpError extends Error {
 	statusText?: string;
 }
 
-/** Options for handleHttpError, extending show method options with logging control. */
+/**
+ * Options for handleHttpError, extending show method options with logging control.
+ * @since 0.1.0
+ */
 export interface HttpErrorOptions extends ShowMethodOptions {
 	/** Whether to log the error to the console (default: true) */
 	logToConsole?: boolean;
@@ -177,6 +195,7 @@ export interface HttpErrorOptions extends ShowMethodOptions {
 /**
  * Result of categorizing an HTTP error. Drives both the log category and
  * the display routing for `MessageHandler.handleHttpError`.
+ * @since 0.1.0
  */
 export interface HttpErrorCategory {
 	/** Diagnostic category, surfaced in the log prefix. */
@@ -194,6 +213,7 @@ export interface HttpErrorCategory {
  * displayed. Receives the error and the HTTP status (already extracted from
  * `status` or `statusCode` and normalized to a number; `NaN` if the source
  * was a non-numeric string), returns the routing decision.
+ * @since 0.1.0
  */
 export type HttpErrorCategorizer = (
 	error: HttpError,
@@ -207,6 +227,7 @@ export type HttpErrorCategorizer = (
  * subclassing the low-level `ODataMessageParser`. `dedupe` and
  * `normalizePunctuation` guard against repeat notifications from chatty
  * backends.
+ * @since 0.1.0
  */
 export interface AttachOptions {
 	/**
@@ -299,7 +320,10 @@ export interface AttachOptions {
 /** A `showMessageView` close callback; see {@link MessageViewOptions.onClose}. */
 type MessageViewOnClose = (closedByUser: boolean, replaced?: boolean) => void | Promise<void>;
 
-/** Options for `MessageHandler.showMessageView()`. */
+/**
+ * Options for `MessageHandler.showMessageView()`.
+ * @since 0.1.0
+ */
 export interface MessageViewOptions {
 	/**
 	 * Optional dialog title (plain text, already translated by the caller).
@@ -346,7 +370,10 @@ export interface MessageViewOptions {
 	onClose?: (closedByUser: boolean, replaced?: boolean) => void | Promise<void>;
 }
 
-/** Options for the confirmation dialog. */
+/**
+ * Options for the confirmation dialog.
+ * @since 0.1.0
+ */
 export interface ConfirmOptions {
 	/** Plain confirmation message text (already translated by the caller) */
 	text: string;
@@ -415,6 +442,10 @@ type ConfirmEntry = Pick<ConfirmOptions, "onClose"> & {
 	pressed?: number;
 };
 
+/**
+ * UI5 message severities accepted by the message handler.
+ * @since 0.1.0
+ */
 export { MessageType };
 
 /**
@@ -431,6 +462,7 @@ const SEVERITY_ORDER: MessageType[] = [
 ];
 
 interface ModelSubscription {
+	isCurrent: () => boolean;
 	handler: (event: MessageProcessor$MessageChangeEvent) => void;
 	options: AttachOptions;
 	/**
@@ -445,6 +477,7 @@ interface ModelSubscription {
 
 /**
  * Constructor options for `MessageHandler`.
+ * @since 0.1.0
  */
 export interface MessageHandlerOptions {
 	/**
@@ -1198,8 +1231,9 @@ export default class MessageHandler extends MessageProcessor {
 		}
 		const resolvedOptions = options ?? {};
 		const subscription: ModelSubscription = {
-			handler: (event: MessageProcessor$MessageChangeEvent) =>
-				this._onMessageChange(event, resolvedOptions, subscription),
+			isCurrent: () =>
+				!this._destroyed && this._modelSubscriptions.get(model) === subscription,
+			handler: (event) => this._onMessageChange(event, subscription),
 			options: resolvedOptions,
 			keyByOriginal: new Map(),
 		};
@@ -1256,9 +1290,11 @@ export default class MessageHandler extends MessageProcessor {
 
 	private _onMessageChange(
 		event: MessageProcessor$MessageChangeEvent,
-		options: AttachOptions,
 		subscription: ModelSubscription,
 	): void {
+		// UI5 snapshots its listener list before invoking any callback.
+		if (!subscription.isCurrent()) return;
+		const { options } = subscription;
 		// Typed as a single Message, but Messaging.updateMessages always fires arrays on both slots.
 		const newMessages = event.getParameter("newMessages") as Message[] | undefined;
 		const oldMessages = event.getParameter("oldMessages") as Message[] | undefined;
@@ -1270,15 +1306,11 @@ export default class MessageHandler extends MessageProcessor {
 				? new Set<string>()
 				: this._collectHeldKeys(oldMessages, subscription);
 
-		const { displayable, dropped } = this._partitionMessages(
-			newMessages,
-			options,
-			subscription,
-			heldKeys,
-		);
-
+		const batch = this._partitionMessages(newMessages, subscription, heldKeys);
+		if (!batch) return;
+		const { displayable, dropped } = batch;
 		if (dropped.length > 0) Messaging.removeMessages(dropped);
-		if (displayable.length === 0) return;
+		if (!subscription.isCurrent() || displayable.length === 0) return;
 		this._dispatchMessages(displayable, options);
 	}
 
@@ -1320,25 +1352,31 @@ export default class MessageHandler extends MessageProcessor {
 	 * Runs `filter`, `transform` and dedupe over the incoming batch.
 	 *
 	 * @returns The messages to display, and the ones `transform` dropped and
-	 *   that must therefore also leave the global MessageModel
+	 *   that must therefore also leave the global MessageModel, or `undefined`
+	 *   if a callback ended the subscription.
 	 */
 	private _partitionMessages(
 		newMessages: Message[],
-		options: AttachOptions,
 		subscription: ModelSubscription,
 		heldKeys: Set<string>,
-	): { displayable: Message[]; dropped: Message[] } {
+	): { displayable: Message[]; dropped: Message[] } | undefined {
+		const { options } = subscription;
 		const dedupeEnabled = options.dedupe !== false;
 		const normalizePunctuation = options.normalizePunctuation ?? false;
 		const displayable: Message[] = [];
 		const dropped: Message[] = [];
 
 		for (const original of newMessages) {
-			if (options.filter && !options.filter(original)) continue;
+			if (options.filter) {
+				const accepted = options.filter(original);
+				if (!subscription.isCurrent()) return;
+				if (!accepted) continue;
+			}
 
 			let message = original;
 			if (options.transform) {
 				const transformed = options.transform(original);
+				if (!subscription.isCurrent()) return;
 				if (transformed === null) {
 					// transform=null drops the message entirely, including
 					// from the global MessageModel so bindings (e.g. a

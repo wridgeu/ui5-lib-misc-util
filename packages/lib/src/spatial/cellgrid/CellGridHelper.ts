@@ -1,4 +1,5 @@
 /** @file Internal CellGrid geometry and placement helper. @internal */
+import { findTrackIndex, isValidPlacementRect, overlapsRect, type GridRect } from "../GridGeometry";
 import type CellGridItem from "./CellGridItem";
 import type Rotation from "./Rotation";
 import type PlacementMode from "./PlacementMode";
@@ -56,24 +57,6 @@ export function calculatePosition(
 	const physicalRow = findTrackIndex(rowTracks, rowGap, y);
 
 	return mapPhysicalToLogical(physicalCol, physicalRow, columns, rows, rotation);
-}
-
-/**
- * Find which 1-based track contains a given pixel position along one axis.
- * Walks the track sizes plus inter-track gaps. Track intervals are half-open
- * (`[start, end)`); a position that lands in the inter-track gap is assigned
- * to the next track. Clamps to the first or last track when the position is
- * outside the range.
- */
-function findTrackIndex(tracks: number[], gap: number, pos: number): number {
-	if (pos <= 0) return 1;
-	let cursor = 0;
-	for (let i = 0; i < tracks.length; i++) {
-		const trackEnd = cursor + tracks[i];
-		if (pos < trackEnd) return i + 1;
-		cursor = trackEnd + gap;
-	}
-	return tracks.length;
 }
 
 /**
@@ -176,93 +159,7 @@ export function resizeGrowthSigns(rotation: Rotation, rtl: boolean): { x: number
 	return { x: rtl ? -physicalX : physicalX, y: physicalY };
 }
 
-function isValidPlacementRect(
-	column: number,
-	row: number,
-	columnSpan: number,
-	rowSpan: number,
-	maxColumns: number,
-	maxRows: number,
-): boolean {
-	return (
-		Number.isFinite(column) &&
-		Number.isFinite(row) &&
-		Number.isFinite(columnSpan) &&
-		Number.isFinite(rowSpan) &&
-		Number.isFinite(maxColumns) &&
-		Number.isFinite(maxRows) &&
-		columnSpan >= 1 &&
-		rowSpan >= 1 &&
-		column >= 1 &&
-		row >= 1 &&
-		column + columnSpan - 1 <= maxColumns &&
-		row + rowSpan - 1 <= maxRows
-	);
-}
-
-/**
- * Check if a cell of given dimensions fits at a position without overlapping existing items.
- * Also checks grid boundary constraints.
- *
- * @param column - 1-based target column
- * @param row - 1-based target row
- * @param columnSpan - Number of columns the item spans
- * @param rowSpan - Number of rows the item spans
- * @param maxColumns - Total columns in the grid
- * @param maxRows - Total rows in the grid
- * @param existingItems - Currently placed items to check against
- * @param excludeId - Optional id to exclude from collision checks (the item being moved)
- * @returns Whether it fits, and which existing items occupy the target area
- */
-export function checkCollision(
-	column: number,
-	row: number,
-	columnSpan: number,
-	rowSpan: number,
-	maxColumns: number,
-	maxRows: number,
-	existingItems: CellGridItem[],
-	excludeId?: string,
-): { fits: boolean; occupyingItems: CellGridItem[] } {
-	// Boundary check. Spans and coordinates must be finite and at least 1 --
-	// NaN bypasses `<` / `>` comparisons and a zero or negative span lets
-	// boundary arithmetic underflow, reporting `fits: true` for invalid rects.
-	if (!isValidPlacementRect(column, row, columnSpan, rowSpan, maxColumns, maxRows)) {
-		return { fits: false, occupyingItems: [] };
-	}
-
-	const occupyingItems: CellGridItem[] = [];
-	for (const item of existingItems) {
-		if (excludeId && item.getId() === excludeId) continue;
-
-		const spans = item.getEffectiveSpans();
-		const noOverlap =
-			item.getColumn() >= column + columnSpan ||
-			column >= item.getColumn() + spans.columnSpan ||
-			item.getRow() >= row + rowSpan ||
-			row >= item.getRow() + spans.rowSpan;
-
-		if (!noOverlap) {
-			occupyingItems.push(item);
-		}
-	}
-
-	return { fits: occupyingItems.length === 0, occupyingItems };
-}
-
-/**
- * A rectangular region on the grid. Used as an additional synthetic blocker
- * in `findNearestFreePosition` (e.g. swap's "dragged item at its new target"
- * position, which isn't represented in the actual item list yet).
- *
- * @internal Signature may change without a semver major bump.
- */
-export interface GridRect {
-	column: number;
-	row: number;
-	columnSpan: number;
-	rowSpan: number;
-}
+export { calculateDragOffset, checkCollision, type GridRect } from "../GridGeometry";
 
 /**
  * Options for `findNearestFreePosition`.
@@ -283,7 +180,7 @@ export interface FindNearestFreePositionOptions {
 	/** Total rows in the grid. */
 	maxRows: number;
 	/** Currently placed items to check against. */
-	existingItems: CellGridItem[];
+	existingItems: Pick<CellGridItem, "getId" | "getColumn" | "getRow" | "getEffectiveSpans">[];
 	/** Ids to ignore (e.g. the moving item itself, or an item being swapped aside). */
 	excludeIds: string[];
 	/** Additional rects that must not be overlapped (e.g. a dragged item projected onto its new target). */
@@ -329,7 +226,9 @@ export function findNearestFreePosition(
  * Enumerate up to `limit` nearest free positions, ordered by the same tiered
  * scoring as {@link findNearestFreePosition}. Used by
  * {@link findMultiItemDisplacement}'s backtracking fallback to try alternate
- * candidates when a greedy first choice cascades into a dead end.
+ * candidates when a greedy first choice cascades into a dead end. Invalid
+ * grid dimensions, source coordinates, blocker geometry or limits yield no positions.
+ * Sources and blockers may extend past the grid, but must use whole cells.
  *
  * @internal Same stability caveats as {@link findNearestFreePosition}.
  */
@@ -338,149 +237,164 @@ export function findNearestFreePositions(
 	limit: number,
 ): { column: number; row: number }[] {
 	const { columnSpan, rowSpan, maxColumns, maxRows } = options;
-	if (columnSpan < 1 || rowSpan < 1 || limit < 1) return [];
+	if (!Number.isSafeInteger(limit) || limit < 1) return [];
+	// If the footprint cannot fit at the origin it cannot fit anywhere.
+	if (!isValidPlacementRect(1, 1, columnSpan, rowSpan, maxColumns, maxRows)) return [];
 	const maxCol = maxColumns - columnSpan + 1;
 	const maxRow = maxRows - rowSpan + 1;
-	if (maxCol < 1 || maxRow < 1) return [];
 
-	const candidates = _rankCandidates(options, maxCol, maxRow);
-	const stride = maxColumns + 1;
-	const occupied = _buildOccupancyBitmap(options, stride);
-	return _collectFreeCandidates(candidates, occupied, stride, columnSpan, rowSpan, limit);
+	const { sourceCol, sourceRow, axisHint } = options;
+	if (!Number.isSafeInteger(sourceCol) || !Number.isSafeInteger(sourceRow)) return [];
+	// The portion of the distance outside the grid is shared by every anchor.
+	const originCol = Math.max(1, Math.min(sourceCol, maxCol));
+	const originRow = Math.max(1, Math.min(sourceRow, maxRow));
+	const { deltaCol = 0, deltaRow = 0 } = axisHint ?? {};
+	const horizontal = Math.abs(deltaCol);
+	const vertical = Math.abs(deltaRow);
+
+	const pending: RankedRegion[] = [];
+	const results: { column: number; row: number }[] = [];
+
+	// The closest point in a free rectangle is the source projected onto it.
+	// If any point there lies on the preferred ray, this point does too.
+	const offer = (region: AnchorRegion): void => {
+		const { left, top, right, bottom } = region;
+		if (left >= right || top >= bottom) return;
+		const column = Math.max(left, Math.min(right - 1, sourceCol));
+		const row = Math.max(top, Math.min(bottom - 1, sourceRow));
+		const dc = column - sourceCol;
+		const dr = row - sourceRow;
+		const preferred =
+			(horizontal > vertical && dr === 0 && Math.sign(dc) !== Math.sign(deltaCol)) ||
+			(vertical > horizontal && dc === 0 && Math.sign(dr) !== Math.sign(deltaRow));
+		const candidate = {
+			...region,
+			column,
+			row,
+			preferred,
+			dx: Math.abs(column - originCol),
+			dy: Math.abs(row - originRow),
+		};
+
+		// Each region contributes at least one distinct result. Lower-ranked
+		// regions cannot enter the first limit, even after splitting the winner.
+		const rank = pending.findIndex((other) => compareRegions(candidate, other) < 0);
+		if (rank === -1) {
+			if (pending.length < limit) pending.push(candidate);
+			return;
+		}
+		pending.splice(rank, 0, candidate);
+		if (pending.length > limit) pending.pop();
+	};
+
+	for (const region of freeAnchorRegions(options, maxCol, maxRow)) offer(region);
+	while (pending.length > 0) {
+		const { column, row, left, top, right, bottom } = pending.shift()!;
+		results.push({ column, row });
+		if (results.length === limit) break;
+		// Partition around the selected anchor. Its row is split at the column.
+		offer({ left, top, right, bottom: row });
+		offer({ left, top: row + 1, right, bottom });
+		offer({ left, top: row, right: column, bottom: row + 1 });
+		offer({ left: column + 1, top: row, right, bottom: row + 1 });
+	}
+	return results;
 }
 
-interface NearestCandidate {
+/** Half-open bounds of legal top-left positions, independent of the item size. */
+interface AnchorRegion {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}
+
+interface RankedRegion extends AnchorRegion {
 	column: number;
 	row: number;
-	tier: number;
-	dist: number;
+	preferred: boolean;
+	dx: number;
+	dy: number;
+}
+
+function compareRegions(a: RankedRegion, b: RankedRegion): number {
+	// Subtract each axis before adding to avoid rounding two large distances to a tie.
+	return (
+		Number(b.preferred) - Number(a.preferred) ||
+		a.dx - b.dx + (a.dy - b.dy) ||
+		a.row - b.row ||
+		a.column - b.column
+	);
 }
 
 /**
- * Every landing position, ordered by how good a home it is for the displaced
- * item: tier first, then Manhattan distance from the vacated source.
- *
- * Two-tier scoring under an axis hint:
- *   tier 0: along the dominant drag axis, toward the vacated source
- *   tier 1: anything else, sorted purely by Manhattan distance
- *
- * No "same-axis, same-direction" middle tier: a far same-axis slot in the
- * drag direction (past where the dragged item went) should not beat a close
- * off-axis slot. Users want the displaced item to fill the vacancy when
- * possible; if it can't, the nearest free cell wins regardless of axis.
- *
- * Exactly-diagonal drags (|dx| === |dy|) have no dominant axis, so the hint
- * is suppressed and the algorithm falls back to pure Manhattan. This avoids
- * an arbitrary tie-break and makes the rule principled: "claim an axis only
- * when the drag clearly has one."
+ * Expand occupied rectangles by the requested footprint to get blocked anchors.
+ * The union of blocked columns changes only where a blocker starts or ends.
+ * Sweep those row boundaries so even a large, sparse grid needs storage only
+ * for its blockers, never a bitmap or a sorted list of every cell.
  */
-function _rankCandidates(
+function* freeAnchorRegions(
 	options: FindNearestFreePositionOptions,
 	maxCol: number,
 	maxRow: number,
-): NearestCandidate[] {
-	const { sourceCol, sourceRow, axisHint } = options;
-	const hintCol = axisHint?.deltaCol ?? 0;
-	const hintRow = axisHint?.deltaRow ?? 0;
-	const axisDominant = Math.abs(hintRow) !== Math.abs(hintCol);
-	const verticalDrag = Math.abs(hintRow) > Math.abs(hintCol);
+): Generator<AnchorRegion> {
+	const { columnSpan, rowSpan, excludeIds, existingItems, extraBlockers = [] } = options;
+	const excluded = new Set(excludeIds);
+	const blockers = existingItems
+		.filter((item) => !excluded.has(item.getId()))
+		.map((item) => ({
+			...item.getEffectiveSpans(),
+			column: item.getColumn(),
+			row: item.getRow(),
+		}))
+		.concat(extraBlockers);
+	type Interval = Pick<AnchorRegion, "left" | "right">;
+	if (
+		blockers.some(
+			(rect) =>
+				!Number.isSafeInteger(rect.column) ||
+				!Number.isSafeInteger(rect.row) ||
+				!Number.isSafeInteger(rect.columnSpan) ||
+				!Number.isSafeInteger(rect.rowSpan) ||
+				rect.columnSpan < 1 ||
+				rect.rowSpan < 1,
+		)
+	)
+		return;
 
-	const tierOf = (dc: number, dr: number): number => {
-		if (verticalDrag) {
-			return dc === 0 && Math.sign(dr) !== Math.sign(hintRow) ? 0 : 1;
-		}
-		if (axisDominant) {
-			return dr === 0 && Math.sign(dc) !== Math.sign(hintCol) ? 0 : 1;
-		}
-		return 0;
-	};
-
-	const candidates: NearestCandidate[] = [];
-	for (let r = 1; r <= maxRow; r++) {
-		for (let c = 1; c <= maxCol; c++) {
-			const dc = c - sourceCol;
-			const dr = r - sourceRow;
-			candidates.push({
-				column: c,
-				row: r,
-				tier: tierOf(dc, dr),
-				dist: Math.abs(dc) + Math.abs(dr),
-			});
-		}
+	const events: { row: number; interval: Interval; entering: boolean }[] = [];
+	for (const rect of blockers) {
+		const left = Math.max(1, rect.column - (columnSpan - 1));
+		const top = Math.max(1, rect.row - (rowSpan - 1));
+		const right = Math.min(maxCol + 1, rect.column + rect.columnSpan);
+		const bottom = Math.min(maxRow + 1, rect.row + rect.rowSpan);
+		if (left >= right || top >= bottom) continue;
+		const interval = { left, right };
+		events.push(
+			{ row: top, interval, entering: true },
+			{ row: bottom, interval, entering: false },
+		);
 	}
-	candidates.sort((a, b) => a.tier - b.tier || a.dist - b.dist);
-	return candidates;
-}
-
-/**
- * A single occupancy bitmap covering every cell blocked by an existing item
- * (minus excludeIds) or an extraBlockers rect. Each candidate then scans its
- * own footprint against this bitmap in O(columnSpan * rowSpan), instead of
- * replaying the full O(items) rect-overlap loop per candidate. For typical
- * grids (10x10, 50 items) this collapses worst-case displacement search from
- * ~5 million rectangle comparisons to ~20 thousand bit reads.
- */
-function _buildOccupancyBitmap(
-	options: FindNearestFreePositionOptions,
-	stride: number,
-): Uint8Array {
-	const { maxColumns, maxRows, existingItems, excludeIds, extraBlockers = [] } = options;
-	const excludeSet = new Set(excludeIds);
-	const occupied = new Uint8Array(stride * (maxRows + 1));
-
-	for (const item of existingItems) {
-		if (excludeSet.has(item.getId())) continue;
-		const spans = item.getEffectiveSpans();
-		const ic = Math.max(1, item.getColumn());
-		const ir = Math.max(1, item.getRow());
-		const cMax = Math.min(item.getColumn() + spans.columnSpan - 1, maxColumns);
-		const rMax = Math.min(item.getRow() + spans.rowSpan - 1, maxRows);
-		for (let rr = ir; rr <= rMax; rr++) {
-			const rowBase = rr * stride;
-			for (let cc = ic; cc <= cMax; cc++) {
-				occupied[rowBase + cc] = 1;
-			}
+	events.sort((a, b) => a.row - b.row);
+	const active = new Set<Interval>();
+	let cursor = 0;
+	for (let top = 1; top <= maxRow;) {
+		while (events[cursor]?.row === top) {
+			const { entering, interval } = events[cursor++];
+			if (entering) active.add(interval);
+			else active.delete(interval);
 		}
-	}
-
-	for (const rect of extraBlockers) {
-		const rc = Math.max(1, rect.column);
-		const rrStart = Math.max(1, rect.row);
-		const cMax = Math.min(rect.column + rect.columnSpan - 1, maxColumns);
-		const rMax = Math.min(rect.row + rect.rowSpan - 1, maxRows);
-		for (let rr = rrStart; rr <= rMax; rr++) {
-			const rowBase = rr * stride;
-			for (let cc = rc; cc <= cMax; cc++) {
-				occupied[rowBase + cc] = 1;
-			}
+		const bottom = events[cursor]?.row ?? maxRow + 1;
+		let left = 1;
+		const byColumn = [...active];
+		byColumn.sort((a, b) => a.left - b.left);
+		for (const blocked of byColumn) {
+			if (left < blocked.left) yield { left, top, right: blocked.left, bottom };
+			left = Math.max(left, blocked.right);
 		}
+		if (left <= maxCol) yield { left, top, right: maxCol + 1, bottom };
+		top = bottom;
 	}
-	return occupied;
-}
-
-/** Takes candidates in rank order until `limit` of them fit the footprint. */
-function _collectFreeCandidates(
-	candidates: readonly NearestCandidate[],
-	occupied: Uint8Array,
-	stride: number,
-	columnSpan: number,
-	rowSpan: number,
-	limit: number,
-): { column: number; row: number }[] {
-	const results: { column: number; row: number }[] = [];
-	candidate: for (const pos of candidates) {
-		const cEnd = pos.column + columnSpan - 1;
-		const rEnd = pos.row + rowSpan - 1;
-		for (let rr = pos.row; rr <= rEnd; rr++) {
-			const rowBase = rr * stride;
-			for (let cc = pos.column; cc <= cEnd; cc++) {
-				if (occupied[rowBase + cc]) continue candidate;
-			}
-		}
-		results.push({ column: pos.column, row: pos.row });
-		if (results.length >= limit) break;
-	}
-	return results;
 }
 
 /**
@@ -515,28 +429,6 @@ export function findItemAtPhysicalCell(
 		}
 	}
 	return undefined;
-}
-
-/**
- * Calculate the drag offset -- where within a multi-span cell the user grabbed.
- * Used to position the dropped cell relative to where it was picked up.
- *
- * @param draggedColumn - 1-based column of the dragged item's origin
- * @param draggedRow - 1-based row of the dragged item's origin
- * @param grabColumn - 1-based column where the user clicked to start dragging
- * @param grabRow - 1-based row where the user clicked to start dragging
- * @returns The column and row offset to apply when dropping
- */
-export function calculateDragOffset(
-	draggedColumn: number,
-	draggedRow: number,
-	grabColumn: number,
-	grabRow: number,
-): { offsetColumn: number; offsetRow: number } {
-	return {
-		offsetColumn: draggedColumn - grabColumn,
-		offsetRow: draggedRow - grabRow,
-	};
 }
 
 /**
@@ -731,15 +623,6 @@ function tileIntoSourceRect(
 		placed.push({ item, column: chosen.column, row: chosen.row });
 	}
 	return placed;
-}
-
-function overlapsRect(c: number, r: number, cs: number, rs: number, rect: GridRect): boolean {
-	const noOverlap =
-		rect.column >= c + cs ||
-		c >= rect.column + rect.columnSpan ||
-		rect.row >= r + rs ||
-		r >= rect.row + rect.rowSpan;
-	return !noOverlap;
 }
 
 function overlapsPlaced(

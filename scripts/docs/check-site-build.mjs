@@ -115,18 +115,37 @@ function checkHtmlLinks(rel, html, errors, base, files) {
 /**
  * @param {string} distDir
  * @param {string[]} errors
+ * @param {string[]} pages
+ * @param {string} base
  */
-function checkLocalSearchIndex(distDir, errors) {
-	const indexFiles = globSync("assets/chunks/@localSearchIndexroot*.js", { cwd: distDir });
-	if (indexFiles.length === 0) return;
-	const raw = readFileSync(join(distDir, indexFiles[0]), "utf8");
-	const countMatch = /"documentCount":(\d+)/.exec(raw);
-	const docCount = countMatch ? Number(countMatch[1]) : 0;
-	if (docCount < 50) {
-		errors.push(
-			`Local search index (${indexFiles[0]}) has only ${docCount} documents; expected dynamic guides and API pages to be indexed`,
-		);
+function checkLocalSearchIndex(distDir, errors, pages, base) {
+	const indexes = globSync("assets/search-root.*.json", { cwd: distDir });
+	if (indexes.length !== 1) {
+		errors.push(`Local search needs one root index, found ${indexes.length}`);
+		return;
 	}
+	try {
+		const routes = readIndexedRoutes(join(distDir, indexes[0]));
+		for (const page of pages) {
+			if (!page.startsWith("guides/") && !page.startsWith("api/")) continue;
+			const path = page.replace(/(?:^|\/)index\.html$/, "/").replace(/\.html$/, "");
+			if (!routes.has("/" + path) && !routes.has(base + path)) {
+				errors.push(`Local search is missing ${page}`);
+			}
+		}
+	} catch (error) {
+		errors.push(`Local search index ${indexes[0]} is unreadable: ${error}`);
+	}
+}
+
+/** Read the document paths from VitePress's serialized MiniSearch index.
+ * @param {string} file
+ */
+function readIndexedRoutes(file) {
+	const index = JSON.parse(readFileSync(file, "utf8"));
+	const ids = Object.values(index.documentIds);
+	if (ids.length !== index.documentCount) throw new Error("Search document count mismatch");
+	return new Set(ids.map((id) => id.split("#", 1)[0]));
 }
 
 /**
@@ -228,7 +247,7 @@ export function checkSiteBuild(distDir = SITE_DIST, base = SITE_BASE) {
 	}
 
 	checkDemoBundle(distDir, errors);
-	checkLocalSearchIndex(distDir, errors);
+	checkLocalSearchIndex(distDir, errors, htmlFiles, base);
 	errors.push(...checkLlmsArtifacts(distDir, base, files));
 
 	return {

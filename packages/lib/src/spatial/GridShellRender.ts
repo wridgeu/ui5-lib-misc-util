@@ -6,6 +6,52 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
 import { toCssTextAlign } from "./TextAlign";
+import type { A11yHint } from "./A11yHints";
+import { getStateText } from "./StateText";
+
+/** State follows content in reading order. Movement hints are read through aria-describedby. */
+export function renderCellDescriptions(
+	rm: RenderManager,
+	item: { getId(): string; getState(): string },
+	hints: readonly A11yHint[],
+	textClass: string,
+): void {
+	const state = item.getState().trim();
+	const stateText = state ? getStateText(state) : "";
+	if (stateText) {
+		rm.openStart("span", `${item.getId()}-a11yState`).class(textClass).openEnd();
+		rm.text(stateText);
+		rm.close("span");
+	}
+	for (const hint of hints) {
+		rm.openStart("span", hint.id).class(textClass).attr("aria-hidden", "true").openEnd();
+		rm.text(hint.text);
+		rm.close("span");
+	}
+}
+
+/** Whether the grid needs space from its parent to resolve a flexible track. @internal */
+export function isFlexibleTrack(value: string): boolean {
+	return /fr\b|%/i.test(value);
+}
+
+/**
+ * Repeat a single size for each cell. Explicit track lists already describe
+ * the entire axis. Only a single breadth can be nested in `minmax(0, …)`.
+ * @internal
+ */
+export function gridTemplate(count: number, value: string): string {
+	const track = value.trim();
+	if (/^(?:inherit$|repeat\()/i.test(track)) return track;
+	let depth = 0;
+	for (const char of track) {
+		if (char === "(") depth++;
+		else if (char === ")") depth--;
+		else if (!depth && /\s/.test(char)) return track;
+	}
+	const size = /^(?:minmax|fit-content)\(/i.test(track) ? track : `minmax(0, ${track})`;
+	return `repeat(${count}, ${size})`;
+}
 
 /**
  * Minimal control interface required by the shared grid shell/header renderer helpers.
@@ -22,28 +68,6 @@ export interface GridShellControl extends Control {
 	getCornerShape(): string;
 	getWidth(): string;
 	getHeight(): string;
-}
-
-/**
- * Returns `true` when the control will emit a header element (either via its
- * `header` aggregation or via `title` / `subtitle`).
- *
- * @internal
- */
-export function hasGridHeader(control: GridShellControl): boolean {
-	return (
-		control.getHeader().length > 0 || control.getTitle() !== "" || control.getSubtitle() !== ""
-	);
-}
-
-/**
- * Returns the header element id (`<controlId>-header`) when a header will be
- * rendered, or `null` when no header is emitted.
- *
- * @internal
- */
-export function gridHeaderIdIfPresent(control: GridShellControl): string | null {
-	return hasGridHeader(control) ? `${control.getId()}-header` : null;
 }
 
 /**
@@ -139,7 +163,9 @@ export function renderGridShell(
 	accent: string | undefined,
 	renderBody: () => void,
 ): void {
-	const headerId = gridHeaderIdIfPresent(control);
+	const hasHeader =
+		control.getHeader().length > 0 || control.getTitle() !== "" || control.getSubtitle() !== "";
+	const headerId = hasHeader ? `${control.getId()}-header` : null;
 	const hasExternalLabel =
 		control.getAriaLabelledBy().length > 0 ||
 		LabelEnablement.getReferencingLabels(control).length > 0;

@@ -22,8 +22,10 @@ const ROOT = resolve(import.meta.dirname, "..");
 const argv = process.argv.slice(2);
 
 const REPO_URL_PREFIXES = SOURCE_PREFIXES.map((prefix) => prefix + "main/");
-const REPO_URL_RE =
-	/https:\/\/github\.com\/wridgeu\/ui5-lib-misc-util\/(?:blob|tree)\/main\/([^\s"'<>)]+)/g;
+const REPO_URL_RE = new RegExp(
+	String.raw`(?:${REPO_URL_PREFIXES.map(RegExp.escape).join("|")})([^\s"'<>)]+)`,
+	"g",
+);
 
 // Published or installed outside this repo (npmjs.com, ~/.agents/skills/),
 // where repo-relative links 404.

@@ -10,6 +10,8 @@ import DynamicGrid from "ui5/misc/util/spatial/dynamicgrid/DynamicGrid";
 import DynamicGridItem from "ui5/misc/util/spatial/dynamicgrid/DynamicGridItem";
 import CompartmentGrid from "ui5/misc/util/spatial/compartmentgrid/CompartmentGrid";
 import CompartmentGridItem from "ui5/misc/util/spatial/compartmentgrid/CompartmentGridItem";
+import StackIsoView from "ui5/misc/util/spatial/stack/StackIsoView";
+import StackItem from "ui5/misc/util/spatial/stack/StackItem";
 
 function sendKey(
 	target: Element,
@@ -276,7 +278,10 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 		selectionEnabled: true,
 		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
-	const controls = [barcode, scanner, grid, basic, dynamic, compartments];
+	const stack = new StackIsoView({
+		items: [new StackItem({ key: "A", length: 100, width: 100, height: 100 })],
+	});
+	const controls = [barcode, scanner, grid, basic, dynamic, compartments, stack];
 	const parent = new VBox({ items: controls });
 	let unhandled = 0;
 	parent.addEventDelegate({
@@ -299,6 +304,7 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 		basic.attachPress(record);
 		dynamic.attachItemPress(record);
 		compartments.attachItemPress(record);
+		stack.attachItemPress(record);
 		await nextUIUpdate();
 		for (const control of controls) {
 			const label = control.getMetadata().getName();
@@ -310,7 +316,7 @@ QUnit.test("a held key activates once and a fresh press still works", async (ass
 						: control
 								.getDomRef()
 								?.querySelector<HTMLElement>(
-									"[data-cellgrid-key], [data-basiccellgrid-key], [data-grid-key], [data-compartmentgrid-key]",
+									"[data-cellgrid-key], [data-basiccellgrid-key], [data-grid-key], [data-compartmentgrid-key], [data-stackvis-key]",
 								);
 			assert.ok(target, label);
 			if (!target) continue;

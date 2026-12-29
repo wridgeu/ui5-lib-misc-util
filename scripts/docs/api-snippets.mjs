@@ -19,7 +19,7 @@ export function getModuleDisplayName(mod, slug) {
  */
 export function isTypeImport(sym) {
 	return (
-		sym.kind === "type" ||
+		(sym.kind === "type" && !sym.hasRuntimeValue) ||
 		sym.kind === "interface" ||
 		(sym.kind === "enum" && Boolean(sym.isUi5Type))
 	);

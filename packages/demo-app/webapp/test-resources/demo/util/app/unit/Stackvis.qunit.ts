@@ -1,3 +1,4 @@
+import Stackvis from "demo/util/app/controller/Stackvis.controller";
 import type Button from "sap/m/Button";
 import type HBox from "sap/m/HBox";
 import type SegmentedButton from "sap/m/SegmentedButton";
@@ -133,6 +134,35 @@ async function runSequential<T>(
 		Promise.resolve(),
 	);
 }
+
+QUnit.module("Stackvis Demo - lifecycle");
+
+QUnit.test(
+	"translated metrics arriving after exit leave the destroyed stack alone",
+	async function (this: sinon.SinonSandbox, assert) {
+		const controller = new Stackvis("demo.util.app.controller.Stackvis");
+		const internal = controller as unknown as {
+			getResourceBundle(): Promise<unknown>;
+			_updateMetrics(): void;
+		};
+		let destroyed = false;
+		const setModel = this.stub();
+		this.stub(controller, "getView").returns({
+			setModel,
+			isDestroyed: () => destroyed,
+		} as never);
+		this.stub(controller, "getOwnerComponent").returns({} as never);
+		this.stub(internal, "getResourceBundle").resolves({});
+		const metrics = this.stub(internal, "_updateMetrics");
+		controller.onInit();
+		assert.ok(setModel.calledBefore(metrics), "model installed before metrics");
+		controller.onExit();
+		destroyed = true;
+		await Promise.resolve();
+		assert.strictEqual(metrics.callCount, 1);
+		controller.destroy();
+	},
+);
 
 QUnit.module("Stackvis Demo - E2E Rotation, Scenarios, Legend & Visual Invariants");
 

@@ -1,55 +1,222 @@
 // The site and standalone Markdown mount the same guides and expand the same source snippets.
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, relative, resolve } from "node:path";
-import { extractRegion, INCLUDE_RE } from "./check-snippets.mjs";
+import { readSnippet } from "./check-snippets.mjs";
 import { fencedCode, rewriteMarkdown } from "./markdown.mjs";
 import { GITHUB_RAW_URL, GITHUB_REPO_URL, resolveLlmsUrlBase, snapshotLink } from "./versions.mjs";
 
 const SITE_API_NEXT_PREFIX = `${resolveLlmsUrlBase(undefined)}api/`;
 
-// Editorial grouping and order for the index. Recipes have their own files
-// because their embedded examples would duplicate much of the main bundle.
-const GUIDE_SECTIONS = [
-	{ title: "Getting Started", dirs: ["getting-started"] },
-	{ title: "Utility Modules", dirs: ["modules"] },
-	{ title: "Spatial Controls", dirs: ["controls"] },
-	{ title: "Patterns & Architecture", dirs: ["patterns", "architecture"] },
-	{ title: "Recipes", dirs: ["recipes"], separate: true },
+/**
+ * Single source of truth for mounted guide groups, reading order, and sidebar
+ * labels. Filesystem discovery (`globSync`) drives which guides exist; `items`
+ * curates order and concise labels and is verified for parity in tests.
+ *
+ * @type {readonly {
+ *   dir: string,
+ *   sidebarTitle: string,
+ *   llmsTitle: string,
+ *   separate?: boolean,
+ *   items: Record<string, string>,
+ * }[]}
+ */
+export const GUIDE_GROUPS = [
+	{
+		dir: "getting-started",
+		sidebarTitle: "Getting Started",
+		llmsTitle: "Getting Started",
+		items: {
+			"getting-started/installation": "Installation & TypeScript",
+			"getting-started/boundaries-and-scope": "Validation, Typing & Scope",
+			"getting-started/extraction-guide": "Extraction Guide",
+			"getting-started/troubleshooting": "Troubleshooting",
+		},
+	},
+	{
+		dir: "modules",
+		sidebarTitle: "Modules",
+		llmsTitle: "Utility Modules",
+		items: {
+			"modules/actions": "Actions & ConfirmAction",
+			"modules/barcode": "Barcode",
+			"modules/dialog": "Dialog",
+			"modules/event": "Event delegates",
+			"modules/feedback": "Feedback",
+			"modules/focus": "Focus",
+			"modules/message-box-sequencer": "MessageBox Sequencer",
+			"modules/messaging": "Messaging",
+			"modules/odata": "OData",
+			"modules/scanner": "Scanner",
+			"modules/websocket": "WebSocket",
+		},
+	},
+	{
+		dir: "controls",
+		sidebarTitle: "Spatial Controls",
+		llmsTitle: "Spatial Controls",
+		items: {
+			"controls/index": "Choosing a Control",
+			"controls/contracts": "Shared Contracts",
+			"controls/cellgrid": "CellGrid",
+			"controls/basiccellgrid": "BasicCellGrid",
+			"controls/compartmentgrid": "CompartmentGrid",
+			"controls/dynamicgrid": "DynamicGrid",
+			"controls/stackvis": "Stack Views (2D/3D Palletization)",
+		},
+	},
+	{
+		dir: "patterns",
+		sidebarTitle: "Patterns",
+		llmsTitle: "Patterns & Architecture",
+		items: {
+			"patterns/derived-action-state": "Derived Action State",
+			"patterns/state-libraries-comparison": "State Libraries Comparison",
+		},
+	},
+	{
+		dir: "architecture",
+		sidebarTitle: "Architecture",
+		llmsTitle: "Patterns & Architecture",
+		items: {
+			"architecture/grid-engine": "GridEngine (ATR)",
+			"architecture/cellgrid-mechanics": "CellGrid Mechanics",
+			"architecture/stack-projection": "Stack Projection & Painter's Order",
+			"architecture/messaging-pipeline": "Messaging Pipeline",
+			"architecture/ui5-library-conventions": "UI5 Library Conventions",
+		},
+	},
+	{
+		dir: "recipes",
+		sidebarTitle: "Recipes & Playgrounds",
+		llmsTitle: "Recipes",
+		separate: true,
+		items: {
+			"recipes/index": "Overview",
+			"recipes/actions": "Actions & ConfirmAction",
+			"recipes/barcode": "Barcode",
+			"recipes/dialog": "Dialog",
+			"recipes/feedback": "Feedback",
+			"recipes/focus": "Focus",
+			"recipes/message-box-sequencer": "MessageBox Sequencer",
+			"recipes/messaging": "Messaging",
+			"recipes/odata": "OData",
+			"recipes/scanner": "Scanner",
+			"recipes/websocket": "WebSocket",
+			"recipes/gridvis-cellgrid": "CellGrid",
+			"recipes/gridvis-basiccellgrid": "BasicCellGrid",
+			"recipes/gridvis-compartmentgrid": "CompartmentGrid",
+			"recipes/gridvis-dynamicgrid": "DynamicGrid",
+			"recipes/stackvis": "Stack Views",
+			"recipes/stackvis-customization": "Stack Views: Customization",
+			"recipes/ewm-packstation": "EWM Pick & Pack Showcase",
+		},
+	},
 ];
-const mountedDirs = new Set(GUIDE_SECTIONS.flatMap((section) => section.dirs));
+const mountedDirs = new Set(GUIDE_GROUPS.map((group) => group.dir));
 
 /** @param {string} rel */
 function guideSlug(rel) {
 	return rel.replace(/\/README\.md$/, "/index.md").slice(0, -".md".length);
 }
 
-/** Load the mounted guide sources in index order, with folder overviews first.
+/** @param {string} slug */
+function guideRoute(slug) {
+	return `/guides/${slug.replace(/\/index$/, "/")}`;
+}
+
+/** Resolve a guide slug back to its Markdown source file under `docs/`.
+ * @param {string} rootDir @param {string} slug
+ */
+export function resolveGuideFile(rootDir, slug) {
+	const docsDir = resolve(rootDir, "docs");
+	const direct = resolve(docsDir, `${slug}.md`);
+	if (existsSync(direct)) return direct;
+	if (slug.endsWith("/index")) {
+		const readme = resolve(docsDir, slug.slice(0, -"/index".length), "README.md");
+		if (existsSync(readme)) return readme;
+	}
+	return null;
+}
+
+/** @param {string} docsDir @param {(typeof GUIDE_GROUPS)[number]} group */
+function listGroupGuides(docsDir, group) {
+	const order = new Map(Object.keys(group.items).map((slug, idx) => [slug, idx]));
+	return globSync(`${group.dir}/**/*.md`, { cwd: docsDir })
+		.map((raw) => {
+			const rel = toPosix(raw);
+			const slug = guideSlug(rel);
+			const absFile = resolve(docsDir, rel);
+			const label = group.items[slug] ?? slug.split("/").at(-1) ?? slug;
+			return { rel, absFile, slug, label, link: guideRoute(slug) };
+		})
+		.toSorted((a, b) => {
+			const ai = order.get(a.slug);
+			const bi = order.get(b.slug);
+			if (ai !== undefined && bi !== undefined) return ai - bi;
+			if (ai !== undefined) return -1;
+			if (bi !== undefined) return 1;
+			return (
+				Number(b.rel.endsWith("/README.md")) - Number(a.rel.endsWith("/README.md")) ||
+				a.rel.localeCompare(b.rel)
+			);
+		});
+}
+
+/** @param {string} docsDir @param {(typeof GUIDE_GROUPS)[number]} group */
+function readGroupGuides(docsDir, group) {
+	return listGroupGuides(docsDir, group).map((guide) => ({
+		...guide,
+		cleaned: stripDocsBreadcrumb(readFileSync(guide.absFile, "utf8")),
+	}));
+}
+
+/** Load the mounted guide sources grouped for `llms.txt` in curated reading order.
  * @param {string} rootDir
  */
 export function collectGuideSections(rootDir) {
 	const docsDir = resolve(rootDir, "docs");
-	return GUIDE_SECTIONS.map(({ title, dirs, separate }) => ({
-		title,
-		separate,
-		guides: dirs.flatMap((dir) =>
-			globSync(`${dir}/**/*.md`, { cwd: docsDir })
-				.map(toPosix)
-				.toSorted(
-					(a, b) =>
-						Number(b.endsWith("/README.md")) - Number(a.endsWith("/README.md")) ||
-						a.localeCompare(b),
-				)
-				.map((rel) => {
-					const absFile = resolve(docsDir, rel);
-					const cleaned = stripDocsBreadcrumb(readFileSync(absFile, "utf8"));
-					return { rel, absFile, cleaned, slug: guideSlug(rel) };
-				}),
-		),
-	}));
+	/** @type {{ title: string, separate?: boolean, guides: ReturnType<typeof readGroupGuides> }[]} */
+	const sections = [];
+	for (const group of GUIDE_GROUPS) {
+		const guides = readGroupGuides(docsDir, group);
+		const existing = sections.find((section) => section.title === group.llmsTitle);
+		if (existing) {
+			existing.guides.push(...guides);
+		} else {
+			sections.push({ title: group.llmsTitle, separate: group.separate, guides });
+		}
+	}
+	return sections;
 }
 
-const REGION_MARKER_RE =
-	/^\s*(?:\/\/\s*#(?:end)?region\s+\S+\s*|<!--\s*#(?:end)?region\s+\S+\s*-->\s*)$/;
+/** Build the VitePress guide/recipe sidebars and nav menus from `docs/`.
+ * @param {string} rootDir
+ */
+export function collectGuideSidebar(rootDir) {
+	const docsDir = resolve(rootDir, "docs");
+	const entries = GUIDE_GROUPS.map((group) => ({
+		dir: group.dir,
+		separate: Boolean(group.separate),
+		section: {
+			text: group.sidebarTitle,
+			items: listGroupGuides(docsDir, group).map(({ label, link }) => ({
+				text: label,
+				link,
+			})),
+		},
+	}));
+	const itemsFor = (/** @type {string} */ dir) => {
+		const entry = entries.find((item) => item.dir === dir);
+		if (!entry) throw new Error(`Unknown guide group: ${dir}`);
+		return entry.section.items;
+	};
+	return {
+		guides: entries.filter((entry) => !entry.separate).map((entry) => entry.section),
+		recipes: entries.filter((entry) => entry.separate).map((entry) => entry.section),
+		patterns: itemsFor("patterns"),
+		architecture: itemsFor("architecture"),
+	};
+}
 
 /** @type {Record<string, string>} */
 const EXT_LANG = {
@@ -85,46 +252,20 @@ export function stripDocsBreadcrumb(md) {
 	return md.replace(/^>\s+\[Docs\]\([^\n]+\n+/, "");
 }
 
-/** @param {string} block */
-export function dedent(block) {
-	const lines = block
-		.replace(/^\r?\n/, "")
-		.replace(/\r?\n\s*$/, "")
-		.split(/\r?\n/)
-		.filter((l) => !REGION_MARKER_RE.test(l));
-	const indents = lines
-		.filter((l) => l.trim().length > 0)
-		.map((l) => /^[\t ]*/.exec(l)?.[0].length ?? 0);
-	const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
-	return lines.map((l) => l.slice(minIndent)).join("\n");
-}
-
 /**
  * Expand a single `<<< relative/path#region` line into a fenced code block.
- * Throws on path escape, missing target file, or missing/unclosed region.
+ * Throws on path escape, missing target file, or missing, unclosed or empty region.
  *
  * @param {string} line
  * @param {string} fileDir
  * @param {string} rootDir
  */
 export function expandSnippetInclude(line, fileDir, rootDir) {
-	const match = INCLUDE_RE.exec(line);
-	if (!match) return null;
-	const [, relTarget, regionId] = match;
-	const absTarget = resolve(fileDir, relTarget);
-	const relFromRoot = toPosix(relative(rootDir, absTarget));
-	if (!isInsideDir(relFromRoot)) {
-		throw new Error(`Snippet target escapes repository root: ${relTarget} (from ${fileDir})`);
-	}
-	if (!existsSync(absTarget)) {
-		throw new Error(`Snippet target not found: ${relTarget} (from ${fileDir})`);
-	}
-	const region = extractRegion(readFileSync(absTarget, "utf8"), regionId);
-	if (!region.found || !region.closed) {
-		throw new Error(`Snippet region "${regionId}" not found or unclosed in ${relTarget}`);
-	}
-	const lang = EXT_LANG[extname(absTarget).toLowerCase()] ?? "";
-	return fencedCode(dedent(region.content), lang);
+	const snippet = readSnippet(line, fileDir, rootDir);
+	if (!snippet) return null;
+	if ("error" in snippet) throw new Error(snippet.error);
+	const lang = EXT_LANG[extname(snippet.file).toLowerCase()] ?? "";
+	return fencedCode(snippet.content, lang);
 }
 
 /** Preserve encoded filename delimiters such as %23 and %3F.

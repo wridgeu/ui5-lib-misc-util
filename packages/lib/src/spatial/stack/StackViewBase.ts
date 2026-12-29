@@ -68,7 +68,7 @@ const SNAPSHOT_PROPS = new Set([
  */
 export default abstract class StackViewBase extends Control {
 	private _focusedKey!: string | null;
-	private _snapshot!: StackSnapshot | null;
+	private _snapshot!: { carrier: StackCarrierRenderer; value: StackSnapshot } | null;
 	private _lastSnapshotWarnings!: Set<string>;
 	private _isNonGeometryPropUpdate!: boolean;
 
@@ -380,6 +380,7 @@ export default abstract class StackViewBase extends Control {
 
 	static renderer: Partial<typeof StackViewBaseRenderer> | null = null;
 
+	/** Invalidates the cached stack snapshot when a geometry or capacity setting changes. */
 	public override setProperty(
 		sPropertyName: string,
 		oValue: unknown,
@@ -465,11 +466,11 @@ export default abstract class StackViewBase extends Control {
 	 * @internal
 	 */
 	public getStackSnapshotForCarrier(carrier?: StackCarrierRenderer): StackSnapshot {
-		if (!this._snapshot) {
+		const resolvedCarrier = carrier ?? this.resolveCarrierRenderer(this.getCarrier());
+		if (this._snapshot?.carrier !== resolvedCarrier) {
 			const nextWarnings = new Set<string>();
 			const component = this.getMetadata().getName();
 			const inputs = this.getItems().map((it) => it.toGeometry());
-			const resolvedCarrier = carrier ?? this.resolveCarrierRenderer(this.getCarrier());
 			const baseDepth = this.getBaseDepth(resolvedCarrier);
 			const maxHeightMode: StackLimitMode =
 				this.getMaxHeightMode() === "Total" ? "Total" : "Load";
@@ -479,7 +480,7 @@ export default abstract class StackViewBase extends Control {
 				maxHeightMode,
 			);
 
-			this._snapshot = buildStackSnapshot(
+			const value = buildStackSnapshot(
 				inputs,
 				this.getBaseLength(),
 				this.getBaseWidth(),
@@ -500,9 +501,10 @@ export default abstract class StackViewBase extends Control {
 					maxWeightMode: this.getMaxWeightMode(),
 				},
 			);
+			this._snapshot = { carrier: resolvedCarrier, value };
 			this._lastSnapshotWarnings = nextWarnings;
 		}
-		return this._snapshot;
+		return this._snapshot.value;
 	}
 
 	/**
@@ -711,8 +713,13 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	private _buildLayerAriaText(layers: readonly number[]): string {
-		const first = layers[0];
-		const last = layers[layers.length - 1];
+		// Seat elevation orders the slices. The label needs the numerical range.
+		let first = layers[0];
+		let last = first;
+		for (const layer of layers) {
+			first = Math.min(first, layer);
+			last = Math.max(last, layer);
+		}
 		return first === last
 			? this.getLibraryText("STACKVIS_A11Y_LAYER", [first], `Layer ${first}`)
 			: this.getLibraryText(
@@ -1034,6 +1041,7 @@ export default abstract class StackViewBase extends Control {
 		return active ?? super.getFocusDomRef();
 	}
 
+	/** Makes the focused item the tab stop for subsequent visits to the view. */
 	public onfocusin(oEvent: jQuery.Event): void {
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const itemEl = target?.closest("[data-stackvis-key]");
@@ -1079,11 +1087,13 @@ export default abstract class StackViewBase extends Control {
 		oEvent: jQuery.Event,
 	): boolean {
 		const browserEvent = oEvent.originalEvent;
+		const repeat = (browserEvent as KeyboardEvent | undefined)?.repeat;
 		const rawItemEl = target.closest("[data-stackvis-key]");
 		if (rawItemEl && dom.contains(rawItemEl)) {
 			const itemEl = this._resolveActiveItemUnderDimmed(dom, rawItemEl, oEvent);
 			const item = this.resolveStackItem(itemEl);
 			if (!item) return false;
+			if (repeat) return true;
 			this.activateItem(
 				item,
 				Number(itemEl.getAttribute("data-stackvis-layer")) || 1,
@@ -1095,25 +1105,28 @@ export default abstract class StackViewBase extends Control {
 		if (!bandEl || !dom.contains(bandEl)) return false;
 		const bandLayer = Number(bandEl.getAttribute("data-stackvis-band-layer"));
 		if (!Number.isFinite(bandLayer) || bandLayer < 0) return false;
-		this.onLayerBandTap(bandLayer, browserEvent);
+		if (!repeat) this.onLayerBandTap(bandLayer, browserEvent);
 		return true;
 	}
 
-	private _activateEventTarget(oEvent: jQuery.Event, preventDefault: boolean): void {
-		const marked = oEvent as unknown as MarkedEvent;
+	private _activateEventTarget(
+		oEvent: jQuery.Event & MarkedEvent,
+		preventDefault: boolean,
+	): void {
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const dom = this.getDomRef();
-		if (marked.isMarked?.() || !target || !dom) {
+		if (oEvent.isMarked?.() || !target || !dom) {
 			return;
 		}
 
 		if (this._dispatchTargetActivation(dom, target, oEvent)) {
 			if (preventDefault) oEvent.preventDefault();
-			marked.setMarked?.();
+			oEvent.setMarked?.();
 		}
 	}
 
-	public ontap(oEvent: jQuery.Event): void {
+	/** Activates the tapped item or layer band unless the user is selecting text. */
+	public ontap(oEvent: jQuery.Event & MarkedEvent): void {
 		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
 		this._activateEventTarget(oEvent, false);
 	}
@@ -1126,44 +1139,49 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	private _moveFocus(
-		oEvent: jQuery.Event,
+		oEvent: jQuery.Event & MarkedEvent,
 		getNextIndex: (idx: number, len: number) => number,
 	): void {
-		const marked = oEvent as unknown as MarkedEvent;
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const itemEl = target?.closest("[data-stackvis-key]");
-		if (marked.isMarked?.() || !itemEl || !this.getDomRef()?.contains(itemEl)) return;
+		if (oEvent.isMarked?.() || !itemEl || !this.getDomRef()?.contains(itemEl)) return;
 		const els = this.getFocusableItemElements();
 		const idx = els.indexOf(itemEl);
 		if (idx < 0) return;
 		oEvent.preventDefault();
-		marked.setMarked?.();
+		oEvent.setMarked?.();
 		this.focusItemAt(getNextIndex(idx, els.length));
 	}
 
-	public onsapright(oEvent: jQuery.Event): void {
+	/** Advances through focusable items with wraparound, reversing direction in RTL. */
+	public onsapright(oEvent: jQuery.Event & MarkedEvent): void {
 		const delta = Localization.getRTL() ? -1 : 1;
 		this._moveFocus(oEvent, (idx, len) => (idx + delta + len) % len);
 	}
 
-	public onsapleft(oEvent: jQuery.Event): void {
+	/** Moves backward through focusable items with wraparound, reversing direction in RTL. */
+	public onsapleft(oEvent: jQuery.Event & MarkedEvent): void {
 		const delta = Localization.getRTL() ? 1 : -1;
 		this._moveFocus(oEvent, (idx, len) => (idx + delta + len) % len);
 	}
 
-	public onsapdown(oEvent: jQuery.Event): void {
+	/** Moves to the next focusable item, wrapping after the last. */
+	public onsapdown(oEvent: jQuery.Event & MarkedEvent): void {
 		this._moveFocus(oEvent, (idx, len) => (idx + 1) % len);
 	}
 
-	public onsapup(oEvent: jQuery.Event): void {
+	/** Moves to the previous focusable item, wrapping before the first. */
+	public onsapup(oEvent: jQuery.Event & MarkedEvent): void {
 		this._moveFocus(oEvent, (idx, len) => (idx - 1 + len) % len);
 	}
 
-	public onsaphome(oEvent: jQuery.Event): void {
+	/** Focuses the first item in the current navigation order. */
+	public onsaphome(oEvent: jQuery.Event & MarkedEvent): void {
 		this._moveFocus(oEvent, () => 0);
 	}
 
-	public onsapend(oEvent: jQuery.Event): void {
+	/** Focuses the last item in the current navigation order. */
+	public onsapend(oEvent: jQuery.Event & MarkedEvent): void {
 		this._moveFocus(oEvent, (_idx, len) => len - 1);
 	}
 
@@ -1179,38 +1197,24 @@ export default abstract class StackViewBase extends Control {
 		);
 	}
 
-	public onsapenter(oEvent: jQuery.Event): void {
-		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
+	/** Activates the focused item or layer band with Enter. */
+	public onsapenter(oEvent: jQuery.Event & MarkedEvent): void {
 		this._activateEventTarget(oEvent, true);
 	}
 
-	public onsapentermodifiers(oEvent: jQuery.Event): void {
-		if (this._hasSystemModifier(oEvent)) return;
-		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
+	/** Accepts Shift+Enter while leaving Alt, Ctrl and Meta shortcuts to the browser. */
+	public onsapentermodifiers(oEvent: jQuery.Event & MarkedEvent): void {
+		if (!this._hasSystemModifier(oEvent)) this._activateEventTarget(oEvent, true);
+	}
+
+	/** Activates the focused item or layer band and prevents scrolling on handled presses. */
+	public onsapspace(oEvent: jQuery.Event & MarkedEvent): void {
 		this._activateEventTarget(oEvent, true);
 	}
 
-	private _handleSpace(oEvent: jQuery.Event): void {
-		const target = oEvent.target instanceof Element ? oEvent.target : null;
-		const dom = this.getDomRef();
-		if (!target || !dom || !dom.contains(target)) return;
-		const ownsTarget = Boolean(
-			target.closest("[data-stackvis-band-layer], [data-stackvis-key]"),
-		);
-		if (!ownsTarget) return;
-		// Prevent page scrolling on both initial keydown and auto-repeat.
-		oEvent.preventDefault();
-		if ((oEvent.originalEvent as KeyboardEvent | undefined)?.repeat) return;
-		this._activateEventTarget(oEvent, true);
-	}
-
-	public onsapspace(oEvent: jQuery.Event): void {
-		this._handleSpace(oEvent);
-	}
-
-	public onsapspacemodifiers(oEvent: jQuery.Event): void {
-		if (this._hasSystemModifier(oEvent)) return;
-		this._handleSpace(oEvent);
+	/** Accepts Shift+Space while leaving Alt, Ctrl and Meta shortcuts to the browser. */
+	public onsapspacemodifiers(oEvent: jQuery.Event & MarkedEvent): void {
+		if (!this._hasSystemModifier(oEvent)) this._activateEventTarget(oEvent, true);
 	}
 
 	public override onAfterRendering(): void {

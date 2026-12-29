@@ -1,4 +1,5 @@
 import Log from "sap/base/Log";
+import { spansForRotation } from "../GridGeometry";
 import Element, { type MetadataOptions } from "sap/ui/core/Element";
 
 /**
@@ -284,11 +285,7 @@ export default class CellGridItem extends Element {
 	 * At 90/270 degrees, columnSpan and rowSpan are swapped.
 	 */
 	getEffectiveSpans(): { columnSpan: number; rowSpan: number } {
-		const r = this.getRotation();
-		if (r === 90 || r === 270) {
-			return { columnSpan: this.getRowSpan(), rowSpan: this.getColumnSpan() };
-		}
-		return { columnSpan: this.getColumnSpan(), rowSpan: this.getRowSpan() };
+		return spansForRotation(this, this.getRotation());
 	}
 
 	setInnerColumns(value: number): this {

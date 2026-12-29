@@ -134,12 +134,13 @@ export function registerQUnitSuite(suiteTitle, testsuite, testSuitePath) {
 				if (!summary || summary.total === 0) {
 					throw new Error(`QUnit suite "${name}" executed 0 assertions.`);
 				}
-				if (summary.failed > 0) {
+				const failure = formatQUnitFailure(name, summary, pageErrors);
+				if (failure) {
 					await testInfo.attach("qunit-summary.json", {
 						body: JSON.stringify({ summary, pageErrors }, null, 2),
 						contentType: "application/json",
 					});
-					throw new Error(formatQUnitFailure(name, summary, pageErrors));
+					throw new Error(failure);
 				}
 			});
 		}

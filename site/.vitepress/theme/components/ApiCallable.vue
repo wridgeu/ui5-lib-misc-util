@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import type { ApiSymbol } from "../../../../scripts/docs/api-model";
+
 defineProps<{
-	fn: {
-		name: string;
-		overloads?: { signature: string }[];
-		descriptionHtml?: string;
-		summaryHtml?: string;
-		paramsDocHtml?: Record<string, string>;
-		returnsHtml?: string;
-		throwsHtml?: string[];
-	};
+	fn: Pick<
+		ApiSymbol,
+		| "name"
+		| "overloads"
+		| "deprecated"
+		| "descriptionHtml"
+		| "summaryHtml"
+		| "paramsDocHtml"
+		| "returnsHtml"
+		| "throwsHtml"
+	>;
 	overview?: boolean;
 }>();
 </script>
@@ -16,6 +20,9 @@ defineProps<{
 <template>
 	<div v-for="(ov, idx) in fn.overloads ?? []" :key="idx" class="sdk-signature">
 		<code class="sdk-code">{{ fn.name }}{{ ov.signature }}</code>
+		<span v-if="ov.deprecated && !fn.deprecated" class="sdk-deprecated-note">
+			Deprecated<span v-if="ov.deprecatedHtml">: <span v-html="ov.deprecatedHtml" /></span>
+		</span>
 	</div>
 	<div
 		v-if="!overview && (fn.descriptionHtml || fn.summaryHtml)"

@@ -48,21 +48,27 @@ Both 3D and 2D views render orientation cues automatically. `StackIsoView` draws
 `StackIsoView` projects any oriented 3D point `(x, y, z)` using true 30-degree axonometric projection (`cos(30°) = sqrt(3)/2 ≈ 0.8660254`, `sin(30°) = 0.5`). Because SVG screen coordinates grow downward (`+Y` down), `+X` projects down-right at `+30°`, `+Y` projects down-left at `+150°`, and `+Z` projects straight up (`-z`):
 
 ```text
-rawX(x, y, z) = (x - y) * 0.8660254
+rawX(x, y, z) = (x - y) * sqrt(3) / 2
 rawY(x, y, z) = (x + y) * 0.5 - z
 ```
 
 To auto-frame the entire stack inside `viewBoxWidth x viewBoxHeight` without clipping overhangs or the max-height envelope:
 
-1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`) and the 8 corners of every oriented box. Here, `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight && maxHeight > 0 ? effectiveMaxLoadHeight : 0, carrierWallHeight, minZFloor)`.
+1. Project all 8 corners of the carrier envelope (`[0..L'] x [0..W'] x [-baseDepth..maxVisualZ]`) and the 8 corners of every oriented box. Here, `baseDepth = carrier.hasDeck === false ? 0 : baseHeight` and `maxVisualZ = max(totalHeight, showMaxHeight ? effectiveMaxLoadHeight : 0, carrierWallHeight, max(L', W') / 4)`.
 2. Compute the bounding box `[minX..maxX]`, `[minY..maxY]` in raw projected space.
-3. Fit uniformly with symmetric `padding` (`28` in `StackIsoView`, default `30`):
+3. Fit the projected bounds with a single scale. The isometric view applies `28` SVG units of padding to each edge. The standalone projection function defaults to `30`.
+
+All three views measure margins in SVG coordinates. An axis uses its full extent if the requested margins are negative or would leave no room to draw. For direct layout calls, a zero, negative or non-finite viewport dimension leaves that axis unconstrained. The content fills that axis at the scale set by the other dimension. With both dimensions missing, the transform uses one SVG unit per projected unit. The layer and isometric views center the result. The elevation aligns the bottom of the deck with the lower plot edge.
+
+The isometric and elevation views reserve vertical space above a shallow or empty carrier. This minimum height is a quarter of the longer base dimension in the isometric view and a quarter of the visible face length in the elevation. It scales with the physical dimensions, so converting between millimetres and metres preserves the framing.
+
+For a centered isometric view with valid padding, the transform is
 
 ```text
-scale   = min((viewBoxWidth - 2 * padding) / (maxX - minX),
+scale   = min((viewBoxWidth  - 2 * padding) / (maxX - minX),
               (viewBoxHeight - 2 * padding) / (maxY - minY))
 offsetX = (viewBoxWidth  - (maxX - minX) * scale) / 2 - minX * scale
-offsetY = (viewBoxHeight - (maxY - minY) * scale) / 2 - minY * scale + 4
+offsetY = (viewBoxHeight - (maxY - minY) * scale) / 2 - minY * scale
 svgX    = rawX * scale + offsetX
 svgY    = rawY * scale + offsetY
 ```

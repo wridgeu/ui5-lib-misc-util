@@ -320,7 +320,7 @@ QUnit.test("a theme change retires an in-flight render immediately", async (asse
 	await nextUIUpdate();
 	control.onThemeChanged();
 	generator.toSVG = original;
-	complete('<svg viewBox="0 0 1 1"></svg>');
+	complete('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>');
 	await Promise.resolve();
 	assert.strictEqual(events, 0);
 });
@@ -478,13 +478,30 @@ QUnit.test("renders crisp SVG and fires rendered event for valid bound values", 
 	);
 
 	const svg = dom?.querySelector("svg.ui5MiscUtilBarcodeSvg");
-	assert.ok(svg, "mounted parsed SVG inside surface");
+	assert.ok(svg instanceof SVGSVGElement, "mounted a native SVG inside the surface");
 	assert.strictEqual(svg?.getAttribute("aria-hidden"), "true", "inner SVG is aria-hidden");
 
 	// Export convenience methods work directly from the control
 	const pngDataUrl = await control.exportDataURL();
 	assert.ok(pngDataUrl.startsWith("data:image/png;base64,"), "exportDataURL produces PNG Base64");
 });
+
+for (const [description, markup] of [
+	["missing SVG namespace", '<svg viewBox="0 0 2 2"><rect width="2" height="2"/></svg>'],
+	[
+		"uppercase XML root",
+		'<SVG xmlns="http://www.w3.org/2000/svg"><rect width="2" height="2"/></SVG>',
+	],
+] as const) {
+	QUnit.test(`rejects unrenderable encoder output with ${description}`, async (assert) => {
+		control = new Barcode({ value: "invalid-root" });
+		control.getGenerator().toSVG = async () => markup;
+		const error = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		assert.strictEqual((await error).code, "ENCODING_FAILED");
+		assert.notOk(control.getDomRef("surface")?.firstElementChild);
+	});
+}
 
 QUnit.test(
 	"transitions to Error state and fires error event on invalid payload",
@@ -528,7 +545,9 @@ QUnit.test(
 						pendingResolvers.push(resolve);
 					});
 				}
-				return Promise.resolve(`<svg viewBox="0 0 10 10" data-v="${request.value}"></svg>`);
+				return Promise.resolve(
+					`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" data-v="${request.value}"></svg>`,
+				);
 			},
 			async toCanvas(
 				_r: BarcodeRenderRequest,
@@ -551,7 +570,9 @@ QUnit.test(
 
 		// Resolve the stale FIRST request after SECOND has already mounted
 		assert.strictEqual(pendingResolvers.length, 1, "first async render was queued");
-		pendingResolvers[0]('<svg viewBox="0 0 10 10" data-v="FIRST"></svg>');
+		pendingResolvers[0](
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" data-v="FIRST"></svg>',
+		);
 		await Promise.resolve();
 
 		const svg = control.getDomRef()?.querySelector("svg");
@@ -602,6 +623,37 @@ QUnit.test(
 
 		(dom as HTMLElement | null)?.click();
 		assert.strictEqual(pressed, 1, "click fires press event");
+	},
+);
+
+QUnit.test(
+	"press registration forwards handler data and updates keyboard access",
+	async (assert) => {
+		control = new Barcode({ value: "A" });
+		const ready = waitForEvent(control, "rendered");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await ready;
+
+		const data = { id: 1 };
+		const listener = {
+			hits: 0,
+			press(_event: unknown, payload: typeof data) {
+				assert.strictEqual(payload, data);
+				this.hits++;
+			},
+		};
+		control.attachEvent("press", data, listener.press, listener);
+		await nextUIUpdate();
+		assert.strictEqual(control.getDomRef()?.getAttribute("role"), "button");
+		control.firePress();
+		assert.strictEqual(listener.hits, 1);
+
+		control.detachEvent("press", listener.press, listener);
+		await nextUIUpdate();
+		assert.notOk(control.getDomRef()?.hasAttribute("tabindex"));
+		control.firePress();
+		assert.strictEqual(listener.hits, 1);
 	},
 );
 
@@ -716,6 +768,47 @@ QUnit.test("press preventDefault() cancels the built-in enlarge dialog", async (
 });
 
 QUnit.test(
+	"custom barcodes mount as static graphics without focus or linked resources",
+	async (assert) => {
+		const encoder: BarcodeEncoder = {
+			id: "artwork",
+			supports: () => true,
+			async toSVG() {
+				return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:ref="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">
+				<g tabindex="0"><rect width="8" height="10" ref:href="#label"/></g>
+				<a href="#label"><text id="label">A</text></a>
+				<filter><feImage href="#label"/></filter>
+			</svg>`;
+			},
+			async toCanvas() {
+				return document.createElement("canvas");
+			},
+		};
+		const gen = new BarcodeGenerator({ encoders: [encoder] });
+		try {
+			control = new Barcode({ value: "A" }).setGenerator(gen);
+			const done = waitForEvent(control, "rendered");
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			await done;
+			const svg = control.getDomRef()!.querySelector("svg")!;
+			assert.ok(svg.querySelector("rect"), "barcode geometry retained");
+			assert.notOk(
+				svg.querySelector("a, feImage, [tabindex]"),
+				"no linked or focusable content",
+			);
+			assert.notOk(
+				svg.querySelector("rect")!.hasAttributeNS("http://www.w3.org/1999/xlink", "href"),
+			);
+		} finally {
+			control?.destroy();
+			control = null;
+			gen.destroy();
+		}
+	},
+);
+
+QUnit.test(
 	"sanitizes unsafe scripts and event attributes from custom-encoder SVG",
 	async (assert) => {
 		const xssEncoder: BarcodeEncoder = {
@@ -755,6 +848,89 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test("a failed encoder probe cannot break the next render", async (assert) => {
+	const encoder: BarcodeEncoder = {
+		id: "offline",
+		supports() {
+			throw new Error("offline");
+		},
+		toSVG: async () => '<svg xmlns="http://www.w3.org/2000/svg"/>',
+		toCanvas: async () => document.createElement("canvas"),
+	};
+	const gen = new BarcodeGenerator({ encoders: [encoder] });
+	try {
+		control = new Barcode({ value: "A" }).setGenerator(gen);
+		let failures = 0;
+		control.attachError(() => {
+			failures++;
+		});
+		const failed = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		assert.strictEqual((await failed).message, "offline");
+		control.onBeforeRendering();
+		control.onAfterRendering();
+		assert.strictEqual(failures, 1, "keeps the existing error through an unrelated render");
+		gen.registerEncoder({ ...encoder, supports: () => true });
+		const recovered = waitForEvent(control, "rendered");
+		control.setWidth("15rem");
+		await nextUIUpdate();
+		assert.strictEqual((await recovered).encoderId, "offline");
+	} finally {
+		gen.destroy();
+	}
+});
+
+for (const fail of [false, true]) {
+	QUnit.test(
+		`replacing an encoder invalidates a cached ${fail ? "error" : "image"}`,
+		async (assert) => {
+			const svg = (width: number) =>
+				`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="${width}" height="10"/></svg>`;
+			const first: BarcodeEncoder = {
+				id: "replaceable",
+				supports: () => true,
+				async toSVG() {
+					if (fail) throw new Error("unavailable");
+					return svg(1);
+				},
+				async toCanvas() {
+					return document.createElement("canvas");
+				},
+			};
+			const gen = new BarcodeGenerator({ encoders: [first] });
+			try {
+				control = new Barcode({ value: "A", symbology: "Code128" }).setGenerator(gen);
+				const done = waitForEvent(control, fail ? "error" : "rendered");
+				control.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				await done;
+				let calls = 0;
+				gen.registerEncoder({
+					...first,
+					async toSVG() {
+						calls++;
+						return svg(2);
+					},
+				});
+				const rerendered = waitForEvent(control, "rendered");
+				control.setWidth("15rem");
+				await nextUIUpdate();
+				assert.strictEqual(calls, 1, "same id, new encoder");
+				await rerendered;
+				assert.strictEqual(
+					control.getDomRef()?.querySelector("svg rect")?.getAttribute("width"),
+					"2",
+				);
+			} finally {
+				control?.destroy();
+				control = null;
+				gen.destroy();
+			}
+		},
+	);
+}
 
 QUnit.test("caches failed key to avoid re-encoding on unrelated re-renders", async (assert) => {
 	let calls = 0;
@@ -904,3 +1080,28 @@ QUnit.test("a form names every barcode of a line by its label and its own text",
 		form.destroy();
 	}
 });
+
+QUnit.test(
+	"recreates a destroyed owned generator after an unsupported-symbology error",
+	async (assert) => {
+		control = new Barcode({ value: "RECOVER-01", symbology: "Code128" });
+		const owned = control.getGenerator();
+		owned.unregisterEncoder("bwip-js");
+		const errPromise = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await errPromise;
+
+		owned.destroy();
+		const rendered = waitForEvent(control, "rendered");
+		control.invalidate();
+		await nextUIUpdate();
+		await rendered;
+
+		assert.notStrictEqual(control.getGenerator(), owned, "replaced destroyed owned generator");
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilBarcode--ready"),
+			"recovered into Ready visual state",
+		);
+	},
+);

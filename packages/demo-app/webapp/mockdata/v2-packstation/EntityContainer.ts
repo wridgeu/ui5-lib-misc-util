@@ -3,34 +3,8 @@
 
 import { etagOf } from "./ShippingHandlingUnitSet";
 
-type Entry = Record<string, unknown>;
-
-interface ODataRequest {
-	url: string;
-	etagReference?: string;
-}
-
-interface EntityInterface {
-	fetchEntries(keyValues: Record<string, unknown>, odataRequest: ODataRequest): Promise<Entry[]>;
-	addEntry(mockEntry: Entry, odataRequest: ODataRequest): Promise<void>;
-	removeEntry(keyValues: Record<string, unknown>, odataRequest: ODataRequest): Promise<void>;
-}
-
-interface ActionDefinition {
-	name: string;
-}
-
-interface ContainerHandler {
-	base: {
-		getEntityInterface(entitySetName: string): Promise<EntityInterface>;
-	};
-	throwError(
-		message: string,
-		statusCode: number,
-		messageData: object,
-		isSAPMessage: boolean,
-	): never;
-}
+import type { ActionDefinition, ShippingHandler, Entry, FunctionRequest } from "../contracts";
+import { fail, matchesETag, readParam } from "../v2Request";
 
 interface PackagingSpec {
 	desc: string;
@@ -40,58 +14,19 @@ interface PackagingSpec {
 	rows: number;
 }
 
+const SHIPPING_PREFIX = "HU-SHP-";
 const PACKAGING_SPECS: Record<string, PackagingSpec> = {
 	"CART-M": { desc: "Medium Carton 400x300x200", tare: 0.45, max: 15.0, cols: 4, rows: 3 },
 	"CART-L": { desc: "Large Carton 600x400x300", tare: 0.75, max: 25.0, cols: 5, rows: 4 },
 	"PAL-EU": { desc: "Euro Pallet 1200x800", tare: 22.0, max: 500.0, cols: 6, rows: 4 },
 };
 
-function readParam(odataRequest: ODataRequest, name: string): string | undefined {
-	const raw = new URL(odataRequest.url, "http://localhost").searchParams.get(name);
-	if (raw === null) return undefined;
-	if (raw.startsWith("'") && raw.endsWith("'")) {
-		return raw.substring(1, raw.length - 1).replace(/''/g, "'");
-	}
-	return raw;
-}
-
-function readDecimalParam(odataRequest: ODataRequest, name: string): number {
+function readDecimalParam(odataRequest: FunctionRequest, name: string): number {
 	const raw = readParam(odataRequest, name);
 	if (!raw) return Number.NaN;
 	// OData V2 serializes Edm.Decimal URL parameters with a trailing `m` suffix (e.g. `1.000m`).
 	const cleaned = raw.endsWith("m") || raw.endsWith("M") ? raw.slice(0, -1) : raw;
 	return Number(cleaned);
-}
-
-function fail(
-	handler: ContainerHandler,
-	status: number,
-	code: string,
-	message: string,
-	forBatch412 = false,
-): never {
-	handler.throwError(
-		message,
-		status,
-		{
-			error: {
-				code,
-				message: { lang: "en", value: message },
-				innererror: {},
-				...(forBatch412 ? { details: [] } : {}),
-			},
-		},
-		false,
-	);
-}
-
-function stripWeak(tag: string): string {
-	return tag.startsWith("W/") ? tag.slice(2) : tag;
-}
-
-function matchesETag(ifMatch: string, current: string): boolean {
-	const target = stripWeak(current);
-	return ifMatch.split(",").some((part) => stripWeak(part.trim()) === target);
 }
 
 function stampShippingHU(hu: Entry): Entry {
@@ -111,15 +46,15 @@ function formatDec(n: number): string {
 	return Math.max(0, n).toFixed(3);
 }
 
-function assertOpen(handler: ContainerHandler, hu: Entry): void {
+function assertOpen(handler: ShippingHandler, hu: Entry): void {
 	if (hu.IsClosed) {
 		fail(handler, 400, "EWM/HU/CLOSED", `Shipping HU ${hu.ShippingHU} is already closed`);
 	}
 }
 
 async function readShippingHU(
-	handler: ContainerHandler,
-	odataRequest: ODataRequest,
+	handler: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<{ warehouse: string; shippingHUId: string; hu: Entry }> {
 	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
 	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
@@ -132,10 +67,10 @@ async function readShippingHU(
 }
 
 async function findTask(
-	handler: ContainerHandler,
+	handler: ShippingHandler,
 	warehouse: string,
 	taskId: string,
-	odataRequest: ODataRequest,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const set = await handler.base.getEntityInterface("PickPackTaskSet");
 	const task = (
@@ -146,11 +81,11 @@ async function findTask(
 }
 
 async function findCompartment(
-	handler: ContainerHandler,
+	handler: ShippingHandler,
 	warehouse: string,
 	huId: unknown,
 	logPos: unknown,
-	odataRequest: ODataRequest,
+	odataRequest: FunctionRequest,
 ): Promise<Entry | undefined> {
 	const compSet = await handler.base.getEntityInterface("SourceCompartmentSet");
 	return (
@@ -162,21 +97,28 @@ async function findCompartment(
 }
 
 async function handleCreateShippingHU(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
 	const odo = readParam(odataRequest, "OutboundDeliveryOrder") ?? "";
 	const pkgMat = readParam(odataRequest, "PackagingMaterial") ?? "CART-M";
+	if (!Object.hasOwn(PACKAGING_SPECS, pkgMat))
+		fail(this, 400, "EWM/PACK/PKG", `Unknown packaging material ${pkgMat}`);
 	const spec = PACKAGING_SPECS[pkgMat];
-	if (!spec) fail(this, 400, "EWM/PACK/PKG", `Unknown packaging material ${pkgMat}`);
 
 	const huSet = await this.base.getEntityInterface("ShippingHandlingUnitSet");
 	const existing = await huSet.fetchEntries({ Warehouse: warehouse }, odataRequest);
-	const nextSeq = String(existing.length + 1).padStart(3, "0");
+	const prefix = `${SHIPPING_PREFIX}${warehouse}-`;
+	const highest = existing.reduce((max, entry) => {
+		const id = String(entry.ShippingHU);
+		if (!id.startsWith(prefix)) return max;
+		const sequence = Number(id.slice(prefix.length));
+		return Number.isSafeInteger(sequence) ? Math.max(max, sequence) : max;
+	}, 0);
 	const entry: Entry = {
 		Warehouse: warehouse,
-		ShippingHU: `HU-SHP-${warehouse}-${nextSeq}`,
+		ShippingHU: prefix + String(highest + 1).padStart(3, "0"),
 		OutboundDeliveryOrder: odo,
 		PackagingMaterial: pkgMat,
 		PackagingMaterialDesc: spec.desc,
@@ -225,20 +167,23 @@ function findFreeSlot(
 }
 
 function validatePickPack(
-	handler: ContainerHandler,
+	handler: ShippingHandler,
 	task: Entry,
 	hu: Entry,
-	comp: Entry | undefined,
+	comp: Entry,
 	qty: number,
-): { addedWeight: number; nextGross: number } {
+): { addedWeight: number; nextGross: string; nextPacked: string } {
 	assertOpen(handler, hu);
-	const remaining = Number(task.TargetQuantity) - Number(task.PackedQuantity);
+	// All service quantities and weights are Edm.Decimal with scale 3. Compare the
+	// same values we store, since e.g. 0.3 - 0.1 is slightly less than 0.2.
+	const nextPacked = formatDec(Number(task.PackedQuantity) + qty);
 	if (
 		task.Status === "CONF" ||
 		task.Status === "EXCP" ||
 		!Number.isFinite(qty) ||
 		qty <= 0 ||
-		qty > remaining
+		qty !== Number(formatDec(qty)) ||
+		Number(nextPacked) > Number(task.TargetQuantity)
 	) {
 		fail(
 			handler,
@@ -247,7 +192,7 @@ function validatePickPack(
 			`Invalid pick quantity (${qty}) for task ${task.WarehouseTask}`,
 		);
 	}
-	if (comp?.StockBlocked) {
+	if (comp.StockBlocked) {
 		fail(
 			handler,
 			400,
@@ -255,9 +200,18 @@ function validatePickPack(
 			`Compartment #${task.SourceLogPos} is blocked in quality inspection`,
 		);
 	}
-	const addedWeight = qty * Number(task.UnitWeight);
-	const nextGross = Number(hu.GrossWeight) + addedWeight;
-	if (nextGross > Number(hu.MaxWeight)) {
+	const available = Number(comp.AvailableQuantity);
+	if (!Number.isFinite(available) || qty > available) {
+		fail(
+			handler,
+			400,
+			"EWM/STOCK/QTY",
+			`Insufficient stock in compartment #${task.SourceLogPos}`,
+		);
+	}
+	const addedWeight = Number(formatDec(qty * Number(task.UnitWeight)));
+	const nextGross = formatDec(Number(hu.GrossWeight) + addedWeight);
+	if (Number(nextGross) > Number(hu.MaxWeight)) {
 		fail(
 			handler,
 			400,
@@ -265,12 +219,12 @@ function validatePickPack(
 			`Exceeds max weight of ${hu.ShippingHU} (${hu.MaxWeight} ${hu.WeightUnit}). Create a new Shipping HU.`,
 		);
 	}
-	return { addedWeight, nextGross };
+	return { addedWeight, nextGross, nextPacked };
 }
 
 async function handleConfirmPickPackTask(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	const taskId = readParam(odataRequest, "WarehouseTask") ?? "";
@@ -284,13 +238,14 @@ async function handleConfirmPickPackTask(
 		task.SourceLogPos,
 		odataRequest,
 	);
-	const { addedWeight, nextGross } = validatePickPack(this, task, hu, comp, qty);
+	if (!comp) fail(this, 404, "EWM/404/STOCK", `Source compartment for task ${taskId} not found`);
 
 	const itemSet = await this.base.getEntityInterface("ShippingHUItemSet");
 	const existingItems = await itemSet.fetchEntries(
 		{ Warehouse: hu.Warehouse, ShippingHU: hu.ShippingHU },
 		odataRequest,
 	);
+	const { addedWeight, nextGross, nextPacked } = validatePickPack(this, task, hu, comp, qty);
 	const match = existingItems.find((item) => item.WarehouseTask === task.WarehouseTask);
 	const spanX = Math.max(1, Number(task.FootprintX ?? 1));
 	const spanY = Math.max(1, Number(task.FootprintY ?? 1));
@@ -312,12 +267,9 @@ async function handleConfirmPickPackTask(
 		);
 	}
 
-	const nextPacked = Number(task.PackedQuantity) + qty;
-	task.PackedQuantity = formatDec(nextPacked);
-	task.Status = nextPacked >= Number(task.TargetQuantity) ? "CONF" : "PART";
-	if (comp) {
-		comp.AvailableQuantity = formatDec(Number(comp.AvailableQuantity) - qty);
-	}
+	task.PackedQuantity = nextPacked;
+	task.Status = Number(nextPacked) >= Number(task.TargetQuantity) ? "CONF" : "PART";
+	comp.AvailableQuantity = formatDec(Number(comp.AvailableQuantity) - qty);
 	if (match) {
 		match.Quantity = formatDec(Number(match.Quantity) + qty);
 		match.NetWeight = formatDec(Number(match.NetWeight) + addedWeight);
@@ -352,15 +304,15 @@ async function handleConfirmPickPackTask(
 		);
 	}
 	hu.NetWeight = formatDec(Number(hu.NetWeight) + addedWeight);
-	hu.GrossWeight = formatDec(nextGross);
+	hu.GrossWeight = nextGross;
 	hu.Weighed = false;
 	hu.Version = Number(hu.Version ?? 1) + 1;
 	return task;
 }
 
 async function handleReportPackException(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
 	const taskId = readParam(odataRequest, "WarehouseTask") ?? "";
@@ -387,8 +339,8 @@ async function handleReportPackException(
 }
 
 async function handleWeighShippingHU(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	if (hu.IsClosed || Number(hu.NetWeight) <= 0) {
@@ -400,8 +352,8 @@ async function handleWeighShippingHU(
 }
 
 async function handlePrintShippingLabel(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { hu } = await readShippingHU(this, odataRequest);
 	hu.LabelPrinted = true;
@@ -410,8 +362,8 @@ async function handlePrintShippingLabel(
 }
 
 function assertIfMatch(
-	handler: ContainerHandler,
-	odataRequest: ODataRequest,
+	handler: ShippingHandler,
+	odataRequest: FunctionRequest,
 	hu: Entry,
 	shippingHUId: string,
 ): void {
@@ -425,14 +377,13 @@ function assertIfMatch(
 			412,
 			"EWM/412/001",
 			`Shipping HU ${shippingHUId} was changed by another user`,
-			true,
 		);
 	}
 }
 
 async function handleCloseShippingHU(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	assertIfMatch(this, odataRequest, hu, shippingHUId);
@@ -461,14 +412,14 @@ async function handleCloseShippingHU(
 	}
 	hu.IsClosed = true;
 	hu.StagingBin = String(srcHu?.StagingBin ?? "GI-ZONE-01");
-	hu.StagingTask = `WT-STAG-${String(9000 + Number(hu.Version ?? 1))}`;
+	hu.StagingTask = shippingHUId.replace(SHIPPING_PREFIX, "WT-STAG-");
 	hu.Version = Number(hu.Version ?? 1) + 1;
 	return stampShippingHU(hu);
 }
 
 async function handleSimulateExternalHUChange(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { hu } = await readShippingHU(this, odataRequest);
 	hu.LastChangedBy = hu.LastChangedBy === "RF-OP-07" ? "RF-OP-09" : "RF-OP-07";
@@ -488,8 +439,8 @@ function isValidSlot(hu: Entry, item: Entry, allItems: Entry[], col: number, row
 }
 
 async function handleMovePackedItem(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	assertOpen(this, hu);
@@ -512,8 +463,8 @@ async function handleMovePackedItem(
 }
 
 async function handleUnpackShippingItem(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	assertOpen(this, hu);
@@ -567,7 +518,7 @@ async function handleUnpackShippingItem(
 
 const ACTION_HANDLERS: Record<
 	string,
-	(this: ContainerHandler, odataRequest: ODataRequest) => Promise<Entry>
+	(this: ShippingHandler, odataRequest: FunctionRequest) => Promise<Entry>
 > = {
 	CreateShippingHU: handleCreateShippingHU,
 	ConfirmPickPackTask: handleConfirmPickPackTask,
@@ -582,14 +533,15 @@ const ACTION_HANDLERS: Record<
 
 export = {
 	async executeAction(
-		this: ContainerHandler,
+		this: ShippingHandler,
 		actionDefinition: ActionDefinition,
 		_actionData: unknown,
 		_keys: unknown,
-		odataRequest: ODataRequest,
+		odataRequest: FunctionRequest,
 	): Promise<Entry | undefined> {
-		const fn = ACTION_HANDLERS[actionDefinition.name];
-		if (fn) return fn.call(this, odataRequest);
+		if (Object.hasOwn(ACTION_HANDLERS, actionDefinition.name)) {
+			return ACTION_HANDLERS[actionDefinition.name].call(this, odataRequest);
+		}
 		fail(
 			this,
 			501,

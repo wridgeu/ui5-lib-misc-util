@@ -19,7 +19,7 @@ export interface ODataErrorMessage {
 	message: string;
 	/** Backend error code (e.g. `"/SCWM/L3/001"` or `"SY/530"`), if provided. */
 	code?: string;
-	/** Normalized severity (`"error"`, `"warning"`, `"info"`, `"success"`), if provided. */
+	/** Text severity, falling back to the V4 SAP__common or Common numeric annotation. */
 	severity?: ODataErrorSeverity;
 	/** Property or entity target path, if provided. */
 	target?: string;
@@ -67,12 +67,20 @@ function readText(value: unknown): string | undefined {
 	return nonEmpty(value) ?? (isRecord(value) ? nonEmpty(value.value) : undefined);
 }
 
-function normalizeSeverity(raw: unknown, numeric?: unknown): ODataErrorSeverity | undefined {
+function normalizeSeverity(
+	raw: unknown,
+	...annotations: unknown[]
+): ODataErrorSeverity | undefined {
 	if (typeof raw === "string") {
 		const mapped = STRING_SEVERITY.get(raw.trim().toLowerCase());
 		if (mapped !== undefined) return mapped;
 	}
-	return typeof numeric === "number" ? NUMERIC_SEVERITY.get(numeric) : undefined;
+	for (const value of annotations) {
+		if (typeof value !== "number") continue;
+		const severity = NUMERIC_SEVERITY.get(value);
+		if (severity !== undefined) return severity;
+	}
+	return undefined;
 }
 
 function toEntry(item: Record<string, unknown>): ODataErrorMessage | undefined {
@@ -81,7 +89,11 @@ function toEntry(item: Record<string, unknown>): ODataErrorMessage | undefined {
 	const entry: ODataErrorMessage = { message };
 	const code = nonEmpty(item.code);
 	if (code !== undefined) entry.code = code;
-	const severity = normalizeSeverity(item.severity, item["@SAP__common.numericSeverity"]);
+	const severity = normalizeSeverity(
+		item.severity,
+		item["@SAP__common.numericSeverity"],
+		item["@Common.numericSeverity"],
+	);
 	if (severity !== undefined) entry.severity = severity;
 	const target = nonEmpty(item.target);
 	if (target !== undefined) entry.target = target;

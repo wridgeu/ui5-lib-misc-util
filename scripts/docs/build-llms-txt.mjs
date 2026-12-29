@@ -244,12 +244,17 @@ export function generateLlmsTexts(options = {}) {
 			if (content === undefined) {
 				throw new Error(`Missing rendered guide Markdown for ${guide.mdRel}`);
 			}
+			// Scope guide-local #anchor links to each guide's standalone URL so
+			// duplicate heading slugs across concatenated guides never collide.
+			const bundled = rewriteMarkdown(content.trim(), (target) =>
+				target.startsWith("#") ? { url: guide.url + target } : undefined,
+			);
 			return [
 				"---",
 				"",
 				`<!-- Source: docs/${guide.rel} | URL: ${guide.url} -->`,
 				"",
-				content.trim(),
+				bundled,
 				"",
 			];
 		}),

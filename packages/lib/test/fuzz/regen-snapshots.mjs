@@ -3,7 +3,7 @@
 // from the current GridEngine output. Deterministic; running the script
 // twice produces no diff.
 //
-// Run via `npm run test:regen-snapshots`; loader.mjs maps the UI5 specifiers.
+// Run via `npm run test:regen-snapshots`; register.mjs maps the UI5 specifiers.
 //
 // Strategy: surgical replacement:
 //   1. Import the current fixtures module; compute new `expected` arrays.

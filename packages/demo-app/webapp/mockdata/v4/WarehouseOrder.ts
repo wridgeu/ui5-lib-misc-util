@@ -6,33 +6,15 @@
 
 import seed from "./WarehouseOrder.json";
 
-type KeyValues = Record<string, unknown>;
-type Entry = Record<string, unknown>;
-
-type ODataRequest = object;
-
-interface ActionDefinition {
-	name: string;
-}
-
-interface MockDataHandler {
-	base: {
-		fetchEntries(keyValues: KeyValues, odataRequest: ODataRequest): Promise<Entry[]>;
-	};
-	throwError(
-		message: string,
-		statusCode: number,
-		messageData: object,
-		isSAPMessage: boolean,
-	): never;
-}
+import type { ODataRequest, ActionDefinition, Entry, EntityReader, Handler } from "../contracts";
+type MockDataHandler = Handler<EntityReader>;
 
 export = {
 	getInitialDataSet(): unknown[] {
 		return seed as unknown[];
 	},
 
-	fetchEntries(this: MockDataHandler, keyValues: KeyValues, odataRequest: ODataRequest) {
+	fetchEntries(this: MockDataHandler, keyValues: Entry, odataRequest: ODataRequest) {
 		if (keyValues.Warehouse === "1710" && keyValues.WarehouseOrder === "1000999") {
 			this.throwError(
 				"Warehouse order 1000999 not found",
@@ -81,7 +63,7 @@ export = {
 		this: MockDataHandler,
 		actionDefinition: ActionDefinition,
 		_actionData: unknown,
-		keys: KeyValues | undefined,
+		keys: Entry | undefined,
 		odataRequest: ODataRequest,
 	): Promise<Entry> {
 		const orderId = keys?.WarehouseOrder;
@@ -99,6 +81,10 @@ export = {
 				},
 				false,
 			);
+		}
+		if (order.WarehouseOrderStatus === "CONF") {
+			const message = `Warehouse order ${orderId} is already confirmed`;
+			this.throwError(message, 400, { error: { code: "EWM/WO/CONF", message } }, false);
 		}
 		if (actionDefinition.name === "LockWarehouseOrder") {
 			order.WarehouseOrderStatus = "LOCK";

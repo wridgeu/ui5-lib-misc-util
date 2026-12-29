@@ -26,7 +26,9 @@ export default class Actions extends BaseController {
 	private packing!: JSONModel;
 	private demo!: JSONModel;
 	private bundle?: ResourceBundle;
-	private timers: number[] = [];
+	private readonly timers = new Map<number, () => void>();
+	private _hidden = false;
+	private _routeEpoch = 0;
 
 	// #region doc:actions-lifecycle
 	public onInit(): void {
@@ -49,15 +51,27 @@ export default class Actions extends BaseController {
 		view.setModel(this.packing, "packing");
 		view.setModel(this.demo, "demo");
 		view.setModel(this.actions.getModel(), "actions");
+		view.addEventDelegate({
+			onBeforeShow: () => {
+				this._hidden = false;
+			},
+			onBeforeHide: () => {
+				this._hidden = true;
+				this._cancelTimers();
+			},
+		});
 		void this.getResourceBundle().then((bundle) => {
+			if (this.actions.isDestroyed()) return;
 			this.bundle = bundle;
 			this.actions.refresh();
 		});
 	}
 
 	public onExit(): void {
-		this.timers.forEach((id) => window.clearTimeout(id));
 		this.actions.destroy();
+		this._cancelTimers();
+		this.packing.destroy();
+		this.demo.destroy();
 	}
 
 	/**
@@ -66,6 +80,7 @@ export default class Actions extends BaseController {
 	 */
 	public async onAction(action: PackingAction): Promise<void> {
 		const result = await this.actions.execute(action);
+		if (this.actions.isDestroyed() || this._hidden) return;
 		// Read right after the await: the next queued action starts only after this line.
 		const message = this.actions.getModel().getProperty("/message") as string;
 		if (!message) return;
@@ -101,7 +116,10 @@ export default class Actions extends BaseController {
 
 	// #region doc:actions-run
 	private async run(action: PackingAction): Promise<void> {
+		if (this.actions.isDestroyed() || this._hidden) return;
+		const epoch = this._routeEpoch;
 		await this.wait(LATENCY_MS);
+		if (this.actions.isDestroyed() || epoch !== this._routeEpoch) return;
 		if (this.demo.getProperty("/simulateFailure")) {
 			this.demo.setProperty("/simulateFailure", false);
 			throw new Error(this.text("actions.simulatedError"));
@@ -123,13 +141,22 @@ export default class Actions extends BaseController {
 		return this.packing.getData() as PackingState;
 	}
 
+	private _cancelTimers(): void {
+		this._routeEpoch++;
+		for (const [id, resolve] of this.timers) {
+			window.clearTimeout(id);
+			resolve();
+		}
+		this.timers.clear();
+	}
+
 	private wait(ms: number): Promise<void> {
 		return new Promise((resolve) => {
 			const id = window.setTimeout(() => {
-				this.timers = this.timers.filter((t) => t !== id);
+				this.timers.delete(id);
 				resolve();
 			}, ms);
-			this.timers.push(id);
+			this.timers.set(id, resolve);
 		});
 	}
 

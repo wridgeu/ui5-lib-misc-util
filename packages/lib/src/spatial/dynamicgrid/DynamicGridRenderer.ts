@@ -71,8 +71,10 @@ function writeLayoutCoordAttrs(
  * @since 0.1.0
  */
 const DynamicGridRenderer = {
+	/** Lets UI5 reuse the grid DOM when only its parent changes. */
 	apiVersion: 4,
 
+	/** Renders placeholders and placed items as a single accessible list. */
 	render(rm: RenderManager, control: DynamicGrid): void {
 		this.renderGridOpen(rm, control);
 		const rects = control.getCalculatedLayout();
@@ -85,6 +87,7 @@ const DynamicGridRenderer = {
 		rm.close("div");
 	},
 
+	/** Opens the grid container with its size, accessible name and list role. */
 	renderGridOpen(rm: RenderManager, control: DynamicGrid): void {
 		// `accessibilityState` writes `aria-labelledby` from the standard
 		// association. Accessible naming is the consumer's job via
@@ -104,6 +107,7 @@ const DynamicGridRenderer = {
 		rm.style("width", control.getWidth()).style("height", control.getHeight()).openEnd();
 	},
 
+	/** Renders one placeholder for each empty position before the placed items. */
 	renderPlaceholders(
 		rm: RenderManager,
 		control: DynamicGrid,
@@ -175,6 +179,7 @@ const DynamicGridRenderer = {
 		rm.close("div");
 	},
 
+	/** Renders entries with a layout and an item reference, numbering them from `startPos`. */
 	renderItems(
 		rm: RenderManager,
 		control: DynamicGrid,
@@ -195,6 +200,7 @@ const DynamicGridRenderer = {
 		}
 	},
 
+	/** Positions one cell in its computed rectangle and exposes its selection and state. */
 	renderItem(
 		rm: RenderManager,
 		control: DynamicGrid,
@@ -256,6 +262,7 @@ const DynamicGridRenderer = {
 		rm.close("div");
 	},
 
+	/** Renders the content aggregation, falling back to the title and subtitle when empty. */
 	renderItemContent(rm: RenderManager, item: DynamicGridItem): void {
 		const content = item.getContent();
 		if (content.length > 0) {

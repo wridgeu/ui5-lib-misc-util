@@ -11,7 +11,10 @@ import DialogProvider, {
 	type DialogHandle,
 } from "./DialogProvider";
 
-/** Optional overrides for DialogManager path resolution. */
+/**
+ * Optional overrides for DialogManager path resolution.
+ * @since 0.1.0
+ */
 export interface DialogManagerOptions {
 	/**
 	 * Path prefix for fragment resolution relative to component namespace
@@ -35,12 +38,15 @@ export interface DialogManagerOptions {
  * itself, and `id`/`owner` become optional because it derives them from the
  * docking control when they are omitted. Every other field, and its
  * documentation, is the one `open()` accepts.
+ * @since 0.1.0
  */
 export type OpenPopoverOptions = Omit<
 	Extract<ContentDialogOpenProperties, { overlayType: "Popover" }>,
 	"overlayType" | "dockingControl" | "content" | "id" | "owner"
 > & {
+	/** Popover ID. Supply a distinct ID when multiple popovers share a docking control. */
 	id?: string;
+	/** View that supplies the ID scope and models. Defaults to the nearest enclosing view. */
 	owner?: View;
 };
 

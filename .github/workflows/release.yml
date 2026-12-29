@@ -46,6 +46,8 @@ jobs:
       # history via the GitHub API; a dropped socket ("other side closed") fails the run.
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
+        # Keep the job successful for deploy-docs when a manual rebuild skips this step.
+        if: inputs.rebuild-tag == ''
         continue-on-error: true
         with:
           config-file: release-please-config.json

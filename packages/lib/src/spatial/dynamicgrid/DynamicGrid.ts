@@ -3,7 +3,7 @@ import Log from "sap/base/Log";
 import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import type { FocusInfo } from "sap/ui/core/library";
-import { syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
+import { applyRovingTabIndex, syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
 import {
 	findSpatialNeighbor,
 	type SpatialCandidate,
@@ -294,16 +294,13 @@ export default class DynamicGrid extends Control {
 		if (!root) return;
 
 		const cells = this._collectFocusableCells(root);
+		if (cells.length === 0) return;
 
-		// Zero tabindex on every cell first; exactly one cell is promoted
-		// below to drive roving focus.
-		cells.forEach((el) => el.setAttribute("tabindex", "-1"));
 		const stillPresent = this._focusedCellKey
 			? cells.find((el) => this._cellKey(el) === this._focusedCellKey)
 			: null;
 		const target = stillPresent ?? cells[0];
-		if (cells.length === 0) return;
-		target.setAttribute("tabindex", "0");
+		applyRovingTabIndex(cells, target);
 		this._focusedCellKey = this._cellKey(target);
 	}
 
@@ -330,9 +327,10 @@ export default class DynamicGrid extends Control {
 		const cell = (oEvent.target as HTMLElement).closest<HTMLElement>(selector);
 		if (!cell || !root || !this._owns(cell)) return;
 		this._focusedCellKey = this._cellKey(cell);
-		for (const el of root.querySelectorAll<HTMLElement>(selector)) {
-			if (this._owns(el)) el.setAttribute("tabindex", el === cell ? "0" : "-1");
-		}
+		applyRovingTabIndex(
+			Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((el) => this._owns(el)),
+			cell,
+		);
 	}
 
 	/**
@@ -383,11 +381,13 @@ export default class DynamicGrid extends Control {
 		this._dispatchActivation(oEvent);
 	}
 
+	/** Activates the focused cell or placeholder unless a nested control owns Enter. */
 	onsapenter(oEvent: jQuery.Event & MarkedEvent): void {
 		if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
 		this._dispatchActivation(oEvent);
 	}
 
+	/** Activates the focused cell or placeholder and prevents scrolling for a handled Space. */
 	onsapspace(oEvent: jQuery.Event & MarkedEvent): void {
 		if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
 		// Suppress page-scroll default before firing activation.
@@ -397,10 +397,12 @@ export default class DynamicGrid extends Control {
 
 	// Shift/Ctrl/Alt+Enter and +Space activate too, so consumers can read the
 	// modifier from `browserEvent` (e.g. Shift for multi-select), as with tap.
+	/** Applies the same cell activation rules to modified Enter presses. */
 	onsapentermodifiers(oEvent: jQuery.Event & MarkedEvent): void {
 		this.onsapenter(oEvent);
 	}
 
+	/** Applies the same scrolling and activation rules to modified Space presses. */
 	onsapspacemodifiers(oEvent: jQuery.Event & MarkedEvent): void {
 		this.onsapspace(oEvent);
 	}
@@ -531,8 +533,7 @@ export default class DynamicGrid extends Control {
 	}
 
 	private _focusCell(el: HTMLElement, cells: HTMLElement[]): void {
-		cells.forEach((c) => c.setAttribute("tabindex", "-1"));
-		el.setAttribute("tabindex", "0");
+		applyRovingTabIndex(cells, el);
 		this._focusedCellKey = this._cellKey(el);
 		el.focus();
 	}
@@ -559,18 +560,22 @@ export default class DynamicGrid extends Control {
 
 	// Literal-direction events flipped under RTL so ArrowRight/ArrowLeft match
 	// the visual column order mirrored by CSS `inset-inline-start`.
+	/** Moves to the cell on the visual right, accounting for RTL and redistributed gaps. */
 	onsapright(event: jQuery.Event): void {
 		this._handleDirectionalKey(event, Localization.getRTL() ? "left" : "right");
 	}
 
+	/** Moves to the cell on the visual left, accounting for RTL and redistributed gaps. */
 	onsapleft(event: jQuery.Event): void {
 		this._handleDirectionalKey(event, Localization.getRTL() ? "right" : "left");
 	}
 
+	/** Finds the next cell below using the rendered layout after gap redistribution. */
 	onsapdown(event: jQuery.Event): void {
 		this._handleDirectionalKey(event, "down");
 	}
 
+	/** Finds the next cell above using the rendered layout after gap redistribution. */
 	onsapup(event: jQuery.Event): void {
 		this._handleDirectionalKey(event, "up");
 	}
@@ -586,10 +591,12 @@ export default class DynamicGrid extends Control {
 		this._navigateSpatial(current, direction);
 	}
 
+	/** Focuses the first cell overlapping the current row. */
 	onsaphome(event: jQuery.Event): void {
 		this._focusRowEdge(event, "start");
 	}
 
+	/** Focuses the last cell overlapping the current row. */
 	onsapend(event: jQuery.Event): void {
 		this._focusRowEdge(event, "end");
 	}

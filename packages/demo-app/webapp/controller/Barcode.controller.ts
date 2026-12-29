@@ -85,6 +85,7 @@ export default class BarcodeController extends BaseController {
 	private _viewModel!: TypedJSONModel<BarcodeViewData>;
 	private _generator!: BarcodeGenerator;
 	private _isExportingLabel = false;
+	private _pendingDataUrl?: BarcodeRenderRequest;
 
 	public override onInit(): void {
 		this._generator = new BarcodeGenerator({
@@ -154,7 +155,13 @@ export default class BarcodeController extends BaseController {
 	}
 
 	public override onExit(): void {
+		this._pendingDataUrl = undefined;
 		this._generator?.destroy();
+		this._viewModel?.destroy();
+	}
+
+	private _isDisposed(): boolean {
+		return Boolean(this._generator?.isDestroyed() || this.getView()?.isDestroyed());
 	}
 
 	public onSymbologyChange(): void {
@@ -163,12 +170,13 @@ export default class BarcodeController extends BaseController {
 		if (sample) {
 			this._viewModel.setProperty("/value", sample);
 		}
-		this._viewModel.setProperty("/dataUrl", "");
+		this.onExportInputChange();
 	}
 
 	public onRotationChange(): void {
 		const key = Number(this._viewModel.getProperty("/rotationKey")) as BarcodeRotation;
 		this._viewModel.setProperty("/rotation", key);
+		this.onExportInputChange();
 	}
 
 	public onApplySample(event: Event): void {
@@ -177,11 +185,11 @@ export default class BarcodeController extends BaseController {
 		const value = src.data("value") as string | null;
 		if (symbology) this._viewModel.setProperty("/symbology", symbology);
 		if (value !== null) this._viewModel.setProperty("/value", value);
-		this._viewModel.setProperty("/dataUrl", "");
+		this.onExportInputChange();
 	}
 
 	public onValueLiveChange(): void {
-		this._viewModel.setProperty("/dataUrl", "");
+		this.onExportInputChange();
 		const value = this._viewModel.getProperty("/value").trim();
 		if (!value) {
 			this._viewModel.setProperty("/statusText", "");
@@ -191,7 +199,7 @@ export default class BarcodeController extends BaseController {
 
 	public onClearValue(): void {
 		this._viewModel.setProperty("/value", "");
-		this._viewModel.setProperty("/dataUrl", "");
+		this.onExportInputChange();
 		this._viewModel.setProperty("/statusText", "");
 		this._viewModel.setProperty("/statusState", ValueState.None);
 	}
@@ -234,12 +242,23 @@ export default class BarcodeController extends BaseController {
 		this._viewModel.setProperty("/statusState", ValueState.Error);
 	}
 
+	/** An edit supersedes any preview already rendered or still encoding. */
+	public onExportInputChange(): void {
+		this._pendingDataUrl = undefined;
+		this._viewModel.setProperty("/dataUrl", "");
+	}
+
 	public async onGenerateDataUrl(): Promise<void> {
+		const request = this._buildExportRequest();
+		this._pendingDataUrl = request;
 		try {
-			const dataUrl = await this._generator.toDataURL(this._buildExportRequest());
-			this._viewModel.setProperty("/dataUrl", dataUrl);
+			const dataUrl = await this._generator.toDataURL(request);
+			if (this._pendingDataUrl === request) this._viewModel.setProperty("/dataUrl", dataUrl);
 		} catch (err) {
-			MessageToast.show(err instanceof Error ? err.message : String(err));
+			if (this._pendingDataUrl === request)
+				MessageToast.show(err instanceof Error ? err.message : String(err));
+		} finally {
+			if (this._pendingDataUrl === request) this._pendingDataUrl = undefined;
 		}
 	}
 
@@ -247,8 +266,10 @@ export default class BarcodeController extends BaseController {
 		const request = this._buildExportRequest();
 		try {
 			const svg = await this._generator.toSVG(request);
+			if (this._isDisposed()) return;
 			File.save(svg, request.symbology.toLowerCase(), "svg", "image/svg+xml", "utf-8");
 		} catch (err) {
+			if (this._isDisposed()) return;
 			MessageToast.show(err instanceof Error ? err.message : String(err));
 		}
 	}
@@ -278,7 +299,7 @@ export default class BarcodeController extends BaseController {
 		if (!preset) return;
 		this._viewModel.setProperty("/label", createShippingLabelData(preset));
 		const bundle = await this.getResourceBundle();
-		if (this.getView()?.isDestroyed()) return;
+		if (this._isDisposed()) return;
 		const formatLabel = this._getFormatLabel(bundle, preset.format);
 		this.announce(
 			bundle.getText("barcode.labelPresetApplied", [formatLabel]) ?? "",
@@ -304,7 +325,7 @@ export default class BarcodeController extends BaseController {
 				if (!printWindow.closed) printWindow.close();
 				return;
 			}
-			if (this.getView()?.isDestroyed()) return;
+			if (this._isDisposed()) return;
 			this._reportLabelStatus(
 				exported.bundle.getText("barcode.labelPrintReady", [
 					exported.formatLabel,
@@ -352,7 +373,7 @@ export default class BarcodeController extends BaseController {
 				barcode.exportDataURL({ mimeType: "image/png" }),
 				this.getResourceBundle(),
 			]);
-			if (this.getView()?.isDestroyed() || barcode.isDestroyed()) return null;
+			if (this._isDisposed() || barcode.isDestroyed()) return null;
 			if (!VALID_IMAGE_DATA_URL.test(barcodeDataUrl)) {
 				throw new Error(bundle.getText("barcode.labelExportInvalidUrl") ?? "");
 			}
@@ -381,7 +402,7 @@ export default class BarcodeController extends BaseController {
 
 	private async _reportPopupBlocked(): Promise<void> {
 		const bundle = await this.getResourceBundle();
-		if (this.getView()?.isDestroyed()) return;
+		if (this._isDisposed()) return;
 		this._reportLabelStatus(
 			bundle.getText("barcode.labelPrintBlocked") ?? "",
 			ValueState.Warning,
@@ -390,7 +411,7 @@ export default class BarcodeController extends BaseController {
 	}
 
 	private _reportLabelError(err: unknown): void {
-		if (this.getView()?.isDestroyed()) return;
+		if (this._isDisposed()) return;
 		const message = err instanceof Error ? err.message : String(err);
 		this._reportLabelStatus(message, ValueState.Error, { toast: true, assertive: true });
 	}
@@ -412,7 +433,7 @@ export default class BarcodeController extends BaseController {
 			// Proceed to print even if decode() rejects on an imported data-URL image.
 			await img.decode().catch(() => undefined);
 		}
-		if (printWindow.closed) return false;
+		if (printWindow.closed || this._isDisposed()) return false;
 		printWindow.focus();
 		printWindow.print();
 		return true;

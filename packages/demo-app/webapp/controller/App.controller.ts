@@ -1,4 +1,7 @@
 import type AppControl from "sap/m/App";
+import type FlexBox from "sap/m/FlexBox";
+import type { NavContainer$NavigateEvent } from "sap/m/NavContainer";
+import type Page from "sap/m/Page";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import BaseController from "./BaseController";
@@ -32,16 +35,19 @@ export default class App extends BaseController {
 		if (density) {
 			this.getView()?.addStyleClass(density);
 		}
+		const pageHost = this.byId("pageHost") as FlexBox;
 		const app = this.byId("app") as AppControl;
-		app.setBusyIndicatorDelay(200);
-		// Busy until the initial route displays, unless a page is already rendered
-		// (avoids an endless busy state if router.initialize() finished before onInit).
-		if (!app.getPages?.().length) {
-			this.showBusy();
-		}
+		const startup = this.byId("startup") as Page;
+		// The router needs an initial page to navigate from. Replace it before
+		// the app's first render so deep links receive the normal show events
+		// and become the root of the history, with nothing to go back to.
+		app.attachEventOnce("navigate", (event: NavContainer$NavigateEvent) => {
+			event.preventDefault();
+			app.removePage(startup)?.destroy();
+			pageHost.addItem(app);
+		});
 		const router = this.getRouter();
 		router.attachBeforeRouteMatched(this.showBusy, this);
-		router.attachBypassed(this.onBypassed, this);
 		router.attachRouteMatched(this.onRouteMatched, this);
 		router.getTargets()?.attachDisplay(this.hideBusy, this);
 
@@ -69,17 +75,10 @@ export default class App extends BaseController {
 		if (router) {
 			this.shellUIService?.setBackNavigation(undefined);
 			router.detachBeforeRouteMatched(this.showBusy, this);
-			router.detachBypassed(this.onBypassed, this);
 			router.detachRouteMatched(this.onRouteMatched, this);
 			router.getTargets()?.detachDisplay(this.hideBusy, this);
 		}
 		this.shellUIService = undefined;
-	}
-
-	/** Unknown hash: replace it with the overview's so the address bar matches the page shown. */
-	public onBypassed(): void {
-		this.hideBusy();
-		this.getRouter().navTo("overview", {}, undefined, true);
 	}
 
 	public onRouteMatched(event: Router$RouteMatchedEvent): void {
@@ -95,6 +94,6 @@ export default class App extends BaseController {
 	}
 
 	private setBusy(busy: boolean): void {
-		(this.byId("app") as AppControl | undefined)?.setBusy(busy);
+		(this.byId("pageHost") as FlexBox).setBusy(busy);
 	}
 }

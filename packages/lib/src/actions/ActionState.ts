@@ -20,7 +20,13 @@ const logger = Log.getLogger("ui5.misc.util.actions.ActionState");
  *
  * @since 0.1.0
  */
-export type Availability = "enabled" | "hidden" | { disabled: string };
+export type Availability =
+	| "enabled"
+	| "hidden"
+	| {
+			/** i18n key explaining why this visible action is unavailable. */
+			disabled: string;
+	  };
 
 /**
  * A pure function from state to availability. No UI5 access, no side effects.
@@ -114,6 +120,7 @@ export type ActionStatus = {
 	 * (in which case `reason` is still populated).
 	 */
 	enabled: boolean;
+	/** False when the rule hides this action. Disabled actions remain visible. */
 	visible: boolean;
 	/**
 	 * Translated reason while the action's rule returns `{ disabled: reason }`
@@ -437,8 +444,10 @@ export default class ActionState<S extends object, A extends string> extends Bas
 		}
 		this._running = id;
 		this._setMessage("", "Information");
-		this._update();
 		try {
+			// A synchronous busy binding can dispose the owner during publication.
+			this._update();
+			if (this._destroyed) return "dropped";
 			await this._settings.handlers[id](arg);
 			return "executed";
 		} catch (error) {

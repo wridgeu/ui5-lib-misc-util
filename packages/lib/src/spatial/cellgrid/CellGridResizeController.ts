@@ -8,30 +8,7 @@ import type CellGridItem from "./CellGridItem";
 import type DisplacementPlacement from "./DisplacementPlacement";
 import type Rotation from "./Rotation";
 
-/** @internal */
-export interface PointerResizeState {
-	item: CellGridItem;
-	startCol: number;
-	startRow: number;
-	startColSpan: number;
-	startRowSpan: number;
-	anchorRect: DOMRect;
-	cellSize: { width: number; height: number };
-	axesSwapped: boolean;
-	rtl: boolean;
-	lastPreviewKey: string | undefined;
-	proposal: { columnSpan: number; rowSpan: number } | undefined;
-	grip: HTMLElement;
-	pointerId: number;
-	abort: AbortController;
-}
-
-/** @internal */
-export interface KeyboardResizeState {
-	item: CellGridItem;
-	proposedColSpan: number;
-	proposedRowSpan: number;
-}
+import type { KeyboardResizeState, PointerResizeState } from "./CellGridGesture";
 
 /** @internal */
 export interface ResizeFrame {
@@ -86,8 +63,8 @@ export interface CellGridResizeHost {
 	fireResizeRequested(params: ResizeEventParams): boolean;
 	fireResize(params: ResizeEventParams): void;
 	announce(key: string, ...args: (string | number)[]): void;
-	cancelKeyboardDrag(): void;
-	cancelTapMove(): void;
+	/** A dragEnd listener can start another gesture before returning control. */
+	cancelMove(): boolean;
 }
 
 function axisPitch(sizePx: number, span: number, gapPx: number): number | null {
@@ -142,6 +119,8 @@ function updateResizeAxisClasses(
  * @internal
  */
 export class CellGridResizeController extends BaseObject {
+	readonly canSkipRendering = true;
+
 	private _host: CellGridResizeHost | null;
 
 	constructor(host: CellGridResizeHost) {
@@ -157,12 +136,7 @@ export class CellGridResizeController extends BaseObject {
 		const host = this._host;
 		if (!host) return;
 		const resizeState = host.getKeyboardState();
-		if (
-			resizeState &&
-			(!host.isGestureItemAlive(resizeState.item) ||
-				!resizeState.item.getResizable() ||
-				!host.getResizeEnabled())
-		) {
+		if (resizeState && !this._canResize(resizeState.item)) {
 			this.cancelKeyboardResize();
 		}
 		if (host.getPointerState()) {
@@ -196,12 +170,14 @@ export class CellGridResizeController extends BaseObject {
 		}
 		const resizeState = host.getKeyboardState();
 		if (resizeState) {
+			const { item, proposedColSpan, proposedRowSpan } = resizeState;
+			const { fits } = this.validateResize(item, proposedColSpan, proposedRowSpan);
 			this._showResizeIndicator(
-				resizeState.item,
-				resizeState.proposedColSpan,
-				resizeState.proposedRowSpan,
-				"Move",
-				"CELLGRID_DROP_RESIZE",
+				item,
+				proposedColSpan,
+				proposedRowSpan,
+				fits ? "Move" : "Blocked",
+				fits ? "CELLGRID_DROP_RESIZE" : undefined,
 			);
 		}
 	}
@@ -237,6 +213,38 @@ export class CellGridResizeController extends BaseObject {
 		return { fits, collidingItems: occupyingItems };
 	}
 
+	private _canResize(item: CellGridItem): boolean {
+		const host = this._host;
+		return (
+			!!host &&
+			host.getResizeEnabled() &&
+			host.isGestureItemAlive(item) &&
+			item.getResizable()
+		);
+	}
+
+	private _matchesResizeSnapshot(
+		item: CellGridItem,
+		host: CellGridResizeHost,
+		snapshot: {
+			parent: CellGridItem | null;
+			column: number;
+			row: number;
+			columnSpan: number;
+			rowSpan: number;
+			rotation: number;
+		},
+	): boolean {
+		return (
+			host.getNestParentItem(item) === snapshot.parent &&
+			item.getColumn() === snapshot.column &&
+			item.getRow() === snapshot.row &&
+			item.getColumnSpan() === snapshot.columnSpan &&
+			item.getRowSpan() === snapshot.rowSpan &&
+			item.getRotation() === snapshot.rotation
+		);
+	}
+
 	commitResize(
 		item: CellGridItem,
 		newColSpan: number,
@@ -244,35 +252,49 @@ export class CellGridResizeController extends BaseObject {
 		browserEvent: object | undefined,
 	): void {
 		const host = this._host;
-		if (!host) return;
+		if (!host || !this._canResize(item)) return;
 		const oldColumnSpan = item.getColumnSpan();
 		const oldRowSpan = item.getRowSpan();
 		if (oldColumnSpan === newColSpan && oldRowSpan === newRowSpan) {
 			return;
 		}
-		const allowed = host.fireResizeRequested({
+		if (!this.validateResize(item, newColSpan, newRowSpan).fits) {
+			host.announce("CELLGRID_A11Y_RESIZE_BLOCKED");
+			return;
+		}
+		const snapshot = {
+			parent: host.getNestParentItem(item),
+			column: item.getColumn(),
+			row: item.getRow(),
+			columnSpan: oldColumnSpan,
+			rowSpan: oldRowSpan,
+			rotation: item.getRotation(),
+		};
+		const params = {
 			item,
 			oldColumnSpan,
 			oldRowSpan,
 			newColumnSpan: newColSpan,
 			newRowSpan: newRowSpan,
 			browserEvent,
-		});
-		if (!allowed) return;
+		};
+		// A synchronous listener can replace the binding, move an item or destroy the grid.
+		if (
+			!host.fireResizeRequested({ ...params }) ||
+			!this._canResize(item) ||
+			!this._matchesResizeSnapshot(item, host, snapshot)
+		) {
+			return;
+		}
+		if (!this.validateResize(item, newColSpan, newRowSpan).fits) return;
 
 		if (host.getAutoUpdate()) {
 			item.setColumnSpan(newColSpan);
 			item.setRowSpan(newRowSpan);
 		}
 
-		host.fireResize({
-			item,
-			oldColumnSpan,
-			oldRowSpan,
-			newColumnSpan: newColSpan,
-			newRowSpan: newRowSpan,
-			browserEvent,
-		});
+		host.fireResize(params);
+		if (!this._host) return;
 
 		host.announce(
 			"CELLGRID_A11Y_RESIZE_COMMITTED",
@@ -293,11 +315,13 @@ export class CellGridResizeController extends BaseObject {
 		const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
 		const frameGridEl =
 			host.getNestParentItem(item)?.getDomRef("inner") ?? host.getGridDomRef();
-		const tracks = frameGridEl ? host.readGridTracks(frameGridEl) : null;
-		const width = axisPitch(cellRect.width, visualColSpan, tracks?.columnGap ?? 0);
-		const height = axisPitch(cellRect.height, visualRowSpan, tracks?.rowGap ?? 0);
+		const { columnGap, rowGap, rtl } = frameGridEl
+			? host.readGridTracks(frameGridEl)
+			: { columnGap: 0, rowGap: 0, rtl: Localization.getRTL() };
+		const width = axisPitch(cellRect.width, visualColSpan, columnGap);
+		const height = axisPitch(cellRect.height, visualRowSpan, rowGap);
 		if (width === null || height === null) return null;
-		return { cellSize: { width, height }, rtl: tracks?.rtl ?? Localization.getRTL() };
+		return { cellSize: { width, height }, rtl };
 	}
 
 	private static _computeProposedSpans(
@@ -337,17 +361,18 @@ export class CellGridResizeController extends BaseObject {
 
 	onPointerDown(event: PointerEvent, grip: HTMLElement): void {
 		const host = this._host;
-		if (!host || event.button !== 0 || !host.getResizeEnabled()) return;
+		if (!host || event.button !== 0) return;
 		const cell = grip.closest(".ui5MiscUtilCellGridCell") as HTMLElement | null;
 		if (!cell) return;
 		const item = host.getItemById(cell.id);
-		if (!item || !item.getResizable()) return;
+		if (!item || !this._canResize(item)) return;
 
 		event.preventDefault();
 		event.stopPropagation();
 
 		if (host.getPointerState()) this.cancelPointerResize();
-		host.cancelTapMove();
+		this.cancelKeyboardResize();
+		if (!host.cancelMove() || !this._canResize(item)) return;
 
 		const cellRect = cell.getBoundingClientRect();
 		const axesSwapped = host.axesSwapped(item);
@@ -365,6 +390,7 @@ export class CellGridResizeController extends BaseObject {
 		grip.addEventListener("pointermove", move, { signal });
 		grip.addEventListener("pointerup", up, { signal });
 		grip.addEventListener("pointercancel", cancel, { signal });
+		grip.addEventListener("lostpointercapture", cancel, { signal });
 
 		host.setPointerState({
 			item,
@@ -439,9 +465,7 @@ export class CellGridResizeController extends BaseObject {
 		const state = host.getPointerState();
 		if (!state || state.item !== item || state.pointerId !== event.pointerId) return;
 		const proposal = state.proposal;
-		state.abort.abort();
-		this._clearPointerIndicator(item);
-		host.setPointerState(undefined);
+		this.cancelPointerResize();
 
 		if (!proposal) return;
 		if (proposal.columnSpan === state.startColSpan && proposal.rowSpan === state.startRowSpan) {
@@ -455,20 +479,24 @@ export class CellGridResizeController extends BaseObject {
 		if (!host) return;
 		const state = host.getPointerState();
 		if (!state) return;
+		host.setPointerState(undefined);
 		state.abort.abort();
 		this._clearPointerIndicator(state.item);
-		if (state.grip.hasPointerCapture(state.pointerId)) {
-			state.grip.releasePointerCapture(state.pointerId);
+		try {
+			if (state.grip.hasPointerCapture?.(state.pointerId)) {
+				state.grip.releasePointerCapture(state.pointerId);
+			}
+		} catch (error) {
+			// A detached grip or a pointer that just ended may have lost capture already.
+			if (!(error instanceof DOMException)) throw error;
 		}
-		host.setPointerState(undefined);
 	}
 
 	enterKeyboardResize(item: CellGridItem): void {
 		const host = this._host;
 		if (!host) return;
 		if (host.getPointerState()) this.cancelPointerResize();
-		host.cancelKeyboardDrag();
-		host.cancelTapMove();
+		if (!host.cancelMove() || !this._canResize(item)) return;
 		const startColSpan = item.getColumnSpan();
 		const startRowSpan = item.getRowSpan();
 		host.setKeyboardState({

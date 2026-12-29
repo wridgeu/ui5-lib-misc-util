@@ -27,6 +27,8 @@ You can configure the header in two ways: set `title`, `subtitle`, and `headerTe
 
 `dragStart` and `dropRequested` are cancelable. Call `preventDefault()` to block a drag from starting or to veto a specific drop target. The `action` parameter on `dropRequested` and `drop` is a [`DropAction`](./contracts.md#dropaction). When `action === "Swap"`, both `dropRequested` and `drop` also include `swapColumn` and `swapRow` for the displaced item's destination. The `result` parameter on `drop` is a `{ success: boolean; reason: string }` object (`BasicCellGridDragResult`). `DragInfo` and `DropInfo` use the control ID as `groupName`, so users cannot drop items onto another `BasicCellGrid`. A consumer `DropInfo` without a `groupName` still accepts them.
 
+After `dropRequested`, the grid checks the source position, target occupancy and swap destination again. If a listener changes the proposed move, the grid leaves those changes in place and skips `drop`. The geometry check does not call `dropFilter` again.
+
 Keyboard drag uses <kbd>Space</kbd> to pick up the focused item and arrow keys to move the indicator. Press <kbd>Space</kbd> to drop, or press <kbd>Escape</kbd> to cancel and refocus the item without closing an enclosing `sap.m.Dialog`. Moving focus out of the grid cancels the drag and leaves focus at the new target. A blocked mouse drop fires `dropRequested` with `action: "Blocked"`. A blocked keyboard drop announces the blocked target and keeps the drag active. A completed keyboard drop fires `dropRequested` → `drop` → `dragEnd`, matching pointer drops. Screen-reader drag announcements label items with `title || key`.
 
 ### Keyboard shortcuts

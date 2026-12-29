@@ -1,22 +1,8 @@
 /** @file Internal BasicCellGrid geometry helper. @internal */
 import type BasicCellGridItem from "./BasicCellGridItem";
 
-/**
- * Find which 1-based track index contains a given pixel position along one
- * axis. Walks the computed track sizes plus inter-track gaps. A position that
- * falls in an inter-track gap is assigned to the next track. Clamps to the
- * first or last track when the position is outside the range.
- */
-function findTrackIndex(tracks: number[], gap: number, pos: number): number {
-	if (pos <= 0) return 1;
-	let cursor = 0;
-	for (let i = 0; i < tracks.length; i++) {
-		const trackEnd = cursor + tracks[i];
-		if (pos < trackEnd) return i + 1;
-		cursor = trackEnd + gap;
-	}
-	return tracks.length;
-}
+import { findTrackIndex } from "../GridGeometry";
+export { calculateDragOffset, checkCollision } from "../GridGeometry";
 
 /**
  * Map pixel coordinates to a 1-based grid cell position.
@@ -51,104 +37,6 @@ export function calculatePosition(
 	const row = findTrackIndex(rowTracks, rowGap, y);
 
 	return { column, row };
-}
-
-function isValidPlacementRect(
-	col: number,
-	row: number,
-	colSpan: number,
-	rowSpan: number,
-	maxCol: number,
-	maxRow: number,
-): boolean {
-	return (
-		Number.isFinite(col) &&
-		Number.isFinite(row) &&
-		Number.isFinite(colSpan) &&
-		Number.isFinite(rowSpan) &&
-		Number.isFinite(maxCol) &&
-		Number.isFinite(maxRow) &&
-		colSpan >= 1 &&
-		rowSpan >= 1 &&
-		col >= 1 &&
-		row >= 1 &&
-		col + colSpan - 1 <= maxCol &&
-		row + rowSpan - 1 <= maxRow
-	);
-}
-
-/**
- * Check whether an item of given dimensions fits at a position without
- * overlapping existing items or exceeding grid bounds.
- *
- * @param col - 1-based target column
- * @param row - 1-based target row
- * @param colSpan - Number of columns the item spans
- * @param rowSpan - Number of rows the item spans
- * @param maxCol - Total columns in the grid
- * @param maxRow - Total rows in the grid
- * @param items - Currently placed items to check against
- * @param excludeId - Optional id to exclude from collision checks (the item being moved)
- * @returns Whether the item fits, and which existing items occupy the target area
- */
-export function checkCollision(
-	col: number,
-	row: number,
-	colSpan: number,
-	rowSpan: number,
-	maxCol: number,
-	maxRow: number,
-	items: BasicCellGridItem[],
-	excludeId?: string,
-): { fits: boolean; occupyingItems: BasicCellGridItem[] } {
-	// A zero, negative, or non-finite span/coord is invalid and must never report fits: true.
-	if (!isValidPlacementRect(col, row, colSpan, rowSpan, maxCol, maxRow)) {
-		return { fits: false, occupyingItems: [] };
-	}
-
-	const occupyingItems: BasicCellGridItem[] = [];
-	for (const item of items) {
-		if (excludeId && item.getId() === excludeId) continue;
-
-		const itemCol = item.getColumn();
-		const itemRow = item.getRow();
-		const itemColSpan = item.getColumnSpan();
-		const itemRowSpan = item.getRowSpan();
-
-		const noOverlap =
-			itemCol >= col + colSpan ||
-			col >= itemCol + itemColSpan ||
-			itemRow >= row + rowSpan ||
-			row >= itemRow + itemRowSpan;
-
-		if (!noOverlap) {
-			occupyingItems.push(item);
-		}
-	}
-
-	return { fits: occupyingItems.length === 0, occupyingItems };
-}
-
-/**
- * Calculate where within a multi-span item the user grabbed it.
- * Used to offset the drop position so the item stays under the pointer.
- *
- * @param draggedCol - 1-based column of the dragged item's origin
- * @param draggedRow - 1-based row of the dragged item's origin
- * @param grabCol - 1-based column where the user clicked to start dragging
- * @param grabRow - 1-based row where the user clicked to start dragging
- * @returns The column and row offset to apply when dropping
- */
-export function calculateDragOffset(
-	draggedCol: number,
-	draggedRow: number,
-	grabCol: number,
-	grabRow: number,
-): { offsetColumn: number; offsetRow: number } {
-	return {
-		offsetColumn: draggedCol - grabCol,
-		offsetRow: draggedRow - grabRow,
-	};
 }
 
 /**

@@ -234,6 +234,7 @@ QUnit.test(
 for (const [label, header] of [
 	["no header", undefined],
 	["malformed JSON", "{"],
+	["malformed entries", '[null,{},{"text":123}]'],
 	["an empty list", "[]"],
 ] as const) {
 	QUnit.test(
@@ -246,7 +247,117 @@ for (const [label, header] of [
 	);
 }
 
+QUnit.module("MessagingOData - Layer C");
+
+QUnit.test(
+	"a failed V4 HTTP status never publishes the success payload",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, internals, handler, teardown } = initController(this);
+		(controller.getView as sinon.SinonStub).returns({ getModel: () => internals._v4Dispatch });
+		this.stub(
+			controller as unknown as { getResourceBundle(): Promise<unknown> },
+			"getResourceBundle",
+		).resolves({ getText: (key: string) => key });
+		const response = Response.json(
+			{ _customError: { text: "ignored", severity: "error", code: "E" } },
+			{ status: 503 },
+		);
+		const parse = this.spy(response, "json");
+		this.stub(window, "fetch").resolves(response);
+		const error = this.stub(handler, "showError");
+		try {
+			await controller.onV4LayerC();
+			assert.strictEqual(parse.callCount, 0);
+			assert.strictEqual(error.callCount, 1);
+		} finally {
+			teardown();
+		}
+	},
+);
+
+QUnit.test(
+	"late V2, V4 and dialog callbacks leave messaging and the disposed model alone",
+	async function (this: sinon.SinonSandbox, assert) {
+		const { controller, internals, handler } = initController(this);
+		const read = this.stub(internals._v2Dispatch as V2ODataModel, "read");
+		(controller.getView as sinon.SinonStub).returns({
+			getModel: (name: string) =>
+				name === "v2" ? internals._v2Dispatch : internals._v4Dispatch,
+		});
+		const on = this.stub();
+		(controller.getOwnerComponent as sinon.SinonStub).returns({
+			getMessageHandler: () => handler,
+			getDialogManager: () => ({ open: () => ({ on, once: this.stub().resolves() }) }),
+		});
+		const model = controller as unknown as {
+			_dispatchedModel: { setProperty(path: string, value: unknown): void };
+			_openDispatchedDialog(): void;
+		};
+		model._openDispatchedDialog();
+		const fetchResponse = Promise.withResolvers<Response>();
+		const request = this.stub(window, "fetch").returns(fetchResponse.promise);
+		controller.onV2LayerC();
+		const pending = controller.onV4LayerC();
+		controller.onExit();
+		const update = this.stub(Messaging, "updateMessages");
+		const setProperty = this.spy(model._dispatchedModel, "setProperty");
+		const data = { _customError: { text: "late", severity: "warning", code: "W" } };
+		(
+			read.firstCall.args[1] as {
+				success: (data: object, response: { body: string }) => void;
+			}
+		).success({}, { body: JSON.stringify({ d: data }) });
+		fetchResponse.resolve(Response.json(data));
+		await pending;
+		(on.firstCall.args[1] as () => void)();
+		assert.ok(request.firstCall.args[1]?.signal?.aborted, "fetch cancelled on exit");
+		assert.strictEqual(update.callCount, 0);
+		assert.strictEqual(setProperty.callCount, 0);
+		handler.destroy();
+		controller.destroy();
+	},
+);
+
 QUnit.module("MessagingOData - dispatched messages dialog");
+
+QUnit.test(
+	"a failed open releases the dialog and retains the unseen messages for retry",
+	async function (this: sinon.SinonSandbox, assert) {
+		const controller = new MessagingOData(CONTROLLER_NAME);
+		const internals = controller as unknown as MessagingODataInternals & {
+			_dispatchedModel: { getProperty(path: string): { message: string }[] };
+		};
+		const failed = {
+			on: this.stub().returnsThis(),
+			once: this.stub().rejects(new Error("fragment failed")),
+		};
+		const retry = { on: this.stub().returnsThis(), once: this.stub().resolves() };
+		const open = this.stub();
+		open.onFirstCall().returns(failed);
+		open.onSecondCall().returns(retry);
+		this.stub(controller, "getView").returns({} as never);
+		this.stub(controller, "getOwnerComponent").returns({
+			getDialogManager: () => ({ open }),
+		} as never);
+		const first = new Message({ type: "Error", message: "first" });
+		const second = new Message({ type: "Error", message: "second" });
+		try {
+			internals._dispatchToDialog([first]);
+			await Promise.resolve();
+			internals._dispatchToDialog([second]);
+			assert.strictEqual(open.callCount, 2, "the next error opens a fresh dialog");
+			assert.deepEqual(
+				internals._dispatchedModel.getProperty("/messages").map((m) => m.message),
+				["first", "second"],
+				"an unsuccessful open does not discard messages",
+			);
+		} finally {
+			first.destroy();
+			second.destroy();
+			controller.destroy();
+		}
+	},
+);
 
 QUnit.test(
 	"the dialog reopens after it closes, showing only the new messages",
@@ -259,7 +370,7 @@ QUnit.test(
 			_dispatchToDialog(messages: Message[]): void;
 			_dispatchedModel: { getProperty(path: string): { message: string }[] };
 		};
-		const provider = { on: this.stub().returnsThis() };
+		const provider = { on: this.stub().returnsThis(), once: this.stub().resolves() };
 		const open = this.stub().returns(provider);
 		this.stub(controller, "getView").returns({} as never);
 		this.stub(controller, "getOwnerComponent").returns({

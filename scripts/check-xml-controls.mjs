@@ -11,6 +11,7 @@ import { relative, resolve, sep } from "node:path";
 import { SAXParser, SaxEventType } from "sax-wasm";
 import * as ts from "typescript/ast";
 import { extractApiWithProgram } from "./docs/extract-api.mjs";
+import { markdown } from "./docs/markdown.mjs";
 
 /** @import * as tsc from "typescript/sync" */
 
@@ -84,8 +85,6 @@ const ALLOWED_ATTR_NAMESPACE_PREFIXES = [
 	"http://schemas.sap.com/sapui5/extension/",
 	"http://schemas.sap.com/sapui5/preprocessorextension/",
 ];
-
-const FENCE_RE = /^(`{3,}|~{3,})(.*)$/;
 
 const ROOT_NAMESPACES = new Map([
 	["xml", "http://www.w3.org/XML/1998/namespace"],
@@ -435,47 +434,17 @@ export function validateXmlContent(xmlText, controlMap, options) {
  * 1-based starting line numbers, respecting CommonMark fence markers
  * (backticks or tildes of length >= 3).
  *
- * @param {string} markdown
+ * @param {string} source
  */
-export function extractMarkdownXmlBlocks(markdown) {
-	const lines = markdown.split(/\r?\n/);
+export function extractMarkdownXmlBlocks(source) {
 	/** @type {Array<{ content: string, startLine: number }>} */
 	const blocks = [];
-	/** @type {{ char: string, len: number, isXml: boolean, startLine: number } | null} */
-	let activeFence = null;
-	/** @type {string[]} */
-	let buf = [];
-
-	for (let idx = 0; idx < lines.length; idx += 1) {
-		const trimmed = lines[idx].trimStart();
-		const match = FENCE_RE.exec(trimmed);
-		if (match) {
-			const [, marker, rest] = match;
-			if (activeFence) {
-				if (
-					marker[0] === activeFence.char &&
-					marker.length >= activeFence.len &&
-					rest.trim() === ""
-				) {
-					if (activeFence.isXml) {
-						blocks.push({ content: buf.join("\n"), startLine: activeFence.startLine });
-					}
-					buf = [];
-					activeFence = null;
-					continue;
-				}
-			} else {
-				const lang = rest.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-				activeFence = {
-					char: marker[0],
-					len: marker.length,
-					isXml: lang === "xml",
-					startLine: idx + 2,
-				};
-				continue;
-			}
+	for (const token of markdown.parse(source, {})) {
+		if (token.type !== "fence" || !token.map) continue;
+		const language = token.info.trim().split(/\s+/, 1)[0].toLowerCase();
+		if (language === "xml") {
+			blocks.push({ content: token.content.replace(/\n$/, ""), startLine: token.map[0] + 2 });
 		}
-		if (activeFence?.isXml) buf.push(lines[idx]);
 	}
 
 	return blocks;

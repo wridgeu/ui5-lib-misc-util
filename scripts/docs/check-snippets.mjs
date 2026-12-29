@@ -10,7 +10,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { snippetLines } from "./markdown.mjs";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
-export const INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
+const INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
 
 /**
  * Find the body of `#region <id>` ... `#endregion <id>` in a TS/JS or XML/HTML file.
@@ -47,6 +47,47 @@ function isOutsideRoot(rootDir, absTarget) {
 	return relFromRoot === ".." || relFromRoot.startsWith(`..${sep}`) || isAbsolute(relFromRoot);
 }
 
+const REGION_MARKER_RE =
+	/^\s*(?:\/\/\s*#(?:end)?region\s+\S+\s*|<!--\s*#(?:end)?region\s+\S+\s*-->\s*)$/;
+
+/** @param {string} block */
+function dedent(block) {
+	const lines = block
+		.replace(/^\r?\n/, "")
+		.replace(/\r?\n\s*$/, "")
+		.split(/\r?\n/)
+		.filter((l) => !REGION_MARKER_RE.test(l));
+	const indents = lines
+		.filter((l) => l.trim().length > 0)
+		.map((l) => /^[\t ]*/.exec(l)?.[0].length ?? 0);
+	const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
+	return lines.map((l) => l.slice(minIndent)).join("\n");
+}
+
+/**
+ * Resolve and validate the same snippet for the docs check and both Markdown outputs.
+ * @param {string} line
+ * @param {string} fileDir
+ * @param {string} rootDir
+ * @returns {{ file: string, content: string } | { error: string } | null}
+ */
+export function readSnippet(line, fileDir, rootDir) {
+	const match = INCLUDE_RE.exec(line);
+	if (!match) return null;
+	const [, target, id] = match;
+	const file = resolve(fileDir, target);
+	if (isOutsideRoot(rootDir, file))
+		return { error: `Snippet target escapes repository root: ${target}` };
+	if (!existsSync(file)) return { error: `Snippet target not found: ${target}` };
+	const region = extractRegion(readFileSync(file, "utf8"), id);
+	if (!region.found || !region.closed) {
+		return { error: `Snippet region "${id}" not found or unclosed in ${target}` };
+	}
+	const content = dedent(region.content);
+	if (!content.trim()) return { error: `Snippet region "${id}" is empty in ${target}` };
+	return { file, content };
+}
+
 /**
  * Validate all `<<< path#region` directives under `docs/` (excluding `docs/archive/`).
  *
@@ -70,30 +111,11 @@ export function checkSnippets(options = {}) {
 	for (const mdFile of mdFiles) {
 		const source = readFileSync(mdFile, "utf8");
 		for (const { line, start } of snippetLines(source)) {
-			const match = INCLUDE_RE.exec(line);
-			if (!match) continue;
-
+			const snippet = readSnippet(line, dirname(mdFile), rootDir);
+			if (!snippet) continue;
 			checkedCount += 1;
-			const [, relTarget, regionId] = match;
-			const absTarget = resolve(dirname(mdFile), relTarget);
-			const loc = `${relative(rootDir, mdFile)}:${start.line}`;
-			if (isOutsideRoot(rootDir, absTarget)) {
-				errors.push(`${loc}: target escapes repository root: ${relTarget}`);
-				continue;
-			}
-
-			if (!existsSync(absTarget)) {
-				errors.push(`${loc}: target file not found: ${relTarget}`);
-				continue;
-			}
-			const region = extractRegion(readFileSync(absTarget, "utf8"), regionId);
-			if (!region.found) {
-				errors.push(`${loc}: region "${regionId}" not found in ${relTarget}`);
-			} else if (!region.closed) {
-				errors.push(`${loc}: region "${regionId}" is missing #endregion in ${relTarget}`);
-			} else if (region.content.trim().length === 0) {
-				errors.push(`${loc}: region "${regionId}" is empty in ${relTarget}`);
-			}
+			if ("error" in snippet)
+				errors.push(`${relative(rootDir, mdFile)}:${start.line}: ${snippet.error}`);
 		}
 	}
 

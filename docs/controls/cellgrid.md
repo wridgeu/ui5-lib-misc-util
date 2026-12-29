@@ -176,6 +176,8 @@ onDragEnd(): void {
 }
 ```
 
+The keyboard indicator applies `dropFilter` at pickup, including when the starting cell is blocked. After `dropRequested`, the grid rechecks the source, target and displaced items without invoking the filter again. If the proposed move is stale, the grid keeps the listener's changes and skips `drop`.
+
 Drags stay within one control. Internal `DragInfo` and `DropInfo` use the control ID as `groupName`, so built-in drags do not drop items into another `CellGrid`. Consumer-attached `dragDropConfig` entries (such as a `sap.ui.core.dnd.DropInfo` with a custom `groupName` for cross-control drops from a `CompartmentGrid`) are preserved untouched across `dragDropEnabled` toggles and re-renders (see [EWM Pick & Pack Workstation](../recipes/ewm-packstation.md)). A mouse drop released outside the grid tracks (over the header, or over empty background around fixed-size tracks) fires neither `dropRequested` nor `drop`.
 
 ## Resize

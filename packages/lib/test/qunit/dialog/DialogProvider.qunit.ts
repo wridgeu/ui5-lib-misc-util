@@ -104,8 +104,7 @@ interface MockController {
 // regression tests. We expose that via a typed accessor rather than
 // scattering untyped casts across the file.
 interface DialogProviderInternals {
-	_isOpening: boolean;
-	_cancelPending: boolean;
+	_opening: string;
 	_isOpened: boolean;
 	_needsFocusRestore: boolean;
 	_openerElement: HTMLElement | null;
@@ -258,9 +257,9 @@ QUnit.test(
 
 		assert.ok(caught instanceof Error, "open() rejected with an error");
 		assert.strictEqual(
-			internals(provider)._isOpening,
-			false,
-			"isOpening flag is reset after error",
+			internals(provider)._opening,
+			"idle",
+			"the failed open leaves no pending work",
 		);
 
 		let secondCaught: unknown;
@@ -313,9 +312,9 @@ QUnit.test(
 			"error message mentions 'single root control'",
 		);
 		assert.strictEqual(
-			internals(provider)._isOpening,
-			false,
-			"isOpening flag is reset after error",
+			internals(provider)._opening,
+			"idle",
+			"the failed open leaves no pending work",
 		);
 
 		provider.destroy();
@@ -906,9 +905,9 @@ QUnit.test(
 		// Immediately call close while still opening
 		provider.close();
 		assert.strictEqual(
-			internals(provider)._cancelPending,
-			true,
-			"cancelPending is set while opening",
+			internals(provider)._opening,
+			"cancelled",
+			"cancellation is requested while opening",
 		);
 		assert.notOk(closeEventFired, "CLOSE event has not fired yet (open still pending)");
 
@@ -918,9 +917,9 @@ QUnit.test(
 
 		assert.ok(closeEventFired, "CLOSE event fires after open() completes");
 		assert.strictEqual(
-			internals(provider)._cancelPending,
-			false,
-			"cancelPending is reset after CLOSE fires",
+			internals(provider)._opening,
+			"idle",
+			"cancellation is consumed after CLOSE fires",
 		);
 		assert.strictEqual(dialog.open.callCount, 0, "The overlay was never shown");
 		assert.ok(dialog.destroy.calledOnce, "Destroy-mode teardown still ran");
@@ -1144,12 +1143,12 @@ QUnit.test(
 		const secondOpen = provider.open();
 
 		// Now close while the second onData is still pending. Provider is
-		// `_isOpening`, so close() flips `_cancelPending` and returns.
+		// a pending open, so close() requests cancellation and returns.
 		provider.close();
 		assert.strictEqual(
-			internals(provider)._cancelPending,
-			true,
-			"cancelPending set while second onData is pending",
+			internals(provider)._opening,
+			"cancelled",
+			"cancellation requested while second onData is pending",
 		);
 
 		// Resolve onData; the cancelPending branch must fire CLOSE and skip
@@ -1168,9 +1167,9 @@ QUnit.test(
 			"Cached dialog.open() was NOT called a second time",
 		);
 		assert.strictEqual(
-			internals(provider)._cancelPending,
-			false,
-			"cancelPending reset after CLOSE fired",
+			internals(provider)._opening,
+			"idle",
+			"cancellation consumed after CLOSE fired",
 		);
 		assert.strictEqual(
 			internals(provider)._isOpened,
@@ -1207,7 +1206,7 @@ QUnit.test(
 			open: sinon.spy(() => {
 				openCallCount += 1;
 				if (openCallCount === 2 && providerRef) {
-					// While inside _openOverlay, _isOpening is still true so
+					// During _openOverlay, the open is still pending so
 					// close() takes the cancelPending path.
 					providerRef.close();
 				}
@@ -1240,7 +1239,7 @@ QUnit.test(
 		const closeCallsBefore = dialog.close.callCount;
 
 		// Second cycle: dialog.open synchronously calls provider.close(),
-		// which sets cancelPending while _isOpening. The post-_openOverlay
+		// which cancels the pending open. The post-_openOverlay
 		// branch must invoke dialog.close() so the overlay disappears.
 		await provider.open();
 
@@ -1255,9 +1254,9 @@ QUnit.test(
 			"dialog.close() was invoked from the post-_openOverlay cancelPending branch",
 		);
 		assert.strictEqual(
-			internals(provider)._cancelPending,
-			false,
-			"cancelPending reset after triggering dialog.close()",
+			internals(provider)._opening,
+			"idle",
+			"cancellation consumed after triggering dialog.close()",
 		);
 
 		// Real Dialog.close() asynchronously fires afterClose. Simulate that
@@ -1358,9 +1357,9 @@ QUnit.test(
 			"INTERNAL_CLOSE fired once from the post-_openOverlay cancelPending branch",
 		);
 		assert.strictEqual(
-			internals(provider)._cancelPending,
-			false,
-			"cancelPending reset after triggering INTERNAL_CLOSE",
+			internals(provider)._opening,
+			"idle",
+			"cancellation consumed after triggering INTERNAL_CLOSE",
 		);
 		assert.strictEqual(
 			closeFired,
@@ -1863,9 +1862,9 @@ QUnit.test(
 			"Fragment.load is not called when the library preload fails",
 		);
 		assert.strictEqual(
-			internals(provider)._isOpening,
-			false,
-			"isOpening is reset by the try/finally after a Lib.load failure",
+			internals(provider)._opening,
+			"idle",
+			"a library load failure leaves no pending work",
 		);
 
 		provider.destroy();

@@ -64,7 +64,11 @@ export interface V2ResponseResult<T = unknown> {
  * so `destroy()` only removes `GROUP_ID_OUT_OF_ORDER_BATCHING` once the last
  * promisifier sharing that model is torn down.
  */
-const outOfOrderGroupRefCount = new WeakMap<ODataModel, number>();
+interface DeferredGroupRegistration {
+	users: number;
+	owned: boolean;
+}
+const outOfOrderGroups = new WeakMap<ODataModel, DeferredGroupRegistration>();
 
 /**
  * Builds a V2 `success` callback. Without a parser it resolves with the raw
@@ -99,7 +103,7 @@ type FunctionHandle = { abort(): void; contextCreated: () => Promise<Context> };
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
  */
-export type HTTPMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type HTTPMethod = (typeof HTTPMethod)[keyof typeof HTTPMethod];
 /**
  * Runtime map of HTTP methods supported by OData function imports.
  *
@@ -117,7 +121,7 @@ export const HTTPMethod = {
 	PATCH: "PATCH",
 	/** HTTP DELETE */
 	DELETE: "DELETE",
-} satisfies Record<string, HTTPMethod>;
+} as const;
 
 /**
  * Parameters for OData read operations.
@@ -389,6 +393,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public static readonly GROUP_ID_OUT_OF_ORDER_BATCHING = "OUT_OF_ORDER_BATCHING";
 
 	private readonly _model: ODataModel;
+	private readonly _group: DeferredGroupRegistration;
 
 	private _pendingHandles: Set<PendingHandle> = new Set();
 
@@ -462,8 +467,10 @@ class ODataV2ModelPromisifier extends BaseObject {
 	constructor(model: ODataModel) {
 		super();
 		this._model = model;
+		this._group = outOfOrderGroups.get(model) ?? { users: 0, owned: false };
 		this._ensureOutOfOrderGroup();
-		outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
+		this._group.users++;
+		outOfOrderGroups.set(model, this._group);
 	}
 
 	private _ensureOutOfOrderGroup(): void {
@@ -473,6 +480,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 				...deferredGroups,
 				ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 			]);
+			this._group.owned = true;
 		}
 	}
 
@@ -506,9 +514,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	}
 
 	/**
-	 * Aborts any in-flight requests, removes the out-of-order batching group
-	 * from the wrapped model's deferred-groups list once no sibling promisifier
-	 * shares the same model, and tears down the base object. Idempotent.
+	 * Aborts in-flight requests and tears down the base object. The last wrapper
+	 * removes the deferred group only if a wrapper had to register it. Groups
+	 * supplied by the application remain registered. Idempotent.
 	 * Pending Promises returned by this wrapper are rejected with an `Error`
 	 * naming the destroy, so awaiting consumers unwind instead of hanging.
 	 */
@@ -527,17 +535,17 @@ class ODataV2ModelPromisifier extends BaseObject {
 			}
 		}
 
-		const remaining = (outOfOrderGroupRefCount.get(this._model) ?? 1) - 1;
-		if (remaining > 0) {
-			outOfOrderGroupRefCount.set(this._model, remaining);
-		} else {
-			outOfOrderGroupRefCount.delete(this._model);
-			const deferredGroups = this._model.getDeferredGroups();
-			const filtered = deferredGroups.filter(
-				(group) => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-			);
-			if (filtered.length !== deferredGroups.length) {
-				this._model.setDeferredGroups(filtered);
+		this._group.users--;
+		if (this._group.users === 0) {
+			outOfOrderGroups.delete(this._model);
+			if (this._group.owned) {
+				const deferredGroups = this._model.getDeferredGroups();
+				const filtered = deferredGroups.filter(
+					(group) => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+				);
+				if (filtered.length !== deferredGroups.length) {
+					this._model.setDeferredGroups(filtered);
+				}
 			}
 		}
 		super.destroy();

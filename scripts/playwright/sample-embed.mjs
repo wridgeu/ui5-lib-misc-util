@@ -9,6 +9,12 @@ import {
 	versionsManifestPath,
 } from "../docs/versions.mjs";
 import { chromium } from "@playwright/test";
+import {
+	assertLatestTheme,
+	assertImageDragEnds,
+	assertSidebarDragEnds,
+	assertVersionSwitch,
+} from "./docs-interactions.mjs";
 
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
 const base = normalizeBase(process.env.DOCS_BASE);
@@ -22,6 +28,8 @@ async function assertFocused(locator, message) {
 const browser = await chromium.launch();
 try {
 	const page = await browser.newPage();
+	let searchRequests = 0;
+
 	await page.route("**/*", (route) => {
 		const url = new URL(route.request().url());
 		if (url.pathname === manifestPath) {
@@ -42,6 +50,7 @@ try {
 		}
 		if (!url.pathname.startsWith(base)) return route.fulfill({ status: 404 });
 		const relative = url.pathname.slice(base.length);
+		if (relative.startsWith("assets/search-") && relative.endsWith(".json")) searchRequests++;
 		if (relative.startsWith("demo/"))
 			return route.fulfill({
 				contentType: "text/html",
@@ -84,6 +93,20 @@ try {
 	]) {
 		assert.ok(details.includes(text), "Missing delegate API detail: " + text);
 	}
+
+	assert.equal(searchRequests, 0, "search data loads on demand");
+	const search = page.getByRole("searchbox");
+	for (const [query, route] of [
+		["addEventDelegateOnce", "api/event/addEventDelegateOnce"],
+		["extraction", "guides/getting-started/extraction-guide"],
+	]) {
+		await page.keyboard.press("Control+k");
+		await search.fill(query);
+		await page.getByRole("listbox").locator(`a[href^="${base}${route}"]`).first().waitFor();
+		await page.keyboard.press("Escape");
+		await search.waitFor({ state: "hidden" });
+	}
+	assert.equal(searchRequests, 1, "reopening search reuses the loaded index");
 
 	await page.locator("#sdk-tab-types").click();
 	const types = await page.locator("#sdk-panel-types").innerText();
@@ -128,6 +151,7 @@ try {
 	const button = sample.locator(".sdk-sample-actions button");
 	const background = page.locator("a.header-anchor").first();
 	await frameFirst.waitFor();
+	await assertLatestTheme(page, frame);
 	await button.click();
 	assert.ok(await background.evaluate((el) => !!el.closest("[inert]")), "page is inert");
 	const first = sample.locator("button").first();
@@ -273,6 +297,8 @@ try {
 	);
 	await page.keyboard.press("Escape");
 
+	await assertImageDragEnds(page, base);
+
 	// Verify responsive navbar (no clipping with VersionSwitcher) and movable desktop sidebar at 960px.
 	await page.setViewportSize({ width: 960, height: 820 });
 	await page.goto("https://docs.test" + base + "migration/index.html");
@@ -318,6 +344,8 @@ try {
 	await sidebarToggle.click();
 	assert.equal(await sidebarToggle.getAttribute("aria-expanded"), "true");
 	await resizer.waitFor();
+	await assertSidebarDragEnds(resizer);
+	await assertVersionSwitch(versionSelect);
 } finally {
 	await browser.close();
 }

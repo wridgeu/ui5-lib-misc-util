@@ -1,3 +1,4 @@
+import { defineLoader } from "vitepress";
 import { parseChangelog } from "../../scripts/docs/parse-changelog.mjs";
 import { getSiteMarkdownRenderer, withHtmlDisabled } from "../.vitepress/markdown";
 
@@ -17,7 +18,8 @@ export interface ChangelogData {
 declare const data: ChangelogData;
 export { data };
 
-export default {
+export default defineLoader({
+	watch: ["../../packages/lib/CHANGELOG.md"],
 	async load(): Promise<ChangelogData> {
 		const parsed = parseChangelog();
 		const md = await getSiteMarkdownRenderer();
@@ -32,4 +34,4 @@ export default {
 			})),
 		};
 	},
-};
+});

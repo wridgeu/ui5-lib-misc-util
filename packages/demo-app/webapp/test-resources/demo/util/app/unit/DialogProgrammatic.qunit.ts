@@ -10,7 +10,7 @@ const CONTROLLER_NAME = "demo.util.app.controller.DialogProgrammatic";
 
 type Scope = { createId: (id: string) => string; controller: undefined };
 type Props = {
-	content: (scope: Scope) => Control | Promise<Control>;
+	content: (scope: Scope) => Control | Control[] | Promise<Control | Control[]>;
 	configure?: (overlay: unknown) => void;
 	onData?: (data: object) => void;
 	beginButton?: { press: (event: unknown, close: () => void) => void };
@@ -21,16 +21,59 @@ type Props = {
 const scope: Scope = { createId: (id) => id, controller: undefined };
 
 /** Wires a controller to a stubbed DialogManager; `props()` returns what `open()` received. */
-function setup(sandbox: sinon.SinonSandbox, provider: unknown = {}) {
+function setup(
+	sandbox: sinon.SinonSandbox,
+	provider: unknown = { once: () => Promise.resolve(), destroy: () => undefined },
+) {
 	const controller = new DialogProgrammatic(CONTROLLER_NAME);
 	const playground = new JSONModel({ eventLog: "", result: "" });
-	sandbox.stub(controller, "getView").returns({ getModel: () => playground } as never);
+	sandbox
+		.stub(controller, "getView")
+		.returns({ getModel: () => playground, addEventDelegate: () => undefined } as never);
 	const open = sandbox.stub().returns(provider);
 	sandbox.stub(controller, "getOwnerComponent").returns({
 		getDialogManager: () => ({ open }),
 	} as never);
 	return { controller, playground, props: () => open.firstCall.args[0] as Props };
 }
+
+QUnit.module("DialogProgrammatic - teardown");
+
+QUnit.test(
+	"teardown settles delayed content and releases its models and busy button",
+	async function (this: sinon.SinonSandbox, assert) {
+		const opened = Promise.withResolvers<void>();
+		const { controller, props } = setup(this, {
+			once: () => opened.promise,
+			destroy: () => undefined,
+		});
+		const setBusy = this.stub();
+		let buttonDestroyed = false;
+		const button = { setBusy, isDestroyed: () => buttonDestroyed };
+		controller.onPromiseOpen({ getSource: () => button } as never);
+		const delayed = Promise.resolve(props().content(scope));
+		const owned = controller as unknown as Record<string, JSONModel>;
+		const destroy = ["_orderModel", "_complexFormModel", "_xmlFormModel", "_counterModel"].map(
+			(key) => this.spy(owned[key], "destroy"),
+		);
+		buttonDestroyed = true;
+		controller.onExit();
+		opened.reject(new Error("owner disposed"));
+		const content = await Promise.race([delayed, settle().then(() => "timed-out")]);
+		await settle();
+		assert.deepEqual(
+			content,
+			[],
+			"the content promise resolves empty without leaking a control when cancelled",
+		);
+		assert.ok(
+			destroy.every((spy) => spy.calledOnce),
+			"every dialog model released once",
+		);
+		assert.ok(setBusy.calledOnceWithExactly(true), "skip the destroyed button");
+		controller.destroy();
+	},
+);
 
 QUnit.module("DialogProgrammatic - model via configure");
 
@@ -48,7 +91,10 @@ QUnit.test(
 		props().configure!(text);
 
 		assert.strictEqual(text.getText(), "Widget A, stock: 42");
+		const destroyProduct = this.spy(text.getModel("product")!, "destroy");
+		props().onDestroy?.();
 		text.destroy();
+		assert.ok(destroyProduct.calledOnce, "The dialog releases its model");
 		controller.destroy();
 	},
 );
@@ -182,7 +228,10 @@ QUnit.test(
 		const controller = new DialogProgrammatic(CONTROLLER_NAME);
 		const setModel = this.spy();
 		const navTo = this.spy();
-		this.stub(controller, "getView").returns({ setModel } as never);
+		this.stub(controller, "getView").returns({
+			setModel,
+			addEventDelegate: () => undefined,
+		} as never);
 		this.stub(controller, "getRouter").returns({ navTo } as never);
 
 		controller.onInit();

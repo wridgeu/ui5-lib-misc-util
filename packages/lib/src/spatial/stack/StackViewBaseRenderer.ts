@@ -53,8 +53,10 @@ function applyItemClasses(
 	if (isSelected) rm.class("ui5MiscUtilStackItem--selected");
 	if (isDimmed) rm.class("ui5MiscUtilStackItem--dimmed");
 	// In a focused layer above its seat, the item is space already taken, not work for this layer.
-	if (!isDimmed && box.layer < control.getActiveLayer())
+	const activeLayer = control.getActiveLayer();
+	if (activeLayer !== box.layer && box.layers.includes(activeLayer)) {
 		rm.class("ui5MiscUtilStackItem--continued");
+	}
 	if (box.overhang && control.getShowOverhang()) rm.class("ui5MiscUtilStackItem--overhang");
 	if (box.exceedsMaxHeight && control.getShowMaxHeight()) {
 		rm.class("ui5MiscUtilStackItem--exceedsHeight");
@@ -76,8 +78,10 @@ function applyItemClasses(
  * @since 0.1.0
  */
 const StackViewBaseRenderer = {
+	/** Lets UI5 reuse the stack view DOM when only its parent changes. */
 	apiVersion: 4,
 
+	/** Renders the shared view frame and delegates the projection to the concrete renderer. */
 	render(rm: RenderManager, control: StackViewBase): void {
 		this.renderOuter(rm, control);
 	},
@@ -405,6 +409,14 @@ const StackViewBaseRenderer = {
 };
 
 /**
+ * Combines the shared rendering methods with a view's own hooks. A named type
+ * keeps inherited methods linked to their JSDoc in the emitted declarations.
+ *
+ * @private Referenced by the three concrete renderer declarations.
+ */
+export type StackRenderer<Hooks> = typeof StackViewBaseRenderer & Hooks;
+
+/**
  * Creates a renderer inheriting from `StackViewBaseRenderer` via UI5's
  * `Renderer.extend` with full TypeScript typing for `this.*` dispatch across
  * inherited and own hooks.
@@ -413,13 +425,9 @@ const StackViewBaseRenderer = {
  */
 export function extendStackRenderer<T extends Record<string, unknown>>(
 	name: string,
-	methods: T & ThisType<typeof StackViewBaseRenderer & T>,
-): typeof StackViewBaseRenderer & T {
-	return Renderer.extend.call(
-		StackViewBaseRenderer,
-		name,
-		methods,
-	) as typeof StackViewBaseRenderer & T;
+	methods: T & ThisType<StackRenderer<T>>,
+): StackRenderer<T> {
+	return Renderer.extend.call(StackViewBaseRenderer, name, methods) as StackRenderer<T>;
 }
 
 export default StackViewBaseRenderer;

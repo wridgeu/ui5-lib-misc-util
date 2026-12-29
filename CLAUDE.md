@@ -89,7 +89,7 @@ npm run lint               # oxlint
 npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only
 npm run lint:ui5           # ui5lint per-workspace
 npm run fmt / fmt:check    # oxfmt
-npm run test:engine -w packages/lib    # GridEngine QUnit under Node (no browser)
+npm run test:engine -w packages/lib    # GridEngine, cell grid and stack helpers, and scanner parsers under Node
 npm run test:mutation -w packages/lib  # Stryker on spatial helpers, scanner/parsers, and barcode/*; manual, outside npm test / check
 npm run check:xml-controls # validates ui5.misc.util.* XML control/element attributes in demo-app XML and docs snippets via sax-wasm + @openui5/types $*Settings
 npm run check              # fmt:check + lint + lint:generics + lint:ui5 + lint:css + typecheck + verify:gen-interfaces + check:links + check:xml-controls + check:api (--with-docs) + test:docs-scripts + test:property (run before claiming done)
@@ -166,7 +166,7 @@ Snippets in `docs/recipes/` must trace to a real file in `packages/demo-app/weba
 
 ## Toolchain
 
-- Node ≥ 24.2, npm ≥ 10. Use TypeScript 7.1 for type checking and declaration emit (strict, ES2024, Bundler resolution). UI5 uses `ui5-tooling-transpile` for JavaScript.
+- Use Node.js 24.15+ within 24.x or Node.js 26+, and npm ≥ 10 (npm ≥ 11.12 to enforce root `allowScripts` / `npm install-scripts`). Use TypeScript 7.1 for type checking and declaration emit (strict, ES2024, Bundler resolution). UI5 uses `ui5-tooling-transpile` for JavaScript.
 - In compiler scripts, use `import * as ts from "typescript/ast"` for syntax and `/** @import * as tsc from "typescript/sync" */` for JSDoc types such as `tsc.Symbol` and `tsc.Checker`. Keep runtime imports explicit. The strict tooling check picks up new files under `scripts/` automatically. Check the include patterns in `scripts/tsconfig.tooling.json` when adding JavaScript elsewhere. See [TypeScript tooling](docs/architecture/ui5-library-conventions.md#7-typescript-tooling).
 - Only the site check enables `--runExternalCode` for the pinned Vue content mapper. Both demo launch modes use `packages/demo-app/webapp/mockdata/config.js` to register `tsx` and configure the SAP FE services.
 - Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via native git hooks (`.githooks/`, configured via `core.hooksPath` in `prepare`); commitlint enforces conventional commits.

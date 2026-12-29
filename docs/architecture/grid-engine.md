@@ -109,15 +109,14 @@ EngineItem[]
 │  - Mark `FLAG_COL_COVERED` for tracks covered by moved     │
 │    Phase 1 cells                                           │
 │  - Mark blocked column gaps `FLAG_UNABSORBED_COL`          │
-│  - Bucket unmoved `spanY > 1` items into `spanAboveByRow`  │
 └────────────────────────────┬───────────────────────────────┘
                              │
                              ▼
 ┌────────────────────────────────────────────────────────────┐
 │ Phase 2: Horizontal Row ATR (_resolveRowFill)              │
-│  - Per row, collect unmoved flex bins + `spanAbove`        │
-│  - Single scan computes spacers, missing cols, & scope     │
-│  - Either place naturally, Neighbors-spread, or All-spread │
+│  - Place rigid spans and share their row barriers          │
+│  - Account for fixed columns and choose a fill strategy    │
+│  - Place flex bins naturally or use `Neighbors` or `All`   │
 │  - Sweep sorted intervals to mark `FLAG_UNABSORBED_ROW`    │
 └────────────────────────────┬───────────────────────────────┘
                              │
@@ -246,7 +245,7 @@ A spanning cell is **rigid** in the redistribution axis perpendicular to its spa
 - **Phase 1 (vertical)** keeps `spanX > 1` cells at their natural `top` / `height`.
 - **Phase 2 (horizontal)** keeps `spanY > 1` cells at their natural `left` / `width`.
 
-The perpendicular pass reuses each spanning cell's rect. Stretching it would leak geometry into that pass and overlap neighboring tracks. Phase 1 (vertical) always runs before Phase 2 (horizontal) and locks vertically moved cells out of Phase 2. Keeping spanning cells rigid in the perpendicular pass prevents cross-track overlaps.
+Phase 1 fixes the position of every cell that moved vertically. Phase 2 walks the rows from top to bottom. When it encounters a multi-row cell that stayed in place, it assigns its natural rectangle once and shares the same horizontal barrier with the rows below. Each affected row distributes its remaining space independently on each side of the barrier. A row below the span can use `Neighbors` again.
 
 If a row or column contains only a spanning cell and gap items, the engine renders the spanning cell at its natural rect. It flags those gaps as unabsorbed, and `showPlaceholders="true"` renders them as placeholders. Column-direction (Phase 1) gaps ignore `fillScope` entirely.
 

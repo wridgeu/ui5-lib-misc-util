@@ -291,17 +291,19 @@ QUnit.test(
 		const t = setup(this);
 		this.controller = t.controller;
 		await bundleLoaded();
-		let rejectRead!: (err: unknown) => void;
-		t.read.returns(
-			new Promise((_, reject) => {
-				rejectRead = reject;
-			}),
-		);
+		const started = Promise.withResolvers<void>();
+		const read = Promise.withResolvers<Order>();
+		t.read.callsFake(() => {
+			started.resolve();
+			return read.promise;
+		});
 
 		const pending = t.internals.actions.execute("lookup", "1000001");
+		await started.promise;
+		assert.ok(t.read.calledOnce, "the lookup is in flight before teardown");
 		t.controller.onExit();
 		this.controller = undefined;
-		rejectRead(new Error("ODataV2ModelPromisifier destroyed"));
+		read.reject(new Error("ODataV2ModelPromisifier destroyed"));
 		await pending;
 
 		assert.ok(t.handleHttpError.notCalled, "teardown rejection does not pop an error box");

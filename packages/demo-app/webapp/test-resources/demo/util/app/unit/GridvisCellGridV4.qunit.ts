@@ -1,4 +1,4 @@
-import type JSONModel from "sap/ui/model/json/JSONModel";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
@@ -91,9 +91,12 @@ QUnit.test(
 );
 
 QUnit.test(
-	"a rejected PATCH is reported as an error",
+	"a rejected PATCH uses the generic reason when only unrelated errors exist",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, models } = await stubController(this);
+		models.v4hu = new JSONModel();
+		const unrelated = new Message({ message: "Invalid field", type: MessageType.Error });
+		Messaging.addMessages(unrelated);
 
 		controller.onHuDrop(
 			dropEvent({
@@ -111,6 +114,12 @@ QUnit.test(
 			"Error strip",
 		);
 		assert.strictEqual(models.round.getProperty("/entries/0/status"), "ERR", "Logged as ERR");
+		assert.strictEqual(
+			models.viewState.getProperty("/strip/text"),
+			"v4StripFailed|v4ErrorFallback",
+		);
+		Messaging.removeMessages(unrelated);
+		models.v4hu.destroy();
 		controller.destroy();
 	},
 );
@@ -122,8 +131,19 @@ QUnit.test(
 		// and the strip said only "failed".
 		const { controller, models } = await stubController(this);
 		const resetChanges = this.stub().resolves();
-		const error = new Message({ message: "Slot is reserved", type: MessageType.Error });
-		Messaging.addMessages(error);
+		models.v4hu = new JSONModel();
+		const unrelated = new JSONModel();
+		const error = new Message({
+			message: "Slot is reserved",
+			type: MessageType.Error,
+			processor: models.v4hu,
+		});
+		const other = new Message({
+			message: "Invalid form",
+			type: MessageType.Error,
+			processor: unrelated,
+		});
+		Messaging.addMessages([error, other]);
 
 		controller.onHuDrop(
 			dropEvent({
@@ -141,7 +161,9 @@ QUnit.test(
 			"v4StripFailed|Slot is reserved",
 			"Strip names the reason",
 		);
-		Messaging.removeMessages(error);
+		Messaging.removeMessages([error, other]);
+		models.v4hu.destroy();
+		unrelated.destroy();
 		controller.destroy();
 	},
 );
@@ -366,6 +388,7 @@ QUnit.test(
 			at("HU-1000004", 1, 2, 3, 1),
 			at("MAT-COFFEE-100", 4, 2, 1, 2),
 			at("UNKNOWN", 9, 9),
+			at("toString", 9, 9),
 		]);
 
 		assert.deepEqual(

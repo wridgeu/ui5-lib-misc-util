@@ -1,3 +1,4 @@
+import { BarcodeSymbology as Presets } from "ui5/misc/util/library";
 import type { BarcodeEncoder, BarcodeRenderRequest } from "ui5/misc/util/barcode/BarcodeEncoder";
 import BarcodeError from "ui5/misc/util/barcode/BarcodeError";
 import BarcodeGenerator from "ui5/misc/util/barcode/BarcodeGenerator";
@@ -13,6 +14,13 @@ QUnit.module("ui5.misc.util.barcode.BarcodeGenerator", {
 	afterEach() {
 		generator.destroy();
 	},
+});
+
+QUnit.test("strict encoder handles every library preset", (assert) => {
+	const encoder = new BwipJsEncoder({ allowRawBcid: false });
+	for (const name of Object.values(Presets)) {
+		assert.ok(encoder.supports(name), name);
+	}
 });
 
 QUnit.test(

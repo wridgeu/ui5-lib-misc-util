@@ -4,6 +4,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type ConfirmAction from "./ConfirmAction";
 
 const rendererDef = {
+	/** Lets UI5 reuse the confirmation control when only its parent rerenders. */
 	apiVersion: 4,
 
 	/** Renders the root `ConfirmAction` DOM structure. */

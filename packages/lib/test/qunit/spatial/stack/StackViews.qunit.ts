@@ -189,6 +189,35 @@ QUnit.module("spatial/stack/StackViews", {
 	},
 });
 
+QUnit.test("changing units leaves the deck in the same position in every SVG", async (assert) => {
+	model.setProperty("/boxes", []);
+	model.setProperty("/activeLayer", 0);
+	model.setProperty("/selectedKey", "");
+	const views = [iso, elev, layer];
+	const frames = [];
+	for (const factor of [1, 0.001]) {
+		for (const view of views) {
+			view.setBaseLength(1200 * factor);
+			view.setBaseWidth(600 * factor);
+			view.setBaseHeight(140 * factor);
+			view.setShowMaxHeight(false);
+			view.setUnitLabel(factor === 1 ? "mm" : "m");
+		}
+		await nextUIUpdate();
+		frames.push(
+			views.map((view) => {
+				const deck = view
+					.getDomRef()!
+					.querySelector<SVGGraphicsElement>(".ui5MiscUtilStackBase__top")!;
+				const { x, y, width, height } = deck.getBBox();
+				assert.ok(width > 0 && height > 0, view.getMetadata().getName());
+				return { x, y, width, height };
+			}),
+		);
+	}
+	assert.deepEqual(frames[0], frames[1]);
+});
+
 QUnit.test(
 	"all three sibling views render SVG items, categories, states, ARIA, and selection in sync",
 	async (assert) => {
@@ -998,6 +1027,67 @@ QUnit.test("buildItemAriaLabel gates Step N on showSequence", function (assert) 
 	}
 });
 
+function stackedItems(low: number, mid: number, high: number): StackItem[] {
+	const tier = { x: 600, length: 500, width: 400, height: 300 };
+	return [
+		new StackItem({ key: "TALL", layer: low, length: 500, width: 400, height: 900 }),
+		new StackItem({ ...tier, key: "BASE", layer: low, z: 0 }),
+		new StackItem({ ...tier, key: "MID", layer: mid, z: 300 }),
+		new StackItem({ ...tier, key: "TOP", layer: high, z: 600 }),
+	];
+}
+
+QUnit.test(
+	"the accessible layer range includes every seat regardless of elevation order",
+	(assert) => {
+		const view = new StackIsoView({ items: stackedItems(1, 3, 2) });
+		try {
+			const tall = view.getStackSnapshot().boxes.find((box) => box.key === "TALL")!;
+			const label = view.buildItemAriaLabel(tall);
+			assert.ok(label.includes("Layers 1 to 3"), label);
+		} finally {
+			view.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"a higher seat with a lower ID shows its continuation and physical support",
+	async (assert) => {
+		const view = new StackLayerView({ activeLayer: 1, items: stackedItems(3, 1, 2) });
+		const underlay = sinon.spy(StackLayerViewRenderer, "renderUnderlay");
+		try {
+			view.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const root = () => view.getDomRef()!;
+			assert.ok(
+				root().querySelector('[data-stackvis-key="TALL"].ui5MiscUtilStackItem--continued'),
+			);
+			assert.deepEqual(
+				underlay
+					.getCalls()
+					.find(({ args }) => args[1] === view)
+					?.args[2].map((ob) => ob.box.key),
+				["BASE"],
+			);
+			underlay.resetHistory();
+			view.setActiveLayer(3);
+			await nextUIUpdate();
+			assert.notOk(
+				root().querySelector(".ui5MiscUtilStackItem--continued"),
+				"no continuation at the seat",
+			);
+			assert.notOk(
+				underlay.getCalls().some(({ args }) => args[1] === view),
+				"nothing below the lowest seat",
+			);
+		} finally {
+			underlay.restore();
+			view.destroy();
+		}
+	},
+);
+
 QUnit.test(
 	"an item spanning layers stays in focus for every layer it occupies in all three views",
 	async (assert) => {
@@ -1715,6 +1805,62 @@ QUnit.test(
 			fixture.style.removeProperty("--ui5MiscUtilStackItem-sheetFillOpacity");
 			fixture.style.removeProperty("--ui5MiscUtilStackItem-labelShadow");
 			await waitForTheme(prevTheme);
+		}
+	},
+);
+
+QUnit.test(
+	"StackLayerView renders all co-elevated support layers in the underlay",
+	async (assert) => {
+		const view = new StackLayerView({
+			activeLayer: 4,
+			showUnderlay: true,
+			items: [
+				new StackItem({
+					key: "L2",
+					x: 0,
+					y: 0,
+					z: 100,
+					length: 300,
+					width: 300,
+					height: 100,
+					layer: 2,
+				}),
+				new StackItem({
+					key: "L3",
+					x: 400,
+					y: 0,
+					z: 100,
+					length: 300,
+					width: 300,
+					height: 100,
+					layer: 3,
+				}),
+				new StackItem({
+					key: "L4",
+					x: 0,
+					y: 0,
+					z: 200,
+					length: 700,
+					width: 300,
+					height: 100,
+					layer: 4,
+				}),
+			],
+		});
+		try {
+			view.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const underlays = view
+				.getDomRef()!
+				.querySelectorAll(".ui5MiscUtilStackLayer__underlay > *");
+			assert.strictEqual(
+				underlays.length,
+				2,
+				"both co-elevated support layers (layers 2 and 3 at z=100) render in underlay",
+			);
+		} finally {
+			view.destroy();
 		}
 	},
 );

@@ -11,14 +11,14 @@ interface OverloadInfo {
 	signature: string;
 	params: ParamInfo[];
 	returnType: string;
+	deprecated?: string | boolean | null;
+	deprecatedHtml?: string;
 }
 
 interface ConstructorInfo extends OverloadInfo {
 	visibility?: string;
 	throws?: string[];
 	throwsHtml?: string[];
-	deprecated?: string | boolean | null;
-	deprecatedHtml?: string;
 	since?: string | null;
 	summary?: string;
 	summaryHtml?: string;
@@ -89,6 +89,8 @@ export interface InheritanceEntry {
 
 export interface ApiSymbol {
 	isUi5Type?: boolean;
+	/** The module exports a value under the same name as this type alias. */
+	hasRuntimeValue?: boolean;
 	/** Corresponding constant object on the initialized UI5 library namespace. */
 	runtimeConstant?: string;
 	abstract?: boolean;

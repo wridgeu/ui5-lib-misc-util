@@ -78,6 +78,7 @@ QUnit.test("bound action by plain name, no return value", async (assert) => {
 	try {
 		const result = await s.helper.invoke("ShareTrip", {
 			entity: RUSSELL,
+			ignoreETag: true, // An absolute target has no binding context to override.
 			parameters: { userName: "scottketchum", tripId: 0 },
 		});
 
@@ -195,7 +196,7 @@ QUnit.test("unbound function and action imports", async (assert) => {
 		const airport = await s.helper.invoke("GetNearestAirport", {
 			parameters: { lat: 33, lon: -118 },
 		});
-		const reset = await s.helper.invoke("ResetDataSource");
+		const reset = await s.helper.invoke("ResetDataSource", { ignoreETag: true });
 
 		assert.deepEqual(s.sent, [
 			"GET GetNearestAirport(lat=33,lon=-118)",
@@ -253,6 +254,27 @@ QUnit.test("a service without operations rejects a plain name", async (assert) =
 });
 
 QUnit.module("ODataV4ModelHelper - real $metadata: OData.svc");
+
+QUnit.test(
+	"a counted page with a next link cannot masquerade as the full collection",
+	async (assert) => {
+		const s = await service("odata.metadata.xml", () => [
+			200,
+			'{"@odata.count":5,"@odata.nextLink":"Products?$skiptoken=2","value":[{"ID":0},{"ID":1}]}',
+		]);
+		try {
+			const error = await s.helper
+				.requestList("/Products", { parameters: { $count: true } })
+				.then(
+					() => undefined,
+					(e: Error) => e.message,
+				);
+			assert.ok(error?.includes("truncated"), error ?? "accepted a partial list");
+		} finally {
+			teardown(s);
+		}
+	},
+);
 
 QUnit.test(
 	"requestList forwards query options and returns expanded rows without the total",

@@ -683,6 +683,27 @@ QUnit.test(
 
 QUnit.module("CompartmentGrid - keyboard Tab / Home / End");
 
+QUnit.test("a nested grid owns Home and End inside its own items", async (assert) => {
+	const a = new CompartmentGridItem({ key: "A", logPos: 11 });
+	const b = new CompartmentGridItem({ key: "B", logPos: 12 });
+	const inner = new CompartmentGrid({ items: [a, b] });
+	const outer = new CompartmentGrid({
+		items: [new CompartmentGridItem({ key: "outer", logPos: 11, content: [inner] })],
+	});
+	try {
+		await placeAndRender(outer);
+		const first = a.getDomRef() as HTMLElement;
+		const last = b.getDomRef() as HTMLElement;
+		first.focus();
+		keydown(first, "End");
+		assert.strictEqual(document.activeElement, last);
+		keydown(last, "Home");
+		assert.strictEqual(document.activeElement, first);
+	} finally {
+		outer.destroy();
+	}
+});
+
 /** Returns `false` when a handler called `preventDefault`. */
 function keydown(el: HTMLElement, code: string): boolean {
 	return el.dispatchEvent(

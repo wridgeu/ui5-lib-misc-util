@@ -15,7 +15,7 @@ import BaseController from "./BaseController";
 export default class Focus extends BaseController {
 	private focusHandler!: FocusHandler;
 	private bundle?: ResourceBundle;
-	private timers: number[] = [];
+	private readonly timers = new Set<number>();
 
 	/** Maps a focused control to a readable name: `input1`-`input4` become "Input N", buttons use their text. */
 	public static describeFocus(id: string, text: string | undefined, fallback: string): string {
@@ -62,15 +62,27 @@ export default class Focus extends BaseController {
 		// A Dialog renders in the static UI area, outside the view DOM, so it needs its own delegate.
 		this.byId("focusDialog")?.addEventDelegate(focusDelegate);
 		// #endregion doc:focus-observe-delegate
+		this.getView()!.addEventDelegate({
+			onBeforeHide: () => {
+				this.cancelTimers();
+				this.focusHandler.cancel();
+				model.setProperty("/busy", false);
+				model.setProperty("/pendingText", "");
+			},
+		});
 	}
 
 	private text(key: string, ...args: (string | number)[]): string {
 		return this.bundle?.getText(key, args.length ? args : undefined) ?? key;
 	}
 
-	/** Runs `fn` after `ms`; pending runs are dropped in `onExit`. */
+	/** Runs `fn` after `ms` unless the user leaves the page. */
 	private later(fn: () => void, ms: number): void {
-		this.timers.push(window.setTimeout(fn, ms));
+		const id = window.setTimeout(() => {
+			this.timers.delete(id);
+			fn();
+		}, ms);
+		this.timers.add(id);
 	}
 
 	/** Shows the user which delayed focus is on its way; FocusHandler has no pending state by design. */
@@ -92,7 +104,8 @@ export default class Focus extends BaseController {
 	 */
 	// #region doc:focus-observe-handler
 	private onFocusChange(): void {
-		const model = this.playground();
+		const model = this.findPlaygroundModel();
+		if (!model) return;
 		const active = Element.getActiveElement();
 		if (active) {
 			const label = Focus.describeFocus(
@@ -227,8 +240,13 @@ export default class Focus extends BaseController {
 	}
 
 	// #region doc:focus-exit
+	private cancelTimers(): void {
+		for (const id of this.timers) window.clearTimeout(id);
+		this.timers.clear();
+	}
+
 	public onExit(): void {
-		this.timers.forEach((id) => window.clearTimeout(id));
+		this.cancelTimers();
 		this.focusHandler.destroy();
 	}
 	// #endregion doc:focus-exit

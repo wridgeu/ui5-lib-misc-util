@@ -18,18 +18,28 @@ import type View from "sap/ui/core/mvc/View";
 import type Context from "sap/ui/model/Context";
 import type AbstractDialogController from "./AbstractDialogController";
 
-/** Cache lifecycle for a dialog provider. */
+/**
+ * Cache lifecycle for a dialog provider.
+ * @since 0.1.0
+ */
 export type CacheMode = "destroy" | "reuse";
 
-/** Where `addDependent()` is called to root the overlay in the control hierarchy. */
+/**
+ * Where `addDependent()` is called to root the overlay in the control hierarchy.
+ * @since 0.1.0
+ */
 export type DependentTarget = "owner" | "control" | "none";
 
-/** Button shorthand for content-mode dialog shells. */
+/**
+ * Button shorthand for content-mode dialog shells.
+ * @since 0.1.0
+ */
 export interface ContentButtonConfig<
 	Overlay extends Dialog | ResponsivePopover = Dialog | ResponsivePopover,
 > {
 	/** Button label. Binding-parsed like `title`. */
 	text: string;
+	/** Visual style of the overlay button. Defaults to the standard UI5 button type. */
 	type?: ButtonType | keyof typeof ButtonType;
 	/**
 	 * Press handler. Receives the original `press` event, a `close` helper
@@ -152,7 +162,10 @@ interface BaseDialogOpenProperties {
 	lazyLibraries?: readonly string[];
 }
 
-/** Properties for opening a fragment-based dialog. */
+/**
+ * Properties for opening a fragment-based dialog.
+ * @since 0.1.0
+ */
 export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
 	/** Fragment name relative to component namespace + fragmentBasePath (or fully qualified when `absoluteModuleNames` is `true`) */
 	fragmentName: string;
@@ -226,7 +239,9 @@ interface ContentDialogOpenPropertiesBase<
 	content:
 		| string
 		| ((scope: {
+				/** Scopes a local control ID to the owner view. */
 				createId: (id: string) => string;
+				/** Owner view controller for fragment event handlers, if the view has one. */
 				controller: Controller | undefined;
 		  }) => ContentValue | Promise<ContentValue>);
 
@@ -299,8 +314,11 @@ interface ContentDialogOpenPropertiesBase<
 interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesBase<Dialog> {
 	/** Selects the overlay shell type. Omit or pass `"Dialog"` for a modal dialog. */
 	overlayType?: "Dialog";
+	/** Value state shown in the dialog header. */
 	state?: ValueState | keyof typeof ValueState;
+	/** Button at the start of the dialog footer. */
 	beginButton?: ContentButtonConfig<Dialog>;
+	/** Button at the end of the dialog footer. */
 	endButton?: ContentButtonConfig<Dialog>;
 	// Discriminator pin: Dialog has no Popover placement.
 	placement?: never;
@@ -312,6 +330,7 @@ interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenProperties
 	overlayType: "Popover";
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
+	/** Preferred position relative to the docking control. */
 	placement?: PlacementType | keyof typeof PlacementType;
 	// Discriminator pins: Popover has no value state or footer buttons.
 	state?: never;
@@ -325,20 +344,29 @@ interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpen
 	overlayType: "ResponsivePopover";
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
+	/** Preferred position relative to the docking control when displayed as a popover. */
 	placement?: PlacementType | keyof typeof PlacementType;
+	/** Button at the start of the responsive popover footer. */
 	beginButton?: ContentButtonConfig<ResponsivePopover>;
+	/** Button at the end of the responsive popover footer. */
 	endButton?: ContentButtonConfig<ResponsivePopover>;
 	// Discriminator pin: ResponsivePopover has no value state.
 	state?: never;
 }
 
-/** Properties for opening a content-mode (programmatic) dialog. */
+/**
+ * Properties for opening a content-mode (programmatic) dialog.
+ * @since 0.1.0
+ */
 export type ContentDialogOpenProperties =
 	| ContentDialogOpenPropertiesDialog
 	| ContentDialogOpenPropertiesPopover
 	| ContentDialogOpenPropertiesResponsivePopover;
 
-/** Properties passed to DialogManager.open() to configure and open a dialog. */
+/**
+ * Properties passed to DialogManager.open() to configure and open a dialog.
+ * @since 0.1.0
+ */
 export type DialogOpenProperties = FragmentDialogOpenProperties | ContentDialogOpenProperties;
 
 /**
@@ -469,11 +497,10 @@ type OverlayHooks = Pick<
  */
 export default class DialogProvider extends EventProvider implements DialogHandle {
 	private _isOpened = false;
-	private _isOpening = false;
+	private _opening: "idle" | "pending" | "cancelled" = "idle";
 	private _closeFired = false;
 	// From the overlay's beforeClose until the cycle ends.
 	private _closing = false;
-	private _cancelPending = false;
 	private _exitCalled = false;
 	// Set in `destroy()`; checked after every `await` in `open()` so an
 	// in-flight load resolving against a torn-down provider does not open an
@@ -574,8 +601,8 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * its controller, or builds the content-mode shell. In "reuse" cache mode,
 	 * subsequent calls re-invoke `onData()` without rebuilding the overlay.
 	 *
-	 * Returns immediately (resolving `undefined`) when `_isOpening` is already
-	 * `true` or the provider has been destroyed.
+	 * Returns immediately (resolving `undefined`) when another open is pending
+	 * or the provider has been destroyed.
 	 *
 	 * The returned promise rejects if any step throws (typically a rejection
 	 * from the consumer's content Promise or `onData()`, or a fragment/library
@@ -592,8 +619,8 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 */
 	public async open(): Promise<void> {
 		if (this._destroyed) return;
-		if (this._isOpening) return;
-		this._isOpening = true;
+		if (this._opening !== "idle") return;
+		this._opening = "pending";
 
 		try {
 			const props = this._props;
@@ -635,7 +662,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 				// libraries with non-trivial async init (e.g.
 				// sap.ui.richtexteditor bundling TinyMCE).
 				await Promise.all(this._lazyLibraries.map((name) => Lib.load({ name })));
-				if (this._destroyed) return;
+				if (this._cycleEnded()) return;
 			}
 
 			if (this._cacheMode === "reuse" && this._dialog) {
@@ -648,7 +675,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 				: await this._loadFragmentCycle();
 			if (built) this._showFreshCycle();
 		} finally {
-			this._isOpening = false;
+			this._opening = "idle";
 		}
 	}
 
@@ -683,9 +710,14 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * @returns True when a cancel was queued, which the caller must act on
 	 */
 	private _takeCancel(): boolean {
-		if (!this._cancelPending) return false;
-		this._cancelPending = false;
+		if (this._opening !== "cancelled") return false;
+		this._opening = "pending";
 		return true;
+	}
+
+	/** Native dismissal can start or finish while a visible overlay refreshes its data. */
+	private _cycleEnded(): boolean {
+		return this._destroyed || this._closing || this._closeFired;
 	}
 
 	private _resolveCloseSettle: (() => void) | null = null;
@@ -716,11 +748,8 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		props: DialogOpenProperties,
 		overlay: OverlayControl,
 	): Promise<void> {
-		this._closeFired = false;
-		this._exitCalled = false;
-
 		await this._runReopenData(props, overlay);
-		if (this._destroyed) return;
+		if (this._cycleEnded() || overlay.isDestroyed()) return;
 
 		if (this._takeCancel()) {
 			if (this._isOpened) {
@@ -1083,14 +1112,18 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		for (const eventType of this._closeEvents) {
 			const isCustomCloseEvent = eventType !== "afterClose" && eventType !== "INTERNAL_CLOSE";
 			dialog.attachEvent(eventType, () => {
-				const alreadyClosed = this._closeFired;
-				this._endCycle();
-				if (
-					!alreadyClosed &&
+				const dismiss =
 					isCustomCloseEvent &&
 					this._cacheMode === "reuse" &&
-					!this._isOpened &&
-					!this._isOpening &&
+					this._isOpened &&
+					!this._cycleEnded();
+				this._endCycle();
+				// A pending data refresh can own a visible overlay. A CLOSE listener
+				// that reopens it synchronously starts a new cycle and clears _closeFired.
+				if (
+					dismiss &&
+					this._dialog === dialog &&
+					this._closeFired &&
 					this._hasCloseMethod()
 				) {
 					this._closeOverlay();
@@ -1168,8 +1201,8 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * ending the cycle without displaying the overlay.
 	 */
 	public close(): void {
-		if (this._isOpening) {
-			this._cancelPending = true;
+		if (this._opening !== "idle") {
+			this._opening = "cancelled";
 			return;
 		}
 		this._closeOverlay();
@@ -1452,7 +1485,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		// (CLOSE is an internal DialogProvider event, not an overlay event).
 		// Also fire when destroyed mid-open (e.g. during _settleCloseAnimation while
 		// _closeFired still reflects the previous cycle).
-		if (!this._closeFired || this._isOpening) {
+		if (!this._closeFired || this._opening !== "idle") {
 			this._closeFired = true;
 			this.fireEvent("CLOSE");
 		}
@@ -1475,7 +1508,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		this._persistentHandlers = [];
 		this._restoreFocus();
 		this._isOpened = false;
-		this._isOpening = false;
+		this._opening = "idle";
 		super.destroy();
 	}
 }

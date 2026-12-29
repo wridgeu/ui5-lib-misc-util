@@ -6,6 +6,8 @@ import { discoverDefaultExports, INTERNAL_SRC_PATHS } from "./internal-modules.m
 const resources = "resources/ui5/misc/util";
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 delete pkg.private;
+// Node loads the workspace TypeScript as ESM. Published JavaScript uses sap.ui.define.
+delete pkg.type;
 delete pkg.scripts;
 delete pkg.devDependencies;
 pkg.main = resources + "/library.js";

@@ -54,9 +54,13 @@ export interface EngineItem {
  * @since 0.1.0
  */
 export interface EngineLayout {
+	/** Horizontal offset from the grid's left edge as a percentage of grid width. */
 	left: number;
+	/** Vertical offset from the grid's top edge as a percentage of grid height. */
 	top: number;
+	/** Share of the grid width after gap redistribution, in percent. */
 	width: number;
+	/** Share of the grid height after gap redistribution, in percent. */
 	height: number;
 }
 
@@ -71,8 +75,11 @@ export interface EngineLayout {
  * @since 0.1.0
  */
 export interface EngineRect {
+	/** Original input item, preserved by reference. */
 	item: EngineItem;
+	/** Final rectangle, or `null` if the item is absent, invalid or could not be placed. */
 	layout: EngineLayout | null;
+	/** True only when neighboring cells absorbed the entire gap left by an absent item. */
 	redistributed: boolean;
 }
 
@@ -117,15 +124,14 @@ export interface EngineRect {
  *   │  - Mark `FLAG_COL_COVERED` for tracks covered by moved     │
  *   │    Phase 1 cells                                           │
  *   │  - Mark blocked column gaps `FLAG_UNABSORBED_COL`          │
- *   │  - Bucket unmoved `spanY > 1` items into `spanAboveByRow`  │
  *   └────────────────────────────┬───────────────────────────────┘
  *                                │
  *                                ▼
  *   ┌────────────────────────────────────────────────────────────┐
  *   │ Phase 2: Horizontal Row ATR (_resolveRowFill)              │
- *   │  - Per row, collect unmoved flex bins + `spanAbove`        │
- *   │  - Single scan computes spacers, missing cols, & scope     │
- *   │  - Either place naturally, Neighbors-spread, or All-spread │
+ *   │  - Place rigid spans and share their row barriers          │
+ *   │  - Account for fixed columns and choose a fill strategy    │
+ *   │  - Place flex bins naturally or use `Neighbors` or `All`   │
  *   │  - Sweep intervals to mark `FLAG_UNABSORBED_ROW`           │
  *   └────────────────────────────┬───────────────────────────────┘
  *                                │
@@ -332,39 +338,20 @@ const FLAG_UNABSORBED_COL = 1 << 5;
 const FLAG_UNABSORBED_ROW = 1 << 6;
 const FLAG_NEIGHBORS_SCOPE = 1 << 7;
 
-interface SpanAbove {
-	bin: EngineItem;
-	pos: EngineLayout;
+/** A fixed span or a reserved track that separates two runs of flexible bins. */
+interface RowBarrier {
+	readonly gridX: number;
+	readonly spanX: number;
 }
 
-interface MergedFlex {
-	kind: "flex";
-	bin: EngineItem;
-	gridX: number;
+interface IndexedRow {
+	bins: EngineItem[];
+	barriers: RowBarrier[];
 }
-
-interface MergedAnchor {
-	kind: "anchor";
-	bin: EngineItem;
-	gridX: number;
-	anchorLeft: number;
-	anchorWidth: number;
-	isSpanAbove: boolean;
-}
-
-interface MergedSpacer {
-	kind: "spacer";
-	gridX: number;
-	spacerLeft: number;
-	spacerWidth: number;
-}
-
-type MergedRowEntry = MergedFlex | MergedAnchor | MergedSpacer;
 
 interface RowAnalysis {
-	hasMissing: boolean;
-	hasNeighborsScope: boolean;
-	spacers: MergedSpacer[];
+	flex: EngineItem[];
+	strategy: "Natural" | FillScope;
 }
 
 interface Context {
@@ -374,19 +361,14 @@ interface Context {
 	rowH: number;
 	trace: boolean;
 
-	presentItems: EngineItem[];
 	/** 1-based column -> present items anchored in that column. */
 	presentByCol: Array<EngineItem[] | undefined>;
-	/** 1-based row -> present items anchored in that row. */
-	presentByRow: Array<EngineItem[] | undefined>;
-	/** 1-based row -> unmoved multi-row items spanning down into that row. */
-	spanAboveByRow: Array<EngineItem[] | undefined> | null;
+	/** 1-based row -> its starting bins and fixed spans inherited from earlier rows. */
+	presentByRow: Array<IndexedRow | undefined>;
 	/** Columns that contain at least one `"Column"` gap and at least one present bin. */
 	colFilledColsList: number[];
 	/** Lazy 1-based column flags marking columns with at least one unoccupied `"Column"` gap. */
 	colHasColFill: Uint8Array | null;
-	hasColMoves: boolean;
-	hasSpanY: boolean;
 	/** Input indices rejected by Phase 0 (invalid position or clash), lazily allocated. */
 	rejected: Set<number> | null;
 
@@ -405,10 +387,6 @@ interface Context {
 /** Flat 0-based index for 1-based `(col, row)` inside `1..maxCols × 1..maxRows`. */
 function _idx(ctx: Context, col: number, row: number): number {
 	return (row - 1) * ctx.maxCols + (col - 1);
-}
-
-function _clamp(val: number, min: number, max: number): number {
-	return Math.max(min, Math.min(max, val));
 }
 
 function _naturalRect(item: EngineItem, colW: number, rowH: number): EngineLayout {
@@ -452,14 +430,10 @@ function _createContext(maxCols: number, maxRows: number): Context {
 		rowH: 100 / maxRows,
 		trace: Log.isLoggable(Log.Level.TRACE, COMPONENT),
 
-		presentItems: [],
 		presentByCol: _allocArray<EngineItem[]>(maxCols + 1),
-		presentByRow: _allocArray<EngineItem[]>(maxRows + 1),
-		spanAboveByRow: null,
+		presentByRow: _allocArray<IndexedRow>(maxRows + 1),
 		colFilledColsList: [],
 		colHasColFill: null,
-		hasColMoves: false,
-		hasSpanY: false,
 		rejected: null,
 
 		flags: new Uint8Array(cellCount),
@@ -487,8 +461,9 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 	if (ctx.trace) {
 		const nCol = _countFlag(ctx.flags, FLAG_COL_FILL);
 		const nNone = _countFlag(ctx.flags, FLAG_NONE_FILL);
+		const present = ctx.presentByRow.reduce((n, row) => n + (row?.bins.length ?? 0), 0);
 		Log.trace(
-			`Phase 0: ${items.length} items -> ${ctx.presentItems.length} present, ${nCol} col-fill, ${nNone} none`,
+			`Phase 0: ${items.length} items -> ${present} present, ${nCol} col-fill, ${nNone} none`,
 			`${ctx.maxCols}x${ctx.maxRows} grid`,
 			COMPONENT,
 		);
@@ -497,9 +472,7 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 
 /** Normalizes a span to a safe integer clamped to `[1, maxSpan]`. */
 function _normalizeSpan(raw: number | undefined, maxSpan: number): number {
-	if (typeof raw !== "number" || Number.isNaN(raw) || raw === 0) return 1;
-	if (!Number.isFinite(raw)) return raw > 0 ? maxSpan : 1;
-	return _clamp(Math.floor(raw), 1, maxSpan);
+	return typeof raw === "number" && raw >= 1 ? Math.min(Math.floor(raw), maxSpan) : 1;
 }
 
 /** Validates an absent item's `fillDirection` against the closed allowlist. */
@@ -685,22 +658,9 @@ function _indexPresent(
 	cEnd: number,
 	rEnd: number,
 ): void {
-	ctx.presentItems.push(item);
-	if (rEnd - gy > 1) ctx.hasSpanY = true;
-
-	let colList = ctx.presentByCol[gx];
-	if (!colList) {
-		colList = [];
-		ctx.presentByCol[gx] = colList;
-	}
-	colList.push(item);
-
-	let rowList = ctx.presentByRow[gy];
-	if (!rowList) {
-		rowList = [];
-		ctx.presentByRow[gy] = rowList;
-	}
-	rowList.push(item);
+	(ctx.presentByCol[gx] ??= []).push(item);
+	const row: IndexedRow = (ctx.presentByRow[gy] ??= { bins: [], barriers: [] });
+	row.bins.push(item);
 
 	const flags = ctx.flags;
 	for (let r = gy; r < rEnd; r++) {
@@ -781,7 +741,7 @@ function _flushColumnSegment(
 	for (let j = 0; j < segBins.length; j++) {
 		const item = segBins[j];
 		const sy = item.spanY!;
-		const size = totalSpan > 0 ? (sy / totalSpan) * segSize : 0;
+		const size = (sy / totalSpan) * segSize;
 		const natTop = (item.gridY - 1) * rowH;
 		const natHeight = sy * rowH;
 		if (
@@ -794,7 +754,6 @@ function _flushColumnSegment(
 				top: curPos,
 				height: size,
 			};
-			ctx.hasColMoves = true;
 			movedCount++;
 		}
 		curPos += size;
@@ -830,41 +789,33 @@ function _redistributeColumn(
 
 	for (let r = 1; r <= maxRows; r++) {
 		const bin = binByRow[r];
-		if (bin) {
-			const sy = bin.spanY!;
-			if (bin.spanX! > 1) {
-				if (segBins.length > 0) {
-					movedCount += _flushColumnSegment(ctx, segBins, segStart, r, segTotalSpan);
-					segmentCount++;
-					segBins.length = 0;
-					segTotalSpan = 0;
-				}
-				spacerCount += sy;
-				segStart = r + sy;
-			} else {
-				segBins.push(bin);
-				segTotalSpan += sy;
-			}
-			r += sy - 1;
-		} else {
-			const cellFlags = flags[(r - 1) * maxCols + (col - 1)];
-			if ((cellFlags & FLAG_COL_FILL) === 0 || (cellFlags & FLAG_OCCUPIED) !== 0) {
-				if (segBins.length > 0) {
-					movedCount += _flushColumnSegment(ctx, segBins, segStart, r, segTotalSpan);
-					segmentCount++;
-					segBins.length = 0;
-					segTotalSpan = 0;
-				}
-				spacerCount++;
-				segStart = r + 1;
-			}
+		if (bin?.spanX === 1) {
+			segBins.push(bin);
+			segTotalSpan += bin.spanY!;
+			r += bin.spanY! - 1;
+			continue;
 		}
+		if (!bin) {
+			const cellFlags = flags[(r - 1) * maxCols + (col - 1)];
+			if ((cellFlags & (FLAG_COL_FILL | FLAG_OCCUPIED)) === FLAG_COL_FILL) continue;
+		}
+
+		// Both a rigid multi-column bin and a reserved track close the same run.
+		if (segBins.length > 0) {
+			movedCount += _flushColumnSegment(ctx, segBins, segStart, r, segTotalSpan);
+			segmentCount++;
+			segBins.length = 0;
+			segTotalSpan = 0;
+		}
+		const height = bin?.spanY ?? 1;
+		spacerCount += height;
+		r += height - 1;
+		segStart = r + 1;
 	}
 
 	if (segBins.length > 0) {
 		movedCount += _flushColumnSegment(ctx, segBins, segStart, maxRows + 1, segTotalSpan);
 		segmentCount++;
-		segBins.length = 0;
 	}
 
 	for (let i = 0; i < colBins.length; i++) binByRow[colBins[i].gridY] = undefined;
@@ -887,10 +838,6 @@ function _buildColumnCoverage(ctx: Context): void {
 		const col = ctx.colFilledColsList[i];
 		_coverColumnBins(ctx, col, ctx.presentByCol[col]!);
 		_markBlockedColGaps(ctx, col);
-	}
-
-	if (ctx.hasSpanY) {
-		_collectSpanningItems(ctx);
 	}
 }
 
@@ -932,58 +879,46 @@ function _markBlockedColGaps(ctx: Context, col: number): void {
 	}
 }
 
-/**
- * Indexes multi-row items left at their natural position by Phase 1 into the
- * subsequent rows they reach into (`spanAboveByRow[r]`).
- */
-function _collectSpanningItems(ctx: Context): void {
-	const presentItems = ctx.presentItems;
-	let byRow: Array<EngineItem[] | undefined> | null = null;
-	for (let i = 0; i < presentItems.length; i++) {
-		const pi = presentItems[i];
-		const sy = pi.spanY!;
-		if (sy <= 1 || ctx.positions[_idx(ctx, pi.gridX, pi.gridY)] !== undefined) continue;
-		if (!byRow) byRow = _allocArray<EngineItem[]>(ctx.maxRows + 1);
-		const rEnd = pi.gridY + sy;
-		for (let r = pi.gridY + 1; r < rEnd; r++) {
-			let list = byRow[r];
-			if (!list) {
-				list = [];
-				byRow[r] = list;
-			}
-			list.push(pi);
-		}
-	}
-	ctx.spanAboveByRow = byRow;
-}
-
 // ----------------------------------------------------------
 //  Phase 2: Row fill (horizontal redistribution)
 // ----------------------------------------------------------
 
 function _resolveRowFill(ctx: Context): void {
 	for (let row = 1; row <= ctx.maxRows; row++) {
-		const rowBins = ctx.presentByRow[row];
-
-		if (!rowBins) {
+		const indexed = ctx.presentByRow[row];
+		if (!indexed) {
 			_markEmptyRowUnabsorbed(ctx, row);
 			continue;
 		}
 
-		const flex = _buildFlexList(ctx, rowBins);
+		const { flex, strategy } = _analyzeRow(ctx, row, indexed);
 		if (flex.length === 0) {
-			_markUnabsorbedRowGaps(ctx, row, rowBins);
+			_markUnabsorbedRowGaps(ctx, row, indexed.bins);
 			continue;
 		}
-
-		const spanAbove = _findSpanAbove(ctx, row);
-		const analysis = _analyzeRow(ctx, row, flex);
-
-		if (!analysis.hasMissing && !spanAbove) {
+		if (strategy === "Natural") {
 			_placeRowNaturally(ctx, row, flex);
-		} else {
-			_redistributeRow(ctx, row, flex, spanAbove, analysis);
+			continue;
 		}
+		if (ctx.trace) {
+			Log.trace(
+				`ATR row ${row}: ${flex.length} flex, ${indexed.barriers.length} barrier(s) -> ${strategy} strategy`,
+				"",
+				COMPONENT,
+			);
+		}
+		switch (strategy) {
+			case "Neighbors":
+				_distributeRowNeighbors(ctx, row, flex, indexed.barriers);
+				break;
+			case "All":
+				_distributeRowAllScope(ctx, flex, indexed.barriers);
+				break;
+			default:
+				strategy satisfies never;
+		}
+		// Fixed spans already own every track in their footprint (FLAG_OCCUPIED).
+		_markUnabsorbedRowGaps(ctx, row, flex);
 	}
 }
 
@@ -1004,49 +939,6 @@ function _placeRowNaturally(ctx: Context, row: number, flex: EngineItem[]): void
 	}
 }
 
-/**
- * Grows the row's bins into its gaps. The neighbors strategy only applies to
- * a plain single-row run; anything spanning into or out of the row falls back
- * to the all-scope distribution.
- */
-function _redistributeRow(
-	ctx: Context,
-	row: number,
-	flex: EngineItem[],
-	spanAbove: SpanAbove[] | null,
-	analysis: RowAnalysis,
-): void {
-	let hasSpanYFlex = false;
-	for (let i = 0; i < flex.length; i++) {
-		if (flex[i].spanY! > 1) {
-			hasSpanYFlex = true;
-			break;
-		}
-	}
-	const useNeighbors = analysis.hasNeighborsScope && !spanAbove && !hasSpanYFlex;
-
-	if (ctx.trace) {
-		Log.trace(
-			`ATR row ${row}: ${flex.length} flex, ${spanAbove ? spanAbove.length : 0} span-above, ${analysis.spacers.length} spacer(s) -> ${useNeighbors ? "neighbors" : "all-scope"} strategy`,
-			"",
-			COMPONENT,
-		);
-	}
-
-	if (useNeighbors) {
-		_distributeRowNeighbors(ctx, row, flex, analysis.spacers);
-	} else {
-		_distributeRowAllScope(ctx, flex, spanAbove, analysis.spacers);
-	}
-
-	let allPositioned: EngineItem[] = flex;
-	if (spanAbove) {
-		allPositioned = flex.slice();
-		for (let i = 0; i < spanAbove.length; i++) allPositioned.push(spanAbove[i].bin);
-	}
-	_markUnabsorbedRowGaps(ctx, row, allPositioned);
-}
-
 function _markEmptyRowUnabsorbed(ctx: Context, row: number): void {
 	const flags = ctx.flags;
 	const rowBase = (row - 1) * ctx.maxCols - 1;
@@ -1059,84 +951,45 @@ function _markEmptyRowUnabsorbed(ctx: Context, row: number): void {
 	}
 }
 
-function _buildFlexList(ctx: Context, rowBins: EngineItem[]): EngineItem[] {
-	if (!ctx.hasColMoves) return rowBins;
-	const flex: EngineItem[] = [];
-	for (let i = 0; i < rowBins.length; i++) {
-		const b = rowBins[i];
-		if (!ctx.positions[_idx(ctx, b.gridX, b.gridY)]) {
-			flex.push(b);
-		}
-	}
-	return flex;
-}
-
-function _findSpanAbove(ctx: Context, row: number): SpanAbove[] | null {
-	const candidates = ctx.spanAboveByRow?.[row];
-	if (!candidates) return null;
-	let spanAbove: SpanAbove[] | null = null;
-	for (let i = 0; i < candidates.length; i++) {
-		const sb = candidates[i];
-		const pos = ctx.positions[_idx(ctx, sb.gridX, sb.gridY)];
-		if (pos) {
-			if (!spanAbove) spanAbove = [];
-			spanAbove.push({ bin: sb, pos: pos });
-		}
-	}
-	return spanAbove;
-}
-
 /**
- * Single `1..maxCols` pass over `row` that gathers everything Phase 2 needs:
- * - `spacers`: columns blocked by Phase 1 coverage, `"None"` placeholders, or
- *   unabsorbed column gaps.
- * - `hasMissing`: whether the flex bins + spacers leave any row-fillable gap.
- * - `hasNeighborsScope`: whether any uncovered row-direction gap requests `"Neighbors"`.
+ * Fix each unmoved multi-row bin once, at its natural extent. Share its horizontal
+ * barrier with every affected row that has bins to lay out. A column move already
+ * owns its final rectangle and is accounted for by FLAG_COL_COVERED below.
  */
-function _analyzeRow(ctx: Context, row: number, flex: readonly EngineItem[]): RowAnalysis {
-	const maxCols = ctx.maxCols;
-	const colW = ctx.colW;
-	const flags = ctx.flags;
-	const spacers: MergedSpacer[] = [];
-
-	let numCoveredCols = 0;
-	let occNone = 0;
-	let hasNeighborsScope = false;
-
-	const rowBase = (row - 1) * maxCols - 1;
-	for (let c = 1; c <= maxCols; c++) {
-		const f = flags[rowBase + c];
-		if ((f & FLAG_COL_COVERED) !== 0) {
-			numCoveredCols++;
-			spacers.push({
-				kind: "spacer",
-				gridX: c,
-				spacerLeft: (c - 1) * colW,
-				spacerWidth: colW,
-			});
+function _analyzeRow(ctx: Context, row: number, { bins, barriers }: IndexedRow): RowAnalysis {
+	const flex: EngineItem[] = [];
+	let occupied = 0;
+	for (const item of bins) {
+		const idx = _idx(ctx, item.gridX, row);
+		if (ctx.positions[idx]) continue;
+		occupied += item.spanX!;
+		if (item.spanY === 1) {
+			flex.push(item);
 			continue;
 		}
-		if ((f & (FLAG_NONE_FILL | FLAG_UNABSORBED_COL)) !== 0) {
-			occNone++;
-			spacers.push({
-				kind: "spacer",
-				gridX: c,
-				spacerLeft: (c - 1) * colW,
-				spacerWidth: colW,
-			});
-		} else if ((f & FLAG_NEIGHBORS_SCOPE) !== 0) {
-			hasNeighborsScope = true;
+		ctx.positions[idx] = _naturalRect(item, ctx.colW, ctx.rowH);
+		const barrier = { gridX: item.gridX, spanX: item.spanX! };
+		for (let r = row; r < row + item.spanY!; r++) {
+			ctx.presentByRow[r]?.barriers.push(barrier);
 		}
 	}
 
-	let occFlex = 0;
-	for (let i = 0; i < flex.length; i++) occFlex += flex[i].spanX!;
+	const hasSpans = barriers.length > 0;
+	let neighbors = false;
+	const rowBase = (row - 1) * ctx.maxCols - 1;
+	for (let c = 1; c <= ctx.maxCols; c++) {
+		const flags = ctx.flags[rowBase + c];
+		if ((flags & (FLAG_COL_COVERED | FLAG_NONE_FILL | FLAG_UNABSORBED_COL)) !== 0) {
+			barriers.push({ gridX: c, spanX: 1 });
+			occupied++;
+		} else if ((flags & FLAG_NEIGHBORS_SCOPE) !== 0) {
+			neighbors = true;
+		}
+	}
 
-	return {
-		hasMissing: occFlex + occNone < maxCols - numCoveredCols,
-		hasNeighborsScope,
-		spacers,
-	};
+	// Tracks inherited from earlier rows are barriers, never local occupants.
+	if (occupied === ctx.maxCols) return { flex, strategy: "Natural" };
+	return { flex, strategy: neighbors && !hasSpans ? "Neighbors" : "All" };
 }
 
 // ----------------------------------------------------------
@@ -1174,7 +1027,7 @@ function _distributeRowNeighbors(
 	ctx: Context,
 	row: number,
 	flex: readonly EngineItem[],
-	spacers: readonly MergedSpacer[],
+	spacers: readonly RowBarrier[],
 ): void {
 	const { flexCoverage, widths, leftNeighbor, spacerCols } = _ensureNeighborsScratch(ctx);
 	const colW = ctx.colW;
@@ -1295,106 +1148,31 @@ function _layoutNeighborsRow(
 //     anchor: fixed at [40%, 60%) -> keeps natural 20% width
 //     seg 1: [E] over [60%, 100%) -> E gets 40% width
 
+/** Spread each run of flexible bins between consecutive fixed barriers. */
 function _distributeRowAllScope(
 	ctx: Context,
-	flex: readonly EngineItem[],
-	spanAbove: readonly SpanAbove[] | null,
-	spacers: readonly MergedSpacer[],
+	bins: readonly EngineItem[],
+	barriers: readonly RowBarrier[],
 ): void {
-	const merged = _buildAllScopeEntries(ctx, flex, spanAbove, spacers);
-	_applyAllScopeMerged(ctx, merged);
+	const flex = bins.toSorted(_sortByGridX);
+	let start = 0;
+	let left = 0;
+	for (const barrier of barriers.toSorted(_sortByGridX)) {
+		let end = start;
+		while (end < flex.length && flex[end].gridX < barrier.gridX) end++;
+		const right = (barrier.gridX - 1) * ctx.colW;
+		if (start < end) _spreadRowSlice(ctx, flex, start, end, left, right);
+		left = right + barrier.spanX * ctx.colW;
+		start = end;
+	}
+	if (start < flex.length)
+		_spreadRowSlice(ctx, flex, start, flex.length, left, ctx.maxCols * ctx.colW);
 }
 
-/**
- * Merges the row's own bins, the items spanning down into it, and the spacers
- * into one grid-ordered list. A multi-row bin becomes an anchor: it keeps its
- * natural geometry and acts as a barrier for the proportional spread.
- */
-function _buildAllScopeEntries(
-	ctx: Context,
-	flex: readonly EngineItem[],
-	spanAbove: readonly SpanAbove[] | null,
-	spacers: readonly MergedSpacer[],
-): MergedRowEntry[] {
-	const colW = ctx.colW;
-	const merged: MergedRowEntry[] = [];
-	for (let i = 0; i < flex.length; i++) {
-		const b = flex[i];
-		if (b.spanY! > 1) {
-			merged.push({
-				kind: "anchor",
-				bin: b,
-				gridX: b.gridX,
-				anchorLeft: (b.gridX - 1) * colW,
-				anchorWidth: b.spanX! * colW,
-				isSpanAbove: false,
-			});
-		} else {
-			merged.push({ kind: "flex", bin: b, gridX: b.gridX });
-		}
-	}
-	if (spanAbove) {
-		for (let i = 0; i < spanAbove.length; i++) {
-			const sa = spanAbove[i];
-			merged.push({
-				kind: "anchor",
-				bin: sa.bin,
-				gridX: sa.bin.gridX,
-				anchorLeft: sa.pos.left,
-				anchorWidth: sa.pos.width,
-				isSpanAbove: true,
-			});
-		}
-	}
-	for (let i = 0; i < spacers.length; i++) {
-		merged.push(spacers[i]);
-	}
-	merged.sort(_sortByGridX);
-	return merged;
-}
-
-/**
- * Sweeps the sorted row entries in a single pass, spreading each contiguous flex
- * slice between spacers/anchors and writing this row's own anchors immediately.
- */
-function _applyAllScopeMerged(ctx: Context, merged: readonly MergedRowEntry[]): void {
-	const fullWidth = ctx.maxCols * ctx.colW;
-	let segStart = 0;
-	let segStartX = 0;
-
-	for (let i = 0; i < merged.length; i++) {
-		const m = merged[i];
-		if (m.kind === "flex") continue;
-
-		if (i > segStart) {
-			const endX = m.kind === "spacer" ? m.spacerLeft : m.anchorLeft;
-			_spreadRowSlice(ctx, merged, segStart, i, segStartX, endX);
-		}
-		if (m.kind === "spacer") {
-			segStartX = m.spacerLeft + m.spacerWidth;
-		} else {
-			segStartX = m.anchorLeft + m.anchorWidth;
-			if (!m.isSpanAbove) {
-				ctx.positions[_idx(ctx, m.bin.gridX, m.bin.gridY)] = {
-					left: m.anchorLeft,
-					width: m.anchorWidth,
-					top: (m.bin.gridY - 1) * ctx.rowH,
-					height: m.bin.spanY! * ctx.rowH,
-				};
-			}
-		}
-		segStart = i + 1;
-	}
-
-	if (merged.length > segStart) {
-		_spreadRowSlice(ctx, merged, segStart, merged.length, segStartX, fullWidth);
-	}
-}
-
-/** Spreads flex entries `merged[start..end)` over `[startX, endX)` proportionally to `spanX`. */
+/** Spread flexible bins in [start, end) in proportion to their column spans. */
 function _spreadRowSlice(
 	ctx: Context,
-	merged: readonly MergedRowEntry[],
+	flex: readonly EngineItem[],
 	start: number,
 	end: number,
 	startX: number,
@@ -1404,15 +1182,13 @@ function _spreadRowSlice(
 	if (segAvail <= TRACK_SNAP_EPSILON) return;
 
 	let segFlexSpans = 0;
-	for (let j = start; j < end; j++) {
-		segFlexSpans += (merged[j] as MergedFlex).bin.spanX!;
-	}
+	for (let j = start; j < end; j++) segFlexSpans += flex[j].spanX!;
 
 	const rowH = ctx.rowH;
 	let cx = startX;
 	for (let j = start; j < end; j++) {
-		const bin = (merged[j] as MergedFlex).bin;
-		const w = segFlexSpans > 0 ? (bin.spanX! / segFlexSpans) * segAvail : 0;
+		const bin = flex[j];
+		const w = (bin.spanX! / segFlexSpans) * segAvail;
 		ctx.positions[_idx(ctx, bin.gridX, bin.gridY)] = {
 			left: cx,
 			width: w,

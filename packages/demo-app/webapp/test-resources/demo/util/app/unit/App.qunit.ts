@@ -1,4 +1,8 @@
 import App from "demo/util/app/controller/App.controller";
+import AppControl from "sap/m/App";
+import Page from "sap/m/Page";
+import FlexBox from "sap/m/FlexBox";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 
 const CONTROLLER_NAME = "demo.util.app.controller.App";
@@ -6,7 +10,7 @@ const CONTROLLER_NAME = "demo.util.app.controller.App";
 type Handler = (...args: unknown[]) => void;
 
 /** A router that records handlers by event, so a test can fire them and check the detach. */
-function fakeRouter(sandbox: sinon.SinonSandbox) {
+function fakeRouter() {
 	const handlers = new Map<string, { fn: Handler; listener: unknown }>();
 	const detached: string[] = [];
 	const bind = (event: string) => (fn: Handler, listener: unknown) => {
@@ -25,11 +29,8 @@ function fakeRouter(sandbox: sinon.SinonSandbox) {
 		router: {
 			attachBeforeRouteMatched: bind("beforeRouteMatched"),
 			detachBeforeRouteMatched: unbind("beforeRouteMatched"),
-			attachBypassed: bind("bypassed"),
-			detachBypassed: unbind("bypassed"),
 			attachRouteMatched: bind("routeMatched"),
 			detachRouteMatched: unbind("routeMatched"),
-			navTo: sandbox.spy(),
 			getTargets: () => ({
 				attachDisplay: bind("display"),
 				detachDisplay: unbind("display"),
@@ -41,15 +42,12 @@ function fakeRouter(sandbox: sinon.SinonSandbox) {
 /** `shellService` stands in for the launchpad's ShellUIService; omitted, getService rejects as standalone does. */
 function setup(
 	sandbox: sinon.SinonSandbox,
-	{ pages = [] as unknown[], density = "", shellService = undefined as unknown } = {},
+	{ density = "", shellService = undefined as unknown } = {},
 ) {
 	const controller = new App(CONTROLLER_NAME);
-	const { router, handlers, detached } = fakeRouter(sandbox);
-	const app = {
-		setBusy: sandbox.spy(),
-		setBusyIndicatorDelay: sandbox.spy(),
-		getPages: () => pages,
-	};
+	const { router, handlers, detached } = fakeRouter();
+	const app = { attachEventOnce: sandbox.spy() };
+	const pageHost = { setBusy: sandbox.spy() };
 	const models: Record<string, JSONModel> = {};
 	const view = {
 		addStyleClass: sandbox.spy(),
@@ -61,7 +59,9 @@ function setup(
 		? Promise.resolve(shellService)
 		: Promise.reject(new Error("not in the launchpad"));
 	sandbox.stub(controller, "getRouter").returns(router as never);
-	sandbox.stub(controller, "byId").returns(app as never);
+	const byId = sandbox.stub(controller, "byId");
+	byId.withArgs("app").returns(app as never);
+	byId.withArgs("pageHost").returns(pageHost as never);
 	sandbox.stub(controller, "getView").returns(view as never);
 	sandbox.stub(controller, "getOwnerComponent").returns({
 		getContentDensityClass: () => density,
@@ -73,31 +73,80 @@ function setup(
 		});
 	// Lets the getService promise settle.
 	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-	return { controller, app, router, view, models, handlers, detached, fire, settle };
+	return { controller, pageHost, byId, view, models, handlers, detached, fire, settle };
 }
 
 QUnit.module("App - busy indicator");
 
+for (const rendered of [false, true]) {
+	QUnit.test(
+		`the first route becomes the root ${rendered ? "after" : "before"} the initial render`,
+		async function (this: sinon.SinonSandbox, assert: Assert) {
+			const { controller, byId, fire } = setup(this);
+			const root = new FlexBox({ fitContainer: true, busyIndicatorDelay: 0 });
+			byId.withArgs("pageHost").returns(root);
+			const startup = new Page();
+			const target = new Page();
+			const app = new AppControl({ pages: [startup], defaultTransitionName: "fade" });
+			root.addDependent(app);
+			byId.withArgs("app").returns(app);
+			byId.withArgs("startup").returns(startup);
+			const events: string[] = [];
+			const renderedTarget = this.spy();
+			target.addEventDelegate({
+				onAfterRendering: renderedTarget,
+				onBeforeFirstShow: () => events.push("beforeFirstShow"),
+				onBeforeShow: () => events.push("beforeShow"),
+				onAfterShow: () => events.push("afterShow"),
+			});
+			try {
+				controller.onInit();
+				fire("beforeRouteMatched");
+				assert.ok(root.getBusy(), "the page host owns the initial busy indicator");
+				assert.notOk(app.getBusy(), "the container does not show a second indicator");
+				if (rendered) {
+					root.placeAt("qunit-fixture");
+					await nextUIUpdate();
+				}
+				app.addPage(target);
+				app.to(target);
+				fire("display");
+				if (!rendered) root.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				assert.notOk(root.getBusy(), "the page host is ready");
+				assert.strictEqual(renderedTarget.callCount, 1, "the route is rendered once");
+				assert.deepEqual(events, ["beforeFirstShow", "beforeShow", "afterShow"]);
+				assert.strictEqual(app.getCurrentPage(), target);
+				assert.notOk(app.getPreviousPage());
+				assert.ok(startup.isDestroyed(), "startup is no longer aggregated or registered");
+				app.back();
+				app.backToTop();
+				assert.strictEqual(
+					app.getCurrentPage(),
+					target,
+					"Back at the root stays on the deep link",
+				);
+				assert.strictEqual(
+					app.getDefaultTransitionName(),
+					"fade",
+					"later navigation keeps its transition",
+				);
+			} finally {
+				root.destroy();
+				controller.destroy();
+			}
+		},
+	);
+}
+
 QUnit.test(
-	"the app is busy from the start, with a short indicator delay",
+	"onInit preserves the initial busy state from the view",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, app } = setup(this);
+		const { controller, pageHost } = setup(this);
 
 		controller.onInit();
 
-		assert.ok(app.setBusyIndicatorDelay.calledOnceWithExactly(200), "short delay");
-		assert.ok(app.setBusy.lastCall.calledWithExactly(true), "busy until the first page shows");
-	},
-);
-
-QUnit.test(
-	"onInit skips initial busy state when a page is already rendered",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, app } = setup(this, { pages: [{}] });
-
-		controller.onInit();
-
-		assert.ok(app.setBusy.notCalled, "does not stick busy when a page is already displayed");
+		assert.ok(pageHost.setBusy.notCalled, "only routing events change the busy state");
 		controller.destroy();
 	},
 );
@@ -105,20 +154,21 @@ QUnit.test(
 QUnit.test(
 	"a page display clears the busy state and the next navigation sets it again",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, app, fire } = setup(this);
+		const { controller, pageHost, fire } = setup(this);
 		controller.onInit();
 
 		fire("display");
-		assert.ok(app.setBusy.lastCall.calledWithExactly(false), "display clears busy");
+		assert.ok(pageHost.setBusy.lastCall.calledWithExactly(false), "display clears busy");
 
 		fire("beforeRouteMatched");
-		assert.ok(app.setBusy.lastCall.calledWithExactly(true), "a new route is busy again");
+		assert.ok(pageHost.setBusy.lastCall.calledWithExactly(true), "a new route is busy again");
 
-		fire("bypassed");
+		fire("display");
 		assert.ok(
-			app.setBusy.lastCall.calledWithExactly(false),
-			"an unknown hash does not stay busy",
+			pageHost.setBusy.lastCall.calledWithExactly(false),
+			"the next target clears busy",
 		);
+		controller.destroy();
 	},
 );
 
@@ -127,14 +177,15 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, handlers, detached } = setup(this);
 		controller.onInit();
-		assert.strictEqual(handlers.size, 4, "four handlers attached");
+		const events = [...handlers.keys()].toSorted();
+		assert.deepEqual(events, ["beforeRouteMatched", "display", "routeMatched"]);
 
 		controller.onExit();
 
 		assert.strictEqual(handlers.size, 0, "none left behind");
 		assert.deepEqual(
 			detached.toSorted(),
-			["beforeRouteMatched", "bypassed", "display", "routeMatched"],
+			events,
 			"each one detached with the same function and listener",
 		);
 	},
@@ -157,24 +208,6 @@ QUnit.test(
 			shellService.setBackNavigation.notCalled,
 			"does not call into already-destroyed ShellUIService when router is gone",
 		);
-	},
-);
-
-QUnit.module("App - unknown hash");
-
-QUnit.test(
-	"an unknown hash is replaced by the overview's",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, router, fire } = setup(this);
-		controller.onInit();
-
-		fire("bypassed");
-
-		assert.ok(
-			router.navTo.calledOnceWithExactly("overview", {}, undefined, true),
-			"navigates to the overview without a new history entry",
-		);
-		controller.destroy();
 	},
 );
 

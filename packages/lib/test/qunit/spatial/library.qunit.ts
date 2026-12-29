@@ -2,26 +2,19 @@ import Log from "sap/base/Log";
 import DataType from "sap/ui/base/DataType";
 import Lib from "sap/ui/core/Lib";
 import library, {
-	Accent,
-	CornerShape,
-	DebounceMode,
-	DropAction,
+	BarcodeRotation,
 	FillDirection,
 	FillScope,
-	PlacementMode,
 	Rotation,
-	StackLimitMode,
-	StartCorner,
-	SwapMode,
 } from "ui5/misc/util/library";
+import { FILL_DIRECTIONS, FILL_SCOPES } from "../../shared/engine-fuzz-core";
 
-// Library-level cross-cutting tests: every spatial enum the library claims
-// to register must be reachable via DataType lookup, accept its documented
-// values, and reject obvious garbage. A round-trip test here catches future
-// copy-paste mistakes in `library.ts` before they reach a consumer XML
-// view.
+QUnit.module("library: enum registration");
 
-QUnit.module("spatial library: enum registration");
+QUnit.test("the grid fuzzers exercise every registered fill direction and scope", (assert) => {
+	assert.deepEqual(FILL_DIRECTIONS.toSorted(), Object.values(FillDirection).toSorted());
+	assert.deepEqual(FILL_SCOPES.toSorted(), Object.values(FillScope).toSorted());
+});
 
 interface StringEnumCase {
 	name: string;
@@ -29,6 +22,8 @@ interface StringEnumCase {
 	rejects: string[];
 }
 
+// XML views use the qualified UI5 type names. Verify every registered string
+// enum FQN validates its member values and rejects misspelled or invalid inputs.
 const stringEnums: StringEnumCase[] = [
 	{
 		name: "ui5.misc.util.spatial.cellgrid.PlacementMode",
@@ -42,12 +37,12 @@ const stringEnums: StringEnumCase[] = [
 	},
 	{
 		name: "ui5.misc.util.spatial.dynamicgrid.FillDirection",
-		values: ["Row", "Column", "None"],
+		values: [...FILL_DIRECTIONS],
 		rejects: ["row", "Diagonal"],
 	},
 	{
 		name: "ui5.misc.util.spatial.dynamicgrid.FillScope",
-		values: ["All", "Neighbors"],
+		values: [...FILL_SCOPES],
 		rejects: ["all", "Some"],
 	},
 	{
@@ -76,9 +71,55 @@ const stringEnums: StringEnumCase[] = [
 		rejects: ["trailing", "Immediate", ""],
 	},
 	{
+		name: "ui5.misc.util.spatial.stack.StackOrientation",
+		values: ["Front", "Right", "Back", "Left"],
+		rejects: ["front", "Top"],
+	},
+	{
+		name: "ui5.misc.util.spatial.stack.StackLabelMode",
+		values: ["Auto", "Always", "Never"],
+		rejects: ["auto", "None"],
+	},
+	{
 		name: "ui5.misc.util.spatial.stack.StackLimitMode",
 		values: ["Load", "Total"],
 		rejects: ["load", "Gross", ""],
+	},
+	{
+		name: "ui5.misc.util.barcode.BarcodeEmptyBehavior",
+		values: ["Placeholder", "Collapse"],
+		rejects: ["placeholder", "Hidden"],
+	},
+	{
+		name: "ui5.misc.util.barcode.BarcodeErrorCode",
+		values: [
+			"EMPTY_VALUE",
+			"UNSUPPORTED_SYMBOLOGY",
+			"ENCODING_FAILED",
+			"ENCODER_LOAD_FAILED",
+			"GENERATOR_DESTROYED",
+		],
+		rejects: ["empty_value", "UNKNOWN"],
+	},
+	{
+		name: "ui5.misc.util.actions.ConfirmMode",
+		values: ["Slide", "Hold"],
+		rejects: ["hold", "Tap"],
+	},
+	{
+		name: "ui5.misc.util.actions.ConfirmActionType",
+		values: ["Default", "Emphasized", "Accept", "Reject", "Attention"],
+		rejects: ["accept", "Transparent"],
+	},
+	{
+		name: "ui5.misc.util.actions.ConfirmHoldVariant",
+		values: ["Bar", "CircleFill", "CircleRing"],
+		rejects: ["bar", "Circle"],
+	},
+	{
+		name: "ui5.misc.util.actions.ConfirmMethod",
+		values: ["slide", "hold", "keyboard", "tap"],
+		rejects: ["Slide", "Hold", "Keyboard", "Tap"],
 	},
 ];
 
@@ -102,6 +143,9 @@ QUnit.test(
 		assert.ok(t, "CSSGridTrack resolves");
 		for (const v of [
 			"1fr",
+			"0.5fr",
+			"minmax(0, 1.5fr)",
+			"1fr 2fr",
 			"5rem",
 			"auto",
 			"minmax(4rem, 1fr)",
@@ -116,18 +160,31 @@ QUnit.test(
 			"minmax(10vmin, 1fr)",
 			"repeat(auto-fill, minmax(5vmax, 1fr))",
 			"min(10vmin, 5rem)",
+			"INHERIT",
 		]) {
 			assert.ok(t!.isValid(v), `CSSGridTrack accepts ${JSON.stringify(v)}`);
 		}
 		for (const v of [
 			"",
 			"   ",
+			"/**/",
+			"/* comment */",
+			"1fr /*",
+			"1fr/*",
 			"1fr; background: red",
 			"1fr} body { color: red",
 			"url(javascript:alert(1))",
 			"expression(alert(1))",
 			'1fr" onclick="alert(1)',
 			"minmax(1fr",
+			"minmax(4rem, 1fr",
+			"calc((()))",
+			"((()))",
+			"100calc%",
+			"min max + - * / , %",
+			"minmax(1fr, 2fr)",
+			"1fr !important",
+			"var(--track)",
 			"1fr)",
 		]) {
 			assert.notOk(t!.isValid(v), `CSSGridTrack rejects ${JSON.stringify(v)}`);
@@ -135,41 +192,53 @@ QUnit.test(
 	},
 );
 
-QUnit.test("ui5.misc.util.spatial.cellgrid.Rotation: registered numeric type", (assert: Assert) => {
-	const t = DataType.getType("ui5.misc.util.spatial.cellgrid.Rotation");
-	assert.ok(t, "Rotation resolves");
-	for (const v of [0, 90, 180, 270]) {
-		assert.ok(t!.isValid(v), `Rotation accepts ${v}`);
-	}
-	for (const v of [45, -90, 1, 360]) {
-		assert.notOk(t!.isValid(v), `Rotation rejects ${v}`);
-	}
-});
+for (const [name, values] of [
+	["ui5.misc.util.spatial.cellgrid.Rotation", Rotation],
+	["ui5.misc.util.barcode.BarcodeRotation", BarcodeRotation],
+] as const) {
+	QUnit.test(`${name}: registered numeric type`, (assert: Assert) => {
+		const t = DataType.getType(name)!;
+		assert.deepEqual(Object.values(values), [0, 90, 180, 270], "clockwise quarter turns");
+		for (const v of Object.values(values)) assert.ok(t.isValid(v), `accepts ${v}`);
+		for (const v of [45, -90, 1, 360, Number.NaN]) assert.notOk(t.isValid(v), `rejects ${v}`);
+	});
+}
 
-QUnit.test("library.ts exposes typed named and default enum exports", (assert: Assert) => {
-	assert.strictEqual(
-		library.StartCorner,
-		StartCorner,
-		"default.StartCorner matches named export",
-	);
-	assert.strictEqual(library.Rotation, Rotation, "default.Rotation matches named export");
-	assert.strictEqual(library.PlacementMode, PlacementMode, "default.PlacementMode matches named");
-	assert.strictEqual(library.SwapMode, SwapMode, "default.SwapMode matches named");
-	assert.strictEqual(library.FillDirection, FillDirection, "default.FillDirection matches named");
-	assert.strictEqual(library.FillScope, FillScope, "default.FillScope matches named");
-	assert.strictEqual(library.Accent, Accent, "default.Accent matches named");
-	assert.strictEqual(library.CornerShape, CornerShape, "default.CornerShape matches named");
-	assert.strictEqual(library.DropAction, DropAction, "default.DropAction matches named");
-	assert.strictEqual(library.DebounceMode, DebounceMode, "default.DebounceMode matches named");
-	assert.strictEqual(
-		library.StackLimitMode,
-		StackLimitMode,
-		"default.StackLimitMode matches named",
-	);
-	const topLeft: "TopLeft" = library.StartCorner.TopLeft;
-	assert.strictEqual(topLeft, "TopLeft", "enum members keep literal string types");
-	const quarter: 90 = library.Rotation.Quarter;
-	assert.strictEqual(quarter, 90, "Rotation members keep literal numeric types");
+for (const [name, fallback] of [
+	["ui5.misc.util.spatial.stack.StackCarrier", "Pallet"],
+	["ui5.misc.util.spatial.stack.StackShape", "Box"],
+	["ui5.misc.util.barcode.BarcodeSymbology", "Code128"],
+] as const) {
+	QUnit.test(`${name}: empty names select the preset and custom names survive`, (assert) => {
+		const type = DataType.getType(name)!;
+		assert.strictEqual(type.parseValue("  "), fallback);
+		assert.strictEqual(type.parseValue(" external "), "external");
+	});
+}
+
+QUnit.test(
+	"barcode error correction normalizes letter case and accepts the encoder default",
+	(assert) => {
+		const level = DataType.getType("ui5.misc.util.barcode.BarcodeErrorCorrectionLevel")!;
+		for (const value of ["", "L", "M", "Q", "H"]) {
+			const input = `  ${value.toLowerCase()} `;
+			assert.ok(level.isValid(input));
+			assert.strictEqual(level.parseValue(input), value);
+		}
+		assert.notOk(level.isValid("Low"));
+	},
+);
+
+QUnit.test("the library namespace exposes the enum objects registered with UI5", (assert) => {
+	// Named and default imports share one object after UI5 transpilation.
+	// DataType gives us an independent reference to each registered enum.
+	const published = new Map<string, unknown>(Object.entries(library));
+	for (const { name } of stringEnums) {
+		const member = name.slice(name.lastIndexOf(".") + 1);
+		const type = DataType.getType(name)!;
+		assert.ok(type.isEnumType(), name);
+		assert.strictEqual(published.get(member), type.getEnumValues(), member);
+	}
 });
 
 // Lib.init falls back to a sync load, with a warning, for every dependency

@@ -1,4 +1,5 @@
 import { grid } from "demo/util/app/model/formatter";
+import Input from "sap/m/Input";
 import MessageToast from "sap/m/MessageToast";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
@@ -215,6 +216,24 @@ QUnit.test(
 );
 
 QUnit.module("GridvisCompartmentGrid - size inputs");
+
+QUnit.test(
+	"Reset clears invalid size input and feedback even if the model kept the defaults",
+	function (this: sinon.SinonSandbox, assert) {
+		const { controller } = stubController(this);
+		const width = new Input({ value: "bad", valueState: "Error" });
+		const height = new Input({ value: "bad", valueState: "Error" });
+		const byId = this.stub(controller, "byId");
+		byId.withArgs("compartmentGridWidthInput").returns(width);
+		byId.withArgs("compartmentGridHeightInput").returns(height);
+		controller.onResetToDefaults();
+		assert.deepEqual([width.getValue(), height.getValue()], ["30rem", "20rem"]);
+		assert.deepEqual([width.getValueState(), height.getValueState()], ["None", "None"]);
+		width.destroy();
+		height.destroy();
+		controller.destroy();
+	},
+);
 
 QUnit.test(
 	"an invalid CSS size is flagged and not written to the model",

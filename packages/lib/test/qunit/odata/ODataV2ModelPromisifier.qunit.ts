@@ -160,16 +160,19 @@ QUnit.test("registers deferred group on construction", (assert: Assert) => {
 	assert.ok(groups.includes("OUT_OF_ORDER_BATCHING"), "Adds batching group");
 });
 
-QUnit.test("does not duplicate deferred group if already present", (assert: Assert) => {
+QUnit.test("does not add or remove a deferred group owned by the application", (assert: Assert) => {
 	const setDeferredSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		getDeferredGroups: () => ["OUT_OF_ORDER_BATCHING"],
 		setDeferredGroups: setDeferredSpy,
 	});
 
-	new ODataV2ModelPromisifier(mockModel);
-
+	const first = new ODataV2ModelPromisifier(mockModel);
+	const second = new ODataV2ModelPromisifier(mockModel);
 	assert.ok(setDeferredSpy.notCalled, "setDeferredGroups not called when group exists");
+	first.destroy();
+	second.destroy();
+	assert.ok(setDeferredSpy.notCalled, "the last wrapper leaves the caller's group registered");
 });
 
 QUnit.test("destroy removes the registered deferred group", (assert: Assert) => {
@@ -562,10 +565,12 @@ QUnit.test(
 			"abort() during HTTP 503 'Retry-after' processing not supported",
 		);
 		const secondAbort = sinon.spy();
-		const setDeferredGroups = sinon.spy();
+		let groups: string[] = [];
 		const mockModel = makeMockModel({
-			getDeferredGroups: () => [ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
-			setDeferredGroups,
+			getDeferredGroups: () => groups,
+			setDeferredGroups: (next) => {
+				groups = next;
+			},
 			read: () => ({
 				abort: () => {
 					throw retryAfter;
@@ -578,6 +583,7 @@ QUnit.test(
 		const pendingRead = promisifier.read("/A");
 		const pendingUpdate = promisifier.update("/B", { x: 1 });
 		await flushGate();
+		assert.deepEqual(groups, [ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING]);
 
 		promisifier.destroy();
 
@@ -588,7 +594,7 @@ QUnit.test(
 			"every pending call rejected",
 		);
 		assert.ok(secondAbort.calledOnce, "the other handle is still aborted");
-		assert.ok(setDeferredGroups.calledWith([]), "the out-of-order group is still removed");
+		assert.deepEqual(groups, [], "the wrapper's out-of-order group is still removed");
 	},
 );
 

@@ -47,11 +47,23 @@ const ELEMENT_METHODS = [
 	"onThemeChanged",
 ] as const;
 const RENDER_METHODS = ["onBeforeRendering", "onAfterRendering"] as const;
-/** Browser events, UI5 keyboard shortcuts and theme changes on elements. @public */
+/**
+ * Browser events, UI5 keyboard shortcuts and theme changes on elements.
+ * @public
+ * @since 0.1.0
+ */
 export type ElementDelegateMethod = (typeof ELEMENT_METHODS)[number];
-/** Controls also receive rendering hooks. @public */
+/**
+ * Controls also receive rendering hooks.
+ * @public
+ * @since 0.1.0
+ */
 export type ControlDelegateMethod = ElementDelegateMethod | (typeof RENDER_METHODS)[number];
-/** A delegate callback bound to the original element. @public */
+/**
+ * A delegate callback bound to the original element.
+ * @public
+ * @since 0.1.0
+ */
 export type DelegateHandler<T extends Element> = (this: T, event: jQuery.Event) => void;
 
 /** @internal */

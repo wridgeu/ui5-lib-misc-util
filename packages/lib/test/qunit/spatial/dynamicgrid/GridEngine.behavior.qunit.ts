@@ -245,6 +245,49 @@ QUnit.test("a row gap on a column-filled cell is left to the column", (assert: A
 	assert.strictEqual(rectOf(rects, rowGap).redistributed, true, "the row gap is not unabsorbed");
 });
 
+QUnit.test("a fixed span selects all-scope fill only in the rows it crosses", (assert) => {
+	// The leading gap wants Neighbors. In the first two rows the rigid
+	// anchor divides off the trailing gap and forces proportional fill.
+	const anchor: EngineItem = { gridX: 4, gridY: 1, spanX: 2, spanY: 2 };
+	const rows = [1, 2, 3].map((gridY) => ({
+		leading: { gridX: 1, gridY, ...NEIGHBORS },
+		first: { gridX: 2, gridY },
+		second: { gridX: 3, gridY },
+		trailing: { gridX: 6, gridY, present: false },
+	}));
+	const items = rows.flatMap(({ leading, first, second, trailing }) => [
+		trailing,
+		second,
+		first,
+		leading,
+	]);
+	const rects = calculateLayout([...items, anchor], 6, 3);
+	assertLayout(
+		assert,
+		rectOf(rects, anchor).layout,
+		{
+			left: 50,
+			top: 0,
+			width: 100 / 3,
+			height: 200 / 3,
+		},
+		"the two-column anchor stays fixed",
+	);
+	for (const { first, second, trailing } of rows.slice(0, 2)) {
+		assertLayout(assert, rectOf(rects, first).layout, { left: 0, width: 25 }, "left half");
+		assertLayout(assert, rectOf(rects, second).layout, { left: 25, width: 25 }, "right half");
+		assert.strictEqual(rectOf(rects, trailing).redistributed, false, "isolated gap");
+	}
+	const last = rows[2];
+	assertLayout(
+		assert,
+		rectOf(rects, last.first).layout,
+		{ left: 0, width: 100 / 3 },
+		"nearest left",
+	);
+	assert.strictEqual(rectOf(rects, last.trailing).redistributed, true, "last row has no barrier");
+});
+
 QUnit.test("a row gap under a span-above item is covered by it", (assert: Assert) => {
 	const a: EngineItem = { gridX: 1, gridY: 1, spanY: 2 };
 	const under: EngineItem = { gridX: 1, gridY: 2, present: false, fillDirection: "Row" };
@@ -268,6 +311,39 @@ QUnit.test("a column gap in a row without present items is absorbed", (assert: A
 	assertLayout(assert, rectOf(rects, a).layout, { top: 0, height: 100 }, "A");
 	assert.strictEqual(rectOf(rects, gap).redistributed, true, "not a row gap");
 });
+
+QUnit.test(
+	"a multi-cell gap is redistributed only if every cell in its footprint is covered",
+	(assert) => {
+		const horizontal: EngineItem = {
+			gridX: 1,
+			gridY: 1,
+			spanX: 2,
+			present: false,
+			fillDirection: "Column",
+		};
+		const vertical: EngineItem = {
+			gridX: 1,
+			gridY: 1,
+			spanY: 2,
+			present: false,
+			fillDirection: "Row",
+		};
+		const lower = { gridX: 1, gridY: 2 };
+		const right = { gridX: 2, gridY: 1 };
+		const corner = { gridX: 2, gridY: 2 };
+		for (const [gap, neighbor] of [
+			[horizontal, lower],
+			[vertical, right],
+		] as const) {
+			assert.strictEqual(calculateLayout([gap, neighbor], 2, 2)[0].redistributed, false);
+			assert.strictEqual(
+				calculateLayout([gap, neighbor, corner], 2, 2)[0].redistributed,
+				true,
+			);
+		}
+	},
+);
 
 QUnit.test("a column gap under another column's span stays a barrier", (assert: Assert) => {
 	// P spans both columns of row 2, so the column gap at (2,2) is occupied:
@@ -327,6 +403,49 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test("a right-to-left input still fills the leading row gap", (assert: Assert) => {
+	const right: EngineItem = { gridX: 4, gridY: 1 };
+	const left: EngineItem = { gridX: 2, gridY: 1 };
+	const leading: EngineItem = { gridX: 1, gridY: 1, present: false, fillDirection: "Row" };
+	const middle: EngineItem = { ...leading, gridX: 3 };
+	const rects = calculateLayout([right, left, leading, middle], 4, 1);
+	assert.strictEqual(
+		rectOf(rects, leading).redistributed,
+		true,
+		"the left item covers the first column",
+	);
+	assert.strictEqual(
+		rectOf(rects, middle).redistributed,
+		true,
+		"the right item covers the third column",
+	);
+	assertLayout(assert, rectOf(rects, left).layout, { left: 0, width: 50 }, "left");
+	assertLayout(assert, rectOf(rects, right).layout, { left: 50, width: 50 }, "right");
+});
+
+QUnit.test("a gap reports absorption only inside its footprint", (assert: Assert) => {
+	const wide: EngineItem = {
+		gridX: 1,
+		gridY: 1,
+		spanX: 2,
+		present: false,
+		fillDirection: "Column",
+	};
+	const rows = calculateLayout([wide, { gridX: 1, gridY: 2 }, { gridX: 2, gridY: 2 }], 3, 2);
+	assert.strictEqual(
+		rectOf(rows, wide).redistributed,
+		true,
+		"the unused third column lies outside the gap",
+	);
+	const tall: EngineItem = { gridX: 1, gridY: 1, spanY: 2, present: false, fillDirection: "Row" };
+	const columns = calculateLayout([tall, { gridX: 2, gridY: 1 }, { gridX: 2, gridY: 2 }], 2, 3);
+	assert.strictEqual(
+		rectOf(columns, tall).redistributed,
+		true,
+		"the unused third row lies outside the gap",
+	);
+});
 
 QUnit.test("a tall absent item reports each of its rows", (assert: Assert) => {
 	// Row 1 absorbs the gap, row 2 has no present item: not redistributed.

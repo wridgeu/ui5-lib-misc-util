@@ -7,6 +7,12 @@ import ScannerInputRenderer from "./ScannerInputRenderer";
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
 
+type DebounceState =
+	| { mode: "idle" }
+	| { mode: "Leading"; until: number }
+	| { mode: "Dedupe"; until: number; rawValue: string; parsedValue: string }
+	| { mode: "Trailing"; timer: ReturnType<typeof setTimeout> };
+
 function composedContains(ancestor: globalThis.Element, node: globalThis.Element): boolean {
 	let current: globalThis.Element | null = node;
 	while (current) {
@@ -199,12 +205,11 @@ export default class ScannerInput extends InputBase {
 			},
 
 			/**
-			 * When `true`, the control's value is cleared after the
-			 * `submit` event fires so the next scan starts from an empty
-			 * state. Defaults to `false` to preserve caller-visible state.
-			 * Cleared via `setValue("")`, so two-way bindings are notified;
-			 * this also unconditionally overwrites any `setValue(...)` call
-			 * made inside a `submit` listener.
+			 * When `true`, calls `setValue("")` after `submit` if the field
+			 * still contains the submitted value. Two-way bindings receive
+			 * the clear. A listener can leave a different value in the field
+			 * by calling `setValue(...)`. Writing back the same value still
+			 * allows the clear. Defaults to `false`.
 			 *
 			 * Skipped when `submit` is suppressed by `cancelOnParseError: true`
 			 * or by a `parserError` listener calling `event.preventDefault()`.
@@ -221,10 +226,10 @@ export default class ScannerInput extends InputBase {
 			clearOnSubmit: { type: "boolean", group: "Behavior", defaultValue: false },
 
 			/**
-			 * Optional parser invoked on Enter. Receives the current input
-			 * value and returns the string to set on the control before
-			 * the `submit` event fires. Use this to strip, normalize, or
-			 * remap scanner output without subclassing.
+			 * Optional parser that normalizes the raw scan for `submit`.
+			 * The parsed value replaces the field before `submit` only if
+			 * the original scan is still current. A delayed submission
+			 * preserves newer input.
 			 *
 			 * `null` (default) is pass-through: the raw value flows into
 			 * the submit event unchanged. A non-string return value logs a
@@ -320,14 +325,13 @@ export default class ScannerInput extends InputBase {
 			 * control is enabled, editable, and not blocked: no control
 			 * wrapping it in the DOM is `busy`/`blocked` over its section,
 			 * it is not `inert`, and no modal block layer covers it (see the
-			 * module docs' "Busy guard"). `value` is the post-parse string that was
-			 * set on the control; `rawValue` is the pre-parse input
-			 * content, useful for audit logging and diagnosing parser
-			 * output.
+			 * module docs' "Busy guard"). `value` reports the parsed scan and
+			 * `rawValue` the original input. With trailing debounce, the
+			 * field may already contain the next scan.
 			 */
 			submit: {
 				parameters: {
-					/** Post-parse scanned value set on the control. */
+					/** Parsed scan, independent of any newer input. */
 					value: { type: "string" },
 					/** Pre-parse raw input value prior to normalization. */
 					rawValue: { type: "string" },
@@ -350,7 +354,7 @@ export default class ScannerInput extends InputBase {
 				parameters: {
 					/** Pre-parse raw input value that failed to parse. */
 					rawValue: { type: "string" },
-					/** Error thrown by the parser, or a TypeError for non-string returns. */
+					/** Thrown value, or a `TypeError` for a non-string result. Check `instanceof Error` before reading `message`. */
 					error: { type: "any" },
 				},
 			},
@@ -359,12 +363,8 @@ export default class ScannerInput extends InputBase {
 
 	static readonly renderer: Partial<typeof ScannerInputRenderer> = ScannerInputRenderer;
 
-	private _debounceTimer?: ReturnType<typeof setTimeout>;
+	private _debounce: DebounceState = { mode: "idle" };
 	private _ownsEnter = false;
-	private _leadingBlockedUntil = 0;
-	private _dedupeUntil = 0;
-	private _lastSubmittedValue: string | undefined;
-	private _lastCommittedValue: string | undefined;
 
 	/**
 	 * Subclass hook. Default pass-through. Override in a subclass to
@@ -456,8 +456,10 @@ export default class ScannerInput extends InputBase {
 	 * @protected
 	 */
 	onsapenter(event: jQuery.Event): void {
+		const nativeEvent = event.originalEvent as KeyboardEvent | undefined;
+		if (this.isComposingCharacter() || nativeEvent?.isComposing) return;
 		const key = event as jQuery.Event & { isMarked?(): boolean; setMarked?(): void };
-		const repeat = (event.originalEvent as KeyboardEvent | undefined)?.repeat;
+		const repeat = nativeEvent?.repeat;
 		if (!repeat) this._ownsEnter = false;
 		if (key.isMarked?.()) return;
 		// Ignore held-key repeats before touching an armed trailing submission.
@@ -468,13 +470,17 @@ export default class ScannerInput extends InputBase {
 			return;
 		}
 		// A newer Enter supersedes an armed Trailing commit even when the guard suppresses it.
-		clearTimeout(this._debounceTimer);
-		this._debounceTimer = undefined;
+		if (this._debounce.mode === "Trailing") this._resetDebounceState();
 		if (!this._canSubmit()) return;
 		this._ownsEnter = true;
 		key.setMarked?.();
 		// @ts-expect-error: UI5 keyboard delegate methods are not declared on the InputBase TS type.
 		super.onsapenter(event);
+		this._submitCurrentValue();
+	}
+
+	private _submitCurrentValue(): void {
+		// Inherited change listeners can synchronously block or destroy the control.
 		if (!this._canSubmit()) return;
 
 		const rawValue = this.getValue();
@@ -499,53 +505,48 @@ export default class ScannerInput extends InputBase {
 	}
 
 	private _resetDebounceState(): void {
-		clearTimeout(this._debounceTimer);
-		this._debounceTimer = undefined;
-		this._leadingBlockedUntil = 0;
-		this._dedupeUntil = 0;
-		this._lastSubmittedValue = undefined;
-		this._lastCommittedValue = undefined;
+		// UI5 calls setters from applySettings before the field initializer runs.
+		if (this._debounce?.mode === "Trailing") clearTimeout(this._debounce.timer);
+		this._debounce = { mode: "idle" };
 	}
 
 	private _submitDebounced(rawValue: string, debounceMs: number): void {
 		const mode = this.getDebounceMode();
-		if (mode === "Leading") {
-			const now = Date.now();
-			if (now < this._leadingBlockedUntil) {
-				if (this.getClearOnSubmit()) this.setValue("");
-				return;
-			}
-			if (this._commit(rawValue).committed && !this.isDestroyed()) {
-				this._leadingBlockedUntil = now + debounceMs;
-			}
+		if (mode === "Trailing") {
+			const timer = setTimeout(() => {
+				this._debounce = { mode: "idle" };
+				this._commit(rawValue);
+			}, debounceMs);
+			this._debounce = { mode, timer };
 			return;
 		}
-		if (mode === "Dedupe") {
-			const now = Date.now();
-			const isDuplicate =
-				this._lastSubmittedValue === rawValue || this._lastCommittedValue === rawValue;
-			if (isDuplicate && now < this._dedupeUntil) {
-				if (this.getClearOnSubmit()) this.setValue("");
-				return;
-			}
-			const result = this._commit(rawValue);
-			if (result.committed && !this.isDestroyed()) {
-				this._lastSubmittedValue = rawValue;
-				this._lastCommittedValue = result.parsedValue;
-				this._dedupeUntil = now + debounceMs;
-			}
+
+		const state = this._debounce;
+		const now = Date.now();
+		if (
+			(state.mode === "Leading" && now < state.until) ||
+			(state.mode === "Dedupe" &&
+				now < state.until &&
+				(rawValue === state.rawValue || rawValue === state.parsedValue))
+		) {
+			if (this.getClearOnSubmit()) this.setValue("");
 			return;
 		}
-		this._debounceTimer = setTimeout(() => {
-			this._debounceTimer = undefined;
-			this._commit(rawValue, true);
-		}, debounceMs);
+
+		const parsedValue = this._commit(rawValue);
+		// A synchronous listener can reset the window or submit a different scan.
+		if (parsedValue === undefined || this._debounce !== state || this.isDestroyed()) return;
+		const until = now + debounceMs;
+		this._debounce =
+			mode === "Leading" ? { mode, until } : { mode, until, rawValue, parsedValue };
 	}
 
+	/** Allows the next Enter press to submit a scan after a held key is released. */
 	onkeyup(event: jQuery.Event): void {
 		if (event.key === "Enter") this._ownsEnter = false;
 	}
 
+	/** Clears the held Enter state before UI5 processes the focus change. */
 	onfocusout(event: jQuery.Event): void {
 		this._ownsEnter = false;
 		// @ts-expect-error: InputBase's focus handler is absent from the UI5 types.
@@ -593,30 +594,40 @@ export default class ScannerInput extends InputBase {
 		return false;
 	}
 
-	private _commit(
-		rawValue: string,
-		fromTrailingTimer = false,
-	): { committed: boolean; parsedValue?: string } {
-		if (!this._canSubmit()) return { committed: false };
+	/** InputBase leaves the property unchanged until the next change event. */
+	private _inputMatches(value: string): boolean {
+		const input = this.getFocusDomRef();
+		return (
+			this.getValue() === value &&
+			(!(input instanceof HTMLInputElement) || input.value === value)
+		);
+	}
+
+	/** Return the committed value, including an empty string, or undefined on cancellation. */
+	private _commit(rawValue: string): string | undefined {
+		if (!this._canSubmit()) return undefined;
 		const resolved = this._resolveParsed(rawValue);
 		if (!resolved.ok) {
 			const allowed = this.fireParserError({ rawValue, error: resolved.error });
-			if (!allowed || this.getCancelOnParseError()) {
-				return { committed: false };
-			}
+			if (!allowed || this.getCancelOnParseError()) return undefined;
 		}
-		if (!this._canSubmit()) return { committed: false };
+		if (!this._canSubmit()) return undefined;
 		const parsedValue = resolved.value;
-		const valueUnchanged = !fromTrailingTimer || this.getValue() === rawValue;
-		if (parsedValue !== rawValue && valueUnchanged) {
+		const ownsInput = this._inputMatches(rawValue);
+		if (parsedValue !== rawValue && ownsInput) {
 			this.setValue(parsedValue);
-			if (!this._canSubmit()) return { committed: false };
+			if (!this._canSubmit()) return undefined;
 		}
 		this.fireSubmit({ value: parsedValue, rawValue });
-		if (!this.isDestroyed() && this.getClearOnSubmit() && valueUnchanged) {
+		if (
+			ownsInput &&
+			!this.isDestroyed() &&
+			this.getClearOnSubmit() &&
+			this._inputMatches(parsedValue)
+		) {
 			this.setValue("");
 		}
-		return { committed: true, parsedValue };
+		return parsedValue;
 	}
 
 	private _resolveParsed(

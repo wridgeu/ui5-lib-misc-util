@@ -6,7 +6,9 @@ import Control from "sap/ui/core/Control";
 import Lib from "sap/ui/core/Lib";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import type jQuery from "sap/ui/thirdparty/jquery";
+import { BarcodeErrorCorrectionLevel as CorrectionLevels } from "../library";
 import type {
+	BarcodeEncoder,
 	BarcodeErrorCorrectionLevel,
 	BarcodeExportOptions,
 	BarcodeRenderRequest,
@@ -28,24 +30,40 @@ function themeBarColor(root: Element): string {
 	return rgba ? "rgb(" + rgba[1] + ")" : DEFAULT_LIGHT_FG;
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-const VALID_EC_LEVELS = new Set<string>(["L", "M", "Q", "H"]);
-const FORBIDDEN_SVG_TAGS = new Set([
-	"script",
-	"foreignobject",
-	"iframe",
-	"object",
-	"embed",
-	"style",
-	"animate",
-	"animatemotion",
-	"animatetransform",
-	"set",
-	"use",
-	"image",
+const VALID_EC_LEVELS = Object.values(CorrectionLevels);
+// Encoders supply geometry and labels. The control owns focus, events and styling.
+const BARCODE_ELEMENTS = new Set([
+	"g",
+	"path",
+	"rect",
+	"circle",
+	"ellipse",
+	"line",
+	"polygon",
+	"polyline",
+	"text",
+	"tspan",
+	"title",
+	"desc",
 ]);
+const OMITTED_ATTRIBUTES = new Set(["href", "style", "tabindex", "focusable"]);
 
-type BarcodeVisualState = "Empty" | "Loading" | "Ready" | "Error";
+type RenderState =
+	| { kind: "Empty" | "Loading" }
+	| { kind: "Ready"; encoder: BarcodeEncoder | undefined; key: string; svg: string }
+	| { kind: "Error"; encoder: BarcodeEncoder | undefined; key: string; message: string };
+
+type BarcodeVisualState = RenderState["kind"];
+
+// Parameters only exposes the last overload of UI5's attachEvent (without data).
+type AttachEventArgs =
+	| Parameters<Control["attachEvent"]>
+	| [
+			eventId: string,
+			data: object,
+			handler: Parameters<Control["detachEvent"]>[1],
+			listener?: object,
+	  ];
 
 const VISUAL_STATE_CLASSES = [
 	"ui5MiscUtilBarcode--empty",
@@ -56,18 +74,13 @@ const VISUAL_STATE_CLASSES = [
 
 function sanitizeSvgTree(node: globalThis.Element): void {
 	for (const attr of Array.from(node.attributes)) {
-		const name = attr.name.toLowerCase();
-		const value = attr.value.trim().toLowerCase();
-		if (
-			name.startsWith("on") ||
-			((name === "href" || name === "xlink:href") &&
-				(value.startsWith("javascript:") || value.startsWith("data:")))
-		) {
-			node.removeAttribute(attr.name);
+		const name = attr.localName.toLowerCase();
+		if (name.startsWith("on") || OMITTED_ATTRIBUTES.has(name)) {
+			node.removeAttributeNode(attr);
 		}
 	}
 	for (const child of Array.from(node.children)) {
-		if (FORBIDDEN_SVG_TAGS.has(child.localName.toLowerCase())) {
+		if (child.namespaceURI !== node.namespaceURI || !BARCODE_ELEMENTS.has(child.localName)) {
 			child.remove();
 		} else {
 			sanitizeSvgTree(child);
@@ -78,15 +91,9 @@ function sanitizeSvgTree(node: globalThis.Element): void {
 function parseSvgElement(svgMarkup: string): SVGSVGElement | null {
 	const doc = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
 	if (doc.querySelector("parsererror")) return null;
-	const root = doc.documentElement;
-	if (
-		!root ||
-		root.localName.toLowerCase() !== "svg" ||
-		(root.namespaceURI !== null && root.namespaceURI !== SVG_NS)
-	) {
-		return null;
-	}
-	const svg = document.importNode(root, true) as unknown as SVGSVGElement;
+	const root: globalThis.Element = doc.documentElement;
+	if (!(root instanceof SVGSVGElement)) return null;
+	const svg = document.importNode(root, true);
 	sanitizeSvgTree(svg);
 	if (!svg.hasAttribute("viewBox")) {
 		const w = Number.parseFloat(svg.getAttribute("width") ?? "");
@@ -110,22 +117,7 @@ function getBundleText(key: string, fallback: string, args?: unknown[]): string 
 
 function parseErrorCorrectionLevel(raw: string): BarcodeErrorCorrectionLevel | undefined {
 	const upper = raw.trim().toUpperCase();
-	return VALID_EC_LEVELS.has(upper) ? (upper as BarcodeErrorCorrectionLevel) : undefined;
-}
-
-function buildRequestKey(request: BarcodeRenderRequest, encoderId: string): string {
-	return JSON.stringify([
-		encoderId,
-		request.value,
-		request.symbology,
-		request.showText,
-		request.scale,
-		request.quietZone,
-		request.rotation,
-		request.errorCorrectionLevel ?? "",
-		request.foregroundColor ?? "",
-		request.backgroundColor ?? "",
-	]);
+	return VALID_EC_LEVELS.find((level) => level === upper);
 }
 
 function extractErrorCode(err: unknown): BarcodeErrorCode {
@@ -259,17 +251,24 @@ export default class Barcode extends Control {
 			/** Fired after a barcode SVG is successfully generated and mounted. */
 			rendered: {
 				parameters: {
+					/** Symbology requested for the SVG now on screen. */
 					symbology: { type: "ui5.misc.util.barcode.BarcodeSymbology" },
+					/** Encoded text, including leading and trailing spaces. */
 					value: { type: "string" },
+					/** ID of the encoder that produced the SVG, or an empty string if unavailable. */
 					encoderId: { type: "string" },
 				},
 			},
 			/** Fired when encoding a non-empty `value` fails or the encoder cannot load. */
 			error: {
 				parameters: {
+					/** Stable error code for choosing a recovery action. */
 					code: { type: "ui5.misc.util.barcode.BarcodeErrorCode" },
+					/** Diagnostic message from the failed encoding or rendering step. */
 					message: { type: "string" },
+					/** Symbology requested by the failed operation. */
 					symbology: { type: "ui5.misc.util.barcode.BarcodeSymbology" },
+					/** Original text submitted with the failed request. */
 					value: { type: "string" },
 				},
 			},
@@ -295,15 +294,17 @@ export default class Barcode extends Control {
 
 	private _generator: BarcodeGenerator | null = null;
 	private _ownsGenerator = false;
-	private _visualState: BarcodeVisualState = "Empty";
-	private _renderedKey = "";
-	private _failedKey = "";
-	private _lastSvg: string | null = null;
-	private _lastErrorMessage = "";
+	declare private _state: RenderState;
 	private _renderEpoch = 0;
 	private _colorObserver?: MutationObserver;
 	private readonly _activationKeys = new Set<string>();
 	private _enlargeDialog: Dialog | null = null;
+
+	/** UI5 attaches press handlers from settings before subclass field initialization. */
+	public override init(): void {
+		super.init();
+		this._state = { kind: "Empty" };
+	}
 
 	/** Implements `sap.ui.core.ILabelable`: root element is a `<div>`, not a form input. */
 	public hasLabelableHTMLElement(): boolean {
@@ -315,19 +316,35 @@ export default class Barcode extends Control {
 		return true;
 	}
 
-	public override attachEvent(eventId: string, ...rest: unknown[]): this {
-		const wasInteractive = eventId === "press" ? this._isInteractive() : false;
-		Control.prototype.attachEvent.apply(this, [eventId, ...rest] as never);
-		if (eventId === "press" && !wasInteractive && this._isInteractive()) {
+	/** Registers an event handler. The first `press` listener can make the barcode focusable. */
+	public override attachEvent(
+		eventId: string,
+		data: object,
+		handler: Parameters<Control["detachEvent"]>[1],
+		listener?: object,
+	): this;
+	/** Registers an event handler. The first `press` listener can make the barcode focusable. */
+	public override attachEvent(
+		eventId: string,
+		handler: Parameters<Control["detachEvent"]>[1],
+		listener?: object,
+	): this;
+	public override attachEvent(...args: AttachEventArgs): this {
+		const press = args[0] === "press";
+		const wasInteractive = press && this._isInteractive();
+		// Preserve both UI5 calling conventions, with and without listener data.
+		Reflect.apply(Control.prototype.attachEvent, this, args);
+		if (press && !wasInteractive && this._isInteractive()) {
 			this.invalidate();
 		}
 		return this;
 	}
 
-	public override detachEvent(eventId: string, ...rest: unknown[]): this {
-		const wasInteractive = eventId === "press" ? this._isInteractive() : false;
-		Control.prototype.detachEvent.apply(this, [eventId, ...rest] as never);
-		if (eventId === "press" && wasInteractive && !this._isInteractive()) {
+	/** Removes a handler and updates keyboard access when the last `press` listener is gone. */
+	public override detachEvent(...args: Parameters<Control["detachEvent"]>): this {
+		const wasInteractive = args[0] === "press" && this._isInteractive();
+		super.detachEvent(...args);
+		if (wasInteractive && !this._isInteractive()) {
 			this.invalidate();
 		}
 		return this;
@@ -336,10 +353,7 @@ export default class Barcode extends Control {
 	public override exit(): void {
 		this._stopWatchingColor();
 		this._renderEpoch++;
-		this._lastSvg = null;
-		this._renderedKey = "";
-		this._failedKey = "";
-		this._lastErrorMessage = "";
+		this._state = { kind: "Empty" };
 		this._enlargeDialog?.destroy();
 		this._enlargeDialog = null;
 		if (this._ownsGenerator && this._generator) {
@@ -355,7 +369,7 @@ export default class Barcode extends Control {
 	 */
 	public openEnlargeDialog(): void {
 		const value = this.getValue();
-		if (this.isDestroyed() || !value.trim() || this._visualState !== "Ready") return;
+		if (this.isDestroyed() || !value.trim() || this._state.kind !== "Ready") return;
 
 		this._enlargeDialog?.destroy();
 		const enlarged = new Barcode({
@@ -405,10 +419,10 @@ export default class Barcode extends Control {
 
 	/** @internal */
 	public _isInteractive(): boolean {
-		const collapsed = this._visualState === "Empty" && this.getEmptyBehavior() === "Collapse";
+		const collapsed = this._state.kind === "Empty" && this.getEmptyBehavior() === "Collapse";
 		if (collapsed) return false;
 		if (this.hasListeners("press")) return true;
-		return this.getEnlargeable() && this._visualState === "Ready";
+		return this.getEnlargeable() && this._state.kind === "Ready";
 	}
 
 	/** @internal */
@@ -432,9 +446,7 @@ export default class Barcode extends Control {
 		this._renderEpoch++;
 		this._generator = generator;
 		this._ownsGenerator = false;
-		this._renderedKey = "";
-		this._failedKey = "";
-		this._lastSvg = null;
+		this._state = { kind: "Empty" };
 		this.invalidate();
 		return this;
 	}
@@ -451,7 +463,7 @@ export default class Barcode extends Control {
 		return this._generator;
 	}
 
-	/** Exports the control's current barcode as crisp SVG markup. */
+	/** Returns the encoder's original SVG markup, without the display control's filtering. */
 	public exportSVG(): Promise<string> {
 		return this.getGenerator().toSVG(this._buildRequest());
 	}
@@ -468,12 +480,12 @@ export default class Barcode extends Control {
 
 	/** @internal */
 	public _getVisualState(): BarcodeVisualState {
-		return this._visualState;
+		return this._state.kind;
 	}
 
 	/** @internal */
 	public _getAccessibleLabel(): string {
-		if (this._visualState === "Error") {
+		if (this._state.kind === "Error") {
 			return this._getStatusText();
 		}
 		const alt = this.getAlt().trim();
@@ -490,15 +502,15 @@ export default class Barcode extends Control {
 
 	/** @internal */
 	public _getStatusText(): string {
-		if (this._visualState === "Empty") {
+		if (this._state.kind === "Empty") {
 			return getBundleText("BARCODE_EMPTY_PLACEHOLDER", "No barcode value");
 		}
-		if (this._visualState === "Loading") {
+		if (this._state.kind === "Loading") {
 			return getBundleText("BARCODE_LOADING", "Generating barcode...");
 		}
-		if (this._visualState === "Error") {
+		if (this._state.kind === "Error") {
 			return (
-				this._lastErrorMessage ||
+				this._state.message ||
 				getBundleText("BARCODE_ERROR_FALLBACK", "Unable to render barcode")
 			);
 		}
@@ -512,40 +524,37 @@ export default class Barcode extends Control {
 
 	// A theme tint is presentation state. Only explicit color changes should
 	// retry failed data during an otherwise unrelated rerender.
-	private _failureKey(request: BarcodeRenderRequest, encoderId: string): string {
-		return buildRequestKey(
+	private _failureKey(request: BarcodeRenderRequest): string {
+		return JSON.stringify(
 			this.getPreserveLightSurface() || this.getForegroundColor().trim()
 				? request
 				: { ...request, foregroundColor: undefined },
-			encoderId,
 		);
+	}
+
+	private _matchesRequest(): boolean {
+		const state = this._state;
+		if (state.kind !== "Ready" && state.kind !== "Error") return false;
+		if (this._ownsGenerator && this._generator?.isDestroyed()) return false;
+		const request = this._buildRequest();
+		const key = state.kind === "Error" ? this._failureKey(request) : JSON.stringify(request);
+		if (key !== state.key) return false;
+		try {
+			return state.encoder === this._generator?.resolveEncoder(request.symbology);
+		} catch {
+			// Keep an existing probe failure stable. Report a new one via _generateAndMount.
+			return state.kind === "Error" && !state.encoder;
+		}
 	}
 
 	public override onBeforeRendering(): void {
 		this._stopWatchingColor();
+		this._renderEpoch++;
 		if (!this.getValue().trim()) {
-			this._renderEpoch++;
-			this._visualState = "Empty";
-			this._renderedKey = "";
-			this._failedKey = "";
-			this._lastSvg = null;
-			this._lastErrorMessage = "";
+			this._state = { kind: "Empty" };
 			Log.debug("Barcode value is empty; rendering Empty state.", undefined, LOG_COMPONENT);
-			return;
-		}
-
-		const request = this._buildRequest();
-		const encoderId = this._resolveCurrentEncoderId(request.symbology);
-		const key = buildRequestKey(request, encoderId);
-		if (key === this._renderedKey && this._lastSvg) {
-			this._renderEpoch++;
-			this._visualState = "Ready";
-		} else if (this._failedKey && this._failureKey(request, encoderId) === this._failedKey) {
-			this._renderEpoch++;
-			this._visualState = "Error";
-		} else {
-			this._visualState = "Loading";
-			this._lastErrorMessage = "";
+		} else if (!this._matchesRequest()) {
+			this._state = { kind: "Loading" };
 		}
 	}
 
@@ -554,7 +563,7 @@ export default class Barcode extends Control {
 			!this.getPreserveLightSurface() &&
 			!this.getForegroundColor().trim() &&
 			!!this.getValue().trim() &&
-			this._visualState !== "Error"
+			this._state.kind !== "Error"
 		);
 	}
 
@@ -585,52 +594,53 @@ export default class Barcode extends Control {
 				});
 			}
 		}
-		if (this._visualState === "Empty" || this._visualState === "Error") {
+		if (this._state.kind === "Empty" || this._state.kind === "Error") {
 			this._clearSurface();
 			return;
 		}
-		if (this._visualState === "Ready" && this._lastSvg) {
-			// UI5 can replace inline styles between onBeforeRendering and this hook.
-			const request = this._buildRequest();
-			if (
-				buildRequestKey(request, this._resolveCurrentEncoderId(request.symbology)) ===
-				this._renderedKey
-			) {
-				this._mountSvg(this._lastSvg);
+		if (this._state.kind === "Ready") {
+			// A newly attached root may inherit a different theme color.
+			if (this._matchesRequest()) {
+				this._mountSvg(this._state.svg);
 				return;
 			}
-			this._applyDomState("Loading");
+			this._applyDomState({ kind: "Loading" });
 		}
 		void this._generateAndMount();
 	}
 
+	/** Regenerates theme-colored bars after a theme change. A fixed light surface needs no update. */
 	public onThemeChanged(): void {
 		if (!this.getPreserveLightSurface()) {
 			this._renderEpoch++;
-			this._renderedKey = "";
-			this._lastSvg = null;
+			if (this._state.kind === "Ready") this._state = { kind: "Loading" };
 			this.invalidate();
 		}
 	}
 
+	/** Activates an interactive barcode once, unless a nested handler marked the click. */
 	public onclick(event?: jQuery.Event & { isMarked?(): boolean; setMarked?(): void }): void {
 		if (event?.isMarked?.() || !this._isInteractive()) return;
 		event?.setMarked?.();
 		this._activate();
 	}
 
+	/** Activates the focused barcode once per Enter press. */
 	public onsapenter(event: jQuery.Event): void {
 		this._activateByKey(event, "Enter");
 	}
 
+	/** Activates the focused barcode with Space and suppresses page scrolling while it owns the key. */
 	public onsapspace(event: jQuery.Event): void {
 		this._activateByKey(event, " ");
 	}
 
+	/** Releases the activation key so the next press can fire a new event. */
 	public onkeyup(event: jQuery.Event): void {
 		this._activationKeys.delete(event.key);
 	}
 
+	/** Clears held activation keys if focus moves before key release. */
 	public onfocusout(): void {
 		this._activationKeys.clear();
 	}
@@ -652,14 +662,9 @@ export default class Barcode extends Control {
 
 	private _activate(): void {
 		const proceed = this.hasListeners("press") ? this.firePress() : true;
-		if (proceed && this.getEnlargeable() && this._visualState === "Ready") {
+		if (proceed && this.getEnlargeable() && this._state.kind === "Ready") {
 			this.openEnlargeDialog();
 		}
-	}
-
-	private _resolveCurrentEncoderId(symbology: BarcodeSymbology): string {
-		if (!this._generator || this._generator.isDestroyed()) return "";
-		return this._generator.resolveEncoder(symbology)?.id ?? "";
 	}
 
 	private _buildRequest(): BarcodeRenderRequest {
@@ -686,30 +691,24 @@ export default class Barcode extends Control {
 	private async _generateAndMount(): Promise<void> {
 		const request = this._buildRequest();
 		const epoch = ++this._renderEpoch;
-		let encoderId = "";
-		let failureKey = "";
+		let encoder: BarcodeEncoder | undefined;
 		let rendered = false;
 
 		try {
 			const generator = this.getGenerator();
-			encoderId = generator.resolveEncoder(request.symbology)?.id ?? "";
-			const key = buildRequestKey(request, encoderId);
-			failureKey = this._failureKey(request, encoderId);
+			encoder = generator.resolveEncoder(request.symbology);
+			const key = JSON.stringify(request);
 			const svg = await generator.toSVG(request);
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
 			const parsed = parseSvgElement(svg);
 			if (!parsed) {
 				throw new BarcodeError(
 					"ENCODING_FAILED",
-					`Encoder '${encoderId || "unknown"}' returned invalid SVG markup.`,
+					`Encoder '${encoder?.id ?? "unknown"}' returned invalid SVG markup.`,
 					request.symbology,
 				);
 			}
-			this._renderedKey = key;
-			this._failedKey = "";
-			this._lastSvg = svg;
-			this._lastErrorMessage = "";
-			this._applyDomState("Ready");
+			this._applyDomState({ kind: "Ready", encoder, key, svg });
 			const surface = this.getDomRef("surface");
 			if (surface) {
 				surface.replaceChildren(parsed);
@@ -719,13 +718,14 @@ export default class Barcode extends Control {
 			if (epoch !== this._renderEpoch || this.isDestroyed()) return;
 			const code = extractErrorCode(err);
 			const message = err instanceof Error ? err.message : String(err);
-			this._renderedKey = "";
 			this._stopWatchingColor();
-			this._failedKey = failureKey || this._failureKey(request, encoderId);
-			this._lastSvg = null;
-			this._lastErrorMessage = message;
 			this._clearSurface();
-			this._applyDomState("Error");
+			this._applyDomState({
+				kind: "Error",
+				encoder,
+				key: this._failureKey(request),
+				message,
+			});
 			Log.error(`Barcode encoding failed (${code}): ${message}`, undefined, LOG_COMPONENT);
 			this.fireError({
 				code,
@@ -736,12 +736,17 @@ export default class Barcode extends Control {
 		}
 
 		if (rendered) {
-			this.fireRendered({ symbology: request.symbology, value: request.value, encoderId });
+			this.fireRendered({
+				symbology: request.symbology,
+				value: request.value,
+				encoderId: encoder?.id ?? "",
+			});
 		}
 	}
 
-	private _applyDomState(next: BarcodeVisualState): void {
-		this._visualState = next;
+	private _applyDomState(state: RenderState): void {
+		this._state = state;
+		const next = state.kind;
 		const root = this.getDomRef();
 		if (root) {
 			root.classList.remove(...VISUAL_STATE_CLASSES);

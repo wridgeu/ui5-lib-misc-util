@@ -6,11 +6,12 @@ import type {
 	DynamicGrid$ItemPressEvent,
 	DynamicGrid$PlaceholderPressEvent,
 } from "ui5/misc/util/spatial/dynamicgrid/DynamicGrid";
+import type { PlaygroundItem } from "demo/util/app/model/dynamicGrid";
 import GridvisDynamicGrid from "demo/util/app/controller/GridvisDynamicGrid.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisDynamicGrid";
 
-type Item = { gridX: number; gridY: number; spanX: number; spanY: number; present: boolean };
+type Item = Pick<PlaygroundItem, "gridX" | "gridY" | "spanX" | "spanY" | "present">;
 
 function item(gridX: number, gridY: number, present = true): Item & Record<string, unknown> {
 	return {
@@ -130,6 +131,25 @@ QUnit.test(
 QUnit.module("GridvisDynamicGrid - merging");
 
 QUnit.test(
+	"a merge round trip preserves pre-existing gaps and their fill rules",
+	function (this: sinon.SinonSandbox, assert) {
+		const gap = { ...item(2, 1, false), fillDirection: "Row", fillScope: "Neighbors" };
+		const cells = [item(1, 1), gap, item(3, 1)];
+		const { controller, model } = stubController(this, cells);
+		model.setProperty("/selectedKeys", ["1-1", "3-1"]);
+		controller.onMerge();
+		assert.strictEqual(model.getProperty("/items/0/spanX"), 3, "the anchor covers the gap");
+		controller.onUnmerge();
+		assert.deepEqual(
+			model.getProperty("/items"),
+			cells,
+			"including the original fill rule and the absorbed cell",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
 	"unmerging a merge that absorbed an earlier merge restores 1x1 cells",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: an absorbed anchor kept its span, so the unmerge made
@@ -181,21 +201,44 @@ QUnit.module("GridvisDynamicGrid - preset loading");
 async function initWithPresets(
 	sandbox: sinon.SinonSandbox,
 	presets: JSONModel,
+	beforeLoaded?: (controller: GridvisDynamicGrid) => void,
+	isDestroyed: () => boolean = () => false,
 ): Promise<JSONModel> {
 	const controller = new GridvisDynamicGrid(CONTROLLER_NAME);
 	let model: JSONModel | undefined;
 	sandbox.stub(controller, "getView").returns({
+		isDestroyed,
+		getModel: () => model,
 		setModel: (m: JSONModel) => {
 			model = m;
 		},
 	} as never);
 	sandbox.stub(controller, "getOwnerComponent").returns({ getModel: () => presets } as never);
 	controller.onInit();
+	beforeLoaded?.(controller);
 	await presets.dataLoaded();
 	await Promise.resolve();
 	controller.destroy();
 	return model!;
 }
+
+QUnit.test(
+	"late presets leave an edited or destroyed grid alone",
+	async function (this: sinon.SinonSandbox, assert) {
+		const presets = new JSONModel({
+			presets: [{ name: "Late", cols: 2, rows: 1, items: [item(1, 1)] }],
+		});
+		const edited = await initWithPresets(this, presets, (c) => c.onReset());
+		assert.strictEqual(edited.getProperty("/items").length, 25, "the user's reset wins");
+		assert.strictEqual(
+			edited.getProperty("/presets/0/name"),
+			"Late",
+			"cards are still offered",
+		);
+		const destroyed = await initWithPresets(this, presets, undefined, () => true);
+		assert.deepEqual(destroyed.getProperty("/presets"), [], "no late update after teardown");
+	},
+);
 
 QUnit.test(
 	"the presets model's presets are installed and the first one is applied",
@@ -318,6 +361,75 @@ QUnit.test(
 			25,
 			"All cells are back",
 		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"partly clipped spans return on each axis and preserve edits made while small",
+	function (this: sinon.SinonSandbox, assert) {
+		const anchor = { ...item(3, 3), spanX: 3, spanY: 3 };
+		const { controller, model } = stubController(this, [anchor]);
+		const resize = (columns: number, rows: number) => {
+			model.setProperty("/columns", columns);
+			model.setProperty("/rows", rows);
+			controller.onDimChange();
+			const { spanX, spanY } = byKey(model, "3-3");
+			return [spanX, spanY];
+		};
+		assert.deepEqual(resize(3, 4), [1, 2]);
+		byKey(model, "3-3").title = "edited";
+		assert.deepEqual(resize(4, 3), [2, 1]);
+		assert.deepEqual(resize(5, 5), [3, 3]);
+		assert.strictEqual(byKey(model, "3-3").title, "edited");
+		assert.strictEqual(
+			(model.getProperty("/items") as Item[]).length,
+			17,
+			"No extra placeholders under the span",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"splitting a clipped merge also restores its cells outside the current grid",
+	function (this: sinon.SinonSandbox, assert) {
+		const { controller, model } = stubController(this, [item(1, 1), item(2, 1), item(3, 1)]);
+		model.setProperty("/selectedKeys", ["1-1", "2-1", "3-1"]);
+		controller.onMerge();
+		model.setProperty("/columns", 2);
+		controller.onDimChange();
+		model.setProperty("/selectedKeys", ["1-1"]);
+		controller.onUnmerge();
+		model.setProperty("/columns", 3);
+		controller.onDimChange();
+		assert.strictEqual(byKey(model, "1-1").spanX, 1, "The old span is gone");
+		assert.ok(byKey(model, "3-1").present, "The hidden item has been restored");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a new merge replaces the clipped footprint and releases its hidden cells",
+	function (this: sinon.SinonSandbox, assert) {
+		const { controller, model } = stubController(this, [
+			item(1, 1),
+			item(2, 1),
+			item(3, 1),
+			item(1, 2),
+			item(2, 2),
+		]);
+		model.setProperty("/selectedKeys", ["1-1", "2-1", "3-1"]);
+		controller.onMerge();
+		model.setProperty("/columns", 2);
+		controller.onDimChange();
+		model.setProperty("/selectedKeys", ["1-1", "1-2", "2-2"]);
+		controller.onMerge();
+		model.setProperty("/columns", 3);
+		controller.onDimChange();
+		const anchor = byKey(model, "1-1");
+		assert.deepEqual([anchor.spanX, anchor.spanY], [2, 2], "Latest merge kept");
+		assert.ok(byKey(model, "3-1").present, "The old merge releases the hidden cell");
 		controller.destroy();
 	},
 );

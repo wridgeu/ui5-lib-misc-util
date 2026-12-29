@@ -4,6 +4,7 @@
 // `/versions.json`, and writes lightweight redirect pages at `/` and `/latest/`.
 //
 // Usage:
+//   node scripts/docs/publish-pages.mjs --check-tag <vX.Y.Z>
 //   node scripts/docs/publish-pages.mjs --pages-dir <dir> --dist-dir <dir> --version <next|vX.Y.Z> [--base-path /ui5-lib-misc-util]
 
 import {
@@ -155,12 +156,22 @@ export function updatePagesTree(options) {
 function main() {
 	const { values } = parseArgs({
 		options: {
+			"check-tag": { type: "string" },
 			"pages-dir": { type: "string" },
 			"dist-dir": { type: "string" },
 			version: { type: "string" },
 			"base-path": { type: "string", default: DEFAULT_BASE_PATH },
 		},
 	});
+	const tag = values["check-tag"];
+	if (tag !== undefined) {
+		if (!isReleaseTag(tag)) {
+			console.error("Expected a release tag like v0.1.0");
+			process.exitCode = 1;
+		}
+		return;
+	}
+
 	const pagesDir = values["pages-dir"];
 	const distDir = values["dist-dir"];
 	const version = values.version;

@@ -8,6 +8,9 @@ import BwipJsEncoder from "../../src/barcode/BwipJsEncoder.ts";
 /** @import {BwipJsRuntime, BwipJsRenderOptions} from "../../src/barcode/BwipJsEncoder.ts" */
 /** @import {BarcodeEncoder} from "../../src/barcode/BarcodeEncoder.ts" */
 
+// In-memory UI5 and canvas doubles settle synchronously. A missing callback must fail the test.
+const callbackOptions = { timeout: 3_000 };
+
 // The Node build of bwip-js only provides the SVG path used here.
 /** @type {BwipJsRuntime} */
 const svgRuntime = {
@@ -36,6 +39,9 @@ for (const foregroundColor of [
 	"rgb(.4 128 255)",
 	"rgb(+0 128 255 / 01)",
 	"rgb(0 1.28e2 255 / +100%)",
+	"rgb(0 1.28e+02 255 / 100%)",
+	"#0080ff",
+	"  rgb(0    1280e-1  255 / 1.00)  ",
 	"rgb(0\t128\n255 / 100%)",
 ]) {
 	it(`renders opaque decimal channels and alpha in ${foregroundColor}`, async () => {
@@ -99,6 +105,60 @@ function createMockRuntime() {
 }
 
 describe("barcode/BwipJsEncoder property-based verification", () => {
+	it("shares UI5 loads and retries failed or incomplete exports", callbackOptions, async (t) => {
+		const previous = Object.getOwnPropertyDescriptor(globalThis, "sap");
+		t.after(() => {
+			if (previous) Object.defineProperty(globalThis, "sap", previous);
+			else Reflect.deleteProperty(globalThis, "sap");
+		});
+		const failure = new Error("module unavailable");
+		const incomplete = [
+			undefined,
+			{ default: { toSVG } },
+			{ default: { toCanvas: svgRuntime.toCanvas } },
+		];
+		const modules = [failure, ...incomplete, { default: svgRuntime }, svgRuntime];
+		let loads = 0;
+		/** @param {string[]} ids @param {(mod: unknown) => void} accept @param {(err: unknown) => void} reject */
+		function load(ids, accept, reject) {
+			assert.deepEqual(ids, ["bwip-js/browser"]);
+			const mod = modules[loads++];
+			if (mod instanceof Error) reject(mod);
+			else accept(mod);
+		}
+		Object.defineProperty(globalThis, "sap", {
+			configurable: true,
+			value: { ui: { require: load } },
+		});
+		const encoder = new BwipJsEncoder();
+		const request = { value: "A", symbology: "Code128" };
+		await Promise.all(
+			["QR", "Code128"].map((symbology) =>
+				assert.rejects(encoder.toSVG({ ...request, symbology }), {
+					code: "ENCODER_LOAD_FAILED",
+					cause: failure,
+					symbology,
+					message: /bwip-js/,
+				}),
+			),
+		);
+		assert.equal(loads, 1);
+		for (const _module of incomplete)
+			await assert.rejects(
+				encoder.toSVG(request),
+				(error) =>
+					error instanceof BarcodeError &&
+					error.code === "ENCODER_LOAD_FAILED" &&
+					error.cause instanceof Error &&
+					error.cause.message.includes("toCanvas"),
+			);
+		assert.match(await encoder.toSVG(request), /^<svg/);
+		assert.match(await encoder.toSVG(request), /^<svg/);
+		assert.equal(loads, 2 + incomplete.length, "successful retry is cached");
+		assert.match(await new BwipJsEncoder().toSVG(request), /^<svg/, "direct UI5 export");
+		assert.equal(loads, modules.length);
+	});
+
 	it("resolves canonical presets regardless of surrounding whitespace and respects allowRawBcid", () => {
 		const permissive = new BwipJsEncoder({ allowRawBcid: true });
 		const strict = new BwipJsEncoder({ allowRawBcid: false });
@@ -125,6 +185,8 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			}),
 		);
 
+		// @ts-expect-error Consumers can supply a malformed ID at runtime.
+		assert.equal(permissive.resolveBcid(25), undefined);
 		assert.equal(permissive.resolveBcid("   "), undefined);
 		assert.equal(permissive.supports("Invalid Uppercase!"), false);
 		assert.equal(strict.resolveBcid("constructor"), undefined);
@@ -204,6 +266,13 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 		const encoder = new BwipJsEncoder({ bwipjs: runtime });
 		for (const foregroundColor of [
 			"rgb(300, 0, 0)",
+			"rgb(1 2)",
+			"rgb(1 2 3 4)",
+			"rgb(0x10 0 0)",
+			"rgb(1 2 3)trailing",
+			"leadingrgb(1 2 3)",
+			"#ff000000",
+			"#f110",
 			"rgb(100%, 0, 0)",
 			"rgb(255 0 0, 1)",
 			"rgb(255, 0, 0 / 1)",
@@ -212,6 +281,8 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			"rgb(0,\u2003128, 255)",
 			"rgb(0 128 255 / 0.9999)",
 			"rgb(0 128 255 / 0.99999999999999999999)",
+			"rgb(0 128 255 / -1)",
+			"rgb(0 128 255 / 1px)",
 			"rgb(0 128 255 /)",
 			"rgb(0 128 255 / 1 / 1)",
 			"rgb(0 1e3 255)",
@@ -219,11 +290,12 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			"0080ffff",
 			"not-a-color",
 			"#12345680",
+			"#12345678ff",
 			"rgba(0,0,0,0.5)",
 		]) {
 			await assert.rejects(
 				encoder.toSVG({ value: "123", symbology: "Code128", foregroundColor }),
-				{ code: "ENCODING_FAILED" },
+				{ code: "ENCODING_FAILED", message: /barcode color/i, symbology: "Code128" },
 			);
 		}
 		await encoder.toSVG({
@@ -232,7 +304,7 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 			foregroundColor: "rgb(100% 0 0 / 1)",
 		});
 		assert.equal(runtime.captured.barcolor, "ff0000");
-		await encoder.toSVG({ value: "123", symbology: "Code128" });
+		await encoder.toSVG({ value: "123", symbology: "Code128", foregroundColor: "   " });
 		const { captured } = runtime;
 		assert.equal(captured.scale, 2);
 		assert.equal(captured.padding, 10);
@@ -271,6 +343,21 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 				err.code === "UNSUPPORTED_SYMBOLOGY" &&
 				err.symbology === "unknown-id" &&
 				err.message.includes("unknown-id"),
+		);
+
+		const known = new BarcodeError("ENCODING_FAILED", "Invalid Checksum", "Code128");
+		assert.equal(Object.hasOwn(known, "cause"), false);
+		const typed = new BwipJsEncoder({
+			bwipjs: {
+				...svgRuntime,
+				toSVG() {
+					throw known;
+				},
+			},
+		});
+		await assert.rejects(
+			typed.toSVG({ value: "A", symbology: "Code128" }),
+			(err) => err === known,
 		);
 
 		const cause = new Error("bwip-js: unknown encoder 'foo'");
@@ -312,6 +399,164 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 		assert.ok(canvas);
 		return canvas;
 	}
+
+	it("keeps the first duplicate, removes only the requested ID and rejects non-string or post-destroy mutations", async () => {
+		const first = new BwipJsEncoder({ bwipjs: svgRuntime });
+		const second = new BwipJsEncoder({ bwipjs: svgRuntime });
+		/** @type {BarcodeEncoder} */
+		const spare = { id: "spare", supports: () => false, toSVG: async () => "", toCanvas };
+		const generator = new BarcodeGenerator({ encoders: [first, second, spare] });
+		const request = { value: "A", symbology: "QR" };
+		assert.equal(generator.resolveEncoder("QR"), first);
+		assert.match(await generator.toSVG({ ...request, scale: 3 }), /^<svg/);
+		// @ts-expect-error Plain JavaScript may pass a non-string value.
+		await assert.rejects(generator.toSVG({ ...request, value: 42 }), { code: "EMPTY_VALUE" });
+		assert.equal(generator.supports("QR"), true);
+		assert.equal(generator.getEncoders().length, 2);
+		assert.equal(generator.unregisterEncoder("bwip-js"), true);
+		assert.deepEqual(generator.getEncoders(), [spare]);
+		assert.equal(generator.supports("QR"), false);
+		await assert.rejects(generator.toSVG(request), {
+			code: "UNSUPPORTED_SYMBOLOGY",
+			symbology: "QR",
+			message: /QR/,
+		});
+		generator.destroy();
+		assert.deepEqual(generator.getEncoders(), []);
+		const destroyed = { code: "GENERATOR_DESTROYED", symbology: "" };
+		assert.throws(() => generator.registerEncoder(spare), destroyed);
+		assert.throws(() => generator.unregisterEncoder("spare"), destroyed);
+		await assert.rejects(generator.toSVG({ ...request, value: "" }), {
+			code: "GENERATOR_DESTROYED",
+			symbology: request.symbology,
+		});
+		assert.equal(new BarcodeGenerator().resolveEncoder("QR")?.id, "bwip-js");
+	});
+
+	it("does not enter an encoder when a support probe destroys the generator", async () => {
+		for (const supported of [true, false]) {
+			const generator = new BarcodeGenerator({ encoders: [] });
+			/** @type {string[]} */
+			const calls = [];
+			const candidate = {
+				id: "owner",
+				supports() {
+					calls.push("probe");
+					generator.destroy();
+					return supported;
+				},
+				async toSVG() {
+					calls.push("encode");
+					return "<svg/>";
+				},
+				toCanvas,
+			};
+			generator.registerEncoder({ ...candidate, id: "fallback" });
+			generator.registerEncoder(candidate);
+			await assert.rejects(generator.toSVG({ value: "A", symbology: "QR" }), {
+				code: "GENERATOR_DESTROYED",
+			});
+			assert.deepEqual(calls, ["probe"]);
+		}
+	});
+
+	it("forwards WebP quality and rejects a null canvas blob", callbackOptions, async () => {
+		const image = new Blob(["image"], { type: "image/png" });
+		const canvas = /** @type {HTMLCanvasElement} */ ({
+			toDataURL: (type, quality) => `${type}/${quality}`,
+			toBlob(callback, type, quality) {
+				if (type === "image/png" && quality === undefined) callback(image);
+				else if (type === "image/webp" && quality === 0.6) callback(null);
+				else assert.fail("unexpected raster options");
+			},
+		});
+		const generator = new BarcodeGenerator({
+			encoders: [
+				{
+					id: "test",
+					supports: () => true,
+					toSVG: async () => "",
+					toCanvas: async () => canvas,
+				},
+			],
+		});
+		const request = { value: "A", symbology: "Code128", quietZone: 0 };
+		const options = /** @type {const} */ ({ mimeType: "image/webp", quality: 0.6 });
+		assert.equal(await generator.toDataURL(request), "image/png/undefined");
+		assert.equal(await generator.toDataURL(request, options), "image/webp/0.6");
+		assert.equal(await generator.toBlob(request), image);
+		await assert.rejects(generator.toBlob(request, options), {
+			code: "ENCODING_FAILED",
+			message: /image\/webp/,
+			symbology: "Code128",
+		});
+	});
+
+	it("does not export an already encoded value after the caller destroys the generator", async () => {
+		/** @type {Pick<HTMLCanvasElement, "toBlob" | "toDataURL">} */
+		const exports = {
+			toBlob: () => assert.fail("unexpected raster export"),
+			toDataURL: () => assert.fail("unexpected data URL export"),
+		};
+		const canvas = /** @type {HTMLCanvasElement} */ (exports);
+		const generator = new BarcodeGenerator({
+			encoders: [
+				{
+					id: "ready",
+					supports: () => true,
+					toSVG: async () => "<svg/>",
+					toCanvas: async () => canvas,
+				},
+			],
+		});
+		const request = { value: "A", symbology: "QR" };
+		const svg = /** @type {const} */ ({ mimeType: "image/svg+xml" });
+		const results = [
+			generator.toDataURL(request),
+			generator.toBlob(request),
+			generator.toDataURL(request, svg),
+			generator.toBlob(request, svg),
+		];
+		queueMicrotask(() => generator.destroy());
+		await Promise.all(
+			results.map((result) => assert.rejects(result, { code: "GENERATOR_DESTROYED" })),
+		);
+	});
+
+	it("ignores late canvas, SVG and blob results after destruction", callbackOptions, async () => {
+		/** @type {PromiseWithResolvers<BlobCallback>} */
+		const pending = Promise.withResolvers();
+		const canvas = /** @type {HTMLCanvasElement} */ ({
+			toBlob(callback) {
+				pending.resolve(callback);
+			},
+		});
+		/** @type {BarcodeEncoder} */
+		const encoder = {
+			id: "delayed",
+			supports: () => true,
+			toSVG: async () => "<svg/>",
+			toCanvas: async () => canvas,
+		};
+		const generator = new BarcodeGenerator({ encoders: [encoder] });
+		const request = { value: "A", symbology: "Code128" };
+		const blob = generator.toBlob(request);
+		const complete = await pending.promise;
+		const svg = generator.toSVG(request);
+		const raster = generator.toCanvas(request);
+		generator.destroy();
+		complete(new Blob(["late"]));
+		await Promise.all(
+			[svg, raster, blob].map((result) =>
+				assert.rejects(result, {
+					code: "GENERATOR_DESTROYED",
+					symbology: "Code128",
+					message: /destroyed/,
+				}),
+			),
+		);
+	});
+
 	it("preserves UTF-8 SVG round-trips for toDataURL and toBlob across arbitrary Unicode payloads", async () => {
 		/** @type {BarcodeEncoder} */
 		const echoEncoder = {
@@ -343,6 +588,7 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 						{ value, symbology: "QR" },
 						{ mimeType: "image/svg+xml" },
 					);
+					assert.equal(blob.type, "image/svg+xml;charset=utf-8");
 					assert.equal(await blob.text(), expectedSvg);
 				}),
 				{ numRuns: 40 },

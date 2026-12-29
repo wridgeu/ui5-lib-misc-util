@@ -222,6 +222,59 @@ QUnit.test("Phase 0 may clamp spanX/spanY on input items, including absent", (as
 	assert.strictEqual(oversizedAbsent.spanY, 1, "Absent spanY clamped to grid remainder");
 });
 
+QUnit.test(
+	"spans clamp to the remaining grid for infinity and reset on invalid inputs",
+	(assert) => {
+		for (const [raw, width, height] of [
+			[undefined, 1, 1],
+			[NaN, 1, 1],
+			[0, 1, 1],
+			[-Infinity, 1, 1],
+			[2.9, 2, 2],
+			[Infinity, 4, 3],
+		] as const) {
+			const item = { gridX: 2, gridY: 2, spanX: raw, spanY: raw };
+			const [rect] = calculateLayout([item], 5, 4);
+			assert.deepEqual([item.spanX, item.spanY], [width, height], String(raw));
+			assert.strictEqual(rect.layout?.height, height * 25, `height for ${String(raw)}`);
+		}
+		const stringItem = { gridX: 2, gridY: 2, spanX: "3", spanY: "2" };
+		// @ts-expect-error JavaScript callers can supply string spans at runtime.
+		const [rect] = calculateLayout([stringItem], 5, 4);
+		assert.deepEqual([rect.item.spanX, rect.item.spanY], [1, 1], "numeric strings ignored");
+	},
+);
+
+QUnit.test("unknown fill settings warn and use the same layout as omitted settings", (assert) => {
+	const warnings: string[] = [];
+	const warning = Log.warning;
+	Log.warning = ((message: string) => warnings.push(message)) as typeof Log.warning;
+	try {
+		const cells = (gap: Partial<EngineItem>) =>
+			calculateLayout(
+				[
+					{ gridX: 1, gridY: 1 },
+					{ gridX: 2, gridY: 1, present: false, ...gap },
+					{ gridX: 3, gridY: 1 },
+				],
+				3,
+				1,
+			).map((entry) => entry.layout);
+		const defaults = cells({});
+		assert.deepEqual(cells({ fillDirection: "Row", fillScope: "All" }), defaults);
+		assert.deepEqual(warnings, []);
+		assert.deepEqual(
+			// @ts-expect-error Values arriving from JSON can lie outside the static unions.
+			cells({ fillDirection: "Diagonal", fillScope: "Invalid" }),
+			defaults,
+		);
+		assert.ok(warnings.some((m) => m.includes("invalid fillDirection")));
+		assert.ok(warnings.some((m) => m.includes("invalid fillScope")));
+	} finally {
+		Log.warning = warning;
+	}
+});
+
 QUnit.test("invalid grid dimensions and span 0 emit Log.warning", (assert: Assert) => {
 	const messages: string[] = [];
 	const origWarning = Log.warning;
@@ -245,3 +298,44 @@ QUnit.test("invalid grid dimensions and span 0 emit Log.warning", (assert: Asser
 		Log.warning = origWarning;
 	}
 });
+
+QUnit.test(
+	"reports the rejected item and conflicting cell, even inside a present span",
+	(assert: Assert) => {
+		const calls: Array<[string, string | undefined, string | undefined]> = [];
+		const origWarning = Log.warning;
+		Log.warning = ((message: string, details?: string, component?: string) => {
+			calls.push([message, details, component]);
+		}) as typeof Log.warning;
+		try {
+			const items: EngineItem[] = [
+				{ gridX: 1, gridY: 1, spanX: 2 },
+				{ gridX: 2, gridY: 1, present: false },
+				{ gridX: 2, gridY: 1, present: false, label: "second gap" },
+				{ gridX: 2, gridY: 1, label: "overlap" },
+				{ gridX: 0, gridY: 3 },
+			];
+			const rects = calculateLayout(items, 2, 1);
+			assert.ok(rects[0].layout);
+			assert.strictEqual(rects[1].redistributed, true);
+			for (const { layout, redistributed } of rects.slice(2)) {
+				assert.strictEqual(layout, null);
+				assert.strictEqual(redistributed, false);
+			}
+			calculateLayout([], MAX_GRID_CELLS + 1, 1);
+			assert.deepEqual(
+				calls.map(([, label]) => label),
+				["second gap", "overlap", "", ""],
+			);
+			assert.ok(calls[0][0].includes("cell (2,1)"));
+			assert.ok(calls[1][0].includes("cell (2,1)"));
+			assert.ok(calls[2][0].includes("(0,3)"));
+			assert.ok(calls[3][0].includes(String(MAX_GRID_CELLS)));
+			for (const [, , component] of calls) {
+				assert.strictEqual(component, "ui5.misc.util.spatial.dynamicgrid.GridEngine");
+			}
+		} finally {
+			Log.warning = origWarning;
+		}
+	},
+);

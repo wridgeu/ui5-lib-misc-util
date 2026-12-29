@@ -1,3 +1,4 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type List from "sap/m/List";
 import type { ListBase$ItemPressEvent } from "sap/m/ListBase";
 import MessageToast from "sap/m/MessageToast";
@@ -13,7 +14,8 @@ import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type ODataV4ModelHelper from "ui5/misc/util/odata/ODataV4ModelHelper";
-import { z } from "zod";
+import type { z } from "zod/mini";
+import { LockedWarehouseOrder, V4Task, WarehouseOrder } from "../model/inboundSchemas";
 import BaseController from "./BaseController";
 
 const DEMO_ORDER = "1000001";
@@ -28,25 +30,6 @@ const V4_ORDER = {
 };
 const V4_ORDER_SELECT = { $select: "Warehouse,WarehouseOrder,WarehouseOrderStatus" };
 // #endregion doc:odata-v4-constants
-
-// #region doc:odata-zod-schema
-/** The V2 and V4 order fields the demo relies on; other properties pass through. */
-const WarehouseOrder = z.looseObject({
-	Warehouse: z.string(),
-	WarehouseOrder: z.string(),
-	WarehouseOrderStatus: z.string(),
-});
-// #endregion doc:odata-zod-schema
-
-// #region doc:odata-v4-task-schema
-/** The V4 `WarehouseTask` fields the demo relies on; other properties pass through. */
-const V4Task = z.looseObject({
-	Warehouse: z.string(),
-	WarehouseTask: z.string(),
-	WarehouseOrder: z.string(),
-	WarehouseTaskStatus: z.string(),
-});
-// #endregion doc:odata-v4-task-schema
 
 // #region doc:odata-require-array
 /** A function parser: returns the value or throws, here to demand a collection. */
@@ -70,6 +53,7 @@ export default class ODataPromisifier extends BaseController {
 	private _odata!: ODataV2ModelPromisifier;
 	private _odataV4!: ODataV4ModelHelper;
 	private _keptTask?: Context;
+	private _exited = false;
 
 	public onInit(): void {
 		const view = this.getView()!;
@@ -120,13 +104,15 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public onExit(): void {
+		this._exited = true;
 		this._clearKeptTask();
+		this.getView()?.getModel("result")?.destroy();
 	}
 
 	private _clearKeptTask(): void {
 		if (!this._keptTask) return;
-		(this.byId("taskDetails") as VBox).destroyItems();
-		(this.byId("keptTask") as VBox).setVisible(false);
+		(this.byId("taskDetails") as VBox | undefined)?.destroyItems();
+		(this.byId("keptTask") as VBox | undefined)?.setVisible(false);
 		this._keptTask.setKeepAlive(false);
 		this._keptTask = undefined;
 	}
@@ -273,7 +259,7 @@ export default class ODataPromisifier extends BaseController {
 		await this._run("odataPromisifier.v4ParseFailure", () =>
 			this._odataV4.requestObject(V4_ORDER, {
 				parameters: V4_ORDER_SELECT,
-				parse: WarehouseOrder.extend({ WarehouseOrderStatus: z.literal("LOCK") }),
+				parse: LockedWarehouseOrder,
 			}),
 		);
 	}
@@ -312,13 +298,15 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onCopyResult(): Promise<void> {
 		const model = this.getView()!.getModel("result") as TypedJSONModel<IResultState>;
-		const bundle = await this.getResourceBundle();
 		let key = "odataPromisifier.copied";
 		try {
 			await navigator.clipboard.writeText(model.getProperty("/payload"));
 		} catch {
 			key = "odataPromisifier.copyFailed";
 		}
+		if (this._exited) return;
+		const bundle = await this.getResourceBundle();
+		if (this._exited) return;
 		const text = bundle.getText(key) ?? "";
 		MessageToast.show(text);
 		this.announce(text, InvisibleMessageMode.Polite);
@@ -380,12 +368,13 @@ export default class ODataPromisifier extends BaseController {
 		});
 	}
 
-	private async _publish(
+	private _publish(
+		bundle: ResourceBundle,
 		label: string,
-		status: string,
+		status: "resolved" | "rejected",
 		t0: number,
 		payload: string,
-	): Promise<void> {
+	): void {
 		const resultModel = this.getView()!.getModel("result") as TypedJSONModel<IResultState>;
 		resultModel.setData({
 			operation: label,
@@ -393,7 +382,6 @@ export default class ODataPromisifier extends BaseController {
 			elapsedMs: Math.round(performance.now() - t0),
 			payload,
 		});
-		const bundle = await this.getResourceBundle();
 		this.announce(
 			bundle.getText(`odataPromisifier.announce.${status}`, [label]) ?? "",
 			InvisibleMessageMode.Polite,
@@ -403,19 +391,22 @@ export default class ODataPromisifier extends BaseController {
 	/** Runs one call and publishes its outcome under the pressed button's text (`labelKey`). */
 	private async _run(labelKey: string, invoke: () => Promise<unknown>): Promise<void> {
 		const bundle = await this.getResourceBundle();
+		if (this._exited) return;
 		const protocol = labelKey.startsWith("odataPromisifier.v4") ? "V4" : "V2";
 		const label = `${protocol}: ${bundle.getText(labelKey) ?? labelKey}`;
 		const t0 = performance.now();
 		try {
 			const payload = await invoke();
+			if (this._exited) return;
 			// `remove` resolves with `undefined`; JSON.stringify(undefined) returns
 			// undefined, which would blank the pane.
 			const serialized =
 				payload === undefined ? "(no response body)" : JSON.stringify(payload, null, 2);
-			await this._publish(label, "resolved", t0, serialized);
+			this._publish(bundle, label, "resolved", t0, serialized);
 		} catch (err) {
+			if (this._exited) return;
 			const message = (err as { message?: string } | null)?.message ?? String(err);
-			await this._publish(label, "rejected", t0, describeRejection(err));
+			this._publish(bundle, label, "rejected", t0, describeRejection(err));
 			if (reportedToMessaging(err)) return;
 			this.getOwnerComponent()
 				.getMessageHandler()

@@ -101,7 +101,7 @@ For the full orientation transform table, 30° projection equations, worked nume
 
 - `StackIsoView`: `dimmedLayerOpacity` (`0.2`, clamped `[0.05, 1]`), `viewBoxWidth` (`440`), `viewBoxHeight` (`300`).
 - `StackElevationView`: `allowToggleAll` (`true`), `dimmedLayerOpacity` (`0.3`), `viewBoxWidth` (`320`), `viewBoxHeight` (`260`).
-- `StackLayerView`: `showUnderlay` (`true`, draws nearest populated lower layer when `activeLayer > 1`), `viewBoxWidth` (`380`), `viewBoxHeight` (`260`).
+- `StackLayerView`: `showUnderlay` (`true`, draws the nearest lower layer by elevation when `activeLayer > 0`, falling back to the nearest lower ID for gaps in the selection), `viewBoxWidth` (`380`), `viewBoxHeight` (`260`).
 
 ### Height, Volume & Weight Metrics (SAP EWM Mapping)
 
@@ -166,7 +166,7 @@ Standard SAP S/4HANA EWM exposes these header fields on the V2 CDS view `I_EWM_H
 
 The `layer` property sets the base layer where an item stands. When `layer` is `0`, the control calculates the base layer from `z`.
 
-A tall item also occupies each higher layer whose start height is inside the item height. For example, a 1000 mm crate beside two 500 mm layers occupies Layer 1 and Layer 2.
+A tall item also occupies every layer whose seat lies strictly between its bottom and top, regardless of the numeric layer ID. For example, a 1000 mm crate beside two 500 mm layers occupies Layer 1 and Layer 2.
 
 - When you focus a layer, the views keep every item that occupies that layer in focus. `StackIsoView` and `StackElevationView` do not dim the item. `StackLayerView` includes the item in the slice so occupied space does not look empty.
 - In each layer above its base layer, the item gets the `ui5MiscUtilStackItem--continued` class. This class shows faded faces and a dashed outline. It marks space that is already occupied, not a new placement for that layer.

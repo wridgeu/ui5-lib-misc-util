@@ -381,7 +381,7 @@ function diffManifestSet(manifestSet, discoveredSet, label, errors) {
 /**
  * Verify two-way parity between `library.ts` (`Lib.init` + `DataType.createType`
  * / `DataType.registerEnum` parsed from AST in `readLibraryManifest`) and the
- * public controls/elements discovered from source ASTs.
+ * public controls, elements and types discovered from source ASTs.
  *
  * @param {ApiAnalysis} api
  */
@@ -395,12 +395,15 @@ export function checkLibraryManifestParity({ model, controls, elements, index })
 
 	const manifestTypes = new Set(manifest.types);
 	const registeredDataTypes = new Set(manifest.registeredDataTypes);
-	for (const fqn of manifestTypes
-		.difference(registeredDataTypes)
-		.difference(index.symbolsByFqn)) {
-		errors.push(
-			`library.ts lists type "${fqn}" not exported in public API model or DataType.createType/registerEnum`,
-		);
+	for (const fqn of manifestTypes) {
+		if (!registeredDataTypes.has(fqn)) {
+			errors.push(`library.ts lists type "${fqn}" without a DataType registration`);
+		}
+		if (!index.symbolsByFqn.get(fqn)?.isUi5Type) {
+			errors.push(
+				`library.ts lists type "${fqn}" without a matching public type declaration`,
+			);
+		}
 	}
 	for (const fqn of registeredDataTypes.difference(manifestTypes)) {
 		errors.push(`DataType "${fqn}" registered in library.ts is missing from Lib.init types`);

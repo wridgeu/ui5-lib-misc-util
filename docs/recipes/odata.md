@@ -108,11 +108,11 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 The plain read passes a Zod schema as `parse`. The promisifier validates the response before resolving and infers the return type from the schema. A mismatch rejects with `SchemaValidationError`, routing through the same `_run` error path as a backend failure. `z.looseObject` preserves properties outside the schema so the result pane still shows the full entity.
 
-<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-zod-schema
+<<< ../../packages/demo-app/webapp/model/inboundSchemas.ts#doc:odata-zod-schema
 
-The library takes no validator runtime dependency and depends only on types from `@standard-schema/spec`. Zod is an app dependency in `packages/demo-app/package.json`. UI5 loads npm packages only after [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) converts them into UI5 modules during `ui5 serve` and `ui5 build`. Because [`ui5.yaml`](../../packages/demo-app/ui5.yaml) already enables it for `gs1-barcode-parser-mod2`, `import { z } from "zod"` works immediately. Valibot, ArkType, and other Standard Schema validators work the same way.
+The library uses only the types from `@standard-schema/spec`. The demo installs `zod` and imports [Zod Mini](https://zod.dev/packages/mini) through its named `z` export. [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) converts the package into a UI5 module during `ui5 serve` and `ui5 build`. See the [demo configuration](../../packages/demo-app/ui5.yaml). Other Standard Schema validators, including Valibot and ArkType, also work with `parse`.
 
-See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
+See how [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts) uses the validators in [`inboundSchemas.ts`](../../packages/demo-app/webapp/model/inboundSchemas.ts).
 
 ## Recipe: promisified V2 `callFunction` with a parent-LOCK rejection
 
@@ -128,7 +128,9 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 `ODataV4ModelHelper` is component-scoped like the V2 promisifier. `Component.init()` creates it from the `v4` model and `exit()` destroys it. The controller caches it in `onInit` (`this._odataV4 = this.getOwnerComponent().getODataV4Helper()`) and reuses `_run(labelKey, invoke)`.
 
-`requestObject` takes the entity set and full key as an `EntityTarget`. The helper builds the key predicate from `$metadata`, so you do not quote values by hand. `parameters` holds binding parameters such as `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read because both services share field names. The parse-failure variant extends the schema to require `LOCK`, so the read succeeds but rejects with `SchemaValidationError`.
+`requestObject` takes the entity set and full key as an `EntityTarget`. The helper builds the key predicate from `$metadata`, so you do not quote values by hand. `parameters` holds binding parameters such as `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read because both services share field names. `LockedWarehouseOrder` extends the schema to require `LOCK`. A successful response for an open order then fails validation with `SchemaValidationError`.
+
+<<< ../../packages/demo-app/webapp/model/inboundSchemas.ts#doc:odata-v4-locked-schema
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-constants
 
@@ -152,7 +154,7 @@ See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controlle
 
 This recipe passes the namespace-qualified name (`NS + "." + Name` from `<Schema Namespace>` in `$metadata`). Plain names also work, as shown in the Lock/Unlock recipe. `entity` identifies the bound entity, while `parameters` holds action parameters separately from the key. The helper builds the key predicate, appends `(...)`, and binds `/WarehouseTask(<key>)/` plus the qualified name. `_confirmTask` accepts an optional `groupId` so the batch recipe below can reuse it.
 
-<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-task-schema
+<<< ../../packages/demo-app/webapp/model/inboundSchemas.ts#doc:odata-v4-task-schema
 
 <<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-confirm
 

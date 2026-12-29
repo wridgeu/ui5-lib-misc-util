@@ -47,6 +47,8 @@ const ACTION_TEXT_KEYS: Record<DropAction, string> = {
  * @internal
  */
 export class CellGridDropIndicator extends BaseObject {
+	readonly canSkipRendering = true;
+
 	private _host: DropIndicatorHost | null;
 	private _swapDestinationIndicators: Map<string, HTMLElement> | undefined;
 	private _tracksSynced: boolean;
@@ -241,7 +243,8 @@ export class CellGridDropIndicator extends BaseObject {
 		const targetEl = targetParent.getDomRef() as HTMLElement | null;
 		if (!targetEl) return;
 		const overlay = host.getOverlayDomRef();
-		const indicator = host.getIndicatorDomRef();
+		// Nested exchanges can paint a swap destination on the root tracks.
+		const indicator = this._resolveIndicatorEl();
 		if (!overlay || !indicator) return;
 		const overlayRect = overlay.getBoundingClientRect();
 		const targetRect = targetEl.getBoundingClientRect();

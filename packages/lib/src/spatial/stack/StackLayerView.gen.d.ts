@@ -9,8 +9,9 @@ declare module "./StackLayerView" {
     interface $StackLayerViewSettings extends $StackViewBaseSettings {
 
         /**
-         * When `true` (default) and `activeLayer > 1`, renders dashed outlines of
-        the nearest populated lower layer underneath to show physical support.
+         * When `true` (default), a selected layer shows dashed outlines of
+        the nearest populated layer below it by elevation. With a missing
+        layer ID, the nearest lower populated ID supplies the outline.
          */
         showUnderlay?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -32,8 +33,9 @@ declare module "./StackLayerView" {
         /**
          * Gets current value of property "showUnderlay".
          *
-         * When `true` (default) and `activeLayer > 1`, renders dashed outlines of
-        the nearest populated lower layer underneath to show physical support.
+         * When `true` (default), a selected layer shows dashed outlines of
+        the nearest populated layer below it by elevation. With a missing
+        layer ID, the nearest lower populated ID supplies the outline.
          *
          * Default value is: true
          * @returns Value of property "showUnderlay"
@@ -43,8 +45,9 @@ declare module "./StackLayerView" {
         /**
          * Sets a new value for property "showUnderlay".
          *
-         * When `true` (default) and `activeLayer > 1`, renders dashed outlines of
-        the nearest populated lower layer underneath to show physical support.
+         * When `true` (default), a selected layer shows dashed outlines of
+        the nearest populated layer below it by elevation. With a missing
+        layer ID, the nearest lower populated ID supplies the outline.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
