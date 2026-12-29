@@ -198,11 +198,18 @@ function hasUnbalancedParens(url) {
 	return depth !== 0;
 }
 
+/** Escape angle brackets that would prematurely terminate a `<...>` destination.
+ * @param {string} url
+ */
+function escapeAngleBrackets(url) {
+	return url.replaceAll("<", "%3C").replaceAll(">", "%3E");
+}
+
 /** Keep rewritten raw destinations valid CommonMark when fragments contain `)` or spaces.
  * @param {string} url @param {string} source @param {number} from
  */
 function formatDestination(url, source, from) {
-	const safe = url.replaceAll("<", "%3C").replaceAll(">", "%3E");
+	const safe = escapeAngleBrackets(url);
 	if (source[from - 1] === "<") return safe;
 	if (/[\s<>]/.test(url) || hasUnbalancedParens(url)) return `<${safe}>`;
 	return url;
@@ -266,7 +273,11 @@ function* usageEdits(uses, target, replacement, resolveLink, title, image, isDef
 					yield { from: use.node.start.offset, to: end, value: img.component };
 				}
 			} else if (img.url !== replacement.url) {
-				yield { from: use.labelEnd, to: end, value: `(<${img.url}>${title})` };
+				yield {
+					from: use.labelEnd,
+					to: end,
+					value: `(<${escapeAngleBrackets(img.url)}>${title})`,
+				};
 			}
 		}
 	}

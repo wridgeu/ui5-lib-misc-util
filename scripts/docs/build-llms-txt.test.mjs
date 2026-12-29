@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
-import MarkdownIt from "markdown-it";
 import { buildLlmsFiles, generateLlmsTexts, summarizeGuide } from "./build-llms-txt.mjs";
 import { formatSymbolCompact } from "./api-markdown.mjs";
 import { formatImportSnippet, getApiSlug } from "./api-snippets.mjs";
@@ -261,8 +260,7 @@ describe("summary and snippet helpers", () => {
 			repoRef: "v0.1.2",
 			output: { format: "vitepress", base, interactiveImages: {} },
 		});
-		const parser = new MarkdownIt();
-		const { links } = markdownTargets(parser.parse(rewritten, {}));
+		const { links } = markdownTargets(markdown.parse(rewritten, {}));
 		const asset = "images/feedback/waveforms.svg";
 		assert.deepEqual(links, [
 			"/" + asset,
@@ -273,14 +271,17 @@ describe("summary and snippet helpers", () => {
 			"/guides/modules/a%29b",
 		]);
 		// Standalone reference-style images upgrade even when not shared with a link,
-		// and escaped `)` in fragments stay wrapped in a valid destination.
+		// escaped `)` in fragments stay wrapped, and `<`/`>` in shared image destinations are escaped.
 		const refStandalone = rewriteGuideMarkdown(
 			[
 				"![Wave][wave]",
 				"",
 				"[Fn](./dialog.md#a\\)b)",
 				"",
+				"![Angle][angle] and [Download][angle]",
+				"",
 				"[wave]: ../../site/public/images/feedback/waveforms.svg",
+				'[angle]: ../../site/public/images/feedback/waveforms.svg#a>b "T"',
 			].join("\n"),
 			file,
 			{
@@ -294,11 +295,13 @@ describe("summary and snippet helpers", () => {
 			},
 		);
 		assert.ok(refStandalone.includes("<AudioWaveforms />"));
-		assert.deepEqual(markdownTargets(parser.parse(refStandalone, {})).links, [
+		assert.deepEqual(markdownTargets(markdown.parse(refStandalone, {})).links, [
 			"/guides/modules/dialog#a)b",
+			"/" + asset + "#a%3Eb",
+			base + asset + "#a%3Eb",
 		]);
 		assert.equal(rewritten.match(/\{target="_blank"\}/g)?.length, 3);
-		assert.ok(parser.render(rewritten).includes('title="Wave"'));
+		assert.ok(markdown.render(rewritten).includes('title="Wave"'));
 		const emptyFirst = "[download][ref]\n\n[ref]: <>\n[REF]: ignored.md";
 		assert.equal(
 			rewriteMarkdown(emptyFirst, () => ({ url: "/wrong" })),
