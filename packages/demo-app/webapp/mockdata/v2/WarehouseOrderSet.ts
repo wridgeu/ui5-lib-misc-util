@@ -7,45 +7,20 @@
 
 import seed from "./WarehouseOrderSet.json";
 
-type KeyValues = Record<string, unknown>;
+import type { ODataRequest, Entry, EntityReader, Handler } from "../contracts";
+import { errorEnvelope } from "../v2Request";
+import { etagOf } from "./orderRules";
 
-interface ODataRequest {
-	addResponseHeader(name: string, value: string): void;
-}
-
-interface MockDataHandler {
-	base: {
-		fetchEntries(keyValues: KeyValues, odataRequest: ODataRequest): Promise<unknown[]>;
-		hasEntry(keyValues: KeyValues, odataRequest: ODataRequest): boolean;
-		removeEntry(keyValues: KeyValues, odataRequest: ODataRequest): Promise<void>;
-	};
-	throwError(
-		message: string,
-		statusCode: number,
-		messageData: object,
-		isSAPMessage: boolean,
-	): never;
-}
-
-type Entry = Record<string, unknown>;
+type MockDataHandler = Handler<
+	EntityReader & {
+		hasEntry(keys: Entry, request: ODataRequest): boolean;
+		removeEntry(keys: Entry, request: ODataRequest): Promise<void>;
+	}
+>;
 
 /** The order key fields of an entry or key map. */
-function orderKey(values: KeyValues): KeyValues {
+function orderKey(values: Entry): Entry {
 	return { Warehouse: values.Warehouse, WarehouseOrder: values.WarehouseOrder };
-}
-
-/** An SAP error envelope, the shape the other failures here return. */
-function envelope(code: string, value: string): object {
-	return { error: { code, message: { lang: "en", value }, innererror: {} } };
-}
-
-/**
- * Content-derived ETag over the fields a write can change, so any change by
- * another user (MERGE, lock toggle) invalidates it. Duplicated in
- * EntityContainer.ts, which checks it on CompleteWarehouseOrder.
- */
-function etagOf(order: Entry): string {
-	return `W/"${[order.WarehouseOrderStatus, order.ExecutingResource ?? "", order.TotalWeight].join("-")}"`;
 }
 
 export = {
@@ -66,7 +41,7 @@ export = {
 	 *   returned; onAfterRead attaches the Layer C `_customError` sibling.
 	 * - Anything else -> fall through to the default fetchEntries.
 	 */
-	fetchEntries(this: MockDataHandler, keyValues: KeyValues, odataRequest: ODataRequest) {
+	fetchEntries(this: MockDataHandler, keyValues: Entry, odataRequest: ODataRequest) {
 		if (keyValues.Warehouse === "1710" && keyValues.WarehouseOrder === "1000999") {
 			this.throwError(
 				"Warehouse order 1000999 not found",
@@ -90,21 +65,21 @@ export = {
 	/** The stock mock accepts a duplicate key; a real service answers 409 Conflict. */
 	async onBeforeAddEntry(
 		this: MockDataHandler,
-		_keyValues: KeyValues,
+		_keyValues: Entry,
 		data: Entry,
 		odataRequest: ODataRequest,
 	) {
 		if (this.base.hasEntry(orderKey(data), odataRequest)) {
 			const text = `Warehouse order ${String(data.WarehouseOrder)} already exists`;
-			this.throwError(text, 409, envelope("EWM/409/001", text), false);
+			this.throwError(text, 409, errorEnvelope("EWM/409/001", text), false);
 		}
 	},
 
 	/** The stock mock accepts removing a missing key; a real service answers 404 Not Found. */
-	async removeEntry(this: MockDataHandler, keyValues: KeyValues, odataRequest: ODataRequest) {
+	async removeEntry(this: MockDataHandler, keyValues: Entry, odataRequest: ODataRequest) {
 		if (!this.base.hasEntry(orderKey(keyValues), odataRequest)) {
 			const text = `Warehouse order ${String(keyValues.WarehouseOrder)} not found`;
-			this.throwError(text, 404, envelope("EWM/404/001", text), false);
+			this.throwError(text, 404, errorEnvelope("EWM/404/001", text), false);
 		}
 		return this.base.removeEntry(keyValues, odataRequest);
 	},

@@ -2,26 +2,8 @@
 
 import taskSeed from "./WarehouseTask.json";
 
-type KeyValues = Record<string, unknown>;
-type Entry = Record<string, unknown>;
-type ODataRequest = object;
-
-interface EntityInterface {
-	fetchEntries(keyValues: KeyValues, odataRequest: ODataRequest): Promise<Entry[]>;
-}
-
-interface MockDataHandler {
-	base: {
-		fetchEntries(keyValues: KeyValues, odataRequest: ODataRequest): Promise<Entry[]>;
-		getEntityInterface(entitySetName: string): Promise<EntityInterface>;
-	};
-	throwError(
-		message: string,
-		statusCode: number,
-		messageData: object,
-		isSAPMessage: boolean,
-	): never;
-}
+import type { ODataRequest, Entry, EntityReader, EntityLookup, Handler } from "../contracts";
+type MockDataHandler = Handler<EntityReader & EntityLookup>;
 
 /**
  * V4 envelope for parent-order-locked rejection. Shared between the batch
@@ -73,7 +55,7 @@ export = {
 	 */
 	async onBeforeUpdateEntry(
 		this: MockDataHandler,
-		keyValues: KeyValues,
+		keyValues: Entry,
 		updatedData: Entry | undefined,
 		odataRequest: ODataRequest,
 	): Promise<void> {
@@ -110,7 +92,7 @@ export = {
 		this: MockDataHandler,
 		_actionDefinition: unknown,
 		_actionData: unknown,
-		keys: KeyValues | undefined,
+		keys: Entry | undefined,
 		odataRequest: ODataRequest,
 	): Promise<Entry> {
 		const taskId = keys?.WarehouseTask;

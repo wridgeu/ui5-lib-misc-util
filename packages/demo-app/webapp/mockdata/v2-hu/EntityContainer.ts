@@ -9,53 +9,8 @@
 // read-only, which is the whole reason the demo binds with
 // `autoUpdate="false"` and commits from the `drop` event.
 
-type Entry = Record<string, unknown>;
-
-interface ODataRequest {
-	url: string;
-}
-
-interface EntityInterface {
-	fetchEntries(keyValues: Record<string, unknown>, odataRequest: ODataRequest): Promise<Entry[]>;
-}
-
-interface ActionDefinition {
-	name: string;
-}
-
-interface ContainerHandler {
-	base: {
-		getEntityInterface(entitySetName: string): Promise<EntityInterface>;
-	};
-	throwError(
-		message: string,
-		statusCode: number,
-		messageData: object,
-		isSAPMessage: boolean,
-	): never;
-}
-
-/** Read and unquote a V2 function-import parameter from the query string. */
-function readParam(odataRequest: ODataRequest, name: string): string | undefined {
-	const raw = new URL(odataRequest.url, "http://localhost").searchParams.get(name);
-	if (raw === null) return undefined;
-	if (raw.startsWith("'") && raw.endsWith("'")) {
-		return raw.substring(1, raw.length - 1).replace(/''/g, "'");
-	}
-	// Edm.Guid parameters arrive as `guid'...'` in SAP-style V2 URLs.
-	const guid = /^guid'(.*)'$/.exec(raw);
-	return guid ? guid[1] : raw;
-}
-
-function errorEnvelope(code: string, message: string): object {
-	return {
-		error: {
-			code,
-			message: { lang: "en", value: message },
-			innererror: {},
-		},
-	};
-}
+import type { ActionDefinition, ContainerHandler, Entry, FunctionRequest } from "../contracts";
+import { errorEnvelope, readParam } from "../v2Request";
 
 export = {
 	async executeAction(
@@ -63,7 +18,7 @@ export = {
 		actionDefinition: ActionDefinition,
 		_actionData: unknown,
 		_keys: unknown,
-		odataRequest: ODataRequest,
+		odataRequest: FunctionRequest,
 	): Promise<Entry | undefined> {
 		if (actionDefinition.name === "PackOnTray") {
 			return handlePackOnTray.call(this, odataRequest);
@@ -96,7 +51,7 @@ function isEdmInt16(value: number): boolean {
  */
 async function handlePackOnTray(
 	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const huUuid = readParam(odataRequest, "HandlingUnitUUID");
 	const trayUuid = readParam(odataRequest, "TrayUUID");

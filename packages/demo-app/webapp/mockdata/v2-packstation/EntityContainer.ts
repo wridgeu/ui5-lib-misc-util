@@ -3,34 +3,8 @@
 
 import { etagOf } from "./ShippingHandlingUnitSet";
 
-type Entry = Record<string, unknown>;
-
-interface ODataRequest {
-	url: string;
-	etagReference?: string;
-}
-
-interface EntityInterface {
-	fetchEntries(keyValues: Record<string, unknown>, odataRequest: ODataRequest): Promise<Entry[]>;
-	addEntry(mockEntry: Entry, odataRequest: ODataRequest): Promise<void>;
-	removeEntry(keyValues: Record<string, unknown>, odataRequest: ODataRequest): Promise<void>;
-}
-
-interface ActionDefinition {
-	name: string;
-}
-
-interface ContainerHandler {
-	base: {
-		getEntityInterface(entitySetName: string): Promise<EntityInterface>;
-	};
-	throwError(
-		message: string,
-		statusCode: number,
-		messageData: object,
-		isSAPMessage: boolean,
-	): never;
-}
+import type { ActionDefinition, ShippingHandler, Entry, FunctionRequest } from "../contracts";
+import { errorEnvelope, matchesETag, readParam } from "../v2Request";
 
 interface PackagingSpec {
 	desc: string;
@@ -46,16 +20,7 @@ const PACKAGING_SPECS: Record<string, PackagingSpec> = {
 	"PAL-EU": { desc: "Euro Pallet 1200x800", tare: 22.0, max: 500.0, cols: 6, rows: 4 },
 };
 
-function readParam(odataRequest: ODataRequest, name: string): string | undefined {
-	const raw = new URL(odataRequest.url, "http://localhost").searchParams.get(name);
-	if (raw === null) return undefined;
-	if (raw.startsWith("'") && raw.endsWith("'")) {
-		return raw.substring(1, raw.length - 1).replace(/''/g, "'");
-	}
-	return raw;
-}
-
-function readDecimalParam(odataRequest: ODataRequest, name: string): number {
+function readDecimalParam(odataRequest: FunctionRequest, name: string): number {
 	const raw = readParam(odataRequest, name);
 	if (!raw) return Number.NaN;
 	// OData V2 serializes Edm.Decimal URL parameters with a trailing `m` suffix (e.g. `1.000m`).
@@ -64,34 +29,13 @@ function readDecimalParam(odataRequest: ODataRequest, name: string): number {
 }
 
 function fail(
-	handler: ContainerHandler,
+	handler: ShippingHandler,
 	status: number,
 	code: string,
 	message: string,
 	forBatch412 = false,
 ): never {
-	handler.throwError(
-		message,
-		status,
-		{
-			error: {
-				code,
-				message: { lang: "en", value: message },
-				innererror: {},
-				...(forBatch412 ? { details: [] } : {}),
-			},
-		},
-		false,
-	);
-}
-
-function stripWeak(tag: string): string {
-	return tag.startsWith("W/") ? tag.slice(2) : tag;
-}
-
-function matchesETag(ifMatch: string, current: string): boolean {
-	const target = stripWeak(current);
-	return ifMatch.split(",").some((part) => stripWeak(part.trim()) === target);
+	handler.throwError(message, status, errorEnvelope(code, message, forBatch412), false);
 }
 
 function stampShippingHU(hu: Entry): Entry {
@@ -111,15 +55,15 @@ function formatDec(n: number): string {
 	return Math.max(0, n).toFixed(3);
 }
 
-function assertOpen(handler: ContainerHandler, hu: Entry): void {
+function assertOpen(handler: ShippingHandler, hu: Entry): void {
 	if (hu.IsClosed) {
 		fail(handler, 400, "EWM/HU/CLOSED", `Shipping HU ${hu.ShippingHU} is already closed`);
 	}
 }
 
 async function readShippingHU(
-	handler: ContainerHandler,
-	odataRequest: ODataRequest,
+	handler: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<{ warehouse: string; shippingHUId: string; hu: Entry }> {
 	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
 	const shippingHUId = readParam(odataRequest, "ShippingHU") ?? "";
@@ -132,10 +76,10 @@ async function readShippingHU(
 }
 
 async function findTask(
-	handler: ContainerHandler,
+	handler: ShippingHandler,
 	warehouse: string,
 	taskId: string,
-	odataRequest: ODataRequest,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const set = await handler.base.getEntityInterface("PickPackTaskSet");
 	const task = (
@@ -146,11 +90,11 @@ async function findTask(
 }
 
 async function findCompartment(
-	handler: ContainerHandler,
+	handler: ShippingHandler,
 	warehouse: string,
 	huId: unknown,
 	logPos: unknown,
-	odataRequest: ODataRequest,
+	odataRequest: FunctionRequest,
 ): Promise<Entry | undefined> {
 	const compSet = await handler.base.getEntityInterface("SourceCompartmentSet");
 	return (
@@ -162,14 +106,15 @@ async function findCompartment(
 }
 
 async function handleCreateShippingHU(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
 	const odo = readParam(odataRequest, "OutboundDeliveryOrder") ?? "";
 	const pkgMat = readParam(odataRequest, "PackagingMaterial") ?? "CART-M";
+	if (!Object.hasOwn(PACKAGING_SPECS, pkgMat))
+		fail(this, 400, "EWM/PACK/PKG", `Unknown packaging material ${pkgMat}`);
 	const spec = PACKAGING_SPECS[pkgMat];
-	if (!spec) fail(this, 400, "EWM/PACK/PKG", `Unknown packaging material ${pkgMat}`);
 
 	const huSet = await this.base.getEntityInterface("ShippingHandlingUnitSet");
 	const existing = await huSet.fetchEntries({ Warehouse: warehouse }, odataRequest);
@@ -225,7 +170,7 @@ function findFreeSlot(
 }
 
 function validatePickPack(
-	handler: ContainerHandler,
+	handler: ShippingHandler,
 	task: Entry,
 	hu: Entry,
 	comp: Entry | undefined,
@@ -269,8 +214,8 @@ function validatePickPack(
 }
 
 async function handleConfirmPickPackTask(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	const taskId = readParam(odataRequest, "WarehouseTask") ?? "";
@@ -359,8 +304,8 @@ async function handleConfirmPickPackTask(
 }
 
 async function handleReportPackException(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const warehouse = readParam(odataRequest, "Warehouse") ?? "1710";
 	const taskId = readParam(odataRequest, "WarehouseTask") ?? "";
@@ -387,8 +332,8 @@ async function handleReportPackException(
 }
 
 async function handleWeighShippingHU(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	if (hu.IsClosed || Number(hu.NetWeight) <= 0) {
@@ -400,8 +345,8 @@ async function handleWeighShippingHU(
 }
 
 async function handlePrintShippingLabel(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { hu } = await readShippingHU(this, odataRequest);
 	hu.LabelPrinted = true;
@@ -410,8 +355,8 @@ async function handlePrintShippingLabel(
 }
 
 function assertIfMatch(
-	handler: ContainerHandler,
-	odataRequest: ODataRequest,
+	handler: ShippingHandler,
+	odataRequest: FunctionRequest,
 	hu: Entry,
 	shippingHUId: string,
 ): void {
@@ -431,8 +376,8 @@ function assertIfMatch(
 }
 
 async function handleCloseShippingHU(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	assertIfMatch(this, odataRequest, hu, shippingHUId);
@@ -467,8 +412,8 @@ async function handleCloseShippingHU(
 }
 
 async function handleSimulateExternalHUChange(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { hu } = await readShippingHU(this, odataRequest);
 	hu.LastChangedBy = hu.LastChangedBy === "RF-OP-07" ? "RF-OP-09" : "RF-OP-07";
@@ -488,8 +433,8 @@ function isValidSlot(hu: Entry, item: Entry, allItems: Entry[], col: number, row
 }
 
 async function handleMovePackedItem(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	assertOpen(this, hu);
@@ -512,8 +457,8 @@ async function handleMovePackedItem(
 }
 
 async function handleUnpackShippingItem(
-	this: ContainerHandler,
-	odataRequest: ODataRequest,
+	this: ShippingHandler,
+	odataRequest: FunctionRequest,
 ): Promise<Entry> {
 	const { warehouse, shippingHUId, hu } = await readShippingHU(this, odataRequest);
 	assertOpen(this, hu);
@@ -567,7 +512,7 @@ async function handleUnpackShippingItem(
 
 const ACTION_HANDLERS: Record<
 	string,
-	(this: ContainerHandler, odataRequest: ODataRequest) => Promise<Entry>
+	(this: ShippingHandler, odataRequest: FunctionRequest) => Promise<Entry>
 > = {
 	CreateShippingHU: handleCreateShippingHU,
 	ConfirmPickPackTask: handleConfirmPickPackTask,
@@ -582,14 +527,15 @@ const ACTION_HANDLERS: Record<
 
 export = {
 	async executeAction(
-		this: ContainerHandler,
+		this: ShippingHandler,
 		actionDefinition: ActionDefinition,
 		_actionData: unknown,
 		_keys: unknown,
-		odataRequest: ODataRequest,
+		odataRequest: FunctionRequest,
 	): Promise<Entry | undefined> {
-		const fn = ACTION_HANDLERS[actionDefinition.name];
-		if (fn) return fn.call(this, odataRequest);
+		if (Object.hasOwn(ACTION_HANDLERS, actionDefinition.name)) {
+			return ACTION_HANDLERS[actionDefinition.name].call(this, odataRequest);
+		}
 		fail(
 			this,
 			501,
