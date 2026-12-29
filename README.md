@@ -143,7 +143,7 @@ ui5-lib-misc-util/
 
 ### Prerequisites
 
-- Node.js >= 24.2
+- Node.js 24.15 or later in the 24.x line, or Node.js 26 or newer
 - npm >= 10
 
 ### Install and run

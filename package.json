@@ -90,6 +90,6 @@
 		"{commitlint,stylelint}.config.mjs": "oxfmt --ignore-path=.oxfmtignore"
 	},
 	"engines": {
-		"node": ">=24.2"
+		"node": "^24.15.0 || >=26"
 	}
 }
