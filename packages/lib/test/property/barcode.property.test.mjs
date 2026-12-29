@@ -390,6 +390,33 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 		assert.equal(new BarcodeGenerator().resolveEncoder("QR")?.id, "bwip-js");
 	});
 
+	it("does not enter an encoder when a support probe destroys the generator", async () => {
+		for (const supported of [true, false]) {
+			const generator = new BarcodeGenerator({ encoders: [] });
+			/** @type {string[]} */
+			const calls = [];
+			const candidate = {
+				id: "owner",
+				supports() {
+					calls.push("probe");
+					generator.destroy();
+					return supported;
+				},
+				async toSVG() {
+					calls.push("encode");
+					return "<svg/>";
+				},
+				toCanvas,
+			};
+			generator.registerEncoder({ ...candidate, id: "fallback" });
+			generator.registerEncoder(candidate);
+			await assert.rejects(generator.toSVG({ value: "A", symbology: "QR" }), {
+				code: "GENERATOR_DESTROYED",
+			});
+			assert.deepEqual(calls, ["probe"]);
+		}
+	});
+
 	it("forwards raster defaults and WebP quality and rejects a null canvas blob", async () => {
 		const image = new Blob(["image"], { type: "image/png" });
 		const canvas = /** @type {HTMLCanvasElement} */ ({

@@ -509,17 +509,14 @@ export default class Barcode extends Control {
 		const state = this._state;
 		if (state.kind !== "Ready" && state.kind !== "Error") return false;
 		const request = this._buildRequest();
-		const generator = this._generator;
-		const encoder =
-			generator && !generator.isDestroyed()
-				? generator.resolveEncoder(request.symbology)
-				: undefined;
-		// The registry permits replacing an encoder under the same id.
-		if (state.encoder !== encoder) return false;
-		return (
-			state.key ===
-			(state.kind === "Error" ? this._failureKey(request) : JSON.stringify(request))
-		);
+		const key = state.kind === "Error" ? this._failureKey(request) : JSON.stringify(request);
+		if (key !== state.key) return false;
+		try {
+			return state.encoder === this._generator?.resolveEncoder(request.symbology);
+		} catch {
+			// Keep an existing probe failure stable. Report a new one via _generateAndMount.
+			return state.kind === "Error" && !state.encoder;
+		}
 	}
 
 	public override onBeforeRendering(): void {

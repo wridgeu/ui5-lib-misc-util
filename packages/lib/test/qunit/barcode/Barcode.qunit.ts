@@ -797,6 +797,39 @@ QUnit.test(
 	},
 );
 
+QUnit.test("a failed encoder probe cannot break the next render", async (assert) => {
+	const encoder: BarcodeEncoder = {
+		id: "offline",
+		supports() {
+			throw new Error("offline");
+		},
+		toSVG: async () => '<svg xmlns="http://www.w3.org/2000/svg"/>',
+		toCanvas: async () => document.createElement("canvas"),
+	};
+	const gen = new BarcodeGenerator({ encoders: [encoder] });
+	try {
+		control = new Barcode({ value: "A" }).setGenerator(gen);
+		let failures = 0;
+		control.attachError(() => {
+			failures++;
+		});
+		const failed = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		assert.strictEqual((await failed).message, "offline");
+		control.onBeforeRendering();
+		control.onAfterRendering();
+		assert.strictEqual(failures, 1, "keeps the existing error through an unrelated render");
+		gen.registerEncoder({ ...encoder, supports: () => true });
+		const recovered = waitForEvent(control, "rendered");
+		control.setWidth("15rem");
+		await nextUIUpdate();
+		assert.strictEqual((await recovered).encoderId, "offline");
+	} finally {
+		gen.destroy();
+	}
+});
+
 for (const fail of [false, true]) {
 	QUnit.test(
 		`replacing an encoder invalidates a cached ${fail ? "error" : "image"}`,

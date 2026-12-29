@@ -147,8 +147,13 @@ export default class BarcodeGenerator {
 	 * or `undefined` if none matches (or the generator is destroyed).
 	 */
 	public resolveEncoder(symbology: BarcodeSymbology): BarcodeEncoder | undefined {
-		if (this._destroyed) return undefined;
-		return this._encoders.find((candidate) => candidate.supports(symbology));
+		for (const candidate of this._encoders) {
+			const supported = candidate.supports(symbology);
+			// A custom probe can destroy the generator and release the entire registry.
+			if (this._destroyed) return undefined;
+			if (supported) return candidate;
+		}
+		return undefined;
 	}
 
 	/** Generates crisp vector SVG markup for `request`. */
@@ -264,6 +269,7 @@ export default class BarcodeGenerator {
 		}
 		const encoder = this.resolveEncoder(request.symbology);
 		if (!encoder) {
+			this._assertNotDestroyed(request.symbology);
 			const err = new BarcodeError(
 				"UNSUPPORTED_SYMBOLOGY",
 				`No registered BarcodeEncoder supports symbology '${request.symbology}'.`,
