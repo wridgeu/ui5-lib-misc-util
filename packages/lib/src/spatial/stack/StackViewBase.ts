@@ -68,7 +68,7 @@ const SNAPSHOT_PROPS = new Set([
  */
 export default abstract class StackViewBase extends Control {
 	private _focusedKey!: string | null;
-	private _snapshot!: StackSnapshot | null;
+	private _snapshot!: { carrier: StackCarrierRenderer; value: StackSnapshot } | null;
 	private _lastSnapshotWarnings!: Set<string>;
 	private _isNonGeometryPropUpdate!: boolean;
 
@@ -465,11 +465,11 @@ export default abstract class StackViewBase extends Control {
 	 * @internal
 	 */
 	public getStackSnapshotForCarrier(carrier?: StackCarrierRenderer): StackSnapshot {
-		if (!this._snapshot) {
+		const resolvedCarrier = carrier ?? this.resolveCarrierRenderer(this.getCarrier());
+		if (this._snapshot?.carrier !== resolvedCarrier) {
 			const nextWarnings = new Set<string>();
 			const component = this.getMetadata().getName();
 			const inputs = this.getItems().map((it) => it.toGeometry());
-			const resolvedCarrier = carrier ?? this.resolveCarrierRenderer(this.getCarrier());
 			const baseDepth = this.getBaseDepth(resolvedCarrier);
 			const maxHeightMode: StackLimitMode =
 				this.getMaxHeightMode() === "Total" ? "Total" : "Load";
@@ -479,7 +479,7 @@ export default abstract class StackViewBase extends Control {
 				maxHeightMode,
 			);
 
-			this._snapshot = buildStackSnapshot(
+			const value = buildStackSnapshot(
 				inputs,
 				this.getBaseLength(),
 				this.getBaseWidth(),
@@ -500,9 +500,10 @@ export default abstract class StackViewBase extends Control {
 					maxWeightMode: this.getMaxWeightMode(),
 				},
 			);
+			this._snapshot = { carrier: resolvedCarrier, value };
 			this._lastSnapshotWarnings = nextWarnings;
 		}
-		return this._snapshot;
+		return this._snapshot.value;
 	}
 
 	/**
