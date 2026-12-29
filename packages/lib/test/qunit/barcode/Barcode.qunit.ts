@@ -716,6 +716,47 @@ QUnit.test("press preventDefault() cancels the built-in enlarge dialog", async (
 });
 
 QUnit.test(
+	"custom barcodes mount as static graphics without focus or linked resources",
+	async (assert) => {
+		const encoder: BarcodeEncoder = {
+			id: "artwork",
+			supports: () => true,
+			async toSVG() {
+				return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:ref="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">
+				<g tabindex="0"><rect width="8" height="10" ref:href="#label"/></g>
+				<a href="#label"><text id="label">A</text></a>
+				<filter><feImage href="#label"/></filter>
+			</svg>`;
+			},
+			async toCanvas() {
+				return document.createElement("canvas");
+			},
+		};
+		const gen = new BarcodeGenerator({ encoders: [encoder] });
+		try {
+			control = new Barcode({ value: "A" }).setGenerator(gen);
+			const done = waitForEvent(control, "rendered");
+			control.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			await done;
+			const svg = control.getDomRef()!.querySelector("svg")!;
+			assert.ok(svg.querySelector("rect"), "barcode geometry retained");
+			assert.notOk(
+				svg.querySelector("a, feImage, [tabindex]"),
+				"no linked or focusable content",
+			);
+			assert.notOk(
+				svg.querySelector("rect")!.hasAttributeNS("http://www.w3.org/1999/xlink", "href"),
+			);
+		} finally {
+			control?.destroy();
+			control = null;
+			gen.destroy();
+		}
+	},
+);
+
+QUnit.test(
 	"sanitizes unsafe scripts and event attributes from custom-encoder SVG",
 	async (assert) => {
 		const xssEncoder: BarcodeEncoder = {
@@ -755,6 +796,56 @@ QUnit.test(
 		}
 	},
 );
+
+for (const fail of [false, true]) {
+	QUnit.test(
+		`replacing an encoder invalidates a cached ${fail ? "error" : "image"}`,
+		async (assert) => {
+			const svg = (width: number) =>
+				`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="${width}" height="10"/></svg>`;
+			const first: BarcodeEncoder = {
+				id: "replaceable",
+				supports: () => true,
+				async toSVG() {
+					if (fail) throw new Error("unavailable");
+					return svg(1);
+				},
+				async toCanvas() {
+					return document.createElement("canvas");
+				},
+			};
+			const gen = new BarcodeGenerator({ encoders: [first] });
+			try {
+				control = new Barcode({ value: "A", symbology: "Code128" }).setGenerator(gen);
+				const done = waitForEvent(control, fail ? "error" : "rendered");
+				control.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				await done;
+				let calls = 0;
+				gen.registerEncoder({
+					...first,
+					async toSVG() {
+						calls++;
+						return svg(2);
+					},
+				});
+				const rerendered = waitForEvent(control, "rendered");
+				control.setWidth("15rem");
+				await nextUIUpdate();
+				assert.strictEqual(calls, 1, "same id, new encoder");
+				await rerendered;
+				assert.strictEqual(
+					control.getDomRef()?.querySelector("svg rect")?.getAttribute("width"),
+					"2",
+				);
+			} finally {
+				control?.destroy();
+				control = null;
+				gen.destroy();
+			}
+		},
+	);
+}
 
 QUnit.test("caches failed key to avoid re-encoding on unrelated re-renders", async (assert) => {
 	let calls = 0;

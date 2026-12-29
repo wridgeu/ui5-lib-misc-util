@@ -40,7 +40,7 @@ flowchart TB
 
 - **`BarcodeEncoder` (adapter interface)**: Minimal contract (`{ id, supports(symbology), toSVG(request), toCanvas(request, canvas?) }`). It ships with `BwipJsEncoder`, backed by `bwip-js/browser` (lazy-loaded on first encode via `sap.ui.require`, or pre-injected via `new BwipJsEncoder({ bwipjs })`).
 - **`BarcodeGenerator` (headless service)**: Instance-scoped service with `destroy()` and `isDestroyed()` and no module-level global state. It owns the ordered list of encoders, routes each request to the first matching encoder (`resolveEncoder`), and exposes `toSVG`, `toCanvas`, `toDataURL`, and `toBlob`.
-- **`Barcode` & `BarcodeRenderer` (UI5 display control)**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, SVG XSS sanitization, and `exportSVG()` / `exportDataURL()` / `exportBlob()` helpers. It defaults to a light quiet zone across dark and High Contrast SAP themes (`preserveLightSurface`). It supports an `enlargeable` scan dialog (also callable via `openEnlargeDialog()` in `Ready` state) that embeds a nested `Barcode` sharing the active generator.
+- **`Barcode` & `BarcodeRenderer` (UI5 display control)**: Native `sap.ui.core.Control` with `Empty`, `Loading`, `Ready`, and `Error` states, static SVG rendering, and `exportSVG()` / `exportDataURL()` / `exportBlob()` helpers. It defaults to a light quiet zone across dark and High Contrast SAP themes (`preserveLightSurface`). It supports an `enlargeable` scan dialog (also callable via `openEnlargeDialog()` in `Ready` state) that embeds a nested `Barcode` sharing the active generator.
 
 ### Extending & Lifecycle Ownership
 
@@ -136,7 +136,7 @@ Custom encoders can advertise additional symbology strings. `BwipJsEncoder` also
 
 - **`Empty`** shows a dashed placeholder for blank values without firing `error`. Set `emptyBehavior="Collapse"` to hide the control instead.
 - **`Loading`** keeps the configured dimensions while encoding. Only the latest request can update the barcode.
-- **`Ready`** displays the SVG. The control has `role="img"` unless it has a `press` listener or `enlargeable="true"`, in which case it becomes a keyboard-accessible button.
+- **`Ready`** displays the SVG. Custom encoders should return static shapes, groups and text with SVG presentation attributes such as `fill` and `stroke`. The control omits links, inline styles, focus targets and embedded resources. `exportSVG()` returns the original encoder output, so use trusted encoders. The control has `role="img"` unless it has a `press` listener or `enlargeable="true"`, in which case it becomes a keyboard-accessible button.
 - **`Error`** shows the error message and fires `error` once for the failed request. Changing the theme or width leaves the error in place. Correct the data or encoding options to retry.
 
 ## Events
