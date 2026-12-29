@@ -407,6 +407,14 @@ const StackViewBaseRenderer = {
 };
 
 /**
+ * Combines the shared rendering methods with a view's own hooks. A named type
+ * keeps inherited methods linked to their JSDoc in the emitted declarations.
+ *
+ * @private Referenced by the three concrete renderer declarations.
+ */
+export type StackRenderer<Hooks> = typeof StackViewBaseRenderer & Hooks;
+
+/**
  * Creates a renderer inheriting from `StackViewBaseRenderer` via UI5's
  * `Renderer.extend` with full TypeScript typing for `this.*` dispatch across
  * inherited and own hooks.
@@ -415,13 +423,9 @@ const StackViewBaseRenderer = {
  */
 export function extendStackRenderer<T extends Record<string, unknown>>(
 	name: string,
-	methods: T & ThisType<typeof StackViewBaseRenderer & T>,
-): typeof StackViewBaseRenderer & T {
-	return Renderer.extend.call(
-		StackViewBaseRenderer,
-		name,
-		methods,
-	) as typeof StackViewBaseRenderer & T;
+	methods: T & ThisType<StackRenderer<T>>,
+): StackRenderer<T> {
+	return Renderer.extend.call(StackViewBaseRenderer, name, methods) as StackRenderer<T>;
 }
 
 export default StackViewBaseRenderer;

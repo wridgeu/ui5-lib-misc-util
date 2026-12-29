@@ -19,18 +19,23 @@ const DEFAULT_DIST_DIR = resolve(
  */
 function checkVariableStatement(sf, filePath, stmt, exportedNames, violations) {
 	const isExported = stmt.modifiers?.some(ts.isExportKeyword);
+	const documented = ts
+		.getJSDocCommentsAndTags(stmt)
+		.some((doc) => ts.isJSDoc(doc) && doc.comment?.length);
 	for (const decl of stmt.declarationList.declarations) {
 		if (!ts.isIdentifier(decl.name)) continue;
 		const name = decl.name.text;
 		if (!isExported && !exportedNames.has(name)) continue;
-		if (decl.type?.kind === ts.SyntaxKind.AnyKeyword) {
-			violations.push({
-				file: filePath,
-				line: sf.getLineAndCharacterOfPosition(decl.getStart(sf)).line + 1,
-				name,
-				message: `Exported declaration "${name}" collapsed to "any" in emitted .d.ts.`,
-			});
-		}
+		const collapsed = decl.type?.kind === ts.SyntaxKind.AnyKeyword;
+		if (documented && !collapsed) continue;
+		violations.push({
+			file: filePath,
+			line: sf.getLineAndCharacterOfPosition(decl.getStart(sf)).line + 1,
+			name,
+			message: collapsed
+				? `Exported declaration "${name}" collapsed to "any" in emitted .d.ts.`
+				: `Exported variable "${name}" has no JSDoc description in emitted .d.ts.`,
+		});
 	}
 }
 
@@ -94,8 +99,8 @@ function checkStatements(sf, filePath, statements, violations) {
 }
 
 /**
- * Inspects a single emitted `.d.ts` source string for exported declarations or
- * public `static renderer` properties that collapsed to `any` during declaration emit.
+ * Checks exported variables for missing descriptions and type loss in the
+ * emitted declarations. Also checks public static renderers for `any`.
  * @param {string} filePath
  * @param {string} content
  */
@@ -134,13 +139,11 @@ if (import.meta.main) {
 	const distDir = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_DIST_DIR;
 	const { filesChecked, violations } = checkDistDts(distDir);
 	if (violations.length > 0) {
-		console.error(`check-dist-dts: found ${violations.length} exported "any" collapse(s):`);
+		console.error(`check-dist-dts: found ${violations.length} declaration issue(s):`);
 		for (const v of violations) {
 			console.error(`  ${v.file}:${v.line} — ${v.message}`);
 		}
 		process.exit(1);
 	}
-	console.log(
-		`check-dist-dts: OK (${filesChecked} emitted .d.ts files checked, 0 "any" collapses)`,
-	);
+	console.log(`check-dist-dts: OK (${filesChecked} emitted .d.ts files checked)`);
 }

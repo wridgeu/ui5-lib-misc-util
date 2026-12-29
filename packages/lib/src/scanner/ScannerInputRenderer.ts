@@ -4,6 +4,21 @@ import Renderer from "sap/ui/core/Renderer";
 import type RenderManager from "sap/ui/core/RenderManager";
 import type ScannerInput from "./ScannerInput";
 
+type InputBaseRendererType = typeof InputBaseRenderer;
+
+/**
+ * Type of {@link ScannerInputRenderer}, extending `sap.m.InputBaseRenderer` with
+ * `ScannerInput`'s `writeInnerAttributes` override.
+ *
+ * @namespace ui5.misc.util.scanner
+ * @since 0.1.0
+ */
+export interface ScannerInputRendererType extends InputBaseRendererType {
+	apiVersion: number;
+	/** Writes the native input attributes for the configured scanner and input mode. */
+	writeInnerAttributes(rm: RenderManager, control: ScannerInput): void;
+}
+
 /**
  * Renderer for `ScannerInput`. Extends `sap.m.InputBaseRenderer` so that
  * parent-renderer hooks stay callable via `this` from the inherited
@@ -18,20 +33,6 @@ import type ScannerInput from "./ScannerInput";
  * @namespace ui5.misc.util.scanner
  * @since 0.1.0
  */
-type InputBaseRendererType = typeof InputBaseRenderer;
-
-/**
- * Type of {@link ScannerInputRenderer}, extending `sap.m.InputBaseRenderer` with
- * `ScannerInput`'s `writeInnerAttributes` override.
- *
- * @namespace ui5.misc.util.scanner
- * @since 0.1.0
- */
-export interface ScannerInputRendererType extends InputBaseRendererType {
-	apiVersion: number;
-	writeInnerAttributes(rm: RenderManager, control: ScannerInput): void;
-}
-
 const ScannerInputRenderer: ScannerInputRendererType = Renderer.extend.call(
 	InputBaseRenderer,
 	"ui5.misc.util.scanner.ScannerInputRenderer",

@@ -24,13 +24,37 @@ const DECL_EMITTERS = {
 const EXPORTED_KINDS = new Set(["exportConst", "defaultExport", "namedExport", "aliasedExport"]);
 
 describe("check-dist-dts", () => {
+	it("reports JSDoc attached to a private type instead of the exported value", () => {
+		const dts = [
+			"/** Draws items. */",
+			"type Hooks = { render(): void };",
+			"declare const ViewRenderer: Hooks;",
+			"export default ViewRenderer;",
+			"/** @since 0.1.0 */",
+			"export declare const tagsOnly: string;",
+			"/** Draws the overlay. */",
+			"declare const Overlay: Hooks;",
+			"export { Overlay as OverlayRenderer };",
+			"declare const privateHook: Hooks;",
+		].join("\n");
+		const violations = checkDtsSource("ViewRenderer.d.ts", dts);
+		assert.deepEqual(
+			violations.map(({ name, line }) => [name, line]),
+			[
+				["ViewRenderer", 3],
+				["tagsOnly", 6],
+			],
+		);
+		assert.ok(violations.every(({ message }) => message.includes("JSDoc")));
+	});
+
 	it("catches default-exported, named-exported, aliased, and multi-declarator any collapses with exact lines", () => {
 		const dts = [
 			'declare module "ui5/misc/util/example/ExampleRenderer" {',
 			"    const logger: any;",
 			"    const ExampleRenderer: any;",
 			"    const Aliased: any;",
-			"    export const ok: string, bad: any;",
+			"    /** Status flags. */ export const ok: string, bad: any;",
 			"    export { Aliased as PublicAlias };",
 			"    export default ExampleRenderer;",
 			"}",
@@ -99,14 +123,19 @@ declare module "ui5/misc/util/example/Clean" {
     const logger: any;
     const typeOnlyVal: any;
     const inlineTypeOnly: any;
+    /** Initial value. */
     export const untyped = 1;
     export const { destructured } = { destructured: 1 };
     export { logger } from "./other";
     export type { typeOnlyVal };
     export { type inlineTypeOnly };
+    /** A literal. */
     export const literalAny: "any";
+    /** A union. */
     export const unionType: string | number;
+    /** A record. */
     export const recordType: Record<string, unknown>;
+    /** A callback. */
     export const callback: (...args: any[]) => void;
     export default { apiVersion: 4 };
 }
@@ -118,7 +147,10 @@ declare module "ui5/misc/util/example/Clean" {
 		const root = mkdtempSync(join(tmpdir(), "check-dist-dts-"));
 		try {
 			mkdirSync(join(root, "sub"), { recursive: true });
-			writeFileSync(join(root, "sub", "Good.d.ts"), "export const good: string;\n");
+			writeFileSync(
+				join(root, "sub", "Good.d.ts"),
+				"/** Visible to consumers. */\nexport const good: string;\n",
+			);
 			writeFileSync(join(root, "sub", "Generated.gen.d.ts"), "export const ignored: any;\n");
 			writeFileSync(join(root, "sub", "ignored.js"), "export const ignored = 1;\n");
 
@@ -144,7 +176,7 @@ declare module "ui5/misc/util/example/Clean" {
 					const stderr = String(err.stderr ?? "");
 					return (
 						err.status === 1 &&
-						stderr.includes('found 1 exported "any" collapse') &&
+						stderr.includes('Exported declaration "leaked" collapsed to "any"') &&
 						stderr.includes("sub/Bad.d.ts:1")
 					);
 				},
@@ -179,11 +211,19 @@ declare module "ui5/misc/util/example/Clean" {
 
 		fc.assert(
 			fc.property(
-				fc.uniqueArray(fc.record({ name: arbIdent, kind: arbKind, type: arbType }), {
-					selector: (d) => d.name,
-					minLength: 1,
-					maxLength: 10,
-				}),
+				fc.uniqueArray(
+					fc.record({
+						name: arbIdent,
+						kind: arbKind,
+						type: arbType,
+						documented: fc.boolean(),
+					}),
+					{
+						selector: (d) => d.name,
+						minLength: 1,
+						maxLength: 10,
+					},
+				),
 				arbWrapped,
 				(decls, wrapInDeclareModule) => {
 					// At most one default export per module
@@ -203,7 +243,9 @@ declare module "ui5/misc/util/example/Clean" {
 						lines.push('declare module "ui5/misc/util/fuzz/Mod" {');
 
 					for (const d of normalized) {
-						if (EXPORTED_KINDS.has(d.kind) && d.type === "any") expected.add(d.name);
+						if (EXPORTED_KINDS.has(d.kind) && (d.type === "any" || !d.documented))
+							expected.add(d.name);
+						if (d.documented) lines.push("/** Public value. */");
 						lines.push(...DECL_EMITTERS[d.kind](d));
 					}
 
