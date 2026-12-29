@@ -17,6 +17,32 @@ function uniformTracks(count: number, sizePx: number): number[] {
 // ============================================================
 QUnit.module("BasicCellGridHelper - calculatePosition");
 
+QUnit.test("missing tracks reset both axes and gaps belong to the following track", (assert) => {
+	for (const [columns, rows] of [
+		[[], [10, 10]],
+		[[10, 10], []],
+	]) {
+		assert.deepEqual(BasicCellGridHelper.calculatePosition(columns, rows, 0, 0, 16, 16), {
+			column: 1,
+			row: 1,
+		});
+	}
+	const tracks = [10, 20, 30];
+	for (const [x, expected] of [
+		[9, 1],
+		[10, 2],
+		[13, 2],
+		[14, 2],
+		[33, 2],
+		[34, 3],
+		[38, 3],
+		[100, 3],
+	]) {
+		const actual = BasicCellGridHelper.calculatePosition(tracks, tracks, 4, 4, x, x);
+		assert.deepEqual(actual, { column: expected, row: expected }, `at pixel ${x}`);
+	}
+});
+
 QUnit.test("uniform 100px tracks, center of cell (1,1), no gap", (assert: Assert) => {
 	const tracks = uniformTracks(3, 100);
 	const result = BasicCellGridHelper.calculatePosition(tracks, tracks, 0, 0, 50, 50);
@@ -228,6 +254,25 @@ QUnit.test("miss → returns undefined", (assert: Assert) => {
 	const result = BasicCellGridHelper.findItemAtPhysicalCell(3, 1, items);
 	assert.strictEqual(result, undefined, "No item at (3, 1)");
 	items.forEach((i) => i.destroy());
+});
+
+QUnit.test("a span excludes the cells immediately beyond all four sides", (assert) => {
+	const item = createItem({ column: 2, row: 2, columnSpan: 2, rowSpan: 2 });
+	try {
+		for (const [column, row] of [
+			[1, 2],
+			[2, 1],
+			[4, 2],
+			[2, 4],
+		]) {
+			assert.strictEqual(
+				BasicCellGridHelper.findItemAtPhysicalCell(column, row, [item]),
+				undefined,
+			);
+		}
+	} finally {
+		item.destroy();
+	}
 });
 
 QUnit.test("multi-span item: any cell within span returns the item", (assert: Assert) => {

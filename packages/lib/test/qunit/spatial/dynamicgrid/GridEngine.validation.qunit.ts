@@ -222,6 +222,52 @@ QUnit.test("Phase 0 may clamp spanX/spanY on input items, including absent", (as
 	assert.strictEqual(oversizedAbsent.spanY, 1, "Absent spanY clamped to grid remainder");
 });
 
+QUnit.test(
+	"spans clamp to the remaining grid for infinity and reset on invalid numbers",
+	(assert) => {
+		for (const [span, expected] of [
+			[Infinity, 3],
+			[-Infinity, 1],
+			[NaN, 1],
+			[2.9, 2],
+		]) {
+			const item = { gridX: 2, gridY: 2, spanX: span, spanY: span };
+			calculateLayout([item], 4, 4);
+			assert.deepEqual([item.spanX, item.spanY], [expected, expected], String(span));
+		}
+	},
+);
+
+QUnit.test("unknown fill settings warn and use the same layout as omitted settings", (assert) => {
+	const warnings: string[] = [];
+	const warning = Log.warning;
+	Log.warning = ((message: string) => warnings.push(message)) as typeof Log.warning;
+	try {
+		const cells = (gap: Partial<EngineItem>) =>
+			calculateLayout(
+				[
+					{ gridX: 1, gridY: 1 },
+					{ gridX: 2, gridY: 1, present: false, ...gap },
+					{ gridX: 3, gridY: 1 },
+				],
+				3,
+				1,
+			).map((entry) => entry.layout);
+		const defaults = cells({});
+		assert.deepEqual(cells({ fillDirection: "Row", fillScope: "All" }), defaults);
+		assert.deepEqual(warnings, []);
+		assert.deepEqual(
+			// @ts-expect-error Values arriving from JSON can lie outside the static unions.
+			cells({ fillDirection: "Diagonal", fillScope: "Invalid" }),
+			defaults,
+		);
+		assert.ok(warnings.some((m) => m.includes("invalid fillDirection")));
+		assert.ok(warnings.some((m) => m.includes("invalid fillScope")));
+	} finally {
+		Log.warning = warning;
+	}
+});
+
 QUnit.test("invalid grid dimensions and span 0 emit Log.warning", (assert: Assert) => {
 	const messages: string[] = [];
 	const origWarning = Log.warning;

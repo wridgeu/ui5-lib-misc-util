@@ -93,6 +93,18 @@ describe("Shared cell grid geometry", () => {
 		assert.equal(cellCheckCollision(2, 3, 1, 1, 4, 4, [rotated]).fits, true);
 	});
 
+	it("equidistant strict swaps choose the earlier row", () => {
+		const position = findStrictSwapPosition({
+			source: { column: 2, row: 2 },
+			target: { column: 3, row: 3, columnSpan: 1, rowSpan: 1 },
+			displaced: { columnSpan: 2, rowSpan: 2 },
+			columns: 4,
+			rows: 4,
+			others: [],
+		});
+		assert.deepEqual(position, { column: 2, row: 1 });
+	});
+
 	it("a strict swap takes the nearest legal anchor covering the source, with row-major ties", () => {
 		const columns = 4;
 		const rows = 3;
