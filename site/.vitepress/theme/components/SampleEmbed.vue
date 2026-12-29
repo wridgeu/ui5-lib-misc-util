@@ -124,10 +124,12 @@ function injectEmbedChromeStyle(doc: Document): void {
 function syncTheme(): void {
 	try {
 		const win = iframeRef.value?.contentWindow as Ui5IframeWindow | null;
-		const targetTheme = ui5Theme.value;
+		const doc = iframeRef.value?.contentDocument;
 		win?.sap?.ui?.require?.(["sap/ui/core/Theming"], (Theming) => {
 			try {
-				Theming?.setTheme(targetTheme);
+				if (!isMounted.value || isLoading.value || iframeRef.value?.contentDocument !== doc)
+					return;
+				Theming?.setTheme(ui5Theme.value);
 			} catch {
 				// Ignore errors if the iframe navigated or tore down before callback ran.
 			}
@@ -232,6 +234,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+	isMounted.value = false;
 	window.removeEventListener("keydown", onKeyDown);
 	detachIframeKeyListener();
 	if (isFullscreen.value && inBrowser) {

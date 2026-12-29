@@ -8,7 +8,7 @@ import {
 	versionsManifestPath,
 } from "../../../../scripts/docs/versions.mjs";
 import { useData } from "vitepress";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 
 interface VersionEntry {
 	label: string;
@@ -39,12 +39,22 @@ function isSafeRootRelativePath(path: unknown): path is string {
 	return resolved !== null && resolved.origin === window.location.origin;
 }
 
+const manifestRequest = new AbortController();
+let routeProbe: AbortController | undefined;
+
+onUnmounted(() => {
+	manifestRequest.abort();
+	routeProbe?.abort();
+});
+
 onMounted(async () => {
 	try {
-		const res = await fetch(versionsManifestPath(site.value.base));
+		const { signal } = manifestRequest;
+		const res = await fetch(versionsManifestPath(site.value.base), { signal });
 		if (!res.ok) return;
 		const manifest = (await res.json()) as VersionsManifest;
-		versions.value = (manifest.versions ?? []).filter((v) => isSafeRootRelativePath(v?.path));
+		if (signal.aborted || !Array.isArray(manifest.versions)) return;
+		versions.value = manifest.versions.filter((v) => isSafeRootRelativePath(v?.path));
 	} catch {
 		// Local dev or pre-deployment without versions.json: stay silent.
 	}
@@ -52,19 +62,25 @@ onMounted(async () => {
 
 /** Probes whether the current route exists under the selected version snapshot before navigating. */
 async function onVersionChange(event: Event) {
+	routeProbe?.abort();
 	const targetBase = (event.target as HTMLSelectElement).value;
 	if (!isSafeRootRelativePath(targetBase) || targetBase === site.value.base) return;
+	routeProbe = new AbortController();
+	const { signal } = routeProbe;
+	const start = window.location.href;
 	const relativeRoute = window.location.pathname.startsWith(site.value.base)
 		? window.location.pathname.slice(site.value.base.length)
 		: "";
 	const candidate = `${targetBase}${relativeRoute}`;
-	const suffix = `${window.location.search}${window.location.hash}`;
+	let destination = targetBase;
 	try {
-		const probe = await fetch(candidate, { method: "HEAD" });
-		window.location.href = probe.ok ? `${candidate}${suffix}` : targetBase;
+		let probe = await fetch(candidate, { method: "HEAD", signal });
+		if (probe.status === 405 && !signal.aborted) probe = await fetch(candidate, { signal });
+		if (probe.ok) destination = `${candidate}${window.location.search}${window.location.hash}`;
 	} catch {
-		window.location.href = targetBase;
+		// If route detection fails, the selected version's home page is still usable.
 	}
+	if (!signal.aborted && window.location.href === start) window.location.href = destination;
 }
 </script>
 

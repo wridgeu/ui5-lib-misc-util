@@ -9,6 +9,12 @@ import {
 	versionsManifestPath,
 } from "../docs/versions.mjs";
 import { chromium } from "@playwright/test";
+import {
+	assertLatestTheme,
+	assertImageDragEnds,
+	assertSidebarDragEnds,
+	assertVersionSwitch,
+} from "./docs-interactions.mjs";
 
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
 const base = normalizeBase(process.env.DOCS_BASE);
@@ -128,6 +134,7 @@ try {
 	const button = sample.locator(".sdk-sample-actions button");
 	const background = page.locator("a.header-anchor").first();
 	await frameFirst.waitFor();
+	await assertLatestTheme(page, frame);
 	await button.click();
 	assert.ok(await background.evaluate((el) => !!el.closest("[inert]")), "page is inert");
 	const first = sample.locator("button").first();
@@ -273,6 +280,8 @@ try {
 	);
 	await page.keyboard.press("Escape");
 
+	await assertImageDragEnds(page, base);
+
 	// Verify responsive navbar (no clipping with VersionSwitcher) and movable desktop sidebar at 960px.
 	await page.setViewportSize({ width: 960, height: 820 });
 	await page.goto("https://docs.test" + base + "migration/index.html");
@@ -318,6 +327,8 @@ try {
 	await sidebarToggle.click();
 	assert.equal(await sidebarToggle.getAttribute("aria-expanded"), "true");
 	await resizer.waitFor();
+	await assertSidebarDragEnds(resizer);
+	await assertVersionSwitch(versionSelect);
 } finally {
 	await browser.close();
 }
