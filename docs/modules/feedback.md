@@ -45,7 +45,7 @@ this.getOwnerComponent().getAudioFeedback().play(FeedbackProfile.Success);
 | `autoUnlock`         | `boolean`                      | `true`                | Attaches passive capture `window` gesture listeners until `AudioContext` runs, and re-arms via `"statechange"` if suspended or interrupted.               |
 | `profiles`           | `Record<string, SoundProfile>` | `-`                   | Custom or overridden named profiles registered at construction time.                                                                                      |
 | `minInterval`        | `number`                       | `0`                   | Minimum interval in ms between repeated plays of the same named profile (`0` disables throttling). Negative or non-finite values warn and default to `0`. |
-| `createAudioContext` | `() => AudioContext \| null`   | `window.AudioContext` | Optional DI factory for deterministic unit tests.                                                                                                         |
+| `createAudioContext` | `() => AudioContext \| null`   | `window.AudioContext` | Optional factory. A throw or `null` disables playback for the lifetime of this instance.                                                                  |
 
 ## How audio profiles work
 

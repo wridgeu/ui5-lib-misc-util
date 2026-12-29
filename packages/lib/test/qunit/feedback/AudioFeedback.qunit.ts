@@ -297,6 +297,102 @@ QUnit.test("a failing audio node returns false and leaves playback retryable", (
 	}
 });
 
+QUnit.test("a throwing context factory cannot reject an automatic unlock", async (assert) => {
+	let attempts = 0;
+	const feedback = new AudioFeedback({
+		autoUnlock: true,
+		createAudioContext() {
+			attempts++;
+			throw new Error("audio unavailable");
+		},
+	});
+	try {
+		window.dispatchEvent(new Event("pointerdown"));
+		assert.strictEqual(attempts, 1);
+		assert.strictEqual(await feedback.unlock(), false);
+		assert.strictEqual(await feedback.decodeAudioData(new ArrayBuffer(4)), null);
+		assert.notOk(feedback.play(FeedbackProfile.Warning));
+		assert.notOk(feedback.isSupported());
+		assert.strictEqual(attempts, 1, "unavailable context is cached");
+	} finally {
+		feedback.destroy();
+	}
+});
+
+QUnit.test(
+	"a factory can destroy its owner without publishing or leaking a context",
+	async (assert) => {
+		const ctx = new MockAudioContext("running");
+		const feedback = new AudioFeedback({
+			autoUnlock: false,
+			createAudioContext() {
+				feedback.destroy();
+				return ctx.asNative();
+			},
+		});
+		assert.strictEqual(await feedback.unlock(), false);
+		assert.strictEqual(ctx.closeCalls, 1);
+	},
+);
+
+QUnit.test("nested playback cannot initialize a second context", (assert) => {
+	const ctx = new MockAudioContext("running");
+	let attempts = 0;
+	const feedback = new AudioFeedback({
+		autoUnlock: false,
+		createAudioContext() {
+			if (++attempts === 1) assert.notOk(feedback.play(FeedbackProfile.Warning));
+			return ctx.asNative();
+		},
+	});
+	try {
+		assert.ok(feedback.play(FeedbackProfile.Success));
+		assert.strictEqual(attempts, 1);
+	} finally {
+		feedback.destroy();
+	}
+});
+
+QUnit.test("partial context initialization closes the context", async (assert) => {
+	const ctx = new MockAudioContext("running");
+	ctx.createGain = () => {
+		throw new Error("no gain node");
+	};
+	const feedback = new AudioFeedback({
+		autoUnlock: false,
+		createAudioContext: () => ctx.asNative(),
+	});
+	try {
+		assert.strictEqual(await feedback.unlock(), false);
+		assert.strictEqual(ctx.closeCalls, 1);
+	} finally {
+		feedback.destroy();
+	}
+});
+
+QUnit.test("delayed tones start silent even when stopped during their lead-in", (assert) => {
+	const ctx = new MockAudioContext("running");
+	const feedback = new AudioFeedback({
+		autoUnlock: false,
+		createAudioContext: () => ctx.asNative(),
+	});
+	try {
+		const start = ctx.currentTime;
+		assert.ok(feedback.play([{ frequency: 440, duration: 50, delay: 145, gain: 0.3 }]));
+		const gain = (ctx.oscillators[0].connectedTo as MockGainNode).gain;
+		ctx.currentTime += 0.14;
+		feedback.stop();
+		assert.ok(
+			gain.calls.some(
+				(c) => c.method === "setValueAtTime" && c.time === start && (c.value ?? 1) < 0.001,
+			),
+			"a held gain before the scheduled start must not default to full volume",
+		);
+	} finally {
+		feedback.destroy();
+	}
+});
+
 QUnit.test("creates AudioContext lazily on first play or unlock", (assert) => {
 	let factoryCalls = 0;
 	const mockCtx = new MockAudioContext("running");
