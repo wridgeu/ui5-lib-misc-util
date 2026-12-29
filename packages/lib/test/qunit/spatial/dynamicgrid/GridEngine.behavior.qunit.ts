@@ -269,6 +269,39 @@ QUnit.test("a column gap in a row without present items is absorbed", (assert: A
 	assert.strictEqual(rectOf(rects, gap).redistributed, true, "not a row gap");
 });
 
+QUnit.test(
+	"a multi-cell gap is redistributed only if every cell in its footprint is covered",
+	(assert) => {
+		const horizontal: EngineItem = {
+			gridX: 1,
+			gridY: 1,
+			spanX: 2,
+			present: false,
+			fillDirection: "Column",
+		};
+		const vertical: EngineItem = {
+			gridX: 1,
+			gridY: 1,
+			spanY: 2,
+			present: false,
+			fillDirection: "Row",
+		};
+		const lower = { gridX: 1, gridY: 2 };
+		const right = { gridX: 2, gridY: 1 };
+		const corner = { gridX: 2, gridY: 2 };
+		for (const [gap, neighbor] of [
+			[horizontal, lower],
+			[vertical, right],
+		] as const) {
+			assert.strictEqual(calculateLayout([gap, neighbor], 2, 2)[0].redistributed, false);
+			assert.strictEqual(
+				calculateLayout([gap, neighbor, corner], 2, 2)[0].redistributed,
+				true,
+			);
+		}
+	},
+);
+
 QUnit.test("a column gap under another column's span stays a barrier", (assert: Assert) => {
 	// P spans both columns of row 2, so the column gap at (2,2) is occupied:
 	// T must not grow into it.

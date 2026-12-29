@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
+import Log from "sap/base/Log";
 import GridItem from "../fuzz/grid-item.ts";
 import {
 	clampGridRect,
@@ -8,7 +9,7 @@ import {
 	navigationPlan,
 	spansForRotation,
 } from "../../src/spatial/GridGeometry.ts";
-import { calculateLayout } from "../../src/spatial/dynamicgrid/GridEngine.ts";
+import { calculateLayout, MAX_GRID_CELLS } from "../../src/spatial/dynamicgrid/GridEngine.ts";
 import {
 	calculatePosition as cellCalculatePosition,
 	checkCollision as cellCheckCollision,
@@ -197,6 +198,104 @@ describe("Shared cell grid geometry", () => {
 });
 
 describe("GridEngine property-based verification", () => {
+	it("reports the rejected item and the conflicting cell, even inside a present span", (t) => {
+		const warnings = t.mock.method(Log, "warning");
+		const items = [
+			{ gridX: 1, gridY: 1, spanX: 2 },
+			{ gridX: 2, gridY: 1, present: false },
+			{ gridX: 2, gridY: 1, present: false, label: "second gap" },
+			{ gridX: 2, gridY: 1, label: "overlap" },
+			{ gridX: 0, gridY: 3 },
+		];
+		const rects = calculateLayout(items, 2, 1);
+		assert.ok(rects[0].layout);
+		assert.equal(rects[1].redistributed, true);
+		for (const { layout, redistributed } of rects.slice(2)) {
+			assert.equal(layout, null);
+			assert.equal(redistributed, false);
+		}
+		calculateLayout([], MAX_GRID_CELLS + 1, 1);
+		const calls = warnings.mock.calls.map(({ arguments: args }) => args);
+		assert.deepEqual(
+			calls.map(([, label]) => label),
+			["second gap", "overlap", "", ""],
+		);
+		assert.ok(calls[0][0].includes("cell (2,1)"));
+		assert.ok(calls[1][0].includes("cell (2,1)"));
+		assert.ok(calls[2][0].includes("(0,3)"));
+		assert.ok(calls[3][0].includes(String(MAX_GRID_CELLS)));
+		for (const [, , component] of calls)
+			assert.equal(component, "ui5.misc.util.spatial.dynamicgrid.GridEngine");
+	});
+
+	it("trace counters agree with column redistribution across a wide anchor and a fixed gap", (t) => {
+		t.mock.method(Log, "isLoggable", () => true);
+		const trace = t.mock.method(Log, "trace");
+		const gap = /** @type {const} */ ({ present: false, fillDirection: "Column" });
+		const rects = calculateLayout(
+			[
+				{ gridX: 1, gridY: 1 },
+				{ ...gap, gridX: 1, gridY: 2 },
+				{ gridX: 1, gridY: 3, spanX: 2 },
+				{ ...gap, gridX: 1, gridY: 4 },
+				{ gridX: 1, gridY: 5 },
+				{ gridX: 1, gridY: 6, present: false, fillDirection: "None" },
+				{ gridX: 1, gridY: 7 },
+				{ ...gap, gridX: 1, gridY: 8 },
+				{ ...gap, gridX: 2, gridY: 1, spanY: 2 },
+			],
+			2,
+			8,
+		);
+		assert.deepEqual(
+			rects.flatMap(({ layout }) => (layout ? [[layout.top, layout.height]] : [])),
+			[
+				[0, 25],
+				[25, 12.5],
+				[37.5, 25],
+				[75, 25],
+			],
+		);
+		assert.deepEqual(
+			rects.filter((r) => r.redistributed).map((r) => r.item.gridY),
+			[2, 4, 8],
+		);
+		const messages = trace.mock.calls.map(({ arguments: args }) => args);
+		assert.ok(
+			messages.some(
+				([msg, grid]) =>
+					msg.includes("4 present, 5 col-fill, 1 none") && grid === "2x8 grid",
+			),
+		);
+		assert.ok(
+			messages.some(
+				([msg, details]) =>
+					msg.includes("3 segment(s), 3 repositioned") && details === "2 spacer(s)",
+			),
+		);
+		// In the second column only the wide anchor is occupied. Two gaps are vertical, five horizontal.
+		assert.ok(
+			messages.some(([msg]) =>
+				msg.includes("4 positioned, 2 unabsorbed col-gaps, 5 unabsorbed row-gaps"),
+			),
+		);
+	});
+
+	it("normalizes each span to the grid space remaining after its anchor", () => {
+		for (const [raw, width, height] of [
+			[NaN, 1, 1],
+			[0, 1, 1],
+			[-Infinity, 1, 1],
+			[2.9, 2, 2],
+			[Infinity, 4, 3],
+		]) {
+			const item = { gridX: 2, gridY: 2, spanX: raw, spanY: raw };
+			const [rect] = calculateLayout([item], 5, 4);
+			assert.deepEqual([item.spanX, item.spanY], [width, height]);
+			assert.equal(rect.layout?.height, height * 25);
+		}
+	});
+
 	it("produces bounded, non-overlapping rects and conserves 100% area on full grids", () => {
 		const arbGridCase = fc
 			.record({
