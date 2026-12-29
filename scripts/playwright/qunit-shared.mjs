@@ -305,7 +305,7 @@ export function resolveSelectedProjects(argv = process.argv) {
 }
 
 /**
- * Format QUnit failure details for Playwright test output.
+ * Report failed assertions and uncaught browser errors, or an empty string on success.
  *
  * @param {string} testName
  * @param {QUnitSummary} summary
@@ -313,8 +313,11 @@ export function resolveSelectedProjects(argv = process.argv) {
  * @returns {string}
  */
 export function formatQUnitFailure(testName, summary, pageErrors = []) {
+	if (summary.failed === 0 && pageErrors.length === 0) return "";
 	const lines = [
-		`QUnit suite "${testName}" failed (${summary.failed}/${summary.total} assertions):`,
+		summary.failed > 0
+			? `QUnit suite "${testName}" failed (${summary.failed}/${summary.total} assertions):`
+			: `QUnit suite "${testName}" had uncaught browser errors:`,
 	];
 	for (const failure of summary.failures) {
 		const label = failure.module ? `${failure.module} > ${failure.name}` : failure.name;

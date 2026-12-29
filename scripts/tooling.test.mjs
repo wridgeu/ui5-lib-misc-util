@@ -342,6 +342,14 @@ describe("playwright QUnit helpers", () => {
 		);
 	});
 
+	it("fails on uncaught browser errors even when every assertion passes", () => {
+		const summary = { total: 1, passed: 1, failed: 0, runtime: 10, failures: [] };
+		assert.equal(formatQUnitFailure("clean", summary), "");
+		const message = formatQUnitFailure("uncaught", summary, ["outside QUnit"]);
+		assert.match(message, /uncaught browser error/);
+		assert.match(message, /outside QUnit/);
+	});
+
 	it("formats QUnit failures with module, assertion diff, and page errors", () => {
 		const msg = formatQUnitFailure(
 			"scanner/ScannerInput",
