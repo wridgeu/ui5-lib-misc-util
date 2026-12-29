@@ -10,6 +10,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	watch,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -185,6 +186,59 @@ function checkNavigation(cwd) {
 }
 
 /**
+ * An editor session over one freshly installed, immutable consumer project.
+ * TypeScript's native file watcher can stall shutdown on Windows. The client
+ * takes responsibility for workspace updates instead. Settings never change,
+ * and any file event invalidates the source-map comparison.
+ *
+ * @param {string} cwd
+ * @param {lsp.ProtocolConnection} connection
+ */
+async function initializeEditorWorkspace(cwd, connection) {
+	/** @type {Map<string, string>} */
+	const subscriptions = new Map();
+	connection.onRequest(lsp.RegistrationRequest.type, ({ registrations }) => {
+		const unsupported = registrations.find(
+			({ method }) =>
+				method !== lsp.DidChangeConfigurationNotification.method &&
+				method !== lsp.DidChangeWatchedFilesNotification.method,
+		);
+		if (unsupported) {
+			throw new lsp.ResponseError(
+				lsp.ErrorCodes.InvalidParams,
+				"Unsupported workspace registration: " + unsupported.method,
+			);
+		}
+		for (const { id, method } of registrations) subscriptions.set(id, method);
+	});
+	connection.onRequest(lsp.UnregistrationRequest.type, ({ unregisterations }) => {
+		const unknown = unregisterations.find(({ id, method }) => subscriptions.get(id) !== method);
+		if (unknown) {
+			throw new lsp.ResponseError(
+				lsp.ErrorCodes.InvalidParams,
+				"Unknown workspace registration: " + unknown.id,
+			);
+		}
+		for (const { id } of unregisterations) subscriptions.delete(id);
+	});
+
+	const rootUri = pathToFileURL(cwd).href;
+	await connection.sendRequest(lsp.InitializeRequest.type, {
+		processId: process.pid,
+		rootUri,
+		workspaceFolders: [{ uri: rootUri, name: "consumer" }],
+		capabilities: {
+			workspace: {
+				didChangeConfiguration: { dynamicRegistration: true },
+				didChangeWatchedFiles: { dynamicRegistration: true },
+			},
+			textDocument: { definition: { linkSupport: true } },
+		},
+	});
+	await connection.sendNotification(lsp.InitializedNotification.type, {});
+}
+
+/**
  * @param {string} cwd
  * @param {ReturnType<typeof checkNavigation>} fixture
  */
@@ -206,20 +260,24 @@ async function checkEditorDefinitions(cwd, { file, text, targets }) {
 	const connection = lsp.createProtocolConnection(server.stdout, server.stdin);
 	// Reject pending requests if the server exits before replying.
 	connection.onClose(() => connection.dispose());
+	let lastMessage = "Connecting to TypeScript";
+	let watcher;
 	const timeout = setTimeout(() => {
-		console.error("TypeScript language server timed out", stderr);
+		console.error("TypeScript language server timed out", lastMessage, stderr);
 		killProcessTree(server.pid);
 	}, 60_000);
 	try {
-		connection.listen();
-		const rootUri = pathToFileURL(cwd).href;
-		await connection.sendRequest(lsp.InitializeRequest.type, {
-			processId: process.pid,
-			rootUri,
-			workspaceFolders: [{ uri: rootUri, name: "consumer" }],
-			capabilities: { textDocument: { definition: { linkSupport: true } } },
+		/** @type {Set<string>} */
+		const changes = new Set();
+		watcher = watch(cwd, { recursive: true }, (_event, name) => changes.add(name ?? cwd));
+		watcher.on("error", (error) => changes.add(error.message));
+		await connection.trace(lsp.Trace.Messages, {
+			log: (message) => {
+				lastMessage = message;
+			},
 		});
-		await connection.sendNotification(lsp.InitializedNotification.type, {});
+		connection.listen();
+		await initializeEditorWorkspace(cwd, connection);
 		const uri = pathToFileURL(file).href;
 		await connection.sendNotification(lsp.DidOpenTextDocumentNotification.type, {
 			textDocument: { uri, languageId: "typescript", version: 1, text },
@@ -253,7 +311,13 @@ async function checkEditorDefinitions(cwd, { file, text, targets }) {
 		if (code !== 1 || stderr.trim() !== "context canceled") {
 			assert.equal(code, 0, stderr || "TypeScript language server failed");
 		}
+		assert.deepEqual(
+			[...changes],
+			[],
+			"The installed project must stay unchanged during editor navigation",
+		);
 	} finally {
+		watcher?.close();
 		clearTimeout(timeout);
 		connection.dispose();
 		if (server.exitCode === null && server.signalCode === null) killProcessTree(server.pid);
