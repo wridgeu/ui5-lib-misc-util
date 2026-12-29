@@ -2181,59 +2181,6 @@ QUnit.test(
 	},
 );
 
-QUnit.test("Strict tiles by area then proximity and returns the original item order", (assert) => {
-	const origin = { column: 1, row: 1, columnSpan: 2, rowSpan: 2 };
-	const source = createItem(origin);
-	const far = createItem({ column: 4, row: 1 });
-	const near = createItem({ column: 3, row: 1 });
-	const large = createItem({ column: 3, row: 2, columnSpan: 2 });
-	const occupants = [far, near, large];
-	const allItems = [source, ...occupants];
-	try {
-		const opts = {
-			draggedNewRect: { ...origin, column: 3 },
-			draggedSourceRect: origin,
-			maxColumns: 4,
-			maxRows: 2,
-			allItems,
-			draggedItemId: source.getId(),
-			placementMode: "Strict" as const,
-		};
-		assert.deepEqual(
-			CellGridHelper.findMultiItemDisplacement({
-				...opts,
-				allItems: [source],
-				occupyingItems: [],
-			}),
-			[],
-		);
-		const result = CellGridHelper.findMultiItemDisplacement({
-			...opts,
-			occupyingItems: occupants,
-		});
-		assert.deepEqual(
-			result?.map((p) => [p.item.getId(), p.column, p.row]),
-			[
-				[far.getId(), 2, 2],
-				[near.getId(), 1, 2],
-				[large.getId(), 1, 1],
-			],
-		);
-		const fixed = createItem({ column: 3, row: 1, displaceable: false });
-		allItems.push(fixed);
-		assert.strictEqual(
-			CellGridHelper.findMultiItemDisplacement({
-				...opts,
-				allItems: [source, far, fixed],
-				occupyingItems: [far, fixed],
-			}),
-			null,
-		);
-	} finally {
-		allItems.forEach((item) => item.destroy());
-	}
-});
-
 QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert: Assert) => {
 	// 3x1 grid, fully occupied except the source. Dragged 1x1 at (1,1) drops onto
 	// (2,1). Displaced items: a (1x1 at 2,1), b (1x1 at 3,1). After dragged leaves

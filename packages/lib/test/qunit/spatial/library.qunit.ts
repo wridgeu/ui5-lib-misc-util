@@ -2,22 +2,10 @@ import Log from "sap/base/Log";
 import DataType from "sap/ui/base/DataType";
 import Lib from "sap/ui/core/Lib";
 import library, {
-	BarcodeEmptyBehavior,
-	BarcodeErrorCode,
-	BarcodeErrorCorrectionLevel,
 	BarcodeRotation,
-	BarcodeSymbology,
-	ConfirmActionType,
-	ConfirmHoldVariant,
-	ConfirmMethod,
-	ConfirmMode,
 	FillDirection,
 	FillScope,
 	Rotation,
-	StackCarrier,
-	StackLabelMode,
-	StackOrientation,
-	StackShape,
 } from "ui5/misc/util/library";
 import { FILL_DIRECTIONS, FILL_SCOPES } from "../../shared/engine-fuzz-core";
 
@@ -84,12 +72,12 @@ const stringEnums: StringEnumCase[] = [
 	},
 	{
 		name: "ui5.misc.util.spatial.stack.StackOrientation",
-		values: Object.values(StackOrientation),
+		values: ["Front", "Right", "Back", "Left"],
 		rejects: ["front", "Top"],
 	},
 	{
 		name: "ui5.misc.util.spatial.stack.StackLabelMode",
-		values: Object.values(StackLabelMode),
+		values: ["Auto", "Always", "Never"],
 		rejects: ["auto", "None"],
 	},
 	{
@@ -99,33 +87,39 @@ const stringEnums: StringEnumCase[] = [
 	},
 	{
 		name: "ui5.misc.util.barcode.BarcodeEmptyBehavior",
-		values: Object.values(BarcodeEmptyBehavior),
+		values: ["Placeholder", "Collapse"],
 		rejects: ["placeholder", "Hidden"],
 	},
 	{
 		name: "ui5.misc.util.barcode.BarcodeErrorCode",
-		values: Object.values(BarcodeErrorCode),
+		values: [
+			"EMPTY_VALUE",
+			"UNSUPPORTED_SYMBOLOGY",
+			"ENCODING_FAILED",
+			"ENCODER_LOAD_FAILED",
+			"GENERATOR_DESTROYED",
+		],
 		rejects: ["empty_value", "UNKNOWN"],
 	},
 	{
 		name: "ui5.misc.util.actions.ConfirmMode",
-		values: Object.values(ConfirmMode),
+		values: ["Slide", "Hold"],
 		rejects: ["hold", "Tap"],
 	},
 	{
 		name: "ui5.misc.util.actions.ConfirmActionType",
-		values: Object.values(ConfirmActionType),
+		values: ["Default", "Emphasized", "Accept", "Reject", "Attention"],
 		rejects: ["accept", "Transparent"],
 	},
 	{
 		name: "ui5.misc.util.actions.ConfirmHoldVariant",
-		values: Object.values(ConfirmHoldVariant),
+		values: ["Bar", "CircleFill", "CircleRing"],
 		rejects: ["bar", "Circle"],
 	},
 	{
 		name: "ui5.misc.util.actions.ConfirmMethod",
-		values: Object.values(ConfirmMethod),
-		rejects: Object.keys(ConfirmMethod),
+		values: ["slide", "hold", "keyboard", "tap"],
+		rejects: ["Slide", "Hold", "Keyboard", "Tap"],
 	},
 ];
 
@@ -211,9 +205,9 @@ for (const [name, values] of [
 }
 
 for (const [name, fallback] of [
-	["ui5.misc.util.spatial.stack.StackCarrier", StackCarrier.Pallet],
-	["ui5.misc.util.spatial.stack.StackShape", StackShape.Box],
-	["ui5.misc.util.barcode.BarcodeSymbology", BarcodeSymbology.Code128],
+	["ui5.misc.util.spatial.stack.StackCarrier", "Pallet"],
+	["ui5.misc.util.spatial.stack.StackShape", "Box"],
+	["ui5.misc.util.barcode.BarcodeSymbology", "Code128"],
 ] as const) {
 	QUnit.test(`${name}: empty names select the preset and custom names survive`, (assert) => {
 		const type = DataType.getType(name)!;
@@ -226,7 +220,7 @@ QUnit.test(
 	"barcode error correction normalizes letter case and accepts the encoder default",
 	(assert) => {
 		const level = DataType.getType("ui5.misc.util.barcode.BarcodeErrorCorrectionLevel")!;
-		for (const value of ["", ...Object.values(BarcodeErrorCorrectionLevel)]) {
+		for (const value of ["", "L", "M", "Q", "H"]) {
 			const input = `  ${value.toLowerCase()} `;
 			assert.ok(level.isValid(input));
 			assert.strictEqual(level.parseValue(input), value);

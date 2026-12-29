@@ -298,3 +298,44 @@ QUnit.test("invalid grid dimensions and span 0 emit Log.warning", (assert: Asser
 		Log.warning = origWarning;
 	}
 });
+
+QUnit.test(
+	"reports the rejected item and conflicting cell, even inside a present span",
+	(assert: Assert) => {
+		const calls: Array<[string, string | undefined, string | undefined]> = [];
+		const origWarning = Log.warning;
+		Log.warning = ((message: string, details?: string, component?: string) => {
+			calls.push([message, details, component]);
+		}) as typeof Log.warning;
+		try {
+			const items: EngineItem[] = [
+				{ gridX: 1, gridY: 1, spanX: 2 },
+				{ gridX: 2, gridY: 1, present: false },
+				{ gridX: 2, gridY: 1, present: false, label: "second gap" },
+				{ gridX: 2, gridY: 1, label: "overlap" },
+				{ gridX: 0, gridY: 3 },
+			];
+			const rects = calculateLayout(items, 2, 1);
+			assert.ok(rects[0].layout);
+			assert.strictEqual(rects[1].redistributed, true);
+			for (const { layout, redistributed } of rects.slice(2)) {
+				assert.strictEqual(layout, null);
+				assert.strictEqual(redistributed, false);
+			}
+			calculateLayout([], MAX_GRID_CELLS + 1, 1);
+			assert.deepEqual(
+				calls.map(([, label]) => label),
+				["second gap", "overlap", "", ""],
+			);
+			assert.ok(calls[0][0].includes("cell (2,1)"));
+			assert.ok(calls[1][0].includes("cell (2,1)"));
+			assert.ok(calls[2][0].includes("(0,3)"));
+			assert.ok(calls[3][0].includes(String(MAX_GRID_CELLS)));
+			for (const [, , component] of calls) {
+				assert.strictEqual(component, "ui5.misc.util.spatial.dynamicgrid.GridEngine");
+			}
+		} finally {
+			Log.warning = origWarning;
+		}
+	},
+);

@@ -17,11 +17,11 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import { readGridGeometry } from "ui5/misc/util/spatial/GridDomUtils";
 import * as CellGridHelper from "ui5/misc/util/spatial/cellgrid/CellGridHelper";
 import CellGrid, {
-	SWAP_ANIMATION_ID,
 	type $CellGridSettings,
 	type CellGridDragResult,
 	type DisplacementPlacement,
 } from "ui5/misc/util/spatial/cellgrid/CellGrid";
+import { SWAP_ANIMATION_ID } from "ui5/misc/util/spatial/cellgrid/FlipAnimator";
 import type {
 	CellGrid$DropRequestedEvent,
 	CellGrid$DragEndEventParameters,
@@ -55,25 +55,57 @@ function createItem(settings?: $CellGridItemSettings) {
 // ============================================================
 QUnit.module("CellGrid");
 
-QUnit.test("internal rendering delegates do not block skipping or unbalance a clone", (assert) => {
-	const source = new CellGrid();
-	const copy = source.clone("renderDelegate");
-	const count = (grid: CellGrid) =>
-		(grid as unknown as { _iRenderingDelegateCount: number })._iRenderingDelegateCount;
-	try {
-		assert.strictEqual(count(source), 0);
-		assert.strictEqual(count(copy), 0);
-		const consumer = { onAfterRendering() {} };
-		copy.addEventDelegate(consumer);
-		assert.strictEqual(count(copy), 1);
-		copy.removeEventDelegate(consumer);
-		assert.strictEqual(count(copy), 0);
-	} finally {
-		copy.destroy();
-		source.destroy();
-	}
-	assert.strictEqual(count(copy), 0);
-});
+QUnit.test(
+	"internal rendering delegates do not block UI5 render skipping on the grid or its clone",
+	async (assert) => {
+		const source = new CellGrid();
+		const copy = source.clone("renderDelegate");
+		const wrapper = new VBox({ items: [source, copy] });
+		const origRender = CellGridRenderer.render;
+		const rendered: CellGrid[] = [];
+		CellGridRenderer.render = (rm: RenderManager, control: CellGrid) => {
+			rendered.push(control);
+			origRender.call(CellGridRenderer, rm, control);
+		};
+		try {
+			wrapper.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			assert.deepEqual(rendered, [source, copy], "initial render draws both grids");
+
+			rendered.length = 0;
+			wrapper.invalidate();
+			await nextUIUpdate();
+			assert.deepEqual(
+				rendered,
+				[],
+				"parent invalidation skips both grids when only internal delegates are attached",
+			);
+
+			const consumer = { onAfterRendering() {} };
+			copy.addEventDelegate(consumer);
+			wrapper.invalidate();
+			await nextUIUpdate();
+			assert.deepEqual(
+				rendered,
+				[copy],
+				"attaching a consumer delegate opts only the clone back into parent re-renders",
+			);
+
+			copy.removeEventDelegate(consumer);
+			rendered.length = 0;
+			wrapper.invalidate();
+			await nextUIUpdate();
+			assert.deepEqual(
+				rendered,
+				[],
+				"removing the consumer delegate restores render skipping on the clone",
+			);
+		} finally {
+			CellGridRenderer.render = origRender;
+			wrapper.destroy();
+		}
+	},
+);
 
 QUnit.test(
 	"an inherited application delegate runs when the clone's parent renders",
@@ -5041,40 +5073,57 @@ QUnit.test("grip suppressed when item.resizable is false", async (assert: Assert
 	t.destroy();
 });
 
-// `_validateResize` rotation variant has no clean public driver: it requires
-// driving the validator with logical spans on a rotation=90 item, and the
-// keyboard arrow paths translate logical/visual implicitly. The other cases
-// (collision, overrun, span clamp) are covered end-to-end by the keyboard
-// resize tests below ("blocked arrow press paints indicator blocked",
-// "ArrowLeft clamps to 1", etc.) and by the resize commit tests below.
-interface CellGridValidateInternals {
-	_validateResize(
-		item: InstanceType<typeof CellGridItem>,
-		newColSpan: number,
-		newRowSpan: number,
-	): { fits: boolean; collidingItems: InstanceType<typeof CellGridItem>[] };
-}
-
-const validateInternals = (t: InstanceType<typeof CellGrid>): CellGridValidateInternals =>
-	t as unknown as CellGridValidateInternals;
-
 QUnit.module("CellGrid - resize validation under rotation");
 
 QUnit.test(
-	"rotated item: validator operates on logical spans regardless of visual orientation",
-	(assert: Assert) => {
+	"rotated item: keyboard resize validates visual footprint and commits translated logical spans",
+	async (assert: Assert) => {
+		const item = createItem({ key: "a", column: 1, row: 1, title: "A", rotation: 90 });
 		const t = createCellGrid({
 			columns: 4,
 			rows: 2,
-			items: [createItem({ key: "a", column: 1, row: 1, title: "A", rotation: 90 })],
+			resizeEnabled: true,
+			autoUpdate: true,
+			items: [item],
 		});
-		// Rotation 90: logical 1x3 has visual 3x1, fits in a 4x2 grid.
-		const fits = validateInternals(t)._validateResize(t.getItems()[0], 1, 3);
-		assert.ok(fits.fits, "logical 1x3 fits at rotation 90 (visual 3x1)");
-		// Logical 3x1 has visual 1x3, which overflows the 2 rows.
-		const overflows = validateInternals(t)._validateResize(t.getItems()[0], 3, 1);
-		assert.notOk(overflows.fits, "logical 3x1 does not fit at rotation 90 (visual 1x3)");
-		t.destroy();
+		try {
+			t.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
+			const cell = item.getDomRef() as HTMLElement;
+			const indicator = t.getDomRef("dropIndicator") as HTMLElement;
+			cell.focus();
+			dispatchKey(cell, " ", "Space", true);
+
+			// Rotation 90: growing visual width to 3 (logical rowSpan=3, columnSpan=1) fits in 4x2.
+			dispatchKey(cell, "ArrowRight", "ArrowRight");
+			dispatchKey(cell, "ArrowRight", "ArrowRight");
+			assert.ok(
+				indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--valid"),
+				"visual 3x1 (logical 1x3) fits at rotation 90",
+			);
+
+			// Growing visual height to 3 (logical columnSpan=3) overflows the 2 rows.
+			dispatchKey(cell, "ArrowDown", "ArrowDown");
+			assert.ok(
+				indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--valid"),
+				"visual 3x2 (logical 2x3) fits at rotation 90",
+			);
+			dispatchKey(cell, "ArrowDown", "ArrowDown");
+			assert.ok(
+				indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--blocked"),
+				"visual 3x3 (logical 3x3) is blocked by the 2-row bound",
+			);
+
+			// Return to visual 3x1 and commit; logical rowSpan becomes 3 while columnSpan stays 1.
+			dispatchKey(cell, "ArrowUp", "ArrowUp");
+			dispatchKey(cell, "ArrowUp", "ArrowUp");
+			dispatchKey(cell, " ", "Space");
+			assert.strictEqual(item.getColumnSpan(), 1, "logical columnSpan stays 1");
+			assert.strictEqual(item.getRowSpan(), 3, "logical rowSpan grows to 3");
+		} finally {
+			t.destroy();
+		}
 	},
 );
 
@@ -5851,6 +5900,7 @@ QUnit.test("a resize loses ownership when the item moves to a different grid", a
 	cell.focus();
 	dispatchKey(cell, " ", "Space", true);
 	dispatchKey(cell, "ArrowRight", "ArrowRight");
+	assert.ok(indicatorIsVisible(source), "the source grid shows the resize proposal before move");
 	destination.addItem(item);
 	await nextUIUpdate();
 	assert.notOk(indicatorIsVisible(source), "the old grid no longer owns the proposal");
@@ -7729,8 +7779,10 @@ QUnit.test(
 		cellGrid.attachDropRequested(() => assert.step("requested"));
 		cellGrid.attachDrop(() => assert.step("dropped"));
 		dragOverAt(cellGrid, loose, point);
+		assert.ok(indicatorIsVisible(cellGrid), "drop preview is visible before locking");
 		loose.setMovable(false);
 		dragOverAt(cellGrid, loose, point);
+		assert.notOk(indicatorIsVisible(cellGrid), "drop preview clears once the item is locked");
 		dropAt(cellGrid, loose, point);
 		assert.verifySteps([]);
 		assert.strictEqual(loose.getColumn(), 4);
@@ -9389,50 +9441,25 @@ QUnit.test(
 
 		const cell = item.getDomRef() as HTMLElement;
 		const grip = cell.querySelector("[data-cellgrid-resize-grip]") as HTMLElement;
-		const internals = t as unknown as {
-			_onResizePointerDown(e: PointerEvent, g: HTMLElement): void;
-			_onResizePointerMove(e: PointerEvent, it: CellGridItem): void;
-			_onResizePointerUp(e: PointerEvent, it: CellGridItem): void;
-		};
 
 		// Zero-sized rect must abort safely without entering NaN resize state.
 		const origRect = cell.getBoundingClientRect.bind(cell);
 		cell.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
-		internals._onResizePointerDown(
-			new PointerEvent("pointerdown", { button: 0, pointerId: 1 }),
-			grip,
-		);
+		dispatchPointer(grip, "pointerdown", 0, 0);
 		assert.strictEqual(pointerResizeOf(t), undefined, "zero-width rect does not start resize");
 
 		// Restore real rect: track=80px, gap=20px => pitch=100px per column.
 		// Dragging +400px (4 pitches) must grow span from 1 to 5 (not 6 as gap-ignoring 400/80=5 would).
 		cell.getBoundingClientRect = origRect;
 		const realRect = origRect();
-		internals._onResizePointerDown(
-			new PointerEvent("pointerdown", { button: 0, pointerId: 2 }),
-			grip,
-		);
+		dispatchPointer(grip, "pointerdown", realRect.right - 1, realRect.bottom - 1);
 		assert.ok(pointerResizeOf(t), "resize started");
 		assert.ok(
 			Math.abs(pointerResizeOf(t)!.cellSize.width - 100) < 2,
 			`pitch includes gap (~100px, got ${pointerResizeOf(t)!.cellSize.width})`,
 		);
-		internals._onResizePointerMove(
-			new PointerEvent("pointermove", {
-				pointerId: 2,
-				clientX: realRect.right + 400,
-				clientY: realRect.bottom,
-			}),
-			item,
-		);
-		internals._onResizePointerUp(
-			new PointerEvent("pointerup", {
-				pointerId: 2,
-				clientX: realRect.right + 400,
-				clientY: realRect.bottom,
-			}),
-			item,
-		);
+		dispatchPointer(grip, "pointermove", realRect.right + 400, realRect.bottom);
+		dispatchPointer(grip, "pointerup", realRect.right + 400, realRect.bottom);
 		assert.strictEqual(
 			item.getColumnSpan(),
 			5,
@@ -9495,35 +9522,23 @@ QUnit.test(
 		const nestedDom = nested.getDomRef() as HTMLElement;
 		const nestedGrip = nestedDom.querySelector("[data-cellgrid-resize-grip]") as HTMLElement;
 		const nestedRect = nestedDom.getBoundingClientRect();
-		const internals = t as unknown as {
-			_onResizePointerDown(e: PointerEvent, g: HTMLElement): void;
-			_onResizePointerMove(e: PointerEvent, it: CellGridItem): void;
-			_onResizePointerUp(e: PointerEvent, it: CellGridItem): void;
-		};
-		internals._onResizePointerDown(
-			new PointerEvent("pointerdown", { button: 0, pointerId: 10 }),
+		dispatchPointer(nestedGrip, "pointerdown", nestedRect.right - 1, nestedRect.bottom - 1);
+		dispatchPointer(
 			nestedGrip,
-		);
-		internals._onResizePointerMove(
-			new PointerEvent("pointermove", {
-				pointerId: 10,
-				clientX: nestedRect.right + nestedRect.width,
-				clientY: nestedRect.bottom,
-			}),
-			nested,
+			"pointermove",
+			nestedRect.right + nestedRect.width,
+			nestedRect.bottom,
 		);
 		assert.strictEqual(
 			indicator.style.position,
 			"absolute",
 			"nested resize preview sets absolute position on indicator",
 		);
-		internals._onResizePointerUp(
-			new PointerEvent("pointerup", {
-				pointerId: 10,
-				clientX: nestedRect.right + nestedRect.width,
-				clientY: nestedRect.bottom,
-			}),
-			nested,
+		dispatchPointer(
+			nestedGrip,
+			"pointerup",
+			nestedRect.right + nestedRect.width,
+			nestedRect.bottom,
 		);
 		assertClean("pointer resize commit");
 
@@ -10072,11 +10087,12 @@ QUnit.test(
 		const { grid, item, cell } = await gestureGrid();
 		try {
 			grid.attachDragStart(() => {
+				assert.step("dragStart");
 				grid.removeItem(item);
 			});
 			grid.attachPress(() => assert.step("press"));
 			grid.ontap({ target: cell } as unknown as jQuery.Event);
-			assert.verifySteps([]);
+			assert.verifySteps(["dragStart"]);
 		} finally {
 			grid.destroy();
 			item.destroy();
@@ -10508,25 +10524,20 @@ QUnit.test(
 
 			let resizeFired = false;
 			grid.attachResizeRequested(() => {
+				assert.step("requested");
 				item.setColumn(2);
 			});
 			grid.attachResize(() => {
 				resizeFired = true;
 			});
 
-			(
-				grid as unknown as {
-					_resizeController: {
-						commitResize(
-							it: CellGridItem,
-							cols: number,
-							rows: number,
-							ev: undefined,
-						): void;
-					};
-				}
-			)._resizeController.commitResize(item, 2, 1, undefined);
+			const cell = item.getDomRef() as HTMLElement;
+			cell.focus();
+			dispatchKey(cell, " ", "Space", true);
+			dispatchKey(cell, "ArrowRight", "ArrowRight");
+			dispatchKey(cell, " ", "Space");
 
+			assert.verifySteps(["requested"]);
 			assert.notOk(resizeFired, "resize event aborted after item moved during request");
 			assert.strictEqual(item.getColumnSpan(), 1, "original span preserved");
 		} finally {

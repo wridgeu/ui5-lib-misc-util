@@ -285,10 +285,16 @@ QUnit.test(
 		clock.tick(500);
 		controller.onQueueThenDestroy();
 		clock.tick(1500);
-		controller.onExit();
-		clock.tick(500);
 		assert.strictEqual(first.destroy.callCount, 1, "original closed only when replaced");
-		assert.strictEqual(second.destroy.callCount, 1, "replacement closed on exit");
+		assert.strictEqual(second.destroy.callCount, 0, "replacement still alive before exit");
+		controller.onExit();
+		assert.strictEqual(second.destroy.callCount, 1, "replacement closed synchronously on exit");
+		clock.tick(500);
+		assert.strictEqual(
+			second.destroy.callCount,
+			1,
+			"cancelled timer cannot re-destroy replacement",
+		);
 		controller.destroy();
 	},
 );

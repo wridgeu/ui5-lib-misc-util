@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	globSync,
+	mkdtempSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -17,7 +25,6 @@ import { checkLlmsArtifacts } from "./check-llms.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApi } from "./extract-api.mjs";
 import {
-	collectGuideSections,
 	collectGuideSidebar,
 	expandSnippetInclude,
 	GUIDE_GROUPS,
@@ -69,18 +76,27 @@ describe("resolveLlmsUrlBase and resolveRepoRefFromBase", () => {
 
 describe("summary and snippet helpers", () => {
 	it("keeps GUIDE_GROUPS curated labels in sync with the files under docs/", () => {
-		const sections = collectGuideSections(ROOT);
-		const discovered = new Set(
-			sections.flatMap((section) => section.guides.map((guide) => guide.slug)),
-		);
-		const curated = new Set(GUIDE_GROUPS.flatMap((group) => Object.keys(group.items)));
-		assert.deepEqual([...curated].toSorted(), [...discovered].toSorted());
+		const discovered = globSync("**/*.md", { cwd: join(ROOT, "docs") })
+			.map((file) => file.replaceAll("\\", "/"))
+			.filter((file) => file !== "README.md" && !file.startsWith("archive/"))
+			.map((file) => file.replace(/\/README\.md$/, "/index.md").slice(0, -".md".length))
+			.toSorted();
+		const curated = GUIDE_GROUPS.flatMap((group) => Object.keys(group.items)).toSorted();
+		assert.deepEqual(curated, discovered);
 		const sidebar = collectGuideSidebar(ROOT);
-		const sidebarLinks = new Set([
-			...sidebar.guides.flatMap((group) => group.items.map((item) => item.link)),
-			...sidebar.recipes.flatMap((group) => group.items.map((item) => item.link)),
-		]);
-		assert.equal(sidebarLinks.size, discovered.size);
+		const sidebarSlugs = [
+			...sidebar.guides.flatMap((group) =>
+				group.items.map((item) =>
+					item.link.replace(/^\/guides\//, "").replace(/\/$/, "/index"),
+				),
+			),
+			...sidebar.recipes.flatMap((group) =>
+				group.items.map((item) =>
+					item.link.replace(/^\/guides\//, "").replace(/\/$/, "/index"),
+				),
+			),
+		].toSorted();
+		assert.deepEqual(sidebarSlugs, discovered);
 	});
 
 	it("keeps literal spaces and treats only live HTML attributes as links", () => {
@@ -488,10 +504,7 @@ describe("build-llms-txt", () => {
 			const { links } = markdownTargets(markdown.parse(res.llmsFullTxt, {}));
 			assert.ok(links.length > 0, "expected links in llms-full.txt");
 			for (const href of links) {
-				assert.ok(
-					URL.canParse(href),
-					`expected absolute URL in llms-full.txt: ${href}`,
-				);
+				assert.ok(URL.canParse(href), `expected absolute URL in llms-full.txt: ${href}`);
 			}
 		});
 

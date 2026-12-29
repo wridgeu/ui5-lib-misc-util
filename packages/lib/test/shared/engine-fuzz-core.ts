@@ -331,7 +331,8 @@ function checkCoverage(
 			const dy = Math.min(top + height, bin.top + bin.height) - Math.max(top, bin.top);
 			if (dx > 0 && dy > 0) covered += dx * dy;
 		}
-		if (redistributed !== Math.abs(width * height - covered) <= TOL) {
+		const fullyCovered = Math.abs(width * height - covered) <= TOL;
+		if (redistributed !== fullyCovered) {
 			return `gap at ${i} reported redistributed=${redistributed} with ${covered} of ${width * height} covered`;
 		}
 	}

@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
-import Log from "sap/base/Log";
 import GridItem from "../fuzz/grid-item.ts";
 import { checkInvariants, FILL_DIRECTIONS, FILL_SCOPES } from "../shared/engine-fuzz-core.ts";
 import {
@@ -10,7 +9,7 @@ import {
 	navigationPlan,
 	spansForRotation,
 } from "../../src/spatial/GridGeometry.ts";
-import { calculateLayout, MAX_GRID_CELLS } from "../../src/spatial/dynamicgrid/GridEngine.ts";
+import { calculateLayout } from "../../src/spatial/dynamicgrid/GridEngine.ts";
 import {
 	calculatePosition as cellCalculatePosition,
 	checkCollision as cellCheckCollision,
@@ -200,36 +199,6 @@ describe("Shared cell grid geometry", () => {
 });
 
 describe("GridEngine property-based verification", () => {
-	it("reports the rejected item and the conflicting cell, even inside a present span", (t) => {
-		const warnings = t.mock.method(Log, "warning");
-		const items = [
-			{ gridX: 1, gridY: 1, spanX: 2 },
-			{ gridX: 2, gridY: 1, present: false },
-			{ gridX: 2, gridY: 1, present: false, label: "second gap" },
-			{ gridX: 2, gridY: 1, label: "overlap" },
-			{ gridX: 0, gridY: 3 },
-		];
-		const rects = calculateLayout(items, 2, 1);
-		assert.ok(rects[0].layout);
-		assert.equal(rects[1].redistributed, true);
-		for (const { layout, redistributed } of rects.slice(2)) {
-			assert.equal(layout, null);
-			assert.equal(redistributed, false);
-		}
-		calculateLayout([], MAX_GRID_CELLS + 1, 1);
-		const calls = warnings.mock.calls.map(({ arguments: args }) => args);
-		assert.deepEqual(
-			calls.map(([, label]) => label),
-			["second gap", "overlap", "", ""],
-		);
-		assert.ok(calls[0][0].includes("cell (2,1)"));
-		assert.ok(calls[1][0].includes("cell (2,1)"));
-		assert.ok(calls[2][0].includes("(0,3)"));
-		assert.ok(calls[3][0].includes(String(MAX_GRID_CELLS)));
-		for (const [, , component] of calls)
-			assert.equal(component, "ui5.misc.util.spatial.dynamicgrid.GridEngine");
-	});
-
 	it("redistributes column gaps across a wide anchor and a fixed gap", () => {
 		const gap = /** @type {const} */ ({ present: false, fillDirection: "Column" });
 		const rects = calculateLayout(

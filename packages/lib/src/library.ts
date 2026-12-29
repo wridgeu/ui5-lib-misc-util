@@ -312,13 +312,6 @@ export const BarcodeRotation = {
 } as const satisfies {
 	[K in keyof typeof Rotation]: (typeof Rotation)[K] & BarcodeRotationType;
 };
-// Ensure every angle in BarcodeRotationType is present as a runtime constant.
-type _MissingBarcodeRotation = Exclude<
-	BarcodeRotationType,
-	(typeof BarcodeRotation)[keyof typeof BarcodeRotation]
->;
-const _allBarcodeRotationsCovered: _MissingBarcodeRotation extends never ? true : never = true;
-void _allBarcodeRotationsCovered;
 
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCode`.
@@ -661,7 +654,15 @@ DataType.createType(
 
 DataType.registerEnum("ui5.misc.util.barcode.BarcodeEmptyBehavior", BarcodeEmptyBehavior);
 
-const barcodeRotationValues = new Set<number>(Object.values(BarcodeRotation));
+// Compile-time guard: fails if BarcodeRotation omits any angle from BarcodeRotationType.
+const barcodeRotationValues: ReadonlySet<number> = new Set<
+	Exclude<
+		BarcodeRotationType,
+		(typeof BarcodeRotation)[keyof typeof BarcodeRotation]
+	> extends never
+		? BarcodeRotationType
+		: never
+>(Object.values(BarcodeRotation));
 DataType.createType(
 	"ui5.misc.util.barcode.BarcodeRotation",
 	{

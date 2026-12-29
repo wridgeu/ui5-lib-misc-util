@@ -10,7 +10,7 @@ const CONTROLLER_NAME = "demo.util.app.controller.DialogProgrammatic";
 
 type Scope = { createId: (id: string) => string; controller: undefined };
 type Props = {
-	content: (scope: Scope) => Control | Promise<Control>;
+	content: (scope: Scope) => Control | Control[] | Promise<Control | Control[]>;
 	configure?: (overlay: unknown) => void;
 	onData?: (data: object) => void;
 	beginButton?: { press: (event: unknown, close: () => void) => void };
@@ -48,18 +48,24 @@ QUnit.test(
 			destroy: () => undefined,
 		});
 		const setBusy = this.stub();
-		const button = { setBusy, isDestroyed: () => true };
+		let buttonDestroyed = false;
+		const button = { setBusy, isDestroyed: () => buttonDestroyed };
 		controller.onPromiseOpen({ getSource: () => button } as never);
 		const delayed = Promise.resolve(props().content(scope));
 		const owned = controller as unknown as Record<string, JSONModel>;
 		const destroy = ["_orderModel", "_complexFormModel", "_xmlFormModel", "_counterModel"].map(
 			(key) => this.spy(owned[key], "destroy"),
 		);
+		buttonDestroyed = true;
 		controller.onExit();
 		opened.reject(new Error("owner disposed"));
-		const settled = await Promise.race([delayed.then(() => true), settle().then(() => false)]);
+		const content = await Promise.race([delayed, settle().then(() => "timed-out")]);
 		await settle();
-		assert.ok(settled, "the content promise finishes even when the timer is cancelled");
+		assert.deepEqual(
+			content,
+			[],
+			"the content promise resolves empty without leaking a control when cancelled",
+		);
 		assert.ok(
 			destroy.every((spy) => spy.calledOnce),
 			"every dialog model released once",

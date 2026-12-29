@@ -12,7 +12,7 @@ const SWAP_ANIMATION_EASING = "ease-out";
 /**
  * Identifier used to tag the swap-displacement animation so back-to-back
  * swaps can find and cancel the prior in-flight animation on a given item
- * via `dom.getAnimations()`. Exported for tests; not part of the public API.
+ * via `dom.getAnimations()`.
  *
  * @internal
  */

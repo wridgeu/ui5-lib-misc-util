@@ -1390,11 +1390,6 @@ export default class BasicCellGrid extends Control {
 		this._lastAnnouncedIndicator = undefined;
 	}
 
-	/** @internal Exposed for unit tests. */
-	_readGridGeometry(): GridTrackGeometry {
-		return readGridGeometry(this._getGridDomRef());
-	}
-
 	/** Moves focus to the item at `index`; onfocusin moves the tab stop. */
 	private _focusItem(index: number): void {
 		const items = this._getVisibleItems();

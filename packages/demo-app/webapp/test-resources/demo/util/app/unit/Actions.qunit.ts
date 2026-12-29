@@ -30,9 +30,13 @@ function setup(
 	return { controller, internals };
 }
 
+function nextMacrotask(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** Lets the stubbed bundle promise from setup() settle, as the real async load does later. */
 function bundleLoaded(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, 0));
+	return nextMacrotask();
 }
 
 QUnit.module("Actions controller");
@@ -49,7 +53,7 @@ QUnit.test(
 		const reads = this.spy(internals.actions, "getModel");
 		const settled = await Promise.race([
 			Promise.all([active, queued]).then(() => true),
-			bundleLoaded().then(() => false),
+			nextMacrotask().then(() => false),
 		]);
 		assert.ok(settled, "both promises settle before the next timer");
 		assert.strictEqual(writes.callCount, 0);

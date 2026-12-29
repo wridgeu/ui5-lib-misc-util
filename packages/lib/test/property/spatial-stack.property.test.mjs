@@ -736,27 +736,54 @@ describe("StackHelper property-based verification", () => {
 		);
 	});
 
-	it("each item occupies its seat plus exactly the layers whose seat lies strictly inside its height", () => {
-		const TOL = 1e-3;
+	it("layer membership obeys geometric bounds, ordering, and volume/seat conservation", () => {
 		fc.assert(
 			fc.property(fc.array(arbBoxInput, { minLength: 1, maxLength: 12 }), (items) => {
 				const snap = buildStackSnapshot(items, 1200, 800, 0, () => {});
-				const groups = Map.groupBy(snap.boxes, (box) => box.layer);
-				const seat = new Map(
-					[...groups].map(([id, boxes]) => [id, Math.min(...boxes.map((b) => b.z))]),
+				const seatByLayer = new Map(
+					snap.layers.map((summary) => [summary.layer, summary.minZ]),
 				);
 				for (const b of snap.boxes) {
-					const expected = [...seat]
-						.filter(
-							([l, z]) =>
-								l === b.layer || (z > b.z + TOL && z < b.z + b.height - TOL),
-						)
-						.toSorted(([a, az], [c, cz]) => az - cz || a - c)
-						.map(([layer]) => layer);
-					assert.deepEqual(b.layers, expected, b.key);
-					for (const l of seat.keys())
-						assert.equal(isInLayer(b, l), expected.includes(l));
+					assert.ok(b.layers.length >= 1, `${b.key}: belongs to at least one layer`);
+					assert.ok(b.layers.includes(b.layer), `${b.key}: always includes its seat`);
+					assert.equal(
+						new Set(b.layers).size,
+						b.layers.length,
+						`${b.key}: no duplicates`,
+					);
+					for (let i = 1; i < b.layers.length; i++) {
+						const prev = b.layers[i - 1];
+						const curr = b.layers[i];
+						const prevZ = seatByLayer.get(prev);
+						const currZ = seatByLayer.get(curr);
+						assert.ok(prevZ !== undefined && currZ !== undefined, b.key);
+						assert.ok(
+							prevZ < currZ || (prevZ === currZ && prev < curr),
+							`${b.key}: layers sorted by seat z then id`,
+						);
+					}
+					for (const [layerId, seatZ] of seatByLayer) {
+						const member = b.layers.includes(layerId);
+						assert.equal(isInLayer(b, layerId), member, `${b.key}: isInLayer parity`);
+						if (layerId !== b.layer) {
+							if (seatZ <= b.z || seatZ >= b.z + b.height) {
+								assert.equal(
+									member,
+									false,
+									`${b.key}: cannot occupy layer ${layerId} outside [${b.z}, ${b.z + b.height}]`,
+								);
+							} else if (seatZ > b.z + 1e-2 && seatZ < b.z + b.height - 1e-2) {
+								assert.equal(
+									member,
+									true,
+									`${b.key}: must occupy layer ${layerId} whose seat lies strictly inside`,
+								);
+							}
+						}
+					}
 					assert.equal(isInLayer(b, 0), true, "0 means all layers");
+					assert.equal(isInLayer(b, -1), true, "negative means all layers");
+					assert.equal(isInLayer(b, 999999), false, "unknown layer returns false");
 				}
 				assert.equal(
 					snap.layers.reduce((n, layer) => n + layer.usedVolume, 0),

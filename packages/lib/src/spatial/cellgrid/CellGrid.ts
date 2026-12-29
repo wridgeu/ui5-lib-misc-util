@@ -45,9 +45,6 @@ import type CellGridDragResult from "./CellGridDragResult";
 import type DisplacementPlacement from "./DisplacementPlacement";
 import type Rotation from "./Rotation";
 
-/** @internal */
-export { SWAP_ANIMATION_ID } from "./FlipAnimator";
-
 export type { default as CellGridDragResult } from "./CellGridDragResult";
 export type { default as DisplacementPlacement } from "./DisplacementPlacement";
 
@@ -1471,41 +1468,6 @@ export default class CellGrid extends Control {
 			return { columnSpan: rowSpan, rowSpan: colSpan };
 		}
 		return { columnSpan: colSpan, rowSpan };
-	}
-
-	/**
-	 * Validates a proposed resize for `item`. Delegates to
-	 * `CellGridResizeController#validateResize` (using `checkCollision` on the
-	 * item's frame, supporting nested inner frames) with the item itself
-	 * excluded from the scan, rejecting spans below the 1x1 floor.
-	 *
-	 * Caller passes _logical_ spans (the values that will be written to
-	 * `setColumnSpan` / `setRowSpan`); the helper handles the rotation
-	 * translation internally.
-	 *
-	 * @internal Exposed for unit tests.
-	 */
-	_validateResize(
-		item: CellGridItem,
-		newColSpan: number,
-		newRowSpan: number,
-	): { fits: boolean; collidingItems: CellGridItem[] } {
-		return this._resizeController.validateResize(item, newColSpan, newRowSpan);
-	}
-
-	/** @internal Exposed for unit tests. */
-	_onResizePointerDown(event: PointerEvent, grip: HTMLElement): void {
-		this._resizeController.onPointerDown(event, grip);
-	}
-
-	/** @internal Exposed for unit tests. */
-	_onResizePointerMove(event: PointerEvent, item: CellGridItem): void {
-		this._resizeController.onPointerMove(event, item);
-	}
-
-	/** @internal Exposed for unit tests. */
-	_onResizePointerUp(event: PointerEvent, item: CellGridItem): void {
-		this._resizeController.onPointerUp(event, item);
 	}
 
 	/**

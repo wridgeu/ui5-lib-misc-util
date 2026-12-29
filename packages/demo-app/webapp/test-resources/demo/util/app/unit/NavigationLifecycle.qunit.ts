@@ -32,9 +32,15 @@ async function fixture(
 		close: sandbox.stub(),
 		destroy: sandbox.stub(),
 	};
+	let lastOpenOptions: { content?: () => unknown } | undefined;
 	sandbox.stub(controller, "getOwnerComponent").returns({
 		getMessageBoxSequencer: () => sequencer,
-		getDialogManager: () => ({ open: () => handle }),
+		getDialogManager: () => ({
+			open: (options?: { content?: () => unknown }) => {
+				lastOpenOptions = options;
+				return handle;
+			},
+		}),
 		getModel: () => ({ getResourceBundle: () => ({ getText: (key: string) => key }) }),
 	} as never);
 	sandbox.stub(controller, "getView").returns(view);
@@ -47,6 +53,7 @@ async function fixture(
 		sequencer,
 		handle,
 		clock,
+		lastOpenOptions: () => lastOpenOptions,
 		leave() {
 			nav.to(destination, "show");
 		},
@@ -123,10 +130,13 @@ QUnit.test(
 			controller.onTimedProviderClose();
 			demo.leave();
 			assert.ok(demo.handle.close.calledOnce, "the current dialog leaves with its page");
+			// Advance past the timer while still hidden so onOpenDialog() cannot mask a leaked timer.
+			demo.clock.tick(2500);
+			assert.ok(demo.handle.close.calledOnce, "the timer was cancelled on hide");
 			demo.returnToDemo();
 			controller.onOpenDialog();
 			demo.clock.tick(2500);
-			assert.ok(demo.handle.close.calledOnce, "the timer has been cancelled");
+			assert.ok(demo.handle.close.calledOnce, "reopening after return stays open");
 		} finally {
 			demo.destroy();
 		}
@@ -138,15 +148,36 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert) {
 		const controller = new DialogProgrammatic("demo.util.app.controller.DialogProgrammatic");
 		const demo = await fixture(this, controller);
+		const setTimeoutSpy = sinon.spy(window, "setTimeout");
+		const clearTimeoutSpy = sinon.spy(window, "clearTimeout");
 		try {
 			controller.onPromiseReuseOpen();
+			const content = demo.lastOpenOptions()?.content;
+			assert.strictEqual(
+				typeof content,
+				"function",
+				"open received an async content factory",
+			);
+			const pendingContent = Promise.resolve(content!());
+			assert.ok(setTimeoutSpy.calledOnce, "delayed content timer is scheduled");
 			demo.leave();
 			assert.ok(
 				demo.handle.destroy.calledOnce,
 				"in-flight reuse handle is destroyed so no empty dialog is cached",
 			);
-			demo.clock.tick(1000);
+			assert.ok(clearTimeoutSpy.calledOnce, "delayed content timer was cleared");
+			assert.ok(
+				demo.handle.destroy.calledBefore(clearTimeoutSpy),
+				"handle.destroy() runs before the delayed content timer is cleared and settled",
+			);
+			assert.deepEqual(
+				await pendingContent,
+				[],
+				"cancelled content factory resolves empty without leaking a Text control",
+			);
 		} finally {
+			clearTimeoutSpy.restore();
+			setTimeoutSpy.restore();
 			demo.destroy();
 		}
 	},

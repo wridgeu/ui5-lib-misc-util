@@ -235,7 +235,7 @@ QUnit.test(
 		const sparse = { columns: 5, rows: 3, items: [{ key: "chosen", column: 2, row: 1 }] };
 		const layouts = new JSONModel({ default: initial, sparse });
 		const model = new JSONModel({ items: [] });
-		this.stub(model, "loadData").callsFake(async () => {
+		const loadData = this.stub(model, "loadData").callsFake(async () => {
 			await Promise.resolve();
 			model.setData(initial);
 		});
@@ -245,6 +245,7 @@ QUnit.test(
 			cellgrid: model,
 		});
 		controller.onResetLayout();
+		assert.ok(loadData.notCalled, "Reset uses the preloaded preset without async loadData");
 		assert.strictEqual(model.getProperty("/items/0/key"), "original", "Reset is synchronous");
 		controller.onLayoutPresetChange({
 			getParameter: () => ({ getKey: () => "sparse" }),

@@ -71,28 +71,6 @@ export interface GridShellControl extends Control {
 }
 
 /**
- * Returns `true` when the control will emit a header element (either via its
- * `header` aggregation or via `title` / `subtitle`).
- *
- * @internal
- */
-function hasGridHeader(control: GridShellControl): boolean {
-	return (
-		control.getHeader().length > 0 || control.getTitle() !== "" || control.getSubtitle() !== ""
-	);
-}
-
-/**
- * Returns the header element id (`<controlId>-header`) when a header will be
- * rendered, or `null` when no header is emitted.
- *
- * @internal
- */
-function gridHeaderIdIfPresent(control: GridShellControl): string | null {
-	return hasGridHeader(control) ? `${control.getId()}-header` : null;
-}
-
-/**
  * Renders the outer layout wrapper `<div id="{id}" class="{classPrefix}" tabindex="-1">`,
  * applying tooltip, `--sharp`, any extra modifier classes, and inline `width` / `height`,
  * then invokes `renderBody` before closing the wrapper.
@@ -185,7 +163,9 @@ export function renderGridShell(
 	accent: string | undefined,
 	renderBody: () => void,
 ): void {
-	const headerId = gridHeaderIdIfPresent(control);
+	const hasHeader =
+		control.getHeader().length > 0 || control.getTitle() !== "" || control.getSubtitle() !== "";
+	const headerId = hasHeader ? `${control.getId()}-header` : null;
 	const hasExternalLabel =
 		control.getAriaLabelledBy().length > 0 ||
 		LabelEnablement.getReferencingLabels(control).length > 0;

@@ -19,6 +19,7 @@ import type {
 	BasicCellGrid$PressEventParameters,
 } from "ui5/misc/util/spatial/basiccellgrid/BasicCellGrid";
 import type DropAction from "ui5/misc/util/spatial/DropAction";
+import { readGridGeometry } from "ui5/misc/util/spatial/GridDomUtils";
 import BasicCellGridItem from "ui5/misc/util/spatial/basiccellgrid/BasicCellGridItem";
 import BasicCellGridRenderer from "ui5/misc/util/spatial/basiccellgrid/BasicCellGridRenderer";
 import type RenderManager from "sap/ui/core/RenderManager";
@@ -1024,18 +1025,7 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const fakeGeom = (
-			t as unknown as {
-				_readGridGeometry(): {
-					columnTracks: number[];
-					rowTracks: number[];
-					columnGap: number;
-					rowGap: number;
-					insetLeft: number;
-					insetTop: number;
-				};
-			}
-		)._readGridGeometry();
+		const fakeGeom = readGridGeometry(t.getDomRef("grid") as HTMLElement);
 
 		const fakeSession = makeFakeSession();
 		fakeSession.setComplexData("basicCellGridDragged", a);
@@ -1091,18 +1081,7 @@ QUnit.test("dropFilter returning false forces action='Blocked'", async (assert: 
 	// Simulate _onDragOver at col=2 where the filter vetoes the drop.
 	// item is at col=1; drag with no offset means targetCol = dropPos.column.
 	// startPos matches item position so offset is (0,0).
-	const fakeGeom = (
-		t as unknown as {
-			_readGridGeometry(): {
-				columnTracks: number[];
-				rowTracks: number[];
-				columnGap: number;
-				rowGap: number;
-				insetLeft: number;
-				insetTop: number;
-			};
-		}
-	)._readGridGeometry();
+	const fakeGeom = readGridGeometry(t.getDomRef("grid") as HTMLElement);
 
 	const fakeSession = makeFakeSession();
 	fakeSession.setComplexData("basicCellGridDragged", item);
@@ -3476,11 +3455,10 @@ QUnit.test(
 		t.attachDrop((e) => payloads.push(e.getParameters()));
 
 		const internals = t as unknown as {
-			_readGridGeometry(): unknown;
 			_onDrop(e: unknown): void;
 			_dropIndicatorState: unknown;
 		};
-		const geom = internals._readGridGeometry();
+		const geom = readGridGeometry(t.getDomRef("grid") as HTMLElement);
 		const session = {
 			getComplexData(key: string) {
 				if (key === "basicCellGridDragged") return a;
@@ -3569,10 +3547,9 @@ QUnit.test(
 		t.attachDrop((e) => payloads.push(e.getParameters()));
 
 		const internals = t as unknown as {
-			_readGridGeometry(): unknown;
 			_onDrop(e: unknown): void;
 		};
-		const geom = internals._readGridGeometry();
+		const geom = readGridGeometry(t.getDomRef("grid") as HTMLElement);
 		const session = {
 			getComplexData(key: string) {
 				if (key === "basicCellGridDragged") return big;

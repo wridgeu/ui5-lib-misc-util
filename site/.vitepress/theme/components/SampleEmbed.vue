@@ -201,11 +201,14 @@ watch(ui5Theme, (theme) => {
 	}
 });
 
-watch([() => props.requiresBackend, bundleMissing, () => vpRoute.path, activeRoute], () => {
-	if (isFullscreen.value) {
-		setFullscreen(false);
-	}
-});
+watch(
+	[() => props.requiresBackend, bundleMissing, () => vpRoute.path, () => !activeRoute.value],
+	() => {
+		if (isFullscreen.value) {
+			setFullscreen(false);
+		}
+	},
+);
 
 onMounted(() => {
 	isMounted.value = true;

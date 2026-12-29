@@ -1210,3 +1210,72 @@ QUnit.test("convertStackVolume converts cubic linear units to display volume uni
 	assert.ok(Math.abs(convertStackVolume(1728, "in", "ft3") - 1) < 1e-12, "1728 in3 = 1 ft3");
 	assert.strictEqual(convertStackVolume(Number.NaN, "mm", "m3"), 0, "NaN returns 0");
 });
+
+QUnit.test(
+	"multi-layer occupancy respects seat tolerance and orders out-of-order layer IDs by elevation",
+	(assert) => {
+		// Layer 10 sits at z=0, layer 3 sits at z=100 (out-of-order ID), layer 5 sits at z=200.
+		// Tall box starts at z=0 with height=200.0005 (within 1e-3mm of layer 5's seat -> excluded),
+		// while Crossing box reaches z=200.01 (past 1e-3mm tolerance -> includes layer 5).
+		const snap = buildStackSnapshot(
+			[
+				makeBox({
+					key: "tall",
+					x: 0,
+					y: 0,
+					z: 0,
+					length: 200,
+					width: 200,
+					height: 200.0005,
+					layer: 10,
+				}),
+				makeBox({
+					key: "crossing",
+					x: 200,
+					y: 0,
+					z: 0,
+					length: 200,
+					width: 200,
+					height: 200.01,
+					layer: 10,
+				}),
+				makeBox({
+					key: "mid",
+					x: 400,
+					y: 0,
+					z: 100,
+					length: 200,
+					width: 200,
+					height: 100,
+					layer: 3,
+				}),
+				makeBox({
+					key: "top",
+					x: 400,
+					y: 0,
+					z: 200,
+					length: 200,
+					width: 200,
+					height: 100,
+					layer: 5,
+				}),
+			],
+			1200,
+			800,
+			0,
+		);
+		const byKey = new Map(snap.boxes.map((b) => [b.key, b]));
+		assert.deepEqual(
+			byKey.get("tall")?.layers,
+			[10, 3],
+			"excludes layer 5 when top touches seat within 1e-3mm tolerance",
+		);
+		assert.deepEqual(
+			byKey.get("crossing")?.layers,
+			[10, 3, 5],
+			"includes layer 5 once top crosses seat beyond tolerance, sorted by elevation",
+		);
+		assert.deepEqual(byKey.get("mid")?.layers, [3]);
+		assert.deepEqual(byKey.get("top")?.layers, [5]);
+	},
+);

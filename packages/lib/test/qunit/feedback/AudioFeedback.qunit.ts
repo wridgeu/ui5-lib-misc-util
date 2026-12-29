@@ -381,12 +381,21 @@ QUnit.test("delayed tones start silent even when stopped during their lead-in", 
 		assert.ok(feedback.play([{ frequency: 440, duration: 50, delay: 145, gain: 0.3 }]));
 		const gain = (ctx.oscillators[0].connectedTo as MockGainNode).gain;
 		ctx.currentTime += 0.14;
+		const stopTime = ctx.currentTime;
 		feedback.stop();
 		assert.ok(
 			gain.calls.some(
 				(c) => c.method === "setValueAtTime" && c.time === start && (c.value ?? 1) < 0.001,
 			),
 			"a held gain before the scheduled start must not default to full volume",
+		);
+		assert.ok(
+			gain.calls.some(
+				(c) =>
+					(c.method === "cancelAndHoldAtTime" || c.method === "cancelScheduledValues") &&
+					c.time === stopTime,
+			),
+			"stopping during the lead-in cancels the future ramp at the current time",
 		);
 	} finally {
 		feedback.destroy();

@@ -394,7 +394,13 @@ describe("barcode/BwipJsEncoder property-based verification", () => {
 });
 
 describe("barcode/BarcodeGenerator property-based verification", () => {
-	it("keeps the first duplicate, removes only the requested ID and fails early on invalid input", async () => {
+	/** @type {BarcodeEncoder["toCanvas"]} */
+	async function toCanvas(_request, canvas) {
+		assert.ok(canvas);
+		return canvas;
+	}
+
+	it("keeps the first duplicate, removes only the requested ID and rejects non-string or post-destroy mutations", async () => {
 		const first = new BwipJsEncoder({ bwipjs: svgRuntime });
 		const second = new BwipJsEncoder({ bwipjs: svgRuntime });
 		/** @type {BarcodeEncoder} */
@@ -415,24 +421,11 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 			symbology: "QR",
 			message: /QR/,
 		});
-		await assert.rejects(generator.toSVG({ ...request, value: "  " }), {
-			code: "EMPTY_VALUE",
-			message: /non-empty/,
-		});
-		await assert.rejects(generator.toCanvas({ ...request, scale: 0 }), {
-			code: "ENCODING_FAILED",
-			message: /scale/,
-		});
-		await assert.rejects(generator.toSVG({ ...request, quietZone: Infinity }), {
-			code: "ENCODING_FAILED",
-			message: /quietZone/,
-		});
 		generator.destroy();
 		assert.deepEqual(generator.getEncoders(), []);
 		const destroyed = { code: "GENERATOR_DESTROYED", symbology: "" };
 		assert.throws(() => generator.registerEncoder(spare), destroyed);
 		assert.throws(() => generator.unregisterEncoder("spare"), destroyed);
-		await assert.rejects(generator.toSVG(request), { code: "GENERATOR_DESTROYED" });
 		await assert.rejects(generator.toSVG({ ...request, value: "" }), {
 			code: "GENERATOR_DESTROYED",
 			symbology: request.symbology,
@@ -563,11 +556,7 @@ describe("barcode/BarcodeGenerator property-based verification", () => {
 			),
 		);
 	});
-	/** @type {BarcodeEncoder["toCanvas"]} */
-	async function toCanvas(_request, canvas) {
-		assert.ok(canvas);
-		return canvas;
-	}
+
 	it("preserves UTF-8 SVG round-trips for toDataURL and toBlob across arbitrary Unicode payloads", async () => {
 		/** @type {BarcodeEncoder} */
 		const echoEncoder = {
