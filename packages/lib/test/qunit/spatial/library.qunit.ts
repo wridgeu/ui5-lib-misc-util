@@ -2,22 +2,26 @@ import Log from "sap/base/Log";
 import DataType from "sap/ui/base/DataType";
 import Lib from "sap/ui/core/Lib";
 import library, {
+	BarcodeEmptyBehavior,
+	BarcodeErrorCode,
 	BarcodeErrorCorrectionLevel,
 	BarcodeRotation,
 	BarcodeSymbology,
+	ConfirmActionType,
+	ConfirmHoldVariant,
+	ConfirmMethod,
+	ConfirmMode,
 	FillDirection,
 	FillScope,
 	Rotation,
+	StackCarrier,
+	StackLabelMode,
+	StackOrientation,
+	StackShape,
 } from "ui5/misc/util/library";
 import { FILL_DIRECTIONS, FILL_SCOPES } from "../../shared/engine-fuzz-core";
 
-// Library-level cross-cutting tests: every spatial enum the library claims
-// to register must be reachable via DataType lookup, accept its documented
-// values, and reject obvious garbage. A round-trip test here catches future
-// copy-paste mistakes in `library.ts` before they reach a consumer XML
-// view.
-
-QUnit.module("spatial library: enum registration");
+QUnit.module("library: enum registration");
 
 QUnit.test("the grid fuzzers exercise every registered fill direction and scope", (assert) => {
 	assert.deepEqual(FILL_DIRECTIONS.toSorted(), Object.values(FillDirection).toSorted());
@@ -30,6 +34,9 @@ interface StringEnumCase {
 	rejects: string[];
 }
 
+// XML views use the qualified UI5 type names. Exercise those public names
+// independently of library.ts, including misspellings and enum keys that
+// differ from their values.
 const stringEnums: StringEnumCase[] = [
 	{
 		name: "ui5.misc.util.spatial.cellgrid.PlacementMode",
@@ -77,9 +84,49 @@ const stringEnums: StringEnumCase[] = [
 		rejects: ["trailing", "Immediate", ""],
 	},
 	{
+		name: "ui5.misc.util.spatial.stack.StackOrientation",
+		values: Object.values(StackOrientation),
+		rejects: ["front", "Top"],
+	},
+	{
+		name: "ui5.misc.util.spatial.stack.StackLabelMode",
+		values: Object.values(StackLabelMode),
+		rejects: ["auto", "None"],
+	},
+	{
 		name: "ui5.misc.util.spatial.stack.StackLimitMode",
 		values: ["Load", "Total"],
 		rejects: ["load", "Gross", ""],
+	},
+	{
+		name: "ui5.misc.util.barcode.BarcodeEmptyBehavior",
+		values: Object.values(BarcodeEmptyBehavior),
+		rejects: ["placeholder", "Hidden"],
+	},
+	{
+		name: "ui5.misc.util.barcode.BarcodeErrorCode",
+		values: Object.values(BarcodeErrorCode),
+		rejects: ["empty_value", "UNKNOWN"],
+	},
+	{
+		name: "ui5.misc.util.actions.ConfirmMode",
+		values: Object.values(ConfirmMode),
+		rejects: ["hold", "Tap"],
+	},
+	{
+		name: "ui5.misc.util.actions.ConfirmActionType",
+		values: Object.values(ConfirmActionType),
+		rejects: ["accept", "Transparent"],
+	},
+	{
+		name: "ui5.misc.util.actions.ConfirmHoldVariant",
+		values: Object.values(ConfirmHoldVariant),
+		rejects: ["bar", "Circle"],
+	},
+	{
+		name: "ui5.misc.util.actions.ConfirmMethod",
+		values: Object.values(ConfirmMethod),
+		rejects: Object.keys(ConfirmMethod),
 	},
 ];
 
@@ -159,12 +206,21 @@ for (const [name, values] of [
 	});
 }
 
+for (const [name, fallback] of [
+	["ui5.misc.util.spatial.stack.StackCarrier", StackCarrier.Pallet],
+	["ui5.misc.util.spatial.stack.StackShape", StackShape.Box],
+	["ui5.misc.util.barcode.BarcodeSymbology", BarcodeSymbology.Code128],
+] as const) {
+	QUnit.test(`${name}: empty names select the preset and custom names survive`, (assert) => {
+		const type = DataType.getType(name)!;
+		assert.strictEqual(type.parseValue("  "), fallback);
+		assert.strictEqual(type.parseValue(" external "), "external");
+	});
+}
+
 QUnit.test(
-	"barcode presets and normalized error correction agree with their UI5 types",
+	"barcode error correction normalizes letter case and accepts the encoder default",
 	(assert) => {
-		const symbology = DataType.getType("ui5.misc.util.barcode.BarcodeSymbology")!;
-		assert.strictEqual(symbology.parseValue("  "), BarcodeSymbology.Code128);
-		assert.strictEqual(symbology.parseValue(" external "), "external");
 		const level = DataType.getType("ui5.misc.util.barcode.BarcodeErrorCorrectionLevel")!;
 		for (const value of ["", ...Object.values(BarcodeErrorCorrectionLevel)]) {
 			const input = `  ${value.toLowerCase()} `;

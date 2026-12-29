@@ -11,9 +11,13 @@ import type Symbology from "./barcode/BarcodeSymbology";
  * @since 0.1.0
  */
 export const StartCorner = {
+	/** Start at the top of the first column in the current text direction. */
 	TopLeft: "TopLeft",
+	/** Mirror columns while keeping row order. */
 	TopRight: "TopRight",
+	/** Mirror rows while keeping column order. */
 	BottomLeft: "BottomLeft",
+	/** Mirror both rows and columns. */
 	BottomRight: "BottomRight",
 } as const;
 
@@ -23,9 +27,13 @@ export const StartCorner = {
  * @since 0.1.0
  */
 export const Rotation = {
+	/** Keep the original footprint and orientation. */
 	None: 0,
+	/** Turn 90 degrees, exchanging the row and column spans. */
 	Quarter: 90,
+	/** Turn 180 degrees, keeping the original footprint. */
 	Half: 180,
+	/** Turn 270 degrees, exchanging the row and column spans. */
 	ThreeQuarter: 270,
 } as const;
 
@@ -35,7 +43,9 @@ export const Rotation = {
  * @since 0.1.0
  */
 export const PlacementMode = {
+	/** Require an exact fit at the proposed position. */
 	Strict: "Strict",
+	/** Search by Manhattan distance for an available position when the target is blocked. */
 	NearestFit: "NearestFit",
 } as const;
 
@@ -45,8 +55,11 @@ export const PlacementMode = {
  * @since 0.1.0
  */
 export const SwapMode = {
+	/** Block drops onto occupied cells. */
 	None: "None",
+	/** Allow a swap with one occupant. */
 	Single: "Single",
+	/** Allow a swap only if every displaced item can be placed. */
 	Multi: "Multi",
 } as const;
 
@@ -56,8 +69,11 @@ export const SwapMode = {
  * @since 0.1.0
  */
 export const FillDirection = {
+	/** Share the missing cell's width across its row. */
 	Row: "Row",
+	/** Share the missing cell's height along its column. */
 	Column: "Column",
+	/** Leave the missing cell's space empty. */
 	None: "None",
 } as const;
 
@@ -67,7 +83,9 @@ export const FillDirection = {
  * @since 0.1.0
  */
 export const FillScope = {
+	/** Distribute the gap across eligible cells in the row. */
 	All: "All",
+	/** Give the gap to adjacent cells. A row-spanning cell forces row-wide distribution. */
 	Neighbors: "Neighbors",
 } as const;
 
@@ -77,10 +95,15 @@ export const FillScope = {
  * @since 0.1.0
  */
 export const Accent = {
+	/** Use the fixed grey surface across themes. */
 	Grey: "Grey",
+	/** Use the fixed blue surface across themes. */
 	Blue: "Blue",
+	/** Use the fixed red surface across themes. */
 	Red: "Red",
+	/** Use the active theme's group background and border colors. */
 	White: "White",
+	/** Keep the grid transparent and borderless. */
 	None: "None",
 } as const;
 
@@ -90,7 +113,9 @@ export const Accent = {
  * @since 0.1.0
  */
 export const CornerShape = {
+	/** Follow the theme's corner radius for the container and its cells. */
 	Rounded: "Rounded",
+	/** Use square corners regardless of the active theme. */
 	Sharp: "Sharp",
 } as const;
 
@@ -100,10 +125,15 @@ export const CornerShape = {
  * @since 0.1.0
  */
 export const DropAction = {
+	/** Place the item in free space in its current grid. */
 	Move: "Move",
+	/** Relocate occupants to make room for the dragged item. */
 	Swap: "Swap",
+	/** Place the item inside a container's inner grid. */
 	Nest: "Nest",
+	/** Move the item out of a container into the root grid. */
 	Unnest: "Unnest",
+	/** The target cannot accept the item or a drop filter vetoed the move. */
 	Blocked: "Blocked",
 } as const;
 
@@ -113,8 +143,11 @@ export const DropAction = {
  * @since 0.1.0
  */
 export const DebounceMode = {
+	/** Submit the last value after a pause of `debounceMs`. */
 	Trailing: "Trailing",
+	/** Submit the first value immediately and ignore Enter for `debounceMs`. */
 	Leading: "Leading",
+	/** Allow distinct scans immediately. Suppress repeats of the last raw or parsed value. */
 	Dedupe: "Dedupe",
 } as const;
 
@@ -124,9 +157,13 @@ export const DebounceMode = {
  * @since 0.1.0
  */
 export const StackOrientation = {
+	/** Look toward the front edge at `y = baseWidth`. */
 	Front: "Front",
+	/** Look toward the right edge at `x = baseLength`. */
 	Right: "Right",
+	/** Look toward the back edge at `y = 0`. */
 	Back: "Back",
+	/** Look toward the left edge at `x = 0`. */
 	Left: "Left",
 } as const;
 
@@ -136,8 +173,11 @@ export const StackOrientation = {
  * @since 0.1.0
  */
 export const StackCarrier = {
+	/** Draw a pallet with deck boards and supports. */
 	Pallet: "Pallet",
+	/** Use a solid slab under the load. */
 	Platform: "Platform",
+	/** Show the footprint outline without a carrier underneath. */
 	None: "None",
 } as const;
 
@@ -147,8 +187,11 @@ export const StackCarrier = {
  * @since 0.1.0
  */
 export const StackLabelMode = {
+	/** Show labels where there is room on an uncovered face. */
 	Auto: "Auto",
+	/** Show labels even on small or covered faces. */
 	Always: "Always",
+	/** Hide visual labels while keeping tooltips and accessible names. */
 	Never: "Never",
 } as const;
 
@@ -158,7 +201,9 @@ export const StackLabelMode = {
  * @since 0.1.0
  */
 export const StackLimitMode = {
+	/** Measure cargo height from the deck or weight without the carrier. */
 	Load: "Load",
+	/** Measure height from the floor or weight including the carrier. */
 	Total: "Total",
 } as const;
 
@@ -168,9 +213,13 @@ export const StackLimitMode = {
  * @since 0.1.0
  */
 export const StackShape = {
+	/** Closed rectangular carton or case. */
 	Box: "Box",
+	/** Open container with an inner rim, such as a tote. */
 	OpenCrate: "OpenCrate",
+	/** Curved faces for drums or rolls. */
 	Cylinder: "Cylinder",
+	/** Thin separator between layers. */
 	Sheet: "Sheet",
 } as const;
 
@@ -180,19 +229,33 @@ export const StackShape = {
  * @since 0.1.0
  */
 export const BarcodeSymbology = {
+	/** QR Code for plain text or URLs. */
 	QR: "QR",
+	/** QR Code with GS1 application identifiers. */
 	GS1_QR: "GS1_QR",
+	/** Data Matrix for general data. */
 	DataMatrix: "DataMatrix",
+	/** Data Matrix with GS1 application identifiers. */
 	GS1_DataMatrix: "GS1_DataMatrix",
+	/** GS1 application identifiers in Code 128. */
 	GS1_128: "GS1_128",
+	/** Serial Shipping Container Code for a logistics unit. */
 	SSCC18: "SSCC18",
+	/** General-purpose linear barcode. */
 	Code128: "Code128",
+	/** Linear code for uppercase letters, digits and a limited punctuation set. */
 	Code39: "Code39",
+	/** Retail barcode for a GTIN-13. */
 	EAN13: "EAN13",
+	/** Compact retail barcode for a GTIN-8. */
 	EAN8: "EAN8",
+	/** UPC-A retail barcode for a GTIN-12. */
 	UPCA: "UPCA",
+	/** Interleaved 2 of 5 for a GTIN-14. */
 	ITF14: "ITF14",
+	/** Stacked linear barcode. */
 	PDF417: "PDF417",
+	/** Aztec Code with a central finder pattern. */
 	Aztec: "Aztec",
 } as const satisfies { [K in Symbology]: K };
 
@@ -202,7 +265,9 @@ export const BarcodeSymbology = {
  * @since 0.1.0
  */
 export const BarcodeEmptyBehavior = {
+	/** Keep the empty frame visible while waiting for a value. */
 	Placeholder: "Placeholder",
+	/** Remove the empty barcode from the layout until a value arrives. */
 	Collapse: "Collapse",
 } as const;
 
@@ -212,9 +277,13 @@ export const BarcodeEmptyBehavior = {
  * @since 0.1.0
  */
 export const BarcodeRotation = {
+	/** Use the encoder's original orientation. */
 	None: 0,
+	/** Turn the barcode 90 degrees clockwise. */
 	Quarter: 90,
+	/** Turn the barcode upside down. */
 	Half: 180,
+	/** Turn the barcode 90 degrees counterclockwise. */
 	ThreeQuarter: 270,
 } as const;
 
@@ -224,10 +293,15 @@ export const BarcodeRotation = {
  * @since 0.1.0
  */
 export const BarcodeErrorCode = {
+	/** The generator received an empty or whitespace-only payload. */
 	EMPTY_VALUE: "EMPTY_VALUE",
+	/** No available encoder accepted the requested format. */
 	UNSUPPORTED_SYMBOLOGY: "UNSUPPORTED_SYMBOLOGY",
+	/** The encoder failed or returned unusable output. */
 	ENCODING_FAILED: "ENCODING_FAILED",
+	/** Loading the encoder runtime failed. */
 	ENCODER_LOAD_FAILED: "ENCODER_LOAD_FAILED",
+	/** The generator was destroyed before the operation could finish. */
 	GENERATOR_DESTROYED: "GENERATOR_DESTROYED",
 } as const;
 
@@ -237,9 +311,13 @@ export const BarcodeErrorCode = {
  * @since 0.1.0
  */
 export const BarcodeErrorCorrectionLevel = {
+	/** Low QR error correction, leaving the most room for payload. */
 	L: "L",
+	/** Medium QR error correction. */
 	M: "M",
+	/** Quartile QR error correction. */
 	Q: "Q",
+	/** Highest QR error correction, leaving less room for payload. */
 	H: "H",
 } as const satisfies { [K in Exclude<ErrorCorrectionLevel, "">]: K };
 
@@ -249,7 +327,9 @@ export const BarcodeErrorCorrectionLevel = {
  * @since 0.1.0
  */
 export const ConfirmMode = {
+	/** Confirm by dragging the thumb across the track. */
 	Slide: "Slide",
+	/** Confirm by pressing for `holdDurationMs`. */
 	Hold: "Hold",
 } as const;
 
@@ -259,10 +339,15 @@ export const ConfirmMode = {
  * @since 0.1.0
  */
 export const ConfirmActionType = {
+	/** Neutral confirmation for a secondary action. */
 	Default: "Default",
+	/** Highlight the primary confirmation action. */
 	Emphasized: "Emphasized",
+	/** Positive confirmation, such as approving a request. */
 	Accept: "Accept",
+	/** Negative or destructive confirmation, such as cancelling a task. */
 	Reject: "Reject",
+	/** Call attention to a decision that needs caution, such as confirming zero stock. */
 	Attention: "Attention",
 } as const;
 
@@ -272,8 +357,11 @@ export const ConfirmActionType = {
  * @since 0.1.0
  */
 export const ConfirmHoldVariant = {
+	/** Fill a horizontal bar as the hold progresses. */
 	Bar: "Bar",
+	/** Fill a circle outward from its center. */
 	CircleFill: "CircleFill",
+	/** Trace the circular outline clockwise. */
 	CircleRing: "CircleRing",
 } as const;
 
@@ -283,9 +371,13 @@ export const ConfirmHoldVariant = {
  * @since 0.1.0
  */
 export const ConfirmMethod = {
+	/** The drag reached the confirmation threshold. */
 	Slide: "slide",
+	/** The press lasted for the required duration. */
 	Hold: "hold",
+	/** The user completed the two-step keyboard interaction. */
 	Keyboard: "keyboard",
+	/** The user confirmed with a second tap. */
 	Tap: "tap",
 } as const;
 
@@ -296,39 +388,57 @@ export const ConfirmMethod = {
  * @since 0.1.0
  */
 export interface LibraryNamespace {
+	/** Corner that receives logical cell (1, 1) in a compartment grid. */
 	StartCorner: typeof StartCorner;
+	/** Rotation of a CellGrid or item in degrees. Nested grids keep their orientation. */
 	Rotation: typeof Rotation;
+	/** How CellGrid handles conflicting positions during a swap or rotation. */
 	PlacementMode: typeof PlacementMode;
+	/** How many occupants a CellGrid drop may displace. */
 	SwapMode: typeof SwapMode;
+	/** Axis along which a dynamic grid redistributes space from missing cells. */
 	FillDirection: typeof FillDirection;
+	/** Which cells share a gap when `fillDirection` is `Row`. */
 	FillScope: typeof FillScope;
+	/** Surface color of a cell grid. */
 	Accent: typeof Accent;
+	/** Corner treatment for grid and stack containers. */
 	CornerShape: typeof CornerShape;
+	/** Outcome reported by the grid's drop events, including blocked drops. */
 	DropAction: typeof DropAction;
+	/** How ScannerInput treats repeated Enter presses within `debounceMs`. */
 	DebounceMode: typeof DebounceMode;
+	/** Side of the carrier facing the viewer. */
 	StackOrientation: typeof StackOrientation;
+	/** Built-in load carriers for stack views. Custom carriers use their registered names. */
 	StackCarrier: typeof StackCarrier;
+	/** When stack views draw item labels. */
 	StackLabelMode: typeof StackLabelMode;
+	/** Whether height and weight limits include the carrier. */
 	StackLimitMode: typeof StackLimitMode;
+	/** Built-in StackItem shapes. Custom shapes use their registered names. */
 	StackShape: typeof StackShape;
+	/** Barcode formats supported by the built-in encoder. */
 	BarcodeSymbology: typeof BarcodeSymbology;
+	/** How Barcode displays an empty or whitespace-only value. */
 	BarcodeEmptyBehavior: typeof BarcodeEmptyBehavior;
+	/** Clockwise rotation of the barcode in degrees. */
 	BarcodeRotation: typeof BarcodeRotation;
+	/** Machine-readable failure codes for the barcode control and generator. */
 	BarcodeErrorCode: typeof BarcodeErrorCode;
+	/** Redundancy levels for barcode formats that support error correction. */
 	BarcodeErrorCorrectionLevel: typeof BarcodeErrorCorrectionLevel;
+	/** Gesture required to activate a ConfirmAction. */
 	ConfirmMode: typeof ConfirmMode;
+	/** Visual emphasis and semantic color of a ConfirmAction. */
 	ConfirmActionType: typeof ConfirmActionType;
+	/** How ConfirmAction displays progress during a hold gesture. */
 	ConfirmHoldVariant: typeof ConfirmHoldVariant;
+	/** Input method reported by the `confirm` event. */
 	ConfirmMethod: typeof ConfirmMethod;
 }
 
-/**
- * Initialized `ui5.misc.util` library namespace returned by `Lib.init`.
- *
- * @namespace ui5.misc.util
- * @since 0.1.0
- */
-const thisLib = Lib.init({
+const namespace = Lib.init({
 	apiVersion: 2,
 	name: "ui5.misc.util",
 	version: "${version}",
@@ -382,7 +492,40 @@ const thisLib = Lib.init({
 		"ui5.misc.util.spatial.stack.StackItem",
 	],
 	noLibraryCSS: false,
-}) as LibraryNamespace;
+});
+
+/**
+ * Initialized `ui5.misc.util` library namespace returned by `Lib.init`.
+ *
+ * @namespace ui5.misc.util
+ * @since 0.1.0
+ */
+const thisLib: LibraryNamespace = Object.assign(namespace, {
+	StartCorner,
+	Rotation,
+	PlacementMode,
+	SwapMode,
+	FillDirection,
+	FillScope,
+	Accent,
+	CornerShape,
+	DropAction,
+	DebounceMode,
+	StackOrientation,
+	StackCarrier,
+	StackLabelMode,
+	StackLimitMode,
+	StackShape,
+	BarcodeSymbology,
+	BarcodeEmptyBehavior,
+	BarcodeRotation,
+	BarcodeErrorCode,
+	BarcodeErrorCorrectionLevel,
+	ConfirmMode,
+	ConfirmActionType,
+	ConfirmHoldVariant,
+	ConfirmMethod,
+});
 
 function hasBalancedParens(value: string): boolean {
 	let depth = 0;
@@ -415,11 +558,9 @@ DataType.createType(
 	DataType.getType("string"),
 );
 
-thisLib.StartCorner = StartCorner;
 DataType.registerEnum("ui5.misc.util.spatial.compartmentgrid.StartCorner", StartCorner);
 
 const rotationValues = new Set<number>(Object.values(Rotation));
-thisLib.Rotation = Rotation;
 DataType.createType(
 	"ui5.misc.util.spatial.cellgrid.Rotation",
 	{
@@ -430,34 +571,16 @@ DataType.createType(
 	DataType.getType("int"),
 );
 
-thisLib.PlacementMode = PlacementMode;
 DataType.registerEnum("ui5.misc.util.spatial.cellgrid.PlacementMode", PlacementMode);
-
-thisLib.SwapMode = SwapMode;
 DataType.registerEnum("ui5.misc.util.spatial.cellgrid.SwapMode", SwapMode);
-
-thisLib.FillDirection = FillDirection;
 DataType.registerEnum("ui5.misc.util.spatial.dynamicgrid.FillDirection", FillDirection);
-
-thisLib.FillScope = FillScope;
 DataType.registerEnum("ui5.misc.util.spatial.dynamicgrid.FillScope", FillScope);
-
-thisLib.Accent = Accent;
 DataType.registerEnum("ui5.misc.util.spatial.Accent", Accent);
-
-thisLib.CornerShape = CornerShape;
 DataType.registerEnum("ui5.misc.util.spatial.CornerShape", CornerShape);
-
-thisLib.DropAction = DropAction;
 DataType.registerEnum("ui5.misc.util.spatial.DropAction", DropAction);
-
-thisLib.DebounceMode = DebounceMode;
 DataType.registerEnum("ui5.misc.util.scanner.DebounceMode", DebounceMode);
-
-thisLib.StackOrientation = StackOrientation;
 DataType.registerEnum("ui5.misc.util.spatial.stack.StackOrientation", StackOrientation);
 
-thisLib.StackCarrier = StackCarrier;
 DataType.createType(
 	"ui5.misc.util.spatial.stack.StackCarrier",
 	{
@@ -466,19 +589,15 @@ DataType.createType(
 			return typeof v === "string";
 		},
 		parseValue(v: string): string {
-			return typeof v === "string" ? v.trim() || StackCarrier.Pallet : StackCarrier.Pallet;
+			return (typeof v === "string" && v.trim()) || StackCarrier.Pallet;
 		},
 	},
 	DataType.getType("string"),
 );
 
-thisLib.StackLabelMode = StackLabelMode;
 DataType.registerEnum("ui5.misc.util.spatial.stack.StackLabelMode", StackLabelMode);
-
-thisLib.StackLimitMode = StackLimitMode;
 DataType.registerEnum("ui5.misc.util.spatial.stack.StackLimitMode", StackLimitMode);
 
-thisLib.StackShape = StackShape;
 DataType.createType(
 	"ui5.misc.util.spatial.stack.StackShape",
 	{
@@ -486,13 +605,12 @@ DataType.createType(
 			return typeof v === "string";
 		},
 		parseValue(v: string): string {
-			return typeof v === "string" ? v.trim() || "Box" : "Box";
+			return (typeof v === "string" && v.trim()) || StackShape.Box;
 		},
 	},
 	DataType.getType("string"),
 );
 
-thisLib.BarcodeSymbology = BarcodeSymbology;
 DataType.createType(
 	"ui5.misc.util.barcode.BarcodeSymbology",
 	{
@@ -506,11 +624,9 @@ DataType.createType(
 	DataType.getType("string"),
 );
 
-thisLib.BarcodeEmptyBehavior = BarcodeEmptyBehavior;
 DataType.registerEnum("ui5.misc.util.barcode.BarcodeEmptyBehavior", BarcodeEmptyBehavior);
 
 const barcodeRotationValues = new Set<number>(Object.values(BarcodeRotation));
-thisLib.BarcodeRotation = BarcodeRotation;
 DataType.createType(
 	"ui5.misc.util.barcode.BarcodeRotation",
 	{
@@ -521,10 +637,8 @@ DataType.createType(
 	DataType.getType("int"),
 );
 
-thisLib.BarcodeErrorCode = BarcodeErrorCode;
 DataType.registerEnum("ui5.misc.util.barcode.BarcodeErrorCode", BarcodeErrorCode);
 
-thisLib.BarcodeErrorCorrectionLevel = BarcodeErrorCorrectionLevel;
 DataType.createType(
 	"ui5.misc.util.barcode.BarcodeErrorCorrectionLevel",
 	{
@@ -540,16 +654,9 @@ DataType.createType(
 	DataType.getType("string"),
 );
 
-thisLib.ConfirmMode = ConfirmMode;
 DataType.registerEnum("ui5.misc.util.actions.ConfirmMode", ConfirmMode);
-
-thisLib.ConfirmActionType = ConfirmActionType;
 DataType.registerEnum("ui5.misc.util.actions.ConfirmActionType", ConfirmActionType);
-
-thisLib.ConfirmHoldVariant = ConfirmHoldVariant;
 DataType.registerEnum("ui5.misc.util.actions.ConfirmHoldVariant", ConfirmHoldVariant);
-
-thisLib.ConfirmMethod = ConfirmMethod;
 DataType.registerEnum("ui5.misc.util.actions.ConfirmMethod", ConfirmMethod);
 
 export default thisLib;
