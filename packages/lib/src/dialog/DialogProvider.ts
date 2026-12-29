@@ -469,11 +469,10 @@ type OverlayHooks = Pick<
  */
 export default class DialogProvider extends EventProvider implements DialogHandle {
 	private _isOpened = false;
-	private _isOpening = false;
+	private _opening: "idle" | "pending" | "cancelled" = "idle";
 	private _closeFired = false;
 	// From the overlay's beforeClose until the cycle ends.
 	private _closing = false;
-	private _cancelPending = false;
 	private _exitCalled = false;
 	// Set in `destroy()`; checked after every `await` in `open()` so an
 	// in-flight load resolving against a torn-down provider does not open an
@@ -574,8 +573,8 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * its controller, or builds the content-mode shell. In "reuse" cache mode,
 	 * subsequent calls re-invoke `onData()` without rebuilding the overlay.
 	 *
-	 * Returns immediately (resolving `undefined`) when `_isOpening` is already
-	 * `true` or the provider has been destroyed.
+	 * Returns immediately (resolving `undefined`) when another open is pending
+	 * or the provider has been destroyed.
 	 *
 	 * The returned promise rejects if any step throws (typically a rejection
 	 * from the consumer's content Promise or `onData()`, or a fragment/library
@@ -592,8 +591,8 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 */
 	public async open(): Promise<void> {
 		if (this._destroyed) return;
-		if (this._isOpening) return;
-		this._isOpening = true;
+		if (this._opening !== "idle") return;
+		this._opening = "pending";
 
 		try {
 			const props = this._props;
@@ -635,7 +634,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 				// libraries with non-trivial async init (e.g.
 				// sap.ui.richtexteditor bundling TinyMCE).
 				await Promise.all(this._lazyLibraries.map((name) => Lib.load({ name })));
-				if (this._destroyed) return;
+				if (this._cycleEnded()) return;
 			}
 
 			if (this._cacheMode === "reuse" && this._dialog) {
@@ -648,7 +647,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 				: await this._loadFragmentCycle();
 			if (built) this._showFreshCycle();
 		} finally {
-			this._isOpening = false;
+			this._opening = "idle";
 		}
 	}
 
@@ -683,9 +682,14 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * @returns True when a cancel was queued, which the caller must act on
 	 */
 	private _takeCancel(): boolean {
-		if (!this._cancelPending) return false;
-		this._cancelPending = false;
+		if (this._opening !== "cancelled") return false;
+		this._opening = "pending";
 		return true;
+	}
+
+	/** Native dismissal can start or finish while a visible overlay refreshes its data. */
+	private _cycleEnded(): boolean {
+		return this._destroyed || this._closing || this._closeFired;
 	}
 
 	private _resolveCloseSettle: (() => void) | null = null;
@@ -716,11 +720,8 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		props: DialogOpenProperties,
 		overlay: OverlayControl,
 	): Promise<void> {
-		this._closeFired = false;
-		this._exitCalled = false;
-
 		await this._runReopenData(props, overlay);
-		if (this._destroyed) return;
+		if (this._cycleEnded() || overlay.isDestroyed()) return;
 
 		if (this._takeCancel()) {
 			if (this._isOpened) {
@@ -1090,7 +1091,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 					isCustomCloseEvent &&
 					this._cacheMode === "reuse" &&
 					!this._isOpened &&
-					!this._isOpening &&
+					this._opening === "idle" &&
 					this._hasCloseMethod()
 				) {
 					this._closeOverlay();
@@ -1168,8 +1169,8 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 	 * ending the cycle without displaying the overlay.
 	 */
 	public close(): void {
-		if (this._isOpening) {
-			this._cancelPending = true;
+		if (this._opening !== "idle") {
+			this._opening = "cancelled";
 			return;
 		}
 		this._closeOverlay();
@@ -1452,7 +1453,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		// (CLOSE is an internal DialogProvider event, not an overlay event).
 		// Also fire when destroyed mid-open (e.g. during _settleCloseAnimation while
 		// _closeFired still reflects the previous cycle).
-		if (!this._closeFired || this._isOpening) {
+		if (!this._closeFired || this._opening !== "idle") {
 			this._closeFired = true;
 			this.fireEvent("CLOSE");
 		}
@@ -1475,7 +1476,7 @@ export default class DialogProvider extends EventProvider implements DialogHandl
 		this._persistentHandlers = [];
 		this._restoreFocus();
 		this._isOpened = false;
-		this._isOpening = false;
+		this._opening = "idle";
 		super.destroy();
 	}
 }

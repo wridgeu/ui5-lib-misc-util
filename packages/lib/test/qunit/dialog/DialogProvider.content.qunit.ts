@@ -51,7 +51,7 @@ function createProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}):
 interface DialogProviderContentInternals {
 	_dialog: Dialog | Popover | ResponsivePopover | null;
 	_isOpened: boolean;
-	_isOpening: boolean;
+	_opening: string;
 	_closeFired: boolean;
 }
 
@@ -594,6 +594,49 @@ QUnit.test(
 	},
 );
 
+for (const timing of ["beforeClose", "afterClose"] as const) {
+	QUnit.test(`native dismissal during cached onData wins at ${timing}`, async (assert) => {
+		const view = createOwnerView();
+		const gate = Promise.withResolvers<void>();
+		let refresh = false;
+		const provider = createProvider(view, {
+			cacheMode: "reuse",
+			onData: () => (refresh ? gate.promise : undefined),
+		});
+		try {
+			let closed = 0;
+			provider.attachEvent("CLOSE", () => {
+				closed++;
+			});
+			await provider.open();
+			const dialog = internals(provider)._dialog as Dialog;
+			await new Promise<void>((done) => dialog.attachEventOnce("afterOpen", () => done()));
+			const ended = new Promise<void>((done) =>
+				dialog.attachEventOnce("afterClose", () => done()),
+			);
+			let opens = 0;
+			dialog.attachBeforeOpen(() => {
+				opens++;
+			});
+			refresh = true;
+			const pending = provider.open();
+			dialog.close();
+			if (timing === "afterClose") await ended;
+			gate.resolve();
+			await pending;
+			await ended;
+			assert.strictEqual(opens, 0, "delayed data cannot reopen a dismissed overlay");
+			assert.notOk(internals(provider)._isOpened, "provider stays closed");
+			assert.strictEqual(closed, 1, "the dismissed cycle ends once");
+			await provider.open();
+			assert.strictEqual(opens, 1, "explicit reopening still works");
+		} finally {
+			provider.destroy();
+			view.destroy();
+		}
+	});
+}
+
 QUnit.test(
 	"reuse Dialog re-opened during its close animation ends only the old cycle",
 	async (assert: Assert) => {
@@ -695,8 +738,8 @@ QUnit.test(
 		await provider.open();
 
 		assert.strictEqual(
-			internals(provider)._isOpening,
-			false,
+			internals(provider)._opening,
+			"idle",
 			"open() settled instead of waiting for an afterClose that cannot arrive",
 		);
 		assert.notStrictEqual(
