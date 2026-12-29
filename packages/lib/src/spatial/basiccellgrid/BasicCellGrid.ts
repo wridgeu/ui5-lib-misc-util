@@ -15,6 +15,7 @@ import type {
 import Lib from "sap/ui/core/Lib";
 import type DropAction from "../DropAction";
 import {
+	applyRovingTabIndex,
 	markAndCheckRepeat,
 	readGridGeometry,
 	toGridX,
@@ -30,6 +31,12 @@ import {
 import type BasicCellGridDragResult from "./BasicCellGridDragResult";
 import BasicCellGridItem from "./BasicCellGridItem";
 import BasicCellGridRenderer from "./BasicCellGridRenderer";
+
+const ACTION_TEXT_KEYS: Record<string, string> = {
+	Move: "BASICCELLGRID_DROP_MOVE",
+	Swap: "BASICCELLGRID_DROP_SWAP",
+	Blocked: "BASICCELLGRID_DROP_BLOCKED",
+};
 
 /**
  * Canonical signature for the `dropFilter` property. The
@@ -455,11 +462,6 @@ export default class BasicCellGrid extends Control {
 
 	private _focusedItemIndex!: number;
 	private _rendererApi: BasicCellGridRendererApi | null = null;
-	/**
-	 * DragInfo and DropInfo are created and destroyed together as a single
-	 * unit when `dragDropEnabled` toggles. Holding them in one field makes
-	 * that co-creation invariant load-bearing at the type level.
-	 */
 	private _dragDrop!: GridDragDrop;
 	private _keyboardDragState:
 		| {
@@ -681,7 +683,10 @@ export default class BasicCellGrid extends Control {
 		if (idx < 0) return;
 		this._focusedItemIndex = idx;
 		// Roving tabindex: the cell holding focus is the grid's only tab stop.
-		items.forEach((it, i) => it.getDomRef()?.setAttribute("tabindex", i === idx ? "0" : "-1"));
+		applyRovingTabIndex(
+			items.map((it) => it.getDomRef()).filter((el): el is HTMLElement => el !== null),
+			items[idx].getDomRef(),
+		);
 	}
 
 	/** Cancels a keyboard drag when focus leaves the grid. */
@@ -774,7 +779,7 @@ export default class BasicCellGrid extends Control {
 		const draggedItem = event.getParameter("target") as BasicCellGridItem | undefined;
 		if (!draggedItem) return;
 
-		if (!this._canDrag(draggedItem)) {
+		if (this._keyboardDragState || !this._canDrag(draggedItem)) {
 			event.preventDefault();
 			return;
 		}
@@ -788,7 +793,7 @@ export default class BasicCellGrid extends Control {
 			browserEvent,
 		});
 
-		if (!allowed || !this._canDrag(draggedItem)) {
+		if (!allowed || this._keyboardDragState || !this._canDrag(draggedItem)) {
 			event.preventDefault();
 			return;
 		}
@@ -838,6 +843,7 @@ export default class BasicCellGrid extends Control {
 		sourceColumn: number,
 		sourceRow: number,
 		plan: DropTarget,
+		allowed: boolean,
 	): boolean {
 		if (
 			!this._canDrag(item) ||
@@ -846,7 +852,7 @@ export default class BasicCellGrid extends Control {
 		) {
 			return false;
 		}
-		if (plan.action === "Blocked") return true;
+		if (!allowed || plan.action === "Blocked") return true;
 		// A synchronous listener can fill the target or change the swap destination.
 		// Recheck geometry without invoking the application filter again.
 		const current = this._resolveDropAction(item, plan.targetColumn, plan.targetRow);
@@ -1154,7 +1160,7 @@ export default class BasicCellGrid extends Control {
 			browserEvent,
 		});
 
-		if (!this._canCommit(draggedItem, sourceColumn, sourceRow, plan)) {
+		if (!this._canCommit(draggedItem, sourceColumn, sourceRow, plan, allowed)) {
 			this._clearDropIndicator();
 			return;
 		}
@@ -1272,13 +1278,8 @@ export default class BasicCellGrid extends Control {
 			action === "Blocked",
 		);
 
-		const textKeys: Record<string, string> = {
-			Move: "BASICCELLGRID_DROP_MOVE",
-			Swap: "BASICCELLGRID_DROP_SWAP",
-			Blocked: "BASICCELLGRID_DROP_BLOCKED",
-		};
 		indicator.textContent =
-			Lib.getResourceBundleFor("ui5.misc.util")?.getText(textKeys[action]) ?? action;
+			Lib.getResourceBundleFor("ui5.misc.util")?.getText(ACTION_TEXT_KEYS[action]) ?? action;
 
 		this._announceIndicator(action, targetColumn, targetRow, occupyingItems);
 	}
@@ -1705,7 +1706,7 @@ export default class BasicCellGrid extends Control {
 
 		// Application listeners may end this pickup or refresh the binding synchronously.
 		if (this._keyboardDragState !== state) return;
-		if (!this._canCommit(draggedItem, sourceColumn, sourceRow, plan)) {
+		if (!this._canCommit(draggedItem, sourceColumn, sourceRow, plan, allowed)) {
 			this._cancelKeyboardDrag(keyboardEvent);
 			return;
 		}

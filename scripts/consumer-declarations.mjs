@@ -68,10 +68,7 @@ function collectUsages(consumer, checker, declarations) {
 		const symbol = local.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(local) : local;
 		if (usages.has(symbol)) return;
 		const declared = symbol.declarations?.[0]?.resolve();
-		if (!declared) return;
-		const source = declarations.get(resolve(declared.getSourceFile().fileName));
-		if (!source) return;
-
+		if (!declared || !declarations.has(resolve(declared.getSourceFile().fileName))) return;
 		const parent = reference.parent;
 		const call =
 			ts.isCallExpression(parent) && parent.expression === reference ? parent : undefined;
@@ -79,6 +76,8 @@ function collectUsages(consumer, checker, declarations) {
 			? checker.getResolvedSignature(call).declaration?.resolve()
 			: declared;
 		assert.ok(declaration, "No declaration for " + name.text);
+		const source = declarations.get(resolve(declaration.getSourceFile().fileName));
+		if (!source) return;
 
 		assert.equal(
 			checker.getTypeAtLocation(name).flags & TypeFlags.Any,

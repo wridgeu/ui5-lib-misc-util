@@ -1808,3 +1808,59 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"StackLayerView renders all co-elevated support layers in the underlay",
+	async (assert) => {
+		const view = new StackLayerView({
+			activeLayer: 4,
+			showUnderlay: true,
+			items: [
+				new StackItem({
+					key: "L2",
+					x: 0,
+					y: 0,
+					z: 100,
+					length: 300,
+					width: 300,
+					height: 100,
+					layer: 2,
+				}),
+				new StackItem({
+					key: "L3",
+					x: 400,
+					y: 0,
+					z: 100,
+					length: 300,
+					width: 300,
+					height: 100,
+					layer: 3,
+				}),
+				new StackItem({
+					key: "L4",
+					x: 0,
+					y: 0,
+					z: 200,
+					length: 700,
+					width: 300,
+					height: 100,
+					layer: 4,
+				}),
+			],
+		});
+		try {
+			view.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const underlays = view
+				.getDomRef()!
+				.querySelectorAll(".ui5MiscUtilStackLayer__underlay > *");
+			assert.strictEqual(
+				underlays.length,
+				2,
+				"both co-elevated support layers (layers 2 and 3 at z=100) render in underlay",
+			);
+		} finally {
+			view.destroy();
+		}
+	},
+);

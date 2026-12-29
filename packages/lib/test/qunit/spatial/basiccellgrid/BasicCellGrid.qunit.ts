@@ -3819,3 +3819,76 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.test(
+	"denied dropRequested still fires drop even when listener mutates the target cell",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			items: [a],
+		});
+		await renderBasicCellGrid(t);
+
+		let dropResult: { success: boolean; reason?: string } | undefined;
+		t.attachDropRequested((event) => {
+			event.preventDefault();
+			t.addItem(new BasicCellGridItem({ key: "BLOCK", column: 3, row: 1 }));
+		});
+		t.attachDrop((event) => {
+			const res = event.getParameter("result");
+			dropResult = res ? { success: res.success, reason: res.reason } : undefined;
+		});
+
+		simulateDrop(t, a, 3, 1, [], "Move");
+		assert.deepEqual(
+			dropResult,
+			{ success: false, reason: "Denied by consumer" },
+			"denied drop still fires with failure reason",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"native dragStart is rejected while a keyboard drag is active",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({
+			columns: 3,
+			rows: 1,
+			dragDropEnabled: true,
+			items: [a],
+		});
+		await renderBasicCellGrid(t);
+
+		const aDom = a.getDomRef() as HTMLElement;
+		aDom.focus();
+		t.onsapspace({ target: aDom, preventDefault: () => {} } as unknown as jQuery.Event);
+
+		let prevented = false;
+		let dragStartFired = false;
+		t.attachDragStart(() => {
+			dragStartFired = true;
+		});
+		(
+			t as unknown as {
+				_onDragStart(ev: {
+					getParameter(k: string): unknown;
+					preventDefault(): void;
+				}): void;
+			}
+		)._onDragStart({
+			getParameter: (k: string) => (k === "target" ? a : undefined),
+			preventDefault: () => {
+				prevented = true;
+			},
+		});
+
+		assert.ok(prevented, "mouse drag prevented during active keyboard drag");
+		assert.notOk(dragStartFired, "dragStart not fired for competing mouse drag");
+		t.destroy();
+	},
+);

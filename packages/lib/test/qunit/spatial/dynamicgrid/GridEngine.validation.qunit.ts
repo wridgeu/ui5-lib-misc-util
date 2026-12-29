@@ -223,18 +223,25 @@ QUnit.test("Phase 0 may clamp spanX/spanY on input items, including absent", (as
 });
 
 QUnit.test(
-	"spans clamp to the remaining grid for infinity and reset on invalid numbers",
+	"spans clamp to the remaining grid for infinity and reset on invalid inputs",
 	(assert) => {
-		for (const [span, expected] of [
-			[Infinity, 3],
-			[-Infinity, 1],
-			[NaN, 1],
-			[2.9, 2],
-		]) {
-			const item = { gridX: 2, gridY: 2, spanX: span, spanY: span };
-			calculateLayout([item], 4, 4);
-			assert.deepEqual([item.spanX, item.spanY], [expected, expected], String(span));
+		for (const [raw, width, height] of [
+			[undefined, 1, 1],
+			[NaN, 1, 1],
+			[0, 1, 1],
+			[-Infinity, 1, 1],
+			[2.9, 2, 2],
+			[Infinity, 4, 3],
+		] as const) {
+			const item = { gridX: 2, gridY: 2, spanX: raw, spanY: raw };
+			const [rect] = calculateLayout([item], 5, 4);
+			assert.deepEqual([item.spanX, item.spanY], [width, height], String(raw));
+			assert.strictEqual(rect.layout?.height, height * 25, `height for ${String(raw)}`);
 		}
+		const stringItem = { gridX: 2, gridY: 2, spanX: "3", spanY: "2" };
+		// @ts-expect-error JavaScript callers can supply string spans at runtime.
+		const [rect] = calculateLayout([stringItem], 5, 4);
+		assert.deepEqual([rect.item.spanX, rect.item.spanY], [1, 1], "numeric strings ignored");
 	},
 );
 

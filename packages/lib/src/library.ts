@@ -4,6 +4,30 @@ import "sap/ui/core/library"; // library dependency
 import "sap/m/library"; // library dependency
 import type ErrorCorrectionLevel from "./barcode/BarcodeErrorCorrectionLevel";
 import type Symbology from "./barcode/BarcodeSymbology";
+import type BarcodeEmptyBehaviorType from "./barcode/BarcodeEmptyBehavior";
+import type BarcodeRotationType from "./barcode/BarcodeRotation";
+import type BarcodeErrorCodeType from "./barcode/BarcodeErrorCode";
+import type StartCornerType from "./spatial/compartmentgrid/StartCorner";
+import type RotationType from "./spatial/cellgrid/Rotation";
+import type PlacementModeType from "./spatial/cellgrid/PlacementMode";
+import type SwapModeType from "./spatial/cellgrid/SwapMode";
+import type FillDirectionType from "./spatial/dynamicgrid/FillDirection";
+import type FillScopeType from "./spatial/dynamicgrid/FillScope";
+import type AccentType from "./spatial/Accent";
+import type CornerShapeType from "./spatial/CornerShape";
+import type DropActionType from "./spatial/DropAction";
+import type DebounceModeType from "./scanner/DebounceMode";
+import type StackOrientationType from "./spatial/stack/StackOrientation";
+import type StackCarrierType from "./spatial/stack/StackCarrier";
+import type StackLabelModeType from "./spatial/stack/StackLabelMode";
+import type StackLimitModeType from "./spatial/stack/StackLimitMode";
+import type StackShapeType from "./spatial/stack/StackShape";
+import type ConfirmModeType from "./actions/ConfirmMode";
+import type ConfirmActionTypeUnion from "./actions/ConfirmActionType";
+import type ConfirmHoldVariantType from "./actions/ConfirmHoldVariant";
+import type ConfirmMethodType from "./actions/ConfirmMethod";
+
+type LiteralPreset<T> = T extends string ? (string extends T ? never : T) : never;
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.compartmentgrid.StartCorner`.
@@ -19,7 +43,7 @@ export const StartCorner = {
 	BottomLeft: "BottomLeft",
 	/** Mirror both rows and columns. */
 	BottomRight: "BottomRight",
-} as const;
+} as const satisfies { [K in StartCornerType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.cellgrid.Rotation`.
@@ -35,7 +59,7 @@ export const Rotation = {
 	Half: 180,
 	/** Turn 270 degrees, exchanging the row and column spans. */
 	ThreeQuarter: 270,
-} as const;
+} as const satisfies Record<keyof typeof RotationType, RotationType>;
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.cellgrid.PlacementMode`.
@@ -47,7 +71,7 @@ export const PlacementMode = {
 	Strict: "Strict",
 	/** Search by Manhattan distance for an available position when the target is blocked. */
 	NearestFit: "NearestFit",
-} as const;
+} as const satisfies { [K in PlacementModeType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.cellgrid.SwapMode`.
@@ -61,7 +85,7 @@ export const SwapMode = {
 	Single: "Single",
 	/** Allow a swap only if every displaced item can be placed. */
 	Multi: "Multi",
-} as const;
+} as const satisfies { [K in SwapModeType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.dynamicgrid.FillDirection`.
@@ -75,7 +99,7 @@ export const FillDirection = {
 	Column: "Column",
 	/** Leave the missing cell's space empty. */
 	None: "None",
-} as const;
+} as const satisfies { [K in FillDirectionType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.dynamicgrid.FillScope`.
@@ -87,7 +111,7 @@ export const FillScope = {
 	All: "All",
 	/** Give the gap to adjacent cells. A row-spanning cell forces row-wide distribution. */
 	Neighbors: "Neighbors",
-} as const;
+} as const satisfies { [K in FillScopeType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.Accent`.
@@ -105,7 +129,7 @@ export const Accent = {
 	White: "White",
 	/** Keep the grid transparent and borderless. */
 	None: "None",
-} as const;
+} as const satisfies { [K in AccentType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.CornerShape`.
@@ -117,7 +141,7 @@ export const CornerShape = {
 	Rounded: "Rounded",
 	/** Use square corners regardless of the active theme. */
 	Sharp: "Sharp",
-} as const;
+} as const satisfies { [K in CornerShapeType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.DropAction`.
@@ -135,7 +159,7 @@ export const DropAction = {
 	Unnest: "Unnest",
 	/** The target cannot accept the item or a drop filter vetoed the move. */
 	Blocked: "Blocked",
-} as const;
+} as const satisfies { [K in DropActionType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.scanner.DebounceMode`.
@@ -149,7 +173,7 @@ export const DebounceMode = {
 	Leading: "Leading",
 	/** Allow distinct scans immediately. Suppress repeats of the last raw or parsed value. */
 	Dedupe: "Dedupe",
-} as const;
+} as const satisfies { [K in DebounceModeType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.stack.StackOrientation`.
@@ -165,7 +189,7 @@ export const StackOrientation = {
 	Back: "Back",
 	/** Look toward the left edge at `x = 0`. */
 	Left: "Left",
-} as const;
+} as const satisfies { [K in StackOrientationType]: K };
 
 /**
  * Built-in carrier constants for `ui5.misc.util.spatial.stack.StackCarrier`.
@@ -179,7 +203,7 @@ export const StackCarrier = {
 	Platform: "Platform",
 	/** Show the footprint outline without a carrier underneath. */
 	None: "None",
-} as const;
+} as const satisfies { [K in LiteralPreset<StackCarrierType>]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.stack.StackLabelMode`.
@@ -193,7 +217,7 @@ export const StackLabelMode = {
 	Always: "Always",
 	/** Hide visual labels while keeping tooltips and accessible names. */
 	Never: "Never",
-} as const;
+} as const satisfies { [K in StackLabelModeType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.spatial.stack.StackLimitMode`.
@@ -205,7 +229,7 @@ export const StackLimitMode = {
 	Load: "Load",
 	/** Measure height from the floor or weight including the carrier. */
 	Total: "Total",
-} as const;
+} as const satisfies { [K in StackLimitModeType]: K };
 
 /**
  * Built-in shape preset constants for `ui5.misc.util.spatial.stack.StackShape`.
@@ -221,7 +245,7 @@ export const StackShape = {
 	Cylinder: "Cylinder",
 	/** Thin separator between layers. */
 	Sheet: "Sheet",
-} as const;
+} as const satisfies { [K in LiteralPreset<StackShapeType>]: K };
 
 /**
  * Built-in symbology preset constants for `ui5.misc.util.barcode.BarcodeSymbology`.
@@ -269,7 +293,7 @@ export const BarcodeEmptyBehavior = {
 	Placeholder: "Placeholder",
 	/** Remove the empty barcode from the layout until a value arrives. */
 	Collapse: "Collapse",
-} as const;
+} as const satisfies { [K in BarcodeEmptyBehaviorType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeRotation`.
@@ -285,7 +309,7 @@ export const BarcodeRotation = {
 	Half: 180,
 	/** Turn the barcode 90 degrees counterclockwise. */
 	ThreeQuarter: 270,
-} as const;
+} as const satisfies Record<keyof typeof RotationType, BarcodeRotationType>;
 
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCode`.
@@ -303,7 +327,7 @@ export const BarcodeErrorCode = {
 	ENCODER_LOAD_FAILED: "ENCODER_LOAD_FAILED",
 	/** The generator was destroyed before the operation could finish. */
 	GENERATOR_DESTROYED: "GENERATOR_DESTROYED",
-} as const;
+} as const satisfies { [K in BarcodeErrorCodeType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCorrectionLevel`.
@@ -331,7 +355,7 @@ export const ConfirmMode = {
 	Slide: "Slide",
 	/** Confirm by pressing for `holdDurationMs`. */
 	Hold: "Hold",
-} as const;
+} as const satisfies { [K in ConfirmModeType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.actions.ConfirmActionType`.
@@ -349,7 +373,7 @@ export const ConfirmActionType = {
 	Reject: "Reject",
 	/** Call attention to a decision that needs caution, such as confirming zero stock. */
 	Attention: "Attention",
-} as const;
+} as const satisfies { [K in ConfirmActionTypeUnion]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.actions.ConfirmHoldVariant`.
@@ -363,7 +387,7 @@ export const ConfirmHoldVariant = {
 	CircleFill: "CircleFill",
 	/** Trace the circular outline clockwise. */
 	CircleRing: "CircleRing",
-} as const;
+} as const satisfies { [K in ConfirmHoldVariantType]: K };
 
 /**
  * Runtime enum values for `ui5.misc.util.actions.ConfirmMethod`.
@@ -379,7 +403,7 @@ export const ConfirmMethod = {
 	Keyboard: "keyboard",
 	/** The user confirmed with a second tap. */
 	Tap: "tap",
-} as const;
+} as const satisfies { [K in Capitalize<ConfirmMethodType>]: Lowercase<K> };
 
 /**
  * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
@@ -546,9 +570,11 @@ DataType.createType(
 			if (typeof v !== "string" || !v.trim() || !hasBalancedParens(v)) return false;
 			// The browser defers validation of substitutions until computed-value time.
 			// Grid settings must be complete track lists at the point of assignment.
-			if (/[^\w\s.%,()+*/-]|\b(?:var|env|attr)\(/i.test(v)) return false;
+			// Reject CSS comments too: CSS.supports auto-closes unclosed `/*` comments.
+			if (/[^\w\s.%,()+*/-]|\/\*|\*\/|\b(?:var|env|attr)\(/i.test(v)) return false;
 			return (
-				v.trim() === "inherit" || window.CSS.supports("grid-template-columns", `1px ${v}`)
+				v.trim().toLowerCase() === "inherit" ||
+				window.CSS.supports("grid-template-columns", `1px ${v}`)
 			);
 		},
 		parseValue(v: string): string {

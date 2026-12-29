@@ -16,7 +16,16 @@ QUnit.test(
 			["ui5MiscUtilCellGrid", "ui5MiscUtilCellGridCell"],
 			["ui5MiscUtilBasicCellGrid", "ui5MiscUtilBasicCellGridCell"],
 			["ui5MiscUtilConfirmAction--snapping", "ui5MiscUtilConfirmActionThumb"],
+			[
+				"ui5MiscUtilConfirmAction--hold-circlefill ui5MiscUtilConfirmAction--snapping",
+				"ui5MiscUtilConfirmActionFill",
+			],
+			[
+				"ui5MiscUtilConfirmAction--mode-slide ui5MiscUtilConfirmAction--threshold",
+				"ui5MiscUtilConfirmActionFill",
+			],
 			["ui5MiscUtilStackView", "ui5MiscUtilStackItem--backRow"],
+			["ui5MiscUtilBarcode", "ui5MiscUtilBarcode--interactive"],
 		].map(([container, target]) => {
 			const parent = document.createElement("div");
 			parent.className = container;
@@ -29,6 +38,14 @@ QUnit.test(
 		try {
 			await nextUIUpdate();
 			html.dataset.sapUiAnimation = "on";
+			html.dataset.sapUiAnimationMode = "full";
+			for (const probe of probes) {
+				assert.notStrictEqual(
+					getComputedStyle(probe).transitionDuration,
+					"0s",
+					probe.className + " has a non-zero baseline transition in full mode",
+				);
+			}
 			for (const mode of ["minimal", "none"]) {
 				html.dataset.sapUiAnimationMode = mode;
 				for (const probe of probes) {

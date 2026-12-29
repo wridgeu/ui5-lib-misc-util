@@ -27,6 +27,7 @@ import {
 	mapPhysicalToLogical,
 } from "./CellGridHelper";
 import {
+	applyRovingTabIndex,
 	markAndCheckRepeat,
 	readGridGeometry,
 	syncSelectedKeyDom,
@@ -988,12 +989,14 @@ export default class CellGrid extends Control {
 			getPointerState: () =>
 				this._gesture.kind === "pointerResize" ? this._gesture.state : undefined,
 			setPointerState: (state) => {
-				this._gesture = state ? { kind: "pointerResize", state } : { kind: "idle" };
+				if (state) this._gesture = { kind: "pointerResize", state };
+				else if (this._gesture.kind === "pointerResize") this._gesture = { kind: "idle" };
 			},
 			getKeyboardState: () =>
 				this._gesture.kind === "keyboardResize" ? this._gesture.state : undefined,
 			setKeyboardState: (state) => {
-				this._gesture = state ? { kind: "keyboardResize", state } : { kind: "idle" };
+				if (state) this._gesture = { kind: "keyboardResize", state };
+				else if (this._gesture.kind === "keyboardResize") this._gesture = { kind: "idle" };
 			},
 			isGestureItemAlive: (item) => this._isGestureItemAlive(item),
 			getResizeEnabled: () => this.getResizeEnabled(),
@@ -1700,10 +1703,12 @@ export default class CellGrid extends Control {
 	 */
 	private _applyTabStop(): void {
 		const stop = this._getTabStopItem()?.getDomRef() ?? null;
-		for (const item of this.getItems()) {
-			const dom = item.getDomRef();
-			dom?.setAttribute("tabindex", dom === stop ? "0" : "-1");
-		}
+		applyRovingTabIndex(
+			this.getItems()
+				.map((item) => item.getDomRef())
+				.filter((dom): dom is HTMLElement => dom !== null),
+			stop,
+		);
 	}
 
 	/**
@@ -3842,6 +3847,7 @@ export default class CellGrid extends Control {
 				return;
 			case "tapMove":
 				this._cancelTapMove(original);
+				if (this.isDestroyed() || this._gesture.kind !== "idle") return;
 				break;
 			case "keyboardDrag":
 				this._cancelKeyboardDrag(original);

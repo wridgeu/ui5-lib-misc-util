@@ -317,6 +317,18 @@ export default class Barcode extends Control {
 	}
 
 	/** Registers an event handler. The first `press` listener can make the barcode focusable. */
+	public override attachEvent(
+		eventId: string,
+		data: object,
+		handler: Parameters<Control["detachEvent"]>[1],
+		listener?: object,
+	): this;
+	/** Registers an event handler. The first `press` listener can make the barcode focusable. */
+	public override attachEvent(
+		eventId: string,
+		handler: Parameters<Control["detachEvent"]>[1],
+		listener?: object,
+	): this;
 	public override attachEvent(...args: AttachEventArgs): this {
 		const press = args[0] === "press";
 		const wasInteractive = press && this._isInteractive();
@@ -523,6 +535,7 @@ export default class Barcode extends Control {
 	private _matchesRequest(): boolean {
 		const state = this._state;
 		if (state.kind !== "Ready" && state.kind !== "Error") return false;
+		if (this._ownsGenerator && this._generator?.isDestroyed()) return false;
 		const request = this._buildRequest();
 		const key = state.kind === "Error" ? this._failureKey(request) : JSON.stringify(request);
 		if (key !== state.key) return false;

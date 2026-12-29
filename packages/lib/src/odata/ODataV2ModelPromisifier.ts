@@ -536,14 +536,16 @@ class ODataV2ModelPromisifier extends BaseObject {
 		}
 
 		this._group.users--;
-		if (this._group.users === 0) outOfOrderGroups.delete(this._model);
-		if (this._group.users === 0 && this._group.owned) {
-			const deferredGroups = this._model.getDeferredGroups();
-			const filtered = deferredGroups.filter(
-				(group) => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-			);
-			if (filtered.length !== deferredGroups.length) {
-				this._model.setDeferredGroups(filtered);
+		if (this._group.users === 0) {
+			outOfOrderGroups.delete(this._model);
+			if (this._group.owned) {
+				const deferredGroups = this._model.getDeferredGroups();
+				const filtered = deferredGroups.filter(
+					(group) => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+				);
+				if (filtered.length !== deferredGroups.length) {
+					this._model.setDeferredGroups(filtered);
+				}
 			}
 		}
 		super.destroy();

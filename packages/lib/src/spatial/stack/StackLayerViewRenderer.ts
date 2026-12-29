@@ -20,18 +20,19 @@ const OPPOSITE_ORIENTATION: Record<StackOrientation, StackOrientation> = {
 	Left: "Right",
 };
 
-function findSupportLayer(
-	layers: readonly StackLayerSummary[],
-	activeLayer: number,
-): number | undefined {
+function findSupportLayers(layers: readonly StackLayerSummary[], activeLayer: number): number[] {
 	const active = layers.find(({ layer }) => layer === activeLayer);
 	// A gap in a sparse layer selection has no elevation. Preserve the ID fallback there.
-	if (!active) return layers.findLast(({ layer }) => layer < activeLayer)?.layer;
-	let below: StackLayerSummary | undefined;
-	for (const seat of layers) {
-		if (seat.minZ < active.minZ && (!below || seat.minZ > below.minZ)) below = seat;
+	if (!active) {
+		const fallback = layers.findLast(({ layer }) => layer < activeLayer)?.layer;
+		return fallback === undefined ? [] : [fallback];
 	}
-	return below?.layer;
+	let maxBelowZ = -Infinity;
+	for (const seat of layers) {
+		if (seat.minZ < active.minZ && seat.minZ > maxBelowZ) maxBelowZ = seat.minZ;
+	}
+	if (maxBelowZ === -Infinity) return [];
+	return layers.filter((seat) => seat.minZ === maxBelowZ).map((seat) => seat.layer);
 }
 
 /**
@@ -79,10 +80,12 @@ const StackLayerViewRenderer = extendStackRenderer(
 				.toSorted((a, b) => a.box.z - b.box.z || a.box.layer - b.box.layer);
 
 			if (activeLayer > 0 && control.getShowUnderlay()) {
-				const supportLayer = findSupportLayer(snapshot.layers, activeLayer);
-				if (supportLayer !== undefined) {
+				const supportLayers = findSupportLayers(snapshot.layers, activeLayer);
+				if (supportLayers.length > 0) {
 					const underlayBoxes = allOriented.filter(
-						(ob) => isInLayer(ob.box, supportLayer) && !isInLayer(ob.box, activeLayer),
+						(ob) =>
+							supportLayers.some((layer) => isInLayer(ob.box, layer)) &&
+							!isInLayer(ob.box, activeLayer),
 					);
 					this.renderUnderlay(rm, control, underlayBoxes, layout, shapeMap, visibleBoxes);
 				}

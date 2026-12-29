@@ -1109,22 +1109,24 @@ export default abstract class StackViewBase extends Control {
 		return true;
 	}
 
-	private _activateEventTarget(oEvent: jQuery.Event, preventDefault: boolean): void {
-		const marked = oEvent as unknown as MarkedEvent;
+	private _activateEventTarget(
+		oEvent: jQuery.Event & MarkedEvent,
+		preventDefault: boolean,
+	): void {
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const dom = this.getDomRef();
-		if (marked.isMarked?.() || !target || !dom) {
+		if (oEvent.isMarked?.() || !target || !dom) {
 			return;
 		}
 
 		if (this._dispatchTargetActivation(dom, target, oEvent)) {
 			if (preventDefault) oEvent.preventDefault();
-			marked.setMarked?.();
+			oEvent.setMarked?.();
 		}
 	}
 
 	/** Activates the tapped item or layer band unless the user is selecting text. */
-	public ontap(oEvent: jQuery.Event): void {
+	public ontap(oEvent: jQuery.Event & MarkedEvent): void {
 		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
 		this._activateEventTarget(oEvent, false);
 	}
@@ -1137,50 +1139,49 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	private _moveFocus(
-		oEvent: jQuery.Event,
+		oEvent: jQuery.Event & MarkedEvent,
 		getNextIndex: (idx: number, len: number) => number,
 	): void {
-		const marked = oEvent as unknown as MarkedEvent;
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const itemEl = target?.closest("[data-stackvis-key]");
-		if (marked.isMarked?.() || !itemEl || !this.getDomRef()?.contains(itemEl)) return;
+		if (oEvent.isMarked?.() || !itemEl || !this.getDomRef()?.contains(itemEl)) return;
 		const els = this.getFocusableItemElements();
 		const idx = els.indexOf(itemEl);
 		if (idx < 0) return;
 		oEvent.preventDefault();
-		marked.setMarked?.();
+		oEvent.setMarked?.();
 		this.focusItemAt(getNextIndex(idx, els.length));
 	}
 
 	/** Advances through focusable items with wraparound, reversing direction in RTL. */
-	public onsapright(oEvent: jQuery.Event): void {
+	public onsapright(oEvent: jQuery.Event & MarkedEvent): void {
 		const delta = Localization.getRTL() ? -1 : 1;
 		this._moveFocus(oEvent, (idx, len) => (idx + delta + len) % len);
 	}
 
 	/** Moves backward through focusable items with wraparound, reversing direction in RTL. */
-	public onsapleft(oEvent: jQuery.Event): void {
+	public onsapleft(oEvent: jQuery.Event & MarkedEvent): void {
 		const delta = Localization.getRTL() ? 1 : -1;
 		this._moveFocus(oEvent, (idx, len) => (idx + delta + len) % len);
 	}
 
 	/** Moves to the next focusable item, wrapping after the last. */
-	public onsapdown(oEvent: jQuery.Event): void {
+	public onsapdown(oEvent: jQuery.Event & MarkedEvent): void {
 		this._moveFocus(oEvent, (idx, len) => (idx + 1) % len);
 	}
 
 	/** Moves to the previous focusable item, wrapping before the first. */
-	public onsapup(oEvent: jQuery.Event): void {
+	public onsapup(oEvent: jQuery.Event & MarkedEvent): void {
 		this._moveFocus(oEvent, (idx, len) => (idx - 1 + len) % len);
 	}
 
 	/** Focuses the first item in the current navigation order. */
-	public onsaphome(oEvent: jQuery.Event): void {
+	public onsaphome(oEvent: jQuery.Event & MarkedEvent): void {
 		this._moveFocus(oEvent, () => 0);
 	}
 
 	/** Focuses the last item in the current navigation order. */
-	public onsapend(oEvent: jQuery.Event): void {
+	public onsapend(oEvent: jQuery.Event & MarkedEvent): void {
 		this._moveFocus(oEvent, (_idx, len) => len - 1);
 	}
 
@@ -1197,22 +1198,22 @@ export default abstract class StackViewBase extends Control {
 	}
 
 	/** Activates the focused item or layer band with Enter. */
-	public onsapenter(oEvent: jQuery.Event): void {
+	public onsapenter(oEvent: jQuery.Event & MarkedEvent): void {
 		this._activateEventTarget(oEvent, true);
 	}
 
 	/** Accepts Shift+Enter while leaving Alt, Ctrl and Meta shortcuts to the browser. */
-	public onsapentermodifiers(oEvent: jQuery.Event): void {
+	public onsapentermodifiers(oEvent: jQuery.Event & MarkedEvent): void {
 		if (!this._hasSystemModifier(oEvent)) this._activateEventTarget(oEvent, true);
 	}
 
 	/** Activates the focused item or layer band and prevents scrolling on handled presses. */
-	public onsapspace(oEvent: jQuery.Event): void {
+	public onsapspace(oEvent: jQuery.Event & MarkedEvent): void {
 		this._activateEventTarget(oEvent, true);
 	}
 
 	/** Accepts Shift+Space while leaving Alt, Ctrl and Meta shortcuts to the browser. */
-	public onsapspacemodifiers(oEvent: jQuery.Event): void {
+	public onsapspacemodifiers(oEvent: jQuery.Event & MarkedEvent): void {
 		if (!this._hasSystemModifier(oEvent)) this._activateEventTarget(oEvent, true);
 	}
 

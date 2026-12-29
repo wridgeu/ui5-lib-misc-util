@@ -1307,7 +1307,7 @@ export default class MessageHandler extends MessageProcessor {
 				: this._collectHeldKeys(oldMessages, subscription);
 
 		const batch = this._partitionMessages(newMessages, subscription, heldKeys);
-		if (!batch || !subscription.isCurrent()) return;
+		if (!batch) return;
 		const { displayable, dropped } = batch;
 		if (dropped.length > 0) Messaging.removeMessages(dropped);
 		if (!subscription.isCurrent() || displayable.length === 0) return;

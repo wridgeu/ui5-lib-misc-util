@@ -1,7 +1,12 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import Log from "sap/base/Log";
-import { getStateText, normalizeBuiltInState } from "../StateText";
-import { renderGridHeader, renderGridOuter, renderGridShell } from "../GridShellRender";
+import { normalizeBuiltInState } from "../StateText";
+import {
+	renderCellDescriptions,
+	renderGridHeader,
+	renderGridOuter,
+	renderGridShell,
+} from "../GridShellRender";
 import {
 	applySpanAnchorShift,
 	applyStartCorner,
@@ -333,14 +338,7 @@ const CompartmentGridRenderer = {
 	 * "title, subtitle, state" (or "<custom content>, state").
 	 */
 	renderA11yState(rm: RenderManager, item: CompartmentGridItem): void {
-		const state = item.getState().trim();
-		const stateText = state ? getStateText(state) : "";
-		if (!stateText) return;
-		rm.openStart("span", `${item.getId()}-a11yState`)
-			.class("ui5MiscUtilCompartmentGridItem__a11yText")
-			.openEnd();
-		rm.text(stateText);
-		rm.close("span");
+		renderCellDescriptions(rm, item, [], "ui5MiscUtilCompartmentGridItem__a11yText");
 	},
 
 	/**

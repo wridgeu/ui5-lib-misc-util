@@ -223,6 +223,28 @@ export class CellGridResizeController extends BaseObject {
 		);
 	}
 
+	private _matchesResizeSnapshot(
+		item: CellGridItem,
+		host: CellGridResizeHost,
+		snapshot: {
+			parent: CellGridItem | null;
+			column: number;
+			row: number;
+			columnSpan: number;
+			rowSpan: number;
+			rotation: number;
+		},
+	): boolean {
+		return (
+			host.getNestParentItem(item) === snapshot.parent &&
+			item.getColumn() === snapshot.column &&
+			item.getRow() === snapshot.row &&
+			item.getColumnSpan() === snapshot.columnSpan &&
+			item.getRowSpan() === snapshot.rowSpan &&
+			item.getRotation() === snapshot.rotation
+		);
+	}
+
 	commitResize(
 		item: CellGridItem,
 		newColSpan: number,
@@ -240,6 +262,14 @@ export class CellGridResizeController extends BaseObject {
 			host.announce("CELLGRID_A11Y_RESIZE_BLOCKED");
 			return;
 		}
+		const snapshot = {
+			parent: host.getNestParentItem(item),
+			column: item.getColumn(),
+			row: item.getRow(),
+			columnSpan: oldColumnSpan,
+			rowSpan: oldRowSpan,
+			rotation: item.getRotation(),
+		};
 		const params = {
 			item,
 			oldColumnSpan,
@@ -249,7 +279,13 @@ export class CellGridResizeController extends BaseObject {
 			browserEvent,
 		};
 		// A synchronous listener can replace the binding, move an item or destroy the grid.
-		if (!host.fireResizeRequested({ ...params }) || !this._canResize(item)) return;
+		if (
+			!host.fireResizeRequested({ ...params }) ||
+			!this._canResize(item) ||
+			!this._matchesResizeSnapshot(item, host, snapshot)
+		) {
+			return;
+		}
 		if (!this.validateResize(item, newColSpan, newRowSpan).fits) return;
 
 		if (host.getAutoUpdate()) {

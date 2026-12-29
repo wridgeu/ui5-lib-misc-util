@@ -884,9 +884,8 @@ export default class WebSocketService extends EventProvider {
 			);
 			proceed = false;
 		}
-		if (epoch !== this._reconnectEpoch) return;
+		if (epoch !== this._reconnectEpoch || this._destroyed || this._socket !== null) return;
 		this._retryPhase = "ready";
-		if (!this._canRetry(epoch)) return;
 		if (!proceed) {
 			this._scheduleReconnect(epoch);
 			return;

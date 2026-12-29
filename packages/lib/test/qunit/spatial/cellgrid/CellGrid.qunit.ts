@@ -10490,3 +10490,47 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.test(
+	"resize commit aborts when a synchronous resizeRequested listener moves the item",
+	async (assert: Assert) => {
+		const item = createItem({ key: "A", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+		const grid = createCellGrid({
+			columns: 4,
+			rows: 2,
+			resizeEnabled: true,
+			autoUpdate: true,
+			items: [item],
+		});
+		try {
+			grid.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
+			let resizeFired = false;
+			grid.attachResizeRequested(() => {
+				item.setColumn(2);
+			});
+			grid.attachResize(() => {
+				resizeFired = true;
+			});
+
+			(
+				grid as unknown as {
+					_resizeController: {
+						commitResize(
+							it: CellGridItem,
+							cols: number,
+							rows: number,
+							ev: undefined,
+						): void;
+					};
+				}
+			)._resizeController.commitResize(item, 2, 1, undefined);
+
+			assert.notOk(resizeFired, "resize event aborted after item moved during request");
+			assert.strictEqual(item.getColumnSpan(), 1, "original span preserved");
+		} finally {
+			grid.destroy();
+		}
+	},
+);

@@ -1080,3 +1080,28 @@ QUnit.test("a form names every barcode of a line by its label and its own text",
 		form.destroy();
 	}
 });
+
+QUnit.test(
+	"recreates a destroyed owned generator after an unsupported-symbology error",
+	async (assert) => {
+		control = new Barcode({ value: "RECOVER-01", symbology: "Code128" });
+		const owned = control.getGenerator();
+		owned.unregisterEncoder("bwip-js");
+		const errPromise = waitForEvent(control, "error");
+		control.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		await errPromise;
+
+		owned.destroy();
+		const rendered = waitForEvent(control, "rendered");
+		control.invalidate();
+		await nextUIUpdate();
+		await rendered;
+
+		assert.notStrictEqual(control.getGenerator(), owned, "replaced destroyed owned generator");
+		assert.ok(
+			control.getDomRef()?.classList.contains("ui5MiscUtilBarcode--ready"),
+			"recovered into Ready visual state",
+		);
+	},
+);

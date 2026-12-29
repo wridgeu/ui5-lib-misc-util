@@ -271,8 +271,9 @@ export default class ConfirmAction extends Control {
 			/**
 			 * Fired when the operator completes the slide, completes the hold, or
 			 * completes the two-step Arm -> Confirm fallback. Gesture progress resets
-			 * before firing; if the handler sets `busy="true"` synchronously, committed
-			 * visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
+			 * before firing; if `busy="true"` is set synchronously or during the brief
+			 * confirmation pulse, committed visuals remain held under UI5's
+			 * `BusyIndicator` until `setBusy(false)`.
 			 */
 			confirm: {
 				parameters: {

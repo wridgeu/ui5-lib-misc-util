@@ -147,19 +147,18 @@ export default class StackElevationView extends StackViewBase {
 	}
 
 	private _moveBandFocus(
-		oEvent: jQuery.Event,
+		oEvent: jQuery.Event & MarkedEvent,
 		getNextIndex: (idx: number, len: number) => number,
 	): boolean {
-		const marked = oEvent as unknown as MarkedEvent;
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const bandEl = target?.closest("[data-stackvis-band-layer]");
 		const dom = this.getDomRef();
-		if (marked.isMarked?.() || !bandEl || !dom?.contains(bandEl)) return false;
+		if (oEvent.isMarked?.() || !bandEl || !dom?.contains(bandEl)) return false;
 		const bands = Array.from(dom.querySelectorAll<Element>("[data-stackvis-band-layer]"));
 		const idx = bands.indexOf(bandEl);
 		if (idx < 0) return false;
 		oEvent.preventDefault();
-		marked.setMarked?.();
+		oEvent.setMarked?.();
 		const next = bands[getNextIndex(idx, bands.length)];
 		this._syncBandRovingTabIndex(dom, next);
 		if (next instanceof HTMLElement || next instanceof SVGElement) {
@@ -169,28 +168,28 @@ export default class StackElevationView extends StackViewBase {
 	}
 
 	/** Moves up through layer bands with wraparound, or delegates to item navigation. */
-	public override onsapup(oEvent: jQuery.Event): void {
+	public override onsapup(oEvent: jQuery.Event & MarkedEvent): void {
 		if (!this._moveBandFocus(oEvent, (i, n) => (i + 1) % n)) {
 			super.onsapup(oEvent);
 		}
 	}
 
 	/** Moves down through layer bands with wraparound, or delegates to item navigation. */
-	public override onsapdown(oEvent: jQuery.Event): void {
+	public override onsapdown(oEvent: jQuery.Event & MarkedEvent): void {
 		if (!this._moveBandFocus(oEvent, (i, n) => (i - 1 + n) % n)) {
 			super.onsapdown(oEvent);
 		}
 	}
 
 	/** Focuses the first band when navigating layers, or the first focusable item otherwise. */
-	public override onsaphome(oEvent: jQuery.Event): void {
+	public override onsaphome(oEvent: jQuery.Event & MarkedEvent): void {
 		if (!this._moveBandFocus(oEvent, () => 0)) {
 			super.onsaphome(oEvent);
 		}
 	}
 
 	/** Focuses the last band when navigating layers, or the last focusable item otherwise. */
-	public override onsapend(oEvent: jQuery.Event): void {
+	public override onsapend(oEvent: jQuery.Event & MarkedEvent): void {
 		if (!this._moveBandFocus(oEvent, (_i, n) => n - 1)) {
 			super.onsapend(oEvent);
 		}

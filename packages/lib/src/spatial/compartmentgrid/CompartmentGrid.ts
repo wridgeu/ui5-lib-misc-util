@@ -2,7 +2,7 @@ import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
-import { syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
+import { applyRovingTabIndex, syncSelectedKeyDom, type MarkedEvent } from "../GridDomUtils";
 import {
 	findSpatialNeighbor,
 	type SpatialCandidate,
@@ -480,10 +480,12 @@ export default class CompartmentGrid extends Control {
 	/** Gives the tab stop to {@link #_getTabStopItem}'s cell and takes it from every other item. */
 	private _applyTabStop(): void {
 		const stop = this._getTabStopItem()?.getDomRef() ?? null;
-		for (const item of this.getItems()) {
-			const dom = item.getDomRef();
-			dom?.setAttribute("tabindex", dom === stop ? "0" : "-1");
-		}
+		applyRovingTabIndex(
+			this.getItems()
+				.map((item) => item.getDomRef())
+				.filter((dom): dom is HTMLElement => dom !== null),
+			stop,
+		);
 	}
 
 	// ------------------------------------------------------------------

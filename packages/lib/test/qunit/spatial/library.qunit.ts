@@ -34,9 +34,8 @@ interface StringEnumCase {
 	rejects: string[];
 }
 
-// XML views use the qualified UI5 type names. Exercise those public names
-// independently of library.ts, including misspellings and enum keys that
-// differ from their values.
+// XML views use the qualified UI5 type names. Verify every registered string
+// enum FQN validates its member values and rejects misspelled or invalid inputs.
 const stringEnums: StringEnumCase[] = [
 	{
 		name: "ui5.misc.util.spatial.cellgrid.PlacementMode",
@@ -167,12 +166,17 @@ QUnit.test(
 			"minmax(10vmin, 1fr)",
 			"repeat(auto-fill, minmax(5vmax, 1fr))",
 			"min(10vmin, 5rem)",
+			"INHERIT",
 		]) {
 			assert.ok(t!.isValid(v), `CSSGridTrack accepts ${JSON.stringify(v)}`);
 		}
 		for (const v of [
 			"",
 			"   ",
+			"/**/",
+			"/* comment */",
+			"1fr /*",
+			"1fr/*",
 			"1fr; background: red",
 			"1fr} body { color: red",
 			"url(javascript:alert(1))",

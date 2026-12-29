@@ -112,8 +112,9 @@ declare module "./ConfirmAction" {
         /**
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        before firing; if the handler sets `busy="true"` synchronously, committed
-        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
+        before firing; if `busy="true"` is set synchronously or during the brief
+        confirmation pulse, committed visuals remain held under UI5's
+        `BusyIndicator` until `setBusy(false)`.
          */
         confirm?: (event: ConfirmAction$ConfirmEvent) => void;
 
@@ -527,8 +528,9 @@ declare module "./ConfirmAction" {
          *
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        before firing; if the handler sets `busy="true"` synchronously, committed
-        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
+        before firing; if `busy="true"` is set synchronously or during the brief
+        confirmation pulse, committed visuals remain held under UI5's
+        `BusyIndicator` until `setBusy(false)`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ConfirmAction" itself.
@@ -545,8 +547,9 @@ declare module "./ConfirmAction" {
          *
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        before firing; if the handler sets `busy="true"` synchronously, committed
-        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
+        before firing; if `busy="true"` is set synchronously or during the brief
+        confirmation pulse, committed visuals remain held under UI5's
+        `BusyIndicator` until `setBusy(false)`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "ConfirmAction" itself.
@@ -564,8 +567,9 @@ declare module "./ConfirmAction" {
          *
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        before firing; if the handler sets `busy="true"` synchronously, committed
-        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
+        before firing; if `busy="true"` is set synchronously or during the brief
+        confirmation pulse, committed visuals remain held under UI5's
+        `BusyIndicator` until `setBusy(false)`.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -580,8 +584,9 @@ declare module "./ConfirmAction" {
          *
          * Fired when the operator completes the slide, completes the hold, or
         completes the two-step Arm -> Confirm fallback. Gesture progress resets
-        before firing; if the handler sets `busy="true"` synchronously, committed
-        visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
+        before firing; if `busy="true"` is set synchronously or during the brief
+        confirmation pulse, committed visuals remain held under UI5's
+        `BusyIndicator` until `setBusy(false)`.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.method] Interaction method used to confirm (`"slide"`, `"hold"`, `"keyboard"`, or `"tap"`).
@@ -665,8 +670,9 @@ declare module "./ConfirmAction" {
      * Interface describing the parameters of ConfirmAction's 'confirm' event.
      * Fired when the operator completes the slide, completes the hold, or
     completes the two-step Arm -> Confirm fallback. Gesture progress resets
-    before firing; if the handler sets `busy="true"` synchronously, committed
-    visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
+    before firing; if `busy="true"` is set synchronously or during the brief
+    confirmation pulse, committed visuals remain held under UI5's
+    `BusyIndicator` until `setBusy(false)`.
      */
     export interface ConfirmAction$ConfirmEventParameters {
 
@@ -695,8 +701,9 @@ declare module "./ConfirmAction" {
      * Type describing the ConfirmAction's 'confirm' event.
      * Fired when the operator completes the slide, completes the hold, or
     completes the two-step Arm -> Confirm fallback. Gesture progress resets
-    before firing; if the handler sets `busy="true"` synchronously, committed
-    visuals remain held under UI5's `BusyIndicator` until `setBusy(false)`.
+    before firing; if `busy="true"` is set synchronously or during the brief
+    confirmation pulse, committed visuals remain held under UI5's
+    `BusyIndicator` until `setBusy(false)`.
      */
     export type ConfirmAction$ConfirmEvent = Event<ConfirmAction$ConfirmEventParameters>;
 
