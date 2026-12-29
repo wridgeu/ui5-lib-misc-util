@@ -34,9 +34,6 @@ function checkIndex(tokens, errors) {
 		if (children?.[0]?.type === "link_open" && content.endsWith(":")) {
 			errors.push(`llms.txt: summary ends with dangling colon: ${content.slice(0, 80)}`);
 		}
-		if (children?.some((child) => child.type === "text" && child.content.includes("{@link"))) {
-			errors.push("llms.txt contains raw JSDoc `{@link` syntax");
-		}
 		if (
 			children?.some(
 				(child) => child.type === "html_inline" && /^<kbd\b/i.test(child.content),
@@ -96,6 +93,9 @@ function inspectMarkdown(name, source, errors) {
 			if (child.type === "text" && /^<<<\s+/m.test(child.content)) {
 				errors.push(`${name}: unexpanded snippet include`);
 			}
+			if (child.type === "text" && child.content.includes("{@link")) {
+				errors.push(`${name}: contains raw JSDoc \`{@link\` syntax`);
+			}
 		}
 	}
 	return markdownTargets(tokens);
@@ -117,10 +117,11 @@ export function checkSourceLink(target, name, repoRef, errors) {
  * @param {string} target
  * @param {string} name
  * @param {string} urlBase
+ * @param {string} root
  * @param {string} repoRef
  * @param {string[]} errors
  */
-function siteTarget(target, name, urlBase, repoRef, errors) {
+function siteTarget(target, name, urlBase, root, repoRef, errors) {
 	const url = target.startsWith("#")
 		? new URL(name + target, urlBase)
 		: URL.parse(target.startsWith("//") ? "https:" + target : target);
@@ -132,7 +133,6 @@ function siteTarget(target, name, urlBase, repoRef, errors) {
 		checkSourceLink(url.href, name, repoRef, errors);
 		return undefined;
 	}
-	const root = new URL(urlBase).pathname;
 	if (url.pathname === root.slice(0, -1)) url.pathname = root;
 	if (!url.pathname.startsWith(root)) {
 		if (url.pathname.startsWith(PROJECT_BASE))
@@ -188,12 +188,13 @@ export function checkLlmsArtifacts(distDir, base, files) {
 	/** @type {string[]} */
 	const errors = [];
 	const urlBase = resolveLlmsUrlBase(base);
+	const root = new URL(urlBase).pathname;
 	const repoRef = resolveRepoRefFromBase(base);
 	const documents = readArtifacts(distDir, files, errors);
 	const indexed = new Set();
 	for (const [name, { links }] of documents) {
 		for (const link of links) {
-			const local = siteTarget(link, name, urlBase, repoRef, errors);
+			const local = siteTarget(link, name, urlBase, root, repoRef, errors);
 			if (!local) continue;
 			const { path, anchor } = local;
 			if (name === "llms.txt") indexed.add(path);

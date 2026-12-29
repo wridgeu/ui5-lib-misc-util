@@ -188,6 +188,26 @@ function sourceLinks(source, events) {
 
 /** @typedef {{from: number, to: number, value: string}} Edit */
 
+/** @param {string} url */
+function hasUnbalancedParens(url) {
+	let depth = 0;
+	for (const ch of url) {
+		if (ch === "(") depth++;
+		else if (ch === ")" && --depth < 0) return true;
+	}
+	return depth !== 0;
+}
+
+/** Keep rewritten raw destinations valid CommonMark when fragments contain `)` or spaces.
+ * @param {string} url @param {string} source @param {number} from
+ */
+function formatDestination(url, source, from) {
+	const safe = url.replaceAll("<", "%3C").replaceAll(">", "%3E");
+	if (source[from - 1] === "<") return safe;
+	if (/[\s<>]/.test(url) || hasUnbalancedParens(url)) return `<${safe}>`;
+	return url;
+}
+
 /**
  * @param {string} source
  * @param {ReturnType<typeof parseSource>} events
@@ -198,9 +218,10 @@ function* linkEdits(source, events, resolveLink) {
 	const { targets, references } = sourceLinks(source, events);
 	for (const link of targets) {
 		const { node, destination, id, standalone, title } = link;
-		const uses = node.type === "definition" ? (references.get(id) ?? []) : [link];
+		const isDefinition = node.type === "definition";
+		const uses = isDefinition ? (references.get(id) ?? []) : [link];
 		// CommonMark uses the first definition of a label, even if its URL is empty.
-		if (node.type === "definition") references.delete(id);
+		if (isDefinition) references.delete(id);
 		if (!uses.length || !destination) continue;
 		const from = destination.start.offset;
 		const to = destination.end.offset;
@@ -217,8 +238,8 @@ function* linkEdits(source, events, resolveLink) {
 				};
 			continue;
 		}
-		yield { from, to, value: replacement.url };
-		yield* usageEdits(uses, target, replacement, resolveLink, title, image);
+		yield { from, to, value: formatDestination(replacement.url, source, from) };
+		yield* usageEdits(uses, target, replacement, resolveLink, title, image, isDefinition);
 	}
 }
 
@@ -226,21 +247,24 @@ function* linkEdits(source, events, resolveLink) {
  * @param {SourceLink[]} uses @param {string} target
  * @param {{url: string, suffix?: string}} replacement
  * @param {LinkResolver} resolveLink @param {string} title @param {boolean} image
+ * @param {boolean} isDefinition
  * @returns {Generator<Edit>}
  */
-function* usageEdits(uses, target, replacement, resolveLink, title, image) {
+function* usageEdits(uses, target, replacement, resolveLink, title, image, isDefinition) {
 	for (const use of uses) {
 		const end = use.node.end.offset;
 		if (use.node.type === "link" && replacement.suffix) {
 			yield { from: end, to: end, value: replacement.suffix };
 		}
-		// A shared label may need two URLs (e.g. a raw image and a download).
-		// Keep the definition for links and inline only the affected images.
-		if (use.node.type === "image" && !image) {
+		// A shared label may need two URLs (e.g. a raw image and a download),
+		// and a standalone reference image may upgrade to an interactive component.
+		if (isDefinition && use.node.type === "image" && (!image || use.standalone)) {
 			const img = resolveLink(target, true, use.standalone);
 			if (!img) continue;
 			if ("component" in img) {
-				yield { from: use.node.start.offset, to: end, value: img.component };
+				if (use.standalone) {
+					yield { from: use.node.start.offset, to: end, value: img.component };
+				}
 			} else if (img.url !== replacement.url) {
 				yield { from: use.labelEnd, to: end, value: `(<${img.url}>${title})` };
 			}

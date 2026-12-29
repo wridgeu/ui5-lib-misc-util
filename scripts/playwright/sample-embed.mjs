@@ -2,7 +2,12 @@
 import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { normalizeBase, resolveRepoRefFromBase, versionsManifestPath } from "../docs/versions.mjs";
+import {
+	GITHUB_REPO_URL,
+	normalizeBase,
+	resolveRepoRefFromBase,
+	versionsManifestPath,
+} from "../docs/versions.mjs";
 import { chromium } from "@playwright/test";
 
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
@@ -62,7 +67,7 @@ try {
 	const overview = page.locator("#sdk-panel-overview");
 	assert.equal(
 		await page.getByRole("link", { name: "View source" }).getAttribute("href"),
-		`https://github.com/wridgeu/ui5-lib-misc-util/blob/${resolveRepoRefFromBase(base)}/packages/lib/src/event/addEventDelegateOnce.ts`,
+		`${GITHUB_REPO_URL}/blob/${resolveRepoRefFromBase(base)}/packages/lib/src/event/addEventDelegateOnce.ts`,
 	);
 	const signatures = await overview.locator(".sdk-signature").allTextContents();
 	assert.equal(signatures.length, 2);

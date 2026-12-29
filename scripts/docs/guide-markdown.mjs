@@ -1,6 +1,6 @@
 // The site and standalone Markdown mount the same guides and expand the same source snippets.
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { extractRegion, INCLUDE_RE } from "./check-snippets.mjs";
 import { fencedCode, rewriteMarkdown } from "./markdown.mjs";
 import { GITHUB_RAW_URL, GITHUB_REPO_URL, resolveLlmsUrlBase, snapshotLink } from "./versions.mjs";
@@ -65,12 +65,14 @@ const EXT_LANG = {
 
 /** @param {string} p */
 export function toPosix(p) {
-	return p.replaceAll(sep, "/").replaceAll("\\", "/");
+	return p.replaceAll("\\", "/");
 }
 
-/** Returns `true` when a POSIX `path.relative()` result stays strictly inside its base directory. */
-/** @param {string} relPosixPath */
-export function isInsideDir(relPosixPath) {
+/**
+ * Returns `true` when a POSIX `path.relative()` result stays strictly inside its base directory.
+ * @param {string} relPosixPath
+ */
+function isInsideDir(relPosixPath) {
 	return relPosixPath !== ".." && !relPosixPath.startsWith("../") && !isAbsolute(relPosixPath);
 }
 
@@ -201,7 +203,9 @@ export function rewriteGuideMarkdown(md, absFile, { rootDir, repoRef, output }) 
 			return { url: `${output.base}api/${slug ? slug + ".md" : ""}${suffix}` };
 		}
 		if (URL.canParse(target) || !path || path.startsWith("/")) {
-			return snapshotLink(target, output.base, repoRef);
+			const urlBase =
+				output.format === "vitepress" ? resolveLlmsUrlBase(output.base) : output.base;
+			return snapshotLink(target, urlBase, repoRef);
 		}
 
 		const absTarget = resolve(fileDir, decodePath(path, absFile));

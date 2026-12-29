@@ -1,5 +1,6 @@
 import {
 	normalizeBase,
+	resolveLlmsUrlBase,
 	resolveRepoRefFromBase,
 	snapshotLink,
 } from "../../scripts/docs/versions.mjs";
@@ -19,13 +20,14 @@ export const siteMarkdownOptions: MarkdownOptions = {
 	config(md) {
 		// JSDoc descriptions and other site-only Markdown bypass the guide loader.
 		const repoRef = resolveRepoRefFromBase(SITE_BASE);
+		const urlBase = resolveLlmsUrlBase(SITE_BASE);
 		md.core.ruler.push("snapshot-links", ({ tokens }) => {
 			for (const token of tokens) {
 				for (const child of token.children ?? []) {
 					const attr = child.type === "image" ? "src" : "href";
 					const url = child.attrGet(attr);
 					if (!url) continue;
-					const pinned = snapshotLink(url, SITE_BASE, repoRef);
+					const pinned = snapshotLink(url, urlBase, repoRef);
 					if (pinned) child.attrSet(attr, pinned.url);
 				}
 			}

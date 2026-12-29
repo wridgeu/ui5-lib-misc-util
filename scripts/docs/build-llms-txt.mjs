@@ -29,8 +29,6 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const DEFAULT_DIST_DIR = resolve(ROOT, "site/.vitepress/dist");
 const DEFAULT_API_MODEL = resolve(ROOT, "site/.generated/api-model.json");
 
-export { resolveLlmsUrlBase };
-
 /**
  * Keep the first complete sentence when a summary exceeds `maxLen`, falling
  * back to a clean word boundary only if the first sentence itself is too long.
@@ -144,7 +142,16 @@ export function generateLlmsTexts(options = {}) {
 	const libManifest = JSON.parse(
 		readFileSync(resolve(rootDir, "packages/lib/src/manifest.json"), "utf8"),
 	);
-	const minUi5Version = libManifest["sap.ui5"]?.dependencies?.minUI5Version ?? "1.127.0";
+	const minUi5Version = libManifest["sap.ui5"]?.dependencies?.minUI5Version;
+	if (!minUi5Version) {
+		throw new Error(
+			"Missing sap.ui5.dependencies.minUI5Version in packages/lib/src/manifest.json",
+		);
+	}
+	const nodeRange = libPkg.engines?.node;
+	if (!nodeRange) {
+		throw new Error("Missing engines.node in packages/lib/package.json");
+	}
 	const skillUrl = urlBase + SKILL_PATH;
 	const sections = collectGuideSections(rootDir).map(({ title, separate, guides }) => ({
 		title,
@@ -181,7 +188,7 @@ export function generateLlmsTexts(options = {}) {
 		"",
 		`> ${leadDescription}`,
 		"",
-		`- Version: \`${model.version}\` | Baseline: OpenUI5 ${minUi5Version} | Node: \`${libPkg.engines?.node ?? ">=24"}\``,
+		`- Version: \`${model.version}\` | Baseline: OpenUI5 ${minUi5Version} | Node: \`${nodeRange}\``,
 		`- Dependencies: ${formatCodeList(Object.keys(libPkg.dependencies ?? {}))} | Optional peer dependencies: ${formatCodeList(Object.keys(libPkg.peerDependencies ?? {}))}`,
 		`- Install: \`npm install ${libPkg.name}\` and add \`"${model.library}": {}\` to \`sap.ui5.dependencies.libs\` in \`manifest.json\`.`,
 		`- Full plain-text reference (guides + public API summary): [llms-full.txt](${urlBase}llms-full.txt)`,
@@ -232,14 +239,20 @@ export function generateLlmsTexts(options = {}) {
 		`- Agent Skill: [SKILL.md](${skillUrl})`,
 		`- Note: Individual recipes (${allGuides.length - bundledGuides.length} guides) are published separately under \`${urlBase}guides/recipes/*.md\` and indexed in \`llms.txt\`.`,
 		"",
-		...bundledGuides.flatMap((guide) => [
-			"---",
-			"",
-			`<!-- Source: docs/${guide.rel} | URL: ${guide.url} -->`,
-			"",
-			(markdownFiles.get(guide.mdRel) ?? "").trim(),
-			"",
-		]),
+		...bundledGuides.flatMap((guide) => {
+			const content = markdownFiles.get(guide.mdRel);
+			if (content === undefined) {
+				throw new Error(`Missing rendered guide Markdown for ${guide.mdRel}`);
+			}
+			return [
+				"---",
+				"",
+				`<!-- Source: docs/${guide.rel} | URL: ${guide.url} -->`,
+				"",
+				content.trim(),
+				"",
+			];
+		}),
 		"---",
 		"",
 		`# Public API Reference (${model.library} v${model.version})`,

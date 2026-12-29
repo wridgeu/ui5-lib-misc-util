@@ -18,7 +18,9 @@ import {
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { compareSemverDesc, isReleaseTag } from "./versions.mjs";
+import { compareSemverDesc, isReleaseTag, PROJECT_BASE } from "./versions.mjs";
+
+const DEFAULT_BASE_PATH = PROJECT_BASE.replace(/\/$/, "");
 
 /** @param {string} value */
 function escapeHtml(value) {
@@ -101,7 +103,7 @@ export function updatePagesTree(options) {
 			`Invalid version "${version}": expected "next" or a semver tag like "v0.1.0"`,
 		);
 	}
-	const basePath = (options.basePath ?? "/ui5-lib-misc-util").replace(/\/$/, "");
+	const basePath = (options.basePath ?? DEFAULT_BASE_PATH).replace(/\/$/, "");
 
 	mkdirSync(pagesDir, { recursive: true });
 	writeFileSync(resolve(pagesDir, ".nojekyll"), "", "utf8");
@@ -156,13 +158,13 @@ function main() {
 			"pages-dir": { type: "string" },
 			"dist-dir": { type: "string" },
 			version: { type: "string" },
-			"base-path": { type: "string", default: "/ui5-lib-misc-util" },
+			"base-path": { type: "string", default: DEFAULT_BASE_PATH },
 		},
 	});
 	const pagesDir = values["pages-dir"];
 	const distDir = values["dist-dir"];
 	const version = values.version;
-	const basePath = values["base-path"] || "/ui5-lib-misc-util";
+	const basePath = values["base-path"] || DEFAULT_BASE_PATH;
 
 	if (!pagesDir || !distDir || !version) {
 		console.error(

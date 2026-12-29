@@ -2,22 +2,28 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { after, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import MarkdownIt from "markdown-it";
-import {
-	buildLlmsFiles,
-	generateLlmsTexts,
-	summarizeGuide,
-	resolveLlmsUrlBase,
-} from "./build-llms-txt.mjs";
+import { buildLlmsFiles, generateLlmsTexts, summarizeGuide } from "./build-llms-txt.mjs";
 import { formatSymbolCompact } from "./api-markdown.mjs";
-import { formatImportSnippet } from "./api-snippets.mjs";
-import { codeSpan, markdownTargets, rewriteMarkdown, stripInlineMarkdown } from "./markdown.mjs";
+import { formatImportSnippet, getApiSlug } from "./api-snippets.mjs";
+import {
+	codeSpan,
+	markdown,
+	markdownTargets,
+	rewriteMarkdown,
+	stripInlineMarkdown,
+} from "./markdown.mjs";
 import { checkLlmsArtifacts } from "./check-llms.mjs";
 import { checkSiteBuild } from "./check-site-build.mjs";
 import { extractApi } from "./extract-api.mjs";
 import { expandSnippetInclude, rewriteGuideMarkdown } from "./guide-markdown.mjs";
-import { resolveRepoRefFromBase, SKILL_PATH, versionsManifestPath } from "./versions.mjs";
+import {
+	resolveLlmsUrlBase,
+	resolveRepoRefFromBase,
+	SKILL_PATH,
+	versionsManifestPath,
+} from "./versions.mjs";
 import { updatePagesTree } from "./publish-pages.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -58,8 +64,7 @@ describe("resolveLlmsUrlBase and resolveRepoRefFromBase", () => {
 
 describe("summary and snippet helpers", () => {
 	it("keeps literal spaces and treats only live HTML attributes as links", () => {
-		const parser = new MarkdownIt({ html: true });
-		const tokens = parser.parse(
+		const tokens = markdown.parse(
 			[
 				"<!-- <a href='./broken.md'></a> -->",
 				"",
@@ -75,7 +80,7 @@ describe("summary and snippet helpers", () => {
 		const targets = markdownTargets(tokens);
 		assert.deepEqual(targets.links, ["https://example.com/a'b", "sample.svg"]);
 		assert.deepEqual([...targets.anchors], ["dup", "dup-1"]);
-		assert.equal(parser.parseInline(codeSpan(" foo "), {})[0].children?.[0].content, " foo ");
+		assert.equal(markdown.parseInline(codeSpan(" foo "), {})[0].children?.[0].content, " foo ");
 	});
 
 	it("keeps an import sample representative when runtime exports follow six type exports", () => {
@@ -205,6 +210,7 @@ describe("summary and snippet helpers", () => {
 			assert.ok(text.includes("[![Wave]("));
 		}
 		assert.ok(standalone.includes(`[Index](${base}llms.txt?view=1#api)`));
+		assert.ok(site.includes("[Index](https://wridgeu.github.io/site/llms.txt?view=1#api)"));
 		assert.ok(
 			standalone.includes(`[Example](<${base}guides/modules/a%20b%23c%3Fd.md> "Title")`),
 		);
@@ -265,6 +271,31 @@ describe("summary and snippet helpers", () => {
 			base + asset,
 			base + asset,
 			"/guides/modules/a%29b",
+		]);
+		// Standalone reference-style images upgrade even when not shared with a link,
+		// and escaped `)` in fragments stay wrapped in a valid destination.
+		const refStandalone = rewriteGuideMarkdown(
+			[
+				"![Wave][wave]",
+				"",
+				"[Fn](./dialog.md#a\\)b)",
+				"",
+				"[wave]: ../../site/public/images/feedback/waveforms.svg",
+			].join("\n"),
+			file,
+			{
+				rootDir: ROOT,
+				repoRef: "v0.1.2",
+				output: {
+					format: "vitepress",
+					base,
+					interactiveImages: { "images/feedback/waveforms.svg": "<AudioWaveforms />" },
+				},
+			},
+		);
+		assert.ok(refStandalone.includes("<AudioWaveforms />"));
+		assert.deepEqual(markdownTargets(parser.parse(refStandalone, {})).links, [
+			"/guides/modules/dialog#a)b",
 		]);
 		assert.equal(rewritten.match(/\{target="_blank"\}/g)?.length, 3);
 		assert.ok(parser.render(rewritten).includes('title="Wave"'));
@@ -372,17 +403,29 @@ describe("summary and snippet helpers", () => {
 
 describe("build-llms-txt", () => {
 	describe("generated documentation", () => {
-		const tmp = mkdtempSync(join(tmpdir(), "llms-txt-test-"));
-		after(() => rmSync(tmp, { recursive: true, force: true }));
-		const model = extractApi();
-		const apiModelPath = join(tmp, "api-model.json");
-		writeFileSync(apiModelPath, JSON.stringify(model));
-		const distDir = join(tmp, "dist");
-		const res = buildLlmsFiles({ rootDir: ROOT, apiModelPath, distDir, base: "/" });
+		/** @type {string} */
+		let tmp;
+		/** @type {ReturnType<typeof extractApi>} */
+		let model;
+		/** @type {string} */
+		let distDir;
+		/** @type {ReturnType<typeof buildLlmsFiles>} */
+		let res;
 		const base = resolveLlmsUrlBase("/");
-		const parser = new MarkdownIt({ html: true });
 		/** @param {string} slug */
 		const page = (slug) => readFileSync(join(distDir, `api/${slug}.md`), "utf8");
+
+		before(() => {
+			tmp = mkdtempSync(join(tmpdir(), "llms-txt-test-"));
+			model = extractApi();
+			const apiModelPath = join(tmp, "api-model.json");
+			writeFileSync(apiModelPath, JSON.stringify(model));
+			distDir = join(tmp, "dist");
+			res = buildLlmsFiles({ rootDir: ROOT, apiModelPath, distDir, base: "/" });
+		});
+		after(() => {
+			if (tmp) rmSync(tmp, { recursive: true, force: true });
+		});
 
 		it("indexes every guide and module and bundles every public API contract", () => {
 			assert.ok(res.llmsTxt.startsWith("# ui5-lib-misc-util\n\n> "));
@@ -403,7 +446,7 @@ describe("build-llms-txt", () => {
 				assert.ok(res.llmsTxt.includes(`](${base}${name})`), name);
 			}
 			for (const mod of model.modules) {
-				const slug = mod.id.slice("ui5/misc/util/".length);
+				const slug = getApiSlug(mod.id);
 				const file = page(slug);
 				assert.ok(res.llmsFullTxt.includes("### `" + mod.id + "`"));
 				assert.ok(res.llmsFullTxt.includes(file.slice(file.indexOf("```ts"))), mod.id);
@@ -413,7 +456,7 @@ describe("build-llms-txt", () => {
 				/\{@link\b|<kbd\b|: (?:Fragments|Lib references?):|:\s*$/im,
 			);
 			assert.doesNotMatch(res.llmsFullTxt, /^<<<\s+/m);
-			for (const token of parser.parse(res.llmsFullTxt, {})) {
+			for (const token of markdown.parse(res.llmsFullTxt, {})) {
 				for (const child of token.children ?? []) {
 					const href = child.attrGet("href") ?? child.attrGet("src");
 					if (href) assert.ok(href.startsWith("#") || URL.canParse(href), href);
@@ -464,7 +507,7 @@ describe("build-llms-txt", () => {
 			for (const slug of ["barcode/BarcodeEncoder", "websocket/RetryStrategy"]) {
 				assert.ok(page(slug).includes("import type {"));
 			}
-			const errorLevel = parser.parse(page("barcode/BarcodeErrorCorrectionLevel"), {});
+			const errorLevel = markdown.parse(page("barcode/BarcodeErrorCorrectionLevel"), {});
 			assert.ok(
 				errorLevel.some((t) =>
 					t.children?.some(
@@ -514,7 +557,7 @@ describe("build-llms-txt", () => {
 			const parse = page("odata/Parse");
 			assert.ok(parse.includes("`Awaited<O>`"));
 			assert.ok(parse.includes("type ParserOutput<P> ="));
-			const fences = parser
+			const fences = markdown
 				.parse(page("actions/ActionState"), {})
 				.filter(
 					(t) => t.type === "fence" && t.content.startsWith("type ActionStateOptions"),
@@ -709,6 +752,7 @@ describe("build-llms-txt", () => {
 						"[source](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/README.md)",
 						'<img src="https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/main/a.png">',
 						"[wrong](//wridgeu.github.io/ui5-lib-misc-util/next/llms.txt)",
+						"See {@link Foo}.",
 					].join("\n"),
 				);
 				const errors = check();
@@ -721,6 +765,7 @@ describe("build-llms-txt", () => {
 					"unexpected repository ref",
 					"unexpected repository ref in https://raw.githubusercontent.com/",
 					"unexpected site base in //wridgeu",
+					"raw JSDoc `{@link`",
 				]) {
 					assert.ok(
 						errors.some((e) => e.startsWith(file + ":") && e.includes(issue)),

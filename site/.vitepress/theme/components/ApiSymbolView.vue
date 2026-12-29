@@ -889,9 +889,12 @@ function formatDefault(val: unknown): string {
 					:key="(m.static ? 'static:' : '') + m.name"
 					class="sdk-mt-sm"
 				>
-					<code v-for="(overload, index) in m.overloads" :key="index" class="sdk-code"
-						>{{ m.name }}{{ m.optional ? "?" : "" }}{{ overload.signature }}</code
-					>
+					<template v-for="(overload, index) in m.overloads" :key="index">
+						<br v-if="index > 0" />
+						<code class="sdk-code"
+							>{{ m.name }}{{ m.optional ? "?" : "" }}{{ overload.signature }}</code
+						>
+					</template>
 					<span v-if="m.deprecated" class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
 						>Deprecated</span
 					>
