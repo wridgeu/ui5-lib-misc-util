@@ -5,7 +5,7 @@
  * Registered as UI5 DataType `ui5.misc.util.barcode.BarcodeErrorCode`.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 type BarcodeErrorCode =
 	| "EMPTY_VALUE"

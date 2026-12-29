@@ -34,7 +34,7 @@ const PILL_LINE_GAP = 3;
  * Passed to `StackElevationViewRenderer.renderItem` and `renderItemLabel`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface ElevationRectItem {
 	/** Oriented 3D box data for this item. */
@@ -163,7 +163,7 @@ function isElevationLabelOccluded(
  * `renderMaxHeightLine`, `renderOverlay`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 type StackElevationViewRendererHooks = {
 	apiVersion: number;

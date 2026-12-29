@@ -132,7 +132,7 @@ function hasKeyModifier(event: KeyboardEvent): boolean {
  * confirmation pulse (skipped under reduced motion).
  *
  * @namespace ui5.misc.util.actions
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class ConfirmAction extends Control {
 	static readonly metadata: MetadataOptions = {

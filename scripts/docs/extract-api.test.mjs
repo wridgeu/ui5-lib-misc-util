@@ -205,6 +205,32 @@ describe("extractApi", () => {
 		const msgType = mh?.symbols.find((s) => s.name === "MessageType");
 		assert.equal(msgType?.external, true);
 		assert.equal(msgType?.kind, "enum");
+		assert.equal(msgType?.reExportedFrom, "sap/ui/core/message/MessageType");
+		assert.deepEqual(msgType?.values?.map((v) => v.name).toSorted(), [
+			"Error",
+			"Information",
+			"None",
+			"Success",
+			"Warning",
+		]);
+	});
+
+	it("keeps the original kind, UI5 registration and generics on every local re-export", () => {
+		const modules = new Map(model.modules.map((mod) => [mod.id, mod]));
+		let count = 0;
+		for (const symbol of model.modules.flatMap((mod) => mod.symbols)) {
+			if (!symbol.reExportedFrom || symbol.external) continue;
+			count += 1;
+			const name = symbol.reExportedName ?? symbol.name;
+			const original = modules
+				.get(symbol.reExportedFrom)
+				?.symbols.find((s) => s.name === name);
+			assert.ok(original, symbol.fqn);
+			assert.equal(symbol.kind, original.kind, symbol.fqn);
+			assert.equal(symbol.isUi5Type, original.isUi5Type, symbol.fqn);
+			assert.deepEqual(symbol.typeParameters, original.typeParameters, symbol.fqn);
+		}
+		assert.ok(count > 0, "expected at least one local re-export");
 	});
 
 	it("extracts full inheritance chains with UI5 and internal library links", () => {
@@ -276,6 +302,34 @@ describe("extractApi", () => {
 		assert.deepEqual(httpErr?.inheritanceChain, [
 			{ name: "Error", fqn: "Error", source: "builtin" },
 		]);
+	});
+
+	it("distinguishes abstract bases and protected hooks from consumer calls", () => {
+		const defaults = model.modules.flatMap((m) => m.symbols.filter((s) => s.isDefault));
+		const stackBase = defaults.find((s) => s.name === "StackViewBase");
+		assert.equal(stackBase?.abstract, true);
+		assert.equal(defaults.find((s) => s.name === "StackIsoView")?.abstract, false);
+		assert.equal(stackBase?.members?.constructors?.[0]?.visibility, "public");
+		assert.equal(
+			defaults
+				.find((s) => s.name === "ScannerInput")
+				?.members?.methods?.find((m) => m.name === "parse")?.visibility,
+			"protected",
+		);
+	});
+
+	it("distinguishes required dialog hooks from concrete lifecycle methods", () => {
+		const dialog = model.modules.find(
+			(m) => m.id === "ui5/misc/util/dialog/AbstractDialogController",
+		);
+		const members = dialog?.symbols.find((s) => s.isDefault)?.members;
+		assert.ok(members);
+		assert.equal(members.methods?.find((m) => m.name === "onData")?.abstract, true);
+		assert.equal(members.methods?.find((m) => m.name === "onInit")?.abstract, false);
+		assert.equal(
+			members.properties?.find((p) => p.name === "ownerComponent")?.visibility,
+			"protected",
+		);
 	});
 
 	it("extracts string-literal UI5 enums and numeric Rotation enum", () => {
@@ -382,6 +436,32 @@ describe("checkSince", () => {
 		assert.ok(res.checkedCount > 30);
 	});
 
+	it("bounds symbol and member dates only when checking a release snapshot", () => {
+		const fixture = {
+			modules: [
+				{
+					sourceFile: "packages/lib/src/example/Foo.ts",
+					symbols: [
+						{
+							fqn: "Foo",
+							since: "0.10.0",
+							values: [
+								{ name: "Old", since: "0.9.8" },
+								{ name: "New", since: "0.10.1" },
+							],
+						},
+					],
+				},
+			],
+		};
+		assert.equal(checkSince(fixture, "main").ok, true);
+		assert.equal(checkSince(fixture, "v0.10.1").ok, true);
+		assert.equal(checkSince(fixture, "v0.9.9").errors.length, 2);
+		const { errors } = checkSince(fixture, "v0.10.0");
+		assert.equal(errors.length, 1);
+		assert.match(errors[0], /Foo#New is newer than release v0\.10\.0/);
+	});
+
 	it("flags missing and invalid semver `@since` tags", () => {
 		const fake = {
 			modules: [
@@ -446,7 +526,25 @@ describe("checkSnippets & extractRegion", () => {
 					"export const y = 2;",
 				].join("\n"),
 			);
-			writeFileSync(join(tmp, "docs/recipes/good.md"), "<<< ../../src/sample.ts#doc:ok\n");
+			writeFileSync(
+				join(tmp, "docs/recipes/good.md"),
+				[
+					"<<< ../../src/sample.ts#doc:ok",
+					"",
+					"~~~md",
+					"<<< ./missing.ts#ignored",
+					"~~~",
+					"",
+					"````md",
+					"```",
+					"<<< ./missing.ts#ignored",
+					"````",
+					"",
+					"`Inline code spans",
+					"<<< ./missing.ts#ignored",
+					"multiple lines.`",
+				].join("\n"),
+			);
 			const okRes = checkSnippets({ rootDir: tmp, docsDir: join(tmp, "docs") });
 			assert.equal(okRes.ok, true);
 			assert.equal(okRes.checkedCount, 1);
@@ -576,40 +674,81 @@ describe("updatePagesTree", () => {
 });
 
 describe("checkSiteBuild", () => {
-	it("passes on valid built HTML and skips demo/ files", () => {
-		const tmp = mkdtempSync(join(tmpdir(), "site-check-ok-"));
-		try {
-			mkdirSync(join(tmp, "api/odata"), { recursive: true });
-			mkdirSync(join(tmp, "guides"), { recursive: true });
-			mkdirSync(join(tmp, "demo/resources/ui5/misc/util"), { recursive: true });
+	for (const base of ["/ui5-lib-misc-util/next/", "/ui5-lib-misc-util/v0.1.2/"]) {
+		it(`passes on valid built HTML and skips demo/ files under ${base}`, () => {
+			const tmp = mkdtempSync(join(tmpdir(), "site-check-ok-"));
+			try {
+				mkdirSync(join(tmp, "api/odata"), { recursive: true });
+				mkdirSync(join(tmp, "guides"), { recursive: true });
+				mkdirSync(join(tmp, "demo/resources/ui5/misc/util"), { recursive: true });
 
-			writeFileSync(
-				join(tmp, "guides/diagram.html"),
-				'<div class="sdk-mermaid pele"><svg viewBox="0 0 10 10"></svg></div>',
-			);
-			writeFileSync(
-				join(tmp, "api/odata/Foo.html"),
-				'<div class="sdk-code-block"><button class="copy"></button></div>',
-			);
-			writeFileSync(join(tmp, "api/index.html"), "<h1>API</h1>");
-			// demo/ files are skipped for Mermaid/Vue checks even if they contain arbitrary markup,
-			// while still verifying the CDN bootstrap and bundled library exist.
-			writeFileSync(
-				join(tmp, "demo/index.html"),
-				'<script id="sap-ui-bootstrap" src="https://sdk.openui5.org/resources/sap-ui-core.js"></script><div class="language-mermaid"></div>',
-			);
-			writeFileSync(join(tmp, "demo/resources/ui5/misc/util/library.js"), "// stub");
+				writeFileSync(
+					join(tmp, "guides/diagram.html"),
+					'<div class="sdk-mermaid pele"><svg viewBox="0 0 10 10"></svg></div>',
+				);
+				writeFileSync(
+					join(tmp, "api/odata/Foo.html"),
+					'<div class="sdk-code-block"><button class="copy"></button></div>',
+				);
+				writeFileSync(join(tmp, "api/index.html"), "<h1>API</h1>");
+				// demo/ files are skipped for Mermaid/Vue checks even if they contain arbitrary markup,
+				// while still verifying the CDN bootstrap and bundled library exist.
+				writeFileSync(
+					join(tmp, "demo/index.html"),
+					'<script id="sap-ui-bootstrap" src="https://sdk.openui5.org/resources/sap-ui-core.js"></script><div class="language-mermaid"></div>',
+				);
+				writeFileSync(join(tmp, "demo/resources/ui5/misc/util/library.js"), "// stub");
+				const publicBase = "https://wridgeu.github.io" + base;
+				mkdirSync(join(tmp, "skills/ui5-lib-misc-util"), { recursive: true });
+				const docs = [
+					"llms-full.txt",
+					"skills/ui5-lib-misc-util/SKILL.md",
+					"guides/diagram.md",
+					"api/odata/Foo.md",
+				];
+				for (const name of docs) writeFileSync(join(tmp, name), "# Title\n\nContent.\n");
+				writeFileSync(
+					join(tmp, "skills/ui5-lib-misc-util/SKILL.md"),
+					"---\nname: ui5-lib-misc-util\ndescription: Help with UI5.\n---\n\n# Title\n\nContent.\n",
+				);
+				writeFileSync(
+					join(tmp, "llms.txt"),
+					[
+						"# ui5-lib-misc-util",
+						"",
+						"> Summary.",
+						"",
+						...docs.map((name) => `- [${name}](${publicBase}${name})`),
+					].join("\n"),
+				);
 
-			const res = checkSiteBuild(tmp);
-			assert.equal(res.ok, true);
-			assert.deepEqual(res.errors, []);
-			assert.equal(res.htmlFilesChecked, 3);
-			assert.equal(res.mermaidRenderedCount, 1);
-			assert.equal(res.apiPagesChecked, 1);
-		} finally {
-			rmSync(tmp, { recursive: true, force: true });
-		}
-	});
+				const res = checkSiteBuild(tmp, base);
+				assert.equal(res.ok, true);
+				assert.deepEqual(res.errors, []);
+				assert.equal(res.htmlFilesChecked, 3);
+				assert.equal(res.mermaidRenderedCount, 1);
+				assert.equal(res.apiPagesChecked, 1);
+				const wrongRef = base.endsWith("/next/") ? "v0.1.2" : "main";
+				writeFileSync(
+					join(tmp, "guides/diagram.html"),
+					[
+						'<div class="sdk-mermaid pele"><svg viewBox="0 0 10 10"></svg></div>',
+						`<a href="https://github.com/wridgeu/ui5-lib-misc-util/blob/${wrongRef}/README.md">Source</a>`,
+						`<img src='https://raw.githubusercontent.com/wridgeu/ui5-lib-misc-util/${wrongRef}/a.png'>`,
+						`<a href="${base}missing" target="_BLanK">Broken</a>`,
+					].join("\n"),
+				);
+				const errors = checkSiteBuild(tmp, base).errors;
+				assert.equal(
+					errors.filter((e) => e.includes("unexpected repository ref")).length,
+					2,
+				);
+				assert.ok(errors.some((e) => e.includes("broken new-tab link")));
+			} finally {
+				rmSync(tmp, { recursive: true, force: true });
+			}
+		});
+	}
 
 	it("reports unrendered Mermaid, leaked Vue tags, and broken API pages", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "site-check-bad-"));

@@ -240,6 +240,16 @@ describe("check-md-links", () => {
 					"```md",
 					"[broken inside fence](./does-not-exist.md)",
 					"```",
+					"~~~md",
+					"![broken in tilde fence](./absent.png)",
+					"~~~",
+					"`[broken example](./absent.md)`",
+					"",
+					'<a id="manual"></a>',
+					"",
+					"[self](#manual)",
+					"[encoded fragment](#%6Danual)",
+					"[encoded heading](./target.md#%73ub-section)",
 				].join("\n"),
 			);
 			const okRes = spawnSync(
@@ -255,7 +265,14 @@ describe("check-md-links", () => {
 			const bad = join(tmp, "bad.md");
 			writeFileSync(
 				bad,
-				["[missing](./nope.md)", "[bad anchor](./target.md#missing-anchor)"].join("\n"),
+				[
+					"[missing](./nope.md)",
+					"[bad anchor](./target.md#missing-anchor)",
+					"![missing image](./missing.png)",
+					"[broken reference][ref]",
+					"",
+					"[ref]: ./missing-reference.md",
+				].join("\n"),
 			);
 			const badRes = spawnSync(
 				process.execPath,
@@ -268,6 +285,8 @@ describe("check-md-links", () => {
 			assert.strictEqual(badRes.status, 1);
 			assert.match(badRes.stderr, /missing:/);
 			assert.match(badRes.stderr, /anchor #missing-anchor not found/);
+			assert.match(badRes.stderr, /missing\.png/);
+			assert.match(badRes.stderr, /missing-reference\.md/);
 		} finally {
 			rmSync(tmp, { recursive: true, force: true });
 		}

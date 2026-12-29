@@ -64,7 +64,7 @@ const SNAPSHOT_PROPS = new Set([
  * {@link onLayerBandTap}, and {@link activateItem}.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default abstract class StackViewBase extends Control {
 	private _focusedKey!: string | null;
@@ -73,8 +73,8 @@ export default abstract class StackViewBase extends Control {
 	private _isNonGeometryPropUpdate!: boolean;
 
 	/**
-	 * Constructs a new StackViewBase. Delegates to `sap.ui.core.Control`; use
-	 * the {@link $StackViewBaseSettings} interface for the settings shape.
+	 * Initializes the shared state of a concrete stack view through `sap.ui.core.Control`.
+	 * Subclasses pass settings described by {@link $StackViewBaseSettings}.
 	 */
 	constructor(idOrSettings?: string | $StackViewBaseSettings);
 	constructor(id?: string, settings?: $StackViewBaseSettings);

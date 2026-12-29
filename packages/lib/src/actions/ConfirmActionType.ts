@@ -14,7 +14,7 @@
  * `import type` for TypeScript type checking.
  *
  * @namespace ui5.misc.util.actions
- * @since 0.2.0
+ * @since 0.1.0
  */
 type ConfirmActionType = "Default" | "Emphasized" | "Accept" | "Reject" | "Attention";
 

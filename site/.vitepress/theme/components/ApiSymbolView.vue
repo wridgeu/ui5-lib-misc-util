@@ -3,10 +3,12 @@
  * Renders a UI5 SDK-style API reference page for a single library module, with tabbed sections
  * for Overview, Constructor/Settings, UI5 metadata, Methods/Functions, Types/Enums, and Samples.
  */
-import { inBrowser, withBase } from "vitepress";
+import { inBrowser, useData, withBase } from "vitepress";
+import { GITHUB_REPO_URL, resolveRepoRefFromBase } from "../../../../scripts/docs/versions.mjs";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import type { DemoSample } from "../../demoRoutes";
 import ApiCallable from "./ApiCallable.vue";
+import ApiValues from "./ApiValues.vue";
 import SampleEmbed from "./SampleEmbed.vue";
 
 import type { ApiSymbol, InheritanceEntry } from "../../../../scripts/docs/api-model";
@@ -34,7 +36,10 @@ const secondarySymbols = computed(() =>
 const meta = computed(() => defaultSymbol.value?.ui5Metadata ?? null);
 
 const headerFqn = computed(() => defaultSymbol.value?.fqn ?? props.moduleFqn);
-const headerKind = computed(() => defaultSymbol.value?.kind ?? "module");
+const headerKind = computed(() => {
+	const sym = defaultSymbol.value;
+	return sym?.abstract ? `abstract ${sym.kind}` : (sym?.kind ?? "module");
+});
 const headerSince = computed(
 	() => defaultSymbol.value?.since ?? props.symbols.find((s) => s.since)?.since ?? null,
 );
@@ -283,8 +288,9 @@ function onTabKeydown(event: KeyboardEvent, index: number): void {
 	}
 }
 
+const { site } = useData();
 const sourceUrl = computed(
-	() => `https://github.com/wridgeu/ui5-lib-misc-util/blob/main/${props.sourceFile}`,
+	() => `${GITHUB_REPO_URL}/blob/${resolveRepoRefFromBase(site.value.base)}/${props.sourceFile}`,
 );
 const resolvedRecipeHref = computed(() => (props.recipeLink ? withBase(props.recipeLink) : null));
 const resolvedGuideHref = computed(() => (props.guideLink ? withBase(props.guideLink) : null));
@@ -519,25 +525,22 @@ function formatDefault(val: unknown): string {
 				class="sdk-member-card"
 			>
 				<div class="sdk-signature">
-					<code class="sdk-code">new {{ title }}{{ ctor.signature }}</code>
+					<span v-if="ctor.since" class="sdk-badge sdk-badge--since"
+						>Since {{ ctor.since }}</span
+					>
+					<span v-if="ctor.deprecated" class="sdk-badge sdk-badge--deprecated"
+						>Deprecated</span
+					>
+					<template v-if="defaultSymbol?.abstract || ctor.visibility === 'protected'">
+						<span class="sdk-badge">subclasses only</span>
+						<code class="sdk-code">{{ title }}{{ ctor.signature }}</code>
+					</template>
+					<code v-else class="sdk-code">new {{ title }}{{ ctor.signature }}</code>
 				</div>
-				<div
-					v-if="ctor.descriptionHtml || ctor.summaryHtml"
-					class="sdk-mt-sm sdk-md"
-					v-html="ctor.descriptionHtml || ctor.summaryHtml"
-				/>
-				<div
-					v-if="ctor.paramsDocHtml && Object.keys(ctor.paramsDocHtml).length"
-					class="sdk-jsdoc-section"
-				>
-					<strong>Parameters:</strong>
-					<ul class="sdk-jsdoc-list">
-						<li v-for="(pDescHtml, pName) in ctor.paramsDocHtml" :key="pName">
-							<code class="sdk-code">{{ pName }}</code
-							><span v-if="pDescHtml">: <span v-html="pDescHtml" /></span>
-						</li>
-					</ul>
-				</div>
+				<p v-if="ctor.deprecatedHtml" class="sdk-deprecated-note">
+					<strong>Deprecated:</strong> <span v-html="ctor.deprecatedHtml" />
+				</p>
+				<ApiCallable :fn="{ ...ctor, name: title }" />
 			</div>
 		</section>
 
@@ -706,6 +709,7 @@ function formatDefault(val: unknown): string {
 							>{{ m.static ? "static " : "" }}{{ m.name }}</code
 						></strong
 					>
+					<span v-if="m.abstract" class="sdk-badge">abstract</span>
 					<span v-if="m.visibility === 'protected'" class="sdk-badge">protected</span>
 					<span v-if="m.since" class="sdk-badge sdk-badge--since"
 						>Since {{ m.since }}</span
@@ -785,29 +789,7 @@ function formatDefault(val: unknown): string {
 		>
 			<div v-if="defaultSymbol?.values?.length" class="sdk-member-card">
 				<h2 class="sdk-section-heading">Values</h2>
-				<div class="sdk-table-wrap">
-					<table class="sdk-table">
-						<thead>
-							<tr>
-								<th>Name</th>
-								<th>Value</th>
-								<th>Description</th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr v-for="v in defaultSymbol.values" :key="v.name">
-								<td>
-									<code class="sdk-code">{{ v.name }}</code>
-								</td>
-								<td>
-									<code class="sdk-code">{{ v.value ?? v.name }}</code>
-								</td>
-								<td v-if="v.summaryHtml" v-html="v.summaryHtml" />
-								<td v-else>-</td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
+				<ApiValues :values="defaultSymbol.values" />
 			</div>
 			<div v-for="sym in secondarySymbols" :key="sym.fqn" class="sdk-member-card">
 				<div class="sdk-member-head">
@@ -862,6 +844,7 @@ function formatDefault(val: unknown): string {
 					v-html="sym.descriptionHtml || sym.summaryHtml"
 				/>
 				<div v-if="sym.typeTextHtml" class="sdk-code-block" v-html="sym.typeTextHtml" />
+				<ApiValues v-else-if="sym.values?.length" :values="sym.values" />
 				<div v-if="sym.members?.properties?.length" class="sdk-table-wrap">
 					<table class="sdk-table">
 						<thead>
@@ -874,6 +857,10 @@ function formatDefault(val: unknown): string {
 						<tbody>
 							<tr v-for="p in sym.members.properties" :key="p.name">
 								<td>
+									<span v-if="p.visibility === 'protected'" class="sdk-badge"
+										>protected</span
+									>
+									<span v-if="p.static" class="sdk-badge">static</span>
 									<code class="sdk-code"
 										>{{ p.name }}{{ p.optional ? "?" : "" }}</code
 									>
@@ -902,9 +889,12 @@ function formatDefault(val: unknown): string {
 					:key="(m.static ? 'static:' : '') + m.name"
 					class="sdk-mt-sm"
 				>
-					<code class="sdk-code"
-						>{{ m.name }}{{ m.overloads[0]?.signature ?? "()" }}</code
-					>
+					<template v-for="(overload, index) in m.overloads" :key="index">
+						<br v-if="index > 0" />
+						<code class="sdk-code"
+							>{{ m.name }}{{ m.optional ? "?" : "" }}{{ overload.signature }}</code
+						>
+					</template>
 					<span v-if="m.deprecated" class="sdk-badge sdk-badge--deprecated sdk-ml-sm"
 						>Deprecated</span
 					>

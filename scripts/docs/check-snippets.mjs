@@ -7,8 +7,10 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
+import { snippetLines } from "./markdown.mjs";
+
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../..");
-const INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
+export const INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
 
 /**
  * Find the body of `#region <id>` ... `#endregion <id>` in a TS/JS or XML/HTML file.
@@ -66,22 +68,15 @@ export function checkSnippets(options = {}) {
 	let checkedCount = 0;
 
 	for (const mdFile of mdFiles) {
-		const lines = readFileSync(mdFile, "utf8").split(/\r?\n/);
-		let inFence = false;
-		for (let i = 0; i < lines.length; i += 1) {
-			const line = lines[i];
-			if (line.trimStart().startsWith("```")) {
-				inFence = !inFence;
-				continue;
-			}
-			if (inFence) continue;
+		const source = readFileSync(mdFile, "utf8");
+		for (const { line, start } of snippetLines(source)) {
 			const match = INCLUDE_RE.exec(line);
 			if (!match) continue;
 
 			checkedCount += 1;
 			const [, relTarget, regionId] = match;
 			const absTarget = resolve(dirname(mdFile), relTarget);
-			const loc = `${relative(rootDir, mdFile)}:${i + 1}`;
+			const loc = `${relative(rootDir, mdFile)}:${start.line}`;
 			if (isOutsideRoot(rootDir, absTarget)) {
 				errors.push(`${loc}: target escapes repository root: ${relTarget}`);
 				continue;

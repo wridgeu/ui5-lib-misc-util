@@ -6,28 +6,21 @@
 // Usage:
 //   node scripts/docs/publish-pages.mjs --pages-dir <dir> --dist-dir <dir> --version <next|vX.Y.Z> [--base-path /ui5-lib-misc-util]
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const SEMVER_TAG_RE = /^v(\d+)\.(\d+)\.(\d+)$/;
+import { compareSemverDesc, isReleaseTag, PROJECT_BASE } from "./versions.mjs";
 
-/** @param {string} tag */
-function parseSemverTag(tag) {
-	const m = SEMVER_TAG_RE.exec(tag);
-	return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-}
-
-/** @param {string} a @param {string} b */
-export function compareSemverDesc(a, b) {
-	const pa = parseSemverTag(a);
-	const pb = parseSemverTag(b);
-	if (!pa || !pb) return a.localeCompare(b);
-	for (let i = 0; i < 3; i += 1) {
-		if (pa[i] !== pb[i]) return pb[i] - pa[i];
-	}
-	return 0;
-}
+const DEFAULT_BASE_PATH = PROJECT_BASE.replace(/\/$/, "");
 
 /** @param {string} value */
 function escapeHtml(value) {
@@ -74,6 +67,29 @@ function readManifest(pagesDir) {
 }
 
 /**
+ * Keep the two root files together. An older release can predate the
+ * generator, and a replacement snapshot can remove the last usable pair.
+ * @param {string} pagesDir @param {string[]} candidates Stable tags newest first, then next.
+ */
+function mirrorLlmsFiles(pagesDir, candidates) {
+	const names = ["llms.txt", "llms-full.txt"];
+	const source = candidates.find((dir) =>
+		names.every((name) => {
+			const path = resolve(pagesDir, dir, name);
+			return (
+				statSync(path, { throwIfNoEntry: false })?.isFile() &&
+				readFileSync(path, "utf8").trim()
+			);
+		}),
+	);
+	for (const name of names) {
+		const target = resolve(pagesDir, name);
+		if (source) cpSync(resolve(pagesDir, source, name), target);
+		else rmSync(target, { force: true });
+	}
+}
+
+/**
  * Update a `gh-pages` checkout directory with a newly built docs snapshot.
  *
  * @param {{ pagesDir: string, distDir: string, version: string, basePath?: string }} options
@@ -82,12 +98,12 @@ export function updatePagesTree(options) {
 	const pagesDir = resolve(options.pagesDir);
 	const distDir = resolve(options.distDir);
 	const version = options.version;
-	if (version !== "next" && parseSemverTag(version) === null) {
+	if (version !== "next" && !isReleaseTag(version)) {
 		throw new Error(
 			`Invalid version "${version}": expected "next" or a semver tag like "v0.1.0"`,
 		);
 	}
-	const basePath = (options.basePath ?? "/ui5-lib-misc-util").replace(/\/$/, "");
+	const basePath = (options.basePath ?? DEFAULT_BASE_PATH).replace(/\/$/, "");
 
 	mkdirSync(pagesDir, { recursive: true });
 	writeFileSync(resolve(pagesDir, ".nojekyll"), "", "utf8");
@@ -100,9 +116,7 @@ export function updatePagesTree(options) {
 	const existingTags = new Set(manifest.versions.map((v) => v.tag));
 	existingTags.add(version === "next" ? "main" : version);
 
-	const stableTags = [...existingTags]
-		.filter((t) => parseSemverTag(t) !== null)
-		.toSorted(compareSemverDesc);
+	const stableTags = [...existingTags].filter(isReleaseTag).toSorted(compareSemverDesc);
 	const latest = stableTags[0] ?? null;
 
 	/** @type {PageVersion[]} */
@@ -133,6 +147,8 @@ export function updatePagesTree(options) {
 	mkdirSync(resolve(pagesDir, "latest"), { recursive: true });
 	writeFileSync(resolve(pagesDir, "latest/index.html"), redirectHtml, "utf8");
 
+	mirrorLlmsFiles(pagesDir, existingTags.has("main") ? [...stableTags, "next"] : stableTags);
+
 	return nextManifest;
 }
 
@@ -142,13 +158,13 @@ function main() {
 			"pages-dir": { type: "string" },
 			"dist-dir": { type: "string" },
 			version: { type: "string" },
-			"base-path": { type: "string", default: "/ui5-lib-misc-util" },
+			"base-path": { type: "string", default: DEFAULT_BASE_PATH },
 		},
 	});
 	const pagesDir = values["pages-dir"];
 	const distDir = values["dist-dir"];
 	const version = values.version;
-	const basePath = values["base-path"] || "/ui5-lib-misc-util";
+	const basePath = values["base-path"] || DEFAULT_BASE_PATH;
 
 	if (!pagesDir || !distDir || !version) {
 		console.error(

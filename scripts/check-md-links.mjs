@@ -15,19 +15,22 @@
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
+import { markdown, markdownTargets } from "./docs/markdown.mjs";
+import { SKILL_PATH, SOURCE_PREFIXES } from "./docs/versions.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const argv = process.argv.slice(2);
 
-const REPO_URL_PREFIXES = [
-	"https://github.com/wridgeu/ui5-lib-misc-util/blob/main/",
-	"https://github.com/wridgeu/ui5-lib-misc-util/tree/main/",
-];
+const REPO_URL_PREFIXES = SOURCE_PREFIXES.map((prefix) => prefix + "main/");
 const REPO_URL_RE =
 	/https:\/\/github\.com\/wridgeu\/ui5-lib-misc-util\/(?:blob|tree)\/main\/([^\s"'<>)]+)/g;
 
-// Published to npmjs.com, where relative repo links 404.
-const NPM_PUBLISHED_READMES = new Set([resolve(ROOT, "packages/lib/README.md")]);
+// Published or installed outside this repo (npmjs.com, ~/.agents/skills/),
+// where repo-relative links 404.
+const STANDALONE_DOCS = new Set([
+	resolve(ROOT, "packages/lib/README.md"),
+	resolve(ROOT, SKILL_PATH),
+]);
 
 /**
  * @param {string[]} patterns
@@ -48,89 +51,15 @@ function listDemoLinkFiles() {
 	);
 }
 
-/**
- * @param {string} heading
- */
-function slugify(heading) {
-	// GitHub's slug algorithm (as shipped by github-slugger):
-	// lowercase, strip HTML, drop characters other than word / space / hyphen,
-	// replace each SINGLE space with a hyphen (does not collapse repeats), so
-	// "foo + bar" becomes "foo--bar" (two hyphens) after the `+` is dropped.
-	return heading
-		.toLowerCase()
-		.replace(/<[^>]*>/g, "")
-		.replace(/[^\w\s-]/g, "")
-		.trim()
-		.replace(/ /g, "-");
-}
-
-/**
- * @param {string} md
- */
-function collectHeadings(md) {
-	const slugs = new Set();
-	const anchorIds = new Set();
-	const seen = new Map(); // base slug -> count, for github's -1/-2 duplicate handling
-	const lines = md.split(/\r?\n/);
-	let inFence = false;
-	for (const line of lines) {
-		if (line.startsWith("```")) {
-			inFence = !inFence;
-			continue;
-		}
-		if (inFence) continue;
-		const m = line.match(/^#{1,6}\s+(.+?)\s*$/);
-		if (m) {
-			const base = slugify(m[1]);
-			const count = seen.get(base) ?? 0;
-			const slug = count === 0 ? base : `${base}-${count}`;
-			seen.set(base, count + 1);
-			slugs.add(slug);
-		}
-		for (const am of line.matchAll(/<a\s+(?:name|id)\s*=\s*"([^"]+)"/g)) {
-			anchorIds.add(am[1]);
-		}
-	}
-	return { slugs, anchorIds };
-}
-
-/**
- * @param {string} md
- */
-function stripCode(md) {
-	// Remove fenced code blocks and inline code so links inside aren't parsed.
-	return md.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
-}
-
-// Inline markdown links [text](target), excluding images ![alt](src),
-// plus raw HTML <a href="target"> tags (e.g. badge headers).
-const LINK_RE = /(?<!!)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
-const HTML_HREF_RE = /<a\b[^>]*\bhref\s*=\s*"([^"]+)"/gi;
-
-/**
- * @param {string} md
- */
-function extractLinks(md) {
-	const stripped = stripCode(md);
-	const links = [];
-	for (const m of stripped.matchAll(LINK_RE)) {
-		links.push(m[2]);
-	}
-	for (const m of stripped.matchAll(HTML_HREF_RE)) {
-		links.push(m[1]);
-	}
-	return links;
-}
-
+/** @type {Map<string, ReturnType<typeof markdownTargets>>} */
 const cache = new Map();
-/**
- * @param {string} absFile
- */
-function headingsFor(absFile) {
-	if (cache.has(absFile)) return cache.get(absFile);
-	const h = collectHeadings(readFileSync(absFile, "utf8"));
-	cache.set(absFile, h);
-	return h;
+/** @param {string} absFile */
+function readMarkdown(absFile) {
+	const cached = cache.get(absFile);
+	if (cached) return cached;
+	const targets = markdownTargets(markdown.parse(readFileSync(absFile, "utf8"), {}));
+	cache.set(absFile, targets);
+	return targets;
 }
 
 /**
@@ -166,13 +95,22 @@ function reportBroken(file, target, reason) {
  * @param {string} relPart
  */
 function validateFileTarget(file, target, baseDir, relPart) {
-	const [rawPath, anchor] = relPart.split("#");
+	const [rawPath, rawAnchor] = relPart.split("#");
 	const cleanPath = rawPath.split("?")[0];
 	if (!cleanPath) {
 		reportBroken(file, target, "empty file portion");
 		return;
 	}
-	const abs = resolve(baseDir, cleanPath);
+	let path;
+	let anchor;
+	try {
+		path = decodeURIComponent(cleanPath);
+		anchor = rawAnchor && decodeURIComponent(rawAnchor);
+	} catch {
+		reportBroken(file, target, "malformed URL escape");
+		return;
+	}
+	const abs = resolve(baseDir, path);
 	if (!existsSync(abs)) {
 		reportBroken(file, target, `missing: ${relative(ROOT, abs)}`);
 		return;
@@ -187,8 +125,7 @@ function validateFileTarget(file, target, baseDir, relPart) {
 		okCount += 1;
 		return;
 	}
-	const targetHeadings = headingsFor(abs);
-	if (targetHeadings.slugs.has(anchor) || targetHeadings.anchorIds.has(anchor)) {
+	if (readMarkdown(abs).anchors.has(anchor)) {
 		okCount += 1;
 	} else {
 		reportBroken(file, target, `file OK but anchor #${anchor} not found`);
@@ -198,9 +135,9 @@ function validateFileTarget(file, target, baseDir, relPart) {
 /**
  * @param {string} file
  * @param {string} target
- * @param {ReturnType<typeof collectHeadings>} selfHeadings
+ * @param {Set<string>} anchors
  */
-function checkMarkdownLink(file, target, selfHeadings) {
+function checkMarkdownLink(file, target, anchors) {
 	const repoRelPath = stripRepoUrlPrefix(target);
 	if (repoRelPath !== null) {
 		validateFileTarget(file, target, ROOT, repoRelPath);
@@ -211,29 +148,44 @@ function checkMarkdownLink(file, target, selfHeadings) {
 		return;
 	}
 	if (target.startsWith("#")) {
-		const anchor = target.slice(1);
-		if (selfHeadings.slugs.has(anchor) || selfHeadings.anchorIds.has(anchor)) {
+		let anchor;
+		try {
+			anchor = decodeURIComponent(target.slice(1));
+		} catch {
+			reportBroken(file, target, "malformed URL escape");
+			return;
+		}
+		if (anchors.has(anchor)) {
 			okCount += 1;
 		} else {
 			reportBroken(file, target, "no matching heading/anchor");
 		}
 		return;
 	}
-	if (NPM_PUBLISHED_READMES.has(file)) {
-		reportBroken(file, target, "relative link breaks on npmjs.com; use an absolute GitHub URL");
+	if (STANDALONE_DOCS.has(file)) {
+		reportBroken(
+			file,
+			target,
+			"relative link breaks outside this repository; use an absolute GitHub URL",
+		);
 		return;
 	}
 	validateFileTarget(file, target, dirname(file), target);
 }
 
 const SITE_DIR = resolve(ROOT, "site");
+const ARCHIVE_DIR = resolve(ROOT, "docs/archive");
 
 const files =
 	argv.length > 0
 		? argv.map((p) => resolve(p))
 		: [
-				// VitePress validates its own route links under `site/` during `npm run build:docs`.
-				...gitLsFiles(["*.md"]).filter((p) => !p.startsWith(`${SITE_DIR}${sep}`)),
+				// VitePress validates its own route links under `site/` during `npm run build:docs`,
+				// and `docs/archive/` holds historical plans/specs excluded from active doc gates.
+				...gitLsFiles(["*.md"]).filter(
+					(p) =>
+						!p.startsWith(`${SITE_DIR}${sep}`) && !p.startsWith(`${ARCHIVE_DIR}${sep}`),
+				),
 				...listDemoLinkFiles(),
 			];
 for (const file of files) {
@@ -241,13 +193,11 @@ for (const file of files) {
 		console.error(`SKIP ${file}: does not exist`);
 		continue;
 	}
-	const text = readFileSync(file, "utf8");
 	if (file.endsWith(".md")) {
-		const selfHeadings = collectHeadings(text);
-		for (const target of extractLinks(text)) {
-			checkMarkdownLink(file, target, selfHeadings);
-		}
+		const { links, anchors } = readMarkdown(file);
+		for (const target of links) checkMarkdownLink(file, target, anchors);
 	} else {
+		const text = readFileSync(file, "utf8");
 		for (const m of text.matchAll(REPO_URL_RE)) {
 			validateFileTarget(file, m[0], ROOT, m[1]);
 		}

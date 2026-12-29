@@ -85,7 +85,7 @@ const rendererDef = {
  * and override `writeRootAttributes`, `renderSurface`, or `renderStatus` independently.
  *
  * @namespace ui5.misc.util.barcode
- * @since 0.2.0
+ * @since 0.1.0
  */
 const BarcodeRenderer: typeof rendererDef = Renderer.extend(
 	"ui5.misc.util.barcode.BarcodeRenderer",

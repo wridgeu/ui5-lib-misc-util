@@ -18,7 +18,7 @@ const UNLOCK_EVENTS: readonly (keyof WindowEventMap)[] = ["pointerdown", "keydow
  * Built-in semantic audio profile identifiers for warehouse and workstation feedback.
  *
  * @namespace ui5.misc.util.feedback
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const FeedbackProfile = {
 	/** Crisp ascending two-note fifth for accepted scans and confirmed tasks. */
@@ -35,7 +35,7 @@ export const FeedbackProfile = {
  * Built-in semantic audio profile name union.
  *
  * @namespace ui5.misc.util.feedback
- * @since 0.2.0
+ * @since 0.1.0
  */
 export type FeedbackProfile = (typeof FeedbackProfile)[keyof typeof FeedbackProfile];
 
@@ -43,7 +43,7 @@ export type FeedbackProfile = (typeof FeedbackProfile)[keyof typeof FeedbackProf
  * Declarative description of a single synthesized oscillator tone within a profile.
  *
  * @namespace ui5.misc.util.feedback
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface ToneStep {
 	/** Tone frequency in Hz (must be finite and greater than `0`). */
@@ -63,7 +63,7 @@ export interface ToneStep {
  * pre-decoded `AudioBuffer` (for example from {@link AudioFeedback.decodeAudioData}).
  *
  * @namespace ui5.misc.util.feedback
- * @since 0.2.0
+ * @since 0.1.0
  */
 export type SoundProfile = readonly ToneStep[] | AudioBuffer;
 
@@ -71,7 +71,7 @@ export type SoundProfile = readonly ToneStep[] | AudioBuffer;
  * Per-call options for {@link AudioFeedback.play}.
  *
  * @namespace ui5.misc.util.feedback
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface PlayOptions {
 	/** Bypass same-profile `minInterval` throttling for this call. */
@@ -82,7 +82,7 @@ export interface PlayOptions {
  * Configuration options for {@link AudioFeedback}.
  *
  * @namespace ui5.misc.util.feedback
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface AudioFeedbackOptions {
 	/** Initial mute state (default: `false`). */
@@ -254,7 +254,7 @@ function disconnectVoice(voice: ActiveVoice): void {
  * audioFeedback.destroy();
  *
  * @namespace ui5.misc.util.feedback
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class AudioFeedback extends BaseObject {
 	private readonly _profiles = new Map<string, SoundProfile>();

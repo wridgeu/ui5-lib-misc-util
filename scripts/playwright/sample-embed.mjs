@@ -2,10 +2,17 @@
 import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import {
+	GITHUB_REPO_URL,
+	normalizeBase,
+	resolveRepoRefFromBase,
+	versionsManifestPath,
+} from "../docs/versions.mjs";
 import { chromium } from "@playwright/test";
 
 const dist = resolve(import.meta.dirname, "../../site/.vitepress/dist");
-const base = ("/" + (process.env.DOCS_BASE?.trim() ?? "") + "/").replace(/\/+/g, "/");
+const base = normalizeBase(process.env.DOCS_BASE);
+const manifestPath = versionsManifestPath(base);
 
 /** @param {import("@playwright/test").Locator} locator @param {string} message */
 async function assertFocused(locator, message) {
@@ -17,17 +24,24 @@ try {
 	const page = await browser.newPage();
 	await page.route("**/*", (route) => {
 		const url = new URL(route.request().url());
-		if (!url.pathname.startsWith(base)) return route.fulfill({ status: 404 });
-		const relative = url.pathname.slice(base.length);
-		if (relative === "versions.json") {
+		if (url.pathname === manifestPath) {
 			return route.fulfill({
 				contentType: "application/json",
 				body: JSON.stringify({
 					latest: "v0.1.2",
-					versions: [{ label: "v0.1.2 (latest)", path: base, tag: "v0.1.2" }],
+					versions: [
+						{
+							label: "v0.1.2 (latest)",
+							path: "/ui5-lib-misc-util/v0.1.2/",
+							tag: "v0.1.2",
+						},
+						{ label: "next (main)", path: "/ui5-lib-misc-util/next/", tag: "main" },
+					],
 				}),
 			});
 		}
+		if (!url.pathname.startsWith(base)) return route.fulfill({ status: 404 });
+		const relative = url.pathname.slice(base.length);
 		if (relative.startsWith("demo/"))
 			return route.fulfill({
 				contentType: "text/html",
@@ -42,7 +56,19 @@ try {
 			: route.fulfill({ status: 404 });
 	});
 	await page.goto("https://docs.test" + base + "api/event/addEventDelegateOnce.html");
+	assert.equal(
+		await page.locator('head link[rel="describedby"]').getAttribute("href"),
+		base + "llms.txt",
+	);
+	assert.equal(
+		await page.locator('head link[rel="alternate"][type="text/markdown"]').getAttribute("href"),
+		base + "api/event/addEventDelegateOnce.md",
+	);
 	const overview = page.locator("#sdk-panel-overview");
+	assert.equal(
+		await page.getByRole("link", { name: "View source" }).getAttribute("href"),
+		`${GITHUB_REPO_URL}/blob/${resolveRepoRefFromBase(base)}/packages/lib/src/event/addEventDelegateOnce.ts`,
+	);
 	const signatures = await overview.locator(".sdk-signature").allTextContents();
 	assert.equal(signatures.length, 2);
 	assert.match(signatures.join(" "), /ControlDelegateMethod/);
@@ -65,6 +91,35 @@ try {
 	assert.match(types, /onAfterRendering/);
 	assert.doesNotMatch(types, /ELEMENT_METHODS|RENDER_METHODS/);
 
+	await page.goto(`https://docs.test${base}api/actions/ActionState.html`);
+	await page.locator("#sdk-tab-constructor").click();
+	assert.match(
+		await page.locator("#sdk-panel-constructor").innerText(),
+		/Throws:\s+When an action id is reserved/,
+	);
+
+	await page.goto(`https://docs.test${base}api/messaging/MessageHandler.html`);
+	await page.locator("#sdk-tab-types").click();
+	const messageType = page
+		.locator("#sdk-panel-types .sdk-member-card")
+		.filter({ hasText: "sap/ui/core/message/MessageType" });
+	assert.match(await messageType.innerText(), /Warning/);
+
+	await page.goto(`https://docs.test${base}api/spatial/stack/StackCarrierRegistry.html`);
+	await page.locator("#sdk-tab-types").click();
+	assert.match(await page.locator("#sdk-panel-types").innerText(), /getWallHeight\?\(/);
+
+	for (const name of ["StackViewBase", "StackIsoView"]) {
+		await page.goto(`https://docs.test${base}api/spatial/stack/${name}.html`);
+		await page.locator("#sdk-tab-constructor").click();
+		const panel = await page.locator("#sdk-panel-constructor").innerText();
+		if (name === "StackViewBase") {
+			assert.match(panel, /subclasses only/i);
+			assert.doesNotMatch(panel, /new StackViewBase/);
+		} else {
+			assert.match(panel, /new StackIsoView/);
+		}
+	}
 	await page.goto("https://docs.test" + base + "guides/recipes/scanner.html");
 	const sample = page.locator(".sdk-sample-wrap").first();
 	const frame = sample.frameLocator("iframe");
@@ -223,6 +278,11 @@ try {
 	await page.goto("https://docs.test" + base + "migration/index.html");
 	const versionSelect = page.locator(".VPNavBar .sdk-version-select");
 	await versionSelect.waitFor();
+	assert.equal(
+		await versionSelect.inputValue(),
+		base,
+		"The selected snapshot matches the page even before deployment",
+	);
 	const navBounds = await page.evaluate(() => {
 		const vw = window.innerWidth;
 		const selectRect = document

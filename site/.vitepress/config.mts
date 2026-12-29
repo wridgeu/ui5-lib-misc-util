@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { defineConfig, type DefaultTheme } from "vitepress";
+import { defineConfig, type DefaultTheme, type HeadConfig } from "vitepress";
 import type { ApiModel } from "../../scripts/docs/api-model";
-import { getApiSlug, getModuleDisplayName, SITE_BASE, siteMarkdownOptions } from "./markdown";
+import { getApiSlug, getModuleDisplayName } from "../../scripts/docs/api-snippets.mjs";
+import { SITE_BASE, siteMarkdownOptions } from "./markdown";
 import { createDynamicSearchSplitter } from "./searchIndex";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
@@ -55,6 +56,17 @@ export default defineConfig({
 	cleanUrls: true,
 	ignoreDeadLinks: [/^http:\/\/localhost/],
 	markdown: siteMarkdownOptions,
+	transformHead({ pageData }) {
+		const head: HeadConfig[] = [["link", { rel: "describedby", href: `${SITE_BASE}llms.txt` }]];
+		const path = pageData.relativePath;
+		if (path.startsWith("guides/") || (path.startsWith("api/") && path !== "api/index.md")) {
+			head.push([
+				"link",
+				{ rel: "alternate", type: "text/markdown", href: SITE_BASE + path },
+			]);
+		}
+		return head;
+	},
 	transformPageData(pageData) {
 		if (typeof pageData.params?.title === "string") {
 			pageData.title = pageData.params.title;

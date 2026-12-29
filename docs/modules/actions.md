@@ -2,7 +2,7 @@
 
 # actions
 
-This module provides two complementary building blocks:
+Use `ActionState` to decide when an action is available and `ConfirmAction` to ask for confirmation before running it.
 
 - **`ActionState`** (plus optional `StateMachine`): computes button availability from app state instead of storing it. Each action has one pure rule that maps state to `"enabled"`, `{ disabled: reasonKey }`, or `"hidden"`. `ActionState` writes the results into one OneWay `JSONModel`, and every trigger (button press, shortcut, scanner submit) calls `execute(id)`.
 - **[`ConfirmAction`](#confirmaction-ui5miscutilactionsconfirmaction)**: standalone Slide-to-Confirm and Hold-to-Confirm UI5 control (`Bar`, `CircleFill`, `CircleRing`) for irreversible warehouse actions without modal confirmation dialogs.

@@ -145,6 +145,7 @@ function recordClassMethod(checker, member, visibility, doc, seenMethods, overlo
 	const entry = {
 		name,
 		static: isStatic,
+		abstract: Boolean(ts.getCombinedModifierFlags(member) & ts.ModifierFlags.Abstract),
 		visibility,
 		overloads: [formatted],
 		summary: doc.summary,
@@ -189,7 +190,11 @@ function extractClassConstructor(checker, member, doc, hasOverloadedCtor) {
 	const formatted = formatSignature(checker, sig);
 	return {
 		...formatted,
-		// The site supplies "new" and the class name.
+		visibility: getVisibility(member),
+		since: doc.since,
+		deprecated: doc.deprecated,
+		throws: doc.throws,
+		// The renderer distinguishes construction from subclass-only signatures.
 		signature: formatted.signature.replace(/^new /, ""),
 		summary: doc.summary,
 		description: doc.description,
@@ -602,6 +607,7 @@ function extractClassSymbol(checker, program, primary, base, sourceFilePath, src
 	return {
 		...base,
 		kind,
+		abstract: Boolean(ts.getCombinedModifierFlags(primary) & ts.ModifierFlags.Abstract),
 		...readHeritage(checker, primary),
 		...(inheritanceChain.length > 0 ? { inheritanceChain } : {}),
 		...(implementsChain.length > 0 ? { implementsChain } : {}),
@@ -748,12 +754,27 @@ function extractDeclarationPayload(
 	return base;
 }
 
-/** @param {string} primaryFile @param {string} sourceFilePath @param {string} srcDir @param {boolean} isExternal */
-function resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal) {
-	if (isExternal || primaryFile === toPosix(sourceFilePath)) return null;
+/** @param {string} primaryFile @param {string} sourceFilePath @param {string} srcDir */
+function resolveReExportFrom(primaryFile, sourceFilePath, srcDir) {
+	if (primaryFile === toPosix(sourceFilePath)) return null;
 	const rel = toPosix(relative(srcDir, primaryFile));
 	if (!isPublicLibraryRelPath(rel)) return null;
 	return `ui5/misc/util/${rel.replace(/\.ts$/, "")}`;
+}
+
+/**
+ * @param {ApiSymbol} base
+ * @param {ts.Declaration} primary
+ * @param {string} originalName
+ */
+function describeReExport(base, primary, originalName) {
+	if (base.external && ts.isEnumDeclaration(primary)) {
+		// Framework version annotations are independent of this library's releases.
+		base.values = readEnumValues(primary).map(({ name, value }) => ({ name, value }));
+	}
+	if (originalName !== "default" && originalName !== base.name)
+		base.reExportedName = originalName;
+	return base;
 }
 
 /**
@@ -784,7 +805,9 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 
 	const primaryFile = toPosix(primary.getSourceFile().fileName);
 	const isExternal = primaryFile.includes("/node_modules/");
-	const reExportedFrom = resolveReExportFrom(primaryFile, sourceFilePath, srcDir, isExternal);
+	const reExportedFrom = isExternal
+		? findAmbientModuleName(primary)
+		: resolveReExportFrom(primaryFile, sourceFilePath, srcDir);
 	const isDefault = rawSym.name === "default";
 	const fallbackName = moduleFqn.slice(moduleFqn.lastIndexOf(".") + 1);
 	const name = isDefault ? (sym.name === "default" ? fallbackName : sym.name) : rawSym.name;
@@ -806,7 +829,9 @@ function extractSymbol(checker, program, rawSym, moduleFqn, sourceFilePath, srcD
 		...(isExternal ? { external: true } : {}),
 	};
 
-	if (isExternal || reExportedFrom) return base;
+	if (isExternal || reExportedFrom) {
+		return describeReExport(base, primary, sym.name);
+	}
 	return extractDeclarationPayload(
 		checker,
 		program,
@@ -873,6 +898,40 @@ function extractModule(checker, program, sf, rootDir, srcDir, manifestSets) {
 	};
 }
 
+/** Derive available runtime constants from the default library export's type.
+ * @param {ApiModule[]} modules
+ */
+function libraryConstants(modules) {
+	const library = modules.find((mod) => mod.moduleGroup === "library")?.symbols ?? [];
+	const namespace = library.find((s) => s.isDefault)?.typeText;
+	const fields = library.find((s) => s.name === namespace)?.members?.properties ?? [];
+	return new Set(fields.map((p) => p.name));
+}
+
+/**
+ * Resolve local aliases after all modules have been read. Keep declarations in
+ * their defining modules and carry just the import and signature information.
+ * @param {ApiModule[]} modules
+ */
+function resolveExportMetadata(modules) {
+	const byId = new Map(modules.map((mod) => [mod.id, mod.symbols]));
+	const constants = libraryConstants(modules);
+	for (const { symbols } of modules) {
+		for (const sym of symbols) {
+			const name = sym.reExportedName ?? sym.name;
+			if (sym.reExportedFrom && !sym.external) {
+				const origin = byId.get(sym.reExportedFrom)?.find((s) => s.name === name);
+				if (!origin) continue;
+				sym.kind = origin.kind;
+				sym.isUi5Type = origin.isUi5Type;
+				sym.typeParameters = origin.typeParameters;
+				sym.abstract = origin.abstract;
+			}
+			if (sym.isUi5Type && constants.has(name)) sym.runtimeConstant = name;
+		}
+	}
+}
+
 /**
  * Extract the full normalized API model for `packages/lib` alongside the
  * TypeScript `Program` and public source file list so validation scripts can
@@ -914,6 +973,7 @@ export function extractApiWithProgram(options = {}) {
 		.map((sf) => extractModule(checker, program, sf, rootDir, srcDir, manifestSets))
 		.filter((value) => value != null);
 
+	resolveExportMetadata(modules);
 	const model = {
 		schemaVersion: 1,
 		library: manifest.name,

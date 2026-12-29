@@ -13,6 +13,7 @@ import { relative, resolve, sep } from "node:path";
 import { INTERNAL_SRC_PATHS } from "../internal-modules.mjs";
 import { analyzeApi } from "./api-analysis.mjs";
 import { extractApiWithProgram } from "./extract-api.mjs";
+import { SKILL_PATH } from "./versions.mjs";
 
 /** @import {ApiAnalysis} from "./api-analysis.mjs" */
 /** @import * as tsc from "typescript/sync" */
@@ -36,7 +37,7 @@ const NON_MODULE_PREFIXES = ["themes/", "i18n/", "messagebundle"];
 function collectActiveDocs(rootDir) {
 	/** @type {string[]} */
 	const files = [];
-	for (const top of ["README.md", "packages/lib/README.md"]) {
+	for (const top of ["README.md", "packages/lib/README.md", SKILL_PATH]) {
 		if (existsSync(resolve(rootDir, top))) files.push(top);
 	}
 	if (existsSync(resolve(rootDir, "docs"))) {
@@ -229,7 +230,12 @@ function checkDocInventory(model, rootDir, errors) {
 		),
 	];
 
-	for (const rel of ["docs/README.md", "packages/lib/README.md", "site/api/index.md"]) {
+	for (const rel of [
+		"docs/README.md",
+		"packages/lib/README.md",
+		"site/api/index.md",
+		SKILL_PATH,
+	]) {
 		const full = resolve(rootDir, rel);
 		if (!existsSync(full)) continue;
 		const content = readFileSync(full, "utf8");

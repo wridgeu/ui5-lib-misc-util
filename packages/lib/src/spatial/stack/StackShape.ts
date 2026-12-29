@@ -10,7 +10,7 @@
  * `registerStackShape` in `ui5/misc/util/spatial/stack/StackShapeRegistry`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 type StackShape = "Box" | "OpenCrate" | "Cylinder" | "Sheet" | (string & {});
 export default StackShape;

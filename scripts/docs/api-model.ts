@@ -14,6 +14,12 @@ interface OverloadInfo {
 }
 
 interface ConstructorInfo extends OverloadInfo {
+	visibility?: string;
+	throws?: string[];
+	throwsHtml?: string[];
+	deprecated?: string | boolean | null;
+	deprecatedHtml?: string;
+	since?: string | null;
 	summary?: string;
 	summaryHtml?: string;
 	description?: string;
@@ -24,6 +30,8 @@ interface ConstructorInfo extends OverloadInfo {
 
 export interface MethodInfo {
 	name: string;
+	abstract?: boolean;
+	optional?: boolean;
 	static?: boolean;
 	visibility?: string;
 	overloads: OverloadInfo[];
@@ -81,6 +89,9 @@ export interface InheritanceEntry {
 
 export interface ApiSymbol {
 	isUi5Type?: boolean;
+	/** Corresponding constant object on the initialized UI5 library namespace. */
+	runtimeConstant?: string;
+	abstract?: boolean;
 	name: string;
 	fqn: string;
 	kind: string;
@@ -111,6 +122,7 @@ export interface ApiSymbol {
 	typeTextHtml?: string;
 	overloads?: OverloadInfo[];
 	reExportedFrom?: string;
+	reExportedName?: string;
 	external?: boolean;
 	values?: Array<{
 		name: string;
@@ -125,6 +137,8 @@ export interface ApiSymbol {
 			since?: string | null;
 			name: string;
 			type: string;
+			visibility?: string;
+			static?: boolean;
 			optional?: boolean;
 			summary?: string;
 			summaryHtml?: string;

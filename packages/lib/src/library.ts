@@ -119,7 +119,7 @@ export const DebounceMode = {
 /**
  * Runtime enum values for `ui5.misc.util.spatial.stack.StackOrientation`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const StackOrientation = {
 	Front: "Front",
@@ -131,7 +131,7 @@ export const StackOrientation = {
 /**
  * Built-in carrier constants for `ui5.misc.util.spatial.stack.StackCarrier`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const StackCarrier = {
 	Pallet: "Pallet",
@@ -142,7 +142,7 @@ export const StackCarrier = {
 /**
  * Runtime enum values for `ui5.misc.util.spatial.stack.StackLabelMode`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const StackLabelMode = {
 	Auto: "Auto",
@@ -153,7 +153,7 @@ export const StackLabelMode = {
 /**
  * Runtime enum values for `ui5.misc.util.spatial.stack.StackLimitMode`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const StackLimitMode = {
 	Load: "Load",
@@ -163,7 +163,7 @@ export const StackLimitMode = {
 /**
  * Built-in shape preset constants for `ui5.misc.util.spatial.stack.StackShape`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const StackShape = {
 	Box: "Box",
@@ -175,7 +175,7 @@ export const StackShape = {
 /**
  * Built-in symbology preset constants for `ui5.misc.util.barcode.BarcodeSymbology`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const BarcodeSymbology = {
 	QR: "QR",
@@ -197,7 +197,7 @@ export const BarcodeSymbology = {
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeEmptyBehavior`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const BarcodeEmptyBehavior = {
 	Placeholder: "Placeholder",
@@ -207,7 +207,7 @@ export const BarcodeEmptyBehavior = {
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeRotation`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const BarcodeRotation = {
 	None: 0,
@@ -219,7 +219,7 @@ export const BarcodeRotation = {
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCode`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const BarcodeErrorCode = {
 	EMPTY_VALUE: "EMPTY_VALUE",
@@ -232,7 +232,7 @@ export const BarcodeErrorCode = {
 /**
  * Runtime enum values for `ui5.misc.util.barcode.BarcodeErrorCorrectionLevel`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const BarcodeErrorCorrectionLevel = {
 	L: "L",
@@ -244,7 +244,7 @@ export const BarcodeErrorCorrectionLevel = {
 /**
  * Runtime enum values for `ui5.misc.util.actions.ConfirmMode`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const ConfirmMode = {
 	Slide: "Slide",
@@ -254,7 +254,7 @@ export const ConfirmMode = {
 /**
  * Runtime enum values for `ui5.misc.util.actions.ConfirmActionType`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const ConfirmActionType = {
 	Default: "Default",
@@ -267,7 +267,7 @@ export const ConfirmActionType = {
 /**
  * Runtime enum values for `ui5.misc.util.actions.ConfirmHoldVariant`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const ConfirmHoldVariant = {
 	Bar: "Bar",
@@ -278,7 +278,7 @@ export const ConfirmHoldVariant = {
 /**
  * Runtime enum values for `ui5.misc.util.actions.ConfirmMethod`.
  *
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const ConfirmMethod = {
 	Slide: "slide",

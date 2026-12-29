@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import type { MarkdownRenderer } from "vitepress";
 import type { ApiModule, ApiSymbol } from "../../scripts/docs/api-model";
-import { getApiSlug, getModuleDisplayName, getSiteMarkdownRenderer, SITE_ROOT } from "./markdown";
+import { getApiSlug, getModuleDisplayName } from "../../scripts/docs/api-snippets.mjs";
+import { getSiteMarkdownRenderer, SITE_ROOT } from "./markdown";
 
 export interface SearchSection {
 	anchor: string;

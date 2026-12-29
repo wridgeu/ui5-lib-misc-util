@@ -108,7 +108,7 @@ function createDelegate<T extends Element>(
  * @param callback Receives the UI5 event with the original element as this.
  * @returns A cancel function that is safe to call more than once.
  * @throws TypeError for unsupported methods, delegate proxies, destroyed targets or invalid callbacks.
- * @since 0.2.0
+ * @since 0.1.0
  * @public
  */
 export default function addEventDelegateOnce<T extends Control>(

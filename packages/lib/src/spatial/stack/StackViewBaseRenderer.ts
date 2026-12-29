@@ -73,7 +73,7 @@ function applyItemClasses(
  * `formatMaxHeightLabel`, `renderMaxHeightPill`, `openItemsContainer`, `openItemGroup`) independently.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 const StackViewBaseRenderer = {
 	apiVersion: 4,

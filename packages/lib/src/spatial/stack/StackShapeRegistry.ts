@@ -16,7 +16,7 @@ const LOG_COMPONENT = "ui5.misc.util.spatial.stack.StackShapeRegistry";
  * Geometry context passed to `StackShapeRenderer.renderIso`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface IsoShapeContext {
 	/** Owning control ID (prefix for control-scoped `<defs>` references). */
@@ -41,7 +41,7 @@ export interface IsoShapeContext {
  * Geometry context passed to `StackShapeRenderer.renderElevation` and `renderTop`.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface RectShapeContext {
 	/** Owning control ID (prefix for control-scoped `<defs>` references). */
@@ -86,7 +86,7 @@ export interface RectShapeContext {
  * styles apply automatically.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface StackShapeRenderer {
 	/**
@@ -172,7 +172,7 @@ function emitEllipse(
  * for an oriented axis-aligned box. Exported for reuse by custom shape renderers.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function computeIsoBoxCorners(ctx: Pick<IsoShapeContext, "oriented" | "projection">): {
 	top: Point2D[];
@@ -514,7 +514,7 @@ const customShapes = new Map<string, StackShapeRenderer>();
  * Overriding a built-in name is reversible via {@link unregisterStackShape}.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function registerStackShape(name: string, renderer: StackShapeRenderer): void {
 	const trimmed = name.trim();
@@ -530,7 +530,7 @@ export function registerStackShape(name: string, renderer: StackShapeRenderer): 
  * overridden). Returns `false` if `name` has no custom registration.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function unregisterStackShape(name: string): boolean {
 	return customShapes.delete(name.trim());
@@ -541,7 +541,7 @@ export function unregisterStackShape(name: string): boolean {
  * Useful in tests and FLP `Component.exit()` cleanup.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function resetStackShapes(): void {
 	customShapes.clear();
@@ -552,7 +552,7 @@ export function resetStackShapes(): void {
  * and falling back to `"Box"` (with a warning) when unknown.
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function getStackShape(name: StackShape): StackShapeRenderer {
 	const trimmed = name.trim();
@@ -570,7 +570,7 @@ export function getStackShape(name: StackShape): StackShapeRenderer {
  * Returns the list of all currently registered shape names (built-ins + custom).
  *
  * @namespace ui5.misc.util.spatial.stack
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function listStackShapes(): string[] {
 	return Array.from(new Set([...BUILTIN_SHAPES.keys(), ...customShapes.keys()]));
