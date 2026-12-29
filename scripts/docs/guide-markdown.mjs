@@ -30,6 +30,7 @@ export const GUIDE_GROUPS = [
 			"getting-started/boundaries-and-scope": "Validation, Typing & Scope",
 			"getting-started/extraction-guide": "Extraction Guide",
 			"getting-started/troubleshooting": "Troubleshooting",
+			"getting-started/ai-agents": "Using with AI Agents",
 		},
 	},
 	{

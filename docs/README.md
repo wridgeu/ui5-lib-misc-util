@@ -7,7 +7,7 @@ Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), organized by reader tas
 - **Building a screen:** [Recipes & Patterns](#recipes--patterns)
 - **Looking up APIs or contracts:** [Utility Modules](#utility-modules-api-reference) and [Spatial Controls (`spatial/*`)](#spatial-controls-api-reference)
 - **Reading internals or contributing:** [Architecture & Internals](#architecture--internals)
-- **Using with coding agents / LLMs:** [Agent Skill (`SKILL.md`)](../skills/ui5-lib-misc-util/SKILL.md), [`llms.txt`](https://wridgeu.github.io/ui5-lib-misc-util/llms.txt), and [`llms-full.txt`](https://wridgeu.github.io/ui5-lib-misc-util/llms-full.txt)
+- **Using with coding agents / LLMs:** [Using with AI Agents](getting-started/ai-agents.md)
 
 ---
 
@@ -19,6 +19,7 @@ Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), organized by reader tas
 | [Validation, Typing & Scope](getting-started/boundaries-and-scope.md) | App architects, evaluators  | Standard Schema validation (Zod, Valibot, ArkType), `odata2ts` typing, out-of-scope features (GS1, 409 locks)         |
 | [Extraction Guide](getting-started/extraction-guide.md)               | Standalone extractors       | 4 extraction paths (ES module, TS source, UI5 library, manual) and the UI5 API compatibility table (Since 1.56-1.123) |
 | [Troubleshooting](getting-started/troubleshooting.md)                 | App developers              | Symptom-first index of UI5, OData and scanner gotchas, linked to the page that explains each fix                      |
+| [Using with AI Agents](getting-started/ai-agents.md)                  | App developers              | Agent Skill installation, `llms.txt` and `llms-full.txt`, and matching them to the installed version                  |
 
 ---
 
