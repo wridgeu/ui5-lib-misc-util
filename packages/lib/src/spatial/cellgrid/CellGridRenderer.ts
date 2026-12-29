@@ -38,10 +38,15 @@ function gripCorner(rotation: number): string {
  * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface DebugGridTracks {
+	/** Column count after applying the grid rotation. */
 	cols: number;
+	/** Row count after applying the grid rotation. */
 	rows: number;
+	/** CSS size of one visual column in the debug overlay. */
 	cellWidth: string;
+	/** CSS size of one visual row in the debug overlay. */
 	cellHeight: string;
+	/** CSS spacing between adjacent debug tracks. */
 	gap: string;
 }
 
@@ -109,9 +114,13 @@ function clampItemRect(
  * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface CellRenderContext {
+	/** CSS spacing between neighboring cells, shared with nested grids. */
 	gap: string;
+	/** Whether cells use square corners. */
 	isSharp: boolean;
+	/** Whether resizable items may display a resize grip. */
 	resizeEnabled: boolean;
+	/** Whether rotatable items offer the keyboard rotation shortcut. */
 	rotateEnabled: boolean;
 	/**
 	 * The single cell carrying the roving tabindex: the focused item in any
@@ -132,10 +141,15 @@ export interface CellRenderContext {
  * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface FrameRenderContext {
+	/** Distinguishes the control grid from a container item’s inner grid. */
 	frame: "root" | "inner";
+	/** Direct children to place in this frame, in rendering order. */
 	items: CellGridItem[];
+	/** Logical column count before rotation. */
 	columns: number;
+	/** Logical row count before rotation. */
 	rows: number;
+	/** Clockwise frame rotation in degrees. Inner grids always use zero. */
 	rotation: number;
 }
 
@@ -210,8 +224,10 @@ function cellA11yState(
  * @since 0.1.0
  */
 const CellGridRenderer = {
+	/** Lets UI5 reuse the grid DOM when only its parent changes. */
 	apiVersion: 4,
 
+	/** Renders the grid and its nested cells through the overridable `renderOuter` hook. */
 	render(rm: RenderManager, control: CellGrid): void {
 		this.renderOuter(rm, control);
 	},

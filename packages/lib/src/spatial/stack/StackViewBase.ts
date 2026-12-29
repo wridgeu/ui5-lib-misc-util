@@ -380,6 +380,7 @@ export default abstract class StackViewBase extends Control {
 
 	static renderer: Partial<typeof StackViewBaseRenderer> | null = null;
 
+	/** Invalidates the cached stack snapshot when a geometry or capacity setting changes. */
 	public override setProperty(
 		sPropertyName: string,
 		oValue: unknown,
@@ -1040,6 +1041,7 @@ export default abstract class StackViewBase extends Control {
 		return active ?? super.getFocusDomRef();
 	}
 
+	/** Makes the focused item the tab stop for subsequent visits to the view. */
 	public onfocusin(oEvent: jQuery.Event): void {
 		const target = oEvent.target instanceof Element ? oEvent.target : null;
 		const itemEl = target?.closest("[data-stackvis-key]");
@@ -1121,6 +1123,7 @@ export default abstract class StackViewBase extends Control {
 		}
 	}
 
+	/** Activates the tapped item or layer band unless the user is selecting text. */
 	public ontap(oEvent: jQuery.Event): void {
 		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
 		this._activateEventTarget(oEvent, false);
@@ -1149,28 +1152,34 @@ export default abstract class StackViewBase extends Control {
 		this.focusItemAt(getNextIndex(idx, els.length));
 	}
 
+	/** Advances through focusable items with wraparound, reversing direction in RTL. */
 	public onsapright(oEvent: jQuery.Event): void {
 		const delta = Localization.getRTL() ? -1 : 1;
 		this._moveFocus(oEvent, (idx, len) => (idx + delta + len) % len);
 	}
 
+	/** Moves backward through focusable items with wraparound, reversing direction in RTL. */
 	public onsapleft(oEvent: jQuery.Event): void {
 		const delta = Localization.getRTL() ? 1 : -1;
 		this._moveFocus(oEvent, (idx, len) => (idx + delta + len) % len);
 	}
 
+	/** Moves to the next focusable item, wrapping after the last. */
 	public onsapdown(oEvent: jQuery.Event): void {
 		this._moveFocus(oEvent, (idx, len) => (idx + 1) % len);
 	}
 
+	/** Moves to the previous focusable item, wrapping before the first. */
 	public onsapup(oEvent: jQuery.Event): void {
 		this._moveFocus(oEvent, (idx, len) => (idx - 1 + len) % len);
 	}
 
+	/** Focuses the first item in the current navigation order. */
 	public onsaphome(oEvent: jQuery.Event): void {
 		this._moveFocus(oEvent, () => 0);
 	}
 
+	/** Focuses the last item in the current navigation order. */
 	public onsapend(oEvent: jQuery.Event): void {
 		this._moveFocus(oEvent, (_idx, len) => len - 1);
 	}
@@ -1187,18 +1196,22 @@ export default abstract class StackViewBase extends Control {
 		);
 	}
 
+	/** Activates the focused item or layer band with Enter. */
 	public onsapenter(oEvent: jQuery.Event): void {
 		this._activateEventTarget(oEvent, true);
 	}
 
+	/** Accepts Shift+Enter while leaving Alt, Ctrl and Meta shortcuts to the browser. */
 	public onsapentermodifiers(oEvent: jQuery.Event): void {
 		if (!this._hasSystemModifier(oEvent)) this._activateEventTarget(oEvent, true);
 	}
 
+	/** Activates the focused item or layer band and prevents scrolling on handled presses. */
 	public onsapspace(oEvent: jQuery.Event): void {
 		this._activateEventTarget(oEvent, true);
 	}
 
+	/** Accepts Shift+Space while leaving Alt, Ctrl and Meta shortcuts to the browser. */
 	public onsapspacemodifiers(oEvent: jQuery.Event): void {
 		if (!this._hasSystemModifier(oEvent)) this._activateEventTarget(oEvent, true);
 	}

@@ -208,6 +208,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 			rm.close("svg");
 		},
 
+		/** Paints dimmed boxes first, then the active boxes in depth order. */
 		renderItems(
 			rm: RenderManager,
 			control: StackElevationView,
@@ -323,6 +324,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 			// Extension point for subclasses.
 		},
 
+		/** Draws the layer selectors in elevation order and spaces their labels to avoid overlaps. */
 		renderLayerBands(
 			rm: RenderManager,
 			control: StackElevationView,
@@ -502,6 +504,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 			}
 		},
 
+		/** Marks the load height limit and positions the optional label around the cargo. */
 		renderMaxHeightLine(
 			rm: RenderManager,
 			control: StackElevationView,
@@ -562,6 +565,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Draws one side profile with its selection, depth and label state. */
 		renderItem(
 			rm: RenderManager,
 			control: StackElevationView,
@@ -610,6 +614,7 @@ const StackElevationViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Centers the label on the visible face, suppressing small or obscured labels in automatic mode. */
 		renderItemLabel(
 			rm: RenderManager,
 			control: StackElevationView,

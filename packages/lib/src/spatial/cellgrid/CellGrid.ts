@@ -1659,6 +1659,7 @@ export default class CellGrid extends Control {
 		this._repaintKeyboardGesture();
 	}
 
+	/** Tracks focus across root and nested cells to keep a single tab stop. */
 	onfocusin(event: jQuery.Event): void {
 		const target = event.target as HTMLElement | null;
 		if (!target) return;
@@ -1668,6 +1669,7 @@ export default class CellGrid extends Control {
 		this._applyTabStop();
 	}
 
+	/** Releases shortcuts on focus change and cancels keyboard gestures when focus leaves the grid. */
 	onfocusout(event: jQuery.Event): void {
 		this._ownsResizeShortcut = false;
 		this._ownsRotateShortcut = false;
@@ -1785,6 +1787,7 @@ export default class CellGrid extends Control {
 		return { gridRef, target };
 	}
 
+	/** Resolves a tap to an item or grid position before firing `press`. */
 	ontap(event: jQuery.Event & MarkedEvent): void {
 		const valid = this._getValidTapTarget(event);
 		if (!valid) return;
@@ -2763,6 +2766,7 @@ export default class CellGrid extends Control {
 		return this.getItems().some((it) => it.getDomRef() === event.target);
 	}
 
+	/** Commits a keyboard resize, picks up or drops a cell, or activates it when dragging is disabled. */
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -2865,6 +2869,7 @@ export default class CellGrid extends Control {
 		this._resizeController.enterKeyboardResize(item);
 	}
 
+	/** Releases the Shift+Space resize shortcut or the R rotation shortcut. */
 	onkeyup(event: jQuery.Event): void {
 		if (event.key === " ") this._ownsResizeShortcut = false;
 		if (event.key === "r" || event.key === "R") this._ownsRotateShortcut = false;
@@ -2875,6 +2880,7 @@ export default class CellGrid extends Control {
 		return !!original?.shiftKey && !original.ctrlKey && !original.altKey && !original.metaKey;
 	}
 
+	/** Resizes, moves the drop indicator or shifts cell focus toward the visual right. */
 	onsapright(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -2893,6 +2899,7 @@ export default class CellGrid extends Control {
 		}
 	}
 
+	/** Resizes, moves the drop indicator or shifts cell focus toward the visual left. */
 	onsapleft(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -2908,6 +2915,7 @@ export default class CellGrid extends Control {
 		}
 	}
 
+	/** Adjusts a keyboard resize or drop downward, otherwise navigates to the cell below. */
 	onsapdown(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -2922,6 +2930,7 @@ export default class CellGrid extends Control {
 		}
 	}
 
+	/** Adjusts a keyboard resize or drop upward, otherwise navigates to the cell above. */
 	onsapup(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -3535,6 +3544,7 @@ export default class CellGrid extends Control {
 		this._focusItem(0);
 	}
 
+	/** Jumps from any frame to the last root item outside a keyboard drag or resize. */
 	onsapend(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -3543,6 +3553,7 @@ export default class CellGrid extends Control {
 		this._focusItem(this._getVisibleItems().length - 1);
 	}
 
+	/** Enters the targeted container during a keyboard drag or activates the focused cell when idle. */
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
 		if (!this._isCellEvent(event)) return;
@@ -3813,6 +3824,7 @@ export default class CellGrid extends Control {
 		);
 	}
 
+	/** Cancels the active drag or resize and clears its visual feedback. */
 	onsapescape(event: jQuery.Event): void {
 		const gesture = this._gesture;
 		if (gesture.kind === "idle") return;
@@ -3852,6 +3864,7 @@ export default class CellGrid extends Control {
 		return true;
 	}
 
+	/** Handles container navigation during a drag and the R shortcut for rotation. */
 	onkeydown(event: jQuery.Event & MarkedEvent): void {
 		// Ctrl/Cmd/Alt shortcuts belong to the browser, and keys typed into a
 		// nested control belong to that control.

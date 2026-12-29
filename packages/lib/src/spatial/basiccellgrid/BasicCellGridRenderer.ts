@@ -100,8 +100,10 @@ function clampItemRect(
  * @since 0.1.0
  */
 const BasicCellGridRenderer = {
+	/** Lets UI5 reuse the grid DOM when only its parent changes. */
 	apiVersion: 4,
 
+	/** Renders the header and cell grid through the overridable `renderOuter` hook. */
 	render(rm: RenderManager, control: BasicCellGrid): void {
 		this.renderOuter(rm, control);
 	},

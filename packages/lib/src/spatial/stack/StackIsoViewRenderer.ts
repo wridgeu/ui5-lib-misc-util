@@ -231,6 +231,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			rm.close("svg");
 		},
 
+		/** Paints boxes in projection order, dimming items outside the active layer. */
 		renderItems(
 			rm: RenderManager,
 			control: StackIsoView,
@@ -448,6 +449,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Draws the projected shape and label inside an accessible SVG group. */
 		renderItem(
 			rm: RenderManager,
 			control: StackIsoView,
@@ -505,6 +507,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Places a label on the top face, skipping obscured or small faces in automatic mode. */
 		renderItemLabel(
 			rm: RenderManager,
 			control: StackIsoView,
@@ -544,6 +547,7 @@ const StackIsoViewRenderer = extendStackRenderer(
 			rm.openEnd().text(label).close("text");
 		},
 
+		/** Writes the view badge near the lower left of the SVG, outside the accessible item list. */
 		renderCameraBadge(rm: RenderManager, control: StackIsoView, _vw: number, vh: number): void {
 			const badgeText = control.getViewBadgeText();
 

@@ -354,7 +354,7 @@ export default class ScannerInput extends InputBase {
 				parameters: {
 					/** Pre-parse raw input value that failed to parse. */
 					rawValue: { type: "string" },
-					/** Error thrown by the parser, or a TypeError for non-string returns. */
+					/** Thrown value, or a `TypeError` for a non-string result. Check `instanceof Error` before reading `message`. */
 					error: { type: "any" },
 				},
 			},
@@ -541,10 +541,12 @@ export default class ScannerInput extends InputBase {
 			mode === "Leading" ? { mode, until } : { mode, until, rawValue, parsedValue };
 	}
 
+	/** Allows the next Enter press to submit a scan after a held key is released. */
 	onkeyup(event: jQuery.Event): void {
 		if (event.key === "Enter") this._ownsEnter = false;
 	}
 
+	/** Clears the held Enter state before UI5 processes the focus change. */
 	onfocusout(event: jQuery.Event): void {
 		this._ownsEnter = false;
 		// @ts-expect-error: InputBase's focus handler is absent from the UI5 types.

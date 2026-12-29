@@ -78,8 +78,10 @@ function applyItemClasses(
  * @since 0.1.0
  */
 const StackViewBaseRenderer = {
+	/** Lets UI5 reuse the stack view DOM when only its parent changes. */
 	apiVersion: 4,
 
+	/** Renders the shared view frame and delegates the projection to the concrete renderer. */
 	render(rm: RenderManager, control: StackViewBase): void {
 		this.renderOuter(rm, control);
 	},

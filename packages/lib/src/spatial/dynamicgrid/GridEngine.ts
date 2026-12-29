@@ -54,9 +54,13 @@ export interface EngineItem {
  * @since 0.1.0
  */
 export interface EngineLayout {
+	/** Horizontal offset from the grid's left edge as a percentage of grid width. */
 	left: number;
+	/** Vertical offset from the grid's top edge as a percentage of grid height. */
 	top: number;
+	/** Share of the grid width after gap redistribution, in percent. */
 	width: number;
+	/** Share of the grid height after gap redistribution, in percent. */
 	height: number;
 }
 
@@ -71,8 +75,11 @@ export interface EngineLayout {
  * @since 0.1.0
  */
 export interface EngineRect {
+	/** Original input item, preserved by reference. */
 	item: EngineItem;
+	/** Final rectangle, or `null` if the item is absent, invalid or could not be placed. */
 	layout: EngineLayout | null;
+	/** True only when neighboring cells absorbed the entire gap left by an absent item. */
 	redistributed: boolean;
 }
 

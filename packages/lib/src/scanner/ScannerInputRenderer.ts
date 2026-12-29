@@ -14,6 +14,7 @@ type InputBaseRendererType = typeof InputBaseRenderer;
  * @since 0.1.0
  */
 export interface ScannerInputRendererType extends InputBaseRendererType {
+	/** Enables in-place DOM updates for the inherited input markup. */
 	apiVersion: number;
 	/** Writes the native input attributes for the configured scanner and input mode. */
 	writeInnerAttributes(rm: RenderManager, control: ScannerInput): void;

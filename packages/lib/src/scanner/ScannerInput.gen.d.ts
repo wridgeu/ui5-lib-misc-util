@@ -726,7 +726,7 @@ declare module "./ScannerInput" {
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.rawValue] Pre-parse raw input value that failed to parse.
-         * @param [mParameters.error] Error thrown by the parser, or a TypeError for non-string returns.
+         * @param [mParameters.error] Thrown value, or a `TypeError` for a non-string result. Check `instanceof Error` before reading `message`.
          *
          * @returns Whether or not to prevent the default action
          */
@@ -776,7 +776,7 @@ declare module "./ScannerInput" {
         rawValue?: string;
 
         /**
-         * Error thrown by the parser, or a TypeError for non-string returns.
+         * Thrown value, or a `TypeError` for a non-string result. Check `instanceof Error` before reading `message`.
          */
         error?: any;
     }

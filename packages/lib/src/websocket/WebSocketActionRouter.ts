@@ -59,6 +59,7 @@ export type ParserOutput<P> =
  * @since 0.1.0
  */
 export class SchemaValidationError extends Error {
+	/** Validation messages and field paths returned by the action's payload schema. */
 	public readonly issues: ReadonlyArray<StandardSchemaV1.Issue>;
 
 	constructor(label: string, issues: ReadonlyArray<StandardSchemaV1.Issue>) {

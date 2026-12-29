@@ -238,6 +238,7 @@ export default class CompartmentGrid extends Control {
 		return this._getTabStopItem()?.getDomRef() ?? super.getFocusDomRef();
 	}
 
+	/** Makes the focused compartment the tab stop for the grid. */
 	onfocusin(event: jQuery.Event): void {
 		const target = event.target as HTMLElement;
 		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
@@ -400,10 +401,12 @@ export default class CompartmentGrid extends Control {
 		if (!(event.originalEvent as KeyboardEvent | undefined)?.repeat) this._activateItem(item);
 	}
 
+	/** Activates the focused compartment once per Enter press. */
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
 		this._activateItemByKey(event, false);
 	}
 
+	/** Activates the focused compartment and prevents the page from scrolling. */
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
 		this._activateItemByKey(event, true);
 	}
@@ -444,12 +447,14 @@ export default class CompartmentGrid extends Control {
 		if (dom) dom.focus();
 	}
 
+	/** Focuses the first occupied compartment in reading order. */
 	onsaphome(event: jQuery.Event & MarkedEvent): void {
 		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
 		this._focusItem(0);
 	}
 
+	/** Focuses the last occupied compartment in reading order. */
 	onsapend(event: jQuery.Event & MarkedEvent): void {
 		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
@@ -554,6 +559,7 @@ export default class CompartmentGrid extends Control {
 		dom?.focus();
 	}
 
+	/** Moves to the next compartment on the visual right, accounting for RTL. */
 	onsapright(event: jQuery.Event & MarkedEvent): void {
 		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
@@ -564,6 +570,7 @@ export default class CompartmentGrid extends Control {
 		this._navigateSpatial(direction);
 	}
 
+	/** Moves to the next compartment on the visual left, accounting for RTL. */
 	onsapleft(event: jQuery.Event & MarkedEvent): void {
 		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
@@ -573,12 +580,14 @@ export default class CompartmentGrid extends Control {
 		this._navigateSpatial(direction);
 	}
 
+	/** Navigates to a compartment below the focused one, accounting for spans. */
 	onsapdown(event: jQuery.Event & MarkedEvent): void {
 		if (!this._claimItemKey(event)) return;
 		event.preventDefault();
 		this._navigateSpatial("down");
 	}
 
+	/** Navigates to a compartment above the focused one, accounting for spans. */
 	onsapup(event: jQuery.Event & MarkedEvent): void {
 		if (!this._claimItemKey(event)) return;
 		event.preventDefault();

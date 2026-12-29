@@ -174,13 +174,21 @@ export interface WebSocketService$RetryMaxAttemptsReachedEventParameters {
  * @since 0.1.0
  */
 export interface WebSocketServiceEventMap {
+	/** The socket opened. The retry counter may still be waiting for a stable connection. */
 	open: object;
+	/** The transport reported an error or the socket could not be created. */
 	error: object;
+	/** Reports the close reason and, when available, the socket's close code. */
 	close: WebSocketService$CloseEventParameters;
+	/** Delivers each inbound frame before any application-level routing. */
 	message: WebSocketService$MessageEventParameters;
+	/** Reports the next connection attempt and its delay in milliseconds. */
 	retryScheduled: WebSocketService$RetryScheduledEventParameters;
+	/** The retry strategy exhausted its configured attempt limit. */
 	retryMaxAttemptsReached: WebSocketService$RetryMaxAttemptsReachedEventParameters;
+	/** The retry strategy reset its attempt counter. */
 	retryReset: object;
+	/** Requests a heartbeat from the application. Send the protocol-specific ping in this handler. */
 	heartbeatProbe: object;
 }
 

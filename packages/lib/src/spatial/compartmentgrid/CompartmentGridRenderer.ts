@@ -19,12 +19,19 @@ import type CompartmentGridItem from "./CompartmentGridItem";
  * @private Renderer-internal; signature may change without a semver major bump.
  */
 export interface PlacedRect {
+	/** One-based logical column parsed from the item position. */
 	col: number;
+	/** One-based logical row parsed from the item position. */
 	row: number;
+	/** Number of columns occupied after clamping to the grid. */
 	columnSpan: number;
+	/** Number of rows occupied after clamping to the grid. */
 	rowSpan: number;
+	/** Compartment whose content occupies this rectangle. */
 	item: CompartmentGridItem;
+	/** First CSS grid column after applying the start corner and span. */
 	visualCol: number;
+	/** First CSS grid row after applying the start corner and span. */
 	visualRow: number;
 }
 
@@ -78,8 +85,10 @@ function warnIfSpanClamped(
  * @since 0.1.0
  */
 const CompartmentGridRenderer = {
+	/** Lets UI5 reuse the grid DOM when only its parent changes. */
 	apiVersion: 4,
 
+	/** Renders the header and compartments through the overridable `renderOuter` hook. */
 	render(rm: RenderManager, control: CompartmentGrid): void {
 		this.renderOuter(rm, control);
 	},

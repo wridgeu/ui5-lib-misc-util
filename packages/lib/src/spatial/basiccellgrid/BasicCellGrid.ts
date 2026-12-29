@@ -674,6 +674,7 @@ export default class BasicCellGrid extends Control {
 		this._restoreKeyboardDrag();
 	}
 
+	/** Keeps the focused cell as the only tab stop among visible items. */
 	onfocusin(event: jQuery.Event): void {
 		const items = this._getVisibleItems();
 		const idx = items.findIndex((it) => it.getDomRef()?.contains(event.target as Node));
@@ -683,6 +684,7 @@ export default class BasicCellGrid extends Control {
 		items.forEach((it, i) => it.getDomRef()?.setAttribute("tabindex", i === idx ? "0" : "-1"));
 	}
 
+	/** Cancels a keyboard drag when focus leaves the grid. */
 	onfocusout(event: jQuery.Event): void {
 		if (!this._keyboardDragState) return;
 		const related = event.relatedTarget as Node | null;
@@ -1466,6 +1468,7 @@ export default class BasicCellGrid extends Control {
 		return this._getVisibleItems().some((it) => it.getDomRef() === event.target);
 	}
 
+	/** Moves focus or the keyboard drop indicator to the visual right, accounting for RTL. */
 	onsapright(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -1480,6 +1483,7 @@ export default class BasicCellGrid extends Control {
 		this._navigateDirection(deltaCol, 0);
 	}
 
+	/** Moves focus or the keyboard drop indicator to the visual left, accounting for RTL. */
 	onsapleft(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -1491,6 +1495,7 @@ export default class BasicCellGrid extends Control {
 		this._navigateDirection(deltaCol, 0);
 	}
 
+	/** Moves focus downward or advances the drop indicator by one row during a keyboard drag. */
 	onsapdown(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -1501,6 +1506,7 @@ export default class BasicCellGrid extends Control {
 		this._navigateDirection(0, 1);
 	}
 
+	/** Moves focus upward or shifts the drop indicator up one row during a keyboard drag. */
 	onsapup(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -1511,6 +1517,7 @@ export default class BasicCellGrid extends Control {
 		this._navigateDirection(0, -1);
 	}
 
+	/** Focuses the first visible item unless a keyboard drag is active. */
 	onsaphome(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -1518,6 +1525,7 @@ export default class BasicCellGrid extends Control {
 		this._focusItem(0);
 	}
 
+	/** Focuses the last visible item unless a keyboard drag is active. */
 	onsapend(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -1525,6 +1533,7 @@ export default class BasicCellGrid extends Control {
 		this._focusItem(this._getVisibleItems().length - 1);
 	}
 
+	/** Picks up or drops an item with Space, falling back to activation when dragging is disabled. */
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		event.preventDefault();
@@ -1581,6 +1590,7 @@ export default class BasicCellGrid extends Control {
 		this._moveKeyboardIndicator(0, 0);
 	}
 
+	/** Cancels the keyboard drag and removes its drop indicator. */
 	onsapescape(event: jQuery.Event): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
@@ -1602,6 +1612,7 @@ export default class BasicCellGrid extends Control {
 		return true;
 	}
 
+	/** Fires `press` once for the focused cell outside a keyboard drag. */
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
 		const target = event.target as HTMLElement | undefined;

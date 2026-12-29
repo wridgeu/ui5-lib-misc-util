@@ -168,24 +168,28 @@ export default class StackElevationView extends StackViewBase {
 		return true;
 	}
 
+	/** Moves up through layer bands with wraparound, or delegates to item navigation. */
 	public override onsapup(oEvent: jQuery.Event): void {
 		if (!this._moveBandFocus(oEvent, (i, n) => (i + 1) % n)) {
 			super.onsapup(oEvent);
 		}
 	}
 
+	/** Moves down through layer bands with wraparound, or delegates to item navigation. */
 	public override onsapdown(oEvent: jQuery.Event): void {
 		if (!this._moveBandFocus(oEvent, (i, n) => (i - 1 + n) % n)) {
 			super.onsapdown(oEvent);
 		}
 	}
 
+	/** Focuses the first band when navigating layers, or the first focusable item otherwise. */
 	public override onsaphome(oEvent: jQuery.Event): void {
 		if (!this._moveBandFocus(oEvent, () => 0)) {
 			super.onsaphome(oEvent);
 		}
 	}
 
+	/** Focuses the last band when navigating layers, or the last focusable item otherwise. */
 	public override onsapend(oEvent: jQuery.Event): void {
 		if (!this._moveBandFocus(oEvent, (_i, n) => n - 1)) {
 			super.onsapend(oEvent);

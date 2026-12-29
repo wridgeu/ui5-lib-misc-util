@@ -44,7 +44,9 @@ export type OpenPopoverOptions = Omit<
 	Extract<ContentDialogOpenProperties, { overlayType: "Popover" }>,
 	"overlayType" | "dockingControl" | "content" | "id" | "owner"
 > & {
+	/** Popover ID. Supply a distinct ID when multiple popovers share a docking control. */
 	id?: string;
+	/** View that supplies the ID scope and models. Defaults to the nearest enclosing view. */
 	owner?: View;
 };
 

@@ -94,6 +94,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			rm.close("svg");
 		},
 
+		/** Maps the visible boxes to SVG coordinates and renders them in the supplied order. */
 		renderItems(
 			rm: RenderManager,
 			control: StackLayerView,
@@ -203,6 +204,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Draws the supporting layer behind the active layer and skips labels that would be obscured. */
 		renderUnderlay(
 			rm: RenderManager,
 			control: StackLayerView,
@@ -265,6 +267,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Draws the footprint and label of one item in the top-down view. */
 		renderItem(
 			rm: RenderManager,
 			control: StackLayerView,
@@ -300,6 +303,7 @@ const StackLayerViewRenderer = extendStackRenderer(
 			rm.close("g");
 		},
 
+		/** Fits the primary label and optional subtitle to the available footprint. */
 		renderItemLabel(
 			rm: RenderManager,
 			control: StackLayerView,

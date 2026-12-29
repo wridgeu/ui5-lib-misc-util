@@ -39,6 +39,7 @@ export interface ContentButtonConfig<
 > {
 	/** Button label. Binding-parsed like `title`. */
 	text: string;
+	/** Visual style of the overlay button. Defaults to the standard UI5 button type. */
 	type?: ButtonType | keyof typeof ButtonType;
 	/**
 	 * Press handler. Receives the original `press` event, a `close` helper
@@ -238,7 +239,9 @@ interface ContentDialogOpenPropertiesBase<
 	content:
 		| string
 		| ((scope: {
+				/** Scopes a local control ID to the owner view. */
 				createId: (id: string) => string;
+				/** Owner view controller for fragment event handlers, if the view has one. */
 				controller: Controller | undefined;
 		  }) => ContentValue | Promise<ContentValue>);
 
@@ -311,8 +314,11 @@ interface ContentDialogOpenPropertiesBase<
 interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesBase<Dialog> {
 	/** Selects the overlay shell type. Omit or pass `"Dialog"` for a modal dialog. */
 	overlayType?: "Dialog";
+	/** Value state shown in the dialog header. */
 	state?: ValueState | keyof typeof ValueState;
+	/** Button at the start of the dialog footer. */
 	beginButton?: ContentButtonConfig<Dialog>;
+	/** Button at the end of the dialog footer. */
 	endButton?: ContentButtonConfig<Dialog>;
 	// Discriminator pin: Dialog has no Popover placement.
 	placement?: never;
@@ -324,6 +330,7 @@ interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenProperties
 	overlayType: "Popover";
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
+	/** Preferred position relative to the docking control. */
 	placement?: PlacementType | keyof typeof PlacementType;
 	// Discriminator pins: Popover has no value state or footer buttons.
 	state?: never;
@@ -337,8 +344,11 @@ interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpen
 	overlayType: "ResponsivePopover";
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
+	/** Preferred position relative to the docking control when displayed as a popover. */
 	placement?: PlacementType | keyof typeof PlacementType;
+	/** Button at the start of the responsive popover footer. */
 	beginButton?: ContentButtonConfig<ResponsivePopover>;
+	/** Button at the end of the responsive popover footer. */
 	endButton?: ContentButtonConfig<ResponsivePopover>;
 	// Discriminator pin: ResponsivePopover has no value state.
 	state?: never;

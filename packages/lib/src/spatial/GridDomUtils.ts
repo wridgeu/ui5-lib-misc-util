@@ -7,7 +7,9 @@
  * @private Kept in declarations for the UI5 event handler signatures.
  */
 export type MarkedEvent = {
+	/** Checks whether a child handler already claimed the event under the given key. */
 	isMarked?(key?: string): boolean;
+	/** Marks the event as handled so cooperating parent controls can skip it. */
 	setMarked?(key?: string): void;
 };
 

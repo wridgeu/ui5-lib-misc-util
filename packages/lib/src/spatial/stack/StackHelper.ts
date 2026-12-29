@@ -30,22 +30,37 @@ export const DEFAULT_BASE_WIDTH = 800;
  * @since 0.1.0
  */
 export interface StackBoxInput {
+	/** Stable item identifier. Use a unique key for selection and collision reports. */
 	key: string;
+	/** Offset of the left edge along the carrier's length, in world units. */
 	x: number;
+	/** Offset of the back edge along the carrier's width, in world units. */
 	y: number;
+	/** Height of the bottom face above the deck. Negative values clamp to zero. */
 	z: number;
+	/** Positive extent along the carrier's X axis, in world units. */
 	length: number;
+	/** Positive extent along the carrier's Y axis, in world units. */
 	width: number;
+	/** Positive extent above the bottom face, in world units. */
 	height: number;
 	/** Optional item weight in the view's `weightUnit` (defaults to `0`). */
 	weight?: number;
+	/** One-based seat layer. Use `0` to group items by their bottom elevation. */
 	layer: number;
+	/** Built-in shape or the registered name of a custom renderer. */
 	shape: StackShape;
+	/** Packaging category used as a CSS class suffix. Use letters, digits, underscores or hyphens. */
 	category: string;
+	/** Primary label. The view falls back to the item key when empty. */
 	title: string;
+	/** Secondary text included in the accessible description and tooltip. */
 	subtitle: string;
+	/** Semantic state or a custom styling token for the item. */
 	state: string;
+	/** Packing step shown when sequence labels are enabled. Use `0` to omit the step. */
 	sequence: number;
+	/** Set to `false` to omit the item from the snapshot and diagnostics. */
 	visible: boolean;
 	/** Optional passthrough reference to the owning `StackItem` element. */
 	ref?: StackItem;
@@ -58,12 +73,19 @@ export interface StackBoxInput {
  * @since 0.1.0
  */
 export interface NormalizedStackBox {
+	/** Input identifier used in selection and collision reports. */
 	key: string;
+	/** Left edge in carrier coordinates. A negative value denotes overhang. */
 	x: number;
+	/** Back edge in carrier coordinates. A negative value denotes overhang. */
 	y: number;
+	/** Bottom elevation above the carrier deck, clamped to at least zero. */
 	z: number;
+	/** Extent along the original X axis before view rotation. */
 	length: number;
+	/** Extent along the original Y axis before view rotation. */
 	width: number;
+	/** Vertical extent. The top face is at `z + height`. */
 	height: number;
 	/** Sanitized non-negative item weight (`0` when unset). */
 	weight: number;
@@ -79,12 +101,17 @@ export interface NormalizedStackBox {
 	 * extents use this set; use {@link isInLayer} rather than comparing `layer`.
 	 */
 	layers: number[];
+	/** Trimmed shape name, defaulting to `"Box"` when empty. */
 	shape: StackShape;
 	/** Validated safe CSS token for packaging category, or `""`. */
 	category: string;
+	/** Primary label before the view applies its key fallback. */
 	title: string;
+	/** Secondary label supplied by the item. */
 	subtitle: string;
+	/** Item state before the renderer resolves its CSS classes. */
 	state: string;
+	/** Whole packing step, or zero when no step will be shown. */
 	sequence: number;
 	/** `true` when the item footprint extends beyond `[0, baseLength] x [0, baseWidth]`. */
 	overhang: boolean;
@@ -103,7 +130,9 @@ export interface NormalizedStackBox {
  * @since 0.1.0
  */
 export interface StackCollision {
+	/** Key of the earlier item in snapshot order. */
 	keyA: string;
+	/** Key of the later item overlapping it in all three dimensions. */
 	keyB: string;
 }
 
@@ -132,6 +161,7 @@ export interface StackPlacementCheck {
  * @since 0.1.0
  */
 export interface StackLayerSummary {
+	/** One-based identifier used by `activeLayer`, independent of elevation order. */
 	layer: number;
 	/** Band bottom: the layer's seat level. */
 	minZ: number;
@@ -147,7 +177,9 @@ export interface StackLayerSummary {
 	usedVolume: number;
 	/** Sum of weights of items seated in this layer (continuing items are not double-counted). */
 	weight: number;
+	/** Whether any item occupying this layer extends beyond the deck. */
 	hasOverhang: boolean;
+	/** Whether this layer contains the top segment of an item above the height limit. */
 	exceedsMaxHeight: boolean;
 }
 
@@ -182,7 +214,9 @@ export interface StackSnapshotOptions {
  * @since 0.1.0
  */
 export interface StackSnapshot {
+	/** Effective carrier length along the X axis, in world units. */
 	baseLength: number;
+	/** Effective carrier width along the Y axis, in world units. */
 	baseWidth: number;
 	/** Effective carrier deck thickness (`0` for deckless carriers). */
 	baseHeight: number;
@@ -196,6 +230,7 @@ export interface StackSnapshot {
 	totalHeight: number;
 	/** Overall HU height from floor to top (`totalHeight + baseHeight`). */
 	overallHeight: number;
+	/** Whether the load, including the carrier in `"Total"` mode, exceeds the height limit. */
 	exceedsMaxHeight: boolean;
 	/** Empty carrier deck volume (`baseLength * baseWidth * baseHeight`, `0` for deckless carriers). */
 	tareVolume: number;
@@ -229,10 +264,15 @@ export interface StackSnapshot {
 	weightUtilization: number | null;
 	/** `true` when `maxWeight > 0` and the active weight exceeds `maxWeight`. */
 	exceedsMaxWeight: boolean;
+	/** Whether any visible item's footprint extends beyond the carrier bounds. */
 	hasOverhang: boolean;
+	/** Whether at least one pair of boxes overlaps in all three dimensions. */
 	hasCollisions: boolean;
+	/** Overlapping item pairs. Touching faces alone do not count as a collision. */
 	collisions: StackCollision[];
+	/** Visible items with valid dimensions, normalized in input order. */
 	boxes: NormalizedStackBox[];
+	/** Occupied layer summaries sorted by layer number. */
 	layers: StackLayerSummary[];
 }
 
@@ -243,23 +283,28 @@ export interface StackSnapshot {
  * @since 0.1.0
  */
 export interface OrientedStackBox {
+	/** Original item in carrier coordinates, before view rotation. */
 	box: NormalizedStackBox;
 	/** Rotated X coordinate in `[0 .. orientedLength]` (may exceed on overhang). */
 	rx: number;
 	/** Rotated Y coordinate in `[0 .. orientedWidth]` (may exceed on overhang). */
 	ry: number;
+	/** Extent along the rotated X axis, in world units. */
 	rLength: number;
+	/** Extent along the rotated Y axis, in world units. */
 	rWidth: number;
 }
 
 /**
- * 2D screen point produced by a projection strategy.
+ * Coordinates returned by a projection or a layer's forward or inverse transform.
  *
  * @namespace ui5.misc.util.spatial.stack
  * @since 0.1.0
  */
 export interface Point2D {
+	/** Horizontal SVG coordinate, or the oriented carrier X coordinate after `fromSvg`. */
 	x: number;
+	/** Vertical SVG coordinate, or the oriented carrier Y coordinate after `fromSvg`. */
 	y: number;
 }
 
