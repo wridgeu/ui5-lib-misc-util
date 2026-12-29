@@ -203,6 +203,24 @@ describe("check-api", () => {
 		);
 	});
 
+	it("requires both a runtime registration and a public type for each manifest entry", () => {
+		const manifest = structuredClone(model.manifest);
+		const registered = manifest.registeredDataTypes;
+		const [unregistered] = registered.splice(0, 1);
+		const unpublished = "ui5.misc.util.ghost.MissingDeclaration";
+		registered.push(unpublished);
+		manifest.types.push(unpublished);
+		const res = checkLibraryManifestParity({ ...analyzed, model: { ...model, manifest } });
+		assert.ok(
+			res.errors.some((e) => e.includes(unregistered)),
+			"unregistered exported type",
+		);
+		assert.ok(
+			res.errors.some((e) => e.includes(unpublished)),
+			"registered type without a declaration",
+		);
+	});
+
 	it("catches two-way library.ts manifest parity drift (extra and missing controls/types)", () => {
 		const manifest = structuredClone(model.manifest);
 		manifest.controls.push("ui5.misc.util.ghost.GhostControl");
