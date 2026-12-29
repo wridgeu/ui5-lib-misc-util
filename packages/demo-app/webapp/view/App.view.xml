@@ -3,5 +3,8 @@
 	displayBlock="true"
 	xmlns:mvc="sap.ui.core.mvc"
 	xmlns="sap.m">
-	<App id="app" autoFocus="false" />
+	<App id="app" autoFocus="false">
+		<Page id="startup" showHeader="false" enableScrolling="false"
+			title="{i18n>appTitle}" busy="true" busyIndicatorDelay="200" />
+	</App>
 </mvc:View>

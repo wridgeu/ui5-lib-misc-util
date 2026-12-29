@@ -1,4 +1,5 @@
 import type AppControl from "sap/m/App";
+import type Page from "sap/m/Page";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import BaseController from "./BaseController";
@@ -32,12 +33,18 @@ export default class App extends BaseController {
 		if (density) {
 			this.getView()?.addStyleClass(density);
 		}
-		const app = this.byId("app") as AppControl;
-		app.setBusyIndicatorDelay(200);
-		// Busy until the initial route displays, unless a page is already rendered
-		// (avoids an endless busy state if router.initialize() finished before onInit).
-		if (!app.getPages?.().length) {
-			this.showBusy();
+		const startup = this.byId("startup") as Page | undefined;
+		if (startup) {
+			const app = this.byId("app") as AppControl;
+			app.setBusyIndicatorDelay(startup.getBusyIndicatorDelay());
+			// Deep links can resolve before or after the first render. navigationFinished
+			// covers both, so startup never becomes a destination for Back.
+			const transition = app.getDefaultTransitionName();
+			app.setDefaultTransitionName("show");
+			app.attachEventOnce("navigationFinished", () => {
+				app.setDefaultTransitionName(transition);
+				app.removePage(startup)?.destroy();
+			});
 		}
 		const router = this.getRouter();
 		router.attachBeforeRouteMatched(this.showBusy, this);
@@ -95,6 +102,7 @@ export default class App extends BaseController {
 	}
 
 	private setBusy(busy: boolean): void {
-		(this.byId("app") as AppControl | undefined)?.setBusy(busy);
+		const surface = this.byId("startup") ?? this.byId("app");
+		(surface as Page | AppControl | undefined)?.setBusy(busy);
 	}
 }

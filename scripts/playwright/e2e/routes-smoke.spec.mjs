@@ -7,7 +7,8 @@ const MANIFEST_PATH = resolve(
 	"../../../packages/demo-app/webapp/manifest.json",
 );
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
-const { routes, targets } = manifest["sap.ui5"].routing;
+const { rootView, routing } = manifest["sap.ui5"];
+const { config, routes, targets } = routing;
 
 /**
  * Resolve a manifest target's `{i18n>key}` title to the exact expected `<h1>` text.
@@ -52,9 +53,34 @@ test.describe("demo-app routes and navigation", () => {
 	for (const route of routes) {
 		const label = route.pattern || "(overview)";
 		const title = expectedTargetTitle(route.target);
-		test(`route #${label} renders its own view without uncaught errors`, async ({ ui5 }) => {
+		test(`route #${label} renders its own view without uncaught errors`, async ({
+			page,
+			ui5,
+		}) => {
 			await ui5.open(route.pattern);
 			await ui5.expectPageTitle(title);
+
+			const warnings = (await page.consoleMessages())
+				.filter(
+					(message) =>
+						message.type() === "warning" && message.text().includes("sap.m.App#"),
+				)
+				.map((message) => message.text());
+			expect(warnings).toEqual([]);
+			const stack = await ui5
+				.byId(`${rootView.id}--${config.controlId}`)
+				.evaluate((element) => {
+					/** @type {import("sap/m/App").default} */
+					const app = globalThis.sap.ui
+						.require("sap/ui/core/Element")
+						.getElementById(element.id);
+					return {
+						pageCount: app.getPages().length,
+						hasPrevious: !!app.getPreviousPage(),
+						busy: app.getBusy(),
+					};
+				});
+			expect(stack).toEqual({ pageCount: 1, hasPrevious: false, busy: false });
 		});
 	}
 });

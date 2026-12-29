@@ -1,4 +1,6 @@
 import App from "demo/util/app/controller/App.controller";
+import AppControl from "sap/m/App";
+import Page from "sap/m/Page";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 
 const CONTROLLER_NAME = "demo.util.app.controller.App";
@@ -41,15 +43,11 @@ function fakeRouter(sandbox: sinon.SinonSandbox) {
 /** `shellService` stands in for the launchpad's ShellUIService; omitted, getService rejects as standalone does. */
 function setup(
 	sandbox: sinon.SinonSandbox,
-	{ pages = [] as unknown[], density = "", shellService = undefined as unknown } = {},
+	{ density = "", shellService = undefined as unknown } = {},
 ) {
 	const controller = new App(CONTROLLER_NAME);
 	const { router, handlers, detached } = fakeRouter(sandbox);
-	const app = {
-		setBusy: sandbox.spy(),
-		setBusyIndicatorDelay: sandbox.spy(),
-		getPages: () => pages,
-	};
+	const app = { setBusy: sandbox.spy() };
 	const models: Record<string, JSONModel> = {};
 	const view = {
 		addStyleClass: sandbox.spy(),
@@ -61,7 +59,8 @@ function setup(
 		? Promise.resolve(shellService)
 		: Promise.reject(new Error("not in the launchpad"));
 	sandbox.stub(controller, "getRouter").returns(router as never);
-	sandbox.stub(controller, "byId").returns(app as never);
+	const byId = sandbox.stub(controller, "byId");
+	byId.withArgs("app").returns(app as never);
 	sandbox.stub(controller, "getView").returns(view as never);
 	sandbox.stub(controller, "getOwnerComponent").returns({
 		getContentDensityClass: () => density,
@@ -73,27 +72,48 @@ function setup(
 		});
 	// Lets the getService promise settle.
 	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-	return { controller, app, router, view, models, handlers, detached, fire, settle };
+	return { controller, app, byId, router, view, models, handlers, detached, fire, settle };
 }
 
 QUnit.module("App - busy indicator");
 
 QUnit.test(
-	"the app is busy from the start, with a short indicator delay",
+	"a deep link resolved before rendering replaces the busy page without adding a Back entry",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, app } = setup(this);
-
-		controller.onInit();
-
-		assert.ok(app.setBusyIndicatorDelay.calledOnceWithExactly(200), "short delay");
-		assert.ok(app.setBusy.lastCall.calledWithExactly(true), "busy until the first page shows");
+		const { controller, byId, fire } = setup(this);
+		const startup = new Page({ busy: true, busyIndicatorDelay: 0 });
+		const target = new Page();
+		const app = new AppControl({ pages: [startup], defaultTransitionName: "fade" });
+		byId.withArgs("app").returns(app);
+		byId.withArgs("startup").returns(startup);
+		try {
+			controller.onInit();
+			assert.strictEqual(app.getBusyIndicatorDelay(), startup.getBusyIndicatorDelay());
+			assert.strictEqual(app.getDefaultTransitionName(), "show");
+			fire("beforeRouteMatched");
+			assert.ok(startup.getBusy(), "the startup page owns the initial busy indicator");
+			assert.notOk(app.getBusy(), "the container does not show a second indicator");
+			app.addPage(target);
+			app.to(target);
+			assert.strictEqual(app.getCurrentPage(), target);
+			assert.notOk(app.getPreviousPage());
+			assert.ok(startup.isDestroyed(), "startup is no longer aggregated or registered");
+			assert.strictEqual(
+				app.getDefaultTransitionName(),
+				"fade",
+				"later navigation keeps its transition",
+			);
+		} finally {
+			app.destroy();
+			controller.destroy();
+		}
 	},
 );
 
 QUnit.test(
 	"onInit skips initial busy state when a page is already rendered",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const { controller, app } = setup(this, { pages: [{}] });
+		const { controller, app } = setup(this);
 
 		controller.onInit();
 
