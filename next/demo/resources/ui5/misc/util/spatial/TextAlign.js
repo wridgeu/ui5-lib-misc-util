@@ -1,2 +1,2 @@
-sap.ui.define([],function(){"use strict";const t={Begin:"start",End:"end",Left:"left",Right:"right",Center:"center",Initial:"start"};function e(e){return t[e]??"start"}var n={__esModule:true};n.toCssTextAlign=e;return n});
+sap.ui.define([],function(){"use strict";const t={Begin:"start",End:"end",Left:"left",Right:"right",Center:"center",Initial:"start"};function e(e){return Object.hasOwn(t,e)?t[e]:t.Initial}var n={__esModule:true};n.toCssTextAlign=e;return n});
 //# sourceMappingURL=TextAlign.js.map

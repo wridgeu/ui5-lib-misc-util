@@ -82,7 +82,7 @@
 							</HBox>
 
 							<HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginTop">
-								<CheckBox text="{i18n>barcode.showTextLabel}" selected="{view>/showText}" class="sapUiSmallMarginEnd" />
+								<CheckBox text="{i18n>barcode.showTextLabel}" selected="{view>/showText}" select=".onExportInputChange" class="sapUiSmallMarginEnd" />
 								<CheckBox text="{i18n>barcode.lightSurfaceLabel}" selected="{view>/preserveLightSurface}" class="sapUiSmallMarginEnd" />
 							</HBox>
 
