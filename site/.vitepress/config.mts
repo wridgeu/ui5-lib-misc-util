@@ -4,7 +4,7 @@ import { defineConfig, type DefaultTheme, type HeadConfig } from "vitepress";
 import type { ApiModel } from "../../scripts/docs/api-model";
 import { getApiSlug, getModuleDisplayName } from "../../scripts/docs/api-snippets.mjs";
 import { SITE_BASE, siteMarkdownOptions } from "./markdown";
-import { createDynamicSearchSplitter } from "./searchIndex";
+import { createDynamicSearchSplitter, searchIndexAssets } from "./searchIndex";
 
 const API_MODEL_PATH = resolve(import.meta.dirname, "../.generated/api-model.json");
 
@@ -56,6 +56,7 @@ export default defineConfig({
 	cleanUrls: true,
 	ignoreDeadLinks: [/^http:\/\/localhost/],
 	markdown: siteMarkdownOptions,
+	vite: { plugins: [searchIndexAssets] },
 	transformHead({ pageData }) {
 		const head: HeadConfig[] = [["link", { rel: "describedby", href: `${SITE_BASE}llms.txt` }]];
 		const path = pageData.relativePath;

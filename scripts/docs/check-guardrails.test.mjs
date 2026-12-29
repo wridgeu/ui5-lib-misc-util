@@ -364,22 +364,23 @@ describe("check-site-build", () => {
 	it("rejects a missing or incomplete local search index, even with many sections", (t) => {
 		const tmp = mkdtempSync(join(tmpdir(), "search-index-"));
 		t.after(() => rmSync(tmp, { recursive: true, force: true }));
-		mkdirSync(join(tmp, "assets/chunks"), { recursive: true });
+		mkdirSync(join(tmp, "assets"), { recursive: true });
 		mkdirSync(join(tmp, "guides"), { recursive: true });
 		writeFileSync(join(tmp, "guides/example.html"), "<h1>Example</h1>");
 		const errors = () =>
 			checkSiteBuild(tmp, "/").errors.filter((e) => e.includes("Local search"));
 		assert.ok(errors().length, "a missing index must fail");
-		const search = join(tmp, "assets/chunks/@localSearchIndexroot.test.js");
+		const search = join(tmp, "assets/search-root.test.json");
 		writeFileSync(search, "export default 'unexpected';");
 		assert.ok(errors().length, "a malformed index must fail");
 		const ids = Array.from({ length: 100 }, (_, i) => "/guides/other#" + i);
 		const index = { documentCount: ids.length, documentIds: { ...ids } };
-		writeFileSync(
-			search,
-			"const data=" + JSON.stringify(JSON.stringify(index)) + ";export {data as default};",
-		);
+		writeFileSync(search, JSON.stringify({ ...index, documentCount: ids.length + 1 }));
+		assert.match(errors().join("\n"), /document count mismatch/);
+		writeFileSync(search, JSON.stringify(index));
 		assert.match(errors().join("\n"), /guides\/example/);
+		writeFileSync(join(tmp, "assets/search-root.old.json"), JSON.stringify(index));
+		assert.match(errors().join("\n"), /found 2/);
 	});
 	it("flags new-tab links that skip the site base or point to missing assets", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "site-build-test-"));

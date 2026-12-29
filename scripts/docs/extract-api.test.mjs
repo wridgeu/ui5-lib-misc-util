@@ -872,14 +872,11 @@ describe("checkSiteBuild", () => {
 					].join("\n"),
 				);
 
-				mkdirSync(join(tmp, "assets/chunks"), { recursive: true });
-				const search = join(tmp, "assets/chunks/@localSearchIndexroot.test.js");
+				mkdirSync(join(tmp, "assets"), { recursive: true });
+				const search = join(tmp, "assets/search-root.test.json");
 				const ids = ["/api/odata/Foo", "/api/#api-reference", "/guides/diagram#title"];
 				const index = { documentCount: ids.length, documentIds: { ...ids } };
-				writeFileSync(
-					search,
-					"export default " + JSON.stringify(JSON.stringify(index)) + ";",
-				);
+				writeFileSync(search, JSON.stringify(index));
 				const res = checkSiteBuild(tmp, base);
 				assert.deepEqual(res.errors, []);
 				assert.equal(res.ok, true);

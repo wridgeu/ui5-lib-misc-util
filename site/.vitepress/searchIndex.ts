@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
-import type { MarkdownRenderer } from "vitepress";
+import type { MarkdownRenderer, Plugin } from "vitepress";
 import type { ApiModule, ApiSymbol } from "../../scripts/docs/api-model";
 import { getApiSlug, getModuleDisplayName } from "../../scripts/docs/api-snippets.mjs";
 import { stripDocsBreadcrumb } from "../../scripts/docs/guide-markdown.mjs";
@@ -197,3 +197,72 @@ export function createDynamicSearchSplitter(
 		return [];
 	};
 }
+
+/**
+ * VitePress exposes each locale's MiniSearch JSON as a lazy JavaScript module.
+ * Emit the original data as a cacheable asset and preserve the theme's async
+ * loader contract. Leave its development server and live index updates alone.
+ */
+export const searchIndexAssets: Plugin = {
+	name: "docs:search-index-assets",
+	apply: "build",
+	enforce: "pre",
+	async transform(code, id, options) {
+		if (options?.ssr || id !== "/@localSearchIndex") return;
+		const [loaders] = this.parse(code).body;
+		if (
+			loaders?.type !== "ExportDefaultDeclaration" ||
+			loaders.declaration.type !== "ObjectExpression"
+		) {
+			return this.error("Expected VitePress local search locale loaders");
+		}
+		const urls = await Promise.all(
+			loaders.declaration.properties.map(async (entry) => {
+				if (
+					entry.type !== "Property" ||
+					entry.key.type !== "Literal" ||
+					typeof entry.key.value !== "string"
+				) {
+					return this.error("Expected a VitePress local search locale");
+				}
+				const locale = entry.key.value;
+				const load = entry.value;
+				if (
+					load.type !== "ArrowFunctionExpression" ||
+					load.body.type !== "ImportExpression" ||
+					load.body.source.type !== "Literal" ||
+					typeof load.body.source.value !== "string"
+				) {
+					return this.error(`Expected a lazy search index import for ${locale}`);
+				}
+				const source = await this.resolve(load.body.source.value, id);
+				if (!source) return this.error(`Cannot resolve search index for ${locale}`);
+				const { ast } = await this.load(source);
+				const [data] = ast?.body ?? [];
+				if (
+					data?.type !== "ExportDefaultDeclaration" ||
+					data.declaration.type !== "Literal" ||
+					typeof data.declaration.value !== "string"
+				) {
+					return this.error(`Expected serialized VitePress search data for ${locale}`);
+				}
+				const ref = this.emitFile({
+					type: "asset",
+					name: `search-${locale}.json`,
+					source: data.declaration.value,
+				});
+				return `[${JSON.stringify(locale)}, import.meta.ROLLUP_FILE_URL_${ref}]`;
+			}),
+		);
+		return `export default Object.fromEntries([${urls.join(",")}].map(([locale, url]) => {
+			let index;
+			return [locale, () => index ??= fetch(url).then(async response => {
+				if (!response.ok) throw new Error("Cannot load search index: " + response.status);
+				return { default: await response.text() };
+			}).catch(error => {
+				index = undefined;
+				throw error;
+			})];
+		}));`;
+	},
+};

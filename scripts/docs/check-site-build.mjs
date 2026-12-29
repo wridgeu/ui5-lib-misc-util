@@ -1,7 +1,5 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
-import * as ts from "typescript/ast";
-import { api } from "../typescript.mjs";
 import { ALLOWED_STATIC_DEMO_EXTENSIONS } from "./build-demo-pages.mjs";
 import { checkLlmsArtifacts, checkSourceLink, hasDistTarget } from "./check-llms.mjs";
 import { htmlTargets } from "./markdown.mjs";
@@ -121,13 +119,13 @@ function checkHtmlLinks(rel, html, errors, base, files) {
  * @param {string} base
  */
 function checkLocalSearchIndex(distDir, errors, pages, base) {
-	const chunks = globSync("assets/chunks/@localSearchIndexroot*.js", { cwd: distDir });
-	if (chunks.length !== 1) {
-		errors.push(`Local search needs one root index, found ${chunks.length}`);
+	const indexes = globSync("assets/search-root.*.json", { cwd: distDir });
+	if (indexes.length !== 1) {
+		errors.push(`Local search needs one root index, found ${indexes.length}`);
 		return;
 	}
 	try {
-		const routes = readIndexedRoutes(join(distDir, chunks[0]));
+		const routes = readIndexedRoutes(join(distDir, indexes[0]));
 		for (const page of pages) {
 			if (!page.startsWith("guides/") && !page.startsWith("api/")) continue;
 			const path = page.replace(/(?:^|\/)index\.html$/, "/").replace(/\.html$/, "");
@@ -136,27 +134,15 @@ function checkLocalSearchIndex(distDir, errors, pages, base) {
 			}
 		}
 	} catch (error) {
-		errors.push(`Local search index ${chunks[0]} is unreadable: ${error}`);
+		errors.push(`Local search index ${indexes[0]} is unreadable: ${error}`);
 	}
 }
 
-/** Read VitePress's serialized MiniSearch data without executing the generated chunk.
+/** Read the document paths from VitePress's serialized MiniSearch index.
  * @param {string} file
  */
 function readIndexedRoutes(file) {
-	using parsed = api.createSourceFile(file, readFileSync(file, "utf8"));
-	/** @param {ts.Node} node @returns {string | undefined} */
-	function findData(node) {
-		if (
-			(ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
-			node.text.startsWith("{")
-		)
-			return node.text;
-		return node.forEachChild(findData);
-	}
-	const data = findData(parsed.sourceFile);
-	if (!data) throw new Error("Missing serialized search data");
-	const index = JSON.parse(data);
+	const index = JSON.parse(readFileSync(file, "utf8"));
 	const ids = Object.values(index.documentIds);
 	if (ids.length !== index.documentCount) throw new Error("Search document count mismatch");
 	return new Set(ids.map((id) => id.split("#", 1)[0]));
