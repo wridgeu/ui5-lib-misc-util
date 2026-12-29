@@ -407,10 +407,6 @@ function _idx(ctx: Context, col: number, row: number): number {
 	return (row - 1) * ctx.maxCols + (col - 1);
 }
 
-function _clamp(val: number, min: number, max: number): number {
-	return Math.max(min, Math.min(max, val));
-}
-
 function _naturalRect(item: EngineItem, colW: number, rowH: number): EngineLayout {
 	return {
 		left: (item.gridX - 1) * colW,
@@ -497,9 +493,7 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 
 /** Normalizes a span to a safe integer clamped to `[1, maxSpan]`. */
 function _normalizeSpan(raw: number | undefined, maxSpan: number): number {
-	if (typeof raw !== "number" || Number.isNaN(raw) || raw === 0) return 1;
-	if (!Number.isFinite(raw)) return raw > 0 ? maxSpan : 1;
-	return _clamp(Math.floor(raw), 1, maxSpan);
+	return typeof raw === "number" && raw >= 1 ? Math.min(Math.floor(raw), maxSpan) : 1;
 }
 
 /** Validates an absent item's `fillDirection` against the closed allowlist. */

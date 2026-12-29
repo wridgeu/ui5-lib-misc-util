@@ -283,13 +283,15 @@ describe("GridEngine property-based verification", () => {
 	});
 
 	it("normalizes each span to the grid space remaining after its anchor", () => {
-		for (const [raw, width, height] of [
+		const cases = /** @type {const} */ ([
+			[undefined, 1, 1],
 			[NaN, 1, 1],
 			[0, 1, 1],
 			[-Infinity, 1, 1],
 			[2.9, 2, 2],
 			[Infinity, 4, 3],
-		]) {
+		]);
+		for (const [raw, width, height] of cases) {
 			const item = { gridX: 2, gridY: 2, spanX: raw, spanY: raw };
 			const [rect] = calculateLayout([item], 5, 4);
 			assert.deepEqual([item.spanX, item.spanY], [width, height]);
@@ -297,7 +299,14 @@ describe("GridEngine property-based verification", () => {
 		}
 	});
 
-	it("produces bounded, non-overlapping rects and conserves 100% area on full grids", () => {
+	it("does not coerce numeric strings supplied by JavaScript callers", () => {
+		const item = { gridX: 2, gridY: 2, spanX: "3", spanY: "2" };
+		// @ts-expect-error JavaScript callers can supply string spans at runtime.
+		const [rect] = calculateLayout([item], 5, 4);
+		assert.deepEqual([rect.item.spanX, rect.item.spanY], [1, 1]);
+	});
+
+	it("keeps disjoint layouts bounded and independent of item order", () => {
 		const arbGridCase = fc
 			.record({
 				cols: fc.integer({ min: 1, max: 5 }),
@@ -327,8 +336,10 @@ describe("GridEngine property-based verification", () => {
 
 		fc.assert(
 			fc.property(arbGridCase, ({ cols, rows, items }) => {
+				const reversed = items.toReversed().map((item) => ({ ...item }));
 				const rects = calculateLayout(items, cols, rows);
 				assert.equal(rects.length, items.length);
+				assert.deepEqual(calculateLayout(reversed, cols, rows).toReversed(), rects);
 
 				const placed = rects.map((r) => r.layout).filter((layout) => layout !== null);
 				let totalArea = 0;
