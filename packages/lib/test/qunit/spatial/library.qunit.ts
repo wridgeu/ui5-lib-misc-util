@@ -102,6 +102,9 @@ QUnit.test(
 		assert.ok(t, "CSSGridTrack resolves");
 		for (const v of [
 			"1fr",
+			"0.5fr",
+			"minmax(0, 1.5fr)",
+			"1fr 2fr",
 			"5rem",
 			"auto",
 			"minmax(4rem, 1fr)",
@@ -128,6 +131,14 @@ QUnit.test(
 			"expression(alert(1))",
 			'1fr" onclick="alert(1)',
 			"minmax(1fr",
+			"minmax(4rem, 1fr",
+			"calc((()))",
+			"((()))",
+			"100calc%",
+			"min max + - * / , %",
+			"minmax(1fr, 2fr)",
+			"1fr !important",
+			"var(--track)",
 			"1fr)",
 		]) {
 			assert.notOk(t!.isValid(v), `CSSGridTrack rejects ${JSON.stringify(v)}`);

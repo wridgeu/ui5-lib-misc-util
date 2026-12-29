@@ -2,7 +2,13 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import Log from "sap/base/Log";
 import { getStateText, normalizeBuiltInState } from "../StateText";
 import { getA11yHints, type A11yHint } from "../A11yHints";
-import { renderGridHeader, renderGridOuter, renderGridShell } from "../GridShellRender";
+import {
+	gridTemplate,
+	isFlexibleTrack,
+	renderGridHeader,
+	renderGridOuter,
+	renderGridShell,
+} from "../GridShellRender";
 import { resizeGrowthSigns, rotateCoordinates } from "./CellGridHelper";
 import type CellGrid from "./CellGrid";
 import type CellGridItem from "./CellGridItem";
@@ -21,32 +27,6 @@ const LOG_COMPONENT = "ui5.misc.util.spatial.cellgrid.CellGrid";
 function gripCorner(rotation: number): string {
 	const signs = resizeGrowthSigns(rotation, false);
 	return `${signs.x > 0 ? "end" : "start"}${signs.y > 0 ? "Bottom" : "Top"}`;
-}
-
-/**
- * A grid track is flexible (needs parent-supplied width to flex into) when it
- * contains an `fr` unit or a `%` value, directly or inside a `minmax()`.
- * Fixed-unit tracks (`rem`, `px`, `em`, `ch`, `vw`, etc., and `auto`) give
- * the grid an intrinsic size and pair well with `width: fit-content`.
- */
-function isFlexibleTrack(value: string): boolean {
-	return /fr\b|%/.test(value);
-}
-
-/**
- * Wrap a track-size value in `minmax(0, …)` unless the consumer already used
- * `minmax()` or `fit-content()` themselves. The effect:
- *  - When the container is large enough, tracks size to the declared value
- *    (e.g. `8rem` → tracks are exactly `8rem`).
- *  - When the container is too small to fit the sum of tracks + gaps,
- *    tracks shrink proportionally instead of overflowing.
- * `minmax(0, 1fr)` is equivalent to `1fr`; `minmax(0, auto)` is equivalent to
- * `auto`, so the wrap is a no-op for flexible / content-driven tracks.
- * `fit-content()` is not a valid `minmax()` argument, and wrapping it would
- * make the browser drop the whole grid-template declaration.
- */
-function safeTrack(value: string): string {
-	return /minmax|fit-content/.test(value) ? value : `minmax(0, ${value})`;
 }
 
 /**
@@ -328,14 +308,8 @@ const CellGridRenderer = {
 			.attr("data-cellgrid-grid", "root")
 			.accessibilityState({ role: "list" })
 			.style("display", "grid")
-			.style(
-				"grid-template-columns",
-				`repeat(${physicalCols}, ${safeTrack(physicalCellWidth)})`,
-			)
-			.style(
-				"grid-template-rows",
-				`repeat(${physicalRows}, ${safeTrack(physicalCellHeight)})`,
-			)
+			.style("grid-template-columns", gridTemplate(physicalCols, physicalCellWidth))
+			.style("grid-template-rows", gridTemplate(physicalRows, physicalCellHeight))
 			.style("gap", gap)
 			.openEnd();
 
@@ -376,7 +350,7 @@ const CellGridRenderer = {
 	},
 
 	/**
-	 * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
+	 * Debug grid overlay, in a separate stacking layer. Uses the same `gridTemplate`
 	 * wrap as the main grid so the overlay mirrors the real track layout
 	 * (shrinking with the container instead of overflowing past it).
 	 */
@@ -384,11 +358,8 @@ const CellGridRenderer = {
 		rm.openStart("div", `${controlId}-debugGrid`)
 			.class("ui5MiscUtilCellGridDebugGrid")
 			.attr("aria-hidden", "true")
-			.style(
-				"grid-template-columns",
-				`repeat(${tracks.cols}, ${safeTrack(tracks.cellWidth)})`,
-			)
-			.style("grid-template-rows", `repeat(${tracks.rows}, ${safeTrack(tracks.cellHeight)})`)
+			.style("grid-template-columns", gridTemplate(tracks.cols, tracks.cellWidth))
+			.style("grid-template-rows", gridTemplate(tracks.rows, tracks.cellHeight))
 			.style("gap", tracks.gap)
 			.openEnd();
 		for (let r = 1; r <= tracks.rows; r++) {

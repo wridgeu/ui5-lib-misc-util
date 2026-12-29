@@ -7,6 +7,29 @@ import type Control from "sap/ui/core/Control";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
 import { toCssTextAlign } from "./TextAlign";
 
+/** Whether the grid needs space from its parent to resolve a flexible track. @internal */
+export function isFlexibleTrack(value: string): boolean {
+	return /fr\b|%/i.test(value);
+}
+
+/**
+ * Repeat a single size for each cell. Explicit track lists already describe
+ * the entire axis. Only a single breadth can be nested in `minmax(0, …)`.
+ * @internal
+ */
+export function gridTemplate(count: number, value: string): string {
+	const track = value.trim();
+	if (/^(?:inherit$|repeat\()/i.test(track)) return track;
+	let depth = 0;
+	for (const char of track) {
+		if (char === "(") depth++;
+		else if (char === ")") depth--;
+		else if (!depth && /\s/.test(char)) return track;
+	}
+	const size = /^(?:minmax|fit-content)\(/i.test(track) ? track : `minmax(0, ${track})`;
+	return `repeat(${count}, ${size})`;
+}
+
 /**
  * Minimal control interface required by the shared grid shell/header renderer helpers.
  * Structurally satisfied by `CellGrid`, `BasicCellGrid`, and `CompartmentGrid`.

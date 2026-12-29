@@ -2202,6 +2202,24 @@ QUnit.test(
 
 QUnit.module("BasicCellGrid showDebugGrid");
 
+QUnit.test("explicit track lists are used once by both grid layers", async (assert) => {
+	const grid = new BasicCellGrid({
+		columns: 2,
+		rows: 2,
+		cellWidth: "1fr 2fr",
+		cellHeight: "repeat(2, 5rem)",
+		showDebugGrid: true,
+	});
+	grid.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	for (const suffix of ["grid", "debugGrid"]) {
+		const layer = grid.getDomRef(suffix) as HTMLElement;
+		assert.strictEqual(layer.style.gridTemplateColumns, "1fr 2fr");
+		assert.strictEqual(layer.style.gridTemplateRows, "repeat(2, 5rem)");
+	}
+	grid.destroy();
+});
+
 QUnit.test("fit-content() cell tracks are not wrapped in minmax()", async (assert: Assert) => {
 	const t = new BasicCellGrid({
 		columns: 2,

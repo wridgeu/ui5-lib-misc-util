@@ -283,6 +283,22 @@ QUnit.test("fit-content() cell tracks are not wrapped in minmax()", async (asser
 	}
 });
 
+QUnit.test("explicit track lists are used once by both grid layers", async (assert) => {
+	renderCellGrid = createCellGrid({
+		columns: 2,
+		rows: 2,
+		cellWidth: "1fr 2fr",
+		cellHeight: "repeat(2, 5rem)",
+		showDebugGrid: true,
+	});
+	await render(renderCellGrid);
+	for (const suffix of ["grid", "debugGrid"]) {
+		const layer = renderCellGrid.getDomRef(suffix) as HTMLElement;
+		assert.strictEqual(layer.style.gridTemplateColumns, "1fr 2fr");
+		assert.strictEqual(layer.style.gridTemplateRows, "repeat(2, 5rem)");
+	}
+});
+
 QUnit.test(
 	"subclass renderer override of renderIndicatorOverlay is used",
 	async (assert: Assert) => {
@@ -5119,6 +5135,37 @@ const dispatchPointer = (
 	);
 };
 
+QUnit.test("losing pointer capture cancels only the active grip resize", async (assert: Assert) => {
+	const grid = createCellGrid({
+		columns: 4,
+		rows: 3,
+		cellWidth: "5rem",
+		cellHeight: "5rem",
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	grid.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const item = grid.getItems()[0];
+	const grip = item
+		.getDomRef()!
+		.querySelector<HTMLElement>(".ui5MiscUtilCellGridCell__resizeGrip")!;
+	const { right, bottom, width } = item.getDomRef()!.getBoundingClientRect();
+	const drag = () => {
+		dispatchPointer(grip, "pointerdown", right - 1, bottom - 1);
+		dispatchPointer(grip, "pointermove", right + width, bottom);
+	};
+	drag();
+	dispatchPointer(grip, "lostpointercapture", right, bottom);
+	dispatchPointer(grip, "pointerup", right + width, bottom);
+	assert.strictEqual(item.getColumnSpan(), 1, "late release after capture loss cannot commit");
+	drag();
+	grip.dispatchEvent(new PointerEvent("lostpointercapture", { pointerId: 2 }));
+	dispatchPointer(grip, "pointerup", right + width, bottom);
+	assert.strictEqual(item.getColumnSpan(), 2, "another pointer cannot cancel a fresh gesture");
+	grid.destroy();
+});
+
 QUnit.test("pointer drag from grip commits a 2x2 resize", async (assert: Assert) => {
 	const t = createCellGrid({
 		columns: 4,
@@ -5699,6 +5746,60 @@ QUnit.test("ArrowRight in resize mode grows columnSpan by 1", async (assert: Ass
 	dispatchKey(cell, "ArrowRight", "ArrowRight");
 	await nextUIUpdate();
 	assert.deepEqual(indicatorSpan(t), { col: 2, row: 1 }, "indicator grew to 2x1");
+});
+
+for (const autoUpdate of [true, false]) {
+	QUnit.test(
+		`keyboard resize rechecks collisions after a rebind (autoUpdate=${autoUpdate})`,
+		async (assert) => {
+			const a = createItem({ key: "a", column: 1, row: 1, title: "A" });
+			const b = createItem({ key: "b", column: 3, row: 1, title: "B" });
+			const grid = createCellGrid({
+				columns: 3,
+				rows: 1,
+				resizeEnabled: true,
+				autoUpdate,
+				items: [a, b],
+			});
+			const events: string[] = [];
+			grid.attachResizeRequested(() => {
+				events.push("requested");
+			});
+			grid.attachResize(() => {
+				events.push("resize");
+			});
+			grid.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const cell = a.getDomRef() as HTMLElement;
+			cell.focus();
+			dispatchKey(cell, " ", "Space", true);
+			dispatchKey(cell, "ArrowRight", "ArrowRight");
+			assert.deepEqual(indicatorSpan(grid), { col: 2, row: 1 });
+			b.setColumn(2);
+			await nextUIUpdate();
+			dispatchKey(a.getDomRef() as HTMLElement, " ", "Space");
+			assert.deepEqual(events, [], "stale proposal is never sent to the consumer");
+			assert.strictEqual(a.getColumnSpan(), 1, "origin stays clear of B");
+			grid.destroy();
+		},
+	);
+}
+
+QUnit.test("a resize loses ownership when the item moves to a different grid", async (assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, title: "A" });
+	const source = createCellGrid({ columns: 3, rows: 1, resizeEnabled: true, items: [item] });
+	const destination = createCellGrid({ columns: 3, rows: 1, resizeEnabled: true });
+	source.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = item.getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "ArrowRight", "ArrowRight");
+	destination.addItem(item);
+	await nextUIUpdate();
+	assert.notOk(indicatorIsVisible(source), "the old grid no longer owns the proposal");
+	source.destroy();
+	destination.destroy();
 });
 
 QUnit.test("ArrowLeft clamps to 1", async (assert: Assert) => {

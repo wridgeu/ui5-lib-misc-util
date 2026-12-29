@@ -991,7 +991,7 @@ export default class CellGrid extends Control {
 			setKeyboardState: (state) => {
 				this._keyboardResizeState = state;
 			},
-			isGestureItemAlive: (item) => CellGrid._isGestureItemAlive(item),
+			isGestureItemAlive: (item) => this._isGestureItemAlive(item),
 			getResizeEnabled: () => this.getResizeEnabled(),
 			getAutoUpdate: () => this.getAutoUpdate(),
 			getGridDomRef: () => this._getGridDomRef(),
@@ -1573,11 +1573,11 @@ export default class CellGrid extends Control {
 		});
 	}
 
-	private static _isGestureItemAlive(item: CellGridItem): boolean {
+	private _isGestureItemAlive(item: CellGridItem): boolean {
 		return (
 			!item.isDestroyed() &&
 			item.getVisible() &&
-			item.getParent() !== null &&
+			item.getParent() === this &&
 			item.getAncestorItems().every((a) => a.getVisible())
 		);
 	}
@@ -1586,18 +1586,18 @@ export default class CellGrid extends Control {
 		const dragState = this._keyboardDragState;
 		if (
 			dragState &&
-			(!CellGrid._isGestureItemAlive(dragState.draggedItem) ||
+			(!this._isGestureItemAlive(dragState.draggedItem) ||
 				!dragState.draggedItem.getMovable() ||
 				!this.getDragDropEnabled() ||
 				(dragState.targetParent != null &&
-					(!CellGrid._isGestureItemAlive(dragState.targetParent) ||
+					(!this._isGestureItemAlive(dragState.targetParent) ||
 						!dragState.targetParent.isContainer())))
 		) {
 			this._cancelKeyboardDrag();
 		}
 		if (
 			this._tapMoveItem &&
-			(!CellGrid._isGestureItemAlive(this._tapMoveItem) ||
+			(!this._isGestureItemAlive(this._tapMoveItem) ||
 				!this._tapMoveItem.getMovable() ||
 				!this.getDragDropEnabled() ||
 				!this.getTapMoveEnabled())

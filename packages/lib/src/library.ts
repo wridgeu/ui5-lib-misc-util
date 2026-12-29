@@ -382,9 +382,6 @@ const thisLib = Lib.init({
 	noLibraryCSS: false,
 }) as LibraryNamespace;
 
-const CSS_SIZE_REGEX =
-	/(auto|inherit|(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%))|calc\(\s*(\(\s*)*[-+]?(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%)?)(\s*(\)\s*)*(\s[-+]\s|[*/])\s*(\(\s*)*([-+]?(([0-9]+|[0-9]*\.[0-9]+)([rR][eE][mM]|[eE][mM]|[eE][xX]|[cC][hH]|[pP][xX]|[cC][mM]|[mM][mM]|[iI][nN]|[pP][tT]|[pP][cC]|[vV][wW]|[vV][hH]|[vV][mM][iI][nN]|[vV][mM][aA][xX]|%)?)))*\s*(\)\s*)*\))/g;
-
 function hasBalancedParens(value: string): boolean {
 	let depth = 0;
 	for (let i = 0; i < value.length; i++) {
@@ -401,19 +398,13 @@ DataType.createType(
 	"ui5.misc.util.spatial.CSSGridTrack",
 	{
 		isValid(v: string): boolean {
-			if (typeof v !== "string") return false;
-			if (!v.trim()) return false;
-			if (!hasBalancedParens(v)) return false;
-			let remaining = v.replace(
-				/\b(minmax|repeat|fit-content|max-content|min-content|auto-fill|auto-fit)\b/g,
-				"",
+			if (typeof v !== "string" || !v.trim() || !hasBalancedParens(v)) return false;
+			// The browser defers validation of substitutions until computed-value time.
+			// Grid settings must be complete track lists at the point of assignment.
+			if (/[^\w\s.%,()+*/-]|\b(?:var|env|attr)\(/i.test(v)) return false;
+			return (
+				v.trim() === "inherit" || window.CSS.supports("grid-template-columns", `1px ${v}`)
 			);
-			remaining = remaining.replace(CSS_SIZE_REGEX, "");
-			remaining = remaining.replace(/\b(min|max)\b|fr\b/g, "");
-			remaining = remaining.replace(/\(|\)|\+|-|\*|\/|calc|%|,/g, "");
-			remaining = remaining.replace(/[0-9]/g, "");
-			remaining = remaining.replace(/\s/g, "");
-			return remaining.length === 0;
 		},
 		parseValue(v: string): string {
 			return v.trim().split(/\s+/).join(" ");
